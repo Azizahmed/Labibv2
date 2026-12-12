@@ -2,7 +2,8 @@ import { createHash, createHmac } from 'node:crypto';
 import type { Hono } from 'hono';
 import { CranlProvider } from './adapters/compute/cranl';
 import { HttpControl } from './adapters/compute/control';
-import { HostProvider } from './adapters/compute/host';
+import { HostProvider, type ComputeHost } from './adapters/compute/host';
+import { openSecret, sealSecret } from './panel/totp';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
 import { GoogleOidc } from './adapters/google';
@@ -25,6 +26,31 @@ export interface Built { app: Hono<any>; services: Services; worker: Worker; ctx
 export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; trustProxy?: number } = {}): Promise<Built> {
   const repo = over.repo ?? (config.DATABASE_URL ? await pgRepo(config.DATABASE_URL) : memoryRepo());
   const log = over.log ?? ((l: string) => console.log(`${new Date().toISOString()} ${l}`));
+  const loadHosts = async (): Promise<ComputeHost[]> => {
+    const rows = await repo.computeHosts.find({});
+    const byId = new Map<string, ComputeHost>();
+    for (const r of rows) {
+      if (r.state === 'removed') continue;
+      const tok = openSecret(config.serverSecret, r.token);
+      if (!tok) continue;
+      byId.set(r.id, { name: r.id, url: r.url, token: tok, state: r.state });
+    }
+    // Bootstrap any host from COMPUTE_HOSTS env var that is not yet in Postgres
+    for (const h of config.computeHosts) {
+      if (byId.has(h.name) || rows.some((r) => r.id === h.name)) continue;
+      const now = (over.clock ?? systemClock)();
+      await repo.computeHosts.insert({
+        id: h.name, url: h.url, token: sealSecret(config.serverSecret, h.token), state: 'active',
+        region: 'riyadh-1', provider: 'vps', computerDomain: h.name === 'host1' ? 'c.labib.bot' : `${h.name}.c.labib.bot`,
+        createdAt: now, createdBy: 'env',
+      }).catch(() => undefined);
+      byId.set(h.name, { name: h.name, url: h.url, token: h.token, state: 'active' });
+    }
+    return [...byId.values()];
+  };
+  // Seed env hosts immediately on boot when using the host compute provider
+  if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
+
   const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,
     payments: config.PAYMENT_PROVIDER === 'edfapay'
@@ -33,7 +59,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       : new FakePaymentProvider(createHmac('sha256', config.serverSecret).update('fake-payment-webhook').digest('hex'), config.testCheckout ? { checkoutBase: config.publicUrl } : {}),
     compute: config.COMPUTE_PROVIDER === 'cranl'
       ? new CranlProvider({ apiKey: config.CRANL_API_KEY!, baseUrl: config.CRANL_BASE_URL, ...(config.CRANL_PROJECT_ID ? { projectId: config.CRANL_PROJECT_ID } : {}) })
-      : config.COMPUTE_PROVIDER === 'host' ? new HostProvider(config.computeHosts)
+      : config.COMPUTE_PROVIDER === 'host' ? new HostProvider(loadHosts, { ...(over.hostFetch ? { fetch: over.hostFetch } : {}) })
       : new FakeComputerProvider(),
     speech: config.SPEECH_PROVIDER === 'gemini'
       ? new GeminiSpeechProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })

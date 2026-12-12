@@ -109,8 +109,8 @@ const EnvSchema = z.object({
   STARTER_OFFER: bool(false),
   /** the offer's monthly price in halalas, VAT included (SAR 44) */
   STARTER_OFFER_HALALAS: int(4_400),
-  /** how many billing months someone who joins during the offer is charged its price before the plan's own (3); 0: for as long as they stay on Starter monthly */
-  STARTER_OFFER_MONTHS: int(3),
+  /** how many billing months someone who joins during the offer is charged its price before the plan's own (1); 0: for as long as they stay on Starter monthly */
+  STARTER_OFFER_MONTHS: int(1),
   /** the offer's last day, `YYYY-MM-DD` (to the end of that day in Riyadh), or a full ISO time; unset: until STARTER_OFFER is switched off */
   STARTER_OFFER_UNTIL: z.string().trim().optional(),
   /** a running computer with no heartbeat saying busy and no client for this long is paused */
@@ -133,6 +133,8 @@ const EnvSchema = z.object({
    * default) or `=viewer` (reads only). Empty: there is no panel (every `/panel` address answers 404). Being listed is
    * not enough: the account signs in as usual, then gives a code from the authenticator enrolled with `panel-enrol`.
    */
+  /** additional web origins allowed to call /v1/* from the browser (comma separated) */
+  CORS_ORIGINS: z.string().default(''),
   PANEL_OPERATORS: z.string().default(''),
 });
 
@@ -226,6 +228,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     /** the origin of invite and join links: JOIN_URL, or this server's own address (it serves `/j/<code>` and `/invite`) */
     joinUrl: (e.JOIN_URL ?? e.PUBLIC_URL).replace(/\/+$/, ''),
     allowedRedirects,
+    corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
     alertAccounts: e.ALERT_ACCOUNTS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     serverSecret: e.SERVER_SECRET ?? devServerSecret(),
   };

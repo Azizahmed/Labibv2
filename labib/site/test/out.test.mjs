@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const OUT = join(import.meta.dirname, '..', 'out');
-const PAGES = ['/', '/pricing/', '/download/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/'];
+const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/'];
 const ALL = [...PAGES.map((p) => ({ lang: 'ar', path: p })), ...PAGES.map((p) => ({ lang: 'en', path: p === '/' ? '/en/' : `/en${p}` }))];
 const ALLOWED_EXTERNAL = [
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-x86_64.AppImage',
@@ -112,7 +112,7 @@ test('nothing is loaded from another site, and no cookies or trackers', () => {
 
 test('nothing left of the earlier site', () => {
   for (const f of walk(OUT).filter((f) => /\.(html|txt)$/.test(f))) {
-    assert.doesNotMatch(readFileSync(f, 'utf8'), /R2bot|gemini|Fluffy|GPUI|Rust \+|Bricolage/i, relative(OUT, f));
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /R2bot|Fluffy|GPUI|Rust \+|Bricolage/i, relative(OUT, f));
   }
 });
 

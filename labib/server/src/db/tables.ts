@@ -333,4 +333,44 @@ export const voiceUsage: TableDef<VoiceUsageRow> = { name: 'voice_usage', cols: 
 export interface VoicePurchaseRow { id: string; accountId: string; seconds: number; amount: number; currency: string; paidAt: number }
 export const voicePurchases: TableDef<VoicePurchaseRow> = { name: 'voice_purchases', cols: { id: t(), accountId: t(), seconds: n(), amount: n(), currency: t(), paidAt: n() }, index: [['accountId']] };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit] as const;
+/**
+ * Compute hosts (VPS servers running labib-hostd), persisted in Postgres so operators can add, drain or remove
+ * servers directly from the website's technical console without restarting CranL. Bootstrapped from COMPUTE_HOSTS.
+ */
+export interface ComputeHostRow {
+  /** host name like 'host1', 'host2' (a-z0-9-, 1..30) */
+  id: string;
+  url: string;
+  /** HOSTD_TOKEN sealed under SERVER_SECRET (panel/totp.ts sealSecret); never returned to browsers */
+  token: string;
+  state: 'active' | 'draining' | 'removed';
+  region: string;
+  provider: string;
+  computerDomain: string;
+  createdAt: number;
+  createdBy: string;
+}
+export const computeHosts: TableDef<ComputeHostRow> = {
+  name: 'compute_hosts',
+  cols: { id: t(), url: t(), token: t(), state: t(), region: t(), provider: t(), computerDomain: t(), createdAt: n(), createdBy: t() },
+};
+
+/** Single-use 15-minute enrollment tokens issued by the technical admin console for one-command VPS setup (`enrol.sh`). */
+export interface HostEnrolTokenRow {
+  /** sha256 of the raw enrollment token */
+  id: string;
+  hostName: string;
+  region: string;
+  provider: string;
+  computerDomain: string;
+  createdAt: number;
+  expiresAt: number;
+  usedAt: number | null;
+  createdBy: string;
+}
+export const hostEnrolTokens: TableDef<HostEnrolTokenRow> = {
+  name: 'host_enrol_tokens',
+  cols: { id: t(), hostName: t(), region: t(), provider: t(), computerDomain: t(), createdAt: n(), expiresAt: n(), usedAt: n(true), createdBy: t() },
+};
+
+export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens] as const;

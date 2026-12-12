@@ -34,6 +34,8 @@ export interface Repo {
   voiceUsage: Table<T.VoiceUsageRow>;
   voicePurchases: Table<T.VoicePurchaseRow>;
   subscriptionOffers: Table<T.SubscriptionOfferRow>;
+  computeHosts: Table<T.ComputeHostRow>;
+  hostEnrolTokens: Table<T.HostEnrolTokenRow>;
   /**
    * Change an account's spoken-replies counters by what they hold now (made at zero the first time): the row after.
    * Atomic: two readings that end together are both counted.
@@ -61,6 +63,7 @@ export function memoryRepo(): Repo {
     identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
     panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
     voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases), subscriptionOffers: new MemoryTable(T.subscriptionOffers),
+    computeHosts: new MemoryTable(T.computeHosts), hostEnrolTokens: new MemoryTable(T.hostEnrolTokens),
   };
   return {
     ...tables,
@@ -94,6 +97,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
     panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
     voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases), subscriptionOffers: new PgTable(pool, T.subscriptionOffers),
+    computeHosts: new PgTable(pool, T.computeHosts), hostEnrolTokens: new PgTable(pool, T.hostEnrolTokens),
   };
   return {
     ...tables,

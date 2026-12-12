@@ -6,3 +6,7 @@ export {
   LABIB_THEMES, DEFAULT_LABIB_THEME, isLabibThemeId, LABIB_TOKENS, LABIB_ACCENT, LABIB_ATTENTION, LABIB_SHAPE, LABIB_FONTS,
   type LabibThemeId, type LabibTokens,
 } from './labibTheme';
+export {
+  LABIB_FONT_IDS, DEFAULT_LABIB_FONT, isLabibFontId, LABIB_FONT_PREVIEW,
+  type LabibFontId,
+} from './fonts';

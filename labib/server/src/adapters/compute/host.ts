@@ -10,7 +10,7 @@ import type { ComputerProvider, Sandbox, SandboxSpec, SandboxStatus } from './ty
  * A host's limits are hard: a plan bigger than they allow gets the host's maximum (hostd cuts it down), which is what a
  * development host is for. The image is the host's own; `spec.image` is not sent.
  */
-export interface ComputeHost { name: string; url: string; token: string }
+export interface ComputeHost { name: string; url: string; token: string; state?: 'active' | 'draining' | 'removed' }
 
 interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number; /** an older hostd says nothing */ diskGb?: number | null }
 interface HostInfo { computers: number; running: number; maxComputers: number; memAvailableMb: number | null; imagePresent: boolean }
@@ -47,14 +47,21 @@ export function parseComputeHosts(raw: string | undefined): ComputeHost[] {
 export class HostProvider implements ComputerProvider {
   readonly name = 'host';
   private f: typeof fetch;
-  constructor(private hosts: ComputeHost[], o: { fetch?: typeof fetch } = {}) {
-    if (!hosts.length) throw new Error('COMPUTE_PROVIDER=host needs at least one host in COMPUTE_HOSTS');
+  private resolveHosts: () => Promise<ComputeHost[]>;
+  constructor(hosts: ComputeHost[] | (() => Promise<ComputeHost[]>), o: { fetch?: typeof fetch } = {}) {
+    if (Array.isArray(hosts) && !hosts.length) throw new Error('COMPUTE_PROVIDER=host needs at least one host in COMPUTE_HOSTS');
+    this.resolveHosts = Array.isArray(hosts) ? async () => hosts : hosts;
     this.f = o.fetch ?? ((i, init) => fetch(i, init));
   }
 
-  private split(providerId: string): { host: ComputeHost; id: string } {
+  private async allHosts(): Promise<ComputeHost[]> {
+    return (await this.resolveHosts()).filter((h) => h.state !== 'removed');
+  }
+
+  private async split(providerId: string): Promise<{ host: ComputeHost; id: string }> {
     const i = providerId.indexOf(':');
-    const host = this.hosts.find((h) => h.name === providerId.slice(0, i));
+    const hosts = await this.allHosts();
+    const host = hosts.find((h) => h.name === providerId.slice(0, i));
     if (i < 1 || !host) throw E.providerError(`computer ${providerId} is on a host this server does not know (COMPUTE_HOSTS)`);
     return { host, id: providerId.slice(i + 1) };
   }
@@ -87,20 +94,22 @@ export class HostProvider implements ComputerProvider {
     };
   }
 
-  /** the host with the most free places (then the most free memory) that has the image */
+  /** the host with the most free places (then the most free memory) that has the image (active hosts only) */
   private async pick(): Promise<ComputeHost> {
-    const infos = await Promise.all(this.hosts.map(async (h) => {
+    const active = (await this.allHosts()).filter((h) => (h.state ?? 'active') === 'active');
+    if (!active.length) throw E.providerError('no active compute host is configured');
+    const infos = await Promise.all(active.map(async (h) => {
       try { return { h, i: (await this.call<HostInfo>(h, 'GET', '/info', undefined, { timeoutMs: 15_000 }))! }; } catch { return null; }
     }));
     const ok = infos.filter((x): x is { h: ComputeHost; i: HostInfo } => !!x && x.i.imagePresent && x.i.computers < x.i.maxComputers);
     ok.sort((a, b) => (b.i.maxComputers - b.i.computers) - (a.i.maxComputers - a.i.computers) || (b.i.memAvailableMb ?? 0) - (a.i.memAvailableMb ?? 0));
-    if (!ok.length) throw E.providerError(`no compute host has room (${infos.map((x, n) => (x ? `${x.h.name}: ${x.i.computers}/${x.i.maxComputers}${x.i.imagePresent ? '' : ', no image'}` : `${this.hosts[n]!.name}: unreachable`)).join('; ')})`);
+    if (!ok.length) throw E.providerError(`no compute host has room (${infos.map((x, n) => (x ? `${x.h.name}: ${x.i.computers}/${x.i.maxComputers}${x.i.imagePresent ? '' : ', no image'}` : `${active[n]!.name}: unreachable`)).join('; ')})`);
     return ok[0]!.h;
   }
 
   async create(spec: SandboxSpec): Promise<Sandbox> {
     // a retry after a lost answer: whichever host made it finds it by the same key (another host must not make a second one)
-    for (const h of this.hosts) {
+    for (const h of await this.allHosts()) {
       const found = await this.call<HostView>(h, 'POST', '/computers/lookup', { idempotencyKey: spec.idempotencyKey }, { allow404: true, timeoutMs: 15_000 }).catch(() => null);
       if (found) return this.sandbox(h, found);
     }
@@ -112,12 +121,12 @@ export class HostProvider implements ComputerProvider {
   }
 
   async get(providerId: string): Promise<Sandbox | null> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     const v = await this.call<HostView>(host, 'GET', `/computers/${encodeURIComponent(id)}`, undefined, { allow404: true });
     return v ? this.sandbox(host, v) : null;
   }
   private async act(providerId: string, action: 'start' | 'pause' | 'stop' | 'rebuild'): Promise<Sandbox> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     return this.sandbox(host, (await this.call<HostView>(host, 'POST', `/computers/${encodeURIComponent(id)}/${action}`))!);
   }
   start(id: string): Promise<Sandbox> { return this.act(id, 'start'); }
@@ -125,29 +134,29 @@ export class HostProvider implements ComputerProvider {
   stop(id: string): Promise<Sandbox> { return this.act(id, 'stop'); }
   rebuild(id: string): Promise<Sandbox> { return this.act(id, 'rebuild'); }
   async delete(providerId: string): Promise<void> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     await this.call(host, 'DELETE', `/computers/${encodeURIComponent(id)}`, undefined, { allow404: true });
   }
   async resize(providerId: string, shape: CloudShape): Promise<Sandbox | void> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     const v = await this.call<HostView>(host, 'POST', `/computers/${encodeURIComponent(id)}/resize`, { cpu: shape.cpu, memoryMb: Math.round(shape.memory * 1024), diskGb: shape.disk });
     return v ? this.sandbox(host, v) : undefined;
   }
   async listBackups(providerId: string): Promise<CloudBackup[]> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     const r = await this.call<{ backups: CloudBackup[] }>(host, 'GET', `/computers/${encodeURIComponent(id)}/backups`);
     return (r?.backups ?? []).map((b) => ({ id: b.id, kind: b.kind, createdAt: b.createdAt, ...(b.sizeBytes !== undefined ? { sizeBytes: b.sizeBytes } : {}) }));
   }
   async createBackup(providerId: string, kind: 'nightly' | 'manual'): Promise<CloudBackup> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     return (await this.call<CloudBackup>(host, 'POST', `/computers/${encodeURIComponent(id)}/backups`, { kind }, { timeoutMs: BACKUP_TIMEOUT_MS }))!;
   }
   async deleteBackup(providerId: string, backupId: string): Promise<void> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     await this.call(host, 'DELETE', `/computers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}`, undefined, { allow404: true });
   }
   async restoreBackup(providerId: string, backupId: string): Promise<void> {
-    const { host, id } = this.split(providerId);
+    const { host, id } = await this.split(providerId);
     await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/backups/${encodeURIComponent(backupId)}/restore`, undefined, { timeoutMs: RESTORE_TIMEOUT_MS });
   }
 }

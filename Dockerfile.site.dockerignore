@@ -1,0 +1,16 @@
+node_modules
+**/node_modules
+.git
+apps
+packages
+native
+scripts
+labib/mobile
+labib/server
+labib/relay
+labib/hostd
+labib/images
+labib/vmd
+labib/site/out
+labib/site/.next
+labib/site/public/brand

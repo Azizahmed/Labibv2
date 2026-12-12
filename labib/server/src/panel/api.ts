@@ -1,0 +1,273 @@
+import type { Context, Hono } from 'hono';
+import { z } from 'zod';
+import { E } from '../errors';
+import type { Services } from '../services';
+import { can, PanelRefusal, type Operator } from './service';
+
+const bearer = (c: Context): string | null => {
+  const h = c.req.header('authorization');
+  const m = h ? /^Bearer\s+(.+)$/i.exec(h) : null;
+  return m ? m[1]!.trim() : null;
+};
+
+export interface AdminApiMount {
+  clientIp(c: Context): string;
+  passwordGate(c: Context, email: unknown): void;
+  signInLimit(key: string): { ok: true } | { ok: false; retryAfter: number };
+}
+
+/**
+ * JSON API for the website's Technical Admin Console (`/v1/admin/*`) plus one-command VPS enrollment
+ * (`GET /enrol.sh` and `POST /v1/hosts/enrol`).
+ *
+ * Every `/v1/admin/*` route checks:
+ *   1. `PANEL_OPERATORS` is non-empty;
+ *   2. Valid `Authorization: Bearer <account token>` belonging to an operator in `PANEL_OPERATORS`;
+ *   3. Valid `X-Panel-Token: <panel session token>` bound to that account & session.
+ * Non-operators never receive hints that the console exists.
+ */
+export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): void {
+  const { ctx, panel } = s;
+
+  const parseJson = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => {
+    let raw: unknown = {};
+    const text = await c.req.text();
+    if (text) {
+      try { raw = JSON.parse(text); } catch { throw E.invalid('Invalid JSON body.'); }
+    }
+    const r = schema.safeParse(raw);
+    if (!r.success) throw E.invalid(`${r.error.issues[0]?.path.join('.') || 'body'}: ${r.error.issues[0]?.message ?? 'invalid'}`);
+    return r.data;
+  };
+
+  const requireAdmin = async (c: Context): Promise<{ op: Operator; token: string; panelToken: string }> => {
+    if (!panel.enabled) throw E.notFound();
+    const token = bearer(c);
+    const panelToken = c.req.header('x-panel-token')?.trim();
+    if (!token || !panelToken) throw E.unauthorized('Admin authentication required.');
+    const { account, session } = await s.auth.authenticate(token);
+    const op = panel.operatorOf(account, session);
+    if (!op) throw E.notFound();
+    const ps = await panel.session(op, panelToken);
+    if (!ps) throw E.unauthorized('Admin session expired. Sign in again.');
+    return { op, token, panelToken };
+  };
+
+  const wrapRefusal = <T>(fn: (c: Context, a: { op: Operator; token: string; panelToken: string }) => Promise<T>) => async (c: Context) => {
+    const a = await requireAdmin(c);
+    try {
+      return c.json(await fn(c, a));
+    } catch (e) {
+      if (e instanceof PanelRefusal) return c.json({ error: { code: e.key, message: e.key } }, e.status);
+      if (e instanceof Error && !('status' in e)) return c.json({ error: { code: 'bad_request', message: e.message } }, 400);
+      throw e;
+    }
+  };
+
+  /* ------------------------------------------------------------- admin login */
+
+  app.post('/v1/admin/login', async (c) => {
+    if (!panel.enabled) throw E.notFound();
+    const b = await parseJson(c, z.object({
+      email: z.string().min(3).max(254),
+      password: z.string().min(1).max(1024),
+      code: z.string().trim().max(12).optional(),
+    }));
+    m.passwordGate(c, b.email);
+    const account = await s.auth.signInPassword(b.email, b.password);
+    const temp = await s.auth.createSession(account, { name: 'Admin Web Console', platform: 'web' });
+    const op = panel.operatorOf(account, temp.session);
+    if (!op) {
+      await s.auth.signOut(temp.token);
+      throw E.unauthorized('Invalid operator credentials.');
+    }
+    const enrolled = await panel.enrolled(op.email);
+    if (enrolled) {
+      if (!b.code) {
+        await s.auth.signOut(temp.token);
+        return c.json({ step: 'totp', email: op.email, role: op.role });
+      }
+      try {
+        const ps = await panel.verify(op, b.code, m.clientIp(c));
+        return c.json({ token: temp.token, panelToken: ps.token, operator: { email: op.email, role: op.role, totpEnrolled: true } });
+      } catch (e) {
+        await s.auth.signOut(temp.token);
+        if (e instanceof PanelRefusal) return c.json({ error: { code: e.key, message: e.key === 'tooManyCodes' ? 'Too many invalid authenticator codes. Wait and try again.' : 'Invalid 6-digit authenticator code.' } }, e.status);
+        throw e;
+      }
+    }
+    const ps = await panel.openPasswordSession(op, m.clientIp(c));
+    return c.json({ token: temp.token, panelToken: ps.token, operator: { email: op.email, role: op.role, totpEnrolled: false } });
+  });
+
+  app.get('/v1/admin/me', wrapRefusal(async (_c, { op }) => ({
+    email: op.email, role: op.role, totpEnrolled: await panel.enrolled(op.email),
+    computeProvider: ctx.config.COMPUTE_PROVIDER,
+    publicUrl: ctx.config.publicUrl,
+  })));
+
+  app.post('/v1/admin/logout', wrapRefusal(async (c, { op, token, panelToken }) => {
+    const ps = await panel.session(op, panelToken);
+    if (ps) await panel.signOut(op, ps, m.clientIp(c));
+    await s.auth.signOut(token);
+    return { ok: true };
+  }));
+
+  /* ------------------------------------------------------ overview & records */
+
+  app.get('/v1/admin/overview', wrapRefusal(async () => {
+    const [overview, hosts] = await Promise.all([panel.overview(), panel.hosts()]);
+    return { overview, hostsCount: hosts.length, hostsReachable: hosts.filter((h) => h.reachable).length };
+  }));
+
+  app.get('/v1/admin/customers', wrapRefusal(async (c) => panel.customers((c.req.query('q') ?? '').slice(0, 120))));
+  app.get('/v1/admin/customers/:id', wrapRefusal(async (c, { op }) => {
+    const d = await panel.customer(c.req.param('id') ?? '');
+    if (!d) throw new PanelRefusal('noCustomer', 404);
+    return { ...d, canSuspend: can(op.role, 'suspend') };
+  }));
+
+  app.post('/v1/admin/customers/:id/suspend', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({ reason: z.string().min(3).max(500), confirm: z.string().min(1).max(254) }));
+    await panel.setSuspended(op, c.req.param('id') ?? '', true, { reason: b.reason, confirm: b.confirm, ip: m.clientIp(c) });
+    return { ok: true };
+  }));
+
+  app.post('/v1/admin/customers/:id/unsuspend', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({ reason: z.string().min(3).max(500), confirm: z.string().min(1).max(254) }));
+    await panel.setSuspended(op, c.req.param('id') ?? '', false, { reason: b.reason, confirm: b.confirm, ip: m.clientIp(c) });
+    return { ok: true };
+  }));
+
+  app.post('/v1/admin/customers/:id/reset-link', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'suspend')) throw new PanelRefusal('readOnly', 403);
+    const id = c.req.param('id') ?? '';
+    const r = await s.auth.createResetLink(id, ctx.config.publicUrl);
+    await panel.audit(op.email, 'customer.reset_link', { targetKind: 'account', targetId: id, ip: m.clientIp(c) });
+    return r;
+  }));
+
+  app.get('/v1/admin/teams', wrapRefusal(async () => ({ items: await panel.teams() })));
+  app.get('/v1/admin/teams/:id', wrapRefusal(async (c) => {
+    const d = await panel.team(c.req.param('id') ?? '');
+    if (!d) throw E.notFound('Team not found.');
+    return d;
+  }));
+
+  app.get('/v1/admin/payments', wrapRefusal(async (c) => {
+    const before = Number(c.req.query('before'));
+    return panel.payments(Number.isSafeInteger(before) && before > 0 ? before : undefined);
+  }));
+
+  app.get('/v1/admin/audit', wrapRefusal(async () => ({ items: await panel.auditLog() })));
+
+  /* --------------------------------------------------- servers (VPS / hostd) */
+
+  app.get('/v1/admin/servers', wrapRefusal(async () => ({
+    computeProvider: ctx.config.COMPUTE_PROVIDER,
+    items: await panel.hostDetails(),
+  })));
+
+  app.post('/v1/admin/servers', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({
+      name: z.string().min(1).max(30),
+      url: z.string().url().max(200),
+      token: z.string().min(32).max(256),
+      region: z.string().max(40).optional(),
+      provider: z.string().max(40).optional(),
+      computerDomain: z.string().max(120).optional(),
+      skipProbe: z.boolean().optional(),
+    }));
+    return panel.addServer(op, { ...b, ip: m.clientIp(c) });
+  }));
+
+  app.post('/v1/admin/servers/:name/state', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({ state: z.enum(['active', 'draining', 'removed']) }));
+    await panel.setServerState(op, c.req.param('name') ?? '', b.state, m.clientIp(c));
+    return { ok: true };
+  }));
+
+  app.post('/v1/admin/servers/:name/test', wrapRefusal(async (c) => panel.testServer(c.req.param('name') ?? '')));
+
+  app.post('/v1/admin/servers/enrol-token', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({
+      name: z.string().min(1).max(30),
+      region: z.string().max(40).optional(),
+      provider: z.string().max(40).optional(),
+      computerDomain: z.string().max(120).optional(),
+    }));
+    return panel.createEnrolToken(op, { ...b, ip: m.clientIp(c) });
+  }));
+
+  /* -------------------------------------------- one-command VPS enrollment */
+
+  app.post('/v1/hosts/enrol', async (c) => {
+    const gate = m.signInLimit(`enrol:${m.clientIp(c)}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const b = await parseJson(c, z.object({
+      enrolToken: z.string().min(16).max(200),
+      url: z.string().url().max(200),
+      token: z.string().min(32).max(256),
+    }));
+    try {
+      return c.json(await panel.completeEnrol({ ...b, ip: m.clientIp(c) }));
+    } catch (e) {
+      return c.json({ error: { code: 'enrol_failed', message: e instanceof Error ? e.message : String(e) } }, 400);
+    }
+  });
+
+  app.get('/enrol.sh', (c) => {
+    const api = ctx.config.publicUrl;
+    const script = `#!/usr/bin/env bash
+set -euo pipefail
+# Labib VPS Host Enrolment Script (served by ${api}/enrol.sh)
+# Required env: LABIB_ENROL, LABIB_HOST_NAME (e.g. host2)
+# Optional env: LABIB_HOST_URL (default https://\${LABIB_HOST_NAME}.labib.bot), LABIB_COMPUTER_DOMAIN (default \${LABIB_HOST_NAME}.c.labib.bot), LABIB_MAX_COMPUTERS (default 2)
+
+: "\${LABIB_ENROL:?Set LABIB_ENROL from Labib Admin Console -> Servers -> Add Server}"
+: "\${LABIB_HOST_NAME:?Set LABIB_HOST_NAME (e.g. host2)}"
+LABIB_HOST_URL="\${LABIB_HOST_URL:-https://\${LABIB_HOST_NAME}.labib.bot}"
+LABIB_COMPUTER_DOMAIN="\${LABIB_COMPUTER_DOMAIN:-"\${LABIB_HOST_NAME}.c.labib.bot"}"
+LABIB_MAX_COMPUTERS="\${LABIB_MAX_COMPUTERS:-2}"
+
+echo "==> Enrolling Labib compute host '\${LABIB_HOST_NAME}' (\${LABIB_HOST_URL})..."
+mkdir -p /srv/labib/backups /etc/nginx/labib/certs /etc/nginx/labib/map /var/lib/labib-acme
+chown 1000:1000 /etc/nginx/labib/map /srv/labib/backups
+touch /etc/nginx/labib/map/computers.map && chown 1000:1000 /etc/nginx/labib/map/computers.map
+
+rnd() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \\n'; }
+HOSTD_TOKEN="\$(rnd)"
+KNOCK_TOKEN="\$(rnd)"
+(
+  umask 077
+  printf 'HOSTD_TOKEN=%s\\nKNOCK_TOKEN=%s\\nMAX_COMPUTERS=%s\\nCOMPUTER_DOMAIN=%s\\n' \\
+    "\$HOSTD_TOKEN" "\$KNOCK_TOKEN" "\$LABIB_MAX_COMPUTERS" "\$LABIB_COMPUTER_DOMAIN" > /srv/labib/hostd.env
+  printf 'proxy_set_header X-Labib-Knock "%s";\\n' "\$KNOCK_TOKEN" > /etc/nginx/labib/knock-token.conf
+)
+
+if [ ! -d /srv/labib/src ]; then
+  git clone https://github.com/Azizahmed/Labibv2 /srv/labib/src
+else
+  git -C /srv/labib/src pull --ff-only
+fi
+
+rm -rf /srv/labib/ctx && mkdir -p /srv/labib/ctx
+git -C /srv/labib/src archive HEAD | tar -x -C /srv/labib/ctx
+cd /srv/labib/ctx
+docker build -f Dockerfile.hostd -t labib-hostd:latest .
+docker build -f labib/images/computer/Dockerfile -t labib-computer:latest .
+
+cd /srv/labib/ctx/labib/hostd/deploy
+docker compose -p labib-hostd up -d
+
+echo "==> Registering \${LABIB_HOST_NAME} with ${api}..."
+curl -fsS -X POST "${api}/v1/hosts/enrol" \\
+  -H 'content-type: application/json' \\
+  -d "{\\"enrolToken\\":\\"\${LABIB_ENROL}\\",\\"url\\":\\"\${LABIB_HOST_URL}\\",\\"token\\":\\"\${HOSTD_TOKEN}\\"}"
+echo ""
+echo "==> Done! \${LABIB_HOST_NAME} is now active in Labib."
+`;
+    c.header('content-type', 'text/plain; charset=utf-8');
+    return c.body(script);
+  });
+}

@@ -17,7 +17,7 @@ export interface Team { id: string; title: Record<Lang, string>; description: Re
 function sections(text: string): Map<string, Record<string, string>> {
   const out = new Map<string, Record<string, string>>();
   let current: Record<string, string> | null = null;
-  for (const line of text.split('\n')) {
+  for (const line of text.split(/\r?\n/)) {
     const head = /^@@@ (.+)$/.exec(line);
     if (head) {
       current = {};
@@ -60,9 +60,15 @@ export function readTeam(id: string): Team {
   };
 }
 
-/** every team, in the catalogue index's order */
+/** every team, Saudi-market teams featured first, then the catalogue index's order */
 export function readTeams(): Team[] {
   const index = readFileSync(path.join(DATA, 'index.md'), 'utf8');
-  const ids = [...index.matchAll(/^teams\/([a-z0-9-]+)\.md$/gm)].map((m) => m[1]!);
-  return ids.map(readTeam);
+  const ids = [...index.matchAll(/^teams\/([a-z0-9-]+)\.md\r?$/gm)].map((m) => m[1]!);
+  const scored = ids.map((id, idx) => {
+    const raw = readFileSync(path.join(DATA, 'teams', `${id}.md`), 'utf8');
+    const isSaudi = /^tags:.*\bsaudi\b/im.test(raw) || /ndi|ndmo|saudi/i.test(id);
+    return { team: readTeam(id), isSaudi, idx };
+  });
+  scored.sort((a, b) => Number(b.isSaudi) - Number(a.isSaudi) || a.idx - b.idx);
+  return scored.map((x) => x.team);
 }

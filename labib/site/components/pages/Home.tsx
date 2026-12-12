@@ -135,9 +135,9 @@ export function HomePage({ lang }: { lang: Lang }) {
       <main id="main">
         <section className="hero" id="top">
           <div className="hero-card">
-            <Halftone className="hero-dust" colors={['#1f303d', '#25394a']} cell={5} dot="round" seed={4} scale={26} shape="corners" bias={-0.1} />
-            <Halftone className="hero-rise" colors={['#3a2a1a', '#7a4a24', '#b06030', '#c88840']} cell={6} dot="round" seed={9} shape="rise" scale={18} bias={-0.14} />
-            <div className="hero-copy">
+            <Halftone className="hero-dust" colors={['#1d2a1e', '#263727']} cell={5} dot="round" seed={4} scale={26} shape="corners" bias={-0.1} />
+            <Halftone className="hero-rise" colors={['#273928', '#446145', '#7ea07e', '#dfb35c']} cell={6} dot="round" seed={9} shape="rise" scale={18} bias={-0.14} />
+            <div className="hero-copy reveal">
               <p className="offer"><span><i />{t(lang, 'hero.kicker')}</span><span className="offer-tag">{t(lang, 'hero.trial')}</span></p>
               <h1>
                 <span>{t(lang, 'hero.title1')}</span>
@@ -146,11 +146,12 @@ export function HomePage({ lang }: { lang: Lang }) {
               <p className="hero-sub">{t(lang, 'hero.sub')}</p>
               <div className="hero-actions">
                 <a className="button button-light button-lg" href={href(lang, '/download/')}>{t(lang, 'nav.cta')} <Arrow /></a>
+                <a className="button button-gold button-lg" href={href(lang, '/account/')}>{t(lang, 'hero.ctaPortal')}</a>
                 <a className="button button-ghost button-lg" href={href(lang, '/pricing/')}>{t(lang, 'hero.ctaPricing')}</a>
               </div>
               <p className="hero-note">{t(lang, 'hero.note')}</p>
             </div>
-            <div className="hero-shot">
+            <div className="hero-shot reveal-2">
               <RoomMock lang={lang} team={office} />
             </div>
           </div>
@@ -183,6 +184,14 @@ export function HomePage({ lang }: { lang: Lang }) {
               <h2 id="teams-title">{t(lang, 'teams.title')}</h2>
               <p>{t(lang, 'teams.sub')}</p>
             </div>
+            <div className="saudi-spotlight">
+              <div className="saudi-spotlight-copy">
+                <span className="saudi-spotlight-badge">{t(lang, 'saudi.agentsBadge')}</span>
+                <h3>{t(lang, 'saudi.agentsTitle')}</h3>
+                <p>{t(lang, 'saudi.agentsSub')}</p>
+              </div>
+              <a className="button button-light" href={href(lang, '/download/')}>{t(lang, 'nav.cta')} <Arrow /></a>
+            </div>
             <ul className="teams">
               {teams.map((team) => (
                 <li key={team.id} className="team">
@@ -213,7 +222,7 @@ export function HomePage({ lang }: { lang: Lang }) {
               </ul>
             </div>
             <div className="band-shot">
-              <Halftone colors={['#22364a', '#2b4256', '#3a5268']} cell={5} dot="round" seed={51} scale={16} bias={0.04} />
+              <Halftone colors={['#243525', '#324833', '#466147']} cell={5} dot="round" seed={51} scale={16} bias={0.04} />
               <OfficeMock lang={lang} team={office} />
             </div>
           </div>

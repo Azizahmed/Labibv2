@@ -33,4 +33,4 @@ export function pageMeta(lang: Lang, path: string, title: string, description: s
   };
 }
 
-export const viewport: Viewport = { themeColor: '#192732', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#1c211b', width: 'device-width', initialScale: 1 };

@@ -1,0 +1,66 @@
+/*
+ * Selectable system fonts (Settings › Appearance › Font, html[data-labib-font="..."]).
+ * Loaded after theme.css and labib-theme.css by @labib/wiring/renderer so the user's chosen font applies consistently
+ * in both the Default look and the Labib theme. Thmanyah Sans is the default main font across the system, especially
+ * for Arabic; Thmanyah Serif, Noto Naskh, IBM Plex and System are selectable alternatives.
+ */
+@font-face { font-family: 'Thmanyah Serif Text'; font-style: normal; font-weight: 300; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Light.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Text'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Text'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Text'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Text'; font-style: normal; font-weight: 900; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Black.woff2') format('woff2'); }
+
+@font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 300; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Light.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Bold.woff2') format('woff2'); }
+@font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 900; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Black.woff2') format('woff2'); }
+
+/* Arabic-only ranges for monospace/code contexts so Latin code keeps JetBrains Mono while Arabic joins cleanly. */
+@font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Regular.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Medium.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Bold.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+
+@font-face { font-family: 'Labib Plex Arabic'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Regular.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'Labib Plex Arabic'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Medium.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+@font-face { font-family: 'Labib Plex Arabic'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Bold.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
+
+html[data-labib-font="thmanyah"] {
+  --font-display: "Thmanyah Sans", "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Thmanyah Sans", "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-chat: "Thmanyah Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Geist Variable", sans-serif;
+  --font-mono: "Thmanyah Sans Arabic", "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --ab-font-mono: var(--font-mono);
+}
+
+html[data-labib-font="thmanyah-serif"] {
+  --font-display: "Thmanyah Serif Display", "Thmanyah Serif Text", Georgia, serif;
+  --font-sans: "Thmanyah Serif Text", "Geist Variable", "Geist", Georgia, serif;
+  --font-chat: "Thmanyah Serif Text", Georgia, system-ui, serif;
+  --font-mono: "Thmanyah Serif Arabic", "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --ab-font-mono: var(--font-mono);
+}
+
+html[data-labib-font="naskh"] {
+  --font-display: "Geist Variable", "Geist", "Noto Naskh Arabic", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-sans: "Geist Variable", "Geist", "Noto Naskh Arabic", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans Devanagari", system-ui, sans-serif;
+  --font-chat: "Noto Naskh Arabic", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Geist Variable", sans-serif;
+  --font-mono: "Noto Naskh Arabic", "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --ab-font-mono: var(--font-mono);
+}
+
+html[data-labib-font="plex"] {
+  --font-display: "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-chat: "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Labib Plex Arabic", "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --ab-font-mono: var(--font-mono);
+}
+
+html[data-labib-font="system"] {
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-chat: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
+  --ab-font-mono: var(--font-mono);
+}

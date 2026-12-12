@@ -27,6 +27,7 @@ import { clientAddress } from './clientip';
 import { safeNext } from './next';
 import { RateLimiter } from './ratelimit';
 import { mountPanel } from '../panel/routes';
+import { mountAdminApi } from '../panel/api';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
 type Env = { Variables: { auth: Auth; nonce: string } };
@@ -76,6 +77,36 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   };
 
   /* ------------------------------------------------------------ middleware */
+
+  const corsAllowed = (origin: string | undefined): string | null => {
+    if (!origin) return null;
+    const o = origin.trim().replace(/\/+$/, '');
+    if (
+      o === ctx.config.webUrl ||
+      o === ctx.config.publicUrl ||
+      o === 'https://labib.bot' ||
+      o === 'https://www.labib.bot' ||
+      o === 'https://labib.azoz.cloud' ||
+      o === 'http://localhost:3000' ||
+      o === 'http://127.0.0.1:3000' ||
+      /^https:\/\/[a-z0-9-]+\.cranl\.net$/i.test(o) ||
+      ctx.config.corsOrigins.includes(o)
+    ) return o;
+    return null;
+  };
+
+  app.use('/v1/*', async (c, next) => {
+    const allowed = corsAllowed(c.req.header('origin'));
+    if (allowed) {
+      c.header('access-control-allow-origin', allowed);
+      c.header('vary', 'Origin');
+      c.header('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+      c.header('access-control-allow-headers', 'Authorization, Content-Type, X-Panel-Token, X-Appubot-Time-Zone');
+      c.header('access-control-max-age', '86400');
+    }
+    if (c.req.method === 'OPTIONS') return c.body(null, 204);
+    await next();
+  });
 
   app.use('*', async (c, next) => {
     const nonce = randomBytes(12).toString('base64url');
@@ -183,6 +214,18 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   /* --------------------------------------------------- account and overview */
 
   v1.get('/account', async (c) => c.json(await accountView(ctx, A(c).account)));
+  v1.patch('/account/profile', async (c) => {
+    const b = await body(c, z.object({ name: z.string().max(120).nullish(), phone: z.string().max(40).nullish() }));
+    const updated = await s.auth.updateProfile(A(c).account.id, b);
+    return c.json(await accountView(ctx, updated));
+  });
+  v1.post('/account/password', async (c) => {
+    const { account } = A(c);
+    passwordGate(c, account.email);
+    const b = await body(c, z.object({ currentPassword: z.string().max(1024).optional(), newPassword: z.string().min(1).max(1024) }));
+    await s.auth.changePassword(account.id, b.currentPassword, b.newPassword);
+    return c.json({ ok: true });
+  });
   v1.get('/overview', async (c) => {
     const { account } = A(c);
     const acc: CloudAccount = await accountView(ctx, account);
@@ -251,6 +294,24 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   /* ------------------------------------------------------------- billing */
 
   v1.post('/billing/checkout', async (c) => c.json(await s.billing.checkout(A(c).account, await body(c, CloudCheckoutRequestSchema))));
+  v1.get('/billing/payments', async (c) => {
+    const rows = await ctx.repo.payments.find({ accountId: A(c).account.id }, { orderBy: ['createdAt', 'desc'], limit: 100 });
+    return c.json({
+      items: rows.map((p) => ({
+        id: p.id, at: p.createdAt, purpose: p.purpose, amount: p.amount, currency: p.currency, status: p.status,
+        plan: p.meta.change?.plan ?? p.meta.plan ?? null,
+        refundedHalalas: p.meta.refund?.amountHalalas ?? 0,
+      })),
+    });
+  });
+  v1.post('/billing/subscription', async (c) => {
+    const b = await body(c, z.object({ cancelAtPeriodEnd: z.boolean(), team: z.string().min(1).max(80).optional() }));
+    const owner: Owner = b.team
+      ? (await s.teams.target(A(c).account, b.team, true)).owner
+      : { kind: 'account', id: A(c).account.id };
+    await s.billing.setCancelAtPeriodEnd(owner, b.cancelAtPeriodEnd);
+    return c.json({ ok: true });
+  });
   const billingRoutes = (r: Hono<Env>, base: string, owner: (c: Ctx0) => Owner | Promise<Owner>, teamId: (c: Ctx0) => string | undefined) => {
     r.post(`${base}/billing/portal`, async (c) => { await owner(c); return c.json(s.billing.portal(A(c).account, teamId(c))); });
     r.post(`${base}/billing/change-plan/preview`, async (c) => c.json(await s.billing.previewPlanChange(await owner(c), await body(c, CloudPlanChangeRequestSchema))));
@@ -344,6 +405,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return c.json({ ok: true });
   });
 
+  // Technical Admin Console JSON API (`/v1/admin/*`) and VPS enrollment (`/v1/hosts/enrol`, `/enrol.sh`)
+  mountAdminApi(app, s, { clientIp, passwordGate, signInLimit: (k) => signInLimit.hit(k) });
   app.route('/v1', v1);
   app.get('/health', (c) => c.json({ ok: true }));
 

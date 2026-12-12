@@ -19,7 +19,7 @@ export const OWNER_FIELDS = [
 const DOCS = path.join(process.cwd(), '..', '..', 'docs', 'legal');
 
 export function readSource(doc: LegalDoc): string {
-  return readFileSync(path.join(DOCS, `${doc}.md`), 'utf8');
+  return readFileSync(path.join(DOCS, `${doc}.md`), 'utf8').replace(/\r\n/g, '\n');
 }
 
 /** the two halves of a legal file: the Arabic part and the English part, comments and the `---` divider removed */

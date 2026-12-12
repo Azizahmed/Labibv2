@@ -70,6 +70,9 @@ export function PricingPage({ lang }: { lang: Lang }) {
                     {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
                     <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
                   </ul>
+                  <div className="plan-cta">
+                    <a className={p.recommended ? 'button button-sm' : 'button button-outline button-sm'} style={{ width: '100%' }} href={href(lang, '/account/')}>{t(lang, 'nav.account')}</a>
+                  </div>
                 </li>
               ))}
             </ul>

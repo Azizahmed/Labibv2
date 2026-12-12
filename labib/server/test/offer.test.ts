@@ -1,6 +1,6 @@
 /**
- * The pre-launch offer on Starter (the owner's decisions, 2026-12-10): SAR 44 a month in place of 89 for the first three
- * billing months of someone who joins while it is on. The owner switches it from the server's settings (STARTER_OFFER*);
+ * The pre-launch offer on Starter: SAR 44 a month in place of 89 for the first billing month of someone who joins
+ * while it is on (default STARTER_OFFER_MONTHS=1). The owner switches it from the server's settings (STARTER_OFFER*);
  * the price charged is decided here, never by what an app sends; plans.ts keeps the real price.
  */
 import { describe, expect, it } from 'vitest';
@@ -31,7 +31,7 @@ describe('the offer in the catalog', () => {
     expect(off.plans.some((p) => p.offer)).toBe(false);
     const on = await catalog(await harness(ON));
     expect(on.plans[0]).toMatchObject({ id: 'starter', monthly: { amount: 8_900, display: 'SAR 89' }, yearly: { amount: 89_000 } });
-    expect(on.plans[0]!.offer).toEqual({ monthly: { amount: 4_400, currency: 'SAR', display: 'SAR 44', interval: 'month', taxInclusive: true }, months: 3 });
+    expect(on.plans[0]!.offer).toEqual({ monthly: { amount: 4_400, currency: 'SAR', display: 'SAR 44', interval: 'month', taxInclusive: true }, months: 1 });
     // Starter alone, and no team plan
     expect(on.plans.slice(1).some((p) => p.offer)).toBe(false);
     expect(PLANS.starter.monthly).toBe(8_900);
@@ -59,7 +59,7 @@ describe('the offer in the catalog', () => {
   it('reads a plain date to the end of that day in Riyadh, and refuses a price or a date that makes no sense', () => {
     expect(offerEnd('2027-01-31')).toBe(Date.parse('2027-01-31T20:59:59.999Z'));
     expect(loadConfig({ MEMORY_DB: '1' }).starterOffer).toBeNull();
-    expect(loadConfig({ MEMORY_DB: '1', ...ON }).starterOffer).toEqual({ priceHalalas: 4_400, months: 3, endsAt: null });
+    expect(loadConfig({ MEMORY_DB: '1', ...ON }).starterOffer).toEqual({ priceHalalas: 4_400, months: 1, endsAt: null });
     expect(() => loadConfig({ MEMORY_DB: '1', ...ON, STARTER_OFFER_HALALAS: '8900' })).toThrow(/STARTER_OFFER_HALALAS/);
     expect(() => loadConfig({ MEMORY_DB: '1', ...ON, STARTER_OFFER_HALALAS: '0' })).toThrow(/STARTER_OFFER_HALALAS/);
     expect(() => loadConfig({ MEMORY_DB: '1', ...ON, STARTER_OFFER_UNTIL: 'next week' })).toThrow(/STARTER_OFFER_UNTIL/);
@@ -67,8 +67,16 @@ describe('the offer in the catalog', () => {
 });
 
 describe('what is charged under the offer', () => {
-  it('charges SAR 44 at checkout and for three months in all, then SAR 89, and says so on the account', async () => {
+  it('charges SAR 44 for the first month by default, then SAR 89 on renewal', async () => {
     const h = await harness(ON);
+    const { token } = await subscribe(h);
+    expect(h.payments.checkouts[0]).toMatchObject({ amountHalalas: 4_400, currency: 'SAR' });
+    expect((await account(h, token)).subscription!.offer).toBeUndefined();
+    expect(await nextMonth(h)).toBe(8_900);
+  });
+
+  it('charges SAR 44 at checkout and for three months when STARTER_OFFER_MONTHS=3, then SAR 89, and says so on the account', async () => {
+    const h = await harness({ ...ON, STARTER_OFFER_MONTHS: '3' });
     const { token } = await subscribe(h);
     expect(h.payments.checkouts[0]).toMatchObject({ amountHalalas: 4_400, currency: 'SAR' });
     let sub = (await account(h, token)).subscription!;
@@ -105,19 +113,17 @@ describe('what is charged under the offer', () => {
     expect(off.payments.checkouts[0]!.amountHalalas).toBe(8_900);
   });
 
-  it('starts after the free trial: the trial’s small charge, then three months at SAR 44, then SAR 89', async () => {
+  it('starts after the free trial: the trial’s small charge, then the first month at SAR 44, then SAR 89', async () => {
     const h = await harness({ ...ON, TRIAL_DAYS: '3', TRIAL_PRICE_HALALAS: '100' });
     const { token } = await subscribe(h);
     expect(h.payments.checkouts[0]!.amountHalalas).toBe(100);
-    expect((await account(h, token)).subscription).toMatchObject({ trialEndsAt: expect.any(Number), offer: { monthsLeft: 3 } });
+    expect((await account(h, token)).subscription).toMatchObject({ trialEndsAt: expect.any(Number), offer: { monthsLeft: 1 } });
     expect(await nextMonth(h, 3)).toBe(4_400);
-    expect(await nextMonth(h)).toBe(4_400);
-    expect(await nextMonth(h)).toBe(4_400);
     expect(await nextMonth(h)).toBe(8_900);
   });
 
   it('keeps the promise when the owner switches the offer off, or it is switched off before the payment lands', async () => {
-    const h = await harness(ON);
+    const h = await harness({ ...ON, STARTER_OFFER_MONTHS: '3' });
     const { token } = await subscribe(h);
     // an order made while it was on, paid after
     const late = await h.signIn('late@example.com');
@@ -135,7 +141,7 @@ describe('what is charged under the offer', () => {
   });
 
   it('does not spend a month on a card that is declined', async () => {
-    const h = await harness(ON);
+    const h = await harness({ ...ON, STARTER_OFFER_MONTHS: '3' });
     const { token } = await subscribe(h);
     h.payments.declineCharges = true;
     await nextMonth(h);
@@ -177,7 +183,7 @@ describe('what is charged under the offer', () => {
 
 describe('where the offer shows on the server’s own pages', () => {
   it('the panel’s income counts what is really charged, not the list price', async () => {
-    const h = await harness({ ...ON, PANEL_OPERATORS: 'owner@example.com' });
+    const h = await harness({ ...ON, STARTER_OFFER_MONTHS: '3', PANEL_OPERATORS: 'owner@example.com' });
     await subscribe(h, 'a@example.com');
     await subscribe(h, 'b@example.com', { plan: 'pro', interval: 'monthly' });
     const o = await h.services.panel.overview();
@@ -191,7 +197,7 @@ describe('where the offer shows on the server’s own pages', () => {
   });
 
   it('the web account page strikes SAR 89 through beside SAR 44, names the offer and says the later price, in both languages', async () => {
-    const h = await harness(ON);
+    const h = await harness({ ...ON, STARTER_OFFER_MONTHS: '3' });
     const { token } = await subscribe(h, 'web@example.com');
     const acc = (await h.ctx.repo.accounts.one({ email: 'web@example.com' }))!;
     const web = await h.services.auth.createSession(acc, { name: 'Web', platform: 'web' });

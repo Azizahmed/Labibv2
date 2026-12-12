@@ -260,8 +260,12 @@ export class BillingService {
     const endsTrial = trialing && moved && !planHasTrial(to.plan);
     const newCycle = moved && (!trialing || endsTrial);
     const left = Math.max(0, Math.min(1, (sub.periodEnd - now) / Math.max(1, sub.periodEnd - sub.periodStart)));
-    // what the period under way really cost: the offer's price while it holds
-    const oldAmount = dueAmount(sub, await offerOf(this.ctx, sub));
+    // what the period under way really cost: the offer's price while it holds, or what was actually paid for this period (a 1-month offer has 0 months left after checkout)
+    const listed = dueAmount(sub, await offerOf(this.ctx, sub));
+    const paid = (await this.ctx.repo.payments.find({ subscriptionId: sub.id }))
+      .filter((p) => p.status === 'approved' && (p.purpose === 'checkout' || p.purpose === 'renewal') && p.createdAt >= sub.periodStart - 60_000)
+      .sort((a, b) => b.createdAt - a.createdAt)[0];
+    const oldAmount = paid && paid.amount > 0 && paid.amount < listed ? paid.amount : listed;
     const newAmount = periodAmount(to.plan, to.interval, to.seats);
     const amount = trialing ? (endsTrial ? newAmount : 0) : newCycle ? Math.max(0, newAmount - Math.round(oldAmount * left)) : Math.max(0, Math.round((newAmount - oldAmount) * left));
     return { kind: 'upgrade', when: 'immediate', effectiveAt: now, ...(amount > 0 ? { chargeNow: priceOf(amount, 'once') } : {}), recurring, shape, ...(seats ? { seats } : {}), newCycle };

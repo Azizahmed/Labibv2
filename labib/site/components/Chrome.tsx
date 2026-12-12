@@ -41,12 +41,16 @@ export function Header({ lang, path }: { lang: Lang; path: string }) {
             <div className="m-panel">
               <nav aria-label={t(lang, 'nav.main')}>
                 {links.map((l) => <a key={l.href} href={l.href} className="m-row">{l.label}</a>)}
+                <a href={href(lang, '/account/')} className="m-row">{t(lang, 'nav.account')}</a>
               </nav>
               <a className="button button-lg" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
             </div>
           </details>
         </div>
-        <a className="button nav-cta" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
+        <div className="nav-right">
+          <a className="button nav-login" href={href(lang, '/account/')}>{t(lang, 'nav.account')}</a>
+          <a className="button nav-cta" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
+        </div>
       </header>
     </>
   );
@@ -79,6 +83,11 @@ export function Footer({ lang }: { lang: Lang }) {
             <a href={DOWNLOADS.android.url}>Android</a>
           </div>
           <div>
+            <h2>{t(lang, 'footer.portals')}</h2>
+            <a href={href(lang, '/account/')}>{t(lang, 'nav.account')}</a>
+            <a href={href(lang, '/admin/')}>{t(lang, 'nav.admin')}</a>
+          </div>
+          <div>
             <h2>{t(lang, 'footer.legal')}</h2>
             {LEGAL_DOCS.map((d) => <a key={d} href={href(lang, `/legal/${d}/`)}>{t(lang, `legal.${d}`)}</a>)}
           </div>
@@ -97,7 +106,7 @@ export function Footer({ lang }: { lang: Lang }) {
         </div>
       </div>
       <div className="giant" aria-hidden="true" dir="ltr">
-        <Halftone colors={['#e9e2d6', '#dccfba', '#d9b57f', '#c88840']} cell={6} dot="round" seed={6} scale={20} shape="text" text={lang === 'ar' ? 'لبيب' : 'labib'} />
+        <Halftone colors={['#e5e0cc', '#cfd8c5', '#8fb38f', '#546953']} cell={6} dot="round" seed={6} scale={20} shape="text" text={lang === 'ar' ? 'لبيب' : 'labib'} />
       </div>
     </footer>
   );

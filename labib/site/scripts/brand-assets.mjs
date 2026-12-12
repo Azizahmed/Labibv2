@@ -24,6 +24,12 @@ const FILES = {
   'fonts/IBMPlexSansArabic-SemiBold.ttf': 'IBMPlexSansArabic-SemiBold.ttf',
   'fonts/IBMPlexSansArabic-Bold.ttf': 'IBMPlexSansArabic-Bold.ttf',
   'fonts/IBMPlexSansArabic-OFL.txt': 'IBMPlexSansArabic-OFL.txt',
+  'fonts/thmanyahsans-Regular.woff2': 'thmanyahsans-Regular.woff2',
+  'fonts/thmanyahsans-Medium.woff2': 'thmanyahsans-Medium.woff2',
+  'fonts/thmanyahsans-Bold.woff2': 'thmanyahsans-Bold.woff2',
+  'fonts/thmanyahserifdisplay-Medium.woff2': 'thmanyahserifdisplay-Medium.woff2',
+  'fonts/thmanyahserifdisplay-Bold.woff2': 'thmanyahserifdisplay-Bold.woff2',
+  'fonts/thmanyahserifdisplay-Black.woff2': 'thmanyahserifdisplay-Black.woff2',
 };
 
 mkdirSync(out, { recursive: true });

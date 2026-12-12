@@ -26,22 +26,34 @@ export const STRINGS = {
   'nav.phone': { en: 'Phone', ar: 'الجوال' },
   'nav.pricing': { en: 'Pricing', ar: 'الأسعار' },
   'nav.download': { en: 'Download', ar: 'التنزيل' },
+  'nav.account': { en: 'Account', ar: 'دخول المشتركين' },
+  'nav.admin': { en: 'Technical Portal', ar: 'البوابة التقنية' },
   'nav.cta': { en: 'Download Labib', ar: 'نزّل لبيب' },
 
-  'meta.home.title': { en: 'Labib · A team of AI agents in your own apps', ar: 'لبيب · فريق من الوكلاء الأذكياء في تطبيقاتك' },
+  'meta.home.title': { en: 'Labib · Your AI team, working in your own apps', ar: 'لبيب · فريقك الذكي الذي ينجز أعمالك في تطبيقاتك' },
   'meta.home.description': {
-    en: 'Labib gives you a team of AI agents that work in your own apps, on your computer or on a cloud computer. Built for Saudi Arabia, in Arabic and English.',
-    ar: 'لبيب يعطيك فريقًا من وكلاء الذكاء الاصطناعي يعملون في تطبيقاتك، على جهازك أو على كمبيوتر سحابي. صُنع للسعودية، بالعربية والإنجليزية.',
+    en: 'Labib gives you a dedicated team of AI agents working across 1,500+ apps on your computer or in the cloud. Built for Saudi Arabia, in Arabic and English.',
+    ar: 'لبيب يمنحك فريقًا متكاملًا من وكلاء الذكاء الاصطناعي يعملون في أكثر من 1,500 تطبيق على جهازك أو على كمبيوتر سحابي. صُنع للسعودية، بالعربية والإنجليزية.',
   },
   'meta.pricing.title': { en: 'Pricing · Labib', ar: 'الأسعار · لبيب' },
   'meta.pricing.description': {
-    en: 'Labib is free on your computer. Cloud computers from 89 SAR a month, VAT included; teams pay 75 SAR for each extra member.',
-    ar: 'لبيب مجاني على جهازك. الكمبيوتر السحابي من 89 ر.س شهريًا شاملة الضريبة، والفرق تدفع 75 ر.س لكل عضو إضافي.',
+    en: 'Labib is free on your computer. Launch offer: Cloud computers from 44 SAR for your first month (then 89 SAR), VAT included.',
+    ar: 'لبيب مجاني على جهازك. عرض الإطلاق: كمبيوتر سحابي بـ 44 ر.س للشهر الأول (ثم 89 ر.س) شاملة الضريبة.',
   },
   'meta.download.title': { en: 'Download · Labib', ar: 'التنزيل · لبيب' },
   'meta.download.description': {
     en: 'Download Labib for Linux and the Labib phone app for Android. Windows and Mac are coming soon.',
     ar: 'نزّل لبيب لنظام Linux، وتطبيق لبيب للجوال على Android. نسختا Windows وMac قريبًا.',
+  },
+  'meta.account.title': { en: 'My Account · Labib', ar: 'حسابي · لبيب' },
+  'meta.account.description': {
+    en: 'Sign in to manage your Labib subscription, cloud computers, plan upgrades, billing history, and account security.',
+    ar: 'سجّل الدخول لإدارة اشتراكك في لبيب، وكمبيوتراتك السحابية، وترقية الباقة، وسجل الفواتير، وأمان حسابك.',
+  },
+  'meta.admin.title': { en: 'Technical Console · Labib', ar: 'البوابة التقنية · لبيب' },
+  'meta.admin.description': {
+    en: 'Labib technical operations console for authorized operators: VPS servers, customers, billing, and audit logs.',
+    ar: 'لوحة العمليات التقنية لمشغّلي لبيب المصرّح لهم: إدارة الخوادم السحابية، والعملاء، والمدفوعات، وسجل الإجراءات.',
   },
   'meta.legal.terms': { en: 'The terms for using Labib, its phone app and its cloud computers.', ar: 'شروط استخدام لبيب وتطبيق الجوال والكمبيوتر السحابي.' },
   'meta.legal.privacy': {
@@ -53,16 +65,17 @@ export const STRINGS = {
   'meta.notFound.title': { en: 'Page not found · Labib', ar: 'الصفحة غير موجودة · لبيب' },
 
   // ---------- home: hero ----------
-  'hero.kicker': { en: 'Built for Saudi Arabia', ar: 'صُنع للسعودية' },
-  'hero.trial': { en: 'Pre-launch trial', ar: 'نسخة تجريبية قبل الإطلاق' },
-  'hero.title1': { en: 'A team of AI agents', ar: 'فريق من الوكلاء الأذكياء' },
-  'hero.title2': { en: 'that works in your own apps.', ar: 'يعمل في تطبيقاتك أنت.' },
+  'hero.kicker': { en: 'Built for Saudi Arabia', ar: 'صُنع في السعودية، لأعمال السعودية' },
+  'hero.trial': { en: 'Launch offer · 44 SAR first month', ar: 'عرض الإطلاق · 44 ر.س للشهر الأول' },
+  'hero.title1': { en: 'Your smart AI team,', ar: 'فريقك الذكي المتكامل،' },
+  'hero.title2': { en: 'getting real work done in your apps.', ar: 'ينجز أعمالك الحقيقية وأنت مطمئن.' },
   'hero.sub': {
-    en: 'Labib gives you a team of agents that work on your computer with the AI account you already have, or on a cloud computer that keeps working around the clock. Talk to them in the app, on your phone or on Telegram.',
-    ar: 'لبيب يعطيك فريقًا من الوكلاء يعملون على جهازك بحساب الذكاء الاصطناعي الذي تملكه، أو على كمبيوتر سحابي يعمل على مدار الساعة. تكلّمهم من التطبيق أو من جوالك أو من Telegram.',
+    en: 'Hire specialized Arabic & English AI agents that work across 1,500+ apps on your own machine—or on a private Saudi cloud computer that never sleeps. Direct them from desktop, mobile, or Telegram.',
+    ar: 'وظّف فريقًا من وكلاء الذكاء الاصطناعي يعملون مباشرة داخل تطبيقاتك (أكثر من 1,500 تطبيق جاهز) على جهازك مجانًا، أو على كمبيوتر سحابي خاص بك يعمل 24/7. أدرهم من التطبيق أو الجوال أو Telegram.',
   },
-  'hero.ctaPricing': { en: 'See pricing', ar: 'اطّلع على الأسعار' },
-  'hero.note': { en: 'The app is free, in Arabic and English.', ar: 'التطبيق مجاني، بالعربية والإنجليزية.' },
+  'hero.ctaPricing': { en: 'Explore plans', ar: 'شاهد الباقات' },
+  'hero.ctaPortal': { en: 'Subscriber login', ar: 'دخول المشتركين' },
+  'hero.note': { en: 'Free on your computer · 15 free voice minutes · Arabic & English.', ar: 'مجاني على جهازك · 15 دقيقة محادثة صوتية مجانية · عربي وإنجليزي من اللحظة الأولى.' },
   'hero.room': { en: 'Room', ar: 'غرفة' },
   'hero.state.working': { en: 'Working', ar: 'يعمل' },
   'hero.state.waiting': { en: 'Waiting for you', ar: 'ينتظرك' },
@@ -89,10 +102,10 @@ export const STRINGS = {
     en: 'Agents run on your own account with an AI provider, such as Claude Code or Codex. The provider bills you directly.',
     ar: 'يعمل الوكلاء بحسابك أنت لدى مزوّد الذكاء الاصطناعي، مثل Claude Code أو Codex، والمزوّد يحاسبك مباشرة.',
   },
-  'features.apps.title': { en: 'Works in your real apps', ar: 'يعمل في تطبيقاتك الحقيقية' },
+  'features.apps.title': { en: '1,500+ apps ready instantly', ar: 'أكثر من 1,500 تطبيق جاهز للربط الفوري' },
   'features.apps.body': {
-    en: 'Excel, the browser, your files, Gmail, Slack and 1,700 connected apps, each one only for the agents you choose.',
-    ar: 'Excel، والمتصفح، وملفاتك، وGmail، وSlack، و1,700 تطبيق متصل، ولكل وكيل ما تختاره له فقط.',
+    en: 'Excel, browser, local files, Gmail, Slack, WhatsApp, Teams and 1,500+ ready integrations—scoped strictly to the agents you pick.',
+    ar: 'Excel، والمتصفح، وملفاتك، وGmail، وSlack، وWhatsApp، وTeams، وأكثر من 1,500 تطبيق جاهز للربط الفوري، وبصلاحيات محددة لكل وكيل.',
   },
   'features.computer.title': { en: 'The agents’ own computer', ar: 'كمبيوتر خاص بالوكلاء' },
   'features.computer.body': {
@@ -109,9 +122,15 @@ export const STRINGS = {
     en: 'Chats, memory and files stay on the computer your agents run on. Our servers don’t store them, and the line to your phone is end-to-end encrypted.',
     ar: 'المحادثات والذاكرة والملفات تبقى على الكمبيوتر الذي يعمل عليه وكلاؤك. خوادمنا لا تخزنها، والاتصال بجوالك مشفّر من طرف إلى طرف.',
   },
-  'saudi.arabic': { en: 'Arabic and English, from the first screen', ar: 'العربية والإنجليزية من أول شاشة' },
-  'saudi.riyals': { en: 'Prices in riyals, VAT included', ar: 'الأسعار بالريال شاملة الضريبة' },
-  'saudi.support': { en: 'Support in Arabic and English', ar: 'الدعم بالعربية والإنجليزية' },
+  'saudi.arabic': { en: 'Natural Saudi Arabic & English from screen one', ar: 'عربية طبيعية واضحة وإنجليزية من أول شاشة' },
+  'saudi.riyals': { en: 'Transparent SAR pricing, 15% VAT included', ar: 'أسعار واضحة بالريال السعودي شاملة الضريبة 15%' },
+  'saudi.support': { en: '15 free voice minutes on every account', ar: '15 دقيقة محادثة صوتية مجانية لكل حساب' },
+  'saudi.agentsBadge': { en: 'Saudi Business Agents', ar: 'وكلاء الأعمال السعوديون' },
+  'saudi.agentsTitle': { en: 'Built specifically for the Saudi market.', ar: 'وكلاء جاهزون صُمّموا خصيصًا للسوق السعودي.' },
+  'saudi.agentsSub': {
+    en: 'From NDMO/NDI data governance teams to Saudi market research, compliance, tenders, and executive operations—ready to deploy in one click.',
+    ar: 'من فرق حوكمة البيانات ومكتب البيانات الوطنية (NDI/NDMO)، إلى أبحاث السوق والمنافسات الحكومية والتشغيل التنفيذي — جاهزون للعمل بضغطة زر.',
+  },
 
   // ---------- home: hire a team ----------
   'teams.kicker': { en: 'Hire a team', ar: 'وظّف فريقًا' },
@@ -379,6 +398,7 @@ export const STRINGS = {
   },
   'footer.product': { en: 'Labib', ar: 'لبيب' },
   'footer.get': { en: 'Get Labib', ar: 'احصل على لبيب' },
+  'footer.portals': { en: 'Portals', ar: 'البوابات' },
   'footer.legal': { en: 'Legal', ar: 'القانونية' },
   'footer.support': { en: 'Support', ar: 'الدعم' },
   'footer.supportBody': { en: 'Write to us in Arabic or English.', ar: 'راسلنا بالعربية أو الإنجليزية.' },
@@ -386,7 +406,7 @@ export const STRINGS = {
     en: 'Labib is based on AppuBot (Apache-2.0); it is not made or endorsed by AppuBot’s maker.',
     ar: 'لبيب مبني على AppuBot (رخصة Apache 2.0)، وليس من صنع صانعه ولا يمثله.',
   },
-  'footer.font': { en: 'Set in IBM Plex Sans Arabic (SIL Open Font License).', ar: 'الخط: IBM Plex Sans Arabic (رخصة SIL Open Font).' },
+  'footer.font': { en: 'Set in Thmanyah & IBM Plex Sans Arabic.', ar: 'الخطوط: عائلة ثمانية وIBM Plex Sans Arabic.' },
   'footer.copyright': { en: '© {year} Labib', ar: '© {year} لبيب' },
 
   // ---------- not found ----------

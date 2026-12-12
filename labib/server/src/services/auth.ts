@@ -218,6 +218,55 @@ export class AuthService {
     return (await this.ctx.repo.accounts.update(account.id, { emailVerified: true }))!;
   }
 
+  /** Change password for a signed-in account: checks current password when one is set, validates strength, updates hash. */
+  async changePassword(accountId: string, currentPassword: string | undefined, newPassword: string): Promise<void> {
+    const account = await this.ctx.repo.accounts.get(accountId);
+    if (!account || account.deletedAt) throw E.unauthorized('This account is closed.');
+    const pw = await this.ctx.repo.passwords.get(account.id);
+    if (pw) {
+      if (!currentPassword) throw E.unauthorized('Current password is required.');
+      const ok = await verifyPassword(currentPassword, pw.hash);
+      if (!ok) throw E.unauthorized('Current password is incorrect.');
+    }
+    const weak = passwordProblem(newPassword, account.email);
+    if (weak) throw E.weakPassword(WEAK[weak]);
+    const now = this.ctx.clock();
+    const hash = await hashPassword(newPassword);
+    if (pw) await this.ctx.repo.passwords.update(account.id, { hash, updatedAt: now });
+    else await this.ctx.repo.passwords.insert({ id: account.id, hash, updatedAt: now });
+  }
+
+  /** Update display name and/or mobile number on a signed-in account. */
+  async updateProfile(accountId: string, patch: { name?: string | null; phone?: string | null }): Promise<AccountRow> {
+    const account = await this.ctx.repo.accounts.get(accountId);
+    if (!account || account.deletedAt) throw E.unauthorized('This account is closed.');
+    const next: Partial<AccountRow> = {};
+    if (patch.name !== undefined) next.name = patch.name?.trim().slice(0, 120) || null;
+    if (patch.phone !== undefined) {
+      if (!patch.phone || !patch.phone.trim()) {
+        next.phone = null;
+      } else {
+        const id = parseIdentifier(patch.phone);
+        if (!id || id.kind !== 'phone') throw E.invalid('Enter a mobile number with its country code (or Saudi 05xxxxxxxx).');
+        const taken = await this.ctx.repo.accounts.one({ phone: id.value });
+        if (taken && taken.id !== accountId) throw E.conflict('That number belongs to another account.');
+        next.phone = id.value;
+      }
+    }
+    if (!Object.keys(next).length) return account;
+    return (await this.ctx.repo.accounts.update(accountId, next))!;
+  }
+
+  /** Operator-generated 30-minute signed password reset link for any customer account. */
+  async createResetLink(accountId: string, linkBase: string): Promise<{ url: string; expiresAt: number }> {
+    const account = await this.ctx.repo.accounts.get(accountId);
+    if (!account || account.deletedAt) throw E.notFound('Account not found.');
+    const pw = await this.ctx.repo.passwords.get(account.id);
+    const expiresAt = this.ctx.clock() + RESET_TTL_MS;
+    const t = signPayload(this.ctx.config.serverSecret, { k: 'reset', a: account.id, h: pw ? sha256hex(pw.hash).slice(0, 16) : '', e: expiresAt });
+    return { url: `${linkBase.replace(/\/+$/, '')}/reset-password?t=${encodeURIComponent(t)}`, expiresAt };
+  }
+
   /** attach a verified phone number to an account (a later sign-in by SMS): the number is proved by a code sent to it */
   async addPhone(accountId: string, raw: string): Promise<void> {
     const id = parseIdentifier(raw);

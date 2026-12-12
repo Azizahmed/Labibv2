@@ -1,6 +1,6 @@
 import type { PanelOperator, PanelRole } from '../config';
 import type { Ctx } from '../context';
-import type { AccountRow, ComputerRow, PanelAuditRow, PanelSessionRow, PaymentRow, SessionRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountRow, ComputeHostRow, ComputerRow, PanelAuditRow, PanelSessionRow, PaymentRow, SessionRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
 import { RateLimiter } from '../http/ratelimit';
 import { netOf } from '../plans';
@@ -17,14 +17,14 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
  * states. It never returns a row whole, so a token, a card token (`recurringToken`), a computer's key (`controlKey`) or
  * its address can't ride along; chats and agent memory aren't in this database at all.
  */
-export type PanelAction = 'view' | 'suspend';
+export type PanelAction = 'view' | 'suspend' | 'servers';
 
 /** a refusal the panel's pages say in the operator's language (`pages.ts` has the words for each key) */
 export type RefusalKey = 'tooManyCodes' | 'badCode' | 'readOnly' | 'noCustomer' | 'reasonNeeded' | 'confirmMismatch' | 'isOperator' | 'alreadySuspended' | 'notSuspended' | 'badForm';
 export class PanelRefusal extends Error {
   constructor(public key: RefusalKey, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400) { super(key); this.name = 'PanelRefusal'; }
 }
-const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend'], viewer: ['view'] };
+const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers'], viewer: ['view'] };
 export const can = (role: PanelRole, action: PanelAction): boolean => CAN[role].includes(action);
 
 export const PANEL_SESSION_MS = 12 * 60 * MINUTE;
@@ -43,6 +43,7 @@ export interface CustomerLine { id: string; email: string; name: string | null; 
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
 export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; notApplied: boolean; plan: string | null }
 export interface HostLine { name: string; reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number }
+export interface HostDetailLine extends HostLine { url: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }
 export interface Overview {
   customers: number; newCustomers30: number; suspended: number; payingCustomers: number; trials: number; pastDue: number; teams: number;
   /** what the paying plans bring in a month, VAT included (a yearly plan counts a twelfth), and the same without VAT */
@@ -138,6 +139,15 @@ export class PanelService {
     const now = this.ctx.clock();
     await this.ctx.repo.panelSessions.insert({ id: sha256hex(token), email: op.email, accountId: op.account.id, webSessionId: op.webSession.id, createdAt: now, expiresAt: now + PANEL_SESSION_MS, lastSeenAt: now, revokedAt: null });
     await this.audit(op.email, 'sign_in', { targetKind: 'operator', targetId: op.email, ip });
+    return { token };
+  }
+
+  /** Open a panel session for an operator who has not yet enrolled TOTP (used by the web technical console). */
+  async openPasswordSession(op: Operator, ip: string): Promise<{ token: string }> {
+    const token = newToken('ps');
+    const now = this.ctx.clock();
+    await this.ctx.repo.panelSessions.insert({ id: sha256hex(token), email: op.email, accountId: op.account.id, webSessionId: op.webSession.id, createdAt: now, expiresAt: now + PANEL_SESSION_MS, lastSeenAt: now, revokedAt: null });
+    await this.audit(op.email, 'sign_in.web', { targetKind: 'operator', targetId: op.email, ip });
     return { token };
   }
 
@@ -276,21 +286,196 @@ export class PanelService {
     return { rows: await this.paymentLines(page), next: rows.length > LIST_LIMIT ? page[page.length - 1]!.createdAt : null };
   }
 
+  /** Probe a hostd `/v1/info` endpoint with a Bearer token; returns parsed telemetry or `{ reachable: false, error }`. */
+  async probeHost(url: string, token: string): Promise<{
+    reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; error?: string;
+  }> {
+    const f = this.ctx.hostFetch ?? ((i, init) => fetch(i, init));
+    const base = url.replace(/\/+$/, '');
+    const down = (error: string) => ({ reachable: false, computers: null, running: null, maxComputers: null, memAvailableMb: null, image: null, imagePresent: null, error });
+    try {
+      const res = await f(`${base}/v1/info`, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(HOST_TIMEOUT_MS) });
+      if (!res.ok) return down(`HTTP ${res.status}`);
+      const j = (await res.json()) as Record<string, unknown>;
+      const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+      return {
+        reachable: true, computers: num(j.computers), running: num(j.running), maxComputers: num(j.maxComputers), memAvailableMb: num(j.memAvailableMb),
+        image: typeof j.image === 'string' ? j.image.slice(0, 200) : null, imagePresent: typeof j.imagePresent === 'boolean' ? j.imagePresent : null,
+      };
+    } catch (e) {
+      return down(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** All known compute hosts (Postgres rows + any COMPUTE_HOSTS env entries not yet seeded). */
+  private async listComputeHosts(): Promise<Array<{ name: string; url: string; token: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }>> {
+    const rows = await this.ctx.repo.computeHosts.find({}, { orderBy: ['createdAt', 'asc'] });
+    const out: Array<{ name: string; url: string; token: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }> = [];
+    const seen = new Set<string>();
+    for (const r of rows) {
+      if (r.state === 'removed') continue;
+      seen.add(r.id);
+      const tok = openSecret(this.ctx.config.serverSecret, r.token);
+      if (!tok) continue;
+      out.push({ name: r.id, url: r.url, token: tok, state: r.state, region: r.region, provider: r.provider, computerDomain: r.computerDomain, createdAt: r.createdAt, createdBy: r.createdBy });
+    }
+    for (const h of this.ctx.config.computeHosts) {
+      if (seen.has(h.name) || rows.some((r) => r.id === h.name)) continue;
+      out.push({ name: h.name, url: h.url, token: h.token, state: 'active', region: 'riyadh-1', provider: 'vps', computerDomain: h.name === 'host1' ? 'c.labib.bot' : `${h.name}.c.labib.bot`, createdBy: 'env' });
+    }
+    return out;
+  }
+
+  /** Detailed server records for the web Technical Admin Console (`/v1/admin/servers`). */
+  async hostDetails(): Promise<HostDetailLine[]> {
+    const computers = await this.ctx.repo.computers.find({ deletedAt: null });
+    const list = await this.listComputeHosts();
+    return Promise.all(list.map(async (h): Promise<HostDetailLine> => {
+      const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === h.name).length;
+      const p = await this.probeHost(h.url, h.token);
+      return {
+        name: h.name, url: h.url, state: h.state, region: h.region, provider: h.provider, computerDomain: h.computerDomain,
+        reachable: p.reachable, computers: p.computers, running: p.running, maxComputers: p.maxComputers, memAvailableMb: p.memAvailableMb,
+        image: p.image, imagePresent: p.imagePresent, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
+      };
+    }));
+  }
+
   /** each host's own word on its health (hostd `GET /v1/info`), beside how many computers this database places on it */
   async hosts(): Promise<HostLine[]> {
-    const f = this.ctx.hostFetch ?? ((i, init) => fetch(i, init));
-    const computers = await this.ctx.repo.computers.find({ deletedAt: null });
-    return Promise.all(this.ctx.config.computeHosts.map(async (h): Promise<HostLine> => {
-      const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === h.name).length;
-      const down: HostLine = { name: h.name, reachable: false, computers: null, running: null, maxComputers: null, memAvailableMb: null, image: null, imagePresent: null, placed };
-      try {
-        const res = await f(`${h.url}/v1/info`, { headers: { authorization: `Bearer ${h.token}`, accept: 'application/json' }, signal: AbortSignal.timeout(HOST_TIMEOUT_MS) });
-        if (!res.ok) return down;
-        const j = (await res.json()) as Record<string, unknown>;
-        const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-        return { name: h.name, reachable: true, computers: num(j.computers), running: num(j.running), maxComputers: num(j.maxComputers), memAvailableMb: num(j.memAvailableMb), image: typeof j.image === 'string' ? j.image.slice(0, 200) : null, imagePresent: typeof j.imagePresent === 'boolean' ? j.imagePresent : null, placed };
-      } catch { return down; }
+    return (await this.hostDetails()).map(({ name, reachable, computers, running, maxComputers, memAvailableMb, image, imagePresent, placed }) => ({
+      name, reachable, computers, running, maxComputers, memAvailableMb, image, imagePresent, placed,
     }));
+  }
+
+  /** Add (or re-activate) a VPS host running labib-hostd directly from the technical admin console. */
+  async addServer(op: Operator, input: {
+    name: string; url: string; token: string; region?: string; provider?: string; computerDomain?: string; skipProbe?: boolean; ip?: string;
+  }): Promise<{ host: HostDetailLine; probeError?: string }> {
+    if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
+    const name = input.name.trim().toLowerCase();
+    if (!/^[a-z0-9-]{1,30}$/.test(name)) throw new Error('Host name must be 1–30 lowercase letters, digits, or hyphens (e.g. host2).');
+    const url = input.url.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s/]+/.test(url)) throw new Error('Host URL must start with https:// (e.g. https://host2.labib.bot).');
+    const token = input.token.trim();
+    if (token.length < 32) throw new Error('HOSTD_TOKEN must be at least 32 characters.');
+    const region = (input.region ?? 'riyadh-1').trim().slice(0, 40) || 'riyadh-1';
+    const provider = (input.provider ?? 'vps').trim().slice(0, 40) || 'vps';
+    const computerDomain = (input.computerDomain ?? `${name}.c.labib.bot`).trim().toLowerCase().slice(0, 120) || `${name}.c.labib.bot`;
+
+    const existing = await this.ctx.repo.computeHosts.get(name);
+    if (existing && existing.state !== 'removed') throw new Error(`Server "${name}" already exists.`);
+
+    const probe = await this.probeHost(url, token);
+    if (!probe.reachable && !input.skipProbe) {
+      throw new Error(`Could not reach ${url}/v1/info (${probe.error ?? 'unreachable'}). Check HTTPS, firewall, and HOSTD_TOKEN, or enable "Save without live probe".`);
+    }
+    const now = this.ctx.clock();
+    const sealed = sealSecret(this.ctx.config.serverSecret, token);
+    if (existing) {
+      await this.ctx.repo.computeHosts.update(name, { url, token: sealed, state: 'active', region, provider, computerDomain, createdAt: now, createdBy: op.email });
+    } else {
+      await this.ctx.repo.computeHosts.insert({ id: name, url, token: sealed, state: 'active', region, provider, computerDomain, createdAt: now, createdBy: op.email });
+    }
+    await this.audit(op.email, 'server.add', { targetKind: 'operator', targetId: name, detail: { url, region, provider, computerDomain, reachable: probe.reachable }, ip: input.ip ?? null });
+    this.ctx.log(`panel: ${op.email} added server ${name} (${url}, reachable=${probe.reachable})`);
+    return {
+      host: {
+        name, url, state: 'active', region, provider, computerDomain,
+        reachable: probe.reachable, computers: probe.computers, running: probe.running, maxComputers: probe.maxComputers, memAvailableMb: probe.memAvailableMb,
+        image: probe.image, imagePresent: probe.imagePresent, placed: 0, createdAt: now, createdBy: op.email,
+      },
+      ...(probe.error ? { probeError: probe.error } : {}),
+    };
+  }
+
+  /** Change a server's state (`active`, `draining`, or `removed` only when 0 computers are placed on it). */
+  async setServerState(op: Operator, name: string, state: ComputeHostRow['state'], ip?: string): Promise<void> {
+    if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
+    const id = name.trim().toLowerCase();
+    let row = await this.ctx.repo.computeHosts.get(id);
+    if (!row) {
+      const fromEnv = this.ctx.config.computeHosts.find((h) => h.name === id);
+      if (!fromEnv) throw new Error(`Server "${id}" not found.`);
+      row = await this.ctx.repo.computeHosts.insert({
+        id: fromEnv.name, url: fromEnv.url, token: sealSecret(this.ctx.config.serverSecret, fromEnv.token), state: 'active',
+        region: 'riyadh-1', provider: 'vps', computerDomain: fromEnv.name === 'host1' ? 'c.labib.bot' : `${fromEnv.name}.c.labib.bot`,
+        createdAt: this.ctx.clock(), createdBy: 'env',
+      });
+    }
+    if (state === 'removed') {
+      const computers = await this.ctx.repo.computers.find({ deletedAt: null });
+      const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === id).length;
+      if (placed > 0) throw new Error(`Cannot remove "${id}" while ${placed} cloud computer(s) are still on it. Drain it first.`);
+    }
+    await this.ctx.repo.computeHosts.update(id, { state });
+    await this.audit(op.email, `server.${state}`, { targetKind: 'operator', targetId: id, detail: { from: row.state, to: state }, ip: ip ?? null });
+    this.ctx.log(`panel: ${op.email} set server ${id} to ${state}`);
+  }
+
+  /** Test connectivity to an existing server by name. */
+  async testServer(name: string): Promise<HostDetailLine> {
+    const id = name.trim().toLowerCase();
+    const list = await this.listComputeHosts();
+    const h = list.find((x) => x.name === id);
+    if (!h) throw new Error(`Server "${id}" not found.`);
+    const computers = await this.ctx.repo.computers.find({ deletedAt: null });
+    const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === h.name).length;
+    const p = await this.probeHost(h.url, h.token);
+    return {
+      name: h.name, url: h.url, state: h.state, region: h.region, provider: h.provider, computerDomain: h.computerDomain,
+      reachable: p.reachable, computers: p.computers, running: p.running, maxComputers: p.maxComputers, memAvailableMb: p.memAvailableMb,
+      image: p.image, imagePresent: p.imagePresent, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
+    };
+  }
+
+  /** Issue a 15-minute single-use enrollment token for one-command VPS setup (`enrol.sh`). */
+  async createEnrolToken(op: Operator, input: { name: string; region?: string; provider?: string; computerDomain?: string; ip?: string }): Promise<{
+    token: string; hostName: string; computerDomain: string; expiresAt: number; command: string;
+  }> {
+    if (!can(op.role, 'servers')) throw new PanelRefusal('readOnly', 403);
+    const hostName = input.name.trim().toLowerCase();
+    if (!/^[a-z0-9-]{1,30}$/.test(hostName)) throw new Error('Host name must be 1–30 lowercase letters, digits, or hyphens (e.g. host2).');
+    const existing = await this.ctx.repo.computeHosts.get(hostName);
+    if (existing && existing.state !== 'removed') throw new Error(`Server "${hostName}" already exists.`);
+    const region = (input.region ?? 'riyadh-1').trim().slice(0, 40) || 'riyadh-1';
+    const provider = (input.provider ?? 'vps').trim().slice(0, 40) || 'vps';
+    const computerDomain = (input.computerDomain ?? `${hostName}.c.labib.bot`).trim().toLowerCase().slice(0, 120) || `${hostName}.c.labib.bot`;
+    const token = newToken('enrol');
+    const now = this.ctx.clock();
+    const expiresAt = now + 15 * MINUTE;
+    await this.ctx.repo.hostEnrolTokens.insert({
+      id: sha256hex(token), hostName, region, provider, computerDomain, createdAt: now, expiresAt, usedAt: null, createdBy: op.email,
+    });
+    await this.audit(op.email, 'server.enrol_token', { targetKind: 'operator', targetId: hostName, detail: { region, provider, computerDomain }, ip: input.ip ?? null });
+    const apiBase = this.ctx.config.publicUrl;
+    const command = `curl -fsSL ${apiBase}/enrol.sh | sudo LABIB_ENROL=${token} LABIB_HOST_NAME=${hostName} LABIB_COMPUTER_DOMAIN=${computerDomain} bash`;
+    return { token, hostName, computerDomain, expiresAt, command };
+  }
+
+  /** Complete a VPS self-enrollment started by `enrol.sh` (unauthenticated except by the single-use 15-minute token). */
+  async completeEnrol(input: { enrolToken: string; url: string; token: string; ip?: string }): Promise<{ host: string; reachable: boolean }> {
+    const hash = sha256hex(input.enrolToken.trim());
+    const row = await this.ctx.repo.hostEnrolTokens.get(hash);
+    const now = this.ctx.clock();
+    if (!row || row.usedAt || row.expiresAt <= now) throw new Error('Enrollment token is invalid or expired.');
+    const url = input.url.trim().replace(/\/+$/, '');
+    if (!/^https:\/\/[^\s/]+/.test(url)) throw new Error('Enrolled host URL must be HTTPS.');
+    const hostToken = input.token.trim();
+    if (hostToken.length < 32) throw new Error('HOSTD_TOKEN must be at least 32 characters.');
+    const probe = await this.probeHost(url, hostToken);
+    if (!probe.reachable) throw new Error(`Backend could not reach ${url}/v1/info (${probe.error ?? 'unreachable'}).`);
+    await this.ctx.repo.hostEnrolTokens.update(hash, { usedAt: now });
+    const sealed = sealSecret(this.ctx.config.serverSecret, hostToken);
+    const existing = await this.ctx.repo.computeHosts.get(row.hostName);
+    if (existing) {
+      await this.ctx.repo.computeHosts.update(row.hostName, { url, token: sealed, state: 'active', region: row.region, provider: row.provider, computerDomain: row.computerDomain, createdAt: now, createdBy: row.createdBy });
+    } else {
+      await this.ctx.repo.computeHosts.insert({ id: row.hostName, url, token: sealed, state: 'active', region: row.region, provider: row.provider, computerDomain: row.computerDomain, createdAt: now, createdBy: row.createdBy });
+    }
+    await this.audit(row.createdBy, 'server.enrol', { targetKind: 'operator', targetId: row.hostName, detail: { url, region: row.region, provider: row.provider, computerDomain: row.computerDomain }, ip: input.ip ?? null });
+    this.ctx.log(`panel: enrolled server ${row.hostName} (${url}) via enrol token`);
+    return { host: row.hostName, reachable: true };
   }
 
   auditLog(): Promise<PanelAuditRow[]> { return this.ctx.repo.panelAudit.find({}, { orderBy: ['at', 'desc'], limit: 200 }); }

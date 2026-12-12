@@ -1,0 +1,97 @@
+'use client';
+import { SITE } from '@labib/brand';
+import type { Lang } from './strings';
+
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || SITE.api).replace(/\/+$/, '');
+
+export const CUSTOMER_TOKEN_KEY = 'labib:web:token';
+export const ADMIN_SESSION_KEY = 'labib:admin:session';
+
+export interface AdminSession {
+  token: string;
+  panelToken: string;
+  email: string;
+  role: 'owner' | 'viewer';
+  totpEnrolled: boolean;
+}
+
+export class ApiClientError extends Error {
+  constructor(public status: number, public code: string, message: string) {
+    super(message);
+    this.name = 'ApiClientError';
+  }
+}
+
+export async function apiFetch<T>(path: string, opts: {
+  method?: string;
+  token?: string | null;
+  panelToken?: string | null;
+  body?: unknown;
+} = {}): Promise<T> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (opts.token) headers.authorization = `Bearer ${opts.token}`;
+  if (opts.panelToken) headers['x-panel-token'] = opts.panelToken;
+  if (opts.body !== undefined) headers['content-type'] = 'application/json';
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: opts.method ?? (opts.body !== undefined ? 'POST' : 'GET'),
+    headers,
+    body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+  });
+  const text = await res.text();
+  let json: Record<string, unknown> = {};
+  try { json = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { /* plain text */ }
+  if (!res.ok) {
+    const err = (json.error ?? {}) as { code?: string; message?: string };
+    throw new ApiClientError(res.status, err.code ?? `http_${res.status}`, err.message ?? text.slice(0, 200) ?? `HTTP ${res.status}`);
+  }
+  return json as T;
+}
+
+export function fmtSar(halalas: number, lang: Lang): string {
+  const v = halalas / 100;
+  const n = Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return lang === 'ar' ? `${n} ر.س` : `${n} SAR`;
+}
+
+export function fmtDate(ms: number | null | undefined, lang: Lang): string {
+  if (!ms) return '—';
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {
+    dateStyle: 'medium', timeZone: 'Asia/Riyadh',
+  }).format(ms);
+}
+
+export function fmtDateTime(ms: number | null | undefined, lang: Lang): string {
+  if (!ms) return '—';
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh',
+  }).format(ms);
+}
+
+export function loadCustomerToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  try { return localStorage.getItem(CUSTOMER_TOKEN_KEY); } catch { return null; }
+}
+
+export function saveCustomerToken(token: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
+    else localStorage.removeItem(CUSTOMER_TOKEN_KEY);
+  } catch { /* ignore */ }
+}
+
+export function loadAdminSession(): AdminSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(ADMIN_SESSION_KEY);
+    return raw ? (JSON.parse(raw) as AdminSession) : null;
+  } catch { return null; }
+}
+
+export function saveAdminSession(s: AdminSession | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (s) localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(s));
+    else localStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch { /* ignore */ }
+}
