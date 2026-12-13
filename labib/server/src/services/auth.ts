@@ -236,6 +236,22 @@ export class AuthService {
     else await this.ctx.repo.passwords.insert({ id: account.id, hash, updatedAt: now });
   }
 
+  /** Set a new password after proving ownership via one-time code (dev OTP mode only), revoking older sessions. */
+  async setPasswordAfterOtp(accountId: string, newPassword: string): Promise<void> {
+    const account = await this.ctx.repo.accounts.get(accountId);
+    if (!account || account.deletedAt) throw E.unauthorized('This account is closed.');
+    const weak = passwordProblem(newPassword, account.email);
+    if (weak) throw E.weakPassword(WEAK[weak]);
+    const now = this.ctx.clock();
+    const hash = await hashPassword(newPassword);
+    const pw = await this.ctx.repo.passwords.get(account.id);
+    if (pw) await this.ctx.repo.passwords.update(account.id, { hash, updatedAt: now });
+    else await this.ctx.repo.passwords.insert({ id: account.id, hash, updatedAt: now });
+    for (const s of await this.ctx.repo.sessions.find({ accountId: account.id, revokedAt: null })) {
+      await this.ctx.repo.sessions.update(s.id, { revokedAt: now });
+    }
+  }
+
   /** Update display name and/or mobile number on a signed-in account. */
   async updateProfile(accountId: string, patch: { name?: string | null; phone?: string | null }): Promise<AccountRow> {
     const account = await this.ctx.repo.accounts.get(accountId);

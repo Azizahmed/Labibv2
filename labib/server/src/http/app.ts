@@ -147,7 +147,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path;
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -188,6 +188,15 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const account = await s.auth.verifyOtp(b.identifier, b.code);
     const r = await s.auth.createSession(account, b.device);
     return c.json({ token: r.token, session: { account: await accountView(ctx, account), device: b.device, expiresAt: r.session.expiresAt } });
+  });
+  v1.post('/auth/otp/reset-password', async (c) => {
+    otpOnly();
+    const gate = signInLimit.hit(`otpr:${clientIp(c)}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const b = await body(c, z.object({ email: z.string().min(3).max(254), code: z.string().trim().length(6), newPassword: z.string().min(1).max(1024) }));
+    const account = await s.auth.verifyOtp(b.email, b.code);
+    await s.auth.setPasswordAfterOtp(account.id, b.newPassword);
+    return c.json({ ok: true });
   });
   // scripts and phones without a browser: an email and a password, straight for a session
   const pwBody = z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024), name: z.string().max(120).nullish(), device: CloudDeviceSchema });

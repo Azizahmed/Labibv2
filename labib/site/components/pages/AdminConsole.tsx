@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Footer, Header } from '../Chrome';
+import { OtpPasswordReset } from '../OtpPasswordReset';
 import {
   apiFetch, ApiClientError, fmtDateTime, fmtSar, loadAdminSession, saveAdminSession, type AdminSession,
 } from '@/lib/api';
@@ -169,6 +170,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
   const [password, setPassword] = useState('');
   const [totpStep, setTotpStep] = useState(false);
   const [totpCode, setTotpCode] = useState('');
+  const [resetMode, setResetMode] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginErr, setLoginErr] = useState('');
 
@@ -466,28 +468,48 @@ export function AdminConsole({ lang }: { lang: Lang }) {
           <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جارٍ التحقق من الجلسة التقنية…' : 'Verifying operator session…'}</p></div>
         ) : !session ? (
           <div className="auth-wrap">
-            <h2 style={{ fontSize: 24, marginBottom: 6 }}>{c.loginTitle}</h2>
-            <p className="field-hint" style={{ marginBottom: 20 }}>{c.loginSub}</p>
-            {loginErr ? <div className="alert alert-err" role="alert">{loginErr}</div> : null}
-            <form onSubmit={(e) => void handleLogin(e)}>
-              <div className="field">
-                <label htmlFor="adm-email">{c.email}</label>
-                <input id="adm-email" type="email" dir="ltr" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} disabled={totpStep} />
-              </div>
-              <div className="field">
-                <label htmlFor="adm-pw">{c.password}</label>
-                <input id="adm-pw" type="password" dir="ltr" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={totpStep} />
-              </div>
-              {totpStep ? (
-                <div className="field">
-                  <label htmlFor="adm-totp">{c.totp}</label>
-                  <input id="adm-totp" inputMode="numeric" dir="ltr" maxLength={6} required autoFocus value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
+            {resetMode ? (
+              <OtpPasswordReset
+                lang={lang}
+                defaultEmail={email}
+                onCancel={() => setResetMode(false)}
+                onDone={(em) => {
+                  setEmail(em);
+                  setResetMode(false);
+                  setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تعيين كلمة المرور الجديدة بنجاح. سجّل الدخول الآن.' : 'New password saved. Sign in now.' });
+                }}
+              />
+            ) : (
+              <>
+                <h2 style={{ fontSize: 24, marginBottom: 6 }}>{c.loginTitle}</h2>
+                <p className="field-hint" style={{ marginBottom: 20 }}>{c.loginSub}</p>
+                {loginErr ? <div className="alert alert-err" role="alert">{loginErr}</div> : null}
+                <form onSubmit={(e) => void handleLogin(e)}>
+                  <div className="field">
+                    <label htmlFor="adm-email">{c.email}</label>
+                    <input id="adm-email" type="email" dir="ltr" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} disabled={totpStep} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="adm-pw">{c.password}</label>
+                    <input id="adm-pw" type="password" dir="ltr" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={totpStep} />
+                  </div>
+                  {totpStep ? (
+                    <div className="field">
+                      <label htmlFor="adm-totp">{c.totp}</label>
+                      <input id="adm-totp" inputMode="numeric" dir="ltr" maxLength={6} required autoFocus value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
+                    </div>
+                  ) : null}
+                  <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={loginBusy}>
+                    {totpStep ? c.verifyBtn : c.loginBtn}
+                  </button>
+                </form>
+                <div style={{ marginTop: 14, textAlign: 'center' }}>
+                  <button type="button" className="button button-outline button-sm" onClick={() => setResetMode(true)}>
+                    {lang === 'ar' ? 'نسيت كلمة المرور؟ إعادة تعيين برمز التحقق' : 'Forgot password? Reset with 6-digit code'}
+                  </button>
                 </div>
-              ) : null}
-              <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={loginBusy}>
-                {totpStep ? c.verifyBtn : c.loginBtn}
-              </button>
-            </form>
+              </>
+            )}
           </div>
         ) : (
           <>

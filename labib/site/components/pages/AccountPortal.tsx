@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Footer, Header } from '../Chrome';
+import { OtpPasswordReset } from '../OtpPasswordReset';
 import { PERSONAL, yearly } from '@/lib/plans';
 import {
   apiFetch, ApiClientError, fmtDate, fmtDateTime, fmtSar, loadCustomerToken, saveCustomerToken,
@@ -274,6 +275,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
   const [token, setToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
   const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-in');
+  const [resetMode, setResetMode] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [nameInput, setNameInput] = useState('');
@@ -544,34 +546,55 @@ export function AccountPortal({ lang }: { lang: Lang }) {
           <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جارٍ تحميل حسابك…' : 'Loading your account…'}</p></div>
         ) : !token || !overview ? (
           <div className="auth-wrap">
-            <div className="auth-tabs" role="tablist">
-              <button type="button" role="tab" className="auth-tab" aria-selected={authMode === 'sign-in'} onClick={() => { setAuthMode('sign-in'); setAuthError(''); }}>{c.signIn}</button>
-              <button type="button" role="tab" className="auth-tab" aria-selected={authMode === 'sign-up'} onClick={() => { setAuthMode('sign-up'); setAuthError(''); }}>{c.signUp}</button>
-            </div>
-            {authError ? <div className="alert alert-err" role="alert">{authError}</div> : null}
-            <form onSubmit={(e) => void handleAuth(e)}>
-              {authMode === 'sign-up' ? (
-                <div className="field">
-                  <label htmlFor="acc-name">{c.name}</label>
-                  <input id="acc-name" value={nameInput} onChange={(e) => setNameInput(e.target.value)} autoComplete="name" maxLength={120} />
+            {resetMode ? (
+              <OtpPasswordReset
+                lang={lang}
+                defaultEmail={email}
+                onCancel={() => setResetMode(false)}
+                onDone={(em) => {
+                  setEmail(em);
+                  setResetMode(false);
+                  setAuthMode('sign-in');
+                  setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تعيين كلمة المرور الجديدة بنجاح. سجّل الدخول الآن.' : 'New password saved. You can sign in now.' });
+                }}
+              />
+            ) : (
+              <>
+                <div className="auth-tabs" role="tablist">
+                  <button type="button" role="tab" className="auth-tab" aria-selected={authMode === 'sign-in'} onClick={() => { setAuthMode('sign-in'); setAuthError(''); }}>{c.signIn}</button>
+                  <button type="button" role="tab" className="auth-tab" aria-selected={authMode === 'sign-up'} onClick={() => { setAuthMode('sign-up'); setAuthError(''); }}>{c.signUp}</button>
                 </div>
-              ) : null}
-              <div className="field">
-                <label htmlFor="acc-email">{c.email}</label>
-                <input id="acc-email" type="email" dir="ltr" required autoComplete={authMode === 'sign-up' ? 'email' : 'username'} value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              <div className="field">
-                <label htmlFor="acc-pw">{c.password}</label>
-                <input id="acc-pw" type="password" dir="ltr" required minLength={authMode === 'sign-up' ? 10 : 1} autoComplete={authMode === 'sign-up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-                {authMode === 'sign-up' ? <span className="field-hint">{c.passwordHint}</span> : null}
-              </div>
-              <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={authBusy}>
-                {authMode === 'sign-up' ? c.signUpBtn : c.signInBtn}
-              </button>
-            </form>
-            <p className="field-hint" style={{ marginTop: 18, textAlign: 'center' }}>
-              {c.forgotNote} <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>
-            </p>
+                {authError ? <div className="alert alert-err" role="alert">{authError}</div> : null}
+                <form onSubmit={(e) => void handleAuth(e)}>
+                  {authMode === 'sign-up' ? (
+                    <div className="field">
+                      <label htmlFor="acc-name">{c.name}</label>
+                      <input id="acc-name" value={nameInput} onChange={(e) => setNameInput(e.target.value)} autoComplete="name" maxLength={120} />
+                    </div>
+                  ) : null}
+                  <div className="field">
+                    <label htmlFor="acc-email">{c.email}</label>
+                    <input id="acc-email" type="email" dir="ltr" required autoComplete={authMode === 'sign-up' ? 'email' : 'username'} value={email} onChange={(e) => setEmail(e.target.value)} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="acc-pw">{c.password}</label>
+                    <input id="acc-pw" type="password" dir="ltr" required minLength={authMode === 'sign-up' ? 10 : 1} autoComplete={authMode === 'sign-up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+                    {authMode === 'sign-up' ? <span className="field-hint">{c.passwordHint}</span> : null}
+                  </div>
+                  <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={authBusy}>
+                    {authMode === 'sign-up' ? c.signUpBtn : c.signInBtn}
+                  </button>
+                </form>
+                <div style={{ marginTop: 16, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button type="button" className="button button-outline button-sm" onClick={() => setResetMode(true)}>
+                    {lang === 'ar' ? 'نسيت كلمة المرور؟ إعادة تعيين برمز التحقق' : 'Forgot password? Reset with 6-digit code'}
+                  </button>
+                  <p className="field-hint">
+                    {c.forgotNote} <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <>
