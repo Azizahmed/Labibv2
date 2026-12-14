@@ -13,6 +13,8 @@ import { knowledgeChanged } from '../features/files/ReferenceFiles'; // LABIB: a
 import { createOutwardNotices, heldNow, setNetHold } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
 import { rpc } from './gateway';
 import { remember } from './remembered';
+import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
+import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -455,6 +457,27 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'library.folders':
       for (const fn of folderListeners) { try { fn(); } catch { /* ignore */ } }
+      return;
+    case 'workflow.updated':
+      workflowUpdated(payload as P<'workflow.updated'>);
+      return;
+    case 'workflow.deleted':
+      workflowDeleted((payload as P<'workflow.deleted'>).id);
+      return;
+    case 'workflow.run':
+      workflowRun(payload as P<'workflow.run'>);
+      return;
+    case 'workflow.folders':
+      workflowFolders(payload as P<'workflow.folders'>);
+      return;
+    case 'workflow.versions':
+      workflowVersions(payload as P<'workflow.versions'>);
+      return;
+    case 'workflow.chat':
+      workflowChatUpdated(payload as P<'workflow.chat'>);
+      return;
+    case 'workflow.chat.edit':
+      workflowChatEdited(payload as P<'workflow.chat.edit'>);
       return;
 
     default: {

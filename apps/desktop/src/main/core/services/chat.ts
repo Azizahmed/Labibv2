@@ -187,7 +187,9 @@ export function isWebResearchAsk(ask: Pick<PermissionAsk, 'kind' | 'title' | 'br
   return false;
 }
 
-export interface TurnCompleted { threadId: string; message: Message; via: Via; status: 'complete' | 'cancelled' | 'error' }
+/** tokens a turn used, summed over its prompts, where the agent reports them */
+export interface TurnUsage { inputTokens: number; outputTokens: number }
+export interface TurnCompleted { threadId: string; message: Message; via: Via; status: 'complete' | 'cancelled' | 'error'; usage?: TurnUsage }
 
 const CONFIG_OPS = new Set(['modes', 'models', 'efforts', 'fast', 'commands', 'mode_changed', 'title']);
 /** A bot's threads (Telegram chats aside) whose agents stay up: its current one and the one before; older ones are let go when idle. */
@@ -933,6 +935,11 @@ export class ChatService {
       for (let moved = false; ; moved = true) {
         try {
           result = await this.ctx.runtime.prompt(sid, blocks);
+          if (result.usage) {
+            const u = ((run as { usage?: TurnUsage }).usage ??= { inputTokens: 0, outputTokens: 0 });
+            u.inputTokens += result.usage.inputTokens ?? 0;
+            u.outputTokens += result.usage.outputTokens ?? 0;
+          }
           break;
         } catch (e) {
           // a free model the server has retired (or can't run now) before a word was said: the chat moves to another
@@ -1138,7 +1145,9 @@ export class ChatService {
     }
     // the plan's limits moved with this turn: Codex wrote them to its rollout, and every agent is read again a little later
     if (bot) this.ctx.s.limits.noteTurnEnd(thread.providerId, this.ctx.s.logins.scopeOfBot(bot));
-    this.tellTurnEnded({ threadId: run.threadId, message: structuredClone(msg), via, status });
+    const usage = (run as { usage?: TurnUsage }).usage;
+    (run as { usage?: TurnUsage }).usage = undefined;
+    this.tellTurnEnded({ threadId: run.threadId, message: structuredClone(msg), via, status, ...(usage ? { usage: { ...usage } } : {}) });
   }
 
   private tellTurnEnded(ev: TurnCompleted): void {
@@ -1280,8 +1289,8 @@ export class ChatService {
       modeId: thread.modeId,
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
       modelId: isRetiredModel(thread.modelId) ? undefined : thread.modelId,
-      // a member answering a group that picks an effort for everyone starts on that one
-      effortId: this.ctx.s.groups?.effortFor(thread) ?? bot.effort,
+      // a member answering a group that picks an effort for everyone starts on that one; a workflow step keeps its own
+      effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.workflow ? thread.effortId : undefined) ?? bot.effort,
       fast: bot.fast,
       // LABIB: the developer Inspector's tap on the session's raw ACP traffic (`InspectorHost.session`)
       ...this.ctx.s.inspector?.session({ threadId: thread.id, botId: bot.id, providerId: thread.providerId, token }),

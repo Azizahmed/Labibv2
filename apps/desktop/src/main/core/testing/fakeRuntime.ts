@@ -53,6 +53,8 @@ export class FakeRuntime implements AgentRuntime {
   reply: ((text: string, sessionId: string) => string | undefined | Promise<string | undefined>) | null = null;
   /** how a scripted reply's turn ends (`cancelled`: an agent that ends its own turn so, as OpenCode does when a question of its own goes unanswered) */
   replyEnds: PromptResult['stopReason'] = 'end_turn';
+  /** what a scripted reply's turn says it used (`PromptResult.usage`; none unless set) */
+  replyUsage: PromptResult['usage'] | null = null;
   private custom: ProviderSpec[] = [];
 
   constructor(public hooks: RuntimeHooks) {}
@@ -156,7 +158,7 @@ export class FakeRuntime implements AgentRuntime {
     if (scripted !== undefined) {
       op({ op: 'title', title: 'Fake title' });
       op({ op: 'delta', partIndex: 0, partType: 'text', delta: scripted });
-      return { stopReason: this.replyEnds };
+      return { stopReason: this.replyEnds, ...(this.replyUsage ? { usage: this.replyUsage } : {}) };
     }
     op({ op: 'delta', partIndex: 0, partType: 'text', delta: 'Hello ' });
     op({ op: 'delta', partIndex: 0, partType: 'text', delta: 'world' });

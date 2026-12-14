@@ -68,6 +68,9 @@ import type { DashboardService } from './services/dashboard';
 import type { MessageSearchService } from './services/messageSearch';
 import type { LibraryFoldersService } from './services/libraryFolders';
 import type { LibraryTools } from './services/libraryTools';
+import type { WorkflowsService } from './services/workflows';
+import type { WorkflowTools } from './services/workflowTools';
+import type { WorkflowChatService } from './services/workflowChat';
 import type { Embedder } from './services/memoryEmbedder';
 import type { BotBundleService } from './services/botBundle';
 import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
@@ -535,6 +538,8 @@ export interface CoreDeps {
   log?: Logger;
   /** validate snapshots/results/events against the protocol schemas (dev/test) */
   validate?: boolean;
+  /** override workflow retry delays in tests (ms) */
+  workflowRetryMs?: readonly number[];
   /** override the gateway port (0 = ephemeral, used by tests) */
   port?: number;
   /** bind host override (default '::' falling back to 0.0.0.0) */
@@ -662,6 +667,9 @@ export interface Services {
   search: MessageSearchService;
   libraryFolders: LibraryFoldersService;
   libraryTools: LibraryTools;
+  workflows: WorkflowsService;
+  workflowTools: WorkflowTools;
+  workflowChat: WorkflowChatService;
   files: FilesService;
   agentBridge: AgentBridgeService;
   devices: DevicesService;

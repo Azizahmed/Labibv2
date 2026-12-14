@@ -73,6 +73,7 @@ const AppsPage = lazyComponent(() => import('../../features/apps/AppsView').then
 const DashboardPage = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
 const LibraryPage = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
 const PlanningPage = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
+const WorkflowsPage = lazyComponent(() => import('../../features/workflows/WorkflowsView').then((m) => m.WorkflowsView));
 
 function usePreloadSettings(): void {
   useEffect(() => {
@@ -143,6 +144,8 @@ export function MainLayout() {
             <LibraryPage />
           ) : sideView === 'planning' ? (
             <PlanningPage />
+          ) : sideView === 'workflows' ? (
+            <WorkflowsPage />
           ) : tasksOpen ? (
             <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
           ) : routinesOpen ? (

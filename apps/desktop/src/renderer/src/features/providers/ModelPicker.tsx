@@ -39,6 +39,11 @@ export function AgentGlyph({ agent, size = 15, className }: { agent: Agent; size
   return <span className={cn('inline-flex shrink-0 items-center justify-center text-[9px] font-semibold text-fg-2', className)} style={{ width: size, height: size }}>{providerInitials(agent.name)}</span>;
 }
 
+/** A model's mark (falls back to its agent's mark). */
+export function ModelGlyph({ agent, size = 15, className }: { agent: Agent; model?: { id?: string; name?: string }; size?: number; className?: string }) {
+  return <AgentGlyph agent={agent} size={size} className={className} />;
+}
+
 /** Whether an agent shows a profile name: it is a profile, or a built-in that has some. */
 function hasProfiles(a: Agent, all: readonly Provider[]): boolean {
   return !!a.profile || all.some((p) => p.profile?.of === a.id);
@@ -316,7 +321,7 @@ function TabStrip<T extends string>({ active, items, onChange, label }: { active
 }
 
 export function ModelPicker({
-  context, providerId, modelId, effort, defaultEffort, onChange, models: ownModels, efforts: ownEfforts, fast = false, fastAvailable = false, contextSize,
+  context, providerId, modelId, effort, defaultEffort = 'medium', onChange, models: ownModels, efforts: ownEfforts, fast = false, fastAvailable = false, contextSize,
   allowAgentSwitch = true, variant = context === 'thread' ? 'chrome' : 'field', side = context === 'thread' ? 'top' : 'bottom',
   align = context === 'thread' ? 'end' : 'start', label = 'Model', className, unset,
 }: {
@@ -332,7 +337,7 @@ export function ModelPicker({
   modelId: string;
   effort: string;
   /** what the effort's reset goes back to */
-  defaultEffort: string;
+  defaultEffort?: string;
   onChange: (next: ModelPick) => void;
   /** the thread's own lists for its agent (the composer); otherwise read with `useChoices` */
   models?: Option[];

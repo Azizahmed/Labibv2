@@ -85,9 +85,11 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'notes.list', 'notes.get', 'notes.add', 'notes.update', 'notes.remove',
   // Dashboard: read-only board view for limited devices
   'dashboard.get',
+  // Workflows: read-only view for limited devices
+  'workflows.list', 'workflows.runs', 'workflows.places', 'workflows.roles',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.library.folders', 'agent.library.organize', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.library.folders', 'agent.library.organize', 'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
@@ -182,6 +184,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'vault.reveal' || (method === 'vault.save' && carriesSecret(params, 'secrets'))) deny();
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
+      // a workflow's builder chat builds with the computer's own bots: admins only on a team computer
+      if (method.startsWith('workflows.chat.') && cx.member) deny();
       // LABIB: and so do their apps (MCP Apps: drawn, and acting, in the computer's own window only)
       if (method.startsWith('mcpApps.')) deny();
       // what one of the person's computers hands another (a GitHub sign-in, a token to read its folders) passes
@@ -740,6 +744,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
     'agent.library.folders': (p, cx) => s.libraryTools.folders(agentCtx(cx), p),
     'agent.library.organize': (p, cx) => s.libraryTools.organize(agentCtx(cx), p),
+    'agent.workflows.list': () => s.workflowTools.list(),
+    'agent.workflows.get': (p) => s.workflowTools.get(p.id),
+    'agent.workflows.create': (p, cx) => s.workflowTools.create(agentCtx(cx), p),
+    'agent.workflows.update': (p, cx) => s.workflowTools.update(agentCtx(cx), p.id, p.patch),
+    'agent.workflows.edit': (p, cx) => s.workflowChat.edit(agentCtx(cx), p),
+    'agent.workflows.run': (p, cx) => s.workflowTools.run(agentCtx(cx), p),
+    'agent.workflows.runs': (p) => s.workflowTools.runs(p.id, p.limit),
     'agent.memory.update': (p, cx) => s.agentBridge.updateMemory(agentCtx(cx), p.find, p.text),
     'agent.memory.forget': (p, cx) => s.agentBridge.forgetMemory(agentCtx(cx), p.text),
     'agent.saveSkill': (p, cx) => s.agentBridge.saveSkill(agentCtx(cx), p.name, p.description, p.body),
@@ -973,6 +984,27 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.deny': (p) => s.dashboard.deny(p.id),
     'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
     'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
+
+    'workflows.list': () => s.workflows.list(),
+    'workflows.create': (p) => s.workflows.create(p),
+    'workflows.update': (p) => s.workflows.update(p.id, p.patch, p.base),
+    'workflows.delete': (p) => s.workflows.delete(p.id),
+    'workflows.versions': (p) => s.workflows.versions(p.id),
+    'workflows.version': (p) => s.workflows.version(p.id, p.versionId),
+    'workflows.restore': (p) => s.workflows.restore(p.id, p.versionId),
+    'workflows.folders': () => s.workflows.folders(),
+    'workflows.folder': (p) => s.workflows.folderAction(p),
+    'workflows.run': (p) => s.workflows.run(p.id, { input: p.input, dryRun: p.dryRun, from: p.from, only: p.only, replay: p.replay }),
+    'workflows.runs': (p) => s.workflows.runs(p.id, p.limit, p.before),
+    'workflows.stop': (p) => s.workflows.cancelRun(p.runId),
+    'workflows.retry': (p) => s.workflows.retry(p.runId),
+    'workflows.answer': (p) => s.workflows.answer(p),
+    'workflows.chat.get': (p) => s.workflowChat.get(p.id),
+    'workflows.chat.send': (p) => s.workflowChat.send(p),
+    'workflows.chat.stop': (p) => s.workflowChat.stopReply(p.id),
+    'workflows.chat.pick': (p) => s.workflowChat.pick(p.id, p.pick),
+    'workflows.places': () => s.workflows.places(),
+    'workflows.roles': (p) => ((s as { messengers?: { roles(v: string): Promise<{ id: string; name: string }[]> } }).messengers?.roles(p.via) ?? []),
   };
 }
 

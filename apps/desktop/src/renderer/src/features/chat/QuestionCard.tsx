@@ -60,7 +60,7 @@ const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement || t i
  * `expired`: the turn ended without an answer, so the options no longer go anywhere. LABIB: `restarted`: Labib's
  * restart ended it (the question lived in that run only): the card says the chat box carries on (Jadawel 1171 #85).
  */
-export function QuestionCard({ part, botName, expired, restarted = false }: { part: QuestionPart; botName: string; expired: boolean; restarted?: boolean }) {
+export function QuestionCard({ part, botName, botColor: _botColor, expired, restarted = false, keys = true }: { part: QuestionPart; botName: string; botColor?: string; expired: boolean; restarted?: boolean; keys?: boolean }) {
   // an answer shows as given the moment it's picked (lib/actions.ts `answerQuestion`: back, with an error, if refused)
   const pendingAnswer = usePendingAnswers((s) => s[part.questionId]);
   const own = useRef<HTMLInputElement>(null);
@@ -76,7 +76,7 @@ export function QuestionCard({ part, botName, expired, restarted = false }: { pa
 
   // a row's letter (or its number) picks it while focus is not in a text field
   useEffect(() => {
-    if (!open) return;
+    if (!open || !keys) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
       const key = e.key.toUpperCase();

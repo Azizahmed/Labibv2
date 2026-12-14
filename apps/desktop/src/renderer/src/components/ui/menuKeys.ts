@@ -59,3 +59,21 @@ export function besideLeft(item: { left: number; right: number }, width: number,
 /** The arrow key that opens a submenu (the way the reading goes) and the one that closes it. */
 export const subMenuKeys = (rtl: boolean): { open: string; close: string } =>
   (rtl ? { open: 'ArrowLeft', close: 'ArrowRight' } : { open: 'ArrowRight', close: 'ArrowLeft' });
+
+/** How long a pause in typing starts a new word for type-ahead. */
+export const TYPE_AHEAD_MS = 500;
+
+/** Type-ahead: the item to focus for what was typed in a menu. */
+export function typeAheadTarget(labels: readonly string[], at: number, typed: string): number | null {
+  const q = typed.toLocaleLowerCase();
+  const n = labels.length;
+  if (!n || !q.trim()) return null;
+  const repeat = [...q].every((c) => c === q[0]);
+  const needle = repeat ? q[0]! : q;
+  const from = repeat || at < 0 ? at + 1 : at;
+  for (let k = 0; k < n; k++) {
+    const i = (((from + k) % n) + n) % n;
+    if (labels[i]!.trim().toLocaleLowerCase().startsWith(needle)) return i;
+  }
+  return null;
+}

@@ -215,7 +215,7 @@ export function useFileProgress(file: Partial<Pick<FileAttachment, 'id' | 'url'>
 /* ---------- Open and Download ---------- */
 
 /** The browser engine saves bytes where main can't (it asks where). */
-function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
+export function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
   const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType ?? '' }));
   const a = document.createElement('a');
   a.href = href;
@@ -248,6 +248,26 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
   } catch (e) {
     pushToast({ level: 'error', title: lo('labib.lo.chat.openNamedFailed', { name: file.name }), body: errorMessage(e) });
   }
+}
+
+/** A file's bytes: from this computer's gateway, or brought over from the remote computer on screen. Throws when it can't. */
+export async function fileBytes(file: Partial<Pick<FileAttachment, 'id' | 'size'>> & Pick<FileAttachment, 'url' | 'name'>): Promise<Uint8Array> {
+  const ref = refFor(file);
+  if (!ref) {
+    const res = await fetch(fileUrl(file));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  const got = await bring(ref);
+  if (got.bytes) return got.bytes;
+  if (got.path) {
+    const rf = native().remoteFile;
+    if (typeof rf === 'function') {
+      const b = await rf({ op: 'read', ref });
+      if (b instanceof Uint8Array) return b;
+    }
+  }
+  throw new Error(lo('labib.lo.chat.openNamedFailed', { name: file.name }));
 }
 
 /** Save a remote computer's file quietly to Downloads without opening Finder (bulk download). */

@@ -23,6 +23,7 @@ export const SIDEBAR_WIDTH = 308;
 // LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
 export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
 export type SideView = 'dashboard' | 'library' | 'planning' | 'workflows';
+export type MainPage = SideView;
 /** True when running inside a detached view window (e.g. ?view=dashboard), not the main window. */
 export const isSideView = (): boolean => new URLSearchParams(globalThis.location?.search ?? '').get('view') === 'dashboard';
 
@@ -65,6 +66,11 @@ export interface Toast {
   /** a group's room to open on click (features/groups), and which of its threads */
   groupId?: string;
   groupChatId?: string;
+  /** a workflow board to open on click (features/workflows), and which step */
+  workflowId?: string;
+  workflowStep?: string;
+  /** custom toast duration in ms */
+  life?: number;
   ts: number;
   /** stays until acted on or closed (no timer) */
   sticky?: boolean;
@@ -228,6 +234,12 @@ export interface AppState {
   appsOpen: boolean;
   /** full-page rail views ported from AppuBot (Dashboard, Library, Planning, Workflows) */
   sideView: SideView | null;
+  /** alias kept in sync with `sideView` for upstream components */
+  mainPage: SideView | null;
+  /** messaging channels (WhatsApp, Slack, Discord, iMessage) populated in Wave 4 */
+  messengers: { id: string; kind: 'whatsapp' | 'slack' | 'discord' | 'imessage'; place?: string; handle?: string; status?: string; botId?: string; enabled: boolean }[];
+  /** provider model catalogs populated in Wave 4 */
+  catalogs: Record<string, { models: { id: string; name: string; defaultEffort?: string }[]; defaultModelId?: string }>;
   /** what it shows: the directory, or the apps already connected */
   appsView: AppsView;
   /** a setting row/group anchor to scroll to once the section shows (settings search) */
@@ -395,7 +407,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: keptTabs.picks, chatTabs: keptTabs.tabs, unread: initialUnread, unreadCount: loadUnreadCount(initialUnread),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null, messengers: [], catalogs: {}, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   voiceMode: null, // LABIB: no Crisp support chat widget
 };
 
@@ -757,11 +769,11 @@ function panelFor(s: Pick<AppState, 'selectedBotId' | 'selectedGroupId'>, botId:
 export const ui = {
   selectBot(botId: string | null): void {
     // picking a bot is navigation: it leaves settings and the Connect apps popup (and a group's room); it shows the thread you had open there
-    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null }));
+    setState((s) => ({ ...panelFor(s, botId, null), selectedBotId: botId, selectedGroupId: null, selectedThreadId: threadFor(s, botId), settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null }));
   },
   /** Show a group's room in place of the chat (null: back to the bot's chat). */
   selectGroup(groupId: string | null): void {
-    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null }));
+    setState((s) => ({ ...panelFor(s, s.selectedBotId, groupId), selectedGroupId: groupId, settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null }));
   },
   /**
    * Show one thread of a bot (a Telegram chat too): selects its bot and remembers it as the bot's pick.
@@ -772,7 +784,7 @@ export const ui = {
     setState((s) => {
       const t = s.threads.find((x) => x.id === threadId);
       if (!t) return {};
-      const nav = { ...panelFor(s, t.botId, null), selectedBotId: t.botId, selectedGroupId: null, settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null };
+      const nav = { ...panelFor(s, t.botId, null), selectedBotId: t.botId, selectedGroupId: null, settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null };
       const home = homeThreadFor(s, t.botId);
       // no Home thread yet (the agent's first): this one is Home's
       if (!t.voice && (t.id === home || (home === null && !hasTab(s.chatTabs, t.botId, t.id)))) {
@@ -840,15 +852,15 @@ export const ui = {
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
   /** The Marketplace page (Apps, Agents, Skills) in the main area. */
-  openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view, settingsSection: null, settingsTarget: null, sideView: null }); },
+  openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view, settingsSection: null, settingsTarget: null, sideView: null, mainPage: null }); },
   closeApps(): void { setState({ appsOpen: false }); },
-  openPage(view: SideView): void { setState({ sideView: view, appsOpen: false, settingsSection: null, settingsTarget: null }); },
-  togglePage(view: SideView): void { setState((s) => ({ sideView: s.sideView === view ? null : view, appsOpen: false, settingsSection: null, settingsTarget: null })); },
-  closePage(): void { setState({ sideView: null }); },
+  openPage(view: SideView): void { setState({ sideView: view, mainPage: view, appsOpen: false, settingsSection: null, settingsTarget: null }); },
+  togglePage(view: SideView): void { setState((s) => { const next = s.sideView === view ? null : view; return { sideView: next, mainPage: next, appsOpen: false, settingsSection: null, settingsTarget: null }; }); },
+  closePage(): void { setState({ sideView: null, mainPage: null }); },
   openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
     // LABIB: What's new is a part of About now (wave 5 #7): its old page id opens About scrolled to it
-    if (section === 'whats-new') { setState({ settingsSection: 'about', settingsTarget: target ?? WHATS_NEW_ANCHOR, appsOpen: false, sideView: null }); return; }
-    setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false, sideView: null });
+    if (section === 'whats-new') { setState({ settingsSection: 'about', settingsTarget: target ?? WHATS_NEW_ANCHOR, appsOpen: false, sideView: null, mainPage: null }); return; }
+    setState({ settingsSection: section === 'cloud' ? 'billing' : section, settingsTarget: target ?? null, appsOpen: false, sideView: null, mainPage: null });
   },
   closeSettings(): void { setState({ settingsSection: null, settingsTarget: null }); },
   openModal(modal: Modal): void { setState({ modal }); },

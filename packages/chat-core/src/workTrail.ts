@@ -22,7 +22,9 @@
 import type { Part } from '@appubot/protocol';
 import { basename, truncate } from './format';
 import { layoutTurn, type Indexed } from './turn';
-import { commandReadTargets, rawCommand, rawPath, toolPaths, toolSentence, type Sentence, type ToolCallPart } from './toolText';
+import { bridgeTool, commandReadTargets, rawCommand, rawPath, toolPaths, toolSentence, type Sentence, type ToolCallPart } from './toolText';
+import { t as tr } from './i18n';
+export { bridgeTool };
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -52,9 +54,7 @@ export function isWeakToolTitle(value: string): boolean {
 }
 
 /** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `appubot.send_message`, OpenCode's `appubot_send_message`), if any. */
-export function bridgeTool(title: string): string | undefined {
-  return /^(?:mcp__appubot__|appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
-}
+// `bridgeTool` is exported from `./toolText` (re-exported by `packages/chat-core/src/index.ts`).
 
 /**
  * A call still starting that says nothing yet: no kind, no file, no input worth a word, a weak title. It shows once it
@@ -455,8 +455,28 @@ export function foldableWork(items: TrailItem[], opts: TrailOptions): WorkFold |
  * A call as a row of the trail: the verb, dim, then what it acted on. AppuBot's own tools that `toolSentence` names
  * only by their raw title read as words here ("Used Gmail", "Sent you a message").
  */
+function boardEditKey(edits: unknown): string {
+  const list = Array.isArray(edits) ? edits.filter((e): e is Record<string, unknown> => !!e && typeof e === 'object') : [];
+  const ops = new Set(list.map((e) => e.op));
+  const one = list.length === 1;
+  if (ops.size !== 1) return 'shared.trail.editedWorkflow';
+  switch ([...ops][0]) {
+    case 'add': return one ? 'shared.trail.addedStep' : 'shared.trail.addedSteps';
+    case 'remove': return one ? 'shared.trail.removedStep' : 'shared.trail.removedSteps';
+    case 'connect': return 'shared.trail.connectedSteps';
+    case 'disconnect': return 'shared.trail.disconnectedSteps';
+    case 'update': {
+      const patch = list[0]!.patch && typeof list[0]!.patch === 'object' ? Object.keys(list[0]!.patch as object) : [];
+      if (one && patch.length === 1 && patch[0] === 'title') return 'shared.trail.renamedStep';
+      return one ? 'shared.trail.changedStep' : 'shared.trail.changedSteps';
+    }
+    default: return 'shared.trail.editedWorkflow';
+  }
+}
+
 export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
   const v = (done: string, doing: string) => (running ? doing : done);
+  const k = (key: string) => (running ? `${key}Live` : key);
   const bridge = bridgeTool(t.title);
   const r = t.rawInput && typeof t.rawInput === 'object' ? (t.rawInput as Record<string, unknown>) : {};
   const str = (k: string) => (typeof r[k] === 'string' && (r[k] as string).trim() ? (r[k] as string).trim() : undefined);
@@ -482,6 +502,18 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'create_routine': return { verb: v('Proposed a routine', 'Proposing a routine') };
     case 'update_routine': return { verb: v('Changed a routine', 'Changing a routine') };
     case 'delete_routine': return { verb: v('Deleted a routine', 'Deleting a routine') };
+    case 'dashboard_list_cards': return { verb: tr(k('shared.trail.readDashboard')) };
+    case 'dashboard_set_card': return { verb: tr(k('shared.trail.changedDashboard')), object: str('title') };
+    case 'dashboard_remove_card': return { verb: tr(k('shared.trail.removedDashboardCard')) };
+    case 'list_workflows': return { verb: tr(k('shared.trail.listedWorkflows')) };
+    case 'get_workflow': return { verb: tr(k('shared.trail.readWorkflow')) };
+    case 'create_workflow': return { verb: tr(k('shared.trail.proposedWorkflow')), object: str('name') };
+    case 'update_workflow': return { verb: tr(k('shared.trail.changedWorkflow')) };
+    case 'edit_workflow': return { verb: tr(k(boardEditKey(r.edits))) };
+    case 'run_workflow': return { verb: tr(k(r.dry_run === true ? 'shared.trail.dryRanWorkflow' : 'shared.trail.ranWorkflow')) };
+    case 'list_workflow_runs': return { verb: tr(k('shared.trail.readWorkflowRuns')) };
+    case 'library_folders': return { verb: tr(k('shared.trail.readLibrary')) };
+    case 'library_organize': return { verb: tr(k('shared.trail.organizedLibrary')) };
     case 'vault_list': return { verb: v('Looked in your Vault', 'Looking in your Vault') };
     case 'vault_fill': return { verb: v('Filled in from your Vault', 'Filling in from your Vault') };
     case 'vault_key': return { verb: v('Used a key from your Vault', 'Using a key from your Vault') };

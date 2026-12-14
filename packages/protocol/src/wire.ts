@@ -19,6 +19,8 @@ import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceA
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
+import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
+import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1752,6 +1754,10 @@ export const Methods = {
   },
   /* Centralized Media & File Library (`files.library*`, `files.folders*`, `agent.library.*`) */
   ...LibraryMethods,
+  /* Visual Workflows & AI Workflow Builder (`workflows.*`, `agent.workflows.*`) */
+  ...WorkflowMethods,
+  ...AgentWorkflowMethods,
+  ...WorkflowChatMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1859,7 +1865,7 @@ export const Events = {
     z.object({ sessionId: z.string(), type: z.literal('ended'), why: z.enum(['stopped', 'allowance', 'signed_out', 'unreachable', 'off', 'failed']), message: z.string().optional(), allowance: VoiceAllowanceSchema.optional() }),
   ]),
   /** `kind`: what it is about when the apps also show that themselves (the desktop's own toast for a question or an approval) */
-  'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
+  'notification': z.object({ id: Id, title: z.string(), body: z.string(), threadId: Id.optional(), groupId: Id.optional(), workflowId: Id.optional(), workflowStep: Id.optional(), level: z.enum(['info', 'success', 'warning', 'error']).default('info'), kind: z.enum(['question', 'approval']).optional(), ts: Timestamp }),
   // LABIB: a bot's pages in the Labib browser changed (opened, closed, title, address, loading, busy, docked) or a site
   // was allowed or removed: the Browser tab reads `web.tabs` again (at most one every 150 ms per bot)
   'web.tabs.changed': z.object({ botId: Id }),
@@ -1885,6 +1891,9 @@ export const Events = {
   ...BackupEvents,
   /* Persistent Dashboard events */
   ...DashboardEvents,
+  /* Visual Workflows & AI Builder events */
+  ...WorkflowEvents,
+  ...WorkflowChatEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

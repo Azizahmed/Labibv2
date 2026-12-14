@@ -28,6 +28,10 @@ export interface CreateThreadOptions {
   voice?: boolean;
   /** LABIB: never opened by its bot (`Thread.quiet`, wave 5 fix) */
   quiet?: boolean;
+  /** a workflow step's or builder chat's thread (`WorkflowsService`) */
+  workflow?: Thread['workflow'];
+  /** override agent, model and effort for a workflow step */
+  model?: { providerId?: string; modelId?: string; effort?: string };
 }
 
 export class ThreadsService {
@@ -63,7 +67,7 @@ export class ThreadsService {
   /** A page of all the bot's threads as one history, newest backwards (`bots.history`). */
   history(botId: string, o: Omit<MethodParams<'bots.history'>, 'id'>): { messages: Message[]; hasMore: boolean } {
     this.ctx.s.bots.require(botId);
-    const ids = this.conversationThreads(botId).map((t) => t.id);
+    const ids = this.conversationThreads(botId).filter((t) => !t.workflow).map((t) => t.id);
     return this.store.page(ids, { before: o.before, limit: o.limit ?? 100, since: o.since, max: 1000 });
   }
 
@@ -96,7 +100,7 @@ export class ThreadsService {
     const t = this.require(id);
     // a group thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either); LABIB: nor
     // does the agent's voice conversation (wave 4)
-    if (t.source === 'group' || t.voice) return t;
+    if (t.source === 'group' || t.voice || t.workflow) return t;
     return this.update(id, { lastActiveAt: Math.max(at, t.lastActiveAt ?? 0) });
   }
 
@@ -121,14 +125,14 @@ export class ThreadsService {
       id: newId('thr'),
       botId: bot.id,
       title: o.title?.trim() || DEFAULT_TITLE,
-      providerId: bot.providerId,
+      providerId: o.model?.providerId || bot.providerId,
       cwd: o.cwd || bot.folder || bot.workspace, // LABIB: the folder the bot works in (`Bot.folder`), when it has one
       status: 'idle',
       modeId: bot.modeId ?? (fromBot ? known.modeId : undefined),
-      modelId: bot.modelId ?? (fromBot ? known.modelId : undefined),
+      modelId: o.model?.modelId ?? bot.modelId ?? (fromBot ? known.modelId : undefined),
       modes: known?.modes ?? [],
       models: known?.models ?? [],
-      effortId: bot.effort,
+      effortId: o.model?.effort ?? bot.effort,
       efforts: known?.efforts ?? [],
       fast: bot.fast,
       fastAvailable: known?.fastAvailable ?? false,
@@ -140,12 +144,13 @@ export class ThreadsService {
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
       ...(o.voice ? { voice: true } : {}),
       ...(o.quiet ? { quiet: true } : {}),
+      ...(o.workflow ? { workflow: o.workflow } : {}),
       createdAt: now,
       updatedAt: now,
       // a thread started now is its bot's current one; a group thread never is: 0, which older apps (whose
       // currentChat doesn't know group threads) sort last, so they never open one as the bot's chat
       // (LABIB: the voice conversation too, wave 4)
-      lastActiveAt: o.source === 'group' || o.voice ? 0 : now,
+      lastActiveAt: o.source === 'group' || o.voice || o.workflow ? 0 : now,
     });
     this.store.put(thread);
     this.ctx.bus.emit('thread.updated', thread);
@@ -159,6 +164,23 @@ export class ThreadsService {
     this.store.put(next);
     this.ctx.bus.emit('thread.updated', next);
     return next;
+  }
+
+  /** Known reasoning efforts for a provider/model seen on prior sessions. */
+  knownEfforts(providerId: string, modelId: string | undefined, from?: Thread): Thread['efforts'] {
+    const ran = this.store.list()
+      .filter((t) => t.providerId === providerId && t.acpSessionId && t.models.length)
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const same = ran.find((t) => t.id !== from?.id && (t.modelId ?? '') === (modelId ?? ''));
+    if (same) return same.efforts;
+    if (from && from.efforts.length >= 2) return from.efforts;
+    return ran.find((t) => t.efforts.length >= 2)?.efforts ?? [];
+  }
+
+  /** Mark a thread archived (or restore it), without touching its updatedAt. */
+  archive(id: string, archived: boolean): Thread {
+    const th = this.require(id);
+    return this.update(id, { archivedAt: archived ? th.archivedAt ?? Date.now() : undefined }, false);
   }
 
   /** A rename isn't activity: the thread keeps its place in the lists. */

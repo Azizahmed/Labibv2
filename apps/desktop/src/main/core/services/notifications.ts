@@ -11,6 +11,11 @@ export const AT_COMPUTER_MS = 2 * 60_000;
 
 export interface NotifyOptions {
   title: string; body?: string; threadId?: string; groupId?: string; settings?: string; level?: 'info' | 'success' | 'warning' | 'error'; native?: boolean; kind?: 'question' | 'approval';
+  /** workflow to open when clicked */
+  workflow?: string;
+  step?: string;
+  /** category of notice (for per-category notification muting) */
+  about?: string;
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
   push?: { kind: PushKind; botId: string; botName: string; title?: string; text: string };
 }
@@ -57,7 +62,7 @@ export class NotificationsService {
    */
   notify(o: NotifyOptions): void {
     const said = noticeWords(o); // LABIB: "Ada reached its goal" → «حقّق Ada هدفه» in an Arabic window; a bot's own words kept
-    const payload = { id: newId('ntf'), title: said.title, body: said.body, threadId: o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
+    const payload = { id: newId('ntf'), title: said.title, body: said.body, threadId: o.threadId, ...(o.groupId ? { groupId: o.groupId } : {}), ...(o.workflow ? { workflowId: o.workflow, ...(o.step ? { workflowStep: o.step } : {}) } : {}), level: o.level ?? 'info', ...(o.kind ? { kind: o.kind } : {}), ts: Date.now() };
     // phones get it pushed whatever the user is doing here (services/push.ts decides per phone): a Mac notification
     // is easy to miss, and judging whether someone is at the computer dropped routines' notices for people who weren't
     // LABIB: a muted workspace (labib/packages/workspaces) stays quiet: no phone push and no system notification, the toast only

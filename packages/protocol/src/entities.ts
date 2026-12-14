@@ -450,6 +450,12 @@ export const ThreadSchema = z.object({
    * Absent on threads saved by older versions (their `createdAt` counts).
    */
   lastActiveAt: Timestamp.optional(),
+  /** archived timestamp (threads.archive / workflow cleanup) */
+  archivedAt: Timestamp.optional(),
+  /** error recorded when starting the thread's session failed */
+  startError: z.string().optional(),
+  /** a workflow step's or workflow builder chat's thread (`WorkflowsService`) */
+  workflow: z.object({ id: Id, runId: Id }).optional().catch(undefined),
 });
 export type Thread = z.infer<typeof ThreadSchema>;
 

@@ -383,8 +383,7 @@ describe("a bot's Library folder tools", () => {
   });
 });
 
-// Unskipped in Wave 3 once WorkflowsService lands
-describe.skip("a workflow's outputs", () => {
+describe("a workflow's outputs", () => {
   it('list apart, count for a bot only once in its folder, and leave the workflow\'s own chat out', () => {
     const wf = (core.services as unknown as { workflows: { create: (x: unknown) => { id: string } } }).workflows;
     const w = wf.create({ name: 'Morning brief', nodes: [], edges: [] });

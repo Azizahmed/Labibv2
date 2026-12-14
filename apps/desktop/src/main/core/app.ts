@@ -59,6 +59,9 @@ import { DashboardService } from './services/dashboard';
 import { MessageSearchService } from './services/messageSearch';
 import { LibraryFoldersService } from './services/libraryFolders';
 import { LibraryTools } from './services/libraryTools';
+import { WorkflowsService } from './services/workflows';
+import { WorkflowTools } from './services/workflowTools';
+import { WorkflowChatService } from './services/workflowChat';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
@@ -166,6 +169,9 @@ export function createCore(deps: CoreDeps): Core {
   s.search = new MessageSearchService(ctx);
   s.libraryFolders = new LibraryFoldersService(ctx);
   s.libraryTools = new LibraryTools(ctx);
+  s.workflows = new WorkflowsService(ctx);
+  s.workflowTools = new WorkflowTools(ctx);
+  s.workflowChat = new WorkflowChatService(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
@@ -243,6 +249,8 @@ export function createCore(deps: CoreDeps): Core {
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       s.routines.start();
+      s.workflows.start();
+      s.workflowChat.start();
       traceMark('core:voice-routines');
       // AppuBot Connect runs only while a phone is paired (a no-op otherwise)
       void s.connect.start('launch');
@@ -315,6 +323,8 @@ export function createCore(deps: CoreDeps): Core {
       s.limits.stop();
       await step('teach', () => s.teach.shutdown());
       await step('routines', () => s.routines.stop());
+      await step('workflows', () => s.workflows.stop());
+      s.workflowChat.stop();
       s.groups.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();

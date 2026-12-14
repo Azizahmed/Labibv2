@@ -177,6 +177,24 @@ export class ChannelsService {
     return ChannelSchema.parse(this.stored(p.id));
   }
 
+  /** Deliver a text message or reaction via a running Telegram channel (for workflow outputs). */
+  async deliver(id: string, chatId: string, o: { text?: string; replyTo?: string; emoji?: string }): Promise<'ok' | 'off' | 'down'> {
+    const c = this.stored(id);
+    if (!c?.enabled) return 'off';
+    const r = this.runners.get(id);
+    if (!r || c.status !== 'running') return 'down';
+    const replyTo = o.replyTo && /^\d+$/.test(o.replyTo) ? Number(o.replyTo) : undefined;
+    if (o.emoji) {
+      if (!replyTo) throw new Error('Reaction requires a message to reply to.');
+      const reactFn = (r as { react?: (chat: string, msgId: number, emoji: string) => Promise<void> }).react;
+      if (reactFn) await reactFn.call(r, chatId, replyTo, o.emoji);
+    } else {
+      const sendFn = (r as { sendText?: (chat: string, text: string, replyTo?: number) => Promise<void> }).sendText;
+      if (sendFn) await sendFn.call(r, chatId, o.text ?? '', replyTo);
+    }
+    return 'ok';
+  }
+
   /**
    * A bot asks the user to connect a Telegram bot to it, on a card in its chat (`telegram_request`): the token is typed
    * in on the computer (the window, or an owner device; never a phone that may not, never the chat) into the bot's own

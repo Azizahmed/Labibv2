@@ -18,10 +18,10 @@ export const threadActiveAt = (t: ActiveFields): number => t.lastActiveAt ?? t.c
  * the desktop core (`threads.chatFor`), the desktop UI and mobile.
  */
 // LABIB: the agent's voice conversation (`Thread.voice`, wave 4) is never its current chat: it has a tab of its own
-export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'> & { voice?: boolean }>(threads: readonly T[], botId: string): T | undefined {
+export function currentChat<T extends Pick<Thread, 'botId' | 'source' | 'createdAt' | 'id' | 'lastActiveAt'> & { voice?: boolean; workflow?: unknown }>(threads: readonly T[], botId: string): T | undefined {
   let best: T | undefined;
   for (const t of threads) {
-    if (t.botId !== botId || t.source === 'channel' || t.source === 'group' || t.voice) continue;
+    if (t.botId !== botId || t.source === 'channel' || t.source === 'group' || t.voice || t.workflow) continue;
     if (!best) { best = t; continue; }
     const a = threadActiveAt(t);
     const b = threadActiveAt(best);

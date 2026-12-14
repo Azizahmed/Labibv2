@@ -6,27 +6,41 @@
 import { createElement, forwardRef, useId, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from 'react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
-import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
-import { Link01Icon, Share08Icon } from '@hugeicons/core-free-icons'; // LABIB: sharing an agent
-import { BrowserIcon, DashboardSquare02Icon, DragDropVerticalIcon } from '@hugeicons/core-free-icons';
-import { AlarmClockIcon, Album02Icon, File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Folder01Icon, FolderAddIcon, FolderTransferIcon, GridViewIcon, InboxIcon, LayoutDashboardIcon, LayoutListIcon, Pdf02Icon, Route01Icon, UnavailableIcon } from '@hugeicons/core-free-icons';
+import { File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Pdf02Icon } from '@hugeicons/core-free-icons';
+import { Album02Icon, Calendar03Icon, CallEnd01Icon, ClipboardCopyIcon, ClipboardPasteIcon, DashboardSquare02Icon, DiceFaces03Icon, Link01Icon, MessagesSquareIcon, QuoteDownIcon, ServerStack01Icon, Share08Icon } from '@hugeicons/core-free-icons';
+import { Folder01Icon, FolderAddIcon, FolderRemoveIcon, FolderTransferIcon, InboxIcon, UnavailableIcon } from '@hugeicons/core-free-icons';
+import { BrowserIcon } from '@hugeicons/core-free-icons';
+import { CopyPlusIcon } from '@hugeicons/core-free-icons';
+import { Store01Icon } from '@hugeicons/core-free-icons';
+import { AlarmClockIcon } from '@hugeicons/core-free-icons';
+import { Bug01Icon } from '@hugeicons/core-free-icons';
+import { SidebarLeftIcon, SidebarRightIcon } from '@hugeicons/core-free-icons';
+import { DecimalsArrowRightIcon, HashtagIcon, LeftToRightListBulletIcon, PackageIcon, RadioButtonIcon } from '@hugeicons/core-free-icons';
+import { LayoutDashboardIcon, LayoutListIcon } from '@hugeicons/core-free-icons';
+import { ArrowRightToLineIcon } from '@hugeicons/core-free-icons';
+import { ChartAreaIcon, DashboardSpeed01Icon } from '@hugeicons/core-free-icons';
+import { DragDropVerticalIcon, FlaskConicalIcon, PinOffIcon, HourglassIcon, ThumbsUpIcon } from '@hugeicons/core-free-icons';
+import { BracesIcon, FullScreenIcon, GridViewIcon, HierarchyIcon, PauseCircleIcon, TextIcon } from '@hugeicons/core-free-icons';
+import { GroupLayersIcon, LayerBringToFrontIcon, LayerSendToBackIcon, UnfoldLessIcon, UngroupLayersIcon } from '@hugeicons/core-free-icons';
+import { EraserIcon, HighlighterIcon, PencilIcon, TextAlignCenterIcon, TextAlignJustifyLeftIcon, TextAlignLeftIcon, TextAlignRightIcon, TextBoldIcon, UserPenIcon } from '@hugeicons/core-free-icons';
+import { Cursor01Icon, FitToScreenIcon, GitForkIcon, HistoryIcon, MapsIcon, MessageEdit01Icon, Note01Icon, Redo02Icon, Route01Icon, ShapesIcon, SquareLock01Icon, SquareUnlock01Icon, TextFontIcon, Undo02Icon, UserCheck01Icon } from '@hugeicons/core-free-icons';
 import {
-  AccessIcon, Target02Icon, ArrowExpand01Icon, ArrowShrink01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
+  AccessIcon, Target02Icon, ArrowExpand01Icon, PersonStandingIcon, HardDriveIcon, ChipIcon, MemoryStickIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
   BookOpen01Icon, BubbleChatIcon, Cancel01Icon, CancelCircleIcon, CheckListIcon,
   CheckmarkCircle02Icon, Clock01Icon, ComputerIcon, ComputerPhoneSyncIcon, ComputerScreenShareIcon,
-  ComputerTerminal01Icon, Copy01Icon, Delete02Icon, Download04Icon, Upload04Icon, File01Icon, FileEditIcon, FlashIcon,
+  ComputerTerminal01Icon, Copy01Icon, Delete02Icon, ArchiveArrowDownIcon, ArchiveArrowUpIcon, Download04Icon, Upload04Icon, File01Icon, FileEditIcon, FlashIcon,
   FolderOpenIcon, FolderSearchIcon, Globe02Icon, HammerIcon, Image01Icon, InformationCircleIcon, InternetIcon, CleanIcon,
   Key01Icon, LaptopIcon, LinkSquare02Icon, Login03Icon, Logout03Icon, MagicWand01Icon, Mic02Icon, Moon02Icon,
   MoreHorizontalIcon, Mortarboard02Icon, MouseLeftClick01Icon, PencilEdit01Icon, PencilEdit02Icon,
   Pin02Icon, PauseIcon, PlayIcon, Plug01Icon, PlusSignIcon, PuzzleIcon, QrCodeIcon, ReloadIcon, RepeatIcon,
   Refresh01Icon, Search01Icon, SecurityCheckIcon, SecurityIcon, SecurityWarningIcon, SentIcon,
-  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon,
-  TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
-  ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, DashboardSpeed02Icon, CircleArrowUp01Icon, CustomerSupportIcon,
+  Settings02Icon, SmileIcon, SmartPhone01Icon, SparklesIcon, SquareIcon, StarIcon, StopIcon, Sun03Icon, Home01Icon, ArrowUpRight01Icon,
+  TelegramIcon, Tick02Icon, UndoIcon, TimeScheduleIcon, TouchInteraction01Icon, HandIcon, UnfoldMoreIcon, Wifi01Icon, WifiOff01Icon, FilterHorizontalIcon,
+  ToggleOnIcon, Wrench01Icon, BulbIcon, DashboardSquareAddIcon, CircleArrowUp01Icon, CustomerSupportIcon,
   KeyboardIcon, Navigation03Icon, SquareTerminalIcon, TextWrapIcon, FileEmpty02Icon, ViewIcon, ViewOffSlashIcon,
   MusicNote01Icon, Video01Icon, Message01Icon, Mail01Icon, MicOff02Icon, AudioLinesIcon, SourceCodeIcon,
-  CloudIcon, ScrollTextIcon, MinusSignIcon, UserGroupIcon, UserIcon, UserAdd01Icon,
+  CloudIcon, ScrollTextIcon, MinusSignIcon, UserGroupIcon, UserIcon, UserAdd01Icon, WorkflowSquare01Icon,
 } from '@hugeicons/core-free-icons';
 
 export { HugeiconsIcon, type IconSvgElement };
@@ -43,12 +57,13 @@ export type IconComponent = ForwardRefExoticComponent<IconProps & RefAttributes<
 /** Kept so older call sites typed with lucide's name still compile. */
 export type LucideIcon = IconComponent;
 
-/** Slightly lighter than Hugeicons' 1.5 default reads too thin on glass; 1.8 matches Akeru's AppIcon. */
+/** Hugeicons' 1.5 default reads too thin on glass, so icons draw a little heavier, at 1.8. */
 export const ICON_STROKE = 1.8;
 /** Line width in CSS px of icons up to 24px, so they all read with one weight. */
 export const UI_LINE_PX = 1.5;
 
-export function createIcon(icon: IconSvgElement, displayName: string): IconComponent {
+/** `mirror`: an arrow that points the way the text reads, drawn flipped in right-to-left languages (index.css). */
+export function createIcon(icon: IconSvgElement, displayName: string, mirror = false): IconComponent {
   // one path wherever the strokes' styles allow, so a see-through colour lands once where they cross (iconParts.ts)
   const parts = mergeIconParts(icon as unknown as readonly IconPart[]);
   const C = forwardRef<SVGSVGElement, IconProps>(function HugeIcon(
@@ -74,6 +89,7 @@ export function createIcon(icon: IconSvgElement, displayName: string): IconCompo
         fill="none"
         color={color}
         aria-hidden={rest['aria-label'] ? undefined : true}
+        data-rtl-mirror={mirror || undefined}
         {...rest}
       >
         {/* as Hugeicons' own renderer does once a line width is given: every part stroked at that width */}
@@ -102,38 +118,16 @@ export const Search = createIcon(Search01Icon, 'Search');
 export const Smile = createIcon(SmileIcon, 'Smile');
 export const MoreHorizontal = createIcon(MoreHorizontalIcon, 'MoreHorizontal');
 export const GripVertical = createIcon(DragDropVerticalIcon, 'GripVertical');
-export const AppWindow = createIcon(BrowserIcon, 'AppWindow');
-export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
-export const Waypoints = createIcon(Route01Icon, 'Waypoints');
-export const LayoutGrid = createIcon(GridViewIcon, 'LayoutGrid');
-export const Library = createIcon(Album02Icon, 'Library');
-export const LayoutMasonry = createIcon(LayoutDashboardIcon, 'LayoutMasonry');
-export const LayoutList = createIcon(LayoutListIcon, 'LayoutList');
-export const FilePdf = createIcon(Pdf02Icon, 'FilePdf');
-export const FileMusic = createIcon(FileMusicIcon, 'FileMusic');
-export const FileVideo = createIcon(FileVideoIcon, 'FileVideo');
-export const FileImage = createIcon(FileImageIcon, 'FileImage');
-export const FileSpreadsheet = createIcon(FileSpreadsheetIcon, 'FileSpreadsheet');
-export const FileSlides = createIcon(FileChartColumnIcon, 'FileSlides');
-export const FileCode = createIcon(FileCodeIcon, 'FileCode');
-export const FileArchive = createIcon(FileZipIcon, 'FileArchive');
-export const FileMarkdown = createIcon(FileTypeIcon, 'FileMarkdown');
-export const FileLines = createIcon(File02Icon, 'FileLines');
-export const Folder = createIcon(Folder01Icon, 'Folder');
-export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
-export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
-export const Inbox = createIcon(InboxIcon, 'Inbox');
-export const Unavailable = createIcon(UnavailableIcon, 'Unavailable');
-export const AlarmClock = createIcon(AlarmClockIcon, 'AlarmClock');
 export const ChevronDown = createIcon(ArrowDown01Icon, 'ChevronDown');
 export const ChevronUp = createIcon(ArrowUp01Icon, 'ChevronUp');
 export const ChevronLeft = createIcon(ArrowLeft01Icon, 'ChevronLeft');
 export const ChevronRight = createIcon(ArrowRight01Icon, 'ChevronRight');
 export const ChevronsUpDown = createIcon(UnfoldMoreIcon, 'ChevronsUpDown');
-export const ArrowLeft = createIcon(ArrowLeft02Icon, 'ArrowLeft');
-export const ArrowRight = createIcon(ArrowRight02Icon, 'ArrowRight');
+export const ArrowLeft = createIcon(ArrowLeft02Icon, 'ArrowLeft', true);
+export const ArrowRight = createIcon(ArrowRight02Icon, 'ArrowRight', true);
 export const ArrowUp = createIcon(ArrowUp02Icon, 'ArrowUp');
 export const ArrowDown = createIcon(ArrowDown02Icon, 'ArrowDown');
+export const ArrowUpRight = createIcon(ArrowUpRight01Icon, 'ArrowUpRight', true);
 export const ExternalLink = createIcon(LinkSquare02Icon, 'ExternalLink');
 export const RefreshCw = createIcon(ReloadIcon, 'RefreshCw');
 export const Dice = createIcon(DiceFaces03Icon, 'Dice');
@@ -141,8 +135,6 @@ export const Dice = createIcon(DiceFaces03Icon, 'Dice');
    as a scribble on Relaunch and Revert; its RotateCw/RotateCcw are half dotted) */
 export const RotateCcw = createIcon(UndoIcon, 'RotateCcw');
 export const RotateCw = createIcon(Refresh01Icon, 'RotateCw');
-/** a curved arrow back (↶: undo) */
-export const Undo = createIcon(UndoIcon, 'Undo');
 export const LogIn = createIcon(Login03Icon, 'LogIn');
 export const LogOut = createIcon(Logout03Icon, 'LogOut');
 
@@ -151,14 +143,19 @@ export const Plus = createIcon(PlusSignIcon, 'Plus');
 export const X = createIcon(Cancel01Icon, 'X');
 export const Check = createIcon(Tick02Icon, 'Check');
 export const Copy = createIcon(Copy01Icon, 'Copy');
+export const CopyPlus = createIcon(CopyPlusIcon, 'CopyPlus');
+export const Link = createIcon(Link01Icon, 'Link');
+export const Share2 = createIcon(Share08Icon, 'Share2');
+export const Undo = RotateCcw;
+export const Quote = createIcon(QuoteDownIcon, 'Quote');
 export const Code = createIcon(SourceCodeIcon, 'Code');
 export const WrapText = createIcon(TextWrapIcon, 'WrapText');
 export const Trash2 = createIcon(Delete02Icon, 'Trash2');
+export const Archive = createIcon(ArchiveArrowDownIcon, 'Archive');
+export const Unarchive = createIcon(ArchiveArrowUpIcon, 'Unarchive');
 export const Download = createIcon(Download04Icon, 'Download');
 export const Upload = createIcon(Upload04Icon, 'Upload');
-// LABIB: sharing an agent (its panel's Share, a link)
-export const Share2 = createIcon(Share08Icon, 'Share2');
-export const Link = createIcon(Link01Icon, 'Link');
+export const ClipboardCopy = createIcon(ClipboardCopyIcon, 'ClipboardCopy');
 export const ClipboardPaste = createIcon(ClipboardPasteIcon, 'ClipboardPaste');
 export const Pencil = createIcon(PencilEdit01Icon, 'Pencil');
 export const Eye = createIcon(ViewIcon, 'Eye');
@@ -176,26 +173,87 @@ export const Pause = createIcon(PauseIcon, 'Pause');
 export const Square = createIcon(SquareIcon, 'Square');
 export const Stop = createIcon(StopIcon, 'Stop');
 export const Pin = createIcon(Pin02Icon, 'Pin');
+export const PinOff = createIcon(PinOffIcon, 'PinOff');
+export const AppWindow = createIcon(BrowserIcon, 'AppWindow');
 /** outlined; filled with `fill-current` on its paths (a favourite) */
 export const Star = createIcon(StarIcon, 'Star');
 export const Wand2 = createIcon(MagicWand01Icon, 'Wand2');
 export const Sparkles = createIcon(SparklesIcon, 'Sparkles');
 export const Zap = createIcon(FlashIcon, 'Zap');
+export const Workflow = createIcon(WorkflowSquare01Icon, 'Workflow');
+// a tab's menu: close the tabs to its right
+export const ArrowRightToLine = createIcon(ArrowRightToLineIcon, 'ArrowRightToLine', true);
+// the Workflows page: a step that waits, one that waits for an OK, and a dry run
+export const Hourglass = createIcon(HourglassIcon, 'Hourglass');
+export const Waypoints = createIcon(Route01Icon, 'Waypoints');
+/** the Marketplace (its page in the rail) */
+export const Store = createIcon(Store01Icon, 'Store');
+export const Group = createIcon(GroupLayersIcon, 'Group');
+export const Ungroup = createIcon(UngroupLayersIcon, 'Ungroup');
+export const BringToFront = createIcon(LayerBringToFrontIcon, 'BringToFront');
+export const SendToBack = createIcon(LayerSendToBackIcon, 'SendToBack');
+export const ChevronsDownUp = createIcon(UnfoldLessIcon, 'ChevronsDownUp');
+export const MessageSquareText = createIcon(MessageEdit01Icon, 'MessageSquareText');
+export const Split = createIcon(GitForkIcon, 'Split');
+export const UserCheck = createIcon(UserCheck01Icon, 'UserCheck');
+export const MousePointer2 = createIcon(Cursor01Icon, 'MousePointer2');
+export const StickyNote = createIcon(Note01Icon, 'StickyNote');
+export const Shapes = createIcon(ShapesIcon, 'Shapes');
+export const Type = createIcon(TextFontIcon, 'Type');
+export const Undo2 = createIcon(Undo02Icon, 'Undo2');
+export const Redo2 = createIcon(Redo02Icon, 'Redo2');
+export const MapIcon = createIcon(MapsIcon, 'Map');
+export const Scan = createIcon(FitToScreenIcon, 'Scan');
+export const History = createIcon(HistoryIcon, 'History');
+export const Braces = createIcon(BracesIcon, 'Braces');
+export const LayoutGrid = createIcon(GridViewIcon, 'LayoutGrid');
+export const PauseCircle = createIcon(PauseCircleIcon, 'PauseCircle');
+export const Tidy = createIcon(HierarchyIcon, 'Tidy');
+export const FitView = createIcon(FullScreenIcon, 'FitView');
+/** text, as a value's type: a serifed T */
+export const TextType = createIcon(TextIcon, 'TextType');
+export const Lock = createIcon(SquareLock01Icon, 'Lock');
+export const Unlock = createIcon(SquareUnlock01Icon, 'Unlock');
+export const ThumbsUp = createIcon(ThumbsUpIcon, 'ThumbsUp');
+export const FlaskConical = createIcon(FlaskConicalIcon, 'FlaskConical');
 export const SlidersHorizontal = createIcon(FilterHorizontalIcon, 'SlidersHorizontal');
 export const Plug = createIcon(Plug01Icon, 'Plug');
 /** apps (Settings › Apps and its search results, the sidebar's Connect apps, the palette's action, the cloud welcome's row): three squares and a +, the owner's pick (2026-11-27) */
 export const AppsAdd = createIcon(DashboardSquareAddIcon, 'AppsAdd');
-/** the account menu: the plan and how much of it is used, Upgrade plan, Support */
-export const Gauge = createIcon(DashboardSpeed02Icon, 'Gauge');
+// the Dashboard page: four tiles, a tall and a short one in each column (Connect apps is three and a plus)
+export const SidebarLeft = createIcon(SidebarLeftIcon, 'SidebarLeft');
+export const SidebarRight = createIcon(SidebarRightIcon, 'SidebarRight');
+export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
+// the Library page: pictures stacked on one another
+export const Library = createIcon(Album02Icon, 'Library');
+// the Library's views: tiles each as tall as its picture, even tiles (LayoutGrid), rows
+export const LayoutMasonry = createIcon(LayoutDashboardIcon, 'LayoutMasonry');
+export const LayoutList = createIcon(LayoutListIcon, 'LayoutList');
+// the Planning page: a calendar's page
+export const Calendar = createIcon(Calendar03Icon, 'Calendar');
 export const CircleArrowUp = createIcon(CircleArrowUp01Icon, 'CircleArrowUp');
 export const Headset = createIcon(CustomerSupportIcon, 'Headset');
+/**
+ * The support chat's own mark, as on the site's chat button: a round bubble with its bottom-right corner squared off,
+ * drawn in outline at the set's line.
+ */
+export const SupportBubble = createIcon([
+  ['path', { d: 'M12 20H18.5A1.5 1.5 0 0 0 20 18.5V12A8 8 0 1 0 12 20Z', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round', strokeWidth: '1.5', key: '0' }],
+] as unknown as IconSvgElement, 'SupportBubble');
+/** The rail's Bots tab, your chats with the bots: two chat bubbles, one behind the other. */
+export const BotTab = createIcon(MessagesSquareIcon, 'BotTab');
 export const ToggleLeft = createIcon(ToggleOnIcon, 'ToggleLeft');
 export const Wrench = createIcon(Wrench01Icon, 'Wrench');
 export const BarChart3 = createIcon(Analytics01Icon, 'BarChart3');
+/** Usage: an area chart on its axes */
+export const ChartArea = createIcon(ChartAreaIcon, 'ChartArea');
+/** plan limits: a gauge */
+export const Gauge = createIcon(DashboardSpeed01Icon, 'Gauge');
 
 /* ---------- status ---------- */
 export const Info = createIcon(InformationCircleIcon, 'Info');
 export const AlertCircle = createIcon(AlertCircleIcon, 'AlertCircle');
+export const Bug = createIcon(Bug01Icon, 'Bug');
 export const AlertTriangle = createIcon(Alert02Icon, 'AlertTriangle');
 export const CheckCircle2 = createIcon(CheckmarkCircle02Icon, 'CheckCircle2');
 export const CircleCheck = CheckCircle2;
@@ -208,16 +266,34 @@ export const WifiOff = createIcon(WifiOff01Icon, 'WifiOff');
 export const Wifi = createIcon(Wifi01Icon, 'Wifi');
 export const Bell = createIcon(BellIcon, 'Bell');
 export const Clock = createIcon(Clock01Icon, 'Clock');
+export const AlarmClock = createIcon(AlarmClockIcon, 'AlarmClock');
 
 /* ---------- things ---------- */
-// lucide's File is the blank folded page (Synara's read rows); FileText keeps the lines
+// lucide's File is the blank folded page (the work rows' file reads); FileText keeps the lines
 export const File = createIcon(FileEmpty02Icon, 'File');
 export const FileText = createIcon(File01Icon, 'FileText');
+// a file's type, as the Library shows it on a file without a picture
+export const FilePdf = createIcon(Pdf02Icon, 'FilePdf');
+export const FileMusic = createIcon(FileMusicIcon, 'FileMusic');
+export const FileVideo = createIcon(FileVideoIcon, 'FileVideo');
+export const FileImage = createIcon(FileImageIcon, 'FileImage');
+export const FileSpreadsheet = createIcon(FileSpreadsheetIcon, 'FileSpreadsheet');
+export const FileSlides = createIcon(FileChartColumnIcon, 'FileSlides');
+export const FileCode = createIcon(FileCodeIcon, 'FileCode');
+export const FileArchive = createIcon(FileZipIcon, 'FileArchive');
+export const FileMarkdown = createIcon(FileTypeIcon, 'FileMarkdown');
+export const FileLines = createIcon(File02Icon, 'FileLines');
 export const Music = createIcon(MusicNote01Icon, 'Music');
 export const Video = createIcon(Video01Icon, 'Video');
 export const FileEdit = createIcon(FileEditIcon, 'FileEdit');
 export const FolderOpen = createIcon(FolderOpenIcon, 'FolderOpen');
+export const Folder = createIcon(Folder01Icon, 'Folder');
+export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
+export const FolderMinus = createIcon(FolderRemoveIcon, 'FolderMinus');
 export const FolderSearch = createIcon(FolderSearchIcon, 'FolderSearch');
+export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
+export const Inbox = createIcon(InboxIcon, 'Inbox');
+export const Unavailable = createIcon(UnavailableIcon, 'Unavailable');
 export const Globe = createIcon(Globe02Icon, 'Globe');
 // the globe for small slots (the work trail's 14px): one meridian and the equator, where Globe's four lines blur together
 export const GlobeSimple = createIcon(InternetIcon, 'GlobeSimple');
@@ -233,13 +309,31 @@ export const CalendarClock = createIcon(TimeScheduleIcon, 'CalendarClock');
 export const Target = createIcon(Target02Icon, 'Target');
 export const Repeat = createIcon(RepeatIcon, 'Repeat');
 export const ListChecks = createIcon(CheckListIcon, 'ListChecks');
+export const Hash = createIcon(HashtagIcon, 'Hash');
+export const CircleDot = createIcon(RadioButtonIcon, 'CircleDot');
+export const ListBullets = createIcon(LeftToRightListBulletIcon, 'ListBullets');
+export const Decimal = createIcon(DecimalsArrowRightIcon, 'Decimal');
+export const StepUnknown = createIcon(PackageIcon, 'StepUnknown');
 export const MessageSquare = createIcon(BubbleChatIcon, 'MessageSquare');
 export const MessageCircle = createIcon(Message01Icon, 'MessageCircle');
 export const Mail = createIcon(Mail01Icon, 'Mail');
 export const GraduationCap = createIcon(Mortarboard02Icon, 'GraduationCap');
 export const HardDrive = createIcon(HardDriveIcon, 'HardDrive');
+// the computer's processor and memory (the Usage page's machine meter)
+export const Cpu = createIcon(ChipIcon, 'Cpu');
+export const MemoryStick = createIcon(MemoryStickIcon, 'MemoryStick');
 // clearing out what is no longer needed (Settings › Storage's Clean up now)
 export const Eraser = createIcon(CleanIcon, 'Eraser');
+// the Workflows board's drawing: the pen, the marker and the eraser, text formatting, a note's author
+export const PenTool = createIcon(PencilIcon, 'PenTool');
+export const Highlighter = createIcon(HighlighterIcon, 'Highlighter');
+export const InkEraser = createIcon(EraserIcon, 'InkEraser');
+export const Bold = createIcon(TextBoldIcon, 'Bold');
+export const AlignLeft = createIcon(TextAlignLeftIcon, 'AlignLeft');
+export const AlignCenter = createIcon(TextAlignCenterIcon, 'AlignCenter');
+export const AlignRight = createIcon(TextAlignRightIcon, 'AlignRight');
+export const AlignJustify = createIcon(TextAlignJustifyLeftIcon, 'AlignJustify');
+export const UserPen = createIcon(UserPenIcon, 'UserPen');
 export const Bot = createIcon(RoboticIcon, 'Bot');
 export const CreditCard = createIcon(CreditCardIcon, 'CreditCard');
 export const Contact = createIcon(ContactBookIcon, 'Contact');
@@ -248,9 +342,11 @@ export const Accessibility = createIcon(AccessIcon, 'Accessibility');
 /** macOS's own Accessibility mark (a person, arms out), for pictures of System Settings */
 export const AccessibilityPerson = createIcon(PersonStandingIcon, 'AccessibilityPerson');
 export const Hand = createIcon(TouchInteraction01Icon, 'Hand');
+/** an open hand: the board's pan tool */
+export const OpenHand = createIcon(HandIcon, 'OpenHand');
 export const MousePointerClick = createIcon(MouseLeftClick01Icon, 'MousePointerClick');
 const Navigation03 = createIcon(Navigation03Icon, 'Navigation03');
-/** Computer use: the pointer a bot drives, mirrored so it leans left like a cursor (as in Synara). */
+/** Computer use: the pointer a bot drives, mirrored so it leans left like a mouse pointer. */
 export const ComputerUse: IconComponent = forwardRef<SVGSVGElement, IconProps>(function ComputerUse({ style, ...rest }, ref) {
   return <Navigation03 ref={ref} style={{ transform: 'scaleX(-1)', ...style }} {...rest} />;
 });
@@ -264,12 +360,13 @@ export const Keyboard = createIcon(KeyboardIcon, 'Keyboard');
 export const Laptop = createIcon(LaptopIcon, 'Laptop');
 export const Monitor = createIcon(ComputerIcon, 'Monitor');
 export const Maximize2 = createIcon(ArrowExpand01Icon, 'Maximize2');
-export const Minimize2 = createIcon(ArrowShrink01Icon, 'Minimize2');
 export const MonitorUp = createIcon(ComputerScreenShareIcon, 'MonitorUp');
 export const MonitorSmartphone = createIcon(ComputerPhoneSyncIcon, 'MonitorSmartphone');
 export const Smartphone = createIcon(SmartPhone01Icon, 'Smartphone');
 /** AppuBot Cloud: the managed computer (features/cloud) */
 export const Cloud = createIcon(CloudIcon, 'Cloud');
+/** A person's own server running AppuBot (features/cloud) */
+export const Server = createIcon(ServerStack01Icon, 'Server');
 export const Minus = createIcon(MinusSignIcon, 'Minus');
 export const Users = createIcon(UserGroupIcon, 'Users');
 /** a chief bot */
@@ -279,12 +376,13 @@ export const ScrollText = createIcon(ScrollTextIcon, 'ScrollText');
 
 /* ---------- appearance ---------- */
 export const Sun = createIcon(Sun03Icon, 'Sun');
+export const House = createIcon(Home01Icon, 'House');
 export const Moon = createIcon(Moon02Icon, 'Moon');
 
 /**
- * Voice mode's glyph on the composer's round button, the reference's (the owner's call, 2026-11-27, after his own of
+ * Voice mode's glyph on the composer's round button (the owner's call, 2026-11-27, replacing his own of
  * 2026-11-17 for a hand-drawn one): five round-capped bars, the 2nd and 4th tall, the middle one half as tall, the outer
- * two short, measured off his shot of the reference's composer. Drawn here rather than from Hugeicons, as is the composer's
+ * two short. Drawn here rather than from Hugeicons, as is the composer's
  * mic below.
  */
 const VOICE_WAVE_BARS: readonly (readonly [number, number, number])[] = [
@@ -303,7 +401,7 @@ export const VoiceWave: IconComponent = forwardRef<SVGSVGElement, IconProps>(fun
   );
 }) as IconComponent;
 
-/** The composer's mic, the reference's: a filled capsule in a U-shaped cradle on a short stem, no foot. */
+/** The composer's mic: a filled capsule in a U-shaped cradle on a short stem, no foot. */
 export const MicSolid: IconComponent = forwardRef<SVGSVGElement, IconProps>(function MicSolid(
   { size = 24, strokeWidth: _sw, absoluteStrokeWidth: _a, color = 'currentColor', ...rest },
   ref,

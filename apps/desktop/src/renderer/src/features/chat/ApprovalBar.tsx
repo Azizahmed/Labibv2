@@ -113,7 +113,7 @@ function Preview({ req, web }: { req: PermissionRequest; web: WebResearchInfo | 
   );
 }
 
-export function ApprovalBar({ requests, botName }: { requests: PermissionRequest[]; botName: string }) {
+export function ApprovalBar({ requests, botName, keys = true }: { requests: PermissionRequest[]; botName: string; keys?: boolean }) {
   const req = requests[0]!;
   const web = detectWebResearch(req);
   const allowOnce = req.options.find((o) => o.kind === 'allow_once') ?? req.options.find((o) => o.kind.startsWith('allow'));
@@ -125,8 +125,8 @@ export function ApprovalBar({ requests, botName }: { requests: PermissionRequest
     void optimisticCall('permissions.respond', { id: req.id, optionId }, [{ kind: 'remove', coll: 'pendingPermissions', id: req.id }], { errorTitle: t('labib.app.approval.sendFailed') /* LABIB: in the interface's language */ });
   };
 
-  useHotkey((e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isDialogOpen(), () => { if (allowOnce) void respond(allowOnce.optionId); }, !!allowOnce);
-  useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => { if (reject) void respond(reject.optionId); }, !!reject);
+  useHotkey((e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && !isDialogOpen(), () => { if (allowOnce) void respond(allowOnce.optionId); }, keys && !!allowOnce);
+  useHotkey((e) => e.key === 'Escape' && !isDialogOpen(), () => { if (reject) void respond(reject.optionId); }, keys && !!reject);
 
   const actionText = web ? t('labib.app.approval.what.webResearch') : wantsToWords(req);
 
