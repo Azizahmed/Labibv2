@@ -30,6 +30,8 @@ import type { GroupsService } from './services/groups';
 import type { HandoffService } from './services/handoffs';
 import type { GoalsService } from './services/goals';
 import type { ChannelsService } from './services/channels';
+import type { MessengersService } from './services/messengers';
+import type { PhotonOrigins } from './services/photon';
 import type { ComposioService } from './services/composio';
 import type { ComposioConnect } from './services/composioConnect';
 import type { RemoteMcp } from './services/mcpRemote';
@@ -492,6 +494,8 @@ export interface CoreDeps {
   agentOwn?: (path: string) => void;
   /** override Composio's MCP and sign-in (tests) */
   composioConnect?: () => ComposioConnect;
+  /** where Photon (a bot's iMessage) answers; tests point it at a stand-in */
+  photon?: PhotonOrigins;
   /** override the client for apps on their own servers (tests) */
   remoteMcp?: () => RemoteMcp;
   /** Show a path in Finder: folders open, files are revealed (never launched). Falls back to openExternal(file://). */
@@ -658,6 +662,8 @@ export interface Services {
   /** goals bots work toward on their own (`services/goals.ts`) */
   goals: GoalsService;
   channels: ChannelsService;
+  /** the bots' Slack, Discord, WhatsApp and iMessage accounts (`services/messengers.ts`); started and stopped with `channels` */
+  messengers: MessengersService;
   composio: ComposioService;
   /** the connected apps of a login scope (a team member's own on a team's computer; `''` is `composio`) */
   composioFor(scope: LoginScope): ComposioService;

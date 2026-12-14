@@ -912,6 +912,21 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('channel.removed', { id: p.id });
       return { ok: true as const };
     },
+    'messengers.list': () => [],
+    'messengers.add': (p) => {
+      const m = { id: `${p.kind}_${Date.now().toString(36)}`, kind: p.kind, botId: p.botId, enabled: false, signedIn: false, status: 'needs-sign-in' as const, allowed: [], pending: [] };
+      g.emit('messenger.updated', m);
+      return m;
+    },
+    'messengers.configure': (p) => {
+      const m = { id: p.id, kind: 'whatsapp' as const, enabled: p.enabled ?? false, signedIn: false, status: 'stopped' as const, allowed: p.allowed ?? [], pending: [] };
+      g.emit('messenger.updated', m);
+      return m;
+    },
+    'messengers.remove': (p) => { g.emit('messenger.removed', { id: p.id }); return { ok: true as const }; },
+    'messengers.answer': (p) => ({ id: p.id, kind: 'whatsapp' as const, enabled: false, signedIn: false, status: 'stopped' as const, allowed: [], pending: [] }),
+    'messengers.signIn': () => ({}),
+    'messengers.finishSignIn': () => ({ ok: false }),
     // LABIB: the other chat channels in the preview: kept in memory, never connected (no public address, like a Mac)
     'chatChannels.list': () => ({ channels: mockChatChannels, publicUrl: null }),
     'chatChannels.configure': (p) => {

@@ -1232,12 +1232,48 @@ export type RoutineRun = z.infer<typeof RoutineRunSchema>;
  * its own handle; the first one made before that existed keeps the id `telegram`. Its chats are threads with
  * `channel: "<channel id>:<telegram chat id>"`.
  */
+export const ChannelPersonSchema = z.object({ id: z.string().min(1), name: z.string().optional() });
+export type ChannelPerson = z.infer<typeof ChannelPersonSchema>;
+export const ChannelRequestSchema = ChannelPersonSchema.extend({ text: z.string().optional(), at: Timestamp });
+export type ChannelRequest = z.infer<typeof ChannelRequestSchema>;
+
 export const ChannelSchema = z.object({
   id: z.string().min(1), enabled: z.boolean().default(false), botId: Id.optional(),
   status: z.enum(['stopped', 'running', 'error']).default('stopped'), error: z.string().optional(),
   allowedUsers: z.array(z.string()).default([]), pairingCode: z.string().optional(), botUsername: z.string().optional(),
+  pending: z.array(ChannelRequestSchema).optional(),
 });
 export type Channel = z.infer<typeof ChannelSchema>;
+
+export const IMESSAGE_SIGNED_IN_LINK = 'appubot://imessage/signed-in';
+export const IMESSAGE_SIGNED_IN_PATH = '/imessage/signed-in';
+export const MESSENGER_KINDS = ['slack', 'discord', 'whatsapp', 'imessage'] as const;
+export type MessengerKind = (typeof MESSENGER_KINDS)[number];
+export const WHATSAPP_MODES = ['dedicated', 'personal'] as const;
+export type WhatsappMode = (typeof WHATSAPP_MODES)[number];
+export const MESSENGER_STATUSES = ['stopped', 'connecting', 'connected', 'needs-sign-in', 'error'] as const;
+export type MessengerStatus = (typeof MESSENGER_STATUSES)[number];
+
+export const MessengerSchema = z.object({
+  id: z.string().min(1),
+  kind: z.string().min(1),
+  botId: Id.optional(),
+  enabled: z.boolean().default(false),
+  status: z.enum(MESSENGER_STATUSES).catch('error'),
+  error: z.string().optional(),
+  signedIn: z.boolean().default(false),
+  handle: z.string().optional(),
+  place: z.string().optional(),
+  link: z.string().optional(),
+  mode: z.enum(WHATSAPP_MODES).optional().catch(undefined),
+  qr: z.string().optional(),
+  pairingCode: z.string().optional(),
+  awaiting: z.enum(['handle']).optional().catch(undefined),
+  contactCard: z.boolean().optional(),
+  allowed: z.array(ChannelPersonSchema).default([]),
+  pending: z.array(ChannelRequestSchema).default([]),
+});
+export type Messenger = z.infer<typeof MessengerSchema>;
 
 /* ---------- apps (the user's own Composio account) ---------- */
 /**

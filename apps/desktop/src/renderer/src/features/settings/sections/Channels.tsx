@@ -10,6 +10,7 @@ import { optimisticCall } from '../../../lib/optimistic';
 import { TelegramMark } from '../brandLogos';
 import { settingAnchorId } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsGroup } from './shared';
+import { MessengersPanel } from './MessengersPanel';
 // LABIB: Slack, Discord, WhatsApp and Teams below Telegram (labib/packages/ui), drawn with these same settings parts
 import { ChatChannelsSettings, type ChatChannelsBridge, type ChatChannelsKit } from '@labib/ui/ChatChannels';
 import { Copy } from '../../../components/ui/icons';
@@ -281,6 +282,8 @@ export function ChannelsSection() {
           </SettingsCard>
         )}
       </SettingsGroup>
+      {/* Direct linked messengers (WhatsApp QR/pairing, iMessage Photon + vCard, Slack Socket Mode, Discord) */}
+      <MessengersPanel />
       {/* LABIB: Slack, Discord, WhatsApp and Teams beside Telegram (@labib/ui) */}
       <ChatChannelsSettings kit={LABIB_KIT} bridge={LABIB_BRIDGE} bots={bots} computerName={computerName(computer)} /* LABIB: in the interface's language */ />
     </div>

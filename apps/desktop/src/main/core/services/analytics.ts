@@ -68,6 +68,11 @@ export class AnalyticsService {
     if (this.queue.length >= FLUSH_AT) void this.flush();
   }
 
+  /** A message came in from a linked messenger (Slack, Discord, WhatsApp, iMessage). */
+  channelMessage(channel: string, props: Record<string, Value | undefined> = {}): void {
+    this.capture('channel_message', { channel, ...props });
+  }
+
   /** Sends what waits; on failure it waits for the next try. */
   flush(): Promise<void> {
     const cfg = this.cfg;

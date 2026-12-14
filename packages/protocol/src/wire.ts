@@ -5,7 +5,7 @@ import {
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
-  BackupModelSchema, FOLDER_NAME_MAX, SIDE_THREAD_MAX, TaskReportSchema,
+  BackupModelSchema, FOLDER_NAME_MAX, SIDE_THREAD_MAX, TaskReportSchema, ChannelPersonSchema, MESSENGER_KINDS, MessengerSchema, WHATSAPP_MODES,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -67,8 +67,9 @@ export type DeviceIdentity = z.infer<typeof DeviceIdentitySchema>;
  */
 export const BATCH_FEATURE = 'batch';
 export const DELETE_MESSAGE_FEATURE = 'delete-message';
+export const IMESSAGE_FEATURE = 'imessage';
 export const THREADS_FEATURE = 'threads';
-export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE];
+export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -100,6 +101,8 @@ export const SnapshotSchema = z.object({
   devices: z.array(DeviceSchema),
   routines: z.array(RoutineSchema),
   channels: z.array(ChannelSchema),
+  /** Slack, Discord, WhatsApp QR, and iMessage messengers (`messengers.*`) */
+  messengers: z.array(MessengerSchema).optional(),
   skills: z.array(SkillSchema),
   /** speech on this computer: which models are downloaded (absent from servers that predate it) */
   voice: VoiceStatusSchema.optional(),
@@ -1191,6 +1194,25 @@ export const Methods = {
   'channels.add': { params: z.object({ botId: Id.optional() }), result: ChannelSchema },
   /** stops it and forgets its token; its chats stay as threads */
   'channels.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
+  /* messengers (WhatsApp QR, iMessage vCard, Slack, Discord — alongside Labib's chatChannels.*) */
+  'messengers.list': { params: Empty, result: z.array(MessengerSchema) },
+  'messengers.add': { params: z.object({ kind: z.enum(MESSENGER_KINDS), botId: Id }), result: MessengerSchema },
+  'messengers.configure': {
+    params: z.object({
+      id: z.string().min(1), enabled: z.boolean().optional(), tokens: z.record(z.string(), z.string()).optional(), allowed: z.array(ChannelPersonSchema).optional(),
+      mode: z.enum(WHATSAPP_MODES).optional(), signIn: z.object({ phone: z.string().optional() }).optional(),
+      handle: z.string().min(3).max(254).optional(),
+      contactCard: z.boolean().optional(),
+    }),
+    result: MessengerSchema,
+  },
+  'messengers.signIn': { params: z.object({ id: z.string().min(1), redirectUri: z.string().min(1).max(500).optional() }), result: z.object({ url: z.string().optional() }) },
+  'messengers.finishSignIn': {
+    params: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }),
+    result: z.object({ ok: z.boolean(), messenger: MessengerSchema.optional() }),
+  },
+  'messengers.remove': { params: z.object({ id: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
+  'messengers.answer': { params: z.object({ id: z.string().min(1), userId: z.string().min(1), allow: z.boolean() }), result: MessengerSchema },
   // LABIB: Labib's other chat channels (`ChatChannelSchema`): all of them, and this computer's public address (null on a
   // computer without one: WhatsApp and Teams can't deliver there); a configure without `id` makes one of `platform`;
   // `credentials` set what they name ('' clears one) and are never read back
@@ -1897,6 +1919,8 @@ export const Events = {
   'group.message': GroupMessageSchema,
   'group.messageDeleted': z.object({ groupId: Id, chatId: Id.optional(), messageId: Id }),
   'channel.updated': ChannelSchema,
+  'messenger.updated': MessengerSchema,
+  'messenger.removed': z.object({ id: z.string() }),
   'channel.removed': z.object({ id: z.string() }),
   /** the key, a connection or a pending sign-in changed (refetch `apps.connections`) */
   'apps.updated': AppsStatusSchema,

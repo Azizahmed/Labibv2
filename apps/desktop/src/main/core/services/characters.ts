@@ -72,6 +72,13 @@ export class CharactersService {
     return c;
   }
 
+  /** A picture character's JPEG bytes (Telegram/iMessage profile picture); none for an outline or missing file. */
+  photoBytes(id: string): Buffer | undefined {
+    const c = this.get(id) as (Character & { photo?: string }) | undefined;
+    if (!c?.photo) return undefined;
+    try { return readFileSync(join(this.ctx.paths.dataDir, 'characters', `${id}.jpg`)); } catch { return undefined; }
+  }
+
   /** Keep one in the library: read, fitted and its face placed again here, whatever the caller did. */
   save(p: MethodParams<'characters.save'>): Character {
     if (this.items.length >= CHARACTERS_MAX) throw new RpcError('limit', `You have ${CHARACTERS_MAX} characters already. Delete one to keep another.`);

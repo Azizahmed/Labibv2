@@ -19,8 +19,8 @@ export {
 
 /** A labelled group of settings: section label (+ optional action and blurb) above a card. */
 // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-export function SettingsGroup({ title, description, action, children, className, bare, anchor }: {
-  title?: string; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
+export function SettingsGroup({ title, leading, description, action, children, className, bare, anchor }: {
+  title?: string; leading?: ReactNode; description?: ReactNode; action?: ReactNode; children: ReactNode; className?: string;
   /** render children without the card (they bring their own) */
   bare?: boolean;
   /** LABIB: the English title the search lands on (nav.ts), when the title shown is in the interface's language */
@@ -32,7 +32,10 @@ export function SettingsGroup({ title, description, action, children, className,
     <section id={at ? settingAnchorId(at) : undefined} className={cn('flex scroll-mt-24 flex-col gap-[9px] not-first:mt-7', className)}>
       {title ? (
         <div className="flex min-h-4 items-end justify-between gap-4 px-[13px]">
-          <h2 className={SETTINGS_SECTION_TITLE}>{titleWords(title) /* LABIB: the anchor stays the English one */}</h2>
+          <h2 className={cn(SETTINGS_SECTION_TITLE, Boolean(leading) && 'flex items-center gap-2')}>
+            {leading}
+            {titleWords(title) /* LABIB: the anchor stays the English one */}
+          </h2>
           {action ? <div className="-my-1.5 flex items-center justify-end">{action}</div> : null}
         </div>
       ) : null}

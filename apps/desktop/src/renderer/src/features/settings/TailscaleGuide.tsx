@@ -11,7 +11,7 @@ import { here, rich, st, thisMachineCap, titleWords } from './settingsWords';
 
 const DOWNLOAD = 'https://tailscale.com/download';
 
-function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: ReactNode }) {
+export function GuideStep({ n, title, done, children }: { n: number; title: ReactNode; done?: boolean; children?: ReactNode }) {
   return (
     <li className="flex gap-3">
       <span
@@ -33,6 +33,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done?: b
     </li>
   );
 }
+const Step = GuideStep;
 
 /** The steps themselves: this computer's own Tailscale status ticks off what's already done. */
 export function TailscaleGuideSteps({ onPair }: { onPair?: () => void }) {

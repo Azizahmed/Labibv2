@@ -294,3 +294,10 @@ export function botAvatarSvg(figure: BotFigure, color: string, size = 640, chief
     + (chief ? chiefBadgeSvg(mixHex(bg[0], bg[1], (15 + 0.7 * CHIEF_BADGE.cy) / 100)) : '')
     + '</g></svg>';
 }
+
+/** A picture bot's chief badge over its photo (`image`: data URL) filling the square. */
+export function botPhotoSvg(image: string, size = 640): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 100 100">`
+    + `<image href="${image.replace(/[&"<>]/g, '')}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice"/>`
+    + `<g transform="translate(15 15) scale(0.7)">${chiefBadgeSvg('#ffffff')}</g></svg>`;
+}

@@ -33,6 +33,7 @@ import { GroupsService } from './services/groups';
 import { HandoffService } from './services/handoffs';
 import { GoalsService } from './services/goals';
 import { ChannelsService } from './services/channels';
+import { MessengersService } from './services/messengers';
 import { ComposioService } from './services/composio';
 import { LoginsService } from './services/logins';
 import { CreditService } from './services/credit';
@@ -164,6 +165,7 @@ export function createCore(deps: CoreDeps): Core {
   s.handoffs = new HandoffService(ctx);
   s.goals = new GoalsService(ctx);
   s.channels = new ChannelsService(ctx);
+  s.messengers = new MessengersService(ctx);
   s.cloudExport = new CloudExportService(ctx);
   s.backup = new BackupService(ctx);
   s.memory = new MemorySearchService(ctx);

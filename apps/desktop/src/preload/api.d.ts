@@ -91,6 +91,8 @@ export interface AppuBotDesktopApi {
    * the link): hand it to the cloud with `apps.finishSignIn`.
    */
   onAppsSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
+  /** The browser came back from Photon's iMessage sign-in via `appubot://imessage/signed-in`. */
+  onImessageSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
   /** The main window's voice mode started: an open menu bar call hangs up through its own end path. */
   endVoiceBar(): void;
   /** Optional detached Dashboard window controls (present when enabled in main process). */

@@ -1,7 +1,7 @@
 import { loadMacRemembered, type RememberedMap } from './rememberedData';
 import { create } from 'zustand';
 import type {
-  AppsStatus, Bot, Channel, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, NotificationAccess, PairingInfo,
+  AppsStatus, Bot, Channel, Character, ComputerFrame, ComputerStatus, Device, EventPayload, FileAttachment, Message, Messenger, NotificationAccess, PairingInfo,
   PermissionRequest, Provider, Routine, Settings, Skill, Snapshot, SystemInfo, TeachSession, Thread, VoiceStatus, VoiceAllowance, ProviderLimits, Group, GroupMessage,
 } from '@appubot/protocol';
 import { currentChat, currentGroupChat, voiceThread } from '@appubot/protocol';
@@ -237,8 +237,8 @@ export interface AppState {
   sideView: SideView | null;
   /** alias kept in sync with `sideView` for upstream components */
   mainPage: SideView | null;
-  /** messaging channels (WhatsApp, Slack, Discord, iMessage) populated in Wave 4 */
-  messengers: { id: string; kind: 'whatsapp' | 'slack' | 'discord' | 'imessage'; place?: string; handle?: string; status?: string; botId?: string; enabled: boolean }[];
+  /** bots' Slack, Discord, WhatsApp (QR/pairing) and iMessage (Photon) accounts */
+  messengers: Messenger[];
   /** provider model catalogs populated in Wave 4 */
   catalogs: Record<string, { models: { id: string; name: string; defaultEffort?: string }[]; defaultModelId?: string }>;
   /** global message search query (`SearchView`) */
@@ -464,7 +464,7 @@ export function hydrate(snap: Snapshot): void {
       ...panelFor(s, selectedBotId, selectedGroupId),
       hydrated: true,
       bots, threads, providers: snap.providers, devices: snap.devices, settings: snap.settings,
-      computer: snap.computer, skills: snap.skills, routines: snap.routines, channels: snap.channels, system: snap.system,
+      computer: snap.computer, skills: snap.skills, routines: snap.routines, channels: snap.channels, messengers: snap.messengers ?? [], system: snap.system,
       groups: snap.groups ?? [], groupsSupported: snap.groups !== undefined,
       // a (re)connect reads every room again: what was posted while away (the computer restarted, a goal went on)
       groupLoaded: {},

@@ -14,8 +14,8 @@ import { onActiveComputer, rpc } from './gateway';
 import { getState, setAfterServerWrite, setState, ui, type AppState } from './store';
 
 /** The store's lists an action can change. */
-export type Coll = 'threads' | 'bots' | 'routines' | 'channels' | 'devices' | 'characters' | 'providers' | 'pendingPermissions';
-const COLLS: Coll[] = ['threads', 'bots', 'routines', 'channels', 'devices', 'characters', 'providers', 'pendingPermissions'];
+export type Coll = 'threads' | 'bots' | 'routines' | 'channels' | 'messengers' | 'devices' | 'characters' | 'providers' | 'pendingPermissions';
+const COLLS: Coll[] = ['threads', 'bots', 'routines', 'channels', 'messengers', 'devices', 'characters', 'providers', 'pendingPermissions'];
 /** a reaction overlay's collection (by message id; `reactionThread` says which chat holds it) */
 const REACTIONS = 'reactions';
 type Reactions = NonNullable<Message['reactions']>;
@@ -75,6 +75,7 @@ export function noteServerEvent(event: EventName | 'hello', payload: unknown): v
     case 'bot.updated': return one('bots');
     case 'routine.updated': return one('routines');
     case 'channel.updated': return one('channels');
+    case 'messenger.updated': return one('messengers');
     case 'device.updated': return one('devices');
     case 'character.updated': return one('characters');
     case 'provider.updated': return one('providers');
@@ -84,6 +85,7 @@ export function noteServerEvent(event: EventName | 'hello', payload: unknown): v
     case 'bot.deleted': return gone('bots');
     case 'routine.deleted': return gone('routines');
     case 'channel.removed': return gone('channels');
+    case 'messenger.removed': return gone('messengers');
     case 'device.deleted': return gone('devices');
     case 'character.removed': return gone('characters');
     case 'permission.resolved': return gone('pendingPermissions');

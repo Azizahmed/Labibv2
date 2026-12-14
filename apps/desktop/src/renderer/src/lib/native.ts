@@ -46,6 +46,7 @@ const fallback: AppuBotDesktopApi = {
   onEndVoice: () => () => undefined,
   onNavigate: () => () => undefined,
   onAppsSignedIn: () => () => undefined,
+  onImessageSignedIn: () => () => undefined,
   endVoiceBar: () => undefined,
 };
 

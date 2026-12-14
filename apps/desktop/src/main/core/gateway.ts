@@ -34,7 +34,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, THREADS_FEATURE, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, IMESSAGE_SIGNED_IN_PATH, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, THREADS_FEATURE, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
@@ -451,6 +451,11 @@ export class Gateway {
     app.get('/apps/signed-in', async (c) => {
       const { ok, app } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
       return c.html(SIGNED_IN_PAGE(ok, app));
+    });
+    // the browser back from Photon's sign-in for a bot's iMessage (OAuth with PKCE, like Composio's)
+    app.get(IMESSAGE_SIGNED_IN_PATH, async (c) => {
+      const { ok } = await this.ctx.s.messengers.finishSignIn({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
+      return c.html(SIGNED_IN_PAGE(ok, 'iMessage'));
     });
     // the browser back from a custom connector's own sign-in
     app.get('/connectors/signed-in', async (c) => {

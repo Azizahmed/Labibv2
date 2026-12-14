@@ -83,6 +83,7 @@ export class ChannelsService {
 
   /** A message the bot sent on its own mid-turn (`send_message`): a turn Telegram started gets it there at once. */
   said(agentMessageId: string, text: string): void {
+    this.ctx.s.messengers.said(agentMessageId, text);
     this.ctx.s.chatChannels?.said(agentMessageId, text); // LABIB: a turn Slack, Discord, WhatsApp or Teams started gets it too
     const t = this.telegramTurns.get(agentMessageId);
     const runner = t && this.runners.get(t.runnerId);
@@ -92,6 +93,7 @@ export class ChannelsService {
 
   /** A file the bot sent mid-turn (`send_file`): a turn Telegram started gets it there at once. */
   fileSent(agentMessageId: string, file: FileAttachment): void {
+    this.ctx.s.messengers.fileSent(agentMessageId, file);
     this.ctx.s.chatChannels?.fileSent(agentMessageId, file); // LABIB: likewise for Labib's other chat channels
     const t = this.telegramTurns.get(agentMessageId);
     if (!t) return;
@@ -106,6 +108,7 @@ export class ChannelsService {
    * gets it there at once as a voice note, `caption` under it, and no reading of its own reply at the end.
    */
   voiceSent(agentMessageId: string, file: FileAttachment, caption?: string): void {
+    this.ctx.s.messengers.fileSent(agentMessageId, caption ? { ...file, caption } : file);
     this.ctx.s.chatChannels?.fileSent(agentMessageId, caption ? { ...file, caption } : file); // LABIB: there, the recording as a file
     const t = this.telegramTurns.get(agentMessageId);
     if (!t) return;
@@ -237,7 +240,10 @@ export class ChannelsService {
     if (this.paused()) return;
     // LABIB: Labib's other chat channels start and stop with Telegram's (and pause with them while only the cloud is used)
     const labib = this.ctx.s.chatChannels?.start().catch((e) => this.ctx.log.warn('chat channels start failed', errMsg(e)));
-    await Promise.all(this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()));
+    await Promise.all([
+      ...this.all().filter((c) => c.enabled && c.token).map((c) => this.runner(c.id).start()),
+      this.ctx.s.messengers.start().catch((e) => this.ctx.log.warn('messengers start failed', errMsg(e))),
+    ]);
     await labib; // LABIB
   }
 
@@ -247,7 +253,10 @@ export class ChannelsService {
   paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
-    await Promise.all([...this.runners.values()].map((r) => r.stop(markStopped)));
+    await Promise.all([
+      ...[...this.runners.values()].map((r) => r.stop(markStopped)),
+      this.ctx.s.messengers.stop(markStopped),
+    ]);
     // LABIB: Labib's other chat channels start and stop with Telegram, and get what the bot sends mid-turn
     await this.ctx.s.chatChannels?.stop(markStopped).catch((e) => this.ctx.log.warn('chat channels stop failed', errMsg(e))); // LABIB
   }
@@ -305,6 +314,7 @@ export class ChannelsService {
    */
   async afterWake(why: string): Promise<void> {
     telegramAgent.destroy();
+    void this.ctx.s.messengers.afterWake().catch((e) => this.ctx.log.warn(`messengers: after ${why}`, errMsg(e)));
     // LABIB: Labib's other chat channels start and stop with Telegram, and get what the bot sends mid-turn
     void this.ctx.s.chatChannels?.afterWake(why).catch((e) => this.ctx.log.warn(`chat channels: after ${why}`, errMsg(e))); // LABIB
     await Promise.all(this.all().filter((c) => c.enabled && c.token).map(async (c) => {
