@@ -9,7 +9,7 @@ import { closeTasks } from '@labib/ui/tasks';
 import { Icon, Tooltip } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { SettingsChart, SettingsGear, SettingsZap } from '../settings/settingsIcons';
-import { FolderOpen, LayoutDashboard } from '../../components/ui/icons';
+import { CalendarClock, FolderOpen, LayoutDashboard } from '../../components/ui/icons';
 import { getState, setState, ui, useStore } from '../../lib/store';
 import { useTasksOpen } from '../tasks/TasksHost';
 import '../settings/settingsPlace'; // Settings opened from here returns to where the person was (wave 3, #4)
@@ -129,6 +129,26 @@ export function LibraryRailSlot({ className }: { className?: string }) {
         className={className}
       >
         <Icon icon={FolderOpen} size={17} />
+      </button>
+    </Tooltip>
+  );
+}
+
+export function PlanningRailSlot({ className }: { className?: string }) {
+  const t = useT();
+  const open = useStore((s) => s.sideView === 'planning');
+  const label = t('rail.planning');
+  return (
+    <Tooltip label={label} side="end">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={open}
+        onClick={() => { closeTasks(); closeRoutines(); ui.togglePage('planning'); }}
+        {...(open ? { 'data-open': '' } : {})}
+        className={className}
+      >
+        <Icon icon={CalendarClock} size={17} />
       </button>
     </Tooltip>
   );

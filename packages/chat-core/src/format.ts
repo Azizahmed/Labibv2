@@ -1,4 +1,4 @@
-import { intlLocale } from './i18n';
+import { intlLocale, t } from './i18n';
 export function timeAgo(ts: number | undefined, now = Date.now()): string {
   if (!ts) return '';
   const s = Math.round((now - ts) / 1000);
@@ -141,4 +141,11 @@ export function rosterTime(ts: number | undefined, now = Date.now()): string {
   const sameYear = d.getFullYear() === new Date(now).getFullYear();
   // this year by its month's name ("23 Oct": a bare "23/10" reads as a fraction beside the clock times); older, the short date
   return d.toLocaleDateString(intlLocale(), sameYear ? { month: 'short', day: 'numeric' } : { month: 'numeric', day: 'numeric', year: '2-digit' });
+}
+
+/** A routine's schedule in words: a one-off's day and time ("Once on Jan 10, 2031 at 4:00 PM"), else its cron's. */
+export function routineScheduleText(r: { schedule: string; once?: number | null }): string {
+  if (r.once == null) return cronToHuman(r.schedule);
+  const date = new Date(r.once).toLocaleDateString(intlLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
+  return t('shared.schedule.onceAt', { date, time: clockTime(r.once) });
 }

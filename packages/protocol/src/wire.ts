@@ -2,7 +2,7 @@ import { z } from 'zod';
 // LABIB: FileAccessStatusSchema, for `fileAccess.status`
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
-  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
+  ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
@@ -1113,7 +1113,9 @@ export const Methods = {
 
   /* routines */
   'routines.list': { params: Empty, result: z.array(RoutineSchema) },
-  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
+  /** the runs that started in [from, to), oldest first */
+  'routines.runs': { params: z.object({ from: Timestamp, to: Timestamp }), result: z.array(RoutineRunSchema) },
+  'routines.create': { params: RoutineSchema.pick({ botId: true, name: true, prompt: true, schedule: true, enabled: true, deliverTo: true, once: true, timeZone: true, onLimit: true, onMissed: true, newThread: true }).partial({ enabled: true, deliverTo: true }), result: RoutineSchema },
   'routines.update': { params: z.object({ id: Id, patch: patchOf(RoutineSchema.omit({ id: true, createdAt: true })) }), result: RoutineSchema },
   'routines.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'routines.runNow': { params: z.object({ id: Id }), result: ThreadSchema },

@@ -16,6 +16,8 @@ export interface MenuItem {
   hint?: ReactNode;
   /** the picker's current choice: a long list opens scrolled to it */
   current?: boolean;
+  /** checkmark shown beside the item */
+  checked?: boolean;
   /** a separator line above this item */
   separatorBefore?: boolean;
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
@@ -58,11 +60,12 @@ const MENU_PAD = 12;
  * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
  * Esc or a pick hands focus back to where it was.
  */
-export function Menu({ trigger, items, align = 'end', side = 'bottom', className, anchorClassName, scrollAfter = 8, label }: {
+export function Menu({ trigger, items, align = 'end', side = 'bottom', matchWidth, className, anchorClassName, scrollAfter = 8, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
   items: MenuItems;
   align?: 'start' | 'center' | 'end';
   side?: 'bottom' | 'top' | 'right';
+  matchWidth?: boolean;
   className?: string;
   /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
   anchorClassName?: string;
@@ -73,7 +76,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', className
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; minWidth?: number } | null>(null);
   /** what had focus when the menu opened (its trigger, usually), given it back when the menu closes from the keyboard */
   const returnTo = useRef<HTMLElement | null>(null);
   /** the item whose submenu is open, where it is, and whether its first item takes the focus (a key opened it) */
@@ -96,8 +99,8 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', className
     // LABIB: start and end follow the reading direction (in Arabic `end` lines up with the trigger's left edge)
     const rawLeft = side === 'right' ? r.right + 10 : align === 'center' ? r.left + r.width / 2 - w / 2 : alignedLeft(r, w, align, pageIsRtl());
     const left = Math.min(Math.max(8, rawLeft), window.innerWidth - w - 8);
-    setPos({ top, left });
-  }, [open, align, side]);
+    setPos({ top, left, ...(matchWidth ? { minWidth: Math.max(r.width, 200) } : {}) });
+  }, [open, align, side, matchWidth]);
 
   // a long list opens on the item that is checked (a picker's current choice), if there is one
   useLayoutEffect(() => {
@@ -190,7 +193,7 @@ export function Menu({ trigger, items, align = 'end', side = 'bottom', className
               role="menu"
               aria-label={label}
               onKeyDown={onMenuKey}
-              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight }}
+              style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight, ...(pos?.minWidth ? { minWidth: pos.minWidth } : {}) }}
               className={cn('glass-popover no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] min-w-[200px] overflow-y-auto overscroll-contain rounded-pop p-1.5', className)}
             >
               {items.map((it, i) =>

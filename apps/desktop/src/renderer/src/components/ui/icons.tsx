@@ -9,7 +9,7 @@ import { mergeIconParts, type IconPart } from './iconParts';
 import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
 import { Link01Icon, Share08Icon } from '@hugeicons/core-free-icons'; // LABIB: sharing an agent
 import { BrowserIcon, DashboardSquare02Icon, DragDropVerticalIcon } from '@hugeicons/core-free-icons';
-import { Album02Icon, File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Folder01Icon, FolderAddIcon, FolderTransferIcon, GridViewIcon, InboxIcon, LayoutDashboardIcon, LayoutListIcon, Pdf02Icon, Route01Icon, UnavailableIcon } from '@hugeicons/core-free-icons';
+import { AlarmClockIcon, Album02Icon, File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Folder01Icon, FolderAddIcon, FolderTransferIcon, GridViewIcon, InboxIcon, LayoutDashboardIcon, LayoutListIcon, Pdf02Icon, Route01Icon, UnavailableIcon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, ArrowShrink01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -124,6 +124,7 @@ export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
 export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
 export const Inbox = createIcon(InboxIcon, 'Inbox');
 export const Unavailable = createIcon(UnavailableIcon, 'Unavailable');
+export const AlarmClock = createIcon(AlarmClockIcon, 'AlarmClock');
 export const ChevronDown = createIcon(ArrowDown01Icon, 'ChevronDown');
 export const ChevronUp = createIcon(ArrowUp01Icon, 'ChevronUp');
 export const ChevronLeft = createIcon(ArrowLeft01Icon, 'ChevronLeft');

@@ -31,6 +31,13 @@ export function onLibraryFolders(fn: () => void): () => void {
   return () => { folderListeners.delete(fn); };
 }
 
+const turnListeners = new Set<(threadId: string, botId: string | undefined, status: string) => void>();
+/** A reply finished on this computer (Planning & Usage read their numbers again). */
+export function onTurnDone(fn: (threadId: string, botId: string | undefined, status: string) => void): () => void {
+  turnListeners.add(fn);
+  return () => { turnListeners.delete(fn); };
+}
+
 function stub(threadId: string, messageId: string): () => Message {
   const now = Date.now();
   return () => ({ id: messageId, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: now, updatedAt: now });
@@ -183,6 +190,8 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       if (d.status === 'error' && !seenOnScreen(s, d.threadId) && toastHere(s)) {
         pushToast({ title: t('labib.chat.toast.runFailed'), body: d.error ?? t('labib.chat.toast.runFailedBody'), level: 'error', threadId: d.threadId }); // LABIB: in the window's language
       }
+      const botId = s.threads.find((th) => th.id === d.threadId)?.botId;
+      for (const fn of turnListeners) { try { fn(d.threadId, botId, d.status); } catch { /* ignore */ } }
       return;
     }
     case 'question.asked': {

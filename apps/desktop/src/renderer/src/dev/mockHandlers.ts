@@ -238,6 +238,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'files.folderChange': () => ({ rev: 0, folders: [], stats: {} }),
     'agent.library.folders': () => ({ text: 'No folders yet.' }),
     'agent.library.organize': () => ({ text: 'Done.' }),
+    'routines.runs': () => [],
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

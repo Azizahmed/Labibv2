@@ -418,6 +418,8 @@ export const ThreadSchema = z.object({
   fastAvailable: z.boolean().default(false),
   fast: z.boolean().default(false),
   commands: z.array(SlashCommandSchema).default([]),
+  /** when a chat fell back to a backup model, what its own model was and why */
+  fallback: ThreadFallbackSchema.optional(),
   /** `group`: the bot's thread for one group's conversation (never its current thread; `groupId` names the group) */
   source: z.enum(['desktop', 'mobile', 'routine', 'channel', 'group']).default('desktop'),
   routineId: Id.optional(),
@@ -1114,10 +1116,27 @@ export const RoutineSchema = z.object({
   schedule: z.string(),          // cron expression (5 or 6 fields)
   enabled: z.boolean().default(true),
   deliverTo: z.enum(['thread', 'notify']).default('notify'),
+  /** one-off routine: runs once at this timestamp and switches off (null clears in update) */
+  once: Timestamp.nullable().optional(),
+  /** the time zone its schedule is read in (an IANA name); none: the computer's own */
+  timeZone: z.string().optional(),
+  /** a run due while its model is at its usage limit: wait and run after the reset (none: wait), or skip it */
+  onLimit: z.enum(['wait', 'skip']).optional(),
+  /** a run due while the computer was off or asleep: skip it (none: skip; a one-off: run), or run it once when back */
+  onMissed: z.enum(['skip', 'once']).optional(),
+  /** each run in a chat of its own instead of the bot's current chat */
+  newThread: z.boolean().optional(),
   lastRunAt: Timestamp.optional(), nextRunAt: Timestamp.optional(), lastThreadId: Id.optional(),
   createdAt: Timestamp, updatedAt: Timestamp,
 });
 export type Routine = z.infer<typeof RoutineSchema>;
+export const RoutineRunSchema = z.object({
+  routineId: Id, botId: Id, at: Timestamp, threadId: Id.optional(),
+  status: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'skipped']),
+  /** started by hand (Run now), not at its time */
+  manual: z.boolean().optional(),
+});
+export type RoutineRun = z.infer<typeof RoutineRunSchema>;
 
 /* ---------- channels (Telegram etc.) ---------- */
 /**

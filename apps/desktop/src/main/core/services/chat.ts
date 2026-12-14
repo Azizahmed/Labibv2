@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { applyDelta, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
 // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
-import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
+import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, limitsForModel, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent, permissionChoice } from '@appubot/agent-runtime';
 import type { ElicitationAnswer, ElicitationAsk, PermissionAsk, PromptBlock, RuntimeHooks, SessionInfo, TurnOp } from '@appubot/agent-runtime';
 import type { FileAccessService } from './fileAccess'; // LABIB: the folders agents may use
@@ -960,6 +960,17 @@ export class ChatService {
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
     }
+  }
+
+  /** whether this thread's model is currently at its usage limit (for Smart Routines `onLimit: 'wait' | 'skip'`) */
+  limitedUntil(threadId: string, now = Date.now()): { until?: number } | undefined {
+    const thread = this.ctx.s.threads.require(threadId);
+    const bot = this.ctx.s.bots.require(thread.botId);
+    const scope = this.ctx.s.logins.scopeOfBot(bot);
+    const limits = this.ctx.s.limits.list(scope).find((l) => l.providerId === thread.providerId);
+    const left = limitsForModel(limits, { id: thread.modelId ?? '' }, now);
+    if (left?.tone !== 'out') return undefined;
+    return left.backAt ? { until: left.backAt } : {};
   }
 
   /** whether this turn's reply has shown anything yet (a retry then would say it twice) */
