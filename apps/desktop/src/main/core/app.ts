@@ -51,6 +51,7 @@ import { ConnectorsService } from './services/connectors';
 import { StorageService } from './services/storage';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
+import { applyPendingRestore, BackupService } from './services/backup';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
@@ -79,6 +80,7 @@ export function createCore(deps: CoreDeps): Core {
   const log = deps.log ?? consoleLogger;
   const paths = deps.paths;
   for (const d of [paths.dataDir, paths.botsRoot, paths.filesDir, paths.logsDir]) mkdirSync(d, { recursive: true });
+  applyPendingRestore(paths, log);
   const store = new Store(paths.dataDir, log, systemDirOf(paths));
   const bus = new EventBus({ validate: deps.validate, log });
   const auth = new Auth(store);
@@ -149,6 +151,7 @@ export function createCore(deps: CoreDeps): Core {
   s.goals = new GoalsService(ctx);
   s.channels = new ChannelsService(ctx);
   s.cloudExport = new CloudExportService(ctx);
+  s.backup = new BackupService(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
@@ -244,6 +247,7 @@ export function createCore(deps: CoreDeps): Core {
         s.appUpdate.start();
         s.analytics.start();
         s.storage.start();
+        s.backup.start();
         s.providers.warmChoices();
         s.limits.start();
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
@@ -276,6 +280,7 @@ export function createCore(deps: CoreDeps): Core {
       s.share?.stop(); // LABIB: the share links' expiry sweep
       s.knowledge?.stop(); // LABIB: reference files: the reading queue stops, the database closes
       s.system.stopWatching();
+      s.backup.stop();
       s.providers.shutdown();
       s.providerUpdates.stop();
       s.agentSetup.stop();

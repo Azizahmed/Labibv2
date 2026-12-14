@@ -72,6 +72,8 @@ const CONNECTIVITY_KEY = 'labib.set.title.connectivity';
 export const VAULT_TITLE = 'Saved items';
 /** Settings › Apps' own MCP servers */
 export const CONNECTORS_TITLE = 'Custom connectors';
+/** Settings › Backups' saved files list title */
+export const BACKUPS_SAVED_TITLE = 'Saved backups';
 
 /** A page whose label and line are read in the current language (`settings.page.<id>`, `.desc`). */
 const page = (id: SettingsSection, icon: LucideIcon): SettingsPage => ({
@@ -105,6 +107,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('devices', SettingsDevices),
   page('about', SettingsInfo),
   page('storage', SettingsDrive),
+  page('backups', SettingsDrive),
   // LABIB: Settings › Shared pages (@labib/ui/shares), its words Labib's (`labib.shares.*`)
   { id: 'shares', icon: SettingsLink, get label() { return t('labib.shares.nav'); }, get description() { return t('labib.shares.desc'); } },
   // LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders), its words Labib's (`labib.folders.*`)
@@ -147,6 +150,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   ...(SHOW_COMPUTER_SETTINGS ? [row('computer', 'computer')] : []),
   row('computer', 'permissions'),
   row('computer', 'storage'),
+  row('computer', 'backups'),
   // LABIB: the links bots shared, only while a cloud computer is on screen (SettingsView)
   row('computer', 'shares'),
   // the app itself

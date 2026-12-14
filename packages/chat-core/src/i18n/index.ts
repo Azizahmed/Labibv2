@@ -6,6 +6,7 @@
  */
 import { DEFAULT_LOCALE, type LocaleCode } from './locales';
 import { en, type MessageKey, type Messages } from './en';
+import { UPSTREAM_AR, UPSTREAM_EN } from './upstream';
 
 export * from './locales';
 export { en, type MessageKey, type Messages } from './en';
@@ -46,14 +47,19 @@ export function onLocaleChange(listener: () => void): () => void {
 }
 
 /** The other languages' strings, as the app has given them (`addTranslations`); English is always here. */
-const tables: Partial<Record<LocaleCode, Messages>> = {};
+const tables: Partial<Record<LocaleCode, Record<string, string>>> = {
+  [DEFAULT_LOCALE]: { ...UPSTREAM_EN, ...en },
+  ar: { ...UPSTREAM_AR },
+};
 
 /**
  * Give `t` the strings of other languages (chat-core's `TRANSLATIONS`, or some of them). Until a language's are here
  * it reads in English; components following `onLocaleChange` draw again once they come.
  */
 export function addTranslations(more: Partial<Record<LocaleCode, Messages>>): void {
-  Object.assign(tables, more);
+  for (const [code, dict] of Object.entries(more) as [LocaleCode, Record<string, string> | undefined][]) {
+    if (dict) tables[code] = { ...tables[code], ...dict };
+  }
   plurals = null;
   for (const l of listeners) l();
 }
@@ -61,7 +67,8 @@ export function addTranslations(more: Partial<Record<LocaleCode, Messages>>): vo
 /** Whether `code`'s strings are here (English always is). */
 export function hasTranslations(code: LocaleCode): boolean { return code === DEFAULT_LOCALE || !!tables[code]; }
 
-const dictionary = (code: LocaleCode): Messages => (code === DEFAULT_LOCALE ? en : tables[code] ?? {});
+const english = (): Record<string, string> => tables[DEFAULT_LOCALE]!;
+const dictionary = (code: LocaleCode): Record<string, string> => tables[code] ?? {};
 
 /** Fill `{name}` parameters. An unknown parameter is left as it is, so a wrong translation shows rather than hides. */
 export function interpolate(template: string, params?: MessageParams): string {
@@ -71,9 +78,23 @@ export function interpolate(template: string, params?: MessageParams): string {
 
 /** The string `key` in the current language (English when it isn't translated), with its parameters filled. */
 export function t(key: MessageKey | (string & {}), params?: MessageParams): string {
-  const k = key as MessageKey;
-  const s = dictionary(current)[k] ?? en[k] ?? key;
+  const s = dictionary(current)[key] ?? english()[key] ?? key;
   return interpolate(s, params);
+}
+
+/** `t` for a sentence with rich React parts around `{param}` placeholders. */
+export function tParts<V>(key: MessageKey | (string & {}), params: Record<string, V>): (string | V)[] {
+  const s = dictionary(current)[key] ?? english()[key] ?? key;
+  const out: (string | V)[] = [];
+  let last = 0;
+  for (const m of s.matchAll(/\{(\w+)\}/g)) {
+    if (!(m[1]! in params)) continue;
+    if (m.index > last) out.push(s.slice(last, m.index));
+    out.push(params[m[1]!]!);
+    last = m.index + m[0].length;
+  }
+  if (last < s.length) out.push(s.slice(last));
+  return out;
 }
 
 /** A plural: `key_one` / `key_other` (and `_zero`, `_two`, `_few`, `_many` where a language has them) by `count`. */
@@ -81,8 +102,8 @@ export function tn(key: string, count: number, params?: MessageParams): string {
   plurals ??= new Intl.PluralRules(current);
   const form = plurals.select(count);
   const dict = dictionary(current);
-  const pick = (d: Messages): string | undefined => d[`${key}_${form}` as MessageKey] ?? d[`${key}_other` as MessageKey];
-  const s = pick(dict) ?? pick(en) ?? key;
+  const pick = (d: Record<string, string>): string | undefined => d[`${key}_${form}`] ?? d[`${key}_other`];
+  const s = pick(dict) ?? pick(english()) ?? key;
   return interpolate(s, { count, ...params });
 }
 

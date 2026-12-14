@@ -1,5 +1,6 @@
 export * from './entities';
 export * from './approvals';
+export * from './backup';
 export * from './wire';
 export * from './util';
 export * from './net';

@@ -12,6 +12,7 @@ import { notesChanged as labibNotesChanged } from '@labib/ui/notes/host'; // Not
 import { knowledgeChanged } from '../features/files/ReferenceFiles'; // LABIB: an agent's reference files read again
 import { createOutwardNotices, heldNow, setNetHold } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
 import { rpc } from './gateway';
+import { remember } from './remembered';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -418,6 +419,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'outward.settled':
       outwardNotices.settled(payload as P<'outward.settled'>);
+      return;
+    case 'backup.status':
+      remember('backup', payload as P<'backup.status'>);
       return;
 
     default: {

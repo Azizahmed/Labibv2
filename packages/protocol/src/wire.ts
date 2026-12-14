@@ -16,6 +16,7 @@ import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, Shar
 import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
+import { BackupEvents, BackupMethods } from './backup';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1726,6 +1727,8 @@ export const Methods = {
 
   /* AppuBot Cloud: the Mac's account (`cloudAccount.*`, owner only) and the cloud computer's export (cloud.ts) */
   ...CloudGatewayMethods,
+  /* Encrypted all-in-one backups (`backup.*`) */
+  ...BackupMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1852,6 +1855,8 @@ export const Events = {
   'knowledge.changed': z.object({ at: Timestamp, botId: Id }),
   /* AppuBot Cloud: the Mac's account view changed, a cloud notice came (cloud.ts) */
   ...CloudGatewayEvents,
+  /* Encrypted all-in-one backups status event */
+  ...BackupEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

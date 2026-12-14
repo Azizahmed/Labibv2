@@ -204,6 +204,13 @@ export function createHandlers(g: MockGateway): Handlers {
     // the mock has no gateway to frame a kept page from: its cloud pages show their "can't be shown" line
     'cloudAccount.pageGet': () => null,
     'cloudAccount.pageSet': () => { throw new Error('Pages aren’t kept in the mock.'); },
+    /* ---------- encrypted backups ---------- */
+    'backup.status': () => ({ every: 'off' as const, keep: 5, folder: '/Users/labib/Backups', hasPassword: false, running: false, canRestore: true, backups: [] }),
+    'backup.configure': () => ({ every: 'off' as const, keep: 5, folder: '/Users/labib/Backups', hasPassword: true, running: false, canRestore: true, backups: [] }),
+    'backup.run': () => ({ every: 'off' as const, keep: 5, folder: '/Users/labib/Backups', hasPassword: true, running: false, lastAt: Date.now(), canRestore: true, backups: [] }),
+    'backup.delete': () => ({ every: 'off' as const, keep: 5, folder: '/Users/labib/Backups', hasPassword: true, running: false, canRestore: true, backups: [] }),
+    'backup.download': () => { throw new Error('Not available in mock'); },
+    'backup.restore': () => ({ restarting: true }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

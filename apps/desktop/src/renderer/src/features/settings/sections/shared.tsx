@@ -2,6 +2,10 @@ import type { ReactNode } from 'react';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Spinner, cn } from '../../../components/ui';
 import { settingAnchorId } from '../nav';
 import { titleWords } from '../settingsWords'; // LABIB: the titles in the interface's language (the search's, and Settings' own: العربية 6)
+import { IS_MAC, PLATFORM } from '../../../lib/platform';
+import { t } from '../../../lib/i18n';
+
+export const showInFolderLabel = (): string => t(IS_MAC ? 'common.revealMac' : PLATFORM === 'win32' ? 'common.revealWin' : 'common.revealLinux');
 
 /** Change settings at once and persist them, in order, putting them back only if the computer refuses (lib/choices.ts). */
 export { updateSettings } from '../../../lib/choices';

@@ -324,6 +324,7 @@ async function main(): Promise<void> {
     // in front of the user: shown (not hidden to the tray or minimized) and the window they're using, on every OS
     isAppFocused: () => { const w = mainWindow(); return !!w && w.isVisible() && !w.isMinimized() && w.isFocused(); },
     showApp: () => showMainWindow(),
+    relaunch: () => { markQuitting(); app.relaunch(); app.exit(0); },
     voiceCallOpen: () => voiceBarBot() !== null,
     windowHidden: () => { const w = mainWindow(); return !w || !w.isVisible() || w.isMinimized(); },
     // background computer use waits for the user to pause by it; not on Linux without X11, whose idle count (what

@@ -22,7 +22,7 @@ export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
 // LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
 export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'backups' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
 /**
  * Old names still sent: `cloud` (main's `appubot:navigate {id: 'cloud'}` after a sign-in or checkout) opens Billing;
  * LABIB: `whats-new` (the tray's What's New, old links) opens About at its What's new part (wave 5 #7: one About page)

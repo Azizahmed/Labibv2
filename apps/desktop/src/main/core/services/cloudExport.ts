@@ -13,18 +13,21 @@ import { pipeline } from 'node:stream/promises';
 import { Transform, Writable } from 'node:stream';
 import { newId, type FileAttachment } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
-import type { FileRecord } from '../store';
+import { isStoreSidecar, type FileRecord } from '../store';
 import { errMsg, RpcError, todayStamp } from '../util';
 
 /** files of the data folder that never go in an export: secrets, this computer's own identity and pairings, scratch */
 export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
-  'agent-keys.json', 'vault.json', 'connect.json', 'apps.json', 'connectors.json', 'devices.json', 'sent-ids.json', 'model-endpoints.json',
-  'cloud-state.json', 'cloud-wake.json', 'cloud.json', 'login-item.json', 'analytics-id', 'analytics-version', 'update-attempt.json',
-  'version-policy.json', 'provider-choices.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
+  'agent-keys.json', 'vault.json', 'connect.json', 'apps.json', 'connectors.json', 'devices.json', 'grants-seen.json', 'sent-ids.json', 'model-endpoints.json',
+  'cloud-state.json', 'cloud-wake.json', 'cloud.json', 'login-item.json', 'analytics-id', 'analytics-version', 'analytics-account', 'analytics-installed', 'update-attempt.json',
+  'version-policy.json', 'provider-choices.json', 'model-catalog.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
+  'messengers.json', 'api.json', 'mcp-access.json', 'password-managers.json', 'backup.json', 'cloud-account.json', 'cloud-device.json',
+  'mac-link.json', 'desktop-control.json',
 ]);
-/** folders of the data folder left out: what AppuBot can download or make again, and what is secret */
+/** folders of the data folder left out: what Labib can download or make again, and what is secret */
 export const EXCLUDED_DATA_DIRS: ReadonlySet<string> = new Set([
   'vault-keys', 'logs', 'agents', 'agent-tmp', 'agent-homes', 'agent-probe', 'character-studio', 'profiles', 'voice-models', 'npm', 'uv', 'electron',
+  'whatsapp', 'browsers', 'members', 'login-links', 'live-call', 'backups', 'before-restore', 'restore-staging',
 ]);
 /** folders inside the bots' folder that are made again by tools, never the user's work: left out (they can run to thousands of files) */
 export const EXCLUDED_BOT_DIRS: ReadonlySet<string> = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', '.cache', '.pnpm-store']);
@@ -88,8 +91,10 @@ export class CloudExportService {
         if (isDir) return !EXCLUDED_DATA_DIRS.has(top);
         if (rel.split('/').length === 1 && EXCLUDED_DATA_FILES.has(top)) return false;
         // the chats' files come, the exports in them (this one included) don't
-        if ((abs.startsWith(filesDir + sep) || abs === filesDir) && basename(abs).startsWith(EXPORT_PREFIX)) return false;
+        const inFiles = abs.startsWith(filesDir + sep) || abs === filesDir;
+        if (inFiles && basename(abs).startsWith(EXPORT_PREFIX)) return false;
         if (/\.tmp$/.test(rel)) return false;
+        if (!inFiles && isStoreSidecar(basename(abs))) return false;
         return true;
       };
       for (const f of walk(dataRoot, keep)) {

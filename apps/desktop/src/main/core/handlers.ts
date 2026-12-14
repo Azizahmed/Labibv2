@@ -198,6 +198,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       // LABIB: and a cloud voice provider's key is typed on the computer only (the owner's phone may still pick, test and rename one)
       if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
+      if (method.startsWith('backup.') && cx.member) deny();
+      if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
       // LABIB: which folders bots may open is set on the computer itself, never widened from a phone
       if (method === 'settings.update' && params && typeof params === 'object' && 'fileAccess' in params) deny();
       // LABIB: a new team, or a join request accepted, spends money: the computer's own window only (deleting a team: its handler)
@@ -929,6 +931,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       }
       return out(await s.voice.speak({ ...o, format: p.format }));
     },
+
+    'backup.status': () => s.backup.status(),
+    'backup.configure': (p) => s.backup.configure(p),
+    'backup.run': () => s.backup.run(),
+    'backup.delete': (p) => s.backup.delete(p.id),
+    'backup.download': (p) => s.backup.download(p.id),
+    'backup.restore': (p) => s.backup.restore(p),
   };
 }
 

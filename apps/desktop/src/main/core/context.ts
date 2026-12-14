@@ -60,6 +60,7 @@ import type { MacFilesService } from './services/macFiles';
 import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
+import type { BackupService } from './services/backup';
 import type { BotBundleService } from './services/botBundle';
 import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
 import type { CloudAccountService } from './services/cloudAccount';
@@ -596,6 +597,8 @@ export interface CoreDeps {
   limitsFetch?: Partial<LimitsFetch>;
   /** what `providers.deviceLogin.start` runs for an agent (tests); default the agent's own CLI login */
   deviceLoginCommand?: (providerId: string, methodId?: string) => Promise<{ command: string; args: string[]; env: Record<string, string>; pty?: boolean; token?: boolean } | null>;
+  /** restart the app (used by `backup.restore` after unpacking a restore staging folder) */
+  relaunch?: () => void;
 }
 
 export interface Services {
@@ -631,6 +634,7 @@ export interface Services {
   agentSetup: AgentSetupService;
   /** OpenCode, the agent that needs no account: installed, switched on and made the default where it should be (`services/freeAgent.ts`) */
   freeAgent: FreeAgentService;
+  backup: BackupService;
   files: FilesService;
   agentBridge: AgentBridgeService;
   devices: DevicesService;
