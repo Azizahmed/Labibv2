@@ -52,6 +52,7 @@ import { StorageService } from './services/storage';
 import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { applyPendingRestore, BackupService } from './services/backup';
+import { MemorySearchService } from './services/memorySearch';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
@@ -152,6 +153,7 @@ export function createCore(deps: CoreDeps): Core {
   s.channels = new ChannelsService(ctx);
   s.cloudExport = new CloudExportService(ctx);
   s.backup = new BackupService(ctx);
+  s.memory = new MemorySearchService(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
@@ -282,6 +284,7 @@ export function createCore(deps: CoreDeps): Core {
       s.knowledge?.stop(); // LABIB: reference files: the reading queue stops, the database closes
       s.system.stopWatching();
       s.backup.stop();
+      s.memory?.shutdown();
       s.providers.shutdown();
       s.providerUpdates.stop();
       s.agentSetup.stop();

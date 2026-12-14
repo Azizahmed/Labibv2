@@ -670,6 +670,9 @@ export const Methods = {
   'bots.memory.get': { params: z.object({ id: Id }), result: z.object({ memory: z.string(), path: z.string() }) },
   /** Replaces the whole memory; a blank one clears it (a fresh file). Sessions already running aren't restarted. */
   'bots.memory.set': { params: z.object({ id: Id, memory: z.string() }), result: z.object({ ok: z.literal(true) }) },
+  /** About you (`ABOUT-YOU.md`): what every bot knows about the user */
+  'user.about.get': { params: Empty, result: z.object({ about: z.string(), path: z.string() }) },
+  'user.about.set': { params: z.object({ about: z.string().max(20_000) }), result: z.object({ ok: z.literal(true) }) },
   /**
    * All of a bot's threads as one history (Telegram chats aside), a page at a time from the newest backwards, in
    * conversation order (`compareMessages` in chat-core): what phones on older builds show, and what a bot reads with
@@ -1335,6 +1338,10 @@ export const Methods = {
    */
   'agent.remember': { params: z.object({ text: z.string() }), result: z.object({ ok: z.literal(true), path: z.string(), added: z.boolean(), chars: z.number().int() }) },
   'agent.memory.read': { params: Empty, result: z.object({ memory: z.string(), path: z.string(), chars: z.number().int() }) },
+  'agent.memory.recall': {
+    params: z.object({ query: z.string().min(1).max(2000), limit: z.number().int().min(1).max(20).default(8) }),
+    result: z.object({ how: z.enum(['search', 'words']), results: z.array(z.object({ text: z.string(), day: z.string().nullable(), pinned: z.boolean() })) }),
+  },
   'agent.memory.update': {
     params: z.object({ find: z.string().min(1), text: z.string() }),
     result: z.object({ ok: z.literal(true), path: z.string(), removed: z.string(), added: z.string().optional(), chars: z.number().int() }),

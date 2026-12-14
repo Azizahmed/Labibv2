@@ -211,6 +211,9 @@ export function createHandlers(g: MockGateway): Handlers {
     'backup.delete': () => ({ every: 'off' as const, keep: 5, folder: '/Users/labib/Backups', hasPassword: true, running: false, canRestore: true, backups: [] }),
     'backup.download': () => { throw new Error('Not available in mock'); },
     'backup.restore': () => ({ restarting: true }),
+    'user.about.get': () => ({ about: '# About you\n\n', path: '/Users/labib/ABOUT-YOU.md' }),
+    'user.about.set': () => OK,
+    'agent.memory.recall': () => ({ how: 'words' as const, results: [] }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

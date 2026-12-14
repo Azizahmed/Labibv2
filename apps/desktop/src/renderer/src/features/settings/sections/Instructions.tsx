@@ -10,6 +10,7 @@ import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
 import { SectionLoading, SETTINGS_ROW, SettingsCard, SettingsGroup, updateSettings } from './shared';
 import { LearningSwitch } from '@labib/ui/learning'; // LABIB: the one switch for learning from conversations (labib/packages/ui)
+import { AboutYouEditor } from './AboutYou';
 import { call } from '../../../lib/actions'; // LABIB: its call
 import { activeComputer } from '../../../lib/gateway'; // LABIB: only this computer learns (an AppuBot Cloud computer has no learning)
 
@@ -62,6 +63,7 @@ export function InstructionsSection() {
           )}
         />
       </SettingsGroup>
+      <AboutYouEditor title={t('settings.page.about-you')} />
       {/* LABIB: learning from conversations, inside a SettingsCard matching the Labib theme */}
       {activeComputer() === 'local' ? (
         <SettingsCard>

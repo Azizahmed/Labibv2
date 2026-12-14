@@ -8,7 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, write
 import { isAbsolute, join, resolve } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, botFolderName, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
-  MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, appendMemory, capMemory, cleanEntry, forgetInMemory, memoryIsEmpty,
+  ABOUT_FILE, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutPreface, aboutTemplate, appendMemory, capMemory, cleanEntry, forgetInMemory, keywordRecall, memoryIsEmpty,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, replaceInMemory,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
@@ -647,15 +647,51 @@ export class BotsService {
   setMemory(id: string, memory: string): { ok: true } {
     const bot = this.require(id);
     writeFileAtomic(join(bot.workspace, MEMORY_FILE), memory.trim() ? memory : freshMemory(bot.name)); // LABIB: freshMemory
+    this.ctx.s.memory?.touched(bot.id, () => this.readMemory(bot));
     return { ok: true };
   }
 
-  /** What a fresh agent session's first prompt opens with: the bot's memory, capped (null while it holds nothing). */
+  /** What a fresh agent session's first prompt opens with: About you + the bot's memory, capped. */
   memoryPreface(bot: Bot): string | null {
-    try { return memoryPreface(this.readMemory(bot), { botName: bot.name }); } catch (e) {
+    try {
+      const about = this.aboutOf(bot);
+      const a = about ? aboutPreface(about) : null;
+      const m = memoryPreface(this.readMemory(bot), { botName: bot.name });
+      return [a, m].filter(Boolean).join('\n\n') || null;
+    } catch (e) {
       this.ctx.log.warn(`could not read ${bot.name}'s memory`, String(e));
       return null;
     }
+  }
+
+  /* ------------------------------------------------------------ About you */
+
+  private aboutPath(): string { return join(this.ctx.paths.botsRoot, ABOUT_FILE); }
+
+  private readAbout(): string {
+    try { return existsSync(this.aboutPath()) ? readFileSync(this.aboutPath(), 'utf8') : ''; } catch (e) {
+      this.ctx.log.warn('could not read About you', String(e));
+      return '';
+    }
+  }
+
+  private aboutOf(bot: Bot): string | null { return bot.memberId ? null : this.readAbout(); }
+
+  getAbout(): MethodResult<'user.about.get'> { return { about: this.readAbout() || aboutTemplate(), path: this.aboutPath() }; }
+
+  setAbout(about: string): { ok: true } {
+    mkdirSync(this.ctx.paths.botsRoot, { recursive: true });
+    writeFileAtomic(this.aboutPath(), about.trim() ? `${about.trimEnd()}\n` : aboutTemplate());
+    return { ok: true };
+  }
+
+  /** The facts of the bot's memory closest to `query` (`recall`): by meaning once the search model is here, else by shared words. */
+  async recall(id: string, query: string, limit = 8): Promise<MethodResult<'agent.memory.recall'>> {
+    const bot = this.require(id);
+    const memory = this.readMemory(bot);
+    const hits = await this.ctx.s.memory?.search(bot.id, memory, query, limit);
+    const facts = hits ? hits.map((h) => h.fact) : keywordRecall(memory, query, limit);
+    return { how: hits ? 'search' : 'words', results: facts.map((f) => ({ text: f.text, day: f.day, pinned: f.pinned })) };
   }
 
   /** The memory as it stands (a fresh template when there is no file), for the bot's own tools. */
@@ -668,6 +704,7 @@ export class BotsService {
   private writeMemory(bot: Bot, memory: string): { path: string; chars: number } {
     const path = join(bot.workspace, MEMORY_FILE);
     writeFileAtomic(path, memory);
+    this.ctx.s.memory?.touched(bot.id, () => this.readMemory(bot));
     return { path, chars: memory.length };
   }
 

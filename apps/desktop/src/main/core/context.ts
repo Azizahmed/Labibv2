@@ -61,6 +61,8 @@ import type { StorageService } from './services/storage';
 import type { CharactersService } from './services/characters';
 import type { CloudExportService } from './services/cloudExport';
 import type { BackupService } from './services/backup';
+import type { MemorySearchService } from './services/memorySearch';
+import type { Embedder } from './services/memoryEmbedder';
 import type { BotBundleService } from './services/botBundle';
 import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
 import type { CloudAccountService } from './services/cloudAccount';
@@ -122,6 +124,10 @@ export interface CorePaths {
   logsDir: string;
   /** absolute path of packages/mcp-bridge/dist/bridge.mjs (dev) or resources/bridge/bridge.mjs (prod) */
   bridgePath: string;
+  /** semantic memory search model / worker paths (optional; falls back to keyword search when absent) */
+  memoryModelDir?: string;
+  memoryWorkerPath?: string;
+  memoryWasmPath?: string;
   /** absolute path of the Swift appubot-helper binary (may not exist) */
   helperPath?: string;
   /** absolute path of the voice host script (out/main/voiceHost.js): the process that runs the speech models (absent in tests) */
@@ -603,6 +609,8 @@ export interface CoreDeps {
   relaunch?: () => void;
   /** per-member OS user isolation on a shared team cloud computer (Linux/macOS) */
   memberUsers?: (scope: string) => MemberUser | undefined;
+  /** override semantic memory embedder (tests) */
+  memoryEmbedder?: Embedder;
 }
 
 export interface Services {
@@ -639,6 +647,7 @@ export interface Services {
   /** OpenCode, the agent that needs no account: installed, switched on and made the default where it should be (`services/freeAgent.ts`) */
   freeAgent: FreeAgentService;
   backup: BackupService;
+  memory?: MemorySearchService;
   files: FilesService;
   agentBridge: AgentBridgeService;
   devices: DevicesService;
