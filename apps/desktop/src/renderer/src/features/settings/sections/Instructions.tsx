@@ -8,7 +8,7 @@ import { GLOBAL_INSTRUCTIONS_MAX } from '@appubot/protocol';
 import { Button, MarkdownEditor } from '../../../components/ui';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
-import { SectionLoading, SettingsGroup, updateSettings } from './shared';
+import { SectionLoading, SETTINGS_ROW, SettingsCard, SettingsGroup, updateSettings } from './shared';
 import { LearningSwitch } from '@labib/ui/learning'; // LABIB: the one switch for learning from conversations (labib/packages/ui)
 import { call } from '../../../lib/actions'; // LABIB: its call
 import { activeComputer } from '../../../lib/gateway'; // LABIB: only this computer learns (an AppuBot Cloud computer has no learning)
@@ -62,8 +62,12 @@ export function InstructionsSection() {
           )}
         />
       </SettingsGroup>
-      {/* LABIB: learning from conversations, for every bot */}
-      {activeComputer() === 'local' ? <LearningSwitch call={call} /> : null}
+      {/* LABIB: learning from conversations, inside a SettingsCard matching the Labib theme */}
+      {activeComputer() === 'local' ? (
+        <SettingsCard>
+          <div className={SETTINGS_ROW}><LearningSwitch call={call} /></div>
+        </SettingsCard>
+      ) : null}
     </div>
   );
 }

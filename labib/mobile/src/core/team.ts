@@ -138,7 +138,7 @@ export function levelOf(bot: Pick<Bot, 'providerId' | 'modeId'>): Level {
   if (choice) return choice;
   if (bot.modeId) return 'auto';
   const base = providerBase(bot.providerId);
-  return base === 'claude-code' ? 'default' : base === 'codex' ? 'auto' : 'bypassPermissions';
+  return base === 'claude-code' ? 'default' : 'auto';
 }
 
 /** The mode id for a level on the bot's agent: Codex's own ids, Claude Code's for every other (the core maps them). */

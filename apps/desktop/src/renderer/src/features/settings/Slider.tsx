@@ -30,9 +30,10 @@ export function Slider({ value, min, max, step = 1, onChange, onCommit, label, d
       style={{ '--fill': `calc(8px + (100% - 16px) * ${frac})` } as CSSProperties}
       className={cn(
         'group/slider no-drag h-5 w-44 cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-not-allowed disabled:opacity-50',
-        // a thin line: ink up to the knob, a faint tint after it
+        // a thin line: accent up to the knob, a faint tint after it (flips right-to-left in Arabic RTL so fill stays under the thumb)
         '[&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full',
-        '[&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--ab-fg-2)_var(--fill),color-mix(in_srgb,var(--ab-fg)_12%,transparent)_var(--fill))]',
+        '[&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_right,var(--ab-accent)_var(--fill),color-mix(in_srgb,var(--ab-fg)_12%,transparent)_var(--fill))]',
+        'rtl:[&::-webkit-slider-runnable-track]:bg-[linear-gradient(to_left,var(--ab-accent)_var(--fill),color-mix(in_srgb,var(--ab-fg)_12%,transparent)_var(--fill))]',
         // a small white knob with a hairline edge and a soft shadow, a touch bigger on hover and while dragged
         '[&::-webkit-slider-thumb]:-mt-1.5 [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white',
         '[&::-webkit-slider-thumb]:shadow-[0_0_0_0.5px_rgba(0,0,0,0.18),0_1px_3px_rgba(0,0,0,0.22)]',

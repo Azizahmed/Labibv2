@@ -16,7 +16,7 @@ import type { Bot as BotRecord } from '@appubot/protocol';
 import { LabibAvatar } from '@labib/avatar';
 import { jobWords } from '@labib/ui/chatWords';
 import {
-  agentRows, bundledCatalogue, catalogueNames, featured, onShelves, passes, search, styleOf,
+  agentRows, bundledCatalogue, catalogueNames, onShelves, passes, saudiBusinessAgents, search, styleOf,
   type AgentRow, type MarketFilter, type Shelf as ShelfId,
 } from '@labib/ui/market';
 import { Link, Pencil } from '../../components/ui/icons';
@@ -30,6 +30,8 @@ import { AddPill, BackLink, COLUMNS, FilterTabs, LIST, MarketRow, MarketSearch, 
 /** rows on a shelf before See all */
 const SHELF_ROWS = 6;
 const OWN_ROWS = 6;
+/** cards shown in the Saudi Business Agents showcase before See all (two clean rows of 3) */
+const SAUDI_ROWS = 6;
 
 /** A row opens its brief; its Add / Hire answers on its own. */
 type Open = (b: BriefTarget) => void;
@@ -95,7 +97,7 @@ export function MarketAgents() {
   const bots = useStore((s) => s.bots);
   const [filter, setFilter] = useState<MarketFilter>('all');
   const [query, setQuery] = useState('');
-  const [shelf, setShelf] = useState<ShelfId | 'yours' | null>(null);
+  const [shelf, setShelf] = useState<ShelfId | 'yours' | 'saudi' | null>(null);
   const briefs = useBriefs();
 
   const q = query.trim();
@@ -110,7 +112,7 @@ export function MarketAgents() {
     });
   }, [bots, names, filter, q]);
   const shelves = useMemo(() => onShelves(rows), [rows]);
-  const picks = !q && filter !== 'public' ? featured(rows, 3) : [];
+  const picks = !q && filter !== 'public' ? saudiBusinessAgents(rows) : [];
 
   const shelfName = (id: ShelfId): string => t(`labib.market.shelf.${id}`);
   let body;
@@ -118,6 +120,14 @@ export function MarketAgents() {
     body = (
       <Shelf title={t('labib.market.agents.yours')} count={own.length}>
         <div className={COLUMNS}>{own.map((b) => <OwnAgent key={b.id} bot={b} fromCatalogue={names.has(b.name.trim())} />)}</div>
+      </Shelf>
+    );
+  } else if (shelf === 'saudi') {
+    body = (
+      <Shelf title={t('labib.market.agents.featured')} count={picks.length}>
+        <div className="grid grid-cols-1 gap-3 pt-1 @min-[560px]:grid-cols-2 @min-[760px]:grid-cols-3">
+          {picks.map((r) => <FeaturedCard key={r.id} row={r} onOpen={briefs.show} />)}
+        </div>
       </Shelf>
     );
   } else if (shelf) {
@@ -140,9 +150,9 @@ export function MarketAgents() {
           </Shelf>
         ) : null}
         {picks.length ? (
-          <Shelf title={t('labib.market.agents.featured')}>
+          <Shelf title={t('labib.market.agents.featured')} count={picks.length} action={picks.length > SAUDI_ROWS ? <SeeAll onClick={() => setShelf('saudi')} /> : null}>
             <div className="grid grid-cols-1 gap-3 pt-1 @min-[560px]:grid-cols-2 @min-[760px]:grid-cols-3">
-              {picks.map((r) => <FeaturedCard key={r.id} row={r} onOpen={briefs.show} />)}
+              {picks.slice(0, SAUDI_ROWS).map((r) => <FeaturedCard key={r.id} row={r} onOpen={briefs.show} />)}
             </div>
           </Shelf>
         ) : null}

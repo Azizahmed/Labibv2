@@ -1,19 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_WINDOW_SIZE, MIN_WINDOW_SIZE, openingBounds, parseWindowState } from './windowBounds';
+import { DEFAULT_WINDOW_RATIO, MIN_WINDOW_SIZE, openingBounds, parseWindowState } from './windowBounds';
 
 const screen = { x: 0, y: 25, width: 1470, height: 870 };
 const second = { x: 1470, y: 0, width: 1920, height: 1080 };
 
 describe('the main window’s opening bounds', () => {
-  it('opens at a fixed size in the middle of the screen the first time, never filling it', () => {
+  it('opens at 80% of the active display work area centred on first launch (onboarding + app)', () => {
     const { bounds, maximized } = openingBounds(null, [screen], screen);
-    expect(bounds).toEqual({ x: 215, y: 80, width: DEFAULT_WINDOW_SIZE.width, height: DEFAULT_WINDOW_SIZE.height });
+    const expectedW = Math.round(screen.width * DEFAULT_WINDOW_RATIO);
+    const expectedH = Math.round(screen.height * DEFAULT_WINDOW_RATIO);
+    expect(bounds).toEqual({
+      x: Math.round((screen.width - expectedW) / 2),
+      y: screen.y + Math.round((screen.height - expectedH) / 2),
+      width: expectedW,
+      height: expectedH,
+    });
     expect(maximized).toBe(false);
   });
 
-  it('fits a screen smaller than the default size', () => {
+  it('fits a small screen without overflowing the work area', () => {
     const small = { x: 0, y: 25, width: 1000, height: 600 };
-    expect(openingBounds(null, [small], small).bounds).toEqual({ x: 0, y: 25, width: 1000, height: 600 });
+    expect(openingBounds(null, [small], small).bounds).toEqual({ x: 20, y: 25, width: 960, height: 600 });
   });
 
   it('comes back where and as big as it was left', () => {

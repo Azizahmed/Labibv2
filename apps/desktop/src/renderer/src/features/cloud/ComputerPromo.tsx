@@ -11,28 +11,25 @@ import { useState } from 'react';
 import { CLOUD_ONBOARDING, t, trialDaysOf } from '@appubot/chat-core';
 // LABIB: said in the interface's language, from setup's own words (labib.setup.computer.*) and the sidebar card's
 // (labib.cloudPromo.*), the price as Labib says it (ar-features)
-import { cloudPromoCta, priceText } from '@labib/ui/cloudPromo';
+import { cheapestMonthlyPrice, cloudPromoCta, priceText } from '@labib/ui/cloudPromo';
 import { iso } from '@labib/ui/appWords';
 import { machinePhrase } from '@labib/ui/onboarding';
 import { ArrowRight, Clock, Cloud, Monitor, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
 import { ui } from '../../lib/store';
-import { ProviderLogo } from '../providers/providerLogos';
 import { useCloud } from './cloudAccount';
 import { switchComputer } from './cloudClient';
 import { Scene } from './CloudPromoCard';
 import { cloudTargets } from './cloudView';
 
 const GIVE_ICONS: Partial<Record<(typeof CLOUD_ONBOARDING.points)[number]['id'], IconComponent>> = { always: Clock, screen: Monitor };
+const PROMO_POINTS = CLOUD_ONBOARDING.points.filter((p) => p.id !== 'claude');
 
 export function ComputerPromo() {
   const view = useCloud((s) => s.view);
   const targets = cloudTargets(view);
-  const cheapest = (view?.catalog?.plans ?? [])
-    .map((p) => p.monthly)
-    .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0]; // LABIB: the price itself, said by priceText
+  const cheapest = cheapestMonthlyPrice(view?.catalog?.plans); // LABIB: reflects active launch offer (e.g. 44 SAR)
   const trialDays = trialDaysOf(view?.catalog, view?.signedIn ? (view.account ?? {}) : null);
   const [cheer, setCheer] = useState(0);
   const own = targets[0];
@@ -62,15 +59,15 @@ export function ComputerPromo() {
           <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{t('labib.cloudPromo.title')}</h2>
           <p className="mt-1 text-ui leading-snug text-muted">{t('labib.ft.cloud.promoBody', { machine: machinePhrase('your', MACHINE) })}</p>
           <ul className="mt-4 flex flex-col gap-3.5">
-            {CLOUD_ONBOARDING.points.map((p) => {
+            {PROMO_POINTS.map((p) => {
               const icon = GIVE_ICONS[p.id];
               return (
                 <li key={p.id} className="flex gap-3">
                   <span className="ab-pill squircle flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-content text-fg-2">
-                    {icon ? <Icon icon={icon} size={16} /> : <ProviderLogo id="claude-code" size={16} />}
+                    {icon ? <Icon icon={icon} size={16} /> : null}
                   </span>
                   <span className="min-w-0">
-                    {/* LABIB: setup's own words for the three, in the interface's language */}
+                    {/* LABIB: setup's own words, in the interface's language */}
                     <span className="block text-ui font-semibold text-fg">{t(`labib.setup.computer.${p.id}.title`)}</span>
                     <span className="mt-0.5 block text-note leading-snug text-muted">{t(`labib.setup.computer.${p.id}.line`, { machine: machinePhrase('your', MACHINE) })}</span>
                   </span>

@@ -41,10 +41,63 @@ export interface ChatChannelsKit {
 const cx = (...c: (string | false | undefined)[]): string => c.filter(Boolean).join(' ');
 const POLL_MS = 3000;
 
+function PlatformLogo({ platform }: { platform: ChatPlatform }) {
+  switch (platform) {
+    case 'slack':
+      return (
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true">
+          <path d="M6.042 15.164a2.12 2.12 0 1 1-2.12-2.12h2.12v2.12Zm1.068 0a2.12 2.12 0 1 1 4.24 0v5.316a2.12 2.12 0 1 1-4.24 0v-5.316Z" fill="#E01E5A" />
+          <path d="M9.23 6.042a2.12 2.12 0 1 1 2.12-2.12v2.12H9.23Zm0 1.068a2.12 2.12 0 1 1 0 4.24H3.914a2.12 2.12 0 1 1 0-4.24H9.23Z" fill="#36C5F0" />
+          <path d="M18.352 9.23a2.12 2.12 0 1 1 2.12 2.12h-2.12V9.23Zm-1.068 0a2.12 2.12 0 1 1-4.24 0V3.914a2.12 2.12 0 1 1 4.24 0V9.23Z" fill="#2EB67D" />
+          <path d="M15.164 18.352a2.12 2.12 0 1 1-2.12 2.12v-2.12h2.12Zm0-1.068a2.12 2.12 0 1 1 0-4.24h5.316a2.12 2.12 0 1 1 0 4.24h-5.316Z" fill="#ECB22E" />
+        </svg>
+      );
+    case 'discord':
+      return (
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="#FFFFFF" aria-hidden="true">
+          <path d="M19.73 4.87A18.2 18.2 0 0 0 15.24 3.5c-.2.35-.42.82-.58 1.2a16.8 16.8 0 0 0-5.32 0c-.16-.38-.38-.85-.58-1.2a18.1 18.1 0 0 0-4.5 1.37C1.42 9.15.65 13.32 1.04 17.43a18.4 18.4 0 0 0 5.52 2.79c.45-.61.85-1.26 1.19-1.95-.65-.24-1.27-.55-1.85-.9.15-.11.3-.23.44-.35 3.57 1.65 7.45 1.65 10.98 0 .14.12.29.24.44.35-.58.35-1.2.66-1.85.9.34.69.74 1.34 1.19 1.95a18.3 18.3 0 0 0 5.53-2.79c.46-4.76-.78-8.89-2.86-12.56ZM8.35 14.9c-1.07 0-1.95-.98-1.95-2.19s.86-2.19 1.95-2.19c1.1 0 1.97.99 1.95 2.19 0 1.21-.86 2.19-1.95 2.19Zm7.3 0c-1.07 0-1.95-.98-1.95-2.19s.86-2.19 1.95-2.19c1.1 0 1.97.99 1.95 2.19 0 1.21-.85 2.19-1.95 2.19Z" />
+        </svg>
+      );
+    case 'whatsapp':
+      return (
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="#FFFFFF" aria-hidden="true">
+          <path d="M12.04 2C6.54 2 2.08 6.46 2.08 11.96c0 1.76.46 3.48 1.33 4.99L2 22l5.18-1.36a9.92 9.92 0 0 0 4.86 1.24h.01c5.49 0 9.95-4.46 9.95-9.96 0-2.66-1.04-5.16-2.92-7.04A9.89 9.89 0 0 0 12.04 2Zm5.8 14.12c-.24.68-1.42 1.3-1.96 1.38-.5.08-1.13.11-1.82-.11-.42-.14-.96-.32-1.66-.62-2.92-1.26-4.82-4.2-4.96-4.4-.15-.19-1.18-1.57-1.18-3 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.83 2.01.9 2.16.07.15.12.32.02.51-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.15.27.1 1.7.8 1.99.95.29.15.49.22.56.34.07.12.07.7-.17 1.38Z" />
+        </svg>
+      );
+    case 'teams':
+      return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+          <circle cx="17.5" cy="7.5" r="2.2" fill="#C7D2FE" />
+          <path d="M15.6 10.6h4.2c.88 0 1.6.72 1.6 1.6v3.3a3 3 0 0 1-3 3h-1.2a2.6 2.6 0 0 1-1.6-.55v-7.35Z" fill="#A5B4FC" />
+          <circle cx="12.6" cy="6.2" r="2.7" fill="#FFFFFF" />
+          <path d="M9.6 9.8h6.2c1.1 0 2 .9 2 2v4.4a4.2 4.2 0 0 1-4.2 4.2h-1.4a4.2 4.2 0 0 1-2.6-.9V9.8Z" fill="#E0E7FF" />
+          <rect x="2.6" y="7.4" width="9.8" height="9.8" rx="2.1" fill="#464EB8" stroke="#FFFFFF" strokeWidth="0.9" />
+          <path d="M5.4 10.2h4.2v1.2H8.15v3.4H6.85v-3.4H5.4v-1.2Z" fill="#FFFFFF" />
+        </svg>
+      );
+  }
+}
+
 function Mark({ ui, bot }: { ui: ChannelPlatformUi; bot?: Bot }) {
+  const isSlack = ui.platform === 'slack';
   return (
     <span className="relative shrink-0">
-      <span aria-hidden style={{ width: 36, height: 36, borderRadius: 10, background: ui.color, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: 17 }}>{ui.letter}</span>
+      <span
+        aria-hidden
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 10,
+          background: isSlack ? '#FFFFFF' : ui.color,
+          boxShadow: isSlack ? 'inset 0 0 0 1px rgba(0,0,0,0.12)' : 'none',
+          color: '#fff',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <PlatformLogo platform={ui.platform} />
+      </span>
       {bot ? <span className="absolute -end-1 -bottom-1 rounded-full bg-surface p-px"><BotAvatar bot={bot} size={16} still /></span> : null}
     </span>
   );

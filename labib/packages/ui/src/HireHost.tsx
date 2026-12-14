@@ -10,7 +10,7 @@ import { getHireUi, subscribeHire } from './hireStore';
 // the pages and the catalogue they carry are a chunk of their own, fetched the first time one opens
 const HireGallery = lazy(() => import('./HireGallery').then((m) => ({ default: m.HireGallery })));
 const HirePage = lazy(() => import('./HirePage').then((m) => ({ default: m.HirePage })));
-const TeamWizard = lazy(() => import('./TeamWizard').then((m) => ({ default: m.TeamWizard })));
+const TeamWizard = lazy(() => import('./TeamWizardView').then((m) => ({ default: m.TeamWizard })));
 
 export function HireHost() {
   const ui = useSyncExternalStore(subscribeHire, getHireUi, getHireUi);

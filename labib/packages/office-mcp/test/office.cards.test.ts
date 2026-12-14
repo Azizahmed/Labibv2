@@ -110,7 +110,8 @@ describe('safety is always a card, even in Auto', () => {
   });
 
   it('the mode new bots start with is a card too', async () => {
-    expect(o.core.services.settings.get().defaultModeId).toBe('bypassPermissions');
+    expect(o.core.services.settings.get().defaultModeId).toBe('auto');
+    o.core.services.settings.update({ defaultModeId: 'bypassPermissions' });
     const { card, done } = await propose('safety_mode', { bot: 'default', mode: 'auto' });
     expect(card.question).toContain('New bots start on: Auto');
     person(card, 'Allow');

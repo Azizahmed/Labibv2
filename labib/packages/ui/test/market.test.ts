@@ -4,7 +4,7 @@ import { SKILL_NAME_RE } from '../src/botWizard/model';
 import { closeHire, getHireUi, openTeamHire, showHirePage, type HireBridge } from '../src/hireStore';
 import {
   agentBrief, agentPreset, agentRows, bundledCatalogue, catalogueNames, catalogueSkillText, featured, fetchSkillText, holders, linkFolderName, onShelves,
-  ownedSkills, parseGitHubLink, passes, rawUrls, search, shelfOf, skillBrief, skillRows, SHELVES,
+  ownedSkills, parseGitHubLink, passes, rawUrls, saudiBusinessAgents, SAUDI_BUSINESS_IDS, search, shelfOf, skillBrief, skillRows, SHELVES,
 } from '../src/market';
 
 const c = bundledCatalogue();
@@ -53,8 +53,13 @@ describe('the Agents section', () => {
     expect(search(rows, 'zzzz')).toEqual([]);
   });
 
-  it('features teams and single agents in turn', () => {
-    expect(featured(agentRows(c, 'en'), 3).map((r) => r.kind)).toEqual(['team', 'agent', 'team']);
+  it('features Saudi Business Agents first (NDI team, Raed, and every team or solo agent serving the Saudi business market)', () => {
+    const rows = agentRows(c, 'en');
+    const saudi = saudiBusinessAgents(rows);
+    expect(saudi.map((r) => r.id)).toEqual([...SAUDI_BUSINESS_IDS]);
+    expect(saudi.slice(0, 4).map((r) => r.id)).toEqual(['ndi-team', 'entrepreneurship-expert', 'zatca-books', 'saudi-sales']);
+    expect(featured(rows).map((r) => r.id)).toEqual([...SAUDI_BUSINESS_IDS]);
+    expect(featured(rows, 3).map((r) => r.id)).toEqual(['ndi-team', 'entrepreneurship-expert', 'zatca-books']);
   });
 
   it('knows the catalogue agents\' names in both languages', () => {

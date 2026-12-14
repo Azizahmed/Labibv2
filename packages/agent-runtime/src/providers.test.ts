@@ -64,11 +64,11 @@ describe('saved permission modes', () => {
     expect(toOfferedMode('claude-code', 'agent-full-access')).toBe('bypassPermissions');
   });
 
-  it("keeps the other agents' choices, and runs their old own ids (or none) as Full access, as before", () => {
+  it("keeps the other agents' choices, and defaults unknown ids (or none) to Auto", () => {
     for (const c of ['default', 'acceptEdits', 'auto', 'bypassPermissions']) expect(toOfferedMode('cursor', c)).toBe(c);
-    expect(toOfferedMode('cursor', 'plan')).toBe('bypassPermissions');
-    expect(toOfferedMode('cursor', 'agent')).toBe('bypassPermissions');
-    expect(toOfferedMode('cursor', undefined)).toBe('bypassPermissions');
+    expect(toOfferedMode('cursor', 'plan')).toBe('auto');
+    expect(toOfferedMode('cursor', 'agent')).toBe('auto');
+    expect(toOfferedMode('cursor', undefined)).toBe('auto');
     expect(toOfferedMode('opencode', 'default')).toBe('default');
   });
 

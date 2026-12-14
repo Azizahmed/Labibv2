@@ -16,6 +16,8 @@ export interface VoiceConversationState {
   /** the mic's loudness now, 0..1 */
   level: number;
   error: string | null;
+  /** LABIB: why the live call failed (so VoiceView can offer Sign in or Voice settings right away) */
+  why?: VoiceSpeechWhy | null;
   /** LABIB: the replies the voice couldn't speak in this call (message id → why): the call board writes them out */
   unspoken: Record<string, VoiceSpeechWhy>;
   /** LABIB: a live call (item 83): nothing is downloaded for it */
@@ -24,6 +26,6 @@ export interface VoiceConversationState {
   working: boolean;
 }
 
-export const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, unspoken: {}, live: false, working: false };
+export const IDLE: VoiceConversationState = { phase: 'starting', muted: false, heard: '', said: '', level: 0, error: null, why: null, unspoken: {}, live: false, working: false };
 export const useVoiceState = create<VoiceConversationState>(() => IDLE);
 export const setVoiceState = (patch: Partial<VoiceConversationState>): void => useVoiceState.setState(patch);

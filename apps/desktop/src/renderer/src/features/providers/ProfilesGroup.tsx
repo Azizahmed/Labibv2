@@ -118,9 +118,8 @@ export function AddProfileRow({ base }: { base: Provider }) {
         <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[10px] border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_22%,transparent)]">
           <Icon icon={Plus} size={14} />
         </span>
-        {/* LABIB: Arabic, text-start */}
-        <span className="shrink-0">{t('labib.ft.pf.addProfile', { name: iso(base.name) })}</span>
-        <span className="min-w-0 truncate text-note text-muted/70">{t('labib.ft.pf.another')}</span>
+        {/* LABIB: minimal single-line add-profile action */}
+        <span className="truncate">{t('labib.ft.pf.addProfile', { name: iso(base.name) })}</span>
       </button>
       </>
     );

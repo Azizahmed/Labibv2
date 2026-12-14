@@ -7,7 +7,7 @@ import type { GatewayCall } from '@labib/catalogue';
 import { HireGallery } from '../src/HireGallery';
 import { HirePage, SCRATCH_FACE, startingHire } from '../src/HirePage';
 import { CURATED, DEFAULT_FACE, body, sameBody, sameStyle } from '@labib/avatar';
-import { TeamWizard } from '../src/TeamWizard';
+import { TeamWizard } from '../src/TeamWizardView';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
 import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';

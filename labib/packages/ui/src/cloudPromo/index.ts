@@ -7,8 +7,28 @@ import { getLocale, t, tn } from '@appubot/chat-core';
 
 export { MEMBER_MONTHLY_HALALAS, PLAN_CURRENCY, PLAN_MONTHLY_HALALAS, sarPrice, type PlanPriceId } from '@labib/brand';
 
+export interface CatalogPriceLike { amount: number; currency: string; display: string }
+
+/** Lowest active monthly starting price across plans, preferring an active lower offer price (e.g. SAR 44 pre-launch). */
+export function cheapestMonthlyPrice(
+  plans: readonly { monthly?: CatalogPriceLike | null; offer?: { monthly: CatalogPriceLike; endsAt?: number } | null }[] | undefined,
+  now = Date.now(),
+): CatalogPriceLike | undefined {
+  return (plans ?? [])
+    .map((p) => {
+      const regular = p.monthly ?? undefined;
+      const offer = p.offer;
+      if (offer && regular && offer.monthly.currency === regular.currency && offer.monthly.amount < regular.amount && (offer.endsAt === undefined || offer.endsAt >= now)) {
+        return offer.monthly;
+      }
+      return regular;
+    })
+    .filter((p): p is CatalogPriceLike => !!p)
+    .sort((a, b) => a.amount - b.amount)[0];
+}
+
 /** A catalog price for a person: English as the backend writes it (`SAR 89`); Arabic `89 ر.س`, in Latin digits. */
-export function priceText(p: { amount: number; currency: string; display: string }, lang: string = getLocale()): string {
+export function priceText(p: CatalogPriceLike, lang: string = getLocale()): string {
   if (lang !== 'ar') return p.display;
   const n = p.amount / 100;
   const num = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(n);

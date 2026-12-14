@@ -7,9 +7,11 @@
 import '@labib/brand/theme.css';
 // the Labib theme (Settings › Appearance › Theme): its rules apply only under html[data-labib-theme="labib"]
 import '@labib/brand/labib-theme.css';
+// selectable system fonts (Settings › Appearance › Font): loaded after labib-theme.css so the chosen font applies in every theme
+import '@labib/brand/fonts.css';
 import { installTranslations } from '@labib/ui/i18n';
 import { mountHire } from '@labib/ui/mount';
-import { applyLabibTheme } from '@labib/ui/theme';
+import { applyLabibFont, applyLabibTheme } from '@labib/ui/theme';
 import { watchTitleBar } from '@labib/ui/titleBar';
 import { watchWindowLanguage } from '@labib/ui/chatWords';
 
@@ -17,8 +19,9 @@ import { watchWindowLanguage } from '@labib/ui/chatWords';
 // sidebar's button: apps/desktop/src/renderer/src/components/layout/Sidebar.tsx)
 installTranslations();
 mountHire();
-// the look this device chose, painted before the window's first frame (main.tsx imports this before it renders)
+// the look and font this device chose, painted before the window's first frame (main.tsx imports this before it renders)
 applyLabibTheme();
+applyLabibFont();
 // Windows and Linux: the window buttons sit on the colour painted under them and in its ink, in either look and scheme,
 // and follow every change at once (macOS draws its traffic lights on the glass; a browser preview has no buttons)
 startTitleBar();

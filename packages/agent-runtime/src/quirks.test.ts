@@ -8,11 +8,14 @@ import type { ProviderSpec } from './types';
 const spec = (over: Partial<ProviderSpec> = {}): ProviderSpec => ({ id: 'antigravity-acp', name: 'Google Antigravity', command: '/x/agy_acp_server.par', args: [], env: {}, ...over });
 
 describe('quirks', () => {
-  it('belong to Antigravity by its registry id, profiles of it included', () => {
+  it('belong to Antigravity and Gemini CLI by registry id, profiles included', () => {
     expect(quirksFor(spec())).toBeDefined();
     expect(quirksFor(spec({ id: 'antigravity-acp@work' }))).toBeDefined();
     expect(quirksFor(spec({ id: 'mine', registry: { id: 'antigravity-acp', version: '1' } }))).toBeDefined();
-    expect(quirksFor(spec({ id: 'gemini' }))).toBeUndefined();
+    const gem = quirksFor(spec({ id: 'gemini' }));
+    expect(gem).toBeDefined();
+    expect(gem!.authUrl.test('https://accounts.google.com/o/oauth2/v2/auth')).toBe(true);
+    expect(quirksFor(spec({ id: 'other-agent' }))).toBeUndefined();
   });
 
   it('catch a sign-in page through BROWSER without a colon on macOS/Linux, and through a script file on Windows', () => {

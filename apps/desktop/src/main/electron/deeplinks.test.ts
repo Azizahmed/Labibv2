@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -5,9 +6,17 @@ const h = vi.hoisted(() => ({
   sent: [] as { channel: string; payload: unknown }[],
   cloudLinks: [] as string[],
   shown: 0,
+  registered: [] as unknown[][],
 }));
 
-vi.mock('electron', () => ({ app: { isReady: () => h.ready, on: () => undefined, whenReady: () => new Promise(() => undefined), setAsDefaultProtocolClient: () => true } }));
+vi.mock('electron', () => ({
+  app: {
+    isReady: () => h.ready,
+    on: () => undefined,
+    whenReady: () => new Promise(() => undefined),
+    setAsDefaultProtocolClient: (...args: unknown[]) => { h.registered.push(args); return true; },
+  },
+}));
 vi.mock('./window', () => ({
   mainWindow: () => (h.ready ? { webContents: { isLoading: () => false, send: (channel: string, payload: unknown) => { h.sent.push({ channel, payload }); } } } : null),
   showMainWindow: () => { h.shown++; },
@@ -94,5 +103,24 @@ describe('handling a link', async () => {
     handle('labib://cloud/checkout-done', () => undefined);
     expect(h.cloudLinks).toEqual(['labib://cloud/checkout-done']);
     expect(h.sent).toEqual([{ channel: 'appubot:navigate', payload: { to: 'settings', id: 'cloud' } }]);
+  });
+});
+
+describe('registerDeepLinks', async () => {
+  const { registerDeepLinks } = await import('./deeplinks');
+
+  it('resolves relative argv[1] to an absolute path in Electron dev mode', () => {
+    h.registered.length = 0;
+    const origDefaultApp = process.defaultApp;
+    const origArgv = [...process.argv];
+    Object.defineProperty(process, 'defaultApp', { value: true, configurable: true });
+    process.argv = [process.execPath, '.'];
+    try {
+      registerDeepLinks(() => undefined);
+      expect(h.registered).toEqual([['labib', process.execPath, [resolve('.')]]]);
+    } finally {
+      Object.defineProperty(process, 'defaultApp', { value: origDefaultApp, configurable: true });
+      process.argv = origArgv;
+    }
   });
 });

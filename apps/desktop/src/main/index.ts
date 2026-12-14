@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
-import { join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Notification, app, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron';
 import { createAgentRuntime } from '@appubot/agent-runtime';
@@ -15,6 +15,7 @@ import { computerUseSupported } from '@appubot/protocol';
 // LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager),
 // and what runs before the core takes its port (resting when idle: labib/packages/hibernate); and workspaces
 // (labib/packages/workspaces): the workspace's paths, and the core behind a stand-in that follows a switch
+import { windowLanguage } from '@labib/ui/chatWordsCore';
 import { labibBeforeStart, labibMainOverrides, labibWorkspaceCore, labibWorkspacePaths } from '@labib/wiring/main';
 import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
@@ -123,7 +124,7 @@ function resolvePaths(): CorePaths {
 
 /** Packaged: a path inside app.asar as its copy in app.asar.unpacked (what dlopen and child processes can read). */
 function unpacked(p: string): string {
-  return app.isPackaged ? p.replace(`${sep}app.asar${sep}`, `${sep}app.asar.unpacked${sep}`) : p;
+  return app.isPackaged ? p.replace(/([\\/])app\.asar([\\/])/, '$1app.asar.unpacked$2') : p;
 }
 
 /**
@@ -217,6 +218,11 @@ async function main(): Promise<void> {
   });
 
   await app.whenReady();
+  // Windows/Linux: explicitly permit microphone capture on Labib's own renderer origins so voice calls & dictation work reliably
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media' || permission === 'notifications');
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+    callback(permission === 'media' || permission === 'notifications');
+  });
   traceMark('main:ready');
   watchSystemQuit();
   const paths = resolvePaths();
@@ -303,7 +309,7 @@ async function main(): Promise<void> {
     },
     version: app.getVersion(),
     hostName: computerName(),
-    systemLanguage: () => app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
+    systemLanguage: () => windowLanguage() || app.getPreferredSystemLanguages()[0] || app.getLocale(),
     log,
     validate: !app.isPackaged,
     ...(process.env.APPUBOT_PORT ? { port: Number(process.env.APPUBOT_PORT) } : {}),

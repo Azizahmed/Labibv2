@@ -13,16 +13,18 @@ import { PLATFORM } from './platform';
 const KEY = 'appubot:language';
 
 // LABIB: Labib offers two languages only, Arabic and English (docs/PLAN.md, decision 12); the other translations stay
-// in chat-core untouched, unused. Anything else (a system language, a stale setting) falls back to English.
+// in chat-core untouched, unused. On a fresh install Arabic is the default; once a user picks Arabic, English or
+// Automatic, that choice stays saved.
 const OFFERED = new Set<LocaleCode>(['en', 'ar']);
 const LOCALES = ALL_LOCALES.filter((l) => OFFERED.has(l.code));
-const offered = (code: LocaleCode): LocaleCode => (OFFERED.has(code) ? code : 'en');
+const offered = (code: LocaleCode): LocaleCode => (OFFERED.has(code) ? code : 'ar');
 
 function read(): LanguageSetting {
   try {
     const v = localStorage.getItem(KEY);
-    return v && v !== 'auto' && isLocaleCode(v) && OFFERED.has(v) ? v : 'auto'; // LABIB: offered languages only
-  } catch { return 'auto'; }
+    if (v === 'auto') return 'auto';
+    return v && isLocaleCode(v) && OFFERED.has(v) ? v : 'ar'; // LABIB: Arabic default on fresh install
+  } catch { return 'ar'; }
 }
 
 let setting: LanguageSetting = read();
@@ -70,7 +72,7 @@ function apply(): void {
 
 export function setLanguage(next: LanguageSetting): void {
   setting = next;
-  try { if (next === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, next); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(KEY, next); } catch { /* storage unavailable */ }
   apply();
 }
 

@@ -11,8 +11,10 @@ import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date
 import { Separator } from '../chat/Transcript';
 import { FileTile, ImageBox, PathChip, isPictureFile } from '../chat/MediaParts'; // LABIB: the files a person attaches in a room
 import { Copy, MoreHorizontal, Users } from '../../components/ui/icons'; // LABIB: the ⋯ menu's icons went with it (item 3)
-import { BotAvatar, Icon, Menu, cn, type MenuItem } from '../../components/ui'; // LABIB: no Tooltip, the header's buttons carry their own (wave 3 #2)
-import { GroupTile } from '../../components/layout/Sidebar';
+import { BotAvatar, Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { PanelToggleButton } from '@labib/ui/rail';
+import { GroupTile, STRIP_BUTTON } from '../../components/layout/Sidebar';
+import { IS_MAC, shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store'; // LABIB: the panel opens from HeaderTools (wave 3 #2)
 import { ChatMarkdown } from '../chat/Markdown';
 import { Composer } from '../chat/Composer';
@@ -54,7 +56,9 @@ export function GroupHeader({ group }: { group: Group; chat: GroupChat }) {
   return (
     // the chat's own header (ChatHeader): a clear strip, the team in its middle and its buttons at the end
     <header className={HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
-      <span aria-hidden />
+      <div className="flex items-center justify-start">
+        <PanelToggleButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" tooltipSide="bottom" className={STRIP_BUTTON} />
+      </div>
       <div className={CRUMB_CAPSULE}>
         <HeaderIdentity picture={<GroupTile members={members} size={24} bare />} name={group.name} role={roleLine(group)} label={t('labib.app.header.botAria', { bot: group.name })} />
       </div>

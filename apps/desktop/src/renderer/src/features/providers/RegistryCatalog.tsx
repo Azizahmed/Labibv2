@@ -2,26 +2,17 @@
 // Add makes one an agent of its own, signed in with the user's own account for it; built-in ones are left out (they
 // are in the list above), and an added one moves up there with an Update button when the registry has a newer version.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ACP_REGISTRY, type RegistryAgent } from '@appubot/protocol';
-import { ExternalLink, Plus, RefreshCw, Search } from '../../components/ui/icons';
-import { Badge, Button, Icon, Input, cn } from '../../components/ui';
+import { ACP_REGISTRY, type Provider, type RegistryAgent } from '@appubot/protocol';
+import { Plus, Search } from '../../components/ui/icons';
+import { Badge, Button, Icon, Input, Switch, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
-import { native } from '../../lib/native';
 import { byId, setState, upsertBy } from '../../lib/store';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from '../settings/sections/shared';
-import { ProviderMark } from './providerLogos';
+import { SETTINGS_ROW, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from '../settings/sections/shared';
+import { ProviderActions, ProviderMark, ProviderStatusBadge } from './ProviderRow';
 // LABIB: the catalog in the interface's language (labib.ft.reg.*), names and versions kept whole
 import { t } from '../../lib/i18n';
 import { iso } from '@labib/ui/appWords';
 import { thisMachineWords } from '../cloud/thisComputer';
-
-// LABIB: said when shown, in the interface's language
-const installLabel = (install: RegistryAgent['install']): { label: string; title: string } => {
-  const machine = thisMachineWords();
-  if (install === 'binary') return { label: t('labib.ft.reg.download'), title: t('labib.ft.reg.downloadTitle') };
-  if (install === 'npx') return { label: t('labib.ft.reg.node'), title: t('labib.ft.reg.nodeTitle', { machine }) };
-  return { label: t('labib.ft.reg.python'), title: t('labib.ft.reg.pythonTitle', { machine }) };
-};
 
 export interface Registry {
   agents: RegistryAgent[];
@@ -71,57 +62,66 @@ export function useRegistry(): Registry {
   return { agents, error, loading, byProvider, refresh: () => load(true), add, adding };
 }
 
-function CatalogRow({ agent: a, registry }: { agent: RegistryAgent; registry: Registry }) {
-  const how = installLabel(a.install); // LABIB: Arabic
-  const site = a.website || a.repository;
+/** Minimal single-line row for an unselected built-in/custom agent moved down into More agents. */
+function InactiveProviderRow({ provider: p, onEnable }: { provider: Provider; onEnable: (p: Provider) => void }) {
   return (
     <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
-      <ProviderMark provider={a} size={34} />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={cn('min-w-0 truncate', SETTINGS_ROW_TITLE)}>{a.name}</span>
-          <span className="max-w-[9rem] shrink-0 truncate font-mono text-note text-muted" title={`v${a.version}`}>v{a.version}</span>
-          <span title={how.title}><Badge tone="neutral">{how.label}</Badge></span>
-        </div>
-        {a.description ? <p className={cn('mt-0.5 line-clamp-2', SETTINGS_ROW_DESCRIPTION)} title={a.description}>{a.description}</p> : null}
+      <ProviderMark provider={p} size={30} />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={p.name}>{p.name}</span>
+        <ProviderStatusBadge provider={p} />
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">
-        {site ? (
-          <Button size="icon-sm" variant="ghost" icon={ExternalLink} aria-label={t('labib.ft.reg.website', { name: a.name }) /* LABIB: Arabic */} title={site} onClick={() => void native().openExternal(site)} />
-        ) : null}
-        {a.providerId ? (
-          <Badge tone="success">{t('labib.ft.reg.addedBadge') /* LABIB: Arabic */}</Badge>
-        ) : (
-          <Button size="xs" variant="outline" icon={Plus} loading={registry.adding.has(a.id)} onClick={() => void registry.add(a.id)}>{t('labib.ft.reg.add')}</Button>
-        )}
+      <div className="flex shrink-0 items-center gap-2">
+        <ProviderActions provider={p} compact />
+        <Switch label={p.name} checked={false} onChange={() => onEnable(p)} />
       </div>
     </div>
   );
 }
 
-export function RegistryCatalog({ registry }: { registry: Registry }) {
+/** Official Google Gemini ACP agents pinned to the top of More agents for one-click subscription sign-in. */
+const FEATURED_REGISTRY_RANK: Record<string, number> = { 'antigravity-acp': 0, gemini: 1 };
+const registryHint = (id: string): string | undefined =>
+  id === 'antigravity-acp' ? t('labib.ft.reg.geminiSub') : id === 'gemini' ? t('labib.ft.reg.geminiCli') : undefined;
+
+/** Minimal single-line row for an ACP registry agent. */
+function CatalogRow({ agent: a, registry }: { agent: RegistryAgent; registry: Registry }) {
+  const hint = registryHint(a.id);
+  return (
+    <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+      <ProviderMark provider={a} size={30} />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={a.description || a.name}>{a.name}</span>
+        {hint ? <Badge tone="neutral">{hint}</Badge> : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button size="xs" variant="outline" icon={Plus} loading={registry.adding.has(a.id)} onClick={() => void registry.add(a.id)}>{t('labib.ft.reg.add')}</Button>
+      </div>
+    </div>
+  );
+}
+
+export function RegistryCatalog({ registry, inactiveProviders = [], onEnable }: {
+  registry: Registry;
+  inactiveProviders?: Provider[];
+  onEnable?: (p: Provider) => void;
+}) {
   const [query, setQuery] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
   const q = query.trim().toLowerCase();
-  const shown = registry.agents
-    .filter((a) => !a.builtinId)
-    .filter((a) => !q || `${a.name} ${a.id} ${a.description}`.toLowerCase().includes(q))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const shownInactive = inactiveProviders.filter((p) => !q || `${p.name} ${p.id}`.toLowerCase().includes(q));
+  const shown = ACP_REGISTRY
+    ? registry.agents
+      .filter((a) => !a.builtinId && !a.providerId)
+      .filter((a) => !q || `${a.name} ${a.id} ${a.description} ${registryHint(a.id) ?? ''}`.toLowerCase().includes(q))
+      .sort((a, b) => (FEATURED_REGISTRY_RANK[a.id] ?? 99) - (FEATURED_REGISTRY_RANK[b.id] ?? 99) || a.name.localeCompare(b.name))
+    : [];
+  const hasAny = shownInactive.length > 0 || shown.length > 0;
 
   return (
     <SettingsGroup
       bare
       // LABIB: Arabic
       title={t('labib.ft.reg.title')}
-      description={t('labib.ft.reg.description')}
-      action={
-        <Button
-          size="xs" variant="outline" icon={RefreshCw} loading={refreshing}
-          onClick={async () => { setRefreshing(true); await registry.refresh(); setRefreshing(false); }}
-        >
-          {t('labib.ft.reg.check') /* LABIB: Arabic */}
-        </Button>
-      }
     >
       <div className="relative">
         {/* LABIB: Arabic, the icon at the start */}
@@ -129,8 +129,13 @@ export function RegistryCatalog({ registry }: { registry: Registry }) {
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('labib.ft.reg.search')} aria-label={t('labib.ft.reg.search')} className="w-full ps-8" spellCheck={false} />
       </div>
       {registry.error ? <p className="px-2 text-ui text-warning">{registry.error}</p> : null}
-      {shown.length ? (
-        <SettingsCard>{shown.map((a) => <CatalogRow key={a.id} agent={a} registry={registry} />)}</SettingsCard>
+      {hasAny ? (
+        <SettingsCard>
+          {shownInactive.map((p) => (
+            <InactiveProviderRow key={p.id} provider={p} onEnable={(x) => onEnable?.(x)} />
+          ))}
+          {shown.map((a) => <CatalogRow key={a.id} agent={a} registry={registry} />)}
+        </SettingsCard>
       ) : (
         <SettingsEmptyState>
           {/* LABIB: Arabic */}

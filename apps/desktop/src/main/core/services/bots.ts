@@ -270,12 +270,12 @@ export function renderInstructionsPreface(bot: Bot, changed: boolean, o: Instruc
  * short line that fits its job and what it remembers, with no tools and no setup questions (those were its first
  * chat, `renderIntroPrompt`).
  */
-export function renderThreadOpenPrompt(bot: Bot): string {
+export function renderThreadOpenPrompt(bot: Bot, language?: string): string {
   const job = bot.job.trim();
   return [
     "[This message is from Labib, not from the user, and the user doesn't see it. The user just started a new thread with you and hasn't written anything yet.]",
     '',
-    `Open the thread yourself, as ${bot.name}: one short, friendly line (two at most) that greets them and offers what you could do next${job ? `, fitting your job (${job})` : ''} and what you remember about them. You may name one or two concrete things you could start on right now.`,
+    `Open the thread yourself, as ${bot.name}: one short, friendly line (two at most) that greets them and offers what you could do next${job ? `, fitting your job (${job})` : ''} and what you remember about them. You may name one or two concrete things you could start on right now.${language ? ` Write strictly in ${language}.` : ''}`,
     '',
     "Use no tools in this turn, ask no setup questions, and don't mention this note or that the thread is new.",
   ].join('\n');
@@ -290,7 +290,7 @@ export function renderThreadOpenPrompt(bot: Bot): string {
  * saves what it heard with its own tools (job, instructions, name, memory) and offers a first task. Those tools need no
  * approval in that turn (policy.ts \`SETUP_TOOLS\`), so Ask-permissions mode doesn't interrupt it.
  */
-export function renderIntroPrompt(bot: Bot): string {
+export function renderIntroPrompt(bot: Bot, language?: string): string {
   const job = bot.job.trim();
   const unnamed = hasPlaceholderName(bot.name);
   const questions = job
@@ -322,7 +322,8 @@ export function renderIntroPrompt(bot: Bot): string {
     `Set yourself up from what they said: \`update_bot\` with ${saves.join(', and ')}; \`set_role\` with your role line (what you do in at most five words, in their language); \`remember\` each lasting fact about them (one per call); \`save_skill\` only for a repeatable task they described step by step.`,
     'End with two or three short sentences: what you are set up to do now, and one concrete first task you could do for them right now. If they want something done regularly, offer to do it on a schedule.',
   ];
-  return `[This message is from Labib, not from the user, and the user doesn't see it. The user just created you and hasn't written anything yet.]
+  const langRule = language ? `\n\nIMPORTANT: The user's app language is ${language}. Write your greeting, every \`ask_user\` question, every suggested answer option, and your closing reply strictly in natural, friendly ${language}.` : '';
+  return `[This message is from Labib, not from the user, and the user doesn't see it. The user just created you and hasn't written anything yet.]${langRule}
 
 Say hello and set yourself up with them, like a short first chat:
 ${steps.map((step, i) => `${i + 1}. ${step}`).join('\n')}

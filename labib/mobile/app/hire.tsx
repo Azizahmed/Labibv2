@@ -55,7 +55,7 @@ export default function Hire() {
     haptics.tick();
     setOpen(card);
     // the starter's own: one that asks before it writes or runs anything asks; one that never needs to runs on its own
-    setLevel(card.asks.length > 0 ? 'auto' : 'bypassPermissions');
+    setLevel('auto');
     setError(null);
   };
   // opened on one starter (the marketplace's Agents): its sheet comes up at once

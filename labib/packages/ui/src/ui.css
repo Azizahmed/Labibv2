@@ -6,12 +6,29 @@
 
 /* ------------------------------------------------------------------ the bot's face */
 .lb-bot { position: relative; display: inline-block; flex-shrink: 0; user-select: none; line-height: 0; }
+.lb-bot-face { display: inline-block; width: 100%; height: 100%; line-height: 0; }
 .lb-bot-dot {
   position: absolute; inset-inline-end: -1px; inset-block-end: -1px; border-radius: 9999px;
   box-shadow: 0 0 0 2px var(--ab-coat-solid, var(--ab-bg));
 }
 .lb-bot-dot[data-presence='working'] { background: var(--ab-accent); }
 .lb-bot-dot[data-presence='needs-you'] { background: var(--ab-attention); }
+/* leader/chief star floating cleanly inside the avatar's transparent circular cutout (no background disc) */
+.lb-bot-star {
+  position: absolute; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; pointer-events: none;
+}
+.lb-bot-star svg { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .18)); }
+/* unread message count pill at the avatar's bottom-right corner */
+.lb-bot-unread {
+  position: absolute; inset-block-end: -2px; inset-inline-end: -2px; z-index: 2;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding-inline: 4px; border-radius: 9999px; pointer-events: none;
+  background: var(--lb-unread-badge, #6d3fa0); color: #faf8f0;
+  font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--ab-coat-solid, var(--ab-bg));
+}
 
 /* ------------------------------------------------------------------ the side panel */
 /*
@@ -198,7 +215,7 @@ button.lb-card[aria-pressed='true'], button.lb-card[aria-checked='true'] { box-s
   box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: inset-inline-start .15s;
 }
 .lb-switch[aria-checked='true'] .lb-switch-knob { inset-inline-start: 16px; }
-.lb-learning-switch { margin-block-start: 16px; }
+.lb-learning-switch { margin-block-start: 0; }
 /* ------------------------------------------------------------------ a connector's app in the chat (McpAppCard) */
 .lb-app { margin-block: 6px; inline-size: 100%; overflow: hidden; border-radius: 18px; }
 .lb-app[data-border='true'] { background: var(--ab-agent-bubble); box-shadow: inset 0 0 0 1px var(--ab-border-subtle); }

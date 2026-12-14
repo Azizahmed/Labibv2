@@ -71,7 +71,7 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   telegramRequired: { en: 'Bot token: Required', ar: 'رمز الوكيل: مطلوب.' },
   noThread: { en: 'No such thread', ar: 'هذه المحادثة غير موجودة.' },
   routineGone: { en: 'That routine is gone.', ar: 'لم يعد هذا الروتين موجودًا.' },
-  connectorGone: { en: 'That connector was removed.', ar: 'أُزيل هذا الموصّل.' },
+  connectorGone: { en: 'That connector was removed.', ar: 'أُزيل هذا الخادم.' },
   officeBuiltIn: { en: 'The Office manager is built in and cannot be deleted.', ar: 'مدير المكتب مدمج ولا يمكن حذفه.' },
   // apps/desktop core services/officeName.ts: Labib's own agent keeps its name (item 49)
   officeNameLocked: { en: 'This is Labib’s own agent: its name can’t be changed.', ar: 'هذا وكيل لبيب نفسه، ولا يمكن تغيير اسمه.' },
@@ -109,7 +109,7 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   // apps/desktop core services/vault.ts: an item whose saved secret the key here can't open (#81), a secret it can't seal
   vaultLocked: { en: 'This item’s saved secret can’t be opened on this computer. Enter it again and save it.', ar: 'تعذّر فتح السرّ المحفوظ في هذا العنصر على هذا الكمبيوتر. أدخله مرة أخرى واحفظه.' },
   // apps/desktop core services/connectors.ts: a connector whose saved values the key here can't open
-  connectorLocked: { en: 'Its saved values or sign-in can’t be opened on this computer. Enter them again, or sign in again.', ar: 'تعذّر فتح القيم المحفوظة أو تسجيل الدخول لهذا الموصّل على هذا الكمبيوتر. أدخلها مرة أخرى، أو سجّل الدخول من جديد.' },
+  connectorLocked: { en: 'Its saved values or sign-in can’t be opened on this computer. Enter them again, or sign in again.', ar: 'تعذّر فتح القيم المحفوظة أو تسجيل الدخول لهذا الخادم على هذا الكمبيوتر. أدخلها مرة أخرى، أو سجّل الدخول من جديد.' },
   vaultNotSealed: { en: 'The secret couldn’t be locked with this computer’s key, so it wasn’t saved.', ar: 'تعذّر قفل السرّ بمفتاح هذا الكمبيوتر، فلم يُحفظ.' },
   goalWords: { en: 'The goal needs a few words', ar: 'يحتاج الهدف إلى بضع كلمات.' },
   goalInGroup: { en: 'Goals run in your own chat, not in a group', ar: 'تعمل الأهداف في محادثتك أنت، لا في مجموعة.' },

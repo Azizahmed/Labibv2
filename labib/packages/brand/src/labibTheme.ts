@@ -7,10 +7,10 @@
  * desktop (`@labib/ui/theme`), Settings › Theme on the phone. Light and dark both work in each.
  */
 
-/** The app's looks: `default` is the one it has always had, `labib` the brand kit's. */
+/** The app's looks: `labib` (the brand kit's) is the default, `default` is the classic neutral look beside it. */
 export type LabibThemeId = 'default' | 'labib';
 export const LABIB_THEMES: readonly LabibThemeId[] = ['default', 'labib'];
-export const DEFAULT_LABIB_THEME: LabibThemeId = 'default';
+export const DEFAULT_LABIB_THEME: LabibThemeId = 'labib';
 export const isLabibThemeId = (v: unknown): v is LabibThemeId => v === 'default' || v === 'labib';
 
 export interface LabibTokens {

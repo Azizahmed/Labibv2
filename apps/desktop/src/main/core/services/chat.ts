@@ -27,7 +27,7 @@ import type { FileRecord } from '../store';
 import { writeFileAtomic } from '../store';
 import { errMsg, RpcError, notFound, type Logger } from '../util';
 import { agentKind } from './analytics';
-import { readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
+import { languageName, readsInstructionFile, renderAgentInstructions, renderInstructionsPreface, renderIntroPrompt, renderMemorySavePrompt, renderThreadOpenPrompt } from './bots';
 import { buildBridgeServer } from './bridgeEnv';
 import { actsInAccounts, isOwnTool, isSetupTool, pickAllowOnce, pickReject } from './policy';
 import { inputCard } from './agentInput';
@@ -138,7 +138,51 @@ interface ThreadRun {
   idleTimer?: ReturnType<typeof setTimeout>;
 }
 
-interface PendingPermission { req: PermissionRequest; resolve: (optionId: string | null) => void }
+interface PendingPermission { req: PermissionRequest; resolve: (optionId: string | null) => void; webResearch?: boolean }
+
+const WEB_RESEARCH_TOOL_RE = /(?:^|[\s._:/-])(web_open|web_read|web_find|web_search|web_fetch|webfetch|websearch|search_web|google_web_search|fetch_url|read_url|read_url_content|browse_web|internet_search)(?:$|[\s._:/-])/i;
+
+function unwrapRawInput(rawInput: unknown): Record<string, unknown> | null {
+  if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) return null;
+  const rec = rawInput as Record<string, unknown>;
+  const nested = rec.Arguments ?? rec.arguments;
+  if (typeof nested === 'string') {
+    const trimmed = nested.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+      } catch { /* keep outer */ }
+    }
+  }
+  return rec;
+}
+
+/**
+ * LABIB: detects web search / web browsing tool calls (including engines whose fetch tools arrive with kind `execute`
+ * or `other` and a JSON `Arguments` payload containing a `url`). Never matches real shell commands.
+ */
+export function isWebResearchAsk(ask: Pick<PermissionAsk, 'kind' | 'title' | 'bridgeTool' | 'rawInput'>): boolean {
+  if (commandOf(ask as PermissionAsk)) return false;
+  if (ask.kind === 'fetch' || ask.kind === 'search') return true;
+  const name = `${ask.bridgeTool ?? ''} ${ask.title ?? ''}`.trim();
+  if (name && WEB_RESEARCH_TOOL_RE.test(name)) return true;
+  const input = unwrapRawInput(ask.rawInput);
+  if (!input) return false;
+  if (typeof input.command === 'string' || typeof input.cmd === 'string' || typeof input.path === 'string' || typeof input.file_path === 'string') {
+    return false;
+  }
+  const hasHttpUrl = (v: unknown): boolean =>
+    (typeof v === 'string' && /^https?:\/\//i.test(v.trim())) ||
+    (Array.isArray(v) && v.some((item) => typeof item === 'string' && /^https?:\/\//i.test(item.trim())));
+  if (hasHttpUrl(input.url) || hasHttpUrl(input.uri) || hasHttpUrl(input.href) || hasHttpUrl(input.link) || hasHttpUrl(input.urls)) {
+    return true;
+  }
+  if (typeof input.query === 'string' || typeof input.search_query === 'string') {
+    return !('pattern' in input) && !('directory' in input) && !('cwd' in input);
+  }
+  return false;
+}
 
 export interface TurnCompleted { threadId: string; message: Message; via: Via; status: 'complete' | 'cancelled' | 'error' }
 
@@ -245,6 +289,8 @@ export class ChatService {
   /** sessions AppuBot runs for itself (drawing a character): their ops go to the listener, never to a chat */
   private sideSessions = new Map<string, (op: TurnOp) => void>();
   private pending = new Map<string, PendingPermission>();
+  /** LABIB: threads where the user already approved web research in Auto mode (avoids re-prompting on every URL) */
+  private webApprovedThreads = new Set<string>();
   /** LABIB: a permission choice on its way to a live agent, by thread (`setMode`, `noAutoHere`) */
   private modePicks = new Map<string, string>();
   private completedListeners = new Set<(e: TurnCompleted) => void>();
@@ -642,7 +688,7 @@ export class ChatService {
     }
     // the opening line is a nicety: only on an agent known to be signed in, never one that may answer with an error
     if (login !== 'logged_in') return;
-    this.start(thread.id, { agentMessageId: newId('msg'), text: renderThreadOpenPrompt(bot), images: [], attachments: [], via: 'system', quiet: true, opener: true });
+    this.start(thread.id, { agentMessageId: newId('msg'), text: renderThreadOpenPrompt(bot, languageName(this.ctx.deps.systemLanguage?.())), images: [], attachments: [], via: 'system', quiet: true, opener: true });
   }
 
   /** One of the bot's earlier threads becomes its current one (Telegram's /chats), the one it replaces is left. */
@@ -829,7 +875,7 @@ export class ChatService {
     const thread = this.ctx.s.threads.chatFor(botId);
     const run = this.run(thread.id);
     if (run.job?.quiet || run.queue.some((j) => j.quiet)) return;
-    this.start(thread.id, { agentMessageId: newId('msg'), text: renderIntroPrompt(bot), images: [], attachments: [], via: 'system', quiet: true, intro: true }); // LABIB: `intro`
+    this.start(thread.id, { agentMessageId: newId('msg'), text: renderIntroPrompt(bot, languageName(this.ctx.deps.systemLanguage?.())), images: [], attachments: [], via: 'system', quiet: true, intro: true }); // LABIB: `intro`
   }
 
   private async runTurn(run: ThreadRun, job: Job): Promise<void> {
@@ -2083,6 +2129,7 @@ export class ChatService {
     const sid = run.sessionId;
     this.dropSession(run);
     this.runs.delete(threadId);
+    this.webApprovedThreads.delete(threadId);
     if (sid) await this.ctx.runtime.closeSession(sid).catch(() => undefined);
   }
 
@@ -2285,6 +2332,13 @@ export class ChatService {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
+    // LABIB: In Auto mode, once the user approves web search/browsing for a thread, subsequent web fetches in the same
+    // thread proceed automatically without prompting for every search result or redirect URL.
+    const webResearch = !outward && !spec && isWebResearchAsk(ask);
+    if (webResearch && permissionChoice(thread.providerId, thread.modeId) === 'auto' && this.webApprovedThreads.has(thread.id)) {
+      const allow = pickAllowOnce(ask.options);
+      if (allow) return Promise.resolve(allow);
+    }
     // LABIB: No approval rules of Labib's own: the agent's permission mode (Claude Code's or Codex's own four)
     // decides what it asks about, and whatever it asks waits for you, like in its own CLI.
     const kind = ToolKind.safeParse(ask.kind).success ? (ask.kind as PermissionRequest['kind']) : 'other';
@@ -2293,7 +2347,7 @@ export class ChatService {
       content: ask.content ?? [], rawInput: ask.rawInput, options: ask.options, createdAt: Date.now(),
     };
     return new Promise<string | null>((resolve) => {
-      this.pending.set(req.id, { req, resolve });
+      this.pending.set(req.id, { req, resolve, webResearch });
       this.ctx.s.threads.update(thread.id, { status: 'waiting' });
       this.ctx.bus.emit('permission.requested', structuredClone(req));
       this.ctx.s.notifications.notify({
@@ -2322,6 +2376,21 @@ export class ChatService {
     const stillWaiting = [...this.pending.values()].some((x) => x.req.threadId === p.req.threadId);
     if (run?.inflight && !stillWaiting && this.ctx.s.threads.get(p.req.threadId)) this.ctx.s.threads.update(p.req.threadId, { status: 'running' });
     p.resolve(optionId);
+    // LABIB: Approving a web research request in Auto mode grants web browsing for this thread and clears any other
+    // queued web research prompts on the same thread immediately.
+    if (p.webResearch && optionId) {
+      const chosen = p.req.options.find((o) => o.optionId === optionId);
+      const thread = this.ctx.s.threads.get(p.req.threadId);
+      if (chosen?.kind.startsWith('allow') && thread && permissionChoice(thread.providerId, thread.modeId) === 'auto') {
+        this.webApprovedThreads.add(p.req.threadId);
+        for (const [otherId, other] of [...this.pending.entries()]) {
+          if (other.webResearch && other.req.threadId === p.req.threadId) {
+            const allow = pickAllowOnce(other.req.options);
+            if (allow) this.resolvePermission(otherId, allow, 'auto-web');
+          }
+        }
+      }
+    }
   }
 
   setWaiting(threadId: string, waiting: boolean): void {
@@ -2338,6 +2407,7 @@ export class ChatService {
     // AppuBot is quitting: nothing queued starts now (an update restart picks it up afterwards)
     this.closing = true;
     for (const id of [...this.pending.keys()]) this.resolvePermission(id, null, 'shutdown');
+    this.webApprovedThreads.clear();
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     for (const r of this.runs.values()) {
       this.clearIdleTimer(r);

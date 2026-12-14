@@ -60,7 +60,7 @@ describe('the Labib theme’s CSS', () => {
     for (const m of outside.matchAll(/(^|\})\s*([^{}]+)\{/g)) {
       for (const sel of m[2]!.split(/,(?![^(]*\))/)) expect(sel.trim(), sel).toMatch(/^html\[data-labib-theme="labib"\]/);
     }
-    expect(DEFAULT_LABIB_THEME).toBe('default');
+    expect(DEFAULT_LABIB_THEME).toBe('labib');
     expect(isLabibThemeId('labib')).toBe(true);
     expect(isLabibThemeId('labeeb')).toBe(false);
   });

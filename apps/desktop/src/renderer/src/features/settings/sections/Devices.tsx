@@ -12,6 +12,7 @@ import { native } from '../../../lib/native';
 import { setState, ui, useStore } from '../../../lib/store';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings } from './shared';
 import { TailscaleGuide } from '../TailscaleGuide';
+import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { useThisComputer } from '../../cloud/thisComputer';
 import { settingAnchorId } from '../nav';
 // LABIB: the page in the interface's language (labib.set.dev.*, العربية 6)
@@ -206,6 +207,7 @@ function ConnectionGroup() {
           onChange={(allowLan) => void updateSettings({ gateway: { ...gateway, allowLan } })}
         />
       </SettingRow>
+      <TailscaleSettingRow />
       <TailscaleGuide onPair={() => ui.openModal({ kind: 'pair' })} />
     </SettingsGroup>
   );

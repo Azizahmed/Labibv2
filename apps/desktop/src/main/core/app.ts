@@ -182,9 +182,11 @@ export function createCore(deps: CoreDeps): Core {
       s.providers.migrateRetired();
       // LABIB: bots left on the removed launch gift's agent go back to what they used (services/giftLeftovers.ts)
       moveOffRemovedGift(ctx);
-      s.bots.ensureDefault();
-      // LABIB: the Office manager (a built-in bot, made once) stands after the default bot, which it must not replace
+      // LABIB: Labib's own leader agent (the Office manager) is created first on local installs so a fresh install
+      // starts with Labib alone (no separate Assistant bot). Where no office host exists (cloud or bare tests),
+      // ensureDefault() seeds a single starter bot.
       s.office = deps.office?.(ctx);
+      if (!s.office) s.bots.ensureDefault();
       // LABIB: the host of a bot's cards (labib/packages/genui)
       s.genui = deps.genui?.(ctx);
       // LABIB: learning from conversations (labib/packages/learning) watches the chats once they stand

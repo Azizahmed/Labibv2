@@ -5,7 +5,7 @@
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 // LABIB: cloud voice and the computer's own voice for the call
-import type { Settings, SpeechVoice, VoiceStatus } from '@appubot/protocol';
+import { VOICE_OFFER, type Settings, type SpeechVoice, type VoiceStatus } from '@appubot/protocol';
 import { activeComputer, gateway, localGateway, type GatewayLike } from '../../lib/gateway';
 import { getState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
@@ -60,6 +60,23 @@ export function useVoiceRoute(): VoiceRoute {
   const mac = useMacVoice((s) => s.voice);
   useEffect(() => { if (remote) void readMacVoice().catch(() => undefined); }, [remote]);
   return useMemo(() => voiceRouteFor({ remote, screen, screenSettings, mac }), [remote, screen, screenSettings, mac]);
+}
+
+/**
+ * Whether a live voice call can start from this window: true whenever local speech works OR Labib's server live voice
+ * is offered (which runs speech-to-speech on Gemini Live — including the 15 free minutes for free accounts — and needs
+ * no local sherpa-onnx runtime, so Windows on Arm and builds without sherpa-onnx can still call).
+ */
+export function canLiveCall(): boolean {
+  if (currentVoiceRoute().hear !== null) return true;
+  return VOICE_OFFER.server && getState().voice !== null;
+}
+
+/** Reactive version of `canLiveCall` for voice call buttons in the header, composer and Conversation tab. */
+export function useLiveCallAvailable(): boolean {
+  const route = useVoiceRoute();
+  const screen = useStore((s) => s.voice);
+  return route.hear !== null || (VOICE_OFFER.server && screen !== null);
 }
 
 /** the route a running voice mode or dictation settled on (the speaker and the hearing follow it) */

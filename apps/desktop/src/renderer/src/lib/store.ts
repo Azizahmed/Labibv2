@@ -212,6 +212,8 @@ export interface AppState {
    * the chat's "NEW" line goes (`true` from before 2026-11-27, or a reply with no id: unread, no line)
    */
   unread: Record<string, Unread>;
+  /** number of unread agent replies per thread (persisted beside `unread`) */
+  unreadCount: Record<string, number>;
   rightOpen: boolean;
   rightTab: RightTab;
   rightWidth: number;
@@ -243,16 +245,32 @@ const keptTabs = loadChatTabs();
 /** A thread's unread mark: the id of the first reply not seen yet, or `true` when that isn't known. */
 export type Unread = string | true;
 const UNREAD_KEY = 'appubot:unread:v1';
+const UNREAD_COUNT_KEY = 'appubot:unread-count:v1';
 function loadUnread(): Record<string, Unread> {
   try { return JSON.parse(localStorage.getItem(UNREAD_KEY) ?? '{}') as Record<string, Unread>; } catch { return {}; }
 }
+function loadUnreadCount(unread: Record<string, Unread>): Record<string, number> {
+  let saved: Record<string, number> = {};
+  try { saved = JSON.parse(localStorage.getItem(UNREAD_COUNT_KEY) ?? '{}') as Record<string, number>; } catch { saved = {}; }
+  const out: Record<string, number> = {};
+  for (const id of Object.keys(unread)) {
+    const n = saved[id];
+    out[id] = typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.round(n) : 1;
+  }
+  return out;
+}
+/** Tracks message IDs already counted per thread so duplicate completion events never double-count. */
+const countedUnreadMsgs = new Map<string, Set<string>>();
 /** The menu bar's call window (`?view=voicebar`): it shares this origin's storage, so it leaves the main window's marks alone. */
 export const isVoiceBarView = (): boolean =>
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'voicebar';
 
-function saveUnread(u: Record<string, Unread>): void {
+function saveUnread(u: Record<string, Unread>, counts?: Record<string, number>): void {
   if (isVoiceBarView()) return;
   try { localStorage.setItem(UNREAD_KEY, JSON.stringify(u)); } catch { /* storage unavailable */ }
+  if (counts) {
+    try { localStorage.setItem(UNREAD_COUNT_KEY, JSON.stringify(counts)); } catch { /* storage unavailable */ }
+  }
 }
 
 /** A bot's current thread: where turns that name no thread go, and what a bot opens on without a pick. */
@@ -362,13 +380,14 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
   return activeComputer() === 'local' ? s.system ?? s.macSystem : s.macSystem;
 }
 
+const initialUnread = loadUnread();
 const initial: AppState = {
   conn: 'idle', hydrated: false,
   bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [],
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, voiceAllowance: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
-  selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: keptTabs.picks, chatTabs: keptTabs.tabs, unread: loadUnread(),
+  selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: keptTabs.picks, chatTabs: keptTabs.tabs, unread: initialUnread, unreadCount: loadUnreadCount(initialUnread),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
   settingsSection: null, settingsTarget: null, appsOpen: false, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   voiceMode: null, // LABIB: no Crisp support chat widget
@@ -641,12 +660,15 @@ export function dropThreads(ids: string[]): void {
     // LABIB: a thread that's gone leaves its tab (wave 5)
     const chatTabs = ids.reduce(dropThreadTabs, s.chatTabs);
     let unread = s.unread;
-    if (ids.some((id) => s.unread[id])) {
+    let unreadCount = s.unreadCount;
+    if (ids.some((id) => s.unread[id] || s.unreadCount[id])) {
       unread = Object.fromEntries(Object.entries(s.unread).filter(([id]) => !gone.has(id))) as Record<string, Unread>;
-      saveUnread(unread);
+      unreadCount = Object.fromEntries(Object.entries(s.unreadCount).filter(([id]) => !gone.has(id)));
+      for (const id of ids) countedUnreadMsgs.delete(id);
+      saveUnread(unread, unreadCount);
     }
     return {
-      convo, threadPick, unread, chatTabs,
+      convo, threadPick, unread, unreadCount, chatTabs,
       convoLru: s.convoLru.filter((id) => !gone.has(id)),
       threads: s.threads.filter((t) => !gone.has(t.id)),
       pendingPermissions: s.pendingPermissions.filter((p) => !gone.has(p.threadId)),
@@ -780,27 +802,39 @@ export const ui = {
       return next === s.selectedThreadId ? {} : { selectedThreadId: next };
     });
   },
-  /** a reply the user hasn't seen: the thread's first one keeps the mark (the chat's "NEW" line goes above it) */
+  /** a reply the user hasn't seen: the thread's first one keeps the mark (the chat's "NEW" line goes above it) and each new reply increments the unread count */
   markUnread(threadId: string, messageId?: string): void {
     setState((s) => {
-      if (s.unread[threadId]) return {};
-      const unread: Record<string, Unread> = { ...s.unread, [threadId]: messageId ?? true };
-      saveUnread(unread);
-      return { unread };
+      if (messageId) {
+        let seen = countedUnreadMsgs.get(threadId);
+        if (!seen) { seen = new Set(); countedUnreadMsgs.set(threadId, seen); }
+        if (seen.has(messageId)) return {};
+        seen.add(messageId);
+      } else if (s.unread[threadId]) {
+        return {};
+      }
+      const unread: Record<string, Unread> = s.unread[threadId] ? s.unread : { ...s.unread, [threadId]: messageId ?? true };
+      const prev = s.unreadCount[threadId] ?? (s.unread[threadId] ? 1 : 0);
+      const unreadCount: Record<string, number> = { ...s.unreadCount, [threadId]: prev + 1 };
+      saveUnread(unread, unreadCount);
+      return { unread, unreadCount };
     });
   },
   markRead(threadId: string): void {
     setState((s) => {
-      if (!s.unread[threadId]) return {};
+      if (!s.unread[threadId] && !s.unreadCount[threadId]) return {};
       const unread = { ...s.unread };
+      const unreadCount = { ...s.unreadCount };
       delete unread[threadId];
-      saveUnread(unread);
-      return { unread };
+      delete unreadCount[threadId];
+      countedUnreadMsgs.delete(threadId);
+      saveUnread(unread, unreadCount);
+      return { unread, unreadCount };
     });
   },
   openRight(tab: RightTab): void { setState({ rightOpen: true, rightTab: tab }); },
-  /** The Connect apps popup (a dialog over whatever is on screen), on the directory or on the connected apps. */
-  openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view }); },
+  /** The Marketplace page (Apps, Agents, Skills) in the main area. */
+  openApps(view: AppsView = 'browse'): void { setState({ appsOpen: true, appsView: view, settingsSection: null, settingsTarget: null }); },
   closeApps(): void { setState({ appsOpen: false }); },
   openSettings(section: SettingsSection | LegacySettingsSection = 'general', target?: string): void {
     // LABIB: What's new is a part of About now (wave 5 #7): its old page id opens About scrolled to it

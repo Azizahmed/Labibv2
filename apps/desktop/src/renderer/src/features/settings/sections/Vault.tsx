@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { VAULT_SECRETS, cardBrand, type MethodParams, type VaultContact, type VaultItem, type VaultKind, type VaultSecretField } from '@appubot/protocol';
-import { ChevronDown, Contact, CreditCard, Eye, EyeOff, KeyRound, LockKeyhole, type LucideIcon } from '../../../components/ui/icons';
-import { Button, Dialog, Field, Icon, Input, Menu, Textarea, cn } from '../../../components/ui';
+import { ChevronDown, Contact, CreditCard, Eye, EyeOff, KeyRound, LockKeyhole, ShieldAlert, ShieldCheck, Upload, type LucideIcon } from '../../../components/ui/icons';
+import { Badge, Button, Dialog, Field, Icon, Input, Menu, Textarea, cn } from '../../../components/ui';
 import { Segmented } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { call } from '../../../lib/actions';
 import { useCloudUpToDate, useThisComputer } from '../../cloud/thisComputer';
-import { VAULT_TITLE } from '../nav';
+import { VAULT_TITLE, settingAnchorId } from '../nav';
 import { useCloudLacks } from '../../cloud/useCloudLacks';
 import { ImportPasswordsDialog } from '../../vault/ImportPasswordsDialog';
 import { unsealedVaultText } from '../../vault/unsealedText';
 import { DeleteButton } from '../../../components/rare/DeleteButton';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup, SectionLoading } from './shared';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SectionLoading } from './shared';
 // LABIB: the page in the interface's language (labib.set.vault.*, العربية 6)
 import { computerCap, computerName, keep, st } from '../settingsWords';
 import { t } from '../../../lib/i18n';
@@ -91,50 +91,117 @@ export function VaultSection() {
   const shown = (items ?? []).filter((i) => filter === 'all' || i.kind === filter).sort((a, b) => a.name.localeCompare(b.name));
   const tabs: { id: Filter; label: string }[] = [{ id: 'all', label: st('vault.all') }, ...kinds.map((k) => ({ id: k.kind, label: k.label }))]; // LABIB: in the interface's language
 
+  const trustPillars = [
+    { icon: EyeOff, title: st('vault.safe.hiddenTitle'), body: st('vault.safe.hiddenBody') },
+    { icon: ShieldCheck, title: st('vault.safe.approvalTitle'), body: st('vault.safe.approvalBody') },
+    { icon: LockKeyhole, title: st('vault.safe.localTitle'), body: st('vault.safe.localBody') },
+  ];
+
   return (
-    <div>
-      <SettingsGroup
-        bare
-        title={VAULT_TITLE}
-        description={st('vault.desc') /* LABIB: in the interface's language */}
-        action={(
-          <span className="flex items-center gap-2">
-            {/* on a remote computer whose Vault can't seal yet, a file of passwords stays out (one typed in is the person's call) */}
-            {/* LABIB: in the interface's language */}
-            {items && !unsealedRemote ? <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>{st('vault.importPasswords')}</Button> : null}
-            <Menu
-              align="end"
-              // LABIB: in the interface's language (العربية 6)
-              trigger={(p) => <Button size="sm" variant="accent" iconRight={ChevronDown} {...p}>{st('vault.newItem')}</Button>}
-              items={kinds.map((k) => ({ label: k.one, icon: k.icon, onSelect: () => setEditing({ kind: k.kind }) }))}
-            />
-          </span>
-        )}
-      >
-        <div className="flex flex-col gap-3">
-          {/* LABIB: the app's one bar (@labib/ui Segmented, wave 4); its words in the interface's language */}
-          <Segmented kind="tabs" label={st('vault.showTabs')} value={filter} onChange={setFilter} className="self-start"
-            items={tabs.map((t) => ({ id: t.id, label: t.label, extra: <span className="tabular-nums text-muted">{count(t.id)}</span> }))} />
-          {!items ? <SectionLoading /> : shown.length ? (
-            <SettingsCard>{shown.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setEditing({ kind: i.kind, item: i })} onRemove={() => void remove(i)} />)}</SettingsCard>
-          ) : (
-            <SettingsEmptyState>
-              {/* LABIB: in the interface's language */}
-              {items.length ? st(`vault.none.${filter}`) : st('vault.empty')}
-            </SettingsEmptyState>
-          )}
+    <div id={settingAnchorId(VAULT_TITLE)} className="flex scroll-mt-24 flex-col gap-5">
+      {/* Security & trust header card */}
+      <SettingsCard>
+        <div className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={cn(
+                'ab-pill squircle flex size-10 shrink-0 items-center justify-center rounded-[12px]',
+                encrypted ? 'bg-accent-soft text-accent-strong' : 'bg-warning-soft text-warning',
+              )}>
+                <Icon icon={encrypted ? ShieldCheck : ShieldAlert} size={20} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-lead leading-snug font-semibold text-fg">{st('vault.safe.title')}</h3>
+              </div>
+            </div>
+            <Badge tone={encrypted ? 'success' : 'warning'}>
+              {st(encrypted ? 'vault.safe.badgeEncrypted' : 'vault.safe.badgeUnsealed')}
+            </Badge>
+          </div>
+
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
+            {trustPillars.map((pillar) => (
+              <div key={pillar.title} className="rounded-control-lg border border-[color:var(--st-card-edge)] bg-surface-2/60 p-3">
+                <div className="flex items-center gap-2 text-ui font-semibold text-fg">
+                  <Icon icon={pillar.icon} size={15} className="shrink-0 text-accent-strong" />
+                  <span className="truncate">{pillar.title}</span>
+                </div>
+                <p className="mt-1 text-note leading-relaxed text-muted">{pillar.body}</p>
+              </div>
+            ))}
+          </div>
+
           {!encrypted ? (
-            <p className="px-1 text-note leading-normal text-muted">
+            <div role="status" className="mt-3 rounded-control bg-warning-soft/70 px-3.5 py-2.5 text-note leading-relaxed text-warning">
               {unsealedRemote
-                // LABIB: in the interface's language, the computer named as the interface says it
                 ? unsealedVaultText(computerCap(computer), upToDate, 'page')
                 : st('vault.noKeychain', { computer: computerCap(computer) })}
-            </p>
+            </div>
           ) : null}
         </div>
-      </SettingsGroup>
+      </SettingsCard>
+
+      {/* Toolbar: filter tabs + actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          kind="tabs"
+          label={st('vault.showTabs')}
+          value={filter}
+          onChange={setFilter}
+          items={tabs.map((tab) => ({ id: tab.id, label: tab.label, extra: <span className="tabular-nums text-muted">{count(tab.id)}</span> }))}
+        />
+        <div className="flex items-center gap-2">
+          {items && !unsealedRemote ? (
+            <Button size="sm" variant="outline" icon={Upload} onClick={() => setImporting(true)}>
+              {st('vault.importPasswords')}
+            </Button>
+          ) : null}
+          <Menu
+            align="end"
+            trigger={(p) => <Button size="sm" variant="primary" iconRight={ChevronDown} {...p}>{st('vault.newItem')}</Button>}
+            items={kinds.map((k) => ({ label: k.one, icon: k.icon, onSelect: () => setEditing({ kind: k.kind }) }))}
+          />
+        </div>
+      </div>
+
+      {/* Saved items list or welcoming empty state */}
+      {!items ? (
+        <SectionLoading />
+      ) : shown.length ? (
+        <SettingsCard>
+          {shown.map((i) => <ItemRow key={i.id} item={i} onOpen={() => setEditing({ kind: i.kind, item: i })} onRemove={() => void remove(i)} />)}
+        </SettingsCard>
+      ) : items.length ? (
+        <SettingsEmptyState>{st(`vault.none.${filter}`)}</SettingsEmptyState>
+      ) : (
+        <SettingsCard>
+          <div className="flex flex-col items-center px-5 py-8 text-center">
+            <span className="ab-pill squircle flex size-12 items-center justify-center rounded-[14px] bg-accent-soft text-accent-strong">
+              <Icon icon={LockKeyhole} size={22} />
+            </span>
+            <h4 className="mt-3 text-copy font-semibold text-fg">{st('vault.empty.title')}</h4>
+            <p className="mt-1 max-w-md text-ui leading-relaxed text-muted">{st('vault.empty.body')}</p>
+            <div className={cn('mt-5 grid w-full max-w-xl gap-2', kinds.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1 sm:grid-cols-3')}>
+              {kinds.map((k) => (
+                <button
+                  key={k.kind}
+                  type="button"
+                  onClick={() => setEditing({ kind: k.kind })}
+                  className="ab-press group flex flex-col items-center gap-2 rounded-control-lg border border-[color:var(--st-card-edge)] bg-surface-2/50 px-3 py-3.5 text-center transition-colors hover:border-[color:var(--ab-accent)] hover:bg-accent-soft/50 focus-visible:outline-none"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-control bg-content text-fg-2 transition-colors group-hover:text-accent-strong">
+                    <Icon icon={k.icon} size={16} />
+                  </span>
+                  <span className="text-ui font-medium text-fg">{k.one}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </SettingsCard>
+      )}
+
       {editing ? <ItemDialog kind={editing.kind} item={editing.item} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
-      {importing && items ? <ImportPasswordsDialog items={items} where={computerName(computer) /* LABIB: in the interface's language */} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void load(); }} /> : null}
+      {importing && items ? <ImportPasswordsDialog items={items} where={computerName(computer)} onClose={() => setImporting(false)} onDone={() => { setImporting(false); void load(); }} /> : null}
     </div>
   );
 }

@@ -41,7 +41,8 @@ html[data-labib-theme="labib"] {
   --ab-tone-page: var(--ab-bg-page-light, #f2efe1);
   --ab-tone-raised: var(--ab-bg-raised-light, #faf8f0);
   --ab-hairline: #cfcab4;
-  --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(60%, calc(96% + var(--ab-solid-boost, 0) * 34%), 100%), transparent);
+  --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(35%, calc(78% + var(--ab-solid-boost, 0) * 43%), 100%), transparent);
+  --ab-composer: color-mix(in srgb, var(--ab-tone-raised) clamp(25%, calc(72% + var(--ab-solid-boost, 0) * 47%), 100%), transparent);
 
   --ab-surface-2: rgba(38,44,36,.05); --ab-surface-3: rgba(38,44,36,.09);
   --ab-fg: #262c24; --ab-fg-2: rgba(38,44,36,.82); --ab-muted: #56604f; --ab-inverse: #f2efe1;
@@ -77,8 +78,8 @@ html[data-labib-theme="labib"].dark {
   --ab-tone-page: var(--ab-bg-page-dark, #1c211b);
   --ab-tone-raised: var(--ab-bg-raised-dark, #252b24);
   --ab-hairline: #3e473b;
-  --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(96% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
-  --ab-composer: color-mix(in srgb, var(--ab-tone-raised) clamp(10%, calc(96% + var(--ab-solid-boost, 0) * 86%), 100%), transparent);
+  --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(35%, calc(78% + var(--ab-solid-boost, 0) * 43%), 100%), transparent);
+  --ab-composer: color-mix(in srgb, var(--ab-tone-raised) clamp(25%, calc(72% + var(--ab-solid-boost, 0) * 47%), 100%), transparent);
 
   --ab-surface-2: rgba(238,235,221,.06); --ab-surface-3: rgba(238,235,221,.1);
   --ab-fg: #eeebdd; --ab-fg-2: rgba(238,235,221,.82); --ab-muted: #b4baa9; --ab-inverse: #1c211b;
@@ -100,9 +101,33 @@ html[data-labib-theme="labib"].dark {
   --ab-shadow-lift: 0 0 0 1px #3e473b, 0 1px 0 #0e120d;
   --ab-shadow-edge: 0 0 0 1px #3e473b;
 }
-/* the cards' series colours (genui.css sets them on .lb-gu): the kit's greens and status hues */
-html[data-labib-theme="labib"] .lb-gu { --lb-c1: #627060; --lb-c2: #2f5f7e; --lb-c3: #8a5a0b; --lb-c4: #a3402b; --lb-c5: #779878; --lb-c6: #7f8878; }
-html[data-labib-theme="labib"].dark .lb-gu { --lb-c1: #a9b7a4; --lb-c2: #8dbbda; --lb-c3: #e0b55e; --lb-c4: #ee9a85; --lb-c5: #8fb38f; --lb-c6: #7c8676; }
+/* the cards' series colours & Labib warm editorial surfaces (genui.css sets base layout on .lb-gu) */
+html[data-labib-theme="labib"] .lb-gu {
+  --lb-c1: #627060; --lb-c2: #2f5f7e; --lb-c3: #8a5a0b; --lb-c4: #a3402b; --lb-c5: #779878; --lb-c6: #7f8878;
+  --lb-gu-radius: var(--radius-card, 14px);
+  background: var(--lb-surface-raised);
+  box-shadow: 0 1px 2px rgba(38,44,36,0.06), 0 8px 24px rgba(38,44,36,0.06), inset 0 0 0 1px var(--lb-line);
+}
+html[data-labib-theme="labib"].dark .lb-gu {
+  --lb-c1: #a9b7a4; --lb-c2: #8dbbda; --lb-c3: #e0b55e; --lb-c4: #ee9a85; --lb-c5: #8fb38f; --lb-c6: #7c8676;
+  background: var(--lb-surface-raised);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.32), 0 10px 26px rgba(0,0,0,0.28), inset 0 0 0 1px var(--lb-line);
+}
+html[data-labib-theme="labib"] .lb-gu .lb-gu-match-row,
+html[data-labib-theme="labib"] .lb-gu .lb-gu-stat,
+html[data-labib-theme="labib"] .lb-gu .lb-gu-item,
+html[data-labib-theme="labib"] .lb-gu .lb-a2-card {
+  background: var(--lb-surface);
+  border: 1px solid color-mix(in srgb, var(--lb-line) 72%, transparent);
+}
+html[data-labib-theme="labib"] .lb-gu .lb-gu-match-logo-wrap,
+html[data-labib-theme="labib"] .lb-gu .lb-gu-match-score {
+  background: var(--lb-surface-raised);
+  box-shadow: 0 1px 3px rgba(38,44,36,0.06), inset 0 0 0 1px color-mix(in srgb, var(--lb-line) 80%, transparent);
+}
+html[data-labib-theme="labib"] .lb-gu .lb-gu-match-foot {
+  border-block-start-color: color-mix(in srgb, var(--lb-line) 75%, transparent);
+}
 html[data-labib-theme="labib"][data-glass="off"] { --ab-coat: var(--ab-tone-side); }
 html[data-labib-theme="labib"] body { font-family: var(--font-sans); }
 
@@ -146,3 +171,19 @@ html[data-labib-theme="labib"] .settings-sheet {
   --st-column: var(--ab-tone-side); /* the column down Settings' start side (wave 3, #4): the sidebar's tone, as below */
 }
 html[data-labib-theme="labib"] .settings-sheet > nav { background: var(--ab-tone-side); }
+
+/* Code blocks and Markdown editors (Settings › Instructions, bot instructions/memory, skills): warm Labib palette */
+html[data-labib-theme="labib"] .rare-code {
+  --cb-bg: var(--ab-tone-raised);
+  --cb-border: var(--lb-line);
+  --cb-header-bg: var(--ab-tone-side);
+  --cb-plain: var(--lb-ink);
+  --cb-muted: var(--lb-ink-muted);
+  --cb-gutter: color-mix(in srgb, var(--lb-ink-muted) 72%, transparent);
+  --cb-hover-wash: color-mix(in srgb, var(--lb-ink) 6%, transparent);
+  --cb-float-bg: color-mix(in srgb, var(--ab-tone-side) 85%, transparent);
+  border-radius: var(--radius-card, 14px);
+}
+html[data-labib-theme="labib"] .rare-code [data-slot="button"] {
+  border-radius: var(--radius-control, 8px);
+}

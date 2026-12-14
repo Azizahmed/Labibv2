@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '../src/i18n';
-import { LabibLogo, THEME_KEY, ThemeTiles, applyLabibTheme, labibTheme, paintTheme, readTheme } from '../src/theme';
+import { FONT_KEY, FontTiles, LabibLogo, THEME_KEY, ThemeTiles, applyLabibFont, applyLabibTheme, labibFont, labibTheme, paintFont, paintTheme, readFont, readTheme } from '../src/theme';
 
 class MemoryStorage {
   data = new Map<string, string>();
@@ -23,14 +23,16 @@ beforeAll(() => {
 afterEach(() => { delete g.localStorage; delete g.document; setLocale('en'); });
 
 describe('which look', () => {
-  it('is the app’s default look unless the Labib theme was chosen, and anything unknown is the default', () => {
+  it('defaults to the Labib theme unless Default was chosen, and anything unknown falls back to Labib', () => {
     const s = new MemoryStorage();
+    expect(readTheme(s)).toBe('labib');
+    expect(readTheme(null)).toBe('labib');
+    s.setItem(THEME_KEY, 'default');
     expect(readTheme(s)).toBe('default');
-    expect(readTheme(null)).toBe('default');
     s.setItem(THEME_KEY, 'labib');
     expect(readTheme(s)).toBe('labib');
     s.setItem(THEME_KEY, 'labeeb');
-    expect(readTheme(s)).toBe('default');
+    expect(readTheme(s)).toBe('labib');
   });
 
   it('lets a page ask for one (the mock preview and screenshots) without saving it', () => {
@@ -46,23 +48,23 @@ describe('which look', () => {
     const html = { dataset: {} as Record<string, string | undefined> };
     g.localStorage = storage;
     g.document = { documentElement: html };
-    expect(applyLabibTheme()).toBe('default');
-    expect(html.dataset.labibTheme).toBe('default');
+    expect(applyLabibTheme()).toBe('labib');
+    expect(html.dataset.labibTheme).toBe('labib');
 
     let heard = 0;
     const off = labibTheme.subscribe(() => { heard++; });
-    labibTheme.set('labib');
+    labibTheme.set('default');
     off();
-    expect(html.dataset.labibTheme).toBe('labib');
-    expect(storage.getItem(THEME_KEY)).toBe('labib');
-    expect(labibTheme.get()).toBe('labib');
+    expect(html.dataset.labibTheme).toBe('default');
+    expect(storage.getItem(THEME_KEY)).toBe('default');
+    expect(labibTheme.get()).toBe('default');
     expect(heard).toBe(1);
     // the next start draws it again
     html.dataset.labibTheme = undefined;
-    expect(applyLabibTheme()).toBe('labib');
-    expect(html.dataset.labibTheme).toBe('labib');
-    labibTheme.set('default');
+    expect(applyLabibTheme()).toBe('default');
     expect(html.dataset.labibTheme).toBe('default');
+    labibTheme.set('labib');
+    expect(html.dataset.labibTheme).toBe('labib');
   });
 
   it('paints any element it is given', () => {
@@ -119,5 +121,70 @@ describe('the logo inside the app is the new mark in every look (the owner, wave
     setLocale('ar');
     expect(draw()).toContain('alt="لبيب"');
     expect(draw(true)).toContain('alt=""');
+  });
+});
+
+describe('which font (Settings › Appearance › Font)', () => {
+  it('defaults to Thmanyah Sans, remembers chosen fonts, and ignores unknown values', () => {
+    const s = new MemoryStorage();
+    expect(readFont(s)).toBe('thmanyah');
+    expect(readFont(null)).toBe('thmanyah');
+    s.setItem(FONT_KEY, 'thmanyah-serif');
+    expect(readFont(s)).toBe('thmanyah-serif');
+    s.setItem(FONT_KEY, 'plex');
+    expect(readFont(s)).toBe('plex');
+    s.setItem(FONT_KEY, 'comic-sans');
+    expect(readFont(s)).toBe('thmanyah');
+  });
+
+  it('supports query override without saving it', () => {
+    const s = new MemoryStorage();
+    expect(readFont(s, '?labib-font=naskh')).toBe('naskh');
+    s.setItem(FONT_KEY, 'plex');
+    expect(readFont(s, '?labib-font=system')).toBe('system');
+    expect(readFont(s, '?labib-font=bogus')).toBe('plex');
+  });
+
+  it('paints html[data-labib-font], switches immediately, and persists', () => {
+    const storage = new MemoryStorage();
+    const html = { dataset: {} as Record<string, string | undefined> };
+    g.localStorage = storage;
+    g.document = { documentElement: html };
+    expect(applyLabibFont()).toBe('thmanyah');
+    expect(html.dataset.labibFont).toBe('thmanyah');
+
+    let heard = 0;
+    const off = labibFont.subscribe(() => { heard++; });
+    labibFont.set('thmanyah-serif');
+    off();
+    expect(html.dataset.labibFont).toBe('thmanyah-serif');
+    expect(storage.getItem(FONT_KEY)).toBe('thmanyah-serif');
+    expect(labibFont.get()).toBe('thmanyah-serif');
+    expect(heard).toBe(1);
+
+    const el = { dataset: {} as Record<string, string | undefined> };
+    paintFont(el, 'naskh');
+    expect(el.dataset.labibFont).toBe('naskh');
+    labibFont.set('thmanyah');
+  });
+
+  it('renders the five font specimen tiles in English and Arabic', async () => {
+    labibFont.set('thmanyah');
+    const enOut = renderToStaticMarkup(h(FontTiles));
+    expect(enOut).toContain('role="radiogroup" aria-label="Font"');
+    expect(enOut).toContain('aria-checked="true" aria-label="Use Thmanyah Sans as the system font (default)" data-font="thmanyah"');
+    expect(enOut).toContain('>Thmanyah Sans</span>');
+    expect(enOut).toContain('>Thmanyah Serif</span>');
+    expect(enOut).toContain('>Noto Naskh</span>');
+    expect(enOut).toContain('>IBM Plex</span>');
+    expect(enOut).toContain('>System</span>');
+
+    setLocale('ar');
+    await vi.waitFor(() => expect(t('labib.font.title')).toBe('الخط'));
+    const arOut = renderToStaticMarkup(h(FontTiles));
+    expect(arOut).toContain('aria-label="الخط"');
+    expect(arOut).toContain('>ثمانية سانس</span>');
+    expect(arOut).toContain('>ثمانية سيريف</span>');
+    expect(arOut).toContain('>خط النظام</span>');
   });
 });

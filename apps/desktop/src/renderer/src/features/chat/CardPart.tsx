@@ -14,5 +14,9 @@ export function CardPart({ part, threadId, messageId }: { part: CardPartType; th
   const onEvent = useCallback((event: UiEvent) => rpc('chat.ui', { threadId, messageId, componentId: part.id, event: event as Record<string, unknown> }), [threadId, messageId, part.id]);
   const onOpenUrl = useCallback((url: string) => { if (/^https?:\/\//i.test(url)) void native().openExternal(url); }, []);
   const markdown = useCallback((text: string) => <ChatMarkdown text={text} />, []);
-  return <ComponentCard part={part as unknown as ComponentPart} onEvent={onEvent} onOpenUrl={onOpenUrl} markdown={markdown} />;
+  return (
+    <div className="my-1.5 flex w-full justify-center">
+      <ComponentCard part={part as unknown as ComponentPart} onEvent={onEvent} onOpenUrl={onOpenUrl} markdown={markdown} />
+    </div>
+  );
 }

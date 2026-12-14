@@ -14,23 +14,36 @@ import { animatedBackgroundTitle, backgroundTitle, chatShowsTitle, clockTitle, c
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { SectionLoading, SettingRow, SettingsGroup, SettingsSegmented } from './shared';
-import { ThemeTiles } from '@labib/ui/theme'; // LABIB: the Labib theme beside the default look (labib/packages/ui/src/theme)
+import { FontTiles, ThemeTiles, useLabibTheme } from '@labib/ui/theme'; // LABIB: the Labib theme and selectable system fonts (labib/packages/ui/src/theme)
 
 type Theme = Settings['theme'];
 
-/** A tile's tiny window: a sidebar, a header line and two chat bubbles, in that scheme's tones on a background. */
-function Wireframe({ dark, background }: { dark: boolean; background: BackgroundId }) {
-  const tones = backgroundOf(background)[dark ? 'dark' : 'light'];
+const LABIB_PREVIEW = {
+  light: { side: '#e8e4d2', page: '#f2efe1', raised: '#faf8f0', accent: '#627060' },
+  dark: { side: '#151913', page: '#1c211b', raised: '#252b24', accent: '#779878' },
+  logo: { sage: '#779878', shadow: '#5e6d5a', cream: '#f2efe1' },
+} as const;
+
+/** A tile's tiny window: a sidebar, a header line and two chat bubbles, styled in Labib's green identity. */
+function Wireframe({ dark, background, labib }: { dark: boolean; background: BackgroundId; labib: boolean }) {
+  const base = backgroundOf(background)[dark ? 'dark' : 'light'];
+  const palette = dark ? LABIB_PREVIEW.dark : LABIB_PREVIEW.light;
+  const tones = labib && background === 'neutral' ? palette : base;
   const c = dark
-    ? { line: 'rgba(252,252,252,.13)', bubble: tones.raised, mine: '#c2602a' }
-    : { line: 'rgba(28,28,28,.11)', bubble: 'rgba(28,28,28,.08)', mine: '#ee7944' };
+    ? { line: 'rgba(238,235,221,.15)', bubble: tones.raised, mine: LABIB_PREVIEW.dark.accent }
+    : { line: 'rgba(38,44,36,.15)', bubble: 'rgba(38,44,36,.08)', mine: LABIB_PREVIEW.light.accent };
   return (
     <svg viewBox="0 0 120 72" aria-hidden className="block size-full" preserveAspectRatio="none">
       <rect width="120" height="72" fill={tones.page} />
       <rect width="34" height="72" fill={tones.side} />
-      <rect x="6" y="9" width="20" height="4" rx="2" fill={c.line} />
-      <rect x="6" y="18" width="16" height="4" rx="2" fill={c.line} />
-      <rect x="6" y="27" width="18" height="4" rx="2" fill={c.line} />
+      <g transform="translate(6 6)">
+        <rect x="1.2" y="1" width="8.5" height="8.5" rx="1.6" fill={LABIB_PREVIEW.logo.shadow} />
+        <rect width="8.5" height="8.5" rx="1.6" fill={LABIB_PREVIEW.logo.sage} />
+        <rect x="1.3" y="1.3" width="5.9" height="5.9" rx=".6" fill={LABIB_PREVIEW.logo.cream} />
+        <rect x="2.5" y="2.5" width="3.5" height="3.5" rx=".6" fill={LABIB_PREVIEW.logo.sage} />
+      </g>
+      <rect x="6" y="19" width="16" height="4" rx="2" fill={c.line} />
+      <rect x="6" y="28" width="18" height="4" rx="2" fill={c.line} />
       <rect x="42" y="12" width="44" height="10" rx="5" fill={c.bubble} />
       <rect x="74" y="28" width="38" height="10" rx="5" fill={c.mine} />
       <rect x="42" y="44" width="56" height="10" rx="5" fill={c.bubble} />
@@ -48,7 +61,7 @@ const tileFrame = (on: boolean): string => cn(
 );
 
 /** The backgrounds as tiles, each drawn in its own tones for the scheme on screen; picking one repaints the app at once. */
-function BackgroundTiles({ value, dark }: { value: BackgroundId; dark: boolean }) {
+function BackgroundTiles({ value, dark, labib }: { value: BackgroundId; dark: boolean; labib: boolean }) {
   const t = useT();
   return (
     <div role="radiogroup" aria-label={backgroundTitle()} className="grid w-full grid-cols-4 gap-3">
@@ -65,7 +78,7 @@ function BackgroundTiles({ value, dark }: { value: BackgroundId; dark: boolean }
             onClick={() => appearance.setBackground(b.id)}
             className="group flex flex-col gap-2 text-start outline-none"
           >
-            <span className={tileFrame(on)}><Wireframe dark={dark} background={b.id} /></span>
+            <span className={tileFrame(on)}><Wireframe dark={dark} background={b.id} labib={labib} /></span>
             <span className={cn('text-copy', on ? 'font-medium text-fg' : 'text-fg-2')}>{name}</span>
           </button>
         );
@@ -75,7 +88,7 @@ function BackgroundTiles({ value, dark }: { value: BackgroundId; dark: boolean }
 }
 
 /** T3 Code's mode tiles: System (half and half), Light and Dark, the chosen one ringed. */
-function SchemeTiles({ value, background }: { value: Theme; background: BackgroundId }) {
+function SchemeTiles({ value, background, labib }: { value: Theme; background: BackgroundId; labib: boolean }) {
   const t = useT();
   const schemes: { value: Theme; label: string; aria: string }[] = [
     { value: 'system', label: t('common.system'), aria: t('appearance.scheme.followAria', machineParams()) },
@@ -99,11 +112,11 @@ function SchemeTiles({ value, background }: { value: Theme; background: Backgrou
             <span className={tileFrame(on)}>
               {s.value === 'system' ? (
                 <>
-                  <span className="absolute inset-0"><Wireframe dark={false} background={background} /></span>
-                  <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]"><Wireframe dark background={background} /></span>
+                  <span className="absolute inset-0"><Wireframe dark={false} background={background} labib={labib} /></span>
+                  <span className="absolute inset-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]"><Wireframe dark background={background} labib={labib} /></span>
                 </>
               ) : (
-                <Wireframe dark={s.value === 'dark'} background={background} />
+                <Wireframe dark={s.value === 'dark'} background={background} labib={labib} />
               )}
             </span>
             <span className={cn('text-copy', on ? 'font-medium text-fg' : 'text-fg-2')}>{s.label}</span>
@@ -125,6 +138,7 @@ export function AppearanceSection() {
   const scheme = useMacSetting((s) => s.theme, 'system' as Theme);
   const prefs = useAppearancePrefs();
   const dark = useIsDark();
+  const labib = useLabibTheme() === 'labib';
   if (!loaded) return <SectionLoading />;
   const glass = prefs.opacity ?? GLASS_DEFAULT;
   const solid = prefs.solid ?? SOLID_DEFAULT;
@@ -147,11 +161,16 @@ export function AppearanceSection() {
       </SettingsGroup>
 
       <SettingsGroup title={colorSchemeTitle()} description={t('appearance.colorScheme.desc', machineParams())} bare>
-        <div className="pt-1"><SchemeTiles value={scheme} background={prefs.background} /></div>
+        <div className="pt-1"><SchemeTiles value={scheme} background={prefs.background} labib={labib} /></div>
       </SettingsGroup>
 
       <SettingsGroup title={backgroundTitle()} description={t('appearance.background.desc')} bare>
-        <div className="pt-1"><BackgroundTiles value={prefs.background} dark={dark} /></div>
+        <div className="pt-1"><BackgroundTiles value={prefs.background} dark={dark} labib={labib} /></div>
+      </SettingsGroup>
+
+      {/* LABIB: System font picker (Thmanyah Sans default, Thmanyah Serif, Noto Naskh, IBM Plex, System) */}
+      <SettingsGroup title={t('labib.font.title')} description={t('labib.font.desc')} bare>
+        <FontTiles />
       </SettingsGroup>
 
       <SettingsGroup title={t('appearance.interface')}>

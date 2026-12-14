@@ -27,6 +27,11 @@ export function officeLang(core: OfficeCore): OfficeLang {
 export const MANAGER_NAME = { ar: 'لبيب', en: 'Labib' } as const;
 /** what it does, and what it was called before it was Labib: its folder is still named from it (`office-manager`) */
 export const MANAGER_ROLE = { ar: 'مدير المكتب', en: 'Office manager' } as const;
+/** Default <=5-word role line for Labib (the main agent for the Labib app). */
+export const MANAGER_ROLE_LINE = {
+  ar: 'الوكيل الرئيسي ومدير مكتب لبيب',
+  en: 'Main Labib office manager',
+} as const;
 /**
  * The core's first bot (apps/desktop bots.ts `DEFAULT_BOT`) is named Labib too (and «لبيب» after an Arabic setup). On a
  * computer with Labib's own agent it is the Assistant instead, so the two are never both Labib (the owner's choice,
@@ -196,9 +201,9 @@ function freshRecord(core: OfficeCore, id: string, folder: string): Bot {
   const modeId = toOfferedMode(providerId, 'auto');
   const now = Date.now();
   return BotSchema.parse({
-    id, slug: basename(folder), name: MANAGER_NAME[lang], job: MANAGER_JOB[lang], instructions: managerInstructions(lang),
+    id, slug: basename(folder), name: MANAGER_NAME[lang], role: MANAGER_ROLE_LINE[lang], job: MANAGER_JOB[lang], instructions: managerInstructions(lang),
     color: '#0E7C66', shape: 'hex', providerId, ...(modelId ? { modelId } : {}), ...(modeId ? { modeId } : {}),
-    effort: st.defaultEffort, computerUse: false, pinned: true, workspace: folder, createdAt: now, updatedAt: now,
+    effort: st.defaultEffort, computerUse: false, chief: true, pinned: true, workspace: folder, createdAt: now, updatedAt: now,
   });
 }
 
@@ -216,12 +221,13 @@ function makeManager(core: OfficeCore, home: string): Bot {
     // until then the face derives from this id and colour
     color: '#0E7C66',
     shape: 'hex',
-    // it needs no mouse or keyboard of the person's, and it asks before it changes files or runs commands
+    // it needs no mouse or keyboard of the person's, leads the team (chief), and asks before it changes files or runs commands
     computerUse: false,
+    chief: true,
     modeId: 'auto',
   });
   // pinned from the start (`bots.create` takes no pin); the window puts it first among the pinned tiles
-  bot = core.s.bots.update(bot.id, { pinned: true, name: MANAGER_NAME[lang] });
+  bot = core.s.bots.update(bot.id, { pinned: true, name: MANAGER_NAME[lang], role: MANAGER_ROLE_LINE[lang] });
   // made while another workspace is open (its own bots folder goes when that workspace is deleted): its folder is in
   // Personal's bots folder instead, like every other workspace's copy of it
   if (resolve(home) !== resolve(core.paths.botsRoot)) {
@@ -276,6 +282,8 @@ export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): s
     if (!here) core.log.info(`the Office manager ${id} is in this workspace too`);
   }
   if (!known.pinnedOnce) core.s.bots.update(id, { pinned: true });
+  const current = core.s.bots.get(id);
+  if (current && !current.role?.trim()) core.s.bots.update(id, { role: MANAGER_ROLE_LINE[officeLang(core)] });
   if (!known.pinnedOnce || known.folder !== folder) writeFile(stateDir, { botId: id, pinnedOnce: true, folder });
   nameAsLabib(core, id);
   nameTheFirstBot(core, id);

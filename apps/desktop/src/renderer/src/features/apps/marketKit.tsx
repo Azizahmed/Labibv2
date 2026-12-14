@@ -19,7 +19,7 @@ export const LIST = '@container flex flex-col px-7 pb-8';
 const FOCUS = 'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--ab-fg)_35%,transparent)]';
 
 /** A pane's title and what it holds, with a control at the far end (the filter, the connected apps). */
-export function PaneHead({ title, subtitle, action }: { title: string; subtitle: string; action?: ReactNode }) {
+export function PaneHead({ title, subtitle, action }: { title: string; subtitle: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-start gap-4 pt-5">
       <div className="min-w-0 flex-1">

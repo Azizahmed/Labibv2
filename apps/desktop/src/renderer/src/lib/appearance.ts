@@ -73,7 +73,7 @@ export interface Appearance {
   clock: ClockStyle;
   /** the empty chat's animated dithered field; on unless turned off ('0' saved) */
   animatedBackground: boolean;
-  /** hover labels on buttons and cut-off text; off unless turned on ('1' saved) */
+  /** hover labels on buttons and cut-off text; on unless turned off ('0' saved) */
   tooltips: boolean;
   /**
    * Chat shows "Everything": the bot's work (calls, thoughts, narration) as a trail above its reply, after MonoCode's;
@@ -88,7 +88,7 @@ export interface Appearance {
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, workTrail: false, theme: DEFAULT_THEME, background: DEFAULT_BACKGROUND, shape: DEFAULT_SHAPE };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: true, workTrail: false, theme: DEFAULT_THEME, background: DEFAULT_BACKGROUND, shape: DEFAULT_SHAPE };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -101,7 +101,7 @@ function read(): Appearance {
     // on unless turned off ('0' saved)
     prefs.math = localStorage.getItem(MATH_KEY) !== '0';
     prefs.animatedBackground = localStorage.getItem(ANIMATED_BACKGROUND_KEY) !== '0';
-    prefs.tooltips = localStorage.getItem(TOOLTIPS_KEY) === '1';
+    prefs.tooltips = localStorage.getItem(TOOLTIPS_KEY) !== '0';
     prefs.workTrail = localStorage.getItem(WORK_KEY) === '1';
     if (localStorage.getItem(SEND_KEY) === 'mod-enter') prefs.sendKey = 'mod-enter';
     const clock = localStorage.getItem(CLOCK_KEY);
@@ -176,7 +176,7 @@ function update(patch: Partial<Appearance>): void {
     keep(SOLID_KEY, current.solid === null ? null : String(current.solid));
     keep(MATH_KEY, current.math ? null : '0');
     keep(ANIMATED_BACKGROUND_KEY, current.animatedBackground ? null : '0');
-    keep(TOOLTIPS_KEY, current.tooltips ? '1' : null);
+    keep(TOOLTIPS_KEY, current.tooltips ? null : '0');
     keep(WORK_KEY, current.workTrail ? '1' : null);
     keep(SEND_KEY, current.sendKey === 'enter' ? null : current.sendKey);
     keep(CLOCK_KEY, current.clock === 'auto' ? null : current.clock);

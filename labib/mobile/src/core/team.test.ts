@@ -71,10 +71,10 @@ describe('the approval level', () => {
     expect(modeFor('default', 'gemini')).toBe('default');
     expect(LEVELS).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
   });
-  test('no mode: the mode its engine starts on (Claude Code asks first, Codex reviews); the other agents ran on their own', () => {
+  test('no mode: Claude Code starts on default, Codex and other agents default to Auto', () => {
     expect(levelOf({ providerId: 'claude-code', modeId: undefined })).toBe('default');
     expect(levelOf({ providerId: 'codex', modeId: undefined })).toBe('auto');
-    expect(levelOf({ providerId: 'gemini', modeId: undefined })).toBe('bypassPermissions');
+    expect(levelOf({ providerId: 'gemini', modeId: undefined })).toBe('auto');
     expect(levelOf({ providerId: 'claude-code', modeId: 'plan' })).toBe('auto');
   });
 });

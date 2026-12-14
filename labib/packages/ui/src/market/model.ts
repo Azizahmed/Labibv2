@@ -122,14 +122,44 @@ export function agentRows(c: Catalogue, lang: Lang): AgentRow[] {
   return [...teams, ...agents];
 }
 
-/** The few the Agents section shows first: teams and single agents in turn, so both kinds are seen at once. */
-export function featured(rows: readonly AgentRow[], n = 3): AgentRow[] {
+/**
+ * Teams and solo agents that directly serve the Saudi business and government market, in showcase order:
+ * NDI team (National Data Index / NDMO), Raed (Saudi entrepreneurship & gov portals), Hamad (ZATCA VAT & Fatoora),
+ * Mishal (Saudi B2B sales & Etimad tenders), Sales floor (Saudi tenders & SAR+VAT quotes),
+ * Operations office (Saudi Sun–Thu ops, Hijri/Gregorian & SAR), Creative agency (Saudi client briefs),
+ * Marketing room (Saudi social channels), Customer care (Saudi Arabic/English support),
+ * and Findings team (Saudi entity & leadership briefings).
+ */
+export const SAUDI_BUSINESS_IDS: readonly string[] = [
+  'ndi-team',
+  'entrepreneurship-expert',
+  'zatca-books',
+  'saudi-sales',
+  'sales-floor',
+  'operations-office',
+  'creative-agency',
+  'marketing-room',
+  'customer-care',
+  'findings-team',
+];
+
+/** The Saudi Business Agents showcase: every team and solo agent serving the Saudi business market, in curated order. */
+export function saudiBusinessAgents(rows: readonly AgentRow[]): AgentRow[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return SAUDI_BUSINESS_IDS.map((id) => byId.get(id)).filter((r): r is AgentRow => !!r);
+}
+
+/** The showcase shown at the top of the Agents section: Saudi Business Agents first (or a fallback mix for custom subsets). */
+export function featured(rows: readonly AgentRow[], n?: number): AgentRow[] {
+  const saudi = saudiBusinessAgents(rows);
+  if (saudi.length) return n === undefined ? saudi : saudi.slice(0, n);
+  const limit = n ?? 3;
   const teams = rows.filter((r) => r.kind === 'team');
   const agents = rows.filter((r) => r.kind === 'agent');
   const out: AgentRow[] = [];
-  for (let i = 0; out.length < n && (i < teams.length || i < agents.length); i++) {
+  for (let i = 0; out.length < limit && (i < teams.length || i < agents.length); i++) {
     if (teams[i]) out.push(teams[i]!);
-    if (out.length < n && agents[i]) out.push(agents[i]!);
+    if (out.length < limit && agents[i]) out.push(agents[i]!);
   }
   return out;
 }

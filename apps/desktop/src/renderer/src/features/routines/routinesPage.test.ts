@@ -16,7 +16,7 @@ describe('the Routines page', async () => {
   const { getState, setState, ui, useStore } = await import('../../lib/store');
   const { openTasks, tasksUi, closeTasks } = await import('@labib/ui/tasks');
   const { closeRoutines, openRoutines, routinesOpen, toggleRoutines, leaveRoutinesOnNavigation } = await import('./routinesPage');
-  const { routinesByAgent, RoutinesPage } = await import('./RoutinesPage');
+  const { routinesByAgent, RoutinesPage } = await import('./RoutinesView');
   const { RoutinesRailSlot } = await import('../rail/RailHost');
 
   const bots = [{ id: 'a', name: 'Appu' }, { id: 'b', name: 'سند' }, { id: 'c', name: 'Idle' }] as unknown as Bot[];

@@ -122,9 +122,9 @@ describe('runtime against fake ACP agent', () => {
     const info = await runtime.createSession({ providerId: 'fake', cwd: dir });
     expect(info.id).toMatch(/^fake-/);
     expect(info.state).toBe('ready');
-    // LABIB: an agent without permission levels of its own gets the four choices, which Labib applies; Full access unless chosen
+    // LABIB: an agent without permission levels of its own gets the four choices, which Labib applies; Auto unless chosen
     expect(info.modes.map((m) => m.id)).toEqual(['default', 'acceptEdits', 'auto', 'bypassPermissions']);
-    expect(info.currentModeId).toBe('bypassPermissions');
+    expect(info.currentModeId).toBe('auto');
     expect(info.models).toEqual([{ id: 'fast', name: 'Fast model' }, { id: 'smart', name: 'Smart model', description: 'slower' }]);
     expect(info.currentModelId).toBe('fast');
     expect(info.pid).toBeTypeOf('number');
@@ -314,7 +314,7 @@ describe('runtime against fake ACP agent', () => {
       await runtime.prompt(id, [{ type: 'text', text: 'which-mode' }]);
       return ops.filter((o) => o.op.op === 'delta').map((o) => (o.op as { delta: string }).delta).join('');
     };
-    const full = await runtime.createSession({ providerId: 'fake', cwd: dir });
+    const full = await runtime.createSession({ providerId: 'fake', cwd: dir, modeId: 'bypassPermissions' });
     expect(await said(full.id)).toBe('yolo');
     // its own mode changes never reach the chat: the user's choice stays what it shows
     expect(ops.some((o) => o.op.op === 'mode_changed' || o.op.op === 'modes')).toBe(false);

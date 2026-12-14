@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
-import { cloudPromoCta, cloudPromoFrom, priceText, sarPrice, PLAN_MONTHLY_HALALAS } from '../src/cloudPromo';
+import { cheapestMonthlyPrice, cloudPromoCta, cloudPromoFrom, priceText, sarPrice, PLAN_MONTHLY_HALALAS } from '../src/cloudPromo';
 import { installTranslations } from '../src/i18n';
 
 beforeAll(() => { installTranslations(); addTranslations(TRANSLATIONS); });
@@ -30,5 +30,15 @@ describe('the cloud card', () => {
     expect(cloudPromoCta(14)).toBe('جرّبه مجانًا 14 يومًا');
     expect(cloudPromoCta(0)).toBe('اطّلع على الخطط');
     setLocale('en');
+  });
+
+  it('uses an active pre-launch offer price (SAR 44) over the regular price (SAR 89)', () => {
+    const offerPrice = sarPrice(4_400, 'month');
+    const pro = sarPrice(PLAN_MONTHLY_HALALAS.pro, 'month');
+    const now = Date.UTC(2026, 11, 12);
+    expect(cheapestMonthlyPrice([{ monthly: starter, offer: { monthly: offerPrice } }, { monthly: pro }], now)).toEqual(offerPrice);
+    expect(cheapestMonthlyPrice([{ monthly: starter, offer: { monthly: offerPrice, endsAt: now - 1 } }, { monthly: pro }], now)).toEqual(starter);
+    setLocale('en');
+    expect(cloudPromoFrom(3, offerPrice)).toBe('then from SAR 44 a month');
   });
 });

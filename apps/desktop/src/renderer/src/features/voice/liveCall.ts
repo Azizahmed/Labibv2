@@ -86,7 +86,7 @@ export class LiveSession implements CallSession {
     if (this.starting || !this.alive) return;
     this.starting = true;
     voiceLog('live call', { botId: this.botId, threadId: this.threadId ?? undefined });
-    set({ phase: 'starting', error: null, live: true, working: false });
+    set({ phase: 'starting', error: null, why: null, live: true, working: false });
     try {
       if (getState().conn !== 'connected') { set({ phase: 'offline' }); return; }
       // the bot's agent starts now, so the first task doesn't wait for it
@@ -118,10 +118,10 @@ export class LiveSession implements CallSession {
       this.settle();
     } catch (e) {
       if (!this.alive) return;
-      const why = e instanceof GatewayError && e.code === 'voice_unavailable' ? (e.data as { why?: string } | undefined)?.why : undefined;
+      const why = e instanceof GatewayError && e.code === 'voice_unavailable' ? (e.data as { why?: VoiceSpeechWhy } | undefined)?.why : undefined;
       voiceLog('live call failed', { why, message: errorMessage(e) });
       this.release();
-      set({ phase: 'error', error: why ? liveWhyLine(why) : errorMessage(e) });
+      set({ phase: 'error', error: why ? liveWhyLine(why) : errorMessage(e), why: why ?? null });
     } finally {
       this.starting = false;
     }
@@ -190,8 +190,8 @@ export class LiveSession implements CallSession {
         if (e.allowance) setState({ voiceAllowance: e.allowance });
         this.release();
         // hung up from here, or the minutes ran out, the voice broke off: said in one line, with Retry
-        if (e.why !== 'stopped') set({ phase: 'error', error: liveWhyLine(e.why), said: '', working: false });
-        else set({ phase: 'error', error: null, said: '', working: false });
+        if (e.why !== 'stopped') set({ phase: 'error', error: liveWhyLine(e.why), why: e.why, said: '', working: false });
+        else set({ phase: 'error', error: null, why: null, said: '', working: false });
         return;
     }
   }

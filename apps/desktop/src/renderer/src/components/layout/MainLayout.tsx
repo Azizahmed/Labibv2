@@ -25,7 +25,7 @@ import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
-import { RoutinesPage } from '../../features/routines/RoutinesPage'; // LABIB: the Routines page in the main area (wave 3, #5)
+import { RoutinesPage } from '../../features/routines/RoutinesView'; // LABIB: the Routines page in the main area (wave 3, #5)
 import { useRoutinesOpen } from '../../features/routines/routinesPage';
 import '../../features/settings/settingsPlace'; // LABIB: Settings returns to where the person was (wave 3, #4)
 
@@ -69,10 +69,11 @@ function useReadTracking(): void {
 // Settings (its pages, Billing's plan cards, Team…) isn't needed to show the chat: its code loads in a quiet moment
 // after launch, or at once when it is opened first. LABIB: a page in the main area now (wave 3, #4), in the chat's place
 const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
+const AppsPage = lazyComponent(() => import('../../features/apps/AppsView').then((m) => m.AppsPage));
 
 function usePreloadSettings(): void {
   useEffect(() => {
-    const id = requestIdleCallback(() => void SettingsPage.preload(), { timeout: 5000 });
+    const id = requestIdleCallback(() => { void SettingsPage.preload(); void AppsPage.preload(); }, { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, []);
 }
@@ -83,6 +84,7 @@ export function MainLayout() {
   const tasksOpen = useTasksOpen(); // LABIB: My tasks (@labib/ui/tasks) takes the chat's place while it is open
   const routinesOpen = useRoutinesOpen(); // LABIB: and the Routines page (wave 3, #5)
   const settingsOpen = useStore((s) => s.settingsSection !== null); // LABIB: and Settings (wave 3, #4)
+  const appsOpen = useStore((s) => s.appsOpen); // LABIB: Marketplace as a full page in the main area
   usePreloadSettings();
   useShortcuts();
   useReadTracking();
@@ -127,6 +129,8 @@ export function MainLayout() {
           <TeachBanner />
           {settingsOpen ? (
             <SettingsPage /> /* LABIB: Settings, a page in the main area (wave 3, #4), there while a cloud computer wakes too */
+          ) : appsOpen ? (
+            <AppsPage onClose={ui.closeApps} /> /* LABIB: Marketplace as a full page in the main area */
           ) : cloudWaiting ? (
             <CloudPane />
           ) : tasksOpen ? (
@@ -143,7 +147,7 @@ export function MainLayout() {
             </div>
           )}
         </section>
-        {settingsOpen ? null : <RightPanel /> /* LABIB: Settings fills the main area (wave 3, #4) */}
+        {settingsOpen || appsOpen ? null : <RightPanel /> /* LABIB: Settings and Marketplace fill the main area */}
       </main>
       <DesktopView />
       <MoveBotDialog />

@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { ArrowUp, ChevronRight, Download, Globe, HardDrive, Pencil, Plus, RefreshCw, Trash2 } from '../../../components/ui/icons';
+import { ArrowUp, Download, Globe, HardDrive, Pencil, Plus, RefreshCw, Trash2 } from '../../../components/ui/icons';
 import type { ModelEndpoint, Provider, RegistryAgent } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
 import { Badge, Button, Icon, Input, Switch, cn } from '../../../components/ui';
@@ -14,9 +14,8 @@ import { AddCustomDialog, type AddCustomStep } from '../../providers/AddCustomDi
 import { DeleteButton } from '../../../components/rare/DeleteButton';
 import { reloadEndpoints, useEndpoints } from '../../providers/endpoints';
 import { RegistryCatalog, useRegistry, type Registry } from '../../providers/RegistryCatalog';
-import { AddProfileRow, FoundProfileRow, PROFILE_ROW, shortPath, useFoundProfiles } from '../../providers/ProfilesGroup';
+import { AddProfileRow, FoundProfileRow, PROFILE_ROW, useFoundProfiles } from '../../providers/ProfilesGroup';
 import { ACP_REGISTRY, PROFILE_HOME_ENV } from '@appubot/protocol';
-import { TailscaleSettingRow } from '../TailscaleSettingRow';
 import { settingAnchorId } from '../nav';
 import { cloudAgentsNote } from '../../cloud/CloudAgentLogin'; // LABIB: the note in the interface's language
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
@@ -33,7 +32,6 @@ import { useCloudLink } from '../../cloud/cloudClient';
 import { useCloud } from '../../cloud/cloudAccount';
 // LABIB: the page in the interface's language (labib.set.prov.*, العربية 6)
 import { dateWords, here as hereWords, keep, st, stn } from '../settingsWords';
-import { engineDescriptionWords } from '@labib/ui/appWords'; // LABIB: a built-in agent's description in the interface's language
 
 // LABIB: what the agent's page draws with, and how it reaches the computer on screen
 const LABIB_ACCOUNTS_KIT: AccountsKit = {
@@ -124,23 +122,6 @@ function newerVersion(p: Provider, registry: Registry): { from?: string; to: str
   return entry && entry.version !== p.registry?.version ? { from: p.registry?.version, to: entry.version } : undefined;
 }
 
-/** "Update available v2.0.14 → v2.0.20" under the description, with how it updates (or why it can't from here). */
-function UpdateLine({ provider: p, newer }: { provider: Provider; newer: { from?: string; to: string } }) {
-  const running = !!p.update?.running;
-  const manual = !p.registry && !p.update?.via;
-  return (
-    <div className="mt-1.5 flex min-w-0 items-center gap-2">
-      {/* LABIB: in the interface's language; the versions read left to right */}
-      <Badge tone="accent" dot className="shrink-0">{running ? st('prov.updating') : st('prov.updateAvailable')}</Badge>
-      <span dir="ltr" className="shrink-0 font-mono text-note text-fg-2">{newer.from ? `v${newer.from} → ` : ''}v{newer.to}</span>
-      <span className="min-w-0 truncate text-note text-muted" title={p.update?.via}>
-        {/* LABIB: in the interface's language (العربية 6) */}
-        {manual ? st('prov.manual') : p.registry ? st('prov.fromRegistry') : st('prov.with', { via: keep(p.update?.via ?? '') })}
-      </span>
-    </div>
-  );
-}
-
 /** A profile's name, edited in place (Enter saves, Escape cancels). */
 function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: () => void }) {
   const current = p.profile?.name ?? p.profileName ?? st('prov.main'); // LABIB: in the interface's language
@@ -163,97 +144,62 @@ function RenameProfile({ provider: p, onDone }: { provider: Provider; onDone: ()
   );
 }
 
+/** Minimal single-line row for an active agent: icon, name, account/status badge, update button (when available), actions and toggle. */
 function ProviderItem({ provider: p, registry }: { provider: Provider; registry: Registry }) {
-  const home = useStore((s) => s.system?.homeDir);
   const baseName = useStore((s) => (p.profile ? s.providers.find((x) => x.id === p.profile!.of)?.name : undefined));
   const [renaming, setRenaming] = useState(false);
   const newer = p.profile ? undefined : newerVersion(p, registry);
-  // an agent with profiles names its own, default one too ("Claude Code · Default")
+  // an agent with profiles names its own, default one too ("Claude Code · Main")
   const hasProfiles = !p.profile && !!PROFILE_HOME_ENV[p.id];
   const [updating, setUpdating] = useState(false);
   const canUpdate = !!newer && (!!p.registry || !!p.update?.via);
-  const [showCommand, setShowCommand] = useState(false);
-  // the CLI's own version when the update check read it (a built-in's `version` is its bundled ACP adapter's)
-  const shownVersion = p.update?.current ?? p.version;
-  const versionTitle = p.update?.current && p.version && p.version !== p.update.current && !p.registry
-    ? st('prov.versions', { name: p.name, cli: p.update.current, adapter: p.version }) /* LABIB: in the interface's language */ : shownVersion ? `v${shownVersion}` : undefined;
   const missing = providerLogin(p).kind === 'not_installed';
-  const command = [p.command, ...p.args].join(' ');
+  const updateBusy = updating || !!p.update?.running || (!!p.registry && registry.adding.has(p.registry.id));
+  const updateTooltip = newer ? `${newer.from ? `v${newer.from} → ` : ''}v${newer.to}` : undefined;
   return (
-    <div className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'flex items-start gap-3')}>
-      <ProviderMark provider={p} size={p.profile ? 28 : 34} />
+    <div className={cn(p.profile ? PROFILE_ROW : SETTINGS_ROW, 'flex items-center gap-3')}>
+      <ProviderMark provider={p} size={p.profile ? 26 : 32} />
       <div className="min-w-0 flex-1">
-        {/* wraps rather than truncating: in a narrow window the version and badges go under the name */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {renaming ? <RenameProfile provider={p} onDone={() => setRenaming(false)} /> : <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={p.name}>
-            {p.profile ? p.profile.name : p.name}
-            {hasProfiles ? <span className="font-normal text-fg-2"> · {p.profileName ?? st('prov.main') /* LABIB: in the interface's language */}</span> : null}
-          </span>}
-          {shownVersion && !p.profile ? <span className="max-w-[9rem] shrink-0 truncate font-mono text-note text-muted" title={versionTitle}>v{shownVersion}</span> : null}
-          {/* LABIB: in the interface's language */}
-          {p.profile ? <Badge tone="neutral" className="shrink-0">{p.profile.source === 'synara' ? 'Synara' : st('prov.profile')}</Badge> : p.registry ? <Badge tone="neutral">{st('prov.registry')}</Badge> : !p.builtin ? <Badge tone="neutral">{st('prov.custom')}</Badge> : null}
+          {renaming ? <RenameProfile provider={p} onDone={() => setRenaming(false)} /> : (
+            <span className={cn('max-w-full min-w-0 truncate', SETTINGS_ROW_TITLE)} title={p.name}>
+              {p.profile ? p.profile.name : p.name}
+              {hasProfiles ? <span className="font-normal text-fg-2"> · {p.profileName ?? st('prov.main')}</span> : null}
+            </span>
+          )}
           <ProviderStatusBadge provider={p} />
         </div>
-        <div className="mt-0.5 flex min-w-0 items-center gap-0.5">
-          {p.profile ? (
-            <p className={cn('selectable min-w-0 truncate font-mono text-note', SETTINGS_ROW_DESCRIPTION)} title={p.profile.home}>{shortPath(p.profile.home, home)}</p>
-          ) : (
-          // LABIB: a built-in agent's description in the interface's language (engineDescriptionWords), the end cut on its own side
-          <p dir="auto" className={cn('min-w-0 truncate', SETTINGS_ROW_DESCRIPTION)} title={p.description ? engineDescriptionWords(p.description) : undefined}>{p.description ? engineDescriptionWords(p.description) : command}</p>
-          )}
-          {p.profile ? null : <button
-            type="button"
-            onClick={() => setShowCommand((v) => !v)}
-            aria-expanded={showCommand}
-            aria-label={showCommand ? st('prov.hideCommand') : st('prov.showCommand') /* LABIB: in the interface's language */}
-            title={showCommand ? st('prov.hideCommand') : st('prov.showCommand')}
-            className="ab-pill inline-flex size-5 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
-          >
-            {/* LABIB: the chevron turns the logical way in right to left */}
-            <Icon icon={ChevronRight} size={12} className={cn('transition-transform duration-150', showCommand && 'rotate-90 rtl:-rotate-90')} />
-          </button>}
-        </div>
-        {showCommand ? (
-          // LABIB: in the interface's language (العربية 6)
-          <p dir="ltr" className="selectable mt-1 truncate text-start font-mono text-note text-muted" title={command}>{command}</p>
-        ) : null}
-        {missing && p.installHint ? (
-          <p className="selectable ab-pill squircle mt-1.5 truncate rounded-control-sm bg-surface-2 px-2.5 py-1.5 font-mono text-note text-fg-2" title={p.installHint}>{p.installHint}</p>
-        ) : null}
         {missing && p.installNeeds === 'node' ? (
-          <p className="mt-1.5 text-ui leading-snug text-warning">
-            {/* LABIB: in the interface's language */}
+          <p className="mt-1 text-ui leading-snug text-warning">
             {st('prov.needsNode', hereWords())}{' '}
             <button type="button" className="text-fg-2 underline underline-offset-2 hover:text-fg" onClick={() => void native().openExternal(NODE_DOWNLOAD)}>{st('prov.getNode')}</button>
           </p>
         ) : null}
-        {newer ? <UpdateLine provider={p} newer={newer} /> : null}
-        {p.lastError ? <p className="selectable mt-1.5 line-clamp-2 text-ui leading-snug text-danger">{p.lastError}</p> : null}
-        {p.update?.error ? <p className="selectable mt-1.5 line-clamp-2 text-ui leading-snug text-warning" title={p.update.error}>{p.update.error}</p> : null}
+        {p.lastError ? <p className="selectable mt-1 line-clamp-2 text-ui leading-snug text-danger">{p.lastError}</p> : null}
+        {p.update?.error ? <p className="selectable mt-1 line-clamp-2 text-ui leading-snug text-warning" title={p.update.error}>{p.update.error}</p> : null}
       </div>
-      <div className="flex shrink-0 items-center gap-2 pt-1">
+      <div className="flex shrink-0 items-center gap-2">
         {canUpdate ? (
           <Button
-            size="xs" variant="outline" icon={Download}
-            loading={updating || !!p.update?.running || (!!p.registry && registry.adding.has(p.registry.id))}
-            title={`${newer!.from ? `v${newer!.from} → ` : ''}v${newer!.to}`}
+            size="xs" variant="secondary" icon={ArrowUp}
+            loading={updateBusy}
+            title={updateTooltip}
             onClick={async () => { setUpdating(true); await updateProvider(p); setUpdating(false); }}
           >
-            {st('prov.update') /* LABIB: in the interface's language */}
+            {updateBusy ? st('prov.updating') : st('prov.updateAvailable')}
           </Button>
+        ) : newer ? (
+          <span title={updateTooltip}><Badge tone="accent" dot>{st('prov.updateAvailable')}</Badge></span>
         ) : null}
         {/* LABIB: Claude Code's and Codex's own page: their accounts, the pool, key, version, cache and context */}
         {isPoolAgent(p.id) ? <Button size="xs" variant="outline" title={t('labib.accounts.openTitle', { agent: p.name })} onClick={() => openAgentPage(p.id)}>{t('labib.accounts.open')}</Button> : null}
         <ProviderActions provider={p} />
         {p.profile || hasProfiles ? (
-          // LABIB: in the interface's language
           <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={st(hasProfiles ? 'prov.renameProfile' : 'renameName', { name: keep(p.name) })} title={st('rename')} onClick={() => setRenaming(true)} />
         ) : null}
         {!p.builtin ? (
-          // LABIB: in the interface's language (العربية 6)
           <Button size="icon-sm" variant="danger" icon={Trash2} aria-label={st('removeName', { name: keep(p.name) })} title={st('remove')} onClick={() => removeProvider(p, baseName)} />
         ) : null}
-        {/* LABIB: in the interface's language (العربية 6) */}
         <Switch label={st('prov.enable', { name: keep(p.name) })} checked={p.enabled} onChange={(v) => void setEnabled(p, v)} />
       </div>
     </div>
@@ -316,9 +262,13 @@ export function ProvidersSection() {
   const others = providers.filter((p) => !p.profile);
   const tops = [...others].sort((a, b) => Number(b.builtin) - Number(a.builtin) || (a.builtin ? 0 : a.name.localeCompare(b.name)));
   const profilesOf = (id: string) => providers.filter((p) => p.profile?.of === id).sort((a, b) => a.name.localeCompare(b.name));
+  // Only selected/enabled agents stay in the top list; unselected ones move down to "More agents"
+  const isSelected = (p: Provider) => p.enabled || profilesOf(p.id).some((x) => x.enabled);
+  const selectedTops = tops.filter(isSelected);
+  const unselectedTops = tops.filter((p) => !isSelected(p));
   // profiles whose agent isn't listed (kept, so they can still be removed)
   const orphans = providers.filter((p) => p.profile && !others.some((o) => o.id === p.profile!.of));
-  const sorted = [...tops, ...orphans];
+  const activeList = [...selectedTops, ...orphans];
 
   return (
     <div className="space-y-6">
@@ -347,12 +297,12 @@ export function ProvidersSection() {
           </div>
         }
       >
-        {sorted.length ? (
+        {activeList.length ? (
           <SettingsCard>
-            {[...tops, ...orphans].map((p) => (
+            {activeList.map((p) => (
               <Fragment key={p.id}>
                 <ProviderItem provider={p} registry={registry} />
-                {/* under an agent that has profiles: its profiles, the ones found on this Mac, then a new one */}
+                {/* under an agent that has profiles: its profiles, the ones found on this computer, then a new one */}
                 {profilesOf(p.id).map((x) => <ProviderItem key={x.id} provider={x} registry={registry} />)}
                 {!p.profile && PROFILE_HOME_ENV[p.id] ? (
                   <>
@@ -368,7 +318,13 @@ export function ProvidersSection() {
         )}
       </SettingsGroup>
 
-      {ACP_REGISTRY ? <RegistryCatalog registry={registry} /> : null}
+      {ACP_REGISTRY || unselectedTops.length ? (
+        <RegistryCatalog
+          registry={registry}
+          inactiveProviders={unselectedTops}
+          onEnable={(p) => void setEnabled(p, true)}
+        />
+      ) : null}
 
       {endpoints.length ? (
         <SettingsGroup
@@ -381,12 +337,6 @@ export function ProvidersSection() {
           </SettingsCard>
         </SettingsGroup>
       ) : null}
-
-      {onCloud ? null : (
-        <SettingsGroup title="Services" description={st('prov.servicesDesc', hereWords()) /* LABIB: in the interface's language */}>
-          <TailscaleSettingRow />
-        </SettingsGroup>
-      )}
 
       {dialog ? <AddCustomDialog start={dialog === 'menu' ? undefined : dialog} onClose={() => setDialog(null)} /> : null}
     </div>

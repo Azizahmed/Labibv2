@@ -18,7 +18,7 @@ import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { openConversation } from './conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
 import { DictateButton } from '../voice/Dictation';
-import { useVoiceRoute } from '../voice/macVoice';
+import { useLiveCallAvailable, useVoiceRoute } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
 import { fitImage, isImageFile } from './imageFit';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
@@ -263,6 +263,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   // speech runs on this computer where its models can (a server that predates voice offers none); with an AppuBot
   // computer on screen (no speech models there, plan §4.2) this Mac's own model hears instead (voice/voiceRoute.ts)
   const voice = useVoiceRoute().hear !== null;
+  const liveCall = useLiveCallAvailable();
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
 
@@ -348,7 +349,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const tone = bot ? sentBubble(bot.color) : null;
   const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
   // ChatGPT's composer: with nothing typed, send's slot starts voice mode instead
-  const voiceSlot = voice && !!bot && !hasDraft && !sending && !dictating;
+  const voiceSlot = liveCall && !!bot && !hasDraft && !sending && !dictating;
 
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
@@ -536,8 +537,8 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
             <textarea
               ref={ta}
               // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
-              // the draft reads in its own text's direction (an Arabic message in the English app, and the reverse)
-              dir={firstStrongDir(text) ?? undefined}
+              // Keep Arabic messages RTL even when they start with a Latin name (e.g. "Labib ...")
+              dir={/[\u0600-\u06FF]/.test(text) ? 'rtl' : (firstStrongDir(text) ?? undefined)}
               value={text}
               onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}

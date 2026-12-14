@@ -1,12 +1,14 @@
 /**
- * The browser windows of WebMCP, in Electron's main process (the desktop app; `@labib/wiring/main` makes it). Each tab
- * is a page the user sees and may use or close, in Labib's own browser session (`persist:labib-web`: what the user
- * signs in to there stays signed in, apart from the app's own session and from their usual browser).
+ * The browser tabs of WebMCP, in Electron's main process (the desktop app; `@labib/wiring/main` makes it). Pages open
+ * silently in the background in Labib's own browser session (`persist:labib-web`: what the user signs in to there stays
+ * signed in, apart from the app's own session and from their usual browser), so agent web research never pops up
+ * windows on the user's screen or taskbar.
  *
- * A tab's page is a `WebContentsView`. It lives in a small window of its own (a `BaseWindow`: no page of its own
- * besides the tab's), or the Browser tab of a bot's panel lays it over the main window (`dock`): the same view moves
- * from one window to the other, so the page stays alive and is never loaded again. One page is docked at a time; taken
- * out of the panel it stays alive in its hidden window, and `nav(…, 'window')` shows it there again.
+ * A tab's page is a `WebContentsView`. It lives in a hidden window of its own (a `BaseWindow` with `show: false` and
+ * `skipTaskbar: true`, muted and with popups/downloads suppressed while hidden), or the Browser tab of a bot's panel
+ * lays it over the main window (`dock`): the same view moves from one window to the other, so the page stays alive and
+ * is never loaded again. One page is docked at a time; taken out of the panel it stays alive in its hidden window, and
+ * `nav(…, 'window')` shows it in its own window only when the user explicitly asks.
  *
  * A page runs with contextIsolation and the sandbox on, no Node, the Blink feature `WebMCP` on (Chromium's own
  * `document.modelContext`), and a preload (./page.ts) that gives the page the explainer's `navigator.modelContext` and
@@ -47,6 +49,9 @@ const LOAD_MS = 15_000;
 const OPEN_MS = 25_000;
 /** the permissions a page may have without asking the user (none of them reaches a device or the user's data) */
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock']);
+/** viewport size for background tabs (used whenever an unshown window has no content size yet) */
+const DEFAULT_WIDTH = 1180;
+const DEFAULT_HEIGHT = 840;
 
 export interface ElectronBrowserOptions {
   /** Labib's data folder: the preload is written to `<dataDir>/webmcp/preload.js` */
@@ -118,7 +123,27 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     ses = session.fromPartition(o.partition ?? WEB_PARTITION);
     ses.setPermissionRequestHandler((_wc, permission, done) => done(ALLOWED_PERMISSIONS.has(permission)));
     ses.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission));
+    // a background research page must never pop up a native Save As dialog
+    ses.on('will-download', (_e, item, wc) => {
+      const t = [...tabs.values()].find((x) => x.wc === wc);
+      if (t && !isShown(t)) item.cancel();
+    });
     return ses;
+  };
+
+  /** whether the user is actively viewing the page (docked in the Browser tab, or shown in its own window) */
+  const isShown = (t: Tab): boolean => !t.closed && (docked?.tab === t || (!t.own.isDestroyed() && t.own.isVisible()));
+  /** mute hidden background tabs so autoplaying media/ads never leak audio while an agent researches */
+  const syncAudio = (t: Tab) => {
+    if (!t.closed && !t.wc.isDestroyed()) t.wc.setAudioMuted(!isShown(t));
+  };
+  const showOwn = (t: Tab) => {
+    if (t.own.isDestroyed()) return;
+    t.own.setSkipTaskbar(false);
+    if (t.own.isMinimized()) t.own.restore();
+    t.own.show();
+    t.own.focus();
+    syncAudio(t);
   };
 
   const titleOf = (t: Tab): string => {
@@ -131,11 +156,11 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
   const unflash = (t: Tab) => {
     for (const w of [t.own, docked?.tab === t ? docked.host : null]) if (w && !w.isDestroyed()) w.flashFrame(false);
   };
-  /** the page fills its own window (unless it is docked) */
+  /** the page fills its own window (unless it is docked), keeping a full viewport even before the window is ever shown */
   const fit = (t: Tab) => {
     if (t.own.isDestroyed() || docked?.tab === t) return;
-    const [width = 0, height = 0] = t.own.getContentSize();
-    t.view.setBounds({ x: 0, y: 0, width, height });
+    const [w = 0, h = 0] = t.own.getContentSize();
+    t.view.setBounds({ x: 0, y: 0, width: w > 0 ? w : DEFAULT_WIDTH, height: h > 0 ? h : DEFAULT_HEIGHT });
   };
 
   const finishAll = (t: Tab, outcome: (waited: boolean) => CallOutcome) => {
@@ -161,16 +186,16 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     backgroundThrottling: false,
   });
 
-  /** a page may only go to http(s) addresses, in this window or a new one of the same session */
-  const guard = (wc: WebContents) => {
+  /** a page may only go to http(s) addresses; popups are suppressed while the tab runs hidden in the background */
+  const guard = (wc: WebContents, canPopup: () => boolean) => {
     wc.on('will-navigate', (e) => { if (!isWeb(e.url)) e.preventDefault(); });
     wc.on('will-redirect', (e) => { if (!isWeb(e.url)) e.preventDefault(); });
     wc.setWindowOpenHandler(({ url }) => {
-      if (!isWeb(url)) return { action: 'deny' };
+      if (!isWeb(url) || !canPopup()) return { action: 'deny' };
       // a sign-in popup needs its opener: it opens as a window of the same session and rules, not as a tab of the bot's
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, webPreferences: webPreferences() } };
     });
-    wc.on('did-create-window', (child) => guard(child.webContents));
+    wc.on('did-create-window', (child) => guard(child.webContents, canPopup));
   };
 
   /** the page leaves the panel: back into its own window, hidden unless `show` */
@@ -188,11 +213,8 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     d.tab.view.setBorderRadius(0);
     d.tab.own.contentView.addChildView(d.tab.view);
     fit(d.tab);
-    if (show) {
-      if (d.tab.own.isMinimized()) d.tab.own.restore();
-      d.tab.own.show();
-      d.tab.own.focus();
-    }
+    if (show) showOwn(d.tab);
+    else syncAudio(d.tab);
     notify(d.tab);
   }
   /** the main window went (closed, or let go while hidden): its page goes back to its own hidden window */
@@ -216,14 +238,17 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
   }
 
   function newTab(label: string | undefined): Tab {
-    const own = new BaseWindow({ width: 1180, height: 840, show: false, autoHideMenuBar: true, title: windowTitle(o.lang(), '', label) });
+    const own = new BaseWindow({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, show: false, skipTaskbar: true, autoHideMenuBar: true, title: windowTitle(o.lang(), '', label) });
     const view = new WebContentsView({ webPreferences: webPreferences() });
     const wc = view.webContents;
     const t: Tab = { id: String(next++), own, view, wc, closed: false, ...(label ? { label } : {}), tools: [], native: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0, navs: 0 };
+    wc.setAudioMuted(true);
     own.contentView.addChildView(view);
     fit(t);
     own.on('resize', () => fit(t));
-    guard(wc);
+    own.on('show', () => syncAudio(t));
+    own.on('hide', () => syncAudio(t));
+    guard(wc, () => isShown(t));
     wc.on('page-title-updated', (e) => { e.preventDefault(); retitle(t); notify(t); });
     // the Browser tab's address bar: what loads, where it is, whether it can go back
     wc.on('did-start-loading', () => notify(t));
@@ -297,11 +322,13 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       }
       const win = frameOf(t);
       if (!win.isDestroyed()) {
+        if (win === t.own) win.setSkipTaskbar(false);
         if (win.isMinimized()) win.restore();
         win.show();
         win.focus();
         if (process.platform === 'darwin') app.focus({ steal: true });
         win.flashFrame(true);
+        syncAudio(t);
       }
       retitle(t);
       return true;
@@ -427,7 +454,6 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       const existing = tabId ? live(tabId) : undefined;
       if (tabId && !existing) throw new Error(`Tab ${tabId} is closed.`);
       const t = existing ?? newTab(label);
-      if (!existing) t.own.showInactive();
       const since = t.reports;
       t.status = undefined;
       try {
@@ -485,11 +511,13 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         if (!t.own.isDestroyed()) {
           t.own.contentView.removeChildView(t.view);
           if (t.own.isVisible()) t.own.hide();
+          t.own.setSkipTaskbar(true);
         }
         host.contentView.addChildView(t.view);
         host.on('closed', hostClosed);
         docked = { tab: t, host };
         place(t, host, at.bounds, at.radius ?? 0);
+        syncAudio(t);
         notify(t);
       } else {
         place(t, host, at.bounds, at.radius);
@@ -508,11 +536,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         case 'stop': t.wc.stop(); break;
         case 'window':
           if (docked?.tab === t) undock(true);
-          else if (!t.own.isDestroyed()) {
-            if (t.own.isMinimized()) t.own.restore();
-            t.own.show();
-            t.own.focus();
-          }
+          else showOwn(t);
           break;
         case 'close': await close(tabId); break;
       }

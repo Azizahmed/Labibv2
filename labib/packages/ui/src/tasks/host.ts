@@ -112,7 +112,7 @@ type TaskStatusKey = Task['status'];
 /** where the window remembers the layout picked (this window's own storage; nothing reaches the computer) */
 export const LAYOUT_KEY = 'labib.tasks.layout';
 function storedLayout(): TasksLayout {
-  try { return globalThis.localStorage?.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'board'; } catch { return 'board'; }
+  try { return globalThis.localStorage?.getItem(LAYOUT_KEY) === 'board' ? 'board' : 'list'; } catch { return 'list'; }
 }
 
 const initial = (): TasksUi => ({

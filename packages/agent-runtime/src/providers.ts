@@ -145,13 +145,12 @@ const PROVIDER_MODES: Record<string, SessionMode[]> = {
  * LABIB: A mode as one of the agent's four (the migration of saved chats, bots and Settings' default). On Claude Code and
  * Codex: kept when offered, a choice saved under the other's id moved to this one's (Settings' `auto` is Codex's
  * `agent`), anything else (a plan, a mode since retired) Auto. On the other agents a choice's own id is kept, and
- * anything else, none included (their own mode ids, or none, from before they had these choices), is Full access, as
- * they ran then.
+ * anything else, none included, defaults to Auto.
  */
 export function toOfferedMode(providerId: string, modeId: string | undefined): string | undefined {
   const base = providerBase(providerId);
   const allowed = PROVIDER_MODES[base];
-  if (!allowed) return (PERMISSION_CHOICES as readonly string[]).includes(modeId ?? '') ? modeId : 'bypassPermissions';
+  if (!allowed) return (PERMISSION_CHOICES as readonly string[]).includes(modeId ?? '') ? modeId : 'auto';
   if (!modeId || allowed.some((m) => m.id === modeId)) return modeId;
   // LABIB: four permission choices
   return engineModeId(base, permissionChoiceOf(modeId) ?? 'auto');

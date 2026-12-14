@@ -24,7 +24,7 @@ import { ui, useStore } from '../../lib/store';
 import { loadAppsStatus, loadConnections, useAppsUi } from '../apps/appsData';
 import { useCloudOfferEligible } from '../cloud/cloudOffer';
 import { useCloudLacks } from '../cloud/useCloudLacks';
-import { useVoiceRoute } from '../voice/macVoice';
+import { useLiveCallAvailable } from '../voice/macVoice';
 import { openConversation } from './conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
 import { suggestionWords, writtenInArabic } from '@labib/ui/chatWords'; // LABIB: the pills in the interface's language, or the chat's when it is Arabic
 import { t, useLocale } from '../../lib/i18n'; // LABIB: Arabic
@@ -91,7 +91,7 @@ function useFacts(bot: Bot, arabicChat = false): SuggestionFacts {
   const conn = useStore((s) => s.conn);
   const connections = useAppsUi((s) => s.connections);
   const lacks = useCloudLacks();
-  const voice = useVoiceRoute().hear !== null;
+  const voice = useLiveCallAvailable();
   const cloudOffer = useCloudOfferEligible();
   // the apps' state is read once where no view has read it yet (Apps, Settings)
   useEffect(() => {

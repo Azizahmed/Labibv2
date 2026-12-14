@@ -4,6 +4,7 @@ import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/proto
 import { activeSlugs, tn } from '@appubot/chat-core';
 import { AlertCircle, AppsAdd, BookOpen, Bot, Check, ChevronRight, ExternalLink, MoreHorizontal, Plus, Trash2, type LucideIcon } from '../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, Spinner, Tooltip, cn } from '../../components/ui';
+import { CloseButton } from '@labib/ui/CloseButton';
 // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
 import { useT } from '../../lib/i18n';
 import { ui, useStore, type AppsView } from '../../lib/store';
@@ -262,7 +263,16 @@ function Browse() {
     <div ref={setScroller} className={SCROLLER}>
       {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       <div className={cn(TOP, 'flex flex-col gap-4 pb-2')}>
-        <PaneHead title={t('labib.market.nav.apps')} subtitle={t('labib.market.apps.subtitle')} action={<ConnectedLink />} />
+        <PaneHead
+          title={t('labib.market.nav.apps')}
+          subtitle={(
+            <span className="flex flex-wrap items-center gap-2">
+              <span>{t('labib.market.apps.subtitle')}</span>
+              <Badge tone="accent">{t('labib.market.apps.instantNote')}</Badge>
+            </span>
+          )}
+          action={<ConnectedLink />}
+        />
         <div className="flex items-center gap-2">
           {/* a search looks through every app, so it leaves the category */}
           <MarketSearch inputRef={field} value={query} placeholder={t('labib.market.apps.search')} onChange={(v) => { setQuery(v); if (v.trim()) setCategory(null); }} />
@@ -487,7 +497,45 @@ function MarketNav({ section }: { section: MarketSection }) {
   );
 }
 
-/** The Marketplace (Connect apps), opened from the sidebar, a bot's panel, Settings and the command palette (`ui.openApps`). */
+/** The Marketplace as a full page in the main area (`MainLayout.tsx`), opened from the rail, a bot's panel, Settings and Quick Switcher. */
+export function AppsPage({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const section = sectionOf(useStore((s) => s.appsView));
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-market-page>
+      <header className="drag flex shrink-0 items-center gap-3 border-b border-[var(--ab-hairline)] px-6 pt-[18px] pb-4 pe-[calc(24px+var(--wco-end))]">
+        <CloseButton place="away" onClose={onClose} />
+        <h1 className="flex shrink-0 items-center gap-2.5 text-[19px] leading-6 font-semibold text-fg">
+          <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-accent-soft text-accent"><Icon icon={AppsAdd} size={15} /></span>
+          <span className="whitespace-nowrap">{t('labib.market.title')}</span>
+        </h1>
+      </header>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <MarketNav section={section} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          {section === 'apps' ? <AppsPane /> : (
+            <Suspense fallback={<div className="flex flex-1 items-center justify-center text-muted"><Spinner size={18} /></div>}>
+              {section === 'agents' ? <MarketAgents /> : <MarketSkills />}
+            </Suspense>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Legacy modal wrapper kept for compatibility; Marketplace opens as `AppsPage` in `MainLayout`. */
 export function AppsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
   const t = useT();

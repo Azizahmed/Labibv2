@@ -7,13 +7,12 @@ import { useT } from '../../lib/i18n';
 import { ChevronRight, Clock, Cloud, Laptop, Monitor, type IconComponent } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
 import { MACHINE } from '../../lib/platform';
-import { ProviderLogo } from '../providers/providerLogos';
 import type { CloudStage } from './setupFlow';
 import { StepShell } from './StepShell';
 import { EASE_OUT } from '../../lib/motion';
 
-/** each give's picture: Claude's own mark for the allowance, since its name is what convinces */
 const GIVE_ICONS: Partial<Record<(typeof CLOUD_ONBOARDING.points)[number]['id'], IconComponent>> = { always: Clock, screen: Monitor };
+const CLOUD_POINTS = CLOUD_ONBOARDING.points.filter((p) => p.id !== 'claude');
 
 /** what the card's button does and says, from where the person stands with a cloud computer */
 function cardAction(stage: CloudStage, trialDays: number, cheapest?: string): { label: string; terms: string } {
@@ -66,13 +65,13 @@ export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHav
               <p className="text-copy leading-snug text-fg-2">{t('labib.setup.computer.cloud.line')}</p>
             </div>
           </div>
-          <ul className="mt-5 grid gap-3.5 min-[700px]:grid-cols-3 [@media(max-height:720px)]:mt-4">
-            {CLOUD_ONBOARDING.points.map((p) => {
+          <ul className="mt-5 grid gap-3.5 min-[700px]:grid-cols-2 [@media(max-height:720px)]:mt-4">
+            {CLOUD_POINTS.map((p) => {
               const icon = GIVE_ICONS[p.id];
               return (
                 <li key={p.id} className="flex gap-3 min-[700px]:flex-col min-[700px]:gap-2.5">
                   <span className="ab-pill flex size-9 shrink-0 items-center justify-center rounded-[11px] bg-content">
-                    {icon ? <Icon icon={icon} size={18} className="text-accent" /> : <ProviderLogo id="claude-code" size={18} />}
+                    {icon ? <Icon icon={icon} size={18} className="text-accent" /> : null}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-copy font-medium text-fg">{t(`labib.setup.computer.${p.id}.title`)}</span>

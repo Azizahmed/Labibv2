@@ -14,3 +14,11 @@
 .lb-theme-wire { display: block; width: 100%; height: 100%; }
 .lb-theme-name { font-size: var(--text-copy, 14px); color: var(--ab-fg-2); }
 .lb-theme-name[data-on] { font-weight: 500; color: var(--ab-fg); }
+
+/* Settings › Appearance › Font's specimen tiles (FontTiles.tsx): live glyph + sample phrase inside the same card frame. */
+.lb-font-specimen {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-inline: 10px;
+  background: var(--st-card, var(--ab-surface-2, rgba(128, 128, 128, .06)));
+}
+.lb-font-glyph { font-size: 23px; font-weight: 700; line-height: 1.2; color: var(--ab-fg); }
+.lb-font-sample { font-size: 11px; line-height: 1.3; color: var(--ab-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

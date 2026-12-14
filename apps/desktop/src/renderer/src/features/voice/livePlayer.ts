@@ -54,6 +54,8 @@ export class LivePlayer {
   enqueue(pcm16: Int16Array, sampleRate: number): void {
     if (!pcm16.length) return;
     const ctx = this.context();
+    const audioCtx = ctx as Partial<AudioContext>;
+    if (audioCtx.state === 'suspended') void audioCtx.resume?.().catch(() => undefined);
     const buf = ctx.createBuffer(1, pcm16.length, sampleRate);
     const ch = buf.getChannelData(0);
     for (let i = 0; i < pcm16.length; i++) ch[i] = pcm16[i]! / 0x8000;

@@ -20,6 +20,7 @@
  * Settings › Cloud. Only a link `parseCloudLink` reads goes on. macOS hands links to `open-url`; Windows and Linux
  * start a second instance with the link in its argv.
  */
+import { resolve } from 'node:path';
 import { app } from 'electron';
 import { handleCloudLink } from './cloudLinks';
 import { labibJoinLink } from '@labib/wiring/main'; // LABIB: a team's join link
@@ -130,7 +131,7 @@ export function handle(url: string, log: (msg: string) => void): void {
 
 export function registerDeepLinks(log: (msg: string) => void): void {
   if (process.defaultApp && process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient('labib', process.execPath, [process.argv[1]!]);
+    app.setAsDefaultProtocolClient('labib', process.execPath, [resolve(process.argv[1]!)]);
   } else {
     app.setAsDefaultProtocolClient('labib');
   }
@@ -141,10 +142,10 @@ export function registerDeepLinks(log: (msg: string) => void): void {
   // Windows and Linux: the link starts a second instance, which hands its argv over and quits
   if (process.platform !== 'darwin') {
     app.on('second-instance', (_e, argv) => {
-      const url = argv.find((a) => a.startsWith('labib://'));
+      const url = argv.find((a) => a.toLowerCase().startsWith('labib://'));
       if (url) handle(url, log);
     });
-    const first = process.argv.find((a) => a.startsWith('labib://'));
+    const first = process.argv.find((a) => a.toLowerCase().startsWith('labib://'));
     if (first) handle(first, log);
   }
 }

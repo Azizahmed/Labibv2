@@ -53,11 +53,75 @@ const RTL = '[dir="rtl"] .pw{text-align:start}[dir="rtl"] .pw-save{margin-left:0
 /** LABIB: the pre-launch offer's line under a card's price: a small "50% off" mark, then the sentence, then its last day */
 const OFFER = '.pw-offer{display:block;margin-top:6px;font-size:12.5px;line-height:19px;color:var(--pw-accent)}.pw-off{display:inline-block;margin-inline-end:6px;border-radius:9999px;padding:0 8px;background:var(--pw-accent-soft);font-weight:600}.pw-until{display:block;color:var(--pw-muted)}';
 
+/** LABIB: match the Billing plan grid, cards, badges and buttons to the active Labib font and Labib theme palette. */
+const LABIB_THEME_PW = `
+.pw{font-family:var(--font-sans)}
+html[data-labib-theme="labib"] .pw,
+html[data-labib-theme="labib"].dark .pw{
+  --pw-bg:var(--ab-tone-page);
+  --pw-card:var(--ab-tone-raised);
+  --pw-card-2:var(--ab-surface-2);
+  --pw-seg:var(--ab-tone-side);
+  --pw-border:var(--lb-line);
+  --pw-fg:var(--lb-ink);
+  --pw-muted:var(--lb-ink-muted);
+  --pw-accent:var(--lb-sage-deep);
+  --pw-accent-soft:var(--lb-sage-soft);
+  --pw-btn-primary:var(--lb-moss);
+  --pw-btn-primary-fg:var(--lb-on-moss);
+  --pw-btn-primary-hover:var(--lb-sage-deep);
+  --pw-btn-soft:var(--ab-tone-side);
+  --pw-btn-soft-fg:var(--lb-ink);
+  --pw-btn-soft-hover:color-mix(in srgb,var(--lb-line) 55%,var(--ab-tone-side));
+}
+html[data-labib-theme="labib"] .pw-grid,
+html[data-labib-theme="labib"] .pw-free{
+  border-radius:var(--radius-card,14px);
+  border-color:var(--lb-line);
+  background:var(--ab-tone-raised);
+}
+html[data-labib-theme="labib"] .pw-cell[data-highlight]{
+  background:color-mix(in srgb,var(--lb-sage-soft) 45%,var(--ab-tone-raised));
+}
+html[data-labib-theme="labib"] .pw-cell[data-highlight]::before{
+  height:3px;
+  background:var(--lb-moss);
+}
+html[data-labib-theme="labib"] .pw .pw-btn{
+  border-radius:var(--radius-control,8px);
+  border:1px solid var(--lb-line);
+}
+html[data-labib-theme="labib"] .pw .pw-btn[data-primary]{
+  border-color:transparent;
+  box-shadow:var(--lb-shadow-block);
+  transition:transform 80ms ease,box-shadow 80ms ease,background-color .15s;
+}
+html[data-labib-theme="labib"] .pw .pw-btn[data-primary]:active:not(:disabled){
+  transform:translate(4px,4px);
+  box-shadow:none;
+}
+html[data-labib-theme="labib"] .pw .pw-btn:focus-visible{
+  box-shadow:0 0 0 2px var(--ab-tone-page),0 0 0 4px var(--lb-sage-deep);
+}
+html[data-labib-theme="labib"] .pw-members{
+  border-radius:var(--radius-control,8px);
+  border:1px solid var(--lb-line);
+}
+html[data-labib-theme="labib"] .pw-members>button{
+  border-radius:var(--radius-control-sm,6px);
+}
+html[data-labib-theme="labib"] .pw-badge,
+html[data-labib-theme="labib"] .pw-off{
+  border-radius:var(--radius-control-sm,6px);
+}
+`;
+
 /** the shared stylesheet, once: the site's paywall CSS with the app's light/dark, and the face */
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
 ${RTL}
-${OFFER}`;
+${OFFER}
+${LABIB_THEME_PW}`;
 
 export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel }: {
   view: CloudAccountView;

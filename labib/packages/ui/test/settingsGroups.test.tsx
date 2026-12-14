@@ -20,8 +20,8 @@ afterEach(() => setLocale('en', false));
 
 describe('the four groups', () => {
   it('are the owner’s, in his order, each with his pages first and in his order', () => {
-    expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['general', 'account', 'agents', 'integrations']);
-    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['General settings & info', 'Account & administration', 'Agent capabilities', 'Integrations & data']);
+    expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['general', 'agents', 'integrations', 'account']);
+    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['General settings & info', 'Agent capabilities', 'Integrations & data', 'Account & administration']);
     const pages = (id: string) => SETTINGS_GROUPS.find((g) => g.id === id)!.pages;
     // About left the group for the column's foot, What's new inside it (wave 5 #7, #11)
     expect(pages('general')).toEqual(['general', 'appearance']);
@@ -67,7 +67,7 @@ describe('the column’s words', () => {
   it('say all of it in Arabic in the app’s voice', () => {
     setLocale('ar', false);
     addTranslations({ ar: { ...TRANSLATIONS.ar, ...SETTINGS_GROUPS_AR } });
-    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['الإعدادات العامة والمعلومات', 'الحساب والإدارة', 'قدرات الوكلاء', 'التكامل والبيانات']);
+    expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة']);
     expect(SETTINGS_GROUPS_AR['labib.settings.title']).toBe('الإعدادات');
     expect(Object.keys(SETTINGS_GROUPS_AR).sort()).toEqual(Object.keys(SETTINGS_GROUPS_EN).sort());
   });

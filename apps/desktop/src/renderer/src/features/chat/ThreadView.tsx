@@ -31,7 +31,7 @@ import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a li
 import { iso } from '@labib/ui/appWords'; // LABIB: the waiting line in the interface's language (release check 6cb8435)
 import { machineParams, t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
 import { ConversationView } from './ConversationView'; // LABIB: the Conversation tab with no call on (wave 4)
-import { useVoiceRoute } from '../voice/macVoice'; // LABIB: whether a call can start there
+import { useLiveCallAvailable } from '../voice/macVoice'; // LABIB: whether a call can start there
 
 const NONE: PermissionRequest[] = [];
 
@@ -115,7 +115,7 @@ export function ThreadView() {
     const vm = s.voiceMode;
     return !!bot && vm?.botId === bot.id && (vm.threadId === (thread?.id ?? null) || (vm.threadId === null && !thread?.voice));
   });
-  const hears = useVoiceRoute().hear !== null;
+  const hears = useLiveCallAvailable();
   const voiceDownload = useVoiceDownload();
   // on the cloud computer: waking, payment on hold, plan ended (features/cloud)
   const cloudNotice = useCloudNoticeKind();

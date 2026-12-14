@@ -16,7 +16,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { Bot } from '@appubot/protocol';
 import { CLOUD_PROMO_SNOOZE_MS, cloudPromoShows, t, trialDaysOf } from '@appubot/chat-core';
 // LABIB: the card's words and price in the window's language (SAR from the backend's catalog, the trial from its trialDays)
-import { cloudPromoCta, cloudPromoFrom } from '@labib/ui/cloudPromo';
+import { cheapestMonthlyPrice, cloudPromoCta, cloudPromoFrom } from '@labib/ui/cloudPromo';
 import { ArrowRight, X } from '../../components/ui/icons';
 import { BotAvatar, Icon } from '../../components/ui';
 import { ui, useStore } from '../../lib/store';
@@ -80,10 +80,7 @@ export function Scene({ cheer }: { cheer: number }) {
 export function CloudPromoCard() {
   const eligible = useCloudOfferEligible();
   const loaded = useCloud((s) => !!s.view);
-  const cheapest = useCloud((s) => (s.view?.catalog?.plans ?? [])
-    .map((p) => p.monthly)
-    .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0]); // LABIB: the price itself (its amount and currency), said by cloudPromoFrom
+  const cheapest = useCloud((s) => cheapestMonthlyPrice(s.view?.catalog?.plans)); // LABIB: prefers active pre-launch offer price (e.g. SAR 44)
   // a first plan starts with the free trial: the link says so
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
   const cta = cloudPromoCta(trialDays);

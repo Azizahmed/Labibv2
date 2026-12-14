@@ -10,7 +10,7 @@ import { isChatsPanelShortcut, toggleChatsPanel, useChatsPanelOpen } from './cha
 export interface RailButtonKit {
   /** the app's tooltip, round the one button (whose props the app's tooltip adds to: `any`) */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  Tooltip: ComponentType<{ label: ReactNode; children: ReactElement<any>; side?: 'end' }>;
+  Tooltip: ComponentType<{ label: ReactNode; children: ReactElement<any>; side?: 'end' | 'bottom' }>;
 }
 
 /** a window with its side panel (Lucide's panel-left): the divider on the start side, so it flips in Arabic */
@@ -24,7 +24,7 @@ export const PanelIcon = ({ size = 17 }: { size?: number }) => (
 /** the tooltip's words: what a click does now */
 export const panelToggleLabel = (open: boolean): string => t(open ? 'labib.rail.chats.hide' : 'labib.rail.chats.show');
 
-export function PanelToggleButton({ kit, className, shortcut, mac = false, controls }: {
+export function PanelToggleButton({ kit, className, shortcut, mac = false, controls, tooltipSide = 'end' }: {
   kit: RailButtonKit;
   className?: string;
   /** the shortcut as this system writes it (⌘B, Ctrl+B), shown in the tooltip; the key works without it */
@@ -33,6 +33,8 @@ export function PanelToggleButton({ kit, className, shortcut, mac = false, contr
   mac?: boolean;
   /** the panel's element id, for `aria-controls` */
   controls?: string;
+  /** tooltip placement: 'end' in the vertical rail, 'bottom' in the top conversation bar */
+  tooltipSide?: 'end' | 'bottom';
 }) {
   const open = useChatsPanelOpen();
   useEffect(() => {
@@ -46,7 +48,7 @@ export function PanelToggleButton({ kit, className, shortcut, mac = false, contr
   }, [mac]);
   const label = panelToggleLabel(open);
   return (
-    <kit.Tooltip label={shortcut ? <>{label} <bdi dir="ltr">{shortcut}</bdi></> : label} side="end">
+    <kit.Tooltip label={shortcut ? <>{label} <bdi dir="ltr">{shortcut}</bdi></> : label} side={tooltipSide}>
       <button
         type="button"
         aria-label={label}

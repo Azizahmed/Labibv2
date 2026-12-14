@@ -104,6 +104,11 @@ export function AgentsStep({ onNext, onBack }: { onNext: () => void; onBack: () 
       const name = firstBotName(bots, system?.officeManagerId);
       const job = first ? firstBotJob(first.job) : undefined; // LABIB: its job line in Arabic too, with or without a new name (release check 3a7306c)
       if (first && (first.providerId !== selected.id || name || job)) await call('bots.update', { id: first.id, patch: { ...(first.providerId !== selected.id ? { providerId: selected.id } : {}), ...(name ? { name } : {}), ...(job ? { job } : {}) } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(first.name) }) });
+      // LABIB: on a fresh install Labib (the Office manager) is the sole agent, so move it to the chosen engine too (keeping its fixed name)
+      const manager = system?.officeManagerId ? bots.find((b) => b.id === system.officeManagerId) : undefined;
+      if (manager && manager.providerId !== selected.id) {
+        await call('bots.update', { id: manager.id, patch: { providerId: selected.id } }, { errorTitle: t('labib.setup.agents.moveFailed', { name: iso(manager.name) }) });
+      }
       onNext();
     } finally {
       setSaving(false);

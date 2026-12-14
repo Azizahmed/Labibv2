@@ -950,7 +950,7 @@ export const LAST_WORDS_AR: Table = {
   'labib.app.qs.update': 'تحقّق من التحديثات',
   'labib.app.qs.updateFailed': 'تعذّر التحقق من التحديثات',
 
-  'labib.app.nav.agents': 'المحرّكات',
+  'labib.app.nav.agents': 'مزودي الذكاء الاصطناعي',
   'labib.app.nav.moreAgents': 'وكلاء آخرون',
   'labib.app.nav.disconnectApps': 'افصل كل التطبيقات',
   'labib.app.nav.connectedApps': 'التطبيقات المربوطة',
@@ -978,7 +978,7 @@ export const LAST_WORDS_AR: Table = {
   'labib.app.nav.botToken': 'رمز البوت',
   'labib.app.nav.allowedUsers': 'المستخدمون المسموح لهم',
   'labib.app.nav.vault': 'العناصر المحفوظة',
-  'labib.app.nav.connectors': 'الموصلات المخصصة',
+  'labib.app.nav.connectors': 'الخوادم المخصصة',
   'labib.app.nav.version': 'الإصدار',
   'labib.app.nav.links': 'روابط',
   'labib.app.nav.credits': 'شكر وتقدير',

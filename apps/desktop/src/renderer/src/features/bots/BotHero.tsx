@@ -16,8 +16,7 @@ import { FaceRing } from '@labib/ui/FaceRing'; // LABIB: the round ring around t
 // LABIB: the hero's words in the interface's language (labib.ft.bot.*, ar-features)
 import { t } from '@appubot/chat-core';
 import { iso } from '@labib/ui/appWords';
-import { LabibAgentBadge } from '@labib/ui/labibAgent'; // LABIB: Labib's own agent's badge (item 49)
-import { useLabibAgent } from './LabibAgentHost';
+import { useLabibAgent } from './LabibAgentHost'; // LABIB: Labib's own agent: fixed name (leader star is on its avatar)
 import { jobWords } from '@labib/ui/chatWords'; // the first bot's job, as the chat's rows say it
 import { ROLE_LIMITS, roleProblem } from '@appubot/protocol'; // LABIB: the role line's rule (wave 2 item 3)
 import { pushToast } from '../../lib/store';
@@ -159,10 +158,9 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
       <HeroAvatar bot={bot} working={working} />
       <div className="mt-1.5 flex w-full max-w-[20rem] flex-col items-center gap-0.5">
         {labib ? (
-          // LABIB: its name as text, not a field (the core refuses a new one too), with the badge and why in its tooltip
+          // LABIB: its name as text, not a field (the core refuses a new one too)
           <h2 className="flex min-h-7 max-w-full items-center justify-center px-2 py-0.5 font-display text-title font-medium tracking-heading text-fg" title={t('labib.labibAgent.nameFixed')}>
             <span className="truncate" dir="auto">{bot.name}</span>
-            <LabibAgentBadge size={18} />
           </h2>
         ) : <InlineField
           key={`name:${bot.id}`}
@@ -173,8 +171,13 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('labib.ft.bot.renameFailed') }) /* LABIB: in the interface's language */}
           className="font-display text-title font-medium tracking-heading text-fg"
         />}
-        {/* LABIB: its role line, in at most five words (wave 2 item 3): the agent writes it, the person may change it */}
-        <RoleField id={bot.id} value={bot.role} placeholder={t('labib.role.add')} onSave={(role) => void updateBot(bot, { role }, { errorTitle: t('labib.role.failed') })} />
+        {/* LABIB: its role line, in at most five words (wave 2 item 3): Labib defaults to its localized 5-word role */}
+        <RoleField
+          id={bot.id}
+          value={labib && (!bot.role?.trim() || bot.role === 'Main Labib office manager' || bot.role === 'الوكيل الرئيسي ومدير مكتب لبيب') ? t('labib.labibAgent.roleLine') : bot.role}
+          placeholder={t('labib.role.add')}
+          onSave={(role) => void updateBot(bot, { role }, { errorTitle: t('labib.role.failed') })}
+        />
         <InlineField
           key={`job:${bot.id}`}
           value={jobWords(bot.job ?? '') /* LABIB: in the interface's language */}

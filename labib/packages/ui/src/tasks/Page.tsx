@@ -29,8 +29,8 @@ const VIEWS: { id: TasksView; icon: typeof ListChecks }[] = [
 ];
 
 const LAYOUTS: { id: TasksLayout; icon: typeof ListChecks }[] = [
-  { id: 'board', icon: BoardIcon },
   { id: 'list', icon: ListIcon },
+  { id: 'board', icon: BoardIcon },
 ];
 
 const NotesView = lazy(() => import('../notes/View'));

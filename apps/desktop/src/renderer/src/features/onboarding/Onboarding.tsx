@@ -23,7 +23,7 @@ import { cloudOffered, cloudStage, knownStep, pathOf, stepsFor, type OnboardingS
 import { Welcome } from './Welcome';
 import { EASE_OUT } from '../../lib/motion';
 import { useLocale, useT } from '../../lib/i18n'; // LABIB: setup in the window's language
-import { priceText } from '@labib/ui/cloudPromo';
+import { cheapestMonthlyPrice, priceText } from '@labib/ui/cloudPromo';
 import { planOfferWords, trialDaysFor } from '@labib/ui/accountPages'; // LABIB: the trial is Starter's alone; the pre-launch offer
 
 export type { OnboardingStep };
@@ -119,10 +119,7 @@ export function Onboarding() {
 
   // LABIB: the price as the window's language says it (`priceText`: "89 ر.س" in Arabic)
   const locale = useLocale();
-  const cheapestPrice = useMemo(() => (view?.catalog?.plans ?? [])
-    .map((p) => p.monthly)
-    .filter((p): p is NonNullable<typeof p> => !!p)
-    .sort((a, b) => a.amount - b.amount)[0], [view]);
+  const cheapestPrice = useMemo(() => cheapestMonthlyPrice(view?.catalog?.plans), [view]);
   const slide = isRtl(locale) ? -dir : dir;
   const cheapest = useMemo(() => (cheapestPrice ? priceText(cheapestPrice, locale) : undefined), [cheapestPrice, locale]);
   // a first plan starts with the free trial: the buttons and the lines under them say so

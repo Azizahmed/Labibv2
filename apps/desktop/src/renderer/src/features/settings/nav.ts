@@ -263,6 +263,7 @@ const tr = (section: SettingsSection, key: string, keywords: string, params?: ()
 export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   tr('appearance', 'appearance.colorScheme', 'theme appearance dark light mode system'),
   tr('appearance', 'appearance.background', 'background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo'),
+  tr('appearance', 'labib.font.title', 'font typeface typography thmanyah naskh plex arabic sans serif خط ثمانية نسخ خطوط'),
   ...(IS_MAC ? [
     tr('appearance', 'appearance.translucency', 'glass opacity transparency vibrancy'),
     tr('appearance', 'appearance.reduceTransparency', 'glass solid background'),
@@ -286,7 +287,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'providers', title: 'Agents', keywords: 'providers acp refresh install' },
   tr('instructions', 'instructions.title', 'global custom instructions every bot all agents shared rules system prompt preferences behaviour behavior'),
   ...(ACP_REGISTRY ? [{ section: 'providers' as const, title: 'More agents', keywords: 'acp registry add install gemini goose amp cline qwen kimi droid junie agents subscription' }] : []),
-  { section: 'providers', title: 'Tailscale', keywords: 'tailnet network ip dns phone integrations' },
+  { section: 'devices', title: 'Tailscale', keywords: 'tailnet network ip dns phone devices connectivity' },
   { section: 'apps', title: DISCONNECT_APPS_TITLE, keywords: 'apps account sign out log out disconnect remove access integrations' },
   { section: 'apps', title: 'Connected apps', keywords: 'apps gmail slack github notion bots access reconnect disconnect' },
   { section: 'devices', title: 'Paired devices', keywords: 'phone pair revoke rename qr push' },

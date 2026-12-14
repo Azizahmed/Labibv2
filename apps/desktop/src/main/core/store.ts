@@ -574,10 +574,10 @@ export class Store {
       const r = raw as { voice?: unknown } | null;
       const p = SettingsSchema.safeParse(r && typeof r === 'object' && r.voice ? { ...r, voice: tidyVoiceSettings(r.voice) } : raw);
       // the chat shows answers only for now (the switch is hidden in both apps): a saved "everything" goes back
-      // one of the four permission choices: a mode no longer offered (a plan) becomes Auto, none Full access
+      // one of the four permission choices: a mode no longer offered (a plan) or none becomes Auto
       return p.success
         ? {
-          ...p.data, chatView: 'answers', defaultModeId: toOfferedMode(p.data.defaultProviderId, p.data.defaultModeId) || 'bypassPermissions',
+          ...p.data, chatView: 'answers', defaultModeId: toOfferedMode(p.data.defaultProviderId, p.data.defaultModeId) || 'auto',
           // AppuBot AI (the launch bonus) as the default agent: Sonnet or Haiku only
           ...(p.data.defaultProviderId === APPUBOT_AI_PROVIDER_ID && p.data.defaultModelId && !creditModelAllowed(p.data.defaultModelId) ? { defaultModelId: '' } : {}),
         }

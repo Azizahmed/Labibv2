@@ -15,7 +15,7 @@ import { updateSettings } from '../../features/settings/sections/shared';
 import { openFind } from '../../features/chat/ThreadSearch';
 import { SUPPORT_EMAIL, emailSupport } from '../../features/support/support'; // LABIB: support is email
 import { openConversation } from '../../features/chat/conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
-import { currentVoiceRoute } from '../../features/voice/macVoice';
+import { canLiveCall } from '../../features/voice/macVoice';
 import { cloudLacks } from '../../features/cloud/cloudView';
 import { openWhatsNew } from '../../features/whatsNew/WhatsNew';
 import { plusActions } from '../../features/rail/PlusMenu'; // LABIB: New agent and Hire a team, the + menu's own actions
@@ -135,8 +135,8 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
   const s = getState();
   // the cloud computer has no voice or teach recording (SystemInfo.cloud)
   const lacks = cloudLacks(s.system);
-  // voice with an AppuBot computer on screen is heard by this Mac's own model (voice/voiceRoute.ts)
-  const voice = currentVoiceRoute().hear !== null;
+  // live calls work through Labib's server even when local sherpa-onnx isn't present (e.g. Windows on Arm)
+  const voice = canLiveCall();
   const background = !!s.settings?.computer.background;
   const a = (id: string, icon: LucideIcon, label: string, run: () => void, hint?: string, words?: string): Row =>
     ({ key: `action:${id}`, icon, label, run, verb: 'Run', ...(hint ? { hint } : {}), ...(words ? { find: [keywords(words)] } : {}) });

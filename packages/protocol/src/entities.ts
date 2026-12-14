@@ -1180,8 +1180,8 @@ export const SettingsSchema = z.object({
   defaultEffort: z.string().default('medium'),
   /** fast mode for new bots (`Bot.fast`; applied where the model offers it) */
   defaultFast: z.boolean().default(false),
-  /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it, e.g. Claude Code's Bypass, "Full access") */
-  defaultModeId: z.string().default('bypassPermissions'),
+  /** the permission mode new bots start with (`Bot.modeId`; applied where the agent offers it, default "Auto") */
+  defaultModeId: z.string().default('auto'),
   /**
    * Who may reach the gateway. bind `tailscale`: tailnet peers (checked with `tailscale whois` when
    * requireTailscalePeer) and, with allowLan, peers on the local network (private addresses), so a paired phone on

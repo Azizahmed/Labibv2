@@ -78,8 +78,40 @@ const isComponent = (p: Part | undefined): p is Part & ComponentPart => !!p && (
 const newCardId = () => `cmp_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 const zodLine = (e: z.ZodError) => e.issues.slice(0, 4).map((i) => `${i.path.join('.') || '(args)'}: ${i.message}`).join('; ');
 
+const IMAGE_FETCH_HEADERS = { 'User-Agent': 'Labib/1.0 (https://labib.sa)', Accept: 'image/*,*/*;q=0.8' };
+
+/** Curated Wikipedia page titles for Saudi Pro League & major clubs so match cards get real official crests automatically. */
+const CLUB_WIKI_PAGES: { match: RegExp; title: string }[] = [
+  { match: /الهلال|al[\s-]*hilal/i, title: 'Al_Hilal_SFC' },
+  { match: /الخلود|al[\s-]*kholood|al[\s-]*khulood/i, title: 'Al-Kholood_Club' },
+  { match: /النصر|al[\s-]*nassr/i, title: 'Al-Nassr_FC' },
+  { match: /الاتحاد|al[\s-]*ittihad/i, title: 'Al-Ittihad_Club_(Jeddah)' },
+  { match: /الأهلي|الاهلي|al[\s-]*ahli/i, title: 'Al-Ahli_Saudi_FC' },
+  { match: /الشباب|al[\s-]*shabab/i, title: 'Al-Shabab_FC_(Riyadh)' },
+  { match: /الاتفاق|al[\s-]*ettifaq/i, title: 'Al-Ettifaq_FC' },
+  { match: /القادسية|القادسيه|al[\s-]*qadsiah|al[\s-]*qadisiyah/i, title: 'Al-Qadsiah_FC' },
+  { match: /التعاون|al[\s-]*taawoun/i, title: 'Al-Taawoun_FC' },
+  { match: /الفتح|al[\s-]*fateh/i, title: 'Al-Fateh_SC' },
+  { match: /الفيحاء|al[\s-]*fayha/i, title: 'Al-Fayha_FC' },
+  { match: /الرائد|al[\s-]*raed/i, title: 'Al-Raed_FC' },
+  { match: /ضمك|damac/i, title: 'Damac_FC' },
+  { match: /الوحدة|الوحده|al[\s-]*wehda/i, title: 'Al-Wehda_FC' },
+  { match: /الرياض|al[\s-]*riyadh/i, title: 'Al-Riyadh_SC' },
+  { match: /الأخدود|الاخدود|al[\s-]*okhdood|al[\s-]*akhdoud/i, title: 'Al-Okhdood_Club' },
+  { match: /العروبة|العروبه|al[\s-]*orobah/i, title: 'Al-Orobah_FC' },
+  { match: /الحزم|al[\s-]*hazem|al[\s-]*hazm/i, title: 'Al-Hazem_FC' },
+  { match: /ريال مدريد|real madrid/i, title: 'Real_Madrid_CF' },
+  { match: /برشلونة|برشلونه|barcelona/i, title: 'FC_Barcelona' },
+  { match: /ليفربول|liverpool/i, title: 'Liverpool_F.C.' },
+  { match: /أرسنال|ارسنال|arsenal/i, title: 'Arsenal_F.C.' },
+  { match: /مانشستر سيتي|manchester city|man city/i, title: 'Manchester_City_F.C.' },
+  { match: /بايرن ميونخ|bayern munich/i, title: 'FC_Bayern_Munich' },
+  { match: /باريس سان جيرمان|paris saint-germain|psg/i, title: 'Paris_Saint-Germain_F.C.' },
+];
+
 export function createGenuiHost(core: GenuiCore): GenuiHostApi {
   const notes = new Map<string, { card: string; name: string; line: string }[]>();
+  const clubLogoCache = new Map<string, string | null>();
   const doFetch = core.fetch ?? globalThis.fetch;
 
   /** A card by id in one chat: the turn being written first, then the chat's newest messages. */
@@ -111,7 +143,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
         const ctl = new AbortController();
         const t = setTimeout(() => ctl.abort(), 6000);
         try {
-          const r = await doFetch(ref, { signal: ctl.signal, redirect: 'follow' });
+          const r = await doFetch(ref, { signal: ctl.signal, redirect: 'follow', headers: IMAGE_FETCH_HEADERS });
           const type = (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
           if (!r.ok || !type.startsWith('image/')) return undefined;
           const buf = Buffer.from(await r.arrayBuffer());
@@ -134,6 +166,33 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     }
   }
 
+  /** Resolves an official club crest via Wikipedia's REST summary endpoint when the agent omitted a match logo. */
+  async function resolveClubLogo(name: string, budget: { left: number }, threadId: string): Promise<string | undefined> {
+    const entry = CLUB_WIKI_PAGES.find((c) => c.match.test(name));
+    if (!entry) return undefined;
+    if (clubLogoCache.has(entry.title)) return clubLogoCache.get(entry.title) ?? undefined;
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 5000);
+      try {
+        const res = await doFetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(entry.title)}`, {
+          signal: ctl.signal,
+          redirect: 'follow',
+          headers: { 'User-Agent': 'Labib/1.0 (https://labib.sa)', Accept: 'application/json' },
+        });
+        if (!res.ok) { clubLogoCache.set(entry.title, null); return undefined; }
+        const data = (await res.json()) as { thumbnail?: { source?: string }; originalimage?: { source?: string } };
+        const src = data.thumbnail?.source ?? data.originalimage?.source;
+        if (!src || !/^https:\/\//i.test(src)) { clubLogoCache.set(entry.title, null); return undefined; }
+        const embedded = await imageUrl(src, budget, threadId);
+        clubLogoCache.set(entry.title, embedded ?? null);
+        return embedded;
+      } finally { clearTimeout(timer); }
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Cards' images built in; one that can't be (too big, not an image, unreachable) is dropped, never shown broken. */
   async function withImages(kind: string, props: Record<string, unknown>, threadId: string): Promise<Record<string, unknown>> {
     const budget = { left: IMAGES_TOTAL };
@@ -146,13 +205,15 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
       }));
       return { ...props, items };
     }
-    // a match's two badges (item 75); one that can't be built in is dropped and the side shows its first letter
+    // a match's two badges (item 75): embed any supplied logo, or auto-fetch known club crests so teams show real logos
     if (kind === 'match') {
       const side = async (v: unknown): Promise<unknown> => {
         if (!v || typeof v !== 'object') return v;
         const it = v as Record<string, unknown>;
-        if (typeof it.logo !== 'string' || it.logo.startsWith('data:')) return it;
-        const url = await imageUrl(it.logo, budget, threadId);
+        if (typeof it.logo === 'string' && it.logo.startsWith('data:')) return it;
+        let url: string | undefined;
+        if (typeof it.logo === 'string') url = await imageUrl(it.logo, budget, threadId);
+        if (!url && typeof it.name === 'string') url = await resolveClubLogo(it.name, budget, threadId);
         const { logo: _, ...rest } = it;
         return url ? { ...rest, logo: url } : rest;
       };

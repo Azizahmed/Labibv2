@@ -31,10 +31,12 @@ import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
-import { LabibMark, LabibRail, PanelToggleButton, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start: Labib's mark, the chats panel's toggle (findings #72, #73, #76)
+import { LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (panel toggle now lives in the conversation header bar)
 import { SettingsUser } from '../../features/settings/settingsIcons'; // LABIB: the signed-out avatar
 import { ChatsRailSlot, RoutinesRailSlot, SettingsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
+import { closeTasks } from '@labib/ui/tasks';
+import { closeRoutines } from '../../features/routines/routinesPage';
 import { LabibAgentMark } from '../../features/bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
 import { startConnect } from '../../features/apps/appsData'; // LABIB: a hired ready agent's missing apps, connected the Apps way
@@ -79,8 +81,6 @@ const TILE_IDLE = 'bg-surface-2 hover:bg-surface-3';
 const TILE_ON = 'bg-surface-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_6%,transparent)]';
 const TILE_BUTTON = 'ab-press squircle no-drag relative flex h-[92px] w-full min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
 const TILE_NAME = 'min-w-0 truncate text-[13px] leading-[17px] font-medium text-fg';
-/** a tile's unread dot: the size and place of its avatar's presence dot (BotAvatar), in the unread blue */
-const TILE_UNREAD = 'absolute -end-px -bottom-px size-[13px] rounded-full bg-unread ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]';
 const ROW_ON = 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_HOVER = 'hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)]';
 const ROW_BUTTON = 'ab-press squircle no-drag relative flex min-w-0 flex-1 items-center gap-2.5 rounded-row px-2 py-[11px] text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
@@ -91,7 +91,7 @@ const ROW_PREVIEW = 'truncate text-ui leading-[17px]';
 const ROLE_LINE = 'max-w-full self-start';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
-const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 
 /** The chosen row's wash, in place (T3 Code's sidebar: nothing slides between rows). */
 function RowWash() {
@@ -221,8 +221,8 @@ const THREADS_MORE = 10;
  * A bot: its latest message (from whichever of its threads), an unread dot for any of them, its presence. LABIB: under
  * its name its role line in a few words, in place of the last message (wave 2 item 3, the owner's decision).
  */
-function BotRow({ bot, selected, unread, presence, expanded, onToggle }: {
-  bot: Bot; latest: Thread | undefined; selected: boolean; unread: boolean; presence: BotPresence;
+function BotRow({ bot, selected, unread, unreadCount, leader, presence, expanded, onToggle }: {
+  bot: Bot; latest: Thread | undefined; selected: boolean; unread: boolean; unreadCount: number; leader?: boolean; presence: BotPresence;
   /** its threads are listed under it; clicking the bot that is already open shows or hides them */
   expanded: boolean; onToggle: () => void;
 }) {
@@ -244,13 +244,12 @@ function BotRow({ bot, selected, unread, presence, expanded, onToggle }: {
         onClick={() => (selected ? onToggle() : openBot(bot.id))}
         className={ROW_BUTTON}
       >
-        <BotAvatar bot={bot} size={AVATAR} presence={presence} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
+        <BotAvatar bot={bot} size={AVATAR} presence={presence} chief={bot.chief || leader} unreadCount={unreadCount} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         <span className="flex min-w-0 flex-1 flex-col gap-px">
           <span className="flex min-w-0 items-center gap-2">
             <span dir="auto" className={ROW_NAME}>{bot.name}</span>
             <LabibAgentMark botId={bot.id} /* LABIB: Labib's own agent's badge (item 49) */ />
             <span className="min-w-1 flex-1" />
-            {unread ? <span role="img" aria-label={say('labib.chat.unread') /* LABIB: Arabic */} className="size-[7px] shrink-0 rounded-full bg-unread" /> : null}
           </span>
           <span dir="auto" data-role-line="" className={cn(ROW_PREVIEW, ROLE_LINE, unread ? 'text-fg-2' : PREVIEW_INK)}>
             {rosterRoleWords(bot, presence) /* LABIB: its role line (wave 2 item 3), in the interface's language */}
@@ -299,7 +298,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
  * like a selected row. A reply you haven't seen puts a blue dot where the presence dot sits, at the avatar's
  * bottom-right, while the bot isn't working or waiting on you. Right-click for its actions (Unpin…).
  */
-function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: boolean; unread: boolean; presence: BotPresence }) {
+function BotTile({ bot, selected, unreadCount, leader, presence }: { bot: Bot; selected: boolean; unreadCount: number; leader?: boolean; presence: BotPresence }) {
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
   return (
     <div
@@ -313,10 +312,7 @@ function BotTile({ bot, selected, unread, presence }: { bot: Bot; selected: bool
         className={TILE_BUTTON}
       >
         <span className="relative">
-          <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
-          {unread && !presence ? (
-            <span role="img" aria-label={say('labib.chat.unread')} /* LABIB: in Arabic */ className={TILE_UNREAD} />
-          ) : null}
+          <BotAvatar bot={bot} size={PINNED_AVATAR} presence={presence} chief={bot.chief || leader} unreadCount={unreadCount} compact mood={presence === 'working' ? work ?? 'working' : undefined} />
         </span>
         <span className="flex max-w-full min-w-0 items-center">
           <span dir="auto" className={TILE_NAME}>{bot.name}</span>
@@ -449,13 +445,19 @@ function BotThreads({ bot }: { bot: Bot }) {
 
 // LABIB: the raised round look (RAISED, RAISED_ON) is gone with the strip's and the foot's buttons: they are the icon rail's plain buttons now (@labib/ui/rail)
 
-/** Opens the Connect apps popup: a round button at the foot's right, its name in its tooltip. LABIB: on the rail's foot, its name beside it */
+/** Opens the Marketplace as a full page in the main area (pressing again returns to the chat). */
 function ConnectApps() {
   const open = useStore((s) => s.appsOpen);
-  const t = useT(); // LABIB: the popup is the Marketplace (Apps, Agents, Skills)
+  const t = useT(); // LABIB: the full-page Marketplace (Apps, Agents, Skills)
+  const toggle = () => {
+    if (open) { ui.closeApps(); return; }
+    closeTasks();
+    closeRoutines();
+    ui.openApps();
+  };
   return (
     <Tooltip label={t('labib.market.title')} side="end">{/* LABIB: a plain rail button, its name beside it */}
-      <button type="button" aria-label={t('labib.market.title')} aria-haspopup="dialog" onClick={() => ui.openApps()} {...(open ? { 'data-open': '' } : {})} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
+      <button type="button" aria-label={t('labib.market.title')} aria-current={open ? 'page' : undefined} onClick={toggle} {...(open ? { 'data-open': '' } : {})} className={cn(STRIP_BUTTON, RAIL_BUTTON)}>
         <Icon icon={AppsAdd} size={16} />
       </button>
     </Tooltip>
@@ -533,6 +535,7 @@ export function Sidebar() {
   const threads = useStore((s) => s.threads);
   const selectedBotId = useStore((s) => s.selectedBotId);
   const unread = useStore((s) => s.unread);
+  const unreadCount = useStore((s) => s.unreadCount);
   const pending = useStore((s) => s.pendingPermissions);
   const width = useStore((s) => s.sidebarWidth);
   // LABIB: the chats panel beside the rail closes from the rail's chats icon (finding #73), and gives way to Settings'
@@ -562,6 +565,14 @@ export function Sidebar() {
   const pinned = bots.flatMap((b) => (b.pinned ? rows.filter((r) => r.bot.id === b.id) : []));
   const listed = rows.filter((r) => !r.bot.pinned);
   const officeManagerId = useStore((s) => s.system?.officeManagerId); // LABIB: its pinned tile goes first
+  const botUnreadCount = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const th of threads) {
+      const n = unreadCount[th.id] ?? (unread[th.id] ? 1 : 0);
+      if (n > 0) counts.set(th.botId, (counts.get(th.botId) ?? 0) + n);
+    }
+    return counts;
+  }, [threads, unread, unreadCount]);
   // groups of bots, newest activity first
   const allGroups = useStore((s) => s.groups);
   const groupsSupported = useStore((s) => s.groupsSupported);
@@ -584,9 +595,7 @@ export function Sidebar() {
         mac={IS_MAC}
         mark={<LabibMark />}
         top={<>
-          {/* LABIB: the chats panel's toggle, under the mark (findings #73, #76): Hide chats / Show chats, ⌘B or Ctrl+B */}
-          <PanelToggleButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
-          {/* LABIB: Chats: back to the chats and the last conversation from any page, active while the chat shows (#76) */}
+          {/* LABIB: Chats sits first directly under the Labib logo; the sidebar toggle moved to the conversation header bar */}
           <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
           <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
@@ -618,7 +627,7 @@ export function Sidebar() {
             <ul className="mb-2 grid grid-cols-6 gap-1" aria-label={t('sidebar.pinned')}>
               {pinnedTiles<(typeof pinned)[number] | Group>([...pinned, ...pinnedGroups], (x) => 'bot' in x && x.bot.id === officeManagerId).map(({ item: x, start }) => 'bot' in x ? (
                 <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
-                  <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unread={x.unread} presence={x.presence} />
+                  <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unreadCount={botUnreadCount.get(x.bot.id) ?? 0} leader={x.bot.id === officeManagerId} presence={x.presence} />
                 </li>
               // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
               ) : (
@@ -630,7 +639,7 @@ export function Sidebar() {
             {listed.map((r) => (
               <li key={r.bot.id}>
                 <BotRow
-                  bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} presence={r.presence}
+                  bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} unreadCount={botUnreadCount.get(r.bot.id) ?? 0} leader={r.bot.id === officeManagerId} presence={r.presence}
                   expanded={expanded.has(r.bot.id)} onToggle={() => toggle(r.bot.id)}
                 />
                 {expanded.has(r.bot.id) ? <BotThreads bot={r.bot} /> : null}

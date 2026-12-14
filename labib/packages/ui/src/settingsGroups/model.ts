@@ -10,7 +10,7 @@
  */
 import { t } from '@appubot/chat-core';
 
-export type SettingsGroupId = 'general' | 'account' | 'agents' | 'integrations';
+export type SettingsGroupId = 'general' | 'agents' | 'integrations' | 'account';
 
 export interface SettingsGroup {
   id: SettingsGroupId;
@@ -21,13 +21,13 @@ export interface SettingsGroup {
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   // About sits alone under the groups (SETTINGS_FOOT_PAGE), and What's new is a part of it (wave 5, #7 and #11)
   { id: 'general', pages: ['general', 'appearance'] },
-  // the workspace's own page (only where this computer keeps workspaces), then Team (only on a team)
-  { id: 'account', pages: ['account', 'billing', 'usage', 'permissions', 'workspace', 'team'] },
   // "Agents" is the page whose id is `providers`; "Computer use" is `computer`; Folders: the folders agents may open
   { id: 'agents', pages: ['providers', 'instructions', 'voice', 'computer', 'folders'] },
   // "Connectivity" is `channels`; Shared pages (a cloud computer's alone) after Import as he listed them, then Transfer
   // (bots from this Mac to the cloud computer on screen)
   { id: 'integrations', pages: ['apps', 'channels', 'devices', 'vault', 'storage', 'import', 'shares', 'transfer'] },
+  // the workspace's own page (only where this computer keeps workspaces), then Team (only on a team)
+  { id: 'account', pages: ['account', 'billing', 'usage', 'permissions', 'workspace', 'team'] },
 ];
 
 /**

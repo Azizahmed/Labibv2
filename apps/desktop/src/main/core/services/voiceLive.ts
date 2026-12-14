@@ -154,6 +154,18 @@ export const headerConnect: VoiceLiveConnect = (url, token) => {
   const sock: VoiceLiveSocket = { onopen: null, onmessage: null, onerror: null, onclose: null, send: (d) => ws.send(d), close: (code) => { try { ws.close(code); } catch { /* not open yet */ ws.terminate(); } } };
   ws.on('open', () => sock.onopen?.({}));
   ws.on('message', (d) => sock.onmessage?.({ data: d.toString() }));
+  // Preserve HTTP upgrade rejection status (e.g. 404 when /v1/voice/live isn't deployed yet, 401/402/503)
+  ws.on('unexpected-response', (_req, res) => {
+    const status = res.statusCode ?? 0;
+    const code = status === 401 ? 'unauthorized'
+      : status === 402 ? 'voice_allowance_ended'
+        : status === 404 || status === 426 || status === 501 ? 'not_found'
+          : status === 503 ? 'voice_unavailable'
+            : 'bad_answer';
+    res.resume();
+    sock.onmessage?.({ data: JSON.stringify({ type: 'error', code, message: `HTTP ${status}` }) });
+    try { ws.terminate(); } catch { /* closing */ }
+  });
   ws.on('error', (e) => sock.onerror?.(e));
   ws.on('close', (code, reason) => sock.onclose?.({ code, reason: reason.toString() }));
   return sock;
@@ -220,6 +232,12 @@ export class VoiceLiveService {
         onClose: (err) => this.onClosed(call, err),
       }));
     } catch (e) {
+      // If the cloud server hasn't deployed /v1/voice/live yet (HTTP 404) and local hearing works, let the client fall
+      // back to turn-by-turn voice calls (which use /v1/voice/speak/stream and the user's 15 free minutes).
+      if (e instanceof RpcError && e.code === 'not_found' && s.voice.status().supported) {
+        this.ctx.log.info('voice: /v1/voice/live not found on server; falling back to turn-by-turn voice call');
+        throw new RpcError('unknown_method', 'Live voice calls are not enabled on this server yet.');
+      }
       throw speech.refused(e);
     }
     this.calls.set(call.id, call);

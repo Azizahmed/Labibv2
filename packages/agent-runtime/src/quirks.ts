@@ -121,7 +121,22 @@ const ANTIGRAVITY: AgentQuirks = {
   scratch: (ctx) => [join(ctx.dataDir, 'agent-tmp', providerBase(ctx.spec.id))],
 };
 
-const QUIRKS: Record<string, AgentQuirks> = { 'antigravity-acp': ANTIGRAVITY };
+/**
+ * Official Google Gemini CLI (`@google/gemini-cli --acp`, registry id `gemini`):
+ * - runs Google's unmodified ACP CLI binary and captures Google's OAuth sign-in page (`accounts.google.com`) through
+ *   `BROWSER` so subscription / Google account sign-in opens cleanly when requested and never launches behind the user's back.
+ */
+const GEMINI_CLI: AgentQuirks = {
+  env(ctx) {
+    return { BROWSER: captureBrowser(ctx.dataDir, ctx.platform) };
+  },
+  authUrl: /^https:\/\/accounts\.google\.com\//,
+};
+
+const QUIRKS: Record<string, AgentQuirks> = {
+  'antigravity-acp': ANTIGRAVITY,
+  gemini: GEMINI_CLI,
+};
 
 /** The quirks of the agent `spec` runs, if it has some. */
 export function quirksFor(spec: ProviderSpec): AgentQuirks | undefined {

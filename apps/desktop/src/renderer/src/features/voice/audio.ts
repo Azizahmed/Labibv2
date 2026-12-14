@@ -121,19 +121,29 @@ export interface PcmCapture { stop(): void }
  * neither runs (voice mode then hears the whole recording when the turn ends).
  */
 export async function capturePcm(stream: MediaStream, onPcm: (pcm: Int16Array) => void): Promise<PcmCapture | null> {
+  const isWin = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
   let ac: AudioContext;
-  try { ac = new AudioContext({ sampleRate: VOICE_PCM_RATE, latencyHint: 'interactive' }); } catch { return null; }
   try {
+    // Windows WASAPI & Bluetooth headsets often stay silent when forced to 16 kHz; use native device rate and resample cleanly
+    ac = isWin ? new AudioContext({ latencyHint: 'interactive' }) : new AudioContext({ sampleRate: VOICE_PCM_RATE, latencyHint: 'interactive' });
+  } catch {
+    try { ac = new AudioContext({ latencyHint: 'interactive' }); } catch { return null; }
+  }
+  const emit = ac.sampleRate === VOICE_PCM_RATE
+    ? onPcm
+    : (pcm: Int16Array) => { const r = resampleInt16(pcm, ac.sampleRate, VOICE_PCM_RATE); if (r.length) onPcm(r); };
+  try {
+    if (ac.state === 'suspended') await ac.resume().catch(() => undefined);
     const src = ac.createMediaStreamSource(stream);
     let node: AudioNode;
     try {
       await ac.audioWorklet.addModule(tapUrl);
       const tap = new AudioWorkletNode(ac, 'appubot-pcm-tap', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
-      tap.port.onmessage = (e: MessageEvent<Int16Array>) => onPcm(e.data);
+      tap.port.onmessage = (e: MessageEvent<Int16Array>) => emit(e.data);
       node = tap;
     } catch {
       const sp = ac.createScriptProcessor(1024, 1, 1);
-      sp.onaudioprocess = (e) => onPcm(floatToPcm16(e.inputBuffer.getChannelData(0)));
+      sp.onaudioprocess = (e) => emit(floatToPcm16(e.inputBuffer.getChannelData(0)));
       node = sp;
     }
     src.connect(node);
@@ -151,6 +161,24 @@ export async function capturePcm(stream: MediaStream, onPcm: (pcm: Int16Array) =
     void ac.close().catch(() => undefined);
     return null;
   }
+}
+
+/** Linearly resample 16-bit mono PCM from `fromRate` to `toRate` (used when Windows audio drivers stay at 44.1/48 kHz). */
+function resampleInt16(src: Int16Array, fromRate: number, toRate: number): Int16Array {
+  if (!src.length || fromRate <= 0 || toRate <= 0) return new Int16Array(0);
+  if (fromRate === toRate) return src;
+  const ratio = fromRate / toRate;
+  const len = Math.max(1, Math.round(src.length / ratio));
+  const out = new Int16Array(len);
+  for (let i = 0; i < len; i++) {
+    const pos = i * ratio;
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const a = src[idx] ?? 0;
+    const b = src[Math.min(idx + 1, src.length - 1)] ?? a;
+    out[i] = Math.round(a + (b - a) * frac);
+  }
+  return out;
 }
 
 function floatToPcm16(f: Float32Array): Int16Array {

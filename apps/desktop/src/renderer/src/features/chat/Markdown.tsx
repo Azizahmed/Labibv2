@@ -11,7 +11,7 @@ import { CachedImg, Icon, cn } from '../../components/ui';
 import { useAppearancePrefs } from '../../lib/appearance';
 import { native } from '../../lib/native';
 // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
-import { MENTION_HREF, firstStrongDir, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
+import { MENTION_HREF, firstStrongDir, getLocale, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
 import { MentionChip } from './MentionChip';
 import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
@@ -52,18 +52,54 @@ const StreamingCtx = createContext(false);
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
 
+const RTL_LETTER_BLOCK = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]|[\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u;
+const UNICODE_LETTER = /\p{L}/u;
+
+/** Counts strong RTL vs LTR letters only (ignoring digits like ٣٠٪ and punctuation). */
+function scriptCounts(text: string): { rtl: number; ltr: number } {
+  let rtl = 0;
+  let ltr = 0;
+  for (const ch of text) {
+    if (!UNICODE_LETTER.test(ch)) continue;
+    if (RTL_LETTER_BLOCK.test(ch)) rtl++;
+    else ltr++;
+  }
+  return { rtl, ltr };
+}
+
+/**
+ * Decides a text's reading direction from its script counts rather than only the first character, so an Arabic sentence
+ * that begins with a Latin brand/tool name ("Labib هادئ الآن…", "Codex مفعّل…") stays RTL and never scrambles.
+ */
+function dominantDir(text: string): 'rtl' | 'ltr' | undefined {
+  const { rtl, ltr } = scriptCounts(text);
+  if (rtl === 0 && ltr === 0) return firstStrongDir(text) ?? undefined;
+  // Any sentence that has Arabic/RTL prose (at least as many RTL letters as Latin, or multiple Arabic words) is RTL
+  if (rtl > 0 && (rtl >= ltr || rtl >= 4)) return 'rtl';
+  return firstStrongDir(text) ?? (ltr > 0 ? 'ltr' : undefined);
+}
+
+/** Message-level forced RTL when the app is in Arabic and the message is an Arabic chat message. */
+const MessageDirCtx = createContext<'rtl' | null>(null);
+
 // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
 /**
- * A block's own reading direction, from its text like `dir="auto"` (first strong character), but decided here so every
- * block (a list and its items, a loose item's paragraph, a table and its cells) agrees with itself: code, inline or
- * fenced, doesn't count (an Arabic line may start with `npm`), and a block with no letters inherits its parent's.
+ * A block's own reading direction: code (inline or fenced) doesn't count, and Arabic sentences opening with Latin
+ * brand/product names (Labib, Codex, GitHub Copilot…) stay RTL. When the user is in Arabic mode and chatting in
+ * Arabic, every non-code block stays 100% RTL so nothing jumps to the left or scrambles punctuation.
  */
 const proseText = (n: HastNode | undefined): string => (!n || n.tagName === 'code' || n.tagName === 'pre' ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(proseText).join(''));
-export const blockDir = (node: HastNode | undefined): 'rtl' | 'ltr' | undefined => firstStrongDir(proseText(node)) ?? undefined;
+export const blockDir = (node: HastNode | undefined, messageDir?: 'rtl' | null): 'rtl' | 'ltr' | undefined => {
+  if (messageDir === 'rtl') return 'rtl';
+  return dominantDir(proseText(node));
+};
 
 /** A markdown element drawn as itself with its own `dir` (the element's other props pass through). */
 function directed(Tag: 'p' | 'ul' | 'ol' | 'li' | 'th' | 'td' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'): never {
-  const Block = ({ node, ...rest }: { node?: HastNode } & Record<string, unknown>) => <Tag {...rest} dir={blockDir(node)} />;
+  const Block = ({ node, ...rest }: { node?: HastNode } & Record<string, unknown>) => {
+    const messageDir = useContext(MessageDirCtx);
+    return <Tag {...rest} dir={blockDir(node, messageDir)} />;
+  };
   Block.displayName = `Directed(${Tag})`;
   return Block as never;
 }
@@ -144,8 +180,9 @@ const ALERTS: Record<AlertKind, { label: string; icon: IconComponent }> = {
 function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: ReactNode } & Record<string, unknown>) {
   const kind = (rest['data-github-alert'] ?? node?.properties?.['data-github-alert'] ?? node?.properties?.dataGithubAlert) as AlertKind | undefined;
   const alert = kind ? ALERTS[kind] : undefined;
+  const messageDir = useContext(MessageDirCtx);
   // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
-  const dir = blockDir(node);
+  const dir = blockDir(node, messageDir);
   if (!alert) return <blockquote dir={dir}>{children}</blockquote>;
   return (
     // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
@@ -154,6 +191,11 @@ function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: R
       {children}
     </blockquote>
   );
+}
+
+function DirectedTable({ node, children }: { node?: HastNode; children?: ReactNode }) {
+  const messageDir = useContext(MessageDirCtx);
+  return <div className="chat-markdown-table"><table dir={blockDir(node, messageDir)}>{children}</table></div>;
 }
 
 const components: Components = {
@@ -170,7 +212,7 @@ const components: Components = {
   pre: ({ node }) => <CodeBlock node={node as HastNode | undefined} />,
   blockquote: ({ node, children, ...rest }) => <Blockquote node={node as HastNode | undefined} {...rest}>{children}</Blockquote>,
   // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
-  table: ({ node, children }) => <div className="chat-markdown-table"><table dir={blockDir(node as HastNode | undefined)}>{children}</table></div>,
+  table: ({ node, children }) => <DirectedTable node={node as HastNode | undefined}>{children}</DirectedTable>,
   // every block reads in its own text's direction (an Arabic paragraph with a Latin word in it stays Arabic, right
   // aligned; an English one beside it stays left to right), whatever language the app is in
   p: directed('p'), ul: directed('ul'), ol: directed('ol'), li: directed('li'), th: directed('th'), td: directed('td'),
@@ -227,15 +269,27 @@ const trees = new MemoryLru<ReactElement>(TREES_MAX);
  * The tree for a finished text: parsed now on a miss, the kept one on a hit. With maths on, a text holding some is
  * typeset once KaTeX is here; until then it reads as written and isn't kept (it is parsed again once KaTeX comes).
  */
-export function markdownTree(text: string, math: boolean): ReactElement {
+/** Strips fenced and inline code before testing whether a message contains Arabic chat prose. */
+const stripCode = (text: string): string => text.replace(/```[\s\S]*?```/g, ' ').replace(/`[^`\n]*`/g, ' ');
+
+/** In Arabic UI mode, any message containing Arabic prose locks every non-code block to 100% RTL. */
+function messageDirFor(text: string, locale: string): 'rtl' | null {
+  if (locale !== 'ar') return null;
+  const prose = stripCode(text);
+  return scriptCounts(prose).rtl > 0 ? 'rtl' : null;
+}
+
+export function markdownTree(text: string, math: boolean, locale: string = getLocale()): ReactElement {
   const typeset = math && hasMath(text);
-  const key = `${typeset ? 'm' : 'p'}:${contentHash(text)}`;
+  const messageDir = messageDirFor(text, locale);
+  const key = `${messageDir ?? 'auto'}:${typeset ? 'm' : 'p'}:${contentHash(text)}`;
   const hit = trees.get(key);
   if (hit) return hit;
-  if (typeset && !mathPlugins) return ReactMarkdown({ children: text, remarkPlugins, components });
-  const tree = typeset && mathPlugins
+  const wrap = (el: ReactElement) => <MessageDirCtx.Provider value={messageDir}>{el}</MessageDirCtx.Provider>;
+  if (typeset && !mathPlugins) return wrap(ReactMarkdown({ children: text, remarkPlugins, components }));
+  const tree = wrap(typeset && mathPlugins
     ? ReactMarkdown({ children: text, remarkPlugins: mathPlugins.remark, rehypePlugins: mathPlugins.rehype, components })
-    : ReactMarkdown({ children: text, remarkPlugins, components });
+    : ReactMarkdown({ children: text, remarkPlugins, components }));
   trees.set(key, tree);
   return tree;
 }
@@ -247,7 +301,7 @@ export function markdownTree(text: string, math: boolean): ReactElement {
 export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, variant = 'assistant', className }: {
   text: string; streaming?: boolean; variant?: MarkdownVariant; className?: string;
 }) {
-  useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
+  const locale = useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const isStreaming = !!streaming;
   const math = useAppearancePrefs().math;
   const smoothed = useSmoothStreamedText(text, isStreaming);
@@ -260,17 +314,20 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, streaming, varian
   const rendered = isStreaming ? deferred : normalized;
   const typeset = math && hasMath(rendered);
   const mathLoaded = useMathLoaded(typeset);
+  const messageDir = messageDirFor(rendered, locale);
   // a finished text's tree is parsed once a run (`markdownTree`)
-  const tree = useMemo(() => (isStreaming ? null : markdownTree(normalized, math)), [isStreaming, normalized, math, mathLoaded]);
+  const tree = useMemo(() => (isStreaming ? null : markdownTree(normalized, math, locale)), [isStreaming, normalized, math, mathLoaded, locale]);
   return (
-    <div className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
+    <div dir={messageDir ?? undefined} className={cn('chat-markdown selectable', variant === 'user' && 'chat-markdown--user', variant === 'muted' && 'chat-markdown--muted', isStreaming && 'is-streaming', className)}>
       <StreamingCtx.Provider value={isStreaming}>
         {isStreaming ? (
-          typeset && mathPlugins ? (
-            <ReactMarkdown remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{rendered}</ReactMarkdown>
-          ) : (
-            <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{rendered}</ReactMarkdown>
-          )
+          <MessageDirCtx.Provider value={messageDir}>
+            {typeset && mathPlugins ? (
+              <ReactMarkdown remarkPlugins={mathPlugins.remark} rehypePlugins={mathPlugins.rehype} components={components}>{rendered}</ReactMarkdown>
+            ) : (
+              <ReactMarkdown remarkPlugins={remarkPlugins} components={components}>{rendered}</ReactMarkdown>
+            )}
+          </MessageDirCtx.Provider>
         ) : tree}
       </StreamingCtx.Provider>
     </div>

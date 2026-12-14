@@ -7,6 +7,7 @@
  */
 import { fork } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
+import { delimiter, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 // LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
@@ -39,10 +40,21 @@ export interface HostChild extends EventEmitter {
   stderr?: Readable | null;
 }
 
-export function forkVoiceHost(hostPath: string, execPath = process.execPath): HostChild {
+export function forkVoiceHost(hostPath: string, execPath = process.execPath, addonPath?: string): HostChild {
+  const env: NodeJS.ProcessEnv = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
+  // Windows: sherpa-onnx.node dynamically loads sibling DLLs (onnxruntime.dll, sherpa-onnx-*.dll) from its own folder,
+  // which LoadLibrary does not search unless that directory is on PATH.
+  if (process.platform === 'win32' && addonPath) {
+    const dir = dirname(addonPath);
+    const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
+    const cur = env[key] ?? '';
+    if (!cur.toLowerCase().split(delimiter).includes(dir.toLowerCase())) {
+      env[key] = cur ? `${dir}${delimiter}${cur}` : dir;
+    }
+  }
   return fork(hostPath, [], {
     execPath,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    env,
     serialization: 'advanced',
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
   });
@@ -167,7 +179,7 @@ export class HostVoiceEngine implements VoiceEngine {
   private tts: HostConnection;
 
   constructor(private o: HostVoiceEngineOptions) {
-    const spawn = o.spawn ?? (() => forkVoiceHost(o.hostPath, o.execPath));
+    const spawn = o.spawn ?? (() => forkVoiceHost(o.hostPath, o.execPath, o.addonPath));
     this.stt = new HostConnection({ name: 'stt', spawn, idleMs: o.idleMs, log: o.log });
     this.tts = new HostConnection({ name: 'tts', spawn, idleMs: o.idleMs, log: o.log });
   }

@@ -11,17 +11,17 @@ import { useShallow } from 'zustand/react/shallow';
 import { Mic, MicOff, X } from '../../components/ui/icons';
 import { Button, Icon, Tooltip, cn, isDialogOpen } from '../../components/ui';
 import { useHotkey } from '../../lib/hooks';
-import { useStore } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 // LABIB: what the agent builds during a call shows under its face
 import { percent, readiness } from './models';
 import { activeVoiceRoute, useMacVoice } from './macVoice';
 import { macReadiness } from './voiceRoute';
 import { VoiceOrb } from './VoiceOrb';
-import { useOpenCards } from './VoiceCards'; // LABIB: the bot's open cards in the call
+import { useOpenCards } from './VoiceCardsView'; // LABIB: the bot's open cards in the call
 import { t } from '@appubot/chat-core'; // LABIB: the call's words in Arabic too
 import { LabibAvatar } from '@labib/avatar'; // LABIB: the agent's face on its orb
 import { useLocale } from '../../lib/i18n';
-import { CallCanvas } from './CallCanvas';
+import { CallCanvas } from './CallCanvasView';
 import { callActivity, callFace, faceColour } from './callFace';
 import { useVoiceConversation, type VoicePhase } from './useVoiceConversation';
 
@@ -117,7 +117,16 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
           <div className="flex max-w-[36rem] flex-col items-center justify-center gap-2 text-center">
             {/* two lines, not one: the message is often what to do (where to allow the microphone) */}
             <p role="alert" dir="auto" /* LABIB: an error in either language keeps its own direction */ className="line-clamp-2 min-w-0 text-copy leading-snug text-balance text-danger" title={v.error ?? t(STATUS.error)}>{v.error ?? t(STATUS.error)}</p>
-            {v.phase === 'error' ? <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('labib.call.retry')}</Button> : null}
+            {v.phase === 'error' ? (
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {v.why === 'signed_out' ? (
+                  <Button size="xs" variant="primary" className="shrink-0" onClick={() => ui.openSettings('account')}>{t('labib.speech.signIn.go')}</Button>
+                ) : v.why === 'allowance' ? (
+                  <Button size="xs" variant="primary" className="shrink-0" onClick={() => ui.openSettings('voice')}>{t('labib.speech.title')}</Button>
+                ) : null}
+                <Button size="xs" variant="secondary" className="shrink-0" onClick={v.retry}>{t('labib.call.retry')}</Button>
+              </div>
+            ) : null}
           </div>
         ) : null}
         {/* two lines, cross-fading as they change; what the call is doing while nobody speaks */}

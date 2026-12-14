@@ -497,9 +497,9 @@ describe('In progress: the board, the drop, the status menu and the keys', () =>
     expect(cols.done.map((x) => x.title)).toEqual(['Website assets']);
     for (const lang of ['en', 'ar'] as const) {
       setLocale(lang);
-      resetTasksUi({ items, loaded: true, today: TODAY, open: true });
+      resetTasksUi({ items, loaded: true, today: TODAY, open: true, layout: 'board' });
       const out = renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }));
-      // the board is the Tasks tab's first layout; the columns are in reading order (the grid puts the first at the start side)
+      // the columns are in reading order (the grid puts the first at the start side)
       expect([...out.matchAll(/class="lb-tasks-col" data-status="(\w+)"/g)].map((m) => m[1])).toEqual(['todo', 'in_progress', 'done']);
       expect(out).toMatch(/role="radio" aria-checked="true"[^>]*data-id="board"/);
       expect(out.match(/class="lb-tasks-card"/g)).toHaveLength(items.length);
@@ -581,23 +581,23 @@ describe('In progress: the board, the drop, the status menu and the keys', () =>
     expect(calls).toEqual([]);
   });
 
-  it('remembers Board or List in this window, and opens on the board when nothing is kept (or storage is refused)', () => {
+  it('remembers List or Board in this window, and opens on the list when nothing is kept (or storage is refused)', () => {
     const kept = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } });
     try {
       resetTasksUi();
-      expect(tasksUi().layout).toBe('board');
-      setTasksLayout('list');
-      expect(kept.get(LAYOUT_KEY)).toBe('list');
-      resetTasksUi();
       expect(tasksUi().layout).toBe('list');
       resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true });
       expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('role="columnheader"');
-      vi.stubGlobal('localStorage', { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } });
+      setTasksLayout('board');
+      expect(kept.get(LAYOUT_KEY)).toBe('board');
       resetTasksUi();
       expect(tasksUi().layout).toBe('board');
-      setTasksLayout('list');
+      vi.stubGlobal('localStorage', { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } });
+      resetTasksUi();
       expect(tasksUi().layout).toBe('list');
+      setTasksLayout('board');
+      expect(tasksUi().layout).toBe('board');
     } finally {
       vi.unstubAllGlobals();
     }

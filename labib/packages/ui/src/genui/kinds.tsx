@@ -283,15 +283,136 @@ export function InvoiceCard({ p }: { p: InvoiceProps }) {
 
 /* ------------------------------------------------------------------ match */
 
-/** A side's badge; without one (none given, or it could not be built in), its name's first letter on a disc. */
+interface ClubTheme {
+  primary: string;
+  secondary: string;
+  ink: string;
+  accent?: string;
+  pattern?: 'stripe' | 'sash' | 'crescent' | 'solid';
+  code?: string;
+}
+
+const CLUB_THEMES: { match: RegExp; theme: ClubTheme }[] = [
+  { match: /الهلال|al[\s-]*hilal|hilal/i, theme: { primary: '#0054A6', secondary: '#0A3673', ink: '#FFFFFF', accent: '#60A5FA', pattern: 'crescent', code: 'هـ' } },
+  { match: /الخلود|al[\s-]*kholood|kholood|khulood/i, theme: { primary: '#A61C2B', secondary: '#74111C', ink: '#FFF8EC', accent: '#EAB308', pattern: 'sash', code: 'خ' } },
+  { match: /النصر|al[\s-]*nassr|nassr/i, theme: { primary: '#F5C400', secondary: '#0047AB', ink: '#0A2558', accent: '#0047AB', pattern: 'sash', code: 'ن' } },
+  { match: /الاتحاد|al[\s-]*ittihad|ittihad/i, theme: { primary: '#18181B', secondary: '#F5B800', ink: '#FFFFFF', accent: '#F5B800', pattern: 'stripe', code: 'ات' } },
+  { match: /الأهلي|الاهلي|al[\s-]*ahli|ahli/i, theme: { primary: '#007A3D', secondary: '#00542A', ink: '#FFFFFF', accent: '#E2F5EA', pattern: 'sash', code: 'أ' } },
+  { match: /الشباب|al[\s-]*shabab|shabab/i, theme: { primary: '#1E1E22', secondary: '#F26522', ink: '#FFFFFF', accent: '#F26522', pattern: 'sash', code: 'ش' } },
+  { match: /الاتفاق|al[\s-]*ettifaq|ettifaq/i, theme: { primary: '#0A7B3E', secondary: '#B91C1C', ink: '#FFFFFF', accent: '#FCA5A5', pattern: 'stripe', code: 'إت' } },
+  { match: /القادسية|القادسيه|al[\s-]*qadsiah|qadsiah|qadisiyah/i, theme: { primary: '#C8102E', secondary: '#8E0B20', ink: '#FFFBEB', accent: '#FACC15', pattern: 'sash', code: 'ق' } },
+  { match: /التعاون|al[\s-]*taawoun|taawoun/i, theme: { primary: '#EAB308', secondary: '#1D4ED8', ink: '#1E293B', accent: '#1D4ED8', pattern: 'stripe', code: 'ت' } },
+  { match: /الفتح|al[\s-]*fateh|fateh/i, theme: { primary: '#1D4ED8', secondary: '#15803D', ink: '#FFFFFF', accent: '#86EFAC', pattern: 'sash', code: 'ف' } },
+  { match: /الفيحاء|al[\s-]*fayha|fayha/i, theme: { primary: '#EA580C', secondary: '#1D4ED8', ink: '#FFFFFF', accent: '#FED7AA', pattern: 'sash', code: 'في' } },
+  { match: /الرائد|al[\s-]*raed|raed/i, theme: { primary: '#DC2626', secondary: '#18181B', ink: '#FFFFFF', accent: '#FCA5A5', pattern: 'stripe', code: 'ر' } },
+  { match: /ضمك|damac/i, theme: { primary: '#B91C1C', secondary: '#CA8A04', ink: '#FFFFFF', accent: '#FDE047', pattern: 'sash', code: 'ض' } },
+  { match: /الوحدة|الوحده|al[\s-]*wehda|wehda/i, theme: { primary: '#B91C1C', secondary: '#7F1D1D', ink: '#FFFFFF', accent: '#FECACA', pattern: 'solid', code: 'و' } },
+  { match: /الرياض|al[\s-]*riyadh|riyadh/i, theme: { primary: '#991B1B', secondary: '#18181B', ink: '#FFFFFF', accent: '#FCA5A5', pattern: 'stripe', code: 'ري' } },
+  { match: /الأخدود|الاخدود|al[\s-]*okhdood|al[\s-]*akhdoud|okhdood|akhdoud/i, theme: { primary: '#1E40AF', secondary: '#1E3A8A', ink: '#FFFFFF', accent: '#93C5FD', pattern: 'solid', code: 'أخ' } },
+  { match: /العروبة|العروبه|al[\s-]*orobah|orobah/i, theme: { primary: '#CA8A04', secondary: '#15803D', ink: '#FFFFFF', accent: '#FEF08A', pattern: 'sash', code: 'ع' } },
+  { match: /الحزم|al[\s-]*hazem|hazem|hazm/i, theme: { primary: '#1D4ED8', secondary: '#CA8A04', ink: '#FFFFFF', accent: '#FDE047', pattern: 'stripe', code: 'ح' } },
+  { match: /ريال مدريد|real madrid/i, theme: { primary: '#F8FAFC', secondary: '#1D4ED8', ink: '#1E293B', accent: '#D97706', pattern: 'sash', code: 'RM' } },
+  { match: /برشلونة|برشلونه|barcelona|fc barcelona/i, theme: { primary: '#004D98', secondary: '#A50044', ink: '#FFED02', accent: '#EDBB00', pattern: 'stripe', code: 'FCB' } },
+  { match: /ليفربول|liverpool/i, theme: { primary: '#C8102E', secondary: '#8A0B20', ink: '#FFFFFF', accent: '#00B2A9', pattern: 'solid', code: 'LFC' } },
+  { match: /أرسنال|ارسنال|arsenal/i, theme: { primary: '#EF0107', secondary: '#9C0D12', ink: '#FFFFFF', accent: '#FACC15', pattern: 'sash', code: 'ARS' } },
+  { match: /مانشستر سيتي|manchester city|man city/i, theme: { primary: '#6CABDD', secondary: '#1C2C5B', ink: '#FFFFFF', accent: '#FFC659', pattern: 'sash', code: 'MCI' } },
+];
+
+const FALLBACK_PALETTES: ClubTheme[] = [
+  { primary: '#2F5F7E', secondary: '#1E3F54', ink: '#FFFFFF', accent: '#93C5FD', pattern: 'sash' },
+  { primary: '#627060', secondary: '#486649', ink: '#FAF8F0', accent: '#DCE5D3', pattern: 'sash' },
+  { primary: '#8A5A0B', secondary: '#664006', ink: '#FFFBEB', accent: '#FDE68A', pattern: 'stripe' },
+  { primary: '#A3402B', secondary: '#782B1B', ink: '#FFF7ED', accent: '#FDBA74', pattern: 'sash' },
+  { primary: '#4F46E5', secondary: '#3730A3', ink: '#FFFFFF', accent: '#C7D2FE', pattern: 'solid' },
+  { primary: '#0F766E', secondary: '#115E59', ink: '#FFFFFF', accent: '#99F6E4', pattern: 'sash' },
+];
+
+function clubMonogram(name: string): string {
+  const clean = name.trim().replace(/^نادي\s+/i, '').replace(/^(fc|sc|cf|ac|al[\s-]+)\s*/i, '');
+  const arStripped = clean.replace(/^ال(?=[أإآابتثجحخدذرزسشصضطظعغفقكلمنهوي])/, '');
+  const src = arStripped || clean || name.trim();
+  const chars = [...src];
+  if (!chars.length) return '';
+  if (/[\u0600-\u06FF]/.test(chars[0]!)) return chars[0]!;
+  const words = src.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return `${words[0]![0] ?? ''}${words[1]![0] ?? ''}`.toUpperCase();
+  return src.slice(0, 2).toUpperCase();
+}
+
+function clubThemeFor(name: string): ClubTheme {
+  const found = CLUB_THEMES.find((c) => c.match.test(name));
+  if (found) return found.theme;
+  let hash = 0;
+  for (const ch of name.trim()) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return FALLBACK_PALETTES[hash % FALLBACK_PALETTES.length]!;
+}
+
+/** A bespoke heraldic shield crest when no real club logo image could be loaded. */
+function ClubCrest({ name }: { name: string }) {
+  const theme = clubThemeFor(name);
+  const label = theme.code ?? clubMonogram(name);
+  const clipId = `crest-${name.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '').slice(0, 12)}-${label.codePointAt(0) ?? 0}`;
+  return (
+    <span className="lb-gu-match-crest" aria-hidden="true">
+      <svg viewBox="0 0 56 62" fill="none">
+        <defs>
+          <clipPath id={clipId}>
+            <path d="M28 3 50 11v18.5C50 44.2 39.8 54.4 28 59 16.2 54.4 6 44.2 6 29.5V11L28 3Z" />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          <rect width="56" height="62" fill={theme.primary} />
+          {theme.pattern === 'stripe' && (
+            <>
+              <rect x="14" y="0" width="9" height="62" fill={theme.secondary} opacity="0.88" />
+              <rect x="33" y="0" width="9" height="62" fill={theme.secondary} opacity="0.88" />
+            </>
+          )}
+          {theme.pattern === 'sash' && (
+            <path d="M-4 46 54 -6v16L-4 62Z" fill={theme.secondary} opacity="0.55" />
+          )}
+          {theme.pattern === 'crescent' && (
+            <path d="M40 16a13 13 0 1 0 0 24 10 10 0 1 1 0-24Z" fill={theme.accent ?? '#FFFFFF'} opacity="0.22" />
+          )}
+          <rect x="0" y="0" width="56" height="22" fill="#FFFFFF" opacity="0.08" />
+        </g>
+        <path
+          d="M28 3 50 11v18.5C50 44.2 39.8 54.4 28 59 16.2 54.4 6 44.2 6 29.5V11L28 3Z"
+          stroke={theme.accent ?? 'rgba(255,255,255,0.45)'}
+          strokeWidth="2"
+        />
+        <text
+          x="28"
+          y="36"
+          textAnchor="middle"
+          fill={theme.ink}
+          fontSize={label.length > 2 ? '14' : '19'}
+          fontWeight="800"
+          fontFamily="inherit"
+        >
+          {label}
+        </text>
+      </svg>
+    </span>
+  );
+}
+
+/** A side's badge: official logo image when available, with graceful fallback to a bespoke club crest shield. */
 function MatchBadge({ side }: { side: MatchProps['home'] }) {
-  if (side.logo && /^(https:|data:image\/)/.test(side.logo)) return <img className="lb-gu-match-logo" src={side.logo} alt="" loading="lazy" />;
-  return <span className="lb-gu-match-logo" data-empty="true" aria-hidden="true">{[...side.name.trim()][0] ?? ''}</span>;
+  const [failed, setFailed] = useState(false);
+  if (!failed && side.logo && /^(https:|data:image\/)/.test(side.logo)) {
+    return (
+      <span className="lb-gu-match-logo-wrap">
+        <img className="lb-gu-match-logo" src={side.logo} alt={side.name} loading="lazy" onError={() => setFailed(true)} />
+      </span>
+    );
+  }
+  return <ClubCrest name={side.name} />;
 }
 
 /**
  * A match's score box (item 75): the home side at the start, the score in the middle, the away side at the end, so in
- * Arabic the home side sits on the right with its own score beside it; then who scored under each side, and one line
+ * Arabic the home side sits on the right with its own score beside it; then who scored under each side, and a footer
  * with when, where and the source.
  */
 export function MatchCard({ p }: { p: MatchProps }) {
@@ -311,6 +432,7 @@ export function MatchCard({ p }: { p: MatchProps }) {
       ))}
     </ul>
   );
+  const hasFooter = !!(p.date || p.venue || p.source || p.unconfirmed || p.url);
   return (
     <div className="lb-gu-match">
       <div className="lb-gu-match-top">
@@ -319,21 +441,29 @@ export function MatchCard({ p }: { p: MatchProps }) {
       </div>
       <div className="lb-gu-match-row">
         {side(p.home)}
-        <div className="lb-gu-match-score lb-gu-num" aria-label={played ? `${p.home.name} ${p.home.score}, ${p.away.name} ${p.away.score}` : undefined}>
-          {played ? <><span>{p.home.score}</span><span className="lb-gu-match-dash" aria-hidden="true">–</span><span>{p.away.score}</span></> : <span className="lb-gu-match-dash" aria-hidden="true">–</span>}
+        <div className="lb-gu-match-score-box">
+          <div className="lb-gu-match-score lb-gu-num" aria-label={played ? `${p.home.name} ${p.home.score}, ${p.away.name} ${p.away.score}` : undefined}>
+            {played ? <><span>{p.home.score}</span><span className="lb-gu-match-dash" aria-hidden="true">–</span><span>{p.away.score}</span></> : <span className="lb-gu-match-dash" aria-hidden="true">–</span>}
+          </div>
+          {p.note && <div className="lb-gu-match-note" dir={dirOf(p.note)}>{p.note}</div>}
         </div>
         {side(p.away)}
       </div>
-      {p.note && <div className="lb-gu-match-note" dir={dirOf(p.note)}>{p.note}</div>}
       {(p.home.scorers?.length || p.away.scorers?.length) ? <div className="lb-gu-match-scorers">{goals(p.home)}{goals(p.away, true)}</div> : null}
-      {(p.date || p.venue) && (
-        <div className="lb-gu-match-meta">
-          {p.date && <span><bdi>{p.date}</bdi></span>}
-          {p.venue && <span><bdi>{p.venue}</bdi></span>}
+      {hasFooter && (
+        <div className="lb-gu-match-foot">
+          <div>
+            {(p.date || p.venue) && (
+              <div className="lb-gu-match-meta">
+                {p.date && <span><bdi>{p.date}</bdi></span>}
+                {p.venue && <span><bdi>{p.venue}</bdi></span>}
+              </div>
+            )}
+            <SourceLine source={p.source} unconfirmed={p.unconfirmed} />
+          </div>
+          {p.url && <button type="button" className="lb-gu-link" onClick={() => env.openUrl(p.url!)}>{t('labib.genui.open')} ↗</button>}
         </div>
       )}
-      <SourceLine source={p.source} unconfirmed={p.unconfirmed} />
-      {p.url && <button type="button" className="lb-gu-link" onClick={() => env.openUrl(p.url!)}>{t('labib.genui.open')} ↗</button>}
     </div>
   );
 }

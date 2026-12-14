@@ -292,14 +292,22 @@ export function voiceNameWords(name: string, lang: Lang = getLocale()): string {
 
 /** what the core makes the first bot's job (apps/desktop bots.ts `DEFAULT_BOT`) */
 const FIRST_BOT_JOB = /^General assistant on this (Mac|PC|computer)$/;
+/** Labib Office manager's built-in capability description in EN & AR */
+const MANAGER_JOBS = new Set([
+  'Sees every conversation, talks to any agent, sets Labib up with your approval',
+  'يرى كل المحادثات، ويكلّم أي وكيل، ويضبط لبيب بموافقتك',
+]);
 
 /** The first bot's job in Arabic while it still has the core's own, or undefined to leave it (and always in English). */
 export function firstBotJob(job: string | undefined, lang: Lang = getLocale()): string | undefined {
   return ar(lang) && job && FIRST_BOT_JOB.test(job) ? t('labib.chat.firstBotJob') : undefined;
 }
 
-/** A bot's job line as a row shows it: the core's default one in the window's language, the person's as written. */
-export const jobWords = (job: string, lang: Lang = getLocale()): string => firstBotJob(job, lang) ?? job;
+/** A bot's job line as a row shows it: the core's or Office manager's default in the window's language, the person's as written. */
+export const jobWords = (job: string, lang: Lang = getLocale()): string => {
+  if (MANAGER_JOBS.has(job.trim())) return t('labib.labibAgent.job');
+  return firstBotJob(job, lang) ?? job;
+};
 
 /* ---------- the window's language, for main ---------- */
 

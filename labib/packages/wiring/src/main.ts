@@ -34,7 +34,7 @@ import { join } from 'node:path';
 import type { CoreCtx, GatewayEdge, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
-import { createOfficeHost, type OfficeHostApi } from '@labib/office-mcp';
+import { createOfficeHost, MANAGER_JOB, MANAGER_ROLE_LINE, managerInstructions, type OfficeHostApi } from '@labib/office-mcp';
 import { genuiFromCore, type GenuiHostApi } from '@labib/genui/host';
 import { createLearningHost, type LearningCore, type LearningHostApi } from '@labib/learning';
 import { RpcError } from '../../../../apps/desktop/src/main/core/util';
@@ -155,7 +155,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
         log: (level, msg) => ctx.log[level](msg),
         mainWindow: async () => (await windows()).mainWindow(),
         isQuitting: () => quitting?.() ?? false,
-      }));
+      }), { windowless: true });
     },
     chatChannels: (ctx) => createChatChannels(ctx),
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
@@ -240,10 +240,26 @@ async function syncLanguage(core: { ctx: CoreCtx }): Promise<void> {
   try {
     const { app, ipcMain } = await import('electron');
     const file = join(app.getPath('userData'), LANGUAGE_FILE);
-    try { setWindowLanguage(readFileSync(file, 'utf8').trim()); } catch { /* none yet: English until the window says */ }
+    // Labib's onboarding defaults to Arabic on fresh installs until the window reports otherwise
+    try { setWindowLanguage(readFileSync(file, 'utf8').trim()); } catch { setWindowLanguage('ar'); }
+    const syncManagerAndInstructions = () => {
+      const lang = windowLanguage() === 'ar' ? 'ar' : 'en';
+      const other = lang === 'ar' ? 'en' : 'ar';
+      const mgr = core.ctx.s.bots.list().find((b) => core.ctx.s.office?.isManager(b.id));
+      if (mgr) {
+        const patch: { role?: string; job?: string; instructions?: string } = {};
+        if (!mgr.role?.trim() || mgr.role === MANAGER_ROLE_LINE[other]) patch.role = MANAGER_ROLE_LINE[lang];
+        if (mgr.job === MANAGER_JOB[other]) patch.job = MANAGER_JOB[lang];
+        if (mgr.instructions === managerInstructions(other)) patch.instructions = managerInstructions(lang);
+        if (Object.keys(patch).length) core.ctx.s.bots.update(mgr.id, patch);
+      }
+      for (const b of core.ctx.s.bots.list()) core.ctx.s.bots.scaffold(b, false);
+    };
+    syncManagerAndInstructions();
     ipcMain.on('labib:language', (_e, lang: unknown) => {
       if (!setWindowLanguage(lang)) return;
       try { writeFileSync(file, windowLanguage()); } catch { /* kept in memory */ }
+      syncManagerAndInstructions();
     });
   } catch (e) {
     core.ctx.log.warn('language: could not follow the window', e instanceof Error ? e.message : String(e));
