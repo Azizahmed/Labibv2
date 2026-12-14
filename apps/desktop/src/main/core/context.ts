@@ -53,6 +53,8 @@ import type { LimitsService } from './services/limits';
 import type { LimitsFetch } from './services/limits/probes';
 import type { ModelEndpointsService } from './services/modelEndpoints';
 import type { VaultService } from './services/vault';
+import type { ManagerBackend, PasswordManagersService } from './services/passwordManagers';
+import type { PasswordManagerId } from '@appubot/protocol';
 import type { ConnectorsService } from './services/connectors';
 import type { GitHubService, GitIo } from './services/github';
 import type { MacLinkService } from './services/macLink';
@@ -541,6 +543,8 @@ export interface CoreDeps {
   validate?: boolean;
   /** override workflow retry delays in tests (ms) */
   workflowRetryMs?: readonly number[];
+  /** override password manager backends in tests */
+  passwordManagers?: Partial<Record<PasswordManagerId, ManagerBackend>>;
   /** override the gateway port (0 = ephemeral, used by tests) */
   port?: number;
   /** bind host override (default '::' falling back to 0.0.0.0) */
@@ -689,6 +693,7 @@ export interface Services {
   limits: LimitsService;
   endpoints: ModelEndpointsService;
   vault: VaultService;
+  passwordManagers: PasswordManagersService;
   /** MCP servers the person added (Settings › Apps › Custom connectors), offered to the bots through the bridge */
   connectors: ConnectorsService;
   storage: StorageService;

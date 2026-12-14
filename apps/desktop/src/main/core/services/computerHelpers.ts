@@ -146,6 +146,14 @@ export function staticTextRoles(os: string): Set<string> {
   return new Set(os === 'darwin' ? ['AXStaticText'] : os === 'win32' ? ['Text'] : ['label', 'static']);
 }
 
+/**
+ * Editable text fields (Linux: AT-SPI roles). A field needs keyboard focus, which an accessibility press does not give.
+ */
+export function isTextField(os: string, role: string | undefined): boolean {
+  if (os === 'linux') return role === 'text' || role === 'entry' || role === 'password text' || role === 'editbar';
+  return false;
+}
+
 /** The menu bar's role (its menus, hundreds of items in some apps, crowd the element list). */
 export const menuBarRole = (os: string): string => (os === 'darwin' ? 'AXMenuBar' : os === 'win32' ? 'MenuBar' : 'menu bar');
 

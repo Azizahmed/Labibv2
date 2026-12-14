@@ -14,7 +14,7 @@ import { CHARACTER_BODY_MAX, CHARACTER_NAME_MAX, CHARACTER_PROMPT_MAX, Character
 import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
-import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
+import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
@@ -1419,7 +1419,7 @@ export const Methods = {
   'agent.vault.fill': {
     params: z.object({
       id: Id,
-      field: z.enum(['username', 'password', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country']),
+      field: z.enum(['username', 'password', 'otp', 'number', 'cvc', 'expiry', 'cardholder', 'fullName', 'email', 'phone', 'company', 'address1', 'address2', 'city', 'region', 'postalCode', 'country']),
       pid: z.number().int(), windowId: z.number().int(), label: z.string().optional(), element: z.string().optional(),
     }),
     result: z.object({ ok: z.boolean(), text: z.string() }),
@@ -1764,6 +1764,10 @@ export const Methods = {
   'api.createKey': { params: z.object({ botId: Id }), result: ApiKeyGrantSchema },
   'api.revokeKey': { params: z.object({ botId: Id }), result: ApiStatusSchema },
   'api.set': { params: z.object({ mcp: z.boolean().optional(), tailscale: z.boolean().optional() }), result: ApiStatusSchema },
+  /* Password Managers (1Password / Bitwarden) */
+  'vault.managers': { params: Empty, result: z.object({ managers: z.array(PasswordManagerStateSchema) }) },
+  'vault.managers.connect': { params: z.object({ id: PasswordManagerId, token: z.string().trim().min(1).max(4096) }), result: PasswordManagerStateSchema },
+  'vault.managers.disconnect': { params: z.object({ id: PasswordManagerId }), result: z.object({ ok: z.literal(true) }) },
 } as const;
 
 export type MethodName = keyof typeof Methods;

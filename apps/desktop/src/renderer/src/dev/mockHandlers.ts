@@ -270,6 +270,9 @@ export function createHandlers(g: MockGateway): Handlers {
     'api.createKey': () => ({ key: 'abk_mock', status: { url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false } }),
     'api.revokeKey': () => ({ url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false }),
     'api.set': () => ({ url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false }),
+    'vault.managers': () => ({ managers: [{ id: 'onepassword' as const, connected: false, vaults: [] }, { id: 'bitwarden' as const, connected: false, vaults: [] }] }),
+    'vault.managers.connect': (p) => ({ id: p.id, connected: true, vaults: [] }),
+    'vault.managers.disconnect': () => OK,
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

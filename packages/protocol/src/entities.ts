@@ -356,6 +356,8 @@ export const BotSchema = z.object({
   role: SavedRole,
   /** optional short title/role used for disambiguation in Library & roster */
   title: z.string().max(120).optional(),
+  /** 1Password / Bitwarden vault refs (`<manager>:<vaultId>`) this bot may read logins from */
+  passwordVaults: z.array(z.string()).max(64).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });

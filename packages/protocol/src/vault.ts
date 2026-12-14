@@ -58,6 +58,10 @@ export const VaultItemFieldsSchema = z.object({
 export const VaultItemSchema = VaultItemFieldsSchema.extend({
   id: Id,
   kind: VaultKind,
+  /** a login kept in a password manager (`PasswordManagerId`) */
+  from: z.string().optional(),
+  /** a password manager's login that has a one-time code (`agent.vault.fill` field `otp`) */
+  otp: z.boolean().optional(),
   /** which secret fields are saved */
   secrets: z.array(VaultSecretField),
   /** card: its last four digits; apiKey: its last four characters (enough to tell keys apart) */
@@ -91,4 +95,32 @@ export function cardBrand(number: string): string | undefined {
   if (/^35/.test(n)) return 'JCB';
   if (/^3(0[0-5]|[68])/.test(n)) return 'Diners Club';
   return undefined;
+}
+
+export const PasswordManagerId = z.enum(['onepassword', 'bitwarden']);
+export type PasswordManagerId = z.infer<typeof PasswordManagerId>;
+export const PASSWORD_MANAGER_NAMES: Record<PasswordManagerId, string> = { onepassword: '1Password', bitwarden: 'Bitwarden' };
+
+export const PasswordManagerVaultSchema = z.object({
+  /** `<manager>:<its vault id>` (`passwordVaultRef`): what `Bot.passwordVaults` lists */
+  ref: z.string(),
+  name: z.string(),
+});
+export type PasswordManagerVault = z.infer<typeof PasswordManagerVaultSchema>;
+
+export const PasswordManagerStateSchema = z.object({
+  id: PasswordManagerId,
+  connected: z.boolean(),
+  account: z.string().optional(),
+  vaults: z.array(PasswordManagerVaultSchema).default([]),
+  error: z.string().optional(),
+});
+export type PasswordManagerState = z.infer<typeof PasswordManagerStateSchema>;
+
+export const passwordVaultRef = (manager: PasswordManagerId, vaultId: string): string => `${manager}:${vaultId}`;
+
+export function parsePasswordRef(ref: string): { manager: PasswordManagerId; vaultId: string; itemId?: string } | undefined {
+  const [manager, vaultId, itemId, ...rest] = ref.split(':');
+  if (rest.length || !vaultId || !PasswordManagerId.safeParse(manager).success) return undefined;
+  return { manager: manager as PasswordManagerId, vaultId, ...(itemId ? { itemId } : {}) };
 }
