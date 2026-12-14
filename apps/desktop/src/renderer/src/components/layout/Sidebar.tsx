@@ -803,16 +803,16 @@ export function Sidebar() {
         mac={IS_MAC}
         mark={<LabibMark />}
         top={<>
-          {/* LABIB: Chats sits first directly under the Labib logo; the sidebar toggle moved to the conversation header bar */}
+          {/* LABIB: Chats, My tasks, Marketplace first; then Dashboard, Library, Planning, Workflows, Computer */}
           <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
+          <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          <ConnectApps />
           <DashboardRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <LibraryRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <PlanningRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <WorkflowsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
-          {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
-          <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <span className="lb-rail-plain"><ComputerMenu /></span>
-          <ConnectApps />
         </>}
         bottom={<>
           {/* Live usage rings for Claude, Codex, and Antigravity */}
