@@ -122,8 +122,8 @@ describe('the Saudi catalogue', () => {
     expect(team.faces['ar']!.title).toBe('فريق «نُضيء»');
     expect(team.faces['en']!.title).toMatch(/^NDI team/);
     expect(team.faces['en']!.title).toMatch(/National Data Index/);
-    expect(team.faces['en']!.agents.map((a) => a.name)).toEqual(['Noura', 'Faisal', 'Abeer', 'Salman', 'Haya', 'Meshari']);
-    expect(team.faces['ar']!.agents.map((a) => a.name)).toEqual(['نورة', 'فيصل', 'عبير', 'سلمان', 'هيا', 'مشاري']);
+    expect(team.faces['en']!.agents.map((a) => a.name)).toEqual(['Yasir', 'Faisal', 'Abeer', 'Salman', 'Haya', 'Meshari']);
+    expect(team.faces['ar']!.agents.map((a) => a.name)).toEqual(['ياسر', 'فيصل', 'عبير', 'سلمان', 'هيا', 'مشاري']);
     expect(team.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
     for (const a of team.agents) {
       expect(a.skills).toContain('saudi-official-sources');
