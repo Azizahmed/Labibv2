@@ -423,6 +423,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'backup.status':
       remember('backup', payload as P<'backup.status'>);
       return;
+    case 'dashboard.updated':
+      remember('dashboard', payload as P<'dashboard.updated'>);
+      return;
 
     default: {
       const exhaustive: never = event;

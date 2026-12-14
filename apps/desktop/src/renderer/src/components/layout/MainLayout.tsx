@@ -70,6 +70,7 @@ function useReadTracking(): void {
 // after launch, or at once when it is opened first. LABIB: a page in the main area now (wave 3, #4), in the chat's place
 const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
 const AppsPage = lazyComponent(() => import('../../features/apps/AppsView').then((m) => m.AppsPage));
+const DashboardPage = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
 
 function usePreloadSettings(): void {
   useEffect(() => {
@@ -85,6 +86,7 @@ export function MainLayout() {
   const routinesOpen = useRoutinesOpen(); // LABIB: and the Routines page (wave 3, #5)
   const settingsOpen = useStore((s) => s.settingsSection !== null); // LABIB: and Settings (wave 3, #4)
   const appsOpen = useStore((s) => s.appsOpen); // LABIB: Marketplace as a full page in the main area
+  const sideView = useStore((s) => s.sideView);
   usePreloadSettings();
   useShortcuts();
   useReadTracking();
@@ -133,6 +135,8 @@ export function MainLayout() {
             <AppsPage onClose={ui.closeApps} /> /* LABIB: Marketplace as a full page in the main area */
           ) : cloudWaiting ? (
             <CloudPane />
+          ) : sideView === 'dashboard' ? (
+            <DashboardPage />
           ) : tasksOpen ? (
             <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
           ) : routinesOpen ? (
@@ -147,7 +151,7 @@ export function MainLayout() {
             </div>
           )}
         </section>
-        {settingsOpen || appsOpen ? null : <RightPanel /> /* LABIB: Settings and Marketplace fill the main area */}
+        {settingsOpen || appsOpen || sideView !== null ? null : <RightPanel /> /* LABIB: Settings, Marketplace, and full pages fill the main area */}
       </main>
       <DesktopView />
       <MoveBotDialog />

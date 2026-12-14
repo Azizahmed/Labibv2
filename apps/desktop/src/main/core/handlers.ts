@@ -83,9 +83,11 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'tasks.list', 'tasks.add', 'tasks.update', 'tasks.remove',
   // LABIB: Notes: a limited member's own and the shared ones only (labib/packages/notes decides which)
   'notes.list', 'notes.get', 'notes.add', 'notes.update', 'notes.remove',
+  // Dashboard: read-only board view for limited devices
+  'dashboard.get',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
@@ -201,6 +203,7 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
       if (method.startsWith('backup.') && cx.member) deny();
+      if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
       if ((method === 'backup.restore' || method === 'backup.configure') && params && typeof params === 'object' && ('path' in params || 'folder' in params)) deny();
       // LABIB: which folders bots may open is set on the computer itself, never widened from a phone
       if (method === 'settings.update' && params && typeof params === 'object' && 'fileAccess' in params) deny();
@@ -723,6 +726,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),
     'agent.memory.read': (_p, cx) => s.agentBridge.readMemory(agentCtx(cx)),
     'agent.memory.recall': (p, cx) => s.bots.recall(agentCtx(cx).botId, p.query, p.limit),
+    'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
+    'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
+    'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
     'agent.memory.update': (p, cx) => s.agentBridge.updateMemory(agentCtx(cx), p.find, p.text),
     'agent.memory.forget': (p, cx) => s.agentBridge.forgetMemory(agentCtx(cx), p.text),
     'agent.saveSkill': (p, cx) => s.agentBridge.saveSkill(agentCtx(cx), p.name, p.description, p.body),
@@ -945,6 +951,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'backup.delete': (p) => s.backup.delete(p.id),
     'backup.download': (p) => s.backup.download(p.id),
     'backup.restore': (p) => s.backup.restore(p),
+
+    'dashboard.get': () => s.dashboard.get(),
+    'dashboard.move': (p) => s.dashboard.move(p.id, p.before),
+    'dashboard.resize': (p) => s.dashboard.resize(p.id, p.w, p.h),
+    'dashboard.remove': (p) => s.dashboard.remove(p.id),
+    'dashboard.restore': (p) => s.dashboard.restore(p.id),
+    'dashboard.refresh': (p) => s.dashboard.refresh(p.id),
+    'dashboard.allow': (p) => s.dashboard.allow(p.id, p.target),
+    'dashboard.deny': (p) => s.dashboard.deny(p.id),
+    'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
+    'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
   };
 }
 

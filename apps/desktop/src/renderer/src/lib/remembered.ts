@@ -36,9 +36,10 @@ export function remember(key: string, value: unknown, from = activeComputer()): 
  * The screen's data: the remembered answer at once (with when it was read), a fresh one asked for on mount and when
  * `key` changes, and `reload` for a Read again button. `loading` is true while an ask runs.
  */
-export function useRemembered<T>(key: string, load: () => Promise<T | undefined>): { data: T | null; at: number | null; loading: boolean; reload: () => Promise<void> } {
+export function useRemembered<T>(key: string, load: () => Promise<T | undefined>): { data: T | null; at: number | null; loading: boolean; failed: boolean; reload: () => Promise<void> } {
   const kept = useStore((s) => s.remembered[key]);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const loadRef = useRef(load);
   loadRef.current = load;
   // the latest ask wins (a range changed again before an answer)
@@ -47,13 +48,19 @@ export function useRemembered<T>(key: string, load: () => Promise<T | undefined>
     const n = ++seq.current;
     const from = activeComputer();
     setLoading(true);
+    setFailed(false);
     try {
       const v = await loadRef.current();
-      if (n === seq.current && v !== undefined) remember(key, v, from);
+      if (n === seq.current) {
+        if (v !== undefined) remember(key, v, from);
+        else setFailed(true);
+      }
+    } catch {
+      if (n === seq.current) setFailed(true);
     } finally {
       if (n === seq.current) setLoading(false);
     }
   }, [key]);
   useEffect(() => { void reload(); }, [reload]);
-  return { data: (kept?.value as T | undefined) ?? null, at: kept?.at ?? null, loading, reload };
+  return { data: (kept?.value as T | undefined) ?? null, at: kept?.at ?? null, loading, failed, reload };
 }

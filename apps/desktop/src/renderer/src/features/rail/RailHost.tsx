@@ -9,6 +9,7 @@ import { closeTasks } from '@labib/ui/tasks';
 import { Icon, Tooltip } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { SettingsChart, SettingsGear, SettingsZap } from '../settings/settingsIcons';
+import { LayoutDashboard } from '../../components/ui/icons';
 import { getState, setState, ui, useStore } from '../../lib/store';
 import { useTasksOpen } from '../tasks/TasksHost';
 import '../settings/settingsPlace'; // Settings opened from here returns to where the person was (wave 3, #4)
@@ -18,6 +19,7 @@ import { closeRoutines, leaveRoutinesOnNavigation, toggleRoutines, useRoutinesOp
 export function goToChats(): void {
   closeTasks();
   closeRoutines(); // the Routines page too (wave 3, #5)
+  ui.closePage();
   if (getHireUi().page) closeHire();
   setChatsPanelOpen(true);
   const s = getState();
@@ -33,7 +35,7 @@ export function useChatsShowing(): boolean {
   const tasks = useTasksOpen();
   const routines = useRoutinesOpen();
   const hire = useSyncExternalStore(subscribeHire, hireOpen, hireOpen);
-  const away = useStore((s) => s.settingsSection !== null || s.appsOpen);
+  const away = useStore((s) => s.settingsSection !== null || s.appsOpen || s.sideView !== null);
   return !tasks && !routines && !hire && !away;
 }
 
@@ -92,6 +94,26 @@ export const settingsShowing = (s: { settingsSection: string | null }): boolean 
 
 // LABIB: Settings' own entry at the rail's foot, between Usage and the account (wave 3, #5, the owner's reference): it
 // opens Settings, and while Settings shows it goes back to where the person was.
+export function DashboardRailSlot({ className }: { className?: string }) {
+  const t = useT();
+  const open = useStore((s) => s.sideView === 'dashboard');
+  const label = t('rail.dashboard');
+  return (
+    <Tooltip label={label} side="end">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={open}
+        onClick={() => { closeTasks(); closeRoutines(); ui.togglePage('dashboard'); }}
+        {...(open ? { 'data-open': '' } : {})}
+        className={className}
+      >
+        <Icon icon={LayoutDashboard} size={17} />
+      </button>
+    </Tooltip>
+  );
+}
+
 export function SettingsRailSlot({ className }: { className?: string }) {
   const t = useT();
   const open = useStore(settingsShowing);

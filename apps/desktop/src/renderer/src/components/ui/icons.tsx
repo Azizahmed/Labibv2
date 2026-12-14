@@ -8,6 +8,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { mergeIconParts, type IconPart } from './iconParts';
 import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
 import { Link01Icon, Share08Icon } from '@hugeicons/core-free-icons'; // LABIB: sharing an agent
+import { BrowserIcon, DashboardSquare02Icon, DragDropVerticalIcon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, ArrowShrink01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -99,6 +100,9 @@ export const Settings = createIcon(Settings02Icon, 'Settings');
 export const Search = createIcon(Search01Icon, 'Search');
 export const Smile = createIcon(SmileIcon, 'Smile');
 export const MoreHorizontal = createIcon(MoreHorizontalIcon, 'MoreHorizontal');
+export const GripVertical = createIcon(DragDropVerticalIcon, 'GripVertical');
+export const AppWindow = createIcon(BrowserIcon, 'AppWindow');
+export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
 export const ChevronDown = createIcon(ArrowDown01Icon, 'ChevronDown');
 export const ChevronUp = createIcon(ArrowUp01Icon, 'ChevronUp');
 export const ChevronLeft = createIcon(ArrowLeft01Icon, 'ChevronLeft');

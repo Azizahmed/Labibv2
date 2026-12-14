@@ -17,6 +17,7 @@ import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'
 import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
+import { DashboardEvents, DashboardMethods } from './dashboard';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1739,6 +1740,8 @@ export const Methods = {
   ...CloudGatewayMethods,
   /* Encrypted all-in-one backups (`backup.*`) */
   ...BackupMethods,
+  /* Persistent Dashboard board (`dashboard.*`, `agent.dashboard.*`) */
+  ...DashboardMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1867,6 +1870,8 @@ export const Events = {
   ...CloudGatewayEvents,
   /* Encrypted all-in-one backups status event */
   ...BackupEvents,
+  /* Persistent Dashboard events */
+  ...DashboardEvents,
 } as const;
 
 export type EventName = keyof typeof Events;

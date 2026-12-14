@@ -93,6 +93,9 @@ export interface AppuBotDesktopApi {
   onAppsSignedIn(cb: (back: { code?: string; state?: string; error?: string }) => void): () => void;
   /** The main window's voice mode started: an open menu bar call hangs up through its own end path. */
   endVoiceBar(): void;
+  /** Optional detached Dashboard window controls (present when enabled in main process). */
+  openDashboardWindow?(): void;
+  openInApp?(target: { botId: string }): void;
 }
 declare global { interface Window { appubot: AppuBotDesktopApi } }
 export {};

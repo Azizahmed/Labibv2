@@ -48,6 +48,8 @@ export function CopyButton({ text, className, label = say('labib.chat.md.copy') 
 
 /** Whether the markdown around a code block is still streaming (code blocks throttle re-highlighting). */
 const StreamingCtx = createContext(false);
+/** Where a ```chart block may draw as a chart (a Dashboard text card): its drawing, or null to show the block as code. */
+export const ChartFenceCtx = createContext<((code: string) => ReactNode) | null>(null);
 
 interface HastNode { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] }
 const hastText = (n: HastNode | undefined): string => (!n ? '' : n.type === 'text' ? (n.value ?? '') : (n.children ?? []).map(hastText).join(''));
@@ -126,13 +128,8 @@ function ShikiCode({ code: liveCode, lang }: { code: string; lang: string | null
   return <pre className="shiki"><code>{lines.map((l, i) => <span key={i}><span className="line">{l}</span>{i < lines.length - 1 ? '\n' : null}</span>)}</code></pre>;
 }
 
-function CodeBlock({ node }: { node?: HastNode }) {
-  const codeEl = node?.children?.find((c) => c.tagName === 'code');
-  const classes = codeEl?.properties?.className;
-  const cls = Array.isArray(classes) ? classes.map(String) : typeof classes === 'string' ? [classes] : [];
-  const fence = cls.find((c) => c.startsWith('language-'))?.slice('language-'.length);
-  const code = hastText(codeEl ?? node).replace(/\n$/, '');
-  const [wrap, setWrap] = useState(false);
+export function CodeView({ code, fence, label, wrapped = false, className }: { code: string; fence?: string; label?: string; wrapped?: boolean; className?: string }) {
+  const [wrap, setWrap] = useState(wrapped);
   // ```mermaid draws as a diagram once the reply stops streaming; until then, or if it can't be drawn, it's code
   const streaming = useContext(StreamingCtx);
   const diagram = useMermaid(code, fence?.toLowerCase() === 'mermaid' && !streaming);
@@ -143,11 +140,11 @@ function CodeBlock({ node }: { node?: HastNode }) {
       // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
       dir="ltr"
       code={code}
-      label={fence || 'text'}
+      label={label || fence || 'text'}
       wrap={wrap}
       // a drawn diagram isn't lines of code
       showLineNumbers={!drawn}
-      className="chat-markdown-codeblock"
+      className={className}
       actions={(
         <>
           {diagram?.ok ? (
@@ -167,6 +164,17 @@ function CodeBlock({ node }: { node?: HastNode }) {
       {drawn ? <MermaidSvg svg={drawn} /> : <ShikiCode code={code} lang={resolveLang(fence)} />}
     </CodeFrame>
   );
+}
+
+function CodeBlock({ node }: { node?: HastNode }) {
+  const codeEl = node?.children?.find((c) => c.tagName === 'code');
+  const classes = codeEl?.properties?.className;
+  const cls = Array.isArray(classes) ? classes.map(String) : typeof classes === 'string' ? [classes] : [];
+  const fence = cls.find((c) => c.startsWith('language-'))?.slice('language-'.length);
+  const code = hastText(codeEl ?? node).replace(/\n$/, '');
+  const drawChart = useContext(ChartFenceCtx);
+  const chart = drawChart && fence?.toLowerCase() === 'chart' ? drawChart(code) : null;
+  return chart ?? <CodeView code={code} fence={fence} className="chat-markdown-codeblock" />;
 }
 
 const ALERTS: Record<AlertKind, { label: string; icon: IconComponent }> = {

@@ -123,6 +123,13 @@ export function localGatewayUrl(path: string): string | null {
   return client instanceof GatewayClient ? new URL(path, client.baseUrl + '/').toString() : null;
 }
 
+/** URL for a sandboxed page iframe served by the local gateway (or the mock's own pageUrl). */
+export function pageFrameUrl(path: string, dark: boolean): string | null {
+  const url = localGatewayUrl(path);
+  if (url) return `${url}&theme=${dark ? 'dark' : 'light'}&font=app`;
+  return (client as { pageUrl?: (path: string, dark: boolean) => string | null } | null)?.pageUrl?.(path, dark) ?? null;
+}
+
 /**
  * Authenticated URL for a gateway file (or a passthrough for data:/http URLs). The owner token goes only on one of the
  * gateway's own paths (`safeGatewayPath`); anything else (another app's scheme, `//host`…, as a bot's tool output may

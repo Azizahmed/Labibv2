@@ -33,7 +33,7 @@ import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
 import { LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (panel toggle now lives in the conversation header bar)
 import { SettingsUser } from '../../features/settings/settingsIcons'; // LABIB: the signed-out avatar
-import { ChatsRailSlot, RoutinesRailSlot, SettingsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
+import { ChatsRailSlot, DashboardRailSlot, RoutinesRailSlot, SettingsRailSlot, UsageRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 import { closeTasks } from '@labib/ui/tasks';
 import { closeRoutines } from '../../features/routines/routinesPage';
@@ -597,6 +597,7 @@ export function Sidebar() {
         top={<>
           {/* LABIB: Chats sits first directly under the Labib logo; the sidebar toggle moved to the conversation header bar */}
           <ChatsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          <DashboardRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           {/* LABIB: My tasks («مهامي»): the page in the main area; its badge counts open tasks due today or overdue */}
           <TasksRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           {/* LABIB: Routines, then the computer and the apps (wave 3, #5, the owner's reference: chat, Tasks, Routines,

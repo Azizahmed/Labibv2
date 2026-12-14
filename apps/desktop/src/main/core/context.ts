@@ -64,6 +64,7 @@ import type { BackupService } from './services/backup';
 import type { MemorySearchService } from './services/memorySearch';
 import type { MachineLoad } from './services/machineLoad';
 import type { MachineAlertsService } from './services/machineAlerts';
+import type { DashboardService } from './services/dashboard';
 import type { Embedder } from './services/memoryEmbedder';
 import type { BotBundleService } from './services/botBundle';
 import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
@@ -652,6 +653,7 @@ export interface Services {
   memory?: MemorySearchService;
   machineLoad: MachineLoad;
   machineAlerts: MachineAlertsService;
+  dashboard: DashboardService;
   files: FilesService;
   agentBridge: AgentBridgeService;
   devices: DevicesService;

@@ -19,6 +19,7 @@ export interface MenuItem {
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
   items?: Omit<MenuItem, 'items'>[];
 }
+export type MenuItems = (MenuItem | 'separator')[];
 
 /**
  * A row's fill, everywhere a list sits in a box: a light ink wash under the pointer, a darker one while it's pressed,
@@ -55,15 +56,16 @@ const MENU_PAD = 12;
  * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
  * Esc or a pick hands focus back to where it was.
  */
-export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8 }: {
+export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
-  items: (MenuItem | 'separator')[];
+  items: MenuItems;
   align?: 'start' | 'end';
   className?: string;
   /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
   anchorClassName?: string;
   /** how many items show before the list scrolls */
   scrollAfter?: number;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -181,6 +183,7 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
             <div
               ref={menu}
               role="menu"
+              aria-label={label}
               onKeyDown={onMenuKey}
               style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, maxHeight }}
               className={cn('glass-popover no-drag fixed z-[60] max-h-[min(420px,calc(100vh-16px))] min-w-[200px] overflow-y-auto overscroll-contain rounded-pop p-1.5', className)}

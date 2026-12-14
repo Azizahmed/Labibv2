@@ -34,6 +34,7 @@ const WORK_KEY = 'appubot:chat-work';
 const THEME_KEY = 'appubot:app-theme';
 const BACKGROUND_KEY = 'appubot:background';
 const SHAPE_KEY = 'appubot:shape';
+const SOUNDS_KEY = 'appubot:sounds';
 /**
  * How buttons, one-line fields, chips, one-line rows (a menu's, Settings' list) and icon tiles are cut: `round` (the
  * default) makes them pills, and circles where they are square; `squircle` keeps the rounded squares they were until
@@ -85,10 +86,12 @@ export interface Appearance {
   background: BackgroundId;
   /** pills and circles, or squircles (Settings › Appearance › Buttons) */
   shape: ControlShape;
+  /** quiet UI interaction sounds */
+  sounds: boolean;
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: true, workTrail: false, theme: DEFAULT_THEME, background: DEFAULT_BACKGROUND, shape: DEFAULT_SHAPE };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: true, workTrail: false, theme: DEFAULT_THEME, background: DEFAULT_BACKGROUND, shape: DEFAULT_SHAPE, sounds: false };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -117,6 +120,7 @@ function read(): Appearance {
     const bg = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bg');
     if (isBackgroundId(bg)) prefs.background = bg;
     if (localStorage.getItem(SHAPE_KEY) === 'squircle') prefs.shape = 'squircle';
+    prefs.sounds = localStorage.getItem(SOUNDS_KEY) === '1';
     // ?shape=round|squircle: for this page only (the mocks and screenshots)
     const shape = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('shape');
     if (shape === 'round' || shape === 'squircle') prefs.shape = shape;
@@ -183,6 +187,7 @@ function update(patch: Partial<Appearance>): void {
     keep(THEME_KEY, current.theme === DEFAULT_THEME ? null : current.theme);
     keep(BACKGROUND_KEY, current.background === DEFAULT_BACKGROUND ? null : current.background);
     keep(SHAPE_KEY, current.shape === DEFAULT_SHAPE ? null : current.shape);
+    keep(SOUNDS_KEY, current.sounds ? '1' : null);
   } catch { /* storage unavailable */ }
   apply();
   listeners.forEach((l) => l());
@@ -203,6 +208,7 @@ export const appearance = {
   setTheme(theme: AppTheme): void { update({ theme }); },
   setBackground(background: BackgroundId): void { update({ background }); },
   setShape(shape: ControlShape): void { update({ shape }); },
+  setSounds(sounds: boolean): void { update({ sounds }); },
 };
 
 function subscribe(l: () => void): () => void {
