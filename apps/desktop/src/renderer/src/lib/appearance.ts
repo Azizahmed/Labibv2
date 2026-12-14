@@ -12,7 +12,7 @@ import { IS_MAC } from './platform';
  *  - the empty chat's animated dithered background (features/chat/DitherBackground.tsx)
  *  - what is behind the chat pane (features/chat/ChatBackground.tsx): nothing (the default), a wallpaper or a picture
  *    of the person's own (lib/chatPicture.ts), how much the page's colour dims it, and whether the picture is dithered
- *  - tooltips (components/ui/Tooltip.tsx): off unless turned on ('1' saved)
+ *  - tooltips (components/ui/Tooltip.tsx): on unless turned off ('0' saved)
  *  - interface sounds (lib/sounds.ts): off unless turned on ('1' saved)
  *  - what a chat shows of the bot's work (features/chat/WorkTrail.tsx): its replies alone, or the work trail above
  *    them too; off unless turned on ('1' saved)
@@ -103,7 +103,7 @@ export interface Appearance {
 }
 
 function read(): Appearance {
-  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: false, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
+  const prefs: Appearance = { opacity: null, reduceTransparency: true, solid: null, math: true, sendKey: 'enter', clock: 'auto', animatedBackground: true, tooltips: true, sounds: false, workTrail: false, theme: DEFAULT_THEME, shape: DEFAULT_SHAPE, chatBackground: 'none', chatBackgroundDim: DIM_DEFAULT, chatBackgroundDither: false };
   try {
     const num = (key: string, min: number, max: number): number | null => {
       const raw = localStorage.getItem(key);
@@ -116,7 +116,7 @@ function read(): Appearance {
     // on unless turned off ('0' saved)
     prefs.math = localStorage.getItem(MATH_KEY) !== '0';
     prefs.animatedBackground = localStorage.getItem(ANIMATED_BACKGROUND_KEY) !== '0';
-    prefs.tooltips = localStorage.getItem(TOOLTIPS_KEY) === '1';
+    prefs.tooltips = localStorage.getItem(TOOLTIPS_KEY) !== '0';
     prefs.sounds = localStorage.getItem(SOUNDS_KEY) === '1';
     prefs.workTrail = localStorage.getItem(WORK_KEY) === '1';
     if (localStorage.getItem(SEND_KEY) === 'mod-enter') prefs.sendKey = 'mod-enter';
@@ -190,7 +190,7 @@ try {
   // other window (the Dashboard's, the call bar, the dock) follows at once
   window.addEventListener('storage', (e) => {
     if (e.key === SEND_KEY) current = { ...current, sendKey: e.newValue === 'mod-enter' ? 'mod-enter' : 'enter' };
-    else if (e.key === TOOLTIPS_KEY) current = { ...current, tooltips: e.newValue === '1' };
+    else if (e.key === TOOLTIPS_KEY) current = { ...current, tooltips: e.newValue !== '0' };
     else return;
     listeners.forEach((l) => l());
   });
@@ -223,7 +223,7 @@ function update(patch: Partial<Appearance>): void {
     keep(SOLID_KEY, current.solid === null ? null : String(current.solid));
     keep(MATH_KEY, current.math ? null : '0');
     keep(ANIMATED_BACKGROUND_KEY, current.animatedBackground ? null : '0');
-    keep(TOOLTIPS_KEY, current.tooltips ? '1' : null);
+    keep(TOOLTIPS_KEY, current.tooltips ? null : '0');
     keep(SOUNDS_KEY, current.sounds ? '1' : null);
     keep(WORK_KEY, current.workTrail ? '1' : null);
     keep(SEND_KEY, current.sendKey === 'enter' ? null : current.sendKey);
