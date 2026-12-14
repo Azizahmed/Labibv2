@@ -18,7 +18,7 @@ export default defineConfig({
     // voiceHost, the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js), is
     // not an input here: it runs from app.asar.unpacked, so voiceHostPlugin builds it on its own as one self-contained
     // file and fails the build if it requires anything else (scripts/voiceHost.mjs)
-    build: { rollupOptions: { input: { index: resolve('src/main/index.ts') } }, minify: true },
+    build: { rollupOptions: { input: { index: resolve('src/main/index.ts') }, external: ['@1password/sdk', '@appubot/whatsapp'] }, minify: true },
   },
   preload: {
     plugins: [externalizeDepsPlugin(), noticesPlugin('preload')],
