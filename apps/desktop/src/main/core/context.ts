@@ -72,6 +72,8 @@ import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
 
+export interface MemberUser { uid: number; gid: number; home: string; name?: string }
+
 /** what a native notification came to */
 export interface NotifyResult { shown: boolean; error?: string }
 
@@ -599,6 +601,8 @@ export interface CoreDeps {
   deviceLoginCommand?: (providerId: string, methodId?: string) => Promise<{ command: string; args: string[]; env: Record<string, string>; pty?: boolean; token?: boolean } | null>;
   /** restart the app (used by `backup.restore` after unpacking a restore staging folder) */
   relaunch?: () => void;
+  /** per-member OS user isolation on a shared team cloud computer (Linux/macOS) */
+  memberUsers?: (scope: string) => MemberUser | undefined;
 }
 
 export interface Services {

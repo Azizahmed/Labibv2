@@ -236,6 +236,12 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('bot.deleted', { id: p.id });
       return OK;
     },
+    'bots.duplicate': (p) => {
+      const src = bot(p.id);
+      const now = Date.now();
+      const copy = BotSchema.parse({ ...src, id: newId('bot'), name: `${src.name} copy`, slug: `${src.slug}-copy`, shared: undefined, createdAt: now, updatedAt: now });
+      return putBot(copy);
+    },
     'bots.memory.get': (p) => ({ memory: g.memory[p.id] ?? '', path: `${bot(p.id).workspace}/MEMORY.md` }),
     'bots.memory.set': (p) => { const b = bot(p.id); g.memory[p.id] = p.memory.trim() ? p.memory : memoryTemplate(b.name); return OK; },
     'bots.history': (p) => {

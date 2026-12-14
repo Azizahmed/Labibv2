@@ -183,6 +183,7 @@ export function createCore(deps: CoreDeps): Core {
       started = true;
       s.providers.applyCustom();
       s.providers.migrateRetired();
+      s.logins.adopt();
       // LABIB: bots left on the removed launch gift's agent go back to what they used (services/giftLeftovers.ts)
       moveOffRemovedGift(ctx);
       // LABIB: Labib's own leader agent (the Office manager) is created first on local installs so a fresh install

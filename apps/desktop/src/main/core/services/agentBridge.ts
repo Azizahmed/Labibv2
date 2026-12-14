@@ -9,6 +9,7 @@ import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
 import type { CoreCtx } from '../context';
 import { mimeFromName, notFound, RpcError } from '../util';
+import { botMayReach } from '../memberAccess';
 import { cleanBotName } from './bots';
 import { validateCron } from './routines';
 import { questionTitle } from '@labib/ui/chatWordsCore'; // LABIB: a question's notification in the window's language
@@ -86,6 +87,7 @@ export class AgentBridgeService {
   }
 
   private bot(a: AgentContext) { return this.ctx.s.bots.require(a.botId); }
+  questionThread(id: string): string | undefined { return this.questions.get(id)?.threadId; }
 
   context(a: AgentContext): { botId: string; threadId: string; botName: string; workspace: string; computerUse: boolean } {
     const bot = this.bot(a);
@@ -358,8 +360,9 @@ export class AgentBridgeService {
   private chatOf(botId: string) { return currentChat(this.ctx.s.threads.list({ limit: 100_000 }), botId); }
 
   listBots(a: AgentContext): MethodResult<'agent.bots.list'> {
+    const me = this.bot(a);
     const threads = this.ctx.s.threads.list({ limit: 100_000 });
-    return this.ctx.s.bots.list().map((b) => {
+    return this.ctx.s.bots.list().filter((b) => b.id === me.id || botMayReach(me, b)).map((b) => {
       const chat = currentChat(threads, b.id);
       return {
         id: b.id, name: b.name, job: b.job, providerId: b.providerId, agent: this.agentName(b.providerId), isYou: b.id === a.botId,
@@ -372,8 +375,9 @@ export class AgentBridgeService {
 
   /** A bot by id or name (case-insensitive; an exact name first), never the caller itself. */
   private otherBot(a: AgentContext, ref: string): Bot {
+    const me = this.bot(a);
     const q = ref.trim().toLowerCase();
-    const all = this.ctx.s.bots.list();
+    const all = this.ctx.s.bots.list().filter((b) => b.id === me.id || botMayReach(me, b));
     const bot = all.find((b) => b.id === ref) ?? all.find((b) => b.name.toLowerCase() === q) ?? all.find((b) => b.name.toLowerCase().startsWith(q));
     if (!bot) throw new RpcError('not_found', `No bot "${ref}". list_bots shows them.`);
     if (bot.id === a.botId) throw new RpcError('invalid_params', "That's you: message another bot, or just answer the user.");
@@ -870,7 +874,9 @@ export class AgentBridgeService {
 
   /** A page of a bot's threads as one history, as text (no images, file contents or raw tool output), oldest first. */
   botHistory(a: AgentContext, id: string | undefined, before: MethodParams<'agent.bots.history'>['before'], limit: number): MethodResult<'agent.bots.history'> {
+    const me = this.bot(a);
     const bot = this.ctx.s.bots.require(id ?? a.botId);
+    if (bot.id !== me.id && !botMayReach(me, bot)) throw new RpcError('not_found', `No bot "${id}". list_bots shows them.`);
     const page = this.ctx.s.threads.history(bot.id, { before, limit });
     return {
       messages: page.messages.map((m) => ({ id: m.id, role: m.role, createdAt: m.createdAt, via: m.via, text: transcriptText(m) })),

@@ -3,7 +3,7 @@
  * memory (MEMORY.md: what it keeps across its threads; the generator never writes over it, only makes it when missing).
  */
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync, lstatSync } from 'node:fs';
 // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
 import { isAbsolute, join, resolve } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, botFolderName, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
@@ -448,11 +448,44 @@ export class BotsService {
     if (!bot.characterId || !this.ctx.s.characters?.get(bot.characterId)) delete bot.characterId;
     if (!bot.avatarStyle) delete bot.avatarStyle; // LABIB: no face chosen (or an unreadable one): derived from the id
     if (!bot.role) delete bot.role; // LABIB: no role line yet (wave 2 item 3): the bot writes one with set_role
+    if (!bot.shared || !this.ctx.deps.cloud) delete bot.shared;
     if (p.folder?.trim()) bot.folder = this.workFolder(p.folder); else delete bot.folder; // LABIB: the folder it works in
     this.scaffold(bot, true);
     this.ctx.store.bots.update((l) => [...l, bot]);
     this.ctx.bus.emit('bot.updated', bot);
     return bot;
+  }
+
+  /** Makes a copy of a bot: setup, instructions, skills and routines (switched off), no chats or memory. */
+  duplicate(id: string, memberId?: string): Bot {
+    const src = this.require(id);
+    const owner = memberId ?? src.memberId;
+    const base = `${src.name} copy`;
+    const names = new Set(this.list().map((b) => b.name.toLowerCase()));
+    let name = base;
+    for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base} ${n}`;
+    const copy = this.create({
+      name, emoji: src.emoji, color: src.color, shape: src.shape,
+      ...(src.characterId ? { characterId: src.characterId } : {}),
+      ...(src.avatarStyle ? { avatarStyle: src.avatarStyle } : {}),
+      ...(src.voice ? { voice: src.voice } : {}),
+      ...(src.folder ? { folder: src.folder } : {}),
+      ...(src.role ? { role: src.role } : {}),
+      job: src.job, instructions: src.instructions,
+      providerId: src.providerId, modelId: src.modelId ?? '', ...(src.modeId ? { modeId: src.modeId } : {}),
+      effort: src.effort, fast: src.fast, computerUse: src.computerUse, autoApprove: src.autoApprove, appsOff: [...src.appsOff],
+    }, { ...(owner ? { memberId: owner } : {}) });
+    const skills = join(src.workspace, '.claude', 'skills');
+    try {
+      if (existsSync(skills)) cpSync(skills, join(copy.workspace, '.claude', 'skills'), { recursive: true, force: false, errorOnExist: false });
+    } catch (e) { this.ctx.log.warn(`could not copy ${src.name}'s skills`, String(e)); }
+    for (const skill of this.ctx.s.skills.list(copy.id)) this.ctx.bus.emit('skill.updated', skill);
+    for (const r of this.ctx.s.routines.list().filter((x) => x.botId === src.id)) {
+      try {
+        this.ctx.s.routines.create({ botId: copy.id, name: r.name, prompt: r.prompt, schedule: r.schedule, enabled: false, deliverTo: r.deliverTo });
+      } catch (e) { this.ctx.log.warn(`could not copy the routine ${r.name}`, String(e)); }
+    }
+    return copy;
   }
 
   update(id: string, patch: MethodParams<'bots.update'>['patch']): Bot {

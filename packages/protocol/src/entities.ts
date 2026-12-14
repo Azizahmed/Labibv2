@@ -299,6 +299,8 @@ export const BotSchema = z.object({
    * runs on the team's shared logins.
    */
   memberId: z.string().optional(),
+  /** on a shared team cloud computer, whether every team member may chat with this bot (default: personal) */
+  shared: z.boolean().optional(),
   /**
    * LABIB: the ready agent (a catalogue starter or team member) it was hired from, and the apps and sites it needs
    * (`gmail`, `site:x.com`): the window's health check tells the person when one of them is disconnected or one of its

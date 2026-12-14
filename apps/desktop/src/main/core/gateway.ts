@@ -39,6 +39,7 @@ import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkOwnAccount /* LABIB: #59 a member's own AI logins */, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
+import { checkAgentCall, checkMemberCall, filterResult, filterSnapshot, hasTeam, seesEvent, seesThread, type Caller } from './memberAccess';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
@@ -535,6 +536,7 @@ export class Gateway {
       c.set('authed', true);
       const rec = this.ctx.s.files.getRecord(c.req.param('id'));
       if (!rec || !existsSync(rec.storedPath)) return c.json({ error: 'Not found' }, 404);
+      if (a.kind === 'device' && !seesThread(this.ctx, rec.threadId, this.callerOf(a))) return c.json({ error: 'Not found' }, 404);
       const size = statSync(rec.storedPath).size;
       const ascii = rec.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
       const disp = c.req.query('download') ? 'attachment' : 'inline';
@@ -835,6 +837,7 @@ export class Gateway {
     try {
       snapshot = buildSnapshot(this.ctx, conn.role);
       if (this.ctx.deps.validate) snapshot = SnapshotSchema.parse(snapshot);
+      snapshot = filterSnapshot(this.ctx, snapshot, this.callerOfConn(conn));
       // a paired device gets threads without their slash commands (`threads.commands` when it needs them)
       if (a.kind === 'device') snapshot = { ...snapshot, threads: snapshot.threads.map(leanThread) };
     } catch (e) {
@@ -854,7 +857,9 @@ export class Gateway {
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
+      const caller = this.callerOfConn(conn);
       for (const e of missed) {
+        if (!seesEvent(this.ctx, e.event, e.payload, caller)) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
@@ -881,7 +886,7 @@ export class Gateway {
     const m = method as MethodName;
     const cx: CallCtx = {
       role: conn.role, deviceId: conn.deviceId, agent: conn.agent, host: conn.host, conn: conn.watcher,
-      ...(conn.member ? { member: conn.member } : {}),
+      ...(conn.member ? { member: conn.member } : this.accountOnTeam(conn) ? { account: true } : {}),
       ...(conn.isPairedDevice ? { presence: (foreground: boolean, desk?: boolean) => { conn.foreground = foreground; conn.desk = !!desk; conn.presenceAt = Date.now(); } } : {}),
     };
     try {
@@ -893,8 +898,10 @@ export class Gateway {
       if (cx.role !== 'agent' && ACTIVITY_METHODS.has(m)) this.ctx.s.appUpdate.noteActivity();
       const parsed = Methods[m].params.safeParse(p.data.params ?? {});
       if (!parsed.success) return fail('invalid_params', parsed.error.issues.map((i) => `${i.path.join('.') || 'params'}: ${i.message}`).join('; '), parsed.error.issues);
+      checkMemberCall(this.ctx, m, parsed.data, cx);
+      if (cx.agent) checkAgentCall(this.ctx, m, parsed.data, cx.agent.botId);
       const handler = this.handlers[m] as (params: unknown, cx: CallCtx) => unknown;
-      let result = await handler(parsed.data, cx);
+      let result = filterResult(this.ctx, m, await handler(parsed.data, cx), cx);
       if (this.ctx.deps.validate) {
         const r = Methods[m].result.safeParse(result);
         if (!r.success) {
@@ -1007,6 +1014,7 @@ export class Gateway {
     let lean: string | null = null;
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
+      if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);
@@ -1015,6 +1023,21 @@ export class Gateway {
       raw ??= JSON.stringify({ type: 'event', event: e.event, payload: e.payload, seq: e.seq });
       this.deliver(c, raw, e);
     }
+  }
+
+  private accountOnTeam(conn: Conn): boolean {
+    return conn.isPairedDevice && !conn.member && !!this.ctx.deps.cloud && hasTeam(this.ctx);
+  }
+
+  /** who a connection's device is, for what it reaches (memberAccess.ts): only on a team's computer */
+  private callerOfConn(conn: Conn): Caller {
+    return { role: conn.role, ...(conn.member ? { member: conn.member } : this.accountOnTeam(conn) ? { account: true } : {}) };
+  }
+
+  /** who a paired device is, for what a team member reaches (memberAccess.ts): only on a team's computer */
+  private callerOf(a: { role: string; device: { memberId?: string } }): Caller {
+    if (a.device.memberId && this.ctx.deps.cloud) return { role: a.role, member: a.device.memberId };
+    return { role: a.role, ...(this.ctx.deps.cloud && hasTeam(this.ctx) ? { account: true } : {}) };
   }
 
   /** An event's payload as `conn` gets it: a paired device's threads come without their slash commands. */
