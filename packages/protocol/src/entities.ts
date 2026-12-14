@@ -1366,8 +1366,25 @@ export const FILE_ACCESS_FOLDERS_MAX = 100;
 export const FileAccessStatusSchema = z.object({ level: z.enum(['sandboxed', 'rules', 'cloud']), why: z.enum(['platform', 'missing', 'blocked']).optional() });
 export type FileAccessStatus = z.infer<typeof FileAccessStatusSchema>;
 
+/** Themes (Settings › Appearance › Theme): built-in palettes and user/bot-designed custom themes. */
+export const BUILT_IN_THEMES = ['appubot', 'mono', 'paper', 'slate', 'ocean', 'moss', 'cocoa', 'rose', 'plum'] as const;
+export const CUSTOM_THEMES_MAX = 12;
+const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+export const ThemeTonesSchema = z.object({ side: HexColor, page: HexColor, raised: HexColor, ink: HexColor, accent: HexColor });
+export type ThemeTones = z.infer<typeof ThemeTonesSchema>;
+export const CustomThemeSchema = z.object({ id: z.string().min(1).max(48), name: z.string().min(1).max(32), light: ThemeTonesSchema, dark: ThemeTonesSchema });
+export type CustomTheme = z.infer<typeof CustomThemeSchema>;
+
+/** The app icons to pick from (Settings › Appearance › App icon). */
+export const APP_ICONS = ['default', 'dark', 'christmas', 'newYear'] as const;
+export const AppIconSchema = z.enum(APP_ICONS);
+export type AppIcon = z.infer<typeof AppIconSchema>;
+
 export const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).default('system'),
+  palette: z.string().max(48).optional(),
+  customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
+  appIcon: AppIconSchema.optional().catch(undefined),
   defaultProviderId: Id.default('claude-code'),
   /** the model new bots on the default agent start with; empty: the agent's own default */
   defaultModelId: z.string().default(''),

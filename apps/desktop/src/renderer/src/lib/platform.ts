@@ -6,6 +6,7 @@ import { native } from './native';
 export const PLATFORM = native().platform;
 export const IS_WEB = import.meta.env.VITE_APPUBOT_WEB === '1';
 export const IS_MAC = PLATFORM === 'darwin';
+export const MAC_WINDOW = IS_MAC && !IS_WEB;
 /** "Mac", "PC" or "computer" */
 export const MACHINE = machineName(PLATFORM);
 /** "this Mac", "this PC", "this computer" */

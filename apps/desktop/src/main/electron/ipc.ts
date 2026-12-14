@@ -14,6 +14,7 @@ import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackgr
 import { registerVoiceBarIpc } from './voiceBar';
 // LABIB: no Crisp support chat window (support is email to Labib's own address)
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
+import { registerChatPictureIpc } from './chatPicture';
 import { copyBytes } from '../core/services/cloudFiles';
 
 const SETTINGS_PANES = {
@@ -150,6 +151,7 @@ export function registerIpc(core: Core): void {
     return !(await shell.openPath(file));
   });
   registerRemoteFilesIpc(core.ctx.paths.dataDir, () => core.ctx.s.settings.get().storage.cloudCopyMb);
+  registerChatPictureIpc(core.ctx.paths.dataDir);
   ipcMain.handle('appubot:pickFiles', async (e, opts: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] } = {}) => {
     const properties: OpenDialogOptions['properties'] = [opts.directories ? 'openDirectory' : 'openFile'];
     if (opts.multiple) properties.push('multiSelections');
@@ -188,6 +190,10 @@ export function registerIpc(core: Core): void {
     if (action === 'minimize') win.minimize();
     else if (action === 'maximize') { if (win.isMaximized()) win.unmaximize(); else win.maximize(); }
     else if (action === 'close') win.close();
+  });
+  ipcMain.on('appubot:zoom', (e, factor: unknown) => {
+    const f = Number(factor);
+    if (Number.isFinite(f)) e.sender.setZoomFactor(Math.min(2, Math.max(0.5, f)));
   });
   ipcMain.handle('appubot:openTerminal', (_e, command: string) => openInTerminal(String(command)));
   ipcMain.handle('appubot:openSystemSettings', (_e, pane: keyof typeof SETTINGS_PANES) => {

@@ -6,10 +6,11 @@
 import { getLocale, isRtl, t } from '@appubot/chat-core';
 import { openHire } from '@labib/ui/hire';
 import { Icon, Menu, Tooltip, type MenuItem } from '../../components/ui';
-import { Plus, Search, Users } from '../../components/ui/icons';
+import { FolderPlus, Plus, Search, Users } from '../../components/ui/icons';
 import { shortcut } from '../../lib/platform';
-import { ui } from '../../lib/store';
+import { ui, useStore } from '../../lib/store';
 import { hireBridge } from '../../components/layout/Sidebar';
+import { newFolder } from '../folders/folders';
 
 /** what each row does: the rail's own calls, except New agent, which opens the new-agent page (2026-12-04) */
 export const plusActions = {
@@ -17,14 +18,16 @@ export const plusActions = {
   // the new-agent page's two ways in: from scratch (the builder's interview) or the library of ready agents
   newAgent: (): void => openHire(hireBridge(), 'agent'),
   hire: (): void => openHire(hireBridge()),
+  newFolder: (): void => ui.openModal({ kind: 'folder', onSave: (name) => newFolder(name) }),
 };
 
 /** the menu's rows, top to bottom: Search with its shortcut (read left to right in Arabic too), New agent, Hire a team */
-export function plusMenuItems(): MenuItem[] {
+export function plusMenuItems(opts?: { folders?: boolean }): MenuItem[] {
   return [
     { label: t('common.search'), icon: Search, hint: <span dir="ltr" className="text-note text-muted">{shortcut('K')}</span>, onSelect: () => plusActions.search() },
     { label: t('labib.rail.newAgent'), icon: Plus, onSelect: () => plusActions.newAgent() },
     { label: t('labib.hire.open'), icon: Users, onSelect: () => plusActions.hire() },
+    ...(opts?.folders ? [{ label: t('folders.new'), icon: FolderPlus, onSelect: () => plusActions.newFolder() }] : []),
   ];
 }
 
@@ -33,10 +36,11 @@ export const plusMenuAlign = (rtl: boolean): 'start' | 'end' => (rtl ? 'start' :
 
 export function PlusMenu() {
   const label = t('labib.rail.plus');
+  const folders = useStore((s) => !!s.system?.rosterFolders);
   return (
     <Menu
       align={plusMenuAlign(isRtl(getLocale()))}
-      items={plusMenuItems()}
+      items={plusMenuItems({ folders })}
       anchorClassName="lb-rail-plus-anchor"
       className="lb-rail-menu min-w-[200px]"
       trigger={(props) => (

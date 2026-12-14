@@ -3,7 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { currentChat, type PermissionRequest } from '@appubot/protocol';
 import { threadTitle } from '@appubot/chat-core';
 import { Bell, MonitorSmartphone, Plus, ShieldQuestion } from '../../components/ui/icons';
-import { Button, EmptyState, Icon } from '../../components/ui';
+import { Button, EmptyState, Icon, cn } from '../../components/ui';
 import { openThread, sendMessage } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { PLATFORM } from '../../lib/platform'; // LABIB: MACHINE and THIS_MACHINE said by machine.* in the interface's language
@@ -12,6 +12,8 @@ import { ApprovalBar } from './ApprovalBar';
 import { GoalBar } from './GoalBar';
 import { HeldBar } from './HeldBar';
 import { ChatHeader } from './ChatHeader';
+import { ChatBackground } from './ChatBackground';
+import { useChatBackgroundOn } from '../../lib/appearance';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
 import { useComputerAccessMissing, useRecheckOnFocus } from '../computer/PermissionRows';
@@ -230,11 +232,13 @@ export function ThreadView() {
   ) : null;
 
   // one draft per thread (per bot until its first message makes one)
+  const overPicture = useChatBackgroundOn();
   const draftKey = thread ? `thread:${thread.id}` : `bot:${bot.id}`;
   return (
     // `chat-wallpaper`: the Messages theme's lines behind the whole chat column (themes/messages.css)
     // `--ab-bot`: the bot's colour, for what in its chat is tinted with it (a code block's theme: components/rare/codeBlock.css)
-    <div className="chat-wallpaper flex h-full min-w-0 flex-1 flex-col" style={{ '--ab-bot': bot.color } as React.CSSProperties}>
+    <div className={cn('chat-wallpaper relative isolate flex h-full min-w-0 flex-1 flex-col', overPicture && 'chat-over-picture')} style={{ '--ab-bot': bot.color } as React.CSSProperties}>
+      <ChatBackground />
       <ChatHeader bot={bot} thread={thread} />
       {/* presenceAffectsLayout off: with it on, motion rebuilds this presence's context on every render of the chat
           card, so every animated element in every message on screen drew again with it (bench/renderer.mjs: ~1000

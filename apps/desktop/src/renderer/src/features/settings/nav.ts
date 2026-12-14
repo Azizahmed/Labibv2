@@ -190,8 +190,13 @@ export const WHATS_NEW_TITLE = 'What’s new';
 export const DISCONNECT_APPS_TITLE = 'Disconnect all apps';
 /** Settings › Appearance's rows */
 export const colorSchemeTitle = (): string => t('appearance.colorScheme');
+export const themeTitle = (): string => t('appearance.theme');
+export const appIconTitle = (): string => t('appearance.appIcon');
+export const chatBackgroundTitle = (): string => t('appearance.chatBackground');
 export const backgroundTitle = (): string => t('appearance.background');
 export const glassOpacityTitle = (): string => t('appearance.glassOpacity');
+export const interfaceSizeTitle = (): string => t('appearance.interfaceSize');
+export const soundsTitle = (): string => t('appearance.sounds');
 export const mathTitle = (): string => t('appearance.math');
 export const sendShortcutTitle = (): string => t('appearance.sendShortcut');
 export const clockTitle = (): string => t('appearance.clock');

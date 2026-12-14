@@ -30,6 +30,8 @@ export interface AppuBotDesktopApi {
     | { op: 'read'; ref: RemoteFileRef }
     | { op: 'save'; ref: RemoteFileRef; bytes: Uint8Array }
     | { op: 'forget'; computer?: string }): Promise<string | Uint8Array | null>;
+  /** The custom picture behind the chat (Settings › Appearance › Chat background). */
+  chatPicture?(req: { op: 'pick' | 'load' } | { op: 'save'; bytes: Uint8Array } | { op: 'clear' }): Promise<Uint8Array | boolean | null>;
   pickFiles(opts?: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] }): Promise<string[]>;
   /** Where a dropped or pasted file lives on disk ('' for one that has no file, like a copied screenshot). */
   pathForFile(file: File): string;
@@ -41,6 +43,8 @@ export interface AppuBotDesktopApi {
   onNativeTheme(cb: (dark: boolean) => void): () => void;
   getNativeTheme(): Promise<boolean>;
   windowControl(action: 'minimize' | 'maximize' | 'close'): void;
+  /** the window's zoom, 1 for 100% (Settings › Appearance › Interface size) */
+  zoom?: { get(): number; set(factor: number): void };
   // LABIB: the window buttons on the theme's colour
   /**
    * Windows and Linux: the colours painted under the window buttons and the ink (`#rrggbb`), and whether the window is

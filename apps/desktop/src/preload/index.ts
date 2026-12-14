@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import type { AppuBotDesktopApi } from './api';
 
 const api: AppuBotDesktopApi = {
@@ -12,6 +12,7 @@ const api: AppuBotDesktopApi = {
   showInFolder: (p) => ipcRenderer.invoke('appubot:showInFolder', p),
   openNotices: () => ipcRenderer.invoke('appubot:openNotices'),
   remoteFile: (req) => ipcRenderer.invoke('appubot:remoteFile', req),
+  chatPicture: (req) => ipcRenderer.invoke('appubot:chatPicture', req),
   pickFiles: (opts) => ipcRenderer.invoke('appubot:pickFiles', opts ?? {}),
   pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch { return ''; } },
   imageToJpeg: (p) => ipcRenderer.invoke('appubot:imageToJpeg', p),
@@ -24,6 +25,7 @@ const api: AppuBotDesktopApi = {
   },
   getNativeTheme: () => ipcRenderer.invoke('appubot:getNativeTheme'),
   windowControl: (a) => ipcRenderer.send('appubot:windowControl', a),
+  zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
   titleBar: (c) => ipcRenderer.send('labib:titleBar', c), // LABIB: the window buttons on the theme's colour (@labib/ui titleBar)
   language: (lang) => ipcRenderer.send('labib:language', lang), // LABIB: the window's language, for main's own notifications
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),

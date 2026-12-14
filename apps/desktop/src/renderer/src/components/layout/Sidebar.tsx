@@ -1,12 +1,12 @@
 import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
-import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, groupTileLayout, threadTitle } from '@appubot/chat-core';
+import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, byPlace, folderOrder, groupTileLayout, inFolders, moveFolder, moveTo, placeOf, sameFolder, threadTitle } from '@appubot/chat-core';
 import { roleLine, rosterRoleWords } from '@labib/ui/appWords'; // LABIB: a row's role line in place of its last message (wave 2 item 3)
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
-import { AppsAdd, ChevronRight, CircleArrowUp, FolderOpen, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
-import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type BotPresence, type MenuItem } from '../ui';
-import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread } from '../../lib/actions';
+import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderMinus, FolderOpen, FolderPlus, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type BotPresence, type MenuItem } from '../ui';
+import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread, updateBot } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the rail's top room under the traffic lights
@@ -28,6 +28,8 @@ import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
 import { UsageRings } from './UsageRings';
+import { slideOf, useRowDrag } from './rowDrag';
+import { inFolder, moveToFolder, newFolder, orderFolders, readFoldedFolders, removeFolder, renameFolder, writeFoldedFolders, type FiledRow } from '../../features/folders/folders';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
@@ -92,6 +94,113 @@ const ROLE_LINE = 'max-w-full self-start';
 const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
 export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+const FOLDER_HEAD = 'ab-press squircle no-drag flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
+const LIFTED = 'relative z-20 rounded-row bg-surface shadow-[var(--ab-shadow-raised-hover)]';
+const SLIDING = 'transition-transform duration-150 ease-[var(--ease-t3)] motion-reduce:transition-none';
+
+/** The sidebar's roster folders context: every folder name in order and whether the computer supports them. */
+const FolderCtx = createContext<{ names: readonly string[]; on: boolean }>({ names: [], on: false });
+
+/** "Move to folder ›" submenu item for any bot or group row (uses Bot.rosterFolder / Group.rosterFolder). */
+function useFolderMenuItem(row: FiledRow): MenuItem | null {
+  const t = useT();
+  const f = useContext(FolderCtx);
+  if (!f.on) return null;
+  const filed = ('bot' in row ? row.bot.rosterFolder : row.group.rosterFolder) ?? '';
+  const current = filed ? f.names.find((n) => sameFolder(n, filed)) ?? filed : '';
+  return {
+    label: t('folders.moveTo'),
+    icon: Folder,
+    onSelect: () => {},
+    items: [
+      ...f.names.filter((n) => n !== current).map((n) => ({ label: n, icon: Folder, onSelect: () => void moveToFolder(row, n) })),
+      { label: t('folders.newEllipsis'), icon: FolderPlus, onSelect: () => ui.openModal({ kind: 'folder', onSave: (name) => newFolder(name, row) }) },
+      ...(current ? [{ label: t('folders.takeOut'), icon: FolderMinus, separatorBefore: true, onSelect: () => void moveToFolder(row, '') }] : []),
+    ],
+  };
+}
+
+/** One collapsible folder in the roster, with right-click Rename/Remove and drag handle. */
+function FolderSection({ name, count, folded, onToggle, rows, handle, children }: {
+  name: string; count: number; folded: boolean; onToggle: () => void; rows: () => FiledRow[]; handle: object; children: ReactNode;
+}) {
+  const t = useT();
+  const items: MenuItem[] = [
+    { label: t('folders.rename'), icon: Pencil, onSelect: () => ui.openModal({ kind: 'folder', name, onSave: (to) => renameFolder(name, to, rows()) }) },
+    { label: t('folders.remove'), icon: FolderMinus, onSelect: () => void removeFolder(name, rows()) },
+  ];
+  return (
+    <div data-folder={name}>
+      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
+        <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
+          <Icon icon={Folder} size={16} className="shrink-0 text-muted" />
+          <span dir="auto" className="min-w-0 flex-1 truncate text-ui font-medium text-fg-2">{name}</span>
+          {count > 0 ? <span className="text-note tabular-nums text-muted">{count}</span> : null}
+          <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-has-[:focus-visible]/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
+        </button>
+      </div>
+      {!folded ? <div className="ps-2 pt-0.5 pb-1">{children}</div> : null}
+    </div>
+  );
+}
+
+/** Drag-reorderable list of folders (pointer drag or Alt+ArrowUp / Alt+ArrowDown). */
+function FolderList({ names, render }: { names: readonly string[]; render: (name: string, handle: object) => ReactNode }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const { drag, rowProps } = useRowDrag({
+    rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-folder-row]') ?? []),
+    onDrop: (from, to) => void orderFolders(moveFolder(names, from, to)),
+  });
+  if (!names.length) return null;
+  return (
+    <ul ref={listRef} className="relative flex flex-col gap-0.5">
+      {names.map((name, i) => {
+        const lifted = drag?.from === i;
+        const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
+        return (
+          <li key={`folder:${name}`} data-folder-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
+            {render(name, rowProps(i))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Drag-reorderable list of bots (persisted via Bot.order) with optional trailing group rows. */
+function BotList<R extends { bot: Bot }>({ rows, renderRow, renderAfter, children }: {
+  rows: readonly R[];
+  renderRow: (r: R) => ReactNode;
+  renderAfter?: (r: R) => ReactNode;
+  children?: ReactNode;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const { drag, rowProps } = useRowDrag({
+    rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-bot-row]') ?? []),
+    onDrop: (from, to) => {
+      const changes = moveTo(rows.map((r) => ({ id: r.bot.id, place: placeOf(r.bot) })), from, to);
+      for (const ch of changes) {
+        const bot = rows.find((r) => r.bot.id === ch.id)?.bot;
+        if (bot) void updateBot(bot, { order: ch.order });
+      }
+    },
+  });
+  return (
+    <ul ref={listRef} className="relative flex flex-col gap-px">
+      {rows.map((r, i) => {
+        const lifted = drag?.from === i;
+        const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
+        return (
+          <li key={r.bot.id} data-bot-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
+            <div {...rowProps(i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">{renderRow(r)}</div>
+            {renderAfter?.(r)}
+          </li>
+        );
+      })}
+      {children}
+    </ul>
+  );
+}
 
 /** The chosen row's wash, in place (T3 Code's sidebar: nothing slides between rows). */
 function RowWash() {
@@ -171,12 +280,14 @@ function GroupRowMenu({ group, className }: { group: Group; className?: string }
   const t = useT();
   // a computer from before groups could be pinned: no Pin there (it would never stick)
   const pins = useStore((s) => !!s.system?.groupPins);
+  const folderItem = useFolderMenuItem({ key: 'here', here: true, group });
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
       <Menu
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={say('labib.app.c.actionsFor', { name: group.name }) /* LABIB: Arabic */} data-group-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
           ...(pins ? [{ label: group.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => void updateGroup(group.id, { pinned: !group.pinned }) }, 'separator' as const] : []),
+          ...(folderItem ? [folderItem] : []),
           { label: say('labib.ft.gr.editTitle') /* LABIB: Arabic */, icon: Pencil, onSelect: () => ui.openModal({ kind: 'group', groupId: group.id }) },
           'separator',
           { label: say('labib.ft.gr.delete') /* LABIB: Arabic */, icon: Trash2, danger: true, onSelect: () => deleteGroup(group) },
@@ -266,6 +377,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
   // a remote computer's workspace folder can't open in this Mac's Finder
   const remote = useCloudLink((s) => s.computer === 'cloud');
   const groups = useStore((s) => s.groupsSupported);
+  const folderItem = useFolderMenuItem({ key: 'here', here: true, bot });
   const t = useT();
   return (
     <span className={cn('pointer-events-none absolute opacity-0 transition-opacity focus-within:pointer-events-auto focus-within:opacity-100', className ?? 'top-1/2 end-1.5 -translate-y-1/2')}>
@@ -273,6 +385,7 @@ function BotRowMenu({ bot, className }: { bot: Bot; className?: string }) {
         trigger={(p) => <Button {...p} size="icon-xs" variant="ghost" icon={ChevronRight} aria-label={t('sidebar.actions', { name: bot.name })} data-bot-actions className="bg-[var(--ab-popover)] shadow-[0_1px_3px_rgba(0,0,0,.12)]" />}
         items={[
           { label: bot.pinned ? t('sidebar.unpin') : t('sidebar.pin'), icon: Pin, onSelect: () => setPinned(bot, !bot.pinned) },
+          ...(folderItem ? [folderItem] : []),
           'separator',
           { label: t('sidebar.botSettings'), icon: Settings, onSelect: () => openBotDetails(bot.id) },
           // LABIB: the bot wizard on this bot: its name and look, instructions and skills
@@ -563,7 +676,7 @@ export function Sidebar() {
   );
   // pinned bots sit on top as tiles, in the order they were made
   const pinned = bots.flatMap((b) => (b.pinned ? rows.filter((r) => r.bot.id === b.id) : []));
-  const listed = rows.filter((r) => !r.bot.pinned);
+  const listed = useMemo(() => [...rows.filter((r) => !r.bot.pinned)].sort((a, b) => byPlace(a.bot, b.bot)), [rows]);
   const officeManagerId = useStore((s) => s.system?.officeManagerId); // LABIB: its pinned tile goes first
   const botUnreadCount = useMemo(() => {
     const counts = new Map<string, number>();
@@ -581,6 +694,36 @@ export function Sidebar() {
   // pinned groups sit on top as tiles, after the pinned bots; the rest in the list
   const pinnedGroups = useMemo(() => (groupsSupported ? allGroups.filter((g) => g.pinned) : []), [allGroups, groupsSupported]);
   const groups = useMemo(() => sortedGroups.filter((g) => !g.pinned), [sortedGroups]);
+  // Sidebar roster folders (separate from Labib's working-directory `folder`)
+  const foldersOn = useStore((s) => !!s.system?.rosterFolders);
+  const keptFolderNames = useStore((s) => s.settings?.rosterFolders);
+  const [folded, setFolded] = useState<Set<string>>(() => readFoldedFolders());
+  const toggleFolder = (name: string) => setFolded((prev) => {
+    const next = new Set(prev);
+    if (!next.delete(name)) next.add(name);
+    writeFoldedFolders(next);
+    return next;
+  });
+  const folderNames = useMemo(
+    () => (foldersOn ? folderOrder(keptFolderNames, [...listed.map((r) => r.bot.rosterFolder), ...groups.map((g) => g.rosterFolder)]) : []),
+    [foldersOn, keptFolderNames, listed, groups],
+  );
+  const sections = useMemo(
+    () => inFolders(listed, groups, folderNames, { bot: (r) => r.bot.rosterFolder, group: (g) => g.rosterFolder }),
+    [listed, groups, folderNames],
+  );
+  const folderCtx = useMemo(() => ({ names: folderNames, on: foldersOn }), [folderNames, foldersOn]);
+  const filedRows = (): FiledRow[] => [
+    ...bots.map((bot): FiledRow => ({ key: 'here', here: true, bot })),
+    ...allGroups.map((group): FiledRow => ({ key: 'here', here: true, group })),
+  ];
+  const renderBotRow = (r: (typeof listed)[number]) => (
+    <BotRow
+      bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} unreadCount={botUnreadCount.get(r.bot.id) ?? 0} leader={r.bot.id === officeManagerId} presence={r.presence}
+      expanded={expanded.has(r.bot.id)} onToggle={() => toggle(r.bot.id)}
+    />
+  );
+  const renderBotThreads = (r: (typeof listed)[number]) => (expanded.has(r.bot.id) ? <BotThreads bot={r.bot} /> : null);
 
   return (
     // LABIB: the icon rail at the sidebar's start (@labib/ui/rail, the owner's reference, 2026-12-01), the list beside it
@@ -623,37 +766,47 @@ export function Sidebar() {
         <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /><PlusMenu /></div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
-        <nav className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
-          {pinned.length || pinnedGroups.length ? (
-            // LABIB: the Office manager's tile first, and a row of fewer than three centred (@labib/ui/pinnedTiles): six
-            // columns, each tile two wide, so a short row starts half a tile in per tile it lacks
-            <ul className="mb-2 grid grid-cols-6 gap-1" aria-label={t('sidebar.pinned')}>
-              {pinnedTiles<(typeof pinned)[number] | Group>([...pinned, ...pinnedGroups], (x) => 'bot' in x && x.bot.id === officeManagerId).map(({ item: x, start }) => 'bot' in x ? (
-                <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
-                  <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unreadCount={botUnreadCount.get(x.bot.id) ?? 0} leader={x.bot.id === officeManagerId} presence={x.presence} />
-                </li>
-              // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
-              ) : (
-                <li key={x.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}><GroupPinTile group={x} selected={x.id === selectedGroupId} /></li>
-              ))}
-            </ul>
-          ) : null}
-          <ul className="flex flex-col gap-px">
-            {listed.map((r) => (
-              <li key={r.bot.id}>
-                <BotRow
-                  bot={r.bot} latest={r.latest} selected={selectedGroupId === null && r.bot.id === selectedBotId} unread={r.unread} unreadCount={botUnreadCount.get(r.bot.id) ?? 0} leader={r.bot.id === officeManagerId} presence={r.presence}
-                  expanded={expanded.has(r.bot.id)} onToggle={() => toggle(r.bot.id)}
-                />
-                {expanded.has(r.bot.id) ? <BotThreads bot={r.bot} /> : null}
-              </li>
-            ))}
-            {groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
-          </ul>
-          {!rows.length && !groups.length && !pinnedGroups.length ? (
-            cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
-              : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>
-          ) : null}
+        <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
+          <FolderCtx.Provider value={folderCtx}>
+            {pinned.length || pinnedGroups.length ? (
+              // LABIB: the Office manager's tile first, and a row of fewer than three centred (@labib/ui/pinnedTiles): six
+              // columns, each tile two wide, so a short row starts half a tile in per tile it lacks
+              <ul className="mb-2 grid grid-cols-6 gap-1" aria-label={t('sidebar.pinned')}>
+                {pinnedTiles<(typeof pinned)[number] | Group>([...pinned, ...pinnedGroups], (x) => 'bot' in x && x.bot.id === officeManagerId).map(({ item: x, start }) => 'bot' in x ? (
+                  <li key={x.bot.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}>
+                    <BotTile bot={x.bot} selected={selectedGroupId === null && x.bot.id === selectedBotId} unreadCount={botUnreadCount.get(x.bot.id) ?? 0} leader={x.bot.id === officeManagerId} presence={x.presence} />
+                  </li>
+                // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
+                ) : (
+                  <li key={x.id} className="col-span-2 min-w-0" style={{ gridColumnStart: start }}><GroupPinTile group={x} selected={x.id === selectedGroupId} /></li>
+                ))}
+              </ul>
+            ) : null}
+            <FolderList
+              names={sections.folders.map((f) => f.name)}
+              render={(name, handle) => {
+                const f = sections.folders.find((x) => x.name === name)!;
+                return (
+                  <FolderSection
+                    name={name} count={f.bots.length + f.groups.length} folded={folded.has(name)} onToggle={() => toggleFolder(name)} handle={handle}
+                    rows={() => filedRows().filter((r) => inFolder(r, name))}
+                  >
+                    <BotList rows={f.bots} renderRow={renderBotRow} renderAfter={renderBotThreads}>
+                      {f.groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
+                    </BotList>
+                  </FolderSection>
+                );
+              }}
+            />
+            {sections.folders.length && (sections.bots.length || sections.groups.length) ? <div aria-hidden className="h-1.5" /> : null}
+            <BotList rows={sections.bots} renderRow={renderBotRow} renderAfter={renderBotThreads}>
+              {sections.groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
+            </BotList>
+            {!rows.length && !groups.length && !pinnedGroups.length ? (
+              cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
+                : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>
+            ) : null}
+          </FolderCtx.Provider>
         </nav>
 
         <WhatsNewCard />
