@@ -18,6 +18,7 @@ import { appsTools, botTools, computerTools, macFilesTools, userTools, vaultTool
 import { addConnectorTools } from './connectorTools';
 import { addDashboardTools } from './dashboardTools';
 import { addLibraryTools } from './libraryTools';
+import { addThreadTools } from './threadTools';
 import { addWorkflowTools } from './workflowTools';
 // LABIB: a bot's cards in the chat (show_component, update_component, read_component: labib/packages/genui)
 import { registerGenuiTools } from '@labib/genui/bridge';
@@ -521,6 +522,9 @@ async function main() {
   addDashboardTools(server, async (method, params) => { await waitConnected(); return client.call(method as never, params as never); });
   addLibraryTools(server, async (method, params) => { await waitConnected(); return client.call(method as never, params as never); });
   addWorkflowTools(server, async (method, params) => { await waitConnected(); return client.call(method as never, params as never); });
+  if (process.env.APPUBOT_THREADS === '1') {
+    addThreadTools(server, async (method, params) => { await waitConnected(); return client.call(method as never, params as never); }, { side: process.env.APPUBOT_SIDE_THREAD === '1' });
+  }
   client.connect();
   // listed before the agent asks for the tools; without the gateway the bridge still starts, with its own tools only
   if (connectors) {

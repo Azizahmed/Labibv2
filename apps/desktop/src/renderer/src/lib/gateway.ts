@@ -1,5 +1,5 @@
 import { GatewayClient, GatewayError, uploadFile, type CallOptions, type ConnectionState } from '@appubot/client';
-import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
+import { GATEWAY_FEATURES, THREADS_FEATURE, safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
 import { IS_WEB, MACHINE } from './platform';
 // LABIB: an error notice's body in the window's language, by the refusal's code (labib.server.error.*)
@@ -82,6 +82,7 @@ export function initGateway(): Promise<GatewayLike> {
         baseUrl: g.url,
         token: g.token,
         device: { id: g.deviceId, name: `This ${MACHINE}`, platform: 'desktop', appVersion: api.version },
+        features: [...GATEWAY_FEATURES, THREADS_FEATURE],
         log: (...args: unknown[]) => console.warn('[gateway]', ...args),
       });
     }

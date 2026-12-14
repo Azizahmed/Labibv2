@@ -31,6 +31,8 @@ export interface GatewayClientOptions {
   callTimeoutMs?: number;
   /** a socket that hasn't said hello by then is dropped and retried (a dead address can hang a TCP connect for a minute) */
   connectTimeoutMs?: number;
+  /** override client features advertised in the connect frame (default `GATEWAY_FEATURES`) */
+  features?: readonly string[];
   log?: (...args: unknown[]) => void;
 }
 
@@ -265,7 +267,7 @@ export class GatewayClient {
     ws.onopen = () => {
       ws.send(JSON.stringify({
         type: 'connect', protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, token: this.opts.token, device: this.opts.device,
-        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined, features: GATEWAY_FEATURES,
+        lastSeq: this.lastSeq || undefined, bootId: this.lastSeq && this.bootId ? this.bootId : undefined, features: [...(this.opts.features ?? GATEWAY_FEATURES)],
       }));
     };
     // a socket replaced by a new one may still deliver while it closes: its late events would be applied twice

@@ -73,6 +73,7 @@ import type { LibraryTools } from './services/libraryTools';
 import type { WorkflowsService } from './services/workflows';
 import type { WorkflowTools } from './services/workflowTools';
 import type { WorkflowChatService } from './services/workflowChat';
+import type { TasksService } from './services/sideThreads';
 import type { OutsideApiService } from './services/outsideApi';
 import type { Embedder } from './services/memoryEmbedder';
 import type { BotBundleService } from './services/botBundle';
@@ -464,6 +465,10 @@ export interface CoreDeps {
    */
   threadOpeners?: boolean;
   /** override how agent updates look at and run the CLIs on this Mac (tests) */
+  sideThreads?: boolean;
+  goalGapMs?: number;
+  taskResumeMs?: number;
+  taskStep?: (step: string, threadId: string) => void;
   updateIo?: Partial<UpdateIo>;
   /** override how git, the GitHub CLI and ssh-keygen are found and run (tests: `services/github.ts`) */
   gitIo?: Partial<GitIo>;
@@ -714,6 +719,8 @@ export interface Services {
   cloudAccount: CloudAccountService;
   /** an agent's CLI login run here for a phone (`providers.deviceLogin.*`) */
   deviceLogin: DeviceLoginService;
+  /** autonomous side-threads (`services/sideThreads.ts`; separate from Labib's `tasks` «مهامي») */
+  sideThreads: TasksService;
   // LABIB: the Office manager (`CoreDeps.office`); absent where the app gave none
   office?: OfficeHost;
   // LABIB: the host of a bot's cards (`CoreDeps.genui`); absent where the app gave none

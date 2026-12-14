@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from 'react-dom';
 import type { Provider } from '@appubot/protocol';
 import { agentChoices, modelDisplayName } from '@appubot/protocol';
-import { agentLimits, modelRowLimits, planLine, limitsForModel, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core'; // LABIB: its limit words are Labib's (limitWords)
+import { agentLimits, modelMarkId, modelRowLimits, planLine, limitsForModel, providerInitials, providerLogin, providerMark, formatTokens, type ModelLimits } from '@appubot/chat-core'; // LABIB: its limit words are Labib's (limitWords)
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, Star, Undo, Zap } from '../../components/ui/icons';
 import { FIELD_CLASS, Icon, Popover, ROW_ON, ROW_PRESS, Spinner, cn } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
@@ -40,7 +40,9 @@ export function AgentGlyph({ agent, size = 15, className }: { agent: Agent; size
 }
 
 /** A model's mark (falls back to its agent's mark). */
-export function ModelGlyph({ agent, size = 15, className }: { agent: Agent; model?: { id?: string; name?: string }; size?: number; className?: string }) {
+export function ModelGlyph({ agent, model, size = 15, className }: { agent: Agent; model?: { id?: string; name?: string }; size?: number; className?: string }) {
+  const id = modelMarkId(agent.id, model);
+  if (id !== agent.id && providerMark(id)) return <ProviderLogo id={id} size={size} className={cn('text-fg', className)} />;
   return <AgentGlyph agent={agent} size={size} className={className} />;
 }
 

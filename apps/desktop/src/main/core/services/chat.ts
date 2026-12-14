@@ -1430,7 +1430,7 @@ export class ChatService {
     const bot = this.ctx.s.bots.get(thread.botId);
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
-    if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew) {
+    if (bot && status !== 'cancelled' && !((run.job?.quiet || this.ctx.s.sideThreads?.waitsOnSideThreads(thread.id)) && !error) && !run.job?.opener && !nothingNew && !thread.task) {
       const body = error ? `Error: ${error}` : (messagePreview(msg) || 'Done');
       this.ctx.s.notifications.notify({
         title: bot.name,
@@ -1551,6 +1551,7 @@ export class ChatService {
     // least recently used make room; when every one is busy the turn is refused rather than the computer overcommitted
     await this.makeRoomForSession(run);
     const token = this.ctx.auth.issueAgentToken({ threadId: thread.id, botId: bot.id });
+    const sideTools = this.ctx.s.sideThreads.on && thread.source !== 'group' && !thread.workflow && !thread.voice;
     const mcp = buildBridgeServer({
       bridgePath: this.ctx.paths.bridgePath,
       port: this.ctx.gateway.port,
@@ -1558,13 +1559,16 @@ export class ChatService {
       threadId: thread.id,
       botId: bot.id,
       botName: bot.name,
-      computerUse,
+      computerUse: thread.task?.tools?.computer === false ? false : computerUse,
+      browser: thread.task?.tools?.browser,
       apps,
       connectors: !!connectorsKey,
       knowledge, // LABIB: file_search, file_outline, file_read_section
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
+      threads: sideTools,
+      sideThread: !!thread.task,
       launcher: this.ctx.deps.bridgeLauncher,
     });
     // LABIB: the folders this bot's agent may use (labib/packages/file-access): its sandbox, its file requests checked,
@@ -1579,6 +1583,7 @@ export class ChatService {
       throw e;
     }
     const opts = {
+      ...(sideTools ? { noSubagents: true } : {}),
       providerId: thread.providerId,
       cwd: thread.cwd || bot.workspace,
       // LABIB: the Office manager's own tools, as a second MCP server, for its sessions only (`OfficeHost.mcpServers`)
@@ -2269,7 +2274,7 @@ export class ChatService {
    * A turn of AppuBot's own on a thread (a goal's next step): `text` is its prompt, never stored or shown; the bot's
    * reply shows as its message. No "done" notification.
    */
-  ownTurn(threadId: string, text: string): string {
+  ownTurn(threadId: string, text: string, o: { notify?: boolean } = {}): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
     if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', 'This Labib computer is paused');
@@ -2277,8 +2282,18 @@ export class ChatService {
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
     // the clock: messages made within the same millisecond are stamped one after another
     const newest = this.ctx.s.threads.messages(threadId, { limit: 1 }).at(-1)?.createdAt ?? 0;
-    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), quiet: true });
+    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), ...(o.notify ? {} : { quiet: true }) });
     return agentMessageId;
+  }
+
+  /** Sessions currently opening or running a turn (for cloud session caps & side-thread scheduling). */
+  busySessionCount(): number {
+    let n = 0;
+    for (const run of this.runs.values()) {
+      const info = run.sessionId ? this.ctx.runtime.getSession(run.sessionId) : undefined;
+      if (run.opening || (info && info.state !== 'closed' && info.state !== 'error' && (run.inflight || run.queue.length || run.leaving))) n++;
+    }
+    return n;
   }
 
   /** Threads with a turn running or waiting (AppuBot's own hidden turns aside: they give way to anything). */
@@ -2419,6 +2434,7 @@ export class ChatService {
       return { ok: true };
     }
     this.ctx.s.handoffs?.stopFor(threadId);
+    this.ctx.s.sideThreads?.personStopped(threadId);
     const run = this.runs.get(threadId);
     if (!run) return { ok: true };
     if (run.held) {

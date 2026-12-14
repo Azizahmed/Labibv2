@@ -53,6 +53,8 @@ export class FakeRuntime implements AgentRuntime {
   reply: ((text: string, sessionId: string) => string | undefined | Promise<string | undefined>) | null = null;
   /** how a scripted reply's turn ends (`cancelled`: an agent that ends its own turn so, as OpenCode does when a question of its own goes unanswered) */
   replyEnds: PromptResult['stopReason'] = 'end_turn';
+  /** a prompt with this in it crashes the agent (`null`: none does) */
+  crashOn: string | null = 'fail';
   /** what a scripted reply's turn says it used (`PromptResult.usage`; none unless set) */
   replyUsage: PromptResult['usage'] | null = null;
   private custom: ProviderSpec[] = [];
@@ -153,7 +155,7 @@ export class FakeRuntime implements AgentRuntime {
         this.ends.set(sessionId, () => resolve({ stopReason: 'end_turn' }));
       });
     }
-    if (text.includes('fail')) throw new Error('Agent crashed (fake)');
+    if (this.crashOn && text.includes(this.crashOn)) throw new Error('Agent crashed (fake)');
     const scripted = this.reply ? await this.reply(text, sessionId) : undefined;
     if (scripted !== undefined) {
       op({ op: 'title', title: 'Fake title' });

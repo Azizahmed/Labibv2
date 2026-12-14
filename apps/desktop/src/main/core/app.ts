@@ -63,6 +63,7 @@ import { LibraryTools } from './services/libraryTools';
 import { WorkflowsService } from './services/workflows';
 import { WorkflowTools } from './services/workflowTools';
 import { WorkflowChatService } from './services/workflowChat';
+import { TasksService } from './services/sideThreads';
 import { OutsideApiService } from './services/outsideApi';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
@@ -175,6 +176,7 @@ export function createCore(deps: CoreDeps): Core {
   s.workflows = new WorkflowsService(ctx);
   s.workflowTools = new WorkflowTools(ctx);
   s.workflowChat = new WorkflowChatService(ctx);
+  s.sideThreads = new TasksService(ctx);
   s.api = new OutsideApiService(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
@@ -334,6 +336,7 @@ export function createCore(deps: CoreDeps): Core {
       s.groups.shutdown();
       s.handoffs.shutdown();
       s.goals.shutdown();
+      s.sideThreads.shutdown();
       await step('channels', () => s.channels.stop(false));
       await step('apps', () => s.composio.shutdown());
       await step('connectors', () => s.connectors.shutdown());

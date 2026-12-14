@@ -34,12 +34,13 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getRequestListener, type HttpBindings } from '@hono/node-server';
 import { WebSocketServer, WebSocket, type RawData } from 'ws';
-import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
+import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, Methods, PRESENCE_TTL_MS, PROTOCOL_VERSION, ReqFrameSchema, THREADS_FEATURE, protocolMatch, SnapshotSchema, leanThread, type ConnectFrame, type EventPayload, type MethodName, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkOwnAccount /* LABIB: #59 a member's own AI logins */, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
 import { checkAgentCall, checkMemberCall, filterResult, filterSnapshot, hasTeam, seesEvent, seesThread, type Caller } from './memberAccess';
+import { gateEvent, gateSnapshot, gateThreads } from './sideThreadsGate';
 import type { BusEvent } from './events';
 import { errMsg, RpcError } from './util';
 import { CHANNEL_FRAME_MAX, UPLOAD_MAX, CONNECT_PEER_HEADER, LINK_FILE_PATH, LINK_FIND_PATH, LINK_LIST_PATH, LINK_PUT_PATH, LINK_ROOTS_PATH, SECURE_PATH, SECURE_PEER_HEADER, addressKey, isPrivateLanAddress, type NetRoute, type Settings } from '@appubot/protocol';
@@ -83,6 +84,8 @@ interface Conn {
   desk?: boolean;
   /** its events and answers packed into fewer frames (a client that reads batches, on a route in BATCH_WINDOW_MS) */
   outbox?: Outbox;
+  /** features advertised in the client's connect frame */
+  features?: readonly string[];
 }
 
 type Delta = EventPayload<'message.delta'>;
@@ -831,6 +834,7 @@ export class Gateway {
     conn.deviceId = a.deviceId;
     if (a.kind === 'agent') conn.agent = a.agent;
     conn.isPairedDevice = a.kind === 'device';
+    conn.features = (f.features ?? []).filter((x) => x !== THREADS_FEATURE || this.ctx.s.sideThreads.on);
     if (a.kind === 'device' && a.device.memberId && this.cloud) conn.member = a.device.memberId;
     const windowMs = f.features?.includes(BATCH_FEATURE) ? BATCH_WINDOW_MS[conn.route] ?? 0 : 0;
     if (windowMs > 0) conn.outbox = { windowMs, items: [], bytes: 0, sentAt: -Infinity };
@@ -855,6 +859,7 @@ export class Gateway {
       snapshot = buildSnapshot(this.ctx, conn.role);
       if (this.ctx.deps.validate) snapshot = SnapshotSchema.parse(snapshot);
       snapshot = filterSnapshot(this.ctx, snapshot, this.callerOfConn(conn));
+      snapshot = gateSnapshot(snapshot, conn.features, (id) => this.ctx.s.sideThreads.isSideThread(id));
       // a paired device gets threads without their slash commands (`threads.commands` when it needs them)
       if (a.kind === 'device') snapshot = { ...snapshot, threads: snapshot.threads.map(leanThread) };
     } catch (e) {
@@ -867,9 +872,10 @@ export class Gateway {
     // client takes what it kept from before as possibly stale
     const resuming = f.lastSeq !== undefined && conn.role !== 'agent';
     const missed = resuming && (!f.bootId || f.bootId === bus.bootId) ? bus.since(f.lastSeq!) : null;
+    const features = this.ctx.s.sideThreads.on ? [...GATEWAY_FEATURES, THREADS_FEATURE] : [...GATEWAY_FEATURES];
     this.send(conn, {
       type: 'hello', ok: true, serverVersion: this.ctx.deps.version, protocolVersion: PROTOCOL_VERSION, minProtocolVersion: MIN_PROTOCOL_VERSION, agreedProtocolVersion: agreed,
-      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features: GATEWAY_FEATURES, snapshot,
+      deviceId: conn.deviceId, role: conn.role, seq: bus.seq, bootId: bus.bootId, ...(resuming && !missed ? { gap: true } : {}), features, snapshot,
     });
     if (missed) {
       // missed screenshots are stale: only the newest goes out, at this link's tier
@@ -877,6 +883,7 @@ export class Gateway {
       const caller = this.callerOfConn(conn);
       for (const e of missed) {
         if (!seesEvent(this.ctx, e.event, e.payload, caller)) continue;
+        if (gateEvent(e.event, e.payload, conn.features, (id) => this.ctx.s.sideThreads.isSideThread(id)) === undefined) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
@@ -928,6 +935,7 @@ export class Gateway {
         result = r.data;
       }
       // thread lists to a paired device leave each thread's slash commands out (`threads.commands`)
+      if (m === 'threads.list' && Array.isArray(result)) result = gateThreads(result as Thread[], conn.features);
       if (m === 'threads.list' && conn.isPairedDevice && Array.isArray(result)) result = (result as Thread[]).map(leanThread);
       seen?.(result); // LABIB: see `seen`
       this.send(conn, { type: 'res', id, ok: true, result });
@@ -1032,6 +1040,7 @@ export class Gateway {
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
       if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
+      if (gateEvent(e.event, e.payload, c.features, (id) => this.ctx.s.sideThreads.isSideThread(id)) === undefined) continue;
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);
