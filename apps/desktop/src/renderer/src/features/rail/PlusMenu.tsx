@@ -27,7 +27,7 @@ export function plusMenuItems(opts?: { folders?: boolean }): MenuItem[] {
     { label: t('common.search'), icon: Search, hint: <span dir="ltr" className="text-note text-muted">{shortcut('K')}</span>, onSelect: () => plusActions.search() },
     { label: t('labib.rail.newAgent'), icon: Plus, onSelect: () => plusActions.newAgent() },
     { label: t('labib.hire.open'), icon: Users, onSelect: () => plusActions.hire() },
-    ...(opts?.folders ? [{ label: t('folders.new'), icon: FolderPlus, onSelect: () => plusActions.newFolder() }] : []),
+    ...(opts?.folders ? [{ label: t('sidebar.newFolder'), icon: FolderPlus, onSelect: () => plusActions.newFolder() }] : []),
   ];
 }
 

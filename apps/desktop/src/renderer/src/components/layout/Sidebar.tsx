@@ -95,8 +95,25 @@ const PREVIEW_INK = 'text-[color-mix(in_srgb,var(--ab-fg)_66%,transparent)]';
 /** the sidebar's round buttons, one size: search and + in the top strip, Connect apps at the bottom */
 export const STRIP_BUTTON = 'ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control text-fg-2 hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
 const FOLDER_HEAD = 'ab-press squircle no-drag flex h-[34px] min-w-0 flex-1 items-center gap-2 rounded-row px-2.5 text-start outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]';
-const LIFTED = 'relative z-20 rounded-row bg-surface shadow-[var(--ab-shadow-raised-hover)]';
+const LIFTED = 'relative z-30 rounded-row bg-surface shadow-[var(--ab-shadow-raised-hover)]';
 const SLIDING = 'transition-transform duration-150 ease-[var(--ease-t3)] motion-reduce:transition-none';
+const DROP_RING = 'bg-[color-mix(in_srgb,var(--ab-accent)_10%,transparent)] shadow-[inset_0_0_0_1.5px_var(--ab-accent)]';
+
+type FolderDropTarget = { kind: 'folder'; name: string } | { kind: 'unfiled' };
+
+/** Hit-test which sidebar folder (or the unfiled zone) lies under the pointer while dragging a bot row. */
+function hitFolderTarget(clientX: number, clientY: number, currentFolder: string): FolderDropTarget | null {
+  for (const el of document.elementsFromPoint(clientX, clientY)) {
+    if (el.closest('[data-dragging-row]')) continue;
+    const folderEl = el.closest<HTMLElement>('[data-folder]');
+    if (folderEl) {
+      const name = folderEl.dataset.folder ?? '';
+      return name && !sameFolder(name, currentFolder) ? { kind: 'folder', name } : null;
+    }
+    if (currentFolder && el.closest('[data-unfiled-drop]')) return { kind: 'unfiled' };
+  }
+  return null;
+}
 
 /** The sidebar's roster folders context: every folder name in order and whether the computer supports them. */
 const FolderCtx = createContext<{ names: readonly string[]; on: boolean }>({ names: [], on: false });
@@ -120,9 +137,9 @@ function useFolderMenuItem(row: FiledRow): MenuItem | null {
   };
 }
 
-/** One collapsible folder in the roster, with right-click Rename/Remove and drag handle. */
-function FolderSection({ name, count, folded, onToggle, rows, handle, children }: {
-  name: string; count: number; folded: boolean; onToggle: () => void; rows: () => FiledRow[]; handle: object; children: ReactNode;
+/** One collapsible folder in the roster, with right-click Rename/Remove, drag handle, and drop-target highlight. */
+function FolderSection({ name, count, folded, dropOver, onToggle, rows, handle, children }: {
+  name: string; count: number; folded: boolean; dropOver?: boolean; onToggle: () => void; rows: () => FiledRow[]; handle: object; children: ReactNode;
 }) {
   const t = useT();
   const items: MenuItem[] = [
@@ -130,11 +147,11 @@ function FolderSection({ name, count, folded, onToggle, rows, handle, children }
     { label: t('folders.remove'), icon: FolderMinus, onSelect: () => void removeFolder(name, rows()) },
   ];
   return (
-    <div data-folder={name}>
-      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', ROW_HOVER)}>
+    <div data-folder={name} className={cn('squircle rounded-row transition-[background-color,box-shadow] duration-150', dropOver && DROP_RING)}>
+      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', !dropOver && ROW_HOVER)}>
         <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
-          <Icon icon={Folder} size={16} className="shrink-0 text-muted" />
-          <span dir="auto" className="min-w-0 flex-1 truncate text-ui font-medium text-fg-2">{name}</span>
+          <Icon icon={Folder} size={16} className={cn('shrink-0 transition-colors', dropOver ? 'text-[var(--ab-accent)]' : 'text-muted')} />
+          <span dir="auto" className={cn('min-w-0 flex-1 truncate text-ui font-medium', dropOver ? 'text-fg' : 'text-fg-2')}>{name}</span>
           {count > 0 ? <span className="text-note tabular-nums text-muted">{count}</span> : null}
           <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-has-[:focus-visible]/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
         </button>
@@ -167,9 +184,14 @@ function FolderList({ names, render }: { names: readonly string[]; render: (name
   );
 }
 
-/** Drag-reorderable list of bots (persisted via Bot.order) with optional trailing group rows. */
-function BotList<R extends { bot: Bot }>({ rows, renderRow, renderAfter, children }: {
+/** Drag-reorderable list of bots (persisted via Bot.order) with optional cross-folder drag-and-drop and trailing group rows. */
+function BotList<R extends { bot: Bot }>({ rows, currentFolder = '', allowFolderDrop = false, dropActive = false, onDragTarget, onDropTarget, renderRow, renderAfter, children }: {
   rows: readonly R[];
+  currentFolder?: string;
+  allowFolderDrop?: boolean;
+  dropActive?: boolean;
+  onDragTarget?: (target: FolderDropTarget | null, fromFolder: string | null) => void;
+  onDropTarget?: (bot: Bot, target: FolderDropTarget) => void;
   renderRow: (r: R) => ReactNode;
   renderAfter?: (r: R) => ReactNode;
   children?: ReactNode;
@@ -177,6 +199,19 @@ function BotList<R extends { bot: Bot }>({ rows, renderRow, renderAfter, childre
   const listRef = useRef<HTMLUListElement>(null);
   const { drag, rowProps } = useRowDrag({
     rows: () => Array.from(listRef.current?.querySelectorAll<HTMLElement>(':scope > li[data-bot-row]') ?? []),
+    allowCrossDrop: allowFolderDrop,
+    onDragMove: allowFolderDrop ? (_from, x, y) => {
+      onDragTarget?.(hitFolderTarget(x, y, currentFolder), currentFolder);
+    } : undefined,
+    onDropAt: allowFolderDrop ? (from, x, y) => {
+      const target = hitFolderTarget(x, y, currentFolder);
+      if (!target) return false;
+      const bot = rows[from]?.bot;
+      if (!bot) return false;
+      onDropTarget?.(bot, target);
+      return true;
+    } : undefined,
+    onDragEnd: allowFolderDrop ? () => onDragTarget?.(null, null) : undefined,
     onDrop: (from, to) => {
       const changes = moveTo(rows.map((r) => ({ id: r.bot.id, place: placeOf(r.bot) })), from, to);
       for (const ch of changes) {
@@ -189,9 +224,15 @@ function BotList<R extends { bot: Bot }>({ rows, renderRow, renderAfter, childre
     <ul ref={listRef} className="relative flex flex-col gap-px">
       {rows.map((r, i) => {
         const lifted = drag?.from === i;
-        const dy = drag ? (lifted ? drag.dy : slideOf(i, drag.from, drag.slot, drag.step)) : 0;
+        const dy = drag ? (lifted ? drag.dy : (dropActive ? 0 : slideOf(i, drag.from, drag.slot, drag.step))) : 0;
         return (
-          <li key={r.bot.id} data-bot-row className={cn(lifted ? LIFTED : drag && SLIDING)} style={drag ? { transform: `translateY(${dy}px)` } : undefined}>
+          <li
+            key={r.bot.id}
+            data-bot-row
+            data-dragging-row={lifted ? '' : undefined}
+            className={cn(lifted ? LIFTED : drag && SLIDING)}
+            style={drag ? { transform: `translateY(${dy}px)` } : undefined}
+          >
             <div {...rowProps(i)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">{renderRow(r)}</div>
             {renderAfter?.(r)}
           </li>
@@ -713,6 +754,30 @@ export function Sidebar() {
     [listed, groups, folderNames],
   );
   const folderCtx = useMemo(() => ({ names: folderNames, on: foldersOn }), [folderNames, foldersOn]);
+  const [dropTarget, setDropTarget] = useState<FolderDropTarget | null>(null);
+  const [draggingFromFolder, setDraggingFromFolder] = useState<string | null>(null);
+  const canFolderDrop = foldersOn && sections.folders.length > 0;
+  const handleDragTarget = (target: FolderDropTarget | null, fromFolder: string | null) => {
+    setDropTarget((prev) => {
+      if (prev === target) return prev;
+      if (prev && target && prev.kind === target.kind && (prev.kind === 'unfiled' || (target.kind === 'folder' && prev.name === target.name))) return prev;
+      return target;
+    });
+    setDraggingFromFolder((prev) => (prev === fromFolder ? prev : fromFolder));
+  };
+  const handleDropTarget = (bot: Bot, target: FolderDropTarget) => {
+    const dest = target.kind === 'folder' ? target.name : '';
+    void moveToFolder({ key: 'here', here: true, bot }, dest);
+    if (dest) {
+      setFolded((prev) => {
+        if (!prev.has(dest)) return prev;
+        const next = new Set(prev);
+        next.delete(dest);
+        writeFoldedFolders(next);
+        return next;
+      });
+    }
+  };
   const filedRows = (): FiledRow[] => [
     ...bots.map((bot): FiledRow => ({ key: 'here', here: true, bot })),
     ...allGroups.map((group): FiledRow => ({ key: 'here', here: true, group })),
@@ -766,7 +831,7 @@ export function Sidebar() {
         <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /><PlusMenu /></div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
-        <nav data-drag-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
+        <nav data-drag-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
           <FolderCtx.Provider value={folderCtx}>
             {pinned.length || pinnedGroups.length ? (
               // LABIB: the Office manager's tile first, and a row of fewer than three centred (@labib/ui/pinnedTiles): six
@@ -786,22 +851,53 @@ export function Sidebar() {
               names={sections.folders.map((f) => f.name)}
               render={(name, handle) => {
                 const f = sections.folders.find((x) => x.name === name)!;
+                const dropOver = dropTarget?.kind === 'folder' && sameFolder(dropTarget.name, name);
                 return (
                   <FolderSection
-                    name={name} count={f.bots.length + f.groups.length} folded={folded.has(name)} onToggle={() => toggleFolder(name)} handle={handle}
+                    name={name} count={f.bots.length + f.groups.length} folded={folded.has(name)} dropOver={dropOver} onToggle={() => toggleFolder(name)} handle={handle}
                     rows={() => filedRows().filter((r) => inFolder(r, name))}
                   >
-                    <BotList rows={f.bots} renderRow={renderBotRow} renderAfter={renderBotThreads}>
+                    <BotList
+                      rows={f.bots}
+                      currentFolder={name}
+                      allowFolderDrop={canFolderDrop}
+                      dropActive={dropTarget !== null}
+                      onDragTarget={handleDragTarget}
+                      onDropTarget={handleDropTarget}
+                      renderRow={renderBotRow}
+                      renderAfter={renderBotThreads}
+                    >
                       {f.groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
                     </BotList>
                   </FolderSection>
                 );
               }}
             />
-            {sections.folders.length && (sections.bots.length || sections.groups.length) ? <div aria-hidden className="h-1.5" /> : null}
-            <BotList rows={sections.bots} renderRow={renderBotRow} renderAfter={renderBotThreads}>
-              {sections.groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
-            </BotList>
+            {sections.folders.length ? <div aria-hidden className="h-1.5 shrink-0" /> : null}
+            <div
+              data-unfiled-drop
+              className={cn(
+                'squircle flex-1 rounded-row transition-[background-color,box-shadow] duration-150',
+                dropTarget?.kind === 'unfiled' && DROP_RING,
+                draggingFromFolder && !sections.bots.length && !sections.groups.length && 'flex min-h-[42px] items-center justify-center border border-dashed border-[color-mix(in_srgb,var(--ab-fg)_18%,transparent)]',
+              )}
+            >
+              {draggingFromFolder && !sections.bots.length && !sections.groups.length ? (
+                <span className="pointer-events-none text-note text-muted">{t('folders.takeOut')}</span>
+              ) : (
+                <BotList
+                  rows={sections.bots}
+                  allowFolderDrop={canFolderDrop}
+                  dropActive={dropTarget !== null}
+                  onDragTarget={handleDragTarget}
+                  onDropTarget={handleDropTarget}
+                  renderRow={renderBotRow}
+                  renderAfter={renderBotThreads}
+                >
+                  {sections.groups.map((g) => <li key={g.id}><GroupRow group={g} selected={g.id === selectedGroupId} /></li>)}
+                </BotList>
+              )}
+            </div>
             {!rows.length && !groups.length && !pinnedGroups.length ? (
               cloudLoading ? <div className="flex justify-center px-3 py-8"><Spinner size={14} className="text-muted" /></div>
                 : <div className="px-3 py-8 text-center text-ui text-muted">{t('sidebar.noBots')}</div>

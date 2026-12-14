@@ -61,7 +61,8 @@ export function landingTop(rows: readonly { top: number; height: number }[], fro
 
 interface Press {
   index: number; pointerId: number; x: number; y: number;
-  /** the press area, which holds the pointer while dragging; the row's \`<li>\`, its list and every row */
+  lastX: number; lastY: number;
+  /** the press area, which holds the pointer while dragging; the row's `<li>`, its list and every row */
   handle: HTMLElement; row: HTMLElement; list: HTMLElement; rows: HTMLElement[];
   /** the list's top when the press began, so the pointer's place in the list survives a scroll */
   startTop: number;
@@ -71,8 +72,17 @@ interface Press {
 /**
  * The list's drag. `rows()` returns the draggable rows' elements (`<li>`s of a positioned list, top to bottom), whose
  * offsets place them. `onDrop(from, to)`: the row at `from` goes to slot `to`.
+ * When `allowCrossDrop` is set, a single row can also be dragged beyond the list's own vertical bounds (e.g. onto a
+ * sidebar folder); `onDropAt` runs first on release and suppresses within-list reorder when it returns `true`.
  */
-export function useRowDrag(opts: { rows: () => HTMLElement[]; onDrop: (from: number, to: number) => void }) {
+export function useRowDrag(opts: {
+  rows: () => HTMLElement[];
+  onDrop: (from: number, to: number) => void;
+  allowCrossDrop?: boolean;
+  onDragMove?: (from: number, clientX: number, clientY: number) => void;
+  onDropAt?: (from: number, clientX: number, clientY: number) => boolean;
+  onDragEnd?: () => void;
+}) {
   const [drag, setDragState] = useState<RowDragState | null>(null);
   const press = useRef<Press | null>(null);
   const shown = useRef<RowDragState | null>(null);
@@ -100,7 +110,11 @@ export function useRowDrag(opts: { rows: () => HTMLElement[]; onDrop: (from: num
       setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 0);
       const d = shown.current;
       setDrag(null);
-      if (drop && d && movesRow(d.from, d.slot)) latest.current.onDrop(d.from, d.slot);
+      latest.current.onDragEnd?.();
+      if (drop && d) {
+        if (latest.current.onDropAt?.(d.from, p.lastX, p.lastY)) return;
+        if (movesRow(d.from, d.slot)) latest.current.onDrop(d.from, d.slot);
+      }
     };
     return { end, onEscape, setDrag };
   });
@@ -111,11 +125,13 @@ export function useRowDrag(opts: { rows: () => HTMLElement[]; onDrop: (from: num
     if (!p || e.pointerId !== p.pointerId) return;
     if (!p.dragging) {
       if (Math.abs(e.clientY - p.y) < DRAG_SLOP && Math.abs(e.clientX - p.x) < DRAG_SLOP) return;
-      if (p.rows.length < 2) { press.current = null; return; }
+      if (!latest.current.allowCrossDrop && p.rows.length < 2) { press.current = null; return; }
       p.dragging = true;
       try { p.handle.setPointerCapture(p.pointerId); } catch { /* the press already ended */ }
       window.addEventListener('keydown', onEscape, true);
     }
+    p.lastX = e.clientX;
+    p.lastY = e.clientY;
     e.preventDefault();
     // the list scrolls under a row held at its edge
     const scroller = p.list.closest<HTMLElement>('[data-drag-scroll]');
@@ -128,15 +144,19 @@ export function useRowDrag(opts: { rows: () => HTMLElement[]; onDrop: (from: num
     const first = p.rows[0]!;
     const last = p.rows[p.rows.length - 1]!;
     const own = p.rows[p.index]!;
-    // the row stays within the list's rows
+    // keep the row within its list unless cross-container drop (e.g. sidebar folders) is active
     const lo = first.offsetTop - own.offsetTop;
     const hi = last.offsetTop + last.offsetHeight - own.offsetTop - own.offsetHeight;
-    const dy = Math.min(hi, Math.max(lo, y - (p.y - p.startTop)));
-    const slot = dropSlot(p.rows.map((r) => r.offsetTop + r.offsetHeight / 2), own.offsetTop + own.offsetHeight / 2 + dy);
+    const rawDy = y - (p.y - p.startTop);
+    const cross = !!latest.current.allowCrossDrop;
+    const outside = cross && (rawDy < lo - own.offsetHeight / 2 || rawDy > hi + own.offsetHeight / 2);
+    const dy = cross ? rawDy : Math.min(hi, Math.max(lo, rawDy));
+    const slot = outside ? p.index : dropSlot(p.rows.map((r) => r.offsetTop + r.offsetHeight / 2), own.offsetTop + own.offsetHeight / 2 + Math.min(hi, Math.max(lo, rawDy)));
     const next = p.rows[p.index + 1] ?? p.rows[p.index - 1];
     const gap = next ? Math.abs(next.offsetTop - own.offsetTop) - (next.offsetTop > own.offsetTop ? own.offsetHeight : next.offsetHeight) : 0;
     const at = landingTop(p.rows.map((r) => ({ top: r.offsetTop, height: r.offsetHeight })), p.index, slot);
     setDrag({ from: p.index, slot, dy, step: own.offsetHeight + Math.max(0, gap), at, height: own.offsetHeight });
+    latest.current.onDragMove?.(p.index, e.clientX, e.clientY);
   };
 
   /** the props a row's press area takes (its index among the rows) */
@@ -147,7 +167,7 @@ export function useRowDrag(opts: { rows: () => HTMLElement[]; onDrop: (from: num
       const row = rows[index];
       const list = row?.offsetParent as HTMLElement | null;
       if (!row || !list) return;
-      press.current = { index, pointerId: e.pointerId, x: e.clientX, y: e.clientY, handle: e.currentTarget, row, list, rows, startTop: list.getBoundingClientRect().top, dragging: false };
+      press.current = { index, pointerId: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, handle: e.currentTarget, row, list, rows, startTop: list.getBoundingClientRect().top, dragging: false };
     },
     onPointerMove: move,
     onPointerUp: (e: PointerEvent<HTMLElement>) => { if (press.current?.pointerId === e.pointerId) end(true); },
