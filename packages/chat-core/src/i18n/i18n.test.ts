@@ -87,6 +87,19 @@ describe('translating', () => {
     expect(n).toBe(2);
   });
 
+  it('reads keys added to en in place (Labib strings) alongside upstream keys in EN and AR', () => {
+    (en as Record<string, string>)['labib.test.key'] = 'Skills';
+    try {
+      expect(t('labib.test.key')).toBe('Skills');
+      expect(t('prefs.channels.whatsapp.scan')).not.toBe('prefs.channels.whatsapp.scan');
+      setLocale('ar', false);
+      expect(t('labib.test.key')).toBe('Skills');
+      expect(t('prefs.channels.whatsapp.scan')).not.toBe('prefs.channels.whatsapp.scan');
+    } finally {
+      delete (en as Record<string, string>)['labib.test.key'];
+    }
+  });
+
   it('has every language translated in full, parameters kept', () => {
     for (const l of LOCALES) {
       if (l.code === 'en') continue;

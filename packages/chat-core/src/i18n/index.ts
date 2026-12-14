@@ -46,11 +46,8 @@ export function onLocaleChange(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** The other languages' strings, as the app has given them (`addTranslations`); English is always here. */
-const tables: Partial<Record<LocaleCode, Record<string, string>>> = {
-  [DEFAULT_LOCALE]: { ...UPSTREAM_EN, ...en },
-  ar: { ...UPSTREAM_AR },
-};
+/** The other languages' strings, as the app has given them (`addTranslations`); English is always `en` in place. */
+const tables: Partial<Record<LocaleCode, Record<string, string>>> = {};
 
 /**
  * Give `t` the strings of other languages (chat-core's `TRANSLATIONS`, or some of them). Until a language's are here
@@ -58,7 +55,7 @@ const tables: Partial<Record<LocaleCode, Record<string, string>>> = {
  */
 export function addTranslations(more: Partial<Record<LocaleCode, Messages>>): void {
   for (const [code, dict] of Object.entries(more) as [LocaleCode, Record<string, string> | undefined][]) {
-    if (dict) tables[code] = { ...tables[code], ...dict };
+    if (dict) tables[code] = dict;
   }
   plurals = null;
   for (const l of listeners) l();
@@ -67,8 +64,19 @@ export function addTranslations(more: Partial<Record<LocaleCode, Messages>>): vo
 /** Whether `code`'s strings are here (English always is). */
 export function hasTranslations(code: LocaleCode): boolean { return code === DEFAULT_LOCALE || !!tables[code]; }
 
-const english = (): Record<string, string> => tables[DEFAULT_LOCALE]!;
-const dictionary = (code: LocaleCode): Record<string, string> => tables[code] ?? {};
+const liveEn = (): Record<string, string> => en as Record<string, string>;
+const dictionary = (code: LocaleCode): Record<string, string> => (code === DEFAULT_LOCALE ? liveEn() : tables[code] ?? {});
+
+/** Resolve `key` across the live locale table, upstream fallback for Arabic, live `en` (including Labib's in-place keys), and upstream English. */
+function lookup(key: string): string {
+  const dict = dictionary(current);
+  if (key in dict) return dict[key]!;
+  if (current === 'ar' && key in UPSTREAM_AR) return UPSTREAM_AR[key]!;
+  const english = liveEn();
+  if (key in english) return english[key]!;
+  if (key in UPSTREAM_EN) return UPSTREAM_EN[key]!;
+  return key;
+}
 
 /** Fill `{name}` parameters. An unknown parameter is left as it is, so a wrong translation shows rather than hides. */
 export function interpolate(template: string, params?: MessageParams): string {
@@ -78,13 +86,12 @@ export function interpolate(template: string, params?: MessageParams): string {
 
 /** The string `key` in the current language (English when it isn't translated), with its parameters filled. */
 export function t(key: MessageKey | (string & {}), params?: MessageParams): string {
-  const s = dictionary(current)[key] ?? english()[key] ?? key;
-  return interpolate(s, params);
+  return interpolate(lookup(key), params);
 }
 
 /** `t` for a sentence with rich React parts around `{param}` placeholders. */
 export function tParts<V>(key: MessageKey | (string & {}), params: Record<string, V>): (string | V)[] {
-  const s = dictionary(current)[key] ?? english()[key] ?? key;
+  const s = lookup(key);
   const out: (string | V)[] = [];
   let last = 0;
   for (const m of s.matchAll(/\{(\w+)\}/g)) {
@@ -101,9 +108,12 @@ export function tParts<V>(key: MessageKey | (string & {}), params: Record<string
 export function tn(key: string, count: number, params?: MessageParams): string {
   plurals ??= new Intl.PluralRules(current);
   const form = plurals.select(count);
-  const dict = dictionary(current);
   const pick = (d: Record<string, string>): string | undefined => d[`${key}_${form}`] ?? d[`${key}_other`];
-  const s = pick(dict) ?? pick(english()) ?? key;
+  const s = pick(dictionary(current))
+    ?? (current === 'ar' ? pick(UPSTREAM_AR) : undefined)
+    ?? pick(liveEn())
+    ?? pick(UPSTREAM_EN)
+    ?? key;
   return interpolate(s, { count, ...params });
 }
 
