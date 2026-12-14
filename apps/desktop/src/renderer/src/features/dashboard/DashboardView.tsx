@@ -5,11 +5,11 @@
 // it, or deletes it (with an Undo). Each change shows at once and goes to the computer in order; one that fails puts
 // the board back as the computer has it. A card with a refresh nobody allowed yet shows that exact URL or command over
 // its data with Allow and Don't allow; only this computer's own window can allow it.
-import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
-import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardCard, type GridSize } from '@appubot/protocol';
-import { AlertTriangle, AppWindow, Globe, GripVertical, LayoutDashboard, MoreHorizontal, RefreshCw, RotateCw, Terminal, Trash2 } from '../../components/ui/icons';
-import { Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItems } from '../../components/ui';
-import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
+import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardBoard, type DashboardCard, type GridSize } from '@appubot/protocol';
+import { AlertTriangle, AppWindow, ArrowLeft, ArrowRight, Globe, GripVertical, LayoutDashboard, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCw, Terminal, Trash2, X } from '../../components/ui/icons';
+import { Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { useThisComputer } from '../cloud/thisComputer';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
@@ -26,6 +26,7 @@ import { CardBody } from './cardBodies';
 import { reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
+import { DashboardChat } from './DashboardChat';
 import './dashboard.css';
 
 const KEY = 'dashboard';
@@ -83,19 +84,229 @@ function askBot(card: DashboardCard, text: string): void {
   drafts.set(key, typed ? `${typed}\n\n${text}` : text);
 }
 
+const ACTIVE_TAB_KEY = 'appubot:dashboard-tab';
+const readActiveTab = (): string | null => { try { return localStorage.getItem(ACTIVE_TAB_KEY); } catch { return null; } };
+const writeActiveTab = (id: string): void => { try { localStorage.setItem(ACTIVE_TAB_KEY, id); } catch { /* ignore */ } };
+
+function DashboardTabsBar({
+  boards, activeId, renamingId, onSelect, onCreate, onStartRename, onCommitRename, onCancelRename, onDelete,
+}: {
+  boards: DashboardBoard[];
+  activeId: string;
+  renamingId: string | null;
+  onSelect: (id: string) => void;
+  onCreate: () => void;
+  onStartRename: (id: string) => void;
+  onCommitRename: (id: string, name: string) => void;
+  onCancelRename: () => void;
+  onDelete: (id: string) => void;
+}) {
+  const t = useT();
+  const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const doneRef = useRef(false);
+
+  useEffect(() => {
+    if (!renamingId) return;
+    const b = boards.find((x) => x.id === renamingId);
+    doneRef.current = false;
+    setDraft(b?.name ?? '');
+    requestAnimationFrame(() => inputRef.current?.select());
+  }, [renamingId, boards]);
+
+  const tabAt = boards.findIndex((b) => b.id === activeId);
+  const canBack = boards.length > 1 && tabAt > 0;
+  const canForward = boards.length > 1 && tabAt >= 0 && tabAt < boards.length - 1;
+  const stepTab = (by: -1 | 1) => {
+    const target = boards[tabAt + by];
+    if (target) onSelect(target.id);
+  };
+
+  const commit = (id: string) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    const next = draft.trim();
+    if (next) onCommitRename(id, next);
+    else onCancelRename();
+  };
+
+  return (
+    <div className="dash-tabs-bar no-drag">
+      {boards.length > 1 ? (
+        <div className="page-top-nav">
+          <Tooltip label={t('common.back')} side="bottom">
+            <button type="button" aria-label={t('common.back')} disabled={!canBack} onClick={() => stepTab(-1)} className="page-top-icon" data-rtl-mirror>
+              <Icon icon={ArrowLeft} size={17} />
+            </button>
+          </Tooltip>
+          <Tooltip label={t('workflows.forward')} side="bottom">
+            <button type="button" aria-label={t('workflows.forward')} disabled={!canForward} onClick={() => stepTab(1)} className="page-top-icon" data-rtl-mirror>
+              <Icon icon={ArrowRight} size={17} />
+            </button>
+          </Tooltip>
+        </div>
+      ) : null}
+      <div role="tablist" aria-label={t('dashboard.tabs')} className="dash-tabs-list">
+        {boards.map((b) => {
+          const selected = b.id === activeId;
+          const renaming = b.id === renamingId;
+          const items: MenuItem[] = [
+            { label: t('dashboard.renameBoard'), icon: Pencil, onSelect: () => onStartRename(b.id) },
+            ...(boards.length > 1 ? [{ label: t('dashboard.deleteBoard'), icon: Trash2, danger: true, onSelect: () => onDelete(b.id) }] : []),
+          ];
+          return (
+            <div
+              key={b.id}
+              role="tab"
+              aria-selected={selected}
+              tabIndex={selected ? 0 : -1}
+              className="dash-tab"
+              onClick={() => { if (!renaming) onSelect(b.id); }}
+              onDoubleClick={() => onStartRename(b.id)}
+              onContextMenu={contextMenu(items)}
+              onKeyDown={(e) => {
+                if (renaming) return;
+                if (e.key === 'F2') { e.preventDefault(); onStartRename(b.id); }
+                else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(b.id); }
+              }}
+            >
+              {renaming ? (
+                <input
+                  ref={inputRef}
+                  value={draft}
+                  maxLength={60}
+                  aria-label={t('dashboard.boardName')}
+                  className="dash-tab-input"
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={() => commit(b.id)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') { e.preventDefault(); commit(b.id); }
+                    else if (e.key === 'Escape') { e.preventDefault(); doneRef.current = true; onCancelRename(); }
+                  }}
+                />
+              ) : (
+                <span dir="auto" className="dash-tab-name">{b.name}</span>
+              )}
+              {boards.length > 1 && !renaming ? (
+                <button
+                  type="button"
+                  aria-label={t('dashboard.deleteBoard')}
+                  className="dash-tab-x"
+                  onClick={(e) => { e.stopPropagation(); onDelete(b.id); }}
+                >
+                  <Icon icon={X} size={12} />
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      <Tooltip label={t('dashboard.newBoard')} side="bottom">
+        <button type="button" aria-label={t('dashboard.newBoard')} onClick={onCreate} className="page-top-icon self-center">
+          <Icon icon={Plus} size={16} />
+        </button>
+      </Tooltip>
+    </div>
+  );
+}
+
 export function DashboardView() {
   const t = useT();
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
-  const cards = data?.cards ?? [];
+  const boards = useMemo<DashboardBoard[]>(() => {
+    const raw = data?.boards;
+    if (raw?.length) {
+      return raw.map((b) => (b.id === 'default' && b.name === 'Dashboard' ? { ...b, name: t('dashboard.title') } : b));
+    }
+    return [{ id: 'default', name: t('dashboard.title') }];
+  }, [data?.boards, t]);
+
+  const [selectedBoardId, setSelectedBoardId] = useState<string>(() => readActiveTab() ?? 'default');
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const activeBoard = useMemo(
+    () => boards.find((b) => b.id === selectedBoardId) ?? boards[0]!,
+    [boards, selectedBoardId],
+  );
+  const defaultBoardId = boards[0]!.id;
+  const allCards = data?.cards ?? [];
+  const cards = useMemo(
+    () => allCards.filter((c) => (c.boardId ?? defaultBoardId) === activeBoard.id),
+    [allCards, defaultBoardId, activeBoard.id],
+  );
+
+  const selectBoard = (id: string) => {
+    setSelectedBoardId(id);
+    writeActiveTab(id);
+  };
+
+  const createBoard = async () => {
+    const name = `${t('dashboard.title')} ${boards.length + 1}`;
+    try {
+      const { board, dashboard } = await rpc('dashboard.createBoard', { name });
+      remember(KEY, dashboard);
+      selectBoard(board.id);
+      setRenamingId(board.id);
+    } catch (e) {
+      toastCallError(e, t('dashboard.changeFailed'));
+    }
+  };
+
+  const renameBoard = async (id: string, name: string) => {
+    setRenamingId(null);
+    try {
+      const dashboard = await rpc('dashboard.renameBoard', { id, name });
+      remember(KEY, dashboard);
+    } catch (e) {
+      toastCallError(e, t('dashboard.changeFailed'));
+    }
+  };
+
+  const deleteBoard = async (id: string) => {
+    if (boards.length <= 1) return;
+    const at = boards.findIndex((b) => b.id === id);
+    const fallback = boards[at > 0 ? at - 1 : 1]?.id ?? boards[0]!.id;
+    try {
+      const dashboard = await rpc('dashboard.deleteBoard', { id });
+      remember(KEY, dashboard);
+      if (activeBoard.id === id) selectBoard(fallback);
+    } catch (e) {
+      toastCallError(e, t('dashboard.changeFailed'));
+    }
+  };
+
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
   return (
-    <PageFrame title={t('dashboard.title')} className="dash-board" lead={isSideView() ? undefined : <PageHistoryNav />} computer={!isSideView()} actions={<WindowButton />}>
-      <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
-        {data && !cards.length ? <Notice text={t('dashboard.empty')} />
-          : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
-            : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
-        {cards.length ? <Board cards={cards} /> : null}
+    <PageFrame
+      title={t('dashboard.title')}
+      titleHidden
+      className="dash-board"
+      lead={
+        <DashboardTabsBar
+          boards={boards}
+          activeId={activeBoard.id}
+          renamingId={renamingId}
+          onSelect={selectBoard}
+          onCreate={() => void createBoard()}
+          onStartRename={setRenamingId}
+          onCommitRename={(id, name) => void renameBoard(id, name)}
+          onCancelRename={() => setRenamingId(null)}
+          onDelete={(id) => void deleteBoard(id)}
+        />
+      }
+      computer={!isSideView()}
+      actions={<WindowButton />}
+    >
+      <div className="dash-chat-anchor">
+        <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2 pb-16">
+          {data && !cards.length ? <Notice text={t('dashboard.empty')} />
+            : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
+              : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
+          {cards.length ? <Board cards={cards} allCards={allCards} boards={data?.boards} /> : null}
+        </div>
+        <DashboardChat board={activeBoard} />
       </div>
     </PageFrame>
   );
@@ -179,7 +390,7 @@ function useSlide(grid: RefObject<HTMLElement | null>) {
 
 interface Resizing { id: string; width: number; height: number; size: GridSize }
 
-function Board({ cards }: { cards: DashboardCard[] }) {
+function Board({ cards, allCards, boards }: { cards: DashboardCard[]; allCards: DashboardCard[]; boards?: DashboardBoard[] }) {
   const t = useT();
   const [grid, { width }] = useSize<HTMLDivElement>();
   const slide = useSlide(grid);
@@ -203,19 +414,20 @@ function Board({ cards }: { cards: DashboardCard[] }) {
   const byId = new Map(cards.map((c) => [c.id, c]));
   const ids = order ? [...order.filter((id) => byId.has(id)), ...cards.filter((c) => !order.includes(c.id)).map((c) => c.id)] : cards.map((c) => c.id);
   const failTitle = t('dashboard.changeFailed');
+  const otherCards = allCards.filter((c) => !byId.has(c.id));
 
   const commitOrder = (id: string, next: string[]) => {
     if (next.join() === cards.map((c) => c.id).join()) return;
-    void change({ cards: next.map((x) => byId.get(x)!).filter(Boolean) }, () => rpc('dashboard.move', { id, before: beforeOf(next, id) }), failTitle);
+    void change({ boards, cards: [...otherCards, ...next.map((x) => byId.get(x)!).filter(Boolean)] }, () => rpc('dashboard.move', { id, before: beforeOf(next, id) }), failTitle);
   };
   const commitSize = (card: DashboardCard, size: GridSize) => {
     if (size.w === card.w && size.h === card.h) return;
     if (!sizeFits(card.kind, card.data, size.w, size.h)) return;
-    void change({ cards: cards.map((c) => (c.id === card.id ? { ...c, ...size } : c)) }, () => rpc('dashboard.resize', { id: card.id, ...size }), failTitle);
+    void change({ boards, cards: allCards.map((c) => (c.id === card.id ? { ...c, ...size } : c)) }, () => rpc('dashboard.resize', { id: card.id, ...size }), failTitle);
   };
   const remove = (card: DashboardCard) => {
     slide.capture();
-    void change({ cards: cards.filter((c) => c.id !== card.id) }, () => rpc('dashboard.remove', { id: card.id }), failTitle).then((ok) => {
+    void change({ boards, cards: allCards.filter((c) => c.id !== card.id) }, () => rpc('dashboard.remove', { id: card.id }), failTitle).then((ok) => {
       if (!ok) return;
       const toast = `dashboard-removed-${card.id}`;
       pushToast({ id: toast, title: t('dashboard.removed'), level: 'info', actions: [{ label: t('dashboard.undo'), primary: true, onClick: () => { dismissToast(toast); void rpc('dashboard.restore', { id: card.id }).then((d) => remember(KEY, d), (e: unknown) => toastCallError(e, failTitle)); } }] });

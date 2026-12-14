@@ -2,7 +2,6 @@ import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'rea
 import { Icon, Tooltip, cn } from '../ui';
 import { ArrowLeft, ArrowRight, type IconComponent } from '../ui/icons';
 import { useT } from '../../lib/i18n';
-import { ui } from '../../lib/store';
 
 /**
  * A page the rail opens (Dashboard, Workflows, Usage, Planning, Library), and Search: a 38px top bar on the window's
@@ -59,11 +58,17 @@ export function PageTop({ id, title, titleRef, titleHidden, icon, lead, tabs, ac
 }
 
 /**
- * back and forward in the top bar's lead, through the places opened in the window (chats and pages, chatNav.ts); `back`
- * first steps back inside the page (a file open over Library) while it has somewhere to go
+ * Back button in the top bar's lead only when a page supplies an explicit `back` step (e.g. a file preview returning
+ * to Library); pages without tabs show no navigation arrows by default.
  */
 export function PageHistoryNav({ back }: { back?: () => void }) {
-  return <PageNav canBack={true} canForward={false} onBack={back ?? (() => ui.closePage())} onForward={() => undefined} />;
+  const t = useT();
+  if (!back) return null;
+  return (
+    <div className="page-top-nav no-drag">
+      <Tooltip label={t('common.back')} side="bottom"><button type="button" aria-label={t('common.back')} onClick={back} className="page-top-icon" data-rtl-mirror><Icon icon={ArrowLeft} size={17} /></button></Tooltip>
+    </div>
+  );
 }
 
 /** back and forward in the top bar's lead */

@@ -38,12 +38,16 @@ const GUIDANCE = [
 export const DASHBOARD_TOOLS = {
   dashboard_list_cards: {
     description: `The cards on the user's Dashboard (a page of the AppuBot app any bot can add cards to, ${DASHBOARD_CARDS_MAX} at most): each card's id, kind, title, size and place, who made it, when it last changed, the user's words it answers, data (a chart's type and size only, other data cut short; give an id for one card with all its data), and its refresh and internet with whether the user allowed them. Look before adding a card (refresh or change the one that matches instead of adding a second) and before changing a card another bot made.`,
-    input: z.object({ id: z.string().max(60).optional().describe('One card, with all its data') }),
+    input: z.object({
+      id: z.string().max(60).optional().describe('One card, with all its data'),
+      board_id: z.string().max(60).optional().describe('Filter cards to one dashboard board by id'),
+    }),
   },
   dashboard_set_card: {
     description: `Add a card to the user's Dashboard, or change one (same id): a number, a chart, a note, a table, a list, progress bars, a picture, code, a Mermaid diagram, a row of numbers (kpis), a gauge, a calendar heatmap, a timeline, a kanban board, a video or sound (media), or an interactive card of your own (app: HTML, CSS and JavaScript). The user moves, resizes and removes cards themselves. For data that changes, give the card a refresh (not an interactive card, a picture or a media card): a URL (read with GET) or a shell command (run in your folder), every few minutes, whose answer replaces the card's data with no model call: JSON shaped like the card's data (or the part at pick), or plain text for a number, a gauge, a note, code or a Mermaid diagram. An interactive card reaches the internet only at the https origins you list in network (e.g. ["https://api.coingecko.com"]) and a linked picture or video only at its own; the user allows them once on the card (and again when the list changes), and until then the card has no network: tell the user to allow it. A refresh runs only after the user taps Allow on the card, and asks again when its URL or command changes; tell the user to allow it. Data by kind: ${DATA_HELP}. ${GUIDANCE}`,
     input: z.object({
       id: z.string().max(60).optional().describe('The card to change, or a new card\'s own id (letters, digits, - and _), e.g. "sales-today"; left out, a new id'),
+      board_id: z.string().max(60).optional().describe('The dashboard board id to place this card on; left out, the default dashboard (or keeps the card\'s board)'),
       title: z.string().max(80).describe('A short title, e.g. "Open issues"'),
       kind: DashboardCardKind,
       data: z.record(z.string(), z.unknown()).optional().describe('The card\'s data, shaped by its kind (see above); left out when changing a card keeps its data'),
@@ -82,13 +86,13 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     }) as never);
     names.push(name);
   };
-  add('dashboard_list_cards', async (a) => text(((await call('agent.dashboard.list', a.id !== undefined ? { id: a.id } : {})) as { text: string }).text));
+  add('dashboard_list_cards', async (a) => text(((await call('agent.dashboard.list', { ...(a.id !== undefined ? { id: a.id } : {}), ...(a.board_id !== undefined ? { boardId: a.board_id } : {}) })) as { text: string }).text));
   add('dashboard_set_card', async (a) => {
     const refresh = a.refresh === null ? null : a.refresh
       ? { ...(a.refresh.url !== undefined ? { url: a.refresh.url } : {}), ...(a.refresh.command !== undefined ? { command: a.refresh.command } : {}), everyMinutes: a.refresh.every_minutes, ...(a.refresh.pick !== undefined ? { pick: a.refresh.pick } : {}) }
       : undefined;
     const r = await call('agent.dashboard.set', {
-      ...(a.id !== undefined ? { id: a.id } : {}), title: a.title, kind: a.kind, ...(a.data !== undefined ? { data: a.data } : {}), ...(a.chart !== undefined ? { chart: a.chart } : {}),
+      ...(a.id !== undefined ? { id: a.id } : {}), ...(a.board_id !== undefined ? { boardId: a.board_id } : {}), title: a.title, kind: a.kind, ...(a.data !== undefined ? { data: a.data } : {}), ...(a.chart !== undefined ? { chart: a.chart } : {}),
       ...(a.width !== undefined ? { w: a.width } : {}), ...(a.height !== undefined ? { h: a.height } : {}),
       ...(a.before !== undefined ? { before: a.before } : {}), ...(a.request !== undefined ? { request: a.request } : {}),
       ...(refresh !== undefined ? { refresh } : {}),

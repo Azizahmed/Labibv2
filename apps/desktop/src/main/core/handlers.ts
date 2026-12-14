@@ -757,7 +757,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),
     'agent.memory.read': (_p, cx) => s.agentBridge.readMemory(agentCtx(cx)),
     'agent.memory.recall': (p, cx) => s.bots.recall(agentCtx(cx).botId, p.query, p.limit),
-    'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
+    'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id, p.boardId),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
     'agent.library.folders': (p, cx) => s.libraryTools.folders(agentCtx(cx), p),
@@ -1012,6 +1012,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'dashboard.deny': (p) => s.dashboard.deny(p.id),
     'dashboard.allowNetwork': (p) => s.dashboard.allowNetwork(p.id, p.origins),
     'dashboard.denyNetwork': (p) => s.dashboard.denyNetwork(p.id),
+    'dashboard.createBoard': (p) => s.dashboard.createBoard(p.name),
+    'dashboard.renameBoard': (p) => s.dashboard.renameBoard(p.id, p.name),
+    'dashboard.deleteBoard': (p) => s.dashboard.deleteBoard(p.id),
 
     'workflows.list': () => s.workflows.list(),
     'workflows.create': (p) => s.workflows.create(p),

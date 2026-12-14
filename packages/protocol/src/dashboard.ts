@@ -300,6 +300,8 @@ export const dashboardSourceKey = (s: Pick<DashboardSource, 'kind' | 'target'>):
 
 const CardBase = {
   id: Id,
+  /** which dashboard board this card sits on (defaults to the first/default board when omitted) */
+  boardId: Id.optional(),
   title: z.string().max(80),
   w: z.number().int().min(1).max(DASHBOARD_COLUMNS),
   h: z.number().int().min(1).max(DASHBOARD_ROWS_MAX),
@@ -337,7 +339,16 @@ export const DashboardCardSchema = z.discriminatedUnion('kind', [
 ]);
 export type DashboardCard = z.infer<typeof DashboardCardSchema>;
 
-export const DashboardSchema = z.object({ cards: z.array(DashboardCardSchema) });
+export const DashboardBoardSchema = z.object({
+  id: Id,
+  name: z.string().min(1).max(60),
+});
+export type DashboardBoard = z.infer<typeof DashboardBoardSchema>;
+
+export const DashboardSchema = z.object({
+  cards: z.array(DashboardCardSchema),
+  boards: z.array(DashboardBoardSchema).optional(),
+});
 export type Dashboard = z.infer<typeof DashboardSchema>;
 
 /* ---------- the wire ---------- */
@@ -345,6 +356,7 @@ export type Dashboard = z.infer<typeof DashboardSchema>;
 /** what a bot sends to add or change a card (`dashboard_set_card`); main checks `data` (or a chart's text lines, `chart`) against the kind's shape */
 export const DashboardSetParamsSchema = z.object({
   id: z.string().max(60).optional(),
+  boardId: z.string().max(60).optional(),
   title: z.string().max(80),
   kind: DashboardCardKind,
   data: z.record(z.string(), z.unknown()).optional(),
@@ -386,8 +398,14 @@ export const DashboardMethods = {
   'dashboard.allowNetwork': { params: z.object({ id: Id, origins: z.array(z.string()).max(DASHBOARD_ORIGINS_MAX) }), result: DashboardSchema },
   /** the person's Don't allow: the card stays, with no network */
   'dashboard.denyNetwork': { params: z.object({ id: Id }), result: DashboardSchema },
+  /** create a new user dashboard tab */
+  'dashboard.createBoard': { params: z.object({ name: z.string().min(1).max(60) }), result: z.object({ board: DashboardBoardSchema, dashboard: DashboardSchema }) },
+  /** rename a dashboard tab */
+  'dashboard.renameBoard': { params: z.object({ id: Id, name: z.string().min(1).max(60) }), result: DashboardSchema },
+  /** delete a dashboard tab and its cards (cannot delete the last remaining dashboard) */
+  'dashboard.deleteBoard': { params: z.object({ id: Id }), result: DashboardSchema },
   /** every card in short, or one (`id`) with all its data */
-  'agent.dashboard.list': { params: z.object({ id: z.string().max(60).optional() }).default({}), result: z.object({ text: z.string() }) },
+  'agent.dashboard.list': { params: z.object({ id: z.string().max(60).optional(), boardId: z.string().max(60).optional() }).default({}), result: z.object({ text: z.string() }) },
   'agent.dashboard.set': { params: DashboardSetParamsSchema, result: z.object({ id: Id, text: z.string() }) },
   'agent.dashboard.remove': { params: z.object({ id: Id }), result: z.object({ text: z.string() }) },
 } as const;

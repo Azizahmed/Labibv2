@@ -19,16 +19,20 @@ import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js
 import { getPathString } from '@appubot/agent-runtime';
 import {
   DASHBOARD_BACKOFF_MAX_S, DASHBOARD_CARDS_MAX, DASHBOARD_COLUMNS, DASHBOARD_DATA, DASHBOARD_REQUEST_MAX, DASHBOARD_ROWS_MAX, DashboardCardKind, DASHBOARD_REFRESH_MAX_S, DASHBOARD_REFRESH_MIN_S, DashboardCardSchema,
-  DASHBOARD_ORIGINS_MAX, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
-  type Dashboard, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
+  DASHBOARD_ORIGINS_MAX, DashboardBoardSchema, chartFromText, dashboardNetworkKey, dashboardSourceKey, defaultSize, moveInOrder, nearestSize, newId, sizeFits,
+  type Dashboard, type DashboardBoard, type DashboardCard, type DashboardSetParams, type GridSize, type DashboardSource, type MethodResult,
 } from '@appubot/protocol';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import { errMsg, RpcError } from '../util';
 
+const DEFAULT_BOARD_ID = 'default';
+const DEFAULT_BOARD_NAME = 'Dashboard';
+const DASHBOARD_BOARDS_MAX = 20;
+
 type StoredCard = Omit<DashboardCard, 'source' | 'network' | 'page'> & { source?: DashboardSource; network?: string[] };
-interface DashboardFile { cards: StoredCard[]; allowed: Record<string, string>; allowedNetwork: Record<string, string> }
+interface DashboardFile { boards?: DashboardBoard[]; cards: StoredCard[]; allowed: Record<string, string>; allowedNetwork: Record<string, string> }
 
 const FILE = 'dashboard.json';
 /** how often the schedule looks for a card due */
@@ -227,12 +231,24 @@ function normalize(raw: unknown): DashboardFile {
     const card: StoredCard = source ? { ...rest, source: { kind: source.kind, target: source.target, everyS: source.everyS, ...(source.pick ? { pick: source.pick } : {}) } } : rest;
     cards.push(network ? { ...card, network: network.origins } : card);
   }
+  const boards: DashboardBoard[] = [];
+  if (Array.isArray(file.boards)) {
+    for (const b of file.boards) {
+      const r = DashboardBoardSchema.safeParse(b);
+      if (r.success && !boards.some((x) => x.id === r.data.id)) boards.push(r.data);
+    }
+  }
   const keep = (v: unknown): Record<string, string> => {
     const out: Record<string, string> = {};
     if (isObject(v)) for (const [id, key] of Object.entries(v)) if (typeof key === 'string' && cards.some((c) => c.id === id)) out[id] = key;
     return out;
   };
-  return { cards: cards.slice(0, DASHBOARD_CARDS_MAX), allowed: keep(file.allowed), allowedNetwork: keep(file.allowedNetwork) };
+  return {
+    ...(boards.length ? { boards: boards.slice(0, DASHBOARD_BOARDS_MAX) } : {}),
+    cards: cards.slice(0, DASHBOARD_CARDS_MAX),
+    allowed: keep(file.allowed),
+    allowedNetwork: keep(file.allowedNetwork),
+  };
 }
 
 const CHART_ADVICE = 'Or send the chart as text lines in chart: a type line (type: line), then a header row and comma-separated data rows.';
@@ -280,6 +296,11 @@ export class DashboardService {
 
   /* ---------- the board ---------- */
 
+  private boards(): DashboardBoard[] {
+    const saved = this.file.get().boards;
+    return saved?.length ? saved : [{ id: DEFAULT_BOARD_ID, name: DEFAULT_BOARD_NAME }];
+  }
+  private boardIdOf(c: StoredCard): string { return c.boardId ?? this.boards()[0]!.id; }
   private cards(): StoredCard[] { return this.file.get().cards; }
   private card(id: string): StoredCard {
     const c = this.cards().find((x) => x.id === id);
@@ -322,6 +343,7 @@ export class DashboardService {
 
   get(): Dashboard {
     return {
+      boards: this.boards(),
       cards: this.cards().map((c) => ({
         ...c,
         ...(c.source ? { source: { ...c.source, allowed: this.isAllowed(c) } } : {}),
@@ -329,6 +351,44 @@ export class DashboardService {
         ...(this.framed(c) ? { page: this.pagePath(c) } : {}),
       }) as DashboardCard),
     };
+  }
+
+  createBoard(rawName: string): { board: DashboardBoard; dashboard: Dashboard } {
+    const name = rawName.trim().slice(0, 60);
+    if (!name) throw new RpcError('invalid_params', 'A dashboard needs a name.');
+    const existing = this.boards();
+    if (existing.length >= DASHBOARD_BOARDS_MAX) throw new RpcError('limit', `You can keep at most ${DASHBOARD_BOARDS_MAX} dashboards.`);
+    const board: DashboardBoard = { id: newId('dsh'), name };
+    const dashboard = this.save((f) => ({ ...f, boards: [...existing, board] }));
+    return { board, dashboard };
+  }
+
+  renameBoard(id: string, rawName: string): Dashboard {
+    const name = rawName.trim().slice(0, 60);
+    if (!name) throw new RpcError('invalid_params', 'A dashboard needs a name.');
+    const existing = this.boards();
+    if (!existing.some((b) => b.id === id)) throw new RpcError('not_found', `No dashboard "${id}".`);
+    return this.save((f) => ({ ...f, boards: existing.map((b) => (b.id === id ? { ...b, name } : b)) }));
+  }
+
+  deleteBoard(id: string): Dashboard {
+    const existing = this.boards();
+    if (!existing.some((b) => b.id === id)) throw new RpcError('not_found', `No dashboard "${id}".`);
+    if (existing.length <= 1) throw new RpcError('invalid_params', 'Keep at least one dashboard.');
+    const defaultId = existing[0]!.id;
+    const goneIds = this.cards().filter((c) => (c.boardId ?? defaultId) === id).map((c) => c.id);
+    for (const cid of goneIds) this.due.delete(cid);
+    return this.save((f) => {
+      const allowed = { ...f.allowed };
+      const allowedNetwork = { ...f.allowedNetwork };
+      for (const cid of goneIds) { delete allowed[cid]; delete allowedNetwork[cid]; }
+      const nextBoards = existing.filter((b) => b.id !== id);
+      const nextDefault = nextBoards[0]!.id;
+      const cards = f.cards
+        .filter((c) => !goneIds.includes(c.id))
+        .map((c) => (c.boardId ? c : { ...c, boardId: defaultId === id ? nextDefault : defaultId }));
+      return { ...f, boards: nextBoards, cards, allowed, allowedNetwork };
+    });
   }
 
   private save(fn: (f: DashboardFile) => DashboardFile): Dashboard {
@@ -367,7 +427,7 @@ export class DashboardService {
       const allowedNetwork = { ...f.allowedNetwork };
       delete allowed[id];
       delete allowedNetwork[id];
-      return { cards: f.cards.filter((c) => c.id !== id), allowed, allowedNetwork };
+      return { ...f, cards: f.cards.filter((c) => c.id !== id), allowed, allowedNetwork };
     });
   }
 
@@ -379,6 +439,7 @@ export class DashboardService {
     if (this.cards().length >= DASHBOARD_CARDS_MAX) throw new RpcError('limit', `The Dashboard is full (${DASHBOARD_CARDS_MAX} cards). Remove one first.`);
     this.removed.delete(id);
     return this.save((f) => ({
+      ...f,
       cards: [...f.cards.slice(0, gone.index), gone.card, ...f.cards.slice(gone.index)],
       allowed: { ...f.allowed, ...(gone.allowed ? { [id]: gone.allowed } : {}) },
       allowedNetwork: { ...f.allowedNetwork, ...(gone.allowedNetwork ? { [id]: gone.allowedNetwork } : {}) },
@@ -494,8 +555,10 @@ export class DashboardService {
   /* ---------- the bots' tools ---------- */
 
   /** `dashboard_list_cards`: each card in a line */
-  agentList(a: AgentContext, id?: string): MethodResult<'agent.dashboard.list'> {
-    const cards = this.cards();
+  agentList(a: AgentContext, id?: string, boardId?: string): MethodResult<'agent.dashboard.list'> {
+    const boards = this.boards();
+    const allCards = this.cards();
+    const cards = boardId ? allCards.filter((c) => this.boardIdOf(c) === boardId) : allCards;
     const line = (c: StoredCard, whole: boolean) => {
       const where = `${c.w}×${c.h}, number ${cards.indexOf(c) + 1}`;
       const target = c.source && (c.source.kind === 'url' || c.botId === a.botId) ? ` ${c.source.target}` : '';
@@ -503,19 +566,21 @@ export class DashboardService {
       const net = c.network?.length ? `; internet: ${c.network.join(', ')}, ${this.isNetworkAllowed(c) ? 'allowed' : 'waiting for the user\'s Allow'}` : '';
       const changed = `; changed ${new Date(Math.max(c.updatedAt, c.refreshedAt ?? 0)).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
       const asked = c.request ? `; asked: "${c.request}"` : '';
+      const onBoard = boards.length > 1 ? ` · board ${this.boardIdOf(c)}` : '';
       const json = JSON.stringify(c.data);
       const data = whole ? (json.length > ONE_CARD_MAX ? `${json.slice(0, ONE_CARD_MAX)}… (cut at ${ONE_CARD_MAX.toLocaleString('en-US')} characters)` : json)
         : c.kind === 'chart' ? `${chartSummary(c.data)} (list this card by id for its data)`
           : json.length > 600 ? `${json.slice(0, 600)}… (cut: list this card by id for all of it)` : json;
-      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where} · ${this.maker(a, c)}${changed}${asked}${refresh}${net}\n  data: ${data}`;
+      return `- ${c.id} · ${c.kind} · "${c.title}" · ${where}${onBoard} · ${this.maker(a, c)}${changed}${asked}${refresh}${net}\n  data: ${data}`;
     };
     if (id) {
-      const c = cards.find((x) => x.id === id);
+      const c = allCards.find((x) => x.id === id);
       if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard. List the cards first for the ids.`);
       return { text: line(c, true) };
     }
-    if (!cards.length) return { text: 'The Dashboard has no cards.' };
-    return { text: `${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, false)).join('\n')}` };
+    const header = boards.length > 1 ? `Dashboards: ${boards.map((b) => `"${b.name}" (${b.id})`).join(', ')}\n` : '';
+    if (!cards.length) return { text: `${header}The Dashboard has no cards.` };
+    return { text: `${header}${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, false)).join('\n')}` };
   }
 
   /** who made a card, as a bot reads it */
@@ -554,8 +619,13 @@ export class DashboardService {
     const anchor = p.before !== undefined ? this.cards().find((c) => c.id === p.before && c.id !== id) : undefined;
     if (p.before !== undefined && !anchor) throw new RpcError('not_found', `No other card "${p.before}" to put it before`);
     const request = p.request === null ? undefined : p.request !== undefined ? p.request.trim().slice(0, DASHBOARD_REQUEST_MAX) || undefined : old?.request;
+    const boards = this.boards();
+    const targetBoard = p.boardId?.trim() || old?.boardId;
+    if (targetBoard && !boards.some((b) => b.id === targetBoard)) {
+      throw new RpcError('not_found', `No dashboard "${targetBoard}".`);
+    }
     const board = this.save((f) => {
-      const base = { id, title: p.title.trim(), w: size.w, h: size.h, botId: old?.botId ?? a.botId, ...(request ? { request } : {}), updatedAt: now };
+      const base = { id, ...(targetBoard ? { boardId: targetBoard } : {}), title: p.title.trim(), w: size.w, h: size.h, botId: old?.botId ?? a.botId, ...(request ? { request } : {}), updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
       const card = { ...base, ...keep, kind: p.kind, data, ...(source ? { source } : {}), ...(network ? { network } : {}) } as StoredCard;
       const listed = old ? f.cards.map((c) => (c.id === id ? card : c)) : [...f.cards, card];
@@ -565,7 +635,7 @@ export class DashboardService {
       if (!source || changedSource) delete allowed[id];
       const allowedNetwork = { ...f.allowedNetwork };
       if (!network || changedNetwork) delete allowedNetwork[id];
-      return { cards, allowed, allowedNetwork };
+      return { ...f, cards, allowed, allowedNetwork };
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
@@ -618,7 +688,7 @@ export class DashboardService {
       const allowed = { ...f.allowed };
       const allowedNetwork = { ...f.allowedNetwork };
       for (const id of gone) { delete allowed[id]; delete allowedNetwork[id]; }
-      return { cards: f.cards.filter((c) => !gone.includes(c.id)), allowed, allowedNetwork };
+      return { ...f, cards: f.cards.filter((c) => !gone.includes(c.id)), allowed, allowedNetwork };
     });
   }
 

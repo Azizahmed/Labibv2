@@ -10,7 +10,7 @@ import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersi
 import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
 import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
-import { PageFrame, PageNav } from '../../components/layout/PageHeader';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -240,10 +240,9 @@ export function WorkflowsView() {
   const before = !current && own.back ? step(trail, -1, openIds) : null;
   const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
 
-  const disabledNav = <PageNav canBack={false} canForward={false} onBack={() => undefined} onForward={() => undefined} />;
   // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
-  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={disabledNav}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
-  if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={disabledNav}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
+  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
+  if (old) return <PageFrame title={t('workflows.title')} className="wf-root"><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   // the bar over the board stays put while the board under it changes with the tab picked (so the picked tab's shape
   // slides, and focus and the row's scroll stay); the page's run controls go into its end
   return (
@@ -252,7 +251,7 @@ export function WorkflowsView() {
       titleHidden
       className="wf-root"
       computer
-      lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : disabledNav}
+      lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : undefined}
       actions={<div ref={setActionsAt} className="contents" />}
     >
       {shown ? (
