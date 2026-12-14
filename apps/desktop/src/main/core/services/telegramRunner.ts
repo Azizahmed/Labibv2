@@ -835,14 +835,14 @@ export class TelegramRunner {
     if (sent && cur?.id === q.questionId) cur.messageId = sent.message_id;
   }
 
-  async forwardPermission(chatId: string, p: { id: string; threadId: string; title: string; options: { optionId: string; kind: string }[] }): Promise<void> {
+  async forwardPermission(chatId: string, p: { id: string; threadId: string; title: string; options: { optionId: string; kind: string }[]; purchase?: boolean }): Promise<void> {
     if (!this.tg) return;
     this.stopTyping(chatId);
     const allow = p.options.find((o) => o.kind === 'allow_once')?.optionId ?? p.options.find((o) => o.kind.startsWith('allow'))?.optionId;
     const deny = p.options.find((o) => o.kind === 'reject_once')?.optionId ?? p.options.find((o) => o.kind.startsWith('reject'))?.optionId;
     this.pendingPermission.set(chatId, { id: p.id, title: p.title, allow, deny });
     const kb = new InlineKeyboard();
-    if (allow) kb.text('✅ Allow', 'p:allow');
+    if (allow) kb.text(p.purchase ? '🛒 Confirm purchase' : '✅ Allow', 'p:allow');
     if (deny) kb.text('🚫 Deny', 'p:deny');
     const sent = await this.tg.api.sendMessage(chatId, `🔐 Approval needed: ${p.title}\nTap a button, or reply /allow or /deny.`, { reply_markup: kb }).catch(() => undefined);
     const cur = this.pendingPermission.get(chatId);

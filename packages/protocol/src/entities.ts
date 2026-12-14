@@ -728,6 +728,7 @@ export const PermissionRequestSchema = z.object({
   createdAt: Timestamp,
   resolvedAt: Timestamp.optional(),
   selectedOptionId: z.string().optional(),
+  purchase: z.boolean().optional(),
 });
 export type PermissionRequest = z.infer<typeof PermissionRequestSchema>;
 

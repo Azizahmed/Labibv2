@@ -8,7 +8,7 @@
  * immutable chunk (threads/<id>.archive/<n>.json, listed in `archive` with its time range), read back lazily and
  * only for the pages that need it (`page`). Files from older versions simply have no archive yet.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Bot, Channel, FileAttachment, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration, ToolContent } from '@appubot/protocol';
@@ -52,20 +52,89 @@ function guardOf(path: string): { dir: string; check: () => boolean } | undefine
   return writeGuards.find((g) => path.startsWith(`${g.dir}/`));
 }
 
-/** `mode` applies to the new file (0o600 keeps secrets readable by the user only). */
-export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number): void {
+/** the folder's entries are on disk (a rename lasts through a power cut); Windows has no such flush for a folder */
+function syncDir(dir: string): void {
+  if (process.platform === 'win32') return;
+  let fd: number | undefined;
+  try { fd = openSync(dir, 'r'); fsyncSync(fd); } catch { /* a file system that can't: the file itself is on disk */ } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+/** `path` as it is now becomes `<path>.bak` too (a second name for the same file where the disk allows, else a copy) */
+function keepBackup(path: string): void {
+  if (!existsSync(path)) return;
+  const bak = `${path}.bak`;
+  try {
+    rmSync(bak, { force: true });
+    linkSync(path, bak);
+  } catch {
+    try { copyFileSync(path, bak); } catch { /* the write matters more than its backup */ }
+  }
+}
+
+/**
+ * Writes `path` so that a crash or power cut at any moment leaves the old file or the new one whole, never part of one:
+ * the data goes to a temporary file flushed to disk, which is renamed over `path`, and the folder is flushed so the
+ * rename lasts too. `backup` keeps the version it replaces as `<path>.bak`, which `readJson` reads when `path` turns
+ * out torn or corrupt. `mode` applies to the new file (0o600 keeps secrets readable by the user only).
+ */
+export function writeFileAtomic(path: string, data: string | Uint8Array, mode?: number, backup = false): void {
   const guard = guardOf(path);
   if (guard) {
     if (!guard.check()) throw new Error(`${guard.dir} is not available for writing`);
   } else mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.${++tmpCounter}.tmp`;
-  writeFileSync(tmp, data, mode === undefined ? undefined : { mode });
+  const fd = openSync(tmp, 'w', mode ?? 0o666);
+  try {
+    writeFileSync(fd, data);
+    fsyncSync(fd);
+  } catch (e) {
+    closeSync(fd);
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+  closeSync(fd);
+  if (backup) keepBackup(path);
   renameRetrying(tmp, path);
+  syncDir(dirname(path));
 }
 
-export function readJson<T>(path: string): T | undefined {
+/** what the store leaves beside a file of its own (`.bak`, `.corrupt-<time>`, a write's `.tmp`): never data in itself */
+export function isStoreSidecar(name: string): boolean {
+  return /\.(?:bak|tmp)$|\.corrupt-\d+$/.test(name);
+}
+
+/** writes a crash cut short leave behind (`<name>.<pid>.<n>.tmp`) are removed once they are this old */
+const STALE_TMP_MS = 60_000;
+
+/** Removes the temporary files of writes a crash cut short, in `dir` (not its subfolders). */
+export function sweepStaleTmp(dir: string, now = Date.now()): void {
+  let names: string[];
+  try { names = readdirSync(dir); } catch { return; }
+  for (const n of names) {
+    if (!/\.\d+\.\d+\.tmp$/.test(n)) continue;
+    const f = join(dir, n);
+    try { if (now - statSync(f).mtimeMs > STALE_TMP_MS) rmSync(f, { force: true }); } catch { /* gone already */ }
+  }
+}
+
+/**
+ * A JSON file's value; undefined when there is none. A file that is torn or corrupt (a crash or power cut while an
+ * older version wrote it, a disk error) is moved aside as `<path>.corrupt-<time>` and its `.bak`, the version before,
+ * is read instead. Throws only when there is no good copy.
+ */
+export function readJson<T>(path: string, log: Logger = silentLogger): T | undefined {
   if (!existsSync(path)) return undefined;
-  return JSON.parse(readFileSync(path, 'utf8')) as T;
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as T;
+  } catch (e) {
+    let older: T;
+    try { older = JSON.parse(readFileSync(`${path}.bak`, 'utf8')) as T; } catch { throw e; }
+    try { renameSync(path, `${path}.corrupt-${Date.now()}`); } catch { /* left where it is */ }
+    log.warn(`store: ${path} was unreadable; read its backup instead`, String(e));
+    return older;
+  }
 }
 
 /** a write that failed (a full disk, a folder gone) is tried again this much later, until it lands */
@@ -81,7 +150,7 @@ export class JsonFile<T> {
   ) {
     let v: T | undefined;
     try {
-      const raw = readJson<unknown>(path);
+      const raw = readJson<unknown>(path, log);
       if (raw !== undefined) v = normalize ? normalize(raw) : (raw as T);
     } catch (e) {
       log.warn(`store: could not read ${path}; starting fresh`, String(e));
@@ -106,7 +175,7 @@ export class JsonFile<T> {
   }
   private writeNow(): void {
     try {
-      writeFileAtomic(this.path, JSON.stringify(this.value, null, 2), this.mode);
+      writeFileAtomic(this.path, JSON.stringify(this.value, null, 2), this.mode, true);
       if (this.failing) this.log.info(`store: ${this.path} written again`);
       this.failing = false;
     } catch (e) {
@@ -458,7 +527,7 @@ export class ThreadStore {
       if ((messages.length > this.o.hotMax || json.length > this.o.hotMaxBytes) && this.archiveOldest(id, messages, json.length > this.o.hotMaxBytes)) {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
-      writeFileAtomic(join(this.dir, `${id}.json`), json);
+      writeFileAtomic(join(this.dir, `${id}.json`), json, undefined, true);
     } catch (e) { this.log.error(`store: write thread ${id} failed`, String(e)); }
   }
 
@@ -496,6 +565,7 @@ export class ThreadStore {
     for (const key of [...this.chunks.keys()]) if (key.startsWith(`${id}#`)) this.chunks.delete(key);
     this.persistIndex();
     rmSync(join(this.dir, `${id}.json`), { force: true });
+    rmSync(join(this.dir, `${id}.json.bak`), { force: true });
     rmSync(this.archiveDir(id), { recursive: true, force: true });
   }
 
@@ -568,6 +638,8 @@ export class Store {
   /** `systemDir`: where the computer's own state goes (AppuBot Cloud: `CorePaths.systemDir`); default `dataDir` */
   constructor(public readonly dataDir: string, log: Logger = silentLogger, systemDir = dataDir) {
     mkdirSync(dataDir, { recursive: true });
+    sweepStaleTmp(dataDir);
+    if (systemDir !== dataDir) sweepStaleTmp(systemDir);
     const f = (n: string) => join(dataDir, n);
     this.settings = new JsonFile<Settings>(f('settings.json'), () => SettingsSchema.parse({}), 150, log, (raw) => {
       // a speech model or voice this version doesn't know (saved by a newer one) is the default, not a reset of everything

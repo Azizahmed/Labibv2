@@ -12,9 +12,10 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, computerUseSupported, currentChat, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
+import { applyDelta, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsToTry, isFreeAgent, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread } from '@appubot/protocol';
 // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 import { AGENT_IMAGE_TYPES, agentDisplayName, FollowUpsStream, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent, permissionChoice } from '@appubot/agent-runtime';
@@ -136,6 +137,8 @@ interface ThreadRun {
   // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
   /** closes the agent session after inactivity so idle processes don't sit in RAM */
   idleTimer?: ReturnType<typeof setTimeout>;
+  /** tool call ids already refused by the destructive-command floor this turn */
+  floorRefused?: Set<string>;
 }
 
 interface PendingPermission { req: PermissionRequest; resolve: (optionId: string | null) => void; webResearch?: boolean }
@@ -1643,6 +1646,7 @@ export class ChatService {
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
       threads.touchMessage(threadId);
+      this.backstopFloor(threadId, part);
       if (part.type === 'tool_call' && msg === run.agentMsg) this.armOpeningNote(run, msg, idx);
     } else if (op.op === 'terminal_output') {
       const owner = [run.agentMsg, ...(run.earlier ?? []).map((e) => e.msg)].find((m) => hasTerminal(m, op.terminalId)) ?? run.agentMsg;
@@ -2314,6 +2318,12 @@ export class ChatService {
       const allow = pickAllowOnce(ask.options);
       if (allow) return Promise.resolve(allow);
     }
+    // the floor: a few commands no level allows, Full access included
+    const floor = this.floorOf(ask.rawInput);
+    if (floor) {
+      this.refuseFloor(thread, bot.name, floor, ask.toolCallId);
+      return Promise.resolve(pickReject(ask.options) ?? null);
+    }
     // LABIB: a shell command that sends, posts, pays or deletes (labib/packages/outward `commandSpec`; the agents are made
     // to ask about these, `claudeAsk` and OpenCode's config). On Full access it waits the countdown with Undo where it
     // would have run without a word, then goes; Undo or a stopped turn answers Reject. On every other choice the person
@@ -2346,15 +2356,64 @@ export class ChatService {
       id: newId('perm'), threadId: thread.id, botId: bot.id, toolCallId: ask.toolCallId, title: ask.title || 'Tool call', kind,
       content: ask.content ?? [], rawInput: ask.rawInput, options: ask.options, createdAt: Date.now(),
     };
+    return this.waitForAnswer(req, bot, webResearch);
+  }
+
+  private waitForAnswer(req: PermissionRequest, bot: Bot, webResearch = false): Promise<string | null> {
     return new Promise<string | null>((resolve) => {
       this.pending.set(req.id, { req, resolve, webResearch });
-      this.ctx.s.threads.update(thread.id, { status: 'waiting' });
+      this.ctx.s.threads.update(req.threadId, { status: 'waiting' });
       this.ctx.bus.emit('permission.requested', structuredClone(req));
       this.ctx.s.notifications.notify({
-        title: `Approval needed: ${req.title}`, body: bot.name, threadId: thread.id, level: 'warning', kind: 'approval',
+        title: `Approval needed: ${req.title}`, body: bot.name, threadId: req.threadId, level: 'warning', kind: 'approval',
         push: { kind: 'needs-you', botId: bot.id, botName: bot.name, text: `Approval needed: ${req.title}` },
       });
     });
+  }
+
+  /**
+   * The purchase gate: a bot about to press a control that spends money (Pay, Place order, Book…, protocol
+   * `isPurchaseLabel`) during computer use waits for the person's "Confirm purchase", at every approval level.
+   */
+  async confirmPurchase(threadId: string, label: string): Promise<boolean> {
+    const thread = this.ctx.s.threads.get(threadId);
+    const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
+    if (!thread || !bot || !this.runs.get(threadId)?.inflight) return false;
+    const req: PermissionRequest = {
+      id: newId('perm'), threadId, botId: bot.id, title: label, kind: 'computer', content: [], rawInput: { label }, createdAt: Date.now(), purchase: true,
+      options: [{ optionId: 'confirm', name: 'Confirm purchase', kind: 'allow_once' }, { optionId: 'cancel', name: 'Deny', kind: 'reject_once' }],
+    };
+    return (await this.waitForAnswer(req, bot)) === 'confirm';
+  }
+
+  /** Why a tool call's command is one no level allows (protocol `neverAllowed`), if it is. */
+  private floorOf(rawInput: unknown): string | undefined {
+    const command = commandOfInput(rawInput);
+    const reason = command ? neverAllowed(command, homedir()) : undefined;
+    return reason ? FLOOR_TEXT[reason] : undefined;
+  }
+
+  /** A command the floor refused: the person hears of it once per tool call. */
+  private refuseFloor(thread: Thread, botName: string, why: string, toolCallId: string | undefined): void {
+    const run = this.runs.get(thread.id);
+    if (run && toolCallId) {
+      if (run.floorRefused?.has(toolCallId)) return;
+      (run.floorRefused ??= new Set()).add(toolCallId);
+    }
+    this.ctx.log.warn(`thread ${thread.id}: refused a command that ${why}`);
+    this.ctx.s.notifications.notify({ title: `Blocked a dangerous command (${why})`, body: botName, threadId: thread.id, level: 'warning', kind: 'approval' });
+  }
+
+  /** Backstop for agents that run commands without asking first (e.g. Codex on Full access). */
+  private backstopFloor(threadId: string, part: Part): void {
+    if (part.type !== 'tool_call' || part.kind !== 'execute' || part.status === 'completed' || part.status === 'failed') return;
+    const thread = this.ctx.s.threads.get(threadId);
+    const run = this.runs.get(threadId);
+    if (!thread || !run || providerBase(thread.providerId) === 'claude-code' || run.floorRefused?.has(part.toolCallId)) return;
+    const why = this.floorOf(part.rawInput);
+    if (!why) return;
+    this.refuseFloor(thread, this.ctx.s.bots.get(thread.botId)?.name ?? '', why, part.toolCallId);
+    this.interrupt(run);
   }
 
   respondPermission(id: string, optionId: string, by?: string): { ok: true } {

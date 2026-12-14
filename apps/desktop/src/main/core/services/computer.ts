@@ -2,7 +2,7 @@
  * Computer use: a ComputerService that serializes actions, enforces pause, emits frames/actions,
  * on top of a pluggable backend - Cua Driver (in-process) or the Swift native helper.
  */
-import { computerUseSupported, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
+import { computerUseSupported, isPurchaseLabel, machineName, newId, type ComputerAction, type ComputerFrame, type ComputerStatus, type ComputerTarget, type ScreenControl, type ScreenWait } from '@appubot/protocol';
 import type { CoreCtx, CoreDeps, ImageCodec } from '../context';
 import { errMsg, Mutex, RpcError, sleep, truncate } from '../util';
 import type { HelperTransport } from './nativeHelper';
@@ -43,6 +43,8 @@ export const SCREEN_WAIT_MS = 10 * 60_000;
 /** your AppuBot computer: a bot that has the screen and made no computer call for this long lets a waiting bot have it */
 export const SCREEN_IDLE_MS = 90_000;
 const GATE_POLL_MS = 200;
+const PRESSES = new Set<ComputerAction['type']>(['click', 'double_click']);
+const PRESS_REACH = 32;
 const PAUSE_POLL_MS = 200;
 /** input read back within this of a borrowed step's own may be that step's (the readings and our clock differ a little) */
 const OWN_INPUT_SLACK_MS = 150;
@@ -694,6 +696,8 @@ export class ComputerService {
     // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
+    const refused = await this.purchaseGate([action], threadId);
+    if (refused) return { ok: false, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
@@ -705,6 +709,41 @@ export class ComputerService {
         this.setBusy(false);
       }
     });
+  }
+
+  /**
+   * The purchase gate (protocol `isPurchaseLabel`): a click on Pay, Place order, Book and the like waits for the
+   * person's "Confirm purchase" in the bot's chat, at every approval level, before the computer is taken.
+   */
+  private async purchaseGate(steps: ComputerAction[], threadId: string | undefined): Promise<string | undefined> {
+    let at: { pid: number; windowId: number } | undefined;
+    for (const s of steps) {
+      if (s.pid !== undefined && s.windowId !== undefined) at = { pid: s.pid, windowId: s.windowId };
+      const label = PRESSES.has(s.type) ? this.pressedLabel(s, at) : undefined;
+      if (!label || !isPurchaseLabel(label)) continue;
+      if (threadId && (await this.ctx.s.chat.confirmPurchase(threadId, label))) return undefined;
+      return `The user did not confirm the purchase, so "${label}" was not pressed. Don't press it or anything like it another way; ask them what they want instead.`;
+    }
+    return undefined;
+  }
+
+  /** The label of the control a click lands on, as far as the window's last snapshot tells. */
+  private pressedLabel(a: ComputerAction, at: { pid: number; windowId: number } | undefined): string | undefined {
+    const g = at ? this.windows.get(`${at.pid}:${at.windowId}`) : undefined;
+    if (a.label !== undefined) {
+      const hit = g ? findLabel(g, a.label, process.platform) : null;
+      return (hit && g?.elements.get(hit.token)?.label) || a.label;
+    }
+    if (!g) return undefined;
+    if (a.element !== undefined) return (g.elements.get(a.element) ?? g.elements.get(`${g.snapshotId ?? ''}:${a.element}`))?.label;
+    if (a.x === undefined || a.y === undefined) return undefined;
+    let best: { label: string; d: number } | undefined;
+    for (const e of g.elements.values()) {
+      if (!e.label) continue;
+      const d = Math.hypot(e.px.x - a.x, e.px.y - a.y);
+      if (d <= PRESS_REACH && (!best || d < best.d)) best = { label: e.label, d };
+    }
+    return best?.label;
   }
 
   /**
@@ -767,6 +806,8 @@ export class ComputerService {
     // LABIB: about 20 MB less main-process memory while resting (computer use starts when first needed)
     await this.ensureStarted();
     this.ensureUsable();
+    const refused = await this.purchaseGate(steps, threadId);
+    if (refused) return { ok: false, done: 0, text: refused };
     const waited = await this.gate(threadId);
     return this.mutex.run(async () => {
       this.setBusy(true, threadId);
