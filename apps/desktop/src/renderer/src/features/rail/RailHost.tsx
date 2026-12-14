@@ -8,17 +8,15 @@ import { closeHire, getHireUi, subscribeHire } from '@labib/ui/hire';
 import { closeTasks } from '@labib/ui/tasks';
 import { Icon, Tooltip } from '../../components/ui';
 import { useT } from '../../lib/i18n';
-import { SettingsChart, SettingsGear, SettingsZap } from '../settings/settingsIcons';
+import { SettingsChart, SettingsGear } from '../settings/settingsIcons';
 import { CalendarClock, FolderOpen, LayoutDashboard, Waypoints } from '../../components/ui/icons';
 import { getState, setState, ui, useStore } from '../../lib/store';
 import { useTasksOpen } from '../tasks/TasksHost';
 import '../settings/settingsPlace'; // Settings opened from here returns to where the person was (wave 3, #4)
-import { closeRoutines, leaveRoutinesOnNavigation, toggleRoutines, useRoutinesOpen } from '../routines/routinesPage';
 
 /** back to the chats, from wherever the window is */
 export function goToChats(): void {
   closeTasks();
-  closeRoutines(); // the Routines page too (wave 3, #5)
   ui.closePage();
   if (getHireUi().page) closeHire();
   setChatsPanelOpen(true);
@@ -33,10 +31,9 @@ const hireOpen = (): boolean => getHireUi().page !== null;
 /** whether the chat is what the window shows (no page over it or in its place) */
 export function useChatsShowing(): boolean {
   const tasks = useTasksOpen();
-  const routines = useRoutinesOpen();
   const hire = useSyncExternalStore(subscribeHire, hireOpen, hireOpen);
   const away = useStore((s) => s.settingsSection !== null || s.appsOpen || s.sideView !== null);
-  return !tasks && !routines && !hire && !away;
+  return !tasks && !hire && !away;
 }
 
 export function ChatsRailSlot({ className }: { className?: string }) {
@@ -70,25 +67,6 @@ export function UsageRailSlot({ className }: { className?: string }) {
   );
 }
 
-// LABIB: Routines' own entry on the rail, after My tasks (wave 3, #5): a lightning, the page of every agent's routines in
-// the main area (features/routines/RoutinesPage.tsx), pressed while it shows; pressed again it goes back to the chat.
-export function RoutinesRailSlot({ className }: { className?: string }) {
-  const t = useT();
-  const open = useRoutinesOpen();
-  const tasks = useTasksOpen();
-  useEffect(() => { leaveRoutinesOnNavigation(); }, []);
-  // My tasks opened from its own icon takes the main area: Routines gives way
-  useEffect(() => { if (tasks) closeRoutines(); }, [tasks]);
-  const label = t('labib.rail.routines');
-  return (
-    <Tooltip label={label} side="end">
-      <button type="button" aria-label={label} aria-pressed={open} onClick={toggleRoutines} {...(open ? { 'data-open': '' } : {})} className={className}>
-        <Icon icon={SettingsZap} size={17} />
-      </button>
-    </Tooltip>
-  );
-}
-
 /** whether Settings is what the window shows (on any page but Usage, whose own icon is pressed then) */
 export const settingsShowing = (s: { settingsSection: string | null }): boolean => s.settingsSection !== null && s.settingsSection !== 'usage';
 
@@ -104,7 +82,7 @@ export function DashboardRailSlot({ className }: { className?: string }) {
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('dashboard'); }}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); ui.togglePage('dashboard'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
@@ -124,7 +102,7 @@ export function LibraryRailSlot({ className }: { className?: string }) {
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('library'); }}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); ui.togglePage('library'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
@@ -144,7 +122,7 @@ export function PlanningRailSlot({ className }: { className?: string }) {
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('planning'); }}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); ui.togglePage('planning'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
@@ -164,7 +142,7 @@ export function WorkflowsRailSlot({ className }: { className?: string }) {
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('workflows'); }}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); ui.togglePage('workflows'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >

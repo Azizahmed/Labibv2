@@ -111,17 +111,16 @@ describe('Routines in the palette', async () => {
   (await import('@labib/ui/i18n')).installTranslations();
   const { TRANSLATIONS, addTranslations, setLocale, t } = await import('@appubot/chat-core');
   addTranslations(TRANSLATIONS);
-  const { setState } = await import('../../lib/store');
-  const { closeRoutines, routinesOpen } = await import('../../features/routines/routinesPage');
+  const { getState, setState, ui } = await import('../../lib/store');
   const { findActions, listedActions } = await import('./QuickSwitcher');
 
-  beforeEach(() => { setLocale('en'); closeRoutines(); setState({ settingsSection: null }); });
+  beforeEach(() => { setLocale('en'); ui.closePage(); setState({ settingsSection: null }); });
 
-  it('lists Routines with no query and opens the Routines page, found by its words in either language', async () => {
+  it('lists Routines with no query and opens Planning, found by its words in either language', async () => {
     expect(listedActions().find((r) => r.key === 'action:routines')?.label).toBe('Routines');
     for (const q of ['routines', 'schedule', 'الروتينات', 'جدولة']) expect(findActions(q).map((r) => r.key), q).toContain('action:routines');
     findActions('routines')[0]!.run!();
-    expect(routinesOpen()).toBe(true);
+    expect(getState().sideView).toBe('planning');
     setLocale('ar');
     await vi.waitFor(() => expect(t('labib.rail.routines')).toBe('الروتينات'));
     expect(listedActions().find((r) => r.key === 'action:routines')?.label).toBe('الروتينات');

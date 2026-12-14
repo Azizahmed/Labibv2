@@ -15,8 +15,8 @@ vi.mock('../../../lib/gateway', async (orig) => ({ ...(await orig<typeof import(
 
 describe('Tidy my Downloads checks the folders first', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
-  const { getState, setState } = await import('../../../lib/store');
-  const { openRoutines, routinesOpen, closeRoutines } = await import('../../routines/routinesPage');
+  const { getState, setState, ui } = await import('../../../lib/store');
+  await import('../settingsPlace');
   const { folderToAllow } = await import('@labib/ui/folders');
   const { carryOnStarter, downloadsToAllow, runDownloadsStarter, waitingStarter } = await import('./folderStarter');
 
@@ -26,8 +26,7 @@ describe('Tidy my Downloads checks the folders first', async () => {
   beforeEach(() => {
     sent.length = 0;
     computer = 'local';
-    closeRoutines();
-    setState({ settingsSection: null, settingsTarget: null, selectedBotId: 'a', ...(facts([]) as object) });
+    setState({ settingsSection: null, settingsTarget: null, sideView: null, mainPage: null, selectedBotId: 'a', ...(facts([]) as object) });
   });
 
   it('names Downloads until it, or a folder holding it, is allowed for that agent', () => {
@@ -46,7 +45,7 @@ describe('Tidy my Downloads checks the folders first', async () => {
   });
 
   it('opens Settings › Folders with Downloads ready, then Allow goes back and sends the starter', async () => {
-    openRoutines();
+    ui.openPage('planning');
     expect(await runDownloadsStarter('a', 't1', 'Tidy my Downloads')).toBe(false);
     expect(sent).toHaveLength(0);
     expect(getState().settingsSection).toBe('folders');
@@ -56,7 +55,7 @@ describe('Tidy my Downloads checks the folders first', async () => {
     expect(getState().settingsSection).toBe('folders');
     carryOnStarter('/home/sara/Downloads');
     expect(getState().settingsSection).toBeNull();
-    expect(routinesOpen()).toBe(true);
+    expect(getState().sideView).toBe('planning');
     await vi.waitFor(() => expect(sent).toEqual([['a', 't1', 'Tidy my Downloads']]));
     expect(waitingStarter()).toBeNull();
   });

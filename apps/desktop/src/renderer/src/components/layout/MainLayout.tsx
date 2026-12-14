@@ -25,8 +25,6 @@ import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
-import { RoutinesPage } from '../../features/routines/RoutinesView'; // LABIB: the Routines page in the main area (wave 3, #5)
-import { useRoutinesOpen } from '../../features/routines/routinesPage';
 import '../../features/settings/settingsPlace'; // LABIB: Settings returns to where the person was (wave 3, #4)
 
 function useShortcuts(): void {
@@ -86,7 +84,6 @@ export function MainLayout() {
   const selectedThreadId = useStore((s) => s.selectedThreadId);
   const groupOpen = useStore((s) => s.selectedGroupId !== null);
   const tasksOpen = useTasksOpen(); // LABIB: My tasks (@labib/ui/tasks) takes the chat's place while it is open
-  const routinesOpen = useRoutinesOpen(); // LABIB: and the Routines page (wave 3, #5)
   const settingsOpen = useStore((s) => s.settingsSection !== null); // LABIB: and Settings (wave 3, #4)
   const appsOpen = useStore((s) => s.appsOpen); // LABIB: Marketplace as a full page in the main area
   const sideView = useStore((s) => s.sideView);
@@ -148,8 +145,6 @@ export function MainLayout() {
             <div className="flex min-h-0 flex-1"><WorkflowsPage /></div>
           ) : tasksOpen ? (
             <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
-          ) : routinesOpen ? (
-            <RoutinesPage /> /* LABIB: every agent's routines (wave 3, #5) */
           ) : groupOpen ? (
             <div className="flex min-h-0 flex-1">
               <GroupView />

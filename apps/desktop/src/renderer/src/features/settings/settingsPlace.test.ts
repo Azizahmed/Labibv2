@@ -9,13 +9,11 @@ describe('going back from Settings', async () => {
   beforeAll(() => { (globalThis as { window?: unknown }).window ??= { addEventListener() {}, removeEventListener() {} }; });
   const { getState, setState, ui } = await import('../../lib/store');
   const { openTasks, tasksUi, closeTasks } = await import('@labib/ui/tasks');
-  const { closeRoutines, openRoutines, routinesOpen } = await import('../routines/routinesPage');
   const { settingsBack } = await import('./settingsPlace');
 
   beforeEach(() => {
     closeTasks();
-    closeRoutines();
-    setState({ settingsSection: null, settingsTarget: null, appsOpen: false });
+    setState({ settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null });
   });
 
   it('returns to My tasks on the view it had, after taking its place', () => {
@@ -31,12 +29,12 @@ describe('going back from Settings', async () => {
     expect(tasksUi()).toMatchObject({ open: true, view });
   });
 
-  it('returns to the Routines page', () => {
-    openRoutines();
+  it('returns to the Planning page', () => {
+    ui.openPage('planning');
     ui.openSettings('instructions');
-    expect(routinesOpen()).toBe(false);
+    expect(getState().sideView).toBeNull();
     ui.closeSettings();
-    expect(routinesOpen()).toBe(true);
+    expect(getState().sideView).toBe('planning');
   });
 
   it('returns to the Marketplace on its view', () => {
@@ -53,15 +51,15 @@ describe('going back from Settings', async () => {
     ui.closeSettings();
     expect(getState().settingsSection).toBeNull();
     expect(tasksUi().open).toBe(false);
-    expect(routinesOpen()).toBe(false);
+    expect(getState().sideView).toBeNull();
     expect(getState().appsOpen).toBe(false);
   });
 
   it('does not come back after the person left Settings another way', () => {
-    openRoutines();
+    ui.openPage('planning');
     ui.openSettings('general');
     setState({ settingsSection: null }); // left for a bot, a chat or My tasks
     ui.closeSettings();
-    expect(routinesOpen()).toBe(false);
+    expect(getState().sideView).toBeNull();
   });
 });
