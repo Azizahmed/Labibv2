@@ -102,6 +102,11 @@ export function rpc<M extends MethodName>(method: M, params?: MethodParams<M>, o
   return gateway().call(method, params, opts);
 }
 
+/** Whether the active gateway advertised `feature` in its hello frame. */
+export function serverHas(feature: string): boolean {
+  try { return !!(gateway() as { serverFeatures?: readonly string[] }).serverFeatures?.includes(feature); } catch { return false; }
+}
+
 /** Stores a file in AppuBot (`POST /api/files`, not copied into any bot's inbox): a spoken message's recording. */
 export function upload(file: Blob, name: string): Promise<FileAttachment> {
   return uploadTo(gateway(), file, name);

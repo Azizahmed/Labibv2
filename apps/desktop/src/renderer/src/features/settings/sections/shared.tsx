@@ -105,3 +105,11 @@ export function SettingsError({ children, onRetry }: { children: ReactNode; onRe
     </div>
   );
 }
+
+export function KeyCaps({ keys, label, className }: { keys: readonly string[]; label?: string; className?: string }) {
+  return (
+    <span role={label ? 'img' : undefined} aria-label={label} className={cn('inline-flex items-center gap-1', className)}>
+      {keys.map((k, i) => <kbd key={i} className="settings-key">{k}</kbd>)}
+    </span>
+  );
+}

@@ -27,7 +27,7 @@ export type MainPage = SideView;
 /** True when running inside a detached view window (e.g. ?view=dashboard), not the main window. */
 export const isSideView = (): boolean => new URLSearchParams(globalThis.location?.search ?? '').get('view') === 'dashboard';
 
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'backups' | 'api' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'keyboard' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'backups' | 'api' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
 /**
  * Old names still sent: `cloud` (main's `appubot:navigate {id: 'cloud'}` after a sign-in or checkout) opens Billing;
  * LABIB: `whats-new` (the tray's What's New, old links) opens About at its What's new part (wave 5 #7: one About page)
@@ -55,6 +55,7 @@ export type Modal =
   | { kind: 'routine'; routineId?: string; botId?: string } // LABIB: `botId`: a new routine for that agent (the Routines page, wave 3 #5)
   /** a group of bots: new, or one to edit (features/groups) */
   | { kind: 'group'; groupId?: string; /** a new group made from this bot's menu: it starts as the one member */ withBotId?: string }
+  | { kind: 'folder'; name?: string; onSave: (name: string) => boolean | void | Promise<boolean | void> }
   | { kind: 'confirm'; title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> };
 
 export interface Toast {
@@ -240,6 +241,8 @@ export interface AppState {
   messengers: { id: string; kind: 'whatsapp' | 'slack' | 'discord' | 'imessage'; place?: string; handle?: string; status?: string; botId?: string; enabled: boolean }[];
   /** provider model catalogs populated in Wave 4 */
   catalogs: Record<string, { models: { id: string; name: string; defaultEffort?: string }[]; defaultModelId?: string }>;
+  /** global message search query (`SearchView`) */
+  searchQuery: string;
   /** what it shows: the directory, or the apps already connected */
   appsView: AppsView;
   /** a setting row/group anchor to scroll to once the section shows (settings search) */
@@ -407,7 +410,7 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: keptTabs.picks, chatTabs: keptTabs.tabs, unread: initialUnread, unreadCount: loadUnreadCount(initialUnread),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null, messengers: [], catalogs: {}, appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null, messengers: [], catalogs: {}, searchQuery: '', appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
   voiceMode: null, // LABIB: no Crisp support chat widget
 };
 
@@ -544,6 +547,30 @@ export function replaceLocal(threadId: string, localId: string, real?: Message):
       if (!live || live.updatedAt <= real.updatedAt) byIdMap[real.id] = real;
     }
     return { convo: { ...s.convo, [threadId]: { ...cur, ids: sortIds(byIdMap), byId: byIdMap } } };
+  });
+}
+
+/** Remove one message from a loaded conversation (`threads.deleteMessage` / `message.deleted`); returns the removed message. */
+export function dropMessage(threadId: string, messageId: string): Message | undefined {
+  let removed: Message | undefined;
+  setState((s) => {
+    const cur = s.convo[threadId];
+    if (!cur?.byId[messageId]) return {};
+    removed = cur.byId[messageId];
+    const byIdMap = { ...cur.byId };
+    delete byIdMap[messageId];
+    return { convo: { ...s.convo, [threadId]: { ...cur, ids: cur.ids.filter((id) => id !== messageId), byId: byIdMap } } };
+  });
+  return removed;
+}
+
+/** Remove one message from a loaded group room (`groups.deleteMessage` / `group.messageDeleted`). */
+export function dropGroupMessage(groupId: string, chatId: string | undefined, messageId: string): void {
+  const key = chatId ?? groupId;
+  setState((s) => {
+    const list = s.groupMessages[key];
+    if (!list?.some((m) => m.id === messageId)) return {};
+    return { groupMessages: { ...s.groupMessages, [key]: list.filter((m) => m.id !== messageId) } };
   });
 }
 

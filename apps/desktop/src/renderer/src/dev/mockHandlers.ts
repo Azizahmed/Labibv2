@@ -354,6 +354,12 @@ export function createHandlers(g: MockGateway): Handlers {
       g.emit('thread.deleted', { id: p.id });
       return OK;
     },
+    'threads.deleteMessage': (p) => {
+      const list = g.messages[p.threadId];
+      if (list) g.messages[p.threadId] = list.filter((m) => m.id !== p.messageId);
+      g.emit('message.deleted', { threadId: p.threadId, messageId: p.messageId });
+      return OK;
+    },
     'threads.setMode': (p) => g.patchThread(p.id, { modeId: p.modeId }),
     'threads.setModel': (p) => g.patchThread(p.id, { modelId: p.modelId }),
     'threads.setEffort': (p) => g.patchThread(p.id, { effortId: p.effortId }),
@@ -418,6 +424,7 @@ export function createHandlers(g: MockGateway): Handlers {
       if (!g.runs.cancel(p.threadId)) g.patchThread(p.threadId, { status: 'idle' });
       return OK;
     },
+    'chat.hold': () => OK,
     'chat.answer': (p) => {
       // LABIB: ?thread=gone: the computer no longer has the question (Labib restarted since it was asked)
       if (p.questionId === GONE_QUESTION_ID) throw notFound('Question');
@@ -801,6 +808,12 @@ export function createHandlers(g: MockGateway): Handlers {
       g.db.groups = (g.db.groups ?? []).filter((x) => x.id !== p.id);
       delete groupMessages[p.id];
       g.emit('group.removed', { id: p.id });
+      return OK;
+    },
+    'groups.deleteMessage': (p) => {
+      const key = p.chatId ?? p.id;
+      if (groupMessages[key]) groupMessages[key] = groupMessages[key]!.filter((m) => m.id !== p.messageId);
+      g.emit('group.messageDeleted', { groupId: p.id, ...(p.chatId ? { chatId: p.chatId } : {}), messageId: p.messageId });
       return OK;
     },
     'groups.send': (q) => {

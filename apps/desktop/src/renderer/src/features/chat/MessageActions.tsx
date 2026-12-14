@@ -6,8 +6,9 @@
 import type { ReactNode } from 'react';
 import { clockHours } from '@appubot/chat-core';
 import type { Message } from '@appubot/protocol';
-import { Clock, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, type IconComponent } from '../../components/ui/icons';
-import { Icon, Menu, Tooltip, cn } from '../../components/ui';
+import { Clock, Info, Mic, MoreHorizontal, Paperclip, Repeat, Smartphone, Telegram, Laptop, Bot, Trash2, type IconComponent } from '../../components/ui/icons';
+import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
+import { canDeleteMessages, deletable, deleteChatMessage } from './deleteMessage';
 import { MACHINE } from '../../lib/platform';
 import { CopyButton } from './Markdown';
 import { ReactionButton } from './Reactions';
@@ -30,11 +31,15 @@ const ROW_ICONS: Record<string, IconComponent> = { Sent: Clock, Spoken: Mic, Att
 interface DetailRow { label: string; icon: IconComponent; hint?: ReactNode }
 
 /** ⋯ / (i): a message's details as rows of a menu that only reads (Esc, a click outside or the button again closes it) */
-function DetailsMenu({ label, icon, rows, side, physical }: { label: string; icon: IconComponent; rows: DetailRow[]; side: 'left' | 'right'; physical?: boolean }) {
+function DetailsMenu({ label, icon, rows, side, physical, extra }: { label: string; icon: IconComponent; rows: DetailRow[]; side: 'left' | 'right'; physical?: boolean; extra?: MenuItem[] }) {
+  const items: MenuItem[] = [
+    ...rows.map((r): MenuItem => ({ ...r, disabled: true, onSelect: () => undefined })),
+    ...(extra ?? []),
+  ];
   return (
     <Menu
       align={physical ? detailsAlign(side, pageIsRtl()) : side === 'right' ? 'start' : 'end'}
-      items={rows.map((r) => ({ ...r, disabled: true, onSelect: () => undefined }))}
+      items={items}
       trigger={(p) => (
         <Tooltip label={label}>
           <button type="button" aria-label={label} {...p} className={ACTION_BUTTON}>
@@ -73,9 +78,14 @@ export function MessageActions({ text, msg, sent, at, side, physical, sentLabel 
   sentLabel?: string;
   className?: string;
 }) {
+  const target = sent ?? msg;
+  const extra: MenuItem[] | undefined = target && canDeleteMessages() && deletable(target) ? [{
+    label: say('common.delete'), icon: Trash2, danger: true, separatorBefore: true,
+    onSelect: () => deleteChatMessage(target),
+  }] : undefined;
   const more = sent
-    ? <DetailsMenu label={say('labib.app.c.msgInfo') /* LABIB: Arabic */} icon={Info} rows={sentRows(sent)} side={side} physical={physical} />
-    : <DetailsMenu label={say('labib.app.c.more')} icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} physical={physical} />;
+    ? <DetailsMenu label={say('labib.app.c.msgInfo') /* LABIB: Arabic */} icon={Info} rows={sentRows(sent)} side={side} physical={physical} extra={extra} />
+    : <DetailsMenu label={say('labib.app.c.more')} icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} physical={physical} extra={extra} />;
   const copy = text?.trim() ? <CopyButton text={text} label={msg ? say('labib.app.c.copyReply') : say('labib.app.c.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
   return (

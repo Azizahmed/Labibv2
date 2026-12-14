@@ -281,6 +281,7 @@ export function createCore(deps: CoreDeps): Core {
         s.search.start();
         s.providers.warmChoices();
         s.limits.start();
+        s.chat.restoreHolds();
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
         // check (or make) the bots' Composio sessions before their first turns need them
         void s.composio.warm();

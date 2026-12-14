@@ -65,7 +65,7 @@ export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => Metho
 const LIMITED_ALLOWED = new Set<MethodName>([
   'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
   'threads.start', 'threads.warm', 'threads.goal', /* LABIB: talking to a bot by voice (wave 4) */ 'threads.voice', 'threads.callEnded',
-  'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', /* LABIB: Undo on a bot's outward action */ 'outward.list', 'outward.undo', 'providers.list', 'providers.choices', 'providers.limits',
+  'chat.send', 'chat.cancel', 'chat.hold', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', /* LABIB: Undo on a bot's outward action */ 'outward.list', 'outward.undo', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
@@ -422,6 +422,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
     // LABIB: `ifEmpty` (wave 5 fix): a thread with any message stays
     'threads.delete': (p) => (p.ifEmpty && !s.threads.isEmpty(p.id) ? { ok: true as const, kept: true } : s.threads.delete(p.id)),
+    'threads.deleteMessage': (p) => s.threads.deleteMessage(p.threadId, p.messageId),
     // a thread's picker changes run one at a time, in the order sent (quick High → Low → Medium lands on Medium)
     'threads.setMode': (p) => s.chat.inOrder(p.id, () => s.chat.setMode(p.id, p.modeId)),
     'threads.setModel': (p) => s.chat.inOrder(p.id, () => s.chat.setModel(p.id, p.modelId)),
@@ -441,6 +442,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
     'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
+    'chat.hold': (p, c) => s.chat.answerHold(p, c.role),
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId, { role: cx.role, deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) }), // LABIB: who answered (a share card checks it)
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),
     'chat.react': (p) => { s.chat.react(p.threadId, p.messageId, 'user', p.emoji); return { ok: true as const }; },
@@ -640,6 +642,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'groups.create': (p) => s.groups.create(p),
     'groups.update': (p) => s.groups.update(p.id, p.patch),
     'groups.delete': (p) => s.groups.delete(p.id),
+    'groups.deleteMessage': (p) => s.groups.deleteMessage(p),
     'groups.history': (p) => s.groups.history(p.id, { chatId: p.chatId, before: p.before, limit: p.limit }),
     'groups.newChat': (p) => s.groups.newChat(p.id),
     'groups.useChat': (p) => s.groups.useChat(p.id, p.chatId),

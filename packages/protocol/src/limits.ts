@@ -43,6 +43,9 @@ export const LimitWindowSchema = z.object({
 });
 export type LimitWindow = z.infer<typeof LimitWindowSchema>;
 
+export const LimitSampleSchema = z.object({ providerId: z.string(), windowId: z.string(), ts: Timestamp, usedPercent: z.number() });
+export type LimitSample = z.infer<typeof LimitSampleSchema>;
+
 export const LimitsStatus = z.enum([
   /** read in full */
   'ok',

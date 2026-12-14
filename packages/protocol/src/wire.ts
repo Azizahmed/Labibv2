@@ -5,6 +5,7 @@ import {
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
+  BackupModelSchema, FOLDER_NAME_MAX,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -65,7 +66,8 @@ export type DeviceIdentity = z.infer<typeof DeviceIdentitySchema>;
  * answers, AppuBot Connect's route coalesces them; client → server: requests made in the same tick).
  */
 export const BATCH_FEATURE = 'batch';
-export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE];
+export const DELETE_MESSAGE_FEATURE = 'delete-message';
+export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -765,6 +767,7 @@ export const Methods = {
   // LABIB: `ifEmpty` (wave 5 fix, the desktop's closed tab of a thread never written in): only a thread with no
   // messages goes; one with any is kept (`kept`), so a stale window can't delete what was said
   'threads.delete': { params: z.object({ id: Id, ifEmpty: z.boolean().optional() }), result: z.object({ ok: z.literal(true), kept: z.boolean().optional() }) },
+  'threads.deleteMessage': { params: z.object({ threadId: Id, messageId: Id }), result: z.object({ ok: z.literal(true) }) },
   'threads.setMode': { params: z.object({ id: Id, modeId: z.string() }), result: ThreadSchema },
   'threads.setModel': { params: z.object({ id: Id, modelId: z.string() }), result: ThreadSchema },
   /** Also becomes the bot's own `effort` (its next chats start with it). */
@@ -812,6 +815,7 @@ export const Methods = {
    * with nothing waiting it does nothing.
    */
   'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  'chat.hold': { params: z.object({ threadId: Id, action: z.enum(['wait', 'send']), to: BackupModelSchema.optional(), remember: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
   /**
@@ -1131,8 +1135,9 @@ export const Methods = {
    * the agent, model and effort every member answers the group on; `providerId: ''` goes back to each bot's own (and
    * clears the other two), `modelId: ''` is the agent's default.
    */
-  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024), /* LABIB: the team's role line; '' takes it off */ role: RoleText })) }), result: GroupSchema },
+  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), rosterFolder: z.string().max(FOLDER_NAME_MAX), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024), /* LABIB: the team's role line; '' takes it off */ role: RoleText })) }), result: GroupSchema },
   'groups.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  'groups.deleteMessage': { params: z.object({ id: Id, chatId: Id.optional(), messageId: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the room's messages, newest last; `before`: older than this moment */
   'groups.history': { params: z.object({ id: Id, chatId: Id.optional(), before: Timestamp.optional(), limit: z.number().int().min(1).max(500).default(100) }), result: z.object({ messages: z.array(GroupMessageSchema), hasMore: z.boolean() }) },
   /** the user posts to the room: @Name picks who answers (else the lead, or every member) */
@@ -1834,6 +1839,7 @@ export const Events = {
   'group.removed': z.object({ id: Id }),
   /** a message posted to a group's room */
   'group.message': GroupMessageSchema,
+  'group.messageDeleted': z.object({ groupId: Id, chatId: Id.optional(), messageId: Id }),
   'channel.updated': ChannelSchema,
   'channel.removed': z.object({ id: z.string() }),
   /** the key, a connection or a pending sign-in changed (refetch `apps.connections`) */

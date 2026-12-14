@@ -52,6 +52,14 @@ export class ProvidersService {
   private choicesCache = new Map<string, { at: number; value: Promise<MethodResult<'providers.choices'>> }>();
   /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
   private saved: Record<string, { at: number; v?: number } & MethodResult<'providers.choices'>> | null = null;
+  /** cached model metadata lookup used by backup failover & limits */
+  readonly catalog = {
+    model: (providerId: string, modelId?: string) => {
+      if (!modelId) return undefined;
+      return this.savedChoices()[providerId]?.models.find((m) => m.id === modelId)
+        ?? this.ctx.s.threads.list({ limit: 1000 }).find((t) => t.providerId === providerId && t.models.some((m) => m.id === modelId))?.models.find((m) => m.id === modelId);
+    },
+  };
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
   // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
   private warmStopped = false;

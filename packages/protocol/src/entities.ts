@@ -234,7 +234,8 @@ export const SavedRole = z.unknown().transform((v) => (typeof v === 'string' && 
 export const BotTemplateSchema = z.object({ id: z.string().min(1).max(80), apps: z.array(z.string().min(1).max(120)).max(16).default([]) });
 export type BotTemplate = z.infer<typeof BotTemplateSchema>;
 
-export const BACKUP_MODELS_MAX = 5;
+export const BACKUP_MODELS_MAX = 8;
+export const FOLDER_NAME_MAX = 40;
 export const BackupModelSchema = z.object({ providerId: Id, modelId: z.string().optional(), effort: z.string().optional() });
 export type BackupModel = z.infer<typeof BackupModelSchema>;
 export const BackupReason = z.enum(['limit', 'sign-in', 'down']);
@@ -244,10 +245,24 @@ export const ThreadFallbackSchema = z.object({
   providerId: Id,
   modelId: z.string().optional(),
   effortId: z.string().optional(),
+  modeId: z.string().optional(),
+  fast: z.boolean().optional(),
   reason: BackupReason,
   since: Timestamp,
 });
 export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
+
+export const ThreadHoldSchema = z.object({
+  messageId: Id,
+  providerId: Id,
+  modelId: z.string().optional(),
+  until: Timestamp.optional(),
+  since: Timestamp,
+  waiting: z.boolean().optional(),
+});
+export type ThreadHold = z.infer<typeof ThreadHoldSchema>;
+export const HOLD_GRACE_MS = 30_000;
+export const HOLD_RECHECK_MS = 15 * 60_000;
 
 export const MACHINE_ALERTS = { cpu: 95, memory: 90, disk: 90 } as const;
 export const MachineAlertsSchema = z.object({
@@ -312,6 +327,10 @@ export const BotSchema = z.object({
   appsOff: z.array(z.string()).default([]),
   /** pinned to the top of the roster, as a tile (the app's right-click menu; any device sees it) */
   pinned: z.boolean().default(false),
+  /** sidebar roster folder name (`Settings.rosterFolders`); separate from Labib's `folder` (working dir) */
+  rosterFolder: z.string().max(FOLDER_NAME_MAX).optional().catch(undefined),
+  /** custom sidebar roster position (`chat-core` `botOrder.ts`) */
+  order: z.number().finite().optional().catch(undefined),
   /**
    * A chief bot may message every bot at once (`message_bots`) and leads the groups it is in: the user's messages to a
    * group go to it, and its messages to the group reach every member. Any bot may message another bot one to one.
@@ -422,6 +441,8 @@ export const ThreadSchema = z.object({
   commands: z.array(SlashCommandSchema).default([]),
   /** when a chat fell back to a backup model, what its own model was and why */
   fallback: ThreadFallbackSchema.optional(),
+  /** a message waiting on a usage limit (`chat.hold`) */
+  held: ThreadHoldSchema.optional().catch(undefined),
   /** `group`: the bot's thread for one group's conversation (never its current thread; `groupId` names the group) */
   source: z.enum(['desktop', 'mobile', 'routine', 'channel', 'group']).default('desktop'),
   routineId: Id.optional(),
@@ -679,6 +700,7 @@ export const PartSchema = z.discriminatedUnion('type', [
    */
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional(),
+    model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
     // LABIB: what the bot learned from the chat on its own (labib/packages/learning): the window offers Undo (`learning.undo`)
     learned: z.object({ id: Id, undone: z.boolean().optional() }).optional(),
   }),
@@ -1347,6 +1369,10 @@ export const SettingsSchema = z.object({
     alerts: MachineAlertsSchema.optional(),
   }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500, sessionDays: 14 }),
   defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  /** switching plan accounts at a usage limit, per base agent (`claude-code`, `codex`…) */
+  accountPools: z.record(z.string(), z.object({ off: z.boolean().optional(), order: z.array(z.string()).optional() })).optional(),
+  /** sidebar roster folders in order (`Bot.rosterFolder`, `Group.rosterFolder`) */
+  rosterFolders: z.array(z.string().max(FOLDER_NAME_MAX)).max(200).optional().catch(undefined),
   /**
    * LABIB: resting when idle (labib/packages/hibernate, Settings › General): after `afterMinutes` with nothing going on,
    * this computer's Labib quits and leaves a small program that starts it again when it is needed (Linux for now).
@@ -1609,6 +1635,12 @@ export const SystemInfoSchema = z.object({
   officeManagerId: z.string().optional(),
   /** searches every chat's messages (`search.messages`) */
   messageSearch: z.boolean().optional(),
+  /** sidebar roster folders (`Bot.rosterFolder`, `Group.rosterFolder`, `Settings.rosterFolders`) */
+  rosterFolders: z.boolean().optional(),
+  /** backup models (`Bot.backups`, `Settings.defaultBackups`) */
+  backupModels: z.boolean().optional(),
+  /** holds a message whose model hit its usage limit (`Thread.held`, `chat.hold`, `Bot.backupAsk`) */
+  heldMessages: z.boolean().optional(),
   /** the time zone this computer's clock runs in (an IANA name) */
   timeZone: z.string().optional(),
 });

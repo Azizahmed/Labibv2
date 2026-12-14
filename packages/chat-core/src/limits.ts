@@ -20,8 +20,9 @@
  * `parseResetTimestamp`, `formatResetDuration` and the window classification by length are ported from MonoCode
  * (https://github.com/hardbeat920/monocode, MIT, Copyright (c) 2026 Nick), as is the "low" threshold.
  */
-import { LIMIT_LOW_LEFT, type CloudCredit, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
-import { clockHours, clockTime } from './format';
+import { LIMIT_LOW_LEFT, type CloudCredit, type LimitSample, type LimitScope, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
+import { clockHours, clockTime, joinList } from './format';
+import { intlLocale, t as tr } from './i18n';
 
 export const SESSION_WINDOW_MINUTES = 300;
 export const DAILY_WINDOW_MINUTES = 1_440;
@@ -57,17 +58,19 @@ function epochMs(value: number): number | undefined {
 
 /** "47m", "3h 54m", "6d 7h" (floored), "now" once past. */
 export function formatResetDuration(ms: number): string {
-  if (ms <= 0) return 'now';
+  if (ms <= 0) return tr('shared.time.now');
   const mins = Math.floor(ms / 60_000);
-  if (mins < 60) return `${mins}m`;
+  const m = (n: number) => tr('shared.time.minutes', { count: n });
+  const hr = (n: number) => tr('shared.time.hours', { count: n });
+  if (mins < 60) return m(mins);
   const hours = Math.floor(mins / 60);
   const rem = mins % 60;
   if (hours >= 24) {
-    const days = Math.floor(hours / 24);
+    const days = tr('shared.time.days', { count: Math.floor(hours / 24) });
     const h = hours % 24;
-    return h > 0 ? `${days}d ${h}h` : `${days}d`;
+    return h > 0 ? `${days} ${hr(h)}` : days;
   }
-  return rem > 0 ? `${hours}h ${rem}m` : `${hours}h`;
+  return rem > 0 ? `${hr(hours)} ${m(rem)}` : hr(hours);
 }
 
 export type WindowKind = 'session' | 'daily' | 'weekly' | 'monthly';
@@ -83,24 +86,24 @@ export function classifyWindowMinutes(minutes: number | undefined): WindowKind |
 /** "5-hour", "Day", "Week", "Month", else "<n>-hour" / "<n>-day" */
 export function windowLabel(minutes: number | undefined): string {
   switch (classifyWindowMinutes(minutes)) {
-    case 'session': return '5-hour';
-    case 'daily': return 'Day';
-    case 'weekly': return 'Week';
-    case 'monthly': return 'Month';
+    case 'session': return tr('shared.limit.fiveHour');
+    case 'daily': return tr('shared.limit.day');
+    case 'weekly': return tr('shared.limit.week');
+    case 'monthly': return tr('shared.limit.month');
   }
-  if (minutes === undefined) return 'Limit';
-  if (minutes % 1440 === 0) return `${minutes / 1440}-day`;
-  if (minutes % 60 === 0) return `${minutes / 60}-hour`;
-  return `${minutes}-min`;
+  if (minutes === undefined) return tr('shared.limit.limit');
+  if (minutes % 1440 === 0) return tr('shared.limit.nDay', { count: minutes / 1440 });
+  if (minutes % 60 === 0) return tr('shared.limit.nHour', { count: minutes / 60 });
+  return tr('shared.limit.nMin', { count: minutes });
 }
 
 /** the plan line's short word: "5h", "Week", "Month", "Day" */
 export function windowShortLabel(w: Pick<LimitWindow, 'minutes' | 'label'>): string {
   switch (classifyWindowMinutes(w.minutes)) {
-    case 'session': return '5h';
-    case 'daily': return 'Day';
-    case 'weekly': return 'Week';
-    case 'monthly': return 'Month';
+    case 'session': return tr('shared.limit.fiveHourShort');
+    case 'daily': return tr('shared.limit.day');
+    case 'weekly': return tr('shared.limit.week');
+    case 'monthly': return tr('shared.limit.month');
   }
   return w.label.split(' · ')[0] ?? w.label;
 }
@@ -153,18 +156,18 @@ export function limitsFromClaudeUsage(providerId: string, res: ClaudeUsageRespon
     const resetsAt = parseResetTimestamp(w.resets_at ?? undefined);
     windows.push({ id, label, minutes, usedPercent: clamp(used), ...(resetsAt ? { resetsAt } : {}), scope, ...(models ? { models } : {}) });
   };
-  add('five_hour', '5-hour', SESSION_WINDOW_MINUTES, { kind: 'all' }, rl.five_hour);
-  add('seven_day', 'Week', WEEKLY_WINDOW_MINUTES, { kind: 'all' }, rl.seven_day);
+  add('five_hour', tr('shared.limit.fiveHour'), SESSION_WINDOW_MINUTES, { kind: 'all' }, rl.five_hour);
+  add('seven_day', tr('shared.limit.week'), WEEKLY_WINDOW_MINUTES, { kind: 'all' }, rl.seven_day);
   const scoped = rl.model_scoped ?? [];
   if (scoped.length) {
     for (const m of scoped) {
       const family = str(m.display_name)?.toLowerCase();
       if (!family) continue;
-      add(`model:${family}`, `Week · ${titled(family)}`, WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, m);
+      add(`model:${family}`, tr('shared.limit.weekOf', { model: titled(family) }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, m);
     }
   } else {
-    add('seven_day_opus', 'Week · Opus', WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['opus'] }, rl.seven_day_opus);
-    add('seven_day_sonnet', 'Week · Sonnet', WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['sonnet'] }, rl.seven_day_sonnet);
+    add('seven_day_opus', tr('shared.limit.weekOf', { model: 'Opus' }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['opus'] }, rl.seven_day_opus);
+    add('seven_day_sonnet', tr('shared.limit.weekOf', { model: 'Sonnet' }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: ['sonnet'] }, rl.seven_day_sonnet);
   }
   const x = rl.extra_usage;
   const extra = x
@@ -211,23 +214,23 @@ export function applyClaudeRateLimit(prev: ProviderLimits | undefined, providerI
   };
   const perModel = (id: string, utilization: number | undefined, resetsAt: number | undefined, status: string | undefined) => {
     if (!family) return;
-    put(id, `Week · ${titled(family)}`, WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, utilization, resetsAt, status);
+    put(id, tr('shared.limit.weekOf', { model: titled(family) }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [family] }, utilization, resetsAt, status);
   };
   const unified = info.unifiedWindows;
   if (unified && typeof unified === 'object') {
     for (const [key, w] of Object.entries(unified)) {
       if (!w) continue;
-      if (key === 'five_hour') put('five_hour', '5-hour', SESSION_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
-      else if (key === 'seven_day') put('seven_day', 'Week', WEEKLY_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
+      if (key === 'five_hour') put('five_hour', tr('shared.limit.fiveHour'), SESSION_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
+      else if (key === 'seven_day') put('seven_day', tr('shared.limit.week'), WEEKLY_WINDOW_MINUTES, { kind: 'all' }, w.utilization, w.resetsAt, w.status);
       else if (key === 'seven_day_overage_included') perModel(`model:${family}`, w.utilization, w.resetsAt, w.status);
     }
   } else if (info.rateLimitType) {
     const t = info.rateLimitType;
-    if (t === 'five_hour') put('five_hour', '5-hour', SESSION_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
-    else if (t === 'seven_day') put('seven_day', 'Week', WEEKLY_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
+    if (t === 'five_hour') put('five_hour', tr('shared.limit.fiveHour'), SESSION_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
+    else if (t === 'seven_day') put('seven_day', tr('shared.limit.week'), WEEKLY_WINDOW_MINUTES, { kind: 'all' }, info.utilization, info.resetsAt, info.status);
     else if (t === 'seven_day_opus' || t === 'seven_day_sonnet') {
       const fam = t.slice('seven_day_'.length);
-      put(fam === 'opus' ? 'seven_day_opus' : 'seven_day_sonnet', `Week · ${titled(fam)}`, WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [fam] }, info.utilization, info.resetsAt, info.status);
+      put(fam === 'opus' ? 'seven_day_opus' : 'seven_day_sonnet', tr('shared.limit.weekOf', { model: titled(fam) }), WEEKLY_WINDOW_MINUTES, { kind: 'family', families: [fam] }, info.utilization, info.resetsAt, info.status);
     } else if (t === 'seven_day_overage_included') perModel(`model:${family}`, info.utilization, info.resetsAt, info.status);
   }
   // the binding window is refused: whatever the number said, it is used up until its reset
@@ -384,7 +387,7 @@ export function limitsFromGrok(providerId: string, res: unknown, now = Date.now(
     const type = str(period.type ?? period.periodType)?.toLowerCase();
     const span = start && end && end > start ? Math.round((end - start) / 60_000) : undefined;
     const minutes = span ?? (type?.includes('week') ? WEEKLY_WINDOW_MINUTES : type?.includes('month') ? MONTHLY_WINDOW_MINUTES : undefined);
-    const label = type?.includes('week') ? 'Week' : type?.includes('month') ? 'Month' : windowLabel(minutes);
+    const label = type?.includes('week') ? tr('shared.limit.week') : type?.includes('month') ? tr('shared.limit.month') : windowLabel(minutes);
     windows.push({ id: 'grok:period', label, ...(minutes ? { minutes } : {}), usedPercent: clamp(used), ...(end ? { resetsAt: end } : {}), scope: { kind: 'all' } });
   }
   const plan = str(rec(res)?.subscription_tier ?? config?.planName ?? config?.plan ?? config?.tier);
@@ -419,12 +422,12 @@ export function limitsFromCursor(providerId: string, usage: unknown, planInfo: u
     const api = num(plan.apiPercentUsed);
     const total = num(plan.totalPercentUsed);
     const listed = Array.isArray(top.autoBucketModels) ? top.autoBucketModels.filter((m): m is string => typeof m === 'string' && !!m.trim()) : [];
-    const cycle = minutes ? windowLabel(minutes) : 'Billing cycle';
+    const cycle = minutes ? windowLabel(minutes) : tr('shared.limit.billingCycle');
     const base = { ...(minutes ? { minutes } : {}), ...(resetsAt ? { resetsAt } : {}) };
     const split = !merged && (auto !== undefined || api !== undefined);
     if (split) {
-      if (auto !== undefined) windows.push({ id: 'cursor:auto', label: `${cycle} · Included models`, ...base, usedPercent: clamp(auto), scope: { kind: 'models', slugs: listed.length ? listed : CURSOR_OWN_MODELS }, models: 'Auto, Composer and the other models the plan includes' });
-      if (api !== undefined) windows.push({ id: 'cursor:api', label: `${cycle} · Other models`, ...base, usedPercent: clamp(api), scope: { kind: 'rest' } });
+      if (auto !== undefined) windows.push({ id: 'cursor:auto', label: tr('shared.limit.includedModels', { cycle }), ...base, usedPercent: clamp(auto), scope: { kind: 'models', slugs: listed.length ? listed : CURSOR_OWN_MODELS }, models: tr('shared.limit.cursorIncluded') });
+      if (api !== undefined) windows.push({ id: 'cursor:api', label: tr('shared.limit.otherModels', { cycle }), ...base, usedPercent: clamp(api), scope: { kind: 'rest' } });
     } else if (total !== undefined) windows.push({ id: 'cursor:total', label: cycle, ...base, usedPercent: clamp(total), scope: { kind: 'all' } });
   }
   const planName = str(info?.planName ?? info?.membershipType ?? info?.plan);
@@ -477,7 +480,7 @@ export function limitsFromKimi(providerId: string, res: unknown, now = Date.now(
   const primary: { used: number; resetsAt?: number; minutes?: number } | undefined = rolling ?? ratio(usages?.limit_5h);
   const secondary = detail(top?.usage) ?? ratio(usages?.limit_7d);
   if (primary) windows.push({ id: 'kimi:rolling', label: windowLabel(primary.minutes ?? SESSION_WINDOW_MINUTES), minutes: primary.minutes ?? SESSION_WINDOW_MINUTES, usedPercent: clamp(primary.used), ...(primary.resetsAt ? { resetsAt: primary.resetsAt } : {}), scope: { kind: 'all' } });
-  if (secondary) windows.push({ id: 'kimi:weekly', label: 'Week', minutes: WEEKLY_WINDOW_MINUTES, usedPercent: clamp(secondary.used), ...(secondary.resetsAt ? { resetsAt: secondary.resetsAt } : {}), scope: { kind: 'all' } });
+  if (secondary) windows.push({ id: 'kimi:weekly', label: tr('shared.limit.week'), minutes: WEEKLY_WINDOW_MINUTES, usedPercent: clamp(secondary.used), ...(secondary.resetsAt ? { resetsAt: secondary.resetsAt } : {}), scope: { kind: 'all' } });
   return { providerId, plan: 'Kimi Code', status: 'ok', windows, updatedAt: now, source: 'kimi' };
 }
 
@@ -551,7 +554,7 @@ const slugOf = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-'
  */
 export function limitsFromAntigravity(providerId: string, answer: string, now = Date.now()): ProviderLimits {
   const groups = parseAntigravityUsage(answer);
-  if (groups === null) return { providerId, status: 'error', message: 'Antigravity answered without its quota section', windows: [], updatedAt: now, source: 'antigravity' };
+  if (groups === null) return { providerId, status: 'error', message: tr('shared.limit.agyNoQuota'), windows: [], updatedAt: now, source: 'antigravity' };
   const windows: LimitWindow[] = [];
   const listed = groups.some((g) => g.models.length > 0);
   for (const g of groups) {
@@ -559,28 +562,31 @@ export function limitsFromAntigravity(providerId: string, answer: string, now = 
     const scope: LimitScope = g.models.length ? { kind: 'names', names: g.models } : gemini && !listed ? { kind: 'all' } : { kind: 'names', names: [g.name] };
     const models = g.models.length ? g.models.join(', ') : undefined;
     const id = slugOf(g.name);
-    if (g.fiveHour) windows.push({ id: `agy:${id}:5h`, label: `5-hour · ${g.name}`, minutes: SESSION_WINDOW_MINUTES, usedPercent: g.fiveHour.usedPercent, ...(g.fiveHour.resetsAt ? { resetsAt: g.fiveHour.resetsAt } : {}), scope, ...(models ? { models } : {}) });
-    if (g.weekly) windows.push({ id: `agy:${id}:week`, label: `Week · ${g.name}`, minutes: WEEKLY_WINDOW_MINUTES, usedPercent: g.weekly.usedPercent, ...(g.weekly.resetsAt ? { resetsAt: g.weekly.resetsAt } : {}), scope, ...(models ? { models } : {}) });
+    if (g.fiveHour) windows.push({ id: `agy:${id}:5h`, label: tr('shared.limit.fiveHourOf', { model: g.name }), minutes: SESSION_WINDOW_MINUTES, usedPercent: g.fiveHour.usedPercent, ...(g.fiveHour.resetsAt ? { resetsAt: g.fiveHour.resetsAt } : {}), scope, ...(models ? { models } : {}) });
+    if (g.weekly) windows.push({ id: `agy:${id}:week`, label: tr('shared.limit.weekOf', { model: g.name }), minutes: WEEKLY_WINDOW_MINUTES, usedPercent: g.weekly.usedPercent, ...(g.weekly.resetsAt ? { resetsAt: g.weekly.resetsAt } : {}), scope, ...(models ? { models } : {}) });
   }
   if (!windows.length) {
     const notApplicable = /not applicable/i.test(answer);
-    return { providerId, status: 'unavailable', message: notApplicable ? 'An API key sign-in: no plan quota' : 'No plan quota for this sign-in', windows: [], updatedAt: now, source: 'antigravity' };
+    return { providerId, status: 'unavailable', message: notApplicable ? tr('shared.limit.apiKeyNoQuota') : tr('shared.limit.noQuota'), windows: [], updatedAt: now, source: 'antigravity' };
   }
   return { providerId, status: 'ok', windows, updatedAt: now, source: 'antigravity' };
 }
 
 /* ---------- AppuBot AI ---------- */
 
-/** the included credit as a plan limit: one month window of every model (`CloudCredit` amounts, no cents shown) */
+/**
+ * The included credit as a plan limit: one month window of every model (`CloudCredit` amounts, no cents shown). A
+ * credit that has ended doesn't come back when the month turns, so its window names no reset.
+ */
 export function limitsFromCredit(providerId: string, credit: CloudCredit, now = Date.now()): ProviderLimits {
   const used = credit.budgetCents > 0 ? (credit.usedCents / credit.budgetCents) * 100 : 100;
   const w: LimitWindow = {
-    id: 'credit:month', label: 'Month', minutes: MONTHLY_WINDOW_MINUTES, usedPercent: clamp(used), resetsAt: credit.resetsAt, scope: { kind: 'all' },
+    id: 'credit:month', label: tr('shared.limit.month'), minutes: MONTHLY_WINDOW_MINUTES, usedPercent: clamp(used), ...(credit.ended ? {} : { resetsAt: credit.resetsAt }), scope: { kind: 'all' },
     ...(credit.exhausted ? { status: 'rejected' as const } : {}),
   };
   return {
-    providerId, plan: 'Launch bonus', status: 'ok', windows: [w], updatedAt: now, source: 'credit',
-    ...(credit.ended ? { message: 'The launch bonus has ended.' } : {}),
+    providerId, plan: tr('shared.limit.launchBonus'), status: 'ok', windows: [w], updatedAt: now, source: 'credit',
+    ...(credit.ended ? { message: tr('shared.limit.launchBonusEnded') } : {}),
   };
 }
 
@@ -631,7 +637,168 @@ export function windowOut(w: LimitWindow, now = Date.now()): boolean {
   return w.usedPercent >= 100 || w.status === 'rejected';
 }
 
+/**
+ * When a usage-limit error says its limit resets: an epoch in seconds after a bar ("…limit reached|1765432100"), or
+ * "resets 3pm" / "resets 3:30 pm" (the next such time on this computer's clock). Undefined when it doesn't say.
+ */
+export function limitResetFromText(text: string, now = Date.now()): number | undefined {
+  const epoch = /\|(\d{10})\b/.exec(text);
+  if (epoch) return Number(epoch[1]) * 1000;
+  const at = /\bresets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i.exec(text);
+  if (!at) return undefined;
+  const hour = (Number(at[1]) % 12) + (at[3]!.toLowerCase() === 'pm' ? 12 : 0);
+  const d = new Date(now);
+  d.setHours(hour, Number(at[2] ?? 0), 0, 0);
+  if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+
+/**
+ * A model held on a usage limit its plan's meters don't show (the agent refused a turn for its limit, but no window
+ * said so): a window of its own, labelled with its name, used up until its reset when the error said.
+ */
+export function heldWindow(model: { id: string; name?: string }, resetsAt?: number): LimitWindow {
+  const name = model.name || model.id;
+  return {
+    id: `held:${model.id}`, label: name ? `${tr('shared.limit.limit')} · ${name}` : tr('shared.limit.limit'), usedPercent: 100, status: 'rejected',
+    scope: model.id ? { kind: 'models', slugs: [model.id] } : { kind: 'all' },
+    ...(name ? { models: name } : {}),
+    ...(resetsAt ? { resetsAt } : {}),
+  };
+}
+
+/** how far into a window it must be before its pace says anything (an early burst says little about the rest) */
+export const PACE_MIN_ELAPSED = 0.1;
+
+/**
+ * How much of a window's time has gone (0..1), when its length and reset are known: where using it evenly would put its
+ * use now (the meter's pace tick). Undefined when either is unknown or the reset has passed.
+ */
+export function windowPace(w: Pick<LimitWindow, 'minutes' | 'resetsAt'>, now = Date.now()): number | undefined {
+  if (!w.minutes || !w.resetsAt || w.resetsAt <= now) return undefined;
+  const length = w.minutes * 60_000;
+  return Math.max(0, Math.min(1, 1 - (w.resetsAt - now) / length));
+}
+
+/** the share of a window's length its recent rate is read over (a 5-hour window's last hour) */
+const RECENT_SHARE = 0.2;
+
+/**
+ * The rate (percent per ms) the window was used at lately, from its samples (`providers.limitsHistory`, this window's
+ * own, any order): since the oldest one inside both this window and its last `RECENT_SHARE`, when that one is at least
+ * half that span old. Undefined when there is none or the use went down since (a reset in between).
+ */
+function recentRate(w: LimitWindow, samples: readonly LimitSample[], now: number): number | undefined {
+  const span = w.minutes! * 60_000 * RECENT_SHARE;
+  const start = Math.max(now - span, w.resetsAt! - w.minutes! * 60_000);
+  let from: LimitSample | undefined;
+  for (const x of samples) if (x.ts >= start && x.ts < now && (!from || x.ts < from.ts)) from = x;
+  if (!from || now - from.ts < span / 2 || w.usedPercent < from.usedPercent) return undefined;
+  return (w.usedPercent - from.usedPercent) / (now - from.ts);
+}
+
+/**
+ * When the window runs out, if that comes before its reset (else undefined): the "Runs out in ~1h 40m" line. The rate
+ * is the average since the window began, evened with the recent one when its `samples` show it. Nothing early in a
+ * window (`PACE_MIN_ELAPSED`), for an unused window, or one already out.
+ */
+export function runsOutAt(w: LimitWindow, now = Date.now(), samples?: readonly LimitSample[]): number | undefined {
+  const pace = windowPace(w, now);
+  if (pace === undefined || pace < PACE_MIN_ELAPSED || windowOut(w, now) || w.usedPercent <= 0) return undefined;
+  const average = w.usedPercent / (pace * w.minutes! * 60_000);
+  const recent = samples?.length ? recentRate(w, samples, now) : undefined;
+  const rate = recent === undefined ? average : (average + recent) / 2;
+  if (rate <= 0) return undefined;
+  const out = now + (100 - w.usedPercent) / rate;
+  return out < w.resetsAt! ? Math.round(out) : undefined;
+}
+
+/** "Runs out in ~1h 40m", or '' when it doesn't before its reset */
+export function runsOutText(w: LimitWindow, now = Date.now(), samples?: readonly LimitSample[]): string {
+  const at = runsOutAt(w, now, samples);
+  return at ? tr('shared.limit.runsOut', { time: formatResetDuration(at - now) }) : '';
+}
+
+/** how long a limit history is kept */
+export const LIMIT_HISTORY_KEEP_MS = 31 * 86_400_000;
+/** a window gets at most one sample per this much time */
+export const LIMIT_SAMPLE_GAP_MS = 15 * 60_000;
+/** the most samples kept, all agents together (the oldest go first) */
+export const LIMIT_HISTORY_MAX = 30_000;
+
+/**
+ * Adds a read to a limit history, in place, oldest first: each window whose use changed gets a sample, at most one per
+ * window per quarter hour (`LIMIT_SAMPLE_GAP_MS`): a higher reading in the same quarter hour replaces that quarter's
+ * sample, and a lower one (a reset) is kept beside it so the peak stays. Only a good read counts (`ok`, `live`).
+ * Samples older than `LIMIT_HISTORY_KEEP_MS` go. True when it changed.
+ */
+export function addLimitSamples(history: LimitSample[], l: ProviderLimits, now = Date.now()): boolean {
+  let changed = false;
+  const cut = now - LIMIT_HISTORY_KEEP_MS;
+  let drop = 0;
+  while (drop < history.length && history[drop]!.ts < cut) drop++;
+  if (drop) { history.splice(0, drop); changed = true; }
+  if (l.status !== 'ok' && l.status !== 'live') return changed;
+  for (const w of l.windows) {
+    if (w.resetsAt !== undefined && w.resetsAt <= now) continue;
+    let i = history.length - 1;
+    while (i >= 0 && (history[i]!.providerId !== l.providerId || history[i]!.windowId !== w.id)) i--;
+    const last = i >= 0 ? history[i] : undefined;
+    if (last && last.usedPercent === w.usedPercent) continue;
+    const sample = { providerId: l.providerId, windowId: w.id, ts: now, usedPercent: w.usedPercent };
+    if (last && Math.floor(last.ts / LIMIT_SAMPLE_GAP_MS) === Math.floor(now / LIMIT_SAMPLE_GAP_MS) && w.usedPercent > last.usedPercent) {
+      history.splice(i, 1);
+    }
+    history.push(sample);
+    changed = true;
+  }
+  if (history.length > LIMIT_HISTORY_MAX) { history.splice(0, history.length - LIMIT_HISTORY_MAX); changed = true; }
+  return changed;
+}
+
 export type LimitTone = 'ok' | 'low' | 'out' | 'extra';
+
+/** the windows that speak for the agent as a whole: those counting all its models, else every one it has */
+export function agentWindows(l: Pick<ProviderLimits, 'windows'>): LimitWindow[] {
+  const general = l.windows.filter((w) => w.scope.kind === 'all' || w.scope.kind === 'rest');
+  return general.length ? general : l.windows;
+}
+
+/** an alert when a window passes this much used, and again at the second */
+export const LIMIT_ALERT_USED = [80, 95] as const;
+
+export interface LimitAlert {
+  kind: 'used' | 'back';
+  window: LimitWindow;
+  /** for `used`: the threshold passed (80, 95) */
+  percent?: number;
+  /** what to remember as sent, so it isn't sent again before the window resets (a 95 covers the 80 too) */
+  keys: string[];
+}
+
+const alertKey = (l: Pick<ProviderLimits, 'providerId'>, w: Pick<LimitWindow, 'id' | 'resetsAt'>, what: string): string => `${l.providerId}|${w.id}|${w.resetsAt ?? ''}|${what}`;
+
+/**
+ * What to tell the person about an agent's new numbers (`next`, over `prev`): a window of the agent as a whole
+ * (`agentWindows`) that passed 80% or 95% used, once each per window until it resets (`sent` holds what went out), and
+ * a used-up window that has come back. Numbers kept from a failed read (`error`) or none at all say nothing.
+ */
+export function limitAlerts(prev: ProviderLimits | undefined, next: ProviderLimits, sent: ReadonlySet<string>, now = Date.now()): LimitAlert[] {
+  if (next.status !== 'ok' && next.status !== 'live') return [];
+  const out: LimitAlert[] = [];
+  for (const w of agentWindows(next)) {
+    const used = windowOut(w, now) ? 100 : 100 - windowLeft(w, now);
+    const passed = LIMIT_ALERT_USED.filter((p) => used >= p);
+    const top = passed[passed.length - 1];
+    if (top !== undefined && !sent.has(alertKey(next, w, String(top)))) out.push({ kind: 'used', window: w, percent: top, keys: passed.map((p) => alertKey(next, w, String(p))) });
+    const was = prev?.windows.find((x) => x.id === w.id);
+    if (was && (was.usedPercent >= 100 || was.status === 'rejected') && !windowOut(w, now) && (w.resetsAt !== was.resetsAt || w.usedPercent < 100)) {
+      const key = alertKey(next, was, 'back');
+      if (!sent.has(key)) out.push({ kind: 'back', window: w, keys: [key] });
+    }
+  }
+  return out;
+}
 
 export interface ModelLimits {
   /** the windows that count this model, as given */
@@ -685,52 +852,76 @@ export function agentLimits(limits: ProviderLimits | undefined, now = Date.now()
 
 /* ---------- words ---------- */
 
-export const limitLeftText = (left: number): string => `${Math.round(left)}% left`;
+export const limitLeftText = (left: number): string => tr('shared.limit.left', { percent: Math.round(left) });
 
 /** "Back in 47m", or "Used up" when the reset isn't known */
 export function backInText(backAt: number | undefined, now = Date.now()): string {
-  return backAt && backAt > now ? `Back in ${formatResetDuration(backAt - now)}` : 'Used up';
+  return backAt && backAt > now ? tr('shared.limit.backIn', { time: formatResetDuration(backAt - now) }) : tr('shared.limit.usedUp');
 }
 
 /** "3h 10m" within a day, else "Thu 09:00", "3 Dec" past a week */
 export function shortReset(resetsAt: number | undefined, now = Date.now()): string {
   if (!resetsAt) return '';
   const diff = resetsAt - now;
-  if (diff <= 0) return 'now';
+  if (diff <= 0) return tr('shared.time.now');
   if (diff < 24 * 3_600_000) return formatResetDuration(diff);
-  if (diff < 7 * 86_400_000) return new Date(resetsAt).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
-  return new Date(resetsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  if (diff < 7 * 86_400_000) return new Date(resetsAt).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
+  return new Date(resetsAt).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'short' });
 }
 
 /** "Resets in 3h 10m · 16:40" within a day, "Resets Thu 09:00" within a week, "Resets 3 Dec" after; '' unknown */
 export function resetText(resetsAt: number | undefined, now = Date.now()): string {
   if (!resetsAt) return '';
   const diff = resetsAt - now;
-  if (diff <= 0) return 'Resets soon';
-  if (diff < 24 * 3_600_000) return `Resets in ${formatResetDuration(diff)} · ${clockTime(resetsAt)}`;
-  return `Resets ${shortReset(resetsAt, now)}`;
+  if (diff <= 0) return tr('shared.limit.resetsSoon');
+  if (diff < 24 * 3_600_000) return tr('shared.limit.resetsIn', { time: formatResetDuration(diff), clock: clockTime(resetsAt) });
+  return tr('shared.limit.resetsAt', { when: shortReset(resetsAt, now) });
+}
+
+/** when a held message goes: "16:40" today, "Thu 09:00" on another day */
+export function holdTime(at: number, now = Date.now()): string {
+  if (new Date(at).toDateString() === new Date(now).toDateString()) return clockTime(at);
+  return new Date(at).toLocaleString(intlLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockHours() });
 }
 
 /** "updated just now" / "updated 2 min ago" / "updated 3 h ago" / "updated 2 d ago" */
 export function updatedAgoText(updatedAt: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - updatedAt) / 1000));
-  if (s < 60) return 'updated just now';
+  if (s < 60) return tr('shared.limit.updatedNow');
   const m = Math.round(s / 60);
-  if (m < 60) return `updated ${m} min ago`;
+  if (m < 60) return tr('shared.limit.updatedMin', { count: m });
   const h = Math.round(m / 60);
-  if (h < 24) return `updated ${h} h ago`;
-  return `updated ${Math.round(h / 24)} d ago`;
+  if (h < 24) return tr('shared.limit.updatedHours', { count: h });
+  return tr('shared.limit.updatedDays', { count: Math.round(h / 24) });
 }
 
 /** The row's words for a model: "62%" (its meter beside), or "Back in 1h 20m" / "Used up" in red, "Extra usage" in amber. */
 export function modelLimitText(m: ModelLimits, now = Date.now()): string {
-  if (m.tone === 'extra') return 'Extra usage';
+  if (m.tone === 'extra') return tr('shared.limit.extraUsage');
   if (m.tone === 'out') return backInText(m.backAt, now);
   return `${m.left}%`;
 }
 
-/** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Launch bonus" stays */
+/**
+ * The picker's badge for an agent whose every model is past a limit (a window over all its models used up, or its
+ * spending cap) and that doesn't carry on with credits: "Week limit · resets Thu 09:00", "Limit · resets 16:40" when
+ * the window's length isn't known, else "Limit reached". Undefined while any of its models can still answer.
+ */
+export function agentOutText(limits: ProviderLimits | undefined, now = Date.now()): string | undefined {
+  if (!limits || limits.status === 'unavailable' || limits.status === 'signed_out' || carriesOn(limits)) return undefined;
+  // `rest` covers every model only when no window is a model's own
+  const whole = limits.windows.some((w) => w.scope.kind !== 'all' && w.scope.kind !== 'rest') ? ['all'] : ['all', 'rest'];
+  const outs = limits.windows.filter((w) => whole.includes(w.scope.kind) && windowOut(w, now));
+  if (!outs.length) return limits.spendLimitReached ? tr('shared.limit.reached') : undefined;
+  const last = outs.reduce((a, b) => ((b.resetsAt ?? 0) > (a.resetsAt ?? 0) ? b : a));
+  if (!last.resetsAt || last.resetsAt <= now) return tr('shared.limit.reached');
+  const when = holdTime(last.resetsAt, now);
+  return last.minutes ? tr('shared.limit.windowResets', { window: windowLabel(last.minutes), when }) : tr('shared.limit.limitResets', { when });
+}
+
+/** the plan's short word for the picker's line: "ChatGPT Plus" → "Plus", "OpenCode Go" → "Go", "Claude included" stays */
 export function shortPlanName(plan: string): string {
+  if (plan === tr('shared.limit.launchBonus')) return plan;
   return plan.replace(/^(ChatGPT|Claude|OpenCode)\s+/, '');
 }
 
@@ -766,8 +957,8 @@ export function modelRowLimits(limits: ProviderLimits | undefined, model: ModelL
 
 /** Which of an agent's models a window counts, for people: "Opus 5.5, Opus 4.8", "Every model", "Other models". */
 export function windowModelsText(w: LimitWindow, models: readonly ModelRef[] = []): string {
-  if (w.scope.kind === 'all') return 'Every model';
-  if (w.scope.kind === 'rest') return models.length ? 'Other models' : 'Every other model';
+  if (w.scope.kind === 'all') return tr('shared.limit.everyModel');
+  if (w.scope.kind === 'rest') return models.length ? tr('shared.limit.otherModelsAll') : tr('shared.limit.everyOtherModel');
   if (w.models) return w.models;
   const named = models.filter((m) => windowCovers(w, m) && !(m.name ?? '').toLowerCase().startsWith('default')).map((m) => m.name ?? m.id);
   if (named.length) return named.join(', ');
@@ -777,19 +968,19 @@ export function windowModelsText(w: LimitWindow, models: readonly ModelRef[] = [
 /** "$12.40 of $50 this month", "$12.40 this month", "On", "Off" */
 export function extraUsageText(extra: NonNullable<ProviderLimits['extra']>): string {
   const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-  if (extra.usedUsd !== undefined && extra.limitUsd !== undefined) return `${money(extra.usedUsd)} of ${money(extra.limitUsd)} this month`;
-  if (extra.usedUsd !== undefined) return `${money(extra.usedUsd)} this month`;
-  return extra.enabled ? 'On' : 'Off';
+  if (extra.usedUsd !== undefined && extra.limitUsd !== undefined) return tr('shared.limit.extraOf', { used: money(extra.usedUsd), limit: money(extra.limitUsd) });
+  if (extra.usedUsd !== undefined) return tr('shared.limit.extraUsed', { used: money(extra.usedUsd) });
+  return extra.enabled ? tr('shared.form.on') : tr('shared.form.off');
 }
 
 /** the Settings card's status line */
 export function limitsStatusText(l: ProviderLimits, now = Date.now()): string {
   switch (l.status) {
     case 'ok': return titled(updatedAgoText(l.updatedAt, now));
-    case 'live': return 'From its last message; updates as it works';
-    case 'error': return l.message ? `Couldn’t read it: ${l.message}` : 'Couldn’t read it';
-    case 'unavailable': return l.message ?? 'No plan limits';
-    case 'signed_out': return 'Not signed in';
+    case 'live': return tr('shared.limit.live');
+    case 'error': return l.message ? tr('shared.limit.errorWhy', { message: l.message }) : tr('shared.limit.error');
+    case 'unavailable': return l.message ?? tr('shared.limit.noLimits');
+    case 'signed_out': return tr('shared.limit.signedOut');
   }
 }
 
@@ -806,9 +997,8 @@ export function limitsSourcesText(limits: readonly ProviderLimits[]): string {
     else if (l.source === 'cursor') add('Cursor');
     else if (l.source === 'kimi') add('Kimi');
     else if (l.source === 'antigravity') add('Google');
-    else if (l.source === 'credit') add('your plan');
+    else if (l.source === 'credit') add(tr('shared.limit.yourPlan'));
   }
-  if (!names.length) return 'Read from the agents with your own sign-in.';
-  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-  return `Read from ${list} with your own sign-in.`;
+  if (!names.length) return tr('shared.limit.sourcesAgents');
+  return tr('shared.limit.sources', { list: joinList(names) });
 }

@@ -105,6 +105,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   page('import', SettingsDownload),
   page('general', SettingsGear),
   page('appearance', SettingsSun),
+  page('keyboard', SettingsGear),
   page('computer', SettingsMonitor),
   page('permissions', SettingsShield),
   page('devices', SettingsDevices),
@@ -160,6 +161,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('computer', 'shares'),
   // the app itself
   row('app', 'appearance'),
+  row('app', 'keyboard'),
   row('app', 'about'),
 ];
 

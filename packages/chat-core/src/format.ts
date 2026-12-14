@@ -1,4 +1,10 @@
 import { intlLocale, t } from './i18n';
+
+/** "a, b and c", in the interface's language. */
+export function joinList(items: string[]): string {
+  if (items.length < 2) return items[0] ?? '';
+  return t('shared.list.and', { list: items.slice(0, -1).join(t('shared.list.separator')), last: items[items.length - 1]! });
+}
 export function timeAgo(ts: number | undefined, now = Date.now()): string {
   if (!ts) return '';
   const s = Math.round((now - ts) / 1000);

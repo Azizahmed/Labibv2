@@ -25,6 +25,8 @@ import { SettingsChart, SettingsZap } from '../../features/settings/settingsIcon
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
+import { openMessage, searchMessages } from '../../features/search/messageSearch';
+import type { MessageSearchHit } from '@appubot/protocol';
 import { listWords } from '@labib/ui/appWords'; // LABIB: names joined in the interface's language
 
 /** a sub-page of the palette: a list to pick from, which the root search reaches too ("Theme: Dark") */
@@ -246,6 +248,8 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   // the sub-pages gone into, each with the query it left behind (back restores it, as T3's does)
   const [stack, setStack] = useState<{ id: PageId; parentQuery: string }[]>([]);
   const [active, setActive] = useState(0);
+  const [filter, setFilter] = useState<'all' | 'messages' | 'bots' | 'threads' | 'actions'>('all');
+  const [ftsHits, setFtsHits] = useState<MessageSearchHit[]>([]);
   const [picks, setPicks] = useState<PalettePick[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -264,7 +268,20 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
   }, [searching]);
   const pageId = stack[stack.length - 1]?.id ?? null;
 
-  useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setPicks(loadPicks()); } }, [open]);
+  useEffect(() => { if (open) { setQ(''); setStack([]); setActive(0); setFilter('all'); setFtsHits([]); setPicks(loadPicks()); } }, [open]);
+
+  // Live FTS5 global message search (`search.messages`) across every chat on the computer
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!open || pageId || trimmed.length < 2) { setFtsHits([]); return; }
+    let live = true;
+    const timer = setTimeout(() => {
+      void searchMessages(trimmed, filter === 'messages' ? 24 : MESSAGE_LIMIT).then((r) => {
+        if (live) setFtsHits(r?.hits ?? []);
+      }).catch(() => { if (live) setFtsHits([]); });
+    }, 120);
+    return () => { live = false; clearTimeout(timer); };
+  }, [open, pageId, query, filter]);
 
   const sub = useMemo(() => pages(selectedBotId), [selectedBotId, selectedThreadId, threads, bots, theme, open]);
   const page = pageId ? sub[pageId] : null;
@@ -368,11 +385,28 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
       if (best) found.push(best);
     }
     found.sort((a, b) => b.quality - a.quality || b.at - a.at);
-    const messageRows: Row[] = found.slice(0, MESSAGE_LIMIT).map((f) => ({
-      ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
-    }));
-    return messageRows.length ? [...out, { id: 'messages', label: t('labib.app.qs.inMessages') /* LABIB: Arabic */, rows: messageRows }] : out;
-  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open]);
+    const messageRows: Row[] = ftsHits.length
+      ? ftsHits.slice(0, filter === 'messages' ? 24 : MESSAGE_LIMIT).map((h): Row => {
+          const thr = threads.find((x) => x.id === h.threadId);
+          const who = h.role === 'user' ? you : botName(h.botId);
+          return {
+            key: `msg:${h.threadId}:${h.messageId}`,
+            icon: MessageSquare,
+            label: thr ? threadTitle(thr) : botName(h.botId),
+            sub: botName(h.botId),
+            time: h.createdAt,
+            hit: { who, text: h.snippet, ranges: h.ranges },
+            run: () => void openMessage(h.threadId, h.messageId),
+            verb: 'Open',
+          };
+        })
+      : found.slice(0, MESSAGE_LIMIT).map((f) => ({
+          ...threadRow(f.t, botName(f.t.botId), true), time: f.at, hit: { who: f.who, text: f.text, ranges: f.ranges },
+        }));
+    const allGroups = messageRows.length ? [...out, { id: 'messages', label: t('labib.app.qs.inMessages') /* LABIB: Arabic */, rows: messageRows }] : out;
+    if (filter === 'all') return allGroups;
+    return allGroups.filter((g) => (filter === 'bots' ? g.id === 'bots' || g.id === 'groups' : filter === 'actions' ? g.id === 'actions' || g.id === 'settings' : g.id === filter));
+  }, [query, page, sub, bots, threads, groups, selectedBotId, selectedThreadId, convo, picks, open, ftsHits, filter]);
 
   const rows = useMemo(() => view.flatMap((g) => g.rows), [view]);
   // the list changes under the highlight as chats move: it stays in range
@@ -436,6 +470,12 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
     } else if (e.key === 'Tab' && !e.shiftKey && current?.page) {
       e.preventDefault();
       enter(current.page);
+    } else if (e.key === 'Tab' && !page && q.trim()) {
+      e.preventDefault();
+      const tabs = ['all', 'messages', 'bots', 'threads', 'actions'] as const;
+      const idx = tabs.indexOf(filter);
+      setFilter(tabs[(idx + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]!);
+      setActive(0);
     } else if ((e.key === 'Backspace' && q === '' && stack.length) || (e.key === 'Escape' && stack.length)) {
       // the dialog would close on Escape: a sub-page goes back instead
       e.preventDefault();
@@ -482,6 +522,29 @@ export function QuickSwitcher({ open, onClose }: { open: boolean; onClose: () =>
           className="h-12 min-w-0 flex-1 bg-transparent text-copy text-fg outline-none placeholder:text-muted"
         />
       </div>
+      {!page && q.trim() ? (
+        <div className="hairline-b flex shrink-0 items-center gap-1 px-3 py-1.5">
+          {([
+            ['all', t('common.all')],
+            ['messages', t('labib.app.qs.inMessages')],
+            ['bots', t('labib.app.qs.bots')],
+            ['threads', t('labib.app.qs.threads')],
+            ['actions', t('labib.app.qs.actions')],
+          ] as const).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => { setFilter(id); setActive(0); input.current?.focus(); }}
+              className={cn(
+                'ab-pill rounded-md px-2 py-0.5 text-note transition-colors',
+                filter === id ? 'bg-[color-mix(in_srgb,var(--ab-fg)_10%,transparent)] font-medium text-fg' : 'text-muted hover:text-fg',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div ref={list} id={listId} role="listbox" aria-label={t('labib.app.qs.results') /* LABIB: Arabic */} aria-busy={searching || undefined} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
         {(slow ? [] : view).map((g) => (
           <Fragment key={g.id}>

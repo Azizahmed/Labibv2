@@ -177,6 +177,9 @@ export class SystemService {
       // LABIB: which bot is the Office manager, asked of its host, so the window and the phone put its pinned tile first
       ...(this.ctx.s.office ? { officeManagerId: this.ctx.s.bots.list().find((b) => this.ctx.s.office!.isManager(b.id))?.id } : {}),
       messageSearch: true,
+      rosterFolders: true,
+      backupModels: true,
+      heldMessages: true,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }

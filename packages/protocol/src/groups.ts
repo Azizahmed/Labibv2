@@ -8,7 +8,7 @@
  * before AppuBot pauses them.
  */
 import { z } from 'zod';
-import { FileAttachmentSchema, GoalSchema, Id, SavedRole, Timestamp } from './entities'; // LABIB: `FileAttachmentSchema`, the files a person attaches in a room
+import { FOLDER_NAME_MAX, FileAttachmentSchema, GoalSchema, Id, SavedRole, Timestamp } from './entities'; // LABIB: `FileAttachmentSchema`, the files a person attaches in a room
 
 /**
  * One of a group's threads: the room starts a new conversation (`groups.newChat`) the way a bot starts a new thread,
@@ -47,6 +47,8 @@ export const GroupSchema = z.object({
   folder: z.string().optional(),
   /** pinned to the top of the roster as a tile, like a pinned bot (`Bot.pinned`); any device sees it. Absent: not pinned */
   pinned: z.boolean().optional(),
+  /** sidebar roster folder name (`Settings.rosterFolders`); separate from Labib's `folder` (working dir) */
+  rosterFolder: z.string().max(FOLDER_NAME_MAX).optional().catch(undefined),
   /** LABIB: the team's role line, written by its lead or the person (`ROLE_LIMITS`, wave 2 item 3); absent: none yet */
   role: SavedRole,
   lastMessagePreview: z.string().default(''),

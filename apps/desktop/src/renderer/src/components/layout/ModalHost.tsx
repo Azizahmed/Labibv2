@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
-import { Button, Dialog } from '../ui';
+import { Button, ContextMenuHost, Dialog } from '../ui';
+import { FolderDialog } from '../../features/folders/FolderDialog';
 import { ui, useStore, type Modal } from '../../lib/store';
 import { answerQuit, quitBody } from '../../lib/quit';
 import { QuickSwitcher } from './QuickSwitcher';
@@ -113,6 +114,8 @@ export function ModalHost() {
       <WhatsNewDialog />
       <ImageGallery />
       <FileViewer />
+      <FolderDialog modal={modal?.kind === 'folder' ? modal : null} onClose={close} />
+      <ContextMenuHost />
       <QuitDialog />
     </>
   );

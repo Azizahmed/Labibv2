@@ -17,6 +17,7 @@ import { useMessagesTheme } from '../../lib/appearance';
 import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
+import { ScrollRail } from './ScrollRail';
 import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the date between messages in the interface's language
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
@@ -32,6 +33,8 @@ export const FIND_EVENT = 'appubot:transcript-find';
 /** A message to show, from search across every chat or Library Go-to-chat (window event `JUMP_EVENT`). */
 export interface JumpRequest { threadId: string; messageId: string }
 export const JUMP_EVENT = 'appubot:transcript-jump';
+/** Smooth scroll glide duration (ms) used by the chat scroll rail. */
+export const RAIL_GLIDE_MS = 380;
 const PAGE = 100;
 /**
  * Older rows drawn per step while scrolling up: small enough that one step (its markdown parsed, its rows laid out)
@@ -253,9 +256,13 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     if (scroll) toBottom();
   }, [hideJump, toBottom]);
 
+  const railFrame = useRef<number | null>(null);
+  const stopFrame = (r: { current: number | null }) => { if (r.current !== null) { cancelAnimationFrame(r.current); r.current = null; } };
+
   /** A gesture takes the scroll from auto-follow (only when there is anything to scroll). */
   const detach = useCallback(() => {
-    if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }
+    stopFrame(gestureFrame);
+    stopFrame(railFrame);
     glideNext.current = false;
     programmaticUntil.current = 0;
     const el = scroller.current;
@@ -265,7 +272,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   const jumpTo = useRef<string | null>(null);
   const [jumpAsked, setJumpAsked] = useState(0);
   useEffect(() => {
-    const onJump = (e: Event) => {
+    const handleJump = (e: Event) => {
       const d = (e as CustomEvent<JumpRequest>).detail;
       if (d.threadId !== threadId) return;
       const all = getState().convo[threadId]?.ids ?? EMPTY;
@@ -276,8 +283,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       setLimit((l) => Math.max(l, all.length - at + 2));
       setJumpAsked((n) => n + 1);
     };
-    window.addEventListener(JUMP_EVENT, onJump);
-    return () => window.removeEventListener(JUMP_EVENT, onJump);
+    window.addEventListener(JUMP_EVENT, handleJump);
+    return () => window.removeEventListener(JUMP_EVENT, handleJump);
   }, [threadId, detach]);
   useEffect(() => {
     const id = jumpTo.current;
@@ -416,6 +423,28 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     if (!follow.current && !gesture.current && nearEnd(el)) resume(false);
     if (el.scrollTop <= PRELOAD_PX) nearTop();
   };
+
+  const goTo = useCallback((id: string) => {
+    const el = scroller.current;
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (!el || !row) return;
+    detach();
+    const from = el.scrollTop;
+    const to = Math.min(el.scrollHeight - el.clientHeight, Math.max(0, row.getBoundingClientRect().top - el.getBoundingClientRect().top + from - 16));
+    const start = performance.now();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || Math.abs(to - from) <= 1) {
+      el.scrollTop = to;
+      release();
+      return;
+    }
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - start) / RAIL_GLIDE_MS));
+      el.scrollTop = from + (to - from) * (1 - (1 - p) ** 3);
+      railFrame.current = p < 1 ? requestAnimationFrame(step) : null;
+      if (p >= 1) release();
+    };
+    railFrame.current = requestAnimationFrame(step);
+  }, [detach, release]);
 
   const onJump = () => {
     if (gestureFrame.current !== null) { cancelAnimationFrame(gestureFrame.current); gestureFrame.current = null; }
@@ -584,6 +613,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div aria-hidden className={cn('pointer-events-none absolute inset-x-0 bottom-0 h-[18px] bg-gradient-to-t from-[var(--ab-content)] to-transparent', !edges.bottom && 'opacity-0')} />
         </>
       )}
+      <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
       <div
         className={cn(
           // Synara floats the arrow 8px above the composer's top edge (plus the wrapper's own 4px), centred on the

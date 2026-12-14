@@ -20,6 +20,7 @@ import { MermaidSvg, useMermaid } from './MermaidDiagram';
 import { galleryProps, openGalleryAt } from './imageGallery';
 import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the code block's and alerts' words in the interface's language (labib.chat.md.*)
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
+import { readTable, tableCsv, tableMarkdown } from './tableCopy';
 
 export function CopyButton({ text, className, label = say('labib.chat.md.copy') /* LABIB: Arabic */, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
   const [done, setDone] = useState(false);
@@ -203,7 +204,31 @@ function Blockquote({ node, children, ...rest }: { node?: HastNode; children?: R
 
 function DirectedTable({ node, children }: { node?: HastNode; children?: ReactNode }) {
   const messageDir = useContext(MessageDirCtx);
-  return <div className="chat-markdown-table"><table dir={blockDir(node, messageDir)}>{children}</table></div>;
+  const [copied, setCopied] = useState<'md' | 'csv' | null>(null);
+  const data = useMemo(() => (node ? readTable(node) : null), [node]);
+  const copyAs = (kind: 'md' | 'csv') => {
+    if (!data) return;
+    const text = kind === 'csv' ? tableCsv(data) : tableMarkdown(data);
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(kind);
+      setTimeout(() => setCopied((c) => (c === kind ? null : c)), 1400);
+    }).catch(() => undefined);
+  };
+  return (
+    <div className="chat-markdown-table group/table relative">
+      {data ? (
+        <div className="pointer-events-none absolute end-2 top-1.5 z-10 flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/table:pointer-events-auto group-hover/table:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+          <button type="button" onClick={() => copyAs('md')} className="ab-pill rounded-md border border-border bg-popover/90 px-1.5 py-0.5 text-note text-muted shadow-sm backdrop-blur hover:text-fg">
+            {copied === 'md' ? '✓ MD' : 'Markdown'}
+          </button>
+          <button type="button" onClick={() => copyAs('csv')} className="ab-pill rounded-md border border-border bg-popover/90 px-1.5 py-0.5 text-note text-muted shadow-sm backdrop-blur hover:text-fg">
+            {copied === 'csv' ? '✓ CSV' : 'CSV'}
+          </button>
+        </div>
+      ) : null}
+      <table dir={blockDir(node, messageDir)}>{children}</table>
+    </div>
+  );
 }
 
 const components: Components = {

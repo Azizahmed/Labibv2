@@ -75,3 +75,6 @@ export * from './workflowFile';
 export * from './workflowFolders';
 export * from './workflowSend';
 export * from './workflowTemplates';
+export * from './backups';
+export * from './botOrder';
+export * from './rosterFolders';

@@ -18,6 +18,7 @@ import { LimitMeter, LimitWindowRow, TONE_TEXT } from '../../providers/LimitMete
 import { fetchedChoices } from '../../providers/useChoices';
 import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
 import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
+import { MachineMeter } from '../../usage/MachineMeter';
 import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
 // LABIB: the page in both languages (t('labib.usage.*')); limits, dates and numbers through Labib's words
 import { extraUsageWords, iso, limitsMessageWords, limitsSourcesWords, limitsStatusWords, rangeWords, sourceNamesWords, updatedAgoWords, usageLocale } from '@labib/ui/accountPages';
@@ -340,6 +341,7 @@ export function UsageSection() {
 
   return (
     <div>
+      <MachineMeter />
       <PlanLimitsGroup />
       <SettingsGroup
         // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)

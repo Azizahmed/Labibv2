@@ -19,6 +19,7 @@ import { shortcut } from '../../lib/platform';
 type SettingResult = ReturnType<typeof searchSettings<SettingRow>>[number];
 import { AboutSection } from './sections/About';
 import { AppearanceSection } from './sections/Appearance';
+import { KeyboardSection } from './sections/Keyboard';
 import { PermissionsSection } from './sections/Permissions';
 import { AppsSection } from './sections/Apps';
 import { ChannelsSection } from './sections/Channels';
@@ -61,6 +62,7 @@ import { FoldersSection } from './sections/Folders'; // LABIB: Settings › Agen
 const PAGES: Record<SettingsSection, ComponentType> = {
   general: GeneralSection,
   appearance: AppearanceSection,
+  keyboard: KeyboardSection,
   providers: ProvidersSection,
   instructions: InstructionsSection,
   apps: AppsSection,

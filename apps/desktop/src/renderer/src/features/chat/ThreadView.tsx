@@ -10,6 +10,7 @@ import { PLATFORM } from '../../lib/platform'; // LABIB: MACHINE and THIS_MACHIN
 import { selectSelectedBot, selectSelectedThread, ui, useStore } from '../../lib/store';
 import { ApprovalBar } from './ApprovalBar';
 import { GoalBar } from './GoalBar';
+import { HeldBar } from './HeldBar';
 import { ChatHeader } from './ChatHeader';
 import { NOTICE_LINE } from './NoticeCard';
 import { Composer } from './Composer';
@@ -272,7 +273,7 @@ export function ThreadView() {
               <>
                 <Transcript key={thread.id} threadId={thread.id} botName={bot.name} cwd={thread.cwd || bot.workspace} footer={footer} />
                 <ThreadSearch threadId={thread.id} />
-                <QuoteSelection threadId={thread.id} />
+                <QuoteSelection threadId={thread.id} onAsk={(text) => send(text, [], [])} />
               </>
             )}
             {/* the composer in the chat's column (the messages' edges), a 20px gutter at least, 16px under it */}
@@ -289,6 +290,7 @@ export function ThreadView() {
                       : voiceDownload !== null ? <VoiceDownloadNotice key="voice-download" progress={voiceDownload} />
                         : null
                   ) : null}
+                  {thread?.held && bot && !docked.length ? <HeldBar key="held" thread={thread} held={thread.held} bot={bot} /> : null}
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
                 </AnimatePresence>

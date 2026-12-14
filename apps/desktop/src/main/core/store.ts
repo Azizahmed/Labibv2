@@ -617,6 +617,38 @@ export class ThreadStore {
     this.scheduleSave(id);
   }
 
+  /** Remove one message from the hot list or archive chunk (`threads.deleteMessage`). */
+  removeMessage(id: string, messageId: string): Message | undefined {
+    const hot = this.getMessages(id);
+    const at = hot.findIndex((m) => m.id === messageId);
+    if (at >= 0) {
+      const [gone] = hot.splice(at, 1);
+      this.scheduleSave(id);
+      return gone;
+    }
+    const refs = this.refs.get(id) ?? [];
+    for (const r of refs) {
+      const chunk = this.loadChunk(id, r.n);
+      const i = chunk.findIndex((m) => m.id === messageId);
+      if (i < 0) continue;
+      const [gone] = chunk.splice(i, 1);
+      if (chunk.length) {
+        writeFileAtomic(join(this.archiveDir(id), `${r.n}.json`), JSON.stringify({ threadId: id, messages: chunk }));
+        let first = Infinity; let last = -Infinity;
+        for (const m of chunk) { first = Math.min(first, m.createdAt); last = Math.max(last, m.createdAt); }
+        this.refs.set(id, refs.map((x) => (x.n === r.n ? { ...x, count: chunk.length, first, last } : x)));
+      } else {
+        this.refs.set(id, refs.filter((x) => x.n !== r.n));
+        this.chunks.delete(`${id}#${r.n}`);
+        rmSync(join(this.archiveDir(id), `${r.n}.json`), { force: true });
+        rmSync(join(this.archiveDir(id), `${r.n}.json.gz`), { force: true });
+      }
+      this.scheduleSave(id);
+      return gone;
+    }
+    return undefined;
+  }
+
   /** Drop cached messages for threads not touched recently (keeps memory bounded). */
   evict(keep: Set<string>): void {
     for (const id of [...this.messages.keys()]) if (!keep.has(id) && !this.timers.has(id)) this.messages.delete(id);

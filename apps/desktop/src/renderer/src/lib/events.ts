@@ -1,6 +1,6 @@
 import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
 import { updateToast } from './store'; // LABIB: the outward action's card turns into its outcome
-import { FRAME_RING, arriveMessage, byId, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
+import { FRAME_RING, arriveMessage, byId, dropGroupMessage, dropMessage, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
 import { layOverStore, noteServerEvent } from './optimistic';
 import { openThread } from './actions';
@@ -443,13 +443,7 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     case 'message.deleted': {
       const { threadId, messageId } = payload as P<'message.deleted'>;
-      setState((s) => {
-        const c = s.convo[threadId];
-        if (!c || !c.byId[messageId]) return {};
-        const byId = { ...c.byId };
-        delete byId[messageId];
-        return { convo: { ...s.convo, [threadId]: { ...c, ids: c.ids.filter((id) => id !== messageId), byId } } };
-      });
+      dropMessage(threadId, messageId);
       return;
     }
     case 'dashboard.updated':
@@ -479,6 +473,11 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'workflow.chat.edit':
       workflowChatEdited(payload as P<'workflow.chat.edit'>);
       return;
+    case 'group.messageDeleted': {
+      const { groupId, chatId, messageId } = payload as P<'group.messageDeleted'>;
+      dropGroupMessage(groupId, chatId, messageId);
+      return;
+    }
 
     default: {
       const exhaustive: never = event;

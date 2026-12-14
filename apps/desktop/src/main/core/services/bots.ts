@@ -8,7 +8,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, write
 import { isAbsolute, join, resolve } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, botFolderName, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
-  ABOUT_FILE, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutPreface, aboutTemplate, appendMemory, capMemory, cleanEntry, forgetInMemory, keywordRecall, memoryIsEmpty,
+  ABOUT_FILE, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutPreface, aboutTemplate, appendMemory, capMemory, cleanEntry, cleanFolderName, forgetInMemory, keywordRecall, memoryIsEmpty,
   FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, replaceInMemory,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
@@ -491,7 +491,8 @@ export class BotsService {
   update(id: string, patch: MethodParams<'bots.update'>['patch']): Bot {
     const prev = this.require(id);
     if (patch.name !== undefined && !cleanBotName(patch.name)) throw new RpcError('invalid_params', 'Bot name is required');
-    const next = BotSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: cleanBotName(patch.name) } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
+    const next = BotSchema.parse({ ...prev, ...patch, ...(patch.name !== undefined ? { name: cleanBotName(patch.name) } : {}), ...(patch.rosterFolder !== undefined ? { rosterFolder: cleanFolderName(patch.rosterFolder) || undefined } : {}), id, createdAt: prev.createdAt, updatedAt: Date.now() });
+    if (!next.rosterFolder) delete next.rosterFolder;
     // whose logins it runs on ('' takes the person off: an admin assigns it again); only a team's cloud computer sorts by person
     if (patch.memberId !== undefined && (!patch.memberId || !this.ctx.deps.cloud)) delete next.memberId;
     if (patch.memberId && !this.ctx.s.logins.members().some((m) => m.id === patch.memberId)) throw new RpcError('invalid_params', 'That person has no device on this computer');

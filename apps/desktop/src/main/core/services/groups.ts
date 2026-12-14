@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 // LABIB: a room's own hop limit and the folder a team works in
 import { isAbsolute, join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type FileAttachment, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
-import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
+import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -133,6 +133,7 @@ export class GroupsService {
     if (patch.hopsMax !== undefined) { if (patch.hopsMax) next.hopsMax = patch.hopsMax; else delete next.hopsMax; } // LABIB: 0 is the global limit again
     if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = roomFolder(patch.folder); else delete next.folder; } // LABIB: '' is each member's own folder again
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
+    if (patch.rosterFolder !== undefined) { const rf = cleanFolderName(patch.rosterFolder); if (rf) next.rosterFolder = rf; else delete next.rosterFolder; }
     if (patch.role !== undefined) { if (patch.role) next.role = patch.role; else delete next.role; } // LABIB: its role line; '' takes it off
     // the model every member answers on: another agent drops the model and effort picked for the last one
     if (patch.providerId === '') { delete next.providerId; delete next.modelId; delete next.effort; }
@@ -161,6 +162,24 @@ export class GroupsService {
     }
     this.ctx.store.groups.update((l) => l.filter((x) => x.id !== g.id));
     this.ctx.bus.emit('group.removed', { id });
+    return { ok: true };
+  }
+
+  /** Remove one message from a group room (`groups.deleteMessage`). */
+  deleteMessage(p: MethodParams<'groups.deleteMessage'>): { ok: true } {
+    const g = this.require(p.id);
+    const chat = this.chatOf(g, p.chatId);
+    const file = this.file(g.id, chat.id);
+    if (!file.get().some((m) => m.id === p.messageId)) throw notFound('Message', p.messageId);
+    file.update((l) => { const i = l.findIndex((m) => m.id === p.messageId); if (i >= 0) l.splice(i, 1); });
+    const queue = this.waiting.get(g.id);
+    if (queue) this.waiting.set(g.id, queue.filter((w) => w.msg.id !== p.messageId));
+    this.ctx.bus.emit('group.messageDeleted', { groupId: g.id, ...(chat.id !== g.id ? { chatId: chat.id } : {}), messageId: p.messageId });
+    const last = file.get()[file.get().length - 1];
+    const preview = last ? groupPreview(last) : '';
+    const chats = groupChats(g).map((c) => (c.id === chat.id ? { ...c, lastMessagePreview: preview } : c));
+    const current = currentGroupChat(g);
+    this.save({ ...g, chats, ...(current.id === chat.id ? { lastMessagePreview: preview } : {}), updatedAt: Date.now() });
     return { ok: true };
   }
 

@@ -20,6 +20,7 @@ import { openConversation } from './conversationTab'; // LABIB: a call happens i
 import { DictateButton } from '../voice/Dictation';
 import { useLiveCallAvailable, useVoiceRoute } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
+import { pasteAsFile } from './pasteFile';
 import { fitImage, isImageFile } from './imageFit';
 import { ModePicker, ThreadModelPicker } from './ComposerBar';
 import { ContextRing } from './ContextRing';
@@ -471,7 +472,9 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
-    if (files.length) { e.preventDefault(); void addFiles(files); }
+    if (files.length) { e.preventDefault(); void addFiles(files); return; }
+    const long = plain ? null : pasteAsFile(e.clipboardData.getData('text/plain'), say('chat.composer.pasted'));
+    if (long) { e.preventDefault(); setFiles((cur) => [...cur, long]); }
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault(); setDragging(false);
