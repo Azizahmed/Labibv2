@@ -818,6 +818,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'system.info': () => s.system.info(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),
+    'system.load': () => s.machineLoad.read('meter'),
     'system.testNotification': () => s.notifications.test(),
     'system.openNotificationSettings': () => s.notifications.openSettings(),
     'system.notificationAccess': () => s.notifications.access(),

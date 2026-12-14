@@ -10,7 +10,7 @@ const BUNDLE_ID = 'sa.labib.desktop';
 export const AT_COMPUTER_MS = 2 * 60_000;
 
 export interface NotifyOptions {
-  title: string; body?: string; threadId?: string; groupId?: string; level?: 'info' | 'success' | 'warning' | 'error'; native?: boolean; kind?: 'question' | 'approval';
+  title: string; body?: string; threadId?: string; groupId?: string; settings?: string; level?: 'info' | 'success' | 'warning' | 'error'; native?: boolean; kind?: 'question' | 'approval';
   /** paired phones hear of it too, through the relay (services/push.ts): what about, whose, and its line with previews on */
   push?: { kind: PushKind; botId: string; botName: string; title?: string; text: string };
 }

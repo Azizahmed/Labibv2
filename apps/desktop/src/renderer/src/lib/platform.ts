@@ -4,6 +4,7 @@ import { computerUseSupported, fileManagerName, machineName } from '@appubot/pro
 import { native } from './native';
 
 export const PLATFORM = native().platform;
+export const IS_WEB = import.meta.env.VITE_APPUBOT_WEB === '1';
 export const IS_MAC = PLATFORM === 'darwin';
 /** "Mac", "PC" or "computer" */
 export const MACHINE = machineName(PLATFORM);

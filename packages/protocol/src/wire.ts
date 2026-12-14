@@ -4,7 +4,7 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
+  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -1707,6 +1707,7 @@ export const Methods = {
   'system.info': { params: Empty, result: SystemInfoSchema },
   'system.openPath': { params: z.object({ path: z.string() }), result: z.object({ ok: z.literal(true) }) },
   'system.ping': { params: Empty, result: z.object({ pong: z.literal(true), ts: Timestamp }) },
+  'system.load': { params: Empty, result: SystemLoadSchema },
   /** a test notification: `shown` once the OS took it, else `error` (macOS: AppuBot not allowed to notify) */
   'system.testNotification': { params: Empty, result: z.object({ shown: z.boolean(), error: z.string().optional() }) },
   /** whether the OS shows AppuBot's notifications (re-read each time) */

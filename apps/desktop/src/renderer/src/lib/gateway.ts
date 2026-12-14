@@ -1,7 +1,7 @@
 import { GatewayClient, GatewayError, uploadFile, type CallOptions, type ConnectionState } from '@appubot/client';
 import { safeGatewayPath, type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Snapshot } from '@appubot/protocol';
 import { native } from './native';
-import { MACHINE } from './platform';
+import { IS_WEB, MACHINE } from './platform';
 // LABIB: an error notice's body in the window's language, by the refusal's code (labib.server.error.*)
 import { errorWords } from '@labib/ui/serverWords';
 
@@ -72,6 +72,9 @@ export function initGateway(): Promise<GatewayLike> {
     if (import.meta.env.VITE_APPUBOT_MOCK === '1') {
       const { createMockGateway } = await import('../dev/MockGateway');
       client = createMockGateway();
+    } else if (IS_WEB) {
+      const { createWebCore } = await import('../web/webCore');
+      client = createWebCore();
     } else {
       const api = native();
       const g = await api.getGateway();

@@ -214,6 +214,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'user.about.get': () => ({ about: '# About you\n\n', path: '/Users/labib/ABOUT-YOU.md' }),
     'user.about.set': () => OK,
     'agent.memory.recall': () => ({ how: 'words' as const, results: [] }),
+    'system.load': () => ({ cpu: 0.14, cores: 8, memory: { used: 4 * 1024 ** 3, total: 16 * 1024 ** 3 }, disk: { used: 42 * 1024 ** 3, total: 256 * 1024 ** 3 } }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

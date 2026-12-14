@@ -234,6 +234,37 @@ export const SavedRole = z.unknown().transform((v) => (typeof v === 'string' && 
 export const BotTemplateSchema = z.object({ id: z.string().min(1).max(80), apps: z.array(z.string().min(1).max(120)).max(16).default([]) });
 export type BotTemplate = z.infer<typeof BotTemplateSchema>;
 
+export const BACKUP_MODELS_MAX = 5;
+export const BackupModelSchema = z.object({ providerId: Id, modelId: z.string().optional(), effort: z.string().optional() });
+export type BackupModel = z.infer<typeof BackupModelSchema>;
+export const BackupReason = z.enum(['limit', 'sign-in', 'down']);
+export type BackupReason = z.infer<typeof BackupReason>;
+
+export const ThreadFallbackSchema = z.object({
+  providerId: Id,
+  modelId: z.string().optional(),
+  effortId: z.string().optional(),
+  reason: BackupReason,
+  since: Timestamp,
+});
+export type ThreadFallback = z.infer<typeof ThreadFallbackSchema>;
+
+export const MACHINE_ALERTS = { cpu: 95, memory: 90, disk: 90 } as const;
+export const MachineAlertsSchema = z.object({
+  cpu: z.number().int().min(0).max(100).default(MACHINE_ALERTS.cpu),
+  memory: z.number().int().min(0).max(100).default(MACHINE_ALERTS.memory),
+  disk: z.number().int().min(0).max(100).default(MACHINE_ALERTS.disk),
+});
+export type MachineAlerts = z.infer<typeof MachineAlertsSchema>;
+
+export const SystemLoadSchema = z.object({
+  cpu: z.number().min(0).max(1),
+  cores: z.number().int().positive(),
+  memory: z.object({ used: z.number().nonnegative(), total: z.number().positive() }),
+  disk: z.object({ used: z.number().nonnegative(), total: z.number().positive() }).optional(),
+});
+export type SystemLoad = z.infer<typeof SystemLoadSchema>;
+
 export const BotSchema = z.object({
   id: Id,
   slug: z.string(),
@@ -301,6 +332,9 @@ export const BotSchema = z.object({
   memberId: z.string().optional(),
   /** on a shared team cloud computer, whether every team member may chat with this bot (default: personal) */
   shared: z.boolean().optional(),
+  /** backup models tried in order when this bot's own model hits a limit, signs out, or goes down */
+  backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
+  backupAsk: z.boolean().optional(),
   /**
    * LABIB: the ready agent (a catalogue starter or team member) it was hired from, and the apps and sites it needs
    * (`gmail`, `site:x.com`): the window's health check tells the person when one of them is disconnected or one of its
@@ -1270,7 +1304,9 @@ export const SettingsSchema = z.object({
      * `sessionDays` days are pruned (0: keep forever). Chat transcripts stay intact.
      */
     sessionDays: z.number().int().min(0).default(14),
+    alerts: MachineAlertsSchema.optional(),
   }).default({ filesDays: 0, logsDays: 14, cloudCopyMb: 500, sessionDays: 14 }),
+  defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   /**
    * LABIB: resting when idle (labib/packages/hibernate, Settings › General): after `afterMinutes` with nothing going on,
    * this computer's Labib quits and leaves a small program that starts it again when it is needed (Linux for now).

@@ -53,6 +53,8 @@ import { CharactersService } from './services/characters';
 import { CloudExportService } from './services/cloudExport';
 import { applyPendingRestore, BackupService } from './services/backup';
 import { MemorySearchService } from './services/memorySearch';
+import { MachineLoad } from './services/machineLoad';
+import { MachineAlertsService } from './services/machineAlerts';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
@@ -154,6 +156,8 @@ export function createCore(deps: CoreDeps): Core {
   s.cloudExport = new CloudExportService(ctx);
   s.backup = new BackupService(ctx);
   s.memory = new MemorySearchService(ctx);
+  s.machineLoad = new MachineLoad(paths.dataDir);
+  s.machineAlerts = new MachineAlertsService(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
@@ -251,6 +255,7 @@ export function createCore(deps: CoreDeps): Core {
         s.analytics.start();
         s.storage.start();
         s.backup.start();
+        s.machineAlerts.start();
         s.providers.warmChoices();
         s.limits.start();
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
@@ -284,6 +289,7 @@ export function createCore(deps: CoreDeps): Core {
       s.knowledge?.stop(); // LABIB: reference files: the reading queue stops, the database closes
       s.system.stopWatching();
       s.backup.stop();
+      s.machineAlerts.stop();
       s.memory?.shutdown();
       s.providers.shutdown();
       s.providerUpdates.stop();
