@@ -27,6 +27,7 @@ import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../fe
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
 import { ResizeHandle } from './ResizeHandle';
+import { UsageRings } from './UsageRings';
 import { deleteGroup, updateGroup } from '../../features/groups/groups';
 import { openCopyBot } from '../../features/bots/MoveBotDialog'; // LABIB: Copy to… (AppuBot's Move dialog in copy mode)
 import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
@@ -606,6 +607,8 @@ export function Sidebar() {
           <ConnectApps />
         </>}
         bottom={<>
+          {/* Live usage rings for Claude, Codex, and Antigravity */}
+          <UsageRings />
           {/* LABIB: the foot keeps Usage (Settings › Usage in one press, item 49), Settings and the account (wave 3, #5) */}
           <UsageRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <SettingsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />

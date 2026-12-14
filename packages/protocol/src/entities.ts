@@ -158,6 +158,8 @@ export const ProviderSchema = z.object({
   profile: ProviderProfileSchema.optional(),
   /** for an agent that has profiles (`PROFILE_HOME_ENV`): the name of its own, default one (absent: "Default") */
   profileName: z.string().optional(),
+  /** custom command to query raw usage text, if configured */
+  usageCommand: z.string().optional(),
 });
 export type Provider = z.infer<typeof ProviderSchema>;
 

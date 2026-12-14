@@ -67,6 +67,8 @@ export const ProviderLimitsSchema = z.object({
   status: LimitsStatus,
   /** why (`error`, `unavailable`, `live`), for people */
   message: z.string().optional(),
+  /** raw usage summary text reported by an agent's usage command */
+  text: z.string().optional(),
   windows: z.array(LimitWindowSchema),
   /** extra usage (Claude: pay-as-you-go once a limit is reached), when the account has it */
   extra: z.object({
