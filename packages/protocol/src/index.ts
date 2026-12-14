@@ -3,6 +3,8 @@ export * from './approvals';
 export * from './backup';
 export * from './dashboard';
 export * from './dashboardChartText';
+export * from './library';
+export * from './libraryFolders';
 export * from './wire';
 export * from './util';
 export * from './net';

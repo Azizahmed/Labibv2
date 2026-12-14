@@ -147,6 +147,39 @@ export class FilesService {
     return { ok: true };
   }
 
+  /** Remove stored files from the Library (moving to Trash when supported). */
+  async remove(ids: string[]): Promise<{ deleted: string[]; failed: string[] }> {
+    const deleted: string[] = [];
+    const failed: string[] = [];
+    for (const id of ids) {
+      const rec = this.getRecord(id);
+      if (!rec) { failed.push(id); continue; }
+      try {
+        if (existsSync(rec.storedPath) && isUnder(real(rec.storedPath), this.filesDir)) {
+          const trash = this.ctx.deps.trashItem;
+          if (trash) await trash(rec.storedPath);
+          else rmSync(rec.storedPath, { force: true });
+        }
+        this.ctx.store.files.update((l) => l.filter((f) => f.id !== id));
+        deleted.push(id);
+      } catch {
+        failed.push(id);
+      }
+    }
+    return { deleted, failed };
+  }
+
+  /** A copy of a stored file in the Downloads folder under a free name (`files.saveToDownloads`). */
+  saveToDownloads(id: string): { path: string } {
+    const rec = this.getRecord(id);
+    if (!rec || !existsSync(rec.storedPath)) throw new RpcError('not_found', `That file is no longer on this ${machineName(process.platform)}`);
+    const dir = this.ctx.deps.downloadsDir?.() ?? join(homedir(), 'Downloads');
+    mkdirSync(dir, { recursive: true });
+    const path = uniquePath(dir, safeName(rec.name) || basename(rec.storedPath));
+    copyFileSync(rec.storedPath, path);
+    return { path };
+  }
+
   toAttachment(r: FileRecord): FileAttachment {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption };
   }

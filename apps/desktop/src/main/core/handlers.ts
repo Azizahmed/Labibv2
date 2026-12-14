@@ -63,13 +63,13 @@ type Params<M extends MethodName> = z.output<(typeof Methods)[M]['params']>;
 export type Handlers = { [M in MethodName]: (p: Params<M>, cx: CallCtx) => MethodResult<M> | Promise<MethodResult<M>> };
 
 const LIMITED_ALLOWED = new Set<MethodName>([
-  'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create',
+  'bots.list', 'bots.memory.get', 'bots.history', 'characters.list', 'threads.list', 'threads.get', 'threads.commands', 'threads.messages', 'threads.history', 'threads.create', 'search.messages',
   'threads.start', 'threads.warm', 'threads.goal', /* LABIB: talking to a bot by voice (wave 4) */ 'threads.voice', 'threads.callEnded',
   'chat.send', 'chat.cancel', 'chat.answer', 'chat.answerForm', 'chat.react', /* LABIB: the user's clicks on a bot's card */ 'chat.ui', 'permissions.list', 'permissions.respond', /* LABIB: Undo on a bot's outward action */ 'outward.list', 'outward.undo', 'providers.list', 'providers.choices', 'providers.limits',
   'computer.status', 'computer.pause', 'computer.resume', 'skills.list', 'skills.get', 'teach.status',
   // watching the screen (using it from afar stays with full access)
   'computer.watch', 'computer.liveAck', 'computer.liveKey',
-  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView',
+  'routines.list', 'groups.list', 'groups.history', 'groups.send', 'groups.stop', 'groups.goal', 'groups.newChat', 'groups.useChat', 'channels.list', 'apps.status', 'apps.catalog', 'apps.connections', 'devices.list', 'files.list', 'files.pageView', 'files.library', 'files.libraryPlaces', 'files.picture',
   // its own notifications, and whether its app is in front
   'devices.setPush', 'devices.presence',
   'settings.get', 'system.info', 'system.ping',
@@ -87,7 +87,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'dashboard.get',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.library.folders', 'agent.library.organize', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
@@ -687,10 +687,18 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'pairing.cancel': () => s.devices.cancelPairing(),
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
+    'files.library': (p) => s.search.library(p),
+    'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
+    'files.picture': (p) => s.search.picture(p.messageId, p.part),
+    'files.delete': (p) => s.files.remove(p.ids),
+    'files.saveToDownloads': (p) => s.files.saveToDownloads(p.id),
+    'files.folders': () => s.libraryFolders.list(),
+    'files.folderChange': (p) => s.libraryFolders.change(p.change),
     'files.open': (p) => s.files.open(p.id),
     'files.pageView': (p) => s.files.pageView(p.id),
     // LABIB: a bot's own call is held to its folders (`agent`)
     'files.sendToDevices': (p, cx) => s.files.sendToDevices(p.path, p.caption, cx.agent?.threadId ?? p.threadId, !!cx.agent),
+    'search.messages': (p) => s.search.search(p.query, { botId: p.botId, limit: p.limit }),
 
     // LABIB: MCP Apps (`CoreDeps.mcpApps`, labib/packages/mcp-apps): the window's frame of an `app` part
     'mcpApps.view': (p) => mcpApps().view(p.appId),
@@ -729,6 +737,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
+    'agent.library.folders': (p, cx) => s.libraryTools.folders(agentCtx(cx), p),
+    'agent.library.organize': (p, cx) => s.libraryTools.organize(agentCtx(cx), p),
     'agent.memory.update': (p, cx) => s.agentBridge.updateMemory(agentCtx(cx), p.find, p.text),
     'agent.memory.forget': (p, cx) => s.agentBridge.forgetMemory(agentCtx(cx), p.text),
     'agent.saveSkill': (p, cx) => s.agentBridge.saveSkill(agentCtx(cx), p.name, p.description, p.body),

@@ -257,6 +257,17 @@ export const MachineAlertsSchema = z.object({
 });
 export type MachineAlerts = z.infer<typeof MachineAlertsSchema>;
 
+export const MessageSearchHitSchema = z.object({
+  threadId: Id,
+  botId: Id,
+  messageId: Id,
+  role: z.enum(['user', 'agent']),
+  createdAt: Timestamp,
+  snippet: z.string(),
+  ranges: z.array(z.object({ start: z.number().int().nonnegative(), end: z.number().int().nonnegative() })).default([]),
+});
+export type MessageSearchHit = z.infer<typeof MessageSearchHitSchema>;
+
 export const SystemLoadSchema = z.object({
   cpu: z.number().min(0).max(1),
   cores: z.number().int().positive(),
@@ -343,6 +354,8 @@ export const BotSchema = z.object({
   template: BotTemplateSchema.optional(),
   /** LABIB: its role line, under its name in the agents list (`ROLE_LIMITS`); absent: not written yet */
   role: SavedRole,
+  /** optional short title/role used for disambiguation in Library & roster */
+  title: z.string().max(120).optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
@@ -1567,5 +1580,9 @@ export const SystemInfoSchema = z.object({
   botShapes: z.array(z.string()).optional(),
   /** LABIB: the Office manager's bot id (its host's `isManager`), so the apps put its pinned tile first; absent where there is none */
   officeManagerId: z.string().optional(),
+  /** searches every chat's messages (`search.messages`) */
+  messageSearch: z.boolean().optional(),
+  /** the time zone this computer's clock runs in (an IANA name) */
+  timeZone: z.string().optional(),
 });
 export type SystemInfo = z.infer<typeof SystemInfoSchema>;

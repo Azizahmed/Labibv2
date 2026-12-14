@@ -71,6 +71,7 @@ function useReadTracking(): void {
 const SettingsPage = lazyComponent(() => import('../../features/settings/SettingsView').then((m) => m.SettingsPage));
 const AppsPage = lazyComponent(() => import('../../features/apps/AppsView').then((m) => m.AppsPage));
 const DashboardPage = lazyComponent(() => import('../../features/dashboard/DashboardView').then((m) => m.DashboardView));
+const LibraryPage = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
 
 function usePreloadSettings(): void {
   useEffect(() => {
@@ -137,6 +138,8 @@ export function MainLayout() {
             <CloudPane />
           ) : sideView === 'dashboard' ? (
             <DashboardPage />
+          ) : sideView === 'library' ? (
+            <LibraryPage />
           ) : tasksOpen ? (
             <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
           ) : routinesOpen ? (

@@ -29,6 +29,9 @@ const WINDOW = 30;
 /** Chat search's requests to the transcript (window event `FIND_EVENT`). */
 export interface FindRequest { threadId: string; all?: boolean; detach?: boolean }
 export const FIND_EVENT = 'appubot:transcript-find';
+/** A message to show, from search across every chat or Library Go-to-chat (window event `JUMP_EVENT`). */
+export interface JumpRequest { threadId: string; messageId: string }
+export const JUMP_EVENT = 'appubot:transcript-jump';
 const PAGE = 100;
 /**
  * Older rows drawn per step while scrolling up: small enough that one step (its markdown parsed, its rows laid out)
@@ -258,6 +261,33 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     const el = scroller.current;
     if (el && el.scrollHeight > el.clientHeight + 1) follow.current = false;
   }, []);
+
+  const jumpTo = useRef<string | null>(null);
+  const [jumpAsked, setJumpAsked] = useState(0);
+  useEffect(() => {
+    const onJump = (e: Event) => {
+      const d = (e as CustomEvent<JumpRequest>).detail;
+      if (d.threadId !== threadId) return;
+      const all = getState().convo[threadId]?.ids ?? EMPTY;
+      const at = all.indexOf(d.messageId);
+      if (at < 0) return;
+      detach();
+      jumpTo.current = d.messageId;
+      setLimit((l) => Math.max(l, all.length - at + 2));
+      setJumpAsked((n) => n + 1);
+    };
+    window.addEventListener(JUMP_EVENT, onJump);
+    return () => window.removeEventListener(JUMP_EVENT, onJump);
+  }, [threadId, detach]);
+  useEffect(() => {
+    const id = jumpTo.current;
+    if (!id) return;
+    const row = content.current?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(id)}"]`);
+    if (!row) return;
+    jumpTo.current = null;
+    follow.current = false;
+    row.scrollIntoView({ block: 'center' });
+  }, [jumpAsked, items]);
 
   /** After a gesture: back at the end resumes following, anywhere else shows the arrow. */
   const release = useCallback(() => {

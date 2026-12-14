@@ -56,6 +56,9 @@ import { MemorySearchService } from './services/memorySearch';
 import { MachineLoad } from './services/machineLoad';
 import { MachineAlertsService } from './services/machineAlerts';
 import { DashboardService } from './services/dashboard';
+import { MessageSearchService } from './services/messageSearch';
+import { LibraryFoldersService } from './services/libraryFolders';
+import { LibraryTools } from './services/libraryTools';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
@@ -160,6 +163,9 @@ export function createCore(deps: CoreDeps): Core {
   s.machineLoad = new MachineLoad(paths.dataDir);
   s.machineAlerts = new MachineAlertsService(ctx);
   s.dashboard = new DashboardService(ctx);
+  s.search = new MessageSearchService(ctx);
+  s.libraryFolders = new LibraryFoldersService(ctx);
+  s.libraryTools = new LibraryTools(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
@@ -259,6 +265,7 @@ export function createCore(deps: CoreDeps): Core {
         s.backup.start();
         s.machineAlerts.start();
         s.dashboard.start();
+        s.search.start();
         s.providers.warmChoices();
         s.limits.start();
         void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
@@ -294,6 +301,7 @@ export function createCore(deps: CoreDeps): Core {
       s.backup.stop();
       s.machineAlerts.stop();
       await step('dashboard', () => s.dashboard.stop());
+      await step('search', () => s.search.shutdown());
       s.memory?.shutdown();
       s.providers.shutdown();
       s.providerUpdates.stop();

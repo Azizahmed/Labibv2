@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronRight, type LucideIcon } from './icons';
 import { cn } from './cn';
@@ -16,6 +16,8 @@ export interface MenuItem {
   hint?: ReactNode;
   /** the picker's current choice: a long list opens scrolled to it */
   current?: boolean;
+  /** a separator line above this item */
+  separatorBefore?: boolean;
   /** a submenu: shown beside the item while the pointer is on it, or by click, Enter or →; ← and Esc go back */
   items?: Omit<MenuItem, 'items'>[];
 }
@@ -56,10 +58,11 @@ const MENU_PAD = 12;
  * focus to its current (else first) item; ↑↓, Home and End move between items, Tab closes it, and closing it with
  * Esc or a pick hands focus back to where it was.
  */
-export function Menu({ trigger, items, align = 'end', className, anchorClassName, scrollAfter = 8, label }: {
+export function Menu({ trigger, items, align = 'end', side = 'bottom', className, anchorClassName, scrollAfter = 8, label }: {
   trigger: (props: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu' }) => ReactNode;
   items: MenuItems;
-  align?: 'start' | 'end';
+  align?: 'start' | 'center' | 'end';
+  side?: 'bottom' | 'top' | 'right';
   className?: string;
   /** classes for the trigger's wrapper (e.g. flex-1 so a trigger can fill a row) */
   anchorClassName?: string;
@@ -87,12 +90,14 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
     const r = anchor.current.getBoundingClientRect();
     const w = menu.current?.offsetWidth ?? 200;
     const h = menu.current?.offsetHeight ?? 0;
-    let top = r.bottom + 6;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    let top = side === 'top' ? r.top - h - 12 : side === 'right' ? r.top : r.bottom + 6;
+    if (side === 'bottom' && top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
+    if (side === 'top' && top < 8) top = Math.min(window.innerHeight - h - 8, r.bottom + 6);
     // LABIB: start and end follow the reading direction (in Arabic `end` lines up with the trigger's left edge)
-    const left = Math.min(Math.max(8, alignedLeft(r, w, align, pageIsRtl())), window.innerWidth - w - 8);
+    const rawLeft = side === 'right' ? r.right + 10 : align === 'center' ? r.left + r.width / 2 - w / 2 : alignedLeft(r, w, align, pageIsRtl());
+    const left = Math.min(Math.max(8, rawLeft), window.innerWidth - w - 8);
     setPos({ top, left });
-  }, [open, align]);
+  }, [open, align, side]);
 
   // a long list opens on the item that is checked (a picker's current choice), if there is one
   useLayoutEffect(() => {
@@ -192,28 +197,30 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
                 it === 'separator' ? (
                   <div key={`s${i}`} role="separator" className={MENU_SEPARATOR} />
                 ) : (
-                  <button
-                    key={it.label}
-                    type="button"
-                    role="menuitem"
-                    disabled={it.disabled}
-                    data-current={it.current || undefined}
-                    data-index={i}
-                    aria-haspopup={it.items ? 'menu' : undefined}
-                    aria-expanded={it.items ? sub?.index === i : undefined}
-                    onMouseEnter={(e) => { if (it.items) openSub(i, e.currentTarget, false); else if (sub) setSub(null); }}
-                    onClick={(e) => {
-                      if (it.items) { openSub(i, e.currentTarget, e.detail === 0); return; }
-                      close(true);
-                      it.onSelect();
-                    }}
-                    className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, sub?.index === i && ROW_ON)}
-                  >
-                    {it.leading ?? (it.icon ? <Icon icon={it.icon} size={16} className={it.danger ? '' : 'text-muted'} /> : null)}
-                    <span className="flex-1">{it.label}</span>
-                    {it.hint}
-                    {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted rtl:-scale-x-100" /> : null}
-                  </button>
+                  <Fragment key={it.label}>
+                    {it.separatorBefore ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={it.disabled}
+                      data-current={it.current || undefined}
+                      data-index={i}
+                      aria-haspopup={it.items ? 'menu' : undefined}
+                      aria-expanded={it.items ? sub?.index === i : undefined}
+                      onMouseEnter={(e) => { if (it.items) openSub(i, e.currentTarget, false); else if (sub) setSub(null); }}
+                      onClick={(e) => {
+                        if (it.items) { openSub(i, e.currentTarget, e.detail === 0); return; }
+                        close(true);
+                        it.onSelect();
+                      }}
+                      className={cn(MENU_ITEM, it.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE, sub?.index === i && ROW_ON)}
+                    >
+                      {it.leading ?? (it.icon ? <Icon icon={it.icon} size={16} className={it.danger ? '' : 'text-muted'} /> : null)}
+                      <span className="flex-1">{it.label}</span>
+                      {it.hint}
+                      {it.items ? <Icon icon={ChevronRight} size={14} className="-me-0.5 text-muted rtl:-scale-x-100" /> : null}
+                    </button>
+                  </Fragment>
                 ),
               )}
             </div>,
@@ -231,18 +238,20 @@ export function Menu({ trigger, items, align = 'end', className, anchorClassName
               className="glass-popover no-drag fixed z-[61] min-w-[180px] rounded-pop p-1.5"
             >
               {((items[sub.index] as MenuItem).items ?? []).map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  role="menuitem"
-                  disabled={s.disabled}
-                  onClick={() => { close(true); s.onSelect(); }}
-                  className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
-                >
-                  {s.leading ?? (s.icon ? <Icon icon={s.icon} size={16} className={s.danger ? '' : 'text-muted'} /> : null)}
-                  <span className="flex-1">{s.label}</span>
-                  {s.hint}
-                </button>
+                <Fragment key={s.label}>
+                  {s.separatorBefore ? <div role="separator" className={MENU_SEPARATOR} /> : null}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={s.disabled}
+                    onClick={() => { close(true); s.onSelect(); }}
+                    className={cn(MENU_ITEM, s.danger ? MENU_ITEM_DANGER : MENU_ITEM_IDLE)}
+                  >
+                    {s.leading ?? (s.icon ? <Icon icon={s.icon} size={16} className={s.danger ? '' : 'text-muted'} /> : null)}
+                    <span className="flex-1">{s.label}</span>
+                    {s.hint}
+                  </button>
+                </Fragment>
               ))}
             </div>,
             document.body,

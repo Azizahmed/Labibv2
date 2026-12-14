@@ -17,6 +17,7 @@ import { MEMORY_LOAD_MAX, type ComputerAction, type MethodResult } from '@appubo
 import { appsTools, botTools, computerTools, macFilesTools, userTools, vaultTools, type BatchStep } from './tools';
 import { addConnectorTools } from './connectorTools';
 import { addDashboardTools } from './dashboardTools';
+import { addLibraryTools } from './libraryTools';
 // LABIB: a bot's cards in the chat (show_component, update_component, read_component: labib/packages/genui)
 import { registerGenuiTools } from '@labib/genui/bridge';
 import { addWebTools } from '@labib/webmcp/bridge'; // LABIB: WebMCP's tools (labib/packages/webmcp)
@@ -517,6 +518,7 @@ function renderHistory(botName: string, page: MethodResult<'agent.bots.history'>
 
 async function main() {
   addDashboardTools(server, async (method, params) => { await waitConnected(); return client.call(method as never, params as never); });
+  addLibraryTools(server, async (method, params) => { await waitConnected(); return client.call(method as never, params as never); });
   client.connect();
   // listed before the agent asks for the tools; without the gateway the bridge still starts, with its own tools only
   if (connectors) {

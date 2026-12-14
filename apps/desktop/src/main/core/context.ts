@@ -65,6 +65,9 @@ import type { MemorySearchService } from './services/memorySearch';
 import type { MachineLoad } from './services/machineLoad';
 import type { MachineAlertsService } from './services/machineAlerts';
 import type { DashboardService } from './services/dashboard';
+import type { MessageSearchService } from './services/messageSearch';
+import type { LibraryFoldersService } from './services/libraryFolders';
+import type { LibraryTools } from './services/libraryTools';
 import type { Embedder } from './services/memoryEmbedder';
 import type { BotBundleService } from './services/botBundle';
 import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
@@ -486,6 +489,8 @@ export interface CoreDeps {
   openFile?: (path: string) => Promise<void> | void;
   /** moves a file to the OS's Trash (Electron `shell.trashItem`): the old version of a file a bot on another computer replaced (`macLink.put`) */
   trashItem?: (path: string) => Promise<void>;
+  /** OS Downloads folder (default ~/Downloads) */
+  downloadsDir?: () => string;
   /** shows a notification; resolves with whether the OS took it (`error` says why not) */
   nativeNotify: (title: string, body: string, onClick?: () => void) => Promise<NotifyResult> | void;
   /** whether the OS shows AppuBot's notifications (absent: `unknown`) */
@@ -654,6 +659,9 @@ export interface Services {
   machineLoad: MachineLoad;
   machineAlerts: MachineAlertsService;
   dashboard: DashboardService;
+  search: MessageSearchService;
+  libraryFolders: LibraryFoldersService;
+  libraryTools: LibraryTools;
   files: FilesService;
   agentBridge: AgentBridgeService;
   devices: DevicesService;

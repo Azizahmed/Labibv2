@@ -24,6 +24,13 @@ const outwardNotices = createOutwardNotices({
   botName: (botId) => getState().bots.find((b) => b.id === botId)?.name,
 });
 
+const folderListeners = new Set<() => void>();
+/** The Library's folders changed on this computer, here or elsewhere (`features/library/useFolders.ts`). */
+export function onLibraryFolders(fn: () => void): () => void {
+  folderListeners.add(fn);
+  return () => { folderListeners.delete(fn); };
+}
+
 function stub(threadId: string, messageId: string): () => Message {
   const now = Date.now();
   return () => ({ id: messageId, threadId, role: 'agent', parts: [], status: 'streaming', via: 'desktop', createdAt: now, updatedAt: now });
@@ -423,8 +430,22 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'backup.status':
       remember('backup', payload as P<'backup.status'>);
       return;
+    case 'message.deleted': {
+      const { threadId, messageId } = payload as P<'message.deleted'>;
+      setState((s) => {
+        const c = s.convo[threadId];
+        if (!c || !c.byId[messageId]) return {};
+        const byId = { ...c.byId };
+        delete byId[messageId];
+        return { convo: { ...s.convo, [threadId]: { ...c, ids: c.ids.filter((id) => id !== messageId), byId } } };
+      });
+      return;
+    }
     case 'dashboard.updated':
       remember('dashboard', payload as P<'dashboard.updated'>);
+      return;
+    case 'library.folders':
+      for (const fn of folderListeners) { try { fn(); } catch { /* ignore */ } }
       return;
 
     default: {

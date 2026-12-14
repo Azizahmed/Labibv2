@@ -2,7 +2,8 @@
 // HTML; the same for other stuff too"): a bot's page is a visual, a picture a picture, a clip a clip, a song something
 // to play; only a document is a row with a file's name. Pure: the kind, its words, and the list as runs (tiles side by
 // side, then rows).
-import type { FileAttachment } from '@appubot/protocol';
+import type { FileAttachment, LibraryKind, LibraryType } from '@appubot/protocol';
+import { t } from './i18n';
 
 export type FileKind = 'page' | 'image' | 'video' | 'audio' | 'file';
 type Named = Pick<FileAttachment, 'name' | 'mimeType' | 'caption'>;
@@ -33,25 +34,28 @@ const words = (stem: string): string => {
  */
 export function fileTitle(f: Named): string {
   if (fileKind(f) !== 'page') return f.name;
-  return f.caption?.trim() || words(f.name.replace(/\.html?$/i, '')) || 'Visual';
+  return f.caption?.trim() || words(f.name.replace(/\.html?$/i, '')) || t('shared.file.visual');
 }
 
+/** a document's kind by its extension: a name as it is, or a `shared.file.*` key's ending */
 const DOCS: Record<string, string> = {
-  pdf: 'PDF', md: 'Markdown', txt: 'Text', csv: 'Spreadsheet', tsv: 'Spreadsheet', xlsx: 'Spreadsheet', xls: 'Spreadsheet', numbers: 'Spreadsheet',
-  doc: 'Document', docx: 'Document', pages: 'Document', rtf: 'Document', ppt: 'Slides', pptx: 'Slides', key: 'Slides',
-  zip: 'Archive', gz: 'Archive', tar: 'Archive', tgz: 'Archive', '7z': 'Archive', rar: 'Archive', json: 'JSON', ics: 'Calendar', vcf: 'Contact',
+  pdf: '=PDF', md: '=Markdown', txt: 'text', csv: 'spreadsheet', tsv: 'spreadsheet', xlsx: 'spreadsheet', xls: 'spreadsheet', numbers: 'spreadsheet',
+  doc: 'document', docx: 'document', pages: 'document', rtf: 'document', ppt: 'slides', pptx: 'slides', key: 'slides',
+  zip: 'archive', gz: 'archive', tar: 'archive', tgz: 'archive', '7z': 'archive', rar: 'archive', json: '=JSON', ics: 'calendar', vcf: 'contact',
 };
 
 /** The kind in a word, for the line under a name ("Visual", "Picture", "Video", "Audio", "PDF", "Spreadsheet", "ZIP"). */
 export function fileKindLabel(f: Pick<FileAttachment, 'name' | 'mimeType'>): string {
   const kind = fileKind(f);
-  if (kind === 'page') return 'Visual';
-  if (kind === 'image') return 'Picture';
-  if (kind === 'video') return 'Video';
-  if (kind === 'audio') return 'Audio';
+  if (kind === 'page') return t('shared.file.visual');
+  if (kind === 'image') return t('shared.file.picture');
+  if (kind === 'video') return t('shared.file.video');
+  if (kind === 'audio') return t('shared.file.audio');
   if (f.mimeType === 'application/pdf') return 'PDF';
   const e = ext(f.name);
-  return DOCS[e] ?? (e ? e.toUpperCase() : 'File');
+  const doc = DOCS[e];
+  if (doc) return doc.startsWith('=') ? doc.slice(1) : t(`shared.file.${doc}`);
+  return e ? e.toUpperCase() : t('shared.file.file');
 }
 
 export type FileRun<T> = { tiles: true; items: T[] } | { tiles: false; items: T[] };
@@ -86,3 +90,29 @@ export function viewKind(f: Pick<FileAttachment, 'name' | 'mimeType' | 'size'>):
   if (TEXT_EXT.has(e) || type.startsWith('text/') || type === 'application/json') return 'text';
   return null;
 }
+
+/** a Library item's type for its chips (`LibraryType`): what decides it, by name and kind */
+const MEDIA_EXT = new Set(['aac', 'flac', 'm4a', 'mov', 'mp3', 'mp4', 'm4v', 'ogg', 'oga', 'opus', 'wav', 'webm']);
+const SHEET_EXT = new Set(['csv', 'numbers', 'ods', 'tsv', 'xls', 'xlsx']);
+const DOC_EXT = new Set(['doc', 'docx', 'epub', 'htm', 'html', 'key', 'md', 'markdown', 'odp', 'odt', 'pages', 'pdf', 'ppt', 'pptx', 'rtf', 'txt']);
+const CODE_EXT = new Set([
+  'c', 'cc', 'cpp', 'cs', 'css', 'dart', 'go', 'h', 'hpp', 'ipynb', 'java', 'js', 'json', 'jsonl', 'jsx', 'kt', 'lua', 'mjs', 'cjs',
+  'php', 'pl', 'py', 'r', 'rb', 'rs', 'scala', 'scss', 'sh', 'sql', 'svelte', 'swift', 'toml', 'ts', 'tsx', 'vue', 'xml', 'yaml', 'yml', 'zsh',
+]);
+
+/** What a Library item is, for its type chip: a picture, a sound or a clip, a document, code, a spreadsheet, else other. */
+export function libraryType(i: { kind: LibraryKind; name: string; mimeType?: string }): LibraryType {
+  if (i.kind === 'image') return 'image';
+  if (i.kind === 'video' || i.kind === 'audio') return 'media';
+  const type = (i.mimeType ?? '').toLowerCase();
+  const e = ext(i.name);
+  if (type.startsWith('image/')) return 'image';
+  if (type.startsWith('audio/') || type.startsWith('video/') || MEDIA_EXT.has(e)) return 'media';
+  if (SHEET_EXT.has(e)) return 'sheet';
+  if (DOC_EXT.has(e) || type === 'application/pdf' || type === 'text/html') return 'document';
+  if (CODE_EXT.has(e)) return 'code';
+  return 'other';
+}
+
+/** A file's short type, as its badge shows it ("PDF", "XLSX"): its ending, upper case, else none. */
+export const fileExtLabel = (name: string): string => ext(name).toUpperCase();

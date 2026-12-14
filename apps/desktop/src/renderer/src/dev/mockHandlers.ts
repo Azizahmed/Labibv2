@@ -228,6 +228,16 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.dashboard.list': () => ({ text: 'No cards yet.' }),
     'agent.dashboard.set': () => ({ id: 'card_1', text: 'Saved card.' }),
     'agent.dashboard.remove': () => ({ text: 'Removed card.' }),
+    'search.messages': () => ({ hits: [], indexing: false }),
+    'files.library': () => ({ items: [], total: 0, indexing: false }),
+    'files.libraryPlaces': () => ({ total: 0, recent: 0, shared: 0, bots: [], workflows: [], indexing: false }),
+    'files.picture': () => { throw new Error('Not available in mock'); },
+    'files.delete': () => ({ deleted: [], failed: [] }),
+    'files.saveToDownloads': () => ({ path: '/Users/labib/Downloads/file' }),
+    'files.folders': () => ({ rev: 0, folders: [], stats: {} }),
+    'files.folderChange': () => ({ rev: 0, folders: [], stats: {} }),
+    'agent.library.folders': () => ({ text: 'No folders yet.' }),
+    'agent.library.organize': () => ({ text: 'Done.' }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,

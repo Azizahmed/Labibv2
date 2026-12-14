@@ -11,8 +11,8 @@
 import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import type { Bot, Channel, FileAttachment, Group, Message, Part, Routine, Settings, Thread, Device, PushRegistration, ToolContent } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
+import type { Bot, Channel, FileAttachment, Group, LibraryFolder, Message, Part, Routine, Settings, Thread, Device, PushRegistration, ToolContent } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, LibraryFolderSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, diffStat, historyPage, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
@@ -583,6 +583,33 @@ export class ThreadStore {
     return [...refs.flatMap((r) => this.loadChunk(id, r.n)), ...this.getMessages(id)];
   }
 
+  /**
+   * Every message of a thread, archived ones first, without caching chunks or cold threads into the hot LRU
+   * (used by the full-text & Library indexer when scanning all chats).
+   */
+  readAllMessages(id: string): Message[] {
+    let hot = this.messages.get(id);
+    let refs = this.refs.get(id);
+    if (!hot) {
+      const file = join(this.dir, `${id}.json`);
+      const parsed = existsSync(file) ? readJson<ThreadFile>(file) : null;
+      hot = parseMessages(parsed?.messages);
+      refs = Array.isArray(parsed?.archive) ? parsed!.archive : [];
+    }
+    const readChunkDirect = (n: number): Message[] => {
+      const cached = this.chunks.get(`${id}#${n}`);
+      if (cached) return cached;
+      try {
+        const gz = join(this.archiveDir(id), `${n}.json.gz`);
+        const raw = existsSync(gz)
+          ? (JSON.parse(gunzipSync(readFileSync(gz)).toString('utf8')) as { messages: unknown })
+          : readJson<{ messages: unknown }>(join(this.archiveDir(id), `${n}.json`));
+        return parseMessages(raw?.messages);
+      } catch { return []; }
+    };
+    return [...(refs ?? []).flatMap((r) => readChunkDirect(r.n)), ...hot];
+  }
+
   /** A thread's messages set whole (a bot imported with its chats): all hot, archived as it grows. */
   setMessages(id: string, messages: Message[]): void {
     this.messages.set(id, messages);
@@ -623,6 +650,9 @@ function parseMessages(raw: unknown): Message[] {
   });
 }
 
+/** The Library's folders in order, which folder each file is in (by its item's key), and how many changes there were. */
+export interface LibraryFoldersFile { rev: number; folders: LibraryFolder[]; placed: Record<string, string> }
+
 export class Store {
   settings: JsonFile<Settings>;
   bots: JsonFile<Bot[]>;
@@ -633,6 +663,7 @@ export class Store {
   channels: JsonFile<StoredChannel[]>;
   apps: JsonFile<StoredApps>;
   files: JsonFile<FileRecord[]>;
+  libraryFolders: JsonFile<LibraryFoldersFile>;
   threads: ThreadStore;
 
   /** `systemDir`: where the computer's own state goes (AppuBot Cloud: `CorePaths.systemDir`); default `dataDir` */
@@ -673,11 +704,16 @@ export class Store {
     this.channels = new JsonFile<StoredChannel[]>(f('channels.json'), () => [], 150, log);
     this.apps = new JsonFile<StoredApps>(f('apps.json'), () => ({}), 150, log, undefined, 0o600);
     this.files = new JsonFile<FileRecord[]>(f('files.json'), () => [], 150, log);
+    this.libraryFolders = new JsonFile<LibraryFoldersFile>(f('library-folders.json'), () => ({ rev: 0, folders: [], placed: {} }), 150, log, (raw) => {
+      const r = raw as Partial<LibraryFoldersFile> | null;
+      const folders = (Array.isArray(r?.folders) ? r.folders : []).flatMap((f) => { const p = LibraryFolderSchema.safeParse(f); return p.success ? [p.data] : []; });
+      return { rev: typeof r?.rev === 'number' ? r.rev : 0, folders, placed: r?.placed && typeof r.placed === 'object' ? r.placed : {} };
+    });
     this.threads = new ThreadStore(dataDir, log);
   }
 
   flush(): void {
-    for (const j of [this.settings, this.bots, this.devices, this.routines, this.groups, this.providers, this.channels, this.apps, this.files]) (j as JsonFile<unknown>).flush();
+    for (const j of [this.settings, this.bots, this.devices, this.routines, this.groups, this.providers, this.channels, this.apps, this.files, this.libraryFolders]) (j as JsonFile<unknown>).flush();
     this.threads.flush();
   }
 }

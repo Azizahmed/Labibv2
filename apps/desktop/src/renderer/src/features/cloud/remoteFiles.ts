@@ -250,6 +250,17 @@ export async function openRemoteFile(file: Partial<Pick<FileAttachment, 'id' | '
   }
 }
 
+/** Save a remote computer's file quietly to Downloads without opening Finder (bulk download). */
+export async function saveRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<string | null> {
+  const ref = refFor(file);
+  if (!ref) throw new Error(lo('labib.lo.chat.openNamedFailed', { name: file.name }));
+  const got = await bring(ref);
+  const rf = native().remoteFile;
+  if (got.path && typeof rf === 'function') return (await rf({ op: 'download', ref })) as string;
+  if (got.bytes) browserSave(got.bytes, ref.name, file.mimeType);
+  return null;
+}
+
 /** Download on a remote computer: brought to this Mac, put in Downloads and shown there in Finder. */
 export async function downloadRemoteFile(file: Partial<Pick<FileAttachment, 'id' | 'url' | 'size' | 'mimeType'>> & { name: string }): Promise<void> {
   const ref = refFor(file);

@@ -9,6 +9,7 @@ import { mergeIconParts, type IconPart } from './iconParts';
 import { CallEnd01Icon, ClipboardPasteIcon, DiceFaces03Icon } from '@hugeicons/core-free-icons';
 import { Link01Icon, Share08Icon } from '@hugeicons/core-free-icons'; // LABIB: sharing an agent
 import { BrowserIcon, DashboardSquare02Icon, DragDropVerticalIcon } from '@hugeicons/core-free-icons';
+import { Album02Icon, File02Icon, FileChartColumnIcon, FileCodeIcon, FileImageIcon, FileMusicIcon, FileSpreadsheetIcon, FileTypeIcon, FileVideoIcon, FileZipIcon, Folder01Icon, FolderAddIcon, FolderTransferIcon, GridViewIcon, InboxIcon, LayoutDashboardIcon, LayoutListIcon, Pdf02Icon, Route01Icon, UnavailableIcon } from '@hugeicons/core-free-icons';
 import {
   AccessIcon, Target02Icon, ArrowExpand01Icon, ArrowShrink01Icon, PersonStandingIcon, HardDriveIcon, RoboticIcon, CreditCardIcon, ContactBookIcon, LockPasswordIcon, AiBrain01Icon, Alert02Icon, Analytics01Icon, AlertCircleIcon, ArrowDown01Icon, ArrowDown02Icon, ArrowLeft01Icon, ArrowLeft02Icon,
   ArrowRight01Icon, ArrowRight02Icon, ArrowUp01Icon, ArrowUp02Icon, Attachment01Icon, BellIcon,
@@ -103,6 +104,26 @@ export const MoreHorizontal = createIcon(MoreHorizontalIcon, 'MoreHorizontal');
 export const GripVertical = createIcon(DragDropVerticalIcon, 'GripVertical');
 export const AppWindow = createIcon(BrowserIcon, 'AppWindow');
 export const LayoutDashboard = createIcon(DashboardSquare02Icon, 'LayoutDashboard');
+export const Waypoints = createIcon(Route01Icon, 'Waypoints');
+export const LayoutGrid = createIcon(GridViewIcon, 'LayoutGrid');
+export const Library = createIcon(Album02Icon, 'Library');
+export const LayoutMasonry = createIcon(LayoutDashboardIcon, 'LayoutMasonry');
+export const LayoutList = createIcon(LayoutListIcon, 'LayoutList');
+export const FilePdf = createIcon(Pdf02Icon, 'FilePdf');
+export const FileMusic = createIcon(FileMusicIcon, 'FileMusic');
+export const FileVideo = createIcon(FileVideoIcon, 'FileVideo');
+export const FileImage = createIcon(FileImageIcon, 'FileImage');
+export const FileSpreadsheet = createIcon(FileSpreadsheetIcon, 'FileSpreadsheet');
+export const FileSlides = createIcon(FileChartColumnIcon, 'FileSlides');
+export const FileCode = createIcon(FileCodeIcon, 'FileCode');
+export const FileArchive = createIcon(FileZipIcon, 'FileArchive');
+export const FileMarkdown = createIcon(FileTypeIcon, 'FileMarkdown');
+export const FileLines = createIcon(File02Icon, 'FileLines');
+export const Folder = createIcon(Folder01Icon, 'Folder');
+export const FolderPlus = createIcon(FolderAddIcon, 'FolderPlus');
+export const FolderInput = createIcon(FolderTransferIcon, 'FolderInput');
+export const Inbox = createIcon(InboxIcon, 'Inbox');
+export const Unavailable = createIcon(UnavailableIcon, 'Unavailable');
 export const ChevronDown = createIcon(ArrowDown01Icon, 'ChevronDown');
 export const ChevronUp = createIcon(ArrowUp01Icon, 'ChevronUp');
 export const ChevronLeft = createIcon(ArrowLeft01Icon, 'ChevronLeft');

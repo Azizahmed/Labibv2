@@ -4,7 +4,7 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema,
+  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -18,6 +18,7 @@ import { VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind,
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
 import { DashboardEvents, DashboardMethods } from './dashboard';
+import { LibraryMethods } from './library';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1742,6 +1743,13 @@ export const Methods = {
   ...BackupMethods,
   /* Persistent Dashboard board (`dashboard.*`, `agent.dashboard.*`) */
   ...DashboardMethods,
+  /** Every chat's messages searched for words (`search.messages`). */
+  'search.messages': {
+    params: z.object({ query: z.string().trim().min(1).max(200), botId: Id.optional(), limit: z.number().int().min(1).max(200).default(60) }),
+    result: z.object({ hits: z.array(MessageSearchHitSchema), indexing: z.boolean() }),
+  },
+  /* Centralized Media & File Library (`files.library*`, `files.folders*`, `agent.library.*`) */
+  ...LibraryMethods,
 } as const;
 
 export type MethodName = keyof typeof Methods;
@@ -1775,6 +1783,7 @@ export const Events = {
    * chat folds it away, so it neither marks the thread unread nor becomes its preview, and no notice went out for it
    */
   'message.completed': z.object({ threadId: Id, messageId: Id, status: z.enum(['complete', 'cancelled', 'error']), stopReason: z.string().optional(), error: z.string().optional(), rev: MessageRev, nothingNew: z.boolean().optional(), followUps: z.array(z.string()).optional() }),
+  'message.deleted': z.object({ threadId: Id, messageId: Id }),
   'permission.requested': PermissionRequestSchema,
   'permission.resolved': z.object({ id: Id, optionId: z.string(), by: z.string().optional() }),
   'question.asked': z.object({ threadId: Id, messageId: Id, questionId: Id, question: z.string(), options: z.array(z.string()), form: QuestionFormSchema.optional() }),
@@ -1817,7 +1826,9 @@ export const Events = {
   'device.deleted': z.object({ id: Id }),
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
-  'file.created': FileAttachmentSchema,
+  'file.created': FileAttachmentSchema.extend({ botId: Id.optional() }),
+  /** the Library's folders or which file is in which changed (read `files.folders` again) */
+  'library.folders': z.object({}),
   'settings.updated': SettingsSchema,
   'system.updated': SystemInfoSchema,
   /** a speech model's download moved, finished or failed; a transcription or reading started or ended */
