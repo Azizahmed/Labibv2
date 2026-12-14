@@ -10,8 +10,7 @@ import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersi
 import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
 import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
-import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
-import { goHistory, useHistoryCan } from '../../components/layout/chatNav';
+import { PageFrame, PageNav } from '../../components/layout/PageHeader';
 import { useRemembered } from '../../lib/remembered';
 import { dismissToast, pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
@@ -150,17 +149,19 @@ export function WorkflowsView() {
     const id = takeWanted((x) => known.has(x));
     if (id) pick(id);
   }, [known, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the arrows step through the workflows opened here first, then on to the window's own places (the page before)
-  const app = useHistoryCan();
-  const go = (by: -1 | 1) => {
-    const next = step(trail, by, openIds);
-    const id = next?.ids[next.at];
-    if (!next || !id) { goHistory(by < 0 ? 'back' : 'forward'); return; }
-    setTrail(next);
-    setTabs(openTab(drawn, id), id);
+  // the arrows step between open workflow tabs and stay disabled unless multiple tabs are open
+  const tabAt = drawn.indexOf(shownId);
+  const canGo = {
+    back: drawn.length > 1 && tabAt > 0,
+    forward: drawn.length > 1 && tabAt >= 0 && tabAt < drawn.length - 1,
   };
-  const own = { back: canStep(trail, -1, openIds), forward: canStep(trail, 1, openIds) };
-  const canGo = { back: own.back || app.back, forward: own.forward || app.forward };
+  const go = (by: -1 | 1) => {
+    const id = drawn[tabAt + by];
+    if (!id) return;
+    setTrail(visit(trail, id, shownId || undefined));
+    setTabs(drawn, id);
+  };
+  const own = { back: canStep(trail, -1, openIds) };
 
   // + opens a new blank workflow in a new tab at the end of the row; nothing is saved yet
   const newTab = () => {
@@ -239,9 +240,10 @@ export function WorkflowsView() {
   const before = !current && own.back ? step(trail, -1, openIds) : null;
   const backTo = before ? list.find((w) => w.id === before.ids[before.at]) : undefined;
 
+  const disabledNav = <PageNav canBack={false} canForward={false} onBack={() => undefined} onForward={() => undefined} />;
   // the list couldn't be read (and none is kept from before): said in place of the board, never a blank one to edit
-  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
-  if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={<PageHistoryNav />}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
+  if (failed && !data && !old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={disabledNav}><div className="wf-box flex"><BoardFailed text={t('workflows.loadFailed')} onRetry={() => void reload()} /></div></PageFrame>;
+  if (old) return <PageFrame title={t('workflows.title')} className="wf-root" lead={disabledNav}><div className="wf-box grid place-items-center px-6 text-center text-copy text-[var(--wf-fg-2)]">{t('workflows.tooOld')}</div></PageFrame>;
   // the bar over the board stays put while the board under it changes with the tab picked (so the picked tab's shape
   // slides, and focus and the row's scroll stay); the page's run controls go into its end
   return (
@@ -250,7 +252,7 @@ export function WorkflowsView() {
       titleHidden
       className="wf-root"
       computer
-      lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : <PageHistoryNav />}
+      lead={shown ? <TopBar tabs={tabs} current={shownId} canGo={canGo} onGo={go} readOnly={lock === 'viewOnly'} renaming={renaming} onRenaming={renameIn} actions={tabActions} /> : disabledNav}
       actions={<div ref={setActionsAt} className="contents" />}
     >
       {shown ? (
@@ -266,7 +268,7 @@ export function WorkflowsView() {
             api={pageApi}
             actionsAt={actionsAt}
             refreshing={loading && !!data}
-            back={backTo ? { name: backTo.name, onOpen: () => go(-1) } : undefined}
+            back={backTo ? { name: backTo.name, onOpen: () => pick(backTo.id) } : undefined}
             lock={lock}
             owner={role === 'owner'}
           />
