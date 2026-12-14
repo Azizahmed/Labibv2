@@ -25,6 +25,7 @@ import { linuxSessionProblem } from './core/services/inputRecorder';
 import { excludeReportNetwork } from './core/services/nativeInstall';
 import { errMsg } from './core/util';
 import { agentCursorSupported, createAgentCursorHost } from './electron/agentCursor';
+import { startAppIcon } from './electron/appIcon';
 import { decodeAudio } from './electron/audioDecode';
 import { ANALYTICS, VERSION_POLICY_URL, createAppUpdaterHost } from './electron/appUpdater';
 import { registerDeepLinks } from './electron/deeplinks';
@@ -378,9 +379,8 @@ async function main(): Promise<void> {
   createTray(core, quit);
   // Windows and Linux: closing the window hides it to the tray; the first time, a notification says so
   onFirstHide(stillRunningHint);
-  // a dev run is Electron's own app: give its Dock our icon on macOS's icon grid (dock-icon.png, LABIB: Labib's mark,
-  // labib/packages/brand/scripts/make-icons.py); packaged, the bundle's icon draws itself. After the window: it takes ~60ms
-  if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'resources', 'dock-icon.png'));
+  // Follow Settings › Appearance › App icon (Dock on macOS, window/taskbar on Windows & Linux)
+  startAppIcon(core);
   // first launch (macOS hasn't asked yet): ask for notifications once the window is up, so the user sees why
   setTimeout(() => { void core?.ctx.s.notifications.askIfNotAsked().catch((e) => log.warn('asking for notifications failed', errMsg(e))); }, 2500);
   // Windows logoff or shutdown: Electron sends no before-quit and Windows ends the process shortly, so the window may

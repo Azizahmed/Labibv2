@@ -1376,7 +1376,7 @@ export const CustomThemeSchema = z.object({ id: z.string().min(1).max(48), name:
 export type CustomTheme = z.infer<typeof CustomThemeSchema>;
 
 /** The app icons to pick from (Settings › Appearance › App icon). */
-export const APP_ICONS = ['default', 'dark', 'christmas', 'newYear'] as const;
+export const APP_ICONS = ['default', 'dark', 'amber', 'midnight'] as const;
 export const AppIconSchema = z.enum(APP_ICONS);
 export type AppIcon = z.infer<typeof AppIconSchema>;
 

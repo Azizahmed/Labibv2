@@ -31,6 +31,8 @@ extraResources:
     to: catalogue
   # the licenses of what the app is made with, as a plain file in the resources folder (written by every
   # `electron-vite build`: scripts/notices.mjs)
+  - from: resources/app-icons
+    to: app-icons
   - from: node_modules/.cache/appubot-notices/THIRD_PARTY_NOTICES.txt
     to: THIRD_PARTY_NOTICES.txt
 # Updates: the source repo stays private, so builds go to the GitHub Releases of a public repo of their own

@@ -25,10 +25,10 @@ import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCa
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
 import { dismissToast, getState, macSettingsOf, pushToast } from '../../../lib/store';
 import { playSound } from '../../../lib/sounds';
-import defaultIcon from '../../../assets/app-icon.png';
+import defaultIcon from '../../../assets/app-icons/default.png';
 import darkIcon from '../../../assets/app-icons/dark.png';
-import christmasIcon from '../../../assets/app-icons/christmas.png';
-import newYearIcon from '../../../assets/app-icons/newYear.png';
+import amberIcon from '../../../assets/app-icons/amber.png';
+import midnightIcon from '../../../assets/app-icons/midnight.png';
 
 type Theme = Settings['theme'];
 const NO_CUSTOM: readonly Palette[] = [];
@@ -135,7 +135,7 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
   );
 }
 
-const APP_ICON_ART: Record<AppIcon, string> = { default: defaultIcon, dark: darkIcon, christmas: christmasIcon, newYear: newYearIcon };
+const APP_ICON_ART: Record<AppIcon, string> = { default: defaultIcon, dark: darkIcon, amber: amberIcon, midnight: midnightIcon };
 
 /** The app icons as tiles; picking one redraws the Dock's (macOS) or the window's and taskbar's icon at once. */
 function AppIconTiles({ value }: { value: AppIcon }) {
