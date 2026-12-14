@@ -131,7 +131,7 @@
   --ab-border:rgba(28,28,28,.1); --ab-border-subtle:rgba(28,28,28,.06);
   --ab-primary:#1c1c1c; --ab-primary-fg:#ffffff;
   --ab-accent:#ee7944; --ab-accent-strong:#c74614; --ab-accent-soft:rgba(238,121,68,.13);
-  --ab-link:#c74614; --ab-ring:color-mix(in srgb, #ee7944 70%, transparent);
+  --ab-link:#c74614; --ab-ring:color-mix(in srgb, #ee7944 70%, transparent); --ab-on-accent:#fff;
   --ab-success:#3f7f1f; --ab-success-soft:rgba(110,163,53,.14); --ab-warning:#8a5f1a; --ab-warning-soft:rgba(254,177,43,.18);
   /* a status dot that needs you (a bot waiting, not signed in, reconnecting): --ab-warning is a text colour, a dark
      brown that reads as a muddy dot on light; dark mode's warning is already this amber */
@@ -145,7 +145,8 @@
   --ab-composer-shadow: 0 4px 18px -6px color-mix(in srgb, var(--ab-fg) 7%, transparent);
   --ab-unread:#2e8eff;
   --ab-diff-add:#1a7f37; --ab-diff-del:#cf222e;
-  --ab-shadow-pop: 0 12px 32px -8px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.05);
+  --ab-shadow-pop: 0 12px 32px -8px rgba(0,0,0,.16), 0 2px 6px -1px rgba(0,0,0,.06);
+  --ab-pop-edge: rgba(0,0,0,.12);
   /* Rare UI's shadows: a field's depth, a card's, a card under the pointer, a raised chip (the chosen segment), a hairline as a ring */
   --ab-shadow-field: 0 1px 2px rgba(0,0,0,.04), 0 2px 8px rgba(0,0,0,.05);
   --ab-shadow-raised: 0 0 0 1px rgba(0,0,0,.05), 0 1px 2px rgba(0,0,0,.04), 0 3px 10px rgba(0,0,0,.06);
@@ -164,7 +165,7 @@
 .dark {
   --ab-glass-opacity: 20%;
   --ab-tone-side: var(--ab-bg-side-dark, #0e0e0e);
-  --ab-tone-page: var(--ab-bg-page-dark, #121212);
+  --ab-tone-page: var(--ab-bg-page-dark, #171717);
   --ab-tone-raised: var(--ab-bg-raised-dark, #1f1f1f);
   --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
   --ab-hairline: color-mix(in srgb, #ffffff 9%, transparent);
@@ -185,7 +186,8 @@
   --ab-composer-shadow: 0 6px 24px -10px rgba(0,0,0,.30);
   --ab-unread:#4c9dff;
   --ab-diff-add:#3fb950; --ab-diff-del:#f85149;
-  --ab-shadow-pop: 0 12px 32px -8px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.07);
+  --ab-shadow-pop: 0 12px 32px -8px rgba(0,0,0,.7), 0 2px 6px -1px rgba(0,0,0,.3);
+  --ab-pop-edge: rgba(255,255,255,.16);
   --ab-shadow-field: none;
   --ab-shadow-raised: 0 0 0 1px rgba(255,255,255,.05), 0 1px 2px rgba(0,0,0,.4), 0 3px 10px rgba(0,0,0,.3);
   --ab-shadow-raised-hover: 0 0 0 1px rgba(255,255,255,.07), 0 1px 2px rgba(0,0,0,.45), 0 6px 18px rgba(0,0,0,.4);

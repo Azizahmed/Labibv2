@@ -542,7 +542,8 @@ export function Sidebar() {
   // own column while Settings shows (wave 3, #4); it comes back as it was
   const panelOpen = useChatsPanelOpen();
   const inSettings = useStore((s) => s.settingsSection !== null);
-  const chatsOpen = panelOpen && !inSettings;
+  const inSideView = useStore((s) => s.sideView !== null);
+  const chatsOpen = panelOpen && !inSettings && !inSideView;
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);

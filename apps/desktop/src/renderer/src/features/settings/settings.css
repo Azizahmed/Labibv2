@@ -10,6 +10,7 @@
   --st-selected: #ebebeb; --st-hover: #f4f4f4; --st-divider: #ebebeb; --st-field-edge: #e3e3e3;
   --st-button: #ececec; --st-button-hover: #e4e4e4; --st-button-edge: #dedede;
   --st-label: #737373; --st-on: #326ccb; --st-off: #e1e1e1; --st-avatar: #e9e9e9;
+  --st-row-line: #e7e7e7; --st-key: #ffffff; --st-key-edge: #dcdcdc;
   --st-column: #fafafa; /* LABIB: the column down Settings' start side, a shade off the page (wave 3, #4) */
 }
 .dark .settings-sheet {
@@ -18,6 +19,7 @@
   --st-selected: #242424; --st-hover: #1b1b1b; --st-divider: #1f1f1f; --st-field-edge: #272727;
   --st-button: #272727; --st-button-hover: #2f2f2f; --st-button-edge: #2f2f2f;
   --st-label: #989898; --st-on: #326ccb; --st-off: #272727; --st-avatar: #292929;
+  --st-row-line: #2a2a2a; --st-key: #2a2a2a; --st-key-edge: #353535;
   --st-column: #171717; /* LABIB */
 }
 
@@ -69,4 +71,12 @@
 }
 .settings-sheet .settings-page [data-slot="button"]:is([data-variant="secondary"], [data-variant="outline"]):is([data-size="sm"], [data-size="md"], [data-size="lg"]):hover {
   background: var(--st-button-hover);
+}
+.settings-sheet .settings-card.settings-card-loose { padding-block: 8px; }
+.settings-sheet .settings-row.settings-row-dense { min-height: 0; }
+/* key caps (Settings › Keyboard): one cap per key, a raised chip on the card */
+.settings-sheet .settings-key {
+  display: inline-flex; min-width: 22px; height: 22px; align-items: center; justify-content: center; padding-inline: 6px;
+  border-radius: 6px; background: var(--st-key); box-shadow: inset 0 0 0 .5px var(--st-key-edge), 0 1px 0 var(--st-key-edge);
+  font: 500 12px/1 var(--font-sans, inherit); color: var(--ab-fg-2); -electron-corner-smoothing: 0%;
 }

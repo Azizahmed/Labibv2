@@ -125,7 +125,7 @@ export function MainLayout() {
   }, [conn, hydrated, computer]);
 
   return (
-    <div className="flex h-full">
+    <div className="app-shell flex h-full" data-lead={sideView !== null ? 'rail' : undefined}>
       <Sidebar />
       <main className="app-main flex min-w-0 flex-1 py-[3px] pe-[3px]">
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -139,13 +139,13 @@ export function MainLayout() {
           ) : cloudWaiting ? (
             <CloudPane />
           ) : sideView === 'dashboard' ? (
-            <DashboardPage />
+            <div className="flex min-h-0 flex-1"><DashboardPage /></div>
           ) : sideView === 'library' ? (
-            <LibraryPage />
+            <div className="flex min-h-0 flex-1"><LibraryPage /></div>
           ) : sideView === 'planning' ? (
-            <PlanningPage />
+            <div className="flex min-h-0 flex-1"><PlanningPage /></div>
           ) : sideView === 'workflows' ? (
-            <WorkflowsPage />
+            <div className="flex min-h-0 flex-1"><WorkflowsPage /></div>
           ) : tasksOpen ? (
             <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
           ) : routinesOpen ? (

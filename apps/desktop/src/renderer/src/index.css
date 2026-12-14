@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@appubot/theme/tokens.css";
 @import "./components/ui/botAvatar.css"; /* the bot avatars' motion (shared with the agent cursor overlay) */
+@import "./components/layout/page.css"; /* the rail pages' scale, colours, frame and top bar (PageFrame) */
 @import "./themes/messages.css"; /* the Messages theme (html[data-theme="messages"]; lib/appearance.ts) */
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -38,6 +39,12 @@
 /* The chat's column (2026-11-27): messages and the composer share both edges, at least 80px in from
    the chat's sides and at most 960px wide, never narrower than the old 46rem column where there is room for it. */
 .chat-column { width: 100%; max-width: min(960px, max(46rem, 100% - 160px)); margin-inline: auto; }
+.chat-transcript { container: transcript / inline-size; }
+@container transcript (width < 30rem) {
+  :is(.chat-bubble-reply, .chat-bubble-sent, .chat-bubble, .chat-routine-pill) { flex-shrink: 0; }
+  .chat-bubble-reply { max-width: 88%; }
+  :is(.chat-hover-actions, .chat-routine-twin) { flex-shrink: 1; min-width: 0; }
+}
 /* Chat text is set in the system's own face (SF Pro on a Mac) rather than the app's Geist, as messaging apps set it;
    code keeps its mono face */
 .chat-markdown { font-family: var(--font-chat); }
@@ -45,13 +52,27 @@
    one frame */
 @keyframes pop-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes message-enter { from { opacity: 0; transform: translateY(3px) scale(.992); } to { opacity: 1; transform: none; } }
+@keyframes ab-pop-in { from { opacity: 0; transform: translateY(var(--ab-pop-from, -4px)) scale(.97); } }
+@keyframes ab-fade-in { from { opacity: 0; } }
+@keyframes ab-sheet-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+@keyframes ab-chip-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
+@keyframes ab-dot-in { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: none; } }
+@keyframes ab-round-in { from { opacity: 0; transform: scale(.6); } }
+.ab-pop { transform-origin: top center; animation: ab-pop-in 150ms var(--ease-out-quint) both; }
+.ab-pop[data-side="top"] { --ab-pop-from: 4px; transform-origin: bottom center; }
+.ab-tip { animation: ab-fade-in 120ms ease-out both; }
+.ab-scrim { animation: ab-fade-in 160ms ease-out both; }
+.ab-sheet { animation: ab-sheet-in 200ms var(--ease-out-quint) both; }
+.ab-chip { animation: ab-chip-in 180ms var(--ease-out-quint) both; }
+.ab-dot { animation: ab-dot-in 220ms var(--ease-out-quint) both; }
+.ab-round-in { animation: ab-round-in 180ms var(--ease-out-quint) both; }
 
 /* LABIB: Windows and Linux: the window's own buttons (@labib/ui windowButtons) sit in the top strip's inline-end corner,
    the right in English and the left in Arabic; --wco-end is their width, which the header under them keeps clear (on
    its inline end, so it mirrors with them), and --wco-top the strip's height. 0 on macOS, whose traffic lights are at
    the top left. */
-:root { --wco-end: 0px; --wco-top: 0px; }
-html[data-platform="win32"], html[data-platform="linux"] { --wco-end: 116px; --wco-top: 64px; }
+:root { --wco-end: 0px; --wco-top: 0px; --wco-right: var(--wco-end); }
+html[data-platform="win32"], html[data-platform="linux"] { --wco-end: 116px; --wco-top: 64px; --wco-right: var(--wco-end); }
 
 @utility drag { -webkit-app-region: drag; }
 @utility no-drag { -webkit-app-region: no-drag; }
@@ -138,8 +159,7 @@ html[data-glass="off"] body { background-image: none; }
   background: var(--ab-popover);
   -webkit-backdrop-filter: blur(28px) saturate(170%);
   backdrop-filter: blur(28px) saturate(170%);
-  border: .5px solid var(--ab-hairline);
-  box-shadow: var(--ab-shadow-pop);
+  box-shadow: 0 0 0 .5px var(--ab-pop-edge), var(--ab-shadow-pop);
 }
 /* a raised card (question, form and approval cards, the composer's notices): Rare UI's card, the raised tone with a
    soft shadow for its edge and no border (the name is from when it was glass) */
@@ -402,3 +422,12 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
 /* a group's tile: its members on a slowly turning shape, each bot kept upright (components/layout/Sidebar GroupTile) */
 @keyframes ab-orbit { to { transform: rotate(360deg); } }
 @keyframes ab-orbit-upright { to { transform: rotate(-360deg); } }
+/* side threads' status marks */
+@keyframes task-halo { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+@keyframes task-breathe { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+@keyframes task-draw { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
+@keyframes task-nudge { 0%, 100% { transform: none; } 25% { transform: translateX(-1.5px); } 75% { transform: translateX(1.5px); } }
+.task-halo::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: inherit; animation: task-halo 1.8s cubic-bezier(.16, 1, .3, 1) infinite; }
+.task-breathe { animation: task-breathe 1.8s ease-in-out infinite; }
+.task-draw { stroke-dasharray: 12; animation: task-draw 260ms var(--ease-out-quint) both; }
+.task-nudge { animation: task-nudge 320ms var(--ease-out-quint) both; }
