@@ -15,9 +15,23 @@ interface Edges { left: number; right: number; covers: boolean }
  * there, the panel lifts. The bar goes compact while the open panel covers the board.
  */
 export function toolsPlacement(stage: HTMLElement, panel: HTMLElement, goal: MorphGoal | undefined, minimized: boolean, bars: boolean): Placement {
+  const rtl = getComputedStyle(stage).direction === 'rtl';
   const card = panel.getBoundingClientRect();
-  const edges: Edges = { left: card.right - (goal?.width ?? card.width), right: card.right, covers: goal ? goal.covers : !minimized };
   const area = stage.getBoundingClientRect();
+  const covers = goal ? goal.covers : !minimized;
+  const w = goal?.width ?? card.width;
+  if (rtl) {
+    // Mirror horizontally in RTL: chat panel sits at the left edge, zoom bar at the right edge
+    const mirroredEdges: Edges = { left: area.right - (card.left - area.left + w), right: area.right - (card.left - area.left), covers };
+    const cover = covers ? Math.max(0, Math.round(card.left - area.left + w)) : 0;
+    const tools = stage.querySelector<HTMLElement>('[data-wf-tools]');
+    if (!bars || !tools) return { shift: 0, lifted: false, compact: false, cover };
+    const zoomRect = stage.querySelector('[data-wf-zoom]')?.getBoundingClientRect();
+    const zoomMirroredRight = zoomRect ? area.left + (area.right - zoomRect.left) : area.left;
+    const placed = clearOfZoom(placeTools(area, tools.offsetWidth, zoomMirroredRight, mirroredEdges), area, tools.offsetWidth, zoomMirroredRight, mirroredEdges);
+    return { ...placed, shift: -placed.shift, compact: covers, cover };
+  }
+  const edges: Edges = { left: card.right - w, right: card.right, covers };
   const cover = edges.covers ? Math.max(0, Math.round(area.right - edges.left)) : 0;
   const tools = stage.querySelector<HTMLElement>('[data-wf-tools]');
   if (!bars || !tools) return { shift: 0, lifted: false, compact: false, cover };

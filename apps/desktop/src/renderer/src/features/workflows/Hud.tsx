@@ -220,7 +220,7 @@ export function ZoomBar({ cam, onZoomBy, onZoomTo, onFit, onTidy, canTidy, minim
     { label: t('workflows.zoomFit'), shortcut: '⇧1', onSelect: onFit },
   ];
   return (
-    <Bar mark="zoom" className="bottom-2.5 left-2">
+    <Bar mark="zoom" className="bottom-2.5 start-2">
       <ToolButton label={t('workflows.zoomOut')} keys={[MOD, '−']} icon={Minus} disabled={cam.zoom <= ZOOM_MIN + 0.001} onClick={() => onZoomBy(1 / 1.2)} />
       <Menu align="start" side="bottom" items={items} scrollAfter={items.length} trigger={(p) => (
         <button {...p} type="button" aria-label={t('workflows.zoom')} className="wf-tool min-w-[7ch] px-1 text-[15px] tabular-nums">{Math.round(cam.zoom * 100)}%</button>
@@ -249,7 +249,7 @@ export function Minimap({ doc, selected, cam, view, textSize, onMove, onGlide }:
   };
   const round = (b: Box) => ({ x: b.x, y: b.y, width: Math.max(2, b.w), height: Math.max(2, b.h) });
   return (
-    <div data-hud aria-hidden className="wf-glass wf-minimap absolute left-2 z-10 overflow-hidden rounded-[12px]" style={{ width: MINIMAP.w, height: MINIMAP.h }}>
+    <div data-hud aria-hidden className="wf-glass wf-minimap absolute start-2 z-10 overflow-hidden rounded-[12px]" style={{ width: MINIMAP.w, height: MINIMAP.h }}>
       <svg
         width={MINIMAP.w}
         height={MINIMAP.h}

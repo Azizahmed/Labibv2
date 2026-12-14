@@ -213,6 +213,7 @@ export function tidy(
   edges: readonly Link[],
   sizeOf: (n: WorkflowNode) => { w: number; h: number } = nodeSize,
   groups: readonly { id: string; ids: readonly string[] }[] = [],
+  rtl = false,
 ): Map<string, Point> | null {
   if (nodes.length < 2) return null;
   const boxOf = (n: WorkflowNode): Box => ({ x: n.x, y: n.y, ...sizeOf(n) });
@@ -245,7 +246,13 @@ export function tidy(
   const labelIds = new Set(labels.map((n) => n.id));
   const still = nodes.filter((n) => !moving.has(n.id) && !labelIds.has(n.id)).map(boxOf);
   const under = (b: Box) => Math.ceil((b.y + b.h + CLEAR_GAP) / WORKFLOW_GRID) * WORKFLOW_GRID;
-  const placed = items.map((u) => ({ u, box: { ...u.box, x: snap(at.get(u.id)!.x), y: snap(at.get(u.id)!.y) } }));
+  const rawPlaced = items.map((u) => ({ u, box: { ...u.box, x: snap(at.get(u.id)!.x), y: snap(at.get(u.id)!.y) } }));
+  const placed = (() => {
+    if (!rtl || !rawPlaced.length) return rawPlaced;
+    const minX = Math.min(...rawPlaced.map((p) => p.box.x));
+    const maxRight = Math.max(...rawPlaced.map((p) => p.box.x + p.box.w));
+    return rawPlaced.map((p) => ({ u: p.u, box: { ...p.box, x: snap(minX + (maxRight - (p.box.x + p.box.w))) } }));
+  })();
   let drop = 0;
   for (;;) {
     let more: number | undefined;

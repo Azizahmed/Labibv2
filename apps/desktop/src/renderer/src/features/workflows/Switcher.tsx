@@ -132,7 +132,7 @@ export function Switcher({ workflow: w, blank, onSave, onDelete, list, onPick, o
   ];
 
   return (
-    <div data-hud className="absolute left-2 top-2 z-10">
+    <div data-hud className="absolute start-2 top-2 z-10">
       {edit ? (
         <CornerField
           label={edit.kind === 'workflow' ? t('workflows.name') : t('workflows.folders.name')}

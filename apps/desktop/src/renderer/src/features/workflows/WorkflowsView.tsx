@@ -7,7 +7,7 @@
 import { createPortal } from 'react-dom';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { WorkflowNodeSchema, isLiveRun, newId, type Workflow, type WorkflowVersion, type WorkflowVersionInfo } from '@appubot/protocol';
-import { nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
+import { getLocale, isRtl, nodeSize, templateBoard, templateStartsItself, templateTitle, templatesOffered, type WorkflowFile, type WorkflowTemplate } from '@appubot/chat-core';
 import { Button, Icon, StatusOrb } from '../../components/ui';
 import { AlertCircle, WifiOff } from '../../components/ui/icons';
 import { PageFrame } from '../../components/layout/PageHeader';
@@ -19,7 +19,7 @@ import { docOf, useBoard, type BoardDoc } from './useBoard';
 import { BoardCanvas, type BoardHandle, type Tool } from './Board';
 import { Minimap, RunControls, ToolBar, ZoomBar, useCompact } from './Hud';
 import { textSizeIn } from './annotations';
-import type { Camera } from './geometry';
+import { snap, type Camera } from './geometry';
 import { TopBar, type TabActions, type TabInfo } from './Tabs';
 import { NO_TRAIL, afterDelete, canStep, closeOthers, closeRight, closeTab, moveTab, openTab, readLast, readTabs, replaceTab, shownTabs, step, visit, writeLast, writeTabs, type Trail } from './tabsModel';
 import { Switcher, startsItself } from './Switcher';
@@ -420,7 +420,13 @@ function Page({ workflow: w, blank, list, onPick, onNew, onCreated, onDeleted, a
   const startFrom = (tpl: WorkflowTemplate) => {
     const made = templateBoard(tpl, { botId: bots[0]?.id });
     if (!made) return;
-    const doc: BoardDoc = { ...board.doc, nodes: made.nodes, edges: made.edges, groups: [] };
+    const nodes = (() => {
+      if (!isRtl(getLocale()) || made.nodes.length < 2) return made.nodes;
+      const minX = Math.min(...made.nodes.map((n) => n.x));
+      const maxRight = Math.max(...made.nodes.map((n) => n.x + nodeSize(n).w));
+      return made.nodes.map((n) => ({ ...n, x: snap(minX + (maxRight - (n.x + nodeSize(n).w))) }));
+    })();
+    const doc: BoardDoc = { ...board.doc, nodes, edges: made.edges, groups: [] };
     const patch = { ...(w.name === t('workflows.new') ? { name: templateTitle(tpl) } : {}), ...(templateStartsItself(tpl) && w.enabled ? { enabled: false } : {}) };
     if (blank) void create(patch, doc);
     else if (Object.keys(patch).length) void saveWorkflow(w.id, patch);

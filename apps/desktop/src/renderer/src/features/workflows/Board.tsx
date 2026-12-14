@@ -5,11 +5,11 @@
 // over what's picked and the right-click menus. What it does is said aloud to screen readers.
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { WORKFLOW_NODE_BOUNDS, WORKFLOW_PORTS, WorkflowNodeSchema, newId, type Bot, type WorkflowBranch, type WorkflowGroup, type WorkflowNode, type WorkflowRun } from '@appubot/protocol';
-import { connectionProblem, feedsOf, nodeSize } from '@appubot/chat-core';
+import { connectionProblem, feedsOf, isRtl, nodeSize } from '@appubot/chat-core';
 import { BringToFront, ChevronsDownUp, ChevronsUpDown, ClipboardPaste, Copy, Group as GroupIcon, Tidy, Lock, Play, Plus, Redo2, Scan, Search, SendToBack, Trash2, Undo2, Unlock, X } from '../../components/ui/icons';
 import { Icon, inFocusedField, openContextMenu, type MenuItems } from '../../components/ui';
 import { shortcut } from '../../lib/platform';
-import { useT } from '../../lib/i18n';
+import { useLocale, useT } from '../../lib/i18n';
 import { dismissToast, pushToast } from '../../lib/store';
 import type { Board } from './useBoard';
 import { NodeCard, type NodeRun } from './NodeCard';
@@ -116,6 +116,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   hud?: { shown: boolean; toggle: () => void };
 }>(function BoardCanvas({ board, bots, tool, onTool, run, runs = NO_RUNS, viewingPast, readOnly: locked = false, onCamera, fitCover = 0, onRunStep, onRunAll, onStop, onRetry, onAnswer, hud }, ref) {
   const t = useT();
+  const rtl = isRtl(useLocale());
   const { doc, change, selected, setSelected } = board;
   const boardRef = useRef(board);
   boardRef.current = board;
@@ -180,8 +181,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     const n = byId.get(id);
     if (!n || (side === 'in' ? !WORKFLOW_PORTS[n.kind].input : !WORKFLOW_PORTS[n.kind].output)) return null;
     const f = folded.get(id);
-    if (f) return { x: side === 'in' ? f.box.x : f.box.x + FOLDED_W, y: f.box.y + FOLDED_H / 2 };
-    return portAt(n, side, sizeOf(n).h, branch, !readOnly);
+    if (f) return { x: side === 'in' ? (rtl ? f.box.x + FOLDED_W : f.box.x) : (rtl ? f.box.x : f.box.x + FOLDED_W), y: f.box.y + FOLDED_H / 2 };
+    return portAt(n, side, sizeOf(n).h, branch, !readOnly, rtl);
   };
 
   /* ------------------------------------------------------ camera */
@@ -196,13 +197,17 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   /** everything on the board: the steps, the groups' frames, and the notes, text, shapes and ink */
   const contentBox = () => around([...shown.map(boxOfN), ...frames.map((f) => (f.g.collapsed ? { ...f.box, w: FOLDED_W, h: FOLDED_H } : f.box)), ...marksBoxes(doc, textSizeIn(stage.current))]);
   /** the part of the board fit frames: all of it but what the docked chat hides */
-  const fitArea = () => ({ w: view.w - Math.min(fitCover, view.w / 2), h: view.h });
+  const fitCam = (box: Box | null): Camera => {
+    const cover = Math.min(fitCover, view.w / 2);
+    const cam = fitBox(box, { w: view.w - cover, h: view.h });
+    return rtl && cover > 0 ? { ...cam, x: cam.x + cover } : cam;
+  };
   const lastFit = useRef<Camera | null>(null);
   // the first fit lands before the board is painted, so its steps never show at the board's origin first
   useLayoutEffect(() => {
     if (fitted.current || !view.w) return;
     fitted.current = true;
-    lastFit.current = fitBox(contentBox(), fitArea());
+    lastFit.current = fitCam(contentBox());
     setCam(lastFit.current);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   /** the camera eased to `to` (at once under reduced motion) */
@@ -220,7 +225,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     };
     fly.current = requestAnimationFrame(step);
   }, [setCam, onCamera, view]);
-  const fit = () => { lastFit.current = fitBox(contentBox(), fitArea()); flyTo(lastFit.current); };
+  const fit = () => { lastFit.current = fitCam(contentBox()); flyTo(lastFit.current); };
   // the chat opening or closing over a fitted view fits it again, unless the view was moved since
   const coverWas = useRef(fitCover);
   useEffect(() => {
@@ -249,8 +254,8 @@ export const BoardCanvas = forwardRef<BoardHandle, {
     const size = nodeSize({ kind });
     const picked = !at && !from && !insert && selected.size === 1 ? byId.get([...selected][0]!) : undefined;
     const c = at ?? center();
-    const want = at ? c : picked ? { x: picked.x + sizeOf(picked).w + SPOT_GAP, y: picked.y } : { x: c.x - size.w / 2, y: c.y - size.h / 2 };
-    const n = newNode(kind, freeSpot(doc.nodes, want, size, sizeOf), bots);
+    const want = at ? c : picked ? { x: rtl ? picked.x - size.w - SPOT_GAP : picked.x + sizeOf(picked).w + SPOT_GAP, y: picked.y } : { x: c.x - size.w / 2, y: c.y - size.h / 2 };
+    const n = newNode(kind, freeSpot(doc.nodes, want, size, sizeOf, rtl), bots);
     if (insert) {
       const next = insertOnEdge(doc, insert, n, sizeOf);
       if (next) { change(next); setSelected(new Set([n.id])); say(t('workflows.say.inserted', { step: nameOf(n) })); }
@@ -349,7 +354,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const setGroup = (id: string, p: Partial<WorkflowGroup>) => change((d) => ({ ...d, groups: d.groups.map((g) => (g.id === id ? { ...g, ...p } : g)) }));
 
   /** tidy up: the steps ease into place, then the camera fits them; one undo takes it back. With nothing to move it fits. */
-  const tidyPlaces = useMemo(() => tidy(doc.nodes, doc.edges, sizeOf, doc.groups), [doc, sizeOf, sizesSeen]);
+  const tidyPlaces = useMemo(() => tidy(doc.nodes, doc.edges, sizeOf, doc.groups, rtl), [doc, sizeOf, sizesSeen, rtl]);
   const canTidy = !readOnly && doc.nodes.length > 1;
   const anim = useRef(0);
   const runTidy = () => {
@@ -703,7 +708,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
   const draft = drag?.kind === 'connect' ? (() => {
     const p = portOf(drag.from, drag.side, drag.branch);
     if (!p) return null;
-    return drag.side === 'out' ? edgePath(p, drag.now) : edgePath(drag.now, p);
+    return drag.side === 'out' ? edgePath(p, drag.now, rtl) : edgePath(drag.now, p, rtl);
   })() : null;
   const cursor = drag?.kind === 'pan' ? 'grabbing' : tool === 'pan' || space ? 'grab' : 'default';
   const picked = doc.nodes.filter((n) => selected.has(n.id));
@@ -821,7 +826,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             const pa = portOf(x.from, 'out', x.branch);
             const pb = portOf(x.to, 'in');
             if (!pa || !pb) return null;
-            const d = edgePath(pa, pb);
+            const d = edgePath(pa, pb, rtl);
             return (
               <g key={x.id} data-removing={(aimed && (selected.has(x.from) || selected.has(x.to))) || undefined} onPointerEnter={() => setEdgeHover(x.id)} onPointerLeave={() => setEdgeHover((h) => (h === x.id ? null : h))} onContextMenu={(e) => edgeMenu(x.id, e)}>
                 <RunEdge d={d} tone={toneOf(x.from, x.to)} />
@@ -839,7 +844,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
           const pa = portOf(x.from, 'out', x.branch);
           const pb = portOf(x.to, 'in');
           if (!pa || !pb) return null;
-          const m = edgeMid(pa, pb);
+          const m = edgeMid(pa, pb, rtl);
           return (
             <button key={x.id} type="button" data-edge-x aria-label={t('workflows.deleteConnection')} className="wf-edge-x" style={{ left: m.x, top: m.y }}
               onPointerEnter={() => setEdgeHover(x.id)} onPointerDown={(e) => e.stopPropagation()} onClick={() => { setEdgeHover(null); change((d) => ({ ...d, edges: d.edges.filter((y) => y.id !== x.id) })); say(t('workflows.say.disconnected')); }}>
@@ -847,7 +852,7 @@ export const BoardCanvas = forwardRef<BoardHandle, {
             </button>
           );
         })}
-        <BranchLabels edges={doc.edges} hover={readOnly ? null : edgeHover} at={(x) => { const pa = portOf(x.from, 'out', x.branch); const pb = portOf(x.to, 'in'); return pa && pb ? edgeMid(pa, pb) : null; }} />
+        <BranchLabels edges={doc.edges} hover={readOnly ? null : edgeHover} at={(x) => { const pa = portOf(x.from, 'out', x.branch); const pb = portOf(x.to, 'in'); return pa && pb ? edgeMid(pa, pb, rtl) : null; }} />
         {frames.filter((f) => f.g.collapsed).map(({ g, box }) => (
           <div key={g.id} role="group" aria-label={g.name.trim() || t('workflows.groupName')} className="wf-node wf-folded" data-selected={g.ids.every((id) => selected.has(id))} data-status={worstOf(g.ids)}
             style={{ left: box.x, top: box.y, width: FOLDED_W, minHeight: FOLDED_H }}

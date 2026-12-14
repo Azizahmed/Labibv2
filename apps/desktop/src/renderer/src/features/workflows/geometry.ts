@@ -84,16 +84,19 @@ export const intersects = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + 
 export const boxFrom = (a: Point, b: Point): Box => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) });
 
 /**
- * Where a step's input (left) or output (right) port sits on the board at `zoom`, or null when its kind has none: out
- * from the card's side, a little below halfway down it (`h`, the card's height as drawn, else its kind's).
+ * Where a step's input (left in LTR, right in RTL) or output (right in LTR, left in RTL) port sits on the board,
+ * or null when its kind has none: out from the card's side, a little below halfway down it (`h`, the card's height as
+ * drawn, else its kind's).
  */
-export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number, branch?: WorkflowBranch, withRun = true): Point | null {
+export function portAt(n: WorkflowNode, side: 'in' | 'out', h?: number, branch?: WorkflowBranch, withRun = true, rtl = false): Point | null {
   const ports = WORKFLOW_PORTS[n.kind];
   if (side === 'in' ? !ports.input : !ports.output) return null;
   const size = nodeSize(n);
   const tall = h ?? size.h;
-  if (side === 'out' && ports.branches) return { x: n.x + size.w + PORT_OUT, y: n.y + tall - branchPortFromBottom(branch ?? 'yes', withRun) };
-  return { x: side === 'in' ? n.x - PORT_OUT : n.x + size.w + PORT_OUT, y: n.y + tall / 2 + PORT_DROP };
+  const onLeft = rtl ? side === 'out' : side === 'in';
+  const x = onLeft ? n.x - PORT_OUT : n.x + size.w + PORT_OUT;
+  if (side === 'out' && ports.branches) return { x, y: n.y + tall - branchPortFromBottom(branch ?? 'yes', withRun) };
+  return { x, y: n.y + tall / 2 + PORT_DROP };
 }
 
 /** a condition's yes and no rows: this tall, the card's last rows above its run button (when it shows one) */
@@ -107,15 +110,15 @@ export function branchPortFromBottom(branch: WorkflowBranch, withRun: boolean): 
   return below + BRANCH_ROW / 2;
 }
 
-/** a connection's line: a curve leaving the output rightwards and arriving at the input from the left */
-export function edgePath(a: Point, b: Point): string {
-  const dx = Math.max(48, Math.abs(b.x - a.x) / 2);
+/** a connection's line: a curve leaving the output (rightwards in LTR, leftwards in RTL) and arriving at the input */
+export function edgePath(a: Point, b: Point, rtl = false): string {
+  const dx = Math.max(48, Math.abs(b.x - a.x) / 2) * (rtl ? -1 : 1);
   return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
 }
 
 /** the middle of a connection's curve (where its remove button sits) */
-export function edgeMid(a: Point, b: Point): Point {
-  const dx = Math.max(48, Math.abs(b.x - a.x) / 2);
+export function edgeMid(a: Point, b: Point, rtl = false): Point {
+  const dx = Math.max(48, Math.abs(b.x - a.x) / 2) * (rtl ? -1 : 1);
   const t = 0.5;
   const u = 1 - t;
   const x = u ** 3 * a.x + 3 * u * u * t * (a.x + dx) + 3 * u * t * t * (b.x - dx) + t ** 3 * b.x;
@@ -133,14 +136,21 @@ const SPOT_TRIES = 40_000;
  * around each), else the nearest place beside or below a step (or above, left of one) that is clear, nearest by
  * a distance that favours the right (steps run left to right) over below, above and left; with none, below everything.
  */
-export function freeSpot(nodes: readonly WorkflowNode[], at: Point, size: { w: number; h: number }, sizeOf: (n: WorkflowNode) => { w: number; h: number } = nodeSize): Point {
+export function freeSpot(nodes: readonly WorkflowNode[], at: Point, size: { w: number; h: number }, sizeOf: (n: WorkflowNode) => { w: number; h: number } = nodeSize, rtl = false): Point {
   const start = { x: snap(at.x), y: snap(at.y) };
   const boxes = nodes.map((n) => ({ x: n.x, y: n.y, ...sizeOf(n) }));
   const clear = (p: Point) => !boxes.some((b) => p.x < b.x + b.w + SPOT_GAP && p.x + size.w + SPOT_GAP > b.x && p.y < b.y + b.h + SPOT_GAP && p.y + size.h + SPOT_GAP > b.y);
   if (clear(start)) return start;
-  const xs = [...new Set([start.x, ...boxes.flatMap((b) => [snap(b.x + b.w + SPOT_GAP), snap(b.x - size.w - SPOT_GAP), snap(b.x)])])];
-  const ys = [...new Set([start.y, ...boxes.flatMap((b) => [snap(b.y + b.h + SPOT_GAP), snap(b.y - size.h - SPOT_GAP), snap(b.y)])])];
-  const far = (p: Point) => { const dx = p.x - start.x; const dy = p.y - start.y; return Math.hypot(dx < 0 ? dx * 2 : dx, dy * (dy < 0 ? 2.5 : 2)); };
+  const ceilGrid = (v: number) => Math.ceil(v / WORKFLOW_GRID) * WORKFLOW_GRID;
+  const floorGrid = (v: number) => Math.floor(v / WORKFLOW_GRID) * WORKFLOW_GRID;
+  const xs = [...new Set([start.x, ...boxes.flatMap((b) => [ceilGrid(b.x + b.w + SPOT_GAP), floorGrid(b.x - size.w - SPOT_GAP), snap(b.x)])])];
+  const ys = [...new Set([start.y, ...boxes.flatMap((b) => [ceilGrid(b.y + b.h + SPOT_GAP), floorGrid(b.y - size.h - SPOT_GAP), snap(b.y)])])];
+  const far = (p: Point) => {
+    const dx = p.x - start.x;
+    const dy = p.y - start.y;
+    const against = rtl ? dx > 0 : dx < 0;
+    return Math.hypot(against ? dx * 2 : dx, dy * (dy < 0 ? 2.5 : 2));
+  };
   let best: Point | null = null;
   if (xs.length * ys.length <= SPOT_TRIES) {
     for (const x of xs) for (const y of ys) {

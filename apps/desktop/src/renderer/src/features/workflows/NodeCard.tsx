@@ -11,7 +11,8 @@ import type { IconComponent } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, Spinner, StatusOrb, Tooltip, cn, type MenuItems, type OrbState } from '../../components/ui';
 import { openThread } from '../../lib/actions';
 import { useStore } from '../../lib/store';
-import { useT } from '../../lib/i18n';
+import { isRtl } from '@appubot/chat-core';
+import { useLocale, useT } from '../../lib/i18n';
 import { ModelGlyph } from '../providers/ModelPicker';
 import { DEFAULT_SCHED, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
 import { PORT_OUT } from './geometry';
@@ -70,6 +71,7 @@ export function NodeCard({ node: n, run, selected, doomed, readOnly, hasInput, b
   onFocusNode: () => void;
 }) {
   const t = useT();
+  const rtl = isRtl(useLocale());
   const size = nodeSize(n);
   const ports = WORKFLOW_PORTS[n.kind];
   const s = run.step;
@@ -120,7 +122,7 @@ export function NodeCard({ node: n, run, selected, doomed, readOnly, hasInput, b
       </div>
       {n.kind === 'condition' ? (
         <ConditionBody node={n} step={s} live={run.live} locked={locked} nodes={nodes} edges={edges} onChange={onChange} modelPill={<StepModel value={n} locked={locked} onChange={onChange} />}
-          port={(branch) => <Port side="out" branch={branch} linked={edges.some((x) => x.from === n.id && (x.branch ?? 'yes') === branch)} connecting={connecting} onDown={onPortDown} onUp={onPortUp} at={{ left: `calc(100% + ${8 + PORT_OUT}px)`, top: '50%' }} />} />
+          port={(branch) => <Port side="out" branch={branch} linked={edges.some((x) => x.from === n.id && (x.branch ?? 'yes') === branch)} connecting={connecting} onDown={onPortDown} onUp={onPortUp} at={{ left: rtl ? -(8 + PORT_OUT) : `calc(100% + ${8 + PORT_OUT}px)`, top: '50%' }} />} />
       ) : n.kind === 'unknown' ? <UnknownBody /> : <Body node={n} bots={bots} locked={locked} nodes={nodes} edges={edges} onChange={onChange} />}
       {n.kind === 'agent' || n.kind === 'llm' || n.kind === 'trigger' || n.kind === 'output' || n.kind === 'approval' ? <FieldProblems node={n} nodes={nodes} edges={edges} /> : null}
       {status === 'waiting' && n.kind === 'approval' && run.live && !readOnly ? <Answer onAnswer={onAnswer} /> : null}

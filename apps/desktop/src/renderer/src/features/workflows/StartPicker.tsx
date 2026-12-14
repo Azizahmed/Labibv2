@@ -3,7 +3,8 @@
 import { TEMPLATE_THUMB, templateSummary, templateThumb, templateTitle, type WorkflowTemplate } from '@appubot/chat-core';
 import { Plus } from '../../components/ui/icons';
 import { Icon } from '../../components/ui';
-import { useT } from '../../lib/i18n';
+import { isRtl } from '@appubot/chat-core';
+import { useLocale, useT } from '../../lib/i18n';
 
 export function StartPicker({ templates, onTemplate, onBlank, open, cover }: {
   templates: readonly WorkflowTemplate[];
@@ -40,9 +41,10 @@ export function StartPicker({ templates, onTemplate, onBlank, open, cover }: {
 
 /** the template's steps, scaled into its picture */
 function Thumb({ tpl }: { tpl: WorkflowTemplate }) {
+  const rtl = isRtl(useLocale());
   const { boxes, curves } = templateThumb(tpl);
   return (
-    <svg className="wf-start-svg" viewBox={`0 0 ${TEMPLATE_THUMB.w} ${TEMPLATE_THUMB.h}`}>
+    <svg className="wf-start-svg" viewBox={`0 0 ${TEMPLATE_THUMB.w} ${TEMPLATE_THUMB.h}`} style={rtl ? { transform: 'scaleX(-1)' } : undefined}>
       {curves.map((d, i) => <path key={i} className="wf-start-link" d={d} />)}
       {boxes.map((b) => <rect key={b.key} className="wf-start-step" data-kind={b.kind} x={b.x} y={b.y} width={b.w} height={b.h} rx={3} />)}
     </svg>

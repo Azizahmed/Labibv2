@@ -64,4 +64,14 @@ describe('the board', () => {
     const done = nodes.map((n) => ({ ...n, ...to.get(n.id)! }));
     expect(tidy(done, edges)).toBeNull();
   });
+  it('mirrors ports, freeSpot preference, and tidy columns right-to-left in RTL', () => {
+    expect(portAt(node('a', 0, 0), 'in', undefined, undefined, true, true)).toEqual({ x: 386, y: 131 });
+    expect(portAt(node('a', 0, 0), 'out', undefined, undefined, true, true)).toEqual({ x: -26, y: 131 });
+    const one = [node('t', 0, 0, 'trigger')];
+    const spot = freeSpot(one, { x: 8, y: 0 }, { w: 300, h: 240 }, () => ({ w: 300, h: 160 }), true);
+    expect(spot.x).toBeLessThan(0);
+    const nodes = [node('t', 0, 0, 'trigger'), node('a', 420, 0)];
+    const to = tidy(nodes, [{ from: 't', to: 'a' }], undefined, [], true)!;
+    expect(to.get('t')!.x).toBeGreaterThan(to.get('a')!.x + 300);
+  });
 });
