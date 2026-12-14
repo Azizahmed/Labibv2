@@ -17,7 +17,7 @@ import { shownWorkspace, useWorkspacesUi, workspaceName } from '@labib/ui/worksp
 import { Menu, Popover, Tooltip } from '../../components/ui';
 import { fileUrl, linkTarget, rpc, upload } from '../../lib/gateway';
 import { confirm, openBot, openThread } from '../../lib/actions';
-import { dismissToast, getState, pushToast, ui, useStore } from '../../lib/store';
+import { dismissToast, getState, pushToast, setState, ui, useStore } from '../../lib/store';
 import { keepTasks, keptTasks, tasksWhere } from './keptTasks';
 import { isLocalId } from '../../lib/outbox';
 import { native } from '../../lib/native';
@@ -102,7 +102,16 @@ export function TasksRailSlot({ className }: { className?: string }) {
   const conn = useStore((s) => s.conn);
   const computer = useCloudLink((s) => s.computer);
   const team = useCloudLink((s) => s.team);
+  const tasksOpen = useTasksUi((s) => s.open);
   useEffect(() => { leaveOnNavigation(); }, []);
+  // Opening My tasks from the rail leaves any full-page rail view (Dashboard, Library, Planning, Workflows), Settings, or Marketplace
+  useEffect(() => {
+    if (!tasksOpen) return;
+    const s = getState();
+    if (s.sideView !== null || s.settingsSection !== null || s.appsOpen) {
+      setState({ sideView: null, mainPage: null, settingsSection: null, settingsTarget: null, appsOpen: false });
+    }
+  }, [tasksOpen]);
   // another computer on screen (or the first look): its kept list at once, never the one before; then its own answer
   const shown = useRef<string | null>(null);
   useEffect(() => {

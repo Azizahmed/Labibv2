@@ -23,7 +23,9 @@ export function openRoutines(): void {
   closeTasks();
   if (getHireUi().page) closeHire();
   const s = getState();
-  if (s.settingsSection !== null || s.appsOpen) setState({ settingsSection: null, settingsTarget: null, appsOpen: false });
+  if (s.settingsSection !== null || s.appsOpen || s.sideView !== null) {
+    setState({ settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null });
+  }
   set(true);
 }
 export const closeRoutines = (): void => set(false);

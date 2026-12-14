@@ -97,14 +97,14 @@ export const settingsShowing = (s: { settingsSection: string | null }): boolean 
 export function DashboardRailSlot({ className }: { className?: string }) {
   const t = useT();
   const open = useStore((s) => s.sideView === 'dashboard');
-  const label = t('rail.dashboard');
+  const label = t('dashboard.title');
   return (
     <Tooltip label={label} side="end">
       <button
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); ui.togglePage('dashboard'); }}
+        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('dashboard'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
@@ -117,14 +117,14 @@ export function DashboardRailSlot({ className }: { className?: string }) {
 export function LibraryRailSlot({ className }: { className?: string }) {
   const t = useT();
   const open = useStore((s) => s.sideView === 'library');
-  const label = t('rail.library');
+  const label = t('library.title');
   return (
     <Tooltip label={label} side="end">
       <button
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); ui.togglePage('library'); }}
+        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('library'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
@@ -137,14 +137,14 @@ export function LibraryRailSlot({ className }: { className?: string }) {
 export function PlanningRailSlot({ className }: { className?: string }) {
   const t = useT();
   const open = useStore((s) => s.sideView === 'planning');
-  const label = t('rail.planning');
+  const label = t('planning.title');
   return (
     <Tooltip label={label} side="end">
       <button
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); ui.togglePage('planning'); }}
+        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('planning'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
@@ -157,14 +157,14 @@ export function PlanningRailSlot({ className }: { className?: string }) {
 export function WorkflowsRailSlot({ className }: { className?: string }) {
   const t = useT();
   const open = useStore((s) => s.sideView === 'workflows');
-  const label = t('rail.workflows');
+  const label = t('workflows.title');
   return (
     <Tooltip label={label} side="end">
       <button
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); closeRoutines(); ui.togglePage('workflows'); }}
+        onClick={() => { closeTasks(); closeRoutines(); if (getHireUi().page) closeHire(); ui.togglePage('workflows'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >
