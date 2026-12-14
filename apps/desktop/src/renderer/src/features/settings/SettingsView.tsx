@@ -33,6 +33,7 @@ import { UsageSection } from './sections/Usage';
 import { VaultSection } from './sections/Vault';
 import { StorageSection } from './sections/Storage';
 import { BackupsSection } from './sections/Backups';
+import { ApiSection } from './sections/Api';
 import { AccountSection } from './sections/Account';
 import { BillingSection } from './sections/Billing';
 import { TeamSection } from './sections/Team';
@@ -71,6 +72,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   vault: VaultSection,
   storage: StorageSection,
   backups: BackupsSection,
+  api: ApiSection,
   about: AboutSection,
   permissions: PermissionsSection,
   account: AccountSection,

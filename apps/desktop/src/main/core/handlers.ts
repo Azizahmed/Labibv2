@@ -184,6 +184,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (method === 'vault.reveal' || (method === 'vault.save' && carriesSecret(params, 'secrets'))) deny();
       // custom connectors start commands on the computer and keep its secrets: its own window only
       if (method.startsWith('connectors.')) deny();
+      // keys that reach bots from outside the app are managed on the computer alone
+      if (method.startsWith('api.')) deny();
       // a workflow's builder chat builds with the computer's own bots: admins only on a team computer
       if (method.startsWith('workflows.chat.') && cx.member) deny();
       // LABIB: and so do their apps (MCP Apps: drawn, and acting, in the computer's own window only)
@@ -1005,6 +1007,10 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'workflows.chat.pick': (p) => s.workflowChat.pick(p.id, p.pick),
     'workflows.places': () => s.workflows.places(),
     'workflows.roles': (p) => ((s as { messengers?: { roles(v: string): Promise<{ id: string; name: string }[]> } }).messengers?.roles(p.via) ?? []),
+    'api.status': () => s.api.status(),
+    'api.createKey': (p) => s.api.createKey(p.botId),
+    'api.revokeKey': (p) => s.api.revokeKey(p.botId),
+    'api.set': (p) => s.api.set(p),
   };
 }
 

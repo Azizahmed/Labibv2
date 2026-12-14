@@ -50,6 +50,8 @@ import { controlKey, liveModeFor, type Watcher } from './services/liveView';
 import { STREAM_TAG_HEADER } from './services/connect';
 import { PAGE_HEADERS, pageDocument, pagePolicy } from './pageDocument';
 import { UploadError, readUploadForm, type UploadedForm } from './uploadForm';
+import { outsideRoutes } from './outsideRoutes';
+import { API_PATH } from '@appubot/protocol';
 
 interface Conn {
   ws: WebSocket;
@@ -471,6 +473,8 @@ export class Gateway {
       c.set('authed', true);
       await next();
     };
+    app.route(API_PATH, outsideRoutes(this.ctx));
+
     // read as it comes (`uploadForm.ts`): the file goes straight to disk, so a bundle of hundreds of MB never sits in memory
     app.post('/api/files', uploadAuth, async (c) => {
       const a = this.ctx.auth.verify(tokenOf(c), c.get('route'));

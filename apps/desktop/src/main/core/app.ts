@@ -62,6 +62,7 @@ import { LibraryTools } from './services/libraryTools';
 import { WorkflowsService } from './services/workflows';
 import { WorkflowTools } from './services/workflowTools';
 import { WorkflowChatService } from './services/workflowChat';
+import { OutsideApiService } from './services/outsideApi';
 import { BotBundleService } from './services/botBundle';
 import { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent
 import { GitHubService } from './services/github';
@@ -172,6 +173,7 @@ export function createCore(deps: CoreDeps): Core {
   s.workflows = new WorkflowsService(ctx);
   s.workflowTools = new WorkflowTools(ctx);
   s.workflowChat = new WorkflowChatService(ctx);
+  s.api = new OutsideApiService(ctx);
   s.botBundle = new BotBundleService(ctx);
   s.agentShare = new AgentShareService(ctx); // LABIB: sharing an agent by link or file
   s.github = new GitHubService(ctx);
@@ -239,6 +241,7 @@ export function createCore(deps: CoreDeps): Core {
       const port = await gateway.listen(deps.port ?? settings.gateway.port, { host: deps.host });
       if (deps.port === undefined && port !== settings.gateway.port) s.settings.update({ gateway: { ...settings.gateway, port } });
       log.info(`gateway listening on port ${port}`);
+      s.api.start();
       traceMark('core:gateway');
 
       // computer use starts beside the window rather than before it (Cua's driver and permission check take ~0.2s,

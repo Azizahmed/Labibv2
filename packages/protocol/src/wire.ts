@@ -21,6 +21,7 @@ import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
 import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
+import { ApiKeyGrantSchema, ApiStatusSchema } from './outside';
 import {
   GitLocalSchema, GitSetupParamsSchema, GitSetupSchema, LinkEntriesSchema, LinkPutSchema, MAC_LINK_FOLDERS_MAX, MAC_PUT_TEXT_MAX, MacFilesCheckSchema, MacFilesLinkParamsSchema,
   MacFilesStatusSchema, MacFolderSchema, MacLinkGrantSchema, MacLinkStatusSchema,
@@ -1758,6 +1759,11 @@ export const Methods = {
   ...WorkflowMethods,
   ...AgentWorkflowMethods,
   ...WorkflowChatMethods,
+  /* Local API Keys & MCP Server mode (`api.*`) */
+  'api.status': { params: Empty, result: ApiStatusSchema },
+  'api.createKey': { params: z.object({ botId: Id }), result: ApiKeyGrantSchema },
+  'api.revokeKey': { params: z.object({ botId: Id }), result: ApiStatusSchema },
+  'api.set': { params: z.object({ mcp: z.boolean().optional(), tailscale: z.boolean().optional() }), result: ApiStatusSchema },
 } as const;
 
 export type MethodName = keyof typeof Methods;

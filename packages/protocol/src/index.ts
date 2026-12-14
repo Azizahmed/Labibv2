@@ -7,6 +7,7 @@ export * from './library';
 export * from './libraryFolders';
 export * from './workflows';
 export * from './workflowChat';
+export * from './outside';
 export * from './modelCatalog';
 export * from './wire';
 export * from './util';

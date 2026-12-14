@@ -71,6 +71,7 @@ import type { LibraryTools } from './services/libraryTools';
 import type { WorkflowsService } from './services/workflows';
 import type { WorkflowTools } from './services/workflowTools';
 import type { WorkflowChatService } from './services/workflowChat';
+import type { OutsideApiService } from './services/outsideApi';
 import type { Embedder } from './services/memoryEmbedder';
 import type { BotBundleService } from './services/botBundle';
 import type { AgentShareService } from './services/agentShare'; // LABIB: sharing an agent by link or file
@@ -670,6 +671,7 @@ export interface Services {
   workflows: WorkflowsService;
   workflowTools: WorkflowTools;
   workflowChat: WorkflowChatService;
+  api: OutsideApiService;
   files: FilesService;
   agentBridge: AgentBridgeService;
   devices: DevicesService;

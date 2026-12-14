@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Spinner, cn } from '../../../components/ui';
+import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SETTINGS_SECTION_TITLE, SettingsCard, Spinner, cn } from '../../../components/ui';
+import { AlertCircle, RotateCw } from '../../../components/ui/icons';
 import { settingAnchorId } from '../nav';
 import { titleWords } from '../settingsWords'; // LABIB: the titles in the interface's language (the search's, and Settings' own: العربية 6)
 import { IS_MAC, PLATFORM } from '../../../lib/platform';
@@ -88,6 +89,19 @@ export function SectionLoading() {
   return (
     <div className="flex h-40 items-center justify-center text-muted">
       <Spinner size={20} />
+    </div>
+  );
+}
+
+/** A read that failed: one quiet line in a card, and Try again beside it. */
+export function SettingsError({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  return (
+    <div role="alert" className={cn(SETTINGS_CARD, 'settings-error')}>
+      <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
+        <Icon icon={AlertCircle} size={16} className="shrink-0 text-muted" />
+        <span className="min-w-0 flex-1 text-copy leading-5 text-fg-2">{children}</span>
+        {onRetry ? <Button size="sm" variant="secondary" icon={RotateCw} onClick={onRetry}>{t('cloud.tryAgain')}</Button> : null}
+      </div>
     </div>
   );
 }

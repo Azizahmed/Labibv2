@@ -266,6 +266,10 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.workflows.edit': () => ({ text: 'Edited workflow.' }),
     'agent.workflows.run': () => ({ runId: 'wfr_1', text: 'Started workflow.' }),
     'agent.workflows.runs': () => ({ text: 'No runs yet.' }),
+    'api.status': () => ({ url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false }),
+    'api.createKey': () => ({ key: 'abk_mock', status: { url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false } }),
+    'api.revokeKey': () => ({ url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false }),
+    'api.set': () => ({ url: 'http://127.0.0.1:7890/api/v1', keys: [], mcp: false, mcpConfig: '{}', tailscale: false }),
 
     /* ---------- bots ---------- */
     'bots.list': () => g.db.bots,
