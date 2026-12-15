@@ -3,27 +3,11 @@
  * to `Intl` for dates and numbers; `native` is how the language names itself (what the Language setting shows);
  * `rtl` marks a language written right to left (the desktop sets `<html dir>` from it).
  */
+// LABIB: Arabic and English only (docs/PLAN.md, decision 12; the owner, 2026-12-15): a system in any other language
+// falls back to English (`matchLocale`), and Arabic in any region ("ar-EG") to Arabic
 export const LOCALES = [
   { code: 'en', name: 'English', native: 'English' },
-  { code: 'es', name: 'Spanish', native: 'Español' },
-  { code: 'fr', name: 'French', native: 'Français' },
-  { code: 'de', name: 'German', native: 'Deutsch' },
-  { code: 'it', name: 'Italian', native: 'Italiano' },
-  { code: 'pt-BR', name: 'Portuguese (Brazil)', native: 'Português (Brasil)' },
-  { code: 'nl', name: 'Dutch', native: 'Nederlands' },
-  { code: 'pl', name: 'Polish', native: 'Polski' },
-  { code: 'tr', name: 'Turkish', native: 'Türkçe' },
-  { code: 'uk', name: 'Ukrainian', native: 'Українська' },
-  { code: 'ru', name: 'Russian', native: 'Русский' },
   { code: 'ar', name: 'Arabic', native: 'العربية', rtl: true },
-  { code: 'hi', name: 'Hindi', native: 'हिन्दी' },
-  { code: 'bn', name: 'Bengali', native: 'বাংলা' },
-  { code: 'id', name: 'Indonesian', native: 'Bahasa Indonesia' },
-  { code: 'vi', name: 'Vietnamese', native: 'Tiếng Việt' },
-  { code: 'th', name: 'Thai', native: 'ไทย' },
-  { code: 'ja', name: 'Japanese', native: '日本語' },
-  { code: 'zh-CN', name: 'Chinese (Simplified)', native: '简体中文' },
-  { code: 'ko', name: 'Korean', native: '한국어' },
 ] as const;
 
 export type LocaleCode = (typeof LOCALES)[number]['code'];
@@ -49,8 +33,8 @@ export function localeInfo(code: LocaleCode): (typeof LOCALES)[number] {
 
 /**
  * The best of our locales for the system's language tags, in the order the system prefers them (`navigator.languages`,
- * `Intl.DateTimeFormat().resolvedOptions().locale`): an exact tag first ("pt-BR"), then one of the same language
- * ("pt-PT" → pt-BR, "zh-Hans-SG" → zh-CN, "es-MX" → es); English when none fits.
+ * `Intl.DateTimeFormat().resolvedOptions().locale`): an exact tag first ("en"), then one of the same language
+ * ("ar-SA" → ar, "en-GB" → en); English when none fits ("fr-FR", "ja").
  */
 export function matchLocale(tags: readonly string[]): LocaleCode {
   // the person's order wins: their second language in full beats their third one exactly
