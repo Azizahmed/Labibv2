@@ -20,12 +20,14 @@
   background: transparent; pointer-events: none;
 }
 .lb-bot-star svg { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .18)); }
-/* unread message count pill at the avatar's bottom-right corner */
+/* unread message count pill at the avatar's bottom-right corner: the logo's sage (the owner's #6e9072, 2026-12-15) in
+   every theme, light and dark; cream digits on it read 3.35:1, dark ink 4.97:1, over the 4.5 small text needs */
+:root { --lb-unread-badge: #6e9072; --lb-unread-badge-ink: #141a13; }
 .lb-bot-unread {
   position: absolute; inset-block-end: -2px; inset-inline-end: -2px; z-index: 2;
   display: inline-flex; align-items: center; justify-content: center;
   padding-inline: 4px; border-radius: 9999px; pointer-events: none;
-  background: var(--lb-unread-badge, #6d3fa0); color: #faf8f0;
+  background: var(--lb-unread-badge); color: var(--lb-unread-badge-ink);
   font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--ab-coat-solid, var(--ab-bg));
 }

@@ -381,6 +381,8 @@ export function BillingSection() {
 
   return (
     <div className="space-y-8">
+      {/* LABIB: signed in, but the account couldn't be read (the plans still show): one quiet line, not "Free" alone */}
+      {view.signedIn && view.error && !view.account ? <p role="status" className="text-start text-[12px] text-muted-foreground">{t('labib.acct.accountUnread')}</p> : null}
       {invites.length ? <div className="flex flex-col gap-2.5">{invites.map((i) => <InviteCard key={i.id} invite={i} />)}</div> : null}
 
       {freeFirst ? plansGroup : planGroup}

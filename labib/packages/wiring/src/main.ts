@@ -29,7 +29,9 @@
  *   app.on('before-quit', () => void vm.dispose());
  */
 import type { ComputerBackend } from '../../../../apps/desktop/src/main/core/services/computerBackend';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { pinWindowsIdentity, WINDOWS_APP_ID } from './winIdentity';
+export { devAppId } from './winIdentity';
 import { join } from 'node:path';
 import type { CoreCtx, GatewayEdge, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
@@ -313,6 +315,19 @@ async function syncTitleBar(core: { ctx: CoreCtx }): Promise<void> {
 export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
   await syncTitleBar(core);
   await syncLanguage(core);
+  // Windows: the taskbar shows Labib's logo and name, never a development Electron's (winIdentity.ts)
+  if (process.platform === 'win32') {
+    try {
+      const { app, shell } = await import('electron');
+      const programs = process.env.APPDATA ? [join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs')] : [];
+      pinWindowsIdentity({
+        appId: WINDOWS_APP_ID, exe: process.execPath, packaged: app.isPackaged, platform: process.platform, programsDirs: programs,
+        list: (dir) => readdirSync(dir), readShortcut: (p) => shell.readShortcutLink(p), remove: (p) => rmSync(p, { force: true }), log: core.ctx.log,
+      });
+    } catch (e) {
+      core.ctx.log.warn('windows: could not set the taskbar identity', e instanceof Error ? e.message : String(e));
+    }
+  }
   try {
     // Electron's side is loaded here, never with this module: the core's tests import the overrides under Node
     const [{ app }, { startResting }, { appIconPath, isQuitting, mainWindow, markQuitting, onWindowCreated }, { voiceBarBot }] = await Promise.all([

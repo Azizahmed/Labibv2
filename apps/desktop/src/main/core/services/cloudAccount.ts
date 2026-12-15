@@ -450,7 +450,8 @@ export class CloudAccountService {
     this.catalogAt = Date.now() - CATALOG_EVERY_MS + 5 * 60_000;
     return this.catalogReading ??= this.api.catalog()
       .then((catalog) => { this.catalogAt = Date.now(); return { catalog }; })
-      .catch((e: unknown) => { this.ctx.log.debug('cloud: reading the catalog failed', errMsg(e)); return {}; })
+      // LABIB: warn, so a Billing page without plans has its reason in the normal log (the message names no person)
+      .catch((e: unknown) => { this.ctx.log.warn('cloud: reading the catalog failed', errMsg(e)); return {}; })
       .finally(() => { this.catalogReading = null; });
   }
 
@@ -458,13 +459,15 @@ export class CloudAccountService {
     if (!this.account) return this.publish({ account: undefined, computer: undefined, teams: undefined, ...(await this.catalogIfStale()) });
     this.lastTry = Date.now();
     this.counts.reads += 1;
+    // LABIB: the catalog is read beside the account, never after it, so an account that fails to read keeps the plans
+    const catalog = this.catalogIfStale();
     try {
       // one request for the account, the computer and every team (an older backend: the client reads the parts)
       const o = await this.api.overview();
       const { account, computer } = o;
       const teams = this.takeTeams(account.teams?.map((t) => t.id) ?? [], o.teams, o.failedTeams ?? []);
       const next: Partial<CloudAccountView> = { account, computer, teams, error: undefined, readAt: Date.now() };
-      Object.assign(next, await this.catalogIfStale());
+      Object.assign(next, await catalog);
       if (this.account?.email !== account.email) this.save({ ...this.account, email: account.email });
       this.failures = 0;
       const out = this.publish(next);
@@ -473,10 +476,11 @@ export class CloudAccountService {
       return out;
     } catch (e) {
       // a refused session already signed out (`sessionRefused`), with its own word on why
-      if (!this.account) return this.publish({});
+      if (!this.account) return this.publish(await catalog);
       this.failures += 1;
       this.retryAt = Date.now() + Math.min(ERROR_BACKOFF_MS * 2 ** (this.failures - 1), ERROR_BACKOFF_MAX_MS);
-      return this.publish({ error: errMsg(e) });
+      this.ctx.log.warn(`cloud: reading the account failed (${this.failures} in a row)`, errMsg(e)); // LABIB: the reason, never a token or an email
+      return this.publish({ error: errMsg(e), ...(await catalog) });
     } finally {
       this.schedule();
     }
