@@ -184,6 +184,8 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
         autoHideMenuBar: true,
         backgroundColor: themeBackground(),
         ...(process.platform === 'linux' ? { icon: appIconPath() } : {}),
+        // LABIB: a development run on Windows (electron.exe) wears Labib's .ico; the installed Labib.exe carries it already
+        ...(process.platform === 'win32' && !app.isPackaged ? { icon: join(app.getAppPath(), 'resources', 'icon.ico') } : {}),
       }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

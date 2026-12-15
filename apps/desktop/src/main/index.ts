@@ -16,7 +16,7 @@ import { computerUseSupported } from '@appubot/protocol';
 // and what runs before the core takes its port (resting when idle: labib/packages/hibernate); and workspaces
 // (labib/packages/workspaces): the workspace's paths, and the core behind a stand-in that follows a switch
 import { windowLanguage } from '@labib/ui/chatWordsCore';
-import { labibBeforeStart, labibMainOverrides, labibWorkspaceCore, labibWorkspacePaths } from '@labib/wiring/main';
+import { devAppId, labibBeforeStart, labibMainOverrides, labibWorkspaceCore, labibWorkspacePaths } from '@labib/wiring/main';
 import { createCore, type Core } from './core/app';
 import type { CorePaths, ImageCodec } from './core/context';
 import type { VoiceRuntime } from './core/services/voice';
@@ -84,7 +84,8 @@ function showNotification(title: string, body: string, onClick?: () => void): Pr
     n.show();
   });
 }
-if (process.platform === 'win32') app.setAppUserModelId(BUNDLE_ID);
+// LABIB: a development run takes `sa.labib.desktop.dev`, so it never leaves a shortcut that takes the installed app's taskbar icon
+if (process.platform === 'win32') app.setAppUserModelId(devAppId(BUNDLE_ID, app.isPackaged));
 /** macOS permissions whose stale entry was already dropped this run (requestCuaPermissions) */
 const tccReset = new Set<'accessibility' | 'screenRecording'>();
 process.env.APPUBOT_VERSION = app.getVersion();

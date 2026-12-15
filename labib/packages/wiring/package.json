@@ -8,7 +8,8 @@
     "./renderer": "./src/renderer.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@labib/accounts": "workspace:*",
