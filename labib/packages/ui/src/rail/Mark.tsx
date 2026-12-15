@@ -1,9 +1,10 @@
 /**
- * Labib's mark at the top of the rail (finding #72): the brand kit's green rounded square with two eye slots, no word.
- * A picture, not a button: a click on it does nothing (the rail's empty space around it still drags the window).
+ * Labib's mark at the top of the rail (finding #72): the owner's logo (2026-12-15), the sage tile with its darker side
+ * wearing round cream glasses, no word. A picture, not a button: a click on it does nothing (the rail's empty space
+ * around it still drags the window).
  *
- * Drawn from the Labib theme's `markSvg` (@labib/brand), the same vector the logo files are made from, so it stays sharp at
- * any scale. It is always in full colour: its own cream face sits inside the green, so it reads on a light or a dark rail.
+ * Drawn from `markSvg` (@labib/brand), the logo's master picture as the icons are made from it, sharp up to 128 px at
+ * 2x. It is always in full colour: the sage tile carries its own cream glasses, so it reads on a light or a dark rail.
  */
 import { t } from '@appubot/chat-core';
 import { markSvg } from '@labib/brand';

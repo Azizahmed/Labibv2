@@ -29,7 +29,7 @@ export function Header({ lang, path }: { lang: Lang; path: string }) {
       <header className="nav">
         <div className="nav-pill">
           <a href={href(lang, '/')} className="brand" aria-label={t(lang, 'brand.home')}>
-            <img src="/brand/mark.svg" alt="" width={30} height={29} />
+            <img src="/brand/mark.svg" alt="" width={30} height={30} />
             <span>{t(lang, 'brand.name')}</span>
           </a>
           <nav aria-label={t(lang, 'nav.main')} className="nav-links">
@@ -62,7 +62,7 @@ export function Footer({ lang }: { lang: Lang }) {
       <div className="rail footer-in">
         <div className="footer-brand">
           <a href={href(lang, '/')} className="brand" aria-label={t(lang, 'brand.home')}>
-            <img src="/brand/mark.svg" alt="" width={30} height={29} />
+            <img src="/brand/mark.svg" alt="" width={30} height={30} />
             <span>{t(lang, 'brand.name')}</span>
           </a>
           <p>{t(lang, 'footer.tagline')}</p>

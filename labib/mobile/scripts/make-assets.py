@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-Makes the phone app's icons and splash from Labib's mark (labib/packages/brand/assets/logo/labib-mark.svg), with the
+Makes the phone app's icons and splash from Labib's mark (labib/packages/brand/assets/logo/labib-mark.png, the owner's
+new logo, 2026-12-15), with the
 brand's renderer (labib/packages/brand/scripts/markraster.py), so the phone's icon is the computer's, drawn for the phone:
   - icon.png: iOS and the default icon, a full-bleed opaque square (Apple refuses transparency; the phone rounds it):
     the mark on the kit's cream
   - adaptive-icon.png: Android's foreground, the mark alone on transparent, inside the circle every launcher's mask
     keeps (its background is the same cream, app.config.js)
-  - adaptive-icon-mono.png: Android 13's themed icon, the flat mark in white (the face and its border; the ring and
-    the eyes cut out), inside the same circle
+  - adaptive-icon-mono.png: Android 13's themed icon, the tile in white (its face and its darker side; the glasses
+    cut out), inside the same circle
   - notification-icon.png: the same silhouette at 96 px (24 dp at xxxhdpi, the mark 20 dp)
   - brand/splash-mark.png: the mark for the splash screen, on the page's light or dark tone
 
-Run from anywhere: python3 labib/mobile/scripts/make-assets.py   (needs Pillow)
+Run from anywhere: py -3 labib/mobile/scripts/make-assets.py   (needs Pillow)
 """
 import sys
 from pathlib import Path

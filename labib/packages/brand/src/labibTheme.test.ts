@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LABIB_ACCENT, LABIB_TOKENS, isLabibThemeId, logoSvg, markSvg, wordmarkSvg, DEFAULT_LABIB_THEME } from './index';
+import { LABIB_ACCENT, LABIB_TOKENS, LOGO_COLORS, isLabibThemeId, logoSvg, markSvg, wordmarkSvg, DEFAULT_LABIB_THEME } from './index';
 
 const pkg = join(__dirname, '..');
 const css = readFileSync(join(__dirname, 'labib-theme.css'), 'utf8');
@@ -98,15 +98,18 @@ describe('the logo', () => {
       expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 [\d.]+ [\d.]+" role="img" aria-label="LABIB"><title>LABIB<\/title>/);
       expect(svg).not.toMatch(/labeeb/i);
     }
-    const files = readdirSync(join(pkg, 'assets/logo'));
+    const files = readdirSync(join(pkg, 'assets/logo')).filter((f) => f.endsWith('.svg'));
     expect(files.sort()).toEqual(['labib-logo.svg', 'labib-mark.svg', 'labib-wordmark.svg']);
+    // the owner's picture (2026-12-15), its master (transparent) and the same square on its cream: make-mark.py
+    expect(readdirSync(join(pkg, 'assets/logo')).filter((f) => !f.endsWith('.svg')).sort()).toEqual(['labib-logo-source.jpg', 'labib-mark-cream.jpg', 'labib-mark.png']);
     for (const f of files) expect(readFileSync(join(pkg, 'assets/logo', f), 'utf8').trim()).toBe({ 'labib-logo.svg': logoSvg, 'labib-mark.svg': markSvg, 'labib-wordmark.svg': wordmarkSvg }[f]);
   });
 
-  it('draws the mark in the kit’s full colour, and the word as outlines (no font needed)', () => {
-    expect(markSvg).toContain('fill="#779878"');
-    expect(markSvg).toContain('fill="#5e6d5a"');
-    expect(markSvg).toContain('fill="#f2efe1"');
+  it('draws the mark as the owner’s picture, and the word as outlines (no font needed)', () => {
+    // the owner's new logo (2026-12-15): the master picture as one embedded PNG, square, nothing redrawn as vectors
+    expect(markSvg).toMatch(/^<svg [^>]*viewBox="0 0 256 256"[^>]*><title>LABIB<\/title><image width="256" height="256" href="data:image\/png;base64,[A-Za-z0-9+/=]+"\/><\/svg>$/);
+    expect(markSvg.length).toBeLessThan(24_000); // inlined in pages and the window's bundle: kept small
+    expect(LOGO_COLORS).toEqual({ sage: '#6d916c', cream: '#f8f2df', shadow: '#486048', moss: '#627060' }); // measured on the picture
     expect(logoSvg).toContain('fill="#627060"');
     expect(logoSvg).not.toContain('<text');
     // the lockup is the mark, unchanged, then the word: five letters as one path

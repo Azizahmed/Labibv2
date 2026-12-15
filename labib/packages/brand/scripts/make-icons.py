@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
-"""Labib's app icons and installer art, rendered from the vector mark (assets/logo/labib-mark.svg, make-logo.mjs).
+"""Labib's app icons and installer art, drawn from the mark's master picture (assets/logo/labib-mark.png, make-mark.py).
 
-The owner's decision (2026-12-04): the app icon is the brand kit's mark (sage face, cream ring, two eye slots, extruded
-down and right) for everyone, whatever theme they pick. Since wave 4 (2026-12-08) the logo inside the app is the mark
-too, in every look; the old owl pictures are still made here, apart, but nothing in the app or on the phone shows them.
+The owner's decision (2026-12-04): the app icon is Labib's mark for everyone, whatever theme they pick; since wave 4
+(2026-12-08) the logo inside the app is the mark too. Since 2026-12-15 the mark is the owner's new logo (the sage tile
+with its darker side, wearing round cream glasses), resampled from its master at every size, never redrawn. The old owl
+pictures are still made here, apart, but nothing in the app or on the phone shows them.
 
 Writes assets/icons/:
-  icon.svg                 the icon as a vector (the mark on a 1024 canvas, the desktop margin)
+  icon.svg                 the icon as an SVG (the mark's picture on a 1024 canvas, the desktop margin)
   icon-1024/512/256.png    Linux and Windows: the window icon, the tray's fallback, the site's pictures
   png/<n>x<n>.png          Linux's icon set, 16 to 1024 (the .desktop entry, the AppImage, the dock)
   icon.ico                 Windows, 16 to 256, each size drawn on its own pixels
   icon.icns, icon-macos-1024.png
                            macOS, on Apple's grid (the body 824 of 1024); the png is the dev build's Dock icon
+  app-icons/<look>.png, <look>-mac.png, <look>.ico, app-icons/<look>-256.png
+                           the app icon's looks in Settings › Appearance (default, dark, amber, midnight): the mark
+                           recoloured (markraster.recolour); the -256 pictures are the Appearance tiles
+  apps/desktop/src/main/electron/trayPictures.ts
+                           the tray's pictures (trayGlyph.ts): the mark in colour at each size Windows and Linux ask
+                           for, and macOS's menu bar template glyph (the tile in black, the glasses cut out)
   favicon.svg, touch-180.png
                            the site's tab icon and the icon iOS puts on the home screen
   installerHeader.bmp, installerSidebar.bmp, background.tiff
@@ -19,19 +26,21 @@ Writes assets/icons/:
   logo-original-512.png, owl-original-512.png, cloud-promo.webp
                            the old owl's tile and the owl alone (shown nowhere since wave 4) and the cloud picture
 
-Usage: python3 labib/packages/brand/scripts/make-icons.py   (needs Pillow; nothing else)
+Usage: py -3 labib/packages/brand/scripts/make-icons.py   (needs Pillow, and numpy for the recoloured looks)
 Then copy them where the app takes them (labib/scripts/rebrand.mjs PICTURES lists each; the brand test checks them).
 """
+import base64
 import io
 import os
 import sys
+import zlib
 
 from PIL import Image, ImageDraw
 
 sys.dont_write_bytecode = True  # no __pycache__ beside the scripts
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import markraster  # noqa: E402
-from markraster import MARK, icon, render, wordmark  # noqa: E402
+from markraster import MARK, icon, recolour, render, wordmark  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, '..', 'assets')
@@ -52,11 +61,12 @@ ICNS_SIZES = [16, 32, 64, 128, 256, 512, 1024]
 
 
 def icon_svg() -> str:
-    """The mark's own vector placed as icon-1024.png places it (the same margin), so either can stand for the other."""
-    face, dx, dy, ox, oy = markraster.fit(1024, markraster.layout(1024, 'desktop'))
-    k = face / MARK.face['w']
+    """The mark's picture placed as icon-1024.png places it (the same margin), so either can stand for the other."""
+    side = int(round(markraster.layout(1024, 'desktop')))
+    o = (1024 - side) // 2
+    k = side / MARK.viewbox()
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" '
-            f'aria-label="Labib"><title>Labib</title><g transform="translate({ox} {oy}) scale({k:.6f})">{MARK.body()}</g></svg>\n')
+            f'aria-label="Labib"><title>Labib</title><g transform="translate({o} {o}) scale({k:.6f})">{MARK.body()}</g></svg>\n')
 
 
 # the .icns entries, each a PNG: 1x and 2x of every size Finder asks for (Pillow's writer leaves out 16 and 32 at 1x)
@@ -74,11 +84,74 @@ def icns(images: dict) -> bytes:
 
 
 def favicon_svg() -> str:
-    """The mark's own vector in a square, edge to edge (a browser tab is small: no margin), for the site's favicon."""
-    side = max(MARK.width, MARK.height)
-    tx, ty = (side - MARK.width) / 2, (side - MARK.height) / 2
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side:g} {side:g}"><g transform="translate({tx:g} {ty:g})">'
-            f'{MARK.body()}</g></svg>\n')
+    """The mark's picture in a square, edge to edge (a browser tab is small: no margin), for the site's favicon."""
+    side = MARK.viewbox()
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {side:g} {side:g}">{MARK.body()}</svg>\n'
+
+
+# the app icon's looks (Settings › Appearance, apps/desktop/src/main/electron/appIcon.ts): the mark's face, its darker
+# side and its glasses in each look's colours, as the looks were before the new logo (ddf15f77)
+LOOKS = {
+    'dark': {'sage': (0x25, 0x2B, 0x24), 'shadow': (0x11, 0x15, 0x10), 'cream': (0xEE, 0xEB, 0xDD)},
+    'amber': {'sage': (0xC8, 0x88, 0x40), 'shadow': (0x8C, 0x4F, 0x24), 'cream': (0xF5, 0xEF, 0xE2)},
+    'midnight': {'sage': (0x19, 0x27, 0x32), 'shadow': (0x0C, 0x14, 0x1B), 'cream': (0xE8, 0xB8, 0x68)},
+}
+LOOK_ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
+
+
+def app_icon_looks(desktop: dict) -> None:
+    """Each look: <look>.png (Linux's window, 512), <look>-mac.png (the Dock, Apple's grid, 1024), <look>.ico (Windows),
+    and <look>-256.png, the Appearance tile; the default look is the app's own icon (its tile is default-256.png)."""
+    out = os.path.join(OUT, 'app-icons')
+    os.makedirs(out, exist_ok=True)
+    desktop[256].save(os.path.join(out, 'default-256.png'), optimize=True)
+    for look, tones in LOOKS.items():
+        pic = recolour(MARK.image, tones)
+        sizes = {n: icon(n, source=pic) for n in set(LOOK_ICO_SIZES + [512])}
+        sizes[512].save(os.path.join(out, f'{look}.png'), optimize=True)
+        sizes[256].save(os.path.join(out, f'{look}-256.png'), optimize=True)
+        icon(1024, 'macos', source=pic).save(os.path.join(out, f'{look}-mac.png'), optimize=True)
+        sizes[256].save(os.path.join(out, f'{look}.ico'), sizes=[(n, n) for n in LOOK_ICO_SIZES], append_images=[sizes[n] for n in LOOK_ICO_SIZES])
+
+
+TRAY_TS = os.path.join(HERE, '..', '..', '..', '..', 'apps', 'desktop', 'src', 'main', 'electron', 'trayPictures.ts')
+TRAY_MARK_SIZES = [16, 20, 24, 32, 64]
+TRAY_GLYPH_SIZES = [18, 36]
+
+
+def bgra(img: Image.Image) -> bytes:
+    """Premultiplied BGRA, what Electron's nativeImage takes as a bitmap."""
+    r, g, b, a = img.convert('RGBa').split()
+    return Image.merge('RGBA', (b, g, r, a)).tobytes()
+
+
+def tray_pictures() -> None:
+    """The tray's pictures as code (deflated, base64), so the tray draws them with no file to find at run time."""
+    pics = {}
+    for n in TRAY_MARK_SIZES:
+        # edge to edge but for a pixel from 24 px up, as the vector tray icon was
+        pad = max(1, round(n / 32)) if n >= 24 else 0
+        pics[f'mark{n}'] = render(n, n - 2 * pad)
+    for n in TRAY_GLYPH_SIZES:
+        pad = max(1, round(n / 36))
+        pics[f'glyph{n}'] = render(n, n - 2 * pad, mono=(0, 0, 0))
+    lines = [
+        '// Generated by labib/packages/brand/scripts/make-icons.py from the mark\'s master picture (the owner\'s logo,',
+        '// 2026-12-15): edit the script, not this file. Each picture is premultiplied BGRA, deflated, in base64.',
+        '',
+        '/** The mark in colour (Windows\' and Linux\'s tray), by size in px. */',
+        'export const TRAY_MARK: Record<number, string> = {',
+        *[f"  {n}: '{base64.b64encode(zlib.compress(bgra(pics[f'mark{n}']), 9)).decode()}'," for n in TRAY_MARK_SIZES],
+        '};',
+        '',
+        '/** macOS\'s menu bar template glyph (black with alpha: the tile, the glasses cut out), by size in px. */',
+        'export const TRAY_GLYPH: Record<number, string> = {',
+        *[f"  {n}: '{base64.b64encode(zlib.compress(bgra(pics[f'glyph{n}']), 9)).decode()}'," for n in TRAY_GLYPH_SIZES],
+        '};',
+        '',
+    ]
+    with open(os.path.normpath(TRAY_TS), 'w', encoding='utf-8', newline='\n') as fh:
+        fh.write('\n'.join(lines))
 
 
 def flat(img: Image.Image, bg) -> Image.Image:
@@ -197,6 +270,8 @@ def main() -> None:
     with open(os.path.join(OUT, 'favicon.svg'), 'w', encoding='utf-8') as f:
         f.write(favicon_svg())
     render(180, 180 * 0.70, background=CREAM).convert('RGB').save(os.path.join(OUT, 'touch-180.png'), optimize=True)
+    app_icon_looks(desktop)
+    tray_pictures()
     installer_art()
     original_look()
     print('icons written to', os.path.relpath(OUT))

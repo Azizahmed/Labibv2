@@ -1,7 +1,7 @@
 /**
- * Labib's logo inside the app: the new brand kit's mark (the green rounded square with two eye slots, the app icon's),
- * in every look and in light and dark (the owner, wave 4, 2026-12-08: the new logo replaces the owl everywhere; until
- * then the original look showed the owl). The same vector as the rail's (`MARK_URL`), so it stays sharp at any size.
+ * Labib's logo inside the app: the mark (the app icon's), in every look and in light and dark (the owner, wave 4,
+ * 2026-12-08: the logo replaces the owl everywhere). Since 2026-12-15 it is the owner's new logo, the sage tile wearing
+ * round cream glasses. The same picture as the rail's (`MARK_URL`).
  *
  * It replaces AppuBot's marks (its app icon's visor and eyes), which are AppuBot's trademark and never shown in Labib.
  */

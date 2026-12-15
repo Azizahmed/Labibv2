@@ -5,7 +5,8 @@
  * mirrors in Arabic.
  */
 import { t } from '@appubot/chat-core';
-import { LABIB_ACCENT, LABIB_TOKENS, LABIB_THEMES, LOGO_COLORS, type LabibThemeId } from '@labib/brand';
+import { LABIB_ACCENT, LABIB_TOKENS, LABIB_THEMES, type LabibThemeId } from '@labib/brand';
+import { MARK_URL } from '../rail/Mark';
 import { useLang } from '../lang';
 import { labibTheme, useLabibTheme } from './store';
 import './theme.css';
@@ -32,12 +33,8 @@ function Wireframe({ look, dark }: { look: LabibThemeId; dark: boolean }) {
       <rect width="120" height="72" fill={c.page} />
       <rect width="34" height="72" fill={c.side} />
       {look === 'labib' ? (
-        <g transform="translate(6 6)">
-          <rect x="1.4" y="1.1" width="9" height="9" rx="1.6" fill={LOGO_COLORS.shadow} />
-          <rect width="9" height="9" rx="1.6" fill={LOGO_COLORS.sage} />
-          <rect x="1.4" y="1.4" width="6.2" height="6.2" rx=".6" fill={LOGO_COLORS.cream} />
-          <rect x="2.6" y="2.6" width="3.8" height="3.8" rx=".6" fill={LOGO_COLORS.sage} />
-        </g>
+        // the logo itself (the owner's new logo, 2026-12-15), the rail's picture at the top of the sidebar
+        <image href={MARK_URL} x="6" y="5" width="12" height="12" />
       ) : <rect x="6" y="9" width="20" height="4" rx="2" fill={c.line} />}
       <rect x="6" y="20" width="16" height="4" rx="2" fill={c.line} />
       <rect x="6" y="29" width="18" height="4" rx="2" fill={c.line} />
