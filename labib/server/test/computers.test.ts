@@ -398,6 +398,21 @@ describe('the size the app shows', () => {
     await h.work();
     expect((await view(h, token)).computer!.shape).toEqual({ cpu: 4, memory: 8, disk: 12 });
   });
+
+  it('says memory in whole GB, rounded down, so the apps up to 2026.1215.1 and the phone read the overview (a host reports 2458 MB as 2.4)', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const c = await computerRow(h);
+    await h.ctx.repo.computers.update(c.id, { shape: { ...c.shape, memory: 2.4 } });
+    for (const memory of [(await view(h, token)).computer!.shape!.memory, (await h.call('GET', '/v1/overview', { token })).json.computer.computer.shape.memory]) {
+      expect(Number.isInteger(memory)).toBe(true);
+      expect(memory).toBe(2); // down: never more memory than the computer has
+    }
+    expect((await computerRow(h)).shape.memory).toBe(2.4); // the row keeps the exact size
+    // a computer that has its plan's size shows exactly that
+    await h.ctx.repo.computers.update(c.id, { shape: PLANS.starter.shape });
+    expect((await view(h, token)).computer!.shape).toEqual(PLANS.starter.shape);
+  });
 });
 
 describe('fix your computer', () => {
