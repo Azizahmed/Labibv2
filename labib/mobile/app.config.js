@@ -11,10 +11,11 @@ const path = require('node:path');
 
 const GOLD = '#E8B868';
 const AMBER = '#C88840';
-/** Labib's mark (labib/packages/brand/assets/logo/labib-mark.svg): its cream behind the adaptive icon, its sage tinting
- *  the notification icon. The icon is the mark for everyone, whatever look the app wears (the owner, 2026-12-04) */
-const MARK_CREAM = '#F2EFE1';
-const MARK_SAGE = '#779878';
+/** Labib's mark (the owner's new logo, 2026-12-15; @labib/brand LOGO_COLORS): its glasses' cream behind the adaptive
+ *  icon, its sage tinting the notification icon. The icon is the mark for everyone, whatever look the app wears (the
+ *  owner, 2026-12-04) */
+const MARK_CREAM = '#F8F2DF';
+const MARK_SAGE = '#6D916C';
 /** the desktop's page tones (packages/theme tokens.css `--ab-tone-page`), light and dark: the splash and the window behind the app */
 const PAGE_LIGHT = '#FDFDFD';
 const PAGE_DARK = '#121212';
@@ -56,7 +57,7 @@ module.exports = {
     package: 'sa.labib.app',
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      // the icons are made by scripts/make-assets.py from the brand's vector mark
+      // the icons are made by scripts/make-assets.py from the brand's master picture of the mark
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/adaptive-icon-mono.png',
       backgroundColor: MARK_CREAM,

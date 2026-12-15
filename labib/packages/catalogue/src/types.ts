@@ -40,8 +40,8 @@ export const FACE_EXPRESSIONS = [
 export type FaceCharacter = (typeof FACE_CHARACTERS)[number];
 export type FaceShape = (typeof FACE_SHAPES)[number];
 export type FaceExpression = (typeof FACE_EXPRESSIONS)[number];
-/** The body colours, by swatch number 0 to 11. */
-export const FACE_SWATCHES = 12;
+/** The body colours, by swatch number 0 to 12 (@labib/avatar `COLOURS`: the kit's twelve, then Labib's sage). */
+export const FACE_SWATCHES = 13;
 export const EYE_SIZE_MIN = 0.7;
 export const EYE_SIZE_MAX = 1.6;
 

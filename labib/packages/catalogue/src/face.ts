@@ -15,7 +15,7 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
 /**
  * Reads a face line's value (after `face:`), by the rules of Labib (Rust)'s `labib-avatar/src/line.rs`:
- * `character=` or `shape=` (one of them), `colour=` a swatch 0 to 11 (a shape only), `expression=` (default `own`),
+ * `character=` or `shape=` (one of them), `colour=` a swatch 0 to 12 (a shape only), `expression=` (default `own`),
  * `eyes=` the eye size 0.7 to 1.6 (default 1).
  */
 export function parseFaceLine(text: string): FaceLine {
@@ -96,6 +96,7 @@ export const DEFAULT_FACE: FaceLine = { shape: 'circle', colour: 0, expression: 
 /** The swatches' colours, by number (Labib (Rust) `labib-avatar` `COLOURS`). */
 export const FACE_COLOURS: readonly string[] = [
   '#4a4a55', '#9a6440', '#e8383f', '#f2682a', '#f4c22b', '#36c26a', '#17b3a3', '#3b7be8', '#7b3fe4', '#e83f9a', '#8f8f99', '#d4d4dc',
+  '#6e9072', // LABIB: sage, the logo's green (the owner, 2026-12-15)
 ];
 
 /** A character's body and colour (`Character::look`). */

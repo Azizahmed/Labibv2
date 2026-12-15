@@ -23,7 +23,7 @@ describe('catalog (catalog.test.ts: the lists are the backend\'s)', () => {
     expect(PICKER_SHAPES).toEqual(KIT_SHAPES);
     expect(PICKER_SHAPES).not.toContain('owl');
     expect(EXPRESSIONS.join()).toBe('own,neutral,attentive,surprised,excited,happy,laughing,angry,sad,scared,suspicious,confused,curious,proud,shy,unimpressed,sleepy');
-    expect(COLOURS).toHaveLength(12);
+    expect(COLOURS).toHaveLength(13);
     expect(FACES).toHaveLength(EXPRESSIONS.length - 1);
     expect(faceOf('own')).toBeNull();
     for (const f of FACES) expect(faceOf(f)).toBe(f);
@@ -46,7 +46,7 @@ describe('style', () => {
       '{"character":"nexo","shape":"cloud","expression":"own"}',
       '{"expression":"own"}',
       '{"character":"nexo","colour":3,"expression":"own"}',
-      '{"shape":"cloud","colour":12,"expression":"own"}',
+      '{"shape":"cloud","colour":13,"expression":"own"}',
       '{"shape":"cloud","colour":-1,"expression":"own"}',
       '{"shape":"cloud","expression":"grumpy"}',
       '{"shape":"blob","expression":"own"}',
@@ -64,7 +64,7 @@ describe('style', () => {
   it('says which rule a style breaks', () => {
     expect(checkStyle({ ...characterStyle('fred'), shape: 'cloud' })).toBe('oneBody');
     expect(checkStyle({ ...characterStyle('fred'), colour: 3 })).toBe('characterColour');
-    expect(checkStyle(shapeStyle('cloud', 12))).toBe('swatch');
+    expect(checkStyle(shapeStyle('cloud', 13))).toBe('swatch'); // LABIB: 12 is sage
     expect(checkStyle(shapeStyle('cloud', 1.5))).toBe('swatch');
     expect(checkStyle(withEyeSize(shapeStyle('cloud'), NaN))).toBe('eyeSize');
     expect(checkStyle(shapeStyle('cloud', 11))).toBeNull();
@@ -149,7 +149,7 @@ describe('line', () => {
       expect(parseLine(writeLine(r.style))).toEqual(r);
     }
     for (const bad of [
-      '', 'character=fred shape=cloud', 'character=fred colour=3', 'shape=cloud colour=12', 'shape=blob',
+      '', 'character=fred shape=cloud', 'character=fred colour=3', 'shape=cloud colour=13', 'shape=blob',
       'shape=cloud mood=happy', 'shape=cloud shape=circle', 'shape=cloud eyes=2', 'shape=cloud expression',
     ]) expect(parseLine(bad).ok, bad).toBe(false);
   });
@@ -176,6 +176,18 @@ describe('pick', () => {
       for (const d of CURATED.slice(i + 1)) expect(c).not.toEqual(d);
     });
     for (const s of PAGE_SWATCHES) expect(s).toBeLessThan(COLOURS.length);
+  });
+
+  // LABIB: the owner, 2026-12-15
+  it('offers Labib\'s sage, the logo\'s green, after the kit\'s hues, without moving any saved swatch', () => {
+    expect(COLOURS[12]).toBe('#6e9072');
+    expect(COLOURS.slice(0, 12)).toEqual(['#4a4a55', '#9a6440', '#e8383f', '#f2682a', '#f4c22b', '#36c26a', '#17b3a3', '#3b7be8', '#7b3fe4', '#e83f9a', '#8f8f99', '#d4d4dc']);
+    expect([...PAGE_SWATCHES]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12]);
+    const sage = shapeStyle('circle', 12);
+    expect(checkStyle(sage)).toBeNull();
+    const back = parseLine(writeLine(sage));
+    expect(back.ok && back.style).toEqual(sage);
+    expect(checkStyle(shapeStyle('circle', 13))).toBe('swatch');
   });
 
   it('makes the dark gray circle the default face', () => {

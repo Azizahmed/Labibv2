@@ -12,9 +12,9 @@ import { PLATFORM } from './platform';
  */
 const KEY = 'appubot:language';
 
-// LABIB: Labib offers two languages only, Arabic and English (docs/PLAN.md, decision 12); the other translations stay
-// in chat-core untouched, unused. On a fresh install Arabic is the default; once a user picks Arabic, English or
-// Automatic, that choice stays saved.
+// LABIB: Labib offers two languages only, Arabic and English (docs/PLAN.md, decision 12); chat-core now lists only
+// those two (the owner, 2026-12-15), so Automatic on a system in another language reads in English. On a fresh install
+// Arabic is the default; once a user picks Arabic, English or Automatic, that choice stays saved.
 const OFFERED = new Set<LocaleCode>(['en', 'ar']);
 const LOCALES = ALL_LOCALES.filter((l) => OFFERED.has(l.code));
 const offered = (code: LocaleCode): LocaleCode => (OFFERED.has(code) ? code : 'ar');

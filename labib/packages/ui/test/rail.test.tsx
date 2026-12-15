@@ -103,10 +103,11 @@ describe('Labib\'s mark at the rail\'s top', () => {
     expect(out).not.toContain('<button');
   });
 
-  it('is drawn from the Labib theme\'s markSvg, the same vector as the brand\'s logo file, not the temporary PNG', () => {
+  it('is drawn from markSvg, the brand\'s logo file (the owner\'s picture, 2026-12-15)', () => {
     const src = decodeURIComponent(MARK_URL.slice(MARK_URL.indexOf(',') + 1));
     expect(src).toBe(markSvg);
     expect(src).toBe(readFileSync(join(__dirname, '../../brand/assets/logo/labib-mark.svg'), 'utf8').trim());
+    expect(src).toContain('<image width="256" height="256" href="data:image/png;base64,');
     expect(existsSync(join(__dirname, '../../brand/assets/labib-mark.png'))).toBe(false);
   });
 

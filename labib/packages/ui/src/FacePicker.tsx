@@ -75,8 +75,9 @@ export function FacePicker({ value, onChange, random }: FacePickerProps) {
       <div>
         <span className="lb-label" id={`${uid}-colour`}>{t('labib.face.colour')}</span>
         <div className="lb-swatches" role="radiogroup" aria-labelledby={`${uid}-colour`}>
-          {PAGE_SWATCHES.map((n) => {
-            const name = t('labib.face.colourN', { n: n + 1 });
+          {PAGE_SWATCHES.map((n, i) => {
+            // numbered as shown (Labib's sage, swatch 12, is the eleventh), not by the stored swatch
+            const name = t('labib.face.colourN', { n: i + 1 });
             return (
               <button
                 key={n} type="button" role="radio" aria-checked={swatch === n} aria-label={name} title={name} className="lb-swatch"

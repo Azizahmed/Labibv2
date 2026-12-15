@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { markSvg } from '@labib/brand';
 import { loadConfig } from '../src/config';
 import { harness, subscribe } from './helpers';
 
@@ -46,11 +47,10 @@ describe('the web pages', () => {
       const r = await h.call('GET', `/sign-in?lang=${lang}`);
       expect(r.status).toBe(200);
       const page = r.json as string;
-      // the mark's own vector: the sage face, the cream ring and the two eye slots, decorative (the heading names Labib)
+      // the mark (the owner's new logo, 2026-12-15: its picture inside an SVG), decorative (the heading names Labib)
       expect(page).toMatch(/<main><svg [^>]*class="mark" aria-hidden="true"[^>]*>/);
-      expect(page).toContain('<rect width="152" height="152" rx="15" fill="#779878"/>');
-      expect(page.match(/<rect x="(49|89)" y="63.5" width="14" height="25" rx="7" fill="#f2efe1"\/>/g)).toHaveLength(2);
-      expect(page).toMatch(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,%3Csvg[^"]+%23779878[^"]*">/);
+      expect(page).toContain(/<image [^>]*\/>/.exec(markSvg)![0]);
+      expect(page).toMatch(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,%3Csvg[^"]+%3Cimage[^"]*">/);
       expect(page).toContain(lang === 'ar' ? 'تسجيل الدخول إلى لبيب' : 'Sign in to Labib');
       // the icon loads nothing: only data: pictures are allowed
       expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'; img-src data:;");

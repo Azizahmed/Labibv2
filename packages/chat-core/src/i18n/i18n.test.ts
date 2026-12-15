@@ -8,34 +8,39 @@ afterEach(() => setLocale('en', false));
 
 describe('matching the system language', () => {
   it('takes an exact tag, then the same language, else English', () => {
-    expect(matchLocale(['pt-BR'])).toBe('pt-BR');
-    expect(matchLocale(['pt-PT', 'en'])).toBe('pt-BR');
-    expect(matchLocale(['es-MX'])).toBe('es');
-    expect(matchLocale(['zh-Hans-SG'])).toBe('zh-CN');
-    expect(matchLocale(['ZH-cn'])).toBe('zh-CN');
+    expect(matchLocale(['ar'])).toBe('ar');
+    expect(matchLocale(['ar-EG'])).toBe('ar');
+    expect(matchLocale(['AR-sa'])).toBe('ar');
+    expect(matchLocale(['en-GB'])).toBe('en');
     expect(matchLocale(['sv', 'fi'])).toBe('en');
     expect(matchLocale([])).toBe('en');
-    expect(matchLocale(['ar-EG'])).toBe('ar');
-    expect(matchLocale(['nl-BE'])).toBe('nl');
     expect(matchLocale(['en_US'.replace('_', '-'), 'th-TH'])).toBe('en');
+  });
+
+  // LABIB: Arabic and English only (the owner, 2026-12-15): every other system language falls back to English
+  it('offers Arabic and English alone, and English for any other system language', () => {
+    expect(LOCALES.map((l) => l.code)).toEqual(['en', 'ar']);
+    expect(Object.keys(TRANSLATIONS)).toEqual(['ar']);
+    for (const tag of ['fr-FR', 'es-MX', 'pt-BR', 'zh-Hans-SG', 'ja', 'ru', 'hi-IN', 'ur-PK', 'fa-IR']) expect(matchLocale([tag]), tag).toBe('en');
+    expect(resolveLocale('fr', ['de-AT'])).toBe('en');
+    expect(resolveLocale('auto', ['ar-SA'])).toBe('ar');
   });
 
   it('knows which languages read right to left', () => {
     expect(isRtl('ar')).toBe(true);
     expect(isRtl('en')).toBe(false);
-    expect(isRtl('hi')).toBe(false);
   });
 
   it('prefers the first tag the system lists that we have', () => {
-    expect(matchLocale(['sv', 'fr-CA', 'en'])).toBe('fr');
-    expect(matchLocale(['fr-CA', 'ja'])).toBe('fr');
+    expect(matchLocale(['sv', 'ar-SA', 'en'])).toBe('ar');
+    expect(matchLocale(['fr-CA', 'en-US', 'ar'])).toBe('en');
   });
 
   it('resolves the setting: a chosen language wins, Automatic and junk follow the system', () => {
-    expect(resolveLocale('hi', ['en'])).toBe('hi');
-    expect(resolveLocale('auto', ['de-AT'])).toBe('de');
-    expect(resolveLocale('klingon', ['ko'])).toBe('ko');
-    expect(resolveLocale(null, ['it'])).toBe('it');
+    expect(resolveLocale('ar', ['en'])).toBe('ar');
+    expect(resolveLocale('auto', ['ar-AE'])).toBe('ar');
+    expect(resolveLocale('klingon', ['ar'])).toBe('ar');
+    expect(resolveLocale(null, ['en-AU'])).toBe('en');
   });
 });
 
@@ -46,12 +51,11 @@ describe('translating', () => {
   });
 
   it('speaks the chosen language and falls back to English for a key a dictionary lacks', () => {
-    setLocale('es');
-    expect(t('common.cancel')).toBe('Cancelar');
-    expect(t('composer.message', { name: 'Ada' })).toBe('Mensaje para Ada');
+    setLocale('ar');
+    expect(t('common.cancel')).toBe('إلغاء');
     expect(t('no.such.key')).toBe('no.such.key');
-    expect(getLocale()).toBe('es');
-    expect(intlLocale()).toBe('es');
+    expect(getLocale()).toBe('ar');
+    expect(intlLocale()).toBe('ar');
     setLocale('en', false);
     expect(intlLocale()).toBeUndefined();
   });
@@ -59,31 +63,20 @@ describe('translating', () => {
   it('picks plural forms by the language’s rules', () => {
     expect(tn('sidebar.phonesOnline', 1)).toBe('1 phone online');
     expect(tn('sidebar.phonesOnline', 3)).toBe('3 phones online');
-    setLocale('ru');
-    expect(tn('sidebar.phonesOnline', 1)).toBe('1 телефон в сети');
-    expect(tn('sidebar.phonesOnline', 3)).toBe('3 телефона в сети');
-    expect(tn('sidebar.phonesOnline', 5)).toBe('5 телефонов в сети');
-    setLocale('ja');
-    expect(tn('sidebar.phonesOnline', 2)).toBe('2台のスマートフォンがオンライン');
-    setLocale('pl');
-    expect(tn('sidebar.phonesOnline', 2)).toBe('2 telefony online');
-    expect(tn('sidebar.phonesOnline', 5)).toBe('5 telefonów online');
     setLocale('ar');
     expect(tn('sidebar.phonesOnline', 0)).toBe('لا هواتف متصلة');
     expect(tn('sidebar.phonesOnline', 2)).toBe('هاتفان متصلان');
     expect(tn('sidebar.phonesOnline', 3)).toBe('3 هواتف متصلة');
-    setLocale('vi');
-    expect(tn('sidebar.phonesOnline', 1)).toBe('1 điện thoại đang trực tuyến');
   });
 
   it('tells listeners of a change, once per real change', () => {
     let n = 0;
     const off = onLocaleChange(() => { n += 1; });
-    setLocale('fr');
-    setLocale('fr');
-    setLocale('fr', false);
+    setLocale('ar');
+    setLocale('ar');
+    setLocale('ar', false);
     off();
-    setLocale('de');
+    setLocale('en');
     expect(n).toBe(2);
   });
 

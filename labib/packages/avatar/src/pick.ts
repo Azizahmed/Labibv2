@@ -8,7 +8,7 @@
 import type { Expression, Shape } from './catalog';
 import { CHARACTERS, SHAPES } from './catalog';
 import { hash } from './derive';
-import { DEFAULT_FACE, PAGE_SWATCHES } from './faces';
+import { CRATE_SWATCHES, DEFAULT_FACE } from './faces';
 import { pickColour, pickShape } from './studio';
 import { characterStyle, currentStyle, sameBody, shapeStyle, withExpression, type AvatarStyle } from './style';
 
@@ -56,7 +56,7 @@ export function surprise(now: AvatarStyle, nonce: number): AvatarStyle {
     const next: AvatarStyle = currentStyle(h % 3 === 0
       ? characterStyle(CHARACTERS[(h >>> 2) % CHARACTERS.length] ?? 'nexo')
       : withExpression(
-        shapeStyle(SHAPES[(h >>> 3) % SHAPES.length] ?? 'circle', PAGE_SWATCHES[(h >>> 7) % (PAGE_SWATCHES.length - 1)] ?? 0),
+        shapeStyle(SHAPES[(h >>> 3) % SHAPES.length] ?? 'circle', CRATE_SWATCHES[(h >>> 7) % (CRATE_SWATCHES.length - 1)] ?? 0),
         SURPRISE_FACES[(h >>> 11) % SURPRISE_FACES.length] ?? 'own',
       ));
     if (!sameBody(next, now)) return next;

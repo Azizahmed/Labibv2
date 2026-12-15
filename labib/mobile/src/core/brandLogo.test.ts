@@ -8,14 +8,15 @@ describe('the phone\'s logo (welcome and pairing), the new brand kit\'s', () => 
     const dark = brandLogoSvg('dark');
     expect(light).toContain(`fill="${LOGO_COLORS.moss}"`);
     expect(dark).not.toContain(`fill="${LOGO_COLORS.moss}"`);
-    expect(dark.split(`fill="${LOGO_COLORS.cream}"`).length).toBeGreaterThan(light.split(`fill="${LOGO_COLORS.cream}"`).length);
-    // the mark's own shapes (its sage body and cream face) are in both
+    expect(dark).toContain(`fill="${LOGO_COLORS.cream}"`);
+    // the mark's own picture (the owner's new logo, 2026-12-15) is in both, unchanged
+    const picture = /<image [^>]*\/>/.exec(markSvg)![0];
     for (const svg of [light, dark]) {
-      expect(svg).toContain(`fill="${LOGO_COLORS.sage}"`);
-      expect(svg).toContain('viewBox="0 0 624.23 168"');
+      expect(svg).toContain(picture);
+      expect(svg).toContain('viewBox="0 0 945.11 256"');
       expect(svg).not.toContain('<title>');
     }
-    expect(markSvg).toContain('viewBox="0 0 172 168"');
-    expect(LOGO_RATIO).toBeCloseTo(3.716, 2);
+    expect(markSvg).toContain('viewBox="0 0 256 256"');
+    expect(LOGO_RATIO).toBeCloseTo(945.11 / 256, 3);
   });
 });

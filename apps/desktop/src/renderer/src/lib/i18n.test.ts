@@ -3,11 +3,11 @@
  * the language changes. Labib's Arabic joins chat-core's table a moment after the switch to Arabic; Settings' section
  * list, drawn in between, stayed English ("General settings & info") until Settings was opened again.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { installTranslations } from '@labib/ui/i18n';
 import { SETTINGS_GROUPS, settingsGroupLabel } from '@labib/ui/settingsGroups';
-import { localeStore } from './i18n';
+import { LOCALES, localeStore, systemLocale } from './i18n';
 
 const EN = ['General settings & info', 'Account & administration', 'Agent capabilities', 'Integrations & data'];
 const AR = ['الإعدادات العامة والمعلومات', 'الحساب والإدارة', 'قدرات الوكلاء', 'التكامل والبيانات'];
@@ -48,5 +48,24 @@ describe('the Settings section list follows a language change at once', () => {
     expect(c.draws()).toBeGreaterThan(beforeBack);
     expect(groups()).toEqual(EN);
     c.off();
+  });
+});
+
+// LABIB: Arabic and English only (the owner, 2026-12-15): the picker lists the two, and Automatic on a system in any
+// other language reads in English (it fell back to Arabic before), on an Arabic one in Arabic
+describe('two languages', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const system = (...languages: string[]) => vi.stubGlobal('navigator', { languages, language: languages[0] });
+
+  it('offers Arabic and English alone', () => {
+    expect(LOCALES.map((l) => l.code).sort()).toEqual(['ar', 'en']);
+  });
+
+  it('follows an Arabic system in Arabic and any other in English', () => {
+    system('ar-SA'); expect(systemLocale()).toBe('ar');
+    system('ar-EG', 'en-US'); expect(systemLocale()).toBe('ar');
+    system('en-GB'); expect(systemLocale()).toBe('en');
+    for (const tag of ['fr-FR', 'es-MX', 'de-DE', 'zh-CN', 'ja-JP', 'ur-PK']) { system(tag); expect(systemLocale(), tag).toBe('en'); }
+    system('fr-FR', 'ar-SA'); expect(systemLocale()).toBe('ar');
   });
 });

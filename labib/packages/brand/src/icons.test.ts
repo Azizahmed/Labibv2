@@ -1,15 +1,16 @@
 /**
  * The app icon is Labib's mark everywhere (the owner's decision, 2026-12-04): the computer app's icons and installer
- * art, the phone's launcher, adaptive and splash pictures, and the site's favicons are all made from the vector mark
- * (scripts/make-icons.py, labib/mobile/scripts/make-assets.py), each place holds the brand's current file, and no icon
- * carries anything but the mark's own colours: nothing of AppuBot's orange bot or the old navy owl.
+ * art, the phone's launcher, adaptive and splash pictures, and the site's favicons are all made from the mark's master
+ * picture (the owner's new logo, 2026-12-15: scripts/make-mark.py, make-icons.py, labib/mobile/scripts/make-assets.py),
+ * each place holds the brand's current file, and no icon carries anything but the logo's own colours: nothing of
+ * AppuBot's orange bot, the old navy owl or the old vector mark.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { markSvg } from './logoSvg';
+import { LOGO_COLORS, markSvg } from './logoSvg';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const BRAND = join(ROOT, 'labib/packages/brand/assets');
@@ -52,8 +53,8 @@ function png(buf: Buffer): { w: number; h: number; px: Uint8Array } {
 }
 
 const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-/** the mark's colours (make-logo.mjs): its face, its ring and eyes, its extrusion */
-const MARK_COLOURS = ['#779878', '#f2efe1', '#5e6d5a'];
+/** the logo's colours (measured by make-mark.py): its face, its glasses, its darker side */
+const MARK_COLOURS = [LOGO_COLORS.sage, LOGO_COLORS.cream, LOGO_COLORS.shadow];
 const rgbOf = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const dot = (a: number[], b: number[]) => a.reduce((t, x, k) => t + x * b[k]!, 0);
 /** how far colour `p` is from the segment between colours `a` and `b` */
@@ -71,8 +72,12 @@ function toTriangle(p: number[], a: number[], b: number[], c: number[]): number 
   const edges = Math.min(toSegment(p, a, b), toSegment(p, b, c), toSegment(p, a, c));
   return s >= 0 && t >= 0 && s + t <= 1 ? Math.min(edges, Math.hypot(...q.map((v, k) => v - s * u[k]! - t * w[k]!))) : edges;
 }
-/** a blend of the mark's colours (an antialiased edge inside it, where two or three of them meet), within rounding */
-const nearMark = (c: string) => toTriangle(rgbOf(c), ...(MARK_COLOURS.map(rgbOf) as [number[], number[], number[]])) <= 3;
+/** a colour of the logo's family: its sage, its cream and the shading between them and darker (the picture's grain,
+ *  the shadows under the glasses, its edges); never a hue of its own, as AppuBot's orange or the old owl's navy are */
+const nearMark = (c: string) => {
+  const [r, g, b] = rgbOf(c) as [number, number, number];
+  return g >= Math.max(r, b) - 10 || toTriangle([r, g, b], ...(MARK_COLOURS.map(rgbOf) as [number[], number[], number[]])) <= 12;
+};
 /** the colours an icon paints fully, the most used first */
 function solidColours(file: string): string[] {
   const { px } = png(read(file));
@@ -80,8 +85,21 @@ function solidColours(file: string): string[] {
   for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255) n.set(hex(px[i]!, px[i + 1]!, px[i + 2]!), (n.get(hex(px[i]!, px[i + 1]!, px[i + 2]!)) ?? 0) + 1);
   return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c);
 }
-/** the colours an icon is mostly made of (antialiased edges blend two of them) */
-const mainColours = (file: string) => solidColours(file).slice(0, 3).sort();
+/** the fully painted pixels of an icon nearest each of the logo's colours, as shares of all of them */
+function shares(file: string): number[] {
+  const { px } = png(read(file));
+  const n = [0, 0, 0];
+  let all = 0;
+  const anchors = MARK_COLOURS.map(rgbOf);
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] !== 255) continue;
+    const p = [px[i]!, px[i + 1]!, px[i + 2]!];
+    const d = anchors.map((a) => Math.hypot(...a.map((v, k) => v - p[k]!)));
+    n[d.indexOf(Math.min(...d))]! += 1;
+    all++;
+  }
+  return n.map((v) => v / all);
+}
 
 describe('the app icon is Labib\'s mark', () => {
   it('the computer app takes each icon from the brand, unchanged', async () => {
@@ -108,7 +126,7 @@ describe('the app icon is Labib\'s mark', () => {
     for (const gone of ['apps/desktop/src/renderer/src/assets/app-icon.png', 'apps/desktop/src/renderer/src/assets/labib-owl.png']) expect(existsSync(join(ROOT, gone)), gone).toBe(false);
   });
 
-  it('every icon is drawn in the mark\'s colours alone, at every size', () => {
+  it('every icon is the logo in its own colours alone, at every size', () => {
     const files = [
       ...['icon-1024.png', 'icon-512.png', 'icon-256.png', 'icon-macos-1024.png'].map((f) => `labib/packages/brand/assets/icons/${f}`),
       ...readdirSync(join(ICONS, 'png')).map((f) => `labib/packages/brand/assets/icons/png/${f}`),
@@ -118,11 +136,15 @@ describe('the app icon is Labib\'s mark', () => {
       'labib/mobile/assets/brand/splash-mark.png',
     ];
     for (const f of files) {
-      // fully painted pixels are the mark's colours or a blend of two of them where they meet, nothing else
+      // fully painted pixels are the logo's colours or a blend of them (its grain, its shading), nothing else
       const off = solidColours(f).filter((c) => !nearMark(c));
       expect(off, f).toEqual([]);
-      // and mostly the three themselves: the 16 px icon still has all three
-      expect(mainColours(f), f).toEqual([...MARK_COLOURS].sort());
+      // mostly the sage face, then the darker side and the cream glasses (on the phone's icon, the cream ground too):
+      // the 16 px icon still has all three
+      const [sage, cream, shadow] = shares(f);
+      expect(sage, f).toBeGreaterThan(0.25);
+      expect(cream, f).toBeGreaterThan(0.04);
+      expect(shadow, f).toBeGreaterThan(0.04);
     }
     // transparent around the desktop icon (a dock or taskbar draws it on its own ground); opaque for iOS
     expect(png(read('labib/packages/brand/assets/icons/icon-1024.png')).px[3]).toBe(0);
@@ -133,18 +155,40 @@ describe('the app icon is Labib\'s mark', () => {
     for (const f of ['labib/mobile/assets/adaptive-icon-mono.png', 'labib/mobile/assets/notification-icon.png']) {
       const { w, px } = png(read(f));
       for (let i = 0; i < px.length; i += 4) if (px[i + 3]! > 0) expect(hex(px[i]!, px[i + 1]!, px[i + 2]!), f).toBe('#ffffff');
-      // the centre is the face (ink), the ring around it is cut out
-      const at = (x: number, y: number) => px[(y * w + x) * 4 + 3];
-      expect(at(w / 2, w / 2), f).toBe(255);
+      // the face below the glasses is ink; the glasses (above it) are cut out somewhere along their row
+      const at = (x: number, y: number) => px[(y * w + x) * 4 + 3]!;
+      expect(at(Math.round(w * 0.45), Math.round(w * 0.64)), f).toBe(255);
+      const row = Math.round(w * 0.47);
+      expect([...Array(w).keys()].some((x) => at(x, row) === 0 && x > w * 0.3 && x < w * 0.7), f).toBe(true);
     }
   });
 
-  it('the vector icons hold the mark\'s own drawing', () => {
-    const body = markSvg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(/<title>.*?<\/title>/, '');
+  it('the SVG icons hold the mark\'s own picture', () => {
+    const picture = /<image [^>]*\/>/.exec(markSvg)![0];
     for (const f of ['icons/icon.svg', 'icons/favicon.svg']) {
       const svg = readFileSync(join(BRAND, f), 'utf8');
-      expect(svg, f).toContain(body);
-      expect(svg, f).not.toContain('<image');
+      expect(svg, f).toContain(picture);
+      expect(svg, f).not.toMatch(/<(rect|path)\b/); // nothing of the old vector mark
+    }
+  });
+
+  it('the app icon\'s looks in Settings › Appearance are the new logo, recoloured', () => {
+    const tile = (look: string) => `apps/desktop/src/renderer/src/assets/app-icons/${look}.png`;
+    // the default look is the app's own icon
+    expect(read(tile('default')).equals(readFileSync(join(ICONS, 'app-icons/default-256.png')))).toBe(true);
+    expect(png(read(tile('default'))).w).toBe(256);
+    // each other look is mostly its own face colour (dark, amber, midnight), not the sage
+    const faces: Record<string, string> = { dark: '#252b24', amber: '#c88840', midnight: '#192732' };
+    for (const [look, face] of Object.entries(faces)) {
+      const { px } = png(read(tile(look)));
+      const want = rgbOf(face);
+      let near = 0, all = 0;
+      for (let i = 0; i < px.length; i += 4) {
+        if (px[i + 3] !== 255) continue;
+        all++;
+        if (Math.hypot(px[i]! - want[0]!, px[i + 1]! - want[1]!, px[i + 2]! - want[2]!) < 40) near++;
+      }
+      expect(near / all, look).toBeGreaterThan(0.3);
     }
   });
 

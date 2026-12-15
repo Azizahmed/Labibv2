@@ -1,18 +1,18 @@
-"""Labib's mark as pixels, read from its vector (assets/logo/labib-mark.svg, written by make-logo.mjs).
+"""Labib's mark as pixels, from its master picture (assets/logo/labib-mark.png, written by make-mark.py from the owner's
+logo, 2026-12-15: the sage tile with its darker side, wearing round cream glasses).
 
 Shared by make-icons.py (the computer's icons and installer art) and labib/mobile/scripts/make-assets.py (the phone's),
-so every icon is one drawing. Needs only Pillow: the mark is rounded rectangles and their sweep down and right, so it is
-drawn hard-edged at a multiple of the size and averaged down, which gives each pixel its true coverage.
-
-At every size the mark's edges land on whole pixels (the face square is a whole number of pixels, and so is every edge
-inside it): a 16 px icon has a one-pixel cream ring and eye slots one pixel wide, crisp rather than a blur of sage.
+so every icon is one picture. Needs only Pillow. Nothing is redrawn: each size is the master resampled (Lanczos, which
+keeps the glasses' cream edges crisp), and from 64 px down lightly sharpened so the glasses still read at 16 px.
 """
 import os
 import re
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+MASTER_PNG = os.path.join(HERE, '..', 'assets', 'logo', 'labib-mark.png')
 MARK_SVG = os.path.join(HERE, '..', 'assets', 'logo', 'labib-mark.svg')
+LOGO_TS = os.path.join(HERE, '..', 'src', 'logoSvg.ts')
 
 
 def hex_rgb(s: str) -> tuple:
@@ -21,116 +21,93 @@ def hex_rgb(s: str) -> tuple:
 
 
 class Mark:
-    """The mark's geometry, in the SVG's units: the face square, the rectangles drawn on it, and the extrusion."""
+    """The master picture (a square, the tile on transparency) and the colours make-mark.py measured on it."""
 
-    def __init__(self, svg_path: str = MARK_SVG):
-        src = open(svg_path, encoding='utf-8').read()
-        self.svg = src
-        vb = [float(v) for v in re.search(r'viewBox="([^"]+)"', src).group(1).split()]
-        self.width, self.height = vb[2], vb[3]
-        rects = []
-        for attrs in re.findall(r'<rect ([^>]*?)/?>', src):
-            a = dict(re.findall(r'([\w-]+)="([^"]*)"', attrs))
-            rects.append({
-                'x': float(a.get('x', 0)), 'y': float(a.get('y', 0)), 'w': float(a['width']), 'h': float(a['height']),
-                'r': float(a.get('rx', 0)), 'fill': hex_rgb(a['fill']),
-            })
-        face = rects[0]
-        assert face['x'] == 0 and face['y'] == 0 and face['w'] == face['h'], 'the mark starts with its face square'
-        self.face = face
-        self.rects = rects[1:]
-        # the extrusion is the face swept to the viewBox's far corner (make-logo.mjs `extrusion()`), in the path's colour
-        self.shadow = hex_rgb(re.search(r'<path [^>]*fill="([^"]+)"', src).group(1))
-        self.dx, self.dy = self.width - face['w'], self.height - face['h']
-        # the colour of the ring and the eyes (drawn over the face): holes in a one-colour version
-        self.sage = face['fill']
-        self.cream = self.rects[0]['fill']
+    def __init__(self):
+        self.image = Image.open(MASTER_PNG).convert('RGBA')
+        self.width = self.height = self.image.width
+        self.svg = open(MARK_SVG, encoding='utf-8').read()
+        ts = open(LOGO_TS, encoding='utf-8').read()
+        c = dict(re.findall(r"(\w+): '(#[0-9a-f]{6})'", re.search(r'LOGO_COLORS = \{([^}]*)\}', ts).group(1)))
+        self.sage, self.cream, self.shadow = hex_rgb(c['sage']), hex_rgb(c['cream']), hex_rgb(c['shadow'])
+        self._ink = None
 
     def body(self) -> str:
-        """The SVG's drawing without its <svg>, <title> or label: to place the vector in another SVG."""
-        inner = re.search(r'<svg[^>]*>(.*)</svg>', self.svg, re.S).group(1)
-        return re.sub(r'<title>.*?</title>', '', inner, flags=re.S)
+        """The SVG's drawing (its <image>) without its <svg>, <title> or label: to place the picture in another SVG, in
+        the SVG's own units (a square `viewbox()` wide)."""
+        return re.search(r'(<image [^>]*/>)', self.svg).group(1)
+
+    def viewbox(self) -> float:
+        return float(re.search(r'viewBox="0 0 ([\d.]+) ', self.svg).group(1))
+
+    def ink(self) -> Image.Image:
+        """The tile as one colour's coverage (L): every part of it but the glasses' cream, which is cut out (how a
+        one-colour icon shows the glasses)."""
+        if self._ink is None:
+            rgb = self.image.convert('RGB')
+            # how cream a pixel is: none up to well past the face's lightness (its grain stays solid ink), all of it near
+            # the glasses' cream, so their antialiased edges cut out by as much as they are cream
+            lum = rgb.convert('L')
+            face, cream = sum(self.sage) / 3, sum(self.cream) / 3
+            lo, hi = face + 0.35 * (cream - face), face + 0.8 * (cream - face)
+            cream = lum.point(lambda v: max(0, min(255, round((v - lo) / (hi - lo) * 255))))
+            self._ink = ImageChops.multiply(self.image.getchannel('A'), ImageChops.invert(cream))
+        return self._ink
 
 
 MARK = Mark()
 
 
-def _rr(draw: ImageDraw.ImageDraw, x0, y0, x1, y1, r, fill):
-    """A rounded rectangle covering [x0, x1) x [y0, y1) in (supersampled) pixels; Pillow's box includes its far edge."""
-    x0, y0, x1, y1 = (round(v) for v in (x0, y0, x1, y1))
-    if x1 <= x0 or y1 <= y0:
-        return
-    r = max(0, min(round(r), (x1 - x0) // 2, (y1 - y0) // 2))
-    draw.rounded_rectangle([x0, y0, x1 - 1, y1 - 1], radius=r, fill=fill)
+def _scaled(img: Image.Image, side: int) -> Image.Image:
+    out = img.resize((side, side), Image.LANCZOS, reducing_gap=3.0)
+    if side <= 64:
+        # a light unsharp mask: the 16 to 64 px icons keep the glasses' rims and pupils distinct from the face
+        out = out.filter(ImageFilter.UnsharpMask(radius=0.6, percent=60, threshold=0))
+    return out
 
 
-def _sweep(draw, x0, y0, side, r, dx, dy, fill):
-    """The face square (side `side`, corners `r`) swept by (dx, dy): it, its copy, and the band between their corners."""
-    _rr(draw, x0, y0, x0 + side, y0 + side, r, fill)
-    _rr(draw, x0 + dx, y0 + dy, x0 + dx + side, y0 + dy + side, r, fill)
-    if dx == 0 and dy == 0:
-        return
-    ln = (dx * dx + dy * dy) ** 0.5
-    nx, ny = dy / ln, -dx / ln  # the side the sweep's top-right edge lies on
-    tr = (x0 + side - r, y0 + r)
-    bl = (x0 + r, y0 + side - r)
-    quad = [
-        (tr[0] + r * nx, tr[1] + r * ny), (tr[0] + dx + r * nx, tr[1] + dy + r * ny),
-        (bl[0] + dx - r * nx, bl[1] + dy - r * ny), (bl[0] - r * nx, bl[1] - r * ny),
-    ]
-    draw.polygon(quad, fill=fill)
+def recolour(img: Image.Image, to: dict) -> Image.Image:
+    """The picture in other colours: each pixel read as a mix of the mark's sage, darker side and cream (by least
+    squares), then mixed again from `to`'s `sage`, `shadow` and `cream` (RGB tuples), keeping what the mix leaves over
+    (the picture's own grain). For the app icon's other looks (Settings › Appearance). Needs numpy."""
+    import numpy as np
+    src = np.asarray(img).astype(float)
+    rgb, alpha = src[..., :3], src[..., 3:]
+    a0, a1, a2 = (np.array(c, float) for c in (MARK.sage, MARK.shadow, MARK.cream))
+    b0, b1, b2 = (np.array(to[k], float) for k in ('sage', 'shadow', 'cream'))
+    m = np.stack([a1 - a0, a2 - a0], 1)  # 3x2
+    uv = (rgb - a0) @ np.linalg.pinv(m).T  # each pixel's (u, v): toward the side, toward the cream
+    uv = np.clip(uv, -0.25, 1.25)
+    rest = rgb - (a0 + uv @ m.T)
+    # the grain at 60%: it reads stronger on the darker looks than on the sage
+    out = b0 + uv @ np.stack([b1 - b0, b2 - b0], 1).T + 0.6 * rest
+    return Image.fromarray(np.dstack([np.clip(out, 0, 255), alpha]).round().astype(np.uint8), 'RGBA')
 
 
-def fit(size: int, content: float, extruded: bool = True):
-    """Where the mark goes in a `size` px square so its longest side is at most `content` px: the face square's side in
-    whole pixels, the extrusion in whole pixels, and the top-left corner, centred on whole pixels."""
-    m = MARK
-    k = (m.width if extruded else m.face['w']) / m.face['w']
-    face = max(4, int(content / k + 1e-9))
-    dx = round(m.dx * face / m.face['w']) if extruded else 0
-    dy = round(m.dy * face / m.face['w']) if extruded else 0
-    w, h = face + dx, face + dy
-    return face, dx, dy, (size - w) // 2, (size - h) // 2
-
-
-def render(size: int, content: float, extruded: bool = True, mono=None, background=None, supersample=None) -> Image.Image:
-    """The mark in a `size` px square (RGBA), its longest side `content` px, on `background` (an RGB tuple) or
-    transparent. `mono` (an RGB tuple) draws it in one colour: the face, its border and the extrusion in that colour,
-    the ring and the eyes cut out (Android's themed icon, the notification icon, the menu bar glyph)."""
-    m = MARK
-    face, dx, dy, ox, oy = fit(size, content, extruded)
-    ss = supersample or (16 if size <= 64 else 8 if size <= 256 else 4)
-    s = face / m.face['w']  # output pixels per SVG unit
-    snap = lambda v: round(v * s)  # an edge inside the face, on a whole pixel
-    big = Image.new('RGBA', (size * ss, size * ss), (0, 0, 0, 0))
-    d = ImageDraw.Draw(big)
-    X, Y = ox * ss, oy * ss
-    colour = (lambda c: (*mono, 255) if c != m.cream else (0, 0, 0, 0)) if mono else (lambda c: (*c, 255))
-    if extruded:
-        _sweep(d, X, Y, face * ss, m.face['r'] * s * ss, dx * ss, dy * ss, colour(m.shadow))
-    _rr(d, X, Y, X + face * ss, Y + face * ss, m.face['r'] * s * ss, colour(m.sage))
-    for r in m.rects:
-        x0, y0, x1, y1 = snap(r['x']), snap(r['y']), snap(r['x'] + r['w']), snap(r['y'] + r['h'])
-        # an eye keeps a whole pixel each way, however small the icon
-        if x1 == x0:
-            x1 += 1
-        if y1 == y0:
-            y1 += 1
-        # under 4 px across, rounded corners only blur it (a 2 or 3 px eye would read as a plus): square
-        radius = r['r'] * s * ss if min(x1 - x0, y1 - y0) >= 4 else 0
-        _rr(d, X + x0 * ss, Y + y0 * ss, X + x1 * ss, Y + y1 * ss, radius, colour(r['fill']))
-    img = big.convert('RGBa').reduce(ss).convert('RGBA')
-    if background is not None:
-        base = Image.new('RGBA', img.size, (*background, 255))
-        base.alpha_composite(img)
-        img = base
+def render(size: int, content: float, extruded: bool = True, mono=None, background=None, supersample=None,
+           source: Image.Image = None) -> Image.Image:
+    """The mark in a `size` px square (RGBA), its side `content` px, centred, on `background` (an RGB tuple) or
+    transparent. `mono` (an RGB tuple) draws it in one colour: the tile (its face and its darker side) in that colour,
+    the glasses cut out (Android's themed icon, the notification icon). `source` draws another picture of the same
+    square (a `recolour`ed one). `extruded` and `supersample` are the vector mark's and no longer matter: the picture
+    has its own side."""
+    side = max(4, int(round(content)))
+    if mono is not None:
+        a = _scaled(MARK.ink().convert('RGB'), side).convert('L')
+        art = Image.new('RGBA', (side, side), (*mono, 255))
+        art.putalpha(a)
+    else:
+        # resample premultiplied so the transparent edge never drags in a dark fringe
+        art = _scaled((source or MARK.image).convert('RGBa'), side).convert('RGBA')
+    img = Image.new('RGBA', (size, size), (*background, 255) if background is not None else (0, 0, 0, 0))
+    img.alpha_composite(art, ((size - side) // 2, (size - side) // 2))
     return img
 
 
 def layout(size: int, kind: str) -> float:
-    """How much of a `size` px icon the mark fills (its longest side, in px).
+    """How much of a `size` px icon the mark fills (its side, in px).
 
-    desktop: Linux docks and the Windows taskbar. A generous margin from 96 px up (the mark is a square, which reads
+    desktop: Linux docks and the Windows taskbar. A generous margin from 96 px up (the tile is a square, which reads
              larger than round icons), and only a pixel or two at 16 to 64 px, where every pixel counts.
     macos:   Apple's grid, the icon's body 824 of 1024 px (Finder and the Dock add the shadow around it).
     """
@@ -141,8 +118,8 @@ def layout(size: int, kind: str) -> float:
     return size - 2 * int(size / 32 + 0.5)
 
 
-def icon(size: int, kind: str = 'desktop') -> Image.Image:
-    return render(size, layout(size, kind))
+def icon(size: int, kind: str = 'desktop', source: Image.Image = None) -> Image.Image:
+    return render(size, layout(size, kind), source=source)
 
 
 def tint(img: Image.Image, rgb) -> Image.Image:

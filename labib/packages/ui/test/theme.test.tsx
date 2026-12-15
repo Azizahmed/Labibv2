@@ -6,7 +6,9 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
+import { markSvg } from '@labib/brand';
 import { installTranslations } from '../src/i18n';
+import { MARK_URL } from '../src/rail/Mark';
 import { FONT_KEY, FontTiles, LabibLogo, THEME_KEY, ThemeTiles, applyLabibFont, applyLabibTheme, labibFont, labibTheme, paintFont, paintTheme, readFont, readTheme } from '../src/theme';
 
 class MemoryStorage {
@@ -105,13 +107,15 @@ describe('the tiles', () => {
 describe('the logo inside the app is the new mark in every look (the owner, wave 4, 2026-12-08)', () => {
   const draw = (decorative?: boolean) => renderToStaticMarkup(h(LabibLogo, { size: 40, decorative }));
 
-  it('is the brand kit\'s mark in the original look and in the Labib theme, never the owl or AppuBot\'s visor', () => {
+  it('is the brand\'s mark in the original look and in the Labib theme, never the owl or AppuBot\'s visor', () => {
     for (const look of ['default', 'labib'] as const) {
       labibTheme.set(look);
       const html = draw();
-      expect(html).toContain('src="data:image/svg+xml;charset=utf-8,');
-      expect(html).toContain(encodeURIComponent('fill="#779878"'));
-      expect(html).not.toMatch(/owl|\.png|visor|appubot/i);
+      // the owner's new logo (2026-12-15): markSvg, the logo's picture, the rail's MARK_URL
+      expect(html).toContain(`src="${MARK_URL}"`);
+      expect(decodeURIComponent(MARK_URL.slice(MARK_URL.indexOf(',') + 1))).toBe(markSvg);
+      // outside the picture's own bytes, nothing of the owl, a PNG file or AppuBot
+      expect(html.replace(/base64%2C.*?%22/, '')).not.toMatch(/owl|\.png|visor|appubot/i);
     }
     labibTheme.set('default');
   });

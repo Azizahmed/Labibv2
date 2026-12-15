@@ -223,6 +223,16 @@ export const PICTURES = {
   'apps/desktop/resources/installerSidebar.bmp': 'icons/installerSidebar.bmp',
   'apps/desktop/resources/background.tiff': 'icons/background.tiff',
   'apps/desktop/src/renderer/src/assets/cloud-promo.webp': 'icons/cloud-promo.webp',
+  // the app icon's looks (Settings › Appearance; main/electron/appIcon.ts), the new logo recoloured (2026-12-15)
+  'apps/desktop/resources/app-icons/default.ico': 'icons/icon.ico',
+  ...Object.fromEntries(['dark', 'amber', 'midnight'].flatMap((look) => [
+    [`apps/desktop/resources/app-icons/${look}.png`, `icons/app-icons/${look}.png`],
+    [`apps/desktop/resources/app-icons/${look}-mac.png`, `icons/app-icons/${look}-mac.png`],
+    [`apps/desktop/resources/app-icons/${look}.ico`, `icons/app-icons/${look}.ico`],
+  ])),
+  ...Object.fromEntries(['default', 'dark', 'amber', 'midnight'].map((look) => [
+    `apps/desktop/src/renderer/src/assets/app-icons/${look}.png`, `icons/app-icons/${look}-256.png`,
+  ])),
 };
 
 const CODE = /\.(ts|tsx|mts|mjs|js)$/;
