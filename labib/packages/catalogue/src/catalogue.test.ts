@@ -351,7 +351,7 @@ describe('face lines', () => {
 
   it('refuses what the kit refuses', () => {
     for (const bad of [
-      '', 'character=fred shape=cloud', 'character=fred colour=3', 'shape=cloud colour=12', 'shape=blob', 'shape=cloud mood=happy',
+      '', 'character=fred shape=cloud', 'character=fred colour=3', 'shape=cloud colour=13', 'shape=blob', 'shape=cloud mood=happy',
       'shape=cloud shape=circle', 'shape=cloud eyes=2', 'shape=cloud expression', 'shape=cloud colour=-1', 'shape=cloud eyes=abc',
     ]) {
       expect(() => parseFaceLine(bad), bad).toThrow(FaceLineError);

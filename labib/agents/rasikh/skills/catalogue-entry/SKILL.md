@@ -45,7 +45,7 @@ languages: en, ar
 - `@@@ en file <path>` adds an extra file, such as a template.
 - Then the same sections again for `ar`.
 
-**Face:** `character=nexo|vita|cloe|malu|yoshi|fred`, or `shape=… colour=0-11`, followed by `expression=…`, and optionally `eyes=0.7-1.6`.
+**Face:** `character=nexo|vita|cloe|malu|yoshi|fred`, or `shape=… colour=0-12` (12 is sage), followed by `expression=…`, and optionally `eyes=0.7-1.6`.
 
 **Refused names:** `Labib` and `لبيب` are reserved. A whole file is refused, with its line number, if it breaks a rule or contains anything that looks like a secret.
 

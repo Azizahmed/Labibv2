@@ -80,16 +80,24 @@ describe('fidelity: render', () => {
   });
 });
 
+// LABIB: Labib adds a thirteenth swatch, sage (the owner, 2026-12-15): `colour=12` reads as that swatch where the crate
+// refuses it, and the swatch errors name 0 to 12. Every other line reads and writes exactly as the crate's.
+const SAGE_LINE = 'shape=cloud colour=12';
+const labibError = (err: string): string => err.replace('0 to 11', '0 to 12');
+
 describe('fidelity: lines and saved styles', () => {
   it('reads every face line as Rust does, errors included, and writes it back the same', () => {
     expect(linesFixture.parsed.length).toBeGreaterThanOrEqual(50);
+    expect(linesFixture.parsed.some((c) => c.text === SAGE_LINE)).toBe(true);
     for (const c of linesFixture.parsed) {
       const got = parseLine(c.text);
-      if ('ok' in c) {
+      if (c.text === SAGE_LINE) {
+        expect(got).toEqual({ ok: true, style: { character: null, shape: 'cloud', colour: 12, expression: 'own', eyeSize: 1 } });
+      } else if ('ok' in c) {
         expect(got, JSON.stringify(c.text)).toEqual({ ok: true, style: fromWire(c.ok as Wire) });
         if (got.ok) expect(writeLine(got.style), JSON.stringify(c.text)).toBe(c.written);
       } else {
-        expect(got, JSON.stringify(c.text)).toEqual({ ok: false, error: c.err });
+        expect(got, JSON.stringify(c.text)).toEqual({ ok: false, error: labibError(c.err) });
       }
     }
   });
@@ -101,6 +109,12 @@ describe('fidelity: lines and saved styles', () => {
   it('accepts and refuses the same saved styles', () => {
     for (const c of styleFixture.raw) {
       const got = parseStyle(JSON.parse(c.json));
+      // LABIB: swatch 12 is sage here, refused by the crate
+      if (JSON.parse(c.json).colour === 12) {
+        expect(got.ok && got.style.colour, c.json).toBe(12);
+        expect(lenient(JSON.parse(c.json))?.colour, c.json).toBe(12);
+        continue;
+      }
       if ('ok' in c) expect(got, c.json).toEqual({ ok: true, style: fromWire(c.ok as Wire) });
       else expect(got.ok, c.json).toBe(false);
       expect(lenient(JSON.parse(c.json)) !== null, c.json).toBe('ok' in c);
@@ -123,7 +137,7 @@ describe('fidelity: pick and studio', () => {
   it('has the same curated looks, default face and swatches (the owl worn as the circle)', () => {
     expect(CURATED.map((c) => ({ ...c }))).toEqual(pickFixture.curated.map((c) => currentStyle(fromWire(c as Wire))));
     expect({ ...DEFAULT_FACE }).toEqual(currentStyle(fromWire(pickFixture.default_face as Wire)));
-    expect([...PAGE_SWATCHES]).toEqual(pickFixture.page_swatches);
+    expect([...PAGE_SWATCHES]).toEqual([...pickFixture.page_swatches, 12]); // LABIB: the crate's, then sage
   });
 
   it('surprises the same way for the same nonce, never with the owl', () => {

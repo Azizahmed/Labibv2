@@ -2,7 +2,7 @@
  * One agent's saved choices: a named character, or a shape tinted with a swatch; an expression; an eye size.
  *
  * The rules are the kit's backend's (`schemas.py`, AgenticOS, Apache 2.0), as crates/labib-avatar/src/style.rs
- * keeps them: exactly one of a character or a shape, a character keeps its own colour, a swatch is 0..=11 and the
+ * keeps them: exactly one of a character or a shape, a character keeps its own colour, a swatch is 0..=12 (Labib's sage is the thirteenth) and the
  * eye size is 0.7..=1.6. A saved style is checked each time it is read.
  */
 import {
@@ -27,7 +27,7 @@ export type StyleError = 'oneBody' | 'characterColour' | 'swatch' | 'eyeSize';
 export const STYLE_ERROR_MESSAGES: Record<StyleError, string> = {
   oneBody: 'Choose a character or a shape, not both and not neither',
   characterColour: 'A character keeps its own colour; pick a shape to tint it',
-  swatch: 'A colour is a swatch from 0 to 11',
+  swatch: 'A colour is a swatch from 0 to 12',
   eyeSize: 'The eye size is from 0.7 to 1.6',
 };
 

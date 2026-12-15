@@ -4,7 +4,7 @@
  *     face: character=fred expression=happy
  *     face: shape=cloud colour=7 expression=curious eyes=1.1
  *
- * `character=` or `shape=` (one of them), `colour=` a swatch 0 to 11 (a shape only), `expression=` (default
+ * `character=` or `shape=` (one of them), `colour=` a swatch 0 to 12 (a shape only), `expression=` (default
  * `own`), `eyes=` the eye size (default 1). The same rules as a saved style.
  */
 import { isCharacter, isExpression, isShape, type Character, type Expression, type Shape } from './catalog';
@@ -75,7 +75,7 @@ export function parseLine(text: string): LineResult {
         break;
       case 'colour': {
         const n = parseU8(value);
-        if (n === null) return fail(`the colour is a swatch 0 to 11, not ${debugStr(value)}`);
+        if (n === null) return fail(`the colour is a swatch 0 to 12, not ${debugStr(value)}`);
         colour = n;
         break;
       }

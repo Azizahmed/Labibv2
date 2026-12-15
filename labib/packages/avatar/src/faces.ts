@@ -1,11 +1,15 @@
 /** The few fixed looks and swatch rules `pick` and `studio` share (crates/labib-avatar/src/pick.rs). */
-import { characterLook } from './catalog';
+import { SAGE_SWATCH, characterLook } from './catalog';
 import { colourForSlot, nearestSlot } from './derive';
 import { parseHex } from './colour';
 import { shapeStyle, type AvatarStyle } from './style';
 
-/** The swatches the new-agent page offers: the default face's dark gray first, then the hues in order. */
-export const PAGE_SWATCHES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+/** The crate's page swatches (pick.rs): the default face's dark gray first, then the hues in order. "Surprise me" draws
+ *  from these, as the crate does, so it picks the same faces for the same nonce. */
+export const CRATE_SWATCHES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+/** The swatches the new-agent page offers: the crate's, then Labib's sage (LABIB: the owner, 2026-12-15). */
+export const PAGE_SWATCHES: readonly number[] = [...CRATE_SWATCHES, SAGE_SWATCH];
 
 /** The dark gray swatch, the first of the colours. */
 export const DARK_GRAY = 0;

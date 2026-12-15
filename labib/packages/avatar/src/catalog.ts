@@ -1,6 +1,6 @@
 /**
  * What a face can be: six characters, twelve shapes (the kit's eleven and Labib's owl, which is drawn but no longer offered), sixteen expressions (and
- * `own`), twelve colours and an eye size; eight states to show what the agent is doing, and five body transitions
+ * `own`), thirteen colours (the kit's twelve and Labib's sage) and an eye size; eight states to show what the agent is doing, and five body transitions
  * for the studio.
  *
  * A TypeScript port of crates/labib-avatar/src/catalog.rs, which ports the Fluffy Avatars kit's `catalog.ts`
@@ -51,11 +51,18 @@ export type Transition = (typeof TRANSITIONS)[number];
 export const CHARACTERS = ['nexo', 'vita', 'cloe', 'malu', 'yoshi', 'fred'] as const;
 export type Character = (typeof CHARACTERS)[number];
 
-/** Body colours, by swatch index 0..=11: the index is what a style stores. */
+/**
+ * Body colours, by swatch index 0..=12: the index is what a style stores. The first twelve are the kit's (and the
+ * Rust crate's); LABIB: the thirteenth is Labib's sage, the logo's green (the owner, 2026-12-15), added at the end so
+ * no saved index moves.
+ */
 export const COLOURS: readonly string[] = [
   '#4a4a55', '#9a6440', '#e8383f', '#f2682a', '#f4c22b', '#36c26a', '#17b3a3', '#3b7be8', '#7b3fe4', '#e83f9a',
-  '#8f8f99', '#d4d4dc',
+  '#8f8f99', '#d4d4dc', '#6e9072',
 ];
+
+/** LABIB: the sage swatch (`#6e9072`, the logo's green), offered on the new-agent page after the kit's hues. */
+export const SAGE_SWATCH = 12;
 
 /** A character's body, colour and face. */
 export interface CharacterLook {
