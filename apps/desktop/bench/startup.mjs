@@ -61,7 +61,7 @@ writeFileSync(join(data, 'threads', `${threadId}.json`), JSON.stringify({ thread
 // the thread's lists (models, modes) as its last session reported them, and every built-in agent's model lists as read
 // a moment ago: a returning user's launch starts no agent (the chat's warm-up, warmChoices, the pickers), so the idle
 // numbers are the app's own
-const lists = { at: now, v: 2, models: [{ id: 'default', name: 'Default' }], efforts: [], modes: [] };
+const lists = { at: now, v: 4, models: [{ id: 'default', name: 'Default' }], efforts: [], modes: [] };
 writeFileSync(join(data, 'provider-choices.json'), JSON.stringify(Object.fromEntries(['claude-code', 'codex', 'cursor', 'grok', 'copilot', 'opencode'].map((id) => [id, lists]))));
 
 /* ---------- one launch ---------- */

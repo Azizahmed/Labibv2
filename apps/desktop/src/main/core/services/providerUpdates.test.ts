@@ -3,7 +3,7 @@
  * Homebrew, the ACP registry) and a fake Mac (`deps.updateIo`: which CLIs are on PATH, the update commands run).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Provider } from '@appubot/protocol';
@@ -80,6 +80,14 @@ describe('how a CLI updates', () => {
     expect(src.url).toBe(packageUrl('@openai/codex', agentBuild('codex')!.tag));
     expect(src.pick({ version: '0.173.0-win32-x64' })).toBe('0.173.0');
     expect(src.pick({ version: '0.174.0-alpha.1-linux-arm64' })).toBe('0.174.0-alpha.1');
+  });
+
+  it('points OpenCode CLI updates at OpenCode 2 (@opencode/cli) and recognizes installs under a separate agentDir', () => {
+    const oc = CLI_UPDATES.opencode!;
+    expect(oc.pkg).toBe('@opencode/cli');
+    expect(latestSource(oc, 'other').url).toBe(`${NPM_REGISTRY}/@opencode/cli/latest`);
+    const agentDirs = ['/var/lib/labib/agents/agents', '/var/lib/labib/agents/free-agent'];
+    expect(installKind('/var/lib/labib/agents/free-agent/2.3.0/bin/opencode', agentDirs)).toBe('app');
   });
 });
 
@@ -194,6 +202,8 @@ describe('checking and updating', () => {
   });
 
   it('runs the CLI update and re-reads its version', async () => {
+    // Seed cached choices for claude-code so we also verify update() invalidates them
+    core.services.providers.noteChoices('claude-code', { models: [{ id: 'stale-model', name: 'Stale' }], efforts: [], modes: [] });
     ran.length = 0;
     const events: Provider[] = [];
     const off = core.ctx.bus.on((e) => { if (e.event === 'provider.updated') events.push(e.payload as Provider); });
@@ -205,6 +215,8 @@ describe('checking and updating', () => {
     const p = find(core.services.providers.list(), 'claude-code');
     expect(p).toMatchObject({ updateAvailable: false, update: { current: '2.0.20', running: false } });
     expect(p.update?.error).toBeUndefined();
+    const saved = JSON.parse(readFileSync(join(root, 'data', 'provider-choices.json'), 'utf8')) as Record<string, unknown>;
+    expect(saved['claude-code']).toBeUndefined();
   });
 
   it('updates a registry agent through the registry download path', async () => {

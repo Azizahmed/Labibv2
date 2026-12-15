@@ -7,6 +7,8 @@
  */
 import { useEffect } from 'react';
 import type { Provider } from '@appubot/protocol';
+import { providerBase } from '@appubot/protocol';
+import { forgetChoices } from './useChoices';
 import {
   AGENT_UPDATE_FIRST_DELAY_MS, AGENT_UPDATE_SNOOZE_MS, agentUpdateOffers, agentUpdatesToAnnounce, liveSnoozes,
   type AgentUpdateOffer, type AgentUpdateSnoozes,
@@ -40,7 +42,12 @@ const running = new Map<string, Promise<AgentUpdateResult>>();
 export function updateAgent(p: Pick<Provider, 'id'>): Promise<AgentUpdateResult> {
   let run = running.get(p.id);
   if (!run) {
-    run = rpc('providers.update', { id: p.id }, { timeoutMs: 15 * 60_000 }).finally(() => running.delete(p.id));
+    run = rpc('providers.update', { id: p.id }, { timeoutMs: 15 * 60_000 })
+      .then((r) => {
+        if (r.ok) forgetChoices((id) => providerBase(id) === providerBase(p.id));
+        return r;
+      })
+      .finally(() => running.delete(p.id));
     running.set(p.id, run);
   }
   return run;

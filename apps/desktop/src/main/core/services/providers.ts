@@ -29,10 +29,11 @@ const LOGIN_WATCH_MS = 5 * 60_000;
 // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
 export const CHOICES_TTL_MS = 7 * 24 * 60 * 60_000;
 /** what a kept list was read with: lists from before (Claude Code without the older versions) are read again */
-const CHOICES_VERSION = 3;
+export const CHOICES_VERSION = 4;
 const CHOICES_TIMEOUT_MS = 45_000;
-/** how long OpenCode's full model list may take after its session starts */
+/** how long OpenCode's full model list may take after its session starts, and how long to wait for back-to-back updates to settle */
 const OPENCODE_MODELS_WAIT_MS = 6000;
+const OPENCODE_MODELS_SETTLE_MS = 600;
 
 const real = (p: string): string => {
   try { return realpathSync(p); } catch { return resolve(p); }
@@ -49,9 +50,9 @@ export class ProvidersService {
   /** logins being watched, by provider id: stop() */
   private watches = new Map<string, () => void>();
   /** models and efforts read from a short session of the agent's own, by provider id */
-  private choicesCache = new Map<string, { at: number; value: Promise<MethodResult<'providers.choices'>> }>();
+  private choicesCache = new Map<string, { at: number; fp?: string; value: Promise<MethodResult<'providers.choices'>> }>();
   /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
-  private saved: Record<string, { at: number; v?: number } & MethodResult<'providers.choices'>> | null = null;
+  private saved: Record<string, { at: number; v?: number; fp?: string } & MethodResult<'providers.choices'>> | null = null;
   /** cached model metadata lookup used by backup failover, limits, and side-threads */
   readonly catalog = {
     get: (ids: readonly string[]): { providerId: string; models: { id: string; name: string; description?: string; efforts?: { id: string; name?: string }[]; isDefault?: boolean }[] }[] => {
@@ -231,9 +232,25 @@ export class ProvidersService {
     return { authStatus: 'authenticated', auth: { state: 'logged_in', account: by, checkedAt: st.auth?.checkedAt ?? Date.now() } };
   }
 
+  private choicesFingerprint(id: string): string | undefined {
+    const st = this.statuses.get(id);
+    if (!st?.installed) return undefined;
+    return JSON.stringify([st.version ?? '', st.resolvedCommand ?? '', st.auth?.state ?? '', st.auth?.account ?? '', st.auth?.plan ?? '']);
+  }
+
+  /** Record live session choices (called when a session starts or reports models). */
+  noteChoices(id: string, v: MethodResult<'providers.choices'>): void {
+    if (!v.models.length) return;
+    this.saveChoices(id, v);
+    this.choicesCache.set(id, { at: Date.now(), fp: this.choicesFingerprint(id), value: Promise.resolve(v) });
+  }
+
   /** Drop an agent's kept model lists (its models changed: custom endpoints); the next picker reads them again. */
   forgetChoices(id: string): void {
     this.choicesCache.delete(id);
+    for (const t of this.ctx.s.threads?.list({ limit: 100_000 }) ?? []) {
+      if (t.providerId === id && t.models.length) this.ctx.s.threads.update(t.id, { models: [] }, false);
+    }
     const saved = this.savedChoices();
     if (!saved[id]) return;
     const { [id]: _gone, ...rest } = saved;
@@ -256,17 +273,19 @@ export class ProvidersService {
   }
 
   private readKnownChoices(id: string): Promise<MethodResult<'providers.choices'>> {
-    const known = agentChoices(this.ctx.s.threads.list({ limit: 10_000 }), id);
-    if (known.models.length) return Promise.resolve(known);
+    const fp = this.choicesFingerprint(id);
     const hit = this.choicesCache.get(id);
-    if (hit && Date.now() - hit.at < CHOICES_TTL_MS) return hit.value;
+    if (hit && Date.now() - hit.at < CHOICES_TTL_MS && (!fp || !hit.fp || hit.fp === fp)) return hit.value;
     // what was read before (this run or an earlier one) answers at once; an old list is read again behind it
     const kept = this.savedChoices()[id];
-    if (kept?.models.length) {
+    if (kept?.models.length && (!fp || !kept.fp || kept.fp === fp)) {
       if (Date.now() - kept.at >= CHOICES_TTL_MS && !hit) void this.refreshChoices(id);
-      const { at: _at, v: _v, ...lists } = kept;
+      const { at: _at, v: _v, fp: _fp, ...lists } = kept;
       return Promise.resolve(lists);
     }
+    const cutoff = Date.now() - CHOICES_TTL_MS;
+    const known = agentChoices(this.ctx.s.threads.list({ limit: 10_000 }).filter((t) => t.updatedAt >= cutoff), id);
+    if (known.models.length) return Promise.resolve(known);
     return this.refreshChoices(id);
   }
 
@@ -280,7 +299,7 @@ export class ProvidersService {
       this.choicesCache.delete(id);
       return { models: [], efforts: [...DEFAULT_EFFORTS], modes: [] };
     });
-    this.choicesCache.set(id, { at: Date.now(), value });
+    this.choicesCache.set(id, { at: Date.now(), fp: this.choicesFingerprint(id), value });
     return value;
   }
 
@@ -295,7 +314,8 @@ export class ProvidersService {
   }
 
   private saveChoices(id: string, v: MethodResult<'providers.choices'>): void {
-    const all = { ...this.savedChoices(), [id]: { at: Date.now(), v: CHOICES_VERSION, ...v } };
+    const fp = this.choicesFingerprint(id);
+    const all = { ...this.savedChoices(), [id]: { at: Date.now(), v: CHOICES_VERSION, ...(fp ? { fp } : {}), ...v } };
     this.saved = all;
     try { writeFileSync(this.choicesFile(), JSON.stringify(all)); } catch (e) { this.ctx.log.warn('providers: could not save model lists', errMsg(e)); }
   }
@@ -315,13 +335,15 @@ export class ProvidersService {
         // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
         const used = new Set(this.ctx.s.bots.list().map((b) => b.providerId));
         if (!used.size) return;
-        const threads = this.ctx.s.threads.list({ limit: 10_000 });
+        const cutoff = Date.now() - CHOICES_TTL_MS;
+        const threads = this.ctx.s.threads.list({ limit: 10_000 }).filter((t) => t.updatedAt >= cutoff);
         // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
         for (const p of this.list().filter((x) => x.installed && x.enabled && used.has(x.id))) {
           if (this.warmStopped) break;
           if (agentChoices(threads, p.id).models.length) continue;
+          const fp = this.choicesFingerprint(p.id);
           const kept = this.savedChoices()[p.id];
-          if (kept?.models.length && Date.now() - kept.at < CHOICES_TTL_MS) continue;
+          if (kept?.models.length && Date.now() - kept.at < CHOICES_TTL_MS && (!fp || !kept.fp || kept.fp === fp)) continue;
           await this.refreshChoices(p.id).catch(() => undefined);
         }
       })();
@@ -356,12 +378,19 @@ export class ProvidersService {
    */
   private async fullModelList(info: SessionInfo): Promise<SessionInfo> {
     const until = Date.now() + OPENCODE_MODELS_WAIT_MS;
-    const first = JSON.stringify(info.models.map((m) => m.id));
+    let lastSig = JSON.stringify(info.models.map((m) => m.id));
+    let changedAt: number | null = null;
     while (Date.now() < until) {
       await new Promise((r) => setTimeout(r, 200));
       const now = this.ctx.runtime.getSession(info.id);
       if (!now) break;
-      if (JSON.stringify(now.models.map((m) => m.id)) !== first) return now;
+      const sig = JSON.stringify(now.models.map((m) => m.id));
+      if (sig !== lastSig) {
+        lastSig = sig;
+        changedAt = Date.now();
+      } else if (changedAt !== null && Date.now() - changedAt >= OPENCODE_MODELS_SETTLE_MS) {
+        return now;
+      }
     }
     return this.ctx.runtime.getSession(info.id) ?? info;
   }
@@ -445,7 +474,13 @@ export class ProvidersService {
   }
 
   private setStatus(st: ProviderStatus): void {
+    const prevFp = this.choicesFingerprint(st.id);
     this.statuses.set(st.id, st);
+    const nextFp = this.choicesFingerprint(st.id);
+    const savedFp = this.savedChoices()[st.id]?.fp;
+    if (nextFp && ((prevFp && prevFp !== nextFp) || (savedFp && savedFp !== nextFp))) {
+      this.forgetChoices(st.id);
+    }
     if (st.auth || (st.authStatus !== 'authenticated' && st.authStatus !== 'needs_auth')) return;
     const seen = this.readSeenAuth();
     if (seen[st.id] === st.authStatus) return;
@@ -517,6 +552,8 @@ export class ProvidersService {
     const next = { ...this.readKeys(scope), [id]: { ...others, ...keep } };
     this.keys.set(scope, next);
     this.writeJson('agent-keys.json', next, scope);
+    this.forgetChoices(id);
+    this.ctx.s.chat.restartAgents((pid) => pid === id);
     if (method.kind === 'agent') return this.agentLogin(spec, method.id, scope);
     const ok = await this.checkSignIn(id, scope);
     await this.refreshScope(id, scope);
@@ -527,6 +564,8 @@ export class ProvidersService {
     const { [id]: _gone, ...rest } = this.readKeys(scope);
     this.keys.set(scope, rest);
     this.writeJson('agent-keys.json', rest, scope);
+    this.forgetChoices(id);
+    this.ctx.s.chat.restartAgents((pid) => pid === id);
     await this.refreshScope(id, scope);
     return { ok: true };
   }
@@ -789,6 +828,10 @@ export class ProvidersService {
     if (!scope) this.stopWatch(id);
     const res = await this.ctx.runtime.logout(id, this.ctx.s.logins.loginEnv(scope));
     if (!res.ok) this.ctx.log.warn(`logout of ${id} failed`, res.message ?? '');
+    if (res.ok) {
+      this.forgetChoices(id);
+      this.ctx.s.chat.restartAgents((pid) => pid === id);
+    }
     await this.refreshScope(id, scope);
     return res;
   }
@@ -839,6 +882,7 @@ export class ProvidersService {
           : await (this.ctx.deps.nativeInstall ?? installNativeAgent)(route.agent, { dir: this.nativeDir(route.agent), home: this.ctx.deps.homeDir ?? homedir(), ...fetchOpt, log }).catch(failed);
       await this.refresh([spec.id]).catch((e) => this.ctx.log.warn(`providers: re-checking ${spec.id} failed`, errMsg(e)));
       const installed = !!this.statuses.get(spec.id)?.installed;
+      if (installed) this.forgetChoices(spec.id);
       if (!installed) this.ctx.log.warn(`providers: installing ${spec.id} failed`, r.output.slice(-500));
       return installed
         ? { ok: true, output: free ? `${spec.name} is installed and ready: its free models need no account.` : `${spec.name} is installed. Sign in to start using it.` }
@@ -889,6 +933,10 @@ export class ProvidersService {
       }
       const auth = st?.auth;
       const landed = auth?.state === 'logged_in' && (before?.state !== 'logged_in' || auth.account !== before.account);
+      if (landed) {
+        this.forgetChoices(id);
+        this.ctx.s.chat.restartAgents((pid) => pid === id);
+      }
       if (landed || Date.now() - started >= LOGIN_WATCH_MS) return stop();
       timer = setTimeout(() => void tick(), LOGIN_POLL_MS);
       timer.unref?.();

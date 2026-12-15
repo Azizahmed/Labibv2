@@ -471,6 +471,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'providers.choices': (p) => s.providers.choices(p.id),
     'providers.limits': (p, cx) => s.limits.request(scopeOf(cx), p.ids, p.refresh, cx.role === 'limited'),
     'providers.refresh': async (p, cx) => {
+      const targets = p.ids ?? s.providers.list().map((x) => x.id);
+      for (const id of targets) s.providers.forgetChoices(id);
       const scope = scopeOf(cx);
       if (scope) { await s.providers.refresh(p.ids); return s.providers.refreshSignIn(p.ids, scope); }
       return p.signIn ? s.providers.refreshSignIn(p.ids) : s.providers.refresh(p.ids);

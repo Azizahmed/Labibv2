@@ -15,6 +15,7 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { t } from '@appubot/chat-core';
 import { authMethodWords, iso } from '@labib/ui/onboarding';
 import { loginViewWords } from './loginWords'; // LABIB: the status badge in the interface's language
+import { forgetChoices } from './useChoices';
 
 export { ProviderLogo, ProviderMark } from './providerLogos';
 
@@ -24,7 +25,10 @@ export { ProviderLogo, ProviderMark } from './providerLogos';
  */
 export async function refreshProviders(ids?: string[], signIn = false): Promise<void> {
   const list = await call('providers.refresh', ids ? { ids, ...(signIn ? { signIn } : {}) } : {}, { errorTitle: t('labib.agentLogin.refreshFailed') });
-  if (list) setState({ providers: list });
+  if (list) {
+    forgetChoices((id) => !ids || ids.includes(id));
+    setState({ providers: list });
+  }
 }
 
 /**

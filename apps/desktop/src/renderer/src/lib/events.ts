@@ -1,4 +1,4 @@
-import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Snapshot } from '@appubot/protocol';
+import { applyDelta, groupChatOf, groupChats, messagePreview, setPart, type EventName, type EventPayload, type Message, type Part, type Provider, type Snapshot } from '@appubot/protocol';
 import { updateToast } from './store'; // LABIB: the outward action's card turns into its outcome
 import { FRAME_RING, arriveMessage, byId, dropGroupMessage, dropMessage, dropThreads, getState, groupThreadOf, hydrate, isChannelThread, isGroupThread, pushToast, seenOnScreen, setState, threadOnScreen, toastHere, ui, updateMessage, upsertBy, upsertThread } from './store';
 import { absorbSent, isLocalId } from './outbox';
@@ -15,6 +15,10 @@ import { rpc } from './gateway';
 import { remember } from './remembered';
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
+import { forgetChoices } from '../features/providers/useChoices';
+
+const providerChoicesKey = (p: Provider | undefined): string =>
+  p ? JSON.stringify([p.installed, p.version ?? '', p.command, p.auth?.state ?? '', p.auth?.account ?? '', p.auth?.plan ?? '']) : '';
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -255,12 +259,22 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* ---------- providers ---------- */
     case 'provider.updated': {
       const p = payload as P<'provider.updated'>;
+      const prev = getState().providers.find((x) => x.id === p.id);
+      if (prev && providerChoicesKey(prev) !== providerChoicesKey(p)) forgetChoices((id) => id === p.id);
       setState((s) => ({ providers: upsertBy(s.providers, p, byId) }));
       return;
     }
-    case 'providers.updated':
-      setState({ providers: payload as P<'providers.updated'> });
+    case 'providers.updated': {
+      const next = payload as P<'providers.updated'>;
+      const prev = new Map(getState().providers.map((x) => [x.id, x]));
+      const changed = new Set(next.filter((p) => {
+        const old = prev.get(p.id);
+        return old && providerChoicesKey(old) !== providerChoicesKey(p);
+      }).map((p) => p.id));
+      if (changed.size) forgetChoices((id) => changed.has(id));
+      setState({ providers: next });
       return;
+    }
     case 'providers.limits':
       setState({ limits: payload as P<'providers.limits'>, limitsSupported: true });
       return;

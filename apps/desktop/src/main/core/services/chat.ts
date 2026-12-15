@@ -1675,6 +1675,9 @@ export class ChatService {
       fastAvailable: info.fastAvailable,
       ...(info.fastAvailable ? { fast: info.fastEnabled } : {}),
     }, false);
+    if (info.models.length) {
+      this.ctx.s.providers.noteChoices(thread.providerId, { models: info.models, efforts: info.efforts, modes: info.modes });
+    }
     for (const op of early) if (op.op === 'title') this.onTurnOp(info.id, op);
     // LABIB: four permission choices
     this.noAutoHere(thread.id, (now ?? thread).modeId, info.currentModeId);
@@ -1906,6 +1909,9 @@ export class ChatService {
         return;
       case 'models':
         threads.update(threadId, { models: op.models, modelId: op.currentModelId ?? thread.modelId }, false);
+        if (op.models.length) {
+          this.ctx.s.providers.noteChoices(thread.providerId, { models: op.models, efforts: thread.efforts, modes: thread.modes });
+        }
         return;
       case 'efforts':
         threads.update(threadId, { efforts: op.efforts, effortId: op.currentEffortId }, false);

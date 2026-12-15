@@ -436,7 +436,7 @@ export function ModelPicker({
     setTab(providerId);
     setQuery('');
     // every tab's models, now: the Mac answers from its saved lists, so browsing tabs doesn't wait
-    prefetchChoices(agents.map((a) => a.id).filter((id) => !agentChoices(threads, id).models.length));
+    prefetchChoices(agents.map((a) => a.id));
     // and the plans' limits, where the computer's copy is over 5 min old
     void refreshLimits('stale');
     setOpen(true);

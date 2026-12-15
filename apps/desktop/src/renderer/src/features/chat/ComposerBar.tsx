@@ -68,7 +68,6 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
   if (!thread) return null;
   // no lists from the thread yet (its agent hasn't started, or failed to): the agent's own (providers.choices), so the
   // picker stays, and a broken agent can still be switched away from
-  const own = thread.models.length || thread.efforts.length;
   const onChange = (n: ModelPick) => {
     if (n.providerId && n.providerId !== thread.providerId) return switchAgent(thread, n.providerId, n.modelId ?? '');
     if (n.modelId !== undefined && n.modelId !== thread.modelId) { void setThreadModel(thread, n.modelId); onModel?.(n.modelId); }
@@ -86,9 +85,9 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
       modelId={thread.modelId ?? ''}
       effort={thread.effortId ?? ''}
       defaultEffort={defaultEffort}
-      models={own ? offeredModels(thread.providerId, thread.models) : undefined}
+      models={thread.models.length ? offeredModels(thread.providerId, thread.models) : undefined}
       // a model switch empties the list until the agent re-reports it: the levels this model reported before stand in
-      efforts={own ? effortsFor(thread, threads) : undefined}
+      efforts={thread.efforts.length ? effortsFor(thread, threads) : undefined}
       fast={thread.fast}
       fastAvailable={thread.fastAvailable && thread.providerId !== APPUBOT_AI_PROVIDER_ID}
       contextSize={thread.context?.size}

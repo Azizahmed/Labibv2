@@ -8,7 +8,7 @@ import { buildHandlers, checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 // LABIB: covers the lighter start (unused agents aren't launched)
-import { CHOICES_TTL_MS } from './providers';
+import { CHOICES_TTL_MS, CHOICES_VERSION } from './providers';
 
 let core: Core;
 let runtime: FakeRuntime;
@@ -149,7 +149,7 @@ describe('warmChoices', () => {
     const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60_000;
     writeFileSync(
       join(root, 'data', 'provider-choices.json'),
-      JSON.stringify({ qwen: { at: twoDaysAgo, v: 3, models: [{ id: 'qwen-cached', name: 'Qwen Cached' }], efforts: [], modes: [] } }),
+      JSON.stringify({ qwen: { at: twoDaysAgo, v: CHOICES_VERSION, models: [{ id: 'qwen-cached', name: 'Qwen Cached' }], efforts: [], modes: [] } }),
     );
     // Reset in-memory saved cache via a fresh read by calling forgetChoices on an unrelated id
     const before = runtime.created.length;
@@ -173,7 +173,7 @@ describe('warmChoices', () => {
     ]));
     writeFileSync(join(data, 'bots.json'), JSON.stringify([bot('b_claude', 'claude-code'), bot('b_qwen', 'qwen')]));
     writeFileSync(join(data, 'provider-choices.json'), JSON.stringify({
-      qwen: { at: twoDaysAgo, v: 3, models: [{ id: 'qwen-cached', name: 'Qwen Cached' }], efforts: [], modes: [] },
+      qwen: { at: twoDaysAgo, v: CHOICES_VERSION, models: [{ id: 'qwen-cached', name: 'Qwen Cached' }], efforts: [], modes: [] },
     }));
     let rt!: FakeRuntime;
     const warmCore = createCore({
@@ -194,6 +194,75 @@ describe('warmChoices', () => {
       expect(rt.created.map((c) => c.providerId)).toEqual(['claude-code']);
     } finally {
       await warmCore.stop();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('choices invalidation', () => {
+  it('invalidates cached choices and stale thread models on version/login change, stale threads, and explicit refresh RPC', async () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'appubot-choices-inv-'));
+    const data = join(tmp, 'data');
+    mkdirSync(data, { recursive: true });
+    let rt!: FakeRuntime;
+    let modelList = [{ id: 'm-v1', name: 'Model v1' }];
+    const c = createCore({
+      paths: { dataDir: data, botsRoot: join(tmp, 'bots'), filesDir: join(data, 'files'), logsDir: join(tmp, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => {
+        rt = new FakeRuntime(hooks);
+        rt.versions.set('codex', '1.0.0');
+        const origCreate = rt.createSession.bind(rt);
+        rt.createSession = async (opts) => {
+          const info = await origCreate(opts);
+          return { ...info, models: modelList };
+        };
+        return rt;
+      },
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+      version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
+      computerBackends: () => [], helperTransport: () => null,
+    });
+    try {
+      await c.start();
+      await c.services.providers.refresh(['codex']);
+
+      // First read probes and caches with v1.0.0 fingerprint
+      expect((await c.services.providers.choices('codex')).models.map((m) => m.id)).toEqual(['m-v1']);
+      const saved1 = JSON.parse(readFileSync(join(data, 'provider-choices.json'), 'utf8')) as Record<string, { fp?: string }>;
+      expect(saved1.codex?.fp).toBeTruthy();
+
+      const b = c.services.bots.create({ name: 'CodexBot', providerId: 'codex' });
+      const t = c.services.threads.create({ botId: b.id, title: 'Recent' });
+      c.services.threads.update(t.id, { models: [{ id: 'm-old', name: 'Old' }], modelId: 'm-old' }, false);
+
+      // 1. Version change invalidates provider-choices.json and clears stale thread.models (keeps modelId)
+      modelList = [{ id: 'm-v2', name: 'Model v2' }];
+      rt.versions.set('codex', '2.0.0');
+      await c.services.providers.refresh(['codex']);
+      expect(c.services.threads.get(t.id)!.models).toEqual([]);
+      expect(c.services.threads.get(t.id)!.modelId).toBe('m-old');
+      expect((await c.services.providers.choices('codex')).models.map((m) => m.id)).toEqual(['m-v2']);
+
+      // 2. Login state change invalidates cached choices
+      modelList = [{ id: 'm-v3', name: 'Model v3' }];
+      rt.logins.set('codex', 'logged_out');
+      await c.services.providers.refresh(['codex']);
+      expect((await c.services.providers.choices('codex')).models.map((m) => m.id)).toEqual(['m-v3']);
+
+      // 3. Explicit providers.refresh RPC invalidates even when fingerprint is unchanged
+      const h = buildHandlers(c.ctx);
+      modelList = [{ id: 'm-v4', name: 'Model v4' }];
+      await h['providers.refresh']({ ids: ['codex'] }, { role: 'owner', deviceId: 'mac' });
+      expect((await c.services.providers.choices('codex')).models.map((m) => m.id)).toEqual(['m-v4']);
+
+      // 4. A stale thread older than CHOICES_TTL_MS does not shadow a fresh probe
+      c.services.providers.forgetChoices('codex');
+      const staleAt = Date.now() - CHOICES_TTL_MS - 60_000;
+      c.ctx.store.threads.put({ ...c.services.threads.get(t.id)!, models: [{ id: 'm-ancient', name: 'Ancient' }], updatedAt: staleAt });
+      modelList = [{ id: 'm-fresh', name: 'Model Fresh' }];
+      expect((await c.services.providers.choices('codex')).models.map((m) => m.id)).toEqual(['m-fresh']);
+    } finally {
+      await c.stop();
       rmSync(tmp, { recursive: true, force: true });
     }
   });

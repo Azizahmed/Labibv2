@@ -12,8 +12,9 @@ import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, realpathSync
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { directExecutable, getPathString, killTree, probeVersion, resolveExecutable, spawnCommand, withPath, type ProviderSpec } from '@appubot/agent-runtime';
-import type { Provider, ProviderUpdate } from '@appubot/protocol';
+import { providerBase, type Provider, type ProviderUpdate } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { agentDirOf } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 import { agentBuild, packageUrl } from './nativeInstall';
 
@@ -37,8 +38,8 @@ export const CLI_UPDATES: Record<string, CliUpdate> = {
   'claude-code': { cli: 'claude', pkg: '@anthropic-ai/claude-code', brew: 'claude-code', self: ['update'] },
   codex: { cli: 'codex', pkg: '@openai/codex', brew: 'codex' },
   copilot: { cli: 'copilot', pkg: '@github/copilot', brew: 'copilot-cli' },
-  // `opencode upgrade` knows every way it is installed (curl, npm, brew…)
-  opencode: { cli: 'opencode', pkg: 'opencode-ai', self: ['upgrade'] },
+  // OpenCode 2's package (`opencode-ai` is OpenCode 1)
+  opencode: { cli: 'opencode', pkg: '@opencode/cli', self: ['upgrade'] },
 };
 
 /* ---------- versions ---------- */
@@ -203,9 +204,11 @@ export class ProviderUpdatesService {
   private get file(): string { return join(this.ctx.paths.dataDir, 'provider-updates.json'); }
   /** the folders AppuBot downloads agents into (`ProvidersService.nativeDir`, OpenCode's `free-agent`), links resolved */
   private appDirs(): string[] {
-    return [join(this.ctx.paths.dataDir, 'agents'), join(this.ctx.paths.dataDir, 'free-agent')].flatMap((d) => {
+    const roots = new Set([this.ctx.paths.dataDir, agentDirOf(this.ctx.paths)]);
+    const dirs = [...roots].flatMap((r) => [join(r, 'agents'), join(r, 'free-agent')]);
+    return [...new Set(dirs.flatMap((d) => {
       try { return [d, realpathSync(d)]; } catch { return [d]; }
-    });
+    }))];
   }
 
   /** Check shortly after launch, then every hour. */
@@ -378,6 +381,10 @@ export class ProviderUpdatesService {
       return { ok: false, output: '', message: `Labib can't tell how ${spec.name} was installed. Update it the way you installed it, then check again.` };
     }
     if (!ok) this.ctx.log.warn(`provider update of ${id} failed`, output.slice(-500));
+    if (ok) {
+      this.ctx.s.providers.forgetChoices(id);
+      this.ctx.s.chat.restartAgents((pid) => providerBase(pid) === providerBase(id));
+    }
     // read the installed version again (and the login: a new CLI can ask for one)
     if (!spec.registry) await this.ctx.s.providers.refresh([id]).catch(() => undefined);
     await this.doCheck([id], false).catch(() => undefined);
