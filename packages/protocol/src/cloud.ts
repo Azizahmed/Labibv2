@@ -170,7 +170,9 @@ export const cloudPaidSeats = (members: number): number => Math.max(0, members -
 export const CloudInterval = z.enum(['monthly', 'yearly']);
 export type CloudInterval = z.infer<typeof CloudInterval>;
 /** a computer's size: vCPUs, GB of RAM, GB of disk (Agent37's `resources`) */
-export const CloudShapeSchema = z.object({ cpu: z.number().int().positive(), memory: z.number().int().positive(), disk: z.number().int().positive() });
+// LABIB: memory may have tenths: a Labib host reports a computer's real memory (2458 MB reads 2.4 GB), and that one
+// number refused the whole overview, which hid the account and the plans (2026-12-15)
+export const CloudShapeSchema = z.object({ cpu: z.number().int().positive(), memory: z.number().positive(), disk: z.number().int().positive() });
 export type CloudShape = z.infer<typeof CloudShapeSchema>;
 // LABIB: `sa` is Riyadh (CranL's `riyadh-1`), where Labib's computers run
 export const CloudRegion = z.enum(['us', 'eu', 'ap-south', 'sa']);
@@ -472,7 +474,7 @@ export const CloudComputerSchema = z.object({
   computer: z.object({
     id: z.string(), region: CloudRegion, version: z.number().int().optional(),
     /** the instance's size now; while a plan change's resize is pending it still says the old one */
-    shape: CloudShapeSchema.optional(),
+    shape: CloudShapeSchema.optional().catch(undefined), // LABIB: a size this app can't read is dropped, never the whole account
     /** a plan change is being applied to the instance (resize) */
     resizing: z.boolean().optional(),
     /** the public port's origin, `https://<slug>.agent37.app`: `/secure` and `/telegram/:id` live there */
