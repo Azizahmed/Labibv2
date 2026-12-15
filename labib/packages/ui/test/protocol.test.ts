@@ -20,7 +20,7 @@ describe('Bot.avatarStyle', () => {
   });
 
   it('ignores a style that breaks them (never an error)', () => {
-    for (const broken of [{ shape: 'blob' }, { character: 'fred', shape: 'cloud' }, { character: 'fred', colour: 3 }, { shape: 'owl', colour: 12 }, { shape: 'owl', eyeSize: 9 }, 'cloud', 4, [], {}, null]) {
+    for (const broken of [{ shape: 'blob' }, { character: 'fred', shape: 'cloud' }, { character: 'fred', colour: 3 }, { shape: 'owl', colour: 13 }, { shape: 'owl', eyeSize: 9 }, 'cloud', 4, [], {}, null]) {
       const r = BotSchema.safeParse({ ...bot, avatarStyle: broken });
       expect(r.success).toBe(true);
       expect(r.success && r.data.avatarStyle).toBeUndefined();
