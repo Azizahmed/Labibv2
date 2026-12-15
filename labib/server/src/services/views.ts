@@ -109,6 +109,17 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
 }
 
 /** the computer of an owner as `GET /v1/computer` answers it; never wakes it */
+/**
+ * The computer's size as the apps read it: memory in whole GB, rounded down. The row keeps the machine's exact memory
+ * (a host can report 2458 MB as 2.4 GB) for resizes and the operator panel, but the apps released up to 2026.1215.1 and
+ * the phone accept only a whole number and refused the whole overview over one 2.4. Down, never up or to the nearest:
+ * a person is never told the computer has memory it doesn't (2.4 shows 2 GB, never 3); a plan's own size is whole GB, so
+ * a computer that has what its plan says shows exactly that. Never below 1, which the apps require.
+ */
+export function wholeGb<S extends { memory: number }>(shape: S): S {
+  return Number.isInteger(shape.memory) ? shape : { ...shape, memory: Math.max(1, Math.floor(shape.memory)) };
+}
+
 export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   const c = await computerOf(ctx, o);
   const sub = await subOf(ctx, o);
@@ -131,7 +142,7 @@ export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   if (c.message) out.message = c.message;
   if (c.publicUrl && !['provisioning', 'failed', 'deleted'].includes(c.state)) {
     out.computer = {
-      id: c.id, region: c.region, shape: c.shape, publicUrl: c.publicUrl, hostName: c.hostName, recentWakes: [],
+      id: c.id, region: c.region, shape: wholeGb(c.shape), publicUrl: c.publicUrl, hostName: c.hostName, recentWakes: [],
       ...(c.version !== null ? { version: c.version } : {}),
       ...(c.resizing ? { resizing: true } : {}),
       ...(c.nextWakeAt && c.state === 'asleep' ? { nextWakeAt: c.nextWakeAt } : {}),
