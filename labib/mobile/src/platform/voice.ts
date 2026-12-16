@@ -18,7 +18,7 @@ import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, planFromComputer, 
 import { activeComputer } from '../core/computers';
 import { routeFor, type MicPermission, type Route } from '../core/voice/speechRoute';
 import { Hearing, kokoroText } from '../core/voice/shared';
-import { Speaker, type Part, type SpeakerVoice } from '../core/voice/speaker';
+import { Speaker, type Part, type SpeakerVoice, type StreamedSpeech } from '../core/voice/speaker';
 import { fromBase64Pcm, toBase64Pcm } from '../core/voice/pcm';
 export { toBase64Pcm };
 import {
@@ -28,7 +28,7 @@ import {
 import { downloadCheck } from '../core/voice/phoneModels';
 import { IOS_COHERE_NANO_SPEC, LID_DIR, LID_FILES, OverlappedLangDetector } from '../core/voice/langDetect';
 import { AppState, Platform } from 'react-native';
-import { callComputer, model } from './app';
+import { callComputer, model, onComputerEvent } from './app';
 
 const KEY = 'labib.voice.v1';
 const CONSENT_KEY = 'labib.voice.consent.v1';
@@ -546,8 +546,188 @@ async function makeAway(part: Part): Promise<{ clip: number; durationMs: number 
   return native!.clipFromWav(res.audio);
 }
 
+/** Streams a live turn-by-turn clause over `voice.speak.audio` into the native PCM track on first chunk arrival. */
+function streamAway(part: Part): StreamedSpeech | null {
+  if (!part.live || currentRoute().speak !== 'computer' || !canStreamLiveAudio()) return null;
+  const id = `sp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const buffered: { audio: string; sampleRate: number }[] = [];
+  let cancelled = false;
+  let piping = false;
+  let rpcDone = false;
+  let waitingIdle = false;
+  let readySettled = false;
+  let firstChunk = false;
+  let stallTimer: ReturnType<typeof setTimeout> | null = null;
+  let offEvent: (() => void) | null = null;
+  let offAudio: (() => void) | null = null;
+  let resolvePlay: (() => void) | null = null;
+  let resolveReady!: (v: { streamed: true } | { streamed: false; clip: number; durationMs: number }) => void;
+  let rejectReady!: (e: unknown) => void;
+
+  const clearStall = () => {
+    if (stallTimer) {
+      clearTimeout(stallTimer);
+      stallTimer = null;
+    }
+  };
+  const cleanupListeners = () => {
+    clearStall();
+    offEvent?.();
+    offEvent = null;
+    offAudio?.();
+    offAudio = null;
+  };
+  const maybeFinish = () => {
+    if (cancelled) return;
+    if (rpcDone && !waitingIdle && resolvePlay) {
+      cleanupListeners();
+      const done = resolvePlay;
+      resolvePlay = null;
+      done();
+    }
+  };
+  const bumpStall = () => {
+    clearStall();
+    if (!resolvePlay || cancelled) return;
+    stallTimer = setTimeout(() => {
+      if (cancelled) return;
+      waitingIdle = false;
+      cleanupListeners();
+      const done = resolvePlay;
+      resolvePlay = null;
+      done?.();
+    }, 30_000);
+  };
+
+  const ready = new Promise<{ streamed: true } | { streamed: false; clip: number; durationMs: number }>((resolve, reject) => {
+    resolveReady = (v) => {
+      if (readySettled) return;
+      readySettled = true;
+      resolve(v);
+    };
+    rejectReady = (e) => {
+      if (readySettled) return;
+      readySettled = true;
+      reject(e);
+    };
+  });
+
+  offEvent = onComputerEvent((event, payload) => {
+    if (cancelled || event !== 'voice.speak.audio') return;
+    const p = payload as { stream: string; audio: string; sampleRate: number };
+    if (p.stream !== id) return;
+    if (!firstChunk) {
+      firstChunk = true;
+      resolveReady({ streamed: true });
+    }
+    if (piping) {
+      waitingIdle = true;
+      enqueueLivePcm(p.audio, p.sampleRate);
+      bumpStall();
+    } else {
+      buffered.push({ audio: p.audio, sampleRate: p.sampleRate });
+    }
+  });
+
+  void callComputer(
+    'voice.speak',
+    {
+      text: part.text,
+      language: part.language,
+      format: 'wav',
+      live: true,
+      stream: id,
+      ...(part.botId ? { botId: part.botId } : {}),
+    },
+    { timeoutMs: 30_000 },
+  )
+    .then(async (res) => {
+      if (cancelled) return;
+      fellBack('speak', res.notice);
+      if (res.streamed) {
+        rpcDone = true;
+        offEvent?.();
+        offEvent = null;
+        if (!firstChunk) {
+          rejectReady(new Error('the computer sent no audio'));
+          return;
+        }
+        maybeFinish();
+        return;
+      }
+      rpcDone = true;
+      offEvent?.();
+      offEvent = null;
+      if (!res.audio) {
+        rejectReady(new Error('the computer sent no audio'));
+        return;
+      }
+      const clip = await native!.clipFromWav(res.audio);
+      if (cancelled) {
+        native?.dropClip(clip.clip);
+        return;
+      }
+      resolveReady({ streamed: false, ...clip });
+    })
+    .catch((e) => {
+      if (cancelled) return;
+      rpcDone = true;
+      offEvent?.();
+      offEvent = null;
+      if (firstChunk) {
+        maybeFinish();
+      } else {
+        rejectReady(e);
+      }
+    });
+
+  return {
+    ready,
+    play: (onLevel) => {
+      if (cancelled) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        resolvePlay = resolve;
+        offAudio = onLivePlayback((e) => {
+          if (cancelled) return;
+          if (e.state === 'start' || e.state === 'level') {
+            onLevel(e.db);
+            bumpStall();
+            return;
+          }
+          if (e.state === 'idle') {
+            waitingIdle = false;
+            maybeFinish();
+          }
+        });
+        piping = true;
+        for (const chunk of buffered.splice(0)) {
+          waitingIdle = true;
+          enqueueLivePcm(chunk.audio, chunk.sampleRate);
+        }
+        bumpStall();
+        maybeFinish();
+      });
+    },
+    cancel: () => {
+      if (cancelled) return;
+      cancelled = true;
+      const wasPiping = piping;
+      cleanupListeners();
+      if (wasPiping) flushLivePlayback();
+      void callComputer('voice.speak.stop', { stream: id }, { background: true }).catch(() => undefined);
+      rejectReady(new Error('cancelled'));
+      if (resolvePlay) {
+        const done = resolvePlay;
+        resolvePlay = null;
+        done();
+      }
+    },
+  };
+}
+
 const speakerVoice: SpeakerVoice = {
   make: (part) => (currentRoute().speak === 'phone' ? makeHere(part) : makeAway(part)),
+  stream: (part) => streamAway(part),
   play: (clip) => native?.play(clip),
   drop: (clip) => native?.dropClip(clip),
   stop: () => native?.stopPlayback(),

@@ -9,7 +9,7 @@ import { blockDir, FONT_NAMES, type TypeRole } from '../core/theme';
 import { arabicRuns } from '../core/monoText';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
-import { AppText } from './kit';
+import { AppText, ownRow } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 interface Look { size: TypeRole; color?: string }
@@ -28,11 +28,11 @@ function Spans({ items, look }: { items: Inline[]; look: Look }) {
   return (
     <>
       {items.map((x, i) => {
-        if (x.kind === 'bold') return <AppText key={i} size={look.size} weight="semibold" auto own style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
-        if (x.kind === 'italic') return <AppText key={i} size={look.size} auto own style={[{ fontStyle: 'italic' }, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
-        if (x.kind === 'code') return <AppText key={i} size={look.size} auto own fontText={x.text} style={[s.inlineCode, look.color ? { color: look.color } : null]}><MonoText text={x.text} /></AppText>;
-        if (x.kind === 'link') return <AppText key={i} size={look.size} auto own style={{ color: look.color ?? c.link, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(x.url); }}>{x.text}</AppText>;
-        return <AppText key={i} size={look.size} auto own style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
+        if (x.kind === 'bold') return <AppText key={i} size={look.size} weight="semibold" auto style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
+        if (x.kind === 'italic') return <AppText key={i} size={look.size} auto style={[{ fontStyle: 'italic' }, look.color ? { color: look.color } : null]}>{x.text}</AppText>;
+        if (x.kind === 'code') return <AppText key={i} size={look.size} auto fontText={x.text} style={[s.inlineCode, look.color ? { color: look.color } : null]}><MonoText text={x.text} /></AppText>;
+        if (x.kind === 'link') return <AppText key={i} size={look.size} auto style={{ color: look.color ?? c.link, textDecorationLine: 'underline' }} onPress={() => { void Linking.openURL(x.url); }}>{x.text}</AppText>;
+        return <AppText key={i} size={look.size} auto style={look.color ? { color: look.color } : undefined}>{x.text}</AppText>;
       })}
     </>
   );
@@ -50,14 +50,12 @@ function BlockView({ b, look, checks }: { b: Block; look: Look; checks?: Checkli
     case 'heading': return <AppText auto own selectable weight="semibold" size={b.level === 1 ? 'heading' : look.size} fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
     case 'bullet': {
       const words = plain(b.inline);
-      const dir = blockDir(words, rtl);
-      return <View style={[s.item, { direction: dir }]}><AppText size={look.size} tone="muted" style={[{ writingDirection: dir }, ink]}>•</AppText><AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+      return <View style={[s.item, { flexDirection: ownRow(words, rtl) }]}><AppText size={look.size} tone="muted" style={ink}>•</AppText><AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
     }
     case 'check': {
       const words = plain(b.inline);
-      const dir = blockDir(words, rtl);
       return (
-        <View style={[s.item, { direction: dir }]}>
+        <View style={[s.item, { flexDirection: ownRow(words, rtl) }]}>
           <View accessibilityRole="checkbox" accessibilityState={{ checked: b.done }} style={[s.box, b.done ? { backgroundColor: c.accent, borderColor: c.accent } : { borderColor: c.faint }]}>
             {b.done ? <Icon name="check" size={12} color={c.onAccent} strokeWidth={3} /> : null}
           </View>
@@ -77,12 +75,13 @@ function BlockView({ b, look, checks }: { b: Block; look: Look; checks?: Checkli
     case 'number': {
       const words = plain(b.inline);
       const dir = blockDir(words, rtl);
-      return <View style={[s.item, { direction: dir }]}><AppText size={look.size} tone="muted" style={[{ writingDirection: dir }, ink]}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+      return <View style={[s.item, { flexDirection: ownRow(words, rtl) }]}><AppText size={look.size} tone="muted" style={[{ writingDirection: dir }, ink]}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
     }
     case 'quote': {
       const words = plain(b.inline);
       const dir = blockDir(words, rtl);
-      return <View style={[s.quote, { direction: dir }]}><AppText size={look.size} auto own selectable tone="fg2" fontText={words}><Spans items={b.inline} look={look} /></AppText></View>;
+      const opposite = (dir === 'rtl') !== rtl;
+      return <View style={opposite ? { borderEndWidth: 3, borderEndColor: c.border, paddingEnd: space.md } : s.quote}><AppText size={look.size} auto own selectable tone="fg2" fontText={words}><Spans items={b.inline} look={look} /></AppText></View>;
     }
     case 'rule': return <View style={{ height: 1, backgroundColor: c.border }} />;
     case 'code':

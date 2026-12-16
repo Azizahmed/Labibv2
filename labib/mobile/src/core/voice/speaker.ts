@@ -19,9 +19,19 @@ export const STALL_MS = 3000;
 export interface Part { owner: string; text: string; language: SpeechLanguage; live?: boolean; voice?: string; botId?: string }
 
 /** What makes and plays the sound. */
+export interface StreamedSpeech {
+  /** Resolves on the first streamed PCM chunk (`streamed: true`), or with a full WAV clip if the server fell back. */
+  ready: Promise<{ streamed: true } | { streamed: false; clip: number; durationMs: number }>;
+  /** Pipes buffered and incoming chunks to native playback until finished, reporting playback dB levels. */
+  play(onLevel: (db: number) => void): Promise<void>;
+  cancel(): void;
+}
+
 export interface SpeakerVoice {
   /** the part's audio, kept by the player until played or dropped */
   make(part: Part): Promise<{ clip: number; durationMs: number }>;
+  /** optional real-time streaming playback while the computer synthesizes `live` parts */
+  stream?(part: Part): StreamedSpeech | null;
   play(clip: number): void;
   drop(clip: number): void;
   /** silence what plays (and what the player holds) */
@@ -62,7 +72,8 @@ export function unspokenWhy(e: unknown): SpeechWhy | null {
   return WHYS.includes(why as SpeechWhy) ? (why as SpeechWhy) : 'failed';
 }
 
-interface Job extends Part { audio?: Promise<{ clip: number; durationMs: number } | null> }
+type ReadyAudio = { streamed: true } | { streamed: false; clip: number; durationMs: number };
+interface Job extends Part { audio?: Promise<ReadyAudio | null>; stream?: StreamedSpeech }
 
 const IDLE: Reading = { owner: null, text: '', level: 0 };
 
@@ -128,10 +139,16 @@ export class Speaker {
     const dropped = this.queue.filter(hit);
     this.queue = this.queue.filter((j) => !hit(j));
     // what was made for them isn't played
-    for (const j of dropped) if (j !== head) void j.audio?.then((a) => { if (a) this.voice.drop(a.clip); });
+    for (const j of dropped) {
+      if (j !== head) {
+        j.stream?.cancel();
+        void j.audio?.then((a) => { if (a && !a.streamed) this.voice.drop(a.clip); });
+      }
+    }
     if (hit(head)) {
       this.gen++;
       this.pumping = false;
+      head.stream?.cancel();
       this.voice.stop();
       this.current?.done();
       this.current = null;
@@ -162,11 +179,21 @@ export class Speaker {
     }
   }
 
-  private async synth(job: Job): Promise<{ clip: number; durationMs: number } | null> {
+  private async synth(job: Job): Promise<ReadyAudio | null> {
     for (let attempt = 1; ; attempt++) {
+      if (!this.queue.includes(job)) return null;
+      let st: StreamedSpeech | null = null;
       try {
-        return await this.voice.make(job);
+        st = job.live && this.voice.stream ? this.voice.stream(job) : null;
+        if (st) {
+          job.stream = st;
+          return await st.ready;
+        }
+        job.stream = undefined;
+        return { streamed: false, ...(await this.voice.make(job)) };
       } catch (e) {
+        st?.cancel();
+        if (job.stream === st) job.stream = undefined;
         const wanted = this.queue.includes(job);
         // the voice isn't there for this account or right now: asking again changes nothing
         const why = unspokenWhy(e);
@@ -186,7 +213,10 @@ export class Speaker {
     const head = this.queue[0];
     const dropped = this.queue.filter((j) => j !== job && j !== head && j.owner === job.owner);
     this.queue = this.queue.filter((j) => !dropped.includes(j));
-    for (const j of dropped) void j.audio?.then((a) => { if (a) this.voice.drop(a.clip); });
+    for (const j of dropped) {
+      j.stream?.cancel();
+      void j.audio?.then((a) => { if (a && !a.streamed) this.voice.drop(a.clip); });
+    }
     if (this.told.has(job.owner)) return;
     this.told.add(job.owner);
     if (this.told.size > 50) this.told.delete(this.told.values().next().value!);
@@ -201,11 +231,21 @@ export class Speaker {
       this.prefetch();
       const job = this.queue[0]!;
       const audio = await job.audio!;
-      if (gen !== this.gen) { if (audio) this.voice.drop(audio.clip); return; }
+      if (gen !== this.gen) {
+        job.stream?.cancel();
+        if (audio && !audio.streamed) this.voice.drop(audio.clip);
+        return;
+      }
       if (audio) {
         this.emit('start', job.owner, job.text);
         this.setReading({ owner: job.owner, text: job.text, level: 0 });
-        await this.play(audio);
+        if (audio.streamed && job.stream) {
+          await job.stream.play((db) => {
+            if (gen === this.gen) this.setReading({ level: playbackLevel(db) });
+          });
+        } else if (!audio.streamed) {
+          await this.play(audio);
+        }
         if (gen !== this.gen) return;
       }
       this.queue.shift();
