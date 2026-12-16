@@ -1,38 +1,51 @@
 /**
- * A bot's settings and plugins (getstream.io/blog/build-grok-bot's bot settings): its face and job; how it runs (its
- * approval level); its plugins (the catalogue's skills on it, the apps connected on the computer, each on or off for
- * it) and the marketplace; its routines (taught from a message, or scheduled on the computer); Share agent (a link
- * anyone with Labib adds it from, app/agent/share); a new thread. A phone paired to view only sees it all and changes
- * nothing.
+ * Agent Details (AppuBot screen-03 pattern): centered hero (88px BotFace, name, role), 3-tab pill switcher
+ * (Threads · Computer · Advanced), and under Advanced secondary pill tabs (Details · Skills · Routines · Apps).
  */
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import type { AppConnection, Routine, Skill } from '@appubot/protocol';
-import { levelOf, pluginsOf, routineRows, scheduleWords, type Level } from '../../src/core/team';
-import { isConnected } from '../../src/core/conn';
-import { haptics } from '../../src/platform/haptics';
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
+import { isDefaultThreadTitle } from '@appubot/chat-core';
+import { shownPreview, stripMarkdown, type AppConnection, type Routine, type Skill } from '@appubot/protocol';
+import { PLAN_MONTHLY_HALALAS, SITE_ROOT, sarPrice } from '@labib/brand';
+import { activeComputer } from '../../src/core/computers';
+import { connLabel, isConnected, routeLabel } from '../../src/core/conn';
+import { cloudAddress } from '../../src/core/route';
+import { levelOf, pluginsOf, roleLine, routineRows, scheduleWords, type Level } from '../../src/core/team';
 import { bundledCatalogue } from '../../src/platform/catalogue';
+import { haptics } from '../../src/platform/haptics';
 import {
   appsView, botRoutines, botSkills, canChange, removeSkill, runRoutine, setAppOn, setLevel, setRoutineOn, startThread, type AppsView,
 } from '../../src/platform/team';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
-import { AppText, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
-import { LevelChoice, LevelWarning } from '../../src/ui/team';
-import { makeStyles, space, useTheme } from '../../src/ui/theme';
+import { AppText, Button, Dot, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
 import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
+import { Segmented } from '../../src/ui/Segmented';
+import { agoText, LevelChoice, LevelWarning } from '../../src/ui/team';
+import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
+
+type MainTab = 'threads' | 'computer' | 'advanced';
+type SubTab = 'details' | 'skills' | 'routines' | 'apps';
 
 export default function BotSettings() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { t, lang } = useWords();
+  const words = useWords();
+  const { t, lang, rtl } = words;
   const { c } = useTheme();
   const s = useStyles();
+
   const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
-  const connected = useApp((m) => isConnected(m.conn));
+  const threads = useApp((m) => m.data.threads);
+  const computers = useApp((m) => m.computers);
+  const conn = useApp((m) => m.conn);
+  const connected = isConnected(conn);
   const allowed = useApp(canChange);
+
+  const [mainTab, setMainTab] = useState<MainTab>('threads');
+  const [subTab, setSubTab] = useState<SubTab>('details');
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [apps, setApps] = useState<AppsView>({ status: null, connections: [] });
@@ -43,12 +56,15 @@ export default function BotSettings() {
 
   const load = useCallback(async () => {
     if (!id || !connected) return;
-    const [sk, rs, ap] = await Promise.all([botSkills(id).catch(() => null), botRoutines().catch(() => [] as Routine[]), appsView()]);
+    const [sk, rs, ap] = await Promise.all([
+      botSkills(id).catch(() => null),
+      botRoutines().catch(() => [] as Routine[]),
+      appsView(),
+    ]);
     if (sk) setSkills(sk);
     setRoutines(rs);
     setApps(ap);
   }, [id, connected]);
-  // read again each time the screen comes back (from the marketplace, or after a routine was taught)
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const act = async (f: () => Promise<void>) => {
@@ -57,7 +73,17 @@ export default function BotSettings() {
     await load();
   };
 
+  const botThreads = useMemo(
+    () => (bot ? threads.filter((x) => x.botId === bot.id && x.source !== 'group').sort((a, b) => Math.max(b.updatedAt, b.lastActiveAt ?? 0) - Math.max(a.updatedAt, a.lastActiveAt ?? 0)) : []),
+    [threads, bot],
+  );
+
   if (!bot) return <Screen><Header back title={t('bot.settings')} /></Screen>;
+
+  const computer = activeComputer(computers);
+  const onCloud = !!computer && !!cloudAddress(computer);
+  const starterPrice = sarPrice(PLAN_MONTHLY_HALALAS.starter, 'month').display;
+  const connTone = conn.phase === 'connected' ? 'success' : conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible' ? 'danger' : 'attention';
 
   const level = levelOf(bot);
   const plugins = skills ? pluginsOf(catalogue, lang, skills) : [];
@@ -65,131 +91,282 @@ export default function BotSettings() {
   const dayNames = t('schedule.dayNames').split(',');
   const sched = { hourly: t('schedule.hourly'), daily: t('schedule.daily'), weekdays: t('schedule.weekdays'), days: t('schedule.days'), monthly: t('schedule.monthly'), custom: t('schedule.custom') };
   const appName = (a: AppConnection) => a.alias || a.label || a.slug.replace(/[-_]/g, ' ');
-  // one row per app (an app with two accounts is one switch)
   const appSlugs = [...new Map(apps.connections.map((a) => [a.slug, a])).values()];
+  const chevron = <Icon name={rtl ? 'chevron-left' : 'chevron-right'} size={18} color={c.faint} />;
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <Header back title={bot.name} subtitle={t('bot.settings')} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.xl }}>
-        <View style={s.head}>
-          <BotFace bot={bot} size={76} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <AppText weight="bold" size="heading" auto numberOfLines={1} style={{ flexShrink: 1 }}>{bot.name}</AppText>
-              <LabibAgentBadge botId={bot.id} size={18} />
-            </View>
-            {bot.job ? <AppText tone="muted" auto numberOfLines={3}>{bot.job}</AppText> : null}
+      <Header back title="" />
+      <ScrollView contentContainerStyle={s.scroll}>
+        <View style={s.hero}>
+          <BotFace bot={bot} size={88} />
+          <View style={s.nameRow}>
+            <AppText weight="bold" size="title" auto numberOfLines={1} style={{ textAlign: 'center', flexShrink: 1 }}>{bot.name}</AppText>
+            <LabibAgentBadge botId={bot.id} size={18} />
           </View>
+          {roleLine(bot) || bot.job ? (
+            <AppText tone="muted" auto numberOfLines={2} style={{ textAlign: 'center' }}>{roleLine(bot) || bot.job}</AppText>
+          ) : null}
         </View>
-        {!allowed ? <AppText size="small" tone="muted">{t('bot.limited')}</AppText> : null}
-        {failed ? <AppText size="small" tone="danger">{t('bot.saveFailed')}</AppText> : null}
 
-        <View style={{ gap: space.sm }}>
-          <AppText size="small" weight="semibold" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('bot.level')}</AppText>
-          <LevelChoice
-            value={busyLevel ?? level}
-            busy={busyLevel}
-            disabled={!allowed || !connected || !!busyLevel}
-            onChange={(l) => { setBusyLevel(l); void act(() => setLevel(bot, l)).finally(() => setBusyLevel(null)); }}
+        <View style={s.tabCenter}>
+          <Segmented
+            kind="tabs"
+            label={t('bot.settings')}
+            value={mainTab}
+            onChange={setMainTab}
+            items={[
+              { id: 'threads', label: t('tabs.threads') },
+              { id: 'computer', label: t('settings.computer') },
+              { id: 'advanced', label: t('bot.tab.advanced') },
+            ]}
           />
-          <AppText size="note" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('level.desktop')}</AppText>
-          <LevelWarning level={busyLevel ?? level} providerId={bot.providerId} />
         </View>
 
-        <Section title={t('bot.plugins')}>
-          {skills === null ? <View style={{ padding: space.lg }}><ActivityIndicator color={c.muted} /></View> : null}
-          {skills !== null && !plugins.length ? <Row label={t('bot.plugins.none')} /> : null}
-          {plugins.map((p) => (
-            <Row
-              key={p.id}
-              icon="puzzle"
-              label={p.title}
-              value={p.description}
-              trailing={allowed ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={t('bot.plugins.remove', { name: p.title })} hitSlop={10} onPress={() => { haptics.tick(); void act(() => removeSkill(bot.id, p.id)); }}>
-                  <Icon name="x" size={18} color={c.muted} />
-                </Pressable>
-              ) : undefined}
+        {!allowed ? <AppText size="small" tone="muted" style={{ textAlign: 'center' }}>{t('bot.limited')}</AppText> : null}
+        {failed ? <AppText size="small" tone="danger" style={{ textAlign: 'center' }}>{t('bot.saveFailed')}</AppText> : null}
+
+        {mainTab === 'threads' ? (
+          <View style={{ gap: space.md }}>
+            {botThreads.length ? (
+              <Section>
+                {botThreads.map((tr, i) => {
+                  const title = isDefaultThreadTitle(tr.title) || tr.title.trim() === bot.name ? '' : tr.title.trim();
+                  const preview = stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim();
+                  const at = Math.max(tr.updatedAt, tr.lastActiveAt ?? 0);
+                  return (
+                    <Row
+                      key={tr.id}
+                      bareIcon
+                      icon="threads"
+                      label={title || preview || t('threads.new')}
+                      value={title && preview ? preview : undefined}
+                      trailing={<AppText size="note" tone="faint">{agoText(at, words)}</AppText>}
+                      onPress={() => router.push({ pathname: '/bot/[id]', params: { id: bot.id, thread: tr.id } })}
+                      last={i === botThreads.length - 1}
+                    />
+                  );
+                })}
+              </Section>
+            ) : (
+              <AppText tone="muted" style={{ textAlign: 'center', paddingVertical: space.lg }}>{t('threads.empty.title')}</AppText>
+            )}
+            <Button
+              variant="secondary"
+              icon="plus"
+              label={t('threads.new')}
+              disabled={!connected}
+              onPress={() => {
+                void startThread(bot.id).then((thread) => router.push({ pathname: '/bot/[id]', params: { id: bot.id, thread } })).catch(() => setFailed(true));
+              }}
+              style={{ borderRadius: radius.pill }}
             />
-          ))}
-          <Row
-            last
-            icon="plus"
-            label={t('bot.plugins.browse')}
-            value={t('bot.plugins.browse.hint')}
-            onPress={() => router.push({ pathname: '/plugins/[id]', params: { id: bot.id } })}
-            trailing={<Icon name="chevron-right" size={18} color={c.faint} />}
-          />
-        </Section>
+          </View>
+        ) : null}
 
-        {appSlugs.length ? (
-          <Section title={t('bot.apps')} footer={t('bot.apps.hint')}>
-            {appSlugs.map((a, i) => (
+        {mainTab === 'computer' ? (
+          <View style={{ gap: space.lg }}>
+            <Section>
               <Row
-                key={a.slug}
-                last={i === appSlugs.length - 1}
-                label={appName(a)}
-                trailing={<Switch label={appName(a)} value={!bot.appsOff.includes(a.slug)} disabled={!allowed} onValueChange={(on) => { void act(() => setAppOn(bot, a.slug, on)); }} />}
+                bareIcon
+                icon={onCloud ? 'cloud' : 'laptop'}
+                label={computer?.name ?? '—'}
+                value={`${t(connLabel(conn))}${'route' in conn && conn.route ? ` · ${t(routeLabel(conn.route))}` : ''}`}
+                trailing={<Dot tone={connTone} />}
+                last
               />
-            ))}
-          </Section>
-        ) : null}
+            </Section>
 
-        <Section title={t('bot.routines')} footer={t('bot.routines.hint')}>
-          {!rows.length ? <Row label={t('bot.routines.none')} /> : null}
-          {rows.map((r, i) => (
-            <Row
-              key={r.id}
-              last={i === rows.length - 1}
-              icon={r.kind === 'taught' ? 'sparkle' : 'clock'}
-              label={r.name}
-              value={r.kind === 'taught' ? (r.detail ? t('bot.routines.when', { trigger: r.detail }) : undefined) : scheduleWords(r.routine!.schedule, sched, dayNames)}
-              trailing={r.kind === 'scheduled' ? (
+            {!onCloud ? (
+              <View style={s.cloudCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                  {ran === r.id ? <AppText size="note" tone="success">{t('bot.routines.ran')}</AppText> : allowed ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel={t('bot.routines.runNow')} hitSlop={10} onPress={() => { haptics.press(); void act(() => runRoutine(r.routine!.id)).then(() => setRan(r.id)); }}>
-                      <Icon name="play" size={18} color={c.fg2} />
-                    </Pressable>
-                  ) : null}
-                  <Switch label={r.name} value={r.routine!.enabled} disabled={!allowed} onValueChange={(on) => { void act(() => setRoutineOn(r.routine!.id, on)); }} />
+                  <View style={s.cloudBadge}><Icon name="cloud" size={22} color={c.onAccent} /></View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText weight="bold" size="heading">{t('cloud.card.title')}</AppText>
+                    <AppText size="small" tone="muted">{t('cloud.card.body')}</AppText>
+                  </View>
                 </View>
-              ) : allowed ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={t('bot.routines.delete', { name: r.name })} hitSlop={10} onPress={() => { haptics.tick(); void act(() => removeSkill(bot.id, r.id.slice('skill:'.length))); }}>
-                  <Icon name="trash" size={18} color={c.muted} />
-                </Pressable>
-              ) : undefined}
-            />
-          ))}
-        </Section>
 
-        {allowed ? (
-          <Section>
-            <Row
-              last
-              icon="link"
-              label={t('agentShare.row')}
-              value={t('agentShare.row.hint')}
-              onPress={connected ? () => { haptics.press(); router.push({ pathname: '/agent/share/[id]', params: { id: bot.id } }); } : undefined}
-              trailing={<Icon name="chevron-right" size={18} color={c.faint} />}
-            />
-          </Section>
+                <Button
+                  label={t('cloud.card.cta', { price: starterPrice })}
+                  onPress={() => { void Linking.openURL(`${SITE_ROOT}/pricing/`); }}
+                  style={{ borderRadius: radius.pill }}
+                />
+
+                <View style={{ gap: space.md, paddingTop: space.xs }}>
+                  <View style={s.featureRow}>
+                    <View style={s.featureIcon}><Icon name="clock" size={18} color={c.accentStrong} /></View>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <AppText weight="semibold">{t('cloud.feat.always.title')}</AppText>
+                      <AppText size="small" tone="muted">{t('cloud.feat.always.body')}</AppText>
+                    </View>
+                  </View>
+                  <View style={s.featureRow}>
+                    <View style={s.featureIcon}><Icon name="monitor" size={18} color={c.accentStrong} /></View>
+                    <View style={{ flex: 1, gap: 1 }}>
+                      <AppText weight="semibold">{t('cloud.feat.screen.title')}</AppText>
+                      <AppText size="small" tone="muted">{t('cloud.feat.screen.body')}</AppText>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            ) : null}
+          </View>
         ) : null}
 
-        <Section title={t('bot.threads')}>
-          <Row
-            last
-            icon="threads"
-            label={t('threads.new')}
-            onPress={connected ? () => { void startThread(bot.id).then((thread) => router.push({ pathname: '/bot/[id]', params: { id: bot.id, thread } })).catch(() => setFailed(true)); } : undefined}
-            trailing={<Icon name="chevron-right" size={18} color={c.faint} />}
-          />
-        </Section>
+        {mainTab === 'advanced' ? (
+          <View style={{ gap: space.lg }}>
+            <View style={s.tabCenter}>
+              <Segmented
+                kind="tabs"
+                size="sm"
+                label={t('bot.tab.advanced')}
+                value={subTab}
+                onChange={setSubTab}
+                items={[
+                  { id: 'details', label: t('bot.tab.details') },
+                  { id: 'skills', label: t('plugins.skills') },
+                  { id: 'routines', label: t('bot.routines') },
+                  { id: 'apps', label: t('bot.apps') },
+                ]}
+              />
+            </View>
+
+            {subTab === 'details' ? (
+              <View style={{ gap: space.lg }}>
+                <View style={{ gap: space.sm }}>
+                  <AppText size="small" weight="semibold" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('bot.level')}</AppText>
+                  <LevelChoice
+                    value={busyLevel ?? level}
+                    busy={busyLevel}
+                    disabled={!allowed || !connected || !!busyLevel}
+                    onChange={(l) => { setBusyLevel(l); void act(() => setLevel(bot, l)).finally(() => setBusyLevel(null)); }}
+                  />
+                  <AppText size="note" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('level.desktop')}</AppText>
+                  <LevelWarning level={busyLevel ?? level} providerId={bot.providerId} />
+                </View>
+
+                {allowed ? (
+                  <Section>
+                    <Row
+                      last
+                      bareIcon
+                      icon="link"
+                      label={t('agentShare.row')}
+                      value={t('agentShare.row.hint')}
+                      onPress={connected ? () => { haptics.press(); router.push({ pathname: '/agent/share/[id]', params: { id: bot.id } }); } : undefined}
+                      trailing={chevron}
+                    />
+                  </Section>
+                ) : null}
+              </View>
+            ) : null}
+
+            {subTab === 'skills' ? (
+              <Section>
+                {skills === null ? <View style={{ padding: space.lg }}><ActivityIndicator color={c.muted} /></View> : null}
+                {skills !== null && !plugins.length ? <Row label={t('bot.plugins.none')} /> : null}
+                {plugins.map((p) => (
+                  <Row
+                    key={p.id}
+                    bareIcon
+                    icon="puzzle"
+                    label={p.title}
+                    value={p.description}
+                    trailing={allowed ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={t('bot.plugins.remove', { name: p.title })} hitSlop={10} onPress={() => { haptics.tick(); void act(() => removeSkill(bot.id, p.id)); }}>
+                        <Icon name="x" size={18} color={c.muted} />
+                      </Pressable>
+                    ) : undefined}
+                  />
+                ))}
+                <Row
+                  last
+                  bareIcon
+                  icon="plus"
+                  label={t('bot.plugins.browse')}
+                  value={t('bot.plugins.browse.hint')}
+                  onPress={() => router.push({ pathname: '/plugins/[id]', params: { id: bot.id } })}
+                  trailing={chevron}
+                />
+              </Section>
+            ) : null}
+
+            {subTab === 'routines' ? (
+              <Section footer={t('bot.routines.hint')}>
+                {!rows.length ? <Row last label={t('bot.routines.none')} /> : null}
+                {rows.map((r, i) => (
+                  <Row
+                    key={r.id}
+                    last={i === rows.length - 1}
+                    bareIcon
+                    icon={r.kind === 'taught' ? 'sparkle' : 'clock'}
+                    label={r.name}
+                    value={r.kind === 'taught' ? (r.detail ? t('bot.routines.when', { trigger: r.detail }) : undefined) : scheduleWords(r.routine!.schedule, sched, dayNames)}
+                    trailing={r.kind === 'scheduled' ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                        {ran === r.id ? <AppText size="note" tone="success">{t('bot.routines.ran')}</AppText> : allowed ? (
+                          <Pressable accessibilityRole="button" accessibilityLabel={t('bot.routines.runNow')} hitSlop={10} onPress={() => { haptics.press(); void act(() => runRoutine(r.routine!.id)).then(() => setRan(r.id)); }}>
+                            <Icon name="play" size={18} color={c.fg2} />
+                          </Pressable>
+                        ) : null}
+                        <Switch label={r.name} value={r.routine!.enabled} disabled={!allowed} onValueChange={(on) => { void act(() => setRoutineOn(r.routine!.id, on)); }} />
+                      </View>
+                    ) : allowed ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={t('bot.routines.delete', { name: r.name })} hitSlop={10} onPress={() => { haptics.tick(); void act(() => removeSkill(bot.id, r.id.slice('skill:'.length))); }}>
+                        <Icon name="trash" size={18} color={c.muted} />
+                      </Pressable>
+                    ) : undefined}
+                  />
+                ))}
+              </Section>
+            ) : null}
+
+            {subTab === 'apps' ? (
+              <Section footer={t('bot.apps.hint')}>
+                {!appSlugs.length ? (
+                  <Row
+                    last
+                    bareIcon
+                    icon="apps-plus"
+                    label={t('bot.plugins.browse')}
+                    value={t('plugins.apps.off')}
+                    onPress={() => router.push({ pathname: '/plugins/[id]', params: { id: bot.id } })}
+                    trailing={chevron}
+                  />
+                ) : appSlugs.map((a, i) => (
+                  <Row
+                    key={a.slug}
+                    last={i === appSlugs.length - 1}
+                    label={appName(a)}
+                    trailing={<Switch label={appName(a)} value={!bot.appsOff.includes(a.slug)} disabled={!allowed} onValueChange={(on) => { void act(() => setAppOn(bot, a.slug, on)); }} />}
+                  />
+                ))}
+              </Section>
+            ) : null}
+          </View>
+        ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
-const useStyles = makeStyles(() => ({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingTop: space.sm },
+const useStyles = makeStyles((t) => ({
+  scroll: { paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg },
+  hero: { alignItems: 'center', gap: space.sm, paddingTop: space.xs },
+  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%' },
+  tabCenter: { alignItems: 'center' },
+  cloudCard: {
+    borderRadius: 22, padding: space.lg, gap: space.lg,
+    backgroundColor: t.c.accentSoft, borderWidth: 1, borderColor: t.c.accent,
+  },
+  cloudBadge: {
+    width: 46, height: 46, borderRadius: 23, backgroundColor: t.c.accent,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  featureRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  featureIcon: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: t.c.raised,
+    alignItems: 'center', justifyContent: 'center',
+  },
 }));

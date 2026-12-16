@@ -5,8 +5,9 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { blocks, type Block, type Inline } from '../core/markdownLite';
-import { FONT_NAMES, type TypeRole } from '../core/theme';
+import { blockDir, FONT_NAMES, type TypeRole } from '../core/theme';
 import { arabicRuns } from '../core/monoText';
+import { useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
@@ -42,30 +43,47 @@ const plain = (items: Inline[]) => items.map((x) => x.text).join('');
 function BlockView({ b, look, checks }: { b: Block; look: Look; checks?: ChecklistActions | undefined }) {
   const s = useStyles();
   const { c } = useTheme();
+  const { rtl } = useWords();
   const ink = look.color ? { color: look.color } : undefined;
   switch (b.kind) {
     case 'paragraph': return <AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
     case 'heading': return <AppText auto own selectable weight="semibold" size={b.level === 1 ? 'heading' : look.size} fontText={plain(b.inline)} style={ink}><Spans items={b.inline} look={look} /></AppText>;
-    case 'bullet': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>•</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
-    case 'check': return (
-      <View style={s.item}>
-        <View accessibilityRole="checkbox" accessibilityState={{ checked: b.done }} style={[s.box, b.done ? { backgroundColor: c.accent, borderColor: c.accent } : { borderColor: c.faint }]}>
-          {b.done ? <Icon name="check" size={12} color={c.onAccent} strokeWidth={3} /> : null}
+    case 'bullet': {
+      const words = plain(b.inline);
+      const dir = blockDir(words, rtl);
+      return <View style={[s.item, { direction: dir }]}><AppText size={look.size} tone="muted" style={[{ writingDirection: dir }, ink]}>•</AppText><AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    }
+    case 'check': {
+      const words = plain(b.inline);
+      const dir = blockDir(words, rtl);
+      return (
+        <View style={[s.item, { direction: dir }]}>
+          <View accessibilityRole="checkbox" accessibilityState={{ checked: b.done }} style={[s.box, b.done ? { backgroundColor: c.accent, borderColor: c.accent } : { borderColor: c.faint }]}>
+            {b.done ? <Icon name="check" size={12} color={c.onAccent} strokeWidth={3} /> : null}
+          </View>
+          <AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink, b.done ? { color: c.muted, textDecorationLine: 'line-through' } : null]}><Spans items={b.inline} look={look} /></AppText>
+          {b.task && checks ? (
+            <View style={[s.pill, { borderColor: c.accent }]}><Icon name="tasks" size={12} color={c.accent} /><AppText size="note" style={{ color: c.accent }}>{checks.inTasks}</AppText></View>
+          ) : checks && words.trim() ? (
+            checks.sending.includes(b.line) ? <ActivityIndicator size="small" color={c.muted} style={s.sending} /> : (
+              <Pressable accessibilityRole="button" accessibilityLabel={checks.sendLabel(words.trim())} hitSlop={8} onPress={() => checks.send(b.line)} style={[s.pill, { borderColor: c.border }]}>
+                <Icon name="tasks" size={12} color={c.muted} />
+              </Pressable>
+            )
+          ) : null}
         </View>
-        <AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink, b.done ? { color: c.muted, textDecorationLine: 'line-through' } : null]}><Spans items={b.inline} look={look} /></AppText>
-        {b.task && checks ? (
-          <View style={[s.pill, { borderColor: c.accent }]}><Icon name="tasks" size={12} color={c.accent} /><AppText size="note" style={{ color: c.accent }}>{checks.inTasks}</AppText></View>
-        ) : checks && plain(b.inline).trim() ? (
-          checks.sending.includes(b.line) ? <ActivityIndicator size="small" color={c.muted} style={s.sending} /> : (
-            <Pressable accessibilityRole="button" accessibilityLabel={checks.sendLabel(plain(b.inline).trim())} hitSlop={8} onPress={() => checks.send(b.line)} style={[s.pill, { borderColor: c.border }]}>
-              <Icon name="tasks" size={12} color={c.muted} />
-            </Pressable>
-          )
-        ) : null}
-      </View>
-    );
-    case 'number': return <View style={s.item}><AppText size={look.size} tone="muted" style={ink}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={plain(b.inline)} style={[{ flex: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
-    case 'quote': return <View style={s.quote}><AppText size={look.size} auto selectable tone="fg2" fontText={plain(b.inline)}><Spans items={b.inline} look={look} /></AppText></View>;
+      );
+    }
+    case 'number': {
+      const words = plain(b.inline);
+      const dir = blockDir(words, rtl);
+      return <View style={[s.item, { direction: dir }]}><AppText size={look.size} tone="muted" style={[{ writingDirection: dir }, ink]}>{b.n}.</AppText><AppText size={look.size} auto own selectable fontText={words} style={[{ flexShrink: 1 }, ink]}><Spans items={b.inline} look={look} /></AppText></View>;
+    }
+    case 'quote': {
+      const words = plain(b.inline);
+      const dir = blockDir(words, rtl);
+      return <View style={[s.quote, { direction: dir }]}><AppText size={look.size} auto own selectable tone="fg2" fontText={words}><Spans items={b.inline} look={look} /></AppText></View>;
+    }
     case 'rule': return <View style={{ height: 1, backgroundColor: c.border }} />;
     case 'code':
       return (
@@ -86,13 +104,13 @@ function MonoText({ text }: { text: string }) {
 export function Markdown({ text, size = 'body', color, checks }: { text: string; size?: TypeRole; color?: string; checks?: ChecklistActions }) {
   const list = useMemo(() => blocks(text), [text]);
   const look = useMemo(() => ({ size, ...(color ? { color } : {}) }), [size, color]);
-  return <View style={{ gap: space.sm }}>{list.map((b, i) => <BlockView key={i} b={b} look={look} checks={checks} />)}</View>;
+  return <View style={{ gap: space.sm, maxWidth: '100%' }}>{list.map((b, i) => <BlockView key={i} b={b} look={look} checks={checks} />)}</View>;
 }
 
 const useStyles = makeStyles((t) => ({
   inlineCode: { fontFamily: t.font.mono, backgroundColor: t.c.codeBg, fontSize: 14 },
   mono: { fontFamily: t.font.mono },
-  item: { flexDirection: 'row', gap: space.sm },
+  item: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, maxWidth: '100%' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', marginTop: 2, paddingHorizontal: 7, height: 24, borderRadius: 12, borderWidth: 1 },
   sending: { alignSelf: 'flex-start', marginTop: 4 },
   box: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.6, alignItems: 'center', justifyContent: 'center', marginTop: 3 },

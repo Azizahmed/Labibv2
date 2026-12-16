@@ -16,6 +16,7 @@ Run from anywhere: py -3 labib/mobile/scripts/make-assets.py   (needs Pillow)
 """
 import sys
 from pathlib import Path
+from PIL import Image, ImageChops
 
 here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # no __pycache__ beside the brand's scripts
@@ -50,8 +51,26 @@ def largest_in_circle(**kw):
     return render(SIZE, lo - 4, **kw)
 
 
-render(SIZE, SIZE * 0.70, background=MARK.cream).convert('RGB').save(out / 'icon.png', optimize=True)
-largest_in_circle().save(out / 'adaptive-icon.png', optimize=True)
+def eyes_only(side: int) -> Image.Image:
+    """Only the cream pill eyes of the mark on transparent, so full-bleed sage backgrounds have zero corner seam."""
+    full = render(side, side, extruded=False)
+    alpha = ImageChops.subtract(full.getchannel('A'), MARK.ink().resize((side, side), Image.LANCZOS))
+    out = Image.new('RGBA', (side, side), (*MARK.cream, 255))
+    out.putalpha(alpha)
+    return out
+
+
+# Full-bleed Labib sage icon for iOS & Android (no cream outer border, no rounded-corner seam)
+full_icon = Image.new('RGBA', (SIZE, SIZE), (*MARK.sage, 255))
+eyes_big = eyes_only(int(round(SIZE * 0.90)))
+full_icon.alpha_composite(eyes_big, ((SIZE - eyes_big.width) // 2, (SIZE - eyes_big.height) // 2))
+full_icon.convert('RGB').save(out / 'icon.png', optimize=True)
+
+adaptive_fg = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
+eyes_safe = eyes_only(int(round(SAFE_RADIUS * 1.9)))
+adaptive_fg.alpha_composite(eyes_safe, ((SIZE - eyes_safe.width) // 2, (SIZE - eyes_safe.height) // 2))
+adaptive_fg.save(out / 'adaptive-icon.png', optimize=True)
+
 largest_in_circle(extruded=False, mono=WHITE).save(out / 'adaptive-icon-mono.png', optimize=True)
 render(96, 80, extruded=False, mono=WHITE).save(out / 'notification-icon.png', optimize=True)
 render(640, 640).save(out / 'brand' / 'splash-mark.png', optimize=True)

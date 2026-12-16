@@ -116,7 +116,7 @@ export default function Tasks() {
 
   return (
     <Screen>
-      <Header title={side === 'notes' ? t('notes.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
+      <Header back title={side === 'notes' ? t('notes.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
       {/* Tasks | Notes in the app's one bar (ui/Segmented, wave 4), as My tasks' tabs on the computer */}

@@ -27,7 +27,7 @@ describe('Labib’s own agent on the phone', () => {
 
   test('the team, the chats list, the chat’s header and its settings draw it beside the name', () => {
     for (const screen of ['app/(tabs)/team.tsx', 'app/(tabs)/index.tsx', 'app/bot/[id].tsx', 'app/bot-settings/[id].tsx']) {
-      expect(read(screen), screen).toMatch(/<LabibAgentBadge botId=\{(bot|item\.bot|bot\?)\??\.id\}/);
+      expect(read(screen), screen).toMatch(/<LabibAgentBadge botId=\{(bot|item\.bot|r\.bot|bot\?)\??\.id\}/);
     }
   });
 

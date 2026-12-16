@@ -2,7 +2,7 @@
 import { currentGroupChat } from '@appubot/protocol';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { roomHeads, roomRows } from '../../src/core/chatView';
 import { roleLine } from '../../src/core/team';
 import { groupNoteWords } from '../../src/core/groupNotes';
@@ -92,5 +92,9 @@ export default function GroupRoom() {
 }
 
 const useStyles = makeStyles((t) => ({
-  pill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingStart: 6, paddingEnd: space.md, minHeight: 36, borderRadius: radius.pill, backgroundColor: t.c.surface2, maxWidth: '100%' },
+  pill: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingStart: 6, paddingEnd: space.md,
+    minHeight: 40, borderRadius: radius.pill, backgroundColor: t.c.raised,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline, maxWidth: '100%',
+  },
 }));

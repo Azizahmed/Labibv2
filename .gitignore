@@ -16,3 +16,4 @@ native/**/bin/
 apps/desktop/release/
 
 .play-assets/
+.revyl/

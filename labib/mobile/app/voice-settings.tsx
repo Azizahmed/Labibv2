@@ -9,7 +9,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { findVoiceModel } from '@appubot/protocol';
 import { modelSize, type PhoneVoice } from '../src/core/voice/phoneModels';
 import {
   currentRoute, engineInfo, fullPack, loadVoice, refreshAllowance, refreshComputerVoice, removeAllModels, setPhoneVoice, usedBytes, voiceHourCheckout, voiceStore,
@@ -31,18 +30,13 @@ const minutes = (seconds: number) => {
   return `\u2066${s >= 60 || s === 0 ? String(Math.floor(s / 60)) : `0:${String(s).padStart(2, '0')}`}\u2069`;
 };
 
-/** "Arabic" / "العربية" for 'ar' where the phone's Intl knows it, else the code */
-function languageName(code: string, lang: string): string {
-  try { return new Intl.DisplayNames([lang], { type: 'language' }).of(code) ?? code; } catch { return code; }
-}
-
 const WHERE: PhoneVoice['where'][] = ['auto', 'phone', 'computer'];
 
 export default function VoiceSettings() {
   const { c } = useTheme();
   const styles = useStyles();
   const router = useRouter();
-  const { t, lang } = useWords();
+  const { t } = useWords();
   const v = useVoice();
   const packSheet = useVoiceSetup();
   const [buying, setBuying] = useState(false);
@@ -50,15 +44,13 @@ export default function VoiceSettings() {
   useEffect(() => {
     void (async () => {
       await loadVoice(true);
+      if (voiceStore.get().voice.language !== 'auto') void setPhoneVoice({ language: 'auto' });
       await Promise.all([refreshComputerVoice(), refreshAllowance()]);
     })();
   }, []);
 
   const route = currentRoute();
   const pack = fullPack();
-  // the languages the hearing people get takes; unpicked ('auto'), it is told Labib's own
-  const languages = [...(findVoiceModel(v.voice.sttModel)?.languages ?? [])].sort((a, b) => languageName(a, lang).localeCompare(languageName(b, lang), lang));
-  const picked = v.voice.language === 'auto' || !languages.includes(v.voice.language) ? 'auto' : v.voice.language;
   const used = usedBytes();
   const confirmDeleteAll = () => Alert.alert(t('vpack.deleteAll'), t('vpack.deleteAll.body', { size: size(used) }), [
     { text: t('common.cancel'), style: 'cancel' },
@@ -91,16 +83,6 @@ export default function VoiceSettings() {
             <PackStatus onStart={() => { void packSheet.ask({ canComputer: false }); }} />
           </Card>
         ) : null}
-
-        <AppText size="small" weight="semibold" tone="muted">{t('hearing.language')}</AppText>
-        <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-          {['auto', ...languages].map((code, i) => (
-            <Pressable key={code} accessibilityRole="radio" accessibilityState={{ checked: picked === code }} onPress={() => { void setPhoneVoice({ language: code }); }} style={[styles.option, i < languages.length && styles.line]}>
-              <AppText style={{ flex: 1 }} auto>{code === 'auto' ? t('hearing.language.app', { name: languageName(lang, lang) }) : languageName(code, lang)}</AppText>
-              {picked === code ? <Icon name="check" size={18} color={c.accentStrong} /> : null}
-            </Pressable>
-          ))}
-        </Card>
 
         <AppText size="small" weight="semibold" tone="muted">{t('vs.where')}</AppText>
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>

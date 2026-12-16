@@ -7,10 +7,10 @@
 import { useRouter } from 'expo-router';
 import { Children, isValidElement, type ReactNode } from 'react';
 import {
-  ActivityIndicator, I18nManager, KeyboardAvoidingView, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
+  ActivityIndicator, I18nManager, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
-import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
 import { FONT_NAMES, familyFor, latinRuns, lineFor, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
@@ -155,6 +155,110 @@ export function IconButton({ icon, label, onPress, tone = 'quiet', size = 40, di
   );
 }
 
+/** Floating circular action button (AppuBot chrome: raised surface with hairline edge, optional badge). */
+export function CircleButton({ icon, label, onPress, tone = 'surface', size = 44, badge, badgeDot, disabled }: {
+  icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'accent'; size?: number;
+  badge?: number; badgeDot?: boolean; disabled?: boolean;
+}) {
+  const { c } = useTheme();
+  const bg = tone === 'accent' ? c.accent : c.raised;
+  const ink = tone === 'accent' ? c.onAccent : c.fg;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      onPress={disabled ? undefined : () => { haptics.tick(); onPress(); }}
+      hitSlop={Math.max(0, (tap - size) / 2)}
+      style={({ pressed }) => ({
+        width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: bg, borderWidth: tone === 'surface' ? StyleSheet.hairlineWidth : 0, borderColor: c.hairline,
+        opacity: disabled ? 0.4 : pressed ? 0.72 : 1,
+      })}
+    >
+      <Icon name={icon} size={Math.round(size * 0.46)} color={ink} />
+      {badge && badge > 0 ? (
+        <View style={{ position: 'absolute', top: -2, end: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: c.bg }}>
+          <AppText size="note" weight="bold" style={{ color: c.onAccent, fontSize: 10, lineHeight: 12 }}>{badge > 99 ? '99+' : String(badge)}</AppText>
+        </View>
+      ) : badgeDot ? (
+        <View style={{ position: 'absolute', top: 1, end: 1, width: 10, height: 10, borderRadius: 5, backgroundColor: c.attention, borderWidth: 1.5, borderColor: c.bg }} />
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** Full-pill search field (Home bottom dock, Settings search, Marketplace search). */
+export function SearchPill({ value, onChangeText, placeholder, onFocus, autoFocus, style }: {
+  value: string; onChangeText: (text: string) => void; placeholder: string; onFocus?: () => void; autoFocus?: boolean; style?: StyleProp<ViewStyle>;
+}) {
+  const t = useTheme();
+  const { t: say } = useWords();
+  const s = useKit();
+  const family = familyFor(t.lang, value || placeholder);
+  const dir = textDir(value) ?? textDir(placeholder) ?? (t.rtl ? 'rtl' : 'ltr');
+  return (
+    <View style={[s.searchPill, style]}>
+      <Icon name="search" size={18} color={t.c.muted} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={onFocus}
+        autoFocus={autoFocus}
+        placeholder={placeholder}
+        placeholderTextColor={t.c.faint}
+        selectionColor={t.c.accent}
+        returnKeyType="search"
+        autoCorrect={false}
+        accessibilityLabel={placeholder}
+        style={[s.searchInput, { fontFamily: FONT_NAMES[family].regular, textAlign: dir === 'rtl' ? 'right' : 'left', writingDirection: 'auto' } as TextStyle]}
+      />
+      {value ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={say('common.close')} onPress={() => onChangeText('')} hitSlop={8}>
+          <Icon name="x" size={16} color={t.c.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export interface PopoverItem {
+  id: string;
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+  danger?: boolean;
+}
+
+/** Floating popover menu anchored at top-end (chat `...` menu). */
+export function PopoverMenu({ open, onClose, items }: { open: boolean; onClose: () => void; items: readonly PopoverItem[] }) {
+  const { rtl, t } = useWords();
+  const { c } = useTheme();
+  const s = useKit();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={{ flex: 1, direction: rtl ? 'rtl' : 'ltr' }}>
+        <Pressable style={s.popoverDim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
+        <View style={[s.popoverCard, { top: insets.top + 64 }]}>
+          {items.map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              onPress={() => { haptics.tick(); onClose(); item.onPress(); }}
+              style={({ pressed }) => [s.popoverRow, pressed && { backgroundColor: c.surface2 }]}
+            >
+              <Icon name={item.icon} size={19} color={item.danger ? c.danger : c.fg2} />
+              <AppText weight="medium" tone={item.danger ? 'danger' : 'fg'} numberOfLines={1} style={{ flex: 1 }}>{item.label}</AppText>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 /**
  * A screen's head: a big title (a tab), or a back button and a title (a screen opened from one). `center`: a chat's
  * head, the bot's face and name in a pill in the middle, as the desktop's chat has it.
@@ -164,10 +268,11 @@ export function Header({ title, back, trailing, subtitle, center, leading }: { t
   const { rtl, t } = useWords();
   const s = useKit();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const backBtn = back ? <CircleButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} onPress={goBack} size={42} /> : leading;
   if (center) {
     return (
       <View style={s.headerCenter}>
-        <View style={s.headerSide}>{back ? <IconButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} onPress={goBack} tone="plain" /> : leading}</View>
+        <View style={s.headerSide}>{backBtn}</View>
         <View style={{ flex: 1, alignItems: 'center' }}>{center}</View>
         <View style={[s.headerSide, { alignItems: 'flex-end' }]}>{trailing}</View>
       </View>
@@ -175,7 +280,7 @@ export function Header({ title, back, trailing, subtitle, center, leading }: { t
   }
   return (
     <View style={back ? s.headerSmall : s.header}>
-      {back ? <IconButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} onPress={goBack} tone="plain" /> : leading}
+      {backBtn}
       <View style={{ flex: 1 }}>
         <AppText weight="bold" size={back ? 'heading' : 'title'} numberOfLines={1}>{title}</AppText>
         {subtitle ? <AppText size="small" tone="muted" numberOfLines={1}>{subtitle}</AppText> : null}
@@ -292,12 +397,12 @@ export function Section({ title, children, footer }: { title?: string; children:
 }
 
 /** One row of a section: a label (and a line under it), what it shows on the end, and a tap. */
-export function Row({ label, value, onPress, trailing, last, icon, danger }: { label: string; value?: string; onPress?: () => void; trailing?: ReactNode; last?: boolean; icon?: IconName; danger?: boolean }) {
+export function Row({ label, value, onPress, trailing, last, icon, bareIcon, danger }: { label: string; value?: string; onPress?: () => void; trailing?: ReactNode; last?: boolean; icon?: IconName; bareIcon?: boolean; danger?: boolean }) {
   const s = useKit();
   const { c } = useTheme();
   const body = (pressed: boolean) => (
     <View style={[s.row, !last && s.rowLine, pressed && { backgroundColor: c.surface2 }]}>
-      {icon ? <View style={s.rowIcon}><Icon name={icon} size={18} color={danger ? c.danger : c.fg2} /></View> : null}
+      {icon ? (bareIcon ? <View style={s.rowBareIcon}><Icon name={icon} size={20} color={danger ? c.danger : c.fg2} /></View> : <View style={s.rowIcon}><Icon name={icon} size={18} color={danger ? c.danger : c.fg2} /></View>) : null}
       <View style={{ flex: 1, gap: 1 }}>
         <AppText auto tone={danger ? 'danger' : 'fg'} weight="medium">{label}</AppText>
         {value ? <AppText size="small" tone="muted" auto>{value}</AppText> : null}
@@ -314,9 +419,9 @@ export const useKit = makeStyles((t) => ({
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: tap, paddingHorizontal: space.xl, borderRadius: radius.controlLg },
   buttonSm: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.control },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md },
-  headerSmall: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm, paddingBottom: space.sm, minHeight: 56 },
-  headerCenter: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.sm, paddingVertical: space.sm, minHeight: 60 },
-  headerSide: { width: 56, alignItems: 'flex-start' },
+  headerSmall: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.sm, minHeight: 56 },
+  headerCenter: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.sm, minHeight: 60 },
+  headerSide: { width: 48, alignItems: 'flex-start' },
   card: {
     backgroundColor: t.c.raised, borderRadius: radius.card, padding: space.lg, gap: space.sm,
     borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline,
@@ -328,9 +433,22 @@ export const useKit = makeStyles((t) => ({
     minHeight: tap, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.controlLg, fontSize: 16, color: t.c.fg,
     backgroundColor: t.c.surface2, borderWidth: 1, borderColor: 'transparent',
   },
+  searchPill: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingHorizontal: space.lg,
+    borderRadius: radius.pill, backgroundColor: t.c.raised, borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline,
+  },
+  searchInput: { flex: 1, fontSize: 16, color: t.c.fg, paddingVertical: 8 },
+  popoverDim: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundColor: 'rgba(0,0,0,0.28)' },
+  popoverCard: {
+    position: 'absolute', end: space.lg, minWidth: 230, borderRadius: 20, paddingVertical: space.xs,
+    backgroundColor: t.c.raised, borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline,
+    shadowColor: t.c.shadow, shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8,
+  },
+  popoverRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, minHeight: 50 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill },
-  group: { backgroundColor: t.c.raised, borderRadius: radius.card, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline },
+  group: { backgroundColor: t.c.raised, borderRadius: 20, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 56 },
-  rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.c.border },
+  rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.c.borderSubtle },
   rowIcon: { width: 32, height: 32, borderRadius: radius.control, backgroundColor: t.c.surface2, alignItems: 'center', justifyContent: 'center' },
+  rowBareIcon: { width: 28, alignItems: 'center', justifyContent: 'center' },
 }));

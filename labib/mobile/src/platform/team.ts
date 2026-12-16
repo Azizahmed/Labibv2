@@ -3,10 +3,11 @@
  * plugins, apps and routines, a new thread, and teaching a routine. Each is one gateway call on the active computer's
  * line (`callComputer`); what it changes comes back as the computer's own events (`bot.updated`, `thread.updated`).
  */
+import type { AvatarStyle } from '@labib/avatar/core';
 import type { GatewayCall, Lang } from '@labib/catalogue';
 import type { AppConnection, AppToolkit, AppsStatus, Bot, Routine, Skill } from '@appubot/protocol';
 import { activeComputer } from '../core/computers';
-import { addPluginParams, appsOffWith, hireStarter, modeFor, routineSlug, teachPrompt, type Engine, type Level, type TeachDraft } from '../core/team';
+import { addPluginParams, appsOffWith, engineFor, hireStarter, hireTeam, modeFor, NoEngine, routineSlug, teachPrompt, type Engine, type Level, type TeachDraft } from '../core/team';
 import { callComputer, model, sendToBot, type Model } from './app';
 import { bundledCatalogue } from './catalogue';
 
@@ -30,6 +31,33 @@ export async function hire(starterId: string, level: Level): Promise<string> {
   const lang = model.get().lang;
   const hired = await hireStarter({ catalogue: bundledCatalogue(), starterId, lang, level, call, providers, defaultProviderId });
   return hired.botId;
+}
+
+/** Hire a complete catalogue team (bots + room); returns the created group id and first bot id. */
+export async function hireTeamPack(teamId: string, level: Level): Promise<{ groupId: string | undefined; firstBotId: string | undefined }> {
+  const { providers, defaultProviderId } = await engines();
+  const lang = model.get().lang;
+  const hired = await hireTeam({ catalogue: bundledCatalogue(), teamId, lang, level, call, providers, defaultProviderId });
+  return { groupId: hired.groupId, firstBotId: hired.firstBotId };
+}
+
+/** Create a custom bot with the chosen face and default engine; returns its id. */
+export async function createCustomBot(o: { name: string; avatarStyle: AvatarStyle; color: string; level?: Level }): Promise<string> {
+  const { providers, defaultProviderId } = await engines();
+  const providerId = engineFor(providers, defaultProviderId);
+  if (!providerId) throw new NoEngine();
+  const created = await callComputer('bots.create', {
+    name: o.name.trim(),
+    providerId,
+    avatarStyle: o.avatarStyle,
+    color: o.color,
+    modeId: modeFor(o.level ?? 'auto', providerId),
+  });
+  return created.id;
+}
+
+export async function togglePinBot(bot: Pick<Bot, 'id' | 'pinned'>): Promise<void> {
+  await callComputer('bots.update', { id: bot.id, patch: { pinned: !bot.pinned } });
 }
 
 export async function setLevel(bot: Pick<Bot, 'id' | 'providerId'>, level: Level): Promise<void> {

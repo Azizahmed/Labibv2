@@ -95,11 +95,11 @@ export const LIGHT: Palette = {
   hairline: 'rgba(28,28,28,0.12)',
   primary: '#1c1c1c',
   primaryFg: '#ffffff',
-  accent: '#c88840',
-  accentStrong: '#b06030',
-  accentSoft: 'rgba(200,136,64,0.14)',
+  accent: '#6b8f73',
+  accentStrong: '#53735b',
+  accentSoft: 'rgba(107,143,115,0.14)',
   onAccent: '#ffffff',
-  link: '#b06030',
+  link: '#53735b',
   success: '#3f7f1f',
   successSoft: 'rgba(110,163,53,0.14)',
   warning: '#8a5f1a',
@@ -131,12 +131,11 @@ export const DARK: Palette = {
   hairline: 'rgba(255,255,255,0.09)',
   primary: '#fcfcfc',
   primaryFg: '#0d0d0d',
-  accent: '#e8b868',
-  accentStrong: '#e8b868',
-  accentSoft: 'rgba(232,184,104,0.16)',
-  // the gold is light: dark words on it read, white ones don't
-  onAccent: '#1c1407',
-  link: '#e8b868',
+  accent: '#6b8f73',
+  accentStrong: '#88ab8f',
+  accentSoft: 'rgba(107,143,115,0.20)',
+  onAccent: '#ffffff',
+  link: '#88ab8f',
   success: '#90c85b',
   successSoft: 'rgba(144,200,91,0.16)',
   warning: '#ffb94a',
@@ -246,6 +245,9 @@ export function textDir(text: string | undefined): 'rtl' | 'ltr' | undefined {
   if (!text || !STRONG.test(text)) return undefined;
   return startsArabic(text) ? 'rtl' : 'ltr';
 }
+
+/** Reading direction for a block container (bullets, numbered lists, quotes), falling back to the app's direction. */
+export const blockDir = (text: string | undefined, appRtl: boolean): 'rtl' | 'ltr' => textDir(text) ?? (appRtl ? 'rtl' : 'ltr');
 
 /** Whether a text has any Arabic letter. */
 export const hasArabic = (text: string): boolean => ARABIC.test(text);

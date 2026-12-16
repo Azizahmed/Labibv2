@@ -11,7 +11,7 @@
  */
 
 /** the call's errors that have words of their own (`voice.err.<error>`); any other is `voice.err.generic` */
-export const CALL_ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak', 'vad'] as const;
+export const CALL_ERRORS = ['no-engine', 'not-ready', 'mic-denied', 'mic-blocked', 'speak', 'vad', 'signed_out', 'allowance', 'unreachable', 'off'] as const;
 
 /** what a notice's button does */
 export type CallNoticeAction = 'open-settings' | 'download' | 'download-them' | 'retry';

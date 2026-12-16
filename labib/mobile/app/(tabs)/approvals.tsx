@@ -23,7 +23,7 @@ export default function Approvals() {
   const [pulling, setPulling] = useState(false);
   return (
     <Screen>
-      <Header title={t('tabs.approvals')} subtitle={list.length ? tn('approvals.waiting', list.length) : undefined} />
+      <Header back title={t('tabs.approvals')} subtitle={list.length ? tn('approvals.waiting', list.length) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
       <FlatList

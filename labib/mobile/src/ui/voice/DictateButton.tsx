@@ -92,14 +92,14 @@ export function DictateButton({ text, setText }: { text: string; setText: (t: st
       accessibilityLabel={listening ? t('dictation.stop') : t('dictation.start')}
       accessibilityHint={listening ? t('dictation.listening') : undefined}
       onPress={() => { if (state === 'idle') void start(); else if (listening) void stop(); }}
-      style={[styles.mic, { backgroundColor: listening ? c.accent : c.raised, transform: [{ scale: listening ? 1 + level * 0.25 : 1 }] }]}
+      style={[styles.mic, { backgroundColor: listening ? c.accent : c.surface2, transform: [{ scale: listening ? 1 + level * 0.25 : 1 }] }]}
     >
-      {state === 'finishing' ? <ActivityIndicator color={c.fg} /> : <VoiceIcon name="mic" size={20} color={listening ? c.onAccent : c.fg} />}
+      {state === 'finishing' ? <ActivityIndicator color={c.fg} /> : <VoiceIcon name="mic" size={19} color={listening ? c.onAccent : c.fg} />}
     </Pressable>
     </>
   );
 }
 
-const useStyles = makeStyles(({ c }) => ({
-  mic: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+const useStyles = makeStyles(() => ({
+  mic: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
 }));

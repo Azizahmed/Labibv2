@@ -9,9 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CloseButton } from './CloseButton';
 import { useWords } from './hooks';
 import { AppText } from './kit';
-import { makeStyles, radius, space } from './theme';
+import { makeStyles, space } from './theme';
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, hideHeader, children }: { open: boolean; onClose: () => void; title?: string; hideHeader?: boolean; children: ReactNode }) {
   const { rtl, t } = useWords();
   const s = useStyles();
   const insets = useSafeAreaInsets();
@@ -21,10 +21,12 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
         <Pressable style={s.dim} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
         <View style={[s.sheet, { paddingBottom: insets.bottom + space.lg }]}>
           <View style={s.grabber} />
-          <View style={s.head}>
-            {title ? <AppText weight="semibold" size="heading" style={{ flex: 1 }}>{title}</AppText> : <View style={{ flex: 1 }} />}
-            <CloseButton onClose={onClose} />
-          </View>
+          {!hideHeader ? (
+            <View style={s.head}>
+              {title ? <AppText weight="semibold" size="heading" style={{ flex: 1 }}>{title}</AppText> : <View style={{ flex: 1 }} />}
+              <CloseButton onClose={onClose} />
+            </View>
+          ) : null}
           <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
       </KeyboardAvoidingView>
@@ -36,7 +38,7 @@ const useStyles = makeStyles((t) => ({
   dim: { position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, backgroundColor: 'rgba(0,0,0,0.38)' },
   sheet: {
     position: 'absolute', start: 0, end: 0, bottom: 0, maxHeight: '86%', backgroundColor: t.c.raised, gap: space.md,
-    borderTopStartRadius: radius.card + 8, borderTopEndRadius: radius.card + 8, paddingTop: space.sm,
+    borderTopStartRadius: 26, borderTopEndRadius: 26, paddingTop: space.sm,
     borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.hairline,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg },

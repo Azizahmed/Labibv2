@@ -11,7 +11,7 @@ import {
   SPEECH_LANGUAGES, VOICE_MODEL_SPECS, VOICE_STT_ENGINES, findVoiceModel, voiceSpecBytes, voiceTtsVoice,
   type SpeechLanguage, type VoiceAllowance, type VoiceModelId, type VoiceStatus,
 } from '@appubot/protocol';
-import { LabibVoice, type CaptureEvent, type VoiceInfo } from '../../modules/labib-voice';
+import { LabibVoice, type CaptureEvent, type LivePlaybackEvent, type VoiceInfo } from '../../modules/labib-voice';
 import { createStore } from '../core/observable';
 import { ModelStore, type ModelFs, type ModelState } from '../core/voice/modelStore';
 import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, planFromComputer, type ComputerVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
@@ -20,12 +20,14 @@ import { routeFor, type MicPermission, type Route } from '../core/voice/speechRo
 import { Hearing, kokoroText } from '../core/voice/shared';
 import { Speaker, type Part, type SpeakerVoice } from '../core/voice/speaker';
 import { fromBase64Pcm, toBase64Pcm } from '../core/voice/pcm';
+export { toBase64Pcm };
 import {
   MAX_RETRIES, VAD_FILE, offerSetup, packState, parseConsent, phonePack, readerFor, retryDelay, shouldResume, waitingForWifi,
   type Net, type PackItem, type PackState, type VoiceConsent,
 } from '../core/voice/phonePack';
 import { downloadCheck } from '../core/voice/phoneModels';
-import { AppState } from 'react-native';
+import { IOS_COHERE_NANO_SPEC, LID_DIR, LID_FILES, OverlappedLangDetector } from '../core/voice/langDetect';
+import { AppState, Platform } from 'react-native';
 import { callComputer, model } from './app';
 
 const KEY = 'labib.voice.v1';
@@ -54,7 +56,11 @@ const fs: ModelFs = {
   cancel: (id) => native!.cancelDownload(id),
 };
 
-export const models = new ModelStore(info?.modelsRoot ?? '/nonexistent', fs);
+export const models = new ModelStore(
+  info?.modelsRoot ?? '/nonexistent',
+  fs,
+  Platform.OS === 'ios' ? { 'cohere-transcribe-2-nano': IOS_COHERE_NANO_SPEC } : {},
+);
 const ALL_IDS = Object.keys(VOICE_MODEL_SPECS) as VoiceModelId[];
 
 export interface VoiceModel {
@@ -235,6 +241,7 @@ function runPack(): Promise<void> {
         if (!models.ready(it.id)) return;
       }
       voiceStore.set((v) => ({ ...v, packRun: { running: false, attempt: 0, retryAt: null } }));
+      if (native?.detectLanguage) void ensureLid().catch(() => undefined);
     } catch (e) {
       failed = (e as { code?: string }).code ?? 'unknown';
     } finally {
@@ -363,9 +370,66 @@ const engine: { stt: VoiceModelId | null; tts: VoiceModelId | null } = { stt: nu
 async function releaseEngines(): Promise<void> {
   if (!native) return;
   await native.releaseStt().catch(() => undefined);
+  await native.releaseLid?.().catch(() => undefined);
   await native.releaseTts().catch(() => undefined);
   engine.stt = null;
   engine.tts = null;
+}
+
+let lidDirCached: string | null = null;
+let lidReady: Promise<string | null> | null = null;
+
+/**
+ * Ensures spoken-language identification is ready without blocking STT:
+ * - iOS uses built-in Apple Speech recognition (no download).
+ * - Android downloads Whisper-tiny INT8 (~102 MB, sha256-checked) in background alongside Cohere Nano.
+ */
+export function ensureLid(): Promise<string | null> {
+  if (!native || !info || !native.detectLanguage) return Promise.resolve(null);
+  if (Platform.OS === 'ios') return Promise.resolve('');
+  if (lidReady) return lidReady;
+  const dir = `${info.modelsRoot}/${LID_DIR}`;
+  lidReady = (async () => {
+    const dests = LID_FILES.map((f) => `${dir}/${f.name}`);
+    const stats = await native.stat(dests);
+    const allPresent = LID_FILES.every((f, i) => stats[i]?.size === f.bytes);
+    if (!allPresent) {
+      for (let i = 0; i < LID_FILES.length; i++) {
+        const f = LID_FILES[i]!;
+        const dest = dests[i]!;
+        if (stats[i]?.size === f.bytes) continue;
+        await native.download({ id: `lid-${f.name}`, url: f.url, dest, bytes: f.bytes, sha256: f.sha256 });
+      }
+    }
+    lidDirCached = dir;
+    return dir;
+  })().catch(() => {
+    lidReady = null;
+    return null;
+  });
+  return lidReady;
+}
+
+/** Creates an overlapped AR/EN spoken-language detector for the current dictation or call session. */
+export function createLangDetector(): OverlappedLangDetector {
+  const fallback = (): 'ar' | 'en' => (model.get().lang === 'ar' ? 'ar' : 'en');
+  return new OverlappedLangDetector({
+    fallback,
+    detect: async (pcm) => {
+      if (!native?.detectLanguage) return null;
+      const fb = fallback();
+      if (Platform.OS !== 'ios' && !lidDirCached) {
+        void ensureLid();
+        return null;
+      }
+      const res = await native.detectLanguage({
+        ...(lidDirCached ? { dir: lidDirCached } : {}),
+        pcm: toBase64Pcm(pcm),
+        fallback: fb,
+      });
+      return res.language;
+    },
+  });
 }
 
 /** Loads the speech model (and the voice) now, so the first turn doesn't wait for it. */
@@ -373,6 +437,7 @@ export async function warm(o: { hear?: boolean; speak?: boolean } = { hear: true
   const v = voiceStore.get().voice;
   const route = currentRoute();
   if (o.hear && route.hear === 'phone' && native) {
+    if (native.detectLanguage) void ensureLid();
     await native.warmStt({ engine: VOICE_STT_ENGINES[v.sttModel].engine, dir: models.dir(v.sttModel), language: hearingLanguage(v, model.get().lang) });
     engine.stt = v.sttModel;
   }
@@ -404,17 +469,17 @@ function fellBack(kind: 'hear' | 'speak', notice: string | undefined): void {
 }
 
 /** 16 kHz PCM as words, where the route says. */
-export async function hear(pcm: Int16Array, timeoutMs = 60_000): Promise<string> {
+export async function hear(pcm: Int16Array, timeoutMs = 60_000, detectedLang?: 'ar' | 'en'): Promise<string> {
   const v = voiceStore.get().voice;
   const route = currentRoute();
+  const lang = detectedLang ?? hearingLanguage(v, model.get().lang);
   if (route.hear === 'phone' && native) {
     const { engine: e, leadMs } = VOICE_STT_ENGINES[v.sttModel];
     engine.stt = v.sttModel;
-    const r = await native.transcribe({ engine: e, dir: models.dir(v.sttModel), language: hearingLanguage(v, model.get().lang), pcm: toBase64Pcm(pcm), ...(leadMs ? { leadMs } : {}) });
+    const r = await native.transcribe({ engine: e, dir: models.dir(v.sttModel), language: lang, pcm: toBase64Pcm(pcm), ...(leadMs ? { leadMs } : {}) });
     return r.text;
   }
   if (route.hear === 'computer') {
-    const lang = hearingLanguage(v, model.get().lang);
     const r = await callComputer('voice.transcribe', { audio: toBase64Pcm(pcm), format: 'pcm16', ...(lang !== 'auto' ? { language: lang } : {}) }, { timeoutMs });
     fellBack('hear', r.notice);
     return r.text;
@@ -526,6 +591,7 @@ let vadReady: Promise<string> | null = null;
  */
 export function ensureVad(): Promise<string> {
   if (!native || !info) return Promise.reject(Object.assign(new Error('vad'), { code: 'vad' }));
+  if (Platform.OS === 'ios') return Promise.resolve('');
   if (vadReady) return vadReady;
   const dest = `${info.modelsRoot}/${VAD_FILE.dir}/${VAD_FILE.name}`;
   vadReady = (async () => {
@@ -542,18 +608,34 @@ export function ensureVad(): Promise<string> {
 }
 
 /** Opens the microphone (a call: echo cancelling and the loudspeaker); chunks until `closeMic`. */
-export async function openMic(mode: 'call' | 'dictation', onChunk: (c: MicChunk) => void): Promise<() => void> {
+export async function openMic(mode: 'call' | 'dictation', onChunk: (c: MicChunk) => void, opts?: { vad?: boolean }): Promise<() => void> {
   if (!native) throw Object.assign(new Error('no microphone'), { code: 'no-engine' });
-  // speech is told from silence on the phone, whichever side hears: Silero VAD comes first (downloaded once)
-  const vadPath = await ensureVad();
+  const withVad = opts?.vad ?? true;
+  // speech is told from silence on the phone when using local turns: Silero VAD comes first (downloaded once)
+  const vadPath = withVad ? await ensureVad() : undefined;
   const sub = native.addListener('onCapture', (e: CaptureEvent) => onChunk({ pcm: fromBase64Pcm(e.pcm), probs: e.probs, db: e.db }));
   try {
-    await native.startCapture({ mode, vad: true, vadPath, ...(debugWav ? { wav: debugWav } : {}) });
+    await native.startCapture({ mode, vad: withVad, ...(vadPath !== undefined ? { vadPath } : {}), ...(debugWav ? { wav: debugWav } : {}) });
   } catch (e) {
     sub.remove();
     throw e;
   }
   return () => { sub.remove(); native?.stopCapture(); };
+}
+
+export const canStreamLiveAudio = (): boolean => !!native?.enqueueLivePcm;
+
+export function enqueueLivePcm(pcmBase64: string, sampleRate: number): void {
+  native?.enqueueLivePcm?.(pcmBase64, sampleRate);
+}
+
+export function flushLivePlayback(): void {
+  native?.flushLivePlayback?.();
+}
+
+export function onLivePlayback(fn: (e: LivePlaybackEvent) => void): () => void {
+  const sub = native?.addListener('onLivePlayback', fn);
+  return () => sub?.remove();
 }
 
 export function endAudioSession(): void { native?.endSession(); }
@@ -575,14 +657,28 @@ export async function startDictation(onUpdate: (d: Dictation) => void): Promise<
   if (!route.hear) throw Object.assign(new Error('no hearing'), { code: 'voice_not_ready' });
   let text = '';
   let level = 0;
-  const hearing = new Hearing((pcm) => hear(pcm), (t) => { text = t; onUpdate({ text, level }); }, { whole: !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole });
+  const lid = createLangDetector();
+  const hearing = new Hearing(
+    async (pcm) => {
+      const lang = await lid.resolve(pcm);
+      lid.reset();
+      return hear(pcm, 60_000, lang);
+    },
+    (t) => { text = t; onUpdate({ text, level }); },
+    { whole: !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole },
+  );
   hearing.accept();
   const loud = { floor: -60, level: 0 };
   const close = await openMic('dictation', (c) => {
     // frame by frame, each with its own speech probability (as the call's VadFeed hands them on)
     const frames = c.probs?.length ?? 1;
     const size = Math.floor(c.pcm.length / frames);
-    for (let k = 0; k < frames; k++) hearing.push(c.pcm.subarray(k * size, (k + 1) * size), c.probs ? c.probs[k]! : null);
+    for (let k = 0; k < frames; k++) {
+      const slice = c.pcm.subarray(k * size, (k + 1) * size);
+      const prob = c.probs ? c.probs[k]! : null;
+      lid.push(slice, prob);
+      hearing.push(slice, prob);
+    }
     const x = Math.max(0, Math.min(1, (c.db - loud.floor - 6) / 30));
     loud.floor = c.db < loud.floor ? c.db : Math.min(-25, loud.floor + 0.08);
     level = x * x;
@@ -604,4 +700,4 @@ export async function startDictation(onUpdate: (d: Dictation) => void): Promise<
 
 /** Bytes of every model the phone keeps (Silero VAD's 2.3 MB aside). */
 export const usedBytes = (): number => models.usedBytes(ALL_IDS);
-export const totalBytes = (id: VoiceModelId): number => voiceSpecBytes(VOICE_MODEL_SPECS[id]);
+export const totalBytes = (id: VoiceModelId): number => voiceSpecBytes(models.spec(id));

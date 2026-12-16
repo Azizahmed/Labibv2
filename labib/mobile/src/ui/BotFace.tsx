@@ -19,7 +19,7 @@ export const faceColourOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: un
 
 export function BotFace({ bot, size = 48, activity }: { bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }; size?: number; activity?: Activity }) {
   const state = live(activity ?? {}).state;
-  const xml = useMemo(() => nativeSafeSvg(styleSvg(faceStyleOf(bot), { id: safeId(`f-${bot.id}-${state}`), state, framed: true })), [bot.id, bot.color, bot.avatarStyle, state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const xml = useMemo(() => nativeSafeSvg(styleSvg(faceStyleOf(bot), { id: safeId(`f-${bot.id}-${state}`), state, framed: false })), [bot.id, bot.color, bot.avatarStyle, state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <SvgXml xml={xml} width={size} height={size} />

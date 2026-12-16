@@ -9,13 +9,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const GOLD = '#E8B868';
-const AMBER = '#C88840';
-/** Labib's mark (the owner's new logo, 2026-12-15; @labib/brand LOGO_COLORS): its glasses' cream behind the adaptive
- *  icon, its sage tinting the notification icon. The icon is the mark for everyone, whatever look the app wears (the
- *  owner, 2026-12-04) */
-const MARK_CREAM = '#F8F2DF';
-const MARK_SAGE = '#6D916C';
+/** Labib's mark (the owner's new logo, 2026-12-16; @labib/brand LOGO_COLORS): full-bleed sage tile with cream eyes. */
+const MARK_SAGE = '#6B8F73';
 /** the desktop's page tones (packages/theme tokens.css `--ab-tone-page`), light and dark: the splash and the window behind the app */
 const PAGE_LIGHT = '#FDFDFD';
 const PAGE_DARK = '#121212';
@@ -49,8 +44,9 @@ module.exports = {
       CFBundleAllowMixedLocalizations: true,
       // the computer's own address is on the same Wi-Fi: iOS asks once before an app talks to the local network
       NSLocalNetworkUsageDescription: 'Labib connects to your computer on the same Wi-Fi.',
-      // voice calls and dictation (on an iPhone they hear through the paired computer)
+      // voice calls and dictation: mic + on-device AR/EN speech language detection
       NSMicrophoneUsageDescription: 'Labib hears you through the microphone during a voice call or dictation, only while it is on.',
+      NSSpeechRecognitionUsageDescription: 'Labib uses on-device speech recognition to automatically tell Arabic and English apart during voice calls and dictation.',
     },
   },
   android: {
@@ -60,7 +56,7 @@ module.exports = {
       // the icons are made by scripts/make-assets.py from the brand's master picture of the mark
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/adaptive-icon-mono.png',
-      backgroundColor: MARK_CREAM,
+      backgroundColor: MARK_SAGE,
     },
     // RECORD_AUDIO: voice calls and dictation (modules/labib-voice); the app says why before Android asks
     permissions: ['android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'],
@@ -95,12 +91,16 @@ module.exports = {
     ],
     // a debug APK that carries its JS (LABIB_BUNDLE_DEBUG=1, scripts/build-android.sh)
     './plugins/withBundledDebug',
+    // iOS 18.0 deployment target for on-device Core ML voice
+    './plugins/withIosDeploymentTarget',
+    // Keep release APK small (arm64-v8a ABI filter + compressed .so / bundle + resource shrinking)
+    './plugins/withAndroidReleaseSize',
   ],
   experiments: { typedRoutes: false },
   extra: {
     // the EAS project is created by the owner (`eas init`); until then builds are local
     eas: { projectId: process.env.EAS_PROJECT_ID },
-    accent: GOLD,
-    accentLight: AMBER,
+    accent: MARK_SAGE,
+    accentLight: MARK_SAGE,
   },
 };

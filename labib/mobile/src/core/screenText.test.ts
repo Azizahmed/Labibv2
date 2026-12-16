@@ -14,7 +14,7 @@ function files(dir: string): string[] {
 }
 
 const sources = [...files(join(ROOT, 'app')), ...files(join(ROOT, 'src', 'ui')), ...files(join(ROOT, 'src', 'platform'))]
-  .map((p) => ({ path: relative(ROOT, p), text: readFileSync(p, 'utf8') }))
+  .map((p) => ({ path: relative(ROOT, p).replace(/\\/g, '/'), text: readFileSync(p, 'utf8') }))
   .filter((f) => !DEV_ONLY.has(f.path));
 
 /** words a person would read: a capitalised word, or two words */

@@ -1,11 +1,12 @@
 /**
- * The call screen's voice call (core/voice/call.ts) wired to the phone: the microphone and the speaker of
- * platform/voice.ts, hearing on the phone or the computer, `chat.send` / `chat.answer` through the app's model, and the
- * chat as the phone holds it. One call at a time.
+ * The call screen's voice call: uses real-time speech-to-speech (`core/voice/liveCall.ts`) over `voice.live.*` when
+ * the native streaming player & gateway support it (matching desktop latency), and falls back seamlessly to
+ * turn-by-turn (`core/voice/call.ts`) when older computers or offline-only paths require it. One call at a time.
  */
-import { findVoiceModel, type Message } from '@appubot/protocol';
+import { findVoiceModel, type Message, type VoiceSpeechWhy } from '@appubot/protocol';
 import { newLocalId } from '@appubot/chat-core';
 import { Call, CALL_IDLE, type CallState } from '../core/voice/call';
+import { LiveCall, LIVE_CALL_IDLE, type LiveEvent } from '../core/voice/liveCall';
 import { isConnected } from '../core/conn';
 import { questionGone } from '../core/answer'; // LABIB: a question that is gone
 import { createStore } from '../core/observable';
@@ -13,19 +14,39 @@ import { carefulHearing } from '../core/voice/shared';
 import { hearingLanguage } from '../core/voice/phoneModels';
 import { readyToHear } from '../core/voice/speechRoute';
 import { createVoiceLog } from '../core/voice/voiceLog';
-import { callComputer, model, sendToBot, voiceChatFor } from './app';
+import { callComputer, model, onComputerEvent, sendToBot, voiceChatFor } from './app';
 import { callEndedThread, callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
-  canSpeakNow, computerFallback, currentRoute, endAudioSession, ensureVad, hear, loadVoice, micPermission, models, openMic, readingLanguage, refreshComputerVoice,
-  speaker, voiceStore, warm,
+  canSpeakNow, canStreamLiveAudio, computerFallback, createLangDetector, currentRoute, endAudioSession,
+  enqueueLivePcm, ensureVad, flushLivePlayback, hear, loadVoice, micPermission, models, onLivePlayback,
+  openMic, readingLanguage, refreshComputerVoice, speaker, toBase64Pcm, voiceStore, warm,
 } from './voice';
 
 /** how often the computer's models are kept loaded while a call runs through it (`VOICE_WARM_MS` is 45 s) */
 const WARM_EVERY_MS = 20_000;
 
+export type CallStoreState = CallState & {
+  botId: string | null;
+  threadId: string | null;
+  live: boolean;
+  working: boolean;
+  speakLevel: number;
+  why: VoiceSpeechWhy | null;
+  where: { hear: string | null; speak: string | null; why?: string };
+  fallback: { hear: string | null; speak: string | null };
+};
+
 /** `fallback`: the computer's own lines while its cloud voice provider fails and its own model stands in */
-export const callStore = createStore<CallState & { botId: string | null; threadId: string | null; where: { hear: string | null; speak: string | null; why?: string }; fallback: { hear: string | null; speak: string | null } }>({
-  ...CALL_IDLE, botId: null, threadId: null, where: { hear: null, speak: null }, fallback: { hear: null, speak: null },
+export const callStore = createStore<CallStoreState>({
+  ...CALL_IDLE,
+  botId: null,
+  threadId: null,
+  live: false,
+  working: false,
+  speakLevel: 0,
+  why: null,
+  where: { hear: null, speak: null },
+  fallback: { hear: null, speak: null },
 });
 
 /** what happened, for logcat: timing and state only, and only in development builds (never the words of the call) */
@@ -33,7 +54,17 @@ const voiceLog = createVoiceLog({ dev: __DEV__, print: (line) => console.log(lin
 export const callLog = (): readonly string[] => voiceLog.lines();
 const log = (what: string, data?: Record<string, unknown>): void => voiceLog.log(what, data);
 
-let call: Call | null = null;
+interface ActiveCall {
+  threadId: string | null;
+  start(): Promise<void>;
+  end(): void;
+  interrupt(byVoice?: boolean): void;
+  setMuted(muted: boolean): void;
+  onConn(connected: boolean): void;
+  onConvo(): void;
+}
+
+let call: ActiveCall | null = null;
 let unwatch: (() => void) | null = null;
 let warmTimer: ReturnType<typeof setInterval> | null = null;
 let closeMicFn: (() => void) | null = null;
@@ -54,21 +85,44 @@ function openQuestionIn(threadId: string): { questionId: string; messageId: stri
   return null;
 }
 
-export async function startCall(botId: string, threadId: string | null): Promise<void> {
-  endCall();
-  await loadVoice();
-  callStore.set(() => ({ ...CALL_IDLE, botId, threadId, where: { hear: null, speak: null }, fallback: { hear: null, speak: null } }));
-  // what the computer says of its cloud voice, from this call's first reply on
-  computerFallback.set(() => ({ hear: null, speak: null }));
-  unwatchFallback = computerFallback.subscribe(() => callStore.set((s) => ({ ...s, fallback: computerFallback.get() })));
+async function startTurnCall(botId: string, threadId: string | null): Promise<void> {
+  unwatch?.();
+  unwatch = null;
+  closeMicFn?.();
+  closeMicFn = null;
+  if (warmTimer) clearInterval(warmTimer);
+  warmTimer = null;
+
+  callStore.set((s) => ({
+    ...s,
+    ...CALL_IDLE,
+    live: false,
+    working: false,
+    speakLevel: 0,
+    why: null,
+    where: { hear: null, speak: null },
+  }));
+
+  const lid = createLangDetector();
   const c: Call = new Call({
     now: () => Date.now(),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     openMic: async (onChunk) => {
-      closeMicFn = await openMic('call', onChunk);
+      closeMicFn = await openMic('call', (chunk) => {
+        const frames = chunk.probs?.length ?? 1;
+        const size = Math.floor(chunk.pcm.length / frames);
+        for (let k = 0; k < frames; k++) {
+          lid.push(chunk.pcm.subarray(k * size, (k + 1) * size), chunk.probs ? chunk.probs[k]! : null);
+        }
+        onChunk(chunk);
+      });
     },
-    closeMic: () => { closeMicFn?.(); closeMicFn = null; },
-    hear: (pcm, timeoutMs) => hear(pcm, timeoutMs),
+    closeMic: () => { lid.reset(); closeMicFn?.(); closeMicFn = null; },
+    hear: async (pcm, timeoutMs) => {
+      const lang = await lid.resolve(pcm);
+      lid.reset();
+      return hear(pcm, timeoutMs, lang);
+    },
     speaker,
     connected: () => isConnected(model.get().conn),
     // LABIB: in the call's thread, the bot's voice conversation (wave 4), never its chat
@@ -117,10 +171,12 @@ export async function startCall(botId: string, threadId: string | null): Promise
     careful: () => carefulHearing({ sttModel: voiceStore.get().voice.sttModel, language: hearingLanguage(voiceStore.get().voice, model.get().lang) }),
     canSpeak: canSpeakNow,
     hearsWhole: () => !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole,
-    readsFar: () => currentRoute().speak === 'computer',
+    // Start speaking after the first 30-char clause rather than waiting for 60 chars even when computer reads.
+    readsFar: () => false,
     onState: (s) => { if (call === c) callStore.set((cur) => ({ ...cur, ...s, threadId: c.threadId })); },
     log,
   }, botId, threadId);
+
   call = c;
   let conn = isConnected(model.get().conn);
   let messages = model.get().data.messages;
@@ -133,6 +189,91 @@ export async function startCall(botId: string, threadId: string | null): Promise
   await c.start();
 }
 
+export async function startCall(botId: string, threadId: string | null): Promise<void> {
+  endCall();
+  await loadVoice();
+  callStore.set(() => ({
+    ...CALL_IDLE,
+    botId,
+    threadId,
+    live: canStreamLiveAudio(),
+    working: false,
+    speakLevel: 0,
+    why: null,
+    where: { hear: null, speak: null },
+    fallback: { hear: null, speak: null },
+  }));
+  // what the computer says of its cloud voice, from this call's first reply on
+  computerFallback.set(() => ({ hear: null, speak: null }));
+  unwatchFallback = computerFallback.subscribe(() => callStore.set((s) => ({ ...s, fallback: computerFallback.get() })));
+
+  if (!canStreamLiveAudio()) {
+    await startTurnCall(botId, threadId);
+    return;
+  }
+
+  let live!: LiveCall;
+  live = new LiveCall({
+    connected: () => isConnected(model.get().conn),
+    askMic: () => micPermission(true),
+    warmThread: () => {
+      void callComputer('threads.warm', { botId, ...(threadId ? { threadId } : {}), session: true }, { background: true }).catch(() => undefined);
+    },
+    language: () => (model.get().lang === 'ar' ? 'ar' : 'en'),
+    liveStart: (p) => callComputer('voice.live.start', p, { timeoutMs: 30_000 }),
+    liveAudio: async (p) => { await callComputer('voice.live.audio', p); },
+    liveStop: (sessionId) => { void callComputer('voice.live.stop', { sessionId }).catch(() => undefined); },
+    onLiveEvent: (fn) => onComputerEvent((event, payload) => {
+      if (event === 'voice.live.event') fn(payload as LiveEvent);
+    }),
+    openMic: async (onChunk) => {
+      closeMicFn = await openMic('call', (c) => onChunk({ pcm: c.pcm, db: c.db }), { vad: false });
+    },
+    closeMic: () => { closeMicFn?.(); closeMicFn = null; },
+    encodePcm: toBase64Pcm,
+    enqueueAudio: enqueueLivePcm,
+    flushAudio: flushLivePlayback,
+    onAudioState: onLivePlayback,
+    setInterval,
+    clearInterval,
+    onState: (s) => {
+      if (call === live) callStore.set((cur) => ({ ...cur, ...s, threadId: live.threadId }));
+    },
+    onFallback: (reason, why) => {
+      if (call !== live) return;
+      void (async () => {
+        if (reason === 'unavailable' && !currentRoute().hear) {
+          await refreshComputerVoice().catch(() => undefined);
+        }
+        if (call !== live) return;
+        if (reason === 'unsupported' || currentRoute().hear) {
+          await startTurnCall(botId, threadId);
+          return;
+        }
+        unwatch?.();
+        unwatch = null;
+        callStore.set((cur) => ({
+          ...cur,
+          ...LIVE_CALL_IDLE,
+          live: false,
+          phase: 'error',
+          error: why ?? 'failed',
+          why: why ?? 'failed',
+        }));
+      })();
+    },
+    log,
+  }, botId, threadId);
+
+  call = live;
+  let conn = isConnected(model.get().conn);
+  unwatch = model.subscribe(() => {
+    const now = isConnected(model.get().conn);
+    if (now !== conn) { conn = now; live.onConn(now); }
+  });
+  await live.start();
+}
+
 export function endCall(): void {
   const c = call;
   call = null;
@@ -142,15 +283,27 @@ export function endCall(): void {
   unwatchFallback = null;
   if (warmTimer) clearInterval(warmTimer);
   warmTimer = null;
+  closeMicFn?.();
+  closeMicFn = null;
   if (c) {
     c.end();
+    flushLivePlayback();
     endAudioSession();
     log('call ended');
     // LABIB: the bot remembers what was said in the call (wave 4), once per call
     const ended = callEndedThread(model.get().data.threads, c.threadId);
     if (ended) void callComputer('threads.callEnded', { id: ended }, { background: true }).catch(() => undefined);
   }
-  callStore.set((s) => ({ ...s, ...CALL_IDLE, botId: null, fallback: { hear: null, speak: null } }));
+  callStore.set((s) => ({
+    ...s,
+    ...CALL_IDLE,
+    botId: null,
+    live: false,
+    working: false,
+    speakLevel: 0,
+    why: null,
+    fallback: { hear: null, speak: null },
+  }));
 }
 
 export const interruptCall = (): void => call?.interrupt(false);
