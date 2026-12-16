@@ -171,7 +171,7 @@ describe('LiveCall', () => {
     expect(h.mocks.liveAudio).toHaveBeenLastCalledWith({ sessionId: 'sess_1', pcm: '' });
   });
 
-  test('triggers fallback when gateway returns unknown_method or voice_unavailable', async () => {
+  test('triggers fallback when gateway returns unknown_method, method_not_found, or voice_unavailable and reports first-audio timing', async () => {
     const h1 = makeHarness({
       liveStart: async () => {
         throw Object.assign(new Error('Unknown method'), { code: 'unknown_method' });
@@ -180,7 +180,17 @@ describe('LiveCall', () => {
     const call1 = new LiveCall(h1.deps, 'bot_1', 'th_1');
     await call1.start();
     expect(call1.alive).toBe(false);
-    expect(h1.mocks.onFallback).toHaveBeenCalledWith('unsupported');
+    expect(h1.mocks.onFallback).toHaveBeenCalledWith('unsupported', undefined, 'unknown_method');
+
+    const h1b = makeHarness({
+      liveStart: async () => {
+        throw Object.assign(new Error('Method not found'), { code: 'method_not_found' });
+      },
+    });
+    const call1b = new LiveCall(h1b.deps, 'bot_1', 'th_1');
+    await call1b.start();
+    expect(call1b.alive).toBe(false);
+    expect(h1b.mocks.onFallback).toHaveBeenCalledWith('unsupported', undefined, 'method_not_found');
 
     const h2 = makeHarness({
       liveStart: async () => {
@@ -190,6 +200,17 @@ describe('LiveCall', () => {
     const call2 = new LiveCall(h2.deps, 'bot_1', 'th_1');
     await call2.start();
     expect(call2.alive).toBe(false);
-    expect(h2.mocks.onFallback).toHaveBeenCalledWith('unavailable', 'allowance');
+    expect(h2.mocks.onFallback).toHaveBeenCalledWith('unavailable', 'allowance', 'voice_unavailable');
+
+    let nowMs = 1000;
+    const timings: number[] = [];
+    const h3 = makeHarness({ now: () => nowMs, onTiming: (ms) => timings.push(ms) });
+    const call3 = new LiveCall(h3.deps, 'bot_1', 'th_1');
+    await call3.start();
+    h3.emitMic(400, -18);
+    nowMs = 1420;
+    h3.emitLive({ sessionId: 'sess_1', type: 'audio', seq: 0, audio: 'pcm_chunk', sampleRate: 24000 });
+    expect(timings).toEqual([420]);
+    call3.end();
   });
 });

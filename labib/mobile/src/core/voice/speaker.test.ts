@@ -71,7 +71,7 @@ function fakeStreamVoice() {
 }
 
 describe('Speaker streamed playback', () => {
-  test('starts playing immediately on first chunk and prefetches next part', async () => {
+  test('starts playing immediately on first chunk and prefetches next part once first stream arrives', async () => {
     const h = fakeStreamVoice();
     const sp = new Speaker(h.voice);
     const starts: string[] = [];
@@ -83,12 +83,14 @@ describe('Speaker streamed playback', () => {
 
     sp.enqueue('m1', 'First streamed clause.', 'en', { live: true });
     sp.enqueue('m1', 'Second sentence follows right behind it here.', 'en', { live: true });
-    expect(h.created).toHaveLength(2);
+    // Second stream does not contend before the first stream has received its opening chunk
+    expect(h.created).toHaveLength(1);
     expect(h.make).not.toHaveBeenCalled();
 
     h.created[0]!.resolveReady({ streamed: true });
     await vi.waitFor(() => expect(starts).toEqual(['First streamed clause.']));
     expect(h.created[0]!.playCalls).toBe(1);
+    expect(h.created).toHaveLength(2);
 
     h.created[0]!.emitLevel(-15);
     expect(sp.state.level).toBeGreaterThan(0);

@@ -237,4 +237,37 @@ describe('a call on the phone (the desktop’s voice mode loop)', () => {
     t.call.end();
     expect(t.call.alive).toBe(false);
   });
+
+  test('ends a turn after OPEN_END_QUIET_MS (650 ms) or MAX_OPEN_QUIET_MS (900 ms) with careful=true and hearsWhole=false, and reports timing', async () => {
+    const timings: { sttMs: number | null; botMs: number | null; ttsMs: number | null }[] = [];
+    const t = setup('مرحبا لبيب', {
+      careful: () => true,
+      hearsWhole: () => false,
+      onTiming: (x) => timings.push(x),
+    });
+    await t.call.start();
+    // Under MIN_SEGMENT_MS (no intermediate transcript yet -> last === null -> 650 ms)
+    await t.feed(false, 128);
+    await t.feed(true, 400);
+    await t.feed(false, 512);
+    expect(t.sent).toEqual([]);
+    await t.feed(false, 256);
+    expect(t.sent).toEqual(['مرحبا لبيب']);
+
+    t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'أهلاً بك، كيف أساعدك؟' }], createdAt: 2 } as Message);
+    t.call.onConvo();
+    await t.feed(false, 200);
+    expect(timings).toHaveLength(1);
+    expect(timings[0]!.sttMs).toBeGreaterThanOrEqual(0);
+    expect(timings[0]!.botMs).toBeGreaterThanOrEqual(0);
+    expect(timings[0]!.ttsMs).toBeGreaterThanOrEqual(0);
+
+    // Over MIN_SEGMENT_MS (intermediate unpunctuated transcript -> capped at 900 ms instead of 1500 ms)
+    await t.feed(true, 1200);
+    await t.feed(false, 768);
+    expect(t.sent).toHaveLength(1);
+    await t.feed(false, 256);
+    expect(t.sent).toHaveLength(2);
+    t.call.end();
+  });
 });

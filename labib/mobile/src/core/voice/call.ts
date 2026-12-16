@@ -22,8 +22,11 @@ import type { Speaker, SpeechWhy } from './speaker';
 
 const SAID_KEEP = 4;
 const VERIFY_TIMEOUT_MS = 10_000;
-/** Silence before ending a turn when using whole-utterance STT (Cohere Nano) where intermediate text is absent. */
-export const WHOLE_END_QUIET_MS = 650;
+/** Silence before ending a turn before intermediate text has arrived, and cap for open pauses so turns stay crisp. */
+export const OPEN_END_QUIET_MS = 650;
+export const WHOLE_END_QUIET_MS = OPEN_END_QUIET_MS;
+export const MAX_OPEN_QUIET_MS = 900;
+export const PHONE_FIRST_CLAUSE_MIN = 16;
 
 export type CallPhase = 'starting' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'offline' | 'error';
 
@@ -82,6 +85,8 @@ export interface CallDeps {
   onState(s: CallState): void;
   /** timing and state only: never the words heard or read (they are personal data) */
   log?(what: string, data?: Record<string, unknown>): void;
+  /** per-turn latency breakdown (ms) reported when the first spoken chunk begins playing */
+  onTiming?(t: { sttMs: number | null; botMs: number | null; ttsMs: number | null }): void;
 }
 
 interface Reply {
@@ -150,6 +155,10 @@ export class Call {
    */
   private noSpeech: SpeechWhy | null = null;
   private readonly offSpeaker: () => void;
+  private turnSttMs: number | null = null;
+  private turnSentAt: number | null = null;
+  private turnBotMs: number | null = null;
+  private turnFirstPieceAt: number | null = null;
 
   private quietWhy(): SpeechWhy | null {
     if (this.noSpeech && this.d.canSpeak?.()) this.noSpeech = null;
@@ -168,6 +177,11 @@ export class Call {
         if (this.last && owner === this.last.messageId) this.last.played = true;
         const r = this.reply;
         if (!r || owner !== r.id) return;
+        if (this.turnFirstPieceAt !== null) {
+          const ttsMs = Math.max(0, this.d.now() - this.turnFirstPieceAt);
+          this.turnFirstPieceAt = null;
+          this.d.onTiming?.({ sttMs: this.turnSttMs, botMs: this.turnBotMs, ttsMs });
+        }
         this.log('reading', { chars: text.length });
         if (this.speakError && this.s.error === this.speakError) this.set({ error: null });
         this.speakError = null;
@@ -304,7 +318,9 @@ export class Call {
     if (out.owner) this.overlap = true;
     this.peakDb = Math.max(this.peakDb, db);
     const last = this.hearing?.lastText ?? null;
-    this.det.endQuietMs = this.d.hearsWhole() && last === null ? WHOLE_END_QUIET_MS : endQuietMs(last, this.d.careful());
+    this.det.endQuietMs = last === null
+      ? OPEN_END_QUIET_MS
+      : Math.min(endQuietMs(last, this.d.careful()), MAX_OPEN_QUIET_MS);
     const vad = this.vadFeed?.active ? this.activity.take() : undefined;
     const signal = this.det.feed(level, now, out.owner ? out.level : 0, db, vad);
     if (this.det.speechTick && !out.owner) this.loudDbs.push(this.det.db);
@@ -407,12 +423,14 @@ export class Call {
     try {
       let text = '';
       let heard: HeardTurn | null = null;
+      const sttStartedAt = this.d.now();
       if (tooQuiet(peak, voiceDb)) this.log('turn dropped', { why: 'too quiet', peakDb: peak });
       else if (hearing) {
         heard = await hearing.finish();
         text = heard.text.trim();
         if (text && junkHeard(text, peak, voiceDb)) { this.log('turn dropped', { why: 'silence hallucination', chars: text.length }); text = ''; }
       }
+      this.turnSttMs = Math.max(0, this.d.now() - sttStartedAt);
       if (!this.alive) return;
       this.log('turn end', { ms: heard?.durationMs, parts: heard?.segments, chars: text.length });
       if (text && vet !== null) {
@@ -483,6 +501,9 @@ export class Call {
       this.listenAgain();
       return;
     }
+    this.turnSentAt = this.d.now();
+    this.turnFirstPieceAt = null;
+    this.turnBotMs = null;
     const res = await this.d.send(text, threadId);
     this.log('turn sent', { messageId: res.replyId });
     if (!this.alive) return;
@@ -508,7 +529,7 @@ export class Call {
     r.seen = m;
     const text = replyText(m);
     const final = m.status !== 'streaming';
-    const cut = speakableEnd(text, r.spoken, final, r.pieces ? undefined : firstClauseMin(this.d.readsFar()));
+    const cut = speakableEnd(text, r.spoken, final, r.pieces ? undefined : (this.d.readsFar() ? firstClauseMin(true) : PHONE_FIRST_CLAUSE_MIN));
     if (cut > r.spoken) {
       const words = speakablePiece(text.slice(r.spoken, cut));
       r.spoken = cut;
@@ -517,6 +538,11 @@ export class Call {
       if (words && quiet) this.writeOut(r.id, quiet);
       else if (words) {
         r.language ??= this.d.readingLanguage(speakablePiece(text.slice(0, cut)));
+        if (r.pieces === 0) {
+          const now = this.d.now();
+          this.turnFirstPieceAt = now;
+          this.turnBotMs = this.turnSentAt !== null ? Math.max(0, now - this.turnSentAt) : null;
+        }
         this.d.speaker.enqueue(r.id, words, r.language, { live: true, botId: this.botId });
         r.pieces++;
       }
