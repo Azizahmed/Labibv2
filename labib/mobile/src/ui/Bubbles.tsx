@@ -6,7 +6,7 @@
  * files and forms between its words in order; notes and what it learned as quiet lines.
  */
 import { memo, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { Bot } from '@appubot/protocol';
 import { chatSides } from '../core/chatSides';
 import { clipLength, durationText, failedWords, liveStep, stepWords, stepsTally, waveBars, type Block, type Row, type RoomRow, type Step } from '../core/chatView';
@@ -22,32 +22,36 @@ import { Markdown } from './Markdown';
 import { FileTile, Pictures } from './Media';
 import { makeStyles, radius, space, useTheme } from './theme';
 
-function Files({ names }: { names: string[] }) {
+function Files({ names, onAccent }: { names: string[]; onAccent?: boolean }) {
   const s = useStyles();
   const { c } = useTheme();
   if (!names.length) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'flex-end' }}>
       {names.map((n, i) => (
-        <View key={i} style={s.fileChip}><Icon name="file" size={12} color={c.fg} /><AppText size="note" numberOfLines={1} style={{ flexShrink: 1 }}>{n}</AppText></View>
+        <View key={i} style={[s.fileChip, onAccent && { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
+          <Icon name="file" size={12} color={onAccent ? c.onAccent : c.fg} />
+          <AppText size="note" numberOfLines={1} style={{ flexShrink: 1, color: onAccent ? c.onAccent : c.fg }}>{n}</AppText>
+        </View>
       ))}
     </View>
   );
 }
 
 /** A spoken message's waveform and length over the words heard, laid out as in English in either language. */
-function VoiceLine({ ms, seed }: { ms: number; seed: string }) {
+function VoiceLine({ ms, seed, onAccent }: { ms: number; seed: string; onAccent?: boolean }) {
   const { t } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const length = clipLength(ms);
+  const ink = onAccent ? c.onAccent : c.muted;
   return (
     <View style={s.voice} accessible accessibilityLabel={t('chat.look.voice', { length })}>
-      <View style={s.voiceDot}><Icon name="play" size={12} color={c.fg} /></View>
+      <View style={[s.voiceDot, onAccent && { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Icon name="play" size={12} color={onAccent ? c.onAccent : c.fg} /></View>
       <View style={s.wave}>
-        {waveBars(seed).map((h, i) => <View key={i} style={[s.bar, { height: Math.round(4 + h * 14), backgroundColor: c.muted }]} />)}
+        {waveBars(seed).map((h, i) => <View key={i} style={[s.bar, { height: Math.round(4 + h * 14), backgroundColor: ink }]} />)}
       </View>
-      <AppText size="note" tone="muted" style={{ fontVariant: ['tabular-nums'] }}>{length}</AppText>
+      <AppText size="note" style={{ fontVariant: ['tabular-nums'], color: ink }}>{length}</AppText>
     </View>
   );
 }
@@ -181,11 +185,11 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from }:
       <View style={[s.mineWrap, { alignItems: side.mine }]}>
         {row.pictures.length ? <Pictures pictures={row.pictures} /> : null}
         {row.text || row.files.length || row.voice ? (
-          // the theme's quiet surface tone and the page's ink, not the bot's colour; a spoken message's waveform over its words
+          // Accent-filled pill/rounded user bubble matching AppuBot screen-02
           <View style={[s.mine, row.state === 'sending' && { opacity: 0.7 }]}>
-            {row.voice ? <VoiceLine ms={row.voice.ms} seed={row.voice.seed} /> : null}
-            {row.text ? <Markdown text={row.text} color={c.fg} /> : null}
-            <Files names={row.files} />
+            {row.voice ? <VoiceLine ms={row.voice.ms} seed={row.voice.seed} onAccent /> : null}
+            {row.text ? <Markdown text={row.text} color={c.onAccent} /> : null}
+            <Files names={row.files} onAccent />
           </View>
         ) : null}
         {row.state === 'failed' ? (
@@ -198,6 +202,8 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from }:
   }
   const live = row.streaming;
   const writer = row.from ? from : bot;
+  const errText = row.error !== undefined ? (row.error ? `${t('chat.failed')}: ${failedWords(row.error, lang)}` : t('chat.failed')) : null;
+  const dupErr = row.error ? row.blocks.some((b) => b.kind === 'note' && b.level === 'error' && b.text.trim() === row.error!.trim()) : false;
   return (
     <View style={[s.bot, { alignItems: side.agent }]}>
       <HeadLine
@@ -217,7 +223,7 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from }:
           <AppText size="small" tone="muted">{t('chat.working')}</AppText>
         </View>
       ) : null}
-      {row.error !== undefined ? <NoteLine text={row.error ? `${t('chat.failed')}: ${failedWords(row.error, lang)}` : t('chat.failed')} level="error" /> : null}
+      {errText && !dupErr ? <NoteLine text={errText} level="error" /> : null}
       {row.stopped ? <AppText size="note" tone="muted">{t('chat.stopped')}</AppText> : null}
     </View>
   );
@@ -235,7 +241,7 @@ export const RoomView = memo(function RoomView({ row, bots, head }: { row: RoomR
   if (row.author === 'you') {
     return (
       <View style={[s.mineWrap, { alignItems: side.mine }]}>
-        <View style={[s.mine, row.sending && { opacity: 0.7 }]}><Markdown text={row.text} color={c.fg} /></View>
+        <View style={[s.mine, row.sending && { opacity: 0.7 }]}><Markdown text={row.text} color={c.onAccent} /></View>
       </View>
     );
   }
@@ -251,10 +257,12 @@ export const RoomView = memo(function RoomView({ row, bots, head }: { row: RoomR
 const useStyles = makeStyles((t) => ({
   mineWrap: { gap: space.xs }, // its side: chatSides
   // your bubble: the theme's quiet surface tone (wave 3 #1), not the bot's colour
-  mine: { maxWidth: '84%', borderRadius: radius.sent, paddingHorizontal: space.md, paddingVertical: 8, gap: space.sm, backgroundColor: t.c.surface2 },
+  mine: { maxWidth: '84%', flexShrink: 1, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, gap: space.sm, backgroundColor: t.c.accent },
   bot: { gap: space.sm, alignSelf: 'stretch' }, // its side: chatSides
-  // the bot's words: plain text, no bubble (wave 3 #1)
-  reply: { alignSelf: 'stretch' },
+  reply: {
+    maxWidth: '92%', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12,
+    backgroundColor: t.c.raised, borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.borderSubtle,
+  },
   work: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24 },
   voice: { flexDirection: 'row', alignItems: 'center', gap: space.sm, direction: 'ltr', minWidth: 200 },
   voiceDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.surface2 },

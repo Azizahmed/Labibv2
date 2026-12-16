@@ -53,8 +53,8 @@ function png(buf: Buffer): { w: number; h: number; px: Uint8Array } {
 }
 
 const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-/** the logo's colours (measured by make-mark.py): its face, its glasses, its darker side */
-const MARK_COLOURS = [LOGO_COLORS.sage, LOGO_COLORS.cream, LOGO_COLORS.shadow];
+/** the logo's colours (measured by make-mark.py): its sage face and its cream eyes */
+const MARK_COLOURS = [LOGO_COLORS.sage, LOGO_COLORS.cream];
 const rgbOf = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const dot = (a: number[], b: number[]) => a.reduce((t, x, k) => t + x * b[k]!, 0);
 /** how far colour `p` is from the segment between colours `a` and `b` */
@@ -63,20 +63,11 @@ function toSegment(p: number[], a: number[], b: number[]): number {
   const t = Math.min(1, Math.max(0, dot(d, p.map((v, k) => v - a[k]!)) / dot(d, d)));
   return Math.hypot(...p.map((v, k) => v - a[k]! - t * d[k]!));
 }
-/** how far colour `p` is from the triangle of colours `a`, `b`, `c` (inside: from its plane) */
-function toTriangle(p: number[], a: number[], b: number[], c: number[]): number {
-  const q = p.map((v, k) => v - a[k]!), u = b.map((v, k) => v - a[k]!), w = c.map((v, k) => v - a[k]!);
-  const [uu, uw, ww, qu, qw] = [dot(u, u), dot(u, w), dot(w, w), dot(q, u), dot(q, w)];
-  const det = uu * ww - uw * uw;
-  const s = (qu * ww - qw * uw) / det, t = (qw * uu - qu * uw) / det;
-  const edges = Math.min(toSegment(p, a, b), toSegment(p, b, c), toSegment(p, a, c));
-  return s >= 0 && t >= 0 && s + t <= 1 ? Math.min(edges, Math.hypot(...q.map((v, k) => v - s * u[k]! - t * w[k]!))) : edges;
-}
-/** a colour of the logo's family: its sage, its cream and the shading between them and darker (the picture's grain,
- *  the shadows under the glasses, its edges); never a hue of its own, as AppuBot's orange or the old owl's navy are */
+/** a colour of the logo's family: its sage, its cream and the shading between them (the picture's grain,
+ *  the edges); never a hue of its own, as AppuBot's orange or the old owl's navy are */
 const nearMark = (c: string) => {
   const [r, g, b] = rgbOf(c) as [number, number, number];
-  return g >= Math.max(r, b) - 10 || toTriangle([r, g, b], ...(MARK_COLOURS.map(rgbOf) as [number[], number[], number[]])) <= 12;
+  return g >= Math.max(r, b) - 10 || toSegment([r, g, b], rgbOf(LOGO_COLORS.sage), rgbOf(LOGO_COLORS.cream)) <= 20;
 };
 /** the colours an icon paints fully, the most used first */
 function solidColours(file: string): string[] {
@@ -88,7 +79,7 @@ function solidColours(file: string): string[] {
 /** the fully painted pixels of an icon nearest each of the logo's colours, as shares of all of them */
 function shares(file: string): number[] {
   const { px } = png(read(file));
-  const n = [0, 0, 0];
+  const n = [0, 0];
   let all = 0;
   const anchors = MARK_COLOURS.map(rgbOf);
   for (let i = 0; i < px.length; i += 4) {
@@ -139,12 +130,15 @@ describe('the app icon is Labib\'s mark', () => {
       // fully painted pixels are the logo's colours or a blend of them (its grain, its shading), nothing else
       const off = solidColours(f).filter((c) => !nearMark(c));
       expect(off, f).toEqual([]);
-      // mostly the sage face, then the darker side and the cream glasses (on the phone's icon, the cream ground too):
-      // the 16 px icon still has all three
-      const [sage, cream, shadow] = shares(f);
-      expect(sage, f).toBeGreaterThan(0.25);
-      expect(cream, f).toBeGreaterThan(0.04);
-      expect(shadow, f).toBeGreaterThan(0.04);
+      // mostly the sage face and the cream eyes (on the phone's icon, the cream ground too):
+      // the 16 px icon still has both
+      const [sage, cream] = shares(f);
+      if (f === 'labib/mobile/assets/adaptive-icon.png') {
+        expect(cream, f).toBeGreaterThan(0.9);
+      } else {
+        expect(sage, f).toBeGreaterThan(0.25);
+        expect(cream, f).toBeGreaterThan(0.04);
+      }
     }
     // transparent around the desktop icon (a dock or taskbar draws it on its own ground); opaque for iOS
     expect(png(read('labib/packages/brand/assets/icons/icon-1024.png')).px[3]).toBe(0);
@@ -155,11 +149,13 @@ describe('the app icon is Labib\'s mark', () => {
     for (const f of ['labib/mobile/assets/adaptive-icon-mono.png', 'labib/mobile/assets/notification-icon.png']) {
       const { w, px } = png(read(f));
       for (let i = 0; i < px.length; i += 4) if (px[i + 3]! > 0) expect(hex(px[i]!, px[i + 1]!, px[i + 2]!), f).toBe('#ffffff');
-      // the face below the glasses is ink; the glasses (above it) are cut out somewhere along their row
+      // the face below the eyes is ink; both eyes are cut out along their row with solid ink between them
       const at = (x: number, y: number) => px[(y * w + x) * 4 + 3]!;
-      expect(at(Math.round(w * 0.45), Math.round(w * 0.64)), f).toBe(255);
+      expect(at(Math.round(w * 0.5), Math.round(w * 0.64)), f).toBe(255);
       const row = Math.round(w * 0.47);
-      expect([...Array(w).keys()].some((x) => at(x, row) === 0 && x > w * 0.3 && x < w * 0.7), f).toBe(true);
+      expect(at(Math.round(w * 0.5), row), f).toBe(255);
+      expect([...Array(w).keys()].some((x) => at(x, row) === 0 && x > w * 0.25 && x < w * 0.5), f).toBe(true);
+      expect([...Array(w).keys()].some((x) => at(x, row) === 0 && x > w * 0.5 && x < w * 0.75), f).toBe(true);
     }
   });
 
@@ -197,6 +193,6 @@ describe('the app icon is Labib\'s mark', () => {
     for (const f of ["'icons/favicon.svg': 'favicon.svg'", "'icons/icon.ico': 'favicon.ico'", "'icons/touch-180.png': 'apple-touch-icon.png'"]) expect(assets).toContain(f);
     const config = read('labib/mobile/app.config.js').toString();
     expect(config).toContain("image: './assets/brand/splash-mark.png'");
-    expect(config).toMatch(/backgroundColor: MARK_CREAM/);
+    expect(config).toMatch(/backgroundColor: MARK_SAGE/);
   });
 });

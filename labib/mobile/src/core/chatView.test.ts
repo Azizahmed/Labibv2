@@ -235,11 +235,11 @@ describe("the chat's look on the phone (wave 3 #1)", () => {
     expect(Math.max(...bars)).toBeLessThanOrEqual(1);
   });
 
-  it("draws your bubble in the theme's surface tone and the agent's words with no bubble", () => {
+  it("draws your bubble in the theme's accent tone and the agent's reply in a soft raised card", () => {
     const src = readFileSync(join(__dirname, '../ui/Bubbles.tsx'), 'utf8');
     expect(src).not.toContain('sentBubble');
-    expect(src).toMatch(/mine: \{[^}]*backgroundColor: t\.c\.surface2/);
-    expect(src).toMatch(/reply: \{ alignSelf: 'stretch' \}/);
+    expect(src).toMatch(/mine: \{[^}]*backgroundColor: t\.c\.accent/);
+    expect(src).toMatch(/reply: \{[^}]*backgroundColor: t\.c\.raised/);
     expect(src).toContain("t('chat.look.worked', { time: durationText(workedMs, lang) })");
   });
 });

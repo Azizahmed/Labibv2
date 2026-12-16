@@ -28,7 +28,7 @@ export default function Groups() {
 
   return (
     <Screen>
-      <Header title={t('tabs.groups')} />
+      <Header back title={t('tabs.groups')} />
       <WorkspaceBar />
       <StatusStrip />
       <FlatList
@@ -71,5 +71,5 @@ export default function Groups() {
 const useStyles = makeStyles((t) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.card, minHeight: 72 },
   faces: { flexDirection: 'row', alignItems: 'center', minWidth: 72 },
-  face: { borderRadius: 20, borderWidth: 2, borderColor: t.c.bg },
+  face: {},
 }));

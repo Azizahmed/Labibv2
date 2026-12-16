@@ -15,12 +15,14 @@
  * - hiring is the desktop's: `@labib/catalogue`'s starter, `pickStarter`, `hireDraft`, then `runHire` (all or nothing).
  */
 import {
-  WEEKDAYS, hireDraft, initialHire, parseApp, pickStarter, runHire, setApproval, skillDraft, skillSaveParams, starterCards,
-  type Approval, type Catalogue, type GatewayCall, type Hired, type Lang, type RoutineWhen, type StarterCard,
+  DEFAULT_FACE, WEEKDAYS, categoryOf, hireDraft, initialHire, langFor, parseApp, pickStarter, planTeam, runHire, setApproval,
+  skillDraft, skillSaveParams, starterCards,
+  type Approval, type Catalogue, type Category, type FaceLine, type GatewayCall, type Hired, type Lang, type RoutineWhen,
+  type StarterCard,
 } from '@labib/catalogue';
 import { cronToSpec, isDefaultThreadTitle } from '@appubot/chat-core';
 import { engineName, fullAccessWarns } from '@labib/outward';
-import { PERMISSION_CHOICES, engineModeId, permissionChoiceOf, providerBase, shownPreview, stripMarkdown, type Bot, type Message, type PermissionChoice, type Routine, type Skill, type Thread } from '@appubot/protocol';
+import { PERMISSION_CHOICES, engineModeId, permissionChoiceOf, providerBase, shownPreview, stripMarkdown, type Bot, type Group, type Message, type PermissionChoice, type Routine, type Skill, type Thread } from '@appubot/protocol';
 
 /* ---------- threads ---------- */
 
@@ -218,6 +220,94 @@ export async function hireStarter(o: {
   const { bot } = hireDraft(page, o.catalogue, { availableProviders: available });
   const hired = await runHire({ bots: [bot], group: undefined }, o.call, engine);
   return { ...hired, botId: hired.botIds[bot.key]! };
+}
+
+/* ---------- teams (catalogue) ---------- */
+
+export interface TeamMemberCard {
+  name: string;
+  role: string;
+  face: FaceLine;
+  skillsCount: number;
+}
+
+export interface TeamCard {
+  id: string;
+  lang: Lang;
+  title: string;
+  description: string;
+  room: string | undefined;
+  tags: string[];
+  category: Category;
+  members: TeamMemberCard[];
+}
+
+export interface HireableTeam {
+  card: TeamCard;
+  hired: boolean;
+}
+
+/** Catalogue teams in `lang`, each marked when its room (or all of its members) already exists. */
+export function hireableTeams(
+  c: Catalogue,
+  lang: Lang,
+  groups: readonly Pick<Group, 'name'>[],
+  bots: readonly Pick<Bot, 'name'>[],
+): HireableTeam[] {
+  const groupNames = new Set(groups.map((g) => g.name.trim().toLowerCase()));
+  const botNames = new Set(bots.map((b) => b.name.trim().toLowerCase()));
+  return c.teams.map((entry) => {
+    const l = langFor(entry, lang);
+    const face = entry.body.team.faces[l]!;
+    const members: TeamMemberCard[] = entry.body.team.agents.map((a, i) => ({
+      name: face.agents[i]!.name,
+      role: face.agents[i]!.role,
+      face: a.face ?? DEFAULT_FACE,
+      skillsCount: a.skills.length,
+    }));
+    const roomNames = Object.values(entry.body.team.faces)
+      .map((f) => f?.room?.trim().toLowerCase())
+      .filter((r): r is string => !!r);
+    const hired = roomNames.length > 0
+      ? roomNames.some((r) => groupNames.has(r))
+      : members.every((m) => botNames.has(m.name.trim().toLowerCase()));
+    return {
+      card: {
+        id: entry.id,
+        lang: l,
+        title: face.title,
+        description: face.description,
+        room: face.room,
+        tags: [...entry.tags],
+        category: categoryOf(entry.tags),
+        members,
+      },
+      hired,
+    };
+  });
+}
+
+/** Hire a complete catalogue team (bots, their skills, knowledge, routines, and group room) all or nothing. */
+export async function hireTeam(o: {
+  catalogue: Catalogue; teamId: string; lang: Lang; level: Level; call: GatewayCall;
+  providers: readonly Engine[]; defaultProviderId: string | undefined;
+}): Promise<Hired & { groupId: string | undefined; firstBotId: string | undefined }> {
+  const engine = engineFor(o.providers, o.defaultProviderId);
+  if (!engine) throw new NoEngine();
+  const entry = o.catalogue.teams.find((t) => t.id === o.teamId);
+  if (!entry) throw new Error(`the catalogue has no team ${o.teamId}`);
+  const available = o.providers.filter((p) => p.installed && p.enabled).map((p) => p.id);
+  const plan = planTeam(o.catalogue, entry, langFor(entry, o.lang), { availableProviders: available });
+  const bots = plan.bots.map((b) => ({
+    ...b,
+    create: { ...b.create, modeId: modeFor(o.level, b.providerId ?? engine) },
+  }));
+  const hired = await runHire({ bots, group: plan.group }, o.call, engine);
+  return {
+    ...hired,
+    groupId: hired.groupId,
+    firstBotId: bots[0] ? hired.botIds[bots[0].key] : undefined,
+  };
 }
 
 /* ---------- plugins ---------- */

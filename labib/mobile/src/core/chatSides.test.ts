@@ -26,12 +26,13 @@ describe("the chat's sides (owner, wave 2 #2)", () => {
   });
 });
 
-describe("the chat header's role line (owner, wave 3 #2)", () => {
-  it("shows an agent's and a team's short description on the name's line, muted and on one line", () => {
-    for (const file of ['../../app/bot/[id].tsx', '../../app/group/[id].tsx']) {
-      const src = readFileSync(join(__dirname, file), 'utf8');
-      expect(src).toContain("import { roleLine } from '../../src/core/team'");
-      expect(src).toMatch(/<AppText size="note" tone="muted" numberOfLines=\{1\} auto style=\{\{ flexShrink: 1 \}\}>\{roleLine\((bot|group)\)\}<\/AppText>/);
-    }
+describe("the chat header (AppuBot pill + team role line)", () => {
+  it("shows a compact agent pill on bot chat and the team's short description on group chat", () => {
+    const botSrc = readFileSync(join(__dirname, '../../app/bot/[id].tsx'), 'utf8');
+    expect(botSrc).toContain('<BotFace');
+    expect(botSrc).toContain('numberOfLines={1}');
+    const groupSrc = readFileSync(join(__dirname, '../../app/group/[id].tsx'), 'utf8');
+    expect(groupSrc).toContain("import { roleLine } from '../../src/core/team'");
+    expect(groupSrc).toMatch(/<AppText size="note" tone="muted" numberOfLines=\{1\} auto style=\{\{ flexShrink: 1 \}\}>\{roleLine\(group\)\}<\/AppText>/);
   });
 });

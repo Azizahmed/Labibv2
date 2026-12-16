@@ -9,7 +9,9 @@ export type IconName =
   // the team screens
   | 'grid' | 'puzzle' | 'repeat' | 'trash' | 'play' | 'search' | 'gear' | 'threads'
   // My tasks: the tab, a priority's flag, a task's status action
-  | 'tasks' | 'flag' | 'more';
+  | 'tasks' | 'flag' | 'more'
+  // Floating chrome, Home, Composer, and Agent sheets
+  | 'apps-plus' | 'laptop' | 'crown' | 'dice' | 'waveform' | 'pin' | 'cloud';
 
 export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: ColorValue; strokeWidth?: number; /** drawn filled in its colour (a lit star) */ filled?: boolean }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
@@ -86,6 +88,37 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, fille
       {name === 'search' && (<><Circle {...p} cx={11} cy={11} r={7} /><Line {...p} x1={21} y1={21} x2={16.65} y2={16.65} /></>)}
       {name === 'gear' && (<><Circle {...p} cx={12} cy={12} r={3} /><Path {...p} d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>)}
       {name === 'threads' && (<><Path {...p} d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /><Line {...p} x1={8} y1={9} x2={16} y2={9} /><Line {...p} x1={8} y1={13} x2={13} y2={13} /></>)}
+      {name === 'apps-plus' && (<>
+        <Rect {...p} x={3} y={3} width={7} height={7} rx={2} />
+        <Rect {...p} x={3} y={14} width={7} height={7} rx={2} />
+        <Rect {...p} x={14} y={14} width={7} height={7} rx={2} />
+        <Line {...p} x1={17.5} y1={3.5} x2={17.5} y2={9.5} />
+        <Line {...p} x1={14.5} y1={6.5} x2={20.5} y2={6.5} />
+      </>)}
+      {name === 'laptop' && (<>
+        <Rect {...p} x={3} y={4} width={18} height={12} rx={2} />
+        <Line {...p} x1={2} y1={20} x2={22} y2={20} />
+      </>)}
+      {name === 'crown' && <Path {...p} d="M3 17l2-10 4.5 4.5L12 5l2.5 6.5L19 7l2 10H3z" />}
+      {name === 'dice' && (<>
+        <Rect {...p} x={3} y={3} width={18} height={18} rx={4} />
+        <Circle cx={8.5} cy={8.5} r={1.2} fill={color} />
+        <Circle cx={15.5} cy={8.5} r={1.2} fill={color} />
+        <Circle cx={12} cy={12} r={1.2} fill={color} />
+        <Circle cx={8.5} cy={15.5} r={1.2} fill={color} />
+        <Circle cx={15.5} cy={15.5} r={1.2} fill={color} />
+      </>)}
+      {name === 'waveform' && (<>
+        <Line {...p} x1={4} y1={10} x2={4} y2={14} />
+        <Line {...p} x1={9} y1={6} x2={9} y2={18} />
+        <Line {...p} x1={15} y1={4} x2={15} y2={20} />
+        <Line {...p} x1={20} y1={9} x2={20} y2={15} />
+      </>)}
+      {name === 'pin' && (<>
+        <Path {...p} d="M12 17v5" />
+        <Path {...p} d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+      </>)}
+      {name === 'cloud' && <Path {...p} d="M17.5 19H7a5 5 0 0 1-.5-9.97A6.5 6.5 0 0 1 19 10.5a4.5 4.5 0 0 1-1.5 8.5z" />}
     </Svg>
   );
 }

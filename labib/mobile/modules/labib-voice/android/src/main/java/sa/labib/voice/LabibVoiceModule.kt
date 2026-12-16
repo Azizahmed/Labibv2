@@ -38,15 +38,18 @@ class LabibVoiceModule : Module() {
   private val context: Context get() = appContext.reactContext ?: throw VoiceException("ERR_NO_CONTEXT", "no context")
   private val threads by lazy { Runtime.getRuntime().availableProcessors().coerceIn(1, 4) }
   private val sttExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-stt") }
+  private val lidExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-lid") }
   private val ttsExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-tts") }
   private val ioExec = Executors.newCachedThreadPool { Thread(it, "labib-voice-io") }
   private val stt by lazy { Stt(threads) }
+  private val lid by lazy { Lid(threads) }
   private val tts by lazy { Tts(threads) }
   private val downloads = Downloads()
   private val clips = ConcurrentHashMap<Int, Audio>()
   private val nextClip = AtomicInteger(1)
   private var capture: Capture? = null
   private var player: Player? = null
+  private var livePlayer: LiveStreamPlayer? = null
   private var focus: AudioFocusRequest? = null
   private var savedMode: Int? = null
 
@@ -71,6 +74,10 @@ class LabibVoiceModule : Module() {
     sendEvent("onPlayback", mapOf("clip" to clip, "state" to state, "db" to db))
   }.also { player = it }
 
+  private fun livePlayerOf(): LiveStreamPlayer = livePlayer ?: LiveStreamPlayer { state, db ->
+    sendEvent("onLivePlayback", mapOf("state" to state, "db" to db))
+  }.also { livePlayer = it }
+
   private fun keepClip(a: Audio): Map<String, Any> {
     val id = nextClip.getAndIncrement()
     clips[id] = a
@@ -87,6 +94,7 @@ class LabibVoiceModule : Module() {
       savedMode = null
       if (Build.VERSION.SDK_INT >= 31) try { am.clearCommunicationDevice() } catch (_: Throwable) {}
       player?.communication = false
+      livePlayer?.communication = false
       return
     }
     val call = mode == "call"
@@ -107,12 +115,13 @@ class LabibVoiceModule : Module() {
         am.isSpeakerphoneOn = true
       }
       playerOf().communication = true
+      livePlayerOf().communication = true
     }
   }
 
   override fun definition() = ModuleDefinition {
     Name("LabibVoice")
-    Events("onCapture", "onPlayback", "onDownload", "onCaptureError")
+    Events("onCapture", "onPlayback", "onLivePlayback", "onDownload", "onCaptureError")
 
     Function("info") {
       val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -120,6 +129,7 @@ class LabibVoiceModule : Module() {
       val sherpa = try { VersionInfo.version } catch (t: Throwable) { null }
       mapOf(
         "available" to (sherpa != null),
+        "backend" to "sherpa-onnx",
         "sherpaOnnx" to sherpa,
         "onnxruntime" to (try { VersionInfo.onnxruntimeVersion } catch (t: Throwable) { null }),
         "abi" to Build.SUPPORTED_ABIS.firstOrNull(),
@@ -235,6 +245,18 @@ class LabibVoiceModule : Module() {
 
     AsyncFunction("releaseStt") { promise: Promise -> runOn(sttExec, promise, "ERR_MODEL_LOAD") { stt.release(); null } }
 
+    AsyncFunction("detectLanguage") { o: Map<String, Any?>, promise: Promise ->
+      runOn(lidExec, promise, "ERR_INFERENCE") {
+        val dir = (o["dir"] as String?) ?: throw VoiceException("ERR_INFERENCE", "missing LID dir")
+        val pcm = Pcm.bytesToFloat(Pcm.unb64(o["pcm"] as String))
+        val t0 = SystemClock.elapsedRealtime()
+        val lang = lid.detect(dir, pcm)
+        mapOf("language" to lang, "ms" to (SystemClock.elapsedRealtime() - t0).toDouble())
+      }
+    }
+
+    AsyncFunction("releaseLid") { promise: Promise -> runOn(lidExec, promise, "ERR_MODEL_LOAD") { lid.release(); null } }
+
     /* ---------- reading ---------- */
 
     AsyncFunction("warmTts") { o: Map<String, Any?>, promise: Promise ->
@@ -295,6 +317,8 @@ class LabibVoiceModule : Module() {
     Function("dropClip") { clip: Int -> clips.remove(clip); Unit }
     Function("stopPlayback") { player?.stop(); Unit }
     Function("duck") { on: Boolean -> player?.duck(on); Unit }
+    Function("enqueueLivePcm") { pcm: String, sampleRate: Int -> livePlayerOf().enqueue(pcm, sampleRate); Unit }
+    Function("flushLivePlayback") { livePlayer?.flush(); Unit }
 
     /* ---------- the microphone ---------- */
 
@@ -332,6 +356,7 @@ class LabibVoiceModule : Module() {
     /** the call or dictation is over: the audio mode and focus go back */
     Function("endSession") {
       capture?.stop()
+      livePlayer?.flush()
       audioSession(null)
       Unit
     }
@@ -339,7 +364,9 @@ class LabibVoiceModule : Module() {
     OnDestroy {
       capture?.release()
       player?.stop()
+      livePlayer?.release()
       sttExec.execute { stt.release() }
+      lidExec.execute { lid.release() }
       ttsExec.execute { tts.release() }
     }
   }

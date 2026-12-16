@@ -8,7 +8,7 @@ import { Image, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { nativeSafeSvg } from '../core/nativeSvg';
 import { Icon } from './Icon';
-import { radius, useTheme } from './theme';
+import { useTheme } from './theme';
 
 const held = new Map<string, string | null>();
 
@@ -30,7 +30,7 @@ export function AppLogo({ uri, size = 40 }: { uri: string | undefined; size?: nu
     }).catch(() => { held.set(uri, null); if (!gone) setSvg(null); });
     return () => { gone = true; };
   }, [uri]);
-  const box = { width: size, height: size, borderRadius: radius.control, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
+  const box = { width: size, height: size, borderRadius: size / 2, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' } as const;
   if (uri && picture) return <Image source={{ uri }} style={box} />;
   if (svg) return <View style={box}><SvgXml xml={svg} width={size * 0.7} height={size * 0.7} /></View>;
   return <View style={[box, { backgroundColor: c.accentSoft }]}><Icon name="link" size={size / 2} color={c.accentStrong} /></View>;

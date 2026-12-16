@@ -79,7 +79,7 @@ export default function Team() {
 
   return (
     <Screen>
-      <Header title={t('tabs.team')} subtitle={hydrated ? tn('team.subtitle', bots.length) : undefined} />
+      <Header back title={t('tabs.team')} subtitle={hydrated ? tn('team.subtitle', bots.length) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
       {!hydrated ? (

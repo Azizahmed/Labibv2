@@ -13,8 +13,7 @@ import { CallCanvas } from '../../src/ui/voice/CallCanvas';
 import { VoiceIcon } from '../../src/ui/voice/VoiceIcon';
 import { callStore, callThreadFor, endCall, interruptCall, muteCall, retryCall, startCall } from '../../src/platform/voiceCall';
 import { callNotices, callWaiting } from '../../src/core/voice/callNotice';
-import { computerHears } from '../../src/core/voice/speechRoute';
-import { currentPackState, currentRoute, loadVoice, micPermission, needsSetup, refreshComputerVoice, speaker, voiceStore } from '../../src/platform/voice';
+import { currentPackState, loadVoice, micPermission, speaker, voiceStore } from '../../src/platform/voice';
 import { PackStatus, pct, useVoiceModel, useVoiceSetup } from '../../src/ui/voice/VoiceSetup';
 import { BotFace, faceColourOf } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -57,13 +56,7 @@ export default function VoiceCall() {
     let alive = true;
     void (async () => {
       if (!(await explainMic(t as never))) { if (alive) router.back(); return; }
-      // the first call offers the phone's own voice; the call goes on through the computer meanwhile when it hears
       await loadVoice();
-      if (alive && needsSetup()) {
-        await refreshComputerVoice();
-        const choice = await setup.ask({ canComputer: computerHears(voiceStore.get().computer) });
-        if (choice === 'later' && !currentRoute().hear) { if (alive) router.back(); return; }
-      }
       // LABIB: in the bot's voice conversation (wave 4), made now when it has none
       const thread = alive ? await callThreadFor(id) : null;
       if (alive) await startCall(id, thread);
@@ -76,7 +69,7 @@ export default function VoiceCall() {
   useEffect(() => { if (s.error === 'not-ready' && pack.core) retryCall(); }, [s.error, pack.core]);
 
   // the ring follows whoever makes a sound: your voice while listening, the bot's while it reads
-  const level = s.phase === 'speaking' ? reading.level : s.level;
+  const level = s.phase === 'speaking' ? (s.live ? s.speakLevel : reading.level) : s.level;
   useEffect(() => { Animated.timing(pulse, { toValue: level, duration: 80, useNativeDriver: true }).start(); }, [level, pulse]);
 
   const name = bot?.name ?? '';
@@ -87,10 +80,12 @@ export default function VoiceCall() {
   const waiting = callWaiting({ error: s.error, downloading });
   const notices = callNotices({ error: s.error, phase: s.phase, where: s.where, downloading, percent, fallback: s.fallback });
   const phase = waiting ? t('voice.phase.starting') : phaseWord;
-  const where = s.where.hear && s.where.speak
-    ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
-      : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
-    : '';
+  const where = s.live
+    ? t('voice.where.live')
+    : s.where.hear && s.where.speak
+      ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
+        : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
+      : '';
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] });
   // the face's own colour: the ring and the canvas's sketches
   const tint = useMemo(() => (bot ? faceColourOf(bot) : c.accent), [bot, c.accent]);

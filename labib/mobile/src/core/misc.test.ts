@@ -78,13 +78,14 @@ describe('settings', () => {
     expect(parseSettings(serializeSettings(s))).toEqual(s);
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{{')).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings('{"lang":"fr","push":{"on":"yes","kinds":["done","bogus"]}}')).toEqual({ lang: 'auto', theme: 'auto', look: 'default', push: { on: true, previews: true, kinds: ['done'] } });
+    expect(parseSettings('{"lang":"fr","push":{"on":"yes","kinds":["done","bogus"]}}')).toEqual({ lang: 'auto', theme: 'auto', look: 'labib', push: { on: true, previews: true, kinds: ['done'] } });
   });
-  test('the theme: the app’s own look unless the Labib theme was chosen; settings saved before it read as the default', () => {
-    expect(DEFAULT_SETTINGS.look).toBe('default');
-    expect(parseSettings('{"lang":"ar","theme":"dark"}').look).toBe('default');
+  test('the theme: the Labib theme by default unless default is chosen; settings saved before it fall back to default', () => {
+    expect(DEFAULT_SETTINGS.look).toBe('labib');
+    expect(parseSettings('{"lang":"ar","theme":"dark"}').look).toBe('labib');
+    expect(parseSettings('{"look":"default"}').look).toBe('default');
     expect(parseSettings('{"look":"labib"}').look).toBe('labib');
-    expect(parseSettings('{"look":"labeeb"}').look).toBe('default');
+    expect(parseSettings('{"look":"labeeb"}').look).toBe('labib');
   });
   test('the strings are complete (also checked in i18n.test.ts)', () => {
     expect(missingKeys('ar')).toEqual([]);

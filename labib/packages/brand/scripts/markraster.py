@@ -1,5 +1,5 @@
 """Labib's mark as pixels, from its master picture (assets/logo/labib-mark.png, written by make-mark.py from the owner's
-logo, 2026-12-15: the sage tile with its darker side, wearing round cream glasses).
+logo, 2026-12-16: the sage rounded tile with two vertical cream pill eyes).
 
 Shared by make-icons.py (the computer's icons and installer art) and labib/mobile/scripts/make-assets.py (the phone's),
 so every icon is one picture. Needs only Pillow. Nothing is redrawn: each size is the master resampled (Lanczos, which
@@ -29,7 +29,7 @@ class Mark:
         self.svg = open(MARK_SVG, encoding='utf-8').read()
         ts = open(LOGO_TS, encoding='utf-8').read()
         c = dict(re.findall(r"(\w+): '(#[0-9a-f]{6})'", re.search(r'LOGO_COLORS = \{([^}]*)\}', ts).group(1)))
-        self.sage, self.cream, self.shadow = hex_rgb(c['sage']), hex_rgb(c['cream']), hex_rgb(c['shadow'])
+        self.sage, self.cream = hex_rgb(c['sage']), hex_rgb(c['cream'])
         self._ink = None
 
     def body(self) -> str:
@@ -67,20 +67,18 @@ def _scaled(img: Image.Image, side: int) -> Image.Image:
 
 
 def recolour(img: Image.Image, to: dict) -> Image.Image:
-    """The picture in other colours: each pixel read as a mix of the mark's sage, darker side and cream (by least
-    squares), then mixed again from `to`'s `sage`, `shadow` and `cream` (RGB tuples), keeping what the mix leaves over
-    (the picture's own grain). For the app icon's other looks (Settings › Appearance). Needs numpy."""
+    """The picture in other colours: each pixel projected along the segment from sage to cream, then mapped to `to`'s
+    `sage` and `cream` (RGB tuples), keeping a fraction of the residual grain. For the app icon's other looks
+    (Settings › Appearance). Needs numpy."""
     import numpy as np
     src = np.asarray(img).astype(float)
     rgb, alpha = src[..., :3], src[..., 3:]
-    a0, a1, a2 = (np.array(c, float) for c in (MARK.sage, MARK.shadow, MARK.cream))
-    b0, b1, b2 = (np.array(to[k], float) for k in ('sage', 'shadow', 'cream'))
-    m = np.stack([a1 - a0, a2 - a0], 1)  # 3x2
-    uv = (rgb - a0) @ np.linalg.pinv(m).T  # each pixel's (u, v): toward the side, toward the cream
-    uv = np.clip(uv, -0.25, 1.25)
-    rest = rgb - (a0 + uv @ m.T)
-    # the grain at 60%: it reads stronger on the darker looks than on the sage
-    out = b0 + uv @ np.stack([b1 - b0, b2 - b0], 1).T + 0.6 * rest
+    a0, a1 = np.array(MARK.sage, float), np.array(MARK.cream, float)
+    b0, b1 = np.array(to['sage'], float), np.array(to['cream'], float)
+    d = a1 - a0
+    t = np.clip(((rgb - a0) @ d) / (d @ d), 0.0, 1.0)[..., None]
+    rest = rgb - (a0 + t * d)
+    out = b0 + t * (b1 - b0) + 0.4 * rest
     return Image.fromarray(np.dstack([np.clip(out, 0, 255), alpha]).round().astype(np.uint8), 'RGBA')
 
 

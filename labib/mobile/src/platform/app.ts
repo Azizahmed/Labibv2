@@ -82,6 +82,14 @@ const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...
 const patchData = (f: (d: Data) => Data) => model.set((m) => { const data = f(m.data); return data === m.data ? m : { ...m, data }; });
 
 let link: ComputerLink | null = null;
+type ComputerEventListener = (event: EventName | 'hello', payload: unknown) => void;
+const computerEventListeners = new Set<ComputerEventListener>();
+
+/** Subscribe directly to computer events without going through the reactive model store. */
+export function onComputerEvent(fn: ComputerEventListener): () => void {
+  computerEventListeners.add(fn);
+  return () => { computerEventListeners.delete(fn); };
+}
 /** the computer the link is to */
 let linkComputer: string | null = null;
 /**
@@ -145,6 +153,8 @@ async function connect(c: Computer): Promise<void> {
     },
     onEvent: (event, payload) => {
       if (link !== l) return;
+      for (const fn of computerEventListeners) fn(event, payload);
+      if (event === 'voice.live.event' || event === 'voice.speak.audio') return;
       // the computer's workspaces changed (made, renamed, muted, archived): the switcher's list follows
       if (event === 'workspaces.updated') setWorkspaces(c.id, (payload as { items: Workspace[] }).items);
       // My tasks changed on the computer (from its window, another phone or a bot): read the list again

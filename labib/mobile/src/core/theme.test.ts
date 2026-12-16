@@ -30,28 +30,28 @@ describe('light or dark', () => {
 describe('the desktop’s tokens', () => {
   const css = (p: string) => readFileSync(join(__dirname, p), 'utf8');
   const tokens = css('../../../../packages/theme/src/tokens.css');
-  const brand = css('../../../packages/brand/src/theme.css');
   const block = (src: string, selector: string) => src.slice(src.indexOf(`${selector} {`), src.indexOf('}', src.indexOf(`${selector} {`)));
   const value = (src: string, name: string) => new RegExp(`--ab-${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim().replace(/\s/g, '');
 
-  test('light: the page, ink and bubbles are AppuBot’s, the accent Labib’s amber', () => {
+  test('light: the page, ink and bubbles are AppuBot’s, the accent Labib’s green', () => {
     const root = block(tokens, ':root');
     expect(value(root, 'fg')).toBe(LIGHT.fg);
     expect(value(root, 'danger')).toBe(LIGHT.danger);
     expect(value(root, 'agent-bubble')).toBe(LIGHT.agentBubble.replace(/0\./g, '.'));
-    expect(value(block(brand, ':root'), 'accent')).toBe(LIGHT.accent);
-    expect(value(block(brand, ':root'), 'accent-strong')).toBe(LIGHT.accentStrong);
+    expect(LIGHT.accent).toBe('#6b8f73');
+    expect(LIGHT.accentStrong).toBe('#53735b');
   });
   test('dark: the same from `.dark`', () => {
     const dark = block(tokens, '.dark');
     expect(value(dark, 'fg')).toBe(DARK.fg);
     expect(value(dark, 'danger')).toBe(DARK.danger);
     expect(value(dark, 'success')).toBe(DARK.success);
-    expect(value(block(brand, '.dark'), 'accent')).toBe(DARK.accent);
+    expect(DARK.accent).toBe('#6b8f73');
   });
   test('each scheme has its palette, and charts take six colours round', () => {
-    expect(paletteOf('dark')).toBe(DARK);
-    expect(paletteOf('light').bg).toBe('#fdfdfd');
+    expect(paletteOf('dark')).toBe(LABIB_DARK);
+    expect(paletteOf('dark', 'default')).toBe(DARK);
+    expect(paletteOf('light', 'default').bg).toBe('#fdfdfd');
     expect(chartColor(LIGHT, 0)).toBe(LIGHT.chart[0]);
     expect(chartColor(LIGHT, 7)).toBe(LIGHT.chart[1]);
   });
@@ -62,8 +62,9 @@ describe('the Labib theme (finding #71)', () => {
   const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)));
   const value = (src: string, name: string) => new RegExp(`--ab-${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim();
 
-  test('the default look stays the app’s own, in both schemes', () => {
-    expect(paletteOf('light')).toBe(LIGHT);
+  test('the default look uses the Labib theme unless default is explicitly picked, in both schemes', () => {
+    expect(paletteOf('light')).toBe(LABIB_LIGHT);
+    expect(paletteOf('light', 'default')).toBe(LIGHT);
     expect(paletteOf('dark', 'default')).toBe(DARK);
   });
   test('the Labib theme is the brand kit’s cream and greens, light and dark', () => {

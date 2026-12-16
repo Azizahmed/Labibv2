@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { blocks, inline } from './markdownLite';
+import { blockDir } from './theme';
 
 describe('inline', () => {
   test('bold, code, italic and links', () => {
@@ -46,5 +47,15 @@ describe('blocks', () => {
 
   test('a callout\'s head reads as its title', () => {
     expect(blocks('> [!tip] Decision\n> Keep it.')).toEqual([{ kind: 'quote', inline: [{ kind: 'bold', text: 'Decision' }] }, { kind: 'quote', inline: [{ kind: 'text', text: 'Keep it.' }] }]);
+  });
+});
+
+describe('blockDir', () => {
+  test('follows item text language for Arabic/English lists and falls back to app direction', () => {
+    expect(blockDir('13 ديسمبر: أخبار الفريق', false)).toBe('rtl');
+    expect(blockDir('⚠️ غير مؤكد. المصدر', false)).toBe('rtl');
+    expect(blockDir('English bullet in Arabic UI', true)).toBe('ltr');
+    expect(blockDir('1234', true)).toBe('rtl');
+    expect(blockDir('1234', false)).toBe('ltr');
   });
 });
