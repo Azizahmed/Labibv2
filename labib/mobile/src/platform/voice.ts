@@ -511,7 +511,11 @@ async function kokoroReading(dir: string, variant: string | undefined, text: str
   return kokoroText(text, (w) => have.has(w));
 }
 
+let speakMode: 'stream' | 'wav' | 'phone' | null = null;
+export const lastSpeakMode = (): 'stream' | 'wav' | 'phone' | null => speakMode;
+
 async function makeHere(part: Part): Promise<{ clip: number; durationMs: number }> {
+  speakMode = 'phone';
   const v = voiceStore.get().voice;
   // a piece in Arabic or English goes to a voice that reads it when one is downloaded (core/voice/phonePack.ts)
   const reader = readerFor(v, part.language, phoneEngine, (id) => models.ready(id));
@@ -539,6 +543,7 @@ export const readHere = (text: string, language: SpeechLanguage): Promise<{ clip
 // a refusal (`voice_unavailable`: signed out, the minutes ran out, no way to the voice) comes through as it is: the
 // speaker reads its code and why, and the call writes the reply on its board (core/voice/speaker.ts `unspokenWhy`)
 async function makeAway(part: Part): Promise<{ clip: number; durationMs: number }> {
+  speakMode = 'wav';
   // a call's reading names its bot, so the computer reads it in that bot's own voice
   const res = await callComputer('voice.speak', { text: part.text, language: part.language, format: 'wav', ...(part.live ? { live: true } : {}), ...(part.botId ? { botId: part.botId } : {}) }, { timeoutMs: part.live ? 30_000 : 60_000 });
   if (!res.audio) throw new Error('the computer sent no audio');
@@ -618,6 +623,7 @@ function streamAway(part: Part): StreamedSpeech | null {
     if (p.stream !== id) return;
     if (!firstChunk) {
       firstChunk = true;
+      speakMode = 'stream';
       resolveReady({ streamed: true });
     }
     if (piping) {
@@ -662,6 +668,7 @@ function streamAway(part: Part): StreamedSpeech | null {
         rejectReady(new Error('the computer sent no audio'));
         return;
       }
+      speakMode = 'wav';
       const clip = await native!.clipFromWav(res.audio);
       if (cancelled) {
         native?.dropClip(clip.clip);

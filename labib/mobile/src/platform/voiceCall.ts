@@ -18,7 +18,7 @@ import { callComputer, model, onComputerEvent, sendToBot, voiceChatFor } from '.
 import { callEndedThread, callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
   canSpeakNow, canStreamLiveAudio, computerFallback, createLangDetector, currentRoute, endAudioSession,
-  enqueueLivePcm, ensureVad, flushLivePlayback, hear, loadVoice, micPermission, models, onLivePlayback,
+  enqueueLivePcm, ensureVad, flushLivePlayback, hear, lastSpeakMode, loadVoice, micPermission, models, onLivePlayback,
   openMic, readingLanguage, refreshComputerVoice, speaker, toBase64Pcm, voiceStore, warm,
 } from './voice';
 
@@ -34,6 +34,7 @@ export type CallStoreState = CallState & {
   why: VoiceSpeechWhy | null;
   where: { hear: string | null; speak: string | null; why?: string };
   fallback: { hear: string | null; speak: string | null };
+  diag: string | null;
 };
 
 /** `fallback`: the computer's own lines while its cloud voice provider fails and its own model stands in */
@@ -47,6 +48,7 @@ export const callStore = createStore<CallStoreState>({
   why: null,
   where: { hear: null, speak: null },
   fallback: { hear: null, speak: null },
+  diag: null,
 });
 
 /** what happened, for logcat: timing and state only, and only in development builds (never the words of the call) */
@@ -85,7 +87,7 @@ function openQuestionIn(threadId: string): { questionId: string; messageId: stri
   return null;
 }
 
-async function startTurnCall(botId: string, threadId: string | null): Promise<void> {
+async function startTurnCall(botId: string, threadId: string | null, liveFallback?: string): Promise<void> {
   unwatch?.();
   unwatch = null;
   closeMicFn?.();
@@ -101,6 +103,7 @@ async function startTurnCall(botId: string, threadId: string | null): Promise<vo
     speakLevel: 0,
     why: null,
     where: { hear: null, speak: null },
+    diag: liveFallback ? `turn (${liveFallback})` : null,
   }));
 
   const lid = createLangDetector();
@@ -174,6 +177,13 @@ async function startTurnCall(botId: string, threadId: string | null): Promise<vo
     // Start speaking after the first 30-char clause rather than waiting for 60 chars even when computer reads.
     readsFar: () => false,
     onState: (s) => { if (call === c) callStore.set((cur) => ({ ...cur, ...s, threadId: c.threadId })); },
+    onTiming: ({ sttMs, botMs, ttsMs }) => {
+      if (call !== c) return;
+      const fmt = (label: string, ms: number | null) => (ms === null ? null : `${label} ${(ms / 1000).toFixed(1)}s`);
+      const mode = lastSpeakMode();
+      const parts = [fmt('stt', sttMs), fmt('bot', botMs), fmt('tts', ttsMs), mode, liveFallback].filter(Boolean);
+      callStore.set((cur) => ({ ...cur, diag: parts.join(' · ') }));
+    },
     log,
   }, botId, threadId);
 
@@ -202,6 +212,7 @@ export async function startCall(botId: string, threadId: string | null): Promise
     why: null,
     where: { hear: null, speak: null },
     fallback: { hear: null, speak: null },
+    diag: null,
   }));
   // what the computer says of its cloud voice, from this call's first reply on
   computerFallback.set(() => ({ hear: null, speak: null }));
@@ -239,15 +250,19 @@ export async function startCall(botId: string, threadId: string | null): Promise
     onState: (s) => {
       if (call === live) callStore.set((cur) => ({ ...cur, ...s, threadId: live.threadId }));
     },
-    onFallback: (reason, why) => {
+    onTiming: (ms) => {
+      if (call === live) callStore.set((cur) => ({ ...cur, diag: `${(ms / 1000).toFixed(1)}s` }));
+    },
+    onFallback: (reason, why, code) => {
       if (call !== live) return;
+      const fallbackTag = why ?? code ?? reason;
       void (async () => {
         if (reason === 'unavailable' && !currentRoute().hear) {
           await refreshComputerVoice().catch(() => undefined);
         }
         if (call !== live) return;
         if (reason === 'unsupported' || currentRoute().hear) {
-          await startTurnCall(botId, threadId);
+          await startTurnCall(botId, threadId, fallbackTag);
           return;
         }
         unwatch?.();
@@ -259,6 +274,7 @@ export async function startCall(botId: string, threadId: string | null): Promise
           phase: 'error',
           error: why ?? 'failed',
           why: why ?? 'failed',
+          diag: fallbackTag,
         }));
       })();
     },
@@ -303,6 +319,7 @@ export function endCall(): void {
     speakLevel: 0,
     why: null,
     fallback: { hear: null, speak: null },
+    diag: null,
   }));
 }
 

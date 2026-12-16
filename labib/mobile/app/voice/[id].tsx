@@ -86,6 +86,7 @@ export default function VoiceCall() {
       ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
         : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
       : '';
+  const meta = [where, s.diag].filter(Boolean).join(' · ');
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] });
   // the face's own colour: the ring and the canvas's sketches
   const tint = useMemo(() => (bot ? faceColourOf(bot) : c.accent), [bot, c.accent]);
@@ -114,7 +115,7 @@ export default function VoiceCall() {
           {bot ? <BotFace bot={bot} size={78} activity={{ turn: s.phase === 'thinking' ? 'thinking' : s.phase === 'speaking' ? 'writing' : null, waiting: false }} /> : null}
         </Pressable>
         <AppText weight="semibold" style={{ textAlign: 'center' }}>{phase}</AppText>
-        {where ? <AppText size="note" tone="faint" style={{ textAlign: 'center' }}>{where}</AppText> : null}
+        {meta ? <AppText size="note" tone="faint" style={{ textAlign: 'center' }}>{meta}</AppText> : null}
         {/* what you said, or the sentence being read (two lines; the last of it) */}
         <View style={styles.caption}>
           {caption ? <AppText auto numberOfLines={2} tone={s.phase === 'speaking' ? 'accent' : 'muted'} style={{ textAlign: 'center' }}>{caption}</AppText>

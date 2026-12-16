@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { LABIB_ACCENT, LABIB_TOKENS } from '@labib/brand';
-import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, latinRuns, LABIB_DARK, LABIB_LIGHT, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic } from './theme';
+import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, latinRuns, LABIB_DARK, LABIB_LIGHT, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic, textAlignStyle } from './theme';
 
 describe('light or dark', () => {
   test('a chosen scheme is itself, whatever the phone says', () => {
@@ -116,5 +116,12 @@ describe('type', () => {
     expect(lineFor('body', 'naskh')).toBeGreaterThan(lineFor('body', 'geist'));
     // Naskh's own height (1.07em above, 0.63em below): a 16px body line holds 27px
     expect(lineFor('body', 'naskh')).toBeGreaterThanOrEqual(27);
+  });
+  test('nested inline AppText omits textAlign and writingDirection so parent RTL alignment holds', () => {
+    expect(textAlignStyle({ auto: true, inline: true })).toEqual({});
+    expect(textAlignStyle({ auto: true, inline: true, own: { textAlign: 'right', writingDirection: 'rtl' } })).toEqual({});
+    expect(textAlignStyle({ auto: true, own: { textAlign: 'right', writingDirection: 'rtl' } })).toEqual({ textAlign: 'right', writingDirection: 'rtl' });
+    expect(textAlignStyle({ auto: true })).toEqual({ textAlign: 'auto', writingDirection: 'auto' });
+    expect(textAlignStyle({ auto: false })).toEqual({});
   });
 });

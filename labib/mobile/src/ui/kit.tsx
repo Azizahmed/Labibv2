@@ -11,7 +11,7 @@ import {
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
-import { FONT_NAMES, familyFor, latinRuns, lineFor, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
+import { FONT_NAMES, familyFor, latinRuns, lineFor, textAlignStyle, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
 import { Icon, type IconName } from './Icon';
@@ -88,19 +88,21 @@ export interface AppTextProps extends TextProps {
   fontText?: string;
   /** a message's words: each paragraph sits at its own side (English starts on the left in the Arabic app) */
   own?: boolean;
+  /** nested inline span inside another `AppText`: keeps font selection, omits alignment/direction so parent alignment holds */
+  inline?: boolean;
   children?: ReactNode;
 }
 
-export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, own: ownSide_, style, children, ...rest }: AppTextProps) {
+export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, fontText, own: ownSide_, inline, style, children, ...rest }: AppTextProps) {
   const t = useTheme();
   const words = auto || fontText !== undefined ? fontText ?? wordsOf(children) ?? '' : undefined;
   const family = words !== undefined ? familyFor(t.lang, words) : t.family;
   // someone's words align by their own first letter: English in the Arabic app starts on the left, and the other way round
-  const own = auto && ownSide_ ? ownSide(words) : undefined;
+  const own = auto && ownSide_ && !inline ? ownSide(words) : undefined;
   const base: TextStyle = {
     fontFamily: FONT_NAMES[family][weight], fontSize: TYPE[size].size, lineHeight: lineFor(size, family),
     color: t.c[tone === 'onAccent' ? 'onAccent' : tone],
-    ...(auto ? own ?? { textAlign: 'auto', writingDirection: 'auto' } : {}),
+    ...textAlignStyle({ auto, own: own as { textAlign: 'left' | 'right'; writingDirection: 'rtl' | 'ltr' } | undefined, inline }),
   };
   // Naskh's own Latin letters are serif: an English word inside Arabic words keeps the Latin face
   const body = family === 'naskh' && typeof children === 'string' && /[A-Za-z]/.test(children)

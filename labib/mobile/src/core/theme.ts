@@ -249,6 +249,16 @@ export function textDir(text: string | undefined): 'rtl' | 'ltr' | undefined {
 /** Reading direction for a block container (bullets, numbered lists, quotes), falling back to the app's direction. */
 export const blockDir = (text: string | undefined, appRtl: boolean): 'rtl' | 'ltr' => textDir(text) ?? (appRtl ? 'rtl' : 'ltr');
 
+/** Alignment/direction style for `AppText`: nested `inline` spans omit both so they never overwrite a parent paragraph's alignment in Fabric. */
+export function textAlignStyle(opts: {
+  auto?: boolean;
+  own?: { textAlign: 'left' | 'right'; writingDirection: 'rtl' | 'ltr' };
+  inline?: boolean;
+}): { textAlign?: 'auto' | 'left' | 'right'; writingDirection?: 'auto' | 'rtl' | 'ltr' } {
+  if (opts.inline || !opts.auto) return {};
+  return opts.own ?? { textAlign: 'auto', writingDirection: 'auto' };
+}
+
 /** Whether a text has any Arabic letter. */
 export const hasArabic = (text: string): boolean => ARABIC.test(text);
 

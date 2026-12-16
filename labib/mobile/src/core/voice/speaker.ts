@@ -168,6 +168,7 @@ export class Speaker {
   /** the part after the one playing is made now, parts behind it joined to it (the desktop's rule) */
   private prefetch(): void {
     for (const k of [0, 1]) {
+      if (k === 1 && this.queue[0]?.stream && this.reading.owner !== this.queue[0].owner) continue;
       const job = this.queue[k];
       if (!job || job.audio) continue;
       const max = k ? Math.min(SPEECH_PART_MAX, Math.max(SPEECH_FIRST_PART_MAX, this.queue[k - 1]!.text.length * SPEECH_PART_GROWTH)) : SPEECH_FIRST_PART_MAX;
@@ -239,6 +240,7 @@ export class Speaker {
       if (audio) {
         this.emit('start', job.owner, job.text);
         this.setReading({ owner: job.owner, text: job.text, level: 0 });
+        this.prefetch();
         if (audio.streamed && job.stream) {
           await job.stream.play((db) => {
             if (gen === this.gen) this.setReading({ level: playbackLevel(db) });
