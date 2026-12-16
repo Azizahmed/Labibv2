@@ -22,6 +22,8 @@ import type { Speaker, SpeechWhy } from './speaker';
 
 const SAID_KEEP = 4;
 const VERIFY_TIMEOUT_MS = 10_000;
+/** Silence before ending a turn when using whole-utterance STT (Cohere Nano) where intermediate text is absent. */
+export const WHOLE_END_QUIET_MS = 650;
 
 export type CallPhase = 'starting' | 'listening' | 'transcribing' | 'thinking' | 'speaking' | 'offline' | 'error';
 
@@ -301,7 +303,8 @@ export class Call {
     const out = this.d.speaker.state;
     if (out.owner) this.overlap = true;
     this.peakDb = Math.max(this.peakDb, db);
-    this.det.endQuietMs = endQuietMs(this.hearing?.lastText ?? null, this.d.careful());
+    const last = this.hearing?.lastText ?? null;
+    this.det.endQuietMs = this.d.hearsWhole() && last === null ? WHOLE_END_QUIET_MS : endQuietMs(last, this.d.careful());
     const vad = this.vadFeed?.active ? this.activity.take() : undefined;
     const signal = this.det.feed(level, now, out.owner ? out.level : 0, db, vad);
     if (this.det.speechTick && !out.owner) this.loudDbs.push(this.det.db);
