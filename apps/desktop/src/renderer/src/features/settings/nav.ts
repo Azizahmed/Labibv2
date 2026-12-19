@@ -281,8 +281,8 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   tr('appearance', 'appearance.background', 'background colour color tint theme skin look neutral slate ocean moss cocoa rose plum indigo'),
   tr('appearance', 'labib.font.title', 'font typeface typography thmanyah naskh plex arabic sans serif خط ثمانية نسخ خطوط'),
   ...(IS_MAC ? [
+    tr('appearance', 'appearance.translucentSidebar', 'glass translucent sidebar liquid vibrancy transparency solid زجاج شفاف'),
     tr('appearance', 'appearance.translucency', 'glass opacity transparency vibrancy'),
-    tr('appearance', 'appearance.reduceTransparency', 'glass solid background'),
   ] : []),
   tr('appearance', 'appearance.glassOpacity', 'solid menus popovers composer transparency glass'),
   tr('appearance', 'general.chatShows', 'everything answers work steps tool calls commands thinking reasoning processing trail activity show hide verbose'),

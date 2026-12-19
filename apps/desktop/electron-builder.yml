@@ -62,6 +62,9 @@ mac:
   extraResources:
     - from: ../../native/appubot-helper/.build/release/appubot-helper
       to: bin/appubot-helper
+    # Liquid Glass behind the window's frame on macOS 26 (electron/windowGlass.ts), a Node-API module main loads
+    - from: ../../native/appubot-helper/.build/release/libappubot-glass.dylib
+      to: bin/appubot-glass.node
     # the icon, already compiled (see `icon` below)
     # Chromium's licenses: Windows and Linux installs get them from electron-builder, the Mac app doesn't
     - from: node_modules/.cache/appubot-notices/LICENSES.chromium.html

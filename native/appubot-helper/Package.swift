@@ -8,6 +8,8 @@ let package = Package(
         .executable(name: "appubot-helper", targets: ["appubot-helper"]),
         // ships in AppuBot.app/Contents/MacOS so macOS takes it for the app (notification permission)
         .executable(name: "appubot-notify", targets: ["appubot-notify"]),
+        // ships as Resources/bin/appubot-glass.node: loaded into Labib's main process, Liquid Glass behind the sidebar
+        .library(name: "appubot-glass", type: .dynamic, targets: ["appubot-glass"]),
     ],
     targets: [
         .executableTarget(
@@ -30,6 +32,18 @@ let package = Package(
                 .linkedFramework("UserNotifications"),
                 // its Info.plist, embedded, makes codesign sign it as ai.appubot.desktop
                 .unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist", "-Xlinker", "Sources/appubot-notify/Info.plist"]),
+            ]
+        ),
+        .target(
+            name: "appubot-glass",
+            path: "Sources/appubot-glass",
+            // no headers of its own to export: Electron finds napi_register_module_v1 by name
+            publicHeadersPath: ".",
+            cSettings: [.unsafeFlags(["-fobjc-arc"])],
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                // the Node-API calls are Electron's own, found when it loads the module
+                .unsafeFlags(["-Xlinker", "-undefined", "-Xlinker", "dynamic_lookup"]),
             ]
         ),
     ],

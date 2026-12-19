@@ -15,6 +15,7 @@ import { registerVoiceBarIpc } from './voiceBar';
 // LABIB: no Crisp support chat window (support is email to Labib's own address)
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
 import { registerChatPictureIpc } from './chatPicture';
+import { registerWindowGlass } from './windowGlass';
 import { copyBytes } from '../core/services/cloudFiles';
 
 const SETTINGS_PANES = {
@@ -152,6 +153,7 @@ export function registerIpc(core: Core): void {
   });
   registerRemoteFilesIpc(core.ctx.paths.dataDir, () => core.ctx.s.settings.get().storage.cloudCopyMb);
   registerChatPictureIpc(core.ctx.paths.dataDir);
+  registerWindowGlass(); // macOS: the glass behind the window's frame (Settings › Appearance › Translucent sidebar)
   ipcMain.handle('appubot:pickFiles', async (e, opts: { multiple?: boolean; directories?: boolean; filters?: { name: string; extensions: string[] }[] } = {}) => {
     const properties: OpenDialogOptions['properties'] = [opts.directories ? 'openDirectory' : 'openFile'];
     if (opts.multiple) properties.push('multiSelections');

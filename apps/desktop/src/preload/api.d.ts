@@ -53,6 +53,20 @@ export interface AppuBotDesktopApi {
   titleBar?(colors: { color: string; symbolColor: string; dark: boolean }): void;
   // LABIB: the window's language (`en`, `ar`), so main says a bot's question as a notification in it. Optional: a preload from before.
   language?(lang: string): void;
+  /**
+   * LABIB: only the glass half of AppuBot's windowChrome (Labib places its own window buttons, @labib/ui windowButtons).
+   * macOS: `windowGlass` lays Liquid Glass (macOS 26 and later) under the whole page, or takes it away; it resolves
+   * whether the glass is there (false before macOS 26, where the window's vibrancy shows instead). `windowActive` is
+   * whether the window is in front, and `reducedTransparency` the system's Reduce transparency, each heard again as it
+   * changes. Optional: a preload from before.
+   */
+  windowChrome?: {
+    windowGlass?(on: boolean): Promise<boolean>;
+    windowActive?(): Promise<boolean>;
+    onWindowActive?(cb: (active: boolean) => void): () => void;
+    reducedTransparency?(): Promise<boolean>;
+    onReducedTransparency?(cb: (on: boolean) => void): () => void;
+  };
   /** Opens Terminal.app running a command (used for provider login flows). */
   openTerminal(command: string): Promise<void>;
   openSystemSettings(pane: 'accessibility' | 'screen_recording' | 'input_monitoring' | 'microphone'): Promise<void>;

@@ -26,6 +26,7 @@ import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
 import '../../features/settings/settingsPlace'; // LABIB: Settings returns to where the person was (wave 3, #4)
+import { useWindowGlass } from '../../lib/windowGlass';
 
 function useShortcuts(): void {
   const cmd = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
@@ -89,6 +90,7 @@ export function MainLayout() {
   const sideView = useStore((s) => s.sideView);
   usePreloadSettings();
   useShortcuts();
+  useWindowGlass();
   useReadTracking();
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();

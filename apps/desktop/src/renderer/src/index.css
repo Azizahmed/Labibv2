@@ -151,6 +151,12 @@ html[data-glass="off"] body { background-image: none; }
 .app-panel { padding-inline-start: 0; } /* LABIB: logical */
 .app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
 .app-header { box-shadow: none; }
+/* the glass frame (macOS, html[data-glass="on"]: Settings › Appearance › Translucent sidebar): the rail and the sidebar
+   show the desktop through the window's glass (the coat, tokens.css; Liquid Glass under it on macOS 26,
+   electron/windowGlass.ts); the chat and every page fill the window beside them, solid, with a hairline where they
+   start. LABIB: on the sidebar's side, so on the right in Arabic; AppuBot's floating top bar and composer (#533) are
+   not taken: Labib's chat header is its own. */
+html[data-glass="on"] .app-main > .content-card::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 45; width: 1px; background: var(--ab-hairline); pointer-events: none; }
 /* find in chat (ThreadSearch): every match, and the current one */
 ::highlight(ab-find) { background-color: color-mix(in srgb, #ffd43b 38%, transparent); color: inherit; }
 ::highlight(ab-find-current) { background-color: #ffb020; color: #111; }
