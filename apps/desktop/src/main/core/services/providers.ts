@@ -14,7 +14,7 @@ import { agentDirOf } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
 import { quietInstall } from './cloudInstall';
 import { installFreeAgent } from './freeAgentInstall';
-import { installNativeAgent, installRoute, type InstallRoute } from './nativeInstall';
+import { NATIVE_AGENTS, installNativeAgent, installRoute, removeNativeAgent, type InstallRoute, type NativeAgent } from './nativeInstall';
 import { defaultUpdateIo } from './providerUpdates';
 import { errMsg, notFound, RpcError, shq } from '../util';
 
@@ -881,6 +881,17 @@ export class ProvidersService {
     this.installs.set(spec.id, job);
     emit();
     return job;
+  }
+
+  /**
+   * Remove the program AppuBot downloaded for a built-in agent (Codex, Copilot: `nativeDir`) and its link, then look
+   * for the agent again (one installed some other way is still found). Settings › Storage.
+   */
+  async removeDownload(agent: string): Promise<void> {
+    if (!(NATIVE_AGENTS as readonly string[]).includes(agent)) throw notFound('Provider', agent);
+    removeNativeAgent(agent as NativeAgent, this.nativeDir(agent), this.homeDir());
+    await this.refresh([agent]).catch((e) => this.ctx.log.warn(`providers: re-checking ${agent} failed`, errMsg(e)));
+    this.ctx.bus.emit('providers.updated', this.list());
   }
 
   /** where AppuBot keeps the programs it downloads for an agent (OpenCode's: `FreeAgentService.installPaths`) */

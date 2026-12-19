@@ -871,6 +871,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'usage.summary': (p) => s.usage.summary(p.range, p.scope),
     'storage.summary': () => s.storage.summary(),
     'storage.clean': () => s.storage.clean(),
+    'storage.list': async (p, cx) => ({ entries: await s.storage.list(p.part, cx) }),
+    'storage.remove': (p, cx) => s.storage.remove(p.part, p.ids, cx),
 
     // the first switch-on asks for the Mac's password, so only the Mac itself can do that part
     'power.setLidClosed': (p, cx) => s.power.setLidClosed(p.on, { forgetRule: p.forgetRule, onMac: cx.role === 'owner' }),

@@ -22,6 +22,7 @@ import { GONE_QUESTION_ID } from './mockMessages'; // LABIB: ?thread=gone
 import { createAppsHandlers } from './mockApps';
 import { createConnectorHandlers } from './mockConnectors';
 import { createVoiceHandlers } from './mockVoice';
+import { createStorageHandlers } from './mockStorage';
 import { createCharacterHandlers } from './mockCharacters';
 import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
@@ -952,6 +953,8 @@ export function createHandlers(g: MockGateway): Handlers {
       cleanedAt: Date.now(),
       freedBytes: MOCK_STORAGE.caches.bytes,
     }),
+    // LABIB: what each part holds, to pick and delete (mockStorage.ts); the summary above stays Labib's, with its extra rows
+    ...(({ 'storage.list': list, 'storage.remove': remove }) => ({ 'storage.list': list, 'storage.remove': remove }))(createStorageHandlers()),
 
     /* ---------- devices & pairing ---------- */
     'devices.list': () => g.db.devices,

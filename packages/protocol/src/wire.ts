@@ -4,7 +4,7 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
+  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
   BackupModelSchema, FOLDER_NAME_MAX, ChannelPersonSchema, MESSENGER_KINDS, MessengerSchema, WHATSAPP_MODES,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
@@ -1775,6 +1775,16 @@ export const Methods = {
   'storage.summary': { params: Empty, result: StorageSummarySchema },
   /** deletes what the storage settings say is too old now (and files no chat can show any more); the new summary */
   'storage.clean': { params: Empty, result: StorageSummarySchema },
+  /** what one part holds, each with its size (files and logs newest first, the rest biggest first) */
+  'storage.list': { params: z.object({ part: StoragePartId }), result: z.object({ entries: z.array(StorageEntrySchema) }) },
+  /**
+   * deletes the picked entries of a part the way their own pages do (Voice's model remove, Agents' remove, the
+   * Library's file delete); what went, what didn't (`error`: the first reason) and the new summary
+   */
+  'storage.remove': {
+    params: z.object({ part: StoragePartId, ids: z.array(z.string().min(1).max(512)).min(1).max(5000) }),
+    result: z.object({ removed: z.array(z.string()), failed: z.array(z.string()), error: z.string().optional(), summary: StorageSummarySchema }),
+  },
 
   /* power (the Mac) */
   /**

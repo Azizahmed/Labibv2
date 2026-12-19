@@ -1,13 +1,14 @@
 // Settings › Storage (after T3 Code's): how much room AppuBot takes on this computer (one figure, a bar split into its
 // parts and a row a part: `SpaceHead`, `PartRow`), and how long it keeps chat
 // files and its own logs (`settings.storage`; core `StorageService` deletes what's older, `storage.clean` at once).
-import { useEffect, useState } from 'react';
+// A row opens what its part holds in place (`StorageList`), to pick and delete there.
+import { Fragment, useEffect, useId, useState } from 'react';
 import { bytes } from '@appubot/chat-core';
 import { agoWords, iso, showInWords } from '@labib/ui/appWords'; // LABIB: the page in the interface's language
 import { t, tn } from '../../../lib/i18n';
-import type { DiskInfo, Settings, StorageItem, StorageSummary } from '@appubot/protocol';
+import type { DiskInfo, Settings, StorageItem, StoragePartId, StorageSummary } from '@appubot/protocol';
 import { Button, Icon, Select, cn } from '../../../components/ui';
-import { AlertTriangle, Bot, Cloud, Eraser, FolderOpen, HardDrive, MessageSquare, Mic, Paperclip, ScrollText, Terminal, type IconComponent } from '../../../components/ui/icons';
+import { AlertTriangle, Bot, ChevronRight, Cloud, Eraser, FolderOpen, HardDrive, MessageSquare, Mic, Paperclip, ScrollText, Terminal, type IconComponent } from '../../../components/ui/icons';
 import { RollingText } from '../../../components/rare/AnimatedCounter';
 import { call } from '../../../lib/actions';
 import { remember, useRemembered } from '../../../lib/remembered';
@@ -16,9 +17,13 @@ import { computerPhrase, useThisComputer } from '../../cloud/thisComputer';
 import { useStore } from '../../../lib/store';
 import { native } from '../../../lib/native';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
+import { StorageList } from './StorageList';
 
 /** a part of what AppuBot keeps: the computer's own items, and what this Mac keeps of AppuBot computers */
 type PartId = StorageItem['id'] | 'cloud' | 'threads' | 'caches' | 'sessions';
+/** LABIB: the parts whose things can be picked and deleted in place (StorageList): the computer's own items, not
+    Labib's extra rows (chats, caches, the agents' sessions) nor what this Mac keeps of Labib computers */
+const pickable = (id: PartId): id is StoragePartId => id === 'files' || id === 'logs' || id === 'voice' || id === 'agents';
 interface Part { id: PartId; bytes: number; count?: number; path?: string }
 
 /**
@@ -112,19 +117,21 @@ function SpaceHead({ parts, total, where, cleanedAt, freedBytes, hot, onHot }: {
   );
 }
 
-/** One part: its colour and icon, what it is, how much, its share, and where it is on this computer. */
-function PartRow({ part, total, hot, onHot }: { part: Part; total: number; hot: PartId | null; onHot: (id: PartId | null) => void }) {
+/**
+ * One part: its colour and icon, what it is, how much, its share, and where it is on this computer. A part with things
+ * to pick (all but the AppuBot computers' copies) opens them under it.
+ */
+function PartRow({ part, total, hot, onHot, open, listId, onToggle }: {
+  part: Part; total: number; hot: PartId | null; onHot: (id: PartId | null) => void; open: boolean; listId: string; onToggle?: () => void;
+}) {
   // a remote computer's folders can't be shown in this Mac's Finder
   const { remote } = useThisComputer();
   const { icon, fill } = PARTS[part.id];
   const title = partTitle(part.id); // LABIB: in the interface's language
   const description = t(`labib.app.storage.part.${part.id}.desc`);
   const second = [countText(part), shareText(part.bytes, total)].filter(Boolean).join(' · ');
-  return (
-    <div
-      onMouseEnter={() => onHot(part.id)} onMouseLeave={() => onHot(null)}
-      className={cn(SETTINGS_ROW, 'flex items-center gap-3.5 transition-opacity duration-200', hot && hot !== part.id && 'opacity-45')}
-    >
+  const body = (
+    <>
       {/* the part's colour as a tile behind its icon: the same colour as its stretch of the bar */}
       <span className={cn('ab-pill squircle grid size-8 shrink-0 place-items-center rounded-control text-white', fill)}>
         <Icon icon={icon} size={16} />
@@ -138,8 +145,23 @@ function PartRow({ part, total, hot, onHot }: { part: Part; total: number; hot: 
         <span dir="ltr" className="text-copy font-medium text-fg tabular-nums">{bytes(part.bytes) || '0 B'}</span>
         {second ? <span className="text-note text-muted tabular-nums">{second}</span> : null}
       </div>
+      {onToggle ? <Icon icon={ChevronRight} size={14} className={cn('shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-90')} /> : null}
+    </>
+  );
+  return (
+    <div
+      onMouseEnter={() => onHot(part.id)} onMouseLeave={() => onHot(null)}
+      onClick={onToggle}
+      className={cn(
+        SETTINGS_ROW, 'flex items-center gap-3.5 transition-opacity duration-200', hot && hot !== part.id && 'opacity-45',
+        onToggle && 'cursor-pointer hover:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)] ab-within data-focus-visible:bg-[color-mix(in_srgb,var(--ab-fg)_3%,transparent)]',
+      )}
+    >
+      {onToggle ? (
+        <button type="button" aria-expanded={open} aria-controls={open ? listId : undefined} className="flex min-w-0 flex-1 items-center gap-3.5 text-start outline-none">{body}</button>
+      ) : body}
       {remote || !part.path || part.id === 'cloud' ? null : (
-        <Button size="xs" variant="ghost" icon={FolderOpen} className="text-muted" onClick={() => void native().showInFolder(part.path!)}>{showInWords(SHOW_IN_FOLDER) /* LABIB: in the interface's language */}</Button>
+        <Button size="xs" variant="ghost" icon={FolderOpen} className="text-muted" onClick={(e) => { e.stopPropagation(); void native().showInFolder(part.path!); }}>{showInWords(SHOW_IN_FOLDER) /* LABIB: in the interface's language */}</Button>
       )}
     </div>
   );
@@ -185,6 +207,9 @@ export function StorageSection() {
   const [cleaning, setCleaning] = useState(false);
   // the part pointed at, in the bar or its row: the others dim
   const [hot, setHot] = useState<PartId | null>(null);
+  // the part whose things are open under its row
+  const [open, setOpen] = useState<PartId | null>(null);
+  const listId = useId();
   // the last measure shows at once (lib/remembered.ts, per computer), measured again behind it
   const { data: summary, reload: load } = useRemembered<StorageSummary>('storage', () =>
     call('storage.summary', {}, { errorTitle: t('labib.app.storage.measureFailed') /* LABIB: in the interface's language */, timeoutMs: 60_000 }));
@@ -222,7 +247,15 @@ export function StorageSection() {
         action={<Button size="xs" variant="secondary" icon={Eraser} loading={cleaning} onClick={() => void clean()}>{t('labib.app.storage.cleanNow')}</Button>}
       >
         <SpaceHead parts={parts} total={total} where={computerPhrase(computer) /* LABIB: in the interface's language */} cleanedAt={summary.cleanedAt} freedBytes={summary.freedBytes} hot={hot} onHot={setHot} />
-        {parts.map((part) => <PartRow key={part.id} part={part} total={total} hot={hot} onHot={setHot} />)}
+        {parts.map((part) => (
+          <Fragment key={part.id}>
+            <PartRow
+              part={part} total={total} hot={hot} onHot={setHot} open={open === part.id} listId={`${listId}-${part.id}`}
+              onToggle={pickable(part.id) ? () => setOpen((o) => (o === part.id ? null : part.id)) : undefined}
+            />
+            {open === part.id && pickable(part.id) ? <StorageList part={part.id} id={`${listId}-${part.id}`} /> : null}
+          </Fragment>
+        ))}
       </SettingsGroup>
       {/* LABIB: in the interface's language */}
       <SettingsGroup title={t('labib.app.storage.keep')}>
