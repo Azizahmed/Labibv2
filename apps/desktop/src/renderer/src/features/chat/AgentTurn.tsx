@@ -24,7 +24,6 @@ import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
 import { VoiceNote } from '../voice/VoiceNote';
 import { Notice, PlanChecklist } from './Notices';
-import { StartedCard } from './SideThreads';
 import { FailureCard } from './FailureCard';
 import { QuestionCard } from './QuestionCard';
 import { FormCard } from './FormCard';
@@ -161,7 +160,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     }
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
-    case 'system': return part.started ? <StartedCard part={part} /> : part.task ? null : <Notice part={part} />;
+    case 'system': return <Notice part={part} />;
     default: return null;
   }
 }

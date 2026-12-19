@@ -1,7 +1,6 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
 import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
-import { treeOf } from '@appubot/chat-core';
 import type { AgentContext, Role } from './auth';
 import type { AccountsViewer, CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP), `AccountsViewer` (the account pool)
 import { agentKind } from './services/analytics';
@@ -95,7 +94,6 @@ const AGENT_ALLOWED = new Set<MethodName>([
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
-  'agent.threads.start', 'agent.threads.list', 'agent.threads.read', 'agent.threads.message', 'agent.threads.update', 'agent.threads.stop', 'agent.threads.wait', 'agent.threads.agents', 'agent.threads.report', 'agent.threads.ask',
   'agent.vault.list', 'agent.vault.fill', 'agent.vault.key', 'agent.vault.request',
   'agent.connectors.tools', 'agent.connectors.call',
   'agent.mac.list', 'agent.mac.find', 'agent.mac.fetch', 'agent.mac.put',
@@ -440,10 +438,6 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return thread;
     }),
     'threads.goal': (p) => s.goals.act(p.id, p.action),
-    'threads.tree': (p) => { s.threads.require(p.id); return treeOf(s.threads.list({ limit: 100_000 }), p.id); },
-    'threads.task': (p) => { if (!s.sideThreads.on) throw new RpcError('unavailable', 'Side threads are off'); return s.sideThreads.act(p.id, p.action); },
-    'threads.archive': (p) => s.threads.archive(p.id, p.archived),
-    'threads.startSide': (p, cx) => { if (!s.sideThreads.on) throw new RpcError('unavailable', 'Side threads are off'); return s.sideThreads.startSide(p, cx.role === 'owner' ? 'desktop' : 'mobile'); },
     'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
@@ -792,16 +786,6 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.groups.post': (p, cx) => s.agentBridge.postToGroup(agentCtx(cx), p.group, p.text),
     'agent.goal.start': (p, cx) => s.agentBridge.startGoal(agentCtx(cx), p),
     'agent.goal.finish': (p, cx) => s.agentBridge.finishGoal(agentCtx(cx), p),
-    'agent.threads.start': (p, cx) => s.sideThreads.agentStart(agentCtx(cx), p),
-    'agent.threads.list': (p, cx) => s.sideThreads.agentList(agentCtx(cx), p),
-    'agent.threads.read': (p, cx) => s.sideThreads.agentRead(agentCtx(cx), p),
-    'agent.threads.message': (p, cx) => s.sideThreads.agentMessage(agentCtx(cx), p),
-    'agent.threads.update': (p, cx) => s.sideThreads.agentUpdate(agentCtx(cx), p),
-    'agent.threads.stop': (p, cx) => s.sideThreads.agentStop(agentCtx(cx), p),
-    'agent.threads.wait': (p, cx) => s.sideThreads.agentWait(agentCtx(cx), p),
-    'agent.threads.agents': (_p, cx) => s.sideThreads.agentAgents(agentCtx(cx)),
-    'agent.threads.report': (p, cx) => s.sideThreads.agentReport(agentCtx(cx), p),
-    'agent.threads.ask': (p, cx) => s.sideThreads.agentAsk(agentCtx(cx), p),
     'agent.groups.create': (p, cx) => s.agentBridge.createGroup(agentCtx(cx), p),
     'agent.vault.list': (p, cx) => s.vault.agentListAll(agentCtx(cx), p.kind),
     'agent.vault.fill': (p, cx) => s.vault.fill(agentCtx(cx), p),

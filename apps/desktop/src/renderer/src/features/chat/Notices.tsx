@@ -6,7 +6,6 @@ import { LearnedNotice, isLearnedPart } from '@labib/ui/learning'; // LABIB: the
 import { call } from '../../lib/actions'; // LABIB: Undo's call
 import { Sparkles } from '../../components/ui/icons'; // LABIB: the learned line's mark
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
-import { StartedCard } from './SideThreads';
 
 type P<T extends Part['type']> = Extract<Part, { type: T }>;
 
@@ -33,8 +32,6 @@ export function PlanChecklist({ part, live }: { part: P<'plan'>; live: boolean }
 
 /** A one-line system notice; warnings and errors carry a tinted icon. */
 export function Notice({ part }: { part: P<'system'> }) {
-  if (part.started) return <StartedCard part={part} />;
-  if (part.task) return null;
   // LABIB: what the bot learned from the chat on its own (`learned`): Labib's line, with Undo
   if (isLearnedPart(part)) return <LearnedNotice part={part} call={call} icon={<Icon icon={Sparkles} size={14} />} />;
   const tone = { info: { icon: Info, cls: 'text-muted' }, warning: { icon: AlertTriangle, cls: 'text-warning' }, error: { icon: AlertCircle, cls: 'text-danger' } }[part.level];

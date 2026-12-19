@@ -238,58 +238,8 @@ export type BotTemplate = z.infer<typeof BotTemplateSchema>;
 
 export const BACKUP_MODELS_MAX = 8;
 export const FOLDER_NAME_MAX = 40;
-export const SIDE_THREAD_DEFAULTS = { atOnce: 3, depth: 2, perTask: 20, turns: 30, hours: 6, tokens: 3_000_000 } as const;
-export const SIDE_THREAD_MAX = { atOnce: 8, depth: 3, perTask: 50, turns: 100, hours: 24 } as const;
 export const BackupModelSchema = z.object({ providerId: Id, modelId: z.string().optional(), effort: z.string().optional() });
 export type BackupModel = z.infer<typeof BackupModelSchema>;
-export const BotThreadsSchema = z.object({
-  on: z.boolean().default(true),
-  agents: z.enum(['any', 'own']).default('any').catch('any'),
-  model: BackupModelSchema.optional().catch(undefined),
-  atOnce: z.number().int().min(1).max(SIDE_THREAD_MAX.atOnce).optional().catch(undefined),
-  depth: z.number().int().min(1).max(SIDE_THREAD_MAX.depth).optional().catch(undefined),
-});
-export type BotThreads = z.infer<typeof BotThreadsSchema>;
-export const TASK_STATES = ['queued', 'working', 'waiting', 'blocked', 'done', 'failed', 'stopped'] as const;
-export type TaskState = (typeof TASK_STATES)[number];
-export const TASK_REPORT_STATUSES = ['done', 'failed', 'blocked', 'stopped', 'question'] as const;
-export type TaskReportStatus = (typeof TASK_REPORT_STATUSES)[number];
-export const TaskReportSchema = z.object({
-  status: z.string(),
-  summary: z.string(),
-  files: z.array(z.string()).max(20).optional(),
-  at: Timestamp,
-});
-export type TaskReport = z.infer<typeof TaskReportSchema>;
-export const ThreadTaskSchema = z.object({
-  parentId: Id,
-  rootId: Id,
-  depth: z.number().int().positive(),
-  state: z.string(),
-  brief: z.string().default(''),
-  by: z.string().default('bot'),
-  tools: z.object({ computer: z.boolean().optional(), browser: z.boolean().optional(), apps: z.array(z.string()).max(100).optional() }).optional().catch(undefined),
-  maxTurns: z.number().int().positive().default(SIDE_THREAD_DEFAULTS.turns),
-  until: Timestamp.optional(),
-  turns: z.number().int().nonnegative().default(0),
-  usage: z.object({ inputTokens: z.number().nonnegative().default(0), outputTokens: z.number().nonnegative().default(0) }).optional(),
-  report: TaskReportSchema.optional().catch(undefined),
-  live: z.number().int().nonnegative().default(0),
-  total: z.number().int().nonnegative().default(0),
-  startedAt: Timestamp,
-  endedAt: Timestamp.optional(),
-});
-export type ThreadTask = z.infer<typeof ThreadTaskSchema>;
-export const TaskReportRefSchema = z.object({
-  threadId: Id,
-  reportId: Id,
-  status: z.string(),
-  title: z.string(),
-  providerId: Id.optional(),
-  modelId: z.string().optional(),
-  tookMs: z.number().nonnegative().optional(),
-});
-export type TaskReportRef = z.infer<typeof TaskReportRefSchema>;
 export const BackupReason = z.enum(['limit', 'sign-in', 'down']);
 export type BackupReason = z.infer<typeof BackupReason>;
 
@@ -417,10 +367,6 @@ export const BotSchema = z.object({
   /** backup models tried in order when this bot's own model hits a limit, signs out, or goes down */
   backups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   backupAsk: z.boolean().optional(),
-  /** legacy per-bot side-thread config (kept for schema compatibility) */
-  threads: BotThreadsSchema.optional().catch(undefined),
-  /** optional dedicated main thread id */
-  mainThreadId: Id.optional(),
   /**
    * LABIB: the ready agent (a catalogue starter or team member) it was hired from, and the apps and sites it needs
    * (`gmail`, `site:x.com`): the window's health check tells the person when one of them is disconnected or one of its
@@ -533,8 +479,6 @@ export const ThreadSchema = z.object({
   archivedAt: Timestamp.optional(),
   /** error recorded when starting the thread's session failed */
   startError: z.string().optional(),
-  /** a side thread's autonomous task (`ThreadTaskSchema`) */
-  task: ThreadTaskSchema.optional().catch(undefined),
   /** a workflow step's or workflow builder chat's thread (`WorkflowsService`) */
   workflow: z.object({ id: Id, runId: Id }).optional().catch(undefined),
 });
@@ -759,8 +703,6 @@ export const PartSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional(),
     model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
-    task: TaskReportRefSchema.optional().catch(undefined),
-    started: z.object({ threadIds: z.array(Id).min(1) }).optional().catch(undefined),
     // LABIB: what the bot learned from the chat on its own (labib/packages/learning): the window offers Undo (`learning.undo`)
     learned: z.object({ id: Id, undone: z.boolean().optional() }).optional(),
   }),
@@ -1498,17 +1440,6 @@ export const SettingsSchema = z.object({
   accountPools: z.record(z.string(), z.object({ off: z.boolean().optional(), order: z.array(z.string()).optional() })).optional(),
   /** sidebar roster folders in order (`Bot.rosterFolder`, `Group.rosterFolder`) */
   rosterFolders: z.array(z.string().max(FOLDER_NAME_MAX)).max(200).optional().catch(undefined),
-  /** autonomous side-thread limits & default agent/model */
-  threads: z.object({
-    agents: z.enum(['any', 'own']).optional().catch(undefined),
-    model: BackupModelSchema.optional().catch(undefined),
-    atOnce: z.number().int().min(1).max(SIDE_THREAD_MAX.atOnce).default(SIDE_THREAD_DEFAULTS.atOnce),
-    depth: z.number().int().min(1).max(SIDE_THREAD_MAX.depth).default(SIDE_THREAD_DEFAULTS.depth),
-    perTask: z.number().int().min(1).max(SIDE_THREAD_MAX.perTask).default(SIDE_THREAD_DEFAULTS.perTask),
-    turns: z.number().int().min(1).max(SIDE_THREAD_MAX.turns).default(SIDE_THREAD_DEFAULTS.turns),
-    hours: z.number().positive().max(SIDE_THREAD_MAX.hours).default(SIDE_THREAD_DEFAULTS.hours),
-    tokens: z.number().int().nonnegative().default(SIDE_THREAD_DEFAULTS.tokens),
-  }).optional().catch(undefined),
   /**
    * LABIB: resting when idle (labib/packages/hibernate, Settings › General): after `afterMinutes` with nothing going on,
    * this computer's Labib quits and leaves a small program that starts it again when it is needed (Linux for now).
@@ -1777,8 +1708,6 @@ export const SystemInfoSchema = z.object({
   backupModels: z.boolean().optional(),
   /** holds a message whose model hit its usage limit (`Thread.held`, `chat.hold`, `Bot.backupAsk`) */
   heldMessages: z.boolean().optional(),
-  /** autonomous side-threads (`threads.tree`, `threads.task`, `threads.archive`, `threads.startSide`) */
-  sideThreads: z.boolean().optional(),
   /** the time zone this computer's clock runs in (an IANA name) */
   timeZone: z.string().optional(),
 });

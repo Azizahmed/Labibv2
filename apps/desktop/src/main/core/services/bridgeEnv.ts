@@ -20,7 +20,6 @@ export interface BridgeOptions {
   botId: string;
   botName: string;
   computerUse: boolean;
-  browser?: boolean;
   /** the bot may use connected apps (Composio): the bridge offers its apps tools */
   apps?: boolean;
   /** the bot may use some custom connector's tools: the bridge offers them (`APPUBOT_CONNECTORS=1`) */
@@ -31,8 +30,6 @@ export interface BridgeOptions {
   macFiles?: string;
   /** an AppuBot Cloud computer: the computer tools name the apps its image has (`APPUBOT_CLOUD=1`) */
   cloud?: boolean;
-  threads?: boolean;
-  sideThread?: boolean;
   // LABIB: less memory for the MCP bridge processes
   launcher?: BridgeLauncher;
 }
@@ -181,13 +178,10 @@ export function buildBridgeServer(o: BridgeOptions): McpServerStdio {
       APPUBOT_BOT_NAME: o.botName,
       APPUBOT_COMPUTER_USE: o.computerUse ? '1' : '0',
       APPUBOT_APPS: o.apps ? '1' : '0',
-      ...(o.browser === false ? { APPUBOT_BROWSER: '0' } : {}),
       ...(o.connectors ? { APPUBOT_CONNECTORS: '1' } : {}),
       ...(o.knowledge ? { APPUBOT_KNOWLEDGE: '1' } : {}), // LABIB: reference files
       ...(o.cloud ? { APPUBOT_CLOUD: '1' } : {}),
       ...(o.macFiles ? { APPUBOT_MAC_FILES: o.macFiles } : {}),
-      ...(o.threads ? { APPUBOT_THREADS: '1' } : {}),
-      ...(o.sideThread ? { APPUBOT_SIDE_THREAD: '1' } : {}),
     },
   };
 }

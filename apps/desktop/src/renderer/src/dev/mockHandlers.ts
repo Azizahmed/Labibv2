@@ -375,10 +375,6 @@ export function createHandlers(g: MockGateway): Handlers {
         : { ...cur.goal, status: p.action === 'pause' ? 'paused' as const : p.action === 'stop' ? 'stopped' as const : 'active' as const, note: p.action === 'pause' ? 'Paused by you' : undefined, updatedAt: now };
       return g.patchThread(p.id, { goal });
     },
-    'threads.tree': (p) => g.db.threads.filter((t) => t.id === p.id || t.task?.rootId === p.id),
-    'threads.task': (p) => g.thread(p.id),
-    'threads.archive': (p) => g.patchThread(p.id, { archivedAt: p.archived ? Date.now() : undefined }),
-    'threads.startSide': (p) => g.thread(p.parentId),
     'threads.setFast': (p) => {
       const t = g.patchThread(p.id, { fast: p.fast });
       putBot(BotSchema.parse({ ...bot(t.botId), fast: p.fast, updatedAt: Date.now() }));
@@ -1344,16 +1340,6 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.groups.post': (p) => { const grp = (g.db.groups ?? []).find((x) => x.id === p.group || x.name === p.group); if (!grp) throw notFound('Group'); const msg: GroupMessage = { id: newId('gm'), groupId: grp.id, from: { kind: 'bot', botId: IDS.appu, name: 'Labib' }, text: p.text, mentions: [], hop: 1, createdAt: Date.now() }; groupMessages[grp.id] = [...(groupMessages[grp.id] ?? []), msg]; g.emit('group.message', msg); return msg; },
     'agent.goal.start': (p) => { const now = Date.now(); return { goal: { objective: p.objective, status: 'active' as const, turns: 0, maxTurns: p.maxTurns ?? 20, startedAt: now, updatedAt: now } }; },
     'agent.goal.finish': (p) => { const now = Date.now(); return { goal: { objective: 'Mock goal', status: p.status, turns: 3, maxTurns: 20, note: p.note, startedAt: now - 300_000, updatedAt: now } }; },
-    'agent.threads.start': () => ({ threadId: newId('thr'), state: 'working', agent: 'claude-code', depth: 1, slotsLeft: 2, threadsLeft: 19 }),
-    'agent.threads.list': () => [],
-    'agent.threads.read': (p) => ({ thread: { threadId: p.threadId, parentId: 'thr_1', depth: 1, title: 'Side thread', state: 'working', agent: 'claude-code', turns: 0, tookSeconds: 0, lastLine: '', live: 0, total: 0 }, messages: [], hasMore: false }),
-    'agent.threads.message': () => ({ delivered: 'now' as const }),
-    'agent.threads.update': (p) => ({ agent: p.agent ?? 'claude-code', model: p.model, effort: p.effort }),
-    'agent.threads.stop': (p) => ({ stopped: [p.threadId] }),
-    'agent.threads.wait': () => ({ waiting: 0 }),
-    'agent.threads.agents': () => [],
-    'agent.threads.report': () => OK,
-    'agent.threads.ask': () => OK,
     'agent.groups.create': (p) => { const now = Date.now(); return putGroup({ id: newId('grp'), name: p.name, botIds: p.botIds, ...(p.leadId ? { leadId: p.leadId } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now }); },
     'agent.bots.list': () => g.db.bots.map((b) => ({ id: b.id, name: b.name, job: b.job, providerId: b.providerId, agent: b.providerId, isYou: b.id === IDS.appu, status: 'idle' as const, chief: b.chief })),
     'agent.bots.get': (p) => { const { autoApprove: _a, emoji: _e, ...b } = bot(p.id ?? IDS.appu); return { bot: b, isYou: b.id === IDS.appu, agent: b.providerId, models: [], efforts: [], fastAvailable: false, modes: [], agents: [], apps: [], characters: [] }; },

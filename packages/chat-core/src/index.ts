@@ -78,7 +78,6 @@ export * from './workflowTemplates';
 export * from './backups';
 export * from './botOrder';
 export * from './rosterFolders';
-export * from './sideThreads';
 export * from './messengers';
 export * from './chatBackground';
 export * from './chatBackgroundInks';

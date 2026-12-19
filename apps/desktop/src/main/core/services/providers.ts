@@ -53,22 +53,12 @@ export class ProvidersService {
   private choicesCache = new Map<string, { at: number; fp?: string; value: Promise<MethodResult<'providers.choices'>> }>();
   /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
   private saved: Record<string, { at: number; v?: number; fp?: string } & MethodResult<'providers.choices'>> | null = null;
-  /** cached model metadata lookup used by backup failover, limits, and side-threads */
+  /** cached model metadata lookup used by backup failover & limits */
   readonly catalog = {
-    get: (ids: readonly string[]): { providerId: string; models: { id: string; name: string; description?: string; efforts?: { id: string; name?: string }[]; isDefault?: boolean }[] }[] => {
-      return ids.map((providerId) => {
-        const saved = this.savedChoices()[providerId];
-        const models = saved?.models ?? this.ctx.s.threads.list({ limit: 1000 }).find((t) => t.providerId === providerId && t.models.length)?.models ?? [];
-        const efforts = saved?.efforts;
-        return { providerId, models: models.map((m) => ({ ...m, ...(efforts?.length ? { efforts } : {}) })) };
-      });
-    },
     model: (providerId: string, modelId?: string) => {
       if (!modelId) return undefined;
-      const saved = this.savedChoices()[providerId];
-      const found = saved?.models.find((m) => m.id === modelId)
+      return this.savedChoices()[providerId]?.models.find((m) => m.id === modelId)
         ?? this.ctx.s.threads.list({ limit: 1000 }).find((t) => t.providerId === providerId && t.models.some((m) => m.id === modelId))?.models.find((m) => m.id === modelId);
-      return found ? { ...found, ...(saved?.efforts?.length ? { efforts: saved.efforts } : {}) } : undefined;
     },
   };
   private warmTimer: ReturnType<typeof setTimeout> | null = null;

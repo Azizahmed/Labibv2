@@ -18,7 +18,6 @@ import { Tooltip } from '../../components/ui';
 import { STRIP_BUTTON } from '../../components/layout/Sidebar';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store'; // LABIB: opening the panel is HeaderTools' now (wave 3 #2)
-import { openThread } from '../../lib/actions';
 import { t } from '../../lib/i18n'; // LABIB: the header in the interface's language
 import { HeaderButtons } from './HeaderTools'; // LABIB: the header's icon buttons (wave 3 #2)
 import { tabsOf } from '../../lib/chatTabs'; // LABIB: the threads open as tabs have their own unread dots (wave 5)
@@ -61,11 +60,9 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   const needsYou = useStore((s) => !!thread && (thread.status === 'waiting' || s.pendingPermissions.some((p) => p.threadId === thread.id)));
   // LABIB: the voice conversation's own unread mark is on its tab (ChatTabs); so is every open tab's (wave 5)
   const othersUnread = useStore((s) => {
-    if (bot.mainThreadId) return false;
     const open = tabsOf(s.chatTabs, bot.id).open;
     return s.threads.some((t) => t.botId === bot.id && t.id !== thread?.id && !t.voice && !open.includes(t.id) && !!s.unread[t.id]);
   });
-  const parentThread = useStore((s) => (thread?.task ? s.threads.find((t) => t.id === thread.task!.parentId) : undefined));
   /** a reply waits in one of the bot's other threads */
   // LABIB: in the interface's language
   const unreadDot = othersUnread ? <span role="img" aria-label={t('labib.app.header.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null;
@@ -85,17 +82,6 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       {/* LABIB: sidebar toggle right before the chat tabs at the start of the conversation bar */}
       <div className="flex min-w-0 items-center justify-start gap-2">
         <PanelToggleButton kit={{ Tooltip }} mac={IS_MAC} shortcut={shortcut('B')} controls="lb-chats-panel" tooltipSide="bottom" className={STRIP_BUTTON} />
-        {parentThread ? (
-          <button
-            type="button"
-            data-parent-link
-            title={parentThread.title || 'Chat'}
-            onClick={() => void openThread(parentThread.id)}
-            className="no-drag ab-pill flex h-7 max-w-44 shrink-0 items-center gap-1 rounded-control px-2 text-note text-muted hover:bg-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] hover:text-fg"
-          >
-            <span className="truncate">← {parentThread.title || 'Chat'}</span>
-          </button>
-        ) : null}
         <div className="@container/tabs min-w-0 flex-1"><ChatTabs bot={bot} /></div>
       </div>
       {/* LABIB: the one-line header's end: a status, a reply waiting in a thread not open as a tab, then the agent's
