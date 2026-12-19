@@ -79,6 +79,25 @@ function usePreloadSettings(): void {
     const id = requestIdleCallback(() => { void SettingsPage.preload(); void AppsPage.preload(); }, { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, []);
+  useEffect(() => preloadPages(), []);
+}
+
+/**
+ * The rail's pages, loaded one by one in quiet moments after launch: a lazy page draws nothing until its code is in,
+ * so opening Workflows or the Library the first time showed a blank page for a beat. Each waits for the next idle
+ * moment so launch and typing never pay for them.
+ */
+const PAGES = [WorkflowsPage, LibraryPage, DashboardPage, PlanningPage];
+function preloadPages(): () => void {
+  let id = 0;
+  let i = 0;
+  const next = (): void => {
+    const page = PAGES[i++];
+    if (!page) return;
+    void page.preload().finally(() => { id = requestIdleCallback(next, { timeout: 3000 }); });
+  };
+  id = requestIdleCallback(next, { timeout: 3000 });
+  return () => cancelIdleCallback(id);
 }
 
 export function MainLayout() {
