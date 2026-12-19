@@ -56,7 +56,7 @@
 @keyframes ab-fade-in { from { opacity: 0; } }
 @keyframes ab-sheet-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
 @keyframes ab-chip-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
-@keyframes ab-dot-in { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: none; } }
+@keyframes ab-dot-in { from { opacity: 0; transform: scale(.5); } 60% { opacity: 1; transform: scale(1.2); } to { transform: none; } }
 @keyframes ab-round-in { from { opacity: 0; transform: scale(.6); } }
 .ab-pop { transform-origin: top center; animation: ab-pop-in 150ms var(--ease-out-quint) both; }
 .ab-pop[data-side="top"] { --ab-pop-from: 4px; transform-origin: bottom center; }
@@ -124,7 +124,7 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 /* What a control does under the pointer: its colours change in the frame the pointer arrives (no fade), and pressed it
    gives a little, to 97%, and comes back the same way; a menu's or popover's trigger stays still. */
 @layer components {
-  .ab-press { transition: transform 150ms var(--ease-t3); }
+  .ab-press { transition: transform 150ms var(--ease-out-quint); }
   .ab-press:active:not(:disabled):not([aria-haspopup]) { transform: scale(.97); }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -135,8 +135,9 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight, reduc
         y,
         scale: expanded ? 1 : 1 - Math.min(index, SHOWN - 1) * 0.05,
       }}
-      exit={reduced ? { opacity: 0 } : { opacity: 0, x: `calc(${out} * (100% + 16px))` }}
-      transition={reduced ? { duration: 0.15 } : { duration: 0.5, ease: EASE_OUT }}
+      // in over 400ms; out faster, 220ms, as the system answers a dismiss
+      exit={reduced ? { opacity: 0 } : { opacity: 0, x: `calc(${out} * (100% + 16px))`, transition: { duration: 0.22, ease: EASE_OUT } }}
+      transition={reduced ? { duration: 0.15 } : { duration: 0.4, ease: EASE_OUT }}
       drag={kept ? false : 'x'}
       dragConstraints={{ left: 0, right: 0 }}
       dragElastic={out < 0 ? { left: 0.9, right: 0.05 } : { left: 0.05, right: 0.9 }}
