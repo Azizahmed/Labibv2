@@ -2,7 +2,7 @@
  * The bot roster (Akeru's model, shared by the desktop sidebar and the phone's Chats tab): one row per bot showing
  * its latest message (from whichever of its threads), an unread dot, and whether it is working or needs you.
  */
-import { currentChat, ownThread, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
+import { currentChat, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
 
 export type BotPresence = 'working' | 'needs-you' | null;
 
@@ -35,18 +35,18 @@ export function buildRoster<B extends Bot, T extends Thread>(
   return bots
     .filter((b) => !needle || b.name.toLowerCase().includes(needle) || b.job.toLowerCase().includes(needle))
     .map((b) => {
-      // its threads for groups and workflows belong to the rooms and boards, not to its row
-      const botThreads = threads.filter((t) => t.botId === b.id && ownThread(t));
+      // its threads for groups belong to the rooms, not to its row
+      const botThreads = threads.filter((t) => t.botId === b.id && t.source !== 'group');
       let latest: T | undefined;
       for (const t of botThreads) {
-        if (t.task || !shownPreview(t.lastMessagePreview)) continue;
+        if (!shownPreview(t.lastMessagePreview)) continue;
         if (!latest || t.updatedAt > latest.updatedAt) latest = t;
       }
       return {
         bot: b,
-        chat: (b.mainThreadId ? threads.find((t) => t.id === b.mainThreadId) : undefined) ?? currentChat(threads, b.id),
+        chat: currentChat(threads, b.id),
         latest,
-        unread: b.mainThreadId ? !!opts.unread[b.mainThreadId] : botThreads.some((t) => !!opts.unread[t.id]),
+        unread: botThreads.some((t) => !!opts.unread[t.id]),
         presence: presenceOf(botThreads, botThreads.some((t) => opts.waiting.has(t.id))),
       };
     });

@@ -7,11 +7,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join, win32 } from 'node:path';
 import { BUILTIN_PROVIDERS, builtinAccountLogin, builtinInstallHint, cmdShimTarget, launchSpec } from '@appubot/agent-runtime';
-import { agentBuild, cmdShim, installNativeAgent, installRoute, linkFor, packageUrl, programIn, tarCommand } from './nativeInstall';
+import { agentBuild, cmdShim, installNativeAgent, installRoute, linkFor, packageUrl, programIn, removeNativeAgent, tarCommand } from './nativeInstall';
 
 const roots: string[] = [];
 afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
@@ -151,5 +151,31 @@ describe.runIf(process.platform === 'win32')('installing Codex on Windows', () =
     expect(cmdShimTarget(link)).toEqual({ exe });
     expect(launchSpec(link, ['--version'])).toEqual({ command: exe, args: ['--version'] });
     expect(execFileSync(exe).toString().trim().toLowerCase()).toBe(hostname().toLowerCase());
+  });
+});
+
+describe('removing a download', () => {
+  it.skipIf(process.platform === 'win32')('removes the folder and its link of ours, and leaves the person’s own link alone', () => {
+    const root = mkdtempSync(join(tmpdir(), 'appubot-native-rm-'));
+    roots.push(root);
+    const home = join(root, 'home');
+    const dir = join(root, 'agents', 'codex');
+    mkdirSync(join(dir, '1.0'), { recursive: true });
+    writeFileSync(join(dir, '1.0', 'codex'), '#!/bin/sh\n');
+    mkdirSync(join(home, '.local', 'bin'), { recursive: true });
+    const at = linkFor(home, 'codex', process.platform);
+    symlinkSync(join(dir, '1.0', 'codex'), at);
+    removeNativeAgent('codex', dir, home);
+    expect(existsSync(dir)).toBe(false);
+    expect(() => lstatSync(at)).toThrow();
+
+    const own = join(root, 'own-copilot');
+    writeFileSync(own, '#!/bin/sh\n');
+    const copilotAt = linkFor(home, 'copilot', process.platform);
+    symlinkSync(own, copilotAt);
+    mkdirSync(join(root, 'agents', 'copilot'), { recursive: true });
+    removeNativeAgent('copilot', join(root, 'agents', 'copilot'), home);
+    expect(readlinkSync(copilotAt)).toBe(own);
+    expect(existsSync(join(root, 'agents', 'copilot'))).toBe(false);
   });
 });

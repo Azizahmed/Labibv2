@@ -9,7 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { BOT_COLORS, BotSchema, BotShape, botFolderName, computerUseSupported, creditModelAllowed, currentChat, machineName, newId, providerBase, type Bot, type MethodParams, type MethodResult } from '@appubot/protocol';
 import {
   ABOUT_FILE, MEMORY_ENTRY_MAX, MEMORY_FILE, MEMORY_LOAD_MAX, aboutPreface, aboutTemplate, appendMemory, capMemory, cleanEntry, cleanFolderName, forgetInMemory, keywordRecall, memoryIsEmpty,
-  FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, renderThreadsGuide, replaceInMemory,
+  FOLLOW_UP_MAX_CHARS, FOLLOW_UPS_MAX, hasPlaceholderName, memoryPreface, memoryTemplate, replaceInMemory,
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError, todayStamp } from '../util';
@@ -59,8 +59,6 @@ export interface InstructionsOptions {
   folders?: string[];
   /** LABIB: the bot has reference files the person added (labib/packages/knowledge): it is told of its search tools */
   knowledge?: boolean;
-  /** autonomous side-threads caps (`TasksService.caps`) */
-  threads?: { depthLeft: number; atOnce: number; perTask: number };
 }
 
 /** A language tag's language by name, in English ("hi-IN" → "Hindi"); undefined for an unreadable tag. */
@@ -233,7 +231,7 @@ ${bot.computerUse && computerUseSupported(process.platform) ? `- \`computer_*\` 
 ` : `- Computer use (screen control) is disabled for this bot.
 `}
 Apps the user connected in Labib (Gmail, Slack, GitHub, Notion…) are yours through \`apps_search\` (find the tools for a task), \`apps_tool_schemas\` (a tool's inputs) and \`apps_execute\` (run tools, several at once), but only the ones the user turned on for you. If a task needs an app you don't have (or you have no \`apps_\` tools at all), ask for it with \`apps_request\`: a card in the chat whose button connects it (or turns it on for ${bot.name}), instead of sending the user to settings.
-${FACTS_AND_CARDS_PARAGRAPH /* LABIB: item 75 */}${FOLLOW_UPS_PARAGRAPH}${o.threads ? `\n${renderThreadsGuide({ ...o.threads, side: false })}\n` : ''}
+${FACTS_AND_CARDS_PARAGRAPH /* LABIB: item 75 */}${FOLLOW_UPS_PARAGRAPH}
 ## Memory and threads
 You talk with the user in threads: each is a conversation of its own, and a new thread starts fresh, without the earlier ones. What carries over is your memory, \`MEMORY.md\` in ${work ? `your own folder (\`${ws}\`)` : 'this folder'}: the first message of every new thread brings it along (its newest part, when it is long).
 - Save durable facts with \`remember\` as you learn them: who the user is and how they like things done (tone, formats, tools), their accounts, folders and the people they work with, ongoing projects and where they stand. One short fact per call; never secrets (passwords, keys, codes).
@@ -375,9 +373,7 @@ export class BotsService {
     const folders = bot?.id && !this.ctx.deps.cloud ? allowedFoldersFor(this.ctx.store.settings.get().fileAccess?.folders, bot.id) : undefined;
     // LABIB: it has reference files (labib/packages/knowledge): told of their tools
     const knowledge = bot?.id ? !!this.ctx.s.knowledge?.hasReferences(bot.id) : false;
-    const caps = bot?.id && this.ctx.s.sideThreads?.on ? this.ctx.s.sideThreads.caps() : undefined;
-    const threads = caps ? { depthLeft: caps.depth, atOnce: caps.atOnce, perTask: caps.perTask } : undefined;
-    return { ...(knowledge ? { knowledge } : {}), ...(threads ? { threads } : {}), ...(github ? { github } : {}), cloud: !!this.ctx.deps.cloud, global: this.ctx.store.settings.get().globalInstructions, ...(language ? { language } : {}), ...(mac ? { mac } : {}), ...(folders ? { folders } : {}) };
+    return { ...(knowledge ? { knowledge } : {}), ...(github ? { github } : {}), cloud: !!this.ctx.deps.cloud, global: this.ctx.store.settings.get().globalInstructions, ...(language ? { language } : {}), ...(mac ? { mac } : {}), ...(folders ? { folders } : {}) };
   }
 
   /** Every bot's generated instructions written again (something they say changed: a computer linked or unlinked). */

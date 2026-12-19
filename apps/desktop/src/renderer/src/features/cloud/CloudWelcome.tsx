@@ -68,7 +68,7 @@ type Mode = 'cloud' | 'both';
 const SLIDE = {
   enter: (dir: number) => ({ opacity: 0, x: dir * 28 }),
   center: { opacity: 1, x: 0, transition: { duration: 0.32, ease: EASE_OUT } },
-  exit: (dir: number) => ({ opacity: 0, x: dir * -28, transition: { duration: 0.18, ease: 'easeIn' as const } }),
+  exit: (dir: number) => ({ opacity: 0, x: dir * -28, transition: { duration: 0.18, ease: [0.23, 1, 0.32, 1] as const } }),
 };
 
 /* LABIB: words of the welcome's own, in the interface's language */

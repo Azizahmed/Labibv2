@@ -28,6 +28,22 @@ const api: AppuBotDesktopApi = {
   zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
   titleBar: (c) => ipcRenderer.send('labib:titleBar', c), // LABIB: the window buttons on the theme's colour (@labib/ui titleBar)
   language: (lang) => ipcRenderer.send('labib:language', lang), // LABIB: the window's language, for main's own notifications
+  // LABIB: the glass half of AppuBot's windowChrome (macOS: Settings › Appearance › Translucent sidebar, electron/windowGlass.ts)
+  windowChrome: {
+    windowGlass: (on) => ipcRenderer.invoke('appubot:windowGlass', on),
+    windowActive: () => ipcRenderer.invoke('appubot:windowActive'),
+    onWindowActive: (cb) => {
+      const h = (_e: unknown, active: boolean) => cb(active);
+      ipcRenderer.on('appubot:windowActive', h);
+      return () => ipcRenderer.off('appubot:windowActive', h);
+    },
+    reducedTransparency: () => ipcRenderer.invoke('appubot:reducedTransparency'),
+    onReducedTransparency: (cb) => {
+      const h = (_e: unknown, on: boolean) => cb(on);
+      ipcRenderer.on('appubot:reducedTransparency', h);
+      return () => ipcRenderer.off('appubot:reducedTransparency', h);
+    },
+  },
   openTerminal: (cmd) => ipcRenderer.invoke('appubot:openTerminal', cmd),
   openSystemSettings: (pane) => ipcRenderer.invoke('appubot:openSystemSettings', pane),
   requestMicrophone: () => ipcRenderer.invoke('appubot:requestMicrophone'),

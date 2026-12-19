@@ -75,8 +75,6 @@ export interface CreateSessionOptions extends LoginEnv {
   effortId?: string;
   /** fast mode (Claude Code's `fast` option), applied after the model when that model offers it */
   fast?: boolean;
-  /** disable the agent's own built-in subagents so work delegates through Labib's side-thread tools */
-  noSubagents?: boolean;
   // LABIB: the developer Inspector (labib/packages/inspector) sees the session's raw ACP traffic
   /** every JSON-RPC message of this session as it passes (`send`: to the agent); it must not change them, and a throw is ignored */
   trace?: AcpTrace;

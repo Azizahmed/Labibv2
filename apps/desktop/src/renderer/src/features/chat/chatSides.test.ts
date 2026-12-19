@@ -34,8 +34,8 @@ describe("the chat's sides in Arabic", () => {
     expect(src).toContain("className={cn('flex w-full justify-end', SENT_SIDE)}");
     expect(src).toContain("className={cn('group/msg flex max-w-[80%] min-w-0 flex-col items-end gap-px', SENT_SIDE_COLUMN)}");
     expect(src).toContain("className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}");
-    // waiting, Not sent with its actions, waits for the bot, and the reaction line: each follows the bubble
-    expect(count(src, 'SENT_SIDE_LINE)}')).toBe(4);
+    // waiting, Not sent with its actions, waits for the bot, not read (Send again), and the reaction line: each follows the bubble
+    expect(count(src, 'SENT_SIDE_LINE)}')).toBe(5);
     expect(src).not.toMatch(/className="flex[^"]*justify-end[^"]*pe-0\.5/);
     expect(count(src, 'side="left" physical')).toBe(2);
   });

@@ -78,6 +78,9 @@ export function isQuitting(): boolean { return quitting; }
 /** Dev harness (APPUBOT_DEV_CAPTURE): the window stays invisible and click-through. */
 export const isHeadless = (): boolean => !app.isPackaged && !!process.env.APPUBOT_DEV_CAPTURE;
 export function mainWindow(): BrowserWindow | null { return win && !win.isDestroyed() ? win : null; }
+/** what wants to hear of each main window as it is made (electron/windowGlass.ts: its focus and full screen) */
+const windowWatchers = new Set<(w: BrowserWindow) => void>();
+export function onMainWindow(fn: (w: BrowserWindow) => void): void { windowWatchers.add(fn); }
 export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? dark.bg : light.bg);
 /**
  * The window's top strip (the sidebar's and the chat header's, px at 100%): Windows' and Linux's window buttons are
@@ -173,8 +176,9 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
         // tight in the window's corner, where the reference keeps them (16pt in, 15pt down to the close button's edge): above
         // the middle of the sidebar's search and + circles, and centred in the computer viewer's 44px full size row
         trafficLightPosition: { x: 16, y: 15 },
-        // macOS glass: the renderer paints a translucent coat over the window's vibrancy (see index.css)
-        vibrancy: 'under-window' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
+        // macOS glass: the system's sidebar material behind the page, which shows it round its frame while its
+        // translucent sidebar is on (index.css, tokens.css), with Liquid Glass over it on macOS 26 (windowGlass.ts)
+        vibrancy: 'sidebar' as const, visualEffectState: 'followWindow' as const, backgroundColor: '#00000000',
       }
       : {
         // LABIB: no system buttons (titleBarOverlay): Chromium puts those on the right whatever the language, and in
@@ -197,6 +201,7 @@ export function createMainWindow(opts: { hidden?: boolean } = {}): BrowserWindow
   });
   // LABIB: less Chromium memory (renderer and GPU) while resting
   win = w;
+  for (const fn of windowWatchers) fn(w);
   // Dev harness (APPUBOT_DEV_CAPTURE): keep test instances invisible and click-through so nobody types into them
   // by mistake; capturePage still renders the page.
   const headless = isHeadless();

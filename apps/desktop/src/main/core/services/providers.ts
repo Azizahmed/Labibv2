@@ -14,7 +14,7 @@ import { agentDirOf } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
 import { quietInstall } from './cloudInstall';
 import { installFreeAgent } from './freeAgentInstall';
-import { installNativeAgent, installRoute, type InstallRoute } from './nativeInstall';
+import { NATIVE_AGENTS, installNativeAgent, installRoute, removeNativeAgent, type InstallRoute, type NativeAgent } from './nativeInstall';
 import { defaultUpdateIo } from './providerUpdates';
 import { errMsg, notFound, RpcError, shq } from '../util';
 
@@ -53,22 +53,12 @@ export class ProvidersService {
   private choicesCache = new Map<string, { at: number; fp?: string; value: Promise<MethodResult<'providers.choices'>> }>();
   /** the last lists read per agent, kept on disk (`provider-choices.json`) so the pickers have them at once, even after a restart */
   private saved: Record<string, { at: number; v?: number; fp?: string } & MethodResult<'providers.choices'>> | null = null;
-  /** cached model metadata lookup used by backup failover, limits, and side-threads */
+  /** cached model metadata lookup used by backup failover & limits */
   readonly catalog = {
-    get: (ids: readonly string[]): { providerId: string; models: { id: string; name: string; description?: string; efforts?: { id: string; name?: string }[]; isDefault?: boolean }[] }[] => {
-      return ids.map((providerId) => {
-        const saved = this.savedChoices()[providerId];
-        const models = saved?.models ?? this.ctx.s.threads.list({ limit: 1000 }).find((t) => t.providerId === providerId && t.models.length)?.models ?? [];
-        const efforts = saved?.efforts;
-        return { providerId, models: models.map((m) => ({ ...m, ...(efforts?.length ? { efforts } : {}) })) };
-      });
-    },
     model: (providerId: string, modelId?: string) => {
       if (!modelId) return undefined;
-      const saved = this.savedChoices()[providerId];
-      const found = saved?.models.find((m) => m.id === modelId)
+      return this.savedChoices()[providerId]?.models.find((m) => m.id === modelId)
         ?? this.ctx.s.threads.list({ limit: 1000 }).find((t) => t.providerId === providerId && t.models.some((m) => m.id === modelId))?.models.find((m) => m.id === modelId);
-      return found ? { ...found, ...(saved?.efforts?.length ? { efforts: saved.efforts } : {}) } : undefined;
     },
   };
   private warmTimer: ReturnType<typeof setTimeout> | null = null;
@@ -891,6 +881,17 @@ export class ProvidersService {
     this.installs.set(spec.id, job);
     emit();
     return job;
+  }
+
+  /**
+   * Remove the program AppuBot downloaded for a built-in agent (Codex, Copilot: `nativeDir`) and its link, then look
+   * for the agent again (one installed some other way is still found). Settings › Storage.
+   */
+  async removeDownload(agent: string): Promise<void> {
+    if (!(NATIVE_AGENTS as readonly string[]).includes(agent)) throw notFound('Provider', agent);
+    removeNativeAgent(agent as NativeAgent, this.nativeDir(agent), this.homeDir());
+    await this.refresh([agent]).catch((e) => this.ctx.log.warn(`providers: re-checking ${agent} failed`, errMsg(e)));
+    this.ctx.bus.emit('providers.updated', this.list());
   }
 
   /** where AppuBot keeps the programs it downloads for an agent (OpenCode's: `FreeAgentService.installPaths`) */

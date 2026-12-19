@@ -23,12 +23,14 @@ import { useCloudLink } from '../cloud/cloudClient';
 import { useScreenTitle } from '../cloud/DesktopView';
 // LABIB: the card's own words in the interface's language, and the core's refusals under it (release check 6cb8435)
 import { failureWords } from '@labib/ui/appWords';
+import { resendOf } from './resend';
 
 export function FailureCard({ msg, botName }: { msg: Message; botName: string }) {
   const thread = useStore((s) => s.threads.find((t) => t.id === msg.threadId));
   const providers = useStore((s) => s.providers);
   const provider = providers.find((p) => p.id === thread?.providerId);
-  // the message this turn answered (the user's last one before it), and whether this is the chat's latest message
+  // the message this turn answered (the user's last one before it, with whatever it carried), and whether this is the
+  // chat's latest message
   const asked = useStore((s) => {
     const c = s.convo[msg.threadId];
     const at = c ? c.ids.indexOf(msg.id) : -1;
@@ -36,9 +38,7 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
     for (let i = at - 1; i >= 0; i--) {
       const m = c.byId[c.ids[i]!];
       if (!m) continue;
-      if (m.role !== 'user') return undefined;
-      const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n').trim();
-      return text || undefined;
+      return m.role === 'user' && resendOf(m) ? m : undefined;
     }
     return undefined;
   });
@@ -58,10 +58,12 @@ export function FailureCard({ msg, botName }: { msg: Message; botName: string })
     ? { ...base, kind: 'sign-in' as const, title: t('labib.signIn.title', { agent: agentName ?? t('labib.signIn.thisAgent'), computer }), body: t('labib.signIn.body', { bot: botName, agent: agentName ?? t('labib.signIn.thisAgent') }), fixes: ['agents' as const, ...(asked ? ['retry' as const] : [])], agentsLabel: t('labib.signIn.action'), detail: '' }
     : base;
   const fixes: FailureFix[] = latest && thread ? f.fixes : [];
+  // the same message once more, its pictures and files too; always a message (never the answer to a question)
   const retry = async () => {
-    if (!thread || !asked || busy) return;
+    const again = asked ? resendOf(asked) : null;
+    if (!thread || !again || busy) return;
     setBusy(true);
-    try { await sendMessage(thread.botId, thread.id, asked); } finally { setBusy(false); }
+    try { await sendMessage(thread.botId, thread.id, again.text, again.images, { attachments: again.attachments, asMessage: true }); } finally { setBusy(false); }
   };
   const buttons = fixes.filter((x) => x !== 'model');
   return (

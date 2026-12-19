@@ -9,6 +9,7 @@ import { TooltipHost } from './components/ui/Tooltip';
 import { useGatewayBoot } from './lib/boot';
 import { useThemeSync } from './lib/theme';
 import { watchThisMac } from './lib/thisMac';
+import { watchAway } from './lib/away';
 import { useQuitPrompt } from './lib/quit';
 import { useAppearance } from './lib/appearance';
 import { useI18n } from './lib/i18n';
@@ -65,6 +66,8 @@ export default function App() {
   useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
+  // looks-only loops hold still while the window is hidden or another app is in front (lib/away.ts)
+  useEffect(() => watchAway(), []);
   // typing or clicking here tells main the app is in use, so a downloaded update doesn't restart it under someone
   // working on an AppuBot computer (this Mac's gateway only hears of work done on this Mac); at most every 20 s
   useEffect(() => {

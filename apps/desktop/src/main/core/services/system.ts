@@ -180,7 +180,6 @@ export class SystemService {
       rosterFolders: true,
       backupModels: true,
       heldMessages: true,
-      sideThreads: true,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }

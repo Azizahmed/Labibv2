@@ -10,9 +10,9 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
-import { call } from '../../lib/actions';
+import { call, questionWaitingIn } from '../../lib/actions';
 // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
-import { basename, firstStrongDir, mentionChoices, mentionQuery, openQuestion, sentBubble } from '@appubot/chat-core';
+import { basename, firstStrongDir, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
@@ -58,8 +58,8 @@ export interface ComposerProps {
   plain?: boolean;
   /** with no thread (a group's room): Stop in Send's place while nothing is typed, and what it does */
   onStop?: () => void;
-  /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this */
-  onVoiceText?: (text: string) => void;
+  /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this (false: it wasn't, and the words go into the box) */
+  onVoiceText?: (text: string) => void | Promise<boolean>;
   /** a group's room: what sits at the right of the row under the pill (its model picker) */
   footer?: ReactNode;
   /** more rows for the + menu (a group's room: mention a member), given a way to put text into the draft */
@@ -257,10 +257,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
   const recall = useRef<{ i: number; text: string } | null>(null);
   const running = thread?.status === 'running' || thread?.status === 'waiting';
   // a question waiting on an answer in this chat: what's typed answers it (lib/actions.ts `sendMessage`), so the box says so
-  const asking = useStore((s) => {
-    const c = thread ? s.convo[thread.id] : undefined;
-    return !!c && !!openQuestion(c.ids.slice(-3).flatMap((id) => (c.byId[id] ? [c.byId[id]!] : [])));
-  });
+  const asking = useStore((s) => !!thread && !!questionWaitingIn(s.convo[thread.id]));
   // speech runs on this computer where its models can (a server that predates voice offers none); with an AppuBot
   // computer on screen (no speech models there, plan §4.2) this Mac's own model hears instead (voice/voiceRoute.ts)
   const voice = useVoiceRoute().hear !== null;
@@ -577,7 +574,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               </button>
             </Tooltip>
           ) : onVoiceText && voice && !hasDraft && !sending ? (
-            <DictateButton round onText={onVoiceText} className={cn(ROUND, 'chat-round')} style={roundStyle} />
+            <DictateButton round onText={(heard) => void Promise.resolve(onVoiceText(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); })} className={cn(ROUND, 'chat-round')} style={roundStyle} />
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
               <button type="button" aria-label={t('composer.voice')} onClick={() => void openConversation(bot.id, { call: true })} className={cn(ROUND, 'chat-round')} style={roundStyle}>

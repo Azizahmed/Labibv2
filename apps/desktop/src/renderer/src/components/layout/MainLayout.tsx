@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { Activity, useEffect, useState } from 'react';
 import { lazyComponent } from '../../lib/lazyComponent';
 import { PREFETCH_DELAY_MS, loadConversation, prefetchChats, startThread } from '../../lib/actions';
 import { isDialogOpen } from '../ui';
 import { useHotkey } from '../../lib/hooks';
-import { getState, ui, useStore } from '../../lib/store';
+import { getState, ui, useStore, type SideView } from '../../lib/store';
 import { ThreadView } from '../../features/chat/ThreadView';
 import { GroupView } from '../../features/groups/GroupView';
 import { TeachBanner } from '../../features/skills/TeachBanner';
@@ -26,6 +26,7 @@ import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
 import '../../features/settings/settingsPlace'; // LABIB: Settings returns to where the person was (wave 3, #4)
+import { useWindowGlass } from '../../lib/windowGlass';
 
 function useShortcuts(): void {
   const cmd = (e: KeyboardEvent) => e.metaKey || e.ctrlKey;
@@ -78,6 +79,25 @@ function usePreloadSettings(): void {
     const id = requestIdleCallback(() => { void SettingsPage.preload(); void AppsPage.preload(); }, { timeout: 5000 });
     return () => cancelIdleCallback(id);
   }, []);
+  useEffect(() => preloadPages(), []);
+}
+
+/**
+ * The rail's pages, loaded one by one in quiet moments after launch: a lazy page draws nothing until its code is in,
+ * so opening Workflows or the Library the first time showed a blank page for a beat. Each waits for the next idle
+ * moment so launch and typing never pay for them.
+ */
+const PAGES = [WorkflowsPage, LibraryPage, DashboardPage, PlanningPage];
+function preloadPages(): () => void {
+  let id = 0;
+  let i = 0;
+  const next = (): void => {
+    const page = PAGES[i++];
+    if (!page) return;
+    void page.preload().finally(() => { id = requestIdleCallback(next, { timeout: 3000 }); });
+  };
+  id = requestIdleCallback(next, { timeout: 3000 });
+  return () => cancelIdleCallback(id);
 }
 
 export function MainLayout() {
@@ -89,6 +109,7 @@ export function MainLayout() {
   const sideView = useStore((s) => s.sideView);
   usePreloadSettings();
   useShortcuts();
+  useWindowGlass();
   useReadTracking();
   useWhatsNewAutoOpen();
   useAgentUpdateNotices();
@@ -121,6 +142,16 @@ export function MainLayout() {
     return () => clearTimeout(t);
   }, [conn, hydrated, computer]);
 
+  // A page once opened stays mounted while another is on screen, hidden (`Activity`: out of the layout, its effects
+  // stopped, its updates left for idle time), so going back shows it as it was in a frame instead of building it again:
+  // a long chat, the workflow board, the Library. Another computer starts the hidden ones afresh, as they were when
+  // every visit built them. LABIB: Labib's full pages (Settings, Marketplace, My tasks) are drawn as before.
+  const [kept, setKept] = useState<{ computer: string; pages: readonly SideView[] }>({ computer, pages: [] });
+  const pages = kept.computer === computer ? kept.pages : kept.pages.filter((v) => v === sideView);
+  if (kept.computer !== computer || (sideView !== null && !pages.includes(sideView))) setKept({ computer, pages: sideView !== null && !pages.includes(sideView) ? [...pages, sideView] : pages });
+  const fullPage = settingsOpen || appsOpen || cloudWaiting;
+  const shown = (on: boolean): 'visible' | 'hidden' => (on && !fullPage ? 'visible' : 'hidden');
+
   return (
     <div className="app-shell flex h-full" data-lead={sideView !== null ? 'rail' : undefined}>
       <Sidebar />
@@ -135,25 +166,20 @@ export function MainLayout() {
             <AppsPage onClose={ui.closeApps} /> /* LABIB: Marketplace as a full page in the main area */
           ) : cloudWaiting ? (
             <CloudPane />
-          ) : sideView === 'dashboard' ? (
-            <div className="flex min-h-0 flex-1"><DashboardPage /></div>
-          ) : sideView === 'library' ? (
-            <div className="flex min-h-0 flex-1"><LibraryPage /></div>
-          ) : sideView === 'planning' ? (
-            <div className="flex min-h-0 flex-1"><PlanningPage /></div>
-          ) : sideView === 'workflows' ? (
-            <div className="flex min-h-0 flex-1"><WorkflowsPage /></div>
-          ) : tasksOpen ? (
-            <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */
-          ) : groupOpen ? (
+          ) : null}
+          {pages.map((page) => (
+            <Activity key={page} mode={shown(sideView === page)}>
+              <div className="flex min-h-0 flex-1">
+                {page === 'dashboard' ? <DashboardPage /> : page === 'library' ? <LibraryPage /> : page === 'planning' ? <PlanningPage /> : <WorkflowsPage />}
+              </div>
+            </Activity>
+          ))}
+          {tasksOpen && sideView === null && !fullPage ? <TasksMain /> /* LABIB: My tasks' page, where the chat usually is */ : null}
+          <Activity mode={shown(sideView === null && !tasksOpen)}>
             <div className="flex min-h-0 flex-1">
-              <GroupView />
+              {groupOpen ? <GroupView /> : <ThreadView />}
             </div>
-          ) : (
-            <div className="flex min-h-0 flex-1">
-              <ThreadView />
-            </div>
-          )}
+          </Activity>
         </section>
         {settingsOpen || appsOpen || sideView !== null ? null : <RightPanel /> /* LABIB: Settings, Marketplace, and full pages fill the main area */}
       </main>

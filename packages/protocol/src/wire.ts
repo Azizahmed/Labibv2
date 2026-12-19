@@ -4,8 +4,8 @@ import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
   FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
-  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
-  BackupModelSchema, FOLDER_NAME_MAX, SIDE_THREAD_MAX, TaskReportSchema, ChannelPersonSchema, MESSENGER_KINDS, MessengerSchema, WHATSAPP_MODES,
+  VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
+  BackupModelSchema, FOLDER_NAME_MAX, ChannelPersonSchema, MESSENGER_KINDS, MessengerSchema, WHATSAPP_MODES,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
 } from './entities';
 import { SpeechLanguage, SpeechVoice, VoiceModelId } from './voiceModels';
@@ -68,8 +68,12 @@ export type DeviceIdentity = z.infer<typeof DeviceIdentitySchema>;
 export const BATCH_FEATURE = 'batch';
 export const DELETE_MESSAGE_FEATURE = 'delete-message';
 export const IMESSAGE_FEATURE = 'imessage';
-export const THREADS_FEATURE = 'threads';
-export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE];
+/**
+ * `unsend`: a computer that names it takes back one message still waiting for a busy bot (`chat.cancel` with
+ * `messageId`); an app offers Edit and Unsend on such a message only there (one from before would stop everything).
+ */
+export const UNSEND_FEATURE = 'unsend';
+export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, UNSEND_FEATURE];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -245,20 +249,6 @@ export const AgentHistoryMessageSchema = z.object({
   /** the message as text: tool calls summarised in one line each, no images or file contents */
   text: z.string(),
 });
-export const AgentThreadSummarySchema = z.object({
-  threadId: Id, parentId: Id, depth: z.number().int(), title: z.string(), state: z.string(),
-  agent: Id, model: z.string().optional(), effort: z.string().optional(),
-  turns: z.number().int(), tookSeconds: z.number().nonnegative(), lastLine: z.string().default(''),
-  report: TaskReportSchema.optional(), live: z.number().int(), total: z.number().int(),
-});
-export type AgentThreadSummary = z.infer<typeof AgentThreadSummarySchema>;
-export const AgentThreadAgentSchema = z.object({
-  agent: Id, name: z.string(), signedIn: z.boolean(), own: z.boolean(),
-  models: z.array(z.object({ id: z.string(), name: z.string(), efforts: z.array(z.string()).default([]), isDefault: z.boolean().default(false) })),
-  limitLeft: z.number().min(0).max(100).optional(),
-  pays: z.string().optional(),
-});
-export type AgentThreadAgent = z.infer<typeof AgentThreadAgentSchema>;
 
 /** Longest page HTML a bot may send with `show_page` (its built-in images come on top). */
 export const PAGE_HTML_MAX = 1_000_000;
@@ -794,16 +784,6 @@ export const Methods = {
   'threads.setFast': { params: z.object({ id: Id, fast: z.boolean() }), result: ThreadSchema },
   /** a thread's goal: pause or resume it, stop it, or clear a finished one away */
   'threads.goal': { params: z.object({ id: Id, action: z.enum(['pause', 'resume', 'stop', 'clear']) }), result: ThreadSchema },
-  'threads.tree': { params: z.object({ id: Id }), result: z.array(ThreadSchema) },
-  'threads.task': { params: z.object({ id: Id, action: z.enum(['stop', 'retry', 'reopen']) }), result: ThreadSchema },
-  'threads.archive': { params: z.object({ id: Id, archived: z.boolean() }), result: ThreadSchema },
-  'threads.startSide': {
-    params: z.object({
-      parentId: Id, title: z.string().min(1).max(80), brief: z.string().min(1).max(20000), providerId: Id.optional(), modelId: z.string().optional(), effort: z.string().optional(),
-      attachments: z.array(FileAttachmentSchema.pick({ id: true })).max(20).optional(),
-    }),
-    result: ThreadSchema,
-  },
   /**
    * Start a thread's agent now, without a message, so its models and modes (the composer's pickers) arrive before the
    * first turn: `threadId`, else the bot's current thread (made if it has none). Does nothing when it has them.
@@ -824,11 +804,16 @@ export const Methods = {
       botId: Id.optional(), threadId: Id.optional(),
       text: z.string(), attachments: z.array(FileAttachmentSchema.pick({ id: true })).default([]), images: z.array(z.object({ mimeType: z.string(), data: z.string() })).default([]),
       /**
-       * A spoken message: `text` is what `voice.transcribe` heard, `recordingId` the recording it kept (`keep`) or one
+       * A voice message: `text` is what `voice.transcribe` heard, `recordingId` the recording it kept (`keep`) or one
        * uploaded (`POST /api/files`). The message carries it as a `voice` part for replay; the bot gets only the text,
-       * and from the app (not Telegram) a line saying it was said in a live conversation, so it answers to be heard.
+       * and from the app (not Telegram) a line saying it was said aloud, so it answers to be heard.
        */
       voice: z.object({ recordingId: Id, durationMs: z.number().nonnegative() }).optional(),
+      /**
+       * Said aloud in voice mode: the message keeps only the words (no recording is stored or attached), and the bot
+       * gets the line saying it was said aloud, so it answers to be heard.
+       */
+      spoken: z.boolean().optional(),
       /**
        * The sending device's own id for this message (a phone's local copy): sent again after a dropped connection, the
        * same message comes back instead of a second one, and the message carries it so the device knows its copy.
@@ -842,7 +827,12 @@ export const Methods = {
    * and what waits behind it runs next (the chat's "Stop and read now" under a message a busy bot hasn't read yet);
    * with nothing waiting it does nothing.
    */
-  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * `messageId` (a computer that names `UNSEND_FEATURE`): only that message, while it still waits for the bot to finish
+   * the job before it, is taken back; nothing else stops. `removed` says whether it was (it may have been read by then).
+   * A message taken back, or dropped by a Stop, stays in the chat as one the bot never read (`unreadMark`).
+   */
+  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional(), messageId: Id.optional() }), result: z.object({ ok: z.literal(true), removed: z.boolean().optional() }) },
   'chat.hold': { params: z.object({ threadId: Id, action: z.enum(['wait', 'send']), to: BackupModelSchema.optional(), remember: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
@@ -1450,37 +1440,6 @@ export const Methods = {
   'agent.groups.post': { params: z.object({ group: z.string().min(1), text: z.string().min(1).max(20000) }), result: GroupMessageSchema },
   /** make a group, once the user allows it */
   /** the bot proposes a goal to work on by itself in this chat (an Allow card); answers once allowed or refused */
-  'agent.threads.start': {
-    params: z.object({
-      title: z.string().min(1).max(80),
-      brief: z.string().min(1).max(20000),
-      agent: z.string().optional(),
-      model: z.string().optional(),
-      effort: z.string().optional(),
-      mode: z.string().optional(),
-      tools: z.object({ computer: z.boolean().optional(), browser: z.boolean().optional(), apps: z.array(z.string()).max(100).optional() }).optional(),
-      folder: z.enum(['shared', 'own']).default('shared'),
-      maxTurns: z.number().int().min(1).max(SIDE_THREAD_MAX.turns).optional(),
-      hours: z.number().positive().max(SIDE_THREAD_MAX.hours).optional(),
-      key: z.string().max(120).optional(),
-    }),
-    result: z.object({ threadId: Id, state: z.string(), agent: Id, model: z.string().optional(), effort: z.string().optional(), depth: z.number().int(), slotsLeft: z.number().int(), threadsLeft: z.number().int() }),
-  },
-  'agent.threads.list': {
-    params: z.object({ scope: z.enum(['children', 'tree']).default('children'), state: z.string().optional() }).default({ scope: 'children' }),
-    result: z.array(AgentThreadSummarySchema),
-  },
-  'agent.threads.read': {
-    params: z.object({ threadId: Id, last: z.number().int().min(1).max(50).default(20), before: Timestamp.optional() }),
-    result: z.object({ thread: AgentThreadSummarySchema, messages: z.array(z.object({ role: z.enum(['user', 'agent']), text: z.string(), tools: z.array(z.string()).default([]), at: Timestamp })), hasMore: z.boolean() }),
-  },
-  'agent.threads.message': { params: z.object({ threadId: Id, text: z.string().min(1).max(20000), reopen: z.boolean().default(false) }), result: z.object({ delivered: z.enum(['now', 'steered', 'queued']) }) },
-  'agent.threads.update': { params: z.object({ threadId: Id, agent: z.string().optional(), model: z.string().optional(), effort: z.string().optional() }), result: z.object({ agent: Id, model: z.string().optional(), effort: z.string().optional() }) },
-  'agent.threads.stop': { params: z.object({ threadId: Id, reason: z.string().max(500).optional() }), result: z.object({ stopped: z.array(Id) }) },
-  'agent.threads.wait': { params: z.object({ threadIds: z.array(Id).max(SIDE_THREAD_MAX.perTask).optional(), until: z.enum(['any', 'all']).default('any') }).default({ until: 'any' }), result: z.object({ waiting: z.number().int() }) },
-  'agent.threads.agents': { params: Empty, result: z.array(AgentThreadAgentSchema) },
-  'agent.threads.report': { params: z.object({ status: z.enum(['done', 'failed', 'blocked']), summary: z.string().min(1).max(4000), files: z.array(z.string()).max(20).optional() }), result: z.object({ ok: z.literal(true) }) },
-  'agent.threads.ask': { params: z.object({ question: z.string().min(1).max(4000) }), result: z.object({ ok: z.literal(true) }) },
   'agent.goal.start': { params: z.object({ objective: z.string().min(1).max(2000), maxTurns: z.number().int().min(1).max(GOAL_TURNS_MAX).optional(), hours: z.number().positive().max(GOAL_HOURS_MAX).optional() }), result: z.object({ goal: GoalSchema }) },
   /** the bot ends its goal: achieved, or it can't go on without the user */
   'agent.goal.finish': { params: z.object({ status: z.enum(['done', 'blocked']), note: z.string().max(2000).default('') }), result: z.object({ goal: GoalSchema }) },
@@ -1816,6 +1775,16 @@ export const Methods = {
   'storage.summary': { params: Empty, result: StorageSummarySchema },
   /** deletes what the storage settings say is too old now (and files no chat can show any more); the new summary */
   'storage.clean': { params: Empty, result: StorageSummarySchema },
+  /** what one part holds, each with its size (files and logs newest first, the rest biggest first) */
+  'storage.list': { params: z.object({ part: StoragePartId }), result: z.object({ entries: z.array(StorageEntrySchema) }) },
+  /**
+   * deletes the picked entries of a part the way their own pages do (Voice's model remove, Agents' remove, the
+   * Library's file delete); what went, what didn't (`error`: the first reason) and the new summary
+   */
+  'storage.remove': {
+    params: z.object({ part: StoragePartId, ids: z.array(z.string().min(1).max(512)).min(1).max(5000) }),
+    result: z.object({ removed: z.array(z.string()), failed: z.array(z.string()), error: z.string().optional(), summary: StorageSummarySchema }),
+  },
 
   /* power (the Mac) */
   /**

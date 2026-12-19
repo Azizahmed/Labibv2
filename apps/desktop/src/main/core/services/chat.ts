@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, BACKUP_MODELS_MAX, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsToTry, HOLD_GRACE_MS, HOLD_RECHECK_MS, isFreeAgent, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
+import { applyDelta, BACKUP_MODELS_MAX, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsToTry, HOLD_GRACE_MS, HOLD_RECHECK_MS, isFreeAgent, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, unreadStop, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
 // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 import { AGENT_IMAGE_TYPES, agentDisplayName, asksFirst, backupsOf, FollowUpsStream, holdTime, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -459,7 +459,8 @@ export class ChatService {
     const images: { mimeType: string; data: string }[] = [];
     const parts: Part[] = [];
     if (text.trim()) parts.push({ type: 'text', text });
-    // a spoken message keeps its recording for replay; the bot gets only the words (never an attachment)
+    // a voice message keeps its recording for replay; the bot gets only the words (never an attachment). Voice mode's
+    // turns (`spoken`) send none: they keep only their words
     if (p.voice) {
       const rec = this.ctx.s.files.getRecord(p.voice.recordingId);
       if (!rec) throw notFound('File', p.voice.recordingId);
@@ -503,7 +504,7 @@ export class ChatService {
     }
 
     // a voice note from Telegram is answered in writing too: only the app's voice mode is a live conversation
-    const spoken = !!p.voice && via !== 'channel';
+    const spoken = (!!p.voice || !!p.spoken) && via !== 'channel';
     const job: Job = {
       userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}),
       ...(opts.preface ? { preface: opts.preface } : {}), ...(opts.hop !== undefined ? { hop: opts.hop } : {}),
@@ -1430,7 +1431,7 @@ export class ChatService {
     const bot = this.ctx.s.bots.get(thread.botId);
     // every finished turn is a notice: an OS notification while the app is away, else a toast, which the app skips
     // while that thread is on screen (renderer `events.ts`)
-    if (bot && status !== 'cancelled' && !((run.job?.quiet || this.ctx.s.sideThreads?.waitsOnSideThreads(thread.id)) && !error) && !run.job?.opener && !nothingNew && !thread.task) {
+    if (bot && status !== 'cancelled' && !(run.job?.quiet && !error) && !run.job?.opener && !nothingNew) {
       const body = error ? `Error: ${error}` : (messagePreview(msg) || 'Done');
       this.ctx.s.notifications.notify({
         title: bot.name,
@@ -1551,7 +1552,6 @@ export class ChatService {
     // least recently used make room; when every one is busy the turn is refused rather than the computer overcommitted
     await this.makeRoomForSession(run);
     const token = this.ctx.auth.issueAgentToken({ threadId: thread.id, botId: bot.id });
-    const sideTools = this.ctx.s.sideThreads.on && thread.source !== 'group' && !thread.workflow && !thread.voice;
     const mcp = buildBridgeServer({
       bridgePath: this.ctx.paths.bridgePath,
       port: this.ctx.gateway.port,
@@ -1559,16 +1559,13 @@ export class ChatService {
       threadId: thread.id,
       botId: bot.id,
       botName: bot.name,
-      computerUse: thread.task?.tools?.computer === false ? false : computerUse,
-      browser: thread.task?.tools?.browser,
+      computerUse,
       apps,
       connectors: !!connectorsKey,
       knowledge, // LABIB: file_search, file_outline, file_read_section
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
-      threads: sideTools,
-      sideThread: !!thread.task,
       launcher: this.ctx.deps.bridgeLauncher,
     });
     // LABIB: the folders this bot's agent may use (labib/packages/file-access): its sandbox, its file requests checked,
@@ -1583,7 +1580,6 @@ export class ChatService {
       throw e;
     }
     const opts = {
-      ...(sideTools ? { noSubagents: true } : {}),
       providerId: thread.providerId,
       cwd: thread.cwd || bot.workspace,
       // LABIB: the Office manager's own tools, as a second MCP server, for its sessions only (`OfficeHost.mcpServers`)
@@ -2280,7 +2276,7 @@ export class ChatService {
    * A turn of AppuBot's own on a thread (a goal's next step): `text` is its prompt, never stored or shown; the bot's
    * reply shows as its message. No "done" notification.
    */
-  ownTurn(threadId: string, text: string, o: { notify?: boolean } = {}): string {
+  ownTurn(threadId: string, text: string): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
     if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', 'This Labib computer is paused');
@@ -2288,18 +2284,8 @@ export class ChatService {
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
     // the clock: messages made within the same millisecond are stamped one after another
     const newest = this.ctx.s.threads.messages(threadId, { limit: 1 }).at(-1)?.createdAt ?? 0;
-    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), ...(o.notify ? {} : { quiet: true }) });
+    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), quiet: true });
     return agentMessageId;
-  }
-
-  /** Sessions currently opening or running a turn (for cloud session caps & side-thread scheduling). */
-  busySessionCount(): number {
-    let n = 0;
-    for (const run of this.runs.values()) {
-      const info = run.sessionId ? this.ctx.runtime.getSession(run.sessionId) : undefined;
-      if (run.opening || (info && info.state !== 'closed' && info.state !== 'error' && (run.inflight || run.queue.length || run.leaving))) n++;
-    }
-    return n;
   }
 
   /** Threads with a turn running or waiting (AppuBot's own hidden turns aside: they give way to anything). */
@@ -2430,9 +2416,18 @@ export class ChatService {
    * Stop (`chat.cancel`): the running turn ends, and every turn waiting behind it with it. `keepQueued`: only the
    * running turn ends, so a message waiting behind it is read now ("Stop and read now"); nothing happens when none waits.
    */
-  async cancel(threadId: string, o: { keepQueued?: boolean } = {}): Promise<{ ok: true }> {
+  async cancel(threadId: string, o: { keepQueued?: boolean; messageId?: string } = {}): Promise<{ ok: true; removed?: boolean }> {
     this.ctx.s.threads.require(threadId);
-    // LABIB: an outward action the stopped turn is counting down never runs (labib/packages/outward)
+    // one message taken back while it waits behind the job in hand: the job goes on, the message stays unread
+    if (o.messageId) {
+      const run = this.runs.get(threadId);
+      const at = run ? run.queue.findIndex((j) => j.userMsg?.id === o.messageId) : -1;
+      if (!run || at < 0) return { ok: true, removed: false };
+      const [job] = run.queue.splice(at, 1);
+      this.markUnread(threadId, job!);
+      return { ok: true, removed: true };
+    }
+    // LABIB: an outward action a stopped turn is counting down never runs (labib/packages/outward)
     this.ctx.s.outward?.stopThread(threadId);
     if (o.keepQueued) {
       const waiting = this.runs.get(threadId);
@@ -2440,7 +2435,6 @@ export class ChatService {
       return { ok: true };
     }
     this.ctx.s.handoffs?.stopFor(threadId);
-    this.ctx.s.sideThreads?.personStopped(threadId);
     const run = this.runs.get(threadId);
     if (!run) return { ok: true };
     if (run.held) {
@@ -2448,20 +2442,27 @@ export class ChatService {
       run.held = undefined;
       if (this.ctx.s.threads.get(threadId)?.held) this.ctx.s.threads.update(threadId, { held: undefined }, false);
     }
-    for (const job of run.queue.splice(0)) {
-      const now = Date.now();
-      const msg: Message = { id: job.agentMessageId, threadId, role: 'agent', parts: [], status: 'cancelled', stopReason: 'cancelled', via: job.via, createdAt: now, updatedAt: now };
-      this.ctx.s.threads.addMessage(msg);
-      this.ctx.bus.emit('message.completed', { threadId, messageId: job.agentMessageId, status: 'cancelled', stopReason: 'cancelled' });
-      // a queued turn someone waits on (a group's, a bot's message) ends here too
-      this.tellTurnEnded({ threadId, message: structuredClone(msg), via: job.via, status: 'cancelled' });
-    }
+    for (const job of run.queue.splice(0)) this.markUnread(threadId, job);
     if (!run.inflight) return { ok: true };
     run.cancelled = true;
     for (const [id, p] of this.pending) if (p.req.threadId === threadId) this.resolvePermission(id, null, 'cancelled');
     this.ctx.s.agentBridge.cancelQuestions(threadId);
     if (run.sessionId) await this.ctx.runtime.cancel(run.sessionId).catch((e) => this.ctx.log.warn('runtime.cancel failed', errMsg(e)));
     return { ok: true };
+  }
+
+  /**
+   * A queued turn that won't run (a Stop, or its message taken back): its reply is an empty cancelled one that marks the
+   * message as never read (protocol `unreadMark`), so the chat can say so and offer to send it again.
+   */
+  private markUnread(threadId: string, job: Job): void {
+    const now = Date.now();
+    const stopReason = job.userMsg ? unreadStop(job.userMsg.id) : 'cancelled';
+    const msg: Message = { id: job.agentMessageId, threadId, role: 'agent', parts: [], status: 'cancelled', stopReason, via: job.via, createdAt: now, updatedAt: now };
+    this.ctx.s.threads.addMessage(msg);
+    this.ctx.bus.emit('message.completed', { threadId, messageId: job.agentMessageId, status: 'cancelled', stopReason });
+    // a queued turn someone waits on (a group's, a bot's message) ends here too
+    this.tellTurnEnded({ threadId, message: structuredClone(msg), via: job.via, status: 'cancelled' });
   }
 
   /** End the running turn (the queue stays and runs next). */

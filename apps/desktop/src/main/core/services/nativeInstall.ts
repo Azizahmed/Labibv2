@@ -19,7 +19,7 @@
  * full path, since a Git for Windows `tar` earlier on PATH reads `C:\…` as a remote host.
  */
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, chmodSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync, chmodSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { join, win32 } from 'node:path';
 import { quietInstall } from './cloudInstall';
@@ -283,6 +283,23 @@ function link(bin: string, at: string, dir: string, platform: NodeJS.Platform): 
   } catch (e) {
     return { ok: false, output: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/**
+ * Removes `agent`'s download (`dir`) and its link in `~/.local/bin`, only when that link is ours (into `dir`): the
+ * person's own agent there stays.
+ */
+export function removeNativeAgent(agent: NativeAgent, dir: string, home: string, platform: NodeJS.Platform = process.platform): void {
+  const build = agentBuild(agent, platform);
+  if (build) {
+    const at = linkFor(home, build.command, platform);
+    try {
+      const st = lstatSync(at);
+      const ours = platform === 'win32' ? st.isFile() && readFileSync(at, 'utf8').includes(dir) : st.isSymbolicLink() && readlinkSync(at).startsWith(dir);
+      if (ours) rmSync(at, { force: true });
+    } catch { /* no link */ }
+  }
+  rmSync(dir, { recursive: true, force: true });
 }
 
 /**

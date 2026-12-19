@@ -56,7 +56,7 @@
 @keyframes ab-fade-in { from { opacity: 0; } }
 @keyframes ab-sheet-in { from { opacity: 0; transform: translateY(12px) scale(.985); } }
 @keyframes ab-chip-in { from { opacity: 0; transform: translateY(6px) scale(.96); } }
-@keyframes ab-dot-in { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: none; } }
+@keyframes ab-dot-in { from { opacity: 0; transform: scale(.5); } 60% { opacity: 1; transform: scale(1.2); } to { transform: none; } }
 @keyframes ab-round-in { from { opacity: 0; transform: scale(.6); } }
 .ab-pop { transform-origin: top center; animation: ab-pop-in 150ms var(--ease-out-quint) both; }
 .ab-pop[data-side="top"] { --ab-pop-from: 4px; transform-origin: bottom center; }
@@ -124,7 +124,7 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
 /* What a control does under the pointer: its colours change in the frame the pointer arrives (no fade), and pressed it
    gives a little, to 97%, and comes back the same way; a menu's or popover's trigger stays still. */
 @layer components {
-  .ab-press { transition: transform 150ms var(--ease-t3); }
+  .ab-press { transition: transform 150ms var(--ease-out-quint); }
   .ab-press:active:not(:disabled):not([aria-haspopup]) { transform: scale(.97); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -151,6 +151,12 @@ html[data-glass="off"] body { background-image: none; }
 .app-panel { padding-inline-start: 0; } /* LABIB: logical */
 .app-panel > .content-card { width: 100% !important; box-shadow: inset .5px 0 0 var(--ab-hairline); }
 .app-header { box-shadow: none; }
+/* the glass frame (macOS, html[data-glass="on"]: Settings › Appearance › Translucent sidebar): the rail and the sidebar
+   show the desktop through the window's glass (the coat, tokens.css; Liquid Glass under it on macOS 26,
+   electron/windowGlass.ts); the chat and every page fill the window beside them, solid, with a hairline where they
+   start. LABIB: on the sidebar's side, so on the right in Arabic; AppuBot's floating top bar and composer (#533) are
+   not taken: Labib's chat header is its own. */
+html[data-glass="on"] .app-main > .content-card::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 45; width: 1px; background: var(--ab-hairline); pointer-events: none; }
 /* find in chat (ThreadSearch): every match, and the current one */
 ::highlight(ab-find) { background-color: color-mix(in srgb, #ffd43b 38%, transparent); color: inherit; }
 ::highlight(ab-find-current) { background-color: #ffb020; color: #111; }
@@ -433,6 +439,11 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
 /* a group's tile: its members on a slowly turning shape, each bot kept upright (components/layout/Sidebar GroupTile) */
 @keyframes ab-orbit { to { transform: rotate(360deg); } }
 @keyframes ab-orbit-upright { to { transform: rotate(-360deg); } }
+/* loops that run only for looks hold still while the window is away (lib/away.ts) or they are out of sight */
+:is(:root[data-away] .ab-idle-loop, .ab-idle-loop[data-off]), :is(:root[data-away] .ab-idle-loop, .ab-idle-loop[data-off]) * { animation-play-state: paused !important; }
+/* LABIB: Labib's faces (@labib/avatar, .ff-host) breathe and blink in CSS: they hold still the same way */
+:root[data-away] .ff-host * { animation-play-state: paused !important; }
+
 /* side threads' status marks */
 @keyframes task-halo { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes task-breathe { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }

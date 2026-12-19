@@ -5,12 +5,12 @@
 // where a sitting resumes (the first message, a new day, a gap of 4 hours); times also live in each message's footer.
 // A routine's prompt is one line, and its runs with nothing to say fold into one (chat-core `foldRoutineRuns`).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Message } from '@appubot/protocol';
+import { unreadMark, type Message } from '@appubot/protocol';
 import { foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core'; // LABIB: conversationSeparators said by @labib/ui/chatWords
 import { ArrowDown } from '../../components/ui/icons';
-import { Icon, Spinner, cn } from '../../components/ui';
+import { Button, Icon, Spinner, cn } from '../../components/ui';
 import { rpc } from '../../lib/gateway';
-import { connectionDropped } from '../../lib/actions';
+import { connectionDropped, loadConversation } from '../../lib/actions';
 import { getState, mergeConversation, pushToast, rowKeyOf, useStore } from '../../lib/store';
 import { markOnce } from '../../lib/perfMarks';
 import { useChatBackgroundOn, useMessagesTheme } from '../../lib/appearance';
@@ -18,7 +18,7 @@ import { AgentTurn } from './AgentTurn';
 import { UserMessage } from './UserMessage';
 import { RoutineFoldLine, RoutinePromptLine } from './RoutineLines';
 import { ScrollRail } from './ScrollRail';
-import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
+import { t as say, tn as sayN, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { separatorsWords } from '@labib/ui/chatWords'; // LABIB: the date between messages in the interface's language
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 import { replyGroupHeads } from '@labib/ui/chatLook'; // LABIB: which replies carry their agent's picture and name (wave 3 #1)
@@ -73,7 +73,9 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head, notRead = false }: {
+  /** a message of yours the bot never read (a Stop dropped it, or it was taken back) */
+  notRead?: boolean;
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
   /** LABIB: the first reply of an agent's run: its picture and name go over it (wave 3 #1) */
   head?: boolean;
@@ -98,7 +100,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
       {isNew ? <NewDivider /> : null}
       <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} head={head} /* LABIB: wave 3 #1 */ />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} notRead={notRead} />}
       </div>
     </>
   );
@@ -143,6 +145,8 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   // cloud computer waking), not only once its page is asked for
   const waiting = useStore((s) => !!s.convo[threadId]?.loading || s.conn !== 'connected');
   const loading = waiting && !loaded && !ids.length;
+  // the newest page couldn't be had and nothing is kept to show: say so, with Try again
+  const failed = useStore((s) => !!s.convo[threadId]?.failed) && !waiting && !loaded && !ids.length;
   const hasMore = useStore((s) => !!s.convo[threadId]?.hasMore);
   const [limit, setLimit] = useState(WINDOW);
   const [paging, setPaging] = useState(false);
@@ -181,6 +185,14 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   if (!known.current && loaded) known.current = new Set(ids);
 
   const start = Math.max(0, ids.length - limit);
+  // your messages the bot never read (each marked by an empty stopped reply: protocol `unreadMark`)
+  const unreadSig = useStore((s) => {
+    const c = s.convo[threadId];
+    let sig = '';
+    if (c) for (const id of c.ids) { const m = c.byId[id]; const of = m ? unreadMark(m) : undefined; if (of) sig += `${of} `; }
+    return sig;
+  });
+  const notRead = useMemo(() => new Set(unreadSig.split(' ').filter(Boolean)), [unreadSig]);
   const visible = useMemo(() => ids.slice(start), [ids, start]);
   const mayHaveOlder = start > 0 || hasMore;
   // a message's time never changes, so the labels only follow the rows on screen
@@ -590,10 +602,16 @@ export function Transcript({ threadId, botName, cwd, footer }: {
       >
         <div ref={content} className="chat-column flex flex-col pt-4">
           {loading ? <div className="flex justify-center py-10 text-muted"><Spinner size={18} /></div> : null}
+          {failed ? (
+            <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
+              <span className="text-ui text-muted">{lo('app.error.loadThread')}</span>
+              <Button size="sm" onClick={() => void loadConversation(threadId)}>{lo('chat.failure.retry')}</Button>
+            </div>
+          ) : null}
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}
@@ -616,31 +634,43 @@ export function Transcript({ threadId, botName, cwd, footer }: {
         </>
       )}
       <ScrollRail threadId={threadId} scroller={scroller} onGo={goTo} />
-      <div
+      <JumpButton show={showJump} fresh={0} onJump={onJump} />
+    </div>
+  );
+}
+
+/** The way back to the newest message, over the composer: a quiet arrow, or a pill counting the replies that came while away. */
+export function JumpButton({ show, fresh, onJump }: { show: boolean; fresh: number; onJump: () => void }) {
+  useLocale(); // LABIB: drawn again when the language changes
+  return (
+    <div
+      className={cn(
+        // Synara floats the arrow 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
+        // column (the scrollbar's 10px track sits to its right)
+        // LABIB: the jump arrow keeps clear of the scrollbar at the end side
+        'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pe-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
+        show ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
+      )}
+    >
+      <button
+        type="button"
+        onClick={onJump}
+        aria-label={fresh ? sayN('chat.transcript.newReplies', fresh) : say('labib.app.c.toBottom') /* LABIB: Arabic */}
+        aria-hidden={!show}
+        tabIndex={show ? 0 : -1}
         className={cn(
-          // Synara floats the arrow 8px above the composer's top edge (plus the wrapper's own 4px), centred on the
-          // column (the scrollbar's 10px track sits to its right)
-          // LABIB: the jump arrow keeps clear of the scrollbar at the end side
-          'pointer-events-none absolute inset-x-0 bottom-2 z-30 flex justify-center py-1 pe-2.5 transition-[opacity,translate] duration-[220ms] ease-out motion-reduce:transition-none',
-          showJump ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0',
+          'chat-round ab-pill squircle flex items-center justify-center rounded-control backdrop-blur-md',
+          // replies came while you read further up: a pill in the accent that says how many, else the quiet arrow
+          fresh
+            ? 'h-8 gap-1.5 bg-accent ps-3 pe-3.5 text-[13px] font-semibold text-on-accent shadow-[0_4px_14px_rgba(0,0,0,.18)] hover:bg-[color-mix(in_srgb,var(--ab-accent)_88%,black)]'
+            // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
+            : 'size-8 border border-border bg-popover text-fg hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
+          show ? 'pointer-events-auto' : 'pointer-events-none',
         )}
       >
-        <button
-          type="button"
-          onClick={onJump}
-          aria-label={say('labib.app.c.toBottom') /* LABIB: Arabic */}
-          aria-hidden={!showJump}
-          tabIndex={showJump ? 0 : -1}
-          className={cn(
-            'chat-round ab-pill squircle flex size-8 items-center justify-center rounded-control border border-border bg-popover text-fg backdrop-blur-md',
-            // the hover tint layers over the fill instead of replacing it, so the transcript never reads through
-            'hover:bg-[image:linear-gradient(var(--ab-surface-2),var(--ab-surface-2))]',
-            showJump ? 'pointer-events-auto' : 'pointer-events-none',
-          )}
-        >
-          <Icon icon={ArrowDown} size={14} className="size-3.5" />
-        </button>
-      </div>
+        <Icon icon={ArrowDown} size={14} className="size-3.5" />
+        {fresh ? <span className="tabular-nums">{sayN('chat.transcript.newReplies', fresh)}</span> : null}
+      </button>
     </div>
   );
 }

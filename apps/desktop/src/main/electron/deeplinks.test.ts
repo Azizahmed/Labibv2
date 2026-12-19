@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   ready: false,
@@ -7,14 +7,22 @@ const h = vi.hoisted(() => ({
   cloudLinks: [] as string[],
   shown: 0,
   registered: [] as unknown[][],
+  packaged: true,
+  handlers: new Set<string>(),
+  taken: [] as string[],
+  given: [] as string[],
+  listeners: new Map<string, (...args: unknown[]) => void>(),
 }));
 
 vi.mock('electron', () => ({
   app: {
     isReady: () => h.ready,
-    on: () => undefined,
+    get isPackaged() { return h.packaged; },
+    on: (event: string, fn: (...args: unknown[]) => void) => { h.listeners.set(event, fn); },
     whenReady: () => new Promise(() => undefined),
-    setAsDefaultProtocolClient: (...args: unknown[]) => { h.registered.push(args); return true; },
+    isDefaultProtocolClient: (scheme: string) => h.handlers.has(scheme),
+    setAsDefaultProtocolClient: (...args: unknown[]) => { h.registered.push(args); const scheme = args[0] as string; h.taken.push(scheme); h.handlers.add(scheme); return true; },
+    removeAsDefaultProtocolClient: (scheme: string) => { h.given.push(scheme); h.handlers.delete(scheme); return true; },
   },
 }));
 vi.mock('./window', () => ({
@@ -106,18 +114,74 @@ describe('handling a link', async () => {
   });
 });
 
-describe('registerDeepLinks', async () => {
+describe('which scheme a build answers', async () => {
+  const { schemePlan, asAppLink } = await import('./deeplinks');
+  it('the installed app takes labib on every OS', () => {
+    for (const os of ['darwin', 'win32', 'linux'] as const) expect(schemePlan(true, os)).toEqual({ scheme: 'labib', claim: true });
+  });
+  it('a dev build never takes labib: it answers labib-dev and gives labib back', () => {
+    expect(schemePlan(false, 'darwin')).toEqual({ scheme: 'labib-dev', claim: true, release: 'labib' });
+    expect(schemePlan(false, 'win32')).toEqual({ scheme: 'labib-dev', claim: true, release: 'labib' });
+    // Linux's handler is the installed app's .desktop entry, never the dev build
+    expect(schemePlan(false, 'linux')).toEqual({ scheme: 'labib-dev', claim: false });
+  });
+  it('reads a link in its own scheme as the labib link it stands for, and no other', () => {
+    expect(asAppLink('labib://cloud/checkout-done', 'labib')).toBe('labib://cloud/checkout-done');
+    expect(asAppLink('labib-dev://cloud/checkout-done', 'labib-dev')).toBe('labib://cloud/checkout-done');
+    expect(asAppLink('Labib-Dev://cloud/checkout-done', 'labib-dev')).toBe('labib://cloud/checkout-done');
+    expect(asAppLink('labib-dev://cloud/checkout-done', 'labib')).toBeNull();
+    expect(asAppLink('labib://cloud/checkout-done', 'labib-dev')).toBeNull();
+    expect(asAppLink('https://labib.azoz.cloud/app', 'labib')).toBeNull();
+  });
+});
+
+describe('registering the scheme', async () => {
   const { registerDeepLinks } = await import('./deeplinks');
+  const platform = process.platform;
+  const setPlatform = (os: NodeJS.Platform) => Object.defineProperty(process, 'platform', { value: os, configurable: true });
+  beforeEach(() => {
+    h.ready = true; h.sent.length = 0; h.shown = 0; h.taken.length = 0; h.given.length = 0; h.registered.length = 0; h.handlers.clear(); h.listeners.clear();
+  });
+  afterEach(() => { setPlatform(platform); h.packaged = true; });
+
+  it('the installed app takes labib when it isn\u2019t the handler, and leaves it when it is', () => {
+    setPlatform('darwin');
+    registerDeepLinks(() => undefined);
+    expect(h.taken).toEqual(['labib']);
+    registerDeepLinks(() => undefined);
+    expect(h.taken).toEqual(['labib']);
+    expect(h.given).toEqual([]);
+  });
+
+  for (const os of ['darwin', 'win32', 'linux'] as const) {
+    it(`a dev build on ${os} never takes labib`, () => {
+      setPlatform(os);
+      h.packaged = false;
+      registerDeepLinks(() => undefined);
+      expect(h.taken).not.toContain('labib');
+      expect(h.taken).toEqual(os === 'linux' ? [] : ['labib-dev']);
+    });
+  }
+
+  it('a dev build gives back the labib an older dev build took', () => {
+    setPlatform('darwin');
+    h.packaged = false;
+    h.handlers.add('labib');
+    registerDeepLinks(() => undefined);
+    expect(h.given).toEqual(['labib']);
+    expect(h.handlers.has('labib')).toBe(false);
+  });
 
   it('resolves relative argv[1] to an absolute path in Electron dev mode', () => {
-    h.registered.length = 0;
+    setPlatform('win32');
+    h.packaged = false;
     const origDefaultApp = process.defaultApp;
     const origArgv = [...process.argv];
     Object.defineProperty(process, 'defaultApp', { value: true, configurable: true });
     process.argv = [process.execPath, '.'];
     try {
       registerDeepLinks(() => undefined);
-      expect(h.registered).toEqual([['labib', process.execPath, [resolve('.')]]]);
+      expect(h.registered).toEqual([['labib-dev', process.execPath, [resolve('.')]]]);
     } finally {
       Object.defineProperty(process, 'defaultApp', { value: origDefaultApp, configurable: true });
       process.argv = origArgv;

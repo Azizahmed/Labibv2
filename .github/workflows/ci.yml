@@ -37,7 +37,10 @@ jobs:
       - run: pnpm -C packages/mcp-bridge build
       - if: runner.os == 'macOS'
         working-directory: native/appubot-helper
-        run: swift build -c release -q
+        run: |
+          swift build -c release -q
+          # the sidebar's glass module loads as a Node-API module and answers
+          node -e "const m = { exports: {} }; process.dlopen(m, '.build/release/libappubot-glass.dylib'); console.log('glass available:', m.exports.available())"
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm -C apps/desktop exec electron-vite build --logLevel warn

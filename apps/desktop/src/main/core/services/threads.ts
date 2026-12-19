@@ -3,7 +3,7 @@
  * session (ChatService); its current one (`chatFor`: started or sent to last) takes turns that name no thread, and
  * `history` still reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, currentChat, messagePreview, voiceThread, newId, type Message, type MethodParams, type Part, type Thread, type ThreadTask } from '@appubot/protocol';
+import { ThreadSchema, currentChat, messagePreview, voiceThread, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError } from '../util';
@@ -31,8 +31,6 @@ export interface CreateThreadOptions {
   quiet?: boolean;
   /** a workflow step's or builder chat's thread (`WorkflowsService`) */
   workflow?: Thread['workflow'];
-  /** a side thread's autonomous task (`TasksService`) */
-  task?: ThreadTask;
   /** override agent, model and effort for a workflow step */
   model?: { providerId?: string; modelId?: string; effort?: string };
 }
@@ -103,7 +101,7 @@ export class ThreadsService {
     const t = this.require(id);
     // a group thread never becomes current (it keeps lastActiveAt 0, so older apps never pick it either); LABIB: nor
     // does the agent's voice conversation (wave 4)
-    if (t.source === 'group' || t.voice || t.workflow || t.task) return t;
+    if (t.source === 'group' || t.voice || t.workflow) return t;
     return this.update(id, { lastActiveAt: Math.max(at, t.lastActiveAt ?? 0) });
   }
 
@@ -145,7 +143,6 @@ export class ThreadsService {
       channel: o.channel,
       groupId: o.groupId,
       ...(o.groupChatId ? { groupChatId: o.groupChatId } : {}),
-      ...(o.task ? { task: o.task, lastActiveAt: 0 } : {}),
       ...(o.voice ? { voice: true } : {}),
       ...(o.quiet ? { quiet: true } : {}),
       ...(o.workflow ? { workflow: o.workflow } : {}),
@@ -192,7 +189,6 @@ export class ThreadsService {
 
   async delete(id: string): Promise<{ ok: true }> {
     this.require(id);
-    await this.ctx.s.sideThreads.beforeDelete(id);
     await this.ctx.s.chat.closeThread(id);
     this.store.delete(id);
     this.ctx.bus.emit('thread.deleted', { id });
@@ -255,7 +251,6 @@ export class ThreadsService {
 
   touchMessage(threadId: string): void { this.store.scheduleSave(threadId); }
   flush(threadId: string): void { this.store.flushThread(threadId); }
-  persist(threadId: string): void { this.store.flushThread(threadId); }
 
   refreshPreview(threadId: string, msg: Message): void {
     // a routine's prompt never is the preview: its reply becomes it, unless that had nothing to say (ChatService.finish)

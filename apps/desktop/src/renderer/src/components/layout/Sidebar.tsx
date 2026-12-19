@@ -11,6 +11,7 @@ import { rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the rail's top room under the traffic lights
 import { useHeldFor } from '../../lib/connectionQuiet';
+import { useOffscreenPause } from '../../lib/away';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
 import type { HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui; opened from the + menu, features/rail/PlusMenu.tsx)
 import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's order and centring
@@ -148,12 +149,12 @@ function FolderSection({ name, count, folded, dropOver, onToggle, rows, handle, 
   ];
   return (
     <div data-folder={name} className={cn('squircle rounded-row transition-[background-color,box-shadow] duration-150', dropOver && DROP_RING)}>
-      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', !dropOver && ROW_HOVER)}>
+      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder ab-within squircle relative flex w-full items-center rounded-row', !dropOver && ROW_HOVER)}>
         <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
           <Icon icon={Folder} size={16} className={cn('shrink-0 transition-colors', dropOver ? 'text-[var(--ab-accent)]' : 'text-muted')} />
           <span dir="auto" className={cn('min-w-0 flex-1 truncate text-ui font-medium', dropOver ? 'text-fg' : 'text-fg-2')}>{name}</span>
           {count > 0 ? <span className="text-note tabular-nums text-muted">{count}</span> : null}
-          <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-has-[:focus-visible]/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
+          <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-data-focus-visible/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
         </button>
       </div>
       {!folded ? <div className="ps-2 pt-0.5 pb-1">{children}</div> : null}
@@ -254,6 +255,8 @@ function RowWash() {
  * size, too small for a shape) lays every member in a row, each next one over the one before.
  */
 export function GroupTile({ members, size = AVATAR, bare = false }: { members: Bot[]; size?: number; bare?: boolean }) {
+  const tile = useRef<HTMLSpanElement>(null);
+  useOffscreenPause(tile, !bare && members.length > 1);
   if (!members.length) return <span className="grid shrink-0 place-items-center text-muted" style={{ width: size, height: size }}><Icon icon={Users} size={Math.round(size * 0.5)} /></span>;
   if (!bare) {
     const shown = members.slice(0, GROUP_TILE_MAX);
@@ -261,7 +264,7 @@ export function GroupTile({ members, size = AVATAR, bare = false }: { members: B
     const spin = shown.length > 1;
     const turn = `${GROUP_TILE_TURN_S}s linear infinite`;
     return (
-      <span aria-hidden className={cn('relative block shrink-0', spin && 'motion-reduce:!animate-none')} style={{ width: size, height: size, ...(spin ? { animation: `ab-orbit ${turn}` } : {}) }}>
+      <span ref={tile} aria-hidden className={cn('relative block shrink-0', spin && 'ab-idle-loop motion-reduce:!animate-none')} style={{ width: size, height: size, ...(spin ? { animation: `ab-orbit ${turn}` } : {}) }}>
         {shown.map((b, k) => (
           <span key={b.id} className="absolute grid place-items-center" style={{ left: points[k]!.x - avatar / 2, top: points[k]!.y - avatar / 2, width: avatar, height: avatar }}>
             <span className={cn('grid place-items-center', spin && 'motion-reduce:!animate-none')} style={spin ? { animation: `ab-orbit-upright ${turn}` } : undefined}>

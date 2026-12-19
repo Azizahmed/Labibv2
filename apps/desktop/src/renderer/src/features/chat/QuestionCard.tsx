@@ -8,7 +8,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import type { Part } from '@appubot/protocol';
 import { PenLine } from '../../components/ui/icons';
 import { Icon, Kbd, cn } from '../../components/ui';
-import { answerQuestion, usePendingAnswers } from '../../lib/actions';
+import { answerQuestion, clearPendingAnswer, usePendingAnswers } from '../../lib/actions';
 import { useT } from '../../lib/i18n'; // LABIB: the card's own words in the interface's language (release check 6cb8435, Found B)
 import { iso } from '@labib/ui/appWords';
 
@@ -25,9 +25,13 @@ function KeyChip({ children, chosen }: { children: React.ReactNode; chosen?: boo
   return <span aria-hidden className="gen-q-key" data-chosen={chosen || undefined}>{children}</span>;
 }
 
-function OwnAnswerRow({ disabled, inputRef, onAnswer }: { disabled: boolean; inputRef: React.RefObject<HTMLInputElement | null>; onAnswer: (text: string) => void }) {
-  const [text, setText] = useState('');
+/** what's typed in a card's own-answer row, by question: it comes back if the computer refuses the answer */
+const ownTyped = new Map<string, string>();
+
+function OwnAnswerRow({ questionId, disabled, inputRef, onAnswer }: { questionId: string; disabled: boolean; inputRef: React.RefObject<HTMLInputElement | null>; onAnswer: (text: string) => void }) {
   const t = useT(); // LABIB: in the interface's language
+  const [text, setTyped] = useState(() => ownTyped.get(questionId) ?? '');
+  const setText = (v: string) => { setTyped(v); if (v) ownTyped.set(questionId, v); else ownTyped.delete(questionId); };
   const trimmed = text.trim();
   return (
     <label className="gen-q-row flex w-full cursor-text items-center gap-3">
@@ -57,6 +61,18 @@ function OwnAnswerRow({ disabled, inputRef, onAnswer }: { disabled: boolean; inp
 const isTyping = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
 
 /**
+ * A key pressed where a card's letters may answer: with nothing focused, or with the focus in the chat it sits in.
+ * Never from the sidebar, a menu, a list or a dialog, where the same letter means something else.
+ */
+export function keyAnswersCard(target: EventTarget | null, card: Element | null): boolean {
+  if (isTyping(target)) return false;
+  if (!(target instanceof Element) || target === document.body || target === document.documentElement) return true;
+  if (target.closest('[role="menu"], [role="menuitem"], [role="listbox"], [role="option"], [role="dialog"], [role="alertdialog"]')) return false;
+  const chat = card?.closest('[data-chat-column]');
+  return !!chat && chat.contains(target);
+}
+
+/**
  * `expired`: the turn ended without an answer, so the options no longer go anywhere. LABIB: `restarted`: Labib's
  * restart ended it (the question lived in that run only): the card says the chat box carries on (Jadawel 1171 #85).
  */
@@ -68,6 +84,13 @@ export function QuestionCard({ part, botName, botColor: _botColor, expired, rest
   const t = useT(); // LABIB: in the interface's language
   const answer = part.answer ?? pendingAnswer ?? null;
   const open = !answer && !expired;
+  const card = useRef<HTMLElement>(null);
+  // the computer's copy says it's answered: the answer given here has done its job
+  useEffect(() => {
+    if (part.answer === undefined) return;
+    clearPendingAnswer(part.questionId);
+    ownTyped.delete(part.questionId);
+  }, [part.answer, part.questionId]);
 
   const submit = (value: string) => {
     if (!open) return;
@@ -78,7 +101,7 @@ export function QuestionCard({ part, botName, botColor: _botColor, expired, rest
   useEffect(() => {
     if (!open || !keys) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || !keyAnswersCard(e.target, card.current)) return;
       const key = e.key.toUpperCase();
       const i = /^[A-Z]$/.test(key) ? key.charCodeAt(0) - 65 : Number(e.key) - 1;
       const option = Number.isInteger(i) && i >= 0 && i < KEYS ? part.options[i] : undefined;
@@ -91,7 +114,7 @@ export function QuestionCard({ part, botName, botColor: _botColor, expired, rest
   const chosen = answer ? part.options.indexOf(answer) : -1;
   const exit = reduce ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0, marginTop: 0, transition: FOLD };
   return (
-    <section aria-label={part.question} className="gen-q chat-generative squircle w-full max-w-[34rem]" data-answered={answer ? true : undefined}>
+    <section ref={card} aria-label={part.question} className="gen-q chat-generative squircle w-full max-w-[34rem]" data-answered={answer ? true : undefined}>
       <div className="flex flex-col gap-0.5 px-2 pb-2">
         {/* LABIB: in the interface's language, the bot's name set apart */}
         <span className="text-note text-muted">{t(expired && !answer ? 'labib.app.q.asked' : 'labib.app.q.asks', { bot: iso(botName) })}</span>
@@ -123,7 +146,7 @@ export function QuestionCard({ part, botName, botColor: _botColor, expired, rest
           ) : null}
           {open ? (
             <motion.div key="own" exit={exit} className="overflow-hidden">
-              <OwnAnswerRow disabled={!open} inputRef={own} onAnswer={submit} />
+              <OwnAnswerRow questionId={part.questionId} disabled={!open} inputRef={own} onAnswer={submit} />
             </motion.div>
           ) : null}
         </AnimatePresence>
