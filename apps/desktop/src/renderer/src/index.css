@@ -433,6 +433,11 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
 /* a group's tile: its members on a slowly turning shape, each bot kept upright (components/layout/Sidebar GroupTile) */
 @keyframes ab-orbit { to { transform: rotate(360deg); } }
 @keyframes ab-orbit-upright { to { transform: rotate(-360deg); } }
+/* loops that run only for looks hold still while the window is away (lib/away.ts) or they are out of sight */
+:is(:root[data-away] .ab-idle-loop, .ab-idle-loop[data-off]), :is(:root[data-away] .ab-idle-loop, .ab-idle-loop[data-off]) * { animation-play-state: paused !important; }
+/* LABIB: Labib's faces (@labib/avatar, .ff-host) breathe and blink in CSS: they hold still the same way */
+:root[data-away] .ff-host * { animation-play-state: paused !important; }
+
 /* side threads' status marks */
 @keyframes task-halo { 0% { transform: scale(1); opacity: .5; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes task-breathe { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
