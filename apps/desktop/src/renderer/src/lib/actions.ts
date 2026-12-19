@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { GatewayError, activeComputer, errorMessage, rpc, type ComputerId } from './gateway';
 import {
   byId, dropLocalReply, getState, homeThreadFor, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
+  type Conversation,
 } from './store';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
@@ -14,6 +15,12 @@ import { drafts } from '../features/chat/attachments';
 import { t } from './i18n'; // LABIB: an answer that didn't go, in the interface's language
 import { t as lo } from './i18n'; // LABIB: in the interface's language (labib.lo.*)
 import { dropThreadTabs, hasTab, renameTab, showHome as showHomeTab, showTab as showTabOf, tabsOf } from './chatTabs'; // LABIB: the chat's tabs (wave 5)
+
+/** A draft made under a local id (a chat or bot the computer hasn't made yet) moves with it to its real id. */
+function moveDraft(from: string, to: string): void {
+  const d = drafts.get(from);
+  if (d) { drafts.set(to, d); drafts.delete(from); }
+}
 
 /** Messages in the newest page of a thread (older ones page in as you scroll up). */
 export const FIRST_PAGE = 100;
@@ -67,7 +74,7 @@ const loadTries = new Map<string, number>();
 export async function loadConversation(threadId: string): Promise<void> {
   const entry = touchConversation(threadId);
   if (entry.loaded || entry.loading) return;
-  setState((s) => ({ convo: { ...s.convo, [threadId]: { ...s.convo[threadId]!, loading: true } } }));
+  setState((s) => ({ convo: { ...s.convo, [threadId]: { ...s.convo[threadId]!, loading: true, failed: false } } }));
   try {
     const page = await rpc('threads.history', { id: threadId, limit: FIRST_PAGE });
     mergeConversation(threadId, page.messages, { newest: true, hasMore: page.hasMore });
@@ -87,7 +94,12 @@ export async function loadConversation(threadId: string): Promise<void> {
       return;
     }
     loadTries.delete(threadId);
-    pushToast({ title: lo('labib.lo.thread.loadFailed'), body: errorMessage(e), level: 'error' });
+    // the chat itself says so, with Try again (Transcript); a toast only when what's kept of it is on screen instead
+    setState((s) => {
+      const cur = s.convo[threadId];
+      return cur ? { convo: { ...s.convo, [threadId]: { ...cur, failed: true } } } : {};
+    });
+    if (getState().convo[threadId]?.ids.length) pushToast({ title: lo('labib.lo.thread.loadFailed'), body: errorMessage(e), level: 'error' });
   }
 }
 
@@ -248,8 +260,7 @@ export async function startThread(botId: string): Promise<Thread | undefined> {
   upsertThreads([t]);
   ui.syncSelection(); // LABIB: the tab on screen's thread (wave 5)
   moveConversation(local.id, t.id);
-  const d = drafts.get(`thread:${local.id}`);
-  if (d) { drafts.set(`thread:${t.id}`, d); drafts.delete(`thread:${local.id}`); }
+  moveDraft(`thread:${local.id}`, `thread:${t.id}`);
   resolve(t.id);
   rethreadSends(local.id, t.id);
   void loadConversation(t.id);
@@ -298,14 +309,23 @@ function dropStartedThread(localId: string, before: string | null, botId: string
   ui.syncSelection();
 }
 
-/** The question the bot waits on in this thread, from the messages loaded here. */
-function openQuestionIn(threadId: string): string | undefined {
-  const c = getState().convo[threadId];
-  return c ? openQuestion(c.ids.map((id) => c.byId[id]!).filter(Boolean)) : undefined;
+/**
+ * The question the bot waits on in a chat, from the messages loaded here: what's typed in its composer answers it
+ * (`sendMessage`), and the composer says so. One rule for both, so the box never says one thing and does another.
+ */
+export function questionWaitingIn(c: Pick<Conversation, 'ids' | 'byId'> | undefined): string | undefined {
+  return c ? openQuestion(c.ids.flatMap((id) => (c.byId[id] ? [c.byId[id]!] : []))) : undefined;
 }
+const openQuestionIn = (threadId: string): string | undefined => questionWaitingIn(getState().convo[threadId]);
 
 /** Answers given here and still on their way (question id → answer): the question card shows them answered at once. */
 export const usePendingAnswers = create<Record<string, string>>()(() => ({}));
+
+/** Forget an answer given here: the computer's copy of the question says it now, or the computer refused it. */
+export function clearPendingAnswer(questionId: string): void {
+  if (usePendingAnswers.getState()[questionId] === undefined) return;
+  usePendingAnswers.setState((s) => { const n = { ...s }; delete n[questionId]; return n; }, true);
+}
 
 /**
  * LABIB: the computer no longer has the question (`chat.answer` "not found"): Labib restarted since it was asked, or
@@ -317,19 +337,17 @@ export function questionGone(e: unknown): boolean {
 
 /**
  * Answer a bot's question (its card, or words typed while it waits): shown answered at once, put back (with a small
- * error) if the computer refuses. LABIB: `orSend`: what typed words do when the question is gone (`questionGone`),
- * sent to the bot as a message instead, so the person is never stuck on a question nobody waits on.
+ * error) if the computer refuses. Once taken it stays answered until the computer's copy of the question says so
+ * (the card clears it then), never reopening on its own. LABIB: `orSend`: what typed words do when the question is
+ * gone (`questionGone`), sent to the bot as a message instead, so the person is never stuck on a question nobody waits on.
  */
 export async function answerQuestion(questionId: string, answer: string, orSend?: () => Promise<boolean>): Promise<boolean> {
   usePendingAnswers.setState({ [questionId]: answer });
-  const clear = () => usePendingAnswers.setState((s) => { const n = { ...s }; delete n[questionId]; return n; }, true);
   try {
     await whenUp(() => rpc('chat.answer', { questionId, answer, clientId: newLocalId() }));
-    // the card keeps showing it until the computer's copy of the question (answered) comes back
-    setTimeout(clear, 30_000);
     return true;
   } catch (e) {
-    clear();
+    clearPendingAnswer(questionId);
     // LABIB: never the computer's "Question not found: q_…": the words go as a message, or the card says where to write them
     if (questionGone(e)) {
       if (orSend) return orSend();
@@ -367,30 +385,32 @@ export async function answerForm(questionId: string, values: Record<string, Form
  */
 export async function sendMessage(
   botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[] = [],
-  opts: { blobs?: File[]; direct?: boolean; notAnAnswer?: boolean } = {}, // LABIB: `notAnAnswer`: the question it would answer is gone
+  opts: { blobs?: File[]; attachments?: Attached[]; direct?: boolean; asMessage?: boolean; notAnAnswer?: boolean } = {}, // LABIB: `notAnAnswer`: the question it would answer is gone
 ): Promise<boolean> {
-  // the bot is waiting on a question (a new bot setting itself up, an ask_user): typing answers it
-  const waiting = threadId && !images.length && !opts.blobs?.length && text.trim() && !opts.notAnAnswer ? openQuestionIn(threadId) : undefined;
-  if (waiting) {
-    // LABIB: a question the computer no longer has (Labib restarted): the words go to the bot as a message
-    void answerQuestion(waiting, text.trim(), () => sendMessage(botId, threadId, text, images, { ...opts, notAnAnswer: true }));
-    return true;
-  }
+  // the bot is waiting on a question (a new bot setting itself up, an ask_user): typing answers it. Not a message made
+  // for the chat by a button (a selection's Explain, Try again: `asMessage`), and not one carrying files. An answer the
+  // computer refuses resolves false, so the composer gets the words back
+  const waiting = threadId && !opts.asMessage && !opts.notAnAnswer && !images.length && !opts.blobs?.length && !opts.attachments?.length && text.trim() ? openQuestionIn(threadId) : undefined;
+  // LABIB: a question the computer no longer has (Labib restarted): the words go to the bot as a message
+  if (waiting) return answerQuestion(waiting, text.trim(), () => sendMessage(botId, threadId, text, images, { ...opts, notAnAnswer: true }));
   // the bot's first message (no thread yet: the computer picks or makes its chat, the one a new bot greets in), or a
   // bot still being made: it goes once the computer has the bot, and shows when it answers
   if (opts.direct || !threadId || isLocalId(botId)) {
     const real = await realId(botId);
     if (!real) return false;
-    return sendNow(real, threadId, text, images);
+    return sendNow(real, threadId, text, images, opts.attachments);
   }
-  return !!enqueueSend({ botId, threadId, text, images, ...(opts.blobs?.length ? { blobs: opts.blobs } : {}) });
+  return !!enqueueSend({ botId, threadId, text, images, ...(opts.blobs?.length ? { blobs: opts.blobs } : {}), ...(opts.attachments?.length ? { attachments: opts.attachments } : {}) });
 }
 
+/** a file already on the computer, sent again with a message (its id), and its name and type for the copy's tile */
+export interface Attached { id: string; name: string; mimeType: string; size: number }
+
 /** Send and wait for the computer's answer (no local copy). */
-async function sendNow(botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[]): Promise<boolean> {
+async function sendNow(botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[], attached: Attached[] = []): Promise<boolean> {
   let res: MethodResult<'chat.send'>;
   try {
-    res = await whenUp(() => rpc('chat.send', { botId, threadId: threadId ?? undefined, text, images }));
+    res = await whenUp(() => rpc('chat.send', { botId, threadId: threadId ?? undefined, text, images, attachments: attached.map(({ id }) => ({ id })) }));
   } catch (e) {
     toastCallError(e, 'Message not sent');
     return false;
@@ -435,8 +455,7 @@ export async function createBot(params: MethodParams<'bots.create'>): Promise<Bo
     ...(st.selectedBotId === localId || !shown.success ? { selectedBotId: created.id } : {}),
   }));
   ui.syncSelection();
-  const d = drafts.get(`bot:${localId}`);
-  if (d) { drafts.set(`bot:${created.id}`, d); drafts.delete(`bot:${localId}`); }
+  moveDraft(`bot:${localId}`, `bot:${created.id}`);
   resolve(created.id);
   return created;
 }
