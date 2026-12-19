@@ -18,7 +18,7 @@ import { pageIsRtl } from '../../components/ui/menuKeys';
 import { SIDE_ROW, detailsAlign } from './chatSides'; // LABIB: beside a bubble that keeps its side in Arabic
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
-export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100';
+export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100';
 
 const fullTime = (t: number) =>
   new Date(t).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockHours() });

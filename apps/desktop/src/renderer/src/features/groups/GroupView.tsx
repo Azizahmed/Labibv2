@@ -80,7 +80,7 @@ function sameRun(a: GroupMessage | undefined, b: GroupMessage | undefined): bool
 /** who wrote it and when, behind a ⋯ that shows on hover, with Copy */
 function MessageDetails({ m }: { m: GroupMessage }) {
   return (
-    <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+    <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100">
       <Menu
         align={detailsAlign(m.from.kind === 'user' ? 'left' : 'right', pageIsRtl()) /* LABIB: into the room's middle, whatever the language */}
         trigger={(props) => <button {...props} type="button" aria-label={t('labib.ft.gr.details') /* LABIB: Arabic */} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}

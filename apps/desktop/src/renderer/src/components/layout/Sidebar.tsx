@@ -148,12 +148,12 @@ function FolderSection({ name, count, folded, dropOver, onToggle, rows, handle, 
   ];
   return (
     <div data-folder={name} className={cn('squircle rounded-row transition-[background-color,box-shadow] duration-150', dropOver && DROP_RING)}>
-      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder squircle relative flex w-full items-center rounded-row', !dropOver && ROW_HOVER)}>
+      <div {...handle} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onContextMenu={contextMenu(items)} className={cn('group/folder ab-within squircle relative flex w-full items-center rounded-row', !dropOver && ROW_HOVER)}>
         <button type="button" aria-expanded={!folded} onClick={onToggle} className={FOLDER_HEAD}>
           <Icon icon={Folder} size={16} className={cn('shrink-0 transition-colors', dropOver ? 'text-[var(--ab-accent)]' : 'text-muted')} />
           <span dir="auto" className={cn('min-w-0 flex-1 truncate text-ui font-medium', dropOver ? 'text-fg' : 'text-fg-2')}>{name}</span>
           {count > 0 ? <span className="text-note tabular-nums text-muted">{count}</span> : null}
-          <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-has-[:focus-visible]/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
+          <Icon icon={ChevronDown} size={14} className={cn('shrink-0 text-muted opacity-0 transition-[opacity,transform] duration-200 group-hover/folder:opacity-100 group-data-focus-visible/folder:opacity-100 motion-reduce:transition-none', folded && '-rotate-90 opacity-100 rtl:rotate-90')} />
         </button>
       </div>
       {!folded ? <div className="ps-2 pt-0.5 pb-1">{children}</div> : null}
