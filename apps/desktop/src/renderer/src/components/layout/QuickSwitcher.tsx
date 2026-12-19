@@ -156,7 +156,7 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('new-bot', Plus, t('labib.rail.newAgent'), () => plusActions.newAgent(), undefined, 'new create add agent bot وكيل جديد أنشئ أضف روبوت'),
     a('hire', Users, t('labib.hire.open'), () => plusActions.hire(), undefined, 'hire team teams gallery ready-made وظّف فريقًا وظف توظيف فريق فرق'),
     ...(botId && voice ? [a('voice', AudioLines, t('labib.app.qs.talk'), () => void openConversation(botId, { call: true }), undefined, 'voice speak call talk to this bot')] : []),
-    ...(s.selectedThreadId ? [a('find', Search, t('labib.app.qs.find'), openFind, shortcut('F'), 'search find in chat')] : []),
+    ...(s.selectedThreadId || s.selectedGroupId ? [a('find', Search, t('labib.app.qs.find'), openFind, shortcut('F'), 'search find in chat')] : []),
     ...page('model', t('labib.app.qs.switchModel'), 'agent llm switch model'),
     ...page('effort', t('labib.app.qs.effortMore'), 'thinking think reasoning effort'),
     a('apps', AppsAdd, t('labib.app.qs.apps'), () => ui.openApps(), undefined, 'integrations gmail slack connect apps'),

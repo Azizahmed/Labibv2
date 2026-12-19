@@ -9,6 +9,7 @@ import { getLocale, groupAuthorName, linkMentions, splitFileLines } from '@appub
 import { separatorsWords } from '@labib/ui/chatWords';
 import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date lines in the interface's language
 import { JumpButton, Separator } from '../chat/Transcript';
+import { FindBar } from '../chat/ThreadSearch'; // ⌘F finds in a room too
 import { FileTile, ImageBox, PathChip, isPictureFile } from '../chat/MediaParts'; // LABIB: the files a person attaches in a room
 import { Copy, MoreHorizontal, Users } from '../../components/ui/icons'; // LABIB: the ⋯ menu's icons went with it (item 3)
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
@@ -422,12 +423,19 @@ export function GroupView() {
     anchor.current = null;
     if (el && at && !stuck) el.scrollTop = at.top + (el.scrollHeight - at.height);
   }, [firstId]);
-  const pageOlder = (el: HTMLElement) => {
-    if (!id || !chatId || !more || paging || el.scrollTop > 200) return;
+  /** the next older page, where the reader is staying put; whether any came */
+  const older = async (): Promise<boolean> => {
+    const el = scroller.current;
+    if (!id || !chatId || !el) return false;
     setPaging(true);
     anchor.current = { height: el.scrollHeight, top: el.scrollTop };
-    void loadOlderGroup(id, chatId).finally(() => setPaging(false));
+    try { return await loadOlderGroup(id, chatId); } finally { setPaging(false); }
   };
+  const pageOlder = (el: HTMLElement) => {
+    if (!more || paging || el.scrollTop > 200) return;
+    void older();
+  };
+  const transcript = useRef<HTMLDivElement>(null);
   const onScroll = () => {
     const el = scroller.current;
     if (!el) return;
@@ -473,7 +481,7 @@ export function GroupView() {
           // the transcript's own frame: a 20px gutter, the scrollbar's track outside the chat's column, its resting gap at the end
           <div className="relative flex min-h-0 flex-1 flex-col">
           <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-5 [overflow-anchor:none] [scrollbar-gutter:stable]">
-            <div className="chat-column flex flex-col pt-4">
+            <div ref={transcript} className="chat-column flex flex-col pt-4">
               {failed === chatId && !loaded ? (
                 <div className="flex items-center justify-center gap-3 pb-3.5">
                   <span className="text-ui text-muted">{t('labib.ft.gr.readFailed')}</span>
@@ -493,6 +501,7 @@ export function GroupView() {
             </div>
           </div>
           <JumpButton show={!stuck} fresh={fresh} onJump={toEnd} />
+          <FindBar scope={chatId} root={() => transcript.current} onJump={() => { setStuck(false); setLeftAt((l) => l ?? latest); }} />
           </div>
         )}
         <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} />

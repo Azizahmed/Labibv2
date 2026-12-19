@@ -1,4 +1,4 @@
-// Find in this chat (T3 Code's "Find in the current thread"): ⌘F opens a small bar over the transcript's top right;
+// Find in this chat, a bot's chat or a group's room (T3 Code's "Find in the current thread"): ⌘F opens a small bar over the transcript's top right;
 // typing marks every match in the messages loaded so far with the CSS Custom Highlight API (nothing in the messages is
 // rewritten), Enter / ↓ and Shift+Enter / ↑ step through them, scrolling each into view; Escape closes it.
 import { useEffect, useRef, useState } from 'react';
@@ -43,7 +43,29 @@ const OPEN_EVENT = 'appubot:open-find';
 /** Open find in the chat on screen (the command palette's "Find in chat"). */
 export const openFind = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
+/** Find in a bot's chat: its transcript (`data-transcript`), drawn whole through `FIND_EVENT`. */
 export function ThreadSearch({ threadId }: { threadId: string }) {
+  return (
+    <FindBar
+      scope={threadId}
+      root={() => document.querySelector<HTMLElement>(`[data-transcript="${CSS.escape(threadId)}"]`)}
+      onOpen={() => request({ threadId, all: true })}
+      onJump={() => request({ threadId, detach: true })}
+    />
+  );
+}
+
+/**
+ * The find bar over one conversation: `scope` names it (another one starts over), `root` holds its messages, and it
+ * tells the conversation when it opens (to draw every loaded message) and before it scrolls to a match (to stop
+ * following the end).
+ */
+export function FindBar({ scope, root: rootOf, onOpen, onJump }: {
+  scope: string;
+  root: () => HTMLElement | null;
+  onOpen?: () => void;
+  onJump?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [count, setCount] = useState(0);
@@ -53,7 +75,7 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
 
   const show = () => {
     setOpen(true);
-    request({ threadId, all: true });
+    onOpen?.();
     requestAnimationFrame(() => { input.current?.focus(); input.current?.select(); });
   };
   useHotkey((e) => (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f' && !isDialogOpen(), show);
@@ -66,11 +88,11 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
 
   const close = () => { setOpen(false); setQuery(''); clearMarks(); };
   // another chat: start over
-  useEffect(() => close, [threadId]);
+  useEffect(() => close, [scope]);
 
   // mark the matches, and again whenever the transcript changes (new messages, streaming, older pages)
   useEffect(() => {
-    const root = document.querySelector<HTMLElement>(`[data-transcript="${CSS.escape(threadId)}"]`);
+    const root = rootOf();
     const q = query.trim();
     if (!open || !root || !q) { clearMarks(); ranges.current = []; setCount(0); return; }
     let frame = 0;
@@ -86,7 +108,7 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
     const mo = new MutationObserver(() => { if (!frame) frame = requestAnimationFrame(mark); });
     mo.observe(root, { subtree: true, childList: true, characterData: true });
     return () => { mo.disconnect(); if (frame) cancelAnimationFrame(frame); };
-  }, [open, query, threadId]);
+  }, [open, query, scope]);
 
   // the current match: its own colour, scrolled into the middle of the view
   useEffect(() => {
@@ -94,9 +116,9 @@ export function ThreadSearch({ threadId }: { threadId: string }) {
     const reg = highlights();
     if (!open || !r) { reg?.delete(CURRENT); return; }
     reg?.set(CURRENT, new Highlight(r));
-    request({ threadId, detach: true });
+    onJump?.();
     r.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [at, count, open, threadId]);
+  }, [at, count, open, scope]);
 
   useEffect(() => { setAt(0); }, [query]);
   useEffect(() => clearMarks, []);
