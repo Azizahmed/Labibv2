@@ -58,8 +58,8 @@ export interface ComposerProps {
   plain?: boolean;
   /** with no thread (a group's room): Stop in Send's place while nothing is typed, and what it does */
   onStop?: () => void;
-  /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this */
-  onVoiceText?: (text: string) => void;
+  /** a group's room: the voice button in Send's place while nothing is typed; what was heard is sent with this (false: it wasn't, and the words go into the box) */
+  onVoiceText?: (text: string) => void | Promise<boolean>;
   /** a group's room: what sits at the right of the row under the pill (its model picker) */
   footer?: ReactNode;
   /** more rows for the + menu (a group's room: mention a member), given a way to put text into the draft */
@@ -574,7 +574,7 @@ export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus
               </button>
             </Tooltip>
           ) : onVoiceText && voice && !hasDraft && !sending ? (
-            <DictateButton round onText={onVoiceText} className={cn(ROUND, 'chat-round')} style={roundStyle} />
+            <DictateButton round onText={(heard) => void Promise.resolve(onVoiceText(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); })} className={cn(ROUND, 'chat-round')} style={roundStyle} />
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
               <button type="button" aria-label={t('composer.voice')} onClick={() => void openConversation(bot.id, { call: true })} className={cn(ROUND, 'chat-round')} style={roundStyle}>

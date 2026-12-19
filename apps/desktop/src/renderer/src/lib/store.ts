@@ -170,6 +170,8 @@ export interface AppState {
   /** each group's room, newest last, once read (`groups.history`) */
   groupMessages: Record<string, GroupMessage[]>;
   groupLoaded: Record<string, boolean>;
+  /** a room has older messages than those read (`groups.history`'s hasMore) */
+  groupMore: Record<string, boolean>;
   channels: Channel[];
   system: SystemInfo | null;
   pendingPermissions: PermissionRequest[];
@@ -406,7 +408,7 @@ export function macSystemOf(s: Pick<AppState, 'system' | 'macSystem'>): SystemIn
 const initialUnread = loadUnread();
 const initial: AppState = {
   conn: 'idle', hydrated: false,
-  bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, channels: [],
+  bots: [], threads: [], providers: [], devices: [], settings: null, computer: null, notificationAccess: null, macSettings: null, macSystem: null, skills: [], routines: [], groups: [], groupsSupported: true, groupMessages: {}, groupLoaded: {}, groupMore: {}, channels: [],
   system: null, pendingPermissions: [], pairing: null, teach: null, files: [], apps: null, voice: null, voiceAllowance: null, characters: [], charactersSupported: false, limits: [], limitsSupported: false, remembered: loadMacRemembered(),
   frame: null, actionFrames: [], actions: [], lastAction: null,
   convo: {}, convoLru: [],
