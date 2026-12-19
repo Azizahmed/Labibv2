@@ -7,7 +7,7 @@
 // The desktop always shows the answers view now; with Settings › Appearance › Chat shows: Everything, the bot's work
 // reads as a trail above it (WorkTrail.tsx, after MonoCode's), and the reply under the trail stays exactly the same.
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Bot, Message, Part } from '@appubot/protocol';
+import { unreadMark, type Bot, type Message, type Part } from '@appubot/protocol';
 import { BotAvatar, cn } from '../../components/ui';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
@@ -34,9 +34,11 @@ import { AGENT_SIDE_BLOCK, AGENT_SIDE_BOX, AGENT_SIDE_NAME, AGENT_SIDE_SELF, SID
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
-  botWorkMood, linkMentions, liveStepLabel, reactionBy, type BotMood,
+  botWorkMood, intlLocale, linkMentions, liveStepLabel, reactionBy, type BotMood,
 } from '@appubot/chat-core';
 import { useStore } from '../../lib/store';
+import { call } from '../../lib/actions';
+import { isLocalId } from '../../lib/outbox';
 import { useMessagesTheme, useWorkTrail } from '../../lib/appearance';
 import { WorkTrail } from './WorkTrail';
 import { Bubble, type BubbleSpot } from './Bubble';
@@ -335,6 +337,57 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
       {list.length ? <div className="pb-1"><Flow list={list} ctx={run ? { ...ctx, bubbleRun: run } : ctx} /></div> : null}
       {/* with the work trail on, its status line above says the bot is working */}
       {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} /> : <ThinkingRow />}
+      {ended || msg.from || isLocalId(msg.id) ? null : <QuietNotice msg={msg} />}
+    </div>
+  );
+}
+
+/** Under a reply that was stopped: a quiet line, in the chat's own small type. */
+function StoppedLine() {
+  useT();
+  return (
+    <div className="flex h-6 items-center gap-1 ps-0.5 text-[11px] text-muted">
+      <span aria-hidden className="block size-2 rounded-[2px] bg-current opacity-70" />{say('chat.turn.stopped')}
+    </div>
+  );
+}
+
+/** a reply that has said nothing new for this long, with no step of its own still running, says so under its working row */
+export const QUIET_TURN_MS = 5 * 60_000;
+/** when each reply last changed, as seen here (its parts, by identity): kept across the chat closing and opening */
+const lastChange = new Map<string, { parts: readonly Part[]; at: number }>();
+
+/** How long a streaming reply has gone without a word, or null while that isn't long, or a step of its own still runs. */
+export function quietFor(parts: readonly Part[], since: number, now: number, waitingOnYou: boolean): number | null {
+  if (waitingOnYou) return null;
+  const last = parts[parts.length - 1];
+  // a command or tool still running (a long build, a download) is work, not silence
+  if (last?.type === 'tool_call' && (last.status === 'pending' || last.status === 'in_progress')) return null;
+  const quiet = now - since;
+  return quiet >= QUIET_TURN_MS ? quiet : null;
+}
+
+/** Under the working row of a reply gone quiet: how long, and Stop. */
+function QuietNotice({ msg }: { msg: Message }) {
+  useT();
+  const waitingOnYou = useStore((s) => s.threads.find((x) => x.id === msg.threadId)?.status === 'waiting');
+  const seen = lastChange.get(msg.id);
+  if (!seen || seen.parts !== msg.parts) lastChange.set(msg.id, { parts: msg.parts, at: Date.now() });
+  const since = lastChange.get(msg.id)!.at;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => () => { if (useStore.getState().convo[msg.threadId]?.byId[msg.id]?.status !== 'streaming') lastChange.delete(msg.id); }, [msg.id, msg.threadId]);
+  const quiet = quietFor(msg.parts, since, Math.max(now, since), waitingOnYou);
+  if (quiet === null) return null;
+  // LABIB: the minutes in the interface's language ("٥ دقائق"), not the English "5m"
+  const time = new Intl.NumberFormat(intlLocale(), { style: 'unit', unit: 'minute', unitDisplay: 'long' }).format(Math.floor(quiet / 60_000));
+  return (
+    <div role="status" className="flex h-6 items-center gap-2 ps-0.5 text-[11px] text-muted">
+      <span>{say('chat.turn.quiet', { time })}</span>
+      <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId: msg.threadId }, { errorTitle: say('composer.stopFailed') })}>{say('composer.stop')}</button>
     </div>
   );
 }
@@ -389,6 +442,8 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       ) : answer.length ? <Flow list={answer} ctx={ctx} /> : null}
       {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
       {failed ? <div className={answer.length ? 'mt-1.5' : undefined}><FailureCard msg={msg} botName={ctx.botName} /></div> : null}
+      {/* a reply stopped part way (or before it said anything) says so, so it never reads as a finished answer */}
+      {msg.status === 'cancelled' && answers ? <StoppedLine /> : null}
       {changes.length && !answers ? <ChangesCard files={changes} cwd={cwd} /> : null}
       {/* your reaction stays visible under the reply; click it to take it back */}
       {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : cn('mt-1', answers && 'rtl:text-end') /* LABIB: under the reply, on the left in Arabic too */}><ReactionChip msg={msg} by="user" /></div> : null}
@@ -487,11 +542,17 @@ function useSettlePhase(streaming: boolean): Phase {
   return phase;
 }
 
-export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd, head }: {
+export const AgentTurn = memo(function AgentTurn(props: {
   msg: Message; botName: string; cwd?: string;
   /** LABIB: the first reply of an agent's run (@labib/ui/chatLook `replyGroupHeads`): its picture and name go over it */
   head?: boolean;
 }) {
+  // the mark of a message the bot never read draws nothing here: that message says so itself (UserMessage's NotRead)
+  if (unreadMark(props.msg)) return null;
+  return <Turn {...props} />;
+});
+
+function Turn({ msg, botName, cwd, head }: { msg: Message; botName: string; cwd?: string; head?: boolean }) {
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   const streaming = msg.status === 'streaming';
   // the answers view, always: `settings.chatView`'s Synara "everything" layout is no longer the desktop's (its switch was
@@ -545,4 +606,4 @@ export const AgentTurn = memo(function AgentTurn({ msg, botName, cwd, head }: {
         ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
     </div>
   );
-});
+}

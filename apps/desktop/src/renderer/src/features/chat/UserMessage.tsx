@@ -6,7 +6,7 @@
 // ticks inside) and the bot's reaction sits on its bottom edge.
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
-import { AlertCircle, Bot as BotIcon, Clock, Repeat } from '../../components/ui/icons';
+import { AlertCircle, Bot as BotIcon, Clock, EyeOff, Repeat } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core'; // LABIB: no `sentBubble`, your bubble is the theme's quiet tone (wave 3 #1)
 import { call } from '../../lib/actions';
@@ -23,6 +23,7 @@ import { useCloudFiles } from '../cloud/cloudClient';
 import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
+import { canUnsend, editWaiting, editable, sendAgain, unsendWaiting } from './queued';
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 import { QUIET_BUBBLE } from './ReplyHead'; // LABIB: your bubble in the theme's quiet surface tone (wave 3 #1)
@@ -84,18 +85,38 @@ function SendState({ q, look }: { q: QueuedSend; look: 'quiet' | 'pending' | 'fa
  * in hand so it is read now (`chat.cancel` `keepQueued`; the composer's Stop would drop the message too). The look is
  * `SendState`'s.
  */
-function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string }) {
+function WaitsForBot({ msg, botName }: { msg: Message; botName?: string }) {
   const t = useT();
   const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), WAITING_QUIET_MS);
     return () => clearTimeout(timer);
   }, []);
   if (!shown) return null;
+  // while it hasn't been read it can still change: taken back into the composer, or taken back (a computer from
+  // before can't take one message back)
+  const unsend = canUnsend();
+  const act = (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); void fn().finally(() => setBusy(false)); };
+  const threadId = msg.threadId;
   return (
     <div className={cn('flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted', SENT_SIDE_LINE)} role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{say('labib.app.c.waits', { bot: botName ? iso(botName) : say('labib.app.c.yourBot') }) /* LABIB: Arabic */}</span>
       <button type="button" className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => void call('chat.cancel', { threadId, keepQueued: true }, { errorTitle: t('composer.stopFailed') })}>{say('labib.app.c.stopRead')}</button>
+      {unsend && editable(msg) ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => editWaiting(msg))}>{t('chat.send.edit')}</button> : null}
+      {unsend ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => unsendWaiting(msg))}>{t('chat.send.unsend')}</button> : null}
+    </div>
+  );
+}
+
+/** Under a message the bot never read (a Stop dropped it, or it was taken back): it says so, with Send again. */
+function NotRead({ msg }: { msg: Message }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className={cn('flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted', SENT_SIDE_LINE)} role="status">
+      <span className="inline-flex items-center gap-1"><Icon icon={EyeOff} size={11} />{t('chat.send.notRead')}</span>
+      <button type="button" disabled={busy} className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => { setBusy(true); void sendAgain(msg).finally(() => setBusy(false)); }}>{t('chat.send.sendAgain')}</button>
     </div>
   );
 }
@@ -107,7 +128,13 @@ function WaitsForBot({ threadId, botName }: { threadId: string; botName?: string
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
-export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: { msg: Message; botName?: string; /** the bot is still on the job before it and reads it after (`WaitsForBot`) */ waiting?: boolean }) {
+export const UserMessage = memo(function UserMessage({ msg, botName, waiting, notRead }: {
+  msg: Message; botName?: string;
+  /** the bot is still on the job before it and reads it after (`WaitsForBot`) */
+  waiting?: boolean;
+  /** the bot never read it: a Stop dropped it, or it was taken back (`NotRead`) */
+  notRead?: boolean;
+}) {
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
@@ -177,7 +204,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting }: 
             {themed ? <ReactionChip msg={msg} by="bot" botName={botName} /> : null}
           </div>
         ) : null}
-        {pending && look ? <SendState q={pending} look={look} /> : waiting ? <WaitsForBot threadId={msg.threadId} botName={botName} /> : null}
+        {pending && look ? <SendState q={pending} look={look} /> : waiting ? <WaitsForBot msg={msg} botName={botName} /> : notRead ? <NotRead msg={msg} /> : null}
       </div>
     </div>
   );

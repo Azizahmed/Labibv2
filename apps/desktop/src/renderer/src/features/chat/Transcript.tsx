@@ -5,7 +5,7 @@
 // where a sitting resumes (the first message, a new day, a gap of 4 hours); times also live in each message's footer.
 // A routine's prompt is one line, and its runs with nothing to say fold into one (chat-core `foldRoutineRuns`).
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Message } from '@appubot/protocol';
+import { unreadMark, type Message } from '@appubot/protocol';
 import { foldRoutineRuns, routineOf, waitingSends, type TranscriptItem } from '@appubot/chat-core'; // LABIB: conversationSeparators said by @labib/ui/chatWords
 import { ArrowDown } from '../../components/ui/icons';
 import { Button, Icon, Spinner, cn } from '../../components/ui';
@@ -73,7 +73,9 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head, notRead = false }: {
+  /** a message of yours the bot never read (a Stop dropped it, or it was taken back) */
+  notRead?: boolean;
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
   /** LABIB: the first reply of an agent's run: its picture and name go over it (wave 3 #1) */
   head?: boolean;
@@ -98,7 +100,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
       {isNew ? <NewDivider /> : null}
       <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} head={head} /* LABIB: wave 3 #1 */ />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} notRead={notRead} />}
       </div>
     </>
   );
@@ -183,6 +185,14 @@ export function Transcript({ threadId, botName, cwd, footer }: {
   if (!known.current && loaded) known.current = new Set(ids);
 
   const start = Math.max(0, ids.length - limit);
+  // your messages the bot never read (each marked by an empty stopped reply: protocol `unreadMark`)
+  const unreadSig = useStore((s) => {
+    const c = s.convo[threadId];
+    let sig = '';
+    if (c) for (const id of c.ids) { const m = c.byId[id]; const of = m ? unreadMark(m) : undefined; if (of) sig += `${of} `; }
+    return sig;
+  });
+  const notRead = useMemo(() => new Set(unreadSig.split(' ').filter(Boolean)), [unreadSig]);
   const visible = useMemo(() => ids.slice(start), [ids, start]);
   const mayHaveOlder = start > 0 || hasMore;
   // a message's time never changes, so the labels only follow the rows on screen
@@ -601,7 +611,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}

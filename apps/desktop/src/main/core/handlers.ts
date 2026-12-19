@@ -447,7 +447,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'threads.warm': (p) => { s.chat.warm(p.botId, p.threadId, { session: p.session }); return { ok: true as const }; },
 
     'chat.send': (p, cx) => s.chat.send(p, cx.role === 'owner' ? 'desktop' : 'mobile', { device: cx.deviceId }),
-    'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued }),
+    // taking one message back stops nothing
+    'chat.cancel': (p) => s.chat.cancel(p.threadId, { keepQueued: p.keepQueued, messageId: p.messageId }),
     'chat.hold': (p, c) => s.chat.answerHold(p, c.role),
     'chat.answer': (p, cx) => s.chat.answer(p, cx.deviceId, { role: cx.role, deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) }), // LABIB: who answered (a share card checks it)
     'chat.answerForm': (p, cx) => s.chat.answerForm(p, cx.role, cx.deviceId),

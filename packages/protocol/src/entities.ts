@@ -854,6 +854,18 @@ export const MessageSchema = z.object({
 });
 export type Message = z.infer<typeof MessageSchema>;
 
+/**
+ * A message of the person's that the bot never read: dropped by a Stop while it waited behind the job in hand, or taken
+ * back (`chat.cancel` `messageId`). The computer marks it with an empty cancelled reply whose `stopReason` names it
+ * (`unread:<its id>`); the apps draw no reply for the mark and say under the message that it wasn't read.
+ */
+export const UNREAD_STOP = 'unread:';
+export const unreadStop = (userMessageId: string): string => `${UNREAD_STOP}${userMessageId}`;
+/** the person's message an empty cancelled reply marks as never read, else undefined */
+export function unreadMark(m: Pick<Message, 'role' | 'status' | 'stopReason' | 'parts'>): string | undefined {
+  return m.role === 'agent' && m.status === 'cancelled' && !m.parts.length && m.stopReason?.startsWith(UNREAD_STOP) ? m.stopReason.slice(UNREAD_STOP.length) || undefined : undefined;
+}
+
 /* ---------- permissions ---------- */
 export const PermissionOptionSchema = z.object({ optionId: z.string(), name: z.string(), kind: z.enum(['allow_once', 'allow_always', 'reject_once', 'reject_always']) });
 export const PermissionRequestSchema = z.object({

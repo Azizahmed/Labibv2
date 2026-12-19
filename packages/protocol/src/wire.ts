@@ -69,7 +69,12 @@ export const BATCH_FEATURE = 'batch';
 export const DELETE_MESSAGE_FEATURE = 'delete-message';
 export const IMESSAGE_FEATURE = 'imessage';
 export const THREADS_FEATURE = 'threads';
-export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE];
+/**
+ * `unsend`: a computer that names it takes back one message still waiting for a busy bot (`chat.cancel` with
+ * `messageId`); an app offers Edit and Unsend on such a message only there (one from before would stop everything).
+ */
+export const UNSEND_FEATURE = 'unsend';
+export const GATEWAY_FEATURES: readonly string[] = [BATCH_FEATURE, DELETE_MESSAGE_FEATURE, IMESSAGE_FEATURE, UNSEND_FEATURE];
 /** a batch carries at most this many frames (the server reads no more of a client's) */
 export const BATCH_ITEMS_MAX = 256;
 const Features = z.array(z.string().max(40)).max(32);
@@ -842,7 +847,12 @@ export const Methods = {
    * and what waits behind it runs next (the chat's "Stop and read now" under a message a busy bot hasn't read yet);
    * with nothing waiting it does nothing.
    */
-  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
+  /**
+   * `messageId` (a computer that names `UNSEND_FEATURE`): only that message, while it still waits for the bot to finish
+   * the job before it, is taken back; nothing else stops. `removed` says whether it was (it may have been read by then).
+   * A message taken back, or dropped by a Stop, stays in the chat as one the bot never read (`unreadMark`).
+   */
+  'chat.cancel': { params: z.object({ threadId: Id, keepQueued: z.boolean().optional(), messageId: Id.optional() }), result: z.object({ ok: z.literal(true), removed: z.boolean().optional() }) },
   'chat.hold': { params: z.object({ threadId: Id, action: z.enum(['wait', 'send']), to: BackupModelSchema.optional(), remember: z.boolean().optional() }), result: z.object({ ok: z.literal(true) }) },
   /** `clientId`: as for `chat.send`, an answer sent again after a dropped connection is taken once (and answers ok) */
   'chat.answer': { params: z.object({ questionId: Id, answer: z.string(), clientId: z.string().max(100).optional() }), result: z.object({ ok: z.literal(true) }) },
