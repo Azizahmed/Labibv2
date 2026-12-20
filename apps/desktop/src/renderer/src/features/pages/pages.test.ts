@@ -20,6 +20,13 @@ describe('the pages shown', () => {
     expect(pagesShown([[a], [a, b, c, picture]], '', 'newest').map((f) => f.id)).toEqual(['file_a', 'file_c', 'file_b']);
   });
 
+  it('keeps threadId and createdAt from files.list even when a stripped file.created copy arrives first', () => {
+    const stripped: FileAttachment = { id: 'file_a', name: 'file_a.html', mimeType: 'text/html', size: 10, url: '/files/file_a', caption: 'Bitcoin, December 2026' };
+    const merged = pagesShown([[stripped], [a, b]], '', 'newest');
+    expect(merged.map((f) => f.id)).toEqual(['file_a', 'file_b']);
+    expect(merged[0]).toMatchObject({ id: 'file_a', threadId: 'thr_1', createdAt: 300 });
+  });
+
   it('come newest first, oldest first or by name', () => {
     expect(pagesShown([[a, b, c]], '', 'oldest').map((f) => f.id)).toEqual(['file_b', 'file_c', 'file_a']);
     expect(pagesShown([[a, b, c]], '', 'name', 'en').map((f) => f.id)).toEqual(['file_b', 'file_a', 'file_c']);

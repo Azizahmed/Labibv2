@@ -238,6 +238,12 @@ export function filterResult(ctx: CoreCtx, method: MethodName, result: unknown, 
   if (m === 'search.messages' && rec(result) && Array.isArray((result as Rec).hits)) {
     return { ...(result as Rec), hits: ((result as Rec).hits as unknown[]).filter((h) => seesItem(ctx, 'item', h, caller)) };
   }
+  if (m === 'files.list' && Array.isArray(result)) {
+    return result.filter((x) => {
+      const r = rec(x);
+      return !r || seesThread(ctx, ctx.s.files.getRecord(String(r.id))?.threadId, caller);
+    });
+  }
   if (m === 'files.library' && rec(result)) {
     const r = result as Rec;
     const items = (v: unknown) => (Array.isArray(v) ? v.filter((x) => seesItem(ctx, 'item', x, caller)) : v);

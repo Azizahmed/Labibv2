@@ -184,11 +184,28 @@ export class FilesService {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption };
   }
 
+  private shownPageIds(threadId: string, cache: Map<string, Set<string>>): Set<string> {
+    let ids = cache.get(threadId);
+    if (ids) return ids;
+    ids = new Set<string>();
+    try {
+      for (const m of this.ctx.s.threads.messages(threadId, { limit: 5000 })) {
+        if (m.role !== 'agent') continue;
+        for (const p of m.parts) {
+          if (p.type === 'page' && p.file?.id) ids.add(p.file.id);
+        }
+      }
+    } catch { /* deleted or unreadable thread */ }
+    cache.set(threadId, ids);
+    return ids;
+  }
+
   list(o: { threadId?: string; limit?: number; pages?: boolean } = {}): FileAttachment[] {
+    const shown = o.pages ? new Map<string, Set<string>>() : null;
     return this.ctx.store.files.get()
       .filter((f) => !o.threadId || f.threadId === o.threadId)
-      // LABIB: the rail's Pages: only the pages bots showed (2026-12-19 #4)
-      .filter((f) => !o.pages || f.mimeType === 'text/html')
+      // LABIB: the rail's Pages: only the pages bots actually showed (`show_page`, 2026-12-19 #4)
+      .filter((f) => !shown || (f.mimeType === 'text/html' && !!f.threadId && this.shownPageIds(f.threadId, shown).has(f.id)))
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, o.limit ?? 50)
       // LABIB: a page says the chat it was shown in and when, for Pages' agent and order

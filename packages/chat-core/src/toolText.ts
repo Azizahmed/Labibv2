@@ -12,7 +12,7 @@ export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
 /** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `appubot.send_message`, etc.), if any. */
 export function bridgeTool(title: string): string | undefined {
-  return /^(?:mcp(?:__|[./:_-]))?(?:appubot__|appubot[./:_-]\s*)([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
+  return /^(?:mcp(?:__|[./:_-]))?(?:appubot__|appubot(?::\s*|[./_-]))([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
 }
 
 /**
@@ -25,7 +25,7 @@ export function shownToolTitle(title: string): string {
   return name ? `Labibbot: ${name}` : title;
 }
 
-const MEMORY_BRIDGE =new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
+const MEMORY_BRIDGE = new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
 const MEMORY_TITLES = new Set(['Remember', 'Update memory', 'Forget', 'Read memory', 'Recall']);
 /** A call to the bot's own memory tools (saving, changing, reading or searching MEMORY.md). */
 export function isMemoryTool(t: Pick<ToolCallPart, 'title'>): boolean {

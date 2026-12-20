@@ -339,6 +339,8 @@ describe("bridge tools in Cursor's requests", () => {
   it('reads the tool from the title and from the input', async () => {
     const { bridgeToolName, bridgeToolFromInput } = await import('./normalize');
     expect(bridgeToolName('appubot-ask_user: ask_user')).toBe('ask_user');
+    expect(bridgeToolName('appubot: set_role')).toBe('set_role');
+    expect(bridgeToolName('appubot_ set_role')).toBeUndefined();
     expect(bridgeToolFromInput({ providerIdentifier: 'appubot', toolName: 'ask_user', args: {} })).toBe('ask_user');
     expect(bridgeToolFromInput({ providerIdentifier: 'other', toolName: 'ask_user' })).toBeUndefined();
   });

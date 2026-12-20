@@ -122,13 +122,25 @@ describe('a team member reaches only their own bots and shared ones', () => {
     core.services.chat.send({ botId: boBot.id, text: 'again', attachments: [], images: [] });
     await until(() => core.services.threads.messages(boThread).filter((m) => m.role === 'agent' && m.status === 'complete').length >= 2);
     const file = core.services.files.storePage('Bo’s page', '<p>secret</p>', boThread);
+    const shownPage = core.services.files.storePage('Bo’s shown page', '<p>shown</p>', boThread);
+    core.services.chat.appendPart(boThread, { type: 'page', title: 'Bo’s shown page', file: shownPage });
     await bo.call('system.ping');
     await cy.call('system.ping');
-    const about = (e: { payload: unknown }) => JSON.stringify(e.payload).includes(boThread) || JSON.stringify(e.payload).includes(boBot.id) || JSON.stringify(e.payload).includes(file.id);
+    const about = (e: { payload: unknown }) => JSON.stringify(e.payload).includes(boThread) || JSON.stringify(e.payload).includes(boBot.id) || JSON.stringify(e.payload).includes(file.id) || JSON.stringify(e.payload).includes(shownPage.id);
     expect(bo.events.filter(about).length).toBeGreaterThan(0);
     expect(cy.events.filter(about)).toEqual([]);
     expect(await cy.get(`/files/${file.id}`)).toBe(404);
     expect(await bo.get(`/files/${file.id}`)).toBe(200);
+    // global files.list (including Pages) hides another member's files, and pages: true returns only shown pages
+    const cyAll = ((await cy.call('files.list', { limit: 5000 })).result as { id: string }[]).map((f) => f.id);
+    const cyPages = ((await cy.call('files.list', { limit: 5000, pages: true })).result as { id: string }[]).map((f) => f.id);
+    expect(cyAll).not.toContain(file.id);
+    expect(cyAll).not.toContain(shownPage.id);
+    expect(cyPages).not.toContain(file.id);
+    expect(cyPages).not.toContain(shownPage.id);
+    const boPages = ((await bo.call('files.list', { limit: 5000, pages: true })).result as { id: string }[]).map((f) => f.id);
+    expect(boPages).toContain(shownPage.id);
+    expect(boPages).not.toContain(file.id);
   });
 
   it('a bot its owner shares is open to every member’s chats, on its owner’s logins, and changing it stays with its owner', async () => {

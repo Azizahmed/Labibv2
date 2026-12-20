@@ -541,6 +541,7 @@ describe('In progress: the board, the drop, the status menu and the keys', () =>
     const out = renderToStaticMarkup(h(TaskList, { bridge: fakeBridge().bridge, kit: KIT }));
     expect(out.match(/role="row" class="lb-tasks-row" data-task-id="[^"]+"[^>]*draggable="true"/g)).toHaveLength(items.length);
     expect([...out.matchAll(/class="lb-tasks-group" data-status="(\w+)"/g)].map((m) => m[1])).toEqual(['todo', 'in_progress', 'done']);
+    expect(out).toContain('class="lb-tasks-sr" aria-live="polite"');
     const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
     expect(css).toMatch(/\.lb-tasks-group\[data-over\] \{/);
   });

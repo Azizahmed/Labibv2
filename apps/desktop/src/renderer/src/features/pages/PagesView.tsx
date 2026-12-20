@@ -17,7 +17,7 @@ import { pushToast, ui, useStore } from '../../lib/store';
 import { t } from '../../lib/i18n';
 import { PageTile } from '../files/FilesPanel';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
-import { useCloudFiles } from '../cloud/cloudClient';
+import { useCloudFiles, useCloudLink } from '../cloud/cloudClient';
 
 export type PagesOrder = 'newest' | 'oldest' | 'name';
 const ORDERS: readonly PagesOrder[] = ['newest', 'oldest', 'name'];
@@ -29,15 +29,32 @@ const when = (f: FileAttachment): number => f.createdAt ?? 0;
 
 /** the pages to show: the listed ones and those that arrived since, once each, matching the search, in the order picked */
 export function pagesShown(lists: readonly (readonly FileAttachment[])[], query: string, order: PagesOrder, lang?: string): FileAttachment[] {
-  const seen = new Set<string>();
+  const byId = new Map<string, FileAttachment>();
+  const orderIds: string[] = [];
   const words = query.trim().toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
-  const out: FileAttachment[] = [];
   for (const f of lists.flat()) {
-    if (seen.has(f.id) || !isShownPage(f)) continue;
-    seen.add(f.id);
-    const title = fileTitle(f).toLocaleLowerCase(lang);
-    if (words.every((w) => title.includes(w))) out.push(f);
+    if (!isShownPage(f)) continue;
+    const prev = byId.get(f.id);
+    if (prev) {
+      // merge metadata so a stripped `file.created` entry never hides `threadId`/`createdAt` from `files.list`
+      if ((!prev.threadId && f.threadId) || (prev.createdAt === undefined && f.createdAt !== undefined)) {
+        byId.set(f.id, {
+          ...prev,
+          ...(f.threadId && !prev.threadId ? { threadId: f.threadId } : {}),
+          ...(f.createdAt !== undefined && prev.createdAt === undefined ? { createdAt: f.createdAt } : {}),
+        });
+      }
+      continue;
+    }
+    byId.set(f.id, f);
+    orderIds.push(f.id);
   }
+  const out = orderIds
+    .map((id) => byId.get(id)!)
+    .filter((f) => {
+      const title = fileTitle(f).toLocaleLowerCase(lang);
+      return words.every((w) => title.includes(w));
+    });
   if (order === 'name') return out.sort((a, b) => fileTitle(a).localeCompare(fileTitle(b), lang) || when(b) - when(a));
   // stable: pages a computer from before sent without a time keep its order (newest first), reversed for Oldest
   return order === 'oldest' ? out.reverse().sort((a, b) => when(a) - when(b)) : out.sort((a, b) => when(b) - when(a));
@@ -102,6 +119,8 @@ export function PagesView() {
   const bots = useStore((s) => s.bots);
   const lang = getLocale();
   const remote = !!useRemoteComputer();
+  const computer = useCloudLink((s) => `${s.computer}:${s.team ?? ''}`);
+  const ready = useCloudLink((s) => s.computer !== 'cloud' || s.ready);
   // a cloud computer's pages come through its channel: draw again once their copies are here
   useCloudFiles((s) => s.rev);
   const [listed, setListed] = useState<FileAttachment[] | null>(null);
@@ -111,20 +130,23 @@ export function PagesView() {
 
   useEffect(() => {
     let alive = true;
+    setListed(null);
+    setFailed(false);
+    if (!ready) return () => { alive = false; };
     void call('files.list', { limit: 5000, pages: true }, { errorTitle: t('labib.pages.loadFailed') }).then((list) => {
       if (!alive) return;
       if (list) setListed(list); else setFailed(true);
     });
     return () => { alive = false; };
-  }, []);
+  }, [computer, ready]);
 
   const botOf = useMemo(() => {
     const names = new Map(bots.map((b) => [b.id, b.name]));
     const byThread = new Map(threads.map((th) => [th.id, names.get(th.botId)]));
     return (f: FileAttachment) => (f.threadId ? byThread.get(f.threadId) : undefined);
   }, [bots, threads]);
-  const pages = useMemo(() => pagesShown([arrived, listed ?? []], query, order, lang), [arrived, listed, query, order, lang]);
-  const any = useMemo(() => pagesShown([arrived, listed ?? []], '', 'newest').length > 0, [arrived, listed]);
+  const pages = useMemo(() => pagesShown([listed ?? [], arrived], query, order, lang), [arrived, listed, query, order, lang]);
+  const any = useMemo(() => pagesShown([listed ?? [], arrived], '', 'newest').length > 0, [arrived, listed]);
 
   return (
     <PageFrame

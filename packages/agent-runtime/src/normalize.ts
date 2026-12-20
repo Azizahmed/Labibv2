@@ -75,7 +75,7 @@ const APPUBOT_TOOL_TITLES: Record<string, string> = {
  * `appubot_ask_user`, Cursor's `appubot-ask_user: ask_user` → `ask_user`), if any.
  */
 export function bridgeToolName(title: string | null | undefined): string | undefined {
-  return /^(?:mcp__appubot__|appubot__|appubot[./:_-]\s*)([a-z_]+)(?::\s*[a-z_]+)?$/.exec((title ?? '').trim())?.[1];
+  return /^(?:mcp__appubot__|appubot__|appubot(?::\s*|[./_-]))([a-z_]+)(?::\s*[a-z_]+)?$/.exec((title ?? '').trim())?.[1];
 }
 
 /** The same from a tool call's input, where an agent names the server and tool (Cursor: `providerIdentifier`, `toolName`). */

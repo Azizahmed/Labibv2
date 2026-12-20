@@ -237,9 +237,14 @@ export function TaskList({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }
   const [over, setOver] = useState<TaskStatus | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [said, setSaid] = useState('');
+  const dragStatus = dragging ? items.find((x) => x.id === dragging)?.status : undefined;
   const drag: RowDrag = {
     dragging,
     start: (e, id) => {
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]')) {
+        e.preventDefault();
+        return;
+      }
       e.stopPropagation(); // a subtask's row is dragged alone, not with its parent's
       e.dataTransfer.setData(TASK_DRAG_TYPE, id);
       e.dataTransfer.setData('text/plain', id);
@@ -249,7 +254,13 @@ export function TaskList({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }
     end: () => { setDragging(null); setOver(null); },
   };
   const dropOn = (status: TaskStatus) => ({
-    onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes(TASK_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(status); } },
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(TASK_DRAG_TYPE)) return;
+      if (dragStatus === status) { setOver((o) => (o === status ? null : o)); return; }
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      setOver(status);
+    },
     onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === status ? null : o)); },
     onDrop: (e: DragEvent) => {
       if (!e.dataTransfer.types.includes(TASK_DRAG_TYPE)) return;

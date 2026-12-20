@@ -1247,7 +1247,19 @@ export function createHandlers(g: MockGateway): Handlers {
       const already = mockShares.find((x) => x.id === `shr_page_${page.id}`);
       if (already) return { ...already };
       const now = Date.now();
-      const share = { ...mockShares[0]!, id: `shr_page_${page.id}`, kind: 'page' as const, title: page.caption || page.name, url: `https://preview.c.labib.bot/p/${page.id}`, views: 0, createdAt: now, expiresAt: now + 7 * 24 * 60 * 60 * 1000 };
+      const owner = g.db.bots[0];
+      const share = {
+        id: `shr_page_${page.id}`,
+        kind: 'page' as const,
+        title: page.caption || page.name,
+        url: `https://preview.c.labib.bot/p/${page.id}`,
+        botId: owner?.id ?? 'bot_ledger',
+        botName: owner?.name ?? 'Labib',
+        bytes: page.size,
+        views: 0,
+        createdAt: now,
+        expiresAt: now + 7 * 24 * 60 * 60 * 1000,
+      };
       mockShares.unshift(share);
       return { ...share };
     },

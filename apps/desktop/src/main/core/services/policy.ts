@@ -37,7 +37,7 @@ const SETUP_TOOLS = new Set([...OWN_TOOLS, 'save_skill']);
 
 /** The bridge tool a permission request is for (`mcp__appubot__ask_user`, `appubot.ask_user`, OpenCode's `appubot_ask_user`, Cursor's `appubot-ask_user: ask_user`…), if it is one. */
 export function bridgeTool(title: string): string | undefined {
-  return /^(?:mcp__appubot__|appubot__|appubot[./:_-]\s*)([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
+  return /^(?:mcp__appubot__|appubot__|appubot(?::\s*|[./_-]))([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
 }
 
 /** `tool`: the bridge tool's own name (`ask_user`, PermissionAsk.bridgeTool) or a raw tool title (`mcp__appubot__ask_user`). */

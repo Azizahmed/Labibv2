@@ -67,4 +67,12 @@ describe("Cursor's names for Labib's tools", () => {
   it('takes the voice tools as its own (no approval to hear a file or send a voice message)', () => {
     for (const t of ['mcp__appubot__transcribe_audio', 'mcp__appubot__send_voice', 'appubot-send_voice: send_voice']) expect(isOwnTool(t)).toBe(true);
   });
+
+  it('reads Claude "appubot: tool" titles without allowing spaces after other separators', () => {
+    expect(bridgeTool('appubot: set_role')).toBe('set_role');
+    expect(isOwnTool('appubot: set_role')).toBe(true);
+    expect(actsInAccounts('appubot: apps_execute')).toBe(true);
+    expect(bridgeTool('appubot_ set_role')).toBeUndefined();
+    expect(bridgeTool('appubot- set_role')).toBeUndefined();
+  });
 });

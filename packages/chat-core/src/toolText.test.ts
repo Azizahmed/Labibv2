@@ -22,6 +22,7 @@ describe('bot tool sentences', () => {
 describe('the bridge tools on screen are Labibbot’s (owner feedback, 2026-12-19 #8)', () => {
   it('reads Claude’s "server: tool" title as a bridge tool, and never shows the internal appubot name', () => {
     expect(bridgeTool('appubot: set_role')).toBe('set_role');
+    expect(bridgeTool('appubot_ set_role')).toBeUndefined();
     for (const title of ['appubot: set_role', 'mcp__appubot__set_role', 'appubot.set_role']) {
       expect(shownToolTitle(title)).toBe('Labibbot: set_role');
       expect(say(call(title))).toBe('Labibbot: set_role');

@@ -2,7 +2,7 @@
 
 Comments on the current version, logged as given.
 
-## Status (branch `feat/feedback-2026-12-19`, not committed yet)
+## Status (branch `feat/feedback-2026-12-19`, PR #1)
 
 | # | Item | Status | Where |
 |---|---|---|---|
