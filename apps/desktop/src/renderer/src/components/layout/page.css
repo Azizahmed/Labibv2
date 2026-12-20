@@ -40,7 +40,8 @@
   /* the page itself (the panel, the board, its joined tab): the background's page tone, a clear step off the chrome
      round it (the rail and the top bar, on the sidebar's tone), as the chat sits beside its list */
   --page-canvas: var(--ab-tone-page);
-  --page-edge: color-mix(in srgb, var(--ab-fg) 7%, transparent);
+  /* opaque: where the joined tab's outline meets the panel's, the two do not add up to a darker spot (2026-12-19 #5) */
+  --page-edge: color-mix(in srgb, var(--ab-fg) 7%, var(--ab-coat-solid, var(--ab-bg)));
   --page-line: #e3e3e6;
   --page-card: #ffffff;
   --page-card-ring: #e6e6e9;
@@ -86,7 +87,7 @@
 }
 :root.dark {
   --page-canvas: var(--ab-tone-page);
-  --page-edge: color-mix(in srgb, var(--ab-fg) 6%, transparent);
+  --page-edge: color-mix(in srgb, var(--ab-fg) 6%, var(--ab-coat-solid, var(--ab-bg)));
   --page-line: #222222;
   /* a card stands a step off the page (#171717) */
   --page-card: #1f1f1f;
@@ -208,8 +209,8 @@ html[data-platform='darwin'] .page-top > .page-top-actions { margin-top: -4px; }
 .page-tab-shape { --page-shape-curve: 10px; --page-shape-line: var(--page-edge); position: absolute; inset: 0; z-index: -1; display: none; border: 1px solid var(--page-shape-line); border-bottom: 0; border-radius: 10px 10px 0 0; background: var(--page-canvas); pointer-events: none; }
 .page-tab:is([aria-selected='true'], [data-joined]) > .page-tab-shape { display: block; }
 .page-tab-shape::before, .page-tab-shape::after { content: ''; position: absolute; bottom: 0; width: calc(var(--page-shape-curve) + 1px); height: calc(var(--page-shape-curve) + 1px); }
-.page-tab-shape::before { left: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1px)), radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-canvas) var(--page-shape-curve)); }
-.page-tab-shape::after { right: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1px)), radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-canvas) var(--page-shape-curve)); }
+.page-tab-shape::before { left: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 0 0, transparent calc(var(--page-shape-curve) - .6px), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1.6px)), radial-gradient(circle at 0 0, transparent var(--page-shape-curve), var(--page-canvas) calc(var(--page-shape-curve) + .6px)); }
+.page-tab-shape::after { right: calc(-1 * var(--page-shape-curve) - 1px); background: radial-gradient(circle at 100% 0, transparent calc(var(--page-shape-curve) - .6px), var(--page-shape-line) var(--page-shape-curve), var(--page-shape-line) calc(var(--page-shape-curve) + 1px), transparent calc(var(--page-shape-curve) + 1.6px)), radial-gradient(circle at 100% 0, transparent var(--page-shape-curve), var(--page-canvas) calc(var(--page-shape-curve) + .6px)); }
 
 /* frosted bars floating over a page (rounded rectangles), the icon tools in them and a hairline between groups; the
    clearer capsule for a small bar over what's picked */

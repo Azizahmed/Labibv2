@@ -38,7 +38,12 @@ html:not([data-platform='darwin']) .lb-tasks-headrow2 > .lb-close { margin-inlin
 .lb-tasks-name { padding-inline-start: calc(8px + var(--depth, 0) * 30px); position: relative; }
 .lb-tasks-headrow .lb-tasks-name { padding-inline-start: 58px; }
 
-.lb-tasks-group { margin-block-start: 14px; }
+.lb-tasks-group { margin-block-start: 14px; border-radius: 10px; transition: background 120ms ease, box-shadow 120ms ease; }
+/* a task dragged over a group: the group lights up where it will land, and the row being dragged fades */
+.lb-tasks-group[data-over] { background: color-mix(in srgb, var(--ab-accent) 10%, transparent); box-shadow: inset 0 0 0 2px var(--ab-accent); }
+.lb-tasks-row[draggable='true'] { cursor: grab; }
+.lb-tasks-row[draggable='true']:active { cursor: grabbing; }
+.lb-tasks-row[data-dragging] { opacity: 0.45; }
 .lb-tasks-grouphead { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline-start: 8px; }
 .lb-tasks-count { color: var(--ab-muted); font-variant-numeric: tabular-nums; }
 .lb-tasks-pill { display: inline-flex; align-items: center; gap: 6px; padding-block: 4px; padding-inline: 9px 11px; border-radius: 6px; font-size: 13px; font-weight: 600; color: #fff; }

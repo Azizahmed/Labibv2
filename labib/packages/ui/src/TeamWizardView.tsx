@@ -118,10 +118,10 @@ const Words = ({ w, children, className, own }: { w: Wizard; children: ReactNode
 function Face({ m, size }: { m: Member; size: number }) {
   const words = memberWords(m);
   const style = m.kind === 'new' ? styleOfFace(m.bot.face) : faceOf({ bot: m.agent });
-  return <LabibAvatar style={style} size={size} framed title={words.name} />;
+  return <LabibAvatar style={style} size={size} title={words.name} />;
 }
 
-const AgentFace = ({ a, size }: { a: ExistingAgent; size: number }) => <LabibAvatar style={faceOf({ bot: a })} size={size} framed title={a.name} />;
+const AgentFace = ({ a, size }: { a: ExistingAgent; size: number }) => <LabibAvatar style={faceOf({ bot: a })} size={size} title={a.name} />;
 
 /* ---------- 1. the team ---------- */
 

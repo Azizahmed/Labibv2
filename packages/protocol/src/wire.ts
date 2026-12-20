@@ -1287,7 +1287,9 @@ export const Methods = {
   'files.open': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** Where a visual reply (`page` part) loads from: the gateway path with a viewing key for that page only (this run). */
   'files.pageView': { params: z.object({ id: Id }), result: z.object({ path: z.string() }) },
-  'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50) }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
+  // LABIB: `pages`: only the pages bots showed (show_page, HTML), for the rail's Pages (owner feedback, 2026-12-19 #4); a
+  // computer from before sends every file, so the window keeps only the pages itself too
+  'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50), pages: z.boolean().optional() }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
   // LABIB: MCP Apps (labib/packages/mcp-apps): what the window's frame of an `app` part asks the core. The computer's
@@ -1593,6 +1595,12 @@ export const Methods = {
   'agent.share.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'shares.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema) }) },
   'shares.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
+  // LABIB: a page shared by the person from the rail's Pages (2026-12-19 #4): their click is the approval, so there is no
+  // card; the person's devices only (a team member their own bots' pages). The same page again: its live link.
+  'shares.createPage': {
+    params: z.object({ pageId: Id, days: z.number().int().min(1).max(SHARE_LIMITS.daysMax).optional() }),
+    result: SharedPageSchema,
+  },
 
   // LABIB: an agent's reference files (labib/packages/knowledge, `CoreDeps.knowledge`). The person's window (the owner,
   // or a full phone: a team member only for their own agents) lists, adds, pins, removes and reads again an agent's

@@ -99,7 +99,7 @@ describe('roles (checkRole)', () => {
       expect(() => checkRole(m, {}, { role: 'agent', deviceId: 'a' })).not.toThrow();
       for (const role of ['owner', 'full', 'limited'] as const) expect(() => checkRole(m, {}, { role, deviceId: 'd' })).toThrow(/not allowed/);
     }
-    for (const m of ['shares.list', 'shares.revoke'] as const) {
+    for (const m of ['shares.list', 'shares.revoke', 'shares.createPage'] as const) {
       for (const role of ['owner', 'full'] as const) expect(() => checkRole(m, {}, { role, deviceId: 'd' })).not.toThrow();
       for (const role of ['agent', 'limited'] as const) expect(() => checkRole(m, {}, { role, deviceId: 'd' })).toThrow(/not allowed/);
     }
@@ -167,6 +167,29 @@ describe('sharing needs the person', () => {
   it('only an agent session shares: the person\'s own call to create is refused in the host too', async () => {
     const { pageId } = await botWithPage('Nobody');
     await expect(host.create({ pageId }, { role: 'owner' })).rejects.toThrow(/Only a bot shares/);
+  });
+});
+
+describe('the person shares a page from Pages (owner feedback, 2026-12-19 #4)', () => {
+  it('their click is the approval: a link at once, no card; the same page again keeps its link', async () => {
+    const { bot, pageId } = await botWithPage('Pager');
+    const owner = await connect(core.ownerToken, 'owner-pages');
+    const share = await owner.call('shares.createPage', { pageId });
+    expect(share.url).toMatch(new RegExp(`^${PUBLIC}/p/`));
+    expect(share.botId).toBe(bot.id);
+    expect(share.title).toBe("Pager's page");
+    expect((await owner.call('shares.createPage', { pageId })).id).toBe(share.id);
+    const res = await fetch(share.url.replace(PUBLIC, base()));
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Rent 4,000 SAR');
+  });
+
+  it('a bot, a limited device, a file nobody showed or another member\'s bot\'s page: refused', async () => {
+    const { pageId } = await botWithPage('Guarded');
+    expect(() => host.createPage({ pageId }, { role: 'agent', agent: { botId: 'bot_x', threadId: 'thr_x' } })).toThrow(/Only the person/);
+    expect(() => host.createPage({ pageId }, { role: 'limited' })).toThrow(/Only the person/);
+    expect(() => host.createPage({ pageId: 'file_missing' }, { role: 'owner' })).toThrow(SHARE_ERRORS.share_not_found.en);
+    expect(() => host.createPage({ pageId }, { role: 'full', member: 'mem_someone_else' })).toThrow(SHARE_ERRORS.share_not_found.en);
   });
 });
 

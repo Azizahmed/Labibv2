@@ -534,6 +534,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.share.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),
     'shares.list': (_p, cx) => shareOf(s).list(taskCaller(cx)),
     'shares.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),
+    // LABIB: the person shares a page from the rail's Pages (2026-12-19 #4); the host checks who calls and whose page it is
+    'shares.createPage': (p, cx) => shareOf(s).createPage(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
     'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
@@ -706,7 +708,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'connect.reset': () => s.connect.reset(),
     'pairing.cancel': () => s.devices.cancelPairing(),
 
-    'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit }),
+    'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit, ...(p.pages ? { pages: true } : {}) }),
     'files.library': (p) => s.search.library(p),
     'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
     'files.picture': (p) => s.search.picture(p.messageId, p.part),

@@ -67,7 +67,7 @@ const PAGE_W = 640;
 const PAGE_H = 320;
 
 /** A visual: the page itself in the tile, small and held still, under its title. */
-function PageTile({ f }: { f: FileAttachment }) {
+export function PageTile({ f }: { f: FileAttachment }) {
   const dark = useIsDark();
   const { src } = usePageSrc(f, dark);
   const box = useRef<HTMLSpanElement>(null);

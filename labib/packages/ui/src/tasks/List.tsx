@@ -6,10 +6,10 @@
  * captured, the line naming it with a link back to the conversation and Keep or Dismiss until the person decides.
  */
 import { t, tn } from '@appubot/chat-core';
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import type { Bot, Task, TaskStatus } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
-import { addTask, changeTask, moveTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
+import { TASK_DRAG_TYPE, addTask, changeTask, dropTask, moveTask, removeTask, setTasksUi, tasksUi, useTasksUi, type TasksBridge, type TasksKit } from './host';
 import { Blocked, Chat, Check, ChevronDown, ChevronEnd, CircleCheck, CircleDashed, Clock, NotesIcon, Plus, Sparkles, Subtasks, Trash, User, Users } from './icons';
 import { AssigneeMenu, DueField, PriorityMenu, StatusMenu } from './Pickers';
 import { STATUSES, countNodes, groupTasks, openBlockers, type TaskNode } from './model';
@@ -68,8 +68,12 @@ export function StatusPill({ status, count }: { status: TaskStatus; count?: numb
   );
 }
 
-function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
+/** a row is dragged onto another group to change its status, as the board's cards are (the browser's own drag and drop) */
+type RowDrag = { dragging: string | null; start: (e: DragEvent, id: string) => void; end: () => void };
+
+function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub, drag }: {
   node: TaskNode; depth: number; bridge: TasksBridge; kit: TasksKit; bots: readonly Bot[]; teamName: string; today: string; onAddSub: (parent: Task) => void;
+  drag: RowDrag;
 }) {
   const task = node.task;
   const items = useTasksUi((s) => s.items);
@@ -94,7 +98,11 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
 
   return (
     <>
-      <div ref={rowRef} role="row" className="lb-tasks-row" data-flash={flash ? '' : undefined} data-done={done ? '' : undefined} data-pending={task.review === 'pending' ? '' : undefined} style={{ ['--depth' as string]: depth }}>
+      <div
+        ref={rowRef} role="row" className="lb-tasks-row" data-task-id={task.id} data-flash={flash ? '' : undefined} data-done={done ? '' : undefined}
+        data-pending={task.review === 'pending' ? '' : undefined} data-dragging={drag.dragging === task.id ? '' : undefined} style={{ ['--depth' as string]: depth }}
+        draggable onDragStart={(e) => drag.start(e, task.id)} onDragEnd={drag.end}
+      >
         <div role="cell" className="lb-tasks-cell lb-tasks-name">
           {subCount ? (
             <button type="button" className="lb-tasks-twist" aria-expanded={!collapsed} aria-label={collapsed ? t('labib.tasks.showSubtasks') : t('labib.tasks.hideSubtasks')} onClick={toggleSubs}>
@@ -184,7 +192,7 @@ function Row({ node, depth, bridge, kit, bots, teamName, today, onAddSub }: {
           <InlineText value={task.team ?? ''} placeholder={team} label={t('labib.tasks.col.team')} onSave={(v) => change({ team: v || null })} className="lb-tasks-team" />
         </div>
       </div>
-      {!collapsed ? node.children.map((c) => <Row key={c.task.id} node={c} depth={depth + 1} bridge={bridge} kit={kit} bots={bots} teamName={teamName} today={today} onAddSub={onAddSub} />) : null}
+      {!collapsed ? node.children.map((c) => <Row key={c.task.id} node={c} depth={depth + 1} bridge={bridge} kit={kit} bots={bots} teamName={teamName} today={today} onAddSub={onAddSub} drag={drag} />) : null}
     </>
   );
 }
@@ -226,10 +234,38 @@ export function TaskList({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }
   const teamName = bridge.useTeamName() ?? t('labib.tasks.personal');
   const groups = useMemo(() => groupTasks(items), [items]);
   const [addingUnder, setAddingUnder] = useState<string | null>(null);
+  const [over, setOver] = useState<TaskStatus | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [said, setSaid] = useState('');
+  const drag: RowDrag = {
+    dragging,
+    start: (e, id) => {
+      e.stopPropagation(); // a subtask's row is dragged alone, not with its parent's
+      e.dataTransfer.setData(TASK_DRAG_TYPE, id);
+      e.dataTransfer.setData('text/plain', id);
+      e.dataTransfer.effectAllowed = 'move';
+      setDragging(id);
+    },
+    end: () => { setDragging(null); setOver(null); },
+  };
+  const dropOn = (status: TaskStatus) => ({
+    onDragOver: (e: DragEvent) => { if (e.dataTransfer.types.includes(TASK_DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(status); } },
+    onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === status ? null : o)); },
+    onDrop: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(TASK_DRAG_TYPE)) return;
+      e.preventDefault();
+      setOver(null);
+      setDragging(null);
+      const task = items.find((x) => x.id === e.dataTransfer.getData(TASK_DRAG_TYPE));
+      if (!task || task.status === status) return;
+      setSaid(t('labib.tasks.movedTo', { title: task.title, status: t(`labib.tasks.status.${status}`) }));
+      void dropTask(bridge, e.dataTransfer, status, failed());
+    },
+  });
 
   const rows = (nodes: TaskNode[], depth: number): ReactNode => nodes.map((n) => (
     <div key={n.task.id} role="rowgroup">
-      <Row node={n} depth={depth} bridge={bridge} kit={kit} bots={bots} teamName={teamName} today={today} onAddSub={(p) => setAddingUnder(p.id)} />
+      <Row node={n} depth={depth} bridge={bridge} kit={kit} bots={bots} teamName={teamName} today={today} onAddSub={(p) => setAddingUnder(p.id)} drag={drag} />
       {addingUnder && (addingUnder === n.task.id || descends(n, addingUnder)) ? (
         <AddRow
           key={`sub-${addingUnder}`} startOpen depth={depth + 1 + depthOf(n, addingUnder)} label={t('labib.tasks.addSubtask')}
@@ -250,7 +286,7 @@ export function TaskList({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }
         const isFolded = folded.includes(status);
         const label = t(`labib.tasks.status.${status}`);
         return (
-          <section key={status} className="lb-tasks-group" aria-label={label}>
+          <section key={status} className="lb-tasks-group" data-status={status} data-over={over === status ? '' : undefined} aria-label={label} {...dropOn(status)}>
             <div className="lb-tasks-grouphead">
               <button
                 type="button" className="lb-tasks-twist" aria-expanded={!isFolded}
@@ -271,6 +307,7 @@ export function TaskList({ bridge, kit }: { bridge: TasksBridge; kit: TasksKit }
           </section>
         );
       })}
+      <p className="lb-tasks-sr" aria-live="polite">{said}</p>
     </div>
   );
 }

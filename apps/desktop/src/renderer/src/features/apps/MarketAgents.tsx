@@ -59,7 +59,7 @@ function FeaturedCard({ row, onOpen }: { row: AgentRow; onOpen: Open }) {
       />
       <div className="flex items-start justify-between gap-2">
         <div className="flex -space-x-2 rtl:space-x-reverse">
-          {row.faces.slice(0, 5).map((f, i) => <span key={i} className="rounded-full"><LabibAvatar style={styleOf(f)} size={row.kind === 'team' ? 36 : 44} framed /></span>)}
+          {row.faces.slice(0, 5).map((f, i) => <span key={i} className="rounded-full"><LabibAvatar style={styleOf(f)} size={row.kind === 'team' ? 36 : 44} /></span>)}
         </div>
         <span className="relative inline-flex"><AgentAction row={row} /></span>
       </div>

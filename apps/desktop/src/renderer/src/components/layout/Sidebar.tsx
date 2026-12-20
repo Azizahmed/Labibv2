@@ -18,6 +18,7 @@ import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's 
 import { freePlanWords } from '@labib/ui/accountPages'; // LABIB: the account menu's "Free" in the interface's language
 import { useWorkMood } from '../../lib/workMood';
 import { WhatsNewCard } from '../../features/whatsNew/WhatsNew';
+import { useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks fills the window, the chats panel closed
 import { CloudPromoCard } from '../../features/cloud/CloudPromoCard';
 import { UpdateRow } from '../../features/update/UpdateRow';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
@@ -37,7 +38,7 @@ import { Copy } from '../ui/icons'; // LABIB: Copy to…'s icon
 import { WorkspacePanelSlot } from '../../features/workspaces/WorkspacesHost'; // LABIB: the workspace switcher, at the chats panel's top (findings #72, #73)
 import { LabibMark, LabibRail, RAIL_BUTTON, RAIL_WIDTH, useChatsPanelOpen } from '@labib/ui/rail'; // LABIB: the icon rail at the sidebar's start (panel toggle now lives in the conversation header bar)
 import { SettingsUser } from '../../features/settings/settingsIcons'; // LABIB: the signed-out avatar
-import { ChatsRailSlot, DashboardRailSlot, LibraryRailSlot, PlanningRailSlot, SettingsRailSlot, UsageRailSlot, WorkflowsRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
+import { ChatsRailSlot, DashboardRailSlot, LibraryRailSlot, PagesRailSlot, PlanningRailSlot, SettingsRailSlot, UsageRailSlot, WorkflowsRailSlot } from '../../features/rail/RailHost'; // LABIB: the rail's chats icon, back to the chats from anywhere (finding #76); Usage under the Marketplace (item 49)
 import { TasksRailSlot } from '../../features/tasks/TasksHost'; // LABIB: My tasks' icon with its badge, in the rail's top group
 import { closeTasks } from '@labib/ui/tasks';
 import { LabibAgentMark } from '../../features/bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
@@ -699,7 +700,10 @@ export function Sidebar() {
   const panelOpen = useChatsPanelOpen();
   const inSettings = useStore((s) => s.settingsSection !== null);
   const inSideView = useStore((s) => s.sideView !== null);
-  const chatsOpen = panelOpen && !inSettings && !inSideView;
+  // LABIB: My tasks and the Marketplace are full pages too: the chats panel gives way to them (owner feedback, 2026-12-19 #6)
+  const inTasks = useTasksOpen();
+  const inApps = useStore((s) => s.appsOpen);
+  const chatsOpen = panelOpen && !inSettings && !inSideView && !inTasks && !inApps;
   // the cloud computer on screen, its bots not here yet (waking): the roster waits rather than saying "No bots yet"
   const cloudLoading = useCloudLink((s) => s.computer === 'cloud' && !s.ready);
   const conn = useStore((s) => s.conn);
@@ -813,6 +817,8 @@ export function Sidebar() {
           <ConnectApps />
           <DashboardRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <LibraryRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
+          {/* LABIB: Pages, every page the agents built, to open again and share (2026-12-19 #4) */}
+          <PagesRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <PlanningRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <WorkflowsRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />
           <span className="lb-rail-plain"><ComputerMenu /></span>

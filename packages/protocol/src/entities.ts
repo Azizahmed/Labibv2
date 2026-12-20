@@ -500,6 +500,9 @@ export const FileAttachmentSchema = z.object({
   url: z.string(),            // gateway-relative, e.g. /files/<id>
   path: z.string().optional(),// absolute path on the laptop
   caption: z.string().optional(),
+  // LABIB: the rail's Pages (`files.list` with `pages`, 2026-12-19 #4): the chat it was shown in and when; nowhere else
+  threadId: Id.optional(),
+  createdAt: Timestamp.optional(),
 });
 export type FileAttachment = z.infer<typeof FileAttachmentSchema>;
 

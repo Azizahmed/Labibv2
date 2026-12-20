@@ -64,6 +64,17 @@ html[data-labib-theme="labib"] {
   --ab-shadow-raised-hover: 0 0 0 1px #7f8878;
   --ab-shadow-lift: 0 0 0 1px #cfcab4, 0 1px 0 #cfcab4;
   --ab-shadow-edge: 0 0 0 1px #cfcab4;
+
+  /* every surface on the kit's three tones (owner feedback, 2026-12-19 #2): the Messages look (themes/messages.css,
+     the default) brings its own paper and pure white for the page, the cards and the bot's bubble; under the Labib
+     theme they are the cream, the raised cream and the sunken tone, so nothing shows white */
+  --ab-coat: color-mix(in srgb, var(--ab-tone-side) var(--ab-glass-opacity), transparent);
+  --ab-coat-solid: var(--ab-tone-side);
+  --ab-bg: var(--ab-tone-page); --ab-content: var(--ab-tone-page); --ab-surface: var(--ab-tone-raised);
+  --ab-settings-nav: var(--ab-tone-side);
+  --ab-bubble-in: var(--ab-tone-raised); --ab-bubble-in-line: #cfcab4;
+  --ab-bubble-out: #e8e4d2; --ab-bubble-out-line: #cfcab4;
+  --ab-wallpaper-line: color-mix(in srgb, #262c24 6%, var(--ab-tone-page));
 }
 
 html[data-labib-theme="labib"].dark {
@@ -100,6 +111,52 @@ html[data-labib-theme="labib"].dark {
   --ab-shadow-raised-hover: 0 0 0 1px #7c8676;
   --ab-shadow-lift: 0 0 0 1px #3e473b, 0 1px 0 #0e120d;
   --ab-shadow-edge: 0 0 0 1px #3e473b;
+
+  /* as in light: the kit's tones, not the Messages look's own */
+  --ab-coat: color-mix(in srgb, var(--ab-tone-side) var(--ab-glass-opacity), transparent);
+  --ab-coat-solid: var(--ab-tone-side);
+  --ab-bg: var(--ab-tone-page); --ab-content: var(--ab-tone-page); --ab-surface: var(--ab-tone-raised);
+  --ab-settings-nav: var(--ab-tone-side);
+  --ab-bubble-in: var(--ab-tone-raised); --ab-bubble-in-line: #3e473b;
+  --ab-bubble-out: #151913; --ab-bubble-out-line: #3e473b;
+  --ab-wallpaper-line: color-mix(in srgb, #eeebdd 5%, var(--ab-tone-page));
+}
+
+/*
+ * The rail pages (Dashboard, Routines, Library, Workflows, Usage: apps/desktop components/layout/page.css `--page-*`)
+ * draw in the reference's neutral greys and pure white whatever the look; under the Labib theme they take the kit's
+ * palette, as Settings does below (owner feedback, 2026-12-19 #2): cards and bars raised on the cream, panels and
+ * chips a step of ink into it, the kit's lines, its ink and its moss for the one main action. Tokens only, so light
+ * and dark follow `.dark` (the `--lb-*` names change with it) and a chosen background tint carries in. `:root` puts it
+ * a step above page.css's own `:root.dark`.
+ */
+html[data-labib-theme="labib"]:root {
+  --page-canvas: var(--ab-tone-page);
+  --page-edge: color-mix(in srgb, var(--lb-ink) 12%, var(--ab-tone-side));
+  --page-line: color-mix(in srgb, var(--lb-line) 70%, var(--ab-tone-page));
+  --page-card: var(--ab-tone-raised);
+  --page-card-ring: color-mix(in srgb, var(--lb-line) 80%, var(--ab-tone-raised));
+  --page-panel: color-mix(in srgb, var(--lb-ink) 4%, var(--ab-tone-page));
+  --page-chip: color-mix(in srgb, var(--lb-ink) 8%, var(--ab-tone-page));
+  --page-bar: var(--ab-tone-raised);
+  --page-bar-ring: color-mix(in srgb, var(--lb-line) 80%, var(--ab-tone-raised));
+  --page-tool-on: color-mix(in srgb, var(--lb-ink) 8%, var(--ab-tone-raised));
+  --page-glass: color-mix(in srgb, var(--ab-tone-raised) 80%, transparent);
+  --page-overlay: color-mix(in srgb, var(--ab-tone-page) 92%, transparent);
+  --page-sheet: var(--ab-tone-page);
+  --page-grouped: var(--ab-tone-raised);
+  --page-grouped-ring: color-mix(in srgb, var(--lb-line) 80%, var(--ab-tone-raised));
+  --page-hairline: color-mix(in srgb, var(--lb-ink) 7%, transparent);
+  --page-hairline-strong: color-mix(in srgb, var(--lb-ink) 11%, transparent);
+  --page-fg: var(--lb-ink);
+  --page-fg-2: color-mix(in srgb, var(--lb-ink) 86%, transparent);
+  --page-label: color-mix(in srgb, var(--lb-ink) 82%, var(--lb-ink-muted));
+  --page-muted: var(--lb-ink-muted);
+  --page-placeholder: color-mix(in srgb, var(--lb-ink-muted) 80%, transparent);
+  --page-cta: var(--lb-moss);
+  --page-cta-hover: var(--lb-sage-deep);
+  --page-cta-fg: var(--lb-on-moss);
+  --page-accent: var(--ab-accent);
 }
 /* the cards' series colours & Labib warm editorial surfaces (genui.css sets base layout on .lb-gu) */
 html[data-labib-theme="labib"] .lb-gu {
@@ -129,6 +186,11 @@ html[data-labib-theme="labib"] .lb-gu .lb-gu-match-foot {
   border-block-start-color: color-mix(in srgb, var(--lb-line) 75%, transparent);
 }
 html[data-labib-theme="labib"][data-glass="off"] { --ab-coat: var(--ab-tone-side); }
+/* the same in dark, and for the window behind another, so the Messages look's own dark frame (and the kit's coat set
+   above for the glass) never win over the sidebar's tone where the frame is opaque (2026-12-19 #2) */
+html[data-labib-theme="labib"][data-glass="off"].dark,
+html[data-labib-theme="labib"][data-glass="on"][data-inactive],
+html[data-labib-theme="labib"][data-glass="on"][data-inactive].dark { --ab-coat: var(--ab-tone-side); }
 html[data-labib-theme="labib"] body { font-family: var(--font-sans); }
 
 /*
@@ -169,6 +231,7 @@ html[data-labib-theme="labib"] .settings-sheet {
   --st-button-edge: var(--lb-line);
   --st-label: var(--lb-ink-muted); --st-on: var(--ab-accent); --st-off: var(--lb-line); --st-avatar: var(--lb-surface-sunken);
   --st-column: var(--ab-tone-side); /* the column down Settings' start side (wave 3, #4): the sidebar's tone, as below */
+  --st-row-line: var(--lb-line); --st-key: var(--ab-tone-raised); --st-key-edge: var(--lb-line); /* the shortcut keys, not white (2026-12-19 #2) */
 }
 html[data-labib-theme="labib"] .settings-sheet > nav { background: var(--ab-tone-side); }
 

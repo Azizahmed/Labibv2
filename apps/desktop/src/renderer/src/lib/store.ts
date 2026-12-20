@@ -22,7 +22,7 @@ export const SIDEBAR_WIDTH = 308;
 /** The Connect apps popup's two views. */
 // LABIB: the popup is Labib's Marketplace: Apps (its two views), then Agents and Skills
 export type AppsView = 'browse' | 'connected' | 'agents' | 'skills';
-export type SideView = 'dashboard' | 'library' | 'planning' | 'workflows';
+export type SideView = 'dashboard' | 'library' | 'planning' | 'workflows' | 'pages'; // LABIB: Pages (2026-12-19 #4)
 export type MainPage = SideView;
 /** True when running inside a detached view window (e.g. ?view=dashboard), not the main window. */
 export const isSideView = (): boolean => new URLSearchParams(globalThis.location?.search ?? '').get('view') === 'dashboard';

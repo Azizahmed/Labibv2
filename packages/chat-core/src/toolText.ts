@@ -12,10 +12,20 @@ export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
 
 /** AppuBot's own bridge tool behind a raw title (`mcp__appubot__apps_execute`, `appubot.send_message`, etc.), if any. */
 export function bridgeTool(title: string): string | undefined {
-  return /^(?:mcp(?:__|[./:_-]))?(?:appubot__|appubot[./:_-])([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
+  return /^(?:mcp(?:__|[./:_-]))?(?:appubot__|appubot[./:_-]\s*)([a-z_]+)(?::\s*[a-z_]+)?$/.exec(title.trim())?.[1];
 }
 
-const MEMORY_BRIDGE = new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
+/**
+ * A raw tool title as the person sees it. The bridge's server keeps its internal name (`appubot`, in the agents' tool
+ * names), but on screen it is Labibbot: `appubot: set_role` / `mcp__appubot__set_role` → `Labibbot: set_role`
+ * (owner feedback, 2026-12-19 #8). Other titles unchanged.
+ */
+export function shownToolTitle(title: string): string {
+  const name = bridgeTool(title);
+  return name ? `Labibbot: ${name}` : title;
+}
+
+const MEMORY_BRIDGE =new Set(['remember', 'update_memory', 'forget', 'read_memory', 'recall']);
 const MEMORY_TITLES = new Set(['Remember', 'Update memory', 'Forget', 'Read memory', 'Recall']);
 /** A call to the bot's own memory tools (saving, changing, reading or searching MEMORY.md). */
 export function isMemoryTool(t: Pick<ToolCallPart, 'title'>): boolean {
@@ -216,16 +226,16 @@ export function toolSentence(t: ToolCallPart, running: boolean): Sentence {
       const pattern = str(r.pattern) ?? str(r.glob);
       if (pattern) return { verb: v('Searched for', 'Searching for'), object: oneLine(pattern), chip: true };
       const q = str(r.query);
-      return q ? { verb: v('Searched for', 'Searching for'), object: `“${truncate(q, 80)}”` } : { verb: withTense(t.title, running) };
+      return q ? { verb: v('Searched for', 'Searching for'), object: `“${truncate(q, 80)}”` } : { verb: withTense(shownToolTitle(t.title), running) };
     }
     case 'fetch': {
       const url = str(r.url);
       if (url) return { verb: v('Fetched', 'Fetching'), object: hostOf(url) };
       const q = str(r.query);
-      return q ? { verb: v('Searched the web for', 'Searching the web for'), object: `“${truncate(q, 80)}”` } : { verb: withTense(t.title, running) };
+      return q ? { verb: v('Searched the web for', 'Searching the web for'), object: `“${truncate(q, 80)}”` } : { verb: withTense(shownToolTitle(t.title), running) };
     }
     case 'computer':
-      return { verb: t.computer?.action ? actionSentence(t.computer.action, running) : withTense(t.title, running) };
+      return { verb: t.computer?.action ? actionSentence(t.computer.action, running) : withTense(shownToolTitle(t.title), running) };
     case 'switch_mode': return { verb: v('Switched mode', 'Switching mode') };
     case 'think': return { verb: t.title || v('Thought', 'Thinking') };
     default: break;
@@ -249,7 +259,7 @@ export function toolSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'Read a bot’s chat': return { verb: str(r.bot_id) ? v('Read a bot’s chat', 'Reading a bot’s chat') : v('Read its own chat', 'Reading its own chat') };
     case 'ToolSearch': return { verb: v('Loaded tools', 'Loading tools') };
     case 'TodoWrite': return { verb: v('Updated the plan', 'Updating the plan') };
-    default: return { verb: withTense(t.title || 'Tool call', running) };
+    default: return { verb: withTense(shownToolTitle(t.title) || 'Tool call', running) };
   }
 }
 

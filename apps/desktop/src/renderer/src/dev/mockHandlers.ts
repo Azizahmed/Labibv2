@@ -1098,7 +1098,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createAccountsHandlers(g),
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
-    'files.list': (p) => g.files.slice(0, p?.limit ?? 50),
+    'files.list': (p) => g.files.filter((f) => !p?.pages || f.mimeType === 'text/html').slice(0, p?.limit ?? 50),
     'files.sendToDevices': (p) => addFile(p.path, p.caption),
     // LABIB: MCP Apps: no connectors in the preview, so an app card shows the tool's words
     'mcpApps.view': () => { throw new Error('Apps aren’t shown in the preview.'); },
@@ -1239,6 +1239,17 @@ export function createHandlers(g: MockGateway): Handlers {
       if (i < 0) throw new GatewayError('not_found', `No shared page ${p.id}.`);
       mockShares.splice(i, 1);
       return OK;
+    },
+    // LABIB: a page shared from Pages in the preview: its link, a row in Settings › Shared pages (2026-12-19 #4)
+    'shares.createPage': (p) => {
+      const page = g.files.find((x) => x.id === p.pageId && x.mimeType === 'text/html');
+      if (!page) throw new GatewayError('share_not_found', 'That page isn’t here any more.');
+      const already = mockShares.find((x) => x.id === `shr_page_${page.id}`);
+      if (already) return { ...already };
+      const now = Date.now();
+      const share = { ...mockShares[0]!, id: `shr_page_${page.id}`, kind: 'page' as const, title: page.caption || page.name, url: `https://preview.c.labib.bot/p/${page.id}`, views: 0, createdAt: now, expiresAt: now + 7 * 24 * 60 * 60 * 1000 };
+      mockShares.unshift(share);
+      return { ...share };
     },
     ...createKnowledgeHandlers(g), // LABIB: an agent's reference files (Files panel) and its search tools
     // LABIB: sharing an agent in the preview: what goes is the preview's Ledger with the bot's own name, a link adds a row to

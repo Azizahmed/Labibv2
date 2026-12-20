@@ -149,7 +149,7 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
                 {page.step === 'who' ? <WhoStep page={page} update={update} chips={chips} /> : <WorkStep page={page} update={update} bridge={bridge} />}
               </div>
               <aside className="lb-col lb-card lb-preview" aria-label={t('labib.agent.preview')}>
-                <LabibAvatar style={face} size={96} animate framed />
+                <LabibAvatar style={face} size={96} animate />
                 <span className="lb-name">{name || t('labib.agent.unnamed')}</span>
                 <span className="lb-role">{draft.role.trim()}</span>
                 {greeting ? (
@@ -195,7 +195,7 @@ function Ways({ onScratch, onLibrary }: { onScratch: () => void; onLibrary: () =
       <h2 className="lb-opening-title">{t('labib.library.choose.heading')}</h2>
       <div className="lb-ways">
         <button type="button" className="lb-card lb-way" data-way="scratch" autoFocus onClick={onScratch}>
-          <LabibAvatar style={SCRATCH_FACE} size={44} framed />
+          <LabibAvatar style={SCRATCH_FACE} size={44} />
           <h2>{t('labib.library.choose.scratch')}</h2>
           <p>{t('labib.library.choose.scratchHint')}</p>
         </button>
@@ -238,7 +238,7 @@ function Library({ page, cards, shelf, setShelf, update, available }: {
         {shown.map((c) => (
           <article key={c.id} className="lb-card lb-libcard" data-starter={c.id} data-category={c.category} lang={c.lang} dir={c.lang === 'ar' ? 'rtl' : 'ltr'}>
             <div className="lb-libcard-head">
-              <LabibAvatar style={styleOfFace(c.face)} size={40} framed />
+              <LabibAvatar style={styleOfFace(c.face)} size={40} />
               <div>
                 <h2>{c.name}</h2>
                 <p>{c.role}</p>

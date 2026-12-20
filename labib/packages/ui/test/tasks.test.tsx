@@ -535,6 +535,16 @@ describe('In progress: the board, the drop, the status menu and the keys', () =>
     expect(refusing.toasts).toEqual(['That didn’t save']);
   });
 
+  it('in the list, every task row can be dragged and every status group takes the drop (owner feedback, 2026-12-19 #1)', () => {
+    const items = sample();
+    resetTasksUi({ items, loaded: true, today: TODAY, open: true, layout: 'list' });
+    const out = renderToStaticMarkup(h(TaskList, { bridge: fakeBridge().bridge, kit: KIT }));
+    expect(out.match(/role="row" class="lb-tasks-row" data-task-id="[^"]+"[^>]*draggable="true"/g)).toHaveLength(items.length);
+    expect([...out.matchAll(/class="lb-tasks-group" data-status="(\w+)"/g)].map((m) => m[1])).toEqual(['todo', 'in_progress', 'done']);
+    const css = readFileSync(join(__dirname, '../src/tasks/tasks.css'), 'utf8');
+    expect(css).toMatch(/\.lb-tasks-group\[data-over\] \{/);
+  });
+
   it('the status menu on a card and on a list row sets the state, the current one marked', async () => {
     const items = sample();
     const late = items.find((x) => x.title === 'Renew the Istimara')!;

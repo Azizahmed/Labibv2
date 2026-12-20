@@ -1,6 +1,6 @@
 import { Fragment, useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { botThreads, offeredModels, shownPreview, stripMarkdown, type Bot, type Thread } from '@appubot/protocol';
-import { AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
+import { AppWindow, AppsAdd, ArrowLeft, AudioLines, Brain, Check, ChevronRight, GraduationCap, Mail, MessageSquare, Monitor, Moon, MousePointerClick, Plus, QrCode, RefreshCw, Search, Settings, SlidersHorizontal, Sparkles, SquarePen, Sun, Users, Zap, type LucideIcon } from '../ui/icons';
 import { BotAvatar, Dialog, Icon, Kbd, cn } from '../ui';
 import { openBot, openThread, startThread, updateBot } from '../../lib/actions';
 import { buildRoster, effortsFor, messageRawText, t, threadTitle } from '@appubot/chat-core'; // LABIB: t for the support entry
@@ -164,6 +164,8 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('usage', SettingsChart, t('settings.page.usage'), () => openUsage(), undefined, 'usage limits plan credits quota how much used الاستخدام استخدام الحدود الرصيد'),
     // Routines & schedules open Planning (calendar + routines view)
     a('routines', SettingsZap, t('labib.rail.routines'), () => { closeTasks(); ui.openPage('planning'); }, undefined, 'routines routine planning schedule scheduled recurring every morning daily cron automations الروتينات روتين التخطيط جدولة مواعيد'),
+    // LABIB: Pages, every page the agents built, to open again and share (2026-12-19 #4)
+    a('pages', AppWindow, t('labib.rail.pages'), () => { closeTasks(); ui.openPage('pages'); }, undefined, 'pages page html shared share link visual report built الصفحات صفحة مشاركة رابط'),
     a('pair', QrCode, t('labib.app.qs.pair'), () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices pair a phone'),
     // teach mode records the user's clicks and keys: where computer use runs
     // LABIB: the actions' labels in Arabic, English kept in the keywords

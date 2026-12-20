@@ -9,7 +9,7 @@ import { closeTasks } from '@labib/ui/tasks';
 import { Icon, Tooltip } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { SettingsChart, SettingsGear } from '../settings/settingsIcons';
-import { CalendarClock, FolderOpen, LayoutDashboard, Waypoints } from '../../components/ui/icons';
+import { AppWindow, CalendarClock, FolderOpen, LayoutDashboard, Waypoints } from '../../components/ui/icons';
 import { getState, setState, ui, useStore } from '../../lib/store';
 import { useTasksOpen } from '../tasks/TasksHost';
 import '../settings/settingsPlace'; // Settings opened from here returns to where the person was (wave 3, #4)
@@ -147,6 +147,27 @@ export function WorkflowsRailSlot({ className }: { className?: string }) {
         className={className}
       >
         <Icon icon={Waypoints} size={17} />
+      </button>
+    </Tooltip>
+  );
+}
+
+// LABIB: Pages (owner feedback, 2026-12-19 #4): every page the agents built, to open again and share (features/pages)
+export function PagesRailSlot({ className }: { className?: string }) {
+  const t = useT();
+  const open = useStore((s) => s.sideView === 'pages');
+  const label = t('labib.rail.pages');
+  return (
+    <Tooltip label={label} side="end">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={open}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); ui.togglePage('pages'); }}
+        {...(open ? { 'data-open': '' } : {})}
+        className={className}
+      >
+        <Icon icon={AppWindow} size={17} />
       </button>
     </Tooltip>
   );
