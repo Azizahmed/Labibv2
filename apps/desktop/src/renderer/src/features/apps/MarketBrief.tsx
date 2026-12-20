@@ -30,13 +30,13 @@ import { SHELF_LOOK, SkillAction, SkillTile } from './marketSkillKit';
 
 /** Up to three faces of a team, overlapping, in the space of one. */
 export function Faces({ faces, size = 40 }: { faces: FaceLine[]; size?: number }) {
-  if (faces.length === 1) return <LabibAvatar style={styleOf(faces[0]!)} size={size} framed />;
+  if (faces.length === 1) return <LabibAvatar style={styleOf(faces[0]!)} size={size} />;
   const small = Math.round(size * 0.62);
   return (
     <span className="relative shrink-0" style={{ width: size, height: size }} aria-hidden>
       {faces.slice(0, 3).map((f, i) => (
         <span key={i} className="absolute rounded-full bg-[var(--ab-content)]" style={{ insetInlineStart: [0, size - small, (size - small) / 2][i], top: [0, size * 0.12, size - small][i], zIndex: 3 - i }}>
-          <LabibAvatar style={styleOf(f)} size={small} framed />
+          <LabibAvatar style={styleOf(f)} size={small} />
         </span>
       ))}
     </span>
@@ -158,7 +158,7 @@ function AgentBody({ b, onOpen }: { b: AgentBrief; onOpen: (t: BriefTarget) => v
           <ul className="flex flex-col gap-2">
             {b.members.map((m, i) => (
               <li key={i} className="flex min-w-0 items-center gap-3">
-                <LabibAvatar style={styleOf(m.face)} size={30} framed />
+                <LabibAvatar style={styleOf(m.face)} size={30} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-copy leading-5 font-medium text-fg" dir="auto">{m.name}</span>
                   <span className="block text-ui leading-[18px] text-muted" dir="auto">{m.role}</span>

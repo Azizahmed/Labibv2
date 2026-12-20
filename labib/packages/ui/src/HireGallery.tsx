@@ -65,7 +65,7 @@ function TeamCardView({ card, disabled, onHire }: { card: TeamCard; disabled: bo
     <article className="lb-card" data-team={card.id} lang={card.lang} dir={card.lang === 'ar' ? 'rtl' : 'ltr'}>
       <div className="lb-faces-row">
         {card.members.map((m, i) => (
-          <LabibAvatar key={i} style={styleOfFace(m.face)} size={36} framed title={`${m.name} · ${m.role}`} />
+          <LabibAvatar key={i} style={styleOfFace(m.face)} size={36} title={`${m.name} · ${m.role}`} />
         ))}
       </div>
       <h2>{card.title}</h2>

@@ -73,6 +73,7 @@ const DashboardPage = lazyComponent(() => import('../../features/dashboard/Dashb
 const LibraryPage = lazyComponent(() => import('../../features/library/LibraryView').then((m) => m.LibraryView));
 const PlanningPage = lazyComponent(() => import('../../features/planning/PlanningView').then((m) => m.PlanningView));
 const WorkflowsPage = lazyComponent(() => import('../../features/workflows/WorkflowsView').then((m) => m.WorkflowsView));
+const PagesPage = lazyComponent(() => import('../../features/pages/PagesView').then((m) => m.PagesView)); // LABIB: Pages (2026-12-19 #4)
 
 function usePreloadSettings(): void {
   useEffect(() => {
@@ -87,7 +88,7 @@ function usePreloadSettings(): void {
  * so opening Workflows or the Library the first time showed a blank page for a beat. Each waits for the next idle
  * moment so launch and typing never pay for them.
  */
-const PAGES = [WorkflowsPage, LibraryPage, DashboardPage, PlanningPage];
+const PAGES = [WorkflowsPage, LibraryPage, DashboardPage, PlanningPage, PagesPage];
 function preloadPages(): () => void {
   let id = 0;
   let i = 0;
@@ -170,7 +171,7 @@ export function MainLayout() {
           {pages.map((page) => (
             <Activity key={page} mode={shown(sideView === page)}>
               <div className="flex min-h-0 flex-1">
-                {page === 'dashboard' ? <DashboardPage /> : page === 'library' ? <LibraryPage /> : page === 'planning' ? <PlanningPage /> : <WorkflowsPage />}
+                {page === 'dashboard' ? <DashboardPage /> : page === 'library' ? <LibraryPage /> : page === 'planning' ? <PlanningPage /> : page === 'pages' ? <PagesPage /> : <WorkflowsPage />}
               </div>
             </Activity>
           ))}

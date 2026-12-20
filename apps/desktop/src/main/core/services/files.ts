@@ -184,12 +184,15 @@ export class FilesService {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption };
   }
 
-  list(o: { threadId?: string; limit?: number } = {}): FileAttachment[] {
+  list(o: { threadId?: string; limit?: number; pages?: boolean } = {}): FileAttachment[] {
     return this.ctx.store.files.get()
       .filter((f) => !o.threadId || f.threadId === o.threadId)
+      // LABIB: the rail's Pages: only the pages bots showed (2026-12-19 #4)
+      .filter((f) => !o.pages || f.mimeType === 'text/html')
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, o.limit ?? 50)
-      .map((f) => this.toAttachment(f));
+      // LABIB: a page says the chat it was shown in and when, for Pages' agent and order
+      .map((f) => (o.pages ? { ...this.toAttachment(f), ...(f.threadId ? { threadId: f.threadId } : {}), createdAt: f.createdAt } : this.toAttachment(f)));
   }
 
   private register(rec: FileRecord): FileRecord {

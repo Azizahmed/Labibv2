@@ -1,0 +1,173 @@
+// LABIB: Pages, a rail page of its own (owner feedback, 2026-12-19 #4: "the shareable HTML page feature is hidden"):
+// every page the agents built in a chat (`show_page`, kept as an HTML file of its chat), newest first or in the order
+// picked, each drawn small as itself (the Files tab's tile), under its title, the agent that built it and when. A press
+// opens it in the app; under it, Copy share link (a cloud computer's public link, `shares.createPage`: the person's
+// click is the approval), Save as file and Go to the chat. On a computer without share links the button says so.
+import { useEffect, useMemo, useState } from 'react';
+import type { FileAttachment } from '@appubot/protocol';
+import { fileKind, fileTitle, getLocale } from '@appubot/chat-core';
+import { shareDate } from '@labib/ui/shares';
+import { AppWindow, Copy, Download, MessageSquare, Search } from '../../components/ui/icons';
+import { EmptyState, Icon, Spinner, Tooltip, cn } from '../../components/ui';
+import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { call } from '../../lib/actions';
+import { GatewayError, rpc } from '../../lib/gateway';
+import { native } from '../../lib/native';
+import { pushToast, ui, useStore } from '../../lib/store';
+import { t } from '../../lib/i18n';
+import { PageTile } from '../files/FilesPanel';
+import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
+import { useCloudFiles } from '../cloud/cloudClient';
+
+export type PagesOrder = 'newest' | 'oldest' | 'name';
+const ORDERS: readonly PagesOrder[] = ['newest', 'oldest', 'name'];
+
+/** a page a bot built (`show_page` keeps it as an HTML file of its chat) */
+export const isShownPage = (f: FileAttachment): boolean => fileKind(f) === 'page';
+/** when it was built; a computer from before says nothing, and its list already comes newest first */
+const when = (f: FileAttachment): number => f.createdAt ?? 0;
+
+/** the pages to show: the listed ones and those that arrived since, once each, matching the search, in the order picked */
+export function pagesShown(lists: readonly (readonly FileAttachment[])[], query: string, order: PagesOrder, lang?: string): FileAttachment[] {
+  const seen = new Set<string>();
+  const words = query.trim().toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
+  const out: FileAttachment[] = [];
+  for (const f of lists.flat()) {
+    if (seen.has(f.id) || !isShownPage(f)) continue;
+    seen.add(f.id);
+    const title = fileTitle(f).toLocaleLowerCase(lang);
+    if (words.every((w) => title.includes(w))) out.push(f);
+  }
+  if (order === 'name') return out.sort((a, b) => fileTitle(a).localeCompare(fileTitle(b), lang) || when(b) - when(a));
+  // stable: pages a computer from before sent without a time keep its order (newest first), reversed for Oldest
+  return order === 'oldest' ? out.reverse().sort((a, b) => when(a) - when(b)) : out.sort((a, b) => when(b) - when(a));
+}
+
+const ACTION = 'inline-flex size-7 items-center justify-center rounded-[8px] text-[var(--page-muted)] outline-none hover:bg-[var(--page-hover)] hover:text-[var(--page-fg)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-40';
+
+function PageCard({ f, botName, remote }: { f: FileAttachment; botName: string | undefined; remote: boolean }) {
+  const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  const share = async () => {
+    setBusy('share');
+    try {
+      const s = await rpc('shares.createPage', { pageId: f.id });
+      await navigator.clipboard.writeText(s.url).catch(() => undefined);
+      pushToast({ level: 'success', title: t('labib.pages.shared', { date: shareDate(s.expiresAt) }) });
+    } catch (e) {
+      const unavailable = e instanceof GatewayError && e.code === 'unavailable';
+      pushToast(unavailable ? { level: 'info', title: t('labib.pages.shareUnavailable') } : { level: 'error', title: t('labib.pages.shareFailed') });
+    } finally { setBusy(null); }
+  };
+  const save = async () => {
+    setBusy('save');
+    try {
+      const path = remote ? await saveRemoteFile(f) : (await rpc('files.saveToDownloads', { id: f.id })).path;
+      if (path) void native().showInFolder(path);
+      pushToast({ level: 'success', title: t('labib.pages.saved') });
+    } catch {
+      pushToast({ level: 'error', title: t('labib.pages.saveFailed') });
+    } finally { setBusy(null); }
+  };
+  const meta = [t('labib.pages.by', { name: botName ?? t('labib.pages.anAgent') }), ...(f.createdAt ? [shareDate(f.createdAt)] : [])].join(' · ');
+  return (
+    <li className="pages-card flex min-w-0 flex-col gap-1.5" data-page={f.id}>
+      <PageTile f={f} />
+      <div className="flex min-w-0 items-center gap-1 px-0.5">
+        <span className="min-w-0 flex-1 truncate text-note text-[var(--page-muted)]"><bdi>{meta}</bdi></span>
+        <Tooltip label={t('labib.pages.share')}>
+          <button type="button" className={ACTION} aria-label={t('labib.pages.share')} disabled={busy !== null} onClick={() => void share()}>
+            {busy === 'share' ? <Spinner size={12} /> : <Icon icon={Copy} size={14} />}
+          </button>
+        </Tooltip>
+        <Tooltip label={t('labib.pages.save')}>
+          <button type="button" className={ACTION} aria-label={t('labib.pages.save')} disabled={busy !== null} onClick={() => void save()}>
+            {busy === 'save' ? <Spinner size={12} /> : <Icon icon={Download} size={14} />}
+          </button>
+        </Tooltip>
+        {f.threadId ? (
+          <Tooltip label={t('labib.pages.chat')}>
+            <button type="button" className={ACTION} aria-label={t('labib.pages.chat')} onClick={() => ui.openThread(f.threadId!)}>
+              <Icon icon={MessageSquare} size={14} />
+            </button>
+          </Tooltip>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+export function PagesView() {
+  const arrived = useStore((s) => s.files);
+  const threads = useStore((s) => s.threads);
+  const bots = useStore((s) => s.bots);
+  const lang = getLocale();
+  const remote = !!useRemoteComputer();
+  // a cloud computer's pages come through its channel: draw again once their copies are here
+  useCloudFiles((s) => s.rev);
+  const [listed, setListed] = useState<FileAttachment[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<PagesOrder>('newest');
+
+  useEffect(() => {
+    let alive = true;
+    void call('files.list', { limit: 5000, pages: true }, { errorTitle: t('labib.pages.loadFailed') }).then((list) => {
+      if (!alive) return;
+      if (list) setListed(list); else setFailed(true);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const botOf = useMemo(() => {
+    const names = new Map(bots.map((b) => [b.id, b.name]));
+    const byThread = new Map(threads.map((th) => [th.id, names.get(th.botId)]));
+    return (f: FileAttachment) => (f.threadId ? byThread.get(f.threadId) : undefined);
+  }, [bots, threads]);
+  const pages = useMemo(() => pagesShown([arrived, listed ?? []], query, order, lang), [arrived, listed, query, order, lang]);
+  const any = useMemo(() => pagesShown([arrived, listed ?? []], '', 'newest').length > 0, [arrived, listed]);
+
+  return (
+    <PageFrame
+      title={t('labib.rail.pages')}
+      icon={AppWindow}
+      computer
+      lead={<PageHistoryNav />}
+      actions={(
+        <div className="flex items-center gap-2">
+          <label className="flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--page-chip)] px-2 text-[var(--page-muted)]" data-page-drop="">
+            <Icon icon={Search} size={13} />
+            <input
+              type="search" dir="auto" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('labib.pages.search')} aria-label={t('labib.pages.search')}
+              className="w-36 bg-transparent text-ui text-[var(--page-fg)] outline-none placeholder:text-[var(--page-placeholder)]"
+            />
+          </label>
+          <div role="radiogroup" aria-label={t('labib.pages.sort')} className="flex items-center gap-0.5 rounded-[9px] bg-[var(--page-chip)] p-0.5">
+            {ORDERS.map((o) => (
+              <button
+                key={o} type="button" role="radio" aria-checked={order === o} onClick={() => setOrder(o)}
+                className={cn('h-6 rounded-[7px] px-2 text-note outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', order === o ? 'bg-[var(--page-card)] text-[var(--page-fg)] shadow-[0_0_0_1px_var(--page-card-ring)]' : 'text-[var(--page-muted)] hover:text-[var(--page-fg)]')}
+              >
+                {t(`labib.pages.sort.${o}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-8">
+        <p className="mb-4 text-ui text-[var(--page-muted)]">{t('labib.pages.desc')}</p>
+        {listed === null && !failed && !any ? (
+          <div className="flex justify-center py-16 text-[var(--page-muted)]"><Spinner size={16} /></div>
+        ) : !any ? (
+          <EmptyState icon={AppWindow} title={t('labib.pages.empty')} body={t('labib.pages.emptyBody')} />
+        ) : !pages.length ? (
+          <EmptyState icon={Search} title={t('labib.pages.noMatch', { query: query.trim() })} />
+        ) : (
+          <ul className="grid gap-x-4 gap-y-5 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]" aria-label={t('labib.rail.pages')}>
+            {pages.map((f) => <PageCard key={f.id} f={f} botName={botOf(f)} remote={remote} />)}
+          </ul>
+        )}
+      </div>
+    </PageFrame>
+  );
+}

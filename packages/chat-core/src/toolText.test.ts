@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveLiteralCommand, sentenceText, toolSentence, type ToolCallPart } from './toolText';
+import { bridgeTool, deriveLiteralCommand, sentenceText, shownToolTitle, toolSentence, type ToolCallPart } from './toolText';
 
 const call = (title: string, rawInput: Record<string, unknown> = {}): ToolCallPart => ({ type: 'tool_call', toolCallId: 'b', title, kind: 'other', status: 'completed', content: [], locations: [], rawInput });
 const say = (t: ToolCallPart, running = false) => sentenceText(toolSentence(t, running));
@@ -16,6 +16,17 @@ describe('bot tool sentences', () => {
     expect(say(call('Update a bot'))).toBe('Updated its profile');
     expect(say(call('Read a bot’s chat'))).toBe('Read its own chat');
     expect(say(call('Read a bot’s chat', { bot_id: 'bot_2' }), true)).toBe('Reading a bot’s chat');
+  });
+});
+
+describe('the bridge tools on screen are Labibbot’s (owner feedback, 2026-12-19 #8)', () => {
+  it('reads Claude’s "server: tool" title as a bridge tool, and never shows the internal appubot name', () => {
+    expect(bridgeTool('appubot: set_role')).toBe('set_role');
+    for (const title of ['appubot: set_role', 'mcp__appubot__set_role', 'appubot.set_role']) {
+      expect(shownToolTitle(title)).toBe('Labibbot: set_role');
+      expect(say(call(title))).toBe('Labibbot: set_role');
+    }
+    expect(shownToolTitle('github: create_issue')).toBe('github: create_issue');
   });
 });
 

@@ -21,7 +21,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Message } from '@appubot/protocol';
 import {
   activityStillRunning, editedFiles, failedCount, failureInfo, foldableWork, hasMoreThanSummary,
-  initialThinkingIndex, needsApproval, proseSummary, toolMeta, toolState, trailItems, trailSentence, turnHeader, workKind,
+  initialThinkingIndex, needsApproval, proseSummary, shownToolTitle, toolMeta, toolState, trailItems, trailSentence, turnHeader, workKind,
   workSummaryLine, type ToolCallPart, type TrailItem, type TrailOptions, type TrailStep, type WorkGroupKind,
 } from '@appubot/chat-core';
 import { BotAvatar, Icon, cn } from '../../components/ui';
@@ -354,7 +354,7 @@ const ToolStep = memo(function ToolStep({ part, opts, running }: { part: ToolCal
     </span>
   );
   return (
-    <div className="flex min-w-0 flex-col" title={part.title}>
+    <div className="flex min-w-0 flex-col" title={shownToolTitle(part.title)}>
       {expandable ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={cn('group', ROW, 'w-full text-start')}>
           {summary}

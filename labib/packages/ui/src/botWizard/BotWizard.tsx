@@ -156,7 +156,7 @@ function LookStep({ state, update, rerollName, nameLocked }: WizardBodyProps) {
   return (
     <div className="lb-wz-look">
       <div className="lb-wz-hero">
-        <LabibAvatar style={state.face} size={88} animate framed />
+        <LabibAvatar style={state.face} size={88} animate />
       </div>
       {nameLocked ? (
         // Labib's own agent: its name as text with the badge, and why under it (item 49); the core refuses a new one too
@@ -441,7 +441,7 @@ function ReviewStep({ state, update, ownFolder }: WizardBodyProps) {
     <div className="lb-wz-fill lb-wz-review">
       <h3>{t(create ? 'labib.wizard.review.heading.create' : 'labib.wizard.review.heading.edit')}</h3>
       <section className="lb-wz-card lb-wz-who">
-        <LabibAvatar style={state.face} size={56} animate framed />
+        <LabibAvatar style={state.face} size={56} animate />
         <div className="lb-wz-who-text">
           {state.name.trim() ? <strong dir="auto">{state.name.trim()}</strong> : <span className="lb-muted">{t('labib.wizard.review.unnamed')}</span>}
         </div>

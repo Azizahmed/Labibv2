@@ -13,7 +13,7 @@ import { checkRole } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { CloudFakeBackend } from './cloudFake';
-import { ASK_AGENT, LIVE_LIMITS, liveInstruction, liveTaskHint, summarizeTasks, type LiveCaller, type VoiceLiveEvent } from './voiceLive';
+import { ASK_AGENT, ASK_AGENT_TOOL, LIVE_LIMITS, liveInstruction, liveTaskHint, summarizeTasks, type LiveCaller, type VoiceLiveEvent } from './voiceLive';
 
 const ALLOWANCE = { available: true, remainingSeconds: 900, free: { seconds: 900, usedSeconds: 0 }, bought: { seconds: 0, usedSeconds: 0 }, extraHour: { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once', taxInclusive: true } };
 
@@ -208,6 +208,20 @@ describe('a live call: who the voice is told it is', () => {
     expect(text.length).toBeLessThanOrEqual(LIVE_LIMITS.total);
     expect(liveTaskHint('check invoices')).toContain('اللهجة السعودية البيضاء');
     expect(liveTaskHint('check invoices')).toMatch(/personal assistant/i);
+  });
+
+  it('anything to show goes on the screen in a ready-made card, never only spoken (owner feedback, 2026-12-19 #3)', () => {
+    const text = liveInstruction({ bot: { name: 'Ledger', job: '', role: '', instructions: '' }, memory: '', recent: [], language: 'en' });
+    // the voice answers small talk alone; facts and data go to the agent, even ones it thinks it knows
+    expect(text).toMatch(/Answer only small talk yourself/);
+    expect(text).toMatch(/never answer it from memory by voice alone/);
+    expect(text).not.toMatch(/Answer quick conversational questions yourself/);
+    expect(ASK_AGENT_TOOL.description).toMatch(/ready-made cards/);
+    // the agent fills a ready kind first; its own layout or a page only when none fits
+    const hint = liveTaskHint('bitcoin price today');
+    expect(hint).toMatch(/show_component with the ready kind that fits \(match, cards, table, chart, stats, tasks, timeline, invoice\)/);
+    expect(hint).toMatch(/never only saying it aloud/);
+    expect(hint).toMatch(/\(the ui kind\) or a page \(show_page\) only when no ready kind fits/);
   });
 
   it('includes open, in-progress and recently completed tasks without leaking notes, and stays bounded', async () => {

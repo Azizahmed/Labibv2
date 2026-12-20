@@ -111,6 +111,8 @@ export interface ShareHostApi {
   create(p: MethodParams<'agent.share.create'>, who: ShareCaller): Promise<MethodResult<'agent.share.create'>>;
   /** an agent the person shares (the core packed it and checked it is theirs): its link, made or refreshed */
   createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: ShareCaller): SharedPage;
+  /** a page the person shares from the rail's Pages: its link, made or the live one */
+  createPage(p: MethodParams<'shares.createPage'>, who: ShareCaller): SharedPage;
   list(who: ShareCaller): MethodResult<'shares.list'>;
   revoke(p: MethodParams<'shares.revoke'>, who: ShareCaller): MethodResult<'shares.revoke'>;
   /** the public route: true when the request was this route's (answered here) */
@@ -350,6 +352,42 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     return view(s);
   }
 
+  /**
+   * A page the person shares from the rail's Pages (owner feedback, 2026-12-19 #4): their click is the approval, as an
+   * agent's share is, so there is no card. Checked by who calls (never a bot, never a limited device; a team member
+   * only their own bots' pages), and only a page a bot showed in one of its chats, never a file someone uploaded. The
+   * same page shared again keeps its live link.
+   */
+  function createPage(p: MethodParams<'shares.createPage'>, who: ShareCaller): MethodResult<'shares.createPage'> {
+    if (who.role !== 'owner' && who.role !== 'full') throw fail('forbidden', 'Only the person shares a page from Pages.');
+    if (!publicBase()) throw fail('unavailable', 'This computer doesn’t know its public address yet. Try again in a minute.');
+    const rec = core.s.files.getRecord(p.pageId);
+    const botId = rec?.threadId ? core.s.threads.get(rec.threadId)?.botId : undefined;
+    const at = rec?.threadId && botId ? shownAt(rec.threadId, p.pageId) : undefined;
+    if (!rec || !botId || rec.mimeType !== 'text/html' || at === undefined || !existsSync(rec.storedPath)) throw refuse('share_not_found');
+    if (who.member && core.s.bots.get(botId)?.memberId !== who.member) throw refuse('share_not_found');
+    sweep();
+    const already = shares.find((s) => s.kind !== 'agent' && s.pageId === p.pageId);
+    if (already) return view(already);
+    if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared links. Revoke some in Settings › Shared pages.`);
+    const bytes = statSync(rec.storedPath).size;
+    if (bytes > SHARE_LIMITS.pageBytesMax) throw fail('too_large', `The page is ${Math.ceil(bytes / 1000)} KB; a shared page may be ${SHARE_LIMITS.pageBytesMax / 1_000_000} MB at most.`);
+    const days = Math.min(Math.max(1, p.days ?? SHARE_LIMITS.daysDefault), SHARE_LIMITS.daysMax);
+    const html = readFileSync(rec.storedPath, 'utf8');
+    const t = now();
+    const s: Kept = {
+      id: newShareId(), key: newShareKey(), title: (rec.caption || rec.name).trim().slice(0, 120) || 'Page', botId, threadId: rec.threadId,
+      pageId: p.pageId, bytes: Buffer.byteLength(html), views: 0, createdAt: t, expiresAt: t + days * DAY_MS, lang: langOf(core.deps.systemLanguage?.()),
+    };
+    mkdirSync(pagesDir, { recursive: true, mode: 0o700 });
+    writePrivate(pageFile(s.id), html);
+    shares = [...shares, s];
+    save();
+    audit('shared', { id: s.id, botId, threadId: rec.threadId, pageId: p.pageId, bytes: s.bytes, days, by: { role: who.role, ...(who.member ? { member: who.member } : {}) }, expiresAt: new Date(s.expiresAt).toISOString() });
+    core.log.info(`share: ${s.id} shared from Pages until ${new Date(s.expiresAt).toISOString()}`);
+    return view(s);
+  }
+
   function revoke(p: MethodParams<'shares.revoke'>, who: ShareCaller): MethodResult<'shares.revoke'> {
     const s = visible(who).find((x) => x.id === p.id);
     // another bot's (or member's) link is as unknown to the caller as one that never was
@@ -439,6 +477,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   return {
     create,
     createAgent,
+    createPage,
     list: (who) => ({ items: visible(who).sort((a, b) => b.createdAt - a.createdAt).map(view) }),
     revoke,
     request,
