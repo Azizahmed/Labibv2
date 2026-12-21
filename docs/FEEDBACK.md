@@ -235,3 +235,117 @@ Answered (2026-12-21):
 - The agent guesses the gender from the name. No new question in the agent wizard.
 
 ![Varo in Google AI Studio's voice setting](feedback/2026-12-20-08-varo-voice-ai-studio.png)
+
+## 2026-12-21 · version `380f394c`
+
+Logged only. Fixes come later.
+
+### 1. Pages: open each page in its own tab at the top, no back arrow
+
+**Area:** Pages (الصفحات), opening a page from the list
+
+> In the pages, no need to, when I click, to see page the back page arrow. I need whenever I'm gonna just click to any new page, it's gonna be, it's gonna be open a new tab in the top.
+
+Meaning: today, clicking a page swaps the list for the page, with a back arrow to return. Instead, clicking a page should open it as a new tab in the top strip, next to the «الصفحات» tab, the way a browser opens tabs. The list stays in its own tab, every opened page gets a tab you can switch to or close, and the back arrow goes away.
+
+Where: `apps/desktop/src/renderer/src/features/pages/PagesView.tsx` (the open page's `PageFrame` with `lead={<PageHistoryNav back={closePageInPages} />}`) and `pagesNav.ts`, which keeps one open page. It would need a list of open pages. `PageFrame` already takes `tabs` (`components/layout/PageHeader.tsx`, `PageTabs`).
+
+Answered (2026-12-21): page tabs don't come back after a restart. Labib opens with only the «الصفحات» list tab.
+
+![Pages list with the الصفحات tab at the top](feedback/2026-12-21-01-pages-open-in-tabs.png)
+
+### 2. Pages: gap before the «الصفحات» title tab
+
+**Area:** Pages (الصفحات), the top bar
+
+> There is a gap before the, the, the pages title. See the attached photo.
+
+Meaning: the «الصفحات» tab doesn't start at the edge next to the rail. An empty space (circled in red) sits between the rail and the tab. On other rail pages the title tab starts right at that edge.
+
+Where: this is what 2026-12-20 #4 was supposed to fix (the empty `lead` was removed from the list's `PageFrame` in `features/pages/PagesView.tsx`), but nobody checked it by eye, and the gap is still there. The cause isn't confirmed yet. Things to check: the `computer` prop on that `PageFrame`, and `.page-top`'s inline padding on Windows in `components/layout/page.css` (lines 141–167). Compare it with a rail page that lines up correctly.
+
+![Gap between the rail and the الصفحات tab, circled](feedback/2026-12-21-02-pages-title-gap.png)
+
+### 3. Sync: local and cloud are one Labib
+
+**Area:** The whole app, local computer and cloud computer
+
+> I'm gonna now explain how the sync will be happen to Labib. The first thing, there is will be no a difference between the local and the cloud. But whenever the user starting, using the computer locally, the local it's gonna be the default and will be syncing while it's working. But it has to be all the agent and all the setup are same for the local and cloud
+
+Meaning: the user has one Labib, not two separate computers.
+
+- Local and cloud hold the same agents and the same setup. Nothing exists on one and not the other.
+- While Labib runs on the user's own computer, the local copy is the default (the agents run there), and it keeps syncing to the cloud as it works.
+- When the local computer isn't running, the cloud copy is the same Labib and carries on.
+
+Where: today it works the opposite way. Per `docs/PLAN.md` §2, each computer (Mac, PC or cloud) has its own bots, chats, memory and routines, nothing is merged, and running bots locally and in the cloud gives "two separate computers" that the user switches between in the computers list. What exists now and could help:
+- `cloudCache.ts` and `CloudSyncStrip.tsx`: a read-only offline copy of another computer.
+- `packages/chat-core/src/cloudOnly.ts`: "cloud only" mode, where the app becomes a screen for the cloud computer.
+- `cloudExport.ts`: zips the bots' folder and the store and leaves secrets out.
+
+This is a change to the data model, not a UI fix, and `docs/PLAN.md` §2 will need rewriting.
+
+Open questions:
+- What syncs besides agents and setup: chats, memory, files, pages, tasks, routines?
+- Does sync go both ways? A change made in the cloud while the computer is off (for example from the phone or Telegram) should come back to the local copy when it starts.
+- Handover: when the local computer opens, does the cloud stop running agents, routines and Telegram until local closes again, so nothing runs twice?
+- Secrets (agents' keys, Vault, Telegram tokens): synced end-to-end encrypted, or entered on each side?
+- If the same thing was changed on both sides, which one wins?
+
+Answered (2026-12-21):
+- What syncs: **everything**, not just agents and setup. That means chats, memory, files, pages, tasks and routines too.
+- When the computer opens, the cloud **continues working**. It doesn't hand over and stop.
+- Who runs what: **local runs, the cloud mirrors.** While the computer is on, it runs everything (chats, routines, Telegram, scheduled tasks), and the cloud keeps an up-to-date copy. When the computer goes off, the cloud takes over right away. So nothing runs twice.
+- Still open: secrets (synced end-to-end encrypted, or entered on each side) and which side wins when the same thing changed on both.
+
+### 4. Pages chat: avatars in the agent list, full name at the top
+
+**Area:** Pages (الصفحات), the chat dock's agent picker on «صفحة جديدة»
+
+> Show the avatars also the full name in the top of the chat.
+
+Meaning: two things about the agent picker at the top of the page chat:
+- The button at the top cuts the agent's name short («…ib» instead of «Labib»). Show the whole name.
+- The dropdown list shows names only (Labib, Rasikh, سند, لطيفه…). Show each agent's avatar next to its name.
+
+Where: `apps/desktop/src/renderer/src/features/pages/PageChat.tsx`. The list's items are built at line 171 from `b.name` alone. `MenuItem` already has a `leading` slot (`components/ui/Menu.tsx`) that can hold a `<BotAvatar>`. The name is cut by `truncate` in the button (lines 198–210) and by `.pages-chat-agent-btn` / `.pages-chat-agent` in `pages.css`.
+
+![Page chat agent picker: cut-short name, list without avatars](feedback/2026-12-21-04-pages-chat-agent-picker.png)
+
+### 5. Files: the «كل الملفات» tab's edge doesn't match the look
+
+**Area:** Files (الملفات), the top bar
+
+> See in the, the folders, the tab is not aligned with the look and feel. I circle it in the red.
+
+Meaning: the «كل الملفات» tab's start edge (circled in red, next to the rail) doesn't join the panel the way other tabs do. The curved foot is cut off or out of place at the panel's corner, so the tab looks broken there.
+
+Where: `apps/desktop/src/renderer/src/features/library/LibraryView.tsx:392` passes `lead={<PageHistoryNav />}`. The 2026-12-20 #4 status says Library and Search "use the same empty lead; left as they are", so this is the same problem #4 fixed (or tried to fix) for Pages. Search has the same lead (`features/search/SearchView.tsx:70`). Fix all three together with item 2, then check each one by eye.
+
+![Files tab edge at the panel corner, circled](feedback/2026-12-21-05-files-tab-edge.png)
+
+### 6. Design skills: built in, used by default
+
+**Area:** Labib's agents, everything they design (web pages, decks, spreadsheets, Word documents)
+
+> i did research how to improves the design skill in labib in this thread "1df21c54-9bd3-4100-b5b2-de106854dd3d" i needs to with the recommendation to be install by default and will use by default unless the use mention other skills
+
+Meaning: take the skills that thread recommended, install them in Labib by default, and have agents use them by default for design work. If the user names another skill, the agent uses that one instead.
+
+The recommendation from that thread (stars, licenses and dates checked on GitHub, 2026-12-21):
+
+| Output | Skill | License | Notes |
+|---|---|---|---|
+| Web pages (`show_page`, share links, `labib-doc --to html`) | Anthropic `frontend-design` (`anthropics/skills`) | Apache-2.0 | The basic design-taste skill. |
+| Web pages, review and polish | `impeccable` (pbakaus) | Apache-2.0 | Audit, critique and polish rules plus a check for generic "AI" design. The thread suggested taking its 10–15 most useful rules, not all 44 reference files and its engine. |
+| PowerPoint | `ppt-master` (hugohe3) | MIT | Makes real, editable .pptx files with native charts and tables. It's the only one that handles right-to-left text (`ar-SA`). Its suggested Arabic fonts (Segoe UI, Tahoma) are weak, so Labib should supply its own fonts. |
+| Excel | Anthropic `xlsx` | Apache-2.0 (since 2026-11-06) | Formulas, formatting, recalculation. No right-to-left handling. |
+| Word | Anthropic `docx` | Apache-2.0 (since 2026-11-06) | Same base, same gap. |
+
+On top of all of them, add Labib's own Arabic rules: right-to-left sheets and paragraphs, Arabic fonts, Latin digits, the `bilingual-ui` CSS rules for pages, and the no-tanween writing rule from 2026-12-20 #2.
+
+Rejected in that thread: `guizang-ppt` (AGPL-3.0, can't ship inside Labib, and it makes HTML rather than .pptx), the `podo/design-agent-skills` catalogue as a whole (it downloads third-party skills when they run, so we can't review them), and Kami (its default font is for personal use only).
+
+Where: Labib's skills live in `labib/packages/catalogue/data/skills/*.md` (credits in `data/NOTICE`). Agents get skills one by one from their catalogue entry (`catalogue/src/hire.ts`). Nothing today gives a skill to every agent, so "installed by default" needs a new set of always-on skills. The Word and PowerPoint output is built in `labib/packages/doc-output` (`instructions.ts`, `reference.ts`) from the reference templates, so `ppt-master`, `docx` and `xlsx` should fit into that path rather than sitting beside it. Spreadsheets today only have `sheet-check`, which checks a sheet but doesn't style it. Every adopted skill gets a credit line in `NOTICE`. Before switching any of them on for everyone, test it on a real Arabic deck and spreadsheet.
+
+Answered (2026-12-21): yes. Install `frontend-design` and `impeccable` in this repo's own Claude Code setup too, for building Labib's screens. Use the per-project install, read its hooks before leaving sessions running unattended, and point it at `labib/packages/ui` first so it doesn't add registered edits to AppuBot's files (see the thread).
