@@ -16,6 +16,7 @@ import {
   CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema, CloudVoiceStreamLineSchema, type CloudVoiceStreamDone,
   type CloudVoiceAllowance, type CloudVoiceCheckoutResponse, type CloudVoiceSpeakRequest, type CloudVoiceSpeakResponse,
 } from '@appubot/protocol';
+import { CloudRunnerSchema, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol'; // LABIB
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
 import {
   CloudJoinCodeSchema, CloudJoinRequestsSchema, CloudJoinResponseSchema, CloudTeamArchiveResponseSchema, CloudTeamWorkspaceResponseSchema,
@@ -115,6 +116,9 @@ export class CloudApi {
   }
   session(): Promise<CloudSession> { return this.call('GET', '/auth/session', CloudSessionSchema); }
   async signOut(): Promise<void> { try { await this.call('POST', '/auth/signout', okSchema, {}); } finally { this.token = null; } }
+
+  // --- LABIB: the runner lease (docs/SYNC-PLAN.md, Phase 3): which copy runs the routines and goals ---
+  runner(req: CloudRunnerRequest, timeoutMs = 10_000): Promise<CloudRunner> { return this.call('POST', '/runner', CloudRunnerSchema, req, { timeoutMs }); }
 
   // --- LABIB: spoken replies (the server reads aloud and counts the seconds; §"Spoken replies") ---
   voiceAllowance(): Promise<CloudVoiceAllowance> { return this.call('GET', '/voice/allowance', CloudVoiceAllowanceSchema); }

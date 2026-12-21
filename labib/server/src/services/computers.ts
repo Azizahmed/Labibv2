@@ -14,6 +14,7 @@ import { DAY, MINUTE, errMessage, newId } from '../util';
 /** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
 const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
 const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
+import { computerRuns } from './runner';
 import { computerOf, computerView, subOf, teamLogins, type Owner } from './views';
 
 /** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
@@ -735,7 +736,8 @@ export class ComputerService {
       await enqueue(this.ctx, 'computer.pause', { computerId: c.id }, { key: `pause:${c.id}` });
     }
     for (const c of await this.ctx.repo.computers.find({ state: 'asleep', nextWakeAt: { lte: now + 60_000 } })) {
-      if (c.nextWakeAt !== null) await this.wake(c, 'routine');
+      // LABIB: the person's own computer runs the routines now (the runner lease): this one sleeps through them
+      if (c.nextWakeAt !== null && !(await computerRuns(this.ctx, c, now))) await this.wake(c, 'routine');
     }
     const day = new Date(now).toISOString().slice(0, 10);
     for (const c of await this.ctx.repo.computers.find({ state: { in: ['running', 'asleep'] } })) {

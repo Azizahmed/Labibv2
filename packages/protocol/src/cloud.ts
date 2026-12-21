@@ -892,6 +892,44 @@ export const CloudHeartbeatResponseSchema = z.object({
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
 
+// ---------------------------------------------------------------------------------------------------------------
+// LABIB: the runner lease (docs/SYNC-PLAN.md, Phase 3): which copy of the person's one Labib runs its routines and goals.
+
+/** a computer's lease lapses this long after it was last renewed; the cloud computer runs from then */
+export const RUNNER_TTL_MS = 60_000;
+
+/** what a copy says: a computer (`POST /v1/runner`, its session) or the cloud computer (`POST /v1/computer/runner`, its backend token) */
+export const CloudRunnerRequestSchema = z.object({
+  /** which computer this is (its sync copy's id); the cloud computer sends none */
+  copy: z.string().min(1).max(80).optional(),
+  name: z.string().max(120).optional(),
+  /** the turn it holds, from the last answer: only that one is renewed or given back */
+  epoch: z.number().int().nonnegative().optional(),
+  /** `renew` (and ask), `take` it whoever holds it, `release` it to the cloud computer (Labib quits) */
+  do: z.enum(['renew', 'take', 'release']).default('renew'),
+  /** every scheduled run due up to here was started by this copy, or isn't one it has (its own clock, as schedules are) */
+  coveredTo: Ms,
+  /** when its next routine is due (null: none), so the cloud computer is woken for it once the lease is there */
+  nextDueAt: Ms.nullable().optional(),
+  /** a goal is under way: the cloud computer is woken at once to go on with it */
+  working: z.boolean().optional(),
+});
+export type CloudRunnerRequest = z.input<typeof CloudRunnerRequestSchema>;
+export const CloudRunnerSchema = z.object({
+  /** false: nothing to share (no cloud computer, or sync is off there), so this copy runs its own as ever */
+  shared: z.boolean(),
+  mine: z.boolean(),
+  holder: z.enum(['computer', 'cloud']),
+  /** the computer that holds it, by name */
+  name: z.string().optional(),
+  epoch: z.number().int().nonnegative(),
+  /** runs due up to here were the previous holder's: never run again */
+  fromAt: Ms,
+  /** the cloud computer was up since it last got the lease, so it may hold changes to fetch before taking it back */
+  cloudWorked: z.boolean(),
+});
+export type CloudRunner = z.infer<typeof CloudRunnerSchema>;
+
 /**
  * The owner's time zone (IANA, "Asia/Kolkata") and locale (BCP 47, "en-IN"): the cloud computer's clock, routines'
  * times, the desktop's clock and date formats follow them (it runs in UTC until told). The backend sends them with

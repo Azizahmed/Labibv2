@@ -24,6 +24,7 @@ import {
   type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
+import { CloudRunnerSchema, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol'; // LABIB: the runner lease
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
 import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
@@ -309,6 +310,31 @@ export class CloudAccountService {
   private device(): CloudDevice {
     const platform = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
     return { name: this.ctx.deps.hostName.slice(0, 80) || 'My computer', platform };
+  }
+
+  /**
+   * LABIB: which copy of the person's one Labib runs the routines and goals (sync/runner.ts): asked with this computer's
+   * session, or as the cloud computer with its backend token. Null: nothing to share it with (signed out, no paired
+   * cloud computer, a backend from before the lease). Throws when the backend can't be asked.
+   */
+  async runner(req: CloudRunnerRequest): Promise<CloudRunner | null> {
+    const cloud = this.ctx.deps.cloud;
+    if (cloud) {
+      if (!cloud.backendUrl || !cloud.backendToken) return null;
+      const f = this.ctx.deps.fetch ?? fetch;
+      const res = await f(`${cloud.backendUrl.replace(/\/+$/, '')}/v1/computer/runner`, {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cloud.backendToken}` },
+        body: JSON.stringify(req), signal: AbortSignal.timeout(10_000),
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`the backend answered ${res.status}`);
+      return CloudRunnerSchema.parse(await res.json());
+    }
+    if (!this.account?.cloud) return null;
+    try { return await this.api.runner(req); } catch (e) {
+      if (e instanceof CloudApiError && e.status === 404) return null;
+      throw e;
+    }
   }
 
   /**

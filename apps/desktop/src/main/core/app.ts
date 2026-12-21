@@ -81,6 +81,7 @@ import { newId } from '@appubot/protocol';
 import { SyncOps } from './sync/syncOps'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
 import { announceSynced } from './sync/announce';
 import { CloudSyncLink } from './sync/cloudLink';
+import { Runner } from './sync/runner';
 
 export interface Core {
   ctx: CoreCtx;
@@ -172,7 +173,8 @@ export function createCore(deps: CoreDeps): Core {
   s.backup = new BackupService(ctx);
   s.memory = new MemorySearchService(ctx);
   // LABIB: every write to synced data becomes operations in this copy's log (docs/SYNC-PLAN.md, Phase 1); off unless switched on
-  if (process.env.LABIB_SYNC === '1') {
+  // (on a person's computer their Personal workspace alone: the others share its account, not its data, and must never mix)
+  if (process.env.LABIB_SYNC === '1' && (deps.cloud || systemDirOf(paths) === paths.dataDir)) {
     try {
       s.sync = new SyncOps(paths.dataDir, log, { botsRoot: paths.botsRoot, filesDir: paths.filesDir });
       s.sync.onApplied = (changes) => announceSynced(ctx, changes);
@@ -268,6 +270,18 @@ export function createCore(deps: CoreDeps): Core {
       s.screens.start();
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
+      // LABIB: which copy of the person's one Labib runs the routines and goals (docs/SYNC-PLAN.md, Phase 3), before they start
+      if (s.sync) {
+        const sync = s.sync;
+        if (!deps.cloud) s.cloudSync = new CloudSyncLink(ctx, sync);
+        s.runner = new Runner({
+          kind: deps.cloud ? 'cloud' : 'computer', log,
+          ask: (req) => s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }),
+          pull: async () => !!(await s.cloudSync?.round('takeover')),
+          work: () => ({ nextDueAt: s.routines.nextRunAt() ?? null, working: s.goals.working }),
+        });
+        s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); });
+      }
       s.routines.start();
       s.workflows.start();
       s.workflowChat.start();
@@ -280,7 +294,8 @@ export function createCore(deps: CoreDeps): Core {
         // the user's own computer: their AppuBot Cloud account's notices while the window is hidden (nothing without one)
         if (!deps.cloud) s.cloudAccount.startPolling();
         // LABIB: the person's own computer keeps their cloud computer's copy up to date (docs/SYNC-PLAN.md, Phase 2)
-        if (!deps.cloud && s.sync) { s.cloudSync = new CloudSyncLink(ctx, s.sync); s.cloudSync.start(); }
+        s.cloudSync?.start();
+        s.runner?.start(); // LABIB: Phase 3
         void s.tailscale.status(true).then(() => bus.emit('system.updated', s.system.info())).catch(() => undefined);
         s.system.watchNetwork();
         void s.providers.refreshQuiet();
@@ -319,7 +334,9 @@ export function createCore(deps: CoreDeps): Core {
       offWake = null;
       // LABIB: what changed here since the last round goes to the cloud computer before Labib quits (at most 5s of the 8)
       s.cloudSync?.stop();
-      await step('cloudSync', () => s.cloudSync?.final(5_000));
+      await step('cloudSync', () => s.cloudSync?.final(4_000));
+      // LABIB: and the routines and goals to the cloud computer (at most 2s; else it has them a minute from now)
+      await step('runner', () => Promise.race([s.runner?.stop(), new Promise((r) => setTimeout(r, 2_000).unref?.())]));
       await step('connect', () => s.connect.stop('shutdown'));
       s.push.stop();
       s.cloudAccount.shutdown();

@@ -36,6 +36,12 @@ export interface Repo {
   subscriptionOffers: Table<T.SubscriptionOfferRow>;
   computeHosts: Table<T.ComputeHostRow>;
   hostEnrolTokens: Table<T.HostEnrolTokenRow>;
+  runners: Table<T.RunnerRow>;
+  /**
+   * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
+   * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
+   */
+  changeRunner(fresh: T.RunnerRow, f: (row: T.RunnerRow) => Partial<T.RunnerRow> | null): Promise<T.RunnerRow>;
   /**
    * Change an account's spoken-replies counters by what they hold now (made at zero the first time): the row after.
    * Atomic: two readings that end together are both counted.
@@ -64,6 +70,7 @@ export function memoryRepo(): Repo {
     panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
     voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases), subscriptionOffers: new MemoryTable(T.subscriptionOffers),
     computeHosts: new MemoryTable(T.computeHosts), hostEnrolTokens: new MemoryTable(T.hostEnrolTokens),
+    runners: new MemoryTable(T.runners),
   };
   return {
     ...tables,
@@ -76,6 +83,10 @@ export function memoryRepo(): Repo {
     async voiceCharge(accountId, now, f) {
       try { await tables.voiceUsage.insert(zeroVoiceUsage(accountId, now)); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.voiceUsage.mutate(accountId, (r) => ({ ...f(r), updatedAt: now })))!;
+    },
+    async changeRunner(fresh, f) {
+      try { await tables.runners.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.runners.mutate(fresh.id, f)) ?? (await tables.runners.get(fresh.id))!;
     },
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
@@ -98,6 +109,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
     voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases), subscriptionOffers: new PgTable(pool, T.subscriptionOffers),
     computeHosts: new PgTable(pool, T.computeHosts), hostEnrolTokens: new PgTable(pool, T.hostEnrolTokens),
+    runners: new PgTable(pool, T.runners),
   };
   return {
     ...tables,
@@ -133,6 +145,26 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
         const next = { ...cur, ...f(cur), id: accountId, updatedAt: now };
         await client.query('UPDATE voice_usage SET free_used_ms = $2, plan_used_ms = $3, plan_window_start = $4, bought_used_ms = $5, updated_at = $6 WHERE id = $1',
           [accountId, next.freeUsedMs, next.planUsedMs, next.planWindowStart, next.boughtUsedMs, now]);
+        await client.query('COMMIT');
+        return next;
+      } catch (e) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        throw e;
+      } finally { client.release(); }
+    },
+    async changeRunner(fresh, f) {
+      if (!(await tables.runners.get(fresh.id))) {
+        try { await tables.runners.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      }
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        // the row is locked until COMMIT: another copy asking meanwhile waits and then sees this one's change
+        await client.query('SELECT id FROM runners WHERE id = $1 FOR UPDATE', [fresh.id]);
+        const rows = new PgTable(client, T.runners);
+        const cur = (await rows.get(fresh.id))!;
+        const patch = f(cur);
+        const next = patch ? (await rows.update(fresh.id, patch))! : cur;
         await client.query('COMMIT');
         return next;
       } catch (e) {

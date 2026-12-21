@@ -89,6 +89,7 @@ import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
 import type { SyncOps } from './sync/syncOps';
 import type { CloudSyncLink } from './sync/cloudLink';
+import type { Runner } from './sync/runner';
 
 export interface MemberUser { uid: number; gid: number; home: string; name?: string }
 
@@ -680,6 +681,8 @@ export interface Services {
   sync?: SyncOps;
   /** LABIB: this computer keeping its cloud computer's copy up to date (sync/cloudLink.ts), where it has one */
   cloudSync?: CloudSyncLink;
+  /** LABIB: whether this copy runs the routines and goals (sync/runner.ts); none while sync is off: it does */
+  runner?: Runner;
   machineLoad: MachineLoad;
   machineAlerts: MachineAlertsService;
   dashboard: DashboardService;

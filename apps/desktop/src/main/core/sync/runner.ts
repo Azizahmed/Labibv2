@@ -1,0 +1,188 @@
+/**
+ * LABIB: whether this copy of the person's one Labib runs its routines and goals (docs/SYNC-PLAN.md, Phase 3). The
+ * backend decides (labib/server services/runner.ts); this asks it: every 20 s, and again right before each run starts
+ * (`mayRun`), so two copies never start the same one however their clocks or connections are.
+ *
+ * What a person does themselves is never held back: a message they send, a routine's Run now, and a goal they start all
+ * run on the copy they are using. Workflows and the chat channels (Telegram…) aren't gated either while each lives on
+ * one copy only (they don't sync yet, so nothing runs twice).
+ *
+ * A person's own computer takes the lease as Labib starts, after fetching what the cloud computer did meanwhile, gives
+ * it back as Labib quits, and takes it again whenever it finds the cloud computer has it (a sleep, a network gone).
+ * With the backend out of reach nothing scheduled starts here: another copy may hold the lease. What came due meanwhile
+ * runs once it answers.
+ */
+import type { CloudRunner, CloudRunnerRequest } from '@appubot/protocol';
+import { errMsg, type Logger } from '../util';
+
+export const RUNNER_TICK_MS = 20_000;
+/** the cloud computer's changes couldn't be fetched for this long: the lease is taken without them */
+const PULL_GIVE_UP_MS = 5 * 60_000;
+
+export interface RunnerOptions {
+  /** the person's own computer (takes the lease), or the cloud computer (has it whenever no computer does) */
+  kind: 'computer' | 'cloud';
+  /** asks the backend; null: there is nothing to share it with (not signed in, no paired cloud computer) */
+  ask: (req: CloudRunnerRequest) => Promise<CloudRunner | null>;
+  /** a computer: fetch what the cloud computer changed, before taking over; whether it worked */
+  pull?: () => Promise<boolean>;
+  /** what there is to run, for the cloud computer to be woken for once this one is gone */
+  work: () => { nextDueAt: number | null; working: boolean };
+  log: Logger;
+  now?: () => number;
+  tickMs?: number;
+}
+
+/** `fromAt`: runs due up to then were another copy's; null: this copy was never one of several, it catches up as ever */
+export type RunnerGained = (fromAt: number | null) => void;
+
+export class Runner {
+  /** the last answer: `alone` runs everything as before sync, `null` not known yet */
+  private state: 'alone' | CloudRunner | null = null;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private asking: Promise<unknown> = Promise.resolve();
+  private gained = new Set<RunnerGained>();
+  /** runs whose time came and that wait for an answer: the lease isn't said to cover them */
+  private pending = new Set<number>();
+  /** the last moment this copy is known to have held the lease */
+  private confirmedAt = 0;
+  /** an ask failed: what came due after this didn't start, and is caught up with once one is answered */
+  private missedFrom: number | null = null;
+  private pullSince = 0;
+  private stopped = false;
+  private failing = false;
+  private now: () => number;
+
+  constructor(private o: RunnerOptions) { this.now = o.now ?? Date.now; }
+
+  /** told when this copy becomes the one that runs, or held on through a time the backend couldn't be asked */
+  onGained(fn: RunnerGained): () => void { this.gained.add(fn); return () => this.gained.delete(fn); }
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => { void this.tick(); }, this.o.tickMs ?? RUNNER_TICK_MS);
+    this.timer.unref?.();
+    void this.tick();
+  }
+
+  /** as Labib quits: a computer gives the lease to the cloud computer */
+  async stop(): Promise<void> {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.stopped = true;
+    const s = this.state;
+    if (this.o.kind !== 'computer' || !s || s === 'alone' || !s.mine) return;
+    this.state = { ...s, mine: false };
+    try { await this.o.ask({ do: 'release', epoch: s.epoch, coveredTo: this.covered(), ...this.o.work() }); } catch { /* it lapses by itself in a minute */ }
+  }
+
+  /** whether this copy ran things when last asked (the heartbeat's "routine due"): no word yet counts as no */
+  get mine(): boolean { return this.state === 'alone' || !!this.state?.mine; }
+  /** which turn of the lease it is, whoever holds it */
+  get epoch(): number { return this.state && this.state !== 'alone' ? this.state.epoch : 0; }
+
+  /**
+   * Whether a run due at `due` may start here now, asked of the backend. `false` leaves it to the copy that holds the
+   * lease; when the backend can't be asked, it is caught up with (`onGained`) once this copy is known to hold it still.
+   */
+  mayRun(due: number): Promise<boolean> {
+    this.pending.add(due);
+    return this.queue(async () => {
+      // claimed before it starts: should this copy die right after, no other one runs it again
+      this.pending.delete(due);
+      if (!(await this.renew(due))) return false;
+      const s = this.state;
+      return s === 'alone' || (!!s?.mine && due > s.fromAt);
+    }).finally(() => this.pending.delete(due));
+  }
+
+  /**
+   * Whether a goal's next step may run here: this copy holds the lease, or the person started the goal here
+   * (`begunIn`) and the lease hasn't moved since. `later`: the backend can't be asked now.
+   */
+  mayStep(begunIn?: number): Promise<'yes' | 'no' | 'later'> {
+    return this.queue(async () => (!(await this.renew()) ? 'later' : this.mine || (begunIn !== undefined && begunIn === this.epoch) ? 'yes' : 'no'));
+  }
+
+  /** one look (the timer's): renew, or take the lease where it is this computer's to take */
+  tick(): Promise<void> {
+    return this.queue(async () => {
+      const first = this.state === null;
+      if (!(await this.renew()) || this.stopped) return;
+      const s = this.state;
+      if (this.o.kind !== 'computer' || !s || s === 'alone' || s.mine) return;
+      // another of the person's computers took it after this one: that one runs
+      if (s.holder === 'computer' && !first && !this.pullSince) return;
+      await this.takeOver(s);
+    });
+  }
+
+  /** one ask at a time: an answer is always to the newest question */
+  private queue<T>(fn: () => Promise<T>): Promise<T> {
+    const r = this.asking.then(fn);
+    this.asking = r.catch(() => undefined);
+    return r;
+  }
+
+  /** scheduled runs due up to then were started here (one waiting for an answer wasn't) */
+  private covered(): number { return Math.min(this.now(), ...[...this.pending].map((d) => d - 1)); }
+
+  /** ask where the lease is, renewing it if it is here; false when the backend can't be asked */
+  private async renew(due?: number): Promise<boolean> {
+    const s = this.state;
+    const at = this.now();
+    let r: CloudRunner | null;
+    try {
+      r = await this.o.ask({ do: 'renew', ...(s && s !== 'alone' ? { epoch: s.epoch } : {}), coveredTo: this.missedFrom ?? Math.max(this.covered(), due ?? 0), ...this.o.work() });
+    } catch (e) {
+      if (!this.failing) this.o.log.warn('runner: the account service can\'t be asked who runs the routines; they wait', errMsg(e));
+      this.failing = true;
+      this.missedFrom = Math.min(this.missedFrom ?? this.confirmedAt, (due ?? Infinity) - 1);
+      return false;
+    }
+    if (this.failing) this.o.log.info('runner: the account service answers again');
+    this.failing = false;
+    this.take(r, at);
+    return true;
+  }
+
+  private take(r: CloudRunner | null, at: number): void {
+    const was = this.state;
+    const missedFrom = this.missedFrom;
+    this.missedFrom = null;
+    this.state = r?.shared ? r : 'alone';
+    if (this.mine) this.confirmedAt = at;
+    if (this.state === 'alone') {
+      if (was !== 'alone') this.tell(null);
+      return;
+    }
+    const held = was !== null && was !== 'alone' && was.mine;
+    if (this.state.mine && (!held || was.epoch !== this.state.epoch)) {
+      this.o.log.info('runner: routines and goals run here now');
+      this.tell(this.state.fromAt);
+    } else if (this.state.mine && missedFrom !== null) {
+      this.tell(Math.max(missedFrom, this.state.fromAt));
+    } else if (!this.state.mine && (held || was === null || was === 'alone')) {
+      this.o.log.info(`runner: routines and goals run on ${this.state.holder === 'cloud' ? 'the cloud computer' : 'another computer'}`);
+    }
+  }
+
+  private tell(fromAt: number | null): void {
+    for (const l of this.gained) { try { l(fromAt); } catch (e) { this.o.log.warn('runner: starting what waited failed', errMsg(e)); } }
+  }
+
+  /** a computer: the cloud computer's changes first, then the lease (it runs on there until this has both) */
+  private async takeOver(s: CloudRunner): Promise<void> {
+    const t = this.now();
+    if (s.cloudWorked && this.o.pull) {
+      this.pullSince ||= t;
+      if (!(await this.o.pull().catch(() => false))) {
+        if (this.now() - this.pullSince < PULL_GIVE_UP_MS) return;
+        this.o.log.warn('runner: the cloud computer\'s changes couldn\'t be fetched; taking over without them');
+      }
+    }
+    this.pullSince = 0;
+    if (this.stopped) return;
+    try { this.take(await this.o.ask({ do: 'take', coveredTo: this.covered(), ...this.o.work() }), this.now()); } catch (e) { this.o.log.warn('runner: taking over failed; trying again', errMsg(e)); }
+  }
+}

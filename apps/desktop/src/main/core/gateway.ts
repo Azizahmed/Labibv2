@@ -63,6 +63,8 @@ interface Conn {
   role: Role;
   deviceId: string;
   isPairedDevice: boolean;
+  /** LABIB: a computer swapping changes (`sync.*`, sync/cloudLink.ts), not a person's device in use */
+  syncing?: boolean;
   /** a team's cloud computer: the team member this paired device belongs to (§6.11) */
   member?: string;
   agent?: AgentContext;
@@ -913,6 +915,7 @@ export class Gateway {
     };
     try {
       checkRole(m, p.data.params, cx);
+      if (m === 'sync.hello') conn.syncing = true; // LABIB
       checkOwnAccount(m, p.data.params, cx, this.ctx.s); // LABIB: a team member reaches only their own sign-ins (labib/packages/accounts)
       checkHiddenTurn(m, cx, (threadId) => this.ctx.s.chat.isHiddenTurn(threadId));
       checkWorking(m, this.ctx.s.appUpdate.stopped);
@@ -1152,7 +1155,7 @@ export class Gateway {
   }
 
   onlineDevices(): Set<string> {
-    return new Set([...this.conns].filter((c) => c.isPairedDevice).map((c) => c.deviceId));
+    return new Set([...this.conns].filter((c) => c.isPairedDevice && !c.syncing).map((c) => c.deviceId)); // LABIB: `syncing`
   }
 
   async close(): Promise<void> {

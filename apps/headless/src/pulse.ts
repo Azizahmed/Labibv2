@@ -40,7 +40,8 @@ export function pulse(core: Core, now = Date.now()): Pulse {
   if (takeover) why.push('a person has the screen');
   if (viewers) why.push(`${viewers} watching the screen`);
   if (settingUp || s.freeAgent.busy()) why.push('setting up an agent');
-  if (nextWakeAt !== null && nextWakeAt - now <= ROUTINE_SOON_MS) why.push('routine due');
+  // LABIB: not one that runs on the person's own computer (sync/runner.ts)
+  if (nextWakeAt !== null && nextWakeAt - now <= ROUTINE_SOON_MS && s.runner?.mine !== false) why.push('routine due');
   if (sockets) why.push(`${sockets} chat channel${sockets === 1 ? '' : 's'} connected`);
   return { busy: why.length > 0, busyWhy: why, nextWakeAt, clients, takeover, viewers, liveSessions: s.chat.liveSessionCount() };
 }

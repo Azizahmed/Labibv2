@@ -173,7 +173,7 @@ export class Worker {
     const tick = async (): Promise<void> => {
       if (this.running) return;
       this.running = true;
-      try { await this.schedule(); await this.runDue(); } catch (e) { this.s.ctx.log(`worker tick failed: ${errMessage(e)}`); } finally { this.running = false; }
+      try { await this.s.runner.sweep(); await this.schedule(); await this.runDue(); } catch (e) { this.s.ctx.log(`worker tick failed: ${errMessage(e)}`); } finally { this.running = false; }
     };
     this.timer = setInterval(() => void tick(), tickMs);
     this.timer.unref?.();

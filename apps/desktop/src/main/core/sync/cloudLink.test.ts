@@ -86,6 +86,16 @@ describe('the computer keeping the cloud computer up to date', () => {
     expect(await link.due()).toBe(false);
   });
 
+  it('doesn\'t wake a sleeping cloud computer as Labib quits (it takes longer than quitting may), nor for a quiet look', async () => {
+    const { computer, world, link } = setup({ state: 'asleep' });
+    computer.addBot('writer');
+    await link.final(500);
+    expect(world.opened).toBe(0);
+    world.state = 'running';
+    await link.final(500);
+    expect(world.opened).toBe(1);
+  });
+
   it('does nothing without a paired cloud computer', async () => {
     const { computer, world, link } = setup({ paired: false });
     computer.addBot('writer');

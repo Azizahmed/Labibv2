@@ -3,9 +3,10 @@
  * computer drives: it opens its own connection to the cloud computer (the same end-to-end channel and pairing as the
  * window's, `cloudAccount.connection`), runs one round (peer.ts `syncWith`) and closes it again.
  *
- * When: an open connection keeps the cloud computer awake (it sleeps after 15 idle minutes), so the computer syncs
- * often while the cloud is awake anyway (`awakeEveryMs`, when something changed on either side) and wakes it only now
- * and then to catch up (`asleepEveryMs`, and only with changes to bring), and once more as Labib quits (`final`).
+ * When: often while the cloud computer is awake anyway (`awakeEveryMs`, when something changed on either side), and it
+ * is woken only now and then to catch up (`asleepEveryMs`, and only with changes to bring). A round isn't a person using
+ * it (gateway `onlineDevices`), so it still sleeps after its 15 idle minutes. Once more as Labib quits (`final`), if it
+ * is awake: waking it takes longer than quitting may.
  */
 import { WebSocket } from 'ws';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl } from '@appubot/client';
@@ -74,8 +75,9 @@ export class CloudSyncLink {
     try { return this.ctx.s.cloudAccount?.connection() ?? null; } catch { return null; }
   }
 
-  private async cloudAwake(): Promise<boolean> {
-    try { return (await this.ctx.s.cloudAccount.status(false)).computer?.state === 'running'; } catch { return false; }
+  /** `fresh`: read now (it may have gone to sleep since the last look, and a round would wake it) */
+  private async cloudAwake(fresh = false): Promise<boolean> {
+    try { return (await this.ctx.s.cloudAccount.status(fresh)).computer?.state === 'running'; } catch { return false; }
   }
 
   private changedHere(): boolean {
@@ -87,8 +89,9 @@ export class CloudSyncLink {
     const t = this.now();
     if (t < this.nextTry || !this.connection()) return false;
     const since = t - this.lastRound;
-    if (await this.cloudAwake()) return since >= (this.changedHere() ? this.timing.awakeEveryMs : this.timing.awakeQuietMs);
-    return this.changedHere() && since >= this.timing.asleepEveryMs;
+    const changed = this.changedHere();
+    if (changed && since >= this.timing.asleepEveryMs) return true;
+    return since >= (changed ? this.timing.awakeEveryMs : this.timing.awakeQuietMs) && (await this.cloudAwake()) && (await this.cloudAwake(true));
   }
 
   private async maybeRound(): Promise<void> {
@@ -107,7 +110,8 @@ export class CloudSyncLink {
   async final(timeoutMs = 20_000): Promise<void> {
     if (!this.connection() || !this.changedHere()) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([this.round('quit'), new Promise((r) => { timer = setTimeout(r, timeoutMs); })]);
+    const last = async () => { if (this.running || (await this.cloudAwake(true))) await this.round('quit'); };
+    await Promise.race([last(), new Promise((r) => { timer = setTimeout(r, timeoutMs); })]);
     clearTimeout(timer);
   }
 

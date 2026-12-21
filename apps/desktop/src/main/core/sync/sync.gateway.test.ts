@@ -111,7 +111,25 @@ describe('sync over the gateway', () => {
     core.ctx.store.devices.update((f) => ({ ...f, devices: f.devices.map((d) => (d.id === body.deviceId ? { ...d, role: 'limited' as const } : d)) }));
     const ipad = client(body.token, 'ipad');
     await connected(ipad);
+    expect(core.ctx.gateway.onlineDevices().size).toBe(1);
     await expect(ipad.call('sync.hello', {})).rejects.toMatchObject({ code: 'forbidden' });
     await expect(ipad.call('sync.missing', { vector: {}, limit: 10 })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('isn\'t a person using the computer, so a cloud computer still goes to sleep', async () => {
+    const owner = client(core.ownerToken, 'computer-3');
+    await connected(owner);
+    const info = await owner.call('pairing.start', {});
+    const res = await fetch(`${base}/api/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: info.code, device: { id: 'pc', name: 'PC', platform: 'desktop', appVersion: '2026.12.21' } }) });
+    const body = await res.json() as { token: string; deviceId: string };
+    const window = client(body.token, 'pc');
+    await connected(window);
+    expect(core.ctx.gateway.onlineDevices().has(body.deviceId)).toBe(true);
+    window.close();
+    const sync = client(body.token, 'pc');
+    await connected(sync);
+    await sync.call('sync.hello', {});
+    await new Promise((r) => setTimeout(r, 100));
+    expect(core.ctx.gateway.onlineDevices().has(body.deviceId)).toBe(false);
   });
 });

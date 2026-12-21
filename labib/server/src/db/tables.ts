@@ -373,4 +373,31 @@ export const hostEnrolTokens: TableDef<HostEnrolTokenRow> = {
   cols: { id: t(), hostName: t(), region: t(), provider: t(), computerDomain: t(), createdAt: n(), expiresAt: n(), usedAt: n(true), createdBy: t() },
 };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens] as const;
+/**
+ * The runner lease (docs/SYNC-PLAN.md, Phase 3; services/runner.ts): which copy of an account's one Labib runs its
+ * routines and goals. `id` is the account; `holder` is a computer's copy id, null for the account's cloud computer.
+ */
+export interface RunnerRow {
+  id: string; holder: string | null; holderName: string | null;
+  /** up by one each time the lease moves */
+  epoch: number;
+  /** a computer's lease lapses here; null while the cloud computer holds it (its never lapses) */
+  expiresAt: number | null;
+  /** scheduled runs due up to here were some holder's; `fromAt` is what it was when the holder now took it */
+  coveredTo: number; fromAt: number;
+  /** what the computer said of its work as it last renewed: what the cloud computer is woken for */
+  nextDueAt: number | null; working: boolean;
+  /** when the cloud computer got the lease last, and when it last asked: null until sync is on there */
+  cloudSince: number | null; cloudSeenAt: number | null;
+  updatedAt: number;
+}
+export const runners: TableDef<RunnerRow> = {
+  name: 'runners',
+  cols: {
+    id: t(), holder: t(true), holderName: t(true), epoch: i(), expiresAt: n(true), coveredTo: n(), fromAt: n(), nextDueAt: n(true), working: b(),
+    cloudSince: n(true), cloudSeenAt: n(true), updatedAt: n(),
+  },
+  index: [['expiresAt']],
+};
+
+export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners] as const;
