@@ -53,7 +53,7 @@ describe('the tab strip', () => {
   });
 
   it('keeps the "+" in view when the tabs overflow: the run shrinks and scrolls, the "+" keeps its size at the end', () => {
-    const css = readFileSync(join(__dirname, '../src/segmented/segmented.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '../src/segmented/segmented.css'), 'utf8').replace(/\r\n/g, '\n'); // LF on a Windows checkout too
     const rule = (sel: string) => new RegExp(`(?:^|\\n)${sel.replace(/[.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
     // the bar clips rather than scrolls as a whole (so its ends, Home and "+", never scroll away) …
     expect(rule('.lb-seg.lb-tabs')).toMatch(/overflow: hidden/);
@@ -70,7 +70,7 @@ describe('the tab strip', () => {
   });
 
   it('shrinks its tabs together to a minimum, cutting their words, while the fixed one and the "+" keep their size', () => {
-    const css = readFileSync(join(__dirname, '../src/segmented/segmented.css'), 'utf8');
+    const css = readFileSync(join(__dirname, '../src/segmented/segmented.css'), 'utf8').replace(/\r\n/g, '\n'); // LF on a Windows checkout too
     const rule = (sel: string) => new RegExp(`${sel.replace(/[.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
     expect(rule('.lb-tab')).toMatch(/flex: 0 1 auto;[^]*width: 176px;[^]*min-width: 64px;/);
     expect(rule('.lb-tab[data-fixed]')).toMatch(/flex: none; width: auto;/);
