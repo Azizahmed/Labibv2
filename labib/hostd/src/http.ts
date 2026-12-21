@@ -65,7 +65,7 @@ export function visitorPage(waking: boolean): string {
     ? ['الصفحة قيد التحميل، وستفتح خلال ثوان.', 'This page is waking up. It opens in a few seconds.']
     : ['هذه الصفحة غير متاحة الآن. حاول مرة أخرى لاحقا.', 'This page isn’t available right now. Try again later.'];
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    + `<meta name="robots" content="noindex, nofollow">${waking ? '<meta http-equiv="refresh" content="5">' : ''}<title>Labib</title>`
+    + `<meta name="robots" content="noindex, nofollow">${waking ? '<meta http-equiv="refresh" content="3">' : ''}<title>Labib</title>`
     + '<style>body{margin:0;padding:15vh 16px;text-align:center;font:15px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;color:#192732;background:#fff}'
     + '@media (prefers-color-scheme:dark){body{color:#D9DCD9;background:#192732}}</style></head>'
     + `<body><p dir="rtl" lang="ar">${ar}</p><p dir="ltr" lang="en">${en}</p></body></html>`;
@@ -101,13 +101,23 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
     if (!same(ctx.req.header('x-labib-knock') ?? '', c.KNOCK_TOKEN)) return ctx.json({ error: { code: 'unauthorized', message: 'Bad token.' } }, 401);
     const id = ctx.req.param('id');
     if (!knocks.hit(id)) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);
-    const k = await h.knock(id, ctx.req.header('x-labib-path') ?? '');
+    const path = ctx.req.header('x-labib-path') ?? '';
+    const k = await h.knock(id, path);
     const a = KNOCK_ANSWER[k];
-    if (k === 'waking' || k === 'not_ready') ctx.header('retry-after', '5');
+    const isVisitor = path === '/p' || path.startsWith('/p/');
+    // Hold app channel knocks (`/secure`) briefly while the container boots so clients don't burn through exponential
+    // backoff and stall 10-18 s after the gateway is already up. Shared-page visitors get the waking page immediately.
+    let retryAfter: string | null = null;
+    if (k === 'waking' && path === '/secure' && c.KNOCK_HOLD_SECONDS > 0) {
+      const ready = await h.waitWake(id, c.KNOCK_HOLD_SECONDS * 1000);
+      retryAfter = ready ? '1' : '5';
+    } else if (k === 'waking' || k === 'not_ready') {
+      retryAfter = isVisitor ? '3' : '5';
+    }
+    if (retryAfter) ctx.header('retry-after', retryAfter);
     ctx.header('cache-control', 'no-store');
     // a visitor of a shared page reads a page, not JSON (nginx hands this answer on as it is)
-    const path = ctx.req.header('x-labib-path') ?? '';
-    if (path === '/p' || path.startsWith('/p/')) {
+    if (isVisitor) {
       for (const [name, value] of Object.entries(VISITOR_HEADERS)) ctx.header(name, value);
       return ctx.body(visitorPage(k === 'waking' || k === 'not_ready'), a.status);
     }

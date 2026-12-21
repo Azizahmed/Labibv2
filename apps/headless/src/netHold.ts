@@ -178,6 +178,7 @@ export function netTrust(dir: string): (env: Record<string, string | undefined>)
 export function leaseSessions(
   rt: AgentRuntime, pool: GidPool, log?: Log, trust?: (env: Record<string, string | undefined>) => Record<string, string> | undefined,
   active: () => boolean = () => true,
+  waitReady?: () => Promise<void>,
 ): AgentRuntime & { sweepSessions(): void } {
   const bySession = new Map<string, string>();
   const end = (sessionId: string) => {
@@ -189,6 +190,9 @@ export function leaseSessions(
   return {
     ...rt,
     async createSession(o) {
+      // If the boot-time network-hold check is still running beside headless, wait briefly for it so no agent turn
+      // slips through unheld during the first second of boot; once it settles (ready or off), proceed immediately.
+      if (!active() && waitReady) await waitReady();
       // the hold not on yet (the computer's network check hasn't passed): the session runs as it did before the hold
       if (!active()) return rt.createSession(o);
       const lease = pool.lease({ threadId: o.env?.APPUBOT_THREAD_ID, botId: o.env?.APPUBOT_BOT_ID, providerId: o.providerId });
@@ -483,15 +487,27 @@ export interface NetHoldCore {
 export const SWEEP_MS = 30_000;
 
 /** The network hold in a running core: the egress socket, tickets, and the leases' sweep. */
-/** How often the core looks for the start script's proof while the hold is still off. */
+/** How often the core looks for the start script's proof while the hold is still off (after boot). */
 export const READY_POLL_MS = 5_000;
+/** How often the core looks while boot-time network-hold setup (`net-starting`) is actively running. */
+export const BOOT_POLL_MS = 200;
+/** Longest an agent session waits for boot-time network-hold setup before proceeding. */
+export const NET_START_WAIT_MS = 15_000;
 
 /**
  * The network hold's side in the core. With `ready`, it waits for the start script's proof (`/run/labib/net-ready`)
- * before it opens the egress's socket: a computer whose self-test passed only on a later try (the start script tries
- * again with backoff) gets the hold then, without the core restarting. Sessions that started before run as they did.
+ * before it opens the egress's socket: a computer whose self-test runs in parallel with the core's boot (or passes
+ * on a later background try) gets the hold then, without the core restarting. While `starting()` is true, `waitReady()`
+ * lets `createSession` wait briefly so no agent session starts unheld during boot.
  */
-export function startNetHold(core: NetHoldCore, o: { pool: GidPool; runtime?: { sweepSessions(): void }; socketPath: string; log: Log; group?: number; live?: () => ReadonlySet<string>; ready?: () => boolean; pollMs?: number }): NetHoldHost & { on(): boolean } {
+export function startNetHold(
+  core: NetHoldCore,
+  o: {
+    pool: GidPool; runtime?: { sweepSessions(): void }; socketPath: string; log: Log; group?: number;
+    live?: () => ReadonlySet<string>; ready?: () => boolean; starting?: () => boolean;
+    pollMs?: number; bootPollMs?: number; waitTimeoutMs?: number;
+  },
+): NetHoldHost & { on(): boolean; waitReady(): Promise<void> } {
   const tickets = new Tickets();
   const lookup: ThreadLookup = {
     thread: (id) => core.s.threads.get(id),
@@ -500,6 +516,11 @@ export function startNetHold(core: NetHoldCore, o: { pool: GidPool; runtime?: { 
   let server: ReturnType<typeof createEgressServer> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let stopped = false;
+  const waiters = new Set<() => void>();
+  const flushWaiters = () => {
+    for (const wake of waiters) wake();
+    waiters.clear();
+  };
   const open = (late: boolean) => {
     server = createEgressServer({
       socketPath: o.socketPath, gate: core.s.outward, tickets, log: o.log, ...(o.group !== undefined ? { group: o.group } : {}),
@@ -518,21 +539,55 @@ export function startNetHold(core: NetHoldCore, o: { pool: GidPool; runtime?: { 
     };
     timer = setInterval(sweep, SWEEP_MS);
     timer.unref?.();
+    flushWaiters();
   };
-  let wait: ReturnType<typeof setInterval> | undefined;
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const check = (): boolean => {
+    if (stopped || server !== undefined) return true;
+    if (o.ready!()) {
+      if (wait) clearTimeout(wait);
+      wait = undefined;
+      open(true);
+      return true;
+    }
+    if (!o.starting?.()) flushWaiters();
+    return false;
+  };
+  const scheduleWait = () => {
+    if (stopped || server !== undefined) return;
+    const ms = o.starting?.() ? (o.bootPollMs ?? Math.min(BOOT_POLL_MS, o.pollMs ?? BOOT_POLL_MS)) : (o.pollMs ?? READY_POLL_MS);
+    wait = setTimeout(() => {
+      wait = undefined;
+      if (!check()) scheduleWait();
+    }, ms);
+    wait.unref?.();
+  };
   if (!o.ready || o.ready()) open(false);
   else {
     o.log.info('net hold: off for now: the computer\'s network check has not passed; the core looks again every few seconds');
-    wait = setInterval(() => {
-      if (stopped || !o.ready!()) return;
-      clearInterval(wait);
-      wait = undefined;
-      open(true);
-    }, o.pollMs ?? READY_POLL_MS);
-    wait.unref?.();
+    scheduleWait();
   }
   return {
     on: () => server !== undefined,
+    waitReady() {
+      if (stopped || server !== undefined) return Promise.resolve();
+      if (o.ready && check()) return Promise.resolve();
+      if (!o.starting?.()) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        const ms = o.waitTimeoutMs ?? NET_START_WAIT_MS;
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          waiters.delete(finish);
+          resolve();
+        };
+        const t = setTimeout(finish, ms);
+        t.unref?.();
+        waiters.add(finish);
+      });
+    },
     commandWent(threadId, command) {
       const c = commandOutward(command);
       if (!c) return;
@@ -540,7 +595,9 @@ export function startNetHold(core: NetHoldCore, o: { pool: GidPool; runtime?: { 
     },
     async stop() {
       stopped = true;
-      if (wait) clearInterval(wait);
+      if (wait) clearTimeout(wait);
+      wait = undefined;
+      flushWaiters();
       if (timer) clearInterval(timer);
       await server?.stop();
     },

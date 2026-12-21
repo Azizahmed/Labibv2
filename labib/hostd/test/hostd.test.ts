@@ -18,7 +18,7 @@ function setup(over: Record<string, string> = {}) {
   mkdirSync(join(dir, 'nginx'));
   const config = loadConfig({
     HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: KNOCK, DOCKER_URL: 'http://docker-proxy:2375', MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'backups'),
-    MAX_COMPUTERS: '2', READY_TIMEOUT_SECONDS: '5', PUBLIC_TIMEOUT_SECONDS: '0', ...over,
+    MAX_COMPUTERS: '2', READY_TIMEOUT_SECONDS: '5', PUBLIC_TIMEOUT_SECONDS: '0', KNOCK_HOLD_SECONDS: '0', ...over,
   });
   const fd = new FakeDocker();
   // a job's tar writes its archive where the script says
@@ -305,12 +305,12 @@ describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () =
     expect(noBody).toContain('هذه الصفحة غير متاحة الآن');
     expect(noBody).not.toContain('http-equiv="refresh"');
     expect(state(v.id)).toBe('exited');
-    // a well-formed one: woken, and the page loads again in 5 seconds
+    // a well-formed one: woken, and the page loads again in 3 seconds
     const r = await knock(v.id, `/p/${key}`);
     expect(r.status).toBe(503);
-    expect(r.headers.get('retry-after')).toBe('5');
+    expect(r.headers.get('retry-after')).toBe('3');
     const body = await r.text();
-    expect(body).toContain('<meta http-equiv="refresh" content="5">');
+    expect(body).toContain('<meta http-equiv="refresh" content="3">');
     expect(body).toContain('This page is waking up');
     expect(body).toContain('الصفحة قيد التحميل');
     await s.hostd.wakeUnderWay(v.id);
@@ -365,6 +365,58 @@ describe('labib-hostd: a knock on a sleeping computer\'s address wakes it', () =
     expect(await s.hostd.isAsleep(v.id)).toBe(false);
   });
 
+  it('holds a /secure knock until the wake finishes (up to KNOCK_HOLD_SECONDS), then answers Retry-After: 1', async () => {
+    const held = setup({ KNOCK_HOLD_SECONDS: '5' });
+    const v = await create(held);
+    await held.hostd.pause(v.id);
+    const r = await held.app.request(`/knock/${v.id}`, { method: 'POST', headers: { 'x-labib-path': '/secure', 'x-labib-knock': KNOCK } });
+    expect(r.status).toBe(503);
+    expect(r.headers.get('retry-after')).toBe('1');
+    expect(await r.json()).toMatchObject({ error: { code: 'waking' } });
+    expect(held.fd.containers.get(`lc-${v.id}`)!.status).toBe('running');
+    expect(await held.hostd.isAsleep(v.id)).toBe(false);
+  });
+
+  it('bounds the /secure knock hold to KNOCK_HOLD_SECONDS when a start is slow, and never holds /p/ visitors', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hostd-hold-'));
+    mkdirSync(join(dir, 'nginx'));
+    const config = loadConfig({
+      HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: KNOCK, DOCKER_URL: 'http://docker-proxy:2375', MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'backups'),
+      MAX_COMPUTERS: '2', READY_TIMEOUT_SECONDS: '5', PUBLIC_TIMEOUT_SECONDS: '0', KNOCK_HOLD_SECONDS: '1',
+    });
+    const fd = new FakeDocker();
+    let releaseProbe!: () => void;
+    let blockProbe = false;
+    const hostd = new Hostd(config, {
+      docker: new Docker(config.DOCKER_URL, fd.fetch),
+      probe: async () => {
+        if (!blockProbe) return true;
+        await new Promise<void>((r) => { releaseProbe = r; });
+        return true;
+      },
+      sleep: async () => undefined,
+      memAvailableMb: async () => 8000,
+      log: () => undefined,
+    });
+    const app = createApp(hostd, config);
+    const v = await hostd.create({ idempotencyKey: 'k-slow', cpu: 2, memoryMb: 4096, diskGb: 12, port: 7443, env: ENV });
+    await hostd.pause(v.id);
+    blockProbe = true;
+    const t0 = Date.now();
+    // /p/<key> returns immediately without waiting for the slow wake
+    const key = 'B'.repeat(43);
+    const visitor = await app.request(`/knock/${v.id}`, { method: 'POST', headers: { 'x-labib-path': `/p/${key}`, 'x-labib-knock': KNOCK } });
+    expect(visitor.status).toBe(503);
+    expect(Date.now() - t0).toBeLessThan(500);
+    // /secure waits up to KNOCK_HOLD_SECONDS (1 s) then answers 503 with Retry-After: 5
+    const appKnock = await app.request(`/knock/${v.id}`, { method: 'POST', headers: { 'x-labib-path': '/secure', 'x-labib-knock': KNOCK } });
+    expect(appKnock.status).toBe(503);
+    expect(appKnock.headers.get('retry-after')).toBe('5');
+    releaseProbe();
+    await hostd.wakeUnderWay(v.id);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
   it('the mark is a file, so it outlives a restart of hostd, and goes with the computer', async () => {
     const v = await create(s);
     await s.hostd.pause(v.id);
@@ -383,7 +435,7 @@ describe('config', () => {
     expect(() => loadConfig({ HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: 'short' })).toThrow(/KNOCK_TOKEN/);
     expect(loadConfig({ HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: KNOCK })).toMatchObject({
       PORT: 8787, HOST: '127.0.0.1', IMAGE: 'labib-computer:latest', MAX_COMPUTERS: 1, MIN_AVAILABLE_MB: 800, COMPUTER_DOMAIN: 'c.labib.bot',
-      HOSTD_RUNTIME: 'runsc', NETWORK: 'labib-computers-isolated', CHROMIUM_NO_SANDBOX: '0', DOCKER_URL: 'http://127.0.0.1:2375',
+      HOSTD_RUNTIME: 'runsc', NETWORK: 'labib-computers-isolated', CHROMIUM_NO_SANDBOX: '0', DOCKER_URL: 'http://127.0.0.1:2375', KNOCK_HOLD_SECONDS: 10,
     });
   });
 });

@@ -130,6 +130,7 @@ export const BACKUP_EXCLUDES: readonly string[] = [
   './home/.config/chromium/Default/GPUCache',
   './core/.labib/logs',
   './core/.labib/files/.incoming',
+  './core/.share-group-v1',
 ];
 
 /**
@@ -267,17 +268,22 @@ export class Hostd {
 
   /**
    * Wait until the computer's gateway answers. hostd runs on the host's network (it is on no Docker network the computers
-   * share), so it asks the gateway on the computer's own 127.0.0.1 port, as nginx does.
+   * share), so it asks the gateway on the computer's own 127.0.0.1 port, as nginx does. Polls every 200 ms so wakes
+   * don't pay up to a second of idle polling delay, inspecting Docker at most once per second to detect early exits.
    */
   private async waitReady(id: string, port: number): Promise<void> {
     const deadline = this.now() + this.c.READY_TIMEOUT_SECONDS * 1000;
+    let lastInspect = -Infinity;
     while (this.now() < deadline) {
       if (await this.probe(`http://127.0.0.1:${port}/api/health`)) return;
-      const i = await this.docker.inspect(this.name(id));
-      if (i && !i.State.Running && i.State.Status !== 'restarting' && i.State.Status !== 'created') {
-        throw new HostdError(500, 'start_failed', `The computer stopped while starting (exit code ${i.State.ExitCode}).`);
+      if (this.now() - lastInspect >= 1000) {
+        lastInspect = this.now();
+        const i = await this.docker.inspect(this.name(id));
+        if (i && !i.State.Running && i.State.Status !== 'restarting' && i.State.Status !== 'created') {
+          throw new HostdError(500, 'start_failed', `The computer stopped while starting (exit code ${i.State.ExitCode}).`);
+        }
       }
-      await this.sleep(1000);
+      await this.sleep(200);
     }
     throw new HostdError(503, 'not_ready', `The computer did not answer within ${this.c.READY_TIMEOUT_SECONDS} s.`);
   }
@@ -506,6 +512,28 @@ export class Hostd {
   /** the wake a knock started for this computer, if one is under way (tests) */
   wakeUnderWay(id: string): Promise<void> | undefined { return this.wakes.get(id); }
 
+  /**
+   * Wait up to `maxMs` for an in-flight knock wake to finish. Returns true if the wake completed without failing within
+   * the window, so `/knock/:id` can answer 503 with `Retry-After: 1` right as the gateway opens instead of letting the
+   * client burn through exponential backoff while the container is still starting.
+   */
+  async waitWake(id: string, maxMs: number): Promise<boolean> {
+    const w = this.wakes.get(id);
+    if (!w || maxMs <= 0) return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        w.then(() => !this.wakeFailedAt.has(id)),
+        new Promise<boolean>((resolve) => {
+          timer = setTimeout(() => resolve(false), maxMs);
+          timer.unref?.();
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   delete(id: string): Promise<void> {
     return this.serial(id, async () => {
       this.check(id);
@@ -708,7 +736,7 @@ export class Hostd {
       if (!BACKUP_RE.test(backupId) || !(await this.listBackups(id)).some((b) => b.id === backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
       const wasRunning = i.State.Running;
       await this.docker.stop(this.name(id));
-      await this.job(id, `find /data -mindepth 1 -delete && tar -xzf /backups/${backupId}.tar.gz -C /data`, false);
+      await this.job(id, `find /data -mindepth 1 -delete && tar -xzf /backups/${backupId}.tar.gz -C /data && rm -f /data/core/.share-group-v1`, false);
       if (wasRunning) {
         await this.docker.start(this.name(id));
         await this.waitReady(id, Number(i.Config.Labels?.[LABEL.port]));

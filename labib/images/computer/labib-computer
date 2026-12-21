@@ -42,6 +42,8 @@ mapfile -t NET_GROUPS < <(for n in $(seq 0 63); do printf 'labib-n%02d\n' "$n"; 
 mkdir -p "$RUN" "$LOG"; chown labib:labib "$RUN" "$LOG"
 
 prepare() {
+  local force=0
+  [ "${1:-}" = --force ] && force=1
   mkdir -p /data/home/.labib /data/workspace /data/core
   chown labib:labib /data/home /data/home/.labib /data/workspace
   # the core's data is its user's alone (a computer made before the two users had it as labib's)
@@ -50,7 +52,7 @@ prepare() {
   # what the core makes in the agents' folders stays theirs to change: a default ACL for labib on both (umask aside).
   # gVisor has no POSIX ACLs on a Docker volume (host1, 2026-12-05: "Operation not supported"), so where they don't work
   # the same access comes from owner, group and mode instead: see share_by_group.
-  local d
+  local d stamp=/data/core/.share-group-v1
   if acl_works /data/home && acl_works /data/workspace; then
     DATA_SHARE=acl
     for d in /data/home /data/workspace; do
@@ -59,10 +61,23 @@ prepare() {
     echo "data: the agents' folders are shared with labib by ACL"
   else
     DATA_SHARE=group
-    for d in /data/home /data/workspace; do
-      share_by_group "$d" || echo "data: some of $d could not be given to group labib; what the core made there may stay read-only to the agents"
-    done
-    echo "data: no ACLs on /data (a gVisor volume): the agents' folders are shared with labib by group labib (setgid folders), and the core makes files group-writable"
+    # Once migrated to setgid + group labib (and labib-core runs with umask 0002), new entries inherit the right group
+    # and mode automatically. Skip the 6 recursive find walks on warm/cold wakes (very slow over gVisor's gofer) unless
+    # the stamp is missing (first boot or backup restore) or the roots lost group labib / setgid, or --force was passed.
+    if [ "$force" = 0 ] && [ -f "$stamp" ] \
+      && [ "$(stat -c %G /data/home 2>/dev/null)" = labib ] && [ -g /data/home ] \
+      && [ "$(stat -c %G /data/workspace 2>/dev/null)" = labib ] && [ -g /data/workspace ]; then
+      echo "data: no ACLs on /data (a gVisor volume): the agents' folders are shared with labib by group labib (setgid folders), and the core makes files group-writable (already set)"
+    else
+      local ok=1
+      for d in /data/home /data/workspace; do
+        share_by_group "$d" || { ok=0; echo "data: some of $d could not be given to group labib; what the core made there may stay read-only to the agents"; }
+      done
+      if [ "$ok" = 1 ]; then
+        ( umask 077; : > "$stamp" ) && chown labib-core:labib-core "$stamp" || true
+      fi
+      echo "data: no ACLs on /data (a gVisor volume): the agents' folders are shared with labib by group labib (setgid folders), and the core makes files group-writable"
+    fi
   fi
   echo "$DATA_SHARE" > "$RUN/agents-share"
   touch "$LOG/headless.log"; chown labib-core:labib-core "$LOG/headless.log"; chmod 0600 "$LOG/headless.log"
@@ -142,7 +157,7 @@ spawn() { # name, command... (a command that says whose it is: "${AS_LABIB[@]}" 
 clear_stale() {
   local boot; boot=$(cut -d' ' -f22 /proc/1/stat 2>/dev/null || echo unknown)
   [ "$(cat "$RUN/boot" 2>/dev/null)" = "$boot" ] && return
-  rm -f "$RUN"/*.pid "$RUN/bus" "/tmp/.X$DISPLAY_NUM-lock" "/tmp/.X11-unix/X$DISPLAY_NUM"
+  rm -f "$RUN"/*.pid "$RUN/bus" "$RUN/net-ready" "$RUN/net-starting" "/tmp/.X$DISPLAY_NUM-lock" "/tmp/.X11-unix/X$DISPLAY_NUM"
   echo "$boot" > "$RUN/boot"
 }
 
@@ -160,29 +175,43 @@ clear_stale() {
 # of the 64 groups must still pass. A failed test is tried again in the background (netcheck: after 15 s, then twice as
 # long each time, up to 15 min, for about an hour), and a later pass turns the hold on without a restart.
 NET_BATCH=8
-NET_TRIES=3
+NET_TRIES=4
+# local loopback canary answers in ~2 ms; 300 ms recovers 5x faster when gVisor drops a redirected SYN (was 1500 ms)
+NET_PROBE_TIMEOUT_MS=${LABIB_NET_PROBE_TIMEOUT_MS:-300}
+# negative probes (--want none) dial a blackhole IP (192.0.2.1:9) and run in parallel with the session probes
+NET_NONE_TIMEOUT_MS=${LABIB_NET_NONE_TIMEOUT_MS:-250}
 NET_RETRY_DELAYS=${LABIB_NET_RETRY_DELAYS:-15 30 60 120 240 480 900 900 900}
 
 # The self-test; prints what failed (nothing when it passed) and how many groups needed more than one try.
 net_selftest() {
   local t n g failed="" retried=0
-  for _ in $(seq 50); do curl -fsS --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 && break; sleep 0.1; done
+  for _ in $(seq 50); do curl -fsS --max-time 1 http://127.0.0.1:3199/health >/dev/null 2>&1 && break; sleep 0.05; done
   t=$(mktemp -d)
+  # run person & core negative probes concurrently alongside the session batches instead of serially at the end
+  timeout 30 "${AS_LABIB[@]}" "$EGRESS" probe --want none --timeout-ms "$NET_NONE_TIMEOUT_MS" >"$t/__person" 2>&1 &
+  local pid_person=$!
+  timeout 30 "${AS_CORE[@]}" "$EGRESS" probe --want none --timeout-ms "$NET_NONE_TIMEOUT_MS" >"$t/__core" 2>&1 &
+  local pid_core=$!
+  local batch_pids=()
   for n in "${!NET_GROUPS[@]}"; do
     g=${NET_GROUPS[$n]}
-    # a probe gives up by itself within about 25 s; the timeout only keeps a wedged one from holding up the start
+    # a probe gives up by itself within a few seconds; the timeout only keeps a wedged one from holding up the start
     timeout 60 setpriv --reuid=labib --regid="$g" --groups=labib --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- \
-      "$EGRESS" probe --want "$g" --tries "$NET_TRIES" >"$t/$g" 2>&1 &
-    if [ $(( (n + 1) % NET_BATCH )) = 0 ]; then wait; fi
+      "$EGRESS" probe --want "$g" --timeout-ms "$NET_PROBE_TIMEOUT_MS" --tries "$NET_TRIES" >"$t/$g" 2>&1 &
+    batch_pids+=($!)
+    if [ $(( (n + 1) % NET_BATCH )) = 0 ]; then
+      wait "${batch_pids[@]}" 2>/dev/null || true
+      batch_pids=()
+    fi
   done
-  wait
+  if [ "${#batch_pids[@]}" -gt 0 ]; then wait "${batch_pids[@]}" 2>/dev/null || true; fi
+  wait "$pid_person" || failed="$failed person"
+  wait "$pid_core" || failed="$failed core"
   for g in "${NET_GROUPS[@]}"; do
     if grep -q "probe $g: ok" "$t/$g"; then grep -q "tries)" "$t/$g" && retried=$((retried + 1))
     else failed="$failed $g ($(head -c 200 "$t/$g"))"; fi
   done
   rm -rf "$t"
-  timeout 30 "${AS_LABIB[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed person"
-  timeout 30 "${AS_CORE[@]}" "$EGRESS" probe --want none --timeout-ms 500 >/dev/null 2>&1 || failed="$failed core"
   NET_RETRIED=$retried
   printf '%s' "$failed"
 }
@@ -194,10 +223,11 @@ net_level2() {
 net_start() {
   rm -f "$RUN/net-ready"
   if running netcheck; then kill "$(cat "$RUN/netcheck.pid")" 2>/dev/null || true; fi
-  if [ "${LABIB_NET_HOLD:-1}" != 1 ]; then echo "network hold: off (LABIB_NET_HOLD=${LABIB_NET_HOLD})"; return 0; fi
-  if [ ! -x "$EGRESS" ] || ! id labib-net >/dev/null 2>&1; then echo "network hold: not installed, off"; return 0; fi
+  if [ "${LABIB_NET_HOLD:-1}" != 1 ]; then rm -f "$RUN/net-starting"; echo "network hold: off (LABIB_NET_HOLD=${LABIB_NET_HOLD})"; return 0; fi
+  if [ ! -x "$EGRESS" ] || ! id labib-net >/dev/null 2>&1; then rm -f "$RUN/net-starting"; echo "network hold: not installed, off"; return 0; fi
   local out failed
   if ! out=$(labib-net-rules apply "$NET_FIRST_PORT" "${NET_GROUPS[@]}" 2>&1); then
+    rm -f "$RUN/net-starting"
     echo "network hold: off, the rules could not be written (a host without gVisor's NET_ADMIN and NET_RAW): $(printf '%s' "$out" | tail -n 1)"
     return 0
   fi
@@ -216,12 +246,14 @@ net_start() {
   spawn egress "${AS_NET[@]}" bash -c 'trap "kill \$p 2>/dev/null; exit 0" TERM INT; while :; do "$0" serve --rules /opt/labib/net-rules.json --ca-dir "$1" & p=$!; wait $p; sleep 1; done' "$EGRESS" "$NET_CA"
   failed=$(net_selftest; echo " retried=$NET_RETRIED")
   if [ "${failed% retried=*}" != "" ]; then
+    rm -f "$RUN/net-starting"
     # the egress keeps running: the sessions aren't in its groups until the hold is on, and the check tries again
     echo "network hold: off for now, the self-test failed for:${failed% retried=*}; trying again in the background ($LOG/netcheck.log)"
     spawn netcheck "$0" netcheck
     return 0
   fi
   touch "$RUN/net-ready"
+  rm -f "$RUN/net-starting"
   echo "network hold: on (64 session groups, egress self-test passed; ${failed#* retried=} group(s) needed a second try; $(net_level2))"
 }
 
@@ -242,12 +274,9 @@ net_recheck() {
   echo "$(date -u +%FT%TZ) network hold: off for this boot: the self-test failed $n times; labib-computer net tries again"
 }
 
-start() {
-  clear_stale
-  dns_setup
-  prepare
-  # Chromium's sandbox stays on unless the host can't give it its namespaces (no gVisor): /etc/chromium.d/labib reads this
-  if [ "${LABIB_CHROMIUM_NO_SANDBOX:-0}" = 1 ]; then touch "$RUN/chromium-no-sandbox"; else rm -f "$RUN/chromium-no-sandbox"; fi
+desktop_start() {
+  # Give headless and netboot a brief head start on 1-2 vCPU hosts before Xfce4 spawns its GUI daemons.
+  sleep 0.3
   spawn xvnc "${AS_LABIB[@]}" Xvnc ":$DISPLAY_NUM" -geometry "$GEOMETRY" -depth 24 -localhost -SecurityTypes None -AlwaysShared
   for _ in $(seq 50); do [ -e "/tmp/.X11-unix/X$DISPLAY_NUM" ] && break; sleep 0.1; done
   # the core (another user) may use the display too: computer use
@@ -258,7 +287,22 @@ start() {
   # voxl's own sign-in is off: it listens on 127.0.0.1 only, and its one door is the headless core's /screen/ proxy,
   # which takes a signed link (apps/headless/src/screen.ts)
   if command -v voxl >/dev/null; then spawn voxl "${AS_LABIB[@]}" voxl --addr=127.0.0.1 --port="$VOXL_PORT" --title=Labib --files-root=/workspace --enable-basic-auth=false; fi
-  net_start
+}
+
+start() {
+  clear_stale
+  dns_setup
+  prepare
+  # Chromium's sandbox stays on unless the host can't give it its namespaces (no gVisor): /etc/chromium.d/labib reads this
+  if [ "${LABIB_CHROMIUM_NO_SANDBOX:-0}" = 1 ]; then touch "$RUN/chromium-no-sandbox"; else rm -f "$RUN/chromium-no-sandbox"; fi
+  # Signal that boot-time network-hold setup is starting before headless spawns, so any agent turn waits briefly
+  # for net-ready while the gateway (/api/health, /secure, hello) opens immediately.
+  if [ "${LABIB_NET_HOLD:-1}" = 1 ] && [ -x "$EGRESS" ] && id labib-net >/dev/null 2>&1 && [ ! -e "$RUN/net-ready" ]; then
+    touch "$RUN/net-starting"
+  else
+    rm -f "$RUN/net-starting"
+  fi
+  # Start headless first so /api/health and /secure answer within ~1.5-2.5 s without waiting on Xfce4 or net_selftest.
   if [ -x /opt/labib/headless/bin/labib-headless ]; then
     # without ACLs, what the core makes in the agents' setgid folders is group labib's: group-writable, as the ACL made it
     ( umask "$(core_umask)"
@@ -266,13 +310,20 @@ start() {
   else
     echo "headless: not installed (/opt/labib/headless), skipped"
   fi
+  # Run the network hold and desktop stack concurrently behind headless; their logs are created before `follow` runs
+  # so `tail -F "$LOG"/*.log` streams their lines (including `network hold: on ...`) to container logs.
+  touch "$LOG/netboot.log" "$LOG/desktopboot.log"
+  chmod 0644 "$LOG/netboot.log" "$LOG/desktopboot.log"
+  spawn netboot "$0" net-boot
+  spawn desktopboot "$0" desktop-boot
 }
 
 stop() {
-  for name in headless voxl desktop bus xvnc netcheck egress; do
+  for name in headless voxl desktop bus xvnc desktopboot netboot netcheck egress; do
     if running "$name"; then kill "$(cat "$RUN/$name.pid")" 2>/dev/null || true; echo "$name: stopped"; fi
     rm -f "$RUN/$name.pid"
   done
+  rm -f "$RUN/net-ready" "$RUN/net-starting"
   # the egress's certificate went with it: no new session trusts it
   rm -f "$NET_CA"/*.pem
 }
@@ -288,8 +339,10 @@ follow() {
 
 case "${1:-}" in
   start) start ;;
-  prepare) prepare ;;
+  prepare) shift; prepare "$@" ;;
   net) net_start ;;
+  net-boot) trap 'rm -f "$RUN/net-starting"' EXIT; net_start ;;
+  desktop-boot) desktop_start ;;
   netcheck) net_recheck ;;
   as-core) shift; umask "$(core_umask)"; exec "${AS_CORE[@]}" "$@" ;;
   dns) dns_setup ;;

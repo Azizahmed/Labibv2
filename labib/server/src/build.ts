@@ -80,5 +80,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   const services = createServices(ctx);
   const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);
+  const prevOnEnqueue = ctx.onEnqueue;
+  ctx.onEnqueue = (kind) => { prevOnEnqueue?.(kind); worker.nudge(kind); };
   return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
 }

@@ -85,6 +85,8 @@ const EnvSchema = z.object({
   /** how long a start waits for the computer's /api/health, and a create for its public address */
   READY_TIMEOUT_SECONDS: int(120, 1),
   PUBLIC_TIMEOUT_SECONDS: int(240, 0),
+  /** how long a /secure knock waits for an in-flight wake before answering 503 (keeps clients out of exponential backoff; must stay under nginx's 15 s proxy_read_timeout; 0 disables) */
+  KNOCK_HOLD_SECONDS: int(10, 0),
   /** requests per minute per client address (the backend makes few) */
   RATE_LIMIT_PER_MIN: int(120, 1),
 });

@@ -11,7 +11,21 @@
 import type { MethodName, MethodParams, MethodResult, EventName, EventPayload, Snapshot, DeviceIdentity, FileAttachment, UpdateSide } from '@appubot/protocol';
 import { BATCH_FEATURE, BATCH_ITEMS_MAX, GATEWAY_FEATURES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, protocolMatch, connectIdOfUrl, connectUrl, isConnectUrl, safeGatewayPath } from '@appubot/protocol';
 import { GatewayError } from './errors';
-import type { WebSocketLike } from './connect';
+import { isCloudUrl, type WebSocketLike } from './connect';
+
+/**
+ * Base reconnect delay (before ±25% jitter) for `attempt` (1-based). A cloud computer (`*.c.labib.bot`) wakes on the
+ * client's own connection attempts, so for the first ~20 s (12 tries) it retries every 1-1.5 s instead of jumping to
+ * 8-15 s and stranding the user after the container is already up; after that it backs off to 15 s like any other route.
+ */
+export function reconnectDelayMs(attempt: number, cloud: boolean): number {
+  if (cloud) {
+    if (attempt <= 2) return 1000;
+    if (attempt <= 12) return 1500;
+    return Math.min(15_000, 1500 * 2 ** Math.min(attempt - 12, 4));
+  }
+  return Math.min(15_000, 500 * 2 ** Math.min(attempt, 5));
+}
 
 /**
  * `incompatible`: the server speaks another protocol (one side needs an update: `updateNeeded` says which, when known);
@@ -299,7 +313,7 @@ export class GatewayClient {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.attempt++;
     // ±25%: clients that lost their computer together (a relay restart) don't all come back in the same instant
-    const delay = Math.min(15_000, 500 * 2 ** Math.min(this.attempt, 5)) * (0.75 + Math.random() * 0.5);
+    const delay = reconnectDelayMs(this.attempt, isCloudUrl(this.opts.baseUrl)) * (0.75 + Math.random() * 0.5);
     this.setState('reconnecting', reason);
     this.reconnectTimer = setTimeout(() => this.open(), delay);
   }
