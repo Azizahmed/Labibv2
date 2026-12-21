@@ -32,6 +32,8 @@ export interface Ctx {
   sleep: (ms: number) => Promise<void>;
   /** how the operator panel asks each host for its health (`GET /v1/info`); unset: the global `fetch`. Tests pass a fake. */
   hostFetch?: typeof fetch;
+  /** notified when a job is queued so the in-process worker can run urgent jobs (like computer.wake) without waiting for the next poll tick */
+  onEnqueue?: (kind: string) => void;
 }
 
 /** the token a cloud computer authenticates to this backend with (heartbeat, relay pass): `bk_<computer id>.<mac>` */
@@ -55,6 +57,7 @@ export async function enqueue(ctx: Ctx, kind: string, payload: Record<string, un
   if (o.key && o.replaceDone !== false) await ctx.repo.jobs.deleteWhere({ key: o.key, status: { in: ['done', 'failed'] } });
   try {
     await ctx.repo.jobs.insert({ id: newId('job'), key: o.key ?? null, kind, payload, runAt: o.runAt ?? now, attempts: 0, status: 'queued', lastError: null, createdAt: now, lockedUntil: null });
+    ctx.onEnqueue?.(kind);
     return true;
   } catch (e) {
     if (e instanceof UniqueViolation) return false;

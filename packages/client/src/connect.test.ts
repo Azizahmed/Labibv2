@@ -7,7 +7,7 @@ import {
 } from '@appubot/protocol';
 import {
   CLOUD_READY_TIMEOUT_MS, GatewayClient, GatewayError, RELAY_BUSY_MESSAGE, RelaySession, checkHealth, cloudDirectUrl, closeRelaySessions, directSession, directUrl, isCloudUrl, multipartBody, pathOfUrl,
-  probeHosts, relayFetch, relaySession, uploadBytes, uploadStream, type BodySource, type RelayTransport,
+  probeHosts, reconnectDelayMs, relayFetch, relaySession, uploadBytes, uploadStream, type BodySource, type RelayTransport,
 } from './index';
 import { asyncCipher } from './testing/asyncCipher';
 
@@ -891,5 +891,12 @@ describe('direct sessions (the same Wi-Fi, no relay)', () => {
     await vi.waitFor(() => expect(w.seen.cancels).toHaveLength(1));
     expect(closed).toBe(true);
     expect(s.state).toBe('ready');
+  });
+
+  test('cloud reconnect backoff stays tight during cold wake and backs off afterward', () => {
+    // Cloud computers retry every 1-1.5 s for the first 12 attempts (~20 s wake window), then back off to 15 s
+    expect([1, 2, 3, 6, 12, 13, 14, 16].map((n) => reconnectDelayMs(n, true))).toEqual([1000, 1000, 1500, 1500, 1500, 3000, 6000, 15000]);
+    // Non-cloud routes keep the standard exponential schedule
+    expect([1, 2, 3, 4, 5, 6].map((n) => reconnectDelayMs(n, false))).toEqual([1000, 2000, 4000, 8000, 15000, 15000]);
   });
 });

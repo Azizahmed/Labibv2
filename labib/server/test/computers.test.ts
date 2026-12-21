@@ -515,3 +515,48 @@ describe('who can ask', () => {
     expect(SECRET.length).toBeGreaterThan(31);
   });
 });
+
+describe('wake fast lane', () => {
+  it('runs computer.wake immediately on nudge without waiting for the 5 s tick or a slow backup job', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const c = await computerRow(h);
+    // Pause the computer so it can be woken
+    await h.ctx.compute.pause(c.providerId!);
+    await h.ctx.repo.computers.update(c.id, { state: 'asleep' });
+    // Queue a slow backup job that blocks runDue() until we release it
+    let releaseBackup!: () => void;
+    const backupGate = new Promise<void>((r) => { releaseBackup = r; });
+    let backupStarted!: () => void;
+    const backupBegan = new Promise<void>((r) => { backupStarted = r; });
+    const origBackup = h.compute.createBackup.bind(h.compute);
+    h.compute.createBackup = async (id, kind) => {
+      backupStarted();
+      await backupGate;
+      return origBackup(id, kind);
+    };
+    // Start the worker with a long tick (60 s) so only nudge() can trigger the wake during this test
+    h.worker.start(60_000);
+    try {
+      await h.ctx.repo.jobs.insert({
+        id: 'job_slow_backup', key: 'backup:slow', kind: 'computer.backup', payload: { computerId: c.id },
+        runAt: h.now(), attempts: 0, status: 'queued', lastError: null, createdAt: h.now(), lockedUntil: null,
+      });
+      h.worker.nudge('computer.backup');
+      await backupBegan;
+      // Now request a wake while the backup holds runDue() busy: the wake fast lane runs immediately
+      const t0 = Date.now();
+      await h.call('POST', '/v1/computer/start', { token, body: {} });
+      for (let i = 0; i < 40; i++) {
+        if ((await computerRow(h)).state === 'running') break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      expect((await computerRow(h)).state).toBe('running');
+      expect(Date.now() - t0).toBeLessThan(2000);
+    } finally {
+      releaseBackup();
+      h.worker.stop();
+      await h.close();
+    }
+  });
+});

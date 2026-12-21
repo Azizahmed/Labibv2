@@ -41,8 +41,8 @@ export interface Repo {
    * Atomic: two readings that end together are both counted.
    */
   voiceCharge(accountId: string, now: number, f: (row: T.VoiceUsageRow) => Partial<T.VoiceUsageRow>): Promise<T.VoiceUsageRow>;
-  /** take the oldest queued job that is due (or whose lock ran out): it is `running` and locked for `lockMs` */
-  claimJob(now: number, lockMs: number): Promise<T.JobRow | undefined>;
+  /** take the oldest queued job that is due (or whose lock ran out), optionally filtered by `kind`: it is `running` and locked for `lockMs` */
+  claimJob(now: number, lockMs: number, kind?: string): Promise<T.JobRow | undefined>;
   /** count one guess at a sign-in code, if it has fewer than `max` and isn't used: the row after, or undefined (atomic) */
   takeOtpAttempt(id: string, max: number): Promise<T.OtpRow | undefined>;
   /** mark a sign-in code used, if it wasn't: true when this call used it (atomic) */
@@ -67,9 +67,9 @@ export function memoryRepo(): Repo {
   };
   return {
     ...tables,
-    async claimJob(now, lockMs) {
+    async claimJob(now, lockMs, kind) {
       const due = await tables.jobs.find({}, { orderBy: ['runAt', 'asc'] });
-      const j = due.find((x) => (x.status === 'queued' && x.runAt <= now) || (x.status === 'running' && (x.lockedUntil ?? 0) <= now));
+      const j = due.find((x) => (!kind || x.kind === kind) && ((x.status === 'queued' && x.runAt <= now) || (x.status === 'running' && (x.lockedUntil ?? 0) <= now)));
       if (!j) return undefined;
       return tables.jobs.update(j.id, { status: 'running', lockedUntil: now + lockMs, attempts: j.attempts + 1 });
     },
@@ -102,13 +102,20 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
   return {
     ...tables,
     pool,
-    async claimJob(now, lockMs) {
-      const r = await pool.query(
-        `UPDATE jobs SET status = 'running', locked_until = $1, attempts = attempts + 1
-         WHERE id = (SELECT id FROM jobs WHERE (status = 'queued' AND run_at <= $2) OR (status = 'running' AND locked_until <= $2)
-                     ORDER BY run_at ASC FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`,
-        [now + lockMs, now],
-      );
+    async claimJob(now, lockMs, kind) {
+      const r = kind
+        ? await pool.query(
+            `UPDATE jobs SET status = 'running', locked_until = $1, attempts = attempts + 1
+             WHERE id = (SELECT id FROM jobs WHERE kind = $3 AND ((status = 'queued' AND run_at <= $2) OR (status = 'running' AND locked_until <= $2))
+                         ORDER BY run_at ASC FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`,
+            [now + lockMs, now, kind],
+          )
+        : await pool.query(
+            `UPDATE jobs SET status = 'running', locked_until = $1, attempts = attempts + 1
+             WHERE id = (SELECT id FROM jobs WHERE (status = 'queued' AND run_at <= $2) OR (status = 'running' AND locked_until <= $2)
+                         ORDER BY run_at ASC FOR UPDATE SKIP LOCKED LIMIT 1) RETURNING id`,
+            [now + lockMs, now],
+          );
       return r.rows[0] ? tables.jobs.get(r.rows[0].id as string) : undefined;
     },
     async voiceCharge(accountId, now, f) {

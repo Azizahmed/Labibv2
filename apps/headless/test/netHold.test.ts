@@ -481,6 +481,69 @@ describe('a network check that passes after the core started', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('waits briefly for boot-time net-starting before creating a session, then holds it once net-ready appears', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nh-boot-'));
+    const ready = join(dir, 'net-ready');
+    const starting = join(dir, 'net-starting');
+    const socketPath = join(dir, 'egress.sock');
+    writeFileSync(starting, '');
+    const logs: string[] = [];
+    const log = { debug: (m: string) => logs.push(m), info: (m: string) => logs.push(m), warn: (m: string) => logs.push(m), error: (m: string) => logs.push(m) };
+    const gate = createOutwardGate({ delayMs: () => 60, pending: () => undefined, settled: () => undefined, newId: () => 'out1' });
+    const pool = new GidPool({ newKey: () => 'sk-boot-key' });
+    const host = startNetHold(
+      { s: { outward: gate, threads: { get: () => undefined, list: () => [] }, bots: { get: () => undefined } } },
+      { pool, socketPath, log, live: () => new Set(), ready: readyFile(ready), starting: readyFile(starting), pollMs: 5_000, bootPollMs: 15 },
+    );
+    const seen: CreateSessionOptions[] = [];
+    const rt = leaseSessions(
+      {
+        async createSession(o: CreateSessionOptions) { seen.push(o); return { id: 's1', providerId: o.providerId, cwd: o.cwd, state: 'ready' } as unknown as SessionInfo; },
+        async closeSession() {},
+        getSession() { return undefined; },
+      } as unknown as AgentRuntime,
+      pool, undefined, undefined, () => host.on(), () => host.waitReady(),
+    );
+    try {
+      expect(host.on()).toBe(false);
+      // Session created while net-starting is present waits until net-ready lands, then gets a network group
+      const pending = rt.createSession({ providerId: 'codex', cwd: '/w', env: { APPUBOT_THREAD_ID: 't1', APPUBOT_BOT_ID: 'b1' } });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(seen).toHaveLength(0);
+      writeFileSync(ready, '');
+      rmSync(starting, { force: true });
+      await pending;
+      expect(host.on()).toBe(true);
+      expect(seen[0]!.env).toHaveProperty(NET_LEASE_ENV, 'sk-boot-key');
+    } finally {
+      await host.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('releases waiting sessions immediately if boot-time net-starting ends without net-ready (e.g. runc)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nh-boot-off-'));
+    const ready = join(dir, 'net-ready');
+    const starting = join(dir, 'net-starting');
+    const socketPath = join(dir, 'egress.sock');
+    writeFileSync(starting, '');
+    const log = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined };
+    const gate = createOutwardGate({ delayMs: () => 60, pending: () => undefined, settled: () => undefined, newId: () => 'out1' });
+    const host = startNetHold(
+      { s: { outward: gate, threads: { get: () => undefined, list: () => [] }, bots: { get: () => undefined } } },
+      { pool: new GidPool(), socketPath, log, live: () => new Set(), ready: readyFile(ready), starting: readyFile(starting), pollMs: 5_000, bootPollMs: 15 },
+    );
+    try {
+      const w = host.waitReady();
+      setTimeout(() => rmSync(starting, { force: true }), 25);
+      await w;
+      expect(host.on()).toBe(false);
+    } finally {
+      await host.stop();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('the network hold is off unless the computer proved it', () => {

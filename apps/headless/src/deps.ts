@@ -4,7 +4,7 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
 import desktopPackage from '../../desktop/package.json';
@@ -68,7 +68,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
     runtime: (hooks) => {
       const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] });
-      return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir), () => hold?.on() ?? false)) : rt;
+      return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir), () => hold?.on() ?? false, () => hold?.waitReady() ?? Promise.resolve())) : rt;
     },
     homeDir: cfg.home,
     ...(cfg.agentUser ? { agentOwn: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}),
@@ -126,7 +126,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
       }),
       log: (level, msg) => o.log[level](msg),
     }), { windowless: true }),
-    ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
+    ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), starting: readyFile(join(dirname(cfg.netHold!.readyPath), 'net-starting')), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
     ...o.override,
   };
 }

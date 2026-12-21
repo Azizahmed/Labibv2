@@ -41,6 +41,8 @@ const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MIN
 export class Worker {
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
+  private waking = false;
+  private wakeAgain = false;
   constructor(private s: Services) {}
 
   private async handle(j: JobRow): Promise<'done' | { retryAt: number }> {
@@ -82,6 +84,26 @@ export class Worker {
     }
   }
 
+  private async runOne(j: JobRow): Promise<void> {
+    const { ctx } = this.s;
+    const policy = POLICIES[j.kind] ?? DEFAULT_POLICY;
+    try {
+      const r = await this.handle(j);
+      if (r === 'done') await ctx.repo.jobs.update(j.id, { status: 'done', lockedUntil: null, lastError: null });
+      else await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: r.retryAt, lockedUntil: null });
+    } catch (e) {
+      const msg = errMessage(e).slice(0, 500);
+      const refused = isRefusal(e);
+      ctx.log(refused ? `worker: ${j.kind} (${j.id}) refused for good, not retried: ${msg}` : `worker: ${j.kind} (${j.id}) attempt ${j.attempts} failed: ${msg}`);
+      if (refused || j.attempts >= policy.maxAttempts) {
+        await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
+        await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`));
+      } else {
+        await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
+      }
+    }
+  }
+
   /** run every job that is due, one after another; returns how many ran */
   async runDue(max = 100): Promise<number> {
     const { ctx } = this.s;
@@ -90,24 +112,51 @@ export class Worker {
       const j = await ctx.repo.claimJob(ctx.clock(), 10 * MINUTE);
       if (!j) break;
       n += 1;
-      const policy = POLICIES[j.kind] ?? DEFAULT_POLICY;
-      try {
-        const r = await this.handle(j);
-        if (r === 'done') await ctx.repo.jobs.update(j.id, { status: 'done', lockedUntil: null, lastError: null });
-        else await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: r.retryAt, lockedUntil: null });
-      } catch (e) {
-        const msg = errMessage(e).slice(0, 500);
-        const refused = isRefusal(e);
-        ctx.log(refused ? `worker: ${j.kind} (${j.id}) refused for good, not retried: ${msg}` : `worker: ${j.kind} (${j.id}) attempt ${j.attempts} failed: ${msg}`);
-        if (refused || j.attempts >= policy.maxAttempts) {
-          await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
-          await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`));
-        } else {
-          await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
-        }
-      }
+      await this.runOne(j);
     }
     return n;
+  }
+
+  /**
+   * Dedicated fast lane for `computer.wake` jobs: runs immediately when nudged and never waits behind a slow backup,
+   * create or repair job running in `runDue`.
+   */
+  async runWakes(max = 20): Promise<number> {
+    const { ctx } = this.s;
+    let n = 0;
+    while (n < max) {
+      const j = await ctx.repo.claimJob(ctx.clock(), 10 * MINUTE, 'computer.wake');
+      if (!j) break;
+      n += 1;
+      await this.runOne(j);
+    }
+    return n;
+  }
+
+  private drainWakes(): void {
+    if (this.waking) { this.wakeAgain = true; return; }
+    this.waking = true;
+    void (async () => {
+      try {
+        do {
+          this.wakeAgain = false;
+          await this.runWakes();
+        } while (this.wakeAgain && this.timer);
+      } catch (e) {
+        this.s.ctx.log(`worker wake drain failed: ${errMessage(e)}`);
+      } finally {
+        this.waking = false;
+      }
+    })();
+  }
+
+  /** Run newly queued work right away while the worker loop is started (wakes use their own non-blocking fast lane). */
+  nudge(kind?: string): void {
+    if (!this.timer) return;
+    if (kind === 'computer.wake') { this.drainWakes(); return; }
+    if (this.running) return;
+    this.running = true;
+    void this.runDue().catch((e) => this.s.ctx.log(`worker nudge failed: ${errMessage(e)}`)).finally(() => { this.running = false; });
   }
 
   /** queue the periodic work for this time slot (a key per slot: once, whoever ticks) */
