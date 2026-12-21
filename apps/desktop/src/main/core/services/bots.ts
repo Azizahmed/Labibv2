@@ -624,7 +624,7 @@ export class BotsService {
         }
       }
       // LABIB: Labib's design skills (feedback 2026-12-21 #6); ones the person deleted or changed stay as they left them
-      try { installDesignSkills(join(ws, '.claude', 'skills')); } catch (e) { this.ctx.log.warn('could not put the design skills in place', String(e)); }
+      try { installDesignSkills(join(ws, '.claude', 'skills'), { within: ws }); } catch (e) { this.ctx.log.warn('could not put the design skills in place', String(e)); }
     } catch (e) {
       this.ctx.log.error(`could not scaffold workspace ${ws}`, String(e));
     }

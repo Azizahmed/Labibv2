@@ -2,7 +2,7 @@
  * Labib's design skills (owner feedback 2026-12-21 #6): every agent gets them, they say they are the default unless the
  * user names another skill, the bundled text is the SKILL.md files', and the person's own changes are never undone.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -69,47 +69,47 @@ describe('installDesignSkills', () => {
 
   it('brings a skill Labib wrote up to date', () => {
     const d = fresh();
-    installDesignSkills(d, one('v1\n'));
-    expect(installDesignSkills(d, one('v2\n'))).toEqual(['labib-page-design']);
+    installDesignSkills(d, { skills: one('v1\n') });
+    expect(installDesignSkills(d, { skills: one('v2\n') })).toEqual(['labib-page-design']);
     expect(readFileSync(skillFile(d), 'utf8')).toBe('v2\n');
   });
 
   it('leaves a skill the person changed as they left it', () => {
     const d = fresh();
-    installDesignSkills(d, one('v1\n'));
+    installDesignSkills(d, { skills: one('v1\n') });
     writeFileSync(skillFile(d), 'mine\n');
-    expect(installDesignSkills(d, one('v2\n'))).toEqual([]);
+    expect(installDesignSkills(d, { skills: one('v2\n') })).toEqual([]);
     expect(readFileSync(skillFile(d), 'utf8')).toBe('mine\n');
   });
 
   it('does not bring back a skill the person deleted', () => {
     const d = fresh();
-    installDesignSkills(d, one('v1\n'));
+    installDesignSkills(d, { skills: one('v1\n') });
     rmSync(join(d, 'labib-page-design'), { recursive: true });
-    expect(installDesignSkills(d, one('v2\n'))).toEqual([]);
+    expect(installDesignSkills(d, { skills: one('v2\n') })).toEqual([]);
     expect(existsSync(skillFile(d))).toBe(false);
   });
 
   it('never touches the person’s own skill of the same name', () => {
     const d = fresh();
-    installDesignSkills(d, []);
+    installDesignSkills(d, { skills: [] });
     writeFileSync(join(d, DESIGN_SKILLS_RECORD), '{}');
     const own = join(d, 'labib-page-design');
     rmSync(own, { recursive: true, force: true });
     mkdirSync(own, { recursive: true });
     writeFileSync(skillFile(d), 'their own\n');
-    expect(installDesignSkills(d, one('ours\n'))).toEqual([]);
+    expect(installDesignSkills(d, { skills: one('ours\n') })).toEqual([]);
     expect(readFileSync(skillFile(d), 'utf8')).toBe('their own\n');
   });
 
   it('takes a skill saved again with CRLF as unchanged, and starts over from a broken record', () => {
     const d = fresh();
-    installDesignSkills(d, one('a\nb\n'));
+    installDesignSkills(d, { skills: one('a\nb\n') });
     writeFileSync(skillFile(d), 'a\r\nb\r\n');
-    expect(installDesignSkills(d, one('a\nb2\n'))).toEqual(['labib-page-design']);
+    expect(installDesignSkills(d, { skills: one('a\nb2\n') })).toEqual(['labib-page-design']);
     writeFileSync(join(d, DESIGN_SKILLS_RECORD), 'not json');
     rmSync(join(d, 'labib-page-design'), { recursive: true });
-    expect(installDesignSkills(d, one('a\nb2\n'))).toEqual(['labib-page-design']);
+    expect(installDesignSkills(d, { skills: one('a\nb2\n') })).toEqual(['labib-page-design']);
   });
 
   it('marks Labib’s unchanged copies and the record as Labib’s own, so a share or a transfer leaves them behind, and a changed one as the person’s', () => {
@@ -121,5 +121,24 @@ describe('installDesignSkills', () => {
     expect(builtIn('labib-page-design/SKILL.md')).toBe(true);
     expect(builtIn('labib-deck-design/SKILL.md')).toBe(false);
     expect(builtIn('file-invoices/SKILL.md')).toBe(false);
+  });
+
+  it('writes nothing through a skills folder that leads out of the agent’s folder, or through a skill folder that is a link', () => {
+    const agent = fresh();
+    const elsewhere = fresh();
+    const skills = join(agent, '.claude', 'skills');
+    mkdirSync(join(agent, '.claude'), { recursive: true });
+    let linked = true;
+    try { symlinkSync(elsewhere, skills, 'junction'); } catch { linked = false; }
+    if (linked) {
+      expect(installDesignSkills(skills, { within: agent })).toEqual([]);
+      expect(readdirSync(elsewhere)).toEqual([]);
+      rmSync(skills, { force: true, recursive: false });
+    }
+    mkdirSync(skills, { recursive: true });
+    const out = fresh();
+    try { symlinkSync(out, join(skills, 'labib-page-design'), 'junction'); } catch { return; }
+    expect(installDesignSkills(skills, { within: agent })).not.toContain('labib-page-design');
+    expect(readdirSync(out)).toEqual([]);
   });
 });

@@ -15,6 +15,7 @@ import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { RpcError, silentLogger } from '../util';
 import { checkRole, buildHandlers } from '../handlers';
+import { DESIGN_SKILLS, DESIGN_SKILLS_RECORD } from '@labib/doc-output/design-skills';
 
 let core: Core;
 let root: string;
@@ -121,7 +122,9 @@ describe('skills.install: a SKILL.md', () => {
     expect(r1).toMatchObject({ code: 'invalid_params', message: 'skill:noFrontmatter' });
     expect((await refusal(call('skills.install', { botIds: [bo.id], package: pkg('a.md', enc.encode('---\ndescription: x\n---\n')) }))).message).toBe('skill:noName');
     expect((await refusal(call('skills.install', { botIds: [bo.id], package: pkg('a.md', enc.encode('---\nname: a-b\n---\n')) }))).message).toBe('skill:noDescription');
-    expect(existsSync(join(bo.workspace, '.claude', 'skills')) ? readdirSync(join(bo.workspace, '.claude', 'skills')) : []).toEqual([]);
+    // LABIB: nothing beside Labib's design skills, which every bot has (feedback 2026-12-21 #6)
+    const labibOwn = new Set([DESIGN_SKILLS_RECORD, ...DESIGN_SKILLS.map((d) => d.name)]);
+    expect((existsSync(join(bo.workspace, '.claude', 'skills')) ? readdirSync(join(bo.workspace, '.claude', 'skills')) : []).filter((n) => !labibOwn.has(n))).toEqual([]);
   });
 
   it('never overwrites a skill of that name unless asked, then replaces it whole', async () => {

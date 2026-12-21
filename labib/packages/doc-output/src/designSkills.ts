@@ -10,8 +10,8 @@
  * theirs, and one of their own with the same name is never touched; an unchanged one follows Labib's newer text.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { DESIGN_SKILL_TEXTS } from './designSkillsText';
 
 export interface DesignSkill { name: string; text: string }
@@ -64,16 +64,28 @@ export function builtInSkillFile(skillsDir: string): (rel: string) => boolean {
   return (rel) => rel === DESIGN_SKILLS_RECORD || names.has(rel.split('/')[0]!);
 }
 
+/** `p` is strictly inside `root` */
+const inside = (root: string, p: string): boolean => {
+  const r = relative(root, p);
+  return r !== '' && r !== '..' && !r.startsWith(`..${sep}`) && !isAbsolute(r);
+};
+
+const isLink = (p: string): boolean => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
+
 /**
  * Put Labib's design skills in an agent's skills folder (`<workspace>/.claude/skills`). For each skill:
  *  - not there and never put there: written;
  *  - put there before, then deleted: left deleted;
  *  - there as Labib wrote it: brought up to date;
  *  - changed by the person since, or theirs from the start: left alone.
- * Returns the skills it wrote.
+ * `within`: the agent's own folder. Nothing is written when the skills folder leads out of it, and a skill's folder
+ * that is a link is left alone (an agent can make links in its folder; Labib never writes through one, as
+ * `skills.install` doesn't). Returns the skills it wrote.
  */
-export function installDesignSkills(skillsDir: string, skills: readonly DesignSkill[] = DESIGN_SKILLS): string[] {
+export function installDesignSkills(skillsDir: string, o: { within?: string; skills?: readonly DesignSkill[] } = {}): string[] {
+  const skills = o.skills ?? DESIGN_SKILLS;
   mkdirSync(skillsDir, { recursive: true });
+  if (o.within && !inside(realpathSync(o.within), realpathSync(skillsDir))) return [];
   const recordPath = join(skillsDir, DESIGN_SKILLS_RECORD);
   const record = readRecord(recordPath);
   const next = { ...record };
@@ -81,6 +93,7 @@ export function installDesignSkills(skillsDir: string, skills: readonly DesignSk
   for (const s of skills) {
     const dir = join(skillsDir, s.name);
     const file = join(dir, 'SKILL.md');
+    if (isLink(dir) || isLink(file)) continue;
     const want = hash(s.text);
     if (!existsSync(file)) {
       if (record[s.name]) continue; // the person deleted it

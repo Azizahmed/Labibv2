@@ -2,6 +2,17 @@
 
 Comments on the current version, logged as given.
 
+## Status (branch `feat/feedback-2026-12-21`, issue #6)
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| 1 | Pages open in tabs | Done. Each page opens in its own tab beside the list's tab, with no back arrow. Tabs close with ×, a middle click, Delete or Ctrl+W; a rebuilt page takes its old tab; tabs start fresh after a restart and close when the computer changes. Not checked by eye yet | `features/pages/pagesNav.ts`, `PagesView.tsx` (`PagesTabs`), `pages.css` |
+| 2 | Gap before the Pages tab | Done. A tab with nothing before it kept 72px for back and forward arrows that rail pages no longer show; it now starts 16px in, just past the panel's corner and the tab's curved foot. Not checked by eye yet | `components/layout/page.css` (`.page-tab-row[data-alone]`) |
+| 3 | One synced Labib | Planned, not built: `docs/SYNC-PLAN.md` (a runner lease, operations with latest-wins, end-to-end sealed secrets, six phases). Waiting on the owner: the plan, and how to merge agents a user already has in both places | `docs/SYNC-PLAN.md` |
+| 4 | Agent picker in the page chat | Done. The name keeps its width up to 200px instead of shrinking to «…ib», and the list shows each agent's avatar. Not checked by eye yet | `features/pages/PageChat.tsx`, `pages.css` |
+| 5 | Files tab edge | Done, with #2. Files and Search passed a back-button slot that draws nothing, which kept their tab against the panel's rounded corner. Not checked by eye yet | `features/library/LibraryView.tsx`, `features/search/SearchView.tsx` |
+| 6 | Design skills by default | Done. Four skills of Labib's own, adapted with credit: `labib-page-design`, `labib-deck-design`, `labib-sheet-design`, `labib-word-design`. Every agent gets them in its skills folder (one it deleted or changed stays that way), and its instructions say to use them unless the user names another skill. Their Python snippets were run against python-docx, python-pptx and openpyxl. The Claude Code setup for this repo (frontend-design and impeccable) is not installed yet | `labib/packages/doc-output/skills/`, `src/designSkills.ts`, `bots.ts`, `packages/chat-core/src/credits.json` |
+
 ## Status (branch `feat/feedback-2026-12-20`)
 
 | # | Item | Status | Where |
@@ -296,7 +307,9 @@ Answered (2026-12-21):
 - What syncs: **everything**, not just agents and setup. That means chats, memory, files, pages, tasks and routines too.
 - When the computer opens, the cloud **continues working**. It doesn't hand over and stop.
 - Who runs what: **local runs, the cloud mirrors.** While the computer is on, it runs everything (chats, routines, Telegram, scheduled tasks), and the cloud keeps an up-to-date copy. When the computer goes off, the cloud takes over right away. So nothing runs twice.
-- Still open: secrets (synced end-to-end encrypted, or entered on each side) and which side wins when the same thing changed on both.
+- Secrets: **synced end-to-end encrypted**, entered once.
+- The same thing changed on both sides: **the latest change wins**, item by item; chats and memory are merged.
+- The plan is in `docs/SYNC-PLAN.md`.
 
 ### 4. Pages chat: avatars in the agent list, full name at the top
 
