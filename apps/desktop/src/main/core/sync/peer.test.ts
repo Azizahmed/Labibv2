@@ -1,0 +1,291 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { BotSchema, MessageSchema, ThreadSchema, type Bot, type Message, type Thread } from '@appubot/protocol';
+import { Store } from '../store';
+import { silentLogger } from '../util';
+import { OpLog, type Op } from './ops';
+import { localPeer, syncWith, type SyncPeer } from './peer';
+import { SyncOps } from './syncOps';
+
+const dirs: string[] = [];
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+const makeDir = (): string => { const d = mkdtempSync(join(tmpdir(), 'labib-peer-')); dirs.push(d); return d; };
+const ticking = (start: number) => { let t = start; return () => t++; };
+
+const T_COMPUTER = 1_800_000_000_000;
+/** the cloud's clock: a minute ahead, so its edits made "after" the computer's are later */
+const T_CLOUD = T_COMPUTER + 60_000;
+
+interface Copy { dir: string; store: Store; sync: SyncOps; botsRoot: string; now: () => number }
+
+function open(dir: string, now: () => number): Copy {
+  const botsRoot = join(dir, 'Labib');
+  mkdirSync(botsRoot, { recursive: true });
+  const store = new Store(join(dir, 'data'), silentLogger);
+  const sync = new SyncOps(join(dir, 'data'), silentLogger, { now, botsRoot, filesDir: join(dir, 'data', 'files') });
+  sync.attach(store);
+  return { dir, store, sync, botsRoot, now };
+}
+const copy = (start: number): Copy => open(makeDir(), ticking(start));
+/** the same copy after Labib stops and starts again (from what is on disk) */
+const restart = (c: Copy): Copy => { c.store.flush(); return open(c.dir, ticking(c.now() + 1_000)); };
+
+function addBot(c: Copy, id: string, extra: Partial<Bot> = {}): Bot {
+  const workspace = join(c.botsRoot, id);
+  mkdirSync(workspace, { recursive: true });
+  const b = BotSchema.parse({ id, slug: id, name: `Agent ${id}`, providerId: 'claude-code', workspace, createdAt: 1, updatedAt: 1, ...extra });
+  c.store.bots.update((l) => [...l, b]);
+  return b;
+}
+const botOf = (c: Copy, id: string): Bot | undefined => c.store.bots.get().find((b) => b.id === id);
+const thread = (id: string, botId: string): Thread =>
+  ThreadSchema.parse({ id, botId, title: `Thread ${id}`, providerId: 'claude-code', cwd: '/x', createdAt: 1, updatedAt: 1 });
+const message = (threadId: string, id: string, at: number, text: string): Message =>
+  MessageSchema.parse({ id, threadId, role: 'user', parts: [{ type: 'text', text }], status: 'complete', createdAt: at, updatedAt: at });
+
+/** what both copies must agree on: each one's data less what is that machine's own */
+function shared(c: Copy) {
+  c.store.flush();
+  const strip = (o: object, local: string[]) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && !local.includes(k)));
+  return {
+    bots: c.store.bots.get().map((b) => strip(b, ['workspace', 'folder', 'computerUse'])),
+    settings: strip(c.store.settings.get(), ['gateway', 'connect', 'computer', 'launchAtLogin', 'power', 'cloudOnly', 'storage', 'fileAccess', 'voice']),
+    threads: c.store.threads.list().map((t) => strip(t, ['acpSessionId', 'cwd', 'status', 'held', 'fallback'])).sort((a, b) => String(a.id).localeCompare(String(b.id))),
+    messages: Object.fromEntries(c.store.threads.list().map((t) => [t.id, c.store.threads.getMessages(t.id).map((m) => m.id)])),
+    state: c.sync.snapshot(),
+  };
+}
+
+function edit(c: Copy, id: string, patch: Partial<Bot>): void {
+  c.store.bots.update((l) => l.map((b) => (b.id === id ? { ...b, ...patch } : b)));
+}
+
+describe('two copies syncing', () => {
+  it('end up the same after edits on both sides: agents, settings, chats, memory and folder files', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+
+    const writer = addBot(computer, 'writer', { job: 'Writer' });
+    writeFileSync(join(writer.workspace, 'MEMORY.md'), '# Memory - Writer\n\n- [2026-12-01] Likes tea\n');
+    mkdirSync(join(writer.workspace, 'notes'));
+    writeFileSync(join(writer.workspace, 'notes', 'plan.md'), 'step one\n');
+    computer.store.settings.update((s) => ({ ...s, theme: 'dark', launchAtLogin: false }));
+    computer.store.threads.put(thread('t1', 'writer'));
+    computer.store.threads.getMessages('t1').push(message('t1', 'm1', 10, 'hello'), message('t1', 'm2', 20, 'hi'));
+    computer.sync.scanAgent(writer);
+
+    const ledger = addBot(cloud, 'ledger', { job: 'Bookkeeper' });
+    writeFileSync(join(ledger.workspace, 'sheet.csv'), 'a,b\n1,2\n');
+    cloud.sync.scanAgent(ledger);
+
+    const r = await syncWith(computer.sync, localPeer(cloud.sync), { chunk: 4 });
+    expect(r.fetched).toBe(1);
+    expect(r.given).toBe(1);
+
+    expect(shared(cloud)).toEqual(shared(computer));
+    // a machine's own: the computer's start-at-login didn't go to the cloud, and each agent's folder is on its own disk
+    expect(cloud.store.settings.get().launchAtLogin).toBe(true);
+    const there = botOf(cloud, 'writer')!;
+    expect(there.workspace.startsWith(cloud.botsRoot)).toBe(true);
+    expect(readFileSync(join(there.workspace, 'MEMORY.md'), 'utf8')).toBe('# Memory - Writer\n\n- [2026-12-01] Likes tea\n');
+    expect(readFileSync(join(there.workspace, 'notes', 'plan.md'), 'utf8')).toBe('step one\n');
+    expect(cloud.store.threads.getMessages('t1').map((m) => m.parts[0])).toEqual([{ type: 'text', text: 'hello' }, { type: 'text', text: 'hi' }]);
+    expect(readFileSync(join(botOf(computer, 'ledger')!.workspace, 'sheet.csv'), 'utf8')).toBe('a,b\n1,2\n');
+
+    // a second round has nothing to do
+    const again = await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(again).toEqual({ sent: 0, received: 0, fetched: 0, given: 0, missingThere: [] });
+  });
+
+  it('after time apart: the latest change wins per field, chats and memory merge, a file changed on both sides keeps both', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer', { job: 'Writer', name: 'Writer' });
+    writeFileSync(join(writer.workspace, 'MEMORY.md'), '# Memory - Writer\n\n- [2026-12-01] Likes tea\n');
+    writeFileSync(join(writer.workspace, 'plan.md'), 'v1\n');
+    computer.store.threads.put(thread('t1', 'writer'));
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+
+    // apart: both edit
+    edit(computer, 'writer', { job: 'Computer job', name: 'Writer (computer)' });
+    computer.store.threads.getMessages('t1').push(message('t1', 'from-computer', 100, 'sent on the computer'));
+    // as BotsService writes it: the file, then the change
+    const remember = (c: Copy, b: Bot, text: string) => { writeFileSync(join(b.workspace, 'MEMORY.md'), text); c.sync.memoryChanged(b.id, text); };
+    remember(computer, writer, '# Memory - Writer\n\n- [2026-12-01] Likes tea\n- [2026-12-07] Has a cat\n');
+    writeFileSync(join(writer.workspace, 'plan.md'), 'computer v2\n');
+    computer.sync.scanAgent(writer);
+
+    const cloudWriter = botOf(cloud, 'writer')!;
+    edit(cloud, 'writer', { job: 'Cloud job' }); // later (the cloud's clock is ahead): wins
+    cloud.store.threads.getMessages('t1').push(message('t1', 'from-phone', 200, 'sent from the phone'));
+    cloud.store.threads.scheduleSave('t1');
+    remember(cloud, cloudWriter, '# Memory - Writer\n\n- [2026-12-01] Likes tea\n- [2026-12-08] Lives in Riyadh\n');
+    writeFileSync(join(cloudWriter.workspace, 'plan.md'), 'cloud v2\n');
+    cloud.sync.scanAgent(cloudWriter);
+
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    // the "(other copy)" a copy kept is a new file: the next round takes it across
+    computer.sync.scanAgent(botOf(computer, 'writer')!);
+    cloud.sync.scanAgent(botOf(cloud, 'writer')!);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+
+    for (const c of [computer, cloud]) {
+      const b = botOf(c, 'writer')!;
+      expect(b.job).toBe('Cloud job');
+      expect(b.name).toBe('Writer (computer)'); // only the computer changed the name
+      expect(c.store.threads.getMessages('t1').map((m) => m.id)).toEqual(['from-computer', 'from-phone']);
+      const memory = readFileSync(join(b.workspace, 'MEMORY.md'), 'utf8');
+      expect(memory).toContain('Has a cat');
+      expect(memory).toContain('Lives in Riyadh');
+      // the cloud's edit came later: it is plan.md; the computer's is kept beside it, on both copies
+      expect(readFileSync(join(b.workspace, 'plan.md'), 'utf8')).toBe('cloud v2\n');
+      expect(readFileSync(join(b.workspace, 'plan (other copy).md'), 'utf8')).toBe('computer v2\n');
+    }
+    expect(shared(cloud)).toEqual(shared(computer));
+  });
+
+  it('an agent whose memory and files come a page before the agent itself still gets them', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    writeFileSync(join(writer.workspace, 'MEMORY.md'), '# Memory - Writer\n\n- [2026-12-01] Likes tea\n');
+    writeFileSync(join(writer.workspace, 'notes.md'), 'notes');
+    // looked at before the agent's record is written: its memory and folder are logged first
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync), { page: 1 });
+    const there = botOf(cloud, 'writer')!;
+    expect(readFileSync(join(there.workspace, 'MEMORY.md'), 'utf8')).toBe('# Memory - Writer\n\n- [2026-12-01] Likes tea\n');
+    expect(readFileSync(join(there.workspace, 'notes.md'), 'utf8')).toBe('notes');
+  });
+
+  it('an edit made after the other copy\'s (not at the same time) just replaces the file', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    writeFileSync(join(writer.workspace, 'plan.md'), 'v1\n');
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    const there = botOf(cloud, 'writer')!;
+    writeFileSync(join(there.workspace, 'plan.md'), 'v2 from the cloud\n');
+    cloud.sync.scanAgent(there);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(readFileSync(join(writer.workspace, 'plan.md'), 'utf8')).toBe('v2 from the cloud\n');
+    expect(existsSync(join(writer.workspace, 'plan (other copy).md'))).toBe(false);
+  });
+
+  it('deletes reach the other copy: an agent, a thread, a message, a file', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    addBot(computer, 'helper');
+    writeFileSync(join(writer.workspace, 'old.md'), 'old');
+    computer.store.threads.put(thread('t1', 'writer'));
+    computer.store.threads.put(thread('t2', 'writer'));
+    computer.store.threads.getMessages('t1').push(message('t1', 'keep', 1, 'keep'), message('t1', 'drop', 2, 'drop'));
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(existsSync(join(botOf(cloud, 'writer')!.workspace, 'old.md'))).toBe(true);
+
+    computer.store.bots.update((l) => l.filter((b) => b.id !== 'helper'));
+    computer.store.threads.delete('t2');
+    computer.store.threads.removeMessage('t1', 'drop');
+    rmSync(join(writer.workspace, 'old.md'));
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+
+    expect(botOf(cloud, 'helper')).toBeUndefined();
+    expect(cloud.store.threads.get('t2')).toBeUndefined();
+    expect(cloud.store.threads.getMessages('t1').map((m) => m.id)).toEqual(['keep']);
+    expect(existsSync(join(botOf(cloud, 'writer')!.workspace, 'old.md'))).toBe(false);
+  });
+
+  it('a round cut short while sending is finished by the next one, after a restart', async () => {
+    const computer = copy(T_COMPUTER);
+    let cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    computer.store.threads.put(thread('t1', 'writer'));
+    for (let i = 0; i < 30; i++) computer.store.threads.getMessages('t1').push(message('t1', `m${i}`, i, `message ${i}`));
+    computer.sync.scanAgent(writer);
+
+    // the connection drops after the second page
+    let pages = 0;
+    const real = localPeer(cloud.sync);
+    const flaky: SyncPeer = { ...real, receive: async (ops) => { if (++pages > 2) throw new Error('connection lost'); return real.receive(ops); } };
+    await expect(syncWith(computer.sync, flaky, { page: 5 })).rejects.toThrow('connection lost');
+
+    cloud = restart(cloud);
+    await syncWith(computer.sync, localPeer(cloud.sync), { page: 5 });
+    expect(shared(cloud)).toEqual(shared(computer));
+    expect(cloud.store.threads.getMessages('t1')).toHaveLength(30);
+  });
+
+  it('a crash after the store was written but before the log was finishes on the next round', async () => {
+    const computer = copy(T_COMPUTER);
+    let cloud = copy(T_CLOUD);
+    addBot(computer, 'writer', { job: 'Writer' });
+    await syncWith(computer.sync, localPeer(cloud.sync));
+
+    edit(computer, 'writer', { job: 'Editor' });
+    const append = cloud.sync.oplog.append.bind(cloud.sync.oplog);
+    cloud.sync.oplog.append = () => { throw new Error('disk full'); };
+    await expect(syncWith(computer.sync, localPeer(cloud.sync))).rejects.toThrow('disk full');
+    cloud.sync.oplog.append = append;
+
+    cloud = restart(cloud);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(botOf(cloud, 'writer')!.job).toBe('Editor');
+    expect(shared(cloud)).toEqual(shared(computer));
+  });
+
+  it('a file whose bytes hadn\'t come yet is still waited for after a restart, not taken for deleted', async () => {
+    const computer = copy(T_COMPUTER);
+    let cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    writeFileSync(join(writer.workspace, 'big.txt'), 'x'.repeat(1000));
+    computer.sync.scanAgent(writer);
+
+    // the operations go over, then the connection drops before any bytes do
+    const real = localPeer(computer.sync);
+    computer.sync.settle();
+    const ops = computer.sync.oplog.missing({}, 10_000).ops;
+    await localPeer(cloud.sync).receive(ops);
+    expect(cloud.sync.wanted()).toHaveLength(1);
+
+    cloud = restart(cloud);
+    expect(cloud.sync.wanted()).toHaveLength(1);
+    // the restart's look at the folder didn't log the missing file as deleted
+    await syncWith(cloud.sync, real);
+    expect(readFileSync(join(botOf(cloud, 'writer')!.workspace, 'big.txt'), 'utf8')).toBe('x'.repeat(1000));
+    expect(existsSync(join(writer.workspace, 'big.txt'))).toBe(true);
+    expect(shared(cloud)).toEqual(shared(computer));
+  });
+
+  it('never writes outside an agent\'s folder, whatever path the other copy names', () => {
+    const cloud = copy(T_CLOUD);
+    const b = addBot(cloud, 'writer');
+    cloud.store.flush();
+    const bad: Op[] = ['../evil.txt', '/etc/evil', 'C:/evil', 'a/../../evil', 'a\\..\\evil'].map((f, i) => ({
+      h: `zzzzzzzz${i}-0000-othercopy0`, c: 'folder', k: 'writer', f, v: { sha256: 'a'.repeat(64), size: 1, mtime: 1 },
+    }));
+    cloud.sync.receive(bad);
+    expect(cloud.sync.wanted()).toEqual([]);
+    expect(existsSync(join(b.workspace, '..', 'evil.txt'))).toBe(false);
+  });
+});
+
+describe('compaction', () => {
+  it('keeps only what builds the state, and the state stays the same', () => {
+    const c = copy(T_COMPUTER);
+    addBot(c, 'writer');
+    for (let i = 0; i < 1_100; i++) { edit(c, 'writer', { job: `job ${i}` }); c.store.flush(); }
+    const before = c.sync.snapshot();
+    expect(c.sync.oplog.size).toBeGreaterThan(1_100);
+    const again = restart(c);
+    expect(again.sync.oplog.size).toBeLessThan(100);
+    expect(again.sync.snapshot()).toEqual(before);
+    expect(new OpLog(join(c.dir, 'data', 'sync', 'ops.jsonl')).read()).toHaveLength(again.sync.oplog.size);
+  });
+});

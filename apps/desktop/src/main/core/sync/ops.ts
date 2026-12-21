@@ -10,7 +10,7 @@
  * The log (`OpLog`) is append-only JSON lines beside the store; reading it back and applying every line rebuilds the
  * state (`OpState`).
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { hlcNode } from './hlc';
 
@@ -81,10 +81,38 @@ export class OpState {
 
   /** The collection's records in order: by their `#pos` register, then by id. */
   records(c: string): Record<string, unknown>[] {
+    return this.entries(c).map(([, rec]) => rec);
+  }
+
+  /** The collection's records with their keys, in the order `records` gives. */
+  entries(c: string): [string, Record<string, unknown>][] {
     return this.keys(c)
       .map((k) => ({ k, pos: Number(this.live(c, k)?.get('#pos') ?? Infinity), rec: this.record(c, k)! }))
       .sort((a, b) => a.pos - b.pos || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0))
-      .map((x) => x.rec);
+      .map((x) => [x.k, x.rec] as [string, Record<string, unknown>]);
+  }
+
+  /** The state as the fewest operations that build it: each tombstone and each register's latest, oldest first. */
+  toOps(): Op[] {
+    const out: Op[] = [];
+    for (const [c, recs] of this.colls) {
+      for (const [k, rec] of recs) {
+        if (rec.del) out.push({ h: rec.del, c, k, d: 1 });
+        for (const [f, r] of rec.regs) {
+          // a register its record's tombstone already hides is dropped (the tombstone keeps it hidden)
+          if (rec.del && r.h <= rec.del) continue;
+          out.push(r.d ? { h: r.h, c, k, f, d: 1 } : { h: r.h, c, k, f, v: r.v });
+        }
+      }
+    }
+    return out.sort((a, b) => (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
+  }
+
+  /** How many registers and tombstones the state holds (what a compacted log is as long as). */
+  get size(): number {
+    let n = 0;
+    for (const recs of this.colls.values()) for (const rec of recs.values()) n += rec.regs.size + (rec.del ? 1 : 0);
+    return n;
   }
 }
 
@@ -125,6 +153,43 @@ export class OpLog {
     for (const op of ops) this.note(op);
     this.count = ops.length;
     return ops;
+  }
+
+  /** Whether the log holds an operation as new as `h` from its copy (one at or before it came already). */
+  has(h: string): boolean {
+    const cur = this.vector.get(hlcNode(h));
+    return !!cur && cur >= h;
+  }
+
+  /**
+   * The operations a copy that has `vector` lacks, in log order: at most `limit` of them and, past the first, about
+   * `maxBytes` of JSON (a page has to fit one message of the channel).
+   */
+  missing(vector: Readonly<Record<string, string>>, limit: number, maxBytes = 4 * 1024 * 1024): { ops: Op[]; more: boolean } {
+    const ops: Op[] = [];
+    let bytes = 0;
+    if (!existsSync(this.path)) return { ops, more: false };
+    for (const line of readFileSync(this.path, 'utf8').split('\n')) {
+      if (!line) continue;
+      let op: Op;
+      try { op = JSON.parse(line) as Op; } catch { continue; }
+      const seen = vector[hlcNode(op.h)];
+      if (seen && seen >= op.h) continue;
+      if (ops.length >= limit || (ops.length && bytes + line.length > maxBytes)) return { ops, more: true };
+      bytes += line.length;
+      ops.push(op);
+    }
+    return { ops, more: false };
+  }
+
+  /** Replaces the whole log (compaction), through a file beside it so a crash leaves one or the other. */
+  rewrite(ops: readonly Op[]): void {
+    const tmp = `${this.path}.tmp`;
+    writeFileSync(tmp, ops.map((o) => `${JSON.stringify(o)}\n`).join(''));
+    renameSync(tmp, this.path);
+    this.vector.clear();
+    for (const op of ops) this.note(op);
+    this.count = ops.length;
   }
 
   append(ops: readonly Op[]): void {

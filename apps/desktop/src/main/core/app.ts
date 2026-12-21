@@ -78,7 +78,9 @@ import { traceMark } from './startupTrace';
 import { createOutwardGate } from '@labib/outward';
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
-import { SyncOps } from './sync/syncOps'; // LABIB: one synced Labib, Phase 1 (docs/SYNC-PLAN.md)
+import { SyncOps } from './sync/syncOps'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+import { announceSynced } from './sync/announce';
+import { CloudSyncLink } from './sync/cloudLink';
 
 export interface Core {
   ctx: CoreCtx;
@@ -172,7 +174,8 @@ export function createCore(deps: CoreDeps): Core {
   // LABIB: every write to synced data becomes operations in this copy's log (docs/SYNC-PLAN.md, Phase 1); off unless switched on
   if (process.env.LABIB_SYNC === '1') {
     try {
-      s.sync = new SyncOps(paths.dataDir, log);
+      s.sync = new SyncOps(paths.dataDir, log, { botsRoot: paths.botsRoot, filesDir: paths.filesDir });
+      s.sync.onApplied = (changes) => announceSynced(ctx, changes);
       s.sync.attach(store);
       s.sync.attachBus(bus);
       log.info(`sync: operations on (copy ${s.sync.node}, ${s.sync.oplog.size} in the log)`);
@@ -276,6 +279,8 @@ export function createCore(deps: CoreDeps): Core {
       if (!deps.quiet) {
         // the user's own computer: their AppuBot Cloud account's notices while the window is hidden (nothing without one)
         if (!deps.cloud) s.cloudAccount.startPolling();
+        // LABIB: the person's own computer keeps their cloud computer's copy up to date (docs/SYNC-PLAN.md, Phase 2)
+        if (!deps.cloud && s.sync) { s.cloudSync = new CloudSyncLink(ctx, s.sync); s.cloudSync.start(); }
         void s.tailscale.status(true).then(() => bus.emit('system.updated', s.system.info())).catch(() => undefined);
         s.system.watchNetwork();
         void s.providers.refreshQuiet();
@@ -312,6 +317,9 @@ export function createCore(deps: CoreDeps): Core {
       await step('power', () => s.power.stop());
       offWake?.();
       offWake = null;
+      // LABIB: what changed here since the last round goes to the cloud computer before Labib quits (at most 5s of the 8)
+      s.cloudSync?.stop();
+      await step('cloudSync', () => s.cloudSync?.final(5_000));
       await step('connect', () => s.connect.stop('shutdown'));
       s.push.stop();
       s.cloudAccount.shutdown();

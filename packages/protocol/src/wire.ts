@@ -617,7 +617,28 @@ export type WebTab = z.infer<typeof WebTabSchema>;
 // a site a chat of the bot may use without asking (Remove takes it back)
 export const WebSiteGrantSchema = z.object({ threadId: Id, site: z.string() });
 export type WebSiteGrant = z.infer<typeof WebSiteGrantSchema>;
+// LABIB: one synced Labib (docs/SYNC-PLAN.md): an operation as the copies swap them (desktop core `sync/ops.ts`)
+export const SyncOpSchema = z.object({
+  h: z.string().max(80), c: z.string().max(40), k: z.string().max(400), f: z.string().max(1100).optional(),
+  v: z.unknown().optional(), d: z.literal(1).optional(),
+});
+export type SyncOpWire = z.infer<typeof SyncOpSchema>;
+const SyncVector = z.record(z.string().max(40), z.string().max(80));
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+
 export const Methods = {
+  /*
+   * LABIB: one synced Labib (docs/SYNC-PLAN.md, Phase 2): the person's computer swaps operations and files' bytes
+   * with their cloud computer, which answers these (desktop core `sync/peer.ts` `localPeer`). The owner's own
+   * devices only, never a team member's; `unavailable` where sync is off.
+   */
+  'sync.hello': { params: Empty, result: z.object({ node: z.string(), vector: SyncVector }) },
+  'sync.receive': { params: z.object({ ops: z.array(SyncOpSchema).max(2_000) }), result: z.object({ applied: z.number().int(), vector: SyncVector }) },
+  'sync.missing': { params: z.object({ vector: SyncVector, limit: z.number().int().min(1).max(2_000) }), result: z.object({ ops: z.array(SyncOpSchema), more: z.boolean() }) },
+  'sync.wanted': { params: Empty, result: z.array(Sha256) },
+  'sync.blob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), len: z.number().int().min(1).max(4 * 1024 * 1024) }), result: z.object({ data: z.string(), total: z.number().int().nonnegative() }).nullable() },
+  'sync.putBlob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), total: z.number().int().nonnegative(), data: z.string().max(6 * 1024 * 1024) }), result: z.object({ done: z.boolean(), next: z.number().int().nonnegative() }) },
+
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
   /**

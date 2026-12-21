@@ -194,7 +194,10 @@ export function createHandlers(g: MockGateway): Handlers {
     return summarizing;
   };
 
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md): a cloud computer's methods; the preview has no sync
+  const syncOff = (): never => { throw new GatewayError('unavailable', 'Sync is off on this computer.'); };
   return {
+    'sync.hello': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.blob': syncOff, 'sync.putBlob': syncOff,
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
     'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
     'cloudAccount.cacheSet': (p) => {

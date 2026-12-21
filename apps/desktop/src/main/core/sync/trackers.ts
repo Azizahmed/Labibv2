@@ -84,6 +84,13 @@ export class MessageTracker {
 
   known(threadId: string): boolean { return this.snap.has(threadId); }
 
+  /** One thread's messages as the state has them (after the other copy's changes were applied). */
+  seedThread(threadId: string, state: OpState): void {
+    const live = state.live(MessageTracker.C, threadId);
+    if (!live) { this.snap.delete(threadId); return; }
+    this.snap.set(threadId, new Map([...live].map(([f, v]) => [f, hashOf(v)])));
+  }
+
   seen(threadId: string, messages: readonly Message[]): OpDraft[] {
     const out: OpDraft[] = [];
     let snap = this.snap.get(threadId);
@@ -131,6 +138,8 @@ const isMemoryEntry = (line: string): boolean => /^\s*(?:[-*+]|\d+[.)])\s+\S/.te
  */
 export function memoryLines(text: string): Map<string, MemoryLine> {
   const out = new Map<string, MemoryLine>();
+  // no file, or an empty one: no memory (not one blank line)
+  if (!text) return out;
   const seen = new Map<string, number>();
   text.split('\n').forEach((line, pos) => {
     const t = line.trim();
@@ -177,6 +186,13 @@ export class MapTracker {
     for (const f of before.keys()) if (!after.has(f)) out.push({ c: this.c, k, f, d: 1 });
     this.snap.set(k, after);
     return out;
+  }
+
+  /** One record as the state has it (after the other copy's changes were applied). */
+  seedOne(k: string, state: OpState): void {
+    const live = state.live(this.c, k);
+    if (!live) { this.snap.delete(k); return; }
+    this.snap.set(k, new Map([...live].map(([f, v]) => [f, hashOf(v)])));
   }
 
   gone(k: string): OpDraft[] {

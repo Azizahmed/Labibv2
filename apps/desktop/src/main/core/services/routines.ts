@@ -194,6 +194,17 @@ export class RoutinesService {
     return r;
   }
 
+  /**
+   * LABIB: a routine another copy of Labib changed (sync/announce.ts): scheduled again as it now stands, or stopped when
+   * it is gone. Which copy runs the routines is the runner lease's question (docs/SYNC-PLAN.md, Phase 3).
+   */
+  resync(id: string): void {
+    const r = this.list().find((x) => x.id === id);
+    if (r) this.schedule(r);
+    else { this.jobs.get(id)?.stop(); this.jobs.delete(id); this.clearWait(id); }
+    this.announceNextRun();
+  }
+
   delete(id: string): { ok: true } {
     this.require(id);
     this.jobs.get(id)?.stop();

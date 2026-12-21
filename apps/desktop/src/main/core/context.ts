@@ -88,6 +88,7 @@ import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
 import type { SyncOps } from './sync/syncOps';
+import type { CloudSyncLink } from './sync/cloudLink';
 
 export interface MemberUser { uid: number; gid: number; home: string; name?: string }
 
@@ -677,6 +678,8 @@ export interface Services {
   memory?: MemorySearchService;
   /** LABIB: the operations one synced Labib is made of (docs/SYNC-PLAN.md, Phase 1); only with `LABIB_SYNC=1` */
   sync?: SyncOps;
+  /** LABIB: this computer keeping its cloud computer's copy up to date (sync/cloudLink.ts), where it has one */
+  cloudSync?: CloudSyncLink;
   machineLoad: MachineLoad;
   machineAlerts: MachineAlertsService;
   dashboard: DashboardService;

@@ -1,0 +1,107 @@
+/**
+ * LABIB: swapping with the other copy (docs/SYNC-PLAN.md §3). One side drives (`syncWith`, the user's computer), the
+ * other answers (`localPeer` over its SyncOps: what the cloud computer's gateway serves as `sync.*`). Each round:
+ *
+ *  1. both sides' waiting writes become operations;
+ *  2. the driver sends what the other lacks (by the other's version vector), a page at a time;
+ *  3. it takes what it lacks, a page at a time;
+ *  4. it fetches the bytes of files it waits for, then sends the ones the other waits for, a piece at a time.
+ *
+ * A round cut short anywhere is safe to run again: operations already taken are skipped by stamp, and a file's
+ * pieces start again from where they stopped.
+ */
+import type { Op } from './ops';
+import type { SyncOps } from './syncOps';
+
+export interface SyncPeer {
+  /** settles the peer's waiting writes; its copy id and version vector */
+  hello(): Promise<{ node: string; vector: Record<string, string> }>;
+  /** operations for the peer; how many were new, and its vector after */
+  receive(ops: Op[]): Promise<{ applied: number; vector: Record<string, string> }>;
+  /** operations the peer has that a copy with `vector` lacks */
+  missing(vector: Record<string, string>, limit: number): Promise<{ ops: Op[]; more: boolean }>;
+  /** the hashes of the files the peer waits for */
+  wanted(): Promise<string[]>;
+  /** a piece of a file the peer has */
+  blob(sha: string, at: number, len: number): Promise<{ data: string; total: number } | null>;
+  /** a piece of a file the peer waits for */
+  putBlob(sha: string, at: number, total: number, data: string): Promise<{ done: boolean; next: number }>;
+}
+
+/** A SyncOps answering as a peer (the gateway's `sync.*` methods call these). */
+export function localPeer(sync: SyncOps): SyncPeer {
+  return {
+    hello: async () => { sync.settle(); return { node: sync.node, vector: sync.vector() }; },
+    receive: async (ops) => ({ applied: sync.receive(ops), vector: sync.vector() }),
+    missing: async (vector, limit) => sync.oplog.missing(vector, Math.max(1, Math.min(limit, PAGE_MAX))),
+    wanted: async () => sync.wanted(),
+    blob: async (sha, at, len) => sync.blobRead(sha, at, Math.max(1, Math.min(len, CHUNK_MAX))),
+    putBlob: async (sha, at, total, data) => sync.blobWrite(sha, at, total, data),
+  };
+}
+
+export const PAGE = 500;
+export const PAGE_MAX = 2_000;
+export const CHUNK = 512 * 1024;
+export const CHUNK_MAX = 4 * 1024 * 1024;
+
+export interface SyncReport { sent: number; received: number; fetched: number; given: number; missingThere: string[] }
+
+/** One round with the peer (see the top of this file). */
+export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: number; chunk?: number } = {}): Promise<SyncReport> {
+  const page = o.page ?? PAGE;
+  const chunk = o.chunk ?? CHUNK;
+  const report: SyncReport = { sent: 0, received: 0, fetched: 0, given: 0, missingThere: [] };
+  local.settle();
+  let theirs = (await peer.hello()).vector;
+
+  // what they lack
+  for (;;) {
+    const { ops, more } = local.oplog.missing(theirs, page);
+    if (!ops.length) break;
+    const r = await peer.receive(ops);
+    report.sent += r.applied;
+    theirs = r.vector;
+    if (!more) break;
+  }
+
+  // what this copy lacks
+  for (let guard = 0; guard < 100_000; guard++) {
+    const { ops, more } = await peer.missing(local.vector(), page);
+    if (!ops.length) break;
+    const applied = local.receive(ops);
+    report.received += applied;
+    if (!more || !applied) break;
+  }
+
+  // files' bytes, both ways
+  for (const sha of local.wanted()) {
+    let at = 0;
+    let restarts = 0;
+    for (;;) {
+      const piece = await peer.blob(sha, at, chunk);
+      if (!piece) { report.missingThere.push(sha); break; }
+      const w = local.blobWrite(sha, at, piece.total, piece.data);
+      if (w.done) { report.fetched++; break; }
+      // damaged on the way: asked for again from the start, twice at most
+      if (w.next === 0 && ++restarts > 2) break;
+      if (w.next <= at && w.next !== 0) break;
+      at = w.next;
+    }
+  }
+  for (const sha of await peer.wanted()) {
+    let at = 0;
+    let restarts = 0;
+    for (;;) {
+      const piece = local.blobRead(sha, at, chunk);
+      if (!piece) break;
+      const w = await peer.putBlob(sha, at, piece.total, piece.data);
+      if (w.done) { report.given++; break; }
+      // damaged on the way: asked for again from the start, twice at most
+      if (w.next === 0 && ++restarts > 2) break;
+      if (w.next <= at && w.next !== 0) break;
+      at = w.next;
+    }
+  }
+  return report;
+}

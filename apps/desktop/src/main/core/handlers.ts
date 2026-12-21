@@ -12,6 +12,8 @@ import type { LiveCaller, VoiceLiveEvent } from './services/voiceLive'; // LABIB
 import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
 import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 import { installSkill } from './services/skillInstall'; // LABIB: Marketplace › Upload skill (wave 4)
+import { localPeer, type SyncPeer } from './sync/peer'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+import type { Op } from './sync/ops';
 
 export interface CallCtx {
   role: Role;
@@ -152,6 +154,12 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   if (method.startsWith('accounts.') || method.startsWith('agents.tuning.')) {
     if (cx.role !== 'owner' && cx.role !== 'full') deny();
     if (cx.role === 'full' && cx.member && (method === 'agents.tuning.set' || method === 'accounts.dismissNotice')) deny();
+    return;
+  }
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md): the person's own computer swapping with their cloud computer; never a
+  // team member, a limited device or a bot
+  if (method.startsWith('sync.')) {
+    if ((cx.role !== 'owner' && cx.role !== 'full') || cx.member) deny();
     return;
   }
   switch (cx.role) {
@@ -333,6 +341,11 @@ function workspacesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['workspaces']> 
 }
 
 export function buildHandlers(ctx: CoreCtx): Handlers {
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+  const syncPeer = (): SyncPeer => {
+    if (!ctx.s.sync) throw new RpcError('unavailable', 'Sync is off on this computer.');
+    return localPeer(ctx.s.sync);
+  };
   const s = ctx.s;
   // LABIB: the chat channels' host (`CoreDeps.chatChannels`), or `unavailable` where the app gave none
   const chatChannels = () => { if (!s.chatChannels) throw new RpcError('unavailable', 'Chat channels are not available on this computer.'); return s.chatChannels; };
@@ -372,6 +385,13 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return s.bots.delete(p.id, p.deleteWorkspace);
     },
     'bots.duplicate': (p, cx) => s.bots.duplicate(p.id, cx.member),
+    // LABIB: one synced Labib, the cloud computer's side (sync/peer.ts); `unavailable` where sync is off
+    'sync.hello': () => syncPeer().hello(),
+    'sync.receive': (p) => syncPeer().receive(p.ops as Op[]),
+    'sync.missing': (p) => syncPeer().missing(p.vector, p.limit),
+    'sync.wanted': () => syncPeer().wanted(),
+    'sync.blob': (p) => syncPeer().blob(p.sha, p.at, p.len),
+    'sync.putBlob': (p) => syncPeer().putBlob(p.sha, p.at, p.total, p.data),
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
     // LABIB: sharing an agent (services/agentShare.ts): the person's own click is the approval; a team member shares only

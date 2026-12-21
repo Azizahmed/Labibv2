@@ -1,20 +1,28 @@
 /**
- * LABIB: Phase 1 of one synced Labib (docs/SYNC-PLAN.md): every write to synced data becomes operations in this copy's
- * log, `<dataDir>/sync/ops.jsonl`, and replaying the log rebuilds the same data (`snapshot`). Nothing leaves the
- * machine yet (Phase 2 swaps operations with the other copy). Off unless `LABIB_SYNC=1` (app.ts).
+ * LABIB: one synced Labib (docs/SYNC-PLAN.md). Off unless `LABIB_SYNC=1` (app.ts).
+ *
+ * Phase 1: every write to synced data becomes operations in this copy's log, `<dataDir>/sync/ops.jsonl`, and
+ * replaying the log rebuilds the same data (`snapshot`).
+ *
+ * Phase 2: another copy's operations come in (`receive`) and are written into the store, the agents' memory and their
+ * folders; the bytes of files come by content hash (`wanted`, `blobRead`, `blobWrite`); the log is compacted when it
+ * has grown past twice what it holds. Swapping with the other copy is peer.ts.
  *
  * What syncs: the settings and records below, less the fields that belong to one machine (`SYNCED`); every thread's
- * messages; each agent's memory, line by line; and the files of each agent's folder, by content hash (their bytes
- * move in Phase 2). What doesn't: devices and pairings, channels', messengers' and apps' tokens and the agents'
- * providers (they come with sealed secrets, Phase 4), and everything §4 of the plan names.
+ * messages; each agent's memory, line by line; the files of each agent's folder and the files of the chats, by content
+ * hash. What doesn't: devices and pairings, channels', messengers' and apps' tokens and the agents' providers (they
+ * come with sealed secrets, Phase 4), and everything §4 of the plan names.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import type { Bot, Message } from '@appubot/protocol';
+import {
+  closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync,
+  statSync, writeFileSync, writeSync,
+} from 'node:fs';
+import { basename, dirname, extname, join, resolve, sep } from 'node:path';
+import type { Bot, Message, Thread } from '@appubot/protocol';
 import { MEMORY_FILE } from '@appubot/chat-core';
 import { builtInSkillFile } from '@labib/doc-output/design-skills';
-import type { JsonFile, Store } from '../store';
+import { writeFileAtomic, type JsonFile, type Store } from '../store';
 import type { EventBus } from '../events';
 import type { Logger } from '../util';
 import { EXCLUDED_BOT_DIRS, walk } from '../services/cloudExport';
@@ -30,6 +38,8 @@ interface Synced {
   file: (s: Store) => JsonFile<unknown>;
   /** the collection as records by key (one record for a file that is a single object) */
   records: (v: unknown) => Map<string, Record<string, unknown>>;
+  /** the key of a file that is a single object */
+  single?: string;
   local?: readonly string[];
 }
 
@@ -38,7 +48,7 @@ const single = (k: string) => (v: unknown) => new Map([[k, (v && typeof v === 'o
 
 export const SYNCED: readonly Synced[] = [
   {
-    c: 'settings', file: (s) => s.settings as JsonFile<unknown>, records: single('settings'),
+    c: 'settings', file: (s) => s.settings as JsonFile<unknown>, records: single('settings'), single: 'settings',
     // this machine's: its pairing and connection, computer use, start at login, power, the cloud switch, where
     // things are kept, the folders lent to agents on this disk, and its voice models
     local: ['gateway', 'connect', 'computer', 'launchAtLogin', 'power', 'cloudOnly', 'storage', 'fileAccess', 'voice'],
@@ -54,22 +64,40 @@ export const SYNCED: readonly Synced[] = [
   { c: 'groups', file: (s) => s.groups as JsonFile<unknown>, records: byId, local: ['working'] },
   // where a file is kept is a path on this disk
   { c: 'files', file: (s) => s.files as JsonFile<unknown>, records: byId, local: ['storedPath', 'path'] },
-  { c: 'libraryFolders', file: (s) => s.libraryFolders as JsonFile<unknown>, records: single('library') },
+  { c: 'libraryFolders', file: (s) => s.libraryFolders as JsonFile<unknown>, records: single('library'), single: 'library' },
 ];
 
 /** A thread's fields that are this machine's: the agent session, its folder, whether it is running now. */
 export const THREAD_LOCAL: readonly string[] = ['acpSessionId', 'cwd', 'status', 'held', 'fallback'];
 
-/** A file of an agent's folder as it syncs: its content hash and size, and when it last changed. */
-export interface FolderFile { sha256?: string; size: number; mtime: number }
-/** Files bigger than this are listed by size and time only until Phase 2 moves them in pieces. */
+/**
+ * A file of an agent's folder as it syncs: its content hash and size, when it last changed, and the hash it replaced
+ * (`prev`), so a copy can tell an edit made after its own from one made at the same time (it keeps both then).
+ */
+export interface FolderFile { sha256?: string; size: number; mtime: number; prev?: string }
+/** Files bigger than this are listed by size and time only (not moved) for now. */
 const HASH_MAX = 256 * 1024 * 1024;
 const INSTRUCTION_FILES = new Set(['CLAUDE.md', 'AGENTS.md']);
 const GENERATED_MARK = '<!-- Generated by Labib.';
 const BUNDLE_SUFFIX = '.appubot-bot.zip';
 const DESIGN_RECORD = '.claude/skills/.labib-design-skills.json';
+/** A log this long and more than twice what its state holds is compacted when Labib starts. */
+const COMPACT_MIN = 1_000;
 
-export interface SyncOpsOptions { now?: () => number; random?: () => number }
+/** Where a file's bytes go once they come: a path in an agent's folder, or a chat file's place in the files folder. */
+interface BlobTarget { abs: string; bot?: string; path?: string; file?: string }
+
+/** One thing the other copy changed, for telling the windows (app.ts). */
+export interface SyncChange { c: string; k: string; f?: string; gone?: boolean; isNew?: boolean }
+
+export interface SyncOpsOptions {
+  now?: () => number;
+  random?: () => number;
+  /** where a new agent's folder is made (default `<dataDir>/bots`) */
+  botsRoot?: string;
+  /** where chat files are kept (default `<dataDir>/files`) */
+  filesDir?: string;
+}
 
 export class SyncOps {
   readonly state = new OpState();
@@ -79,19 +107,42 @@ export class SyncOps {
   readonly messages = new MessageTracker();
   readonly memory = new MapTracker('memory');
   readonly folders = new MapTracker('folder');
+  /** told what another copy changed once it is in the store */
+  onApplied: ((changes: SyncChange[]) => void) | null = null;
   private records = new Map<string, RecordTracker>();
   private store: Store | null = null;
   /** sha256 by path, size and time: a file not touched since is not read again */
   private hashes = new Map<string, { size: number; mtime: number; sha256: string }>();
+  /** the bytes this copy waits for, by hash (kept in `pending.json`, so a restart doesn't take a missing file for a deleted one) */
+  private pending = new Map<string, BlobTarget[]>();
+  private readonly dir: string;
+  private readonly botsRoot: string;
+  private readonly filesDir: string;
 
   constructor(readonly dataDir: string, private log: Logger, o: SyncOpsOptions = {}) {
-    const dir = join(dataDir, SYNC_DIR);
-    mkdirSync(dir, { recursive: true });
-    this.node = readNode(join(dir, 'node.json'), o.random);
+    this.dir = join(dataDir, SYNC_DIR);
+    mkdirSync(this.dir, { recursive: true });
+    this.botsRoot = o.botsRoot ?? join(dataDir, 'bots');
+    this.filesDir = o.filesDir ?? join(dataDir, 'files');
+    this.node = readNode(join(this.dir, 'node.json'), o.random);
     this.clock = new Hlc(this.node, o.now);
-    this.oplog = new OpLog(join(dir, 'ops.jsonl'));
+    this.oplog = new OpLog(join(this.dir, 'ops.jsonl'));
     for (const op of this.oplog.read()) { this.state.apply(op); this.clock.see(op.h); }
+    if (this.oplog.size > COMPACT_MIN && this.oplog.size > 2 * this.state.size) this.compact();
+    this.readPending();
   }
+
+  /** The log rewritten as the fewest operations that build the same state. */
+  compact(): void {
+    const before = this.oplog.size;
+    try {
+      this.oplog.rewrite(this.state.toOps());
+      this.log.info(`sync: log compacted from ${before} operations to ${this.oplog.size}`);
+    } catch (e) { this.log.warn('sync: could not compact the log', String(e)); }
+  }
+
+  /** What this copy's log holds, per copy: the newest stamp from each. */
+  vector(): Record<string, string> { return Object.fromEntries(this.oplog.vector); }
 
   /** Stamps, applies and logs operations; returns them stamped. */
   emit(drafts: readonly OpDraft[]): Op[] {
@@ -173,6 +224,11 @@ export class SyncOps {
     return () => { off(); for (const t of timers.values()) clearTimeout(t); timers.clear(); };
   }
 
+  /** Writes still waiting in the store become operations now (before another copy's are taken in, or sent). */
+  settle(): void {
+    this.store?.flush();
+  }
+
   /** An agent's memory as the file now says it. */
   memoryChanged(botId: string, text: string): Op[] {
     return this.emit(this.memory.diff(botId, memoryLines(text)));
@@ -183,15 +239,25 @@ export class SyncOps {
     try {
       const memPath = join(bot.workspace, MEMORY_FILE);
       this.memoryChanged(bot.id, existsSync(memPath) ? readFileSync(memPath, 'utf8') : '');
-      this.emit(this.folders.diff(bot.id, this.folderFiles(bot.workspace)));
+      const files = this.folderFiles(bot.workspace, this.state.live('folder', bot.id));
+      // a file still coming from the other copy isn't gone: it is as the state says until its bytes are here
+      for (const targets of this.pending.values()) {
+        for (const t of targets) {
+          if (t.bot !== bot.id || !t.path || files.has(t.path)) continue;
+          const v = this.state.live('folder', bot.id)?.get(t.path);
+          if (v) files.set(t.path, v as FolderFile);
+        }
+      }
+      this.emit(this.folders.diff(bot.id, files));
     } catch (e) { this.log.warn(`sync: could not look at ${bot.id}'s folder`, String(e)); }
   }
 
   /**
    * The files of an agent's folder that sync, by path: not its memory (synced line by line), the CLAUDE.md and
    * AGENTS.md Labib writes on each machine, Labib's own design skills while unchanged, bundles, or tool scratch.
+   * A file whose content is what `known` says keeps that entry (a new time alone changes nothing).
    */
-  folderFiles(workspace: string): Map<string, FolderFile> {
+  folderFiles(workspace: string, known?: ReadonlyMap<string, unknown>): Map<string, FolderFile> {
     const out = new Map<string, FolderFile>();
     if (!existsSync(workspace)) return out;
     const inSkills = builtInSkillFile(join(workspace, '.claude', 'skills'));
@@ -203,21 +269,364 @@ export class SyncOps {
       return !builtIn(rel);
     })) {
       const mtime = Math.floor(f.st.mtimeMs);
-      const entry: FolderFile = { size: f.st.size, mtime };
+      const before = known?.get(f.rel) as FolderFile | undefined;
+      let sha256: string | undefined;
       if (f.st.size <= HASH_MAX) {
-        const cached = this.hashes.get(f.abs);
-        if (cached && cached.size === f.st.size && cached.mtime === mtime) entry.sha256 = cached.sha256;
-        else {
-          try {
-            entry.sha256 = createHash('sha256').update(readFileSync(f.abs)).digest('hex');
-            this.hashes.set(f.abs, { size: f.st.size, mtime, sha256: entry.sha256 });
-          } catch { continue; }
-        }
+        try { sha256 = this.hashFile(f.abs, f.st.size, mtime); } catch { continue; }
       }
+      if (before && sha256 && before.sha256 === sha256) { out.set(f.rel, before); continue; }
+      const entry: FolderFile = { size: f.st.size, mtime };
+      if (sha256) entry.sha256 = sha256;
+      if (before?.sha256) entry.prev = before.sha256;
       out.set(f.rel, entry);
     }
     return out;
   }
+
+  private hashFile(abs: string, size: number, mtime: number): string {
+    const cached = this.hashes.get(abs);
+    if (cached && cached.size === size && cached.mtime === mtime) return cached.sha256;
+    const sha256 = createHash('sha256').update(readFileSync(abs)).digest('hex');
+    this.hashes.set(abs, { size, mtime, sha256 });
+    return sha256;
+  }
+
+  /** A file's hash as it is on disk now, or undefined when it isn't there. */
+  private diskHash(abs: string): string | undefined {
+    try {
+      const st = statSync(abs);
+      if (!st.isFile() || st.size > HASH_MAX) return undefined;
+      return this.hashFile(abs, st.size, Math.floor(st.mtimeMs));
+    } catch { return undefined; }
+  }
+
+  /* ----------------------------------------------------------------------------------- the other copy's changes */
+
+  /**
+   * Takes in operations from another copy: the ones this log hasn't seen are applied, written into the store, the
+   * agents' memory and folders, and then logged (in that order: a crash in between leaves the store ahead of the log,
+   * and the other copy sends the same operations again). Returns how many were new.
+   */
+  receive(incoming: readonly Op[]): number {
+    const seen = new Map(this.oplog.vector);
+    const fresh: Op[] = [];
+    for (const op of [...incoming].sort((a, b) => (a.h < b.h ? -1 : a.h > b.h ? 1 : 0))) {
+      if (!validOp(op)) continue;
+      const node = op.h.slice(op.h.lastIndexOf('-') + 1);
+      const last = seen.get(node);
+      if (last && last >= op.h) continue;
+      seen.set(node, op.h);
+      fresh.push(op);
+    }
+    if (!fresh.length) return 0;
+    // this copy's own writes still waiting go first, so the latest change wins against them fairly
+    this.settle();
+    const before = new Map<string, unknown>();
+    for (const op of fresh) {
+      if (op.c !== 'folder') continue;
+      if (op.f !== undefined) before.set(`${op.k}\0${op.f}`, this.state.live('folder', op.k)?.get(op.f));
+      else for (const [f, v] of this.state.live('folder', op.k) ?? []) before.set(`${op.k}\0${f}`, v);
+    }
+    const won: Op[] = [];
+    for (const op of fresh) {
+      this.clock.see(op.h);
+      if (this.state.apply(op)) won.push(op);
+    }
+    let changes: SyncChange[] = [];
+    if (this.store) {
+      try { changes = this.materialize(won, before); } catch (e) { this.log.error('sync: could not write the other copy\'s changes', String(e)); }
+    }
+    this.oplog.append(fresh);
+    if (changes.length) {
+      try { this.onApplied?.(changes); } catch (e) { this.log.warn('sync: telling the windows failed', String(e)); }
+    }
+    return fresh.length;
+  }
+
+  /** Writes what `ops` changed in the state into the store and the agents' folders. */
+  private materialize(ops: readonly Op[], before: ReadonlyMap<string, unknown>): SyncChange[] {
+    const store = this.store!;
+    const changes: SyncChange[] = [];
+    const touched = new Map<string, Set<string>>();
+    for (const op of ops) {
+      let ks = touched.get(op.c);
+      if (!ks) { ks = new Set(); touched.set(op.c, ks); }
+      ks.add(op.k);
+    }
+
+    for (const spec of SYNCED) {
+      const ks = touched.get(spec.c);
+      if (!ks) continue;
+      this.records.get(spec.c)?.seed(this.state);
+      const file = spec.file(store);
+      const local = spec.local ?? [];
+      if (spec.single) {
+        const next = { ...pick(file.get() as Record<string, unknown>, local), ...(this.state.record(spec.c, spec.single) ?? {}) };
+        file.set(next);
+        changes.push({ c: spec.c, k: spec.single });
+      } else {
+        const current = spec.records(file.get());
+        const next = this.state.entries(spec.c).map(([k, rec]) => {
+          const had = current.get(k);
+          return { ...pick(had ?? this.localFor(spec.c, k, rec), local), ...rec };
+        });
+        file.set(next);
+        const now = new Set(this.state.keys(spec.c));
+        for (const k of ks) changes.push({ c: spec.c, k, gone: !now.has(k), isNew: !current.has(k) && now.has(k) });
+      }
+      file.flush();
+    }
+    // a chat file that is new here waits for its bytes
+    for (const k of touched.get('files') ?? []) {
+      const rec = store.files.get().find((f) => f.id === k);
+      if (rec?.sha256 && !existsSync(rec.storedPath)) this.want(rec.sha256, { abs: rec.storedPath, file: rec.id });
+    }
+
+    const newThreads = new Set<string>();
+    const threadKs = touched.get('threads');
+    if (threadKs) {
+      this.records.get('threads')?.seed(this.state);
+      for (const k of threadKs) {
+        const rec = this.state.record('threads', k);
+        const had = store.threads.get(k);
+        if (!rec) {
+          if (had) { store.threads.delete(k); changes.push({ c: 'threads', k, gone: true }); }
+          continue;
+        }
+        const base = had ? pick(had as unknown as Record<string, unknown>, THREAD_LOCAL) : this.localFor('threads', k, rec);
+        store.threads.put({ ...base, ...rec } as unknown as Thread);
+        if (!had) newThreads.add(k);
+        changes.push({ c: 'threads', k, isNew: !had });
+      }
+    }
+
+    // messages: changed ones put in place, deleted ones taken out; a new thread gets all of its own
+    const msgKs = new Set([...(touched.get(MessageTracker.C) ?? []), ...newThreads]);
+    for (const k of msgKs) {
+      if (!store.threads.get(k)) continue;
+      const live = this.state.live(MessageTracker.C, k) ?? new Map<string, unknown>();
+      const ids = newThreads.has(k)
+        ? new Set(live.keys())
+        : new Set(ops.filter((o) => o.c === MessageTracker.C && o.k === k).flatMap((o) => (o.f === undefined ? store.threads.getMessages(k).map((m) => m.id) : [o.f])));
+      const hot = store.threads.getMessages(k);
+      const archived = store.threads.archiveRefs(k).length > 0;
+      for (const id of ids) {
+        const m = live.get(id) as Message | undefined;
+        const at = hot.findIndex((x) => x.id === id);
+        if (m) {
+          if (at >= 0) hot[at] = m;
+          // an older message that moved to this thread's archive here is left there
+          else if (archived && hot.length && m.createdAt < hot[0]!.createdAt) continue;
+          else {
+            let i = hot.length;
+            while (i > 0 && hot[i - 1]!.createdAt > m.createdAt) i--;
+            hot.splice(i, 0, m);
+          }
+          changes.push({ c: MessageTracker.C, k, f: id, isNew: at < 0 });
+        } else if (at >= 0) {
+          hot.splice(at, 1);
+          changes.push({ c: MessageTracker.C, k, f: id, gone: true });
+        }
+      }
+      this.messages.seedThread(k, this.state);
+      store.threads.flushThread(k);
+    }
+    store.threads.flush();
+
+    // an agent new here brings its memory and folder, whenever their operations came
+    const newBots = new Set(changes.filter((x) => x.c === 'bots' && x.isNew).map((x) => x.k));
+
+    // memory: the file as the merged lines make it
+    for (const k of new Set([...(touched.get('memory') ?? []), ...newBots])) {
+      const bot = store.bots.get().find((b) => b.id === k);
+      const live = this.state.live('memory', k);
+      this.memory.seedOne(k, this.state);
+      if (!bot || !live) continue;
+      const text = memoryText(live);
+      const path = join(bot.workspace, MEMORY_FILE);
+      if (existsSync(path) && readFileSync(path, 'utf8') === text) continue;
+      mkdirSync(bot.workspace, { recursive: true });
+      writeFileAtomic(path, text);
+      changes.push({ c: 'memory', k });
+    }
+
+    // an agent's folder: a deleted file goes (unless it changed here since), a new or changed one waits for its bytes;
+    // a file changed here and there at the same time is kept here as "(other copy)"
+    const folderPaths = new Map<string, Set<string>>();
+    const addPath = (k: string, rel: string) => { let set = folderPaths.get(k); if (!set) { set = new Set(); folderPaths.set(k, set); } set.add(rel); };
+    for (const op of ops) {
+      if (op.c !== 'folder') continue;
+      if (op.f !== undefined) addPath(op.k, op.f);
+      else for (const key of before.keys()) if (key.startsWith(`${op.k}\0`)) addPath(op.k, key.slice(op.k.length + 1));
+    }
+    for (const k of newBots) for (const rel of this.state.live('folder', k)?.keys() ?? []) addPath(k, rel);
+    for (const [k, paths] of folderPaths) {
+      const op = { k };
+      const bot = store.bots.get().find((b) => b.id === op.k);
+      if (!bot) continue;
+      for (const rel of paths) {
+        if (!safeRel(rel)) { this.log.warn(`sync: left out a file with an unsafe path for ${op.k}: ${JSON.stringify(rel)}`); continue; }
+        const abs = join(bot.workspace, ...rel.split('/'));
+        if (!inside(bot.workspace, abs)) continue;
+        const v = this.state.live('folder', op.k)?.get(rel) as FolderFile | undefined;
+        const was = before.get(`${op.k}\0${rel}`) as FolderFile | undefined;
+        const disk = this.diskHash(abs);
+        if (!v) {
+          // gone there: removed here too, unless this copy changed it since what the other copy last knew
+          if (disk && was?.sha256 && disk === was.sha256) { rmSync(abs, { force: true }); changes.push({ c: 'folder', k: op.k, f: rel, gone: true }); }
+          continue;
+        }
+        if (!v.sha256 || disk === v.sha256) continue;
+        if (disk && disk !== v.prev) {
+          const copy = otherCopyPath(abs);
+          renameSync(abs, copy);
+          this.log.info(`sync: ${rel} changed on both copies; this copy's is kept as ${basename(copy)}`);
+        }
+        this.want(v.sha256, { abs, bot: op.k, path: rel });
+        changes.push({ c: 'folder', k: op.k, f: rel });
+      }
+      this.folders.seedOne(op.k, this.state);
+    }
+    this.savePending();
+    return changes;
+  }
+
+  /** The fields a record new here gets on this machine: an agent's folder, a thread's, a chat file's place. */
+  private localFor(c: string, k: string, rec: Record<string, unknown>): Record<string, unknown> {
+    if (c === 'bots') {
+      const taken = new Set((this.store?.bots.get() ?? []).map((b) => resolve(b.workspace)));
+      const slug = safeName(String(rec.slug ?? k)) || safeName(k) || 'agent';
+      let ws = join(this.botsRoot, slug);
+      for (let i = 2; taken.has(resolve(ws)) || existsSync(ws); i++) ws = join(this.botsRoot, `${slug}-${i}`);
+      mkdirSync(ws, { recursive: true });
+      return { workspace: ws };
+    }
+    if (c === 'threads') {
+      const bot = this.store?.bots.get().find((b) => b.id === rec.botId);
+      return { cwd: bot?.workspace ?? '', status: 'idle' };
+    }
+    if (c === 'files') {
+      const id = safeName(k) || 'file';
+      return { storedPath: join(this.filesDir, id, safeName(String(rec.name ?? '')) || 'file') };
+    }
+    return {};
+  }
+
+  /* --------------------------------------------------------------------------------------------- files' bytes */
+
+  /** The hashes of the files this copy waits for from the other one. */
+  wanted(): string[] { return [...this.pending.keys()]; }
+
+  private want(sha: string, t: BlobTarget): void {
+    const list = this.pending.get(sha) ?? [];
+    if (!list.some((x) => x.abs === t.abs)) list.push(t);
+    this.pending.set(sha, list);
+  }
+
+  /** A piece of a file this copy has, by hash: `len` bytes from `at`, base64, and the file's size; null if it has none. */
+  blobRead(sha: string, at: number, len: number): { data: string; total: number } | null {
+    const src = this.sourceOf(sha);
+    if (!src) return null;
+    const fd = openSync(src, 'r');
+    try {
+      const total = statSync(src).size;
+      const n = Math.max(0, Math.min(len, total - at));
+      const buf = Buffer.alloc(n);
+      if (n) readSync(fd, buf, 0, n, at);
+      return { data: buf.toString('base64'), total };
+    } finally { closeSync(fd); }
+  }
+
+  private sourceOf(sha: string): string | undefined {
+    if (!/^[0-9a-f]{64}$/.test(sha)) return undefined;
+    for (const [abs, h] of this.hashes) if (h.sha256 === sha && this.diskHash(abs) === sha) return abs;
+    const blob = join(this.filesDir, '_blobs', sha);
+    if (existsSync(blob)) return blob;
+    for (const f of this.store?.files.get() ?? []) if (f.sha256 === sha && existsSync(f.storedPath)) return f.storedPath;
+    // a folder file not looked at this run
+    for (const bot of this.store?.bots.get() ?? []) {
+      for (const [rel, v] of this.state.live('folder', bot.id) ?? []) {
+        if ((v as FolderFile).sha256 !== sha || !safeRel(rel)) continue;
+        const abs = join(bot.workspace, ...rel.split('/'));
+        if (this.diskHash(abs) === sha) return abs;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * A piece of a file this copy waits for. When the last piece is in and the bytes hash to `sha`, the file is put
+   * where it goes (each place that waits for it). Pieces come in order; one out of order starts the file again.
+   */
+  blobWrite(sha: string, at: number, total: number, data: string): { done: boolean; next: number } {
+    const targets = this.pending.get(sha);
+    if (!targets) return { done: true, next: total };
+    const dir = join(this.dir, 'incoming');
+    mkdirSync(dir, { recursive: true });
+    const part = join(dir, `${sha}.part`);
+    const have = existsSync(part) ? statSync(part).size : 0;
+    if (at !== have) {
+      if (at !== 0) return { done: false, next: have };
+      rmSync(part, { force: true });
+    }
+    const bytes = Buffer.from(data, 'base64');
+    const fd = openSync(part, at === 0 ? 'w' : 'a');
+    try { if (bytes.length) writeSync(fd, bytes); } finally { closeSync(fd); }
+    const size = at + bytes.length;
+    if (size < total) return { done: false, next: size };
+    const got = createHash('sha256').update(readFileSync(part)).digest('hex');
+    if (got !== sha) {
+      rmSync(part, { force: true });
+      this.log.warn(`sync: a file came damaged (${sha.slice(0, 12)}…); it will be asked for again`);
+      return { done: false, next: 0 };
+    }
+    for (const t of targets) {
+      try { this.place(part, t, sha); } catch (e) { this.log.warn(`sync: could not put ${t.path ?? t.abs} in place`, String(e)); }
+    }
+    rmSync(part, { force: true });
+    this.pending.delete(sha);
+    this.savePending();
+    return { done: true, next: size };
+  }
+
+  private place(part: string, t: BlobTarget, sha: string): void {
+    if (t.file) {
+      const blobs = join(this.filesDir, '_blobs');
+      mkdirSync(blobs, { recursive: true });
+      const blob = join(blobs, sha);
+      if (!existsSync(blob)) copyInto(part, blob);
+      mkdirSync(dirname(t.abs), { recursive: true });
+      copyInto(blob, t.abs);
+      return;
+    }
+    const bot = this.store?.bots.get().find((b) => b.id === t.bot);
+    if (!bot || !t.path || !safeRel(t.path)) return;
+    const abs = join(bot.workspace, ...t.path.split('/'));
+    if (!inside(bot.workspace, abs)) return;
+    mkdirSync(dirname(abs), { recursive: true });
+    // the file may have changed here while its bytes came: then this copy's stays, beside as "(other copy)"
+    const v = this.state.live('folder', bot.id)?.get(t.path) as FolderFile | undefined;
+    if (v?.sha256 !== sha) return;
+    const disk = this.diskHash(abs);
+    if (disk && disk !== sha && disk !== v.prev) renameSync(abs, otherCopyPath(abs));
+    copyInto(part, abs);
+    const st = statSync(abs);
+    this.hashes.set(abs, { size: st.size, mtime: Math.floor(st.mtimeMs), sha256: sha });
+  }
+
+  private readPending(): void {
+    try {
+      const raw = JSON.parse(readFileSync(join(this.dir, 'pending.json'), 'utf8')) as Record<string, BlobTarget[]>;
+      for (const [sha, list] of Object.entries(raw)) if (/^[0-9a-f]{64}$/.test(sha) && Array.isArray(list)) this.pending.set(sha, list);
+    } catch { /* none yet */ }
+  }
+
+  private savePending(): void {
+    try { writeFileAtomic(join(this.dir, 'pending.json'), JSON.stringify(Object.fromEntries(this.pending))); }
+    catch (e) { this.log.warn('sync: could not save the files still to come', String(e)); }
+  }
+
+  /* ---------------------------------------------------------------------------------------------- the state */
 
   /** What the log holds, as the store's data: what replaying it rebuilds. */
   snapshot(): SyncSnapshot {
@@ -254,6 +663,63 @@ export interface SyncSnapshot {
   messages: Record<string, Message[]>;
   memory: Record<string, string>;
   folder: Record<string, Record<string, FolderFile>>;
+}
+
+/** The named fields of a record (the ones that stay on this machine). */
+function pick(rec: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of fields) if (rec[f] !== undefined) out[f] = rec[f];
+  return out;
+}
+
+/** An operation as another copy may send it: the right shapes, a stamp that parses. */
+function validOp(op: unknown): op is Op {
+  if (!op || typeof op !== 'object') return false;
+  const o = op as Partial<Op>;
+  return typeof o.h === 'string' && /^[0-9a-z]{9}-[0-9a-z]{4}-[0-9a-z]+$/.test(o.h)
+    && typeof o.c === 'string' && typeof o.k === 'string' && (o.f === undefined || typeof o.f === 'string')
+    && (o.d === undefined || o.d === 1);
+}
+
+/** A path in an agent's folder as another copy may name it: relative, `/` between parts, no `..`, no drive. */
+export function safeRel(rel: string): boolean {
+  if (!rel || rel.length > 1024 || rel.includes('\\') || rel.includes('\0') || rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return false;
+  return rel.split('/').every((p) => p && p !== '.' && p !== '..' && !/[<>:"|?*]/.test(p)) && rel !== MEMORY_FILE;
+}
+
+/** A name for one folder or file: no separators or dots at the ends. */
+function safeName(s: string): string {
+  return s.replace(/[\\/:*?"<>|\0]/g, '_').replace(/^\.+/, '').trim().slice(0, 120);
+}
+
+/**
+ * Whether `abs` is inside `root` once links are followed: the nearest folder above it that exists is, so neither a
+ * folder that is a link out of the root nor one made on the way to the file can lead outside it.
+ */
+function inside(root: string, abs: string): boolean {
+  const realOr = (p: string): string => { try { return realpathSync(p); } catch { return resolve(p); } };
+  let r = realOr(root);
+  let near = dirname(resolve(abs));
+  while (!existsSync(near) && dirname(near) !== near) near = dirname(near);
+  let parent = realOr(near);
+  if (process.platform === 'win32') { r = r.toLowerCase(); parent = parent.toLowerCase(); }
+  return parent === r || parent.startsWith(r.endsWith(sep) ? r : r + sep);
+}
+
+/** `name (other copy).ext` beside the file, numbered when that is taken too. */
+function otherCopyPath(abs: string): string {
+  const ext = extname(abs);
+  const stem = abs.slice(0, abs.length - ext.length);
+  let p = `${stem} (other copy)${ext}`;
+  for (let i = 2; existsSync(p); i++) p = `${stem} (other copy ${i})${ext}`;
+  return p;
+}
+
+/** Copies through a file beside the target, so the target is never half written. */
+function copyInto(from: string, to: string): void {
+  const tmp = `${to}.sync-${process.pid}.tmp`;
+  copyFileSync(from, tmp);
+  renameSync(tmp, to);
 }
 
 /** This copy's node id, made the first time and kept. */
