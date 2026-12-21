@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { FileAttachment } from '@appubot/protocol';
 import { pagesShown } from './PagesView';
+import { withTab, withoutTab } from './pagesNav';
 
 const page = (id: string, caption: string, createdAt?: number): FileAttachment => ({
   id, name: `${id}.html`, mimeType: 'text/html', size: 10, url: `/files/${id}`, caption, threadId: 'thr_1', ...(createdAt ? { createdAt } : {}),
@@ -63,5 +64,42 @@ describe('the pages shown', () => {
     expect(chat).not.toContain('wf-chat-box');
     expect(view).toContain('data-chat-open=');
     expect(css).not.toMatch(/\.pages-chat-dock[^}]*right\s*:\s*auto/);
+  });
+});
+
+// LABIB: each open page in a tab of its own (feedback 2026-12-21 #1)
+describe('the open pages’ tabs', () => {
+  const a = page('file_a', 'Bitcoin, December 2026', 300);
+  const b = page('file_b', 'Al Hilal results', 100);
+  const c = page('file_c', 'Weekly spending', 200);
+  const empty = { tabs: [], active: null };
+
+  it('open a page in a new tab at the end and show it; opening it again shows its tab', () => {
+    const s = withTab(withTab(empty, a), b);
+    expect(s.tabs.map((f) => f.id)).toEqual(['file_a', 'file_b']);
+    expect(s.active).toBe('file_b');
+    expect(withTab(s, a)).toMatchObject({ active: 'file_a' });
+    expect(withTab(s, a).tabs).toHaveLength(2);
+  });
+
+  it('put a page rebuilt under the same title in the same chat in its old tab', () => {
+    const rebuilt = page('file_a2', 'Bitcoin, December 2026', 400);
+    const s = withTab(withTab(withTab(empty, a), b), rebuilt);
+    expect(s.tabs.map((f) => f.id)).toEqual(['file_a2', 'file_b']);
+    expect(s.active).toBe('file_a2');
+  });
+
+  it('closing the tab shown shows the next one, else the one before, else the list', () => {
+    const s = withTab(withTab(withTab(empty, a), b), c);
+    const midShown = { ...s, active: 'file_b' };
+    expect(withoutTab(midShown, 'file_b')).toMatchObject({ active: 'file_c' });
+    expect(withoutTab(s, 'file_c')).toMatchObject({ active: 'file_b' });
+    expect(withoutTab(withTab(empty, a), 'file_a')).toEqual({ tabs: [], active: null });
+  });
+
+  it('closing another tab keeps the one shown', () => {
+    const s = withTab(withTab(empty, a), b);
+    expect(withoutTab(s, 'file_a')).toMatchObject({ active: 'file_b' });
+    expect(withoutTab({ ...s, active: null }, 'file_a').active).toBeNull();
   });
 });

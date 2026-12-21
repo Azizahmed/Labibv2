@@ -10,7 +10,7 @@ import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList
 import { BotAvatar, Button, Dialog, EmptyState, Icon, Menu, Spinner, Tooltip, cn, isDialogOpen, type MenuItem } from '../../components/ui';
 import { SEGMENT, SegmentChip } from '../../components/ui/Tabs';
 import { MotionConfig } from 'motion/react';
-import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { GatewayError, errorMessage, rpc } from '../../lib/gateway';
 import { pushToast, useStore } from '../../lib/store';
 import { useNow } from '../../lib/hooks';
@@ -389,7 +389,7 @@ export function LibraryView() {
         <PageFrame
           className={LIB_ROOT}
           computer
-          lead={<PageHistoryNav />}
+          // LABIB: no lead (PageHistoryNav with no back draws nothing but kept the tab against the panel corner, feedback 2026-12-21 #5)
           title={<PlaceHeading place={f.place} name={placeName} onPlace={go} />}
           actions={sel.on ? (
             <div inert={busy} className="flex items-center gap-1">

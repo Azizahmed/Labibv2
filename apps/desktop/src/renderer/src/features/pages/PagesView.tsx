@@ -3,13 +3,13 @@
 // picked, each drawn small as itself (the Files tab's tile), under its title, the agent that built it and when. A press
 // opens it in the app; under it, Copy share link (a cloud computer's public link, `shares.createPage`: the person's
 // click is the approval), Save as file and Go to the chat. On a computer without share links the button says so.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FileAttachment } from '@appubot/protocol';
 import { fileKind, fileTitle, getLocale } from '@appubot/chat-core';
 import { shareDate } from '@labib/ui/shares';
-import { AppWindow, Copy, Download, MessageSquare, Search } from '../../components/ui/icons';
+import { AppWindow, Copy, Download, MessageSquare, Search, X } from '../../components/ui/icons';
 import { EmptyState, Icon, Spinner, Tooltip, cn } from '../../components/ui';
-import { PageFrame, PageHistoryNav } from '../../components/layout/PageHeader';
+import { PageFrame } from '../../components/layout/PageHeader';
 import { call } from '../../lib/actions';
 import { GatewayError, rpc } from '../../lib/gateway';
 import { native } from '../../lib/native';
@@ -20,7 +20,7 @@ import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { useCloudFiles, useCloudLink } from '../cloud/cloudClient';
 import { PageViewerBody } from '../chat/PagePart';
 import { PageChat } from './PageChat';
-import { closePageInPages, openInPages, usePagesNav } from './pagesNav';
+import { activePage, closeAllPageTabs, closePageTab, openInPages, showPagesTab, usePagesNav } from './pagesNav';
 import './pages.css';
 
 export type PagesOrder = 'newest' | 'oldest' | 'name';
@@ -157,6 +157,58 @@ function PageCard({ f, botName, remote }: { f: FileAttachment; botName: string |
   );
 }
 
+/**
+ * LABIB: the top bar's tabs (feedback 2026-12-21 #1): the list first, then a tab for each open page, the one shown
+ * joined to the panel; a page's tab closes with its ×, a middle click, Delete or Ctrl+W, and ← → Home End move between them
+ */
+function PagesTabs({ tabs, active }: { tabs: readonly FileAttachment[]; active: string | null }) {
+  const list = useRef<HTMLDivElement>(null);
+  const ids: (string | null)[] = [null, ...tabs.map((f) => f.id)];
+  const focusAt = (i: number) => requestAnimationFrame(() => list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[i]?.focus());
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>, at: number) => {
+    const id = ids[at];
+    if (id && (e.key === 'Delete' || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'w'))) {
+      e.preventDefault();
+      closePageTab(id);
+      focusAt(Math.min(at, ids.length - 2));
+      return;
+    }
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const back = (e.key === 'ArrowLeft') !== (document.dir === 'rtl');
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? ids.length - 1 : (at + (back ? -1 : 1) + ids.length) % ids.length;
+    showPagesTab(ids[next] ?? null);
+    focusAt(next);
+  };
+  const tab = (id: string | null, at: number, label: string, close?: () => void) => {
+    const on = active === id;
+    return (
+      <div key={id ?? 'list'} className="page-tab pages-tab" data-joined={on ? '' : undefined} data-page-tab={id ? '' : undefined}>
+        <span className="page-tab-shape" aria-hidden />
+        <button
+          type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className="pages-tab-main"
+          onClick={() => showPagesTab(id)} onKeyDown={(e) => onKey(e, at)}
+          onAuxClick={close ? (e) => { if (e.button === 1) { e.preventDefault(); close(); } } : undefined}
+        >
+          <span className="page-tab-icon"><Icon icon={AppWindow} size={14} /></span>
+          <span dir="auto" className="page-tab-title">{label}</span>
+        </button>
+        {close ? (
+          <button type="button" tabIndex={-1} className="pages-tab-close" aria-label={t('labib.pages.closeTab', { name: label })} onClick={close}>
+            <Icon icon={X} size={12} />
+          </button>
+        ) : null}
+      </div>
+    );
+  };
+  return (
+    <div ref={list} role="tablist" aria-label={t('labib.pages.tabs')} className="page-tabs">
+      {tab(null, 0, t('labib.rail.pages'))}
+      {tabs.map((f, i) => tab(f.id, i + 1, fileTitle(f), () => closePageTab(f.id)))}
+    </div>
+  );
+}
+
 export function PagesView() {
   const arrived = useStore((s) => s.files);
   const threads = useStore((s) => s.threads);
@@ -191,20 +243,29 @@ export function PagesView() {
   }, [bots, threads]);
   const pages = useMemo(() => pagesShown([listed ?? [], arrived], query, order, lang), [arrived, listed, query, order, lang]);
   const any = useMemo(() => pagesShown([listed ?? [], arrived], '', 'newest').length > 0, [arrived, listed]);
-  const open = usePagesNav((s) => s.open);
+  const tabs = usePagesNav((s) => s.tabs);
+  const active = usePagesNav((s) => s.active);
+  const open = usePagesNav(activePage);
+  // another computer's pages aren't this one's: its tabs close when the computer changes (not on the first draw, so a
+  // page opened from a chat card keeps the tab it just got)
+  const seenComputer = useRef(computer);
+  useEffect(() => {
+    if (seenComputer.current !== computer) closeAllPageTabs();
+    seenComputer.current = computer;
+  }, [computer]);
+  const pageTabs = <PagesTabs tabs={tabs} active={active} />;
   const [chatOpen, setChatOpen] = useState(true);
   useEffect(() => { if (open) setChatOpen(true); }, [open?.id]);
   const showPage = useCallback((f: FileAttachment) => openInPages(f), []);
 
-  // LABIB: a page open full size, its chat beside it (feedback 2026-12-20 #5)
+  // LABIB: a page open full size in its tab, its chat beside it (feedback 2026-12-20 #5, 2026-12-21 #1)
   if (open) {
     return (
       <PageFrame
         className="pages-root"
         title={fileTitle(open)}
-        icon={AppWindow}
+        tabs={pageTabs}
         computer
-        lead={<PageHistoryNav back={closePageInPages} />}
         actions={<OpenPageActions f={open} remote={remote} />}
       >
         <div className="pages-anchor" data-chat-open={chatOpen ? '' : undefined}>
@@ -219,9 +280,8 @@ export function PagesView() {
     <PageFrame
       className="pages-root"
       title={t('labib.rail.pages')}
-      icon={AppWindow}
+      tabs={pageTabs}
       computer
-      // LABIB: no empty lead, so the name sits where every rail page's does, clear of the panel's corner (feedback 2026-12-20 #4)
       actions={(
         <div className="flex items-center gap-2">
           <label className="flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--page-chip)] px-2 text-[var(--page-muted)]" data-page-drop="">

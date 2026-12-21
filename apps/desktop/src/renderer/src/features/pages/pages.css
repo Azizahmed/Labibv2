@@ -90,3 +90,29 @@
 }
 .pages-chat-agent-btn:hover,
 .pages-chat-agent-btn[aria-expanded='true'] { background: var(--wf-panel); color: var(--wf-fg); }
+
+/* LABIB: the top bar's tabs (PagesView.tsx `PagesTabs`, feedback 2026-12-21 #1): the list's tab, then one per open page
+   with its ×, in the rail pages' tab look (page.css .page-tab) */
+.pages-tab { padding-inline-end: 4px; }
+.pages-tab[data-joined] { padding-inline-end: 6px; }
+.pages-tab:not([data-page-tab]) { padding-inline-end: 8px; }
+.pages-tab:not([data-page-tab])[data-joined] { padding-inline-end: 12px; }
+.pages-tab[data-page-tab] { max-width: 220px; }
+.pages-tab-main { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 100%; color: inherit; outline: none; }
+.pages-tab-main:focus-visible { border-radius: 6px; box-shadow: 0 0 0 1.5px var(--page-accent); }
+.pages-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  color: var(--page-muted);
+  opacity: 0.7;
+}
+.pages-tab-close:hover { background: var(--page-hover); color: var(--page-fg); opacity: 1; }
+
+/* LABIB: the agent's whole name at the top of the page chat (feedback 2026-12-21 #4). It sat in a box as wide as its
+   content and was allowed to shrink to nothing, so «Labib» showed as «…ib»; it now keeps its own width, up to 200px */
+.pages-chat-agent-name { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pages-chat-agent-btn { max-width: none; }
