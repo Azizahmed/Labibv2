@@ -1,6 +1,6 @@
 # One Labib: syncing the local computer and the cloud
 
-Plan for issue #6, item 3 (owner feedback 2026-12-21). Not built yet. This replaces the "two separate computers" model in `docs/PLAN.md` §2.
+Plan for issue #6, item 3 (owner feedback 2026-12-21). Approved by the owner 2026-12-21; being built phase by phase (see Progress). This replaces the "two separate computers" model in `docs/PLAN.md` §2.
 
 ## What the owner decided
 
@@ -11,6 +11,8 @@ Plan for issue #6, item 3 (owner feedback 2026-12-21). Not built yet. This repla
 | Changes made while the computer was off | Come back to the local copy when it starts |
 | Secrets (agents' keys, the Vault, Telegram and app tokens) | **Synced end-to-end encrypted**, entered once. The backend never sees them in the clear |
 | The same thing changed on both sides | **The latest change wins**, item by item. Chats and memory are merged, so nothing is lost |
+| The first merge, when a user already has agents in both places | **The cloud's set is kept and the computer's is deleted** (2026-12-21). Before deleting, Labib writes the computer's agents to one backup file, so a mistake can be undone. A cloud with no agents yet takes the computer's instead |
+| Several of the user's own computers on at once | **The last one to take the lease runs**; the others follow like the cloud (2026-12-21) |
 
 ## How it works today
 
@@ -64,11 +66,16 @@ Some things belong to a machine and don't sync: computer use and its permissions
 | 2 | **Sync over the channel.** Version vectors, swapping missing operations, streaming, content-addressed files fetched in the background, compaction | Two cores in a test converge after edits on both sides, after time apart and after a crash mid-sync |
 | 3 | **The runner lease.** Backend `runner` row, renew with the heartbeat, hand-over to the cloud, epochs on every job and outward action | Pulling the network from the computer moves routines and Telegram to the cloud within about a minute, and back when it returns, with nothing sent twice |
 | 4 | **Secrets.** Account key at pairing, sealed Vault, keys and tokens in the operations | A key entered on the computer works on the cloud without being entered again; the backend's database holds only sealed bytes |
-| 5 | **First merge and the app.** Join a computer's existing data with the cloud's the first time sync is turned on; one Labib in the app with a line saying where it runs now; "Only in the cloud" and Transfer reworked | An existing user with agents in both places ends with one Labib |
+| 5 | **First merge and the app.** The first time sync is turned on, the cloud's data replaces the computer's (backup first; an empty cloud takes the computer's instead); one Labib in the app with a line saying where it runs now; "Only in the cloud" and Transfer reworked | An existing user with agents in both places ends with one Labib |
 | 6 | **Rollout.** `docs/PLAN.md` §2 rewritten, switch on for new accounts, then for existing ones after their first merge | |
 
 ## Still to decide
 
-- **The first merge** for users who already have different agents on their computer and in the cloud: keep both sets (a name clash gets "(cloud)" after it), or have the user pick, agent by agent, on a one-time screen.
 - **Team computers.** A team's shared cloud computer is the team's, not one person's. This plan covers each person's own Labib; teams keep working as they do now.
-- **Several personal computers.** Two of the user's own computers both on: the plan lets only the last one to take the lease run, and the other follows like the cloud. Confirm that's the wanted behavior.
+
+## Progress
+
+| Phase | State |
+|---|---|
+| 1 | **Done** (`apps/desktop/src/main/core/sync/`, on with `LABIB_SYNC=1`). Every write to the settings, agents, routines and their runs, groups, files, Library folders and threads becomes operations in `<dataDir>/sync/ops.jsonl`; so do every thread's messages (merged by id), each agent's memory (line by line) and the files of its folder (by SHA-256, looked at again after each turn). Fields that are one machine's stay out (an agent's folder path, computer use, a thread's session, pairing…). Tests: replaying the log rebuilds the same data; a restart adds nothing; a change made while sync was off is found, and only it. Left for later phases: a reply is logged once it settles, not while it is written; channels, messengers, apps and providers wait for sealed secrets (Phase 4); files over 256 MB are listed by size and time only, and the log is read whole at start until it is compacted (Phase 2) |
+| 2 | Next |

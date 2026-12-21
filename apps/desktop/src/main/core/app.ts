@@ -78,6 +78,7 @@ import { traceMark } from './startupTrace';
 import { createOutwardGate } from '@labib/outward';
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
+import { SyncOps } from './sync/syncOps'; // LABIB: one synced Labib, Phase 1 (docs/SYNC-PLAN.md)
 
 export interface Core {
   ctx: CoreCtx;
@@ -168,6 +169,15 @@ export function createCore(deps: CoreDeps): Core {
   s.cloudExport = new CloudExportService(ctx);
   s.backup = new BackupService(ctx);
   s.memory = new MemorySearchService(ctx);
+  // LABIB: every write to synced data becomes operations in this copy's log (docs/SYNC-PLAN.md, Phase 1); off unless switched on
+  if (process.env.LABIB_SYNC === '1') {
+    try {
+      s.sync = new SyncOps(paths.dataDir, log);
+      s.sync.attach(store);
+      s.sync.attachBus(bus);
+      log.info(`sync: operations on (copy ${s.sync.node}, ${s.sync.oplog.size} in the log)`);
+    } catch (e) { log.error('sync: could not start the operations log', String(e)); s.sync = undefined; }
+  }
   s.machineLoad = new MachineLoad(paths.dataDir);
   s.machineAlerts = new MachineAlertsService(ctx);
   s.dashboard = new DashboardService(ctx);

@@ -656,6 +656,7 @@ export class BotsService {
     const bot = this.require(id);
     writeFileAtomic(join(bot.workspace, MEMORY_FILE), memory.trim() ? memory : freshMemory(bot.name)); // LABIB: freshMemory
     this.ctx.s.memory?.touched(bot.id, () => this.readMemory(bot));
+    this.ctx.s.sync?.memoryChanged(bot.id, this.readMemory(bot)); // LABIB: one synced Labib (docs/SYNC-PLAN.md)
     return { ok: true };
   }
 
@@ -713,6 +714,7 @@ export class BotsService {
     const path = join(bot.workspace, MEMORY_FILE);
     writeFileAtomic(path, memory);
     this.ctx.s.memory?.touched(bot.id, () => this.readMemory(bot));
+    this.ctx.s.sync?.memoryChanged(bot.id, memory); // LABIB: one synced Labib (docs/SYNC-PLAN.md)
     return { path, chars: memory.length };
   }
 

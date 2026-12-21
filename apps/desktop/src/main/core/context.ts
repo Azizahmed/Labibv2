@@ -87,6 +87,7 @@ import type { FreeAgentService } from './services/freeAgent';
 import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
+import type { SyncOps } from './sync/syncOps';
 
 export interface MemberUser { uid: number; gid: number; home: string; name?: string }
 
@@ -674,6 +675,8 @@ export interface Services {
   freeAgent: FreeAgentService;
   backup: BackupService;
   memory?: MemorySearchService;
+  /** LABIB: the operations one synced Labib is made of (docs/SYNC-PLAN.md, Phase 1); only with `LABIB_SYNC=1` */
+  sync?: SyncOps;
   machineLoad: MachineLoad;
   machineAlerts: MachineAlertsService;
   dashboard: DashboardService;

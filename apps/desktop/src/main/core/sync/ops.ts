@@ -1,0 +1,142 @@
+/**
+ * LABIB: operations, the unit a synced Labib is made of (docs/SYNC-PLAN.md §2), and the state they build.
+ *
+ * Every change to synced data is an operation on one register: collection `c`, record `k`, and, for a field (or a
+ * message of a thread, an entry of a memory, a file of an agent's folder), `f`. An operation sets the register's value
+ * `v` or, with `d`, deletes it; one without `f` and with `d` deletes the whole record (a tombstone: a register of that
+ * record stamped no later than the tombstone is gone, whichever copy it came from). On each register the latest stamp
+ * (`h`, hlc.ts) wins, so applying the same operations in any order gives the same state.
+ *
+ * The log (`OpLog`) is append-only JSON lines beside the store; reading it back and applying every line rebuilds the
+ * state (`OpState`).
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { hlcNode } from './hlc';
+
+export interface Op {
+  /** the stamp (hlc.ts) */
+  h: string;
+  /** collection: `bots`, `threads`, `messages`, `memory`, … */
+  c: string;
+  /** record: an id (a bot's, a thread's), or the collection's one record (`settings`) */
+  k: string;
+  /** register in the record: a field name, a message id, a memory line's key, a file's path */
+  f?: string;
+  /** the value set (absent on a delete) */
+  v?: unknown;
+  /** a delete: of the register (`f`), or of the whole record */
+  d?: 1;
+}
+
+/** An operation before it is stamped. */
+export type OpDraft = Omit<Op, 'h'>;
+
+export interface Register { h: string; v?: unknown; d?: 1 }
+export interface RecordState { del?: string; regs: Map<string, Register> }
+
+/** The state operations build: per collection, per record, its tombstone and its registers. */
+export class OpState {
+  readonly colls = new Map<string, Map<string, RecordState>>();
+
+  apply(op: Op): boolean {
+    let recs = this.colls.get(op.c);
+    if (!recs) { recs = new Map(); this.colls.set(op.c, recs); }
+    let rec = recs.get(op.k);
+    if (!rec) { rec = { regs: new Map() }; recs.set(op.k, rec); }
+    if (op.f === undefined) {
+      if (!op.d) return false;
+      if (rec.del && rec.del >= op.h) return false;
+      rec.del = op.h;
+      return true;
+    }
+    const cur = rec.regs.get(op.f);
+    if (cur && cur.h >= op.h) return false;
+    rec.regs.set(op.f, op.d ? { h: op.h, d: 1 } : { h: op.h, v: op.v });
+    return true;
+  }
+
+  /** A record's live registers (set after its tombstone, not deleted), or undefined when it has none. */
+  live(c: string, k: string): Map<string, unknown> | undefined {
+    const rec = this.colls.get(c)?.get(k);
+    if (!rec) return undefined;
+    const out = new Map<string, unknown>();
+    for (const [f, r] of rec.regs) if (!r.d && (!rec.del || r.h > rec.del)) out.set(f, r.v);
+    return out.size ? out : undefined;
+  }
+
+  /** The keys of a collection's records that have live registers. */
+  keys(c: string): string[] {
+    return [...(this.colls.get(c)?.keys() ?? [])].filter((k) => this.live(c, k));
+  }
+
+  /** The record as an object of its live fields (`#`-prefixed registers, such as `#pos`, left out). */
+  record(c: string, k: string): Record<string, unknown> | undefined {
+    const live = this.live(c, k);
+    if (!live) return undefined;
+    const out: Record<string, unknown> = {};
+    for (const [f, v] of live) if (!f.startsWith('#')) out[f] = v;
+    return out;
+  }
+
+  /** The collection's records in order: by their `#pos` register, then by id. */
+  records(c: string): Record<string, unknown>[] {
+    return this.keys(c)
+      .map((k) => ({ k, pos: Number(this.live(c, k)?.get('#pos') ?? Infinity), rec: this.record(c, k)! }))
+      .sort((a, b) => a.pos - b.pos || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0))
+      .map((x) => x.rec);
+  }
+}
+
+/** Append-only operations on disk, one JSON line each; the version vector of what it holds. */
+export class OpLog {
+  /** per copy (node), the latest stamp of it this log holds */
+  readonly vector = new Map<string, string>();
+  private count = 0;
+
+  constructor(readonly path: string) {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+
+  get size(): number { return this.count; }
+
+  /**
+   * Every operation in the log, in order. A last line cut short (the app stopped mid-write) is dropped and the
+   * file is rewritten without it, so the next append starts on a line of its own.
+   */
+  read(): Op[] {
+    if (!existsSync(this.path)) return [];
+    const text = readFileSync(this.path, 'utf8');
+    const lines = text.split('\n');
+    const ops: Op[] = [];
+    let bad = false;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!;
+      if (!line) continue;
+      try {
+        const op = JSON.parse(line) as Op;
+        if (typeof op.h !== 'string' || typeof op.c !== 'string' || typeof op.k !== 'string') throw new Error('not an op');
+        ops.push(op);
+      } catch {
+        bad = true;
+      }
+    }
+    if (bad || (text && !text.endsWith('\n'))) writeFileSync(this.path, ops.map((o) => `${JSON.stringify(o)}\n`).join(''));
+    for (const op of ops) this.note(op);
+    this.count = ops.length;
+    return ops;
+  }
+
+  append(ops: readonly Op[]): void {
+    if (!ops.length) return;
+    appendFileSync(this.path, ops.map((o) => `${JSON.stringify(o)}\n`).join(''));
+    for (const op of ops) this.note(op);
+    this.count += ops.length;
+  }
+
+  private note(op: Op): void {
+    const node = hlcNode(op.h);
+    const cur = this.vector.get(node);
+    if (!cur || op.h > cur) this.vector.set(node, op.h);
+  }
+}
