@@ -17,7 +17,8 @@ beforeAll(async () => { installTranslations(); addTranslations(TRANSLATIONS); se
 afterEach(() => { setLocale('ar'); });
 
 const RENDERER = join(__dirname, '../../../../apps/desktop/src/renderer/src');
-const read = (f: string): string => readFileSync(join(RENDERER, f), 'utf8');
+// LF always: a Windows checkout (core.autocrlf) has CRLF on disk, and the patterns below match \n
+const read = (f: string): string => readFileSync(join(RENDERER, f), 'utf8').replace(/\r\n/g, '\n');
 const arabic = (s: string): boolean => /[؀-ۿ]/.test(s);
 const RUNTIME = readFileSync(join(__dirname, '../../../../packages/agent-runtime/src/providers.ts'), 'utf8');
 

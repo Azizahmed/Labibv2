@@ -184,7 +184,8 @@ describe('what the parser reads', () => {
   });
 
   it('accepts CRLF line endings and a byte-order mark', () => {
-    const original = readFileSync(join(BUILTIN_DIR, 'teams/operations-office.md'), 'utf8');
+    // LF first: a Windows checkout (core.autocrlf) already has CRLF on disk, which would double the \r below
+    const original = readFileSync(join(BUILTIN_DIR, 'teams/operations-office.md'), 'utf8').replace(/\r\n/g, '\n');
     const crlf = `﻿${original.replace(/\n/g, '\r\n')}`;
     const a = parseEntry(original);
     const b = parseEntry(crlf);

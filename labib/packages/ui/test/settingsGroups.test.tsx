@@ -23,13 +23,14 @@ describe('the four groups', () => {
     expect(SETTINGS_GROUPS.map((g) => g.id)).toEqual(['general', 'agents', 'integrations', 'account']);
     expect(SETTINGS_GROUPS.map((g) => settingsGroupLabel(g.id))).toEqual(['General settings & info', 'Agent capabilities', 'Integrations & data', 'Account & administration']);
     const pages = (id: string) => SETTINGS_GROUPS.find((g) => g.id === id)!.pages;
-    // About left the group for the column's foot, What's new inside it (wave 5 #7, #11)
-    expect(pages('general')).toEqual(['general', 'appearance']);
+    // About left the group for the column's foot, What's new inside it (wave 5 #7, #11); Keyboard shortcuts after Appearance (wave 4C)
+    expect(pages('general')).toEqual(['general', 'appearance', 'keyboard']);
     // Account, Billing, Usage, Permissions, Workspace as he listed them; Team (only on a team) after
     expect(pages('account')).toEqual(['account', 'billing', 'usage', 'permissions', 'workspace', 'team']);
     expect(pages('agents')).toEqual(['providers', 'instructions', 'voice', 'computer', 'folders']);
-    // Apps, Connectivity, Devices, Vault, Storage, Import, Shared pages as he listed them; Transfer after
-    expect(pages('integrations')).toEqual(['apps', 'channels', 'devices', 'vault', 'storage', 'import', 'shares', 'transfer']);
+    // Apps, Connectivity, Devices, Vault, Storage, Import, Shared pages as he listed them; Backups and API after Storage
+    // (waves 4A, 4C); Transfer after
+    expect(pages('integrations')).toEqual(['apps', 'channels', 'devices', 'vault', 'storage', 'backups', 'api', 'import', 'shares', 'transfer']);
   });
 
   it('give every page one group', () => {
