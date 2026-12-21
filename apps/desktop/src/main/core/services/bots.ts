@@ -20,6 +20,8 @@ import { TASKS_INSTRUCTION } from '@labib/tasks';
 import { REFUSAL, allowedFoldersFor } from '@labib/file-access'; // LABIB: the folders a bot may use
 // LABIB: labib-doc, the cloud computer's Word and PDF maker (labib/packages/doc-output), told to cloud bots only
 import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
+// LABIB: Labib's design skills, in every bot's skills folder and named in its instructions (feedback 2026-12-21 #6)
+import { DESIGN_SKILLS_INSTRUCTION, installDesignSkills } from '@labib/doc-output/design-skills';
 // LABIB: a new bot's MEMORY.md in the window's language (an Arabic window: «# الذاكرة - لبيب» and its Arabic intro)
 import { memoryTemplateWords } from '@labib/ui/chatWordsCore';
 
@@ -243,7 +245,7 @@ You talk with the user in threads: each is a conversation of its own, and a new 
 If it has nothing about the user yet, learn their goals and preferences as you work with them: save them with \`remember\`, and set up your job and instructions with \`update_bot\`.
 
 ## Skills
-Reusable skills live in \`${work ? `${join(ws, '.claude', 'skills')}/` : '.claude/skills/'}<name>/SKILL.md\`${work ? '' : ' (also visible at \`.agents/skills\`)'}. Check them before starting a task you may have done before, and follow them when they apply.
+Reusable skills live in \`${work ? `${join(ws, '.claude', 'skills')}/` : '.claude/skills/'}<name>/SKILL.md\`${work ? '' : ' (also visible at \`.agents/skills\`)'}. Check them before starting a task you may have done before, and follow them when they apply. ${DESIGN_SKILLS_INSTRUCTION /* LABIB: feedback 2026-12-21 #6 */}
 ${o.mac ? macParagraph(o.mac) : ''}${o.folders && !o.cloud ? foldersParagraph([ws, ...(work ? [work] : [])], o.folders) : ''}${o.github ? githubParagraph(o.github) : ''}${o.language ? `\n## Language\nThe user's device is set to ${o.language}: write to them in ${o.language} unless they write to you in another language, then answer in theirs.\n` : ''}${o.global?.trim() ? `\n## Instructions from the user, for every bot\n${o.global.trim()}\n` : ''}${bot.instructions.trim() ? `\n## Instructions from the user\n${bot.instructions.trim()}\n` : ''}`;
 }
 
@@ -621,6 +623,8 @@ export class BotsService {
           if (cur !== instr && cur.startsWith(GENERATED_MARK)) writeFileAtomic(p, instr);
         }
       }
+      // LABIB: Labib's design skills (feedback 2026-12-21 #6); ones the person deleted or changed stay as they left them
+      try { installDesignSkills(join(ws, '.claude', 'skills')); } catch (e) { this.ctx.log.warn('could not put the design skills in place', String(e)); }
     } catch (e) {
       this.ctx.log.error(`could not scaffold workspace ${ws}`, String(e));
     }

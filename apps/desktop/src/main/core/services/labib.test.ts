@@ -16,6 +16,7 @@ import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { renderAgentInstructions, renderIntroPrompt } from './bots';
 import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
+import { DESIGN_SKILLS } from '@labib/doc-output/design-skills';
 
 let core: Core;
 let root: string;
@@ -170,7 +171,8 @@ describe('a bot from the bot wizard (instructions and skills given when it is ma
     expect(skill).toContain('description: "File the month’s invoices."');
     // Codex and the others read `.agents/skills`, the same folder
     expect(existsSync(join(made.workspace, '.agents', 'skills', 'file-invoices', 'SKILL.md'))).toBe(true);
-    expect(core.services.skills.list(made.id).map((k) => k.name)).toEqual(['file-invoices']);
+    // LABIB: beside Labib's design skills, which every bot has (feedback 2026-12-21 #6)
+    expect(new Set(core.services.skills.list(made.id).map((k) => k.name))).toEqual(new Set(['file-invoices', ...DESIGN_SKILLS.map((d) => d.name)]));
   });
 
   it('greets without writing over the instructions it was given', () => {

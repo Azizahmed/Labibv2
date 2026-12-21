@@ -27,6 +27,8 @@ import { errMsg, RpcError } from '../util';
 import { ZipReader, importName, safeRelative } from './botBundle';
 import { EXCLUDED_BOT_DIRS, ZipWriter, walk } from './cloudExport';
 import { parseSkillMd } from './skills';
+// LABIB: Labib's own design skills stay behind: every Labib puts its own in place (feedback 2026-12-21 #6)
+import { builtInSkillFile } from '@labib/doc-output/design-skills';
 
 const SKILLS_DIR = ['.claude', 'skills'];
 const SKILL_ENTRY = 'workspace/.claude/skills/';
@@ -135,7 +137,9 @@ export class AgentShareService {
     let bytes = 0;
     if (existsSync(root)) {
       const bySkill = new Map<string, { rel: string; abs: string; size: number }[]>();
+      const builtIn = builtInSkillFile(root); // LABIB: feedback 2026-12-21 #6
       for (const f of walk(root, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(abs.split(/[\\/]/).pop()!))) {
+        if (builtIn(f.rel)) continue;
         const [name, ...rest] = f.rel.split('/');
         if (!name || !rest.length || !AGENT_SKILL_NAME_RE.test(name)) continue;
         const list = bySkill.get(name) ?? [];

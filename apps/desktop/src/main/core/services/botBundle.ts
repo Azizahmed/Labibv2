@@ -25,6 +25,10 @@ import { errMsg, RpcError } from '../util';
 import { EXCLUDED_BOT_DIRS, ZipWriter, walk } from './cloudExport';
 import { safeName } from './files';
 import { parseSkillMd } from './skills';
+// LABIB: Labib's own design skills stay behind: every Labib puts its own in place (feedback 2026-12-21 #6)
+import { builtInSkillFile } from '@labib/doc-output/design-skills';
+/** Labib's own design skills in a bot's folder (paths relative to it): left out of its bundle and its sizes */
+const builtInOf = (workspace: string) => { const inSkills = builtInSkillFile(join(workspace, '.claude', 'skills')); return (rel: string) => rel.startsWith('.claude/skills/') && inSkills(rel.slice('.claude/skills/'.length)); };
 
 /** the bundle's own name: `<slug>.appubot-bot.zip` */
 export const BUNDLE_SUFFIX = '.appubot-bot.zip';
@@ -102,8 +106,9 @@ export class BotBundleService {
       // its folder: memory, skills, inbox and outbox, the user's own files; scratch and generated instructions left out
       const ownSkills = new Set<string>();
       if (existsSync(bot.workspace)) {
+        const builtIn = builtInOf(bot.workspace); // LABIB: feedback 2026-12-21 #6
         for (const f of walk(bot.workspace, (abs, rel, isDir) => (isDir ? !EXCLUDED_BOT_DIRS.has(basename(abs)) : !(rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel) && isGenerated(abs)) && !rel.endsWith(BUNDLE_SUFFIX)))) {
-          if (f.st.size >= ENTRY_MAX) continue;
+          if (f.st.size >= ENTRY_MAX || builtIn(f.rel)) continue;
           if (!inc[workspacePart(f.rel)]) continue;
           await zip.file(`workspace/${f.rel}`, f.abs, f.st);
           counts.workspaceFiles++;
@@ -193,8 +198,9 @@ export class BotBundleService {
       const parts = { memory: 0, skills: 0, files: 0, fileCount: 0 };
       const skillNames = new Set<string>();
       if (existsSync(bot.workspace)) {
+        const builtIn = builtInOf(bot.workspace); // LABIB: feedback 2026-12-21 #6
         for (const f of walk(bot.workspace, (abs, rel, isDir) => (isDir ? !EXCLUDED_BOT_DIRS.has(basename(abs)) : !(rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel)) && !rel.endsWith(BUNDLE_SUFFIX)))) {
-          if (f.st.size >= ENTRY_MAX) continue;
+          if (f.st.size >= ENTRY_MAX || builtIn(f.rel)) continue;
           const part = workspacePart(f.rel);
           if (part === 'memory') parts.memory += f.st.size;
           else if (part === 'skills') {

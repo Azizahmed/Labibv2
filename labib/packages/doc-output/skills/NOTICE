@@ -1,0 +1,45 @@
+Labib's design skills (labib-page-design, labib-deck-design, labib-sheet-design, labib-word-design) are Labib's own
+text, written for Labib's agents in December 2026. Each one is adapted from the third-party skills below: their
+guidance was condensed, reworded, and extended with Labib's rules for Arabic, right-to-left layout and Saudi formats.
+None of their scripts, schemas or assets are included.
+
+------------------------------------------------------------------------------------------------------------------
+frontend-design, xlsx, docx and pptx (Anthropic, https://github.com/anthropics/skills)
+Used in: labib-page-design (frontend-design), labib-sheet-design (xlsx), labib-word-design (docx),
+labib-deck-design (pptx)
+License: Apache License 2.0, full text in LICENSE-APACHE-2.0.txt beside this file.
+Changes: adapted and shortened; Arabic and right-to-left rules, Labib's tools (labib-doc, show_page) and fonts added.
+
+------------------------------------------------------------------------------------------------------------------
+impeccable (Paul Bakaus, https://github.com/pbakaus/impeccable)
+Copyright 2025 Paul Bakaus
+Used in: labib-page-design (its core principles, modes and craft floor)
+License: Apache License 2.0, full text in LICENSE-APACHE-2.0.txt beside this file.
+Changes: a small set of its rules restated for single offline HTML pages; its commands, references, engine and hooks
+are not included.
+
+------------------------------------------------------------------------------------------------------------------
+ppt-master (Hugo He, https://github.com/hugohe3/ppt-master)
+Used in: labib-deck-design (composition, reading modes and type scale, palette, legibility and right-to-left rules)
+
+MIT License
+
+Copyright (c) 2025-2026 Hugo He
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
