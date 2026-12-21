@@ -2,12 +2,24 @@
 // and who leads it: a chief member (the user's messages go to the lead, who hands work out with @Name), or nobody
 // (every member answers the user). Settings' cards: the name, a switch per bot, the lead as a row with its menu.
 import { useEffect, useState, type FormEvent } from 'react';
+import { GROUP_HOPS_LIMIT, groupHopsDefault } from '@appubot/protocol';
 import { CHIEF_BADGE } from '@appubot/chat-core';
-import { ChevronDown, Star } from '../../components/ui/icons';
+import { ChevronDown, Minus, Plus, Star } from '../../components/ui/icons';
 import { BotAvatar, Button, CardRow, CardSection, Dialog, FIELD_HINT, Icon, Menu, SettingsCard, Switch, cn } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { createGroup, updateGroup } from './groups';
 import { t } from '../../lib/i18n'; // LABIB: the dialog in the interface's language (labib.ft.gr.*)
+
+/** LABIB: "−  9  +", the room's message limit between its agents, 1 to `GROUP_HOPS_LIMIT` */
+function HopsStepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  return (
+    <div className="ab-pill squircle inline-flex h-8 items-center overflow-hidden rounded-control bg-surface-2">
+      <Button type="button" size="icon-sm" variant="ghost" icon={Minus} aria-label={t('labib.ft.gr.hopsFewer')} disabled={value <= 1} onClick={() => onChange(value - 1)} className="rounded-e-none" />
+      <output aria-label={t('labib.ft.gr.hops')} className="min-w-[40px] border-x border-[var(--ab-hairline)] px-2 text-center text-copy leading-[30px] font-medium text-fg tabular-nums">{value}</output>
+      <Button type="button" size="icon-sm" variant="ghost" icon={Plus} aria-label={t('labib.ft.gr.hopsMore')} disabled={value >= GROUP_HOPS_LIMIT} onClick={() => onChange(value + 1)} className="rounded-s-none" />
+    </div>
+  );
+}
 
 export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open: boolean; onClose: () => void; groupId?: string; withBotId?: string }) {
   const group = useStore((s) => (groupId ? s.groups.find((g) => g.id === groupId) : undefined));
@@ -15,6 +27,8 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
   const [name, setName] = useState('');
   const [botIds, setBotIds] = useState<string[]>([]);
   const [leadId, setLeadId] = useState('');
+  // LABIB: the room's own message limit between its agents; undefined: the default, 3 per member (`groupHopsMax`)
+  const [hops, setHops] = useState<number | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -22,6 +36,7 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
     // made from a bot's menu: that bot to start with, the others picked here
     setBotIds(group?.botIds ?? (withBotId && bots.some((b) => b.id === withBotId) ? [withBotId] : bots.slice(0, Math.min(3, bots.length)).map((b) => b.id)));
     setLeadId(group?.leadId ?? '');
+    setHops(group?.hopsMax);
   }, [open, group?.id, withBotId]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (id: string) => setBotIds((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   const members = botIds.map((id) => bots.find((b) => b.id === id)).filter((b): b is NonNullable<typeof b> => !!b);
@@ -31,7 +46,10 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
     if (!name.trim() || !botIds.length) return;
     setSaving(true);
     const lead = leadId && botIds.includes(leadId) ? leadId : '';
-    const r = group ? await updateGroup(group.id, { name: name.trim(), botIds, leadId: lead }) : await createGroup({ name: name.trim(), botIds, ...(lead ? { leadId: lead } : {}) });
+    // LABIB: the hop limit only when it changed (0: back to the default), so a computer from before it isn't sent one
+    const r = group
+      ? await updateGroup(group.id, { name: name.trim(), botIds, leadId: lead, ...(hops !== group.hopsMax ? { hopsMax: hops ?? 0 } : {}) })
+      : await createGroup({ name: name.trim(), botIds, ...(lead ? { leadId: lead } : {}), ...(hops ? { hopsMax: hops } : {}) });
     setSaving(false);
     if (r) onClose();
   };
@@ -102,6 +120,11 @@ export function GroupEditorDialog({ open, onClose, groupId, withBotId }: { open:
                 ...members.map((b) => ({ label: b.name, leading: <BotAvatar bot={b} size={16} still />, current: leadBot?.id === b.id, hint: leadBot?.id === b.id ? '✓' : undefined, onSelect: () => setLeadId(b.id) })),
               ]}
             />
+          </CardRow>
+          {/* LABIB: how many messages the agents send each other after the person's before the room pauses (3 per member by default) */}
+          <CardRow title={t('labib.ft.gr.hops')} description={hops === undefined ? t('labib.ft.gr.hopsDefault') : t('labib.ft.gr.hopsCustom', { members: botIds.length, n: groupHopsDefault(botIds.length) })}>
+            {hops !== undefined ? <Button variant="ghost" size="sm" onClick={() => setHops(undefined)}>{t('labib.ft.gr.hopsReset')}</Button> : null}
+            <HopsStepper value={hops ?? groupHopsDefault(botIds.length)} onChange={setHops} />
           </CardRow>
         </SettingsCard>
       </form>

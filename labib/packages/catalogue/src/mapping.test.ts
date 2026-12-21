@@ -1,4 +1,4 @@
-import { Methods, slugify, type MethodName, type MethodParams } from '@appubot/protocol';
+import { Methods, groupHopsDefault, slugify, type MethodName, type MethodParams } from '@appubot/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   botCreateParams, groupCreateParams, interimLook, MAPPING_NOTES, modeFor, planStarter, planTeam, providerFor, skillDraft, skillSaveParams,
@@ -37,7 +37,7 @@ describe('every team and starter maps to params the gateway accepts', () => {
         });
         if (plan.group) {
           validates('groups.create', groupCreateParams(plan.group, ids));
-          expect(plan.group.hops).toBe(entry.body.team.room!.hops);
+          expect(plan.group.hops).toBe(groupHopsDefault(entry.body.team.agents.length));
         } else {
           expect(entry.body.team.room, entry.id).toBeUndefined();
         }
@@ -90,8 +90,7 @@ describe('the operations office, in Arabic', () => {
       leadKey: 'operations-office:1',
       answers: 'lead',
       leadApplied: true,
-      hops: 4,
-      hopsApplied: true,
+      hops: 15, // five members, 3 each
     });
   });
 
@@ -128,7 +127,6 @@ describe('the operations office, in Arabic', () => {
       name: 'مكتب العمليات',
       botIds: ['bot-1', 'bot-2', 'bot-3', 'bot-4', 'bot-5'],
       leadId: 'bot-1',
-      hopsMax: 4,
     });
     const memo = lamia.skills[0]!;
     expect(skillSaveParams('bot-1', memo)).toEqual({ botId: 'bot-1', name: 'decision-memo', description: memo.description, body: memo.body });
@@ -205,15 +203,15 @@ describe('the pieces of the mapping', () => {
 
   it('says what it does not carry over', () => {
     expect(Object.keys(MAPPING_NOTES).sort()).toEqual(['answers', 'apps', 'asks', 'engine', 'face', 'hops', 'knowledge', 'routines', 'skills', 'starter']);
-    // groups.create takes a hop limit of its own now (Labib's `hopsMax`): every team's reaches the call; and the folder
-    // the room works in (`folder`), which the hire-a-team wizard chooses
+    // groups.create takes a hop limit of its own (Labib's `hopsMax`), but a hired team leaves it out and keeps the
+    // default, 3 per member; and the folder the room works in (`folder`), which the hire-a-team wizard chooses
     const shape = Methods['groups.create'].params.shape as Record<string, unknown>;
     expect(Object.keys(shape).sort()).toEqual(['botIds', 'folder', 'hopsMax', 'leadId', 'name']);
     for (const entry of catalogue.teams) {
       const p = planTeam(catalogue, entry, entry.languages[0]!);
       if (!p.group) continue;
       const ids = Object.fromEntries(p.bots.map((b, i) => [b.key, `bot-${i}`]));
-      expect(groupCreateParams(p.group, ids).hopsMax).toBe(entry.body.team.room!.hops);
+      expect(groupCreateParams(p.group, ids).hopsMax).toBeUndefined();
     }
   });
 });
@@ -261,7 +259,7 @@ describe('hiring through the gateway, all or nothing', () => {
     const group = [...gw.groups.values()][0] as { name: string; botIds: string[]; leadId: string };
     expect(group.botIds).toEqual(Object.values(hired.botIds));
     expect(group.leadId).toBe(hired.botIds['operations-office:1']);
-    expect((group as unknown as { hopsMax: number }).hopsMax).toBe(4);
+    expect((group as unknown as { hopsMax?: number }).hopsMax).toBeUndefined(); // the room keeps its default, 3 per member
   });
 
   it('sends every bot its face as avatarStyle, and the protocol reads it back', async () => {

@@ -1159,7 +1159,7 @@ export const Methods = {
    * the agent, model and effort every member answers the group on; `providerId: ''` goes back to each bot's own (and
    * clears the other two), `modelId: ''` is the agent's default.
    */
-  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), rosterFolder: z.string().max(FOLDER_NAME_MAX), /* LABIB: 0 goes back to the global limit */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024), /* LABIB: the team's role line; '' takes it off */ role: RoleText })) }), result: GroupSchema },
+  'groups.update': { params: z.object({ id: Id, patch: patchOf(z.object({ name: z.string().min(1).max(80), botIds: z.array(Id).min(1).max(20), leadId: z.string(), providerId: z.string(), modelId: z.string(), effort: z.string(), pinned: z.boolean(), rosterFolder: z.string().max(FOLDER_NAME_MAX), /* LABIB: 0 goes back to the default, 3 per member */ hopsMax: z.number().int().min(0).max(GROUP_HOPS_LIMIT), /* LABIB: '' goes back to each member's own folder */ folder: z.string().max(1024), /* LABIB: the team's role line; '' takes it off */ role: RoleText })) }), result: GroupSchema },
   'groups.delete': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   'groups.deleteMessage': { params: z.object({ id: Id, chatId: Id.optional(), messageId: Id }), result: z.object({ ok: z.literal(true) }) },
   /** the room's messages, newest last; `before`: older than this moment */

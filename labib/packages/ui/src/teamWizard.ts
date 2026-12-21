@@ -4,7 +4,7 @@
  * leads), (3) the folder the team works in, (4) a review, then Hire. Pure and immutable: every function returns a new
  * state, and nothing is made until `hirePlanOf` is run (`hireWizard` in hireActions.ts). Cancel is dropping the state.
  */
-import { GROUP_HOPS_MAX, type Bot } from '@appubot/protocol';
+import { groupHopsDefault, type Bot } from '@appubot/protocol';
 import type { BotDraft, GroupDraft, HirePlanInput, TeamPlan } from '@labib/catalogue';
 
 export type WizardStep = 'team' | 'agents' | 'folder' | 'review';
@@ -30,8 +30,6 @@ export interface TeamWizard {
   leadKey: string | undefined;
   /** true when the team's messages go to its lead first (the catalogue's `answers` is `lead` or `auto`) */
   leadAnswers: boolean;
-  /** the room's message limit between agents */
-  hops: number;
   /** the room's name */
   room: string;
   /** the folder the team works in, absolute; '' until chosen */
@@ -50,11 +48,13 @@ export function startWizard(plan: TeamPlan, defaultFolder: string): TeamWizard {
     step: 'team', plan, members,
     leadKey: group ? (group.leadApplied ? group.leadKey : undefined) : members[0]?.key,
     leadAnswers: group ? group.leadApplied : true,
-    hops: group ? group.hops : GROUP_HOPS_MAX,
     room: group?.name ?? plan.title,
     folder: defaultFolder, defaultFolder,
   };
 }
+
+/** The room's message limit between agents as it will start: 3 per member (`groupHopsDefault`), so it follows the members picked here. */
+export const wizardHops = (w: Pick<TeamWizard, 'members'>): number => groupHopsDefault(w.members.length);
 
 export const stepAt = (w: TeamWizard): number => WIZARD_STEPS.indexOf(w.step);
 export const nextOf = (w: TeamWizard): WizardStep | undefined => WIZARD_STEPS[stepAt(w) + 1];
@@ -180,7 +180,7 @@ export function hirePlanOf(w: TeamWizard): HirePlanInput {
     name: w.room, memberKeys, leadKey,
     answers: w.plan.group?.answers ?? 'lead',
     leadApplied: w.leadAnswers && w.leadKey !== undefined,
-    hops: w.hops, hopsApplied: true,
+    hops: wizardHops(w),
     folder: w.folder.trim(),
   };
   return { bots, group, existing };

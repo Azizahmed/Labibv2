@@ -7,7 +7,7 @@ import { hireWizard, teamWizard } from '../src/hireActions';
 import { closeHire, getHireUi, openHire, openTeamWizard, showHirePage, type HireBridge } from '../src/hireStore';
 import {
   TEAM_MEMBERS_MAX, addExisting, blockedAt, canHireWizard, defaultTeamFolder, folderName, goNextStep, goPrevStep, goToStep, hirePlanOf,
-  isFullPath, joinable, leadName, putBack, removeMember, removedAgents, restoreMember, setFolder, setLead, swapMember, type ExistingAgent,
+  isFullPath, joinable, leadName, putBack, removeMember, removedAgents, restoreMember, setFolder, setLead, swapMember, wizardHops, type ExistingAgent,
 } from '../src/teamWizard';
 
 const catalogue = bundledCatalogue();
@@ -57,7 +57,8 @@ describe('the wizard’s first step: the team', () => {
     expect(w.members.map((m) => m.kind)).toEqual(['new', 'new', 'new', 'new', 'new']);
     expect(leadName(w)).toBe('Lamia');
     expect(w.leadAnswers).toBe(true);
-    expect(w.hops).toBe(4);
+    expect(wizardHops(w)).toBe(15); // five agents, 3 each
+    expect(wizardHops(removeMember(w, w.members[0]!.key))).toBe(12); // it follows the members
     expect(w.room).toBeTruthy();
     expect(w.folder).toBe('/home/sara/Labib Teams/Operations office');
     expect(w.folder).toBe(w.defaultFolder);
@@ -187,7 +188,7 @@ describe('hiring from the wizard', () => {
     expect(gw.calls).not.toContain(`bots.create ${second!.kind === 'new' ? second!.bot.name : ''}`);
     const room = gw.groups.get(hired.groupId!)!;
     expect(room['folder']).toBe('/work/ops');
-    expect(room['hopsMax']).toBe(4);
+    expect(room['hopsMax']).toBeUndefined(); // the room keeps its default, 3 per member
     const ids = room['botIds'] as string[];
     expect(ids).toHaveLength(5);
     expect(ids[1]).toBe('bot-nour');

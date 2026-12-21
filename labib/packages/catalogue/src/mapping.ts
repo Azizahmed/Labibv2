@@ -9,7 +9,7 @@
  *  - agent name, role           -> `bots.create` `name`, `job`
  *  - soul (or temperament+work) -> `bots.create` `instructions` (a first soul composed like Labib (Rust) does)
  *  - skills                     -> `skills.save` `{ botId, name, description, body }` once per skill per bot
- *  - room                       -> `groups.create` `{ name, botIds, leadId, hopsMax, folder }`
+ *  - room                       -> `groups.create` `{ name, botIds, leadId, folder }` (its hop limit: the default, 3 per member)
  *  - engine: any                -> providerId left out (AppuBot's default applies); a named engine only when installed
  *  - asks                       -> `bots.create` `modeId: 'auto'` (Auto); no asks: left out
  *  - face                       -> `bots.create` `avatarStyle` (a plain object in the avatar package's saved-style form); the
@@ -19,7 +19,7 @@
  *  - apps                       -> `bots.create` `template: { id, apps }`, which the health check reads; connecting them is
  *                                  offered once hired (the window's own Apps flow), never done here
  */
-import { GROUP_HOPS_LIMIT, type MethodParams } from '@appubot/protocol';
+import { GROUP_HOPS_LIMIT, groupHopsDefault, type MethodParams } from '@appubot/protocol';
 import { descriptionOf, skillById, titleOf, type Catalogue } from './catalogue';
 import { CHARACTER_LOOKS, DEFAULT_FACE, FACE_COLOURS, faceToStyle } from './face';
 import { cronOf } from './plan';
@@ -37,9 +37,9 @@ export type RoutineCreateParams = MethodParams<'routines.create'>;
 /** The notes a person (or a review) can read about what the mapping does not carry over. */
 export const MAPPING_NOTES = {
   hops:
-    "The core has one hop limit for every room (`GROUP_HOPS_MAX`, 12). Labib adds `hopsMax` to a group (`groups.create`/`update`, " +
-    "`Group.hopsMax`, 1 to `GROUP_HOPS_LIMIT`), and the team's `hops` is sent as it. A computer that predates it ignores the field " +
-    'and keeps the global limit.',
+    "A Labib room's bots may send each other 3 messages per member after the person's last (`groupHopsMax`: 3 members, 9), unless " +
+    "the room's settings set its own (`Group.hopsMax`, 1 to `GROUP_HOPS_LIMIT`). A hired team keeps that default: the team's own " +
+    '`hops` in the catalogue is not sent, and the room\'s limit follows its members as they change.',
   answers:
     'The core sends a message that names nobody to the group lead when there is one, else to every member. `answers: lead` ' +
     'maps to leadId; `everyone` leaves leadId out; `auto` (a model picks who answers) has no equivalent and uses the lead.',
@@ -135,9 +135,8 @@ export interface GroupDraft {
   answers: AnswerMode;
   /** true when `leadId` is sent: `lead` and `auto` send it, `everyone` does not */
   leadApplied: boolean;
-  /** the team's hop limit, sent as `hopsMax` (`MAPPING_NOTES.hops`), held to what the protocol takes */
+  /** the room's hop limit as it will start: 3 per member (`groupHopsDefault`); not sent, the room keeps its default (`MAPPING_NOTES.hops`) */
   hops: number;
-  hopsApplied: true;
   /** the folder the room works in, sent as `folder` (absolute; made when missing); undefined: each member's own folder */
   folder?: string;
 }
@@ -261,8 +260,7 @@ export function planTeam(catalogue: Catalogue, entry: TeamEntry, lang: Lang, opt
       leadKey: lead.key,
       answers: team.room.answers,
       leadApplied: team.room.answers !== 'everyone',
-      hops: hopsOf(team.room.hops),
-      hopsApplied: true,
+      hops: groupHopsDefault(bots.length),
     };
   }
   return { teamId: entry.id, lang, title: face.title, description: face.description, bots, group };
@@ -301,7 +299,7 @@ export function groupCreateParams(group: GroupDraft, botIds: Readonly<Record<str
     return id;
   });
   const leadId = botIds[group.leadKey];
-  return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}), hopsMax: group.hops, ...(group.folder ? { folder: group.folder } : {}) };
+  return { name: group.name, botIds: ids, ...(group.leadApplied && leadId ? { leadId } : {}), ...(group.folder ? { folder: group.folder } : {}) };
 }
 
 /** The heading the knowledge goes under in a new bot's memory, in the bot's language. */

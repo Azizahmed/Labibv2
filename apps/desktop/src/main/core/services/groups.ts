@@ -6,7 +6,8 @@
  * lead, every member or the lead by who wrote it) as a turn in each one's own thread for the group (`Thread.source:
  * 'group'`, one per bot and group, never the bot's current thread), with chat-core's `renderGroupPrompt` before it; a
  * member's reply is posted back to the room as its message (NO_REPLY posts nothing) and dispatched again, until
- * `GROUP_HOPS_MAX` bot messages follow the user's last, when AppuBot pauses the room with a note. Members take turns:
+ * the room's hop limit of bot messages follow the user's last (LABIB: `groupHopsMax`, its own or 3 per member), when
+ * AppuBot pauses the room with a note. Members take turns:
  * `GROUP_TURNS_AT_ONCE` of them answer at a time per room and the rest queue (`waiting`), so a `@everyone` to five bots
  * runs five agents one after another, never five at once; each one's prompt carries the room as it stands when its turn
  * comes. `working` on the group says who is taking a turn right now; `groups.stop` cancels them all and empties the queue.
@@ -17,7 +18,7 @@
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 // LABIB: a room's own hop limit and the folder a team works in
 import { isAbsolute, join } from 'node:path';
-import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_HOPS_MAX, GROUP_MESSAGES_MAX, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type FileAttachment, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
+import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_MESSAGES_MAX, groupHopsMax, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type FileAttachment, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
 import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
@@ -118,7 +119,7 @@ export class GroupsService {
     if (p.leadId && !botIds.includes(p.leadId)) throw new RpcError('invalid_params', 'The lead must be one of the members');
     const now = Date.now();
     const folder = p.folder !== undefined ? roomFolder(p.folder) : undefined; // LABIB: the folder the room works in
-    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax } : {} /* LABIB: this room's own hop limit */), ...(folder ? { folder } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
+    return this.save({ id: newId('grp'), name, botIds, ...(p.leadId ? { leadId: p.leadId } : {}), ...(p.hopsMax ? { hopsMax: p.hopsMax, hopsChosen: true as const } : {} /* LABIB: this room's own hop limit */), ...(folder ? { folder } : {}), lastMessagePreview: '', working: [], workingIn: {}, chats: [], createdAt: now, updatedAt: now });
   }
 
   update(id: string, patch: MethodParams<'groups.update'>['patch']): Group {
@@ -130,7 +131,7 @@ export class GroupsService {
     if (!name) throw new RpcError('invalid_params', 'A group needs a name');
     const next: Group = { ...g, name, botIds, leadId, updatedAt: Date.now() };
     if (!leadId) delete next.leadId;
-    if (patch.hopsMax !== undefined) { if (patch.hopsMax) next.hopsMax = patch.hopsMax; else delete next.hopsMax; } // LABIB: 0 is the global limit again
+    if (patch.hopsMax !== undefined) { if (patch.hopsMax) { next.hopsMax = patch.hopsMax; next.hopsChosen = true; } else { delete next.hopsMax; delete next.hopsChosen; } } // LABIB: 0 is the default again, 3 per member
     if (patch.folder !== undefined) { if (patch.folder.trim()) next.folder = roomFolder(patch.folder); else delete next.folder; } // LABIB: '' is each member's own folder again
     if (patch.pinned !== undefined) { if (patch.pinned) next.pinned = true; else delete next.pinned; }
     if (patch.rosterFolder !== undefined) { const rf = cleanFolderName(patch.rosterFolder); if (rf) next.rosterFolder = rf; else delete next.rosterFolder; }
@@ -352,9 +353,9 @@ export class GroupsService {
     } else if (from.kind === 'user') goalOn = this.chatGoal(this.require(g.id), chatId)?.status === 'active';
     const recipients = groupRecipients({ from, mentions, members, lead });
     if (!recipients.length) return msg;
-    // LABIB: the room's own hop limit (`Group.hopsMax`) over the global one
-    const hopsMax = this.require(g.id).hopsMax ?? GROUP_HOPS_MAX;
-    if (!goalOn && (hopsMax === GROUP_HOPS_MAX ? groupPaused(hop) : hop >= hopsMax)) {
+    // LABIB: the room's hop limit: its own (`Group.hopsMax`, the room's settings), else 3 per member (`groupHopsMax`)
+    const hopsMax = groupHopsMax(this.require(g.id));
+    if (!goalOn && groupPaused(hop, hopsMax)) {
       this.note(this.require(g.id), chatId, `Paused: the bots have sent each other ${hopsMax} messages since you last wrote. Send a message to carry on.`);
       return msg;
     }

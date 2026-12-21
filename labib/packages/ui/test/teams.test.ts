@@ -29,7 +29,7 @@ describe('the gallery\'s cards', () => {
     expect(ops.lang).toBe('ar');
     expect(ops.members.map((m) => m.name)).toEqual(['لمياء', 'مراد', 'أسماء', 'حمزة', 'ندى']);
     expect(ops.lead).toBe('لمياء');
-    expect(ops.hops).toBe(4);
+    expect(ops.hops).toBe(15); // five agents, 3 each
     const opsEn = en.find((t) => t.id === 'operations-office')!;
     expect(opsEn.lang).toBe('en');
     expect(opsEn.title).not.toBe(ops.title);

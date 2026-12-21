@@ -2,10 +2,11 @@
  * The teams as the gallery shows them: cards in the interface's language, and the search over them. Pure.
  */
 import {
-  descriptionOf, faceToStyle, foldForSearch, hopsOf, langFor, skillById, titleOf, DEFAULT_FACE as CATALOGUE_DEFAULT_FACE,
+  descriptionOf, faceToStyle, foldForSearch, langFor, skillById, titleOf, DEFAULT_FACE as CATALOGUE_DEFAULT_FACE,
   type Catalogue, type FaceLine, type Lang, type TeamEntry,
 } from '@labib/catalogue';
 import { DEFAULT_FACE, lenient, type AvatarStyle } from '@labib/avatar';
+import { groupHopsDefault } from '@appubot/protocol';
 
 /** A member of a team as its card shows it. */
 export interface MemberCard {
@@ -55,7 +56,7 @@ function cardOf(c: Catalogue, entry: TeamEntry, want: Lang): TeamCard {
   return {
     id: entry.id, lang, title: words.title, description: words.description, members,
     lead: team.room ? members[team.room.lead]?.name : undefined,
-    hops: team.room ? hopsOf(team.room.hops) : undefined,
+    hops: team.room ? groupHopsDefault(team.agents.length) : undefined, // the room's default: 3 per member
     tags: [...entry.tags], hay: foldForSearch(hay),
   };
 }

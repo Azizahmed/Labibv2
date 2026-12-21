@@ -129,7 +129,7 @@ export async function stopGroup(id: string): Promise<void> {
   try { await rpc('groups.stop', { id }); } catch (e) { toastCallError(e); }
 }
 
-export async function createGroup(p: { name: string; botIds: string[]; leadId?: string }): Promise<Group | undefined> {
+export async function createGroup(p: { name: string; botIds: string[]; leadId?: string; /* LABIB: the room's own hop limit */ hopsMax?: number }): Promise<Group | undefined> {
   try {
     const g = await rpc('groups.create', p);
     setState((s) => ({ groups: upsertBy(s.groups, g, byId) }));
