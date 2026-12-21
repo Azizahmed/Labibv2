@@ -28,8 +28,8 @@ Pandoc's simple and multiline tables (columns told apart only by runs of spaces)
 - writes a whole number that Excel stores as `12.0` as `12`.
 
 What it does not do: Excel's number formats are not applied (a cell shown as `45,000.50 SAR` reads `45000.5`), formulas
-read as their last saved value, and bullets on a slide read as plain paragraphs (Weavon's PowerPoint reader does not keep
-the list). Text is never changed letter by letter: diacritics, lam-alef and mixed Arabic and English come back exactly as
+read as their last saved value. Bullets on a slide read as a Markdown list (since Weavon 0.3.0; 0.2.0 read them as plain
+paragraphs). Text is never changed letter by letter: diacritics, lam-alef and mixed Arabic and English come back exactly as
 stored.
 
 ## Web page: `--to html`
@@ -58,7 +58,7 @@ needs no merge. Run the guard below.
 ## Tests
 
 - `pnpm --filter @labib/doc-output test` runs everything. The unit tests (`cli`, `ooxml`, `zip`, `reference`) need nothing
-  outside the package. `ooxml.test.ts` runs on real Weavon 0.2.0 output saved in `test/fixtures/weavon-0.2.0/`.
+  outside the package. `ooxml.test.ts` runs on real Weavon 0.3.1 output saved in `test/fixtures/weavon-0.3.1/`.
 - `test/golden.test.ts` is the version guard. It runs `labib-doc` with the real pinned Weavon on `test/golden/*.md` (an
   Arabic report, an English report, a mixed document and an Arabic deck) and checks the XML that decides what a reader
   sees: `w:bidi`, `w:bidiVisual`, `rtl`, the English section's left-to-right paragraphs, the slide count, and the table

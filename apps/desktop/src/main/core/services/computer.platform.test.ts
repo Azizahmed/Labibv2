@@ -389,3 +389,25 @@ describe("Cua's own cursor overlay", () => {
     expect(calls.map((c) => c.name)).toContain('health_report');
   });
 });
+
+// LABIB: cua-driver 0.82 removed get_accessibility_tree: a tree asked for without a pid is the front app's window state
+describe('the accessibility tree with cua-driver 0.82', () => {
+  for (const os of ['linux', 'win32']) {
+    it(`reads the app in front on ${os} when no pid is given, and never calls the removed tool`, async () => {
+      const { backend, calls } = fakeCua(os, { list_windows: () => ok({ windows: [win(41, 7, 2, 'Chromium'), win(9, 3, 1)] }) });
+      await backend.init();
+      await backend.act({ type: 'accessibility' } as never, { desktop: false });
+      await backend.act({ type: 'accessibility', detail: JSON.stringify({ pid: 9 }) } as never, { desktop: false });
+      const states = calls.filter((c) => c.name === 'get_window_state').map((c) => c.args);
+      expect(states).toEqual([{ pid: 41, include_accessibility_tree: true }, { pid: 9, include_accessibility_tree: true }]);
+      expect(calls.some((c) => c.name === 'get_accessibility_tree')).toBe(false);
+    });
+  }
+
+  it('says so when nothing is in front, instead of calling the removed tool', async () => {
+    const { backend, calls } = fakeCua('linux', { list_windows: () => ok({ windows: [] }) });
+    await backend.init();
+    await expect(backend.act({ type: 'accessibility' } as never, { desktop: false })).rejects.toThrow(/no app is in front/);
+    expect(calls.some((c) => c.name === 'get_accessibility_tree')).toBe(false);
+  });
+});

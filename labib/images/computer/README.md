@@ -15,7 +15,7 @@ program the core starts (agents, terminals, sign-ins, installs) with no capabili
 | `Dockerfile` | the same machine as a container, with the headless core packed in by a first stage (`apps/headless/scripts/pack.mjs`) at `/opt/labib/headless` |
 
 Documents: the Dockerfile (not `setup.sh`, so a CranL sandbox prepared in place does not get them) adds `labib-doc`
-(`labib/packages/doc-output`, at `/opt/labib/doc`), Weavon v0.2.0 (pinned by SHA-256, at `/opt/labib/weavon`) and Debian's
+(`labib/packages/doc-output`, at `/opt/labib/doc`), Weavon v0.3.1 (pinned by SHA-256, at `/opt/labib/weavon`) and Debian's
 LibreOffice Writer without a GUI. `labib-doc report.md --to docx|pdf|pptx [--lang ar|en]` writes a Word file in Labib's
 Arabic (right to left) or English style, a PDF of it, or a PowerPoint deck; it runs as `labib`, offline, with LibreOffice's
 profile in a temporary folder. Weavon is used unmodified; labib-doc's add-on (`filters/labib-direction.lua` and

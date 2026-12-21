@@ -34,9 +34,9 @@ RUN cd labib/vmd && cargo build --locked --release -p labib-egress \
 # change the version and both hashes here and run doc-output's golden test (labib/packages/doc-output/README.md).
 FROM debian:trixie-slim AS weavon
 ARG TARGETARCH
-ARG WEAVON_VERSION=0.2.0
-ARG WEAVON_SHA256_AMD64=7d85443c36619bb7328804484096a510e4b1aa67053511a62127d46492289590
-ARG WEAVON_SHA256_ARM64=613b1b8a7992b65f7f7a20b5b8b7941c64ff2b966b2b48316448af195fd84a5f
+ARG WEAVON_VERSION=0.3.1
+ARG WEAVON_SHA256_AMD64=737de0503131d3741b324823d593f6bfe07a8b92a99a1b6a376ef54831aaba6e
+ARG WEAVON_SHA256_ARM64=7104322b87b79f492a3fc16bef8c2ebb1e57dfe3acc389c13b244eb2d8d872c6
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl >/dev/null
 RUN set -eu; \
     case "${TARGETARCH:-amd64}" in \
