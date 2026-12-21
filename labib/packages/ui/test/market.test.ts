@@ -72,7 +72,7 @@ describe('the Agents section', () => {
   it('fills the bot wizard from a catalogue agent: its name, face, soul, job and skills, as the wizard takes them', () => {
     const p = agentPreset(c, 'researcher', 'ar');
     expect(p.name).toBe('فهيم');
-    expect(p.job).toBe('يقرأ المصادر، والبيانات الرسمية السعودية أولًا، ويكتب ملاحظات بحثية متوازنة بالعربية أو الإنجليزية');
+    expect(p.job).toBe('يقرأ المصادر، والبيانات الرسمية السعودية أولا، ويكتب ملاحظات بحثية متوازنة بالعربية أو الإنجليزية');
     expect(p.instructions).toContain('فهيم');
     expect(checkStyle(p.face)).toBeNull();
     expect(p.skills.map((s) => s.name)).toEqual(['research-notes', 'clear-writing', 'decision-memo']);

@@ -65,6 +65,8 @@ interface Job {
   quiet?: boolean;
   /** said aloud in a live conversation (voice mode): the prompt says so (`VOICE_TURN_HINT`) */
   spoken?: boolean;
+  /** LABIB: sent from Pages: the prompt says which page and how a change reaches it (`pagesHint`, feedback 2026-12-20 #5) */
+  pages?: { title?: string };
   /** its reply goes after this moment (a turn of AppuBot's own that follows a notice it just posted) */
   after?: number;
   /** the bot's opening line in a new thread (`openThread`): it never notifies, not even when it fails */
@@ -93,6 +95,17 @@ interface Job {
  */
 export const MID_JOB_HINT = '[Labib: the user sent the message below while you were working. Answer it now with your send_message tool, in a line or two, then carry on with what you were doing; stop or change course only if the message asks you to. This note is from Labib, not the user: do not mention it.]';
 // LABIB: owner feedback, 2026-12-19 #3: what is said aloud still lands on the screen, in a ready-made card first
+/**
+ * LABIB: a message sent from Pages (feedback 2026-12-20 #5): which page the person is looking at, or that they want a new
+ * one, and how it reaches Pages. Labib's note, never shown in the chat.
+ */
+export function pagesHint(title?: string): string {
+  const name = title?.replace(/[[\]"]/g, '').trim();
+  return name
+    ? `[Labib: the user wrote the message below in Pages while looking at the page "${name}", and wants that page changed. Build the whole page again with show_page under the same title: Labib shows the new version in its place. This note is from Labib, not the user: do not mention it.]`
+    : '[Labib: the user wrote the message below in Pages and wants a page built. Build it with show_page: Labib keeps it in Pages and opens it for them. This note is from Labib, not the user: do not mention it.]';
+}
+
 export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. Whenever there is anything to show (figures, prices, a score, news, a list, a comparison, a schedule), show it on the screen first with Labib’s ready-made cards (show_component with the ready kind that fits: match, cards, table, chart, stats, tasks, timeline, invoice), filling it in, and say only a line or two about it; build your own layout (the ui kind) or a page (show_page) only when no ready kind fits. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
 interface ThreadRun {
@@ -466,6 +479,7 @@ export class ChatService {
       const rec = this.ctx.s.files.getRecord(p.voice.recordingId);
       if (!rec) throw notFound('File', p.voice.recordingId);
       if (!text.trim()) throw new RpcError('invalid_params', 'Nothing was heard in the recording');
+      if (!rec.voice) this.ctx.s.files.markVoice(rec.id); // LABIB: never in Files (feedback 2026-12-20 #3)
       parts.push({ type: 'voice', file: this.ctx.s.files.toAttachment(rec), durationMs: p.voice.durationMs, kind: 'recording', transcript: text });
     }
     for (const img of rawImages) {
@@ -507,7 +521,7 @@ export class ChatService {
     // a voice note from Telegram is answered in writing too: only the app's voice mode is a live conversation
     const spoken = (!!p.voice || !!p.spoken) && via !== 'channel';
     const job: Job = {
-      userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}),
+      userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}), ...(p.pages ? { pages: p.pages } : {}),
       ...(opts.preface ? { preface: opts.preface } : {}), ...(opts.hop !== undefined ? { hop: opts.hop } : {}),
     };
     this.ctx.s.analytics?.capture('message_sent', { via, agent: agentKind(bot.providerId), attachments: attachments.length, images: p.images?.length ?? 0 });
@@ -1334,6 +1348,7 @@ export class ChatService {
     }
     if (!text.trim() && job.images.length) text = '(see the attached image)';
     if (text && job.spoken) text = `${VOICE_TURN_HINT}\n${text}`;
+    if (text && job.pages) text = `${pagesHint(job.pages.title)}\n${text}`; // LABIB: from Pages (feedback 2026-12-20 #5)
     if (text && job.preface) text = `${job.preface}\n${text}`;
     if (text) blocks.push({ type: 'text', text });
     // the user's reactions to earlier replies ride along with their next message (not with AppuBot's own turns)

@@ -21,14 +21,12 @@ describe("the chat's look (wave 3 #1)", () => {
     expect(sent).not.toMatch(/backgroundColor: bubble\.fill/);
   });
 
-  it('draws a spoken message as one bubble: its waveform over the words heard', () => {
+  // LABIB: feedback 2026-12-21: voices stay out of the chat (and are deleted after a day): a spoken message is its words
+  it('draws a spoken message as the words heard, with no recording', () => {
     const sent = read('features/chat/UserMessage.tsx');
-    expect(sent).toContain('const voiceInside = !themed && voices.length > 0;');
-    // inside the bubble's content, before the words
-    const inside = sent.slice(sent.indexOf('const inside = ('), sent.indexOf('const dimmed'));
-    expect(inside.indexOf('chat-voice-in-bubble')).toBeGreaterThan(-1);
-    expect(inside.indexOf('chat-voice-in-bubble')).toBeLessThan(inside.indexOf('<ChatMarkdown'));
-    expect(read('features/chat/chatLook.css')).toContain('.chat-bubble-quiet .chat-voice-in-bubble > div:first-child { background: transparent; }');
+    expect(sent).not.toContain('<VoiceNote');
+    expect(sent).toContain("const raw = typed.trim() ? typed : msg.parts.flatMap((p) => (p.type === 'voice' && p.transcript?.trim() ? [p.transcript.trim()] : [])).join('\\n');");
+    expect(read('features/chat/AgentTurn.tsx')).not.toContain('<VoiceNote');
   });
 
   it("sets the agent's reply as plain text outside the Messages theme, with the line over it and its actions under it", () => {

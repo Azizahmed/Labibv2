@@ -19,7 +19,7 @@ const SEED = {
     { title: 'ملاحظات الاجتماع مع العميل', tags: ['Meeting'], ago: 6, body: '## النقاط\n- طلب العميل نسخة عربية كاملة\n- [ ] إرسال العرض قبل الأحد\n\n> [!note] ملاحظة\n> يفضّل التواصل عبر البريد.' },
   ],
   ar: [
-    { title: 'اجتماع الفريق — مراجعة الميزانية', tags: ['اجتماع'], ago: 0.1, body: '## البنود\n- [x] أرقام الربع الأول\n- [ ] مصروفات التسويق\n- [ ] خطة التوظيف\n\n> [!tip] القرار\n> تبقى ميزانية السفر كما هي حتى مارس.\n\n**التالي:** ترسل نورة الجدول المعدّل يوم *الخميس*.' },
+    { title: 'اجتماع الفريق: مراجعة الميزانية', tags: ['اجتماع'], ago: 0.1, body: '## البنود\n- [x] أرقام الربع الأول\n- [ ] مصروفات التسويق\n- [ ] خطة التوظيف\n\n> [!tip] القرار\n> تبقى ميزانية السفر كما هي حتى مارس.\n\n**التالي:** ترسل نورة الجدول المعدّل يوم *الخميس*.' },
     { title: 'أفكار للموقع', tags: ['أفكار'], ago: 1.2, body: 'صفحة رئيسية أوضح:\n\n1. جملة واحدة عمّا يفعله لبيب\n2. مقطع قصير لوكيل يعمل\n3. الأسعار بالريال\n\n---\n\nانظر [الموقع المرجعي](https://example.com).' },
     { title: 'جدول الأسعار والمعادلة', tags: ['عمل'], ago: 4, body: '| الباقة | السعر | الوكلاء |\n|---|---|---|\n| شخصية | 49 ريال | 3 |\n| فريق | 199 ريال | 20 |\n\nالسعر السنوي $p_y = 12 \\times p_m \\times 0.8$.\n\n```js\nconst yearly = (m) => 12 * m * 0.8;\n```' },
     { title: 'Client call notes', tags: ['اجتماع'], ago: 6, body: '## Points\n- The client wants a full Arabic version\n- [ ] Send the proposal before Sunday\n\n> [!note] Note\n> Email is preferred.' },
@@ -28,7 +28,7 @@ const SEED = {
 
 const BOT_NOTE = {
   en: { title: 'Summary: competitor prices', body: 'I compared five competitors:\n\n- Two charge per seat\n- Three charge per bot\n\nThe median is **120 SAR** a month.', tags: ['Research'] },
-  ar: { title: 'ملخص: أسعار المنافسين', body: 'قارنتُ خمسة منافسين:\n\n- اثنان يحاسبان لكل مستخدم\n- ثلاثة يحاسبون لكل وكيل\n\nالوسيط **120 ريالًا** شهريًا.', tags: ['بحث'] },
+  ar: { title: 'ملخص: أسعار المنافسين', body: 'قارنتُ خمسة منافسين:\n\n- اثنان يحاسبان لكل مستخدم\n- ثلاثة يحاسبون لكل وكيل\n\nالوسيط **120 ريالا** شهريا.', tags: ['بحث'] },
 } as const;
 
 /** a long note (about 2,000 lines of mixed blocks), for the memory check */

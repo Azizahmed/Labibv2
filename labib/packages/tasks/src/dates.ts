@@ -42,14 +42,14 @@ const latinDigits = (s: string): string => s.replace(/[٠-٩]/g, (d) => String(d
  * Words that put an hour in the afternoon or evening, or in the morning, in English and Arabic. (`\b` knows only Latin
  * letters, so the Arabic single letters «م» and «ص» stand between spaces or the ends.)
  */
-const AFTER = /\b(pm|p\.m\.?|afternoon|evening|tonight|night)\b|(^|\s)م(\s|$|\.)|مساء|العصر|عصر|المغرب|العشاء|الليل|ليلا|ليلًا|بعد الظهر/u;
+const AFTER = /\b(pm|p\.m\.?|afternoon|evening|tonight|night)\b|(^|\s)م(\s|$|\.)|مساء|العصر|عصر|المغرب|العشاء|الليل|ليل\u064B?ا\u064B?|بعد الظهر/u;
 const BEFORE = /\b(am|a\.m\.?|morning)\b|(^|\s)ص(\s|$|\.)|صباح|الفجر|فجر|الضحى/u;
 const NOON = /\bnoon\b|الظهر|ظهر/u;
 const NIGHT = /\bnight\b|الليل|ليل/u;
 
 /**
  * A time of day as people write it, to HH:MM: "17:00", "5 pm", "5:30 p.m.", "17h", "noon", "midnight", «٥ العصر»,
- * «5:30 م», «الساعة 9 صباحًا», «12 الظهر». With no morning or evening word the hour is read on a 24-hour clock ("5" is
+ * «5:30 م», «الساعة 9 صباحا», «12 الظهر». With no morning or evening word the hour is read on a 24-hour clock ("5" is
  * 05:00). null when it isn't a time.
  */
 export function parseTime(input: string): string | null {

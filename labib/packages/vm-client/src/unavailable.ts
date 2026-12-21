@@ -40,17 +40,17 @@ export const UNAVAILABLE_TEXTS: Record<UnavailableKind | 'not_set_up' | 'setting
   },
   not_this_platform: {
     en: "Labib's local computer does not run on this kind of computer. Use the cloud computer instead.",
-    ar: 'لا يعمل الكمبيوتر المحلي من لبيب على هذا النوع من الأجهزة. استخدم الكمبيوتر السحابي بدلًا منه.',
+    ar: 'لا يعمل الكمبيوتر المحلي من لبيب على هذا النوع من الأجهزة. استخدم الكمبيوتر السحابي بدلا منه.',
     cloudInstead: true,
   },
   macos_too_old: {
     en: "Labib's local computer needs macOS 13 (Ventura) or newer. Update macOS, or use the cloud computer instead.",
-    ar: 'يحتاج الكمبيوتر المحلي من لبيب إلى macOS 13 (Ventura) أو أحدث. حدّث نظام ماك، أو استخدم الكمبيوتر السحابي بدلًا منه.',
+    ar: 'يحتاج الكمبيوتر المحلي من لبيب إلى macOS 13 (Ventura) أو أحدث. حدّث نظام ماك، أو استخدم الكمبيوتر السحابي بدلا منه.',
     cloudInstead: true,
   },
   virtualization_unsupported: {
     en: 'This Mac cannot run virtual machines. Use the cloud computer instead.',
-    ar: 'لا يستطيع هذا الماك تشغيل الأجهزة الافتراضية. استخدم الكمبيوتر السحابي بدلًا منه.',
+    ar: 'لا يستطيع هذا الماك تشغيل الأجهزة الافتراضية. استخدم الكمبيوتر السحابي بدلا منه.',
     cloudInstead: true,
   },
   not_entitled: {
@@ -60,7 +60,7 @@ export const UNAVAILABLE_TEXTS: Record<UnavailableKind | 'not_set_up' | 'setting
   },
   windows_home: {
     en: "This edition of Windows (Home) has no Hyper-V, so Labib's local computer cannot run here. Use the cloud computer instead.",
-    ar: 'إصدار ويندوز هذا (Home) لا يتضمن Hyper-V، فلا يعمل الكمبيوتر المحلي من لبيب هنا. استخدم الكمبيوتر السحابي بدلًا منه.',
+    ar: 'إصدار ويندوز هذا (Home) لا يتضمن Hyper-V، فلا يعمل الكمبيوتر المحلي من لبيب هنا. استخدم الكمبيوتر السحابي بدلا منه.',
     cloudInstead: true,
   },
   hyperv_off: {

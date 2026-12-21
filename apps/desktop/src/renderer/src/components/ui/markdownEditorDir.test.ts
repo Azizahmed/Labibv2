@@ -14,18 +14,18 @@ const edit = (value: string, more: Record<string, unknown> = {}) =>
 
 describe('the Instructions box follows its text', () => {
   it('reads the direction from the text, else the placeholder', () => {
-    expect(editorDir('كن مختصرًا')).toBe('rtl');
-    expect(editorDir('Be brief. كن مختصرًا')).toBe('ltr');
+    expect(editorDir('كن مختصرا')).toBe('rtl');
+    expect(editorDir('Be brief. كن مختصرا')).toBe('ltr');
     expect(editorDir('', 'اكتب تعليماتك')).toBe('rtl');
     expect(editorDir('  ', '')).toBeUndefined();
   });
 
   it('sets dir on the box only when asked to follow its text', () => {
-    expect(edit('كن مختصرًا', { followText: true })).toMatch(/dir="rtl"/);
+    expect(edit('كن مختصرا', { followText: true })).toMatch(/dir="rtl"/);
     expect(edit('Be brief', { followText: true })).toMatch(/dir="ltr"/);
-    expect(edit('كن مختصرًا', { followText: true })).toContain('data-follow');
-    expect(edit('كن مختصرًا')).not.toMatch(/dir=|data-follow/);
-    expect(edit('كن مختصرًا', { followText: true, lineNumbers: true })).not.toMatch(/dir=|data-follow/);
+    expect(edit('كن مختصرا', { followText: true })).toContain('data-follow');
+    expect(edit('كن مختصرا')).not.toMatch(/dir=|data-follow/);
+    expect(edit('كن مختصرا', { followText: true, lineNumbers: true })).not.toMatch(/dir=|data-follow/);
   });
 
   it('lets each line take its own direction, aligned to its own start', () => {

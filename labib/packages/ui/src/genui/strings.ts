@@ -48,10 +48,10 @@ export const GENUI_EN: Record<string, string> = {
 };
 
 export const GENUI_AR: Record<string, string> = {
-  'labib.genui.loading': 'جارٍ العمل عليها…',
+  'labib.genui.loading': 'جار العمل عليها…',
   'labib.genui.failed': 'تعذّر إكمال هذه البطاقة.',
-  'labib.genui.unknown': 'هذه البطاقة تحتاج إصدارًا أحدث من لبيب. هذا محتواها كتابةً:',
-  'labib.genui.addTask': 'أضف عنصرًا',
+  'labib.genui.unknown': 'هذه البطاقة تحتاج إصدارا أحدث من لبيب. هذا محتواها كتابة:',
+  'labib.genui.addTask': 'أضف عنصرا',
   'labib.genui.add': 'أضف',
   'labib.genui.tabs': 'الأقسام',
   'labib.genui.removeTask': 'احذف',

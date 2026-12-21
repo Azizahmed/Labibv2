@@ -31,6 +31,7 @@ import { BotVoiceRow, type BotVoiceBridge } from '@labib/ui/voiceCloud';
 import { FullAccessNote } from '@labib/ui/notices'; // LABIB: Full access on an engine the countdown can't hold
 import { rpc } from '../../lib/gateway';
 import { openShareAgent } from './ShareAgentDialog'; // LABIB: Share agent
+import { useLabibAgent } from './LabibAgentHost'; // LABIB: Labib always leads (feedback 2026-12-20 #6)
 const LABIB_VOICE_BRIDGE: BotVoiceBridge = { voices: (id) => rpc('voice.cloud.voices', { id }).then((r) => r.voices, () => undefined) };
 
 const ROW = 'flex min-h-11 items-center gap-3 px-3.5 py-1.5';
@@ -168,6 +169,7 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
 
 export function BotPanel() {
   const bot = useStore(selectSelectedBot);
+  const isLabib = useLabibAgent(bot?.id); // LABIB: Labib leads everyone: its leader switch stays on (feedback 2026-12-20 #6)
   const thread = useStore(selectSelectedThread);
   const accessMissing = useComputerAccessMissing();
   const t = useT(); // LABIB: in the interface's language
@@ -237,7 +239,7 @@ export function BotPanel() {
         ) : null}
         {/* a chief may message every bot at once and leads the groups it is in */}
         <Row label={t('labib.app.bot.chief')}>
-          <Switch checked={!!bot.chief} onChange={(v) => save({ chief: v })} label={t('labib.app.bot.chiefSwitch')} />
+          <Switch checked={isLabib || !!bot.chief} disabled={isLabib} onChange={(v) => save({ chief: v })} label={t('labib.app.bot.chiefSwitch')} />
         </Row>
         <LoginsRow bot={bot} />
         {/* LABIB (item 87): the bot's own voice: hidden while Labib's server speaks and no local/user voice providers are offered (`VOICE_OFFER`) */}

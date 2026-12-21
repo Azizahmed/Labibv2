@@ -482,7 +482,7 @@ const OLD_TIDY_LINES = [
   'لدى {name} اقتراح واحد لترتيب ذاكرته: في تبويب الذاكرة',
   'لدى {name} اقتراحان لترتيب ذاكرته: في تبويب الذاكرة',
   'لدى {name} {count} اقتراحات لترتيب ذاكرته: في تبويب الذاكرة',
-  'لدى {name} {count} اقتراحًا لترتيب ذاكرته: في تبويب الذاكرة',
+  'لدى {name} {count} اقتراحا لترتيب ذاكرته: في تبويب الذاكرة',
   '{name}-এর মেমরি গুছিয়ে রাখার {count}টি পরামর্শ আছে: মেমরি ট্যাবে',
   '{name} hat {count} Vorschlag, sein Gedächtnis aufzuräumen: Er steht im Gedächtnis-Tab',
   '{name} hat {count} Vorschläge, sein Gedächtnis aufzuräumen: Sie stehen im Gedächtnis-Tab',

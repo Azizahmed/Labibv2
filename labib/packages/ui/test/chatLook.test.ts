@@ -36,7 +36,7 @@ describe('the line over a reply', () => {
     expect(replyMetaWords(done, 3_200, 1)).toBe('عمل 3.2 ث · إجراء واحد');
     expect(replyMetaWords(done, 3_200, 2)).toBe('عمل 3.2 ث · إجراءان');
     expect(replyMetaWords(done, 3_200, 5)).toBe('عمل 3.2 ث · 5 إجراءات');
-    expect(replyMetaWords(done, 3_200, 11)).toBe('عمل 3.2 ث · 11 إجراءً');
+    expect(replyMetaWords(done, 3_200, 11)).toBe('عمل 3.2 ث · 11 إجراء');
     expect(replyMetaWords(done, 63_000, 0)).toBe('عمل 1 د 3 ث');
     setLocale('en');
   });

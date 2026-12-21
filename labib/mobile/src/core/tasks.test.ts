@@ -64,7 +64,7 @@ describe('My tasks on the phone', () => {
   test('a task with a time reads its day and time, in Latin digits in Arabic too', () => {
     const tomorrow = '2026-12-02';
     expect(dueLabel(task({ title: 'x', due: tomorrow, time: '17:00' }), TODAY, 'en', words)!.text).toBe('Tomorrow 5:00 PM');
-    expect(dueLabel(task({ title: 'x', due: tomorrow, time: '17:00' }), TODAY, 'ar', { today: 'اليوم', tomorrow: 'غدًا', yesterday: 'أمس' })!.text).toBe('غدًا 5:00 م');
+    expect(dueLabel(task({ title: 'x', due: tomorrow, time: '17:00' }), TODAY, 'ar', { today: 'اليوم', tomorrow: 'غدا', yesterday: 'أمس' })!.text).toBe('غدا 5:00 م');
     expect(dueLabel(task({ title: 'x', due: TODAY, time: '09:30' }), TODAY, 'en', words)!.text).toBe('Today 9:30 AM');
   });
 

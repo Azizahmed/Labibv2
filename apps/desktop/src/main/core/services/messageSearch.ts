@@ -13,7 +13,7 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { fileKind, libraryType, messageRawText } from '@appubot/chat-core';
 import { ANY_BOT, stripMarkdown, type FileAttachment, type LibraryItem, type LibraryFilter, type LibraryKind, type LibraryType, type Message, type MessageSearchHit, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
-import type { FileRecord } from '../store';
+import { isVoiceFile, type FileRecord } from '../store';
 import type { LiveFolders } from './libraryFolders';
 import { loadSqlite } from './usageSqlite';
 import { errMsg, RpcError } from '../util';
@@ -536,7 +536,7 @@ export class MessageSearchService {
     for (const f of this.ctx.store.files.get()) {
       let seen = this.onDisk.get(f.storedPath);
       if (!seen || now - seen.at > ON_DISK_MS) this.onDisk.set(f.storedPath, seen = { ok: existsSync(f.storedPath), at: now });
-      if (seen.ok) out.set(f.id, f);
+      if (seen.ok && !isVoiceFile(f)) out.set(f.id, f); // LABIB: voice conversations stay in their chats (feedback 2026-12-20 #3)
     }
     if (this.onDisk.size > out.size * 2 + 100) for (const [k, v] of this.onDisk) if (now - v.at > ON_DISK_MS) this.onDisk.delete(k);
     return out;

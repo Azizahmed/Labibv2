@@ -157,7 +157,7 @@ describe('sharing needs the person', () => {
     const card = await asked;
     expect(r.status).toBe('declined');
     expect(card.question).toContain('يستطيع أي شخص لديه الرابط فتح هذه الصفحة');
-    expect(card.question).toContain('30 يومًا');
+    expect(card.question).toContain('30 يوما');
     expect(card.question).toContain('الصفحة: عُرضت في هذه المحادثة في');
     expect(card.question).toContain('تبدأ بـ«\u2068Spending\u2069»');
     expect(card.options).toEqual(['لا تشارك', 'شارك']);

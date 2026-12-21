@@ -26,6 +26,13 @@ import { newId, type Bot, type CloudVoiceLiveServerFrame, type CloudVoiceLiveToo
 import type { CoreCtx } from '../context';
 import { RpcError, errMsg } from '../util';
 import { speechWhy } from './voiceSpeech';
+import { liveVoiceFor } from './voiceGender';
+
+/** LABIB: the start frame's voice: Varo for an agent with a man's name, else the server's own (feedback 2026-12-20 #8) */
+const voiceOf = (bot: { name: string; instructions?: string; job?: string }): { voice?: string } => {
+  const voice = liveVoiceFor(bot);
+  return voice ? { voice } : {};
+};
 
 export type VoiceLiveEvent = EventPayload<'voice.live.event'>;
 /** an event without its session's id (the service adds it) */
@@ -227,7 +234,7 @@ export class VoiceLiveService {
       const instruction = liveInstruction({ bot, memory: this.memoryOf(bot), tasks: this.tasksOf(caller), recent: s.threads.messages(thread.id, { limit: RECENT_MESSAGES * 2 }), language, manager: !!s.office?.isManager(bot.id) });
       const connect = this.ctx.deps.voiceLiveConnect ?? headerConnect;
       call.line = await speech.asServer((api) => api.voiceLive({
-        start: { systemInstruction: instruction, tools: [ASK_AGENT_TOOL] },
+        start: { systemInstruction: instruction, tools: [ASK_AGENT_TOOL], ...voiceOf(bot) }, // LABIB: a man's voice for an agent with a man's name (feedback 2026-12-20 #8)
         connect,
         onFrame: (f) => this.onFrame(call, f),
         onClose: (err) => this.onClosed(call, err),

@@ -31,7 +31,7 @@ export const DEFAULT_PALETTE = 'appubot';
 
 export const PALETTES: readonly Palette[] = [
   {
-    id: 'appubot', name: 'AppuBot',
+    id: 'appubot', name: 'Orange theme', // LABIB: shown as "Orange theme" (feedback 2026-12-20 #1); the id stays so saved choices keep working
     light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff', ink: '#1c1c1c', accent: '#ee7944' },
     dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
   },

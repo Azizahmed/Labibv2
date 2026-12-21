@@ -388,13 +388,13 @@ describe('a live call: what Google is sent', () => {
       { toolResponse: { functionResponses: [{ id: 'c1', name: 'ask_agent', response: { result: 'done', scheduling: 'WHEN_IDLE' } }] } },
     ]);
     s.say({ serverContent: { inputTranscription: { text: 'مرحبا' } } });
-    s.say({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(480).toString('base64') } }] }, outputTranscription: { text: 'أهلًا' } } });
+    s.say({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: Buffer.alloc(480).toString('base64') } }] }, outputTranscription: { text: 'أهلا' } } });
     s.say({ toolCall: { functionCalls: [{ id: 'c1', name: 'ask_agent', args: { task: 'x' } }] } });
     s.say({ toolCallCancellation: { ids: ['c1'] } });
     s.say({ serverContent: { interrupted: true } });
     s.say({ serverContent: { turnComplete: true } });
     expect(got).toEqual([
-      ['in', 'مرحبا'], ['audio', 480, 24_000], ['out', 'أهلًا'], ['toolCall', [{ id: 'c1', name: 'ask_agent', args: { task: 'x' } }]], ['cancel', ['c1']], ['interrupted'], ['turnComplete'],
+      ['in', 'مرحبا'], ['audio', 480, 24_000], ['out', 'أهلا'], ['toolCall', [{ id: 'c1', name: 'ask_agent', args: { task: 'x' } }]], ['cancel', ['c1']], ['interrupted'], ['turnComplete'],
     ]);
     session.close();
     expect(s.closed).toBe(true);

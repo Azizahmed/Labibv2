@@ -43,14 +43,14 @@ describe('account pages’ words', () => {
     await new Promise((r) => setTimeout(r, 50)); // Labib's Arabic joins the table as the locale changes
     expect(moneyWords(19_900, 'SAR')).toBe(`${FSI}199${NBSP}ر.س${PDI}`);
     expect(moneyWords(1_234_500, 'SAR')).toBe(`${FSI}12,345${NBSP}ر.س${PDI}`);
-    expect(perWords(price)).toBe(`${FSI}499${NBSP}ر.س${PDI} شهريًا`);
+    expect(perWords(price)).toBe(`${FSI}499${NBSP}ر.س${PDI} شهريا`);
     // the catalog's English display and chat-core's own sum both come back as SAR in Arabic
     expect(displayWords('SAR 89')).toBe(`${FSI}89${NBSP}ر.س${PDI}`);
     expect(displayWords('499 SAR')).toBe(`${FSI}499${NBSP}ر.س${PDI}`);
     expect(displayWords('$49')).toBe(`${FSI}$49${PDI}`);
-    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريًا', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
     expect(planRows('business', [...CHAT_CORE_ROWS, { icon: 'users', text: 'Up to 15 members' }, { icon: 'tag', text: 'SAR 299 + SAR 75 per extra member' }]).map((r) => r.text))
-      .toEqual(['حتى 15 عضوًا', 'حتى 11 وكيلًا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريًا', `مساحة تخزين ${FSI}20 GB${PDI}`, `${FSI}299${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`]);
+      .toEqual(['حتى 15 عضوا', 'حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', `مساحة تخزين ${FSI}20 GB${PDI}`, `${FSI}299${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`]);
     expect(planSizeWords('starter', 12)).toBe(`حتى وكيلين في الوقت نفسه · مساحة تخزين ${FSI}12 GB${PDI}`);
     // a plan Labib doesn't name says its storage and nothing it would have to guess
     expect(planRows('enterprise', CHAT_CORE_ROWS).map((r) => r.text)).toEqual([`مساحة تخزين ${FSI}20 GB${PDI}`]);
@@ -91,7 +91,7 @@ describe('account pages’ words', () => {
     expect(repairOptionWords('recover').keeps).toHaveLength(3);
     expect(repairOptionWords('recover').keeps.join(' ')).not.toMatch(/[A-Za-z]{4,}/);
     expect(repairAskWords('reset', undefined).title).toBe('أتعيد ضبط كمبيوتر لبيب؟');
-    expect(updateLineWords({ upToDate: false, latestVersion: 14 }, 13)).toBe(`الإصدار ${FSI}13${PDI} ← ${FSI}14${PDI}. جرّب هذا أولًا.`);
+    expect(updateLineWords({ upToDate: false, latestVersion: 14 }, 13)).toBe(`الإصدار ${FSI}13${PDI} ← ${FSI}14${PDI}. جرّب هذا أولا.`);
     const now = new Date(2026, 10, 5, 9, 0).getTime();
     expect(backupLabelWords({ kind: 'nightly', createdAt: new Date(2026, 10, 5, 2, 10).getTime() }, now).title).toMatch(/^الليلة الماضية، /);
     expect(backupLabelWords({ kind: 'manual', createdAt: new Date(2026, 10, 4, 12, 0).getTime() }, now)).toMatchObject({ title: expect.stringMatching(/^أمس، /), detail: 'محفوظة عند الطلب' });

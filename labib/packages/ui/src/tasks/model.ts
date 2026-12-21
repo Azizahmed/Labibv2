@@ -80,7 +80,7 @@ export function dueWords(due: string, today: string, lang: 'en' | 'ar', words: {
 export const clockStyle = (): '12h' | '24h' => (clockHours().hourCycle === 'h23' ? '24h' : '12h');
 
 /**
- * A task's due day and time in words: "Tomorrow 5:00 PM", «غدًا 5:00 م», "3 Dec 9:30 AM", or the day alone for an
+ * A task's due day and time in words: "Tomorrow 5:00 PM", «غدا 5:00 م», "3 Dec 9:30 AM", or the day alone for an
  * all-day task. Latin digits in Arabic too.
  */
 export function dueLabel(t: Pick<Task, 'due' | 'time'>, today: string, lang: 'en' | 'ar', words: { today: string; tomorrow: string; yesterday: string }, clock: '12h' | '24h' = '12h'): string {

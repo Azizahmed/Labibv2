@@ -62,8 +62,8 @@ export const VISITOR_HEADERS: Readonly<Record<string, string>> = {
 };
 export function visitorPage(waking: boolean): string {
   const [ar, en] = waking
-    ? ['الصفحة قيد التحميل، وستفتح خلال ثوانٍ.', 'This page is waking up. It opens in a few seconds.']
-    : ['هذه الصفحة غير متاحة الآن. حاول مرة أخرى لاحقًا.', 'This page isn’t available right now. Try again later.'];
+    ? ['الصفحة قيد التحميل، وستفتح خلال ثوان.', 'This page is waking up. It opens in a few seconds.']
+    : ['هذه الصفحة غير متاحة الآن. حاول مرة أخرى لاحقا.', 'This page isn’t available right now. Try again later.'];
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + `<meta name="robots" content="noindex, nofollow">${waking ? '<meta http-equiv="refresh" content="5">' : ''}<title>Labib</title>`
     + '<style>body{margin:0;padding:15vh 16px;text-align:center;font:15px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;color:#192732;background:#fff}'

@@ -47,7 +47,7 @@ export const SETTING_KEYS = {
   },
   default_model: {
     describe: "The model new bots start with on the default engine; empty is the engine's own default.",
-    ar: { label: 'النموذج الافتراضي', describe: 'النموذج الذي يبدأ به الوكلاء الجدد على المحرّك الافتراضي؛ فارغًا يعني نموذج المحرّك نفسه.', words: { "(the engine's own)": '(نموذج المحرّك نفسه)' } },
+    ar: { label: 'النموذج الافتراضي', describe: 'النموذج الذي يبدأ به الوكلاء الجدد على المحرّك الافتراضي؛ فارغا يعني نموذج المحرّك نفسه.', words: { "(the engine's own)": '(نموذج المحرّك نفسه)' } },
     current: (s) => s.defaultModelId || "(the engine's own)",
     parse: (v) => {
       const m = asText(v);
@@ -76,7 +76,7 @@ export const SETTING_KEYS = {
   },
   chat_view: {
     describe: "What a chat shows of an agent's turn: answers (its replies only) or everything (its reasoning and steps too).",
-    ar: { label: 'عرض المحادثة', describe: 'ما تعرضه المحادثة من دور الوكيل: الردود فقط، أو كل شيء (تفكيره وخطواته أيضًا).', words: { answers: 'الردود فقط', everything: 'كل شيء' } },
+    ar: { label: 'عرض المحادثة', describe: 'ما تعرضه المحادثة من دور الوكيل: الردود فقط، أو كل شيء (تفكيره وخطواته أيضا).', words: { answers: 'الردود فقط', everything: 'كل شيء' } },
     current: (s) => s.chatView,
     parse: (v) => {
       const t = oneOf(v, ['answers', 'everything'] as const, 'The chat view');

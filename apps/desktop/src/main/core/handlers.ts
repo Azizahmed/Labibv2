@@ -942,7 +942,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       const ext = p.format === 'ogg' || ogg ? 'ogg' : extForMime(p.mimeType);
       const mime = p.format === 'ogg' || ogg ? 'audio/ogg' : p.mimeType || 'application/octet-stream';
       const bytes = ogg ? encodeOggOpus(new Int16Array(audio.buffer, audio.byteOffset, audio.byteLength >> 1), VOICE_PCM_RATE) : new Uint8Array(audio.buffer, audio.byteOffset, audio.byteLength);
-      const recording = s.files.upload(bytes, `voice-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`, mime);
+      const recording = s.files.upload(bytes, `voice-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`, mime, undefined, { voice: true }); // LABIB: never in Files (feedback 2026-12-20 #3)
       return { ...r, recording };
     },
     'voice.warm': (p) => s.voice.warm(p.only),

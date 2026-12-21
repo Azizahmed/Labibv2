@@ -73,6 +73,6 @@ describe('an answer picked on the card of a question that is gone', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     expect(await answerQuestion('q_gone', 'The office')).toBe(false);
-    expect(getState().toasts.at(-1)).toMatchObject({ title: 'أُغلق هذا السؤال', body: 'لم يعد هناك ما ينتظر هذه الإجابة. اكتبها في مربع المحادثة وستصل إلى الوكيل رسالةً.' });
+    expect(getState().toasts.at(-1)).toMatchObject({ title: 'أُغلق هذا السؤال', body: 'لم يعد هناك ما ينتظر هذه الإجابة. اكتبها في مربع المحادثة وستصل إلى الوكيل رسالة.' });
   });
 });

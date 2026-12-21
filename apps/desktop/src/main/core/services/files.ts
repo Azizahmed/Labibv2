@@ -1,12 +1,12 @@
 /** File attachments: registry (files.json), uploads into bot inboxes, and delivery of agent files to the user. */
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, extname, isAbsolute, join, resolve, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { machineName, newId, type Bot, type FileAttachment } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
-import type { FileRecord } from '../store';
+import { isVoiceFile, VOICE_DIR, VOICE_KEEP_MS, type FileRecord } from '../store';
 import { mimeFromName, RpcError } from '../util';
 
 const HASH_CHUNK = 1024 * 1024;
@@ -180,6 +180,73 @@ export class FilesService {
     return { path };
   }
 
+  /**
+   * LABIB: voices (feedback 2026-12-20 #3, 2026-12-21): every recording and spoken reply lives in one folder,
+   * `<filesDir>/_voice`, as `<id>-<name>`, out of Files and the chat, and is deleted a day after it was made
+   * (`sweepVoice`). Written there directly, never into the shared blobs, so nothing of it stays behind.
+   */
+  private voicePath(id: string, name: string): string {
+    const dir = join(this.filesDir, VOICE_DIR);
+    mkdirSync(dir, { recursive: true });
+    return join(dir, `${id}-${name}`);
+  }
+
+  /** LABIB: a file that turned out to be a voice message's recording: moved into the voices' folder (`voicePath`) */
+  markVoice(id: string): void {
+    const rec = this.getRecord(id);
+    if (!rec || (rec.voice && isUnder(rec.storedPath, join(this.filesDir, VOICE_DIR)))) return;
+    const to = this.voicePath(id, basename(rec.storedPath) || rec.name);
+    try {
+      if (existsSync(rec.storedPath) && isUnder(real(rec.storedPath), this.filesDir)) {
+        try { renameSync(rec.storedPath, to); } catch { copyFileSync(rec.storedPath, to); rmSync(rec.storedPath, { force: true }); }
+        const own = join(this.filesDir, id);
+        if (dirname(rec.storedPath) === own) rmSync(own, { recursive: true, force: true });
+      }
+    } catch { /* left where it was: still marked, still deleted after a day */ }
+    // the bot's inbox copy too (Telegram's): the bot was given the words, never the recording
+    if (rec.path && basename(dirname(rec.path)) === 'inbox') { try { rmSync(rec.path, { force: true }); } catch { /* gone */ } }
+    const moved = existsSync(to);
+    this.ctx.store.files.update((l) => l.map((f) => {
+      if (f.id !== id) return f;
+      const { sha256: _blob, path: _inbox, ...rest } = f;
+      return moved ? { ...rest, storedPath: to, voice: true } : { ...f, voice: true };
+    }));
+  }
+
+  /**
+   * LABIB: the voices' folder emptied of what is a day old (`VOICE_KEEP_MS`): each recording or spoken reply, its
+   * record, and anything in the folder no record names. An older voice file kept elsewhere (from before the folder)
+   * goes the same way. Answers how many files went.
+   */
+  sweepVoice(now = Date.now()): number {
+    const cutoff = now - VOICE_KEEP_MS;
+    const dir = join(this.filesDir, VOICE_DIR);
+    const old = this.ctx.store.files.get().filter((f) => isVoiceFile(f) && f.createdAt < cutoff);
+    let gone = 0;
+    for (const f of old) {
+      try {
+        if (existsSync(f.storedPath) && isUnder(real(f.storedPath), this.filesDir)) { rmSync(f.storedPath, { force: true }); gone++; }
+        const own = join(this.filesDir, f.id);
+        if (dirname(f.storedPath) === own) rmSync(own, { recursive: true, force: true });
+      } catch { /* tried again next time */ }
+    }
+    const dropped = new Set(old.map((f) => f.id));
+    if (dropped.size) this.ctx.store.files.update((l) => l.filter((f) => !dropped.has(f.id)));
+    // what the folder holds that no record names (a record lost, a crash mid-write)
+    const named = new Set(this.ctx.store.files.get().map((f) => f.storedPath));
+    let names: string[] = [];
+    try { names = readdirSync(dir); } catch { /* no folder yet */ }
+    for (const name of names) {
+      const p = join(dir, name);
+      try {
+        if (named.has(p) || statSync(p).mtimeMs >= cutoff) continue;
+        rmSync(p, { recursive: true, force: true });
+        gone++;
+      } catch { /* gone meanwhile */ }
+    }
+    return gone;
+  }
+
   toAttachment(r: FileRecord): FileAttachment {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption };
   }
@@ -204,9 +271,12 @@ export class FilesService {
     const shown = o.pages ? new Map<string, Set<string>>() : null;
     return this.ctx.store.files.get()
       .filter((f) => !o.threadId || f.threadId === o.threadId)
+      .filter((f) => !!o.pages || !isVoiceFile(f)) // LABIB: voice conversations stay in their chats, not in Files (feedback 2026-12-20 #3)
       // LABIB: the rail's Pages: only the pages bots actually showed (`show_page`, 2026-12-19 #4)
       .filter((f) => !shown || (f.mimeType === 'text/html' && !!f.threadId && this.shownPageIds(f.threadId, shown).has(f.id)))
       .sort((a, b) => b.createdAt - a.createdAt)
+      // LABIB: a page built again under the same title in the same chat takes the old one's place in Pages (2026-12-20 #5)
+      .filter(latestPage(!!o.pages))
       .slice(0, o.limit ?? 50)
       // LABIB: a page says the chat it was shown in and when, for Pages' agent and order
       .map((f) => (o.pages ? { ...this.toAttachment(f), ...(f.threadId ? { threadId: f.threadId } : {}), createdAt: f.createdAt } : this.toAttachment(f)));
@@ -310,16 +380,25 @@ export class FilesService {
   }
 
   /** Upload into AppuBot (the window's attachments). With a thread, the file also lands in the bot's inbox. */
-  upload(data: Uint8Array, name: string, mimeType: string | undefined, threadId?: string): FileAttachment {
+  upload(data: Uint8Array, name: string, mimeType: string | undefined, threadId?: string, o: { voice?: boolean } = {}): FileAttachment {
     const id = newId('file');
     const clean = safeName(name);
+    if (o.voice) {
+      // LABIB: a voice goes straight to the voices' folder, deleted after a day (`sweepVoice`), never to an inbox
+      const storedPath = this.voicePath(id, clean);
+      writeFileSync(storedPath, data);
+      return this.toAttachment(this.register({
+        id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: data.byteLength,
+        url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), voice: true,
+      }));
+    }
     const dir = join(this.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, clean);
     const sha256 = this.storeBlobFromBytes(data, storedPath);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: data.byteLength,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256,
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256, ...(o.voice ? { voice: true } : {}),
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;
@@ -369,4 +448,16 @@ export class FilesService {
     this.ctx.store.files.update((l) => l.map((f) => (f.id === rec.id ? next : f)));
     return next;
   }
+}
+
+/** LABIB: for Pages (`on`), the newest page of each chat and title; the list must come newest first. */
+export function latestPage(on: boolean): (f: Pick<FileRecord, 'threadId' | 'caption' | 'name'>) => boolean {
+  if (!on) return () => true;
+  const seen = new Set<string>();
+  return (f) => {
+    const key = `${f.threadId ?? ''}\u0000${(f.caption ?? f.name).trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
 }

@@ -206,8 +206,8 @@ describe('where the offer shows on the server’s own pages', () => {
     expect(en).toContain('<s>SAR 89 a month</s> <strong>SAR 44 a month</strong>');
     expect(en).toContain('Pre-launch offer: This price holds for 2 more months, then SAR 89 a month.');
     const ar = await page('ar');
-    expect(ar).toContain('<s>89 ر.س شهريًا</s> <strong>44 ر.س شهريًا</strong>');
-    expect(ar).toContain('عرض ما قبل الإطلاق: يبقى هذا السعر لشهرين آخرين، ثم 89 ر.س شهريًا.');
+    expect(ar).toContain('<s>89 ر.س شهريا</s> <strong>44 ر.س شهريا</strong>');
+    expect(ar).toContain('عرض ما قبل الإطلاق: يبقى هذا السعر لشهرين آخرين، ثم 89 ر.س شهريا.');
     // without the offer: the plan's price alone
     const off = await harness();
     await subscribe(off, 'web@example.com');

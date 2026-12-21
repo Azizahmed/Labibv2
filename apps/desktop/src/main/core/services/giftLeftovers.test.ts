@@ -153,6 +153,6 @@ describe('a turn on an engine no longer on the computer', () => {
     const msg = s.threads.messages(thread.id, { limit: 50 }).filter((m) => m.role === 'agent').at(-1)!;
     expect(msg.error).toBe(ENGINE_GONE);
     expect(msg.error).not.toMatch(/retired-agent|nowhere|unknown provider|appubot/i);
-    expect(refusalWords(ENGINE_GONE, 'ar')).toBe('لم يعد محرّك هذا الوكيل متاحًا. اختر محرّكًا آخر من إعداداته.');
+    expect(refusalWords(ENGINE_GONE, 'ar')).toBe('لم يعد محرّك هذا الوكيل متاحا. اختر محرّكا آخر من إعداداته.');
   });
 });

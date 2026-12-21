@@ -253,7 +253,26 @@ export interface StoredDirectApp {
   /** the app no longer takes the sign-in: connect it again */
   expired?: boolean;
 }
-export interface FileRecord extends FileAttachment { storedPath: string; threadId?: string; createdAt: number; sha256?: string }
+export interface FileRecord extends FileAttachment {
+  storedPath: string; threadId?: string; createdAt: number; sha256?: string;
+  /** LABIB: a voice message's recording or a spoken reply: kept for replay in its chat, never listed in Files (feedback 2026-12-20 #3) */
+  voice?: boolean;
+}
+
+/**
+ * LABIB: a voice conversation's audio (feedback 2026-12-20 #3): marked when it was made, or, for one kept before the
+ * mark existed, an audio or video file under the names Labib gives them: `voice-<time>` (the window's recordings),
+ * `reply-<time>` (a spoken reply) and Telegram's `voice-<id>.ogg`.
+ */
+/** LABIB: the one folder under `filesDir` every voice recording and spoken reply is kept in (files.ts `voicePath`) */
+export const VOICE_DIR = '_voice';
+/** LABIB: how long a voice is kept before `sweepVoice` deletes it (the owner's decision of 2026-12-21) */
+export const VOICE_KEEP_MS = 24 * 60 * 60 * 1000;
+
+export function isVoiceFile(f: Pick<FileRecord, 'name' | 'mimeType' | 'voice'>): boolean {
+  if (f.voice) return true;
+  return (f.mimeType.startsWith('audio/') || f.mimeType.startsWith('video/')) && /^(voice|reply)-[^/\\]+\.(ogg|oga|opus|webm|wav|m4a|mp3|mp4|aac)$/i.test(f.name);
+}
 
 /** An archived chunk of a thread's older messages: `<n>.json` in its archive folder, with their time range. */
 export interface ArchiveRef { n: number; count: number; first: number; last: number }

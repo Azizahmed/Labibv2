@@ -427,7 +427,7 @@ describe('Google Live in the window', () => {
     expect(out).toContain('aria-label="استمع إلى Kore · حازم"');
     expect(out).toContain('>استمع</button>');
     expect(out).toContain('يُقرأ النص العربي بالفصحى، ويتعرّف السمع على اللغة بنفسه.');
-    expect(out).toContain('اتركه فارغًا لاستخدام عنوان Google Live نفسه.');
+    expect(out).toContain('اتركه فارغا لاستخدام عنوان Google Live نفسه.');
     const add = render(EMPTY_CLOUD, { form: form({ kind: 'google', name: 'Google Live' }) });
     expect(add).toContain('واجهة Gemini Live من Google');
     expect(add).not.toMatch(/Listen|Arabic is read|Google AI Studio \(aistudio/);

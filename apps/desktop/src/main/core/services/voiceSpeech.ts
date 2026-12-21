@@ -17,6 +17,7 @@ import { voiceSpeechWhy } from '@labib/ui/voiceSpeech';
 import type { CoreCtx } from '../context';
 import { RpcError, errMsg } from '../util';
 import type { Reading, SpeakInput } from './voice';
+import { liveVoiceFor } from './voiceGender';
 
 /** how long the server's last answer about the allowance is told again without asking */
 const ALLOWANCE_FRESH_MS = 60_000;
@@ -85,7 +86,7 @@ export class VoiceSpeechService {
     const language: SpeechLanguage = o.language ?? speechLanguage(words, 'en');
     try {
       if (!this.signedIn()) throw new RpcError('signed_out', 'Sign in to Labib first.');
-      const r = await this.ask((api) => api.voiceSpeak({ text: words, language }, o.live ? 25_000 : 50_000));
+      const r = await this.ask((api) => api.voiceSpeak({ text: words, language, ...this.voiceOf(o) }, o.live ? 25_000 : 50_000));
       const bytes = Buffer.from(r.audio, 'base64');
       const even = bytes.byteLength & ~1;
       if (!even) throw new RpcError('voice_unavailable', 'The answer held no audio.');
@@ -127,7 +128,7 @@ export class VoiceSpeechService {
       if (!this.signedIn()) throw new RpcError('signed_out', 'Sign in to Labib first.');
       if (Date.now() - this.noStreamAt < NO_STREAM_MS) return await this.whole(o, words, language, onAudio, t0);
       try {
-        const done = await this.ask((api) => api.voiceSpeakStream({ text: words, language }, piece, { timeoutMs: o.live ? 25_000 : 50_000, signal }));
+        const done = await this.ask((api) => api.voiceSpeakStream({ text: words, language, ...this.voiceOf(o) }, piece, { timeoutMs: o.live ? 25_000 : 50_000, signal }));
         this.note(done.allowance, done.allowance.remainingSeconds <= 0 ? 'allowance' : undefined);
         if (!samples && !signal.aborted) throw new RpcError('voice_unavailable', 'The answer held no audio.');
         return { words, language, durationMs: heard(), ...(done.cut || signal.aborted ? { cut: true } : {}), timing: { ...(done.timing ? { server: done.timing } : {}), firstMs, totalMs: Date.now() - t0 } };
@@ -148,9 +149,20 @@ export class VoiceSpeechService {
     }
   }
 
+  /**
+   * LABIB: the voice the server reads this agent's words in (feedback 2026-12-20 #8): Varo for a male agent, and
+   * nothing (the server's own, Sulafat) for a female one or when the words are no agent's. A server from before
+   * ignores it.
+   */
+  private voiceOf(o: Pick<SpeakInput, 'botId'>): { voice?: string } {
+    const bot = o.botId ? this.ctx.s.bots.get(o.botId) : undefined;
+    const voice = bot ? liveVoiceFor(bot) : undefined;
+    return voice ? { voice } : {};
+  }
+
   /** a whole reading from a server without streamed ones, handed on in one piece */
   private async whole(o: SpeakInput, words: string, language: SpeechLanguage, onAudio: (pcm16: Int16Array, sampleRate: number) => void, t0: number): Promise<StreamedReading> {
-    const r = await this.ask((api) => api.voiceSpeak({ text: words, language }, o.live ? 25_000 : 50_000));
+    const r = await this.ask((api) => api.voiceSpeak({ text: words, language, ...this.voiceOf(o) }, o.live ? 25_000 : 50_000));
     const bytes = Buffer.from(r.audio, 'base64');
     const even = bytes.byteLength & ~1;
     if (!even) throw new RpcError('voice_unavailable', 'The answer held no audio.');

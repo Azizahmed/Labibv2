@@ -14,7 +14,7 @@ export const TOOL_VERBS: [string, string][] = [
   ['Fetched', 'جلب'], ['Fetching', 'يجلب'],
   ['Searched the web for', 'بحث في الويب عن'], ['Searching the web for', 'يبحث في الويب عن'],
   ['Sent you', 'أرسل إليك'], ['Sending you', 'يرسل إليك'],
-  ['Asked you a question', 'سألك سؤالًا'], ['Asking you a question', 'يسألك سؤالًا'],
+  ['Asked you a question', 'سألك سؤالا'], ['Asking you a question', 'يسألك سؤالا'],
   ['Notified you', 'نبّهك'], ['Notifying you', 'ينبّهك'],
   ['Saved to memory', 'حفظ في الذاكرة'], ['Saving to memory', 'يحفظ في الذاكرة'],
   ['Updated its memory', 'حدّث ذاكرته'], ['Updating its memory', 'يحدّث ذاكرته'],
@@ -32,7 +32,7 @@ export const TOOL_VERBS: [string, string][] = [
   ['Thought', 'فكّر'], ['Thinking', 'يفكّر'],
   ['Looked at the screen', 'نظر إلى الشاشة'], ['Looking at the screen', 'ينظر إلى الشاشة'],
   ['Waited for the screen', 'انتظر الشاشة'], ['Waiting for the screen', 'ينتظر الشاشة'],
-  ['Pressed a key', 'ضغط مفتاحًا'], ['Pressing a key', 'يضغط مفتاحًا'],
+  ['Pressed a key', 'ضغط مفتاحا'], ['Pressing a key', 'يضغط مفتاحا'],
   ['Typed', 'كتب'], ['Typing', 'يكتب'],
   ['Read the clipboard', 'قرأ الحافظة'], ['Reading the clipboard', 'يقرأ الحافظة'],
   ['Wrote the clipboard', 'كتب في الحافظة'], ['Writing the clipboard', 'يكتب في الحافظة'],
@@ -53,20 +53,20 @@ export const TOOL_VERBS: [string, string][] = [
   ['Read from your Mac', 'قرأ من جهازك'], ['Reading from your Mac', 'يقرأ من جهازك'],
   ['Saved to your Mac', 'حفظ في جهازك'], ['Saving to your Mac', 'يحفظ في جهازك'],
   ['Listed its routines', 'عرض روتيناته'], ['Listing its routines', 'يعرض روتيناته'],
-  ['Proposed a routine', 'اقترح روتينًا'], ['Proposing a routine', 'يقترح روتينًا'],
-  ['Changed a routine', 'غيّر روتينًا'], ['Changing a routine', 'يغيّر روتينًا'],
-  ['Deleted a routine', 'حذف روتينًا'], ['Deleting a routine', 'يحذف روتينًا'],
+  ['Proposed a routine', 'اقترح روتينا'], ['Proposing a routine', 'يقترح روتينا'],
+  ['Changed a routine', 'غيّر روتينا'], ['Changing a routine', 'يغيّر روتينا'],
+  ['Deleted a routine', 'حذف روتينا'], ['Deleting a routine', 'يحذف روتينا'],
   ['Looked in your Vault', 'اطّلع على خزنتك'], ['Looking in your Vault', 'يطّلع على خزنتك'],
   ['Filled in from your Vault', 'ملأ من خزنتك'], ['Filling in from your Vault', 'يملأ من خزنتك'],
-  ['Used a key from your Vault', 'استخدم مفتاحًا من خزنتك'], ['Using a key from your Vault', 'يستخدم مفتاحًا من خزنتك'],
-  ['Asked you for a Vault item', 'طلب منك عنصرًا من الخزنة'], ['Asking you for a Vault item', 'يطلب منك عنصرًا من الخزنة'],
+  ['Used a key from your Vault', 'استخدم مفتاحا من خزنتك'], ['Using a key from your Vault', 'يستخدم مفتاحا من خزنتك'],
+  ['Asked you for a Vault item', 'طلب منك عنصرا من الخزنة'], ['Asking you for a Vault item', 'يطلب منك عنصرا من الخزنة'],
   ['Asked you to fill in a card', 'طلب منك تعبئة بطاقة'], ['Asking you to fill in a card', 'يطلب منك تعبئة بطاقة'],
-  ['Proposed a goal', 'اقترح هدفًا'], ['Proposing a goal', 'يقترح هدفًا'],
+  ['Proposed a goal', 'اقترح هدفا'], ['Proposing a goal', 'يقترح هدفا'],
   ['Finished its goal', 'أنهى هدفه'], ['Finishing its goal', 'ينهي هدفه'],
 ];
 
 const AR_VERB = new Map(TOOL_VERBS);
-const AR_THING: Record<string, string> = { 'a file': 'ملفًا', 'a bot': 'وكيلًا', 'a group': 'مجموعة' };
+const AR_THING: Record<string, string> = { 'a file': 'ملفا', 'a bot': 'وكيلا', 'a group': 'مجموعة' };
 /** first strong isolate … pop: a file name or command kept in its own order inside an Arabic line */
 const iso = (s: string): string => `\u2068${s}\u2069`;
 
@@ -99,7 +99,7 @@ export function toolLineText(line: string, lang: 'ar' | 'en'): string {
 
 /** [English, Arabic] verbs of a computer action (chat-core computerSummary `actionSentence`), past and present */
 const ACTION_VERBS: [string, string][] = [
-  ['Double-clicked', 'نقر نقرًا مزدوجًا'], ['Double-clicking', 'ينقر نقرًا مزدوجًا'],
+  ['Double-clicked', 'نقر نقرا مزدوجا'], ['Double-clicking', 'ينقر نقرا مزدوجا'],
   ['Right-clicked', 'نقر بالزر الأيمن'], ['Right-clicking', 'ينقر بالزر الأيمن'],
   ['Clicked', 'نقر'], ['Clicking', 'ينقر'],
   ['Moved the pointer', 'حرّك المؤشر'], ['Moving the pointer', 'يحرّك المؤشر'],
@@ -111,7 +111,7 @@ const ACTION = new RegExp(`^(${ACTION_VERBS.map(([en]) => en.replace(/[-]/g, '\\
 const DIRECTION: Record<string, string> = { up: 'للأعلى', down: 'للأسفل', left: 'لليسار', right: 'لليمين' };
 /** [English, Arabic, Arabic for the thing when the core had no name for it] */
 const NAMED_ACTIONS: [RegExp, string, string][] = [
-  [/^Opened (.+)$/s, 'فتح {x}', 'تطبيقًا'], [/^Opening (.+)$/s, 'يفتح {x}', 'تطبيقًا'],
+  [/^Opened (.+)$/s, 'فتح {x}', 'تطبيقا'], [/^Opening (.+)$/s, 'يفتح {x}', 'تطبيقا'],
   [/^Switched to (.+)$/s, 'انتقل إلى {x}', 'نافذة'], [/^Switching to (.+)$/s, 'ينتقل إلى {x}', 'نافذة'],
   [/^Looked at (.+)$/s, 'نظر إلى {x}', 'نافذة'], [/^Looking at (.+)$/s, 'ينظر إلى {x}', 'نافذة'],
   [/^Pressed (.+)$/s, 'ضغط {x}', ''], [/^Pressing (.+)$/s, 'يضغط {x}', ''],

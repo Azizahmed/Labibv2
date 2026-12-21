@@ -18,7 +18,7 @@ Plurals use the six Arabic forms `_zero _one _two _few _many _other`, read with 
 
 ## Arabic that reads right
 
-- Write Modern Standard Arabic as a native writer would, not as a word-for-word translation. Match the register of the strings around it. Use the glossary terms Labib already uses: وكيل/بوت, غرفة, مهارة, روتين, الكمبيوتر, مدير المكتب, الموافقة, الخزنة, وظّف فريقًا, المتجر.
+- Write Modern Standard Arabic as a native writer would, not as a word-for-word translation. Match the register of the strings around it. Use the glossary terms Labib already uses: وكيل/بوت, غرفة, مهارة, روتين, الكمبيوتر, مدير المكتب, الموافقة, الخزنة, وظّف فريقا, المتجر.
 - Keep product names, code, paths and keyboard shortcuts in Latin script, and wrap them in `<bdi>` or `unicode-bidi: isolate` so `Ctrl+,` and `v2.1.3` don't flip.
 - Use Latin digits (`ar-SA-u-nu-latn`) and SAR for prices.
 

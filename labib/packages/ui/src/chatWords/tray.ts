@@ -69,19 +69,19 @@ const EN: TrayWords = {
   quit: (app) => `Quit ${app}`,
 };
 
-/** "وكيل واحد يعمل", "وكيلان يعملان", "3 وكلاء يعملون", "11 وكيلًا يعملون" */
+/** "وكيل واحد يعمل", "وكيلان يعملان", "3 وكلاء يعملون", "11 وكيلا يعملون" */
 function agentsWorking(n: number): string {
   if (n === 1) return 'وكيل واحد يعمل';
   if (n === 2) return 'وكيلان يعملان';
   if (n % 100 >= 3 && n % 100 <= 10) return `${n} وكلاء يعملون`;
-  return `${n} وكيلًا يعملون`;
+  return `${n} وكيلا يعملون`;
 }
 
 const AR: TrayWords = {
   tooltip: 'لبيب',
   status: (app, n) => `${iso(app)}: ${n ? agentsWorking(n) : 'لا عمل الآن'}`,
   lid: (s) => ({
-    on: 'الغطاء مغلق: يبقى مستيقظًا',
+    on: 'الغطاء مغلق: يبقى مستيقظا',
     off: 'الغطاء مغلق: ينام',
     setup: 'الغطاء مغلق: اضبطه في الإعدادات',
     'paused-battery': 'الغطاء مغلق: متوقف، البطارية منخفضة',
@@ -89,14 +89,14 @@ const AR: TrayWords = {
     error: 'الغطاء مغلق: يحتاج إلى انتباهك',
   })[s],
   updateRequired: 'يلزم التحديث لمواصلة العمل',
-  waitingFor: (app) => `يحتاج وكيل إلى ${app ? iso(app) : 'نافذته'} في المقدمة: بانتظار أن توقفه مؤقتًا`,
+  waitingFor: (app) => `يحتاج وكيل إلى ${app ? iso(app) : 'نافذته'} في المقدمة: بانتظار أن توقفه مؤقتا`,
   talkTo: 'تحدّث إلى:',
   onCall: 'في مكالمة:',
   endCall: (name) => (name ? `أنهِ المكالمة مع ${iso(name)}` : 'أنهِ المكالمة'),
   moreBots: 'وكلاء آخرون',
-  pauseComputerUse: 'أوقف استخدام الكمبيوتر مؤقتًا',
+  pauseComputerUse: 'أوقف استخدام الكمبيوتر مؤقتا',
   background: 'اعمل في الخلفية',
-  keepAwake: (machine) => (machine === 'Mac' ? `أبقِ ${iso('Mac')} مستيقظًا` : 'أبقِ الكمبيوتر مستيقظًا'),
+  keepAwake: (machine) => (machine === 'Mac' ? `أبقِ ${iso('Mac')} مستيقظا` : 'أبقِ الكمبيوتر مستيقظا'),
   open: () => 'افتح لبيب',
   quickSettings: 'إعدادات سريعة',
   settings: 'الإعدادات…',

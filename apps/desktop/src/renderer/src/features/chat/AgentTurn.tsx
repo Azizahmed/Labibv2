@@ -12,7 +12,7 @@ import { BotAvatar, cn } from '../../components/ui';
 import { AiStatus } from '../../components/rare/AiStatus';
 import { syncAnimationsToTimelineOrigin } from '../../lib/animationTimelineSync';
 import { ChangesCard } from './ChangesCard';
-import { PagePart } from './PagePart';
+import { PageLink } from './PagePart';
 import { CardPart } from './CardPart'; // LABIB: a bot's cards (show_component)
 import { McpAppCard } from '@labib/ui/McpAppCard'; // LABIB: MCP Apps (a connector's own interface)
 import { mcpAppsBridge } from './mcpAppsBridge'; // LABIB: MCP Apps
@@ -22,14 +22,13 @@ import { iso, stepWords } from '@labib/ui/appWords'; // LABIB: the working row i
 import { useT, t as say, tn as sayN, useLocale } from '../../lib/i18n'; // LABIB: in the interface's language (`say`: labib.app.c.*)
 import { ChatMarkdown } from './Markdown';
 import { FileTile, ImageBox, isPictureFile, type Picture } from './MediaParts';
-import { VoiceNote } from '../voice/VoiceNote';
 import { Notice, PlanChecklist } from './Notices';
 import { FailureCard } from './FailureCard';
 import { QuestionCard } from './QuestionCard';
 import { FormCard } from './FormCard';
 import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
-import { AGENT_SIDE_BLOCK, AGENT_SIDE_BOX, AGENT_SIDE_NAME, AGENT_SIDE_SELF, SIDE_ROW } from './chatSides'; // LABIB: the agents' replies on the left in Arabic too
+import { AGENT_SIDE_BLOCK, AGENT_SIDE_BOX, AGENT_SIDE_NAME, SIDE_ROW } from './chatSides'; // LABIB: the agents' replies on the left in Arabic too
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
@@ -141,22 +140,17 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     case 'thought': return <ThoughtRow text={part.text} />;
     case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
     case 'file': return ctx.bubble ? <div className={AGENT_SIDE_BOX}><FileTile file={part.file} /></div> : <FileTile file={part.file} />; // LABIB: the reply's side in Arabic
-    case 'page': return <PagePart part={part} />;
+    case 'page': return <PageLink part={part} threadId={ctx.threadId} />; // LABIB: the page lives in Pages (feedback 2026-12-20 #5)
     // LABIB: a bot's card (show_component), the reply's width
     case 'component': return ctx.threadId && ctx.messageId ? <CardPart part={part} threadId={ctx.threadId} messageId={ctx.messageId} /> : null;
     case 'app': return <McpAppCard part={part} bridge={mcpAppsBridge} />; // LABIB: MCP Apps
     // a bubble as wide as its player, like the user's own voice messages (not stretched across the turn)
     case 'voice': {
-      const note = <VoiceNote part={part} color={ctx.botColor} className={cn('self-start', ctx.bubble && AGENT_SIDE_SELF)} />;
-      // LABIB: the waveform with its transcript under it (wave 3 #1), unless the reply's own words already say it
+      // LABIB: voices stay out of the chat and are deleted after a day (feedback 2026-12-21): a reply read aloud
+      // shows only its words, and only when the reply doesn't already say them
       const words = part.transcript?.trim();
-      if (!ctx.flat || !words || ctx.said?.includes(words)) return note;
-      return (
-        <div className={cn('flex w-fit max-w-full flex-col gap-1', AGENT_SIDE_BLOCK)}>
-          {note}
-          <p dir="auto" className="max-w-[264px] ps-1 text-copy leading-5 text-muted">{words}</p>
-        </div>
-      );
+      if (!words || ctx.said?.includes(words)) return null;
+      return <p dir="auto" className={cn('max-w-full text-copy leading-5 text-fg', AGENT_SIDE_BLOCK)}>{words}</p>;
     }
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;

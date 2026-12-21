@@ -68,14 +68,14 @@ const COPY = {
     kpiMrr: 'الدخل الشهري (شامل الضريبة)',
     kpiServers: 'الخوادم السحابية المتصلة',
     kpiComputers: 'أجهزة الكمبيوتر السحابية',
-    kpiReceived: 'المحصّل آخر 30 يومًا',
+    kpiReceived: 'المحصّل آخر 30 يوما',
     addServerTitle: 'إضافة خادم VPS جديد مباشرة إلى لبيب (CranL)',
-    addServerSub: 'يُحفظ الخادم فورًا في قاعدة بيانات لبيب على CranL مشفّرًا بـ SERVER_SECRET ويبدأ استقبال الأجهزة السحابية دون إعادة تشغيل.',
+    addServerSub: 'يُحفظ الخادم فورا في قاعدة بيانات لبيب على CranL مشفّرا بـ SERVER_SECRET ويبدأ استقبال الأجهزة السحابية دون إعادة تشغيل.',
     modeDirect: 'ربط مباشر (خادم جاهز بـ hostd)',
     modeEnrol: 'تثبيت وربط بأمر واحد (VPS جديد)',
     hostName: 'اسم الخادم',
     hostUrl: 'عنوان hostd (HTTPS)',
-    hostToken: 'رمز HOSTD_TOKEN (32 حرفًا فأكثر)',
+    hostToken: 'رمز HOSTD_TOKEN (32 حرفا فأكثر)',
     computerDomain: 'نطاق أجهزة الخادم',
     region: 'المنطقة',
     provider: 'مزوّد الاستضافة',
@@ -465,7 +465,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
         {banner ? <div className={`alert ${banner.kind === 'ok' ? 'alert-ok' : 'alert-err'}`} role="status">{banner.text}</div> : null}
 
         {booting ? (
-          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جارٍ التحقق من الجلسة التقنية…' : 'Verifying operator session…'}</p></div>
+          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جار التحقق من الجلسة التقنية…' : 'Verifying operator session…'}</p></div>
         ) : !session ? (
           <div className="auth-wrap">
             {resetMode ? (

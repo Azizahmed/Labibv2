@@ -465,7 +465,7 @@ describe('the folder it works in', () => {
     addTranslations(TRANSLATIONS);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(html(onFolder(fresh()), { pickFolder: async () => null })).toContain('اختر مجلدًا…');
+    expect(html(onFolder(fresh()), { pickFolder: async () => null })).toContain('اختر مجلدا…');
     expect(html(onFolder(fresh()))).toContain('كمبيوترك السحابي');
     setLocale('en');
   });

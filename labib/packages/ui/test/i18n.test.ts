@@ -38,16 +38,16 @@ describe('Labib\'s strings', () => {
     addTranslations(TRANSLATIONS);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(t('labib.hire.open')).toBe('وظّف فريقًا');
+    expect(t('labib.hire.open')).toBe('وظّف فريقا');
     expect(t('labib.face.surprise')).toBe('فاجئني');
     expect(t('common.settings')).toBe(TRANSLATIONS.ar!['common.settings']);
     expect(tn('labib.hire.members', 2)).toBe('وكيلان');
     expect(tn('labib.hire.members', 3)).toBe('3 وكلاء');
-    expect(tn('labib.hire.members', 11)).toBe('11 وكيلًا');
+    expect(tn('labib.hire.members', 11)).toBe('11 وكيلا');
     expect(tn('labib.hire.members', 100)).toBe('100 وكيل');
     // loaded again later (a second `addTranslations` of the same table): ours are still there, it is the same object
     addTranslations(TRANSLATIONS);
-    expect(t('labib.hire.open')).toBe('وظّف فريقًا');
+    expect(t('labib.hire.open')).toBe('وظّف فريقا');
     setLocale('en');
   });
 

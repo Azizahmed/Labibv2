@@ -278,7 +278,7 @@ describe('Google Live: voices', () => {
     expect(wavDecode(Buffer.from(r.audio, 'base64')).sampleRate).toBe(24_000);
     const setup = sessions[0]!.sent[0]!.setup;
     expect(setup.generationConfig.speechConfig).toEqual({ voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } }, languageCode: 'ar' });
-    expect(sessions[0]!.sent[1]!.clientContent.turns[0].parts[0].text).toMatch(/^مرحبًا/);
+    expect(sessions[0]!.sent[1]!.clientContent.turns[0].parts[0].text).toMatch(/^مرحبا/);
     // a failed preview says why, in the computer's language, and reads nothing here
     script = (s, msg) => { if (msg.setup) s.ws.close(1007, 'API key not valid. Please pass a valid API key.'); };
     await expect(core.services.voice.cloud.preview({ id: 'g1', voice: 'Kore', language: 'en' })).rejects.toMatchObject({ code: 'unavailable', message: 'تعذّر على Google Live قراءة هذا (رُفض المفتاح).' });

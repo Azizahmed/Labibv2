@@ -3,7 +3,7 @@
  * A signal only says "look at this chat once it goes quiet"; the reflection decides what, if anything, is worth keeping.
  *
  *  - correction: the user corrects the bot ("no, I meant…", "don't…", "لا، قصدي…", "لا تكتب…")
- *  - preference: the user states how they want things ("always…", "next time…", "I prefer…", "دايمًا…", "المرة الجاية…")
+ *  - preference: the user states how they want things ("always…", "next time…", "I prefer…", "دايما…", "المرة الجاية…")
  *  - negative_reaction: a 👎 (or another unhappy reaction) on a reply
  *  - rephrase: the user sends their message again, reworded (or as it was after a reply that failed or was stopped)
  *  - recovered: a turn failed, the user said something, and the next one worked

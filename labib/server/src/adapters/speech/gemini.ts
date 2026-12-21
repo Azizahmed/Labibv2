@@ -64,6 +64,9 @@ export interface GeminiOptions {
   connect?: (url: string) => LiveSocket;
 }
 
+/** LABIB: a session waiting ahead is for one language and one voice (feedback 2026-12-20 #8: a male agent reads as Varo) */
+const want = (language: string | undefined, voice: string | undefined): string => `${language ?? ''}|${voice ?? ''}`;
+
 /** Google's words, short and without the key */
 export function scrub(text: string, key: string): string {
   let t = text.replace(/\s+/g, ' ').trim();
@@ -112,7 +115,7 @@ export class GeminiSpeechProvider implements SpeechProvider {
   readonly name = 'gemini';
   private timeoutMs: number;
   private connect: (url: string) => LiveSocket;
-  /** sessions opened ahead, by language ('' for none) */
+  /** sessions opened ahead, by language and voice (`want`) */
   private spares = new Map<string, Session>();
   private warmUntil = 0;
 
@@ -126,19 +129,19 @@ export class GeminiSpeechProvider implements SpeechProvider {
     return `${this.o.baseUrl.replace(/\/+$/, '').replace(/^http/i, 'ws')}${GEMINI_LIVE_PATH}?key=${encodeURIComponent(this.o.apiKey)}`;
   }
 
-  setup(language: string | undefined): object {
+  setup(language: string | undefined, voice?: string): object {
     return {
       model: this.o.model.startsWith('models/') ? this.o.model : `models/${this.o.model}`,
       generationConfig: {
         responseModalities: ['AUDIO'],
-        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: this.o.voice } }, ...(language ? { languageCode: language } : {}) },
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice ?? this.o.voice } }, ...(language ? { languageCode: language } : {}) },
       },
       systemInstruction: { parts: [{ text: GEMINI_READER }] },
     };
   }
 
   /** A session opened and asked to set up; it reports through `whenReady`, then `onMessage` / `onDead`. */
-  private open(language: string | undefined): Session {
+  private open(language: string | undefined, voice?: string): Session {
     const key = this.o.apiKey;
     let ok!: () => void;
     let no!: (e: SpeechError) => void;
@@ -151,7 +154,7 @@ export class GeminiSpeechProvider implements SpeechProvider {
       clearTimeout(s.timer);
       const ws = s.ws;
       if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.onerror = () => undefined; try { ws.close(1000); } catch { /* already gone */ } }
-      if (this.spares.get(language ?? '') === s) this.spares.delete(language ?? '');
+      if (this.spares.get(want(language, voice)) === s) this.spares.delete(want(language, voice));
       if (!s.ready) no(e);
       s.onDead?.(e);
     };
@@ -163,7 +166,7 @@ export class GeminiSpeechProvider implements SpeechProvider {
     s.ws = ws;
     ws.binaryType = 'arraybuffer';
     ws.onerror = () => die(new SpeechError('network', 'Couldn’t reach Google.'));
-    ws.onopen = () => { ws.send(JSON.stringify({ setup: this.setup(language) })); };
+    ws.onopen = () => { ws.send(JSON.stringify({ setup: this.setup(language, voice) })); };
     ws.onmessage = (ev) => {
       if (s.dead) return;
       let m: LiveMessage;
@@ -196,32 +199,32 @@ export class GeminiSpeechProvider implements SpeechProvider {
   private close = new WeakMap<Session, (e: SpeechError) => void>();
 
   /** A reading in `language` is likely soon: a session is set up ahead, and kept so for `KEEP_WARM_MS`. */
-  warm(language?: string): void {
+  warm(language?: string, voice?: string): void {
     this.warmUntil = Date.now() + KEEP_WARM_MS;
-    this.spare(language);
+    this.spare(language, voice);
   }
 
   /** Makes sure a session waits for `language` while one is still wanted. */
-  private spare(language: string | undefined): void {
-    const k = language ?? '';
+  private spare(language: string | undefined, voice?: string): void {
+    const k = want(language, voice);
     if (Date.now() >= this.warmUntil || this.spares.has(k)) return;
-    const s = this.open(language);
+    const s = this.open(language, voice);
     if (s.dead) return;
     this.spares.set(k, s);
     // nobody took it: closed, and opened again while a call may still be on
     const old = setTimeout(() => {
       if (this.spares.get(k) !== s) return;
       this.close.get(s)?.(new SpeechError('timeout', 'Not used.'));
-      this.spare(language);
+      this.spare(language, voice);
     }, SPARE_MAX_MS);
     old.unref?.();
     // Google closed it meanwhile: another, while still wanted (not at once in a loop: a refusal would repeat)
-    s.onDead = (e) => { if (e.kind === 'network' || e.kind === 'reply') { const again = setTimeout(() => this.spare(language), 1000); again.unref?.(); } };
+    s.onDead = (e) => { if (e.kind === 'network' || e.kind === 'reply') { const again = setTimeout(() => this.spare(language, voice), 1000); again.unref?.(); } };
   }
 
   /** The session waiting for `language`, if any (set up, or on its way). */
-  private take(language: string | undefined): Session | null {
-    const k = language ?? '';
+  private take(language: string | undefined, voice?: string): Session | null {
+    const k = want(language, voice);
     const s = this.spares.get(k);
     if (!s) return null;
     this.spares.delete(k);
@@ -231,18 +234,18 @@ export class GeminiSpeechProvider implements SpeechProvider {
 
   async speak(req: SpeechRequest, opts: SpeechOptions = {}): Promise<SpeechResult> {
     const t0 = Date.now();
-    const spare = this.take(req.language);
-    const first = this.read(spare ?? this.open(req.language), !!spare, req, opts, t0);
+    const spare = this.take(req.language, req.voice);
+    const first = this.read(spare ?? this.open(req.language, req.voice), !!spare, req, opts, t0);
     // the next sentence of the same reply comes soon: its session is opened while this one is read
     this.warmUntil = Math.max(this.warmUntil, t0 + KEEP_WARM_MS);
-    this.spare(req.language);
+    this.spare(req.language, req.voice);
     if (!spare) return first;
     try {
       return await first;
     } catch (e) {
       // a session that waited may have gone stale: once more on a fresh one, unless Google refused for a reason that stands
       if (!(e instanceof SpeechError) || e.kind === 'auth' || e.kind === 'quota' || e.kind === 'region' || opts.signal?.aborted) throw e;
-      return this.read(this.open(req.language), false, req, opts, t0);
+      return this.read(this.open(req.language, req.voice), false, req, opts, t0);
     }
   }
 

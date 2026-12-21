@@ -235,7 +235,7 @@ describe('Settings › Agents › Claude Code', () => {
     await arabic();
     const out = render();
     for (const s of [
-      'متصل', 'الافتراضي للوكلاء الجدد', 'يستخدمه وكيلان', '3 من 20. يستخدم كل وكيل حسابًا واحدًا.', 'إضافة حساب', 'الحساب 3', 'مُتخطّى حتى',
+      'متصل', 'الافتراضي للوكلاء الجدد', 'يستخدمه وكيلان', '3 من 20. يستخدم كل وكيل حسابا واحدا.', 'إضافة حساب', 'الحساب 3', 'مُتخطّى حتى',
       'تجميع الحسابات', 'لا مفتاح. أو الصق مفتاح API من Claude.', 'التحقق من التحديثات', 'التخزين المؤقت للطلب', 'ساعة', 'الضغط التلقائي',
       'ضغط المحادثات عند', 'مليون رمز', '5 ساعات', 'استُخدم 88%',
     ]) expect(out, s).toContain(s);
@@ -342,7 +342,7 @@ describe('Settings › Team › AI sign-ins', () => {
     await arabic();
     out = renderToStaticMarkup(h(TeamLogins, { SettingsGroup: Group }));
     expect(out).toContain('كل شخص يستخدم حساباته');
-    expect(out).toContain('لا تُشارَك حسابات الدخول بين أعضاء الفريق أبدًا');
+    expect(out).toContain('لا تُشارَك حسابات الدخول بين أعضاء الفريق أبدا');
     expect(out).not.toContain('labib.accounts.');
     setLocale('en');
   });

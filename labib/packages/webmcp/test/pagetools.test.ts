@@ -234,6 +234,6 @@ describe('web_click, web_type and web_scroll', () => {
     expect((await host.call(chat, 'web_click', { tab_id: '1', ref: 'e3' })).isError).toBeUndefined();
     expect(cards[0]!.question).toContain('هل تسمح لـ⁨Sara⁩ بالعمل في صفحات ⁨login.example⁩ في هذه المحادثة؟');
     expect(cards[0]!.question).toContain('يريد أن ينقر على ⁨Sign in⁩ في صفحة ⁨Sign in⁩.');
-    expect(cards[0]!.question).toContain('لا يكتب أبدًا كلمات المرور');
+    expect(cards[0]!.question).toContain('لا يكتب أبدا كلمات المرور');
   });
 });

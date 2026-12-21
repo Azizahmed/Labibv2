@@ -145,7 +145,7 @@ describe('who hears of a notice', () => {
     expect(pushText(notice({ kind: 'needs-you', botName: 'Ada' }), false, 'ar')).toEqual({ body: 'يحتاجك ⁨Ada⁩' });
     expect(pushText(notice({ kind: 'failed', botName: '' }), false, 'ar')).toEqual({ body: 'لم يستطع ⁨لبيب⁩ الإنهاء' });
     expect(pushText(notice({ kind: 'needs-you', title: 'Ada', text: 'Approval needed: rm -rf build' }), true, 'ar')).toEqual({ title: 'Ada', body: 'مطلوب إذنك: ⁨rm -rf build⁩' });
-    expect(pushText(notice({ kind: 'needs-you', text: 'Paused its goal: it used its 8 turns' }), true, 'ar').body).toBe('أوقف هدفه مؤقتًا: استنفد دوراته الـ8');
+    expect(pushText(notice({ kind: 'needs-you', text: 'Paused its goal: it used its 8 turns' }), true, 'ar').body).toBe('أوقف هدفه مؤقتا: استنفد دوراته الـ8');
     expect(pushText(notice({ text: '' }), true, 'ar').body).toBe('انتهى');
     expect(pushText(notice({ kind: 'failed', text: '' }), true, 'ar').body).toBe('تعذّر الإنهاء');
     expect(pushText(notice({ kind: 'failed', text: 'Error: the agent crashed' }), true, 'ar').body).toBe('خطأ: the agent crashed');

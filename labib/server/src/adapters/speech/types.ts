@@ -8,6 +8,8 @@ export interface SpeechRequest {
   text: string;
   /** ISO 639-1; unset: the language the words are in */
   language?: string;
+  /** LABIB: one of Google's voices ('Varo'); unset: the server's own (`GEMINI_VOICE`) */
+  voice?: string;
 }
 export interface SpeechResult {
   /** 16-bit little-endian mono PCM: everything that was made, also of a reading cut short */
@@ -49,7 +51,7 @@ export interface SpeechProvider {
   /** throws `SpeechError`; with audio already made, a failure is a `cut` result instead (it was heard and is counted) */
   speak(req: SpeechRequest, opts?: SpeechOptions): Promise<SpeechResult>;
   /** a reading in `language` is likely soon (a call is on): whatever can be made ready ahead is. Never throws. */
-  warm?(language?: string): void;
+  warm?(language?: string, voice?: string): void;
 }
 
 /** how long a reading is, in milliseconds */

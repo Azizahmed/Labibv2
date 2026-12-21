@@ -178,7 +178,7 @@ describe('the words', () => {
 
   test('the lines the contract asks for', () => {
     expect(translate('en', 'ws.switching', { name: 'Studio' })).toBe('Switching to Studio…');
-    expect(translate('ar', 'ws.switching', { name: 'Studio' })).toBe('جارٍ الانتقال إلى Studio…');
+    expect(translate('ar', 'ws.switching', { name: 'Studio' })).toBe('جار الانتقال إلى Studio…');
     expect(translate('en', 'ws.unpaired', { name: 'Acme' })).toMatch(/Open it from your computer, or pair this phone with the team’s computer/);
     expect(translate('ar', 'ws.unpaired', { name: 'Acme' })).toMatch(/افتحها من كمبيوترك/);
     expect(translate('en', 'ws.who.teamLine')).toMatch(/paid for/);

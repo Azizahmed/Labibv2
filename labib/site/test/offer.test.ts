@@ -37,8 +37,8 @@ test('no offer: the catalog has none, it is over, it is not lower, it is not in 
 test('the card names the offer and says the later price, in both languages', () => {
   const offer = starterOffer(catalog({ monthly: sar(4_400), months: 3, endsAt: Date.UTC(2027, 0, 31, 12) }), starter, NOW)!;
   assert.deepEqual(offerWords('en', offer, starter), { badge: 'Pre-launch offer', off: '50% off', line: '44 SAR a month for your first 3 months, then 89 SAR', until: 'Offer ends 31 January 2027' });
-  assert.deepEqual(offerWords('ar', offer, starter), { badge: 'عرض ما قبل الإطلاق', off: 'خصم 50%', line: '44 ر.س شهريًا لأول 3 أشهر، ثم 89 ر.س', until: 'ينتهي العرض في 31 يناير 2027' });
-  assert.equal(offerWords('ar', { price: 44, months: 2, percent: 50 }, starter).line, '44 ر.س شهريًا لأول شهرين، ثم 89 ر.س');
+  assert.deepEqual(offerWords('ar', offer, starter), { badge: 'عرض ما قبل الإطلاق', off: 'خصم 50%', line: '44 ر.س شهريا لأول 3 أشهر، ثم 89 ر.س', until: 'ينتهي العرض في 31 يناير 2027' });
+  assert.equal(offerWords('ar', { price: 44, months: 2, percent: 50 }, starter).line, '44 ر.س شهريا لأول شهرين، ثم 89 ر.س');
   assert.equal(offerWords('en', { price: 44, months: 1, percent: 50 }, starter).line, '44 SAR a month for your first month, then 89 SAR');
   assert.equal(offerWords('en', { price: 44, percent: 50 }, starter).line, '44 SAR a month for as long as you stay on this plan, in place of 89 SAR');
   assert.equal(offerWords('ar', { price: 44, percent: 50 }, starter).until, undefined);

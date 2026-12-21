@@ -21,6 +21,7 @@ import { NATIVE_AGENTS } from './nativeInstall';
 import { errMsg, RpcError } from '../util';
 import { measureAgentSessions, pruneIdleAgentSessions } from './agentSessions';
 import { CLOUD_FILES_DIR, cloudFilesSize, copyBytes, sweepCloudFiles } from './cloudFiles';
+import { VOICE_DIR } from '../store';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -36,7 +37,9 @@ const LOG_FILE = /^appubot-\d{4}-\d{2}-\d{2}\.log$/;
 /** X11/runtime sockets & lock prefixes in /tmp that must never be touched */
 const SYSTEM_TMP_PREFIX = /^\.(?:X|ICE|font|Test|XIM)/;
 /** special directories inside filesDir that are never orphan file-ID folders */
-const SPECIAL_FILES_DIRS = new Set(['.incoming', '_blobs']);
+const SPECIAL_FILES_DIRS = new Set(['.incoming', '_blobs', VOICE_DIR]); // LABIB: the voices' folder (files.ts sweepVoice)
+/** LABIB: the voices' folder is emptied of what is a day old this often, so nothing stays much past its day */
+const VOICE_SWEEP_EVERY_MS = HOUR_MS;
 
 const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
@@ -146,9 +149,16 @@ export class StorageService {
       this.timer.unref?.();
     };
     run(FIRST_SWEEP_MS);
+    // LABIB: voices go a day after they were made (feedback 2026-12-21)
+    const voices = () => { try { const n = this.ctx.s.files.sweepVoice(); if (n) this.ctx.log.info(`storage: deleted ${n} voice files a day old`); } catch (e) { this.ctx.log.warn('storage: voice sweep failed', errMsg(e)); } };
+    voices();
+    this.voiceTimer = setInterval(voices, VOICE_SWEEP_EVERY_MS);
+    this.voiceTimer.unref?.();
   }
 
-  stop(): void { clearTimeout(this.timer); }
+  private voiceTimer: NodeJS.Timeout | undefined;
+
+  stop(): void { clearTimeout(this.timer); clearInterval(this.voiceTimer); }
 
   /** Filesystem capacity & pressure watermark for `dataDir` (80% high, 90% critical). */
   async measureDisk(): Promise<DiskInfo | undefined> {

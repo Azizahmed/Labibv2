@@ -3,7 +3,7 @@
 // picked, each drawn small as itself (the Files tab's tile), under its title, the agent that built it and when. A press
 // opens it in the app; under it, Copy share link (a cloud computer's public link, `shares.createPage`: the person's
 // click is the approval), Save as file and Go to the chat. On a computer without share links the button says so.
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FileAttachment } from '@appubot/protocol';
 import { fileKind, fileTitle, getLocale } from '@appubot/chat-core';
 import { shareDate } from '@labib/ui/shares';
@@ -18,6 +18,10 @@ import { t } from '../../lib/i18n';
 import { PageTile } from '../files/FilesPanel';
 import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { useCloudFiles, useCloudLink } from '../cloud/cloudClient';
+import { PageViewerBody } from '../chat/PagePart';
+import { PageChat } from './PageChat';
+import { closePageInPages, openInPages, usePagesNav } from './pagesNav';
+import './pages.css';
 
 export type PagesOrder = 'newest' | 'oldest' | 'name';
 const ORDERS: readonly PagesOrder[] = ['newest', 'oldest', 'name'];
@@ -62,7 +66,8 @@ export function pagesShown(lists: readonly (readonly FileAttachment[])[], query:
 
 const ACTION = 'inline-flex size-7 items-center justify-center rounded-[8px] text-[var(--page-muted)] outline-none hover:bg-[var(--page-hover)] hover:text-[var(--page-fg)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-40';
 
-function PageCard({ f, botName, remote }: { f: FileAttachment; botName: string | undefined; remote: boolean }) {
+/** Copy share link and Save as file, for a page's card and for the page open in Pages */
+function usePageActions(f: FileAttachment, remote: boolean) {
   const [busy, setBusy] = useState<'share' | 'save' | null>(null);
   const share = async () => {
     setBusy('share');
@@ -85,10 +90,41 @@ function PageCard({ f, botName, remote }: { f: FileAttachment; botName: string |
       pushToast({ level: 'error', title: t('labib.pages.saveFailed') });
     } finally { setBusy(null); }
   };
+  return { busy, share, save };
+}
+
+/** the open page's own buttons, in the frame's head: share, save and its chat (feedback 2026-12-20 #5) */
+function OpenPageActions({ f, remote }: { f: FileAttachment; remote: boolean }) {
+  const { busy, share, save } = usePageActions(f, remote);
+  return (
+    <div className="flex items-center gap-1">
+      <Tooltip label={t('labib.pages.share')}>
+        <button type="button" className={ACTION} aria-label={t('labib.pages.share')} disabled={busy !== null} onClick={() => void share()}>
+          {busy === 'share' ? <Spinner size={12} /> : <Icon icon={Copy} size={15} />}
+        </button>
+      </Tooltip>
+      <Tooltip label={t('labib.pages.save')}>
+        <button type="button" className={ACTION} aria-label={t('labib.pages.save')} disabled={busy !== null} onClick={() => void save()}>
+          {busy === 'save' ? <Spinner size={12} /> : <Icon icon={Download} size={15} />}
+        </button>
+      </Tooltip>
+      {f.threadId ? (
+        <Tooltip label={t('labib.pages.chat')}>
+          <button type="button" className={ACTION} aria-label={t('labib.pages.chat')} onClick={() => ui.openThread(f.threadId!)}>
+            <Icon icon={MessageSquare} size={15} />
+          </button>
+        </Tooltip>
+      ) : null}
+    </div>
+  );
+}
+
+function PageCard({ f, botName, remote }: { f: FileAttachment; botName: string | undefined; remote: boolean }) {
+  const { busy, share, save } = usePageActions(f, remote);
   const meta = [t('labib.pages.by', { name: botName ?? t('labib.pages.anAgent') }), ...(f.createdAt ? [shareDate(f.createdAt)] : [])].join(' · ');
   return (
     <li className="pages-card flex min-w-0 flex-col gap-1.5" data-page={f.id}>
-      <PageTile f={f} />
+      <PageTile f={f} onOpen={() => openInPages(f)} />
       <div className="flex min-w-0 items-center gap-1 px-0.5">
         <span className="min-w-0 flex-1 truncate text-note text-[var(--page-muted)]"><bdi>{meta}</bdi></span>
         <Tooltip label={t('labib.pages.share')}>
@@ -147,13 +183,35 @@ export function PagesView() {
   }, [bots, threads]);
   const pages = useMemo(() => pagesShown([listed ?? [], arrived], query, order, lang), [arrived, listed, query, order, lang]);
   const any = useMemo(() => pagesShown([listed ?? [], arrived], '', 'newest').length > 0, [arrived, listed]);
+  const open = usePagesNav((s) => s.open);
+  const showPage = useCallback((f: FileAttachment) => openInPages(f), []);
+
+  // LABIB: a page open full size, its chat beside it (feedback 2026-12-20 #5)
+  if (open) {
+    return (
+      <PageFrame
+        className="pages-root"
+        title={fileTitle(open)}
+        icon={AppWindow}
+        computer
+        lead={<PageHistoryNav back={closePageInPages} />}
+        actions={<OpenPageActions f={open} remote={remote} />}
+      >
+        <div className="pages-anchor">
+          <div className="pages-open-page"><PageViewerBody key={open.id} file={open} title={fileTitle(open)} fill /></div>
+          <PageChat page={open} onPage={showPage} />
+        </div>
+      </PageFrame>
+    );
+  }
 
   return (
     <PageFrame
+      className="pages-root"
       title={t('labib.rail.pages')}
       icon={AppWindow}
       computer
-      lead={<PageHistoryNav />}
+      // LABIB: no empty lead, so the name sits where every rail page's does, clear of the panel's corner (feedback 2026-12-20 #4)
       actions={(
         <div className="flex items-center gap-2">
           <label className="flex h-7 items-center gap-1.5 rounded-[8px] bg-[var(--page-chip)] px-2 text-[var(--page-muted)]" data-page-drop="">
@@ -176,7 +234,8 @@ export function PagesView() {
         </div>
       )}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-8">
+      <div className="pages-anchor">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-24">
         <p className="mb-4 text-ui text-[var(--page-muted)]">{t('labib.pages.desc')}</p>
         {listed === null && !failed && !any ? (
           <div className="flex justify-center py-16 text-[var(--page-muted)]"><Spinner size={16} /></div>
@@ -189,6 +248,9 @@ export function PagesView() {
             {pages.map((f) => <PageCard key={f.id} f={f} botName={botOf(f)} remote={remote} />)}
           </ul>
         )}
+      </div>
+      {/* LABIB: ask for a new page here; it opens as soon as it is built (feedback 2026-12-20 #5) */}
+      <PageChat page={null} onPage={showPage} />
       </div>
     </PageFrame>
   );

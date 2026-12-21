@@ -236,7 +236,7 @@ describe('the switch card in Arabic', () => {
     const target = ws.list()[0]!;
     await expect(refuseElsewhere(fakeCore, ws, { botId: 'b', threadId: 't' }, 'office_create_routine', target)).rejects.toMatchObject({ outcome: 'refused: workspace_not_open (kept)' });
     expect(asked?.options).toEqual(['افتح المساحة الشخصية', 'ليس الآن']);
-    expect(asked?.question).toContain('يحتاج مدير المكتب أن تكون «المساحة الشخصية» مفتوحة كي ينشئ روتينًا فيها.');
+    expect(asked?.question).toContain('يحتاج مدير المكتب أن تكون «المساحة الشخصية» مفتوحة كي ينشئ روتينا فيها.');
     expect(asked?.question).toContain('وهي «الاستوديو»');
     expect(opened).toEqual([]);
   });

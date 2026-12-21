@@ -184,7 +184,7 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
     if (!text && !files.length && !pictures.length) return null;
     return {
       kind: 'user', id: m.id, text, files, pictures, state: failed.has(m.id) ? 'failed' : isLocalId(m.id) ? 'sending' : 'sent',
-      ...(voice && voice.type === 'voice' ? { voice: { ms: voice.durationMs, seed: voice.file.id } } : {}),
+      // LABIB: a spoken message shows as its words alone: voices stay out of the chat (feedback 2026-12-21)
       createdAt: m.createdAt,
     };
   }

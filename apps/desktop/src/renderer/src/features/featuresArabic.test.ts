@@ -52,12 +52,12 @@ describe('memory, files and apps', () => {
     expect(tn('labib.ft.mem.entries', 1)).toBe('مدخل واحد');
     expect(tn('labib.ft.mem.entries', 2)).toBe('مدخلان');
     expect(tn('labib.ft.mem.entries', 5)).toBe('5 مدخلات');
-    expect(tn('labib.ft.mem.entries', 11)).toBe('11 مدخلًا');
+    expect(tn('labib.ft.mem.entries', 11)).toBe('11 مدخلا');
   });
   it('names a file’s kind and progress in Arabic, an extension kept whole', () => {
     expect(fileKindWords('Spreadsheet')).toBe('جدول بيانات');
     expect(fileKindWords('PDF')).toBe('⁨PDF⁩');
-    expect(progressWords('Downloading 42%')).toBe('جارٍ التنزيل 42%');
+    expect(progressWords('Downloading 42%')).toBe('جار التنزيل 42%');
     expect(fileKindWords('Spreadsheet', 'en')).toBe('Spreadsheet');
   });
   it('sums a connector up in Arabic', () => {
@@ -108,8 +108,8 @@ describe('the microphone and a stopped version', () => {
 
 describe('a group room’s own notes', () => {
   it('reads in Arabic, a goal’s reason as the notification says it', () => {
-    expect(groupNoteWords('Goal paused: it used its 20 messages. Resume it to carry on.', 'ar')).toBe('أُوقف الهدف مؤقتًا: استنفد رسائله الـ20. استأنفه للمتابعة.');
-    expect(groupNoteWords('Paused: the bots have sent each other 8 messages since you last wrote. Send a message to carry on.', 'ar')).toBe('توقف مؤقتًا: تبادل الوكلاء 8 رسائل منذ آخر ما كتبت. أرسل رسالة للمتابعة.');
+    expect(groupNoteWords('Goal paused: it used its 20 messages. Resume it to carry on.', 'ar')).toBe('أُوقف الهدف مؤقتا: استنفد رسائله الـ20. استأنفه للمتابعة.');
+    expect(groupNoteWords('Paused: the bots have sent each other 8 messages since you last wrote. Send a message to carry on.', 'ar')).toBe('توقف مؤقتا: تبادل الوكلاء 8 رسائل منذ آخر ما كتبت. أرسل رسالة للمتابعة.');
     expect(groupNoteWords('Goal on hold: the group needs you', 'ar')).toBe('الهدف معلّق: الفريق يحتاج إليك');
     expect(groupNoteWords('Stopped.', 'ar')).toBe('أُوقف.');
     expect(groupNoteWords('Stopped.', 'en')).toBe('Stopped.');

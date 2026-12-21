@@ -43,14 +43,14 @@ describe('New agent and Hire a team in the palette', async () => {
 
   it('finds them by their Arabic words in English too', () => {
     for (const q of ['وكيل', 'وكيل جديد']) expect(first(q), q).toBe('action:new-bot');
-    for (const q of ['فريق', 'وظف', 'وظّف فريقًا']) expect(first(q), q).toBe('action:hire');
+    for (const q of ['فريق', 'وظف', 'وظّف فريقا']) expect(first(q), q).toBe('action:hire');
   });
 
-  it('in Arabic: names them وكيل جديد and وظّف فريقًا, and finds them in either language', async () => {
+  it('in Arabic: names them وكيل جديد and وظّف فريقا, and finds them in either language', async () => {
     await arabic();
     const rows = listedActions();
     expect(rows.find((r) => r.key === 'action:new-bot')?.label).toBe('وكيل جديد');
-    expect(rows.find((r) => r.key === 'action:hire')?.label).toBe('وظّف فريقًا');
+    expect(rows.find((r) => r.key === 'action:hire')?.label).toBe('وظّف فريقا');
     for (const q of ['وكيل', 'وكيل جديد', 'new agent', 'agent']) expect(first(q), q).toBe('action:new-bot');
     // "new" alone also names What's new, whose label stays English: New agent is listed, found by its keyword
     expect(findActions('new').map((r) => r.key)).toContain('action:new-bot');

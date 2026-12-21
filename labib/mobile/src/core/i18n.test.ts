@@ -62,7 +62,7 @@ describe('words', () => {
     expect(translatePlural('ar', 'groups.members', 1)).toBe('عضو واحد');
     expect(translatePlural('ar', 'groups.members', 2)).toBe('عضوان');
     expect(translatePlural('ar', 'groups.members', 5)).toBe('5 أعضاء');
-    expect(translatePlural('ar', 'groups.members', 11)).toBe('11 عضوًا');
+    expect(translatePlural('ar', 'groups.members', 11)).toBe('11 عضوا');
     expect(translatePlural('ar', 'groups.members', 100)).toBe('100 عضو');
   });
   test('a missing key reads as the key itself rather than nothing', () => {

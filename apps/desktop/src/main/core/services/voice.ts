@@ -366,7 +366,7 @@ export class VoiceService {
     const { reading, words, notice } = await this.read({ ...o, botId: o.botId ?? this.ctx.s.threads.get(threadId)?.botId });
     const result = { ...asOgg(reading), ...(notice ? { notice } : {}) };
     // no thread: a reply's reading is never copied into the bot's inbox
-    const file = this.ctx.s.files.upload(result.audio, `reply-${new Date().toISOString().replace(/[:.]/g, '-')}.ogg`, 'audio/ogg');
+    const file = this.ctx.s.files.upload(result.audio, `reply-${new Date().toISOString().replace(/[:.]/g, '-')}.ogg`, 'audio/ogg', undefined, { voice: true }); // LABIB: never in Files (feedback 2026-12-20 #3)
     this.ctx.s.threads.appendPart(threadId, messageId, { type: 'voice', file, durationMs: result.durationMs, kind: 'reply', transcript: words });
     return { ...result, file };
   }

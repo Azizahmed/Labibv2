@@ -31,7 +31,7 @@ describe('a cloud computer whose Vault isn’t encrypted, in Arabic', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     const text = unsealedVaultText('كمبيوتر لبيب الخاص بك', false, 'carry', 'ar');
-    expect(text).toBe('لا يشفّر كمبيوتر لبيب الخاص بك خزنته بعد، لذا لا يُرسل إليه شيء. حدّثه أولًا (الإعدادات › الحساب › إدارة › تحديث)، ثم عُد.');
+    expect(text).toBe('لا يشفّر كمبيوتر لبيب الخاص بك خزنته بعد، لذا لا يُرسل إليه شيء. حدّثه أولا (الإعدادات › الحساب › إدارة › تحديث)، ثم عُد.');
     expect(unsealedVaultText('x', true, 'page', 'ar')).not.toMatch(/[A-Za-z]{2,}/);
     setLocale('en');
   });

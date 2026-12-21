@@ -69,10 +69,10 @@ describe('CloudApi.voiceSpeakStream', () => {
     // the second line comes split in two, the last without a newline
     const s = serving(200, [`${a}\n${b.slice(0, 10)}`, `${b.slice(10)}\n`, done]);
     const got: number[][] = [];
-    const r = await s.api.voiceSpeakStream({ text: 'مرحبًا', language: 'ar' }, (pcm, rate) => { expect(rate).toBe(24_000); got.push([...new Int16Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 2)]); });
+    const r = await s.api.voiceSpeakStream({ text: 'مرحبا', language: 'ar' }, (pcm, rate) => { expect(rate).toBe(24_000); got.push([...new Int16Array(pcm.buffer, pcm.byteOffset, pcm.byteLength / 2)]); });
     expect(got).toEqual([[1, 2, 3], [4]]);
     expect(r).toMatchObject({ done: true, durationMs: 4, timing: { warm: true, firstMs: 300 } });
-    expect(s.asked).toEqual([{ path: '/v1/voice/speak/stream', body: { text: 'مرحبًا', language: 'ar' } }]);
+    expect(s.asked).toEqual([{ path: '/v1/voice/speak/stream', body: { text: 'مرحبا', language: 'ar' } }]);
   });
 
   it('fails with the server’s own code: refused before any audio, a failure in a line, a server from before, a stream that breaks off', async () => {

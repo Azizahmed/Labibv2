@@ -15,14 +15,14 @@ describe('a tool call’s sentence in Arabic (the window and the phone say the s
 
   test('the verb is said, what it acted on kept in its own order', () => {
     expect(toolSentenceText({ verb: 'Ran', object: 'npm test' }, 'ar')).toBe(`شغّل ${ISO('npm test')}`);
-    expect(toolSentenceText({ verb: 'Read', object: 'a file' }, 'ar')).toBe('قرأ ملفًا');
+    expect(toolSentenceText({ verb: 'Read', object: 'a file' }, 'ar')).toBe('قرأ ملفا');
     expect(toolSentenceText({ verb: 'Ran', object: 'npm test' }, 'en')).toBe('Ran npm test');
     expect(toolSentenceText({ verb: 'Clicked at', object: '120, 300' }, 'ar')).toBe('Clicked at 120, 300');
   });
 
   test('a line already made one: the longest verb it starts with', () => {
     expect(toolLineText('Ran npm test', 'ar')).toBe(`شغّل ${ISO('npm test')}`);
-    expect(toolLineText('Proposed a goal', 'ar')).toBe('اقترح هدفًا');
+    expect(toolLineText('Proposed a goal', 'ar')).toBe('اقترح هدفا');
     expect(toolLineText('Reading', 'ar')).toBe('يقرأ');
     expect(toolLineText('Ran npm test', 'en')).toBe('Ran npm test');
     expect(toolLineText('Rang the bell', 'ar')).toBe('Rang the bell');
@@ -33,14 +33,14 @@ describe('whole sentences the verb table could not say (release check a3af6a0, l
   const ar = (line: string) => toolLineText(line, 'ar').replace(/[⁨⁩]/g, '');
   it('say a computer action in Arabic, its coordinates, keys, text and app kept whole', () => {
     expect(ar('Clicked (120, 300) in Safari')).toBe('نقر (120, 300) في Safari');
-    expect(ar('Double-clicking (5, 6)')).toBe('ينقر نقرًا مزدوجًا (5, 6)');
+    expect(ar('Double-clicking (5, 6)')).toBe('ينقر نقرا مزدوجا (5, 6)');
     expect(ar('Scrolled down (10, 20)')).toBe('مرّر للأسفل (10, 20)');
     expect(ar('Dragged (1, 2) → (3, 4)')).toBe('سحب (1, 2) → (3, 4)');
     expect(ar('Moved the pointer (3, 4)')).toBe('حرّك المؤشر (3, 4)');
     expect(ar('Typed “hello” in Notes')).toBe('كتب “hello” في Notes');
     expect(ar('Pressed ⌘C')).toBe('ضغط ⌘C');
     expect(ar('Opened Safari')).toBe('فتح Safari');
-    expect(ar('Opening an app')).toBe('يفتح تطبيقًا');
+    expect(ar('Opening an app')).toBe('يفتح تطبيقا');
     expect(ar('Read Safari’s controls')).toBe('قرأ عناصر Safari');
   });
   it('say a bot’s change of itself or another bot', () => {

@@ -54,7 +54,7 @@ describe('the Hire a team gallery', () => {
     await new Promise((r) => setTimeout(r, 50));
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
     expect(out.match(/<article class="lb-card"/g)).toHaveLength(14);
-    expect(out).toContain('وظّف فريقًا');
+    expect(out).toContain('وظّف فريقا');
     expect(out).toContain('مكتب العمليات');
     expect(out).toContain('وظّف هذا الفريق');
     expect(out).toContain('بقيادة لمياء');
@@ -274,7 +274,7 @@ describe('the new-agent page', () => {
       setLocale('ar');
       await new Promise((r) => setTimeout(r, 50));
       const out = draw(work('ask', 'codex'), bridge(engines));
-      for (const name of ['يستأذن أولًا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']) expect(out).toContain(`<span class="lb-perm-name">${name}</span>`);
+      for (const name of ['يستأذن أولا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']) expect(out).toContain(`<span class="lb-perm-name">${name}</span>`);
       expect(out).toContain('يستأذنك قبل أن يغيّر الملفات أو يشغّل الأوامر.');
       setLocale('en');
     });
@@ -304,7 +304,7 @@ describe('the new-agent page', () => {
       const out = draw(work('full', 'codex'), bridge(engines));
       expect(out).toContain('أوامر \u2068Codex\u2069 لا تنتظر العدّ التنازلي');
       expect(out).toContain('يشغّل \u2068Codex\u2069 أوامر الطرفية والسكربتات دون أن يسأل');
-      expect(out).toContain('ومع «يستأذن أولًا» يُطلب إذنك قبل كل أمر');
+      expect(out).toContain('ومع «يستأذن أولا» يُطلب إذنك قبل كل أمر');
       setLocale('en');
     });
   });

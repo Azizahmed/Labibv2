@@ -19,15 +19,15 @@ const T = {
   title: { ar: 'لبيب', en: 'Labib' },
   signInTitle: { ar: 'تسجيل الدخول إلى لبيب', en: 'Sign in to Labib' },
   idLabel: { ar: 'البريد الإلكتروني أو رقم الجوال', en: 'Email or mobile number' },
-  idHint: { ar: 'للدخول بالجوال يلزم أن يكون رقمك مسجلًا في حسابك. في أول مرة استخدم بريدك.', en: 'To sign in by mobile your number must already be on your account. The first time, use your email.' },
+  idHint: { ar: 'للدخول بالجوال يلزم أن يكون رقمك مسجلا في حسابك. في أول مرة استخدم بريدك.', en: 'To sign in by mobile your number must already be on your account. The first time, use your email.' },
   sendCode: { ar: 'أرسل الرمز', en: 'Send code' },
   codeLabel: { ar: 'رمز التحقق (6 أرقام)', en: 'Verification code (6 digits)' },
   verify: { ar: 'دخول', en: 'Sign in' },
   sent: { ar: 'أرسلنا الرمز إلى', en: 'We sent a code to' },
   valid: { ar: 'صلاحيته 10 دقائق.', en: 'It is good for 10 minutes.' },
-  resend: { ar: 'أرسل رمزًا جديدًا', en: 'Send a new code' },
-  resent: { ar: 'أرسلنا رمزًا جديدًا.', en: 'We sent a new code.' },
-  changeId: { ar: 'استخدم عنوانًا آخر', en: 'Use another address' },
+  resend: { ar: 'أرسل رمزا جديدا', en: 'Send a new code' },
+  resent: { ar: 'أرسلنا رمزا جديدا.', en: 'We sent a new code.' },
+  changeId: { ar: 'استخدم عنوانا آخر', en: 'Use another address' },
   back: { ar: 'العودة إلى التطبيق', en: 'Back to the app' },
   openApp: { ar: 'افتح لبيب', en: 'Open Labib' },
   done: { ar: 'تم تسجيل الدخول. يمكنك إغلاق هذه الصفحة.', en: 'You are signed in. You can close this page.' },
@@ -36,8 +36,8 @@ const T = {
   plan: { ar: 'الباقة', en: 'Plan' },
   status: { ar: 'الحالة', en: 'Status' },
   price: { ar: 'السعر', en: 'Price' },
-  priceMonth: { ar: '{amount} ر.س شهريًا', en: 'SAR {amount} a month' },
-  priceYear: { ar: '{amount} ر.س سنويًا', en: 'SAR {amount} a year' },
+  priceMonth: { ar: '{amount} ر.س شهريا', en: 'SAR {amount} a month' },
+  priceYear: { ar: '{amount} ر.س سنويا', en: 'SAR {amount} a year' },
   offer: { ar: 'عرض ما قبل الإطلاق', en: 'Pre-launch offer' },
   offerLeft: { ar: 'يبقى هذا السعر {months}، ثم {regular}.', en: 'This price holds for {months}, then {regular}.' },
   offerKept: { ar: 'يبقى هذا السعر ما دمت على هذه الباقة.', en: 'This price holds for as long as you stay on this plan.' },
@@ -72,7 +72,7 @@ const T = {
   or: { ar: 'أو', en: 'or' },
   signUpTitle: { ar: 'أنشئ حسابك في لبيب', en: 'Create your Labib account' },
   createAccount: { ar: 'أنشئ الحساب', en: 'Create account' },
-  toSignUp: { ar: 'جديد على لبيب؟ أنشئ حسابًا', en: 'New to Labib? Create an account' },
+  toSignUp: { ar: 'جديد على لبيب؟ أنشئ حسابا', en: 'New to Labib? Create an account' },
   toSignIn: { ar: 'لديك حساب؟ سجّل الدخول', en: 'Already have an account? Sign in' },
   forgot: { ar: 'نسيت كلمة المرور؟', en: 'Forgot your password?' },
   forgotTitle: { ar: 'إعادة تعيين كلمة المرور', en: 'Reset your password' },
@@ -87,11 +87,11 @@ const T = {
   googleUnverified: { ar: 'بريد حسابك في Google غير موثّق، فلا يمكن الدخول به.', en: 'Your Google account’s email isn’t verified, so it can’t sign in.' },
   errCredentials: { ar: 'البريد وكلمة المرور غير متطابقين.', en: 'That email and password don’t match.' },
   errWeak: { ar: 'اختر كلمة مرور من عشرة أحرف على الأقل وغير شائعة.', en: 'Choose a password of at least 10 characters that isn’t a common one.' },
-  errEmail: { ar: 'أدخل بريدًا إلكترونيًا صحيحًا.', en: 'Enter a valid email address.' },
-  errRate: { ar: 'محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى.', en: 'Too many tries. Wait a little and try again.' },
-  errClosed: { ar: 'التسجيل الجديد مغلق حاليًا.', en: 'New sign-ups are closed for now.' },
+  errEmail: { ar: 'أدخل بريدا إلكترونيا صحيحا.', en: 'Enter a valid email address.' },
+  errRate: { ar: 'محاولات كثيرة. انتظر قليلا ثم حاول مرة أخرى.', en: 'Too many tries. Wait a little and try again.' },
+  errClosed: { ar: 'التسجيل الجديد مغلق حاليا.', en: 'New sign-ups are closed for now.' },
   errSuspended: { ar: 'هذا الحساب موقوف. تواصل مع الدعم.', en: 'This account is suspended. Contact support.' },
-  errResetLink: { ar: 'انتهت صلاحية رابط إعادة التعيين أو استُخدم. اطلب رابطًا جديدًا.', en: 'This reset link has expired or was used. Ask for a new one.' },
+  errResetLink: { ar: 'انتهت صلاحية رابط إعادة التعيين أو استُخدم. اطلب رابطا جديدا.', en: 'This reset link has expired or was used. Ask for a new one.' },
   errGeneric: { ar: 'حدث خطأ. حاول مرة أخرى.', en: 'Something went wrong. Try again.' },
 } as const;
 export const tr = (k: keyof typeof T, lang: Lang, v: Record<string, string> = {}): string => T[k][lang].replace(/\{(\w+)\}/g, (m, n: string) => v[n] ?? m);
@@ -224,7 +224,7 @@ export function joinPage(lang: Lang, nonce: string, code: string, appLink: strin
 /** "3 more months" as a person reads it («لـ3 أشهر أخرى», the count agreeing) */
 export function monthsMore(n: number, lang: Lang): string {
   if (lang === 'en') return `${n} more month${n === 1 ? '' : 's'}`;
-  return n === 1 ? 'لشهر واحد آخر' : n === 2 ? 'لشهرين آخرين' : n <= 10 ? `لـ${n} أشهر أخرى` : `لـ${n} شهرًا آخر`;
+  return n === 1 ? 'لشهر واحد آخر' : n === 2 ? 'لشهرين آخرين' : n <= 10 ? `لـ${n} أشهر أخرى` : `لـ${n} شهرا آخر`;
 }
 const sarText = (halalas: number): string => { const v = halalas / 100; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
 

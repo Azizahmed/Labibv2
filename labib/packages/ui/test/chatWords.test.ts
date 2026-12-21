@@ -29,7 +29,7 @@ const goal: QuestionForm = { kind: 'goal', fields: goalCardFields('Tidy the inbo
 
 describe('the goal card in Arabic (Found B: Goals)', () => {
   it('says who proposes it, its question, its fields and its buttons', () => {
-    expect(plain(eyebrowWords(goal, 'Labib', false))).toBe('يقترح Labib هدفًا يعمل عليه وحده');
+    expect(plain(eyebrowWords(goal, 'Labib', false))).toBe('يقترح Labib هدفا يعمل عليه وحده');
     expect(formTitleWords('Work on this until it’s done?', goal)).toBe('هل يعمل على هذا حتى يُنجزه؟');
     expect(plain(formTitleWords('Let Team A work on this until it’s done?', goal))).toBe('هل تعمل Team A على هذا حتى تُنجزه؟');
     expect(goal.fields.map((f) => fieldWords(f).label)).toEqual(['الهدف', 'أقصى عدد للدورات']);
@@ -89,7 +89,7 @@ describe('the other cards’ core words in Arabic', () => {
   it('says an app card and a Telegram card', () => {
     expect(plain(appCardWords('turn-on', 'Gmail', 'Ada').button)).toBe('فعّله لـ Ada');
     expect(plain(appCardWords('connect', 'Gmail', 'Ada').line)).toBe('يسجّل الدخول إلى Gmail في متصفحك، ثم يستخدمه Ada عبر لبيب ضمن ما تسمح به.');
-    expect(telegramStepsWords().map(plain)).toEqual(['افتح تيليجرام وراسل @BotFather.', 'أرسل /newbot واختر اسمًا ومعرّفًا يبدأ بـ @.', 'الصق هنا الرمز الذي يعطيك إياه.']);
+    expect(telegramStepsWords().map(plain)).toEqual(['افتح تيليجرام وراسل @BotFather.', 'أرسل /newbot واختر اسما ومعرّفا يبدأ بـ @.', 'الصق هنا الرمز الذي يعطيك إياه.']);
   });
 
   it('reads the core’s other answer lines back, names kept whole', () => {
@@ -107,7 +107,7 @@ describe('a schedule in Arabic (chat-core cronToHuman)', () => {
     expect(plain(scheduleTextWords('Mon, Wed and Fri at 9:00'))).toBe('الإثنين، الأربعاء والجمعة الساعة 9:00');
     expect(scheduleTextWords('Every 2 hours')).toBe('كل ساعتين');
     expect(scheduleTextWords('Every 15 minutes')).toBe('كل 15 دقيقة');
-    expect(plain(scheduleTextWords('Monthly on day 3 at 8:00'))).toBe('شهريًا في اليوم 3 الساعة 8:00');
+    expect(plain(scheduleTextWords('Monthly on day 3 at 8:00'))).toBe('شهريا في اليوم 3 الساعة 8:00');
     expect(scheduleTextWords('*/7 3 * * 2-4')).toBe('*/7 3 * * 2-4');
     expect(cronWords('0 * * * *')).toBe('كل ساعة');
   });
@@ -216,10 +216,10 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
   it('says each notice the core writes, names kept whole', () => {
     expect(ar('Ada reached its goal', 'File the GST return')).toEqual({ title: 'حقّق Ada هدفه', body: 'File the GST return' });
     expect(ar('Team A needs you for its goal').title).toBe('يحتاجك Team A لإكمال هدفه');
-    expect(ar('Ada paused its goal', 'It used its 8 turns. Resume it to keep going.')).toEqual({ title: 'أوقف Ada هدفه مؤقتًا', body: 'استنفد دوراته الـ8. استأنفه ليكمل.' });
+    expect(ar('Ada paused its goal', 'It used its 8 turns. Resume it to keep going.')).toEqual({ title: 'أوقف Ada هدفه مؤقتا', body: 'استنفد دوراته الـ8. استأنفه ليكمل.' });
     expect(ar('Team A paused its goal', 'It out of time. Resume it to keep going.').body).toBe('نفد وقته. استأنفه ليكمل.');
     expect(ar('Approval needed: Run npm test', 'Ada')).toEqual({ title: 'مطلوب إذنك: Run npm test', body: 'Ada' });
-    expect(ar('Ada sent a file', 'report.pdf - the numbers')).toEqual({ title: 'أرسل Ada ملفًا', body: 'report.pdf - the numbers' });
+    expect(ar('Ada sent a file', 'report.pdf - the numbers')).toEqual({ title: 'أرسل Ada ملفا', body: 'report.pdf - the numbers' });
     expect(ar('Labib 2026.1204.1 is ready', 'Labib restarts by itself to install it once your bots are idle, and they carry on where they left off.').title).toBe('لبيب 2026.1204.1 جاهز');
     expect(ar('Updating Labib to 2026.1204.1', 'Back in a moment.')).toEqual({ title: 'يجري تحديث لبيب إلى 2026.1204.1', body: 'يعود بعد لحظة.' });
     expect(ar('Gmail connected', 'Your bots can use it now.')).toEqual({ title: 'رُبط Gmail', body: 'يمكن لوكلائك استخدامه الآن.' });
@@ -245,8 +245,8 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
   it('says the skipped routines with Arabic plurals', () => {
     const one = 'A routine didn’t run while your Labib computer was paused: “Digest”. It runs again on schedule from now.';
     const many = '8 routines didn’t run while your Labib computer was paused: “A”, “B”, “C”, “D”, “E”, “F” and 2 more. They run again on schedule from now.';
-    expect(ar('Routines paused while Labib Cloud was paused', one)).toEqual({ title: 'توقفت الروتينات أثناء إيقاف لبيب السحابي مؤقتًا', body: 'لم يعمل روتين أثناء إيقاف كمبيوتر لبيب مؤقتًا: «Digest». يعود للعمل في موعده من الآن.' });
-    expect(ar('x', many).body).toBe('لم تعمل 8 روتينات أثناء إيقاف كمبيوتر لبيب مؤقتًا: «A»، «B»، «C»، «D»، «E»، «F» و2 غيرها. تعود للعمل في مواعيدها من الآن.');
+    expect(ar('Routines paused while Labib Cloud was paused', one)).toEqual({ title: 'توقفت الروتينات أثناء إيقاف لبيب السحابي مؤقتا', body: 'لم يعمل روتين أثناء إيقاف كمبيوتر لبيب مؤقتا: «Digest». يعود للعمل في موعده من الآن.' });
+    expect(ar('x', many).body).toBe('لم تعمل 8 روتينات أثناء إيقاف كمبيوتر لبيب مؤقتا: «A»، «B»، «C»، «D»، «E»، «F» و2 غيرها. تعود للعمل في مواعيدها من الآن.');
   });
 
   it('keeps a bot’s own words, and English as the core wrote it', () => {

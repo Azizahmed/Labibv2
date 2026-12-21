@@ -19,7 +19,7 @@ import { space } from '../src/ui/theme';
 /** read with the voice for each language, then heard back by the speech model (Kokoro for English once downloaded) */
 const ROUND_TRIP = {
   en: 'Good morning! I booked your meeting with the design team for 3 PM on Tuesday.',
-  ar: 'صباح الخير! حجزت لك اجتماعًا مع فريق التصميم يوم الثلاثاء الساعة الثالثة.',
+  ar: 'صباح الخير! حجزت لك اجتماعا مع فريق التصميم يوم الثلاثاء الساعة الثالثة.',
 } as const;
 
 /** Release builds have no voice test: the link lands on the app's start (core/devOnly.ts). */

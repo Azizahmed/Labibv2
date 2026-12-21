@@ -33,7 +33,7 @@ export const CHAT_LOOK_AR: Table = {
   'labib.chatLook.tools_one': 'إجراء واحد',
   'labib.chatLook.tools_two': 'إجراءان',
   'labib.chatLook.tools_few': '{count} إجراءات',
-  'labib.chatLook.tools_many': '{count} إجراءً',
+  'labib.chatLook.tools_many': '{count} إجراء',
   'labib.chatLook.tools_other': '{count} إجراء',
   'labib.chatLook.showSteps': 'اعرض الخطوات',
   'labib.chatLook.hideSteps': 'أخفِ الخطوات',

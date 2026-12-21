@@ -23,7 +23,7 @@ describe('the voice call log', () => {
     const printed: string[] = [];
     const v = createVoiceLog({ dev: true, print: (l) => printed.push(l), now: at });
     v.log('heard', { ms: 400, text: 'my card number is 4000' });
-    v.log('reading', { said: 'سأحجز لك موعدًا', heard: 'x', transcript: 'y', words: 'z' });
+    v.log('reading', { said: 'سأحجز لك موعدا', heard: 'x', transcript: 'y', words: 'z' });
     expect(printed.join('\n')).not.toMatch(/card number|سأحجز|"heard"|"said"|transcript|words/);
     expect(printed).toEqual(['[voice] 10:00:00.000 heard {"ms":400}', '[voice] 10:00:00.000 reading']);
   });

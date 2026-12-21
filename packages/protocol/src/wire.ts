@@ -815,6 +815,11 @@ export const Methods = {
        */
       spoken: z.boolean().optional(),
       /**
+       * LABIB: sent from Pages (feedback 2026-12-20 #5): the bot is told which page the person is looking at (`title`) or
+       * that they want a new one, and how a change reaches Pages; the message keeps only their words.
+       */
+      pages: z.object({ title: z.string().max(300).optional() }).optional(),
+      /**
        * The sending device's own id for this message (a phone's local copy): sent again after a dropped connection, the
        * same message comes back instead of a second one, and the message carries it so the device knows its copy.
        */

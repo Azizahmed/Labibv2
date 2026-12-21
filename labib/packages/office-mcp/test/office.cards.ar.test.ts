@@ -47,7 +47,7 @@ describe('the Office manager’s cards in Arabic', () => {
 
   it('a safety change and a settings page', async () => {
     const a = await propose('safety_mode', { bot: 'Ada', mode: 'auto' });
-    expect(a.card.question).toContain('يقترح لبيب تغييرًا في الأمان:');
+    expect(a.card.question).toContain('يقترح لبيب تغييرا في الأمان:');
     expect(a.card.question).toContain('• وضع الموافقة لدى Ada: «تلقائي» (الآن: «وصول كامل»)');
     expect(a.card.question).not.toMatch(english);
     answer(a.card, 'لا تسمح');
@@ -55,7 +55,7 @@ describe('the Office manager’s cards in Arabic', () => {
     const b = await propose('safety_open', { area: 'vault' });
     expect(b.card.question).toContain('يطلب منك لبيب فتح صفحة في الإعدادات:');
     expect(b.card.question).toContain('صفحة الخزنة');
-    expect(b.card.question).toContain('لا يراه مدير المكتب أبدًا');
+    expect(b.card.question).toContain('لا يراه مدير المكتب أبدا');
     expect(b.card.question).not.toMatch(english);
     answer(b.card, 'لا تسمح');
     await b.done;

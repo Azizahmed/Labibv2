@@ -37,7 +37,7 @@ describe('the notes a copied bot brings', () => {
 
   it('make one line: what arrived, then each thing to do, one to a line', () => {
     expect(importNotesLine('en', 'Ada (copy)', NOTES.slice(1, 3))).toBe(`Ada (copy) was copied here from another workspace. A few things to set up here by hand:\n• ${NOTES[1]}\n• ${NOTES[2]}`);
-    expect(plain(importNotesLine('ar', 'Ada', NOTES.slice(5, 6)))).toBe('نُسخ Ada إلى هنا من مساحة عمل أخرى. أمور قليلة تحتاج إلى ضبطها هنا يدويًا:\n• روتيناته هنا لكنها متوقفة: شغّلها حين تريد أن يشغّلها هذا الكمبيوتر.');
+    expect(plain(importNotesLine('ar', 'Ada', NOTES.slice(5, 6)))).toBe('نُسخ Ada إلى هنا من مساحة عمل أخرى. أمور قليلة تحتاج إلى ضبطها هنا يدويا:\n• روتيناته هنا لكنها متوقفة: شغّلها حين تريد أن يشغّلها هذا الكمبيوتر.');
   });
 });
 
@@ -75,7 +75,7 @@ describe('unpacking a bot copied here', () => {
       expect(lines[0]!.part).toMatchObject({ type: 'system', level: 'warning' });
       const text = plain((lines[0]!.part as { text: string }).text);
       expect(text.split('\n')).toEqual([
-        'نُسخ Ada (copy) إلى هنا من مساحة عمل أخرى. أمور قليلة تحتاج إلى ضبطها هنا يدويًا:',
+        'نُسخ Ada (copy) إلى هنا من مساحة عمل أخرى. أمور قليلة تحتاج إلى ضبطها هنا يدويا:',
         '• سجّل الدخول إلى Claude Code هنا (الإعدادات › المحرّكات)، فتسجيلات الدخول تبقى على كل كمبيوتر.',
         '• روتيناته هنا لكنها متوقفة: شغّلها حين تريد أن يشغّلها هذا الكمبيوتر.',
       ]);

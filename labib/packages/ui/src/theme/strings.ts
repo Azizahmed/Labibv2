@@ -34,7 +34,7 @@ export const THEME_AR: Table = {
   'labib.font.title': 'الخط',
   'labib.font.desc': 'الخط المستخدم في الواجهة والمحادثات. خط ثمانية هو الخط الأساسي للنظام لوضوحه وجماله في العربية والإنجليزية.',
   'labib.font.specimenGlyph': 'أب',
-  'labib.font.specimenSample': 'لبيب — فريقك الذكي',
+  'labib.font.specimenSample': 'لبيب: فريقك الذكي',
   'labib.font.thmanyah': 'ثمانية سانس',
   'labib.font.thmanyahAria': 'استخدم خط ثمانية سانس كخط أساسي للنظام (الافتراضي)',
   'labib.font.thmanyahSerif': 'ثمانية سيريف',

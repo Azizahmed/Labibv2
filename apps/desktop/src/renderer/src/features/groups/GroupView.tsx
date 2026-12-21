@@ -5,7 +5,7 @@
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
-import { getLocale, groupAuthorName, linkMentions, splitFileLines } from '@appubot/chat-core';
+import { getLocale, groupAuthorName, groupLead, linkMentions, splitFileLines } from '@appubot/chat-core';
 import { separatorsWords } from '@labib/ui/chatWords';
 import { groupNoteWords } from '@labib/ui/groupNotes'; // LABIB: the room's date lines in the interface's language
 import { JumpButton, Separator } from '../chat/Transcript';
@@ -100,7 +100,8 @@ function MessageDetails({ m }: { m: GroupMessage }) {
  * at the right in the group's colour; each bot's at the left, its picture beside the first bubble of its run and its
  * name (in its colour) over it; the ⋯ beside it for who and when, and Copy. AppuBot's notes centred.
  */
-function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: GroupMessage | undefined; next: GroupMessage | undefined; members: readonly Bot[]; mine: { fill: string; ink: string } }) {
+function RoomMessage({ m, prev, next, members, mine, leaderId }: { m: GroupMessage; prev: GroupMessage | undefined; next: GroupMessage | undefined; members: readonly Bot[]; mine: { fill: string; ink: string }; /** LABIB: the team leader, who wears the star in it (feedback 2026-12-20 #6) */ leaderId?: string }) {
+  const labibId = useStore((s) => s.system?.officeManagerId);
   const bot = useStore((s) => (m.from.kind === 'bot' ? s.bots.find((b) => b.id === m.from.botId) : undefined));
   // files attached by path ("Files: …" lines) as the chat's path chips, the rest with @Name as the bot's chip
   const { body, paths } = useMemo(() => splitFileLines(m.text), [m.text]);
@@ -167,7 +168,7 @@ function RoomMessage({ m, prev, next, members, mine }: { m: GroupMessage; prev: 
   }
   return (
     <div className={cn('group/msg flex w-full items-start gap-2 px-1', SIDE_ROW, gap) /* LABIB: picture, name and bubble on the left in Arabic too */}>
-      <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
+      <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} chief={bot.id === leaderId || bot.id === labibId} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
       {themed ? (
         <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
           {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
@@ -492,7 +493,7 @@ export function GroupView() {
               {rows.map(({ m, prev, next, label }) => (
                 <Fragment key={m.id}>
                   {label ? <Separator label={label} /> : null}
-                  <RoomMessage m={m} prev={prev} next={next} members={members} mine={mine} />
+                  <RoomMessage m={m} prev={prev} next={next} members={members} mine={mine} leaderId={groupLead(group, members)?.id} />
                 </Fragment>
               ))}
               <RoomAsks group={group} chatId={chatId} />

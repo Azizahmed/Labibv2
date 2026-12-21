@@ -258,7 +258,7 @@ export function routineNameWords(name: string, lang: Lang = getLocale()): string
 const lowerFirst = (s: string) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 
 /**
- * The end of "<bot> wants to …" (chat-core `wantsTo`) in the window's language, as the phone says it: «ينفّذ أمرًا»,
+ * The end of "<bot> wants to …" (chat-core `wantsTo`) in the window's language, as the phone says it: «ينفّذ أمرا»,
  * «يعدّل invoice.ts», a file's name kept whole.
  */
 export function wantsToWords(req: Pick<PermissionRequest, 'kind' | 'title' | 'content' | 'rawInput'>, lang: Lang = getLocale()): string {

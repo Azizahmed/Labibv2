@@ -59,12 +59,12 @@ describe('the agent builder over the gateway', () => {
   });
 
   it('waits for the whole reply, then the draft in it fills the page', async () => {
-    const draft = '```labib-agent\n{"name":"مها","role":"تتابع افتتاح المقاهي في الرياض","skills":["trend-scan"],"routines":[{"when":"daily 08:00","name":"صباحًا","what":"ابحثي عن مقاهٍ جديدة"}],"apps":["site:instagram.com"]}\n```';
+    const draft = '```labib-agent\n{"name":"مها","role":"تتابع افتتاح المقاهي في الرياض","skills":["trend-scan"],"routines":[{"when":"daily 08:00","name":"صباحا","what":"ابحثي عن مقاه جديدة"}],"apps":["site:instagram.com"]}\n```';
     const gw = builderGateway([
       [{ status: 'streaming', text: 'لمن' }, { status: 'complete', text: 'لمن هذا الوكيل؟' }],
       [{ status: 'streaming', text: '' }, { status: 'streaming', text: 'هذه' }, { status: 'complete', text: `هذه المسودة.\n\n${draft}` }],
     ]);
-    const first = await askBuilder(gw.call, 'bot-builder', 'أريد وكيلًا للمقاهي', { pollMs: 1 });
+    const first = await askBuilder(gw.call, 'bot-builder', 'أريد وكيلا للمقاهي', { pollMs: 1 });
     expect(first).toBe('لمن هذا الوكيل؟');
     expect(readBuilt(first, chips().map((c) => c.id))).toBeUndefined();
     const second = await askBuilder(gw.call, 'bot-builder', 'لي أنا', { pollMs: 1 });
@@ -72,7 +72,7 @@ describe('the agent builder over the gateway', () => {
     const built = readBuilt(second, chips().map((c) => c.id))!;
     expect(built.name).toBe('مها');
     expect(built.routines[0]!.when).toEqual({ kind: 'daily', time: '08:00' });
-    expect(gw.calls.filter(([m]) => m === 'chat.send').map(([, p]) => p['text'])).toEqual(['أريد وكيلًا للمقاهي', 'لي أنا']);
+    expect(gw.calls.filter(([m]) => m === 'chat.send').map(([, p]) => p['text'])).toEqual(['أريد وكيلا للمقاهي', 'لي أنا']);
   });
 
   it('says why when the turn fails or takes too long, and is deleted with its folder at the end', async () => {

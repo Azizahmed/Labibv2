@@ -1174,6 +1174,8 @@ export const CloudVoiceSpeakRequestSchema = z.object({
   text: z.string().trim().min(1).max(CLOUD_VOICE_TEXT_MAX),
   /** ISO 639-1 ('ar'); unsent: the voice reads the language the words are in */
   language: z.string().regex(/^[a-z]{2,3}$/).optional(),
+  /** LABIB: one of Google's voices, the agent's own ('Varo' for a male agent, feedback 2026-12-20 #8); unsent: the server's */
+  voice: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/).optional(),
 });
 export type CloudVoiceSpeakRequest = z.infer<typeof CloudVoiceSpeakRequestSchema>;
 export const CloudVoiceSpeakResponseSchema = z.object({
@@ -1211,7 +1213,7 @@ export const CloudVoiceStreamLineSchema = z.union([
 export type CloudVoiceStreamLine = z.infer<typeof CloudVoiceStreamLineSchema>;
 export type CloudVoiceStreamDone = Extract<CloudVoiceStreamLine, { done: true }>;
 /** `POST /v1/voice/warm`: a call is on, so the voice is made ready for the next reading in `language`; costs nothing */
-export const CloudVoiceWarmRequestSchema = z.object({ language: z.string().regex(/^[a-z]{2,3}$/).optional() });
+export const CloudVoiceWarmRequestSchema = z.object({ language: z.string().regex(/^[a-z]{2,3}$/).optional(), /* LABIB */ voice: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/).optional() });
 export type CloudVoiceWarmRequest = z.infer<typeof CloudVoiceWarmRequestSchema>;
 // LABIB: a live call (item 83, the owner's decision of 2026-12-10): `GET /v1/voice/live` upgraded to a WebSocket. The
 // app talks with Gemini 4 Live through Labib's server, speech to speech: the mic's samples go up, the voice's come

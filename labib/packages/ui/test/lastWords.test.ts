@@ -23,7 +23,7 @@ describe('a tool call in Arabic', () => {
   it('says its verb, and keeps a command or path whole', () => {
     expect(sentenceWords({ verb: 'Ran', object: 'npm test' }, 'ar')).toEqual({ verb: 'شغّل', object: 'npm test' });
     expect(sentenceTextWords({ verb: 'Ran', object: 'npm test' }, 'ar')).toBe(`شغّل ${ISO('npm test')}`);
-    expect(sentenceTextWords({ verb: 'Read', object: 'a file' }, 'ar')).toBe('قرأ ملفًا');
+    expect(sentenceTextWords({ verb: 'Read', object: 'a file' }, 'ar')).toBe('قرأ ملفا');
     expect(sentenceWords({ verb: 'Ran', object: 'npm test' }, 'en')).toEqual({ verb: 'Ran', object: 'npm test' });
     expect(sentenceWords({ verb: 'Juggled', object: 'x' }, 'ar')).toEqual({ verb: 'Juggled', object: 'x' });
   });

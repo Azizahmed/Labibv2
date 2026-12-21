@@ -70,7 +70,7 @@ describe('account pages in Arabic', async () => {
     const html = render('team-admin', BillingSection);
     // a price: Latin digits, then ر.س, held together (no-break space) and isolated
     expect(html).toContain('⁨199 ر.س⁩');
-    expect(html).toMatch(/⁨\d+ ر\.س⁩ شهريًا/);
+    expect(html).toMatch(/⁨\d+ ر\.س⁩ شهريا/);
     // "SAR 199 + 4 extra seats × SAR 75"
     expect(words(html)).toMatch(/199 ر\.س \+ (?:\d+ مقاعد إضافية|مقعد إضافي واحد|مقعدان إضافيان) × 75 ر\.س/);
     // "of 5 used 4" → "4 من 5 مشغولة"
@@ -84,7 +84,7 @@ describe('account pages in Arabic', async () => {
     expect(own).toContain('فريق');
     expect(own).not.toMatch(/\b(Pro|Team)\b/);
     const cards = words(render('no-plan', BillingSection, { ...mockCloudView('no-plan'), teams: [] }));
-    for (const n of ['أساسي', 'احترافي', 'متقدم', 'قصوى', 'مجاني', 'كل ما في «متقدم»، ومعه', 'حتى وكيلين في الوقت نفسه', 'حتى 11 وكيلًا في الوقت نفسه']) expect(cards).toContain(n);
+    for (const n of ['أساسي', 'احترافي', 'متقدم', 'قصوى', 'مجاني', 'كل ما في «متقدم»، ومعه', 'حتى وكيلين في الوقت نفسه', 'حتى 11 وكيلا في الوقت نفسه']) expect(cards).toContain(n);
     for (const gone of ['vCPU', 'ذاكرة', 'بلا حد', 'أعمال']) expect(cards).not.toContain(gone);
     expect(words(render('team-admin', TeamSection))).toContain('فريق');
   });
@@ -97,6 +97,6 @@ describe('account pages in Arabic', async () => {
 
   it('Team: the card, the people and the danger zone in Arabic', () => {
     const html = words(render('team-admin', TeamSection));
-    for (const w of ['ادعُ أشخاصًا', 'غيّر المقاعد', 'منطقة الخطر', 'ألغِ خطة الفريق', 'بانتظار القبول', 'الجميع']) expect(html).toContain(w);
+    for (const w of ['ادعُ أشخاصا', 'غيّر المقاعد', 'منطقة الخطر', 'ألغِ خطة الفريق', 'بانتظار القبول', 'الجميع']) expect(html).toContain(w);
   });
 });

@@ -14,7 +14,7 @@ export function fileKindWords(label: string, lang: string = getLocale()): string
   return KINDS.has(label) ? t(`labib.ft.kind.${label}`) : iso(label, lang);
 }
 
-/** "Downloading 42%" / «جارٍ التنزيل 42%» */
+/** "Downloading 42%" / «جار التنزيل 42%» */
 export function progressWords(label: string, lang: string = getLocale()): string {
   if (lang !== 'ar') return label;
   if (label === 'Waking…') return t('labib.ft.files.waking');
