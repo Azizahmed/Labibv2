@@ -19,7 +19,7 @@ export function messagesAr(n: number): string {
 }
 
 const RULES: [RegExp, (m: RegExpExecArray) => string][] = [
-  [/^Paused: the bots have sent each other (\d+) messages since you last wrote\. Send a message to carry on\.$/, (m) => `توقف مؤقتًا: تبادل الوكلاء ${messagesAr(Number(m[1]))} منذ آخر ما كتبت. أرسل رسالة للمتابعة.`],
+  [/^Paused: the bots have sent each other (\d+) messages since you last wrote\. Send a message to carry on\.$/, (m) => `توقف مؤقتا: تبادل الوكلاء ${messagesAr(Number(m[1]))} منذ آخر ما كتبت. أرسل رسالة للمتابعة.`],
   [/^(.+) couldn't answer: (.+)$/s, (m) => `لم يستطع ${iso(m[1]!)} الرد: ${m[2]}`],
   [/^(.+) couldn't answer\.$/s, (m) => `لم يستطع ${iso(m[1]!)} الرد.`],
   [/^Goal on: (.+)$/s, (m) => `بدأ العمل على الهدف: ${m[1]}`],
@@ -27,7 +27,7 @@ const RULES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Goal done: (.+)$/s, (m) => `تحقّق الهدف: ${m[1]}`],
   [/^Goal on hold: the group needs you$/, () => 'الهدف معلّق: الفريق يحتاج إليك'],
   [/^Goal on hold: (.+)$/s, (m) => `الهدف معلّق: ${m[1]}`],
-  [/^Goal paused: it (.+)\. Resume it to carry on\.$/s, (m) => `أُوقف الهدف مؤقتًا: ${goalWhyWords(m[1]!, 'ar')}. استأنفه للمتابعة.`],
+  [/^Goal paused: it (.+)\. Resume it to carry on\.$/s, (m) => `أُوقف الهدف مؤقتا: ${goalWhyWords(m[1]!, 'ar')}. استأنفه للمتابعة.`],
   [/^Stopped\.$/, () => 'أُوقف.'],
 ];
 

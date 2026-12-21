@@ -6,7 +6,7 @@ import { markdownTree } from './Markdown';
 const html = (text: string, locale = 'en') => renderToStaticMarkup(markdownTree(text, false, locale));
 
 // a bot's reply in Arabic with a Latin word in the first paragraph and in a list item (the 2026-11 report)
-const ARABIC = 'ما أقدر أفتح المتصفح على الكمبيوتر وأدخل منصة X؛ التحكم بالشاشة مقفل عندي حالياً.\n\nتقدر تسوي أحد هذين الخيارين:\n- تفتح X بنفسك من المتصفح على الكمبيوتر.\n- أحاول أجيب لك المعلومات اللي تبيها من الإنترنت كنص.';
+const ARABIC = 'ما أقدر أفتح المتصفح على الكمبيوتر وأدخل منصة X؛ التحكم بالشاشة مقفل عندي حاليا.\n\nتقدر تسوي أحد هذين الخيارين:\n- تفتح X بنفسك من المتصفح على الكمبيوتر.\n- أحاول أجيب لك المعلومات اللي تبيها من الإنترنت كنص.';
 
 describe('markdown block direction', () => {
   it('lays an Arabic paragraph with a Latin word in it out right to left', () => {

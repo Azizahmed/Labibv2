@@ -31,18 +31,18 @@ const P = {
   signedInAs: { ar: 'دخلت بحساب', en: 'Signed in as' },
   // overview
   customers: { ar: 'العملاء', en: 'Customers' },
-  newIn30: { ar: 'جدد في آخر 30 يومًا: {n}', en: 'New in the last 30 days: {n}' },
+  newIn30: { ar: 'جدد في آخر 30 يوما: {n}', en: 'New in the last 30 days: {n}' },
   paying: { ar: 'العملاء الدافعون', en: 'Paying customers' },
   payingNote: { ar: 'في التجربة: {trials} · متأخرو الدفع: {due}', en: 'On trial: {trials} · Payment overdue: {due}' },
   monthly: { ar: 'الدخل الشهري', en: 'Monthly income' },
   monthlyNote: { ar: 'شامل الضريبة. بدون الضريبة: {net}', en: 'VAT included. Without VAT: {net}' },
-  received: { ar: 'المحصَّل في آخر 30 يومًا', en: 'Received in the last 30 days' },
+  received: { ar: 'المحصَّل في آخر 30 يوما', en: 'Received in the last 30 days' },
   receivedNote: { ar: 'المدفوعات المقبولة ناقص المسترد', en: 'Approved payments less refunds' },
   teams: { ar: 'الفِرق', en: 'Teams' },
   computers: { ar: 'أجهزة الكمبيوتر السحابية', en: 'Cloud computers' },
   computersNote: { ar: 'تعمل الآن: {n}', en: 'Running now: {n}' },
   suspendedCount: { ar: 'الحسابات الموقوفة', en: 'Suspended accounts' },
-  privacy: { ar: 'هذه اللوحة لا تعرض المحادثات ولا ذاكرة الوكلاء ولا الأسرار: الخادم لا يحفظها أصلًا.', en: 'This panel never shows chats, agent memory or secrets: the server does not keep them.' },
+  privacy: { ar: 'هذه اللوحة لا تعرض المحادثات ولا ذاكرة الوكلاء ولا الأسرار: الخادم لا يحفظها أصلا.', en: 'This panel never shows chats, agent memory or secrets: the server does not keep them.' },
   // tables
   email: { ar: 'البريد الإلكتروني', en: 'Email' },
   name: { ar: 'الاسم', en: 'Name' },
@@ -157,7 +157,7 @@ export const refusalText = (k: RefusalKey, lang: Lang): string => pt(k, lang);
 
 const SUB_STATUS: Record<string, { ar: string; en: string }> = {
   pending: { ar: 'بانتظار الدفع', en: 'Awaiting payment' }, active: { ar: 'فعّالة', en: 'Active' }, past_due: { ar: 'متأخرة الدفع', en: 'Payment overdue' }, on_hold: { ar: 'معلّقة', en: 'On hold' },
-  paused: { ar: 'متوقفة مؤقتًا', en: 'Paused' }, cancelled: { ar: 'ملغاة', en: 'Cancelled' }, failed: { ar: 'فشل الدفع', en: 'Payment failed' }, expired: { ar: 'منتهية', en: 'Ended' },
+  paused: { ar: 'متوقفة مؤقتا', en: 'Paused' }, cancelled: { ar: 'ملغاة', en: 'Cancelled' }, failed: { ar: 'فشل الدفع', en: 'Payment failed' }, expired: { ar: 'منتهية', en: 'Ended' },
   cancelling: { ar: 'تنتهي بنهاية الفترة', en: 'Ends at the period’s end' }, trial: { ar: 'في التجربة', en: 'On trial' }, suspended: { ar: 'موقوف', en: 'Suspended' }, deleted: { ar: 'محذوف', en: 'Deleted' },
 };
 const COMPUTER_STATE: Record<ComputerCell['state'], { ar: string; en: string }> = {

@@ -192,7 +192,7 @@ describe('the page', () => {
     expect(out.match(/Add task/g)?.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('shows subtasks with their count, the blocked mark, a bot\'s face, and a capture with its link and Keep or Dismiss', () => {
+  it('shows subtasks with their count, the blocked mark, a bot\'s face, and a capture with its link and Add or Delete', () => {
     resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
     expect(out).toContain('aria-label="1 subtask"');
@@ -200,8 +200,8 @@ describe('the page', () => {
     expect(out).toContain('title="Appu"');
     expect(out).toContain('Captured by Ledger');
     expect(out).toContain('Open the conversation');
-    expect(out).toContain('>Keep</button>');
-    expect(out).toContain('>Dismiss</button>');
+    expect(out).toContain('>Add</button>');
+    expect(out).toContain('>Delete</button>');
     expect(out).toContain('title="Suggested by Ledger"');
     expect(out).toContain('data-overdue=""');
   });
@@ -210,7 +210,7 @@ describe('the page', () => {
     setLocale('ar');
     resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
-    for (const s of ['مهامي', 'المهام', 'التقويم', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'افتح المحادثة', 'أبقِها', 'تجاهلها', 'أضف مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
+    for (const s of ['مهامي', 'المهام', 'التقويم', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'افتح المحادثة', 'إدراج', 'حذف', 'أضف مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
     expect(out).not.toMatch(/[٠-٩]/);
     expect(out).not.toContain('Captured by');
   });
@@ -289,11 +289,11 @@ describe('strings and direction', () => {
 
 describe('a day and a time (finding #68)', () => {
   const words = { today: 'Today', tomorrow: 'Tomorrow', yesterday: 'Yesterday' };
-  const ar = { today: 'اليوم', tomorrow: 'غدًا', yesterday: 'أمس' };
+  const ar = { today: 'اليوم', tomorrow: 'غدا', yesterday: 'أمس' };
 
-  it('reads "Tomorrow 5:00 PM", and «غدًا 5:00 م» with Latin digits; a day alone stays the day', () => {
+  it('reads "Tomorrow 5:00 PM", and «غدا 5:00 م» with Latin digits; a day alone stays the day', () => {
     expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'en', words)).toBe('Tomorrow 5:00 PM');
-    expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'ar', ar)).toBe('غدًا 5:00 م');
+    expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'ar', ar)).toBe('غدا 5:00 م');
     expect(dueLabel({ due: '2026-12-02', time: '17:00' }, TODAY, 'en', words, '24h')).toBe('Tomorrow 17:00');
     expect(dueLabel({ due: '2026-12-02' }, TODAY, 'en', words)).toBe('Tomorrow');
     expect(dueLabel({ due: '2026-12-03', time: '09:30' }, TODAY, 'en', words)).toBe('3 Dec 9:30 AM');
@@ -305,7 +305,7 @@ describe('a day and a time (finding #68)', () => {
     resetTasksUi({ items: [meeting], loaded: true, today: TODAY, open: true, layout: 'list' });
     expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>Tomorrow 5:00 PM</bdi>');
     setLocale('ar');
-    expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>غدًا 5:00 م</bdi>');
+    expect(renderToStaticMarkup(h(TasksPage, { bridge: fakeBridge().bridge, kit: KIT }))).toContain('<bdi>غدا 5:00 م</bdi>');
   });
 
   it('orders a day\'s tasks: the all-day ones first, then by their time', () => {

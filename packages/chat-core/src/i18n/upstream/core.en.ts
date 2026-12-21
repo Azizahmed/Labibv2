@@ -182,6 +182,7 @@ export const en = {
   'appearance.background.plum': 'Plum',
   'appearance.background.indigo': 'Indigo',
   'appearance.theme': 'Theme',
+  'appearance.theme.appubot': 'Orange theme', // LABIB: feedback 2026-12-20 #1
   'appearance.theme.mono': 'Mono',
   'appearance.theme.paper': 'Paper',
   'appearance.theme.slate': 'Slate',

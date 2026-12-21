@@ -111,7 +111,7 @@ const COPY = {
     disk: 'التخزين',
     region: 'المنطقة',
     wake: 'إيقاظ الكمبيوتر',
-    waking: 'جارٍ الإيقاظ…',
+    waking: 'جار الإيقاظ…',
     repairUpdate: 'تحديث النظام',
     repairRecover: 'استعادة سريعة',
     loadBackups: 'عرض النسخ الاحتياطية',
@@ -152,10 +152,10 @@ const COPY = {
     refresh: 'تحديث',
     states: {
       running: 'يعمل الآن',
-      asleep: 'نائم (يستيقظ تلقائيًا)',
+      asleep: 'نائم (يستيقظ تلقائيا)',
       stopped: 'متوقف',
-      provisioning: 'جارٍ التجهيز',
-      waking: 'جارٍ الاستيقاظ',
+      provisioning: 'جار التجهيز',
+      waking: 'جار الاستيقاظ',
       none: 'غير مفعّل',
       active: 'فعّالة',
       approved: 'مقبول',
@@ -543,7 +543,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
         {banner ? <div className={`alert ${banner.kind === 'ok' ? 'alert-ok' : 'alert-err'}`} role="status">{banner.text}</div> : null}
 
         {booting ? (
-          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جارٍ تحميل حسابك…' : 'Loading your account…'}</p></div>
+          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جار تحميل حسابك…' : 'Loading your account…'}</p></div>
         ) : !token || !overview ? (
           <div className="auth-wrap">
             {resetMode ? (
@@ -754,10 +754,10 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                           <p className="price">
                             <b>{num(priceSar)}</b>
                             <span>{lang === 'ar' ? 'ر.س' : 'SAR'}</span>
-                            <small>{interval === 'yearly' ? (lang === 'ar' ? 'سنويًا' : 'per year') : (lang === 'ar' ? 'شهريًا' : 'per month')}</small>
+                            <small>{interval === 'yearly' ? (lang === 'ar' ? 'سنويا' : 'per year') : (lang === 'ar' ? 'شهريا' : 'per month')}</small>
                           </p>
                           <p className="field-hint">{p.shape.cpu} vCPU · {p.shape.memory} GB · {p.shape.disk} GB</p>
-                          <p className="field-hint">{num(p.voiceHours)} {lang === 'ar' ? 'ساعات صوت شهريًا' : 'voice hrs/mo'}</p>
+                          <p className="field-hint">{num(p.voiceHours)} {lang === 'ar' ? 'ساعات صوت شهريا' : 'voice hrs/mo'}</p>
                           <div className="plan-cta">
                             {isCur ? (
                               <span className="pill pill-ok">{c.currentTag}</span>

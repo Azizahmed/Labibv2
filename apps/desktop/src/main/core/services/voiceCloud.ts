@@ -143,7 +143,7 @@ export class VoiceCloudService {
     let why: CloudFailure | undefined;
     let heard: Int16Array = new Int16Array(VOICE_PCM_RATE);
     try {
-      const s = await driver.speak(call, { text: ar ? 'مرحبًا، هذا اختبار.' : 'Hello, this is a test.', language: ar ? 'ar' : 'en', voice: provider.voice, live: false });
+      const s = await driver.speak(call, { text: ar ? 'مرحبا، هذا اختبار.' : 'Hello, this is a test.', language: ar ? 'ar' : 'en', voice: provider.voice, live: false });
       tts = s.pcm16.length > 0;
       if (tts) heard = resample(s.pcm16, s.sampleRate, VOICE_PCM_RATE);
     } catch (e) { error = this.failed(provider, 'read a test phrase', e); why = kindOf(e); }
@@ -175,7 +175,7 @@ export class VoiceCloudService {
     const key = this.keyOf(p.id);
     if (!key && provider.kind !== 'openai') throw new RpcError('invalid_params', 'Save the provider’s key first.');
     const language: SpeechLanguage = p.language ?? (this.arabic() ? 'ar' : 'en');
-    const text = language === 'ar' ? 'مرحبًا، هكذا يبدو هذا الصوت حين يقرأ ردود بوتاتك.' : 'Hello, this is how this voice sounds reading your bots’ replies.';
+    const text = language === 'ar' ? 'مرحبا، هكذا يبدو هذا الصوت حين يقرأ ردود بوتاتك.' : 'Hello, this is how this voice sounds reading your bots’ replies.';
     const voice = p.voice?.trim() || provider.voice;
     try {
       const s = await CLOUD_VOICE_DRIVERS[provider.kind].speak(this.call(provider, key ?? ''), { text, language, ...(voice ? { voice } : {}), live: false });

@@ -12,9 +12,9 @@ export const FOLDER_EN: Table = {
 };
 
 export const FOLDER_AR: Table = {
-  'labib.folder.choose': 'اختر مجلدًا…',
-  'labib.folder.choosing': 'جارٍ الاختيار…',
-  'labib.folder.type': 'اكتب المسار بدلًا من ذلك',
+  'labib.folder.choose': 'اختر مجلدا…',
+  'labib.folder.choosing': 'جار الاختيار…',
+  'labib.folder.type': 'اكتب المسار بدلا من ذلك',
   'labib.folder.typeLabel': 'المسار الكامل للمجلد',
   'labib.folder.none': 'لم يُختر مجلد بعد',
   'labib.folder.remote': 'يعرض لبيب الآن كمبيوترك السحابي، ومنتقي المجلدات في هذا الجهاز لا يفتح إلا مجلداته هو. اكتب المسار الكامل للمجلد على الكمبيوتر السحابي.',

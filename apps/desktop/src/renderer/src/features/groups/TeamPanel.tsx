@@ -10,11 +10,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { currentGroupChat, groupChats, stripMarkdown, type Bot, type Group, type GroupChat } from '@appubot/protocol';
-import { rosterTime } from '@appubot/chat-core';
+import { groupLead, rosterTime } from '@appubot/chat-core';
 import { iso, listWords } from '@labib/ui/appWords';
 import { jobWords } from '@labib/ui/chatWords';
 import { MessageSquare, Pencil, SquarePen, Trash2 } from '../../components/ui/icons';
-import { BotAvatar, Button, EmptyState, Spinner, cn, type TabItem } from '../../components/ui';
+import { BotAvatar, Button, EmptyState, Spinner, Switch, cn, type TabItem } from '../../components/ui';
 import { PanelTabs } from '../../components/ui/PanelTabs';
 import { NEW_CHAT_ROW, PanelHeader, ROW_HOVER } from '../../components/layout/PanelChrome';
 import { GroupTile } from '../../components/layout/Sidebar';
@@ -22,6 +22,7 @@ import { InlineField, RoleField } from '../bots/BotHero';
 import { ComputerPanel } from '../cloud/ComputerPanel';
 import { useNow } from '../../lib/hooks';
 import { t } from '../../lib/i18n';
+import { updateBot } from '../../lib/actions';
 import { getState, ui, useStore } from '../../lib/store';
 import { deleteGroup, newGroupChat, openGroupChat, updateGroup } from './groups';
 
@@ -115,28 +116,43 @@ function TeamThreads({ group }: { group: Group }) {
 }
 
 export function TeamMembers({ group, members }: { group: Group; members: Bot[] }) {
+  // LABIB: the team's leader wears the gold star in it, and Labib, who leads every team, always does; a switch beside
+  // each member makes it the leader or takes that off (feedback 2026-12-20 #6)
+  const labibId = useStore((s) => s.system?.officeManagerId);
+  const lead = groupLead(group, members);
   return (
     <div className="flex h-full flex-col">
       <PanelHeader actions={<Button variant="secondary" size="sm" icon={Pencil} onClick={() => ui.openModal({ kind: 'group', groupId: group.id })}>{t('labib.ft.gr.editTitle')}</Button>} />
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-24">
         <ul aria-label={t('labib.ft.team.membersOf', { name: iso(group.name) })} className="flex flex-col">
           {members.map((b) => (
-            <li key={b.id}>
+            <li key={b.id} className="flex min-w-0 items-center gap-1">
               <button
                 type="button"
                 onClick={() => openMember(b.id)}
                 aria-label={t('labib.ft.team.openMember', { name: iso(b.name) })}
-                className={cn('squircle flex w-full min-w-0 items-center gap-3 rounded-row px-2.5 py-2 text-start outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--ab-ring)]', ROW_HOVER)}
+                className={cn('squircle flex min-w-0 flex-1 items-center gap-3 rounded-row px-2.5 py-2 text-start outline-none focus-visible:shadow-[inset_0_0_0_1.5px_var(--ab-ring)]', ROW_HOVER)}
               >
-                <BotAvatar bot={b} size={32} still={!group.working.includes(b.id)} mood={group.working.includes(b.id) ? 'working' : 'rest'} />
+                <BotAvatar bot={b} size={32} chief={b.id === labibId || b.id === lead?.id} still={!group.working.includes(b.id)} mood={group.working.includes(b.id) ? 'working' : 'rest'} />
                 <span className="flex min-w-0 flex-1 flex-col gap-px">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span dir="auto" className="min-w-0 truncate text-copy font-medium text-fg">{b.name}</span>
-                    {b.id === group.leadId ? <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-note text-muted">{t('labib.ft.gr.lead')}</span> : null}
+                    {b.id === lead?.id ? <span className="shrink-0 rounded-full bg-surface-2 px-1.5 text-note text-muted">{t('labib.ft.gr.lead')}</span> : null}
                   </span>
                   {b.job ? <span dir="auto" className="truncate text-ui leading-[17px] text-muted [text-align:-webkit-match-parent]">{jobWords(b.job)}</span> : null}
                 </span>
               </button>
+              <Switch
+                className="me-2 shrink-0"
+                checked={b.id === labibId || b.id === lead?.id}
+                disabled={b.id === labibId}
+                label={b.id === labibId ? t('labib.ft.team.labibLeads') : t('labib.ft.team.leadSwitch', { name: iso(b.name) })}
+                onChange={(on) => {
+                  if (on) { void updateGroup(group.id, { leadId: b.id }); return; }
+                  if (group.leadId === b.id) void updateGroup(group.id, { leadId: '' });
+                  if (b.chief) void updateBot(b, { chief: false });
+                }}
+              />
             </li>
           ))}
         </ul>

@@ -141,7 +141,7 @@ export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
       const ar = (document.documentElement.lang || 'en') === 'ar';
       const say = (e: LiveSaid, ms: number): void => { g.later(() => { if (live === sessionId) g.emit('voice.live.event', { ...e, sessionId } as EventPayload<'voice.live.event'>); }, ms); };
       const heard = ar ? 'كم صرف الفريق هذا الأسبوع؟' : 'How much did the team spend this week?';
-      const answer = ar ? 'صرف الفريق هذا الأسبوع ألفًا وثمانمئة وخمسة وأربعين ريالًا.' : 'The team spent one thousand eight hundred and forty-five riyals this week.';
+      const answer = ar ? 'صرف الفريق هذا الأسبوع ألفا وثمانمئة وخمسة وأربعين ريالا.' : 'The team spent one thousand eight hundred and forty-five riyals this week.';
       say({ type: 'inputTranscript', text: heard }, 1200);
       if (new URLSearchParams(location.search).get('live') === 'work') {
         say({ type: 'toolStart', id: 'mock-ask', task: heard }, 2000);

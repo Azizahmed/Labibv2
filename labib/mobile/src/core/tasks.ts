@@ -78,7 +78,7 @@ export function withTask(items: readonly Task[], t: Task): Task[] {
   return items.some((x) => x.id === t.id) ? items.map((x) => (x.id === t.id ? t : x)) : [...items, t];
 }
 
-/** a due day in words with its time when it has one ("Tomorrow 5:00 PM", «غدًا 5:00 م»), and whether it has passed for an open task */
+/** a due day in words with its time when it has one ("Tomorrow 5:00 PM", «غدا 5:00 م»), and whether it has passed for an open task */
 export function dueLabel(t: Task, today: string, lang: 'en' | 'ar', words: { today: string; tomorrow: string; yesterday: string }): { text: string; overdue: boolean } | null {
   if (!t.due) return null;
   const overdue = t.status !== 'done' && t.due < today;

@@ -106,7 +106,7 @@ const SAMPLE_PROPS: { id: string; kind: string; props: Record<string, unknown> }
     id: 'cmp_sample_news', kind: 'cards', props: {
       title: 'أخبار الفريق اليوم',
       items: [
-        { id: 'n1', title: 'المدرب يعلن قائمة مباراة السبت', description: 'القائمة تضم 23 لاعبًا، ويعود الحارس الأساسي بعد غياب مباراتين.', source: 'الموقع الرسمي للنادي', date: '9 ديسمبر 2026', url: 'https://club.example/news/881' },
+        { id: 'n1', title: 'المدرب يعلن قائمة مباراة السبت', description: 'القائمة تضم 23 لاعبا، ويعود الحارس الأساسي بعد غياب مباراتين.', source: 'الموقع الرسمي للنادي', date: '9 ديسمبر 2026', url: 'https://club.example/news/881' },
         { id: 'n2', title: 'مفاوضات لتجديد عقد قائد الفريق', description: 'مصدر واحد فقط ذكر الخبر، ولم يؤكده النادي.', source: 'صحيفة الملاعب', date: '9 ديسمبر 2026', unconfirmed: true, url: 'https://almalaeb.example/a/5512' },
       ],
     },

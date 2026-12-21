@@ -310,7 +310,7 @@ describe('drawn in English and in Arabic', () => {
       const words = text(out);
       for (const item of say(
         'Name|Kind|Personal is the workspace Labib has always had.|Just you|Mute this workspace|Archived workspaces|Wedding|Restore|Danger zone|Personal can’t be deleted',
-        'الاسم|النوع|الشخصية هي مساحة العمل التي كانت في لبيب دائمًا.|أنت فقط|كتم مساحة العمل هذه|مساحات العمل المؤرشفة|Wedding|استعادة|منطقة الخطر|لا يمكن حذف الشخصية',
+        'الاسم|النوع|الشخصية هي مساحة العمل التي كانت في لبيب دائما.|أنت فقط|كتم مساحة العمل هذه|مساحات العمل المؤرشفة|Wedding|استعادة|منطقة الخطر|لا يمكن حذف الشخصية',
       ).split('|')) expect(words, item).toContain(item);
       // no Mark group (no tile, colours, Shuffle or logo), and the archived rows and the nav heading are names alone (#75)
       for (const gone of say('Mark|Upload logo|Remove logo|Shuffle', 'الشارة|رفع شعار|إزالة الشعار|عشوائي').split('|')) expect(words, gone).not.toContain(gone);
@@ -327,7 +327,7 @@ describe('drawn in English and in Arabic', () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
       const words = text(html(h(WorkspaceGeneral, { kit, bridge: fakeBridge({}, { onScreen: { cloud: true, team: 'team_acme' }, admin: true }).bridge })));
-      for (const item of say('Team|3 people|Team members|Invite|Show the invite|Join requests|Accepting someone adds a seat', 'فريق|3 أشخاص|أعضاء الفريق|الدعوة|أظهر الدعوة|طلبات الانضمام|قبول أي شخص يضيف مقعدًا').split('|')) expect(words, item).toContain(item);
+      for (const item of say('Team|3 people|Team members|Invite|Show the invite|Join requests|Accepting someone adds a seat', 'فريق|3 أشخاص|أعضاء الفريق|الدعوة|أظهر الدعوة|طلبات الانضمام|قبول أي شخص يضيف مقعدا').split('|')) expect(words, item).toContain(item);
       // a member who isn't an admin sees neither
       const member = text(html(h(WorkspaceGeneral, { kit, bridge: fakeBridge({}, { onScreen: { cloud: true, team: 'team_acme' } }).bridge })));
       expect(member).not.toContain(say('Show the invite', 'أظهر الدعوة'));
@@ -338,7 +338,7 @@ describe('drawn in English and in Arabic', () => {
       const out = html(h(SwitchingMoment, { kit, name: 'Studio' }));
       const words = text(out);
       expect(out).not.toMatch(/lb-ws-mark|<img/);
-      expect(words).toContain(say('Switching to Studio…', 'جارٍ الانتقال إلى Studio…'));
+      expect(words).toContain(say('Switching to Studio…', 'جار الانتقال إلى Studio…'));
       expect(words).toContain(say('your phones follow', 'وتتبعه هواتفك'));
     });
   }

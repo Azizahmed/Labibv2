@@ -2,7 +2,22 @@
 
 Comments on the current version, logged as given.
 
-## Status (branch `feat/feedback-2026-12-19`, PR #1)
+## Status (branch `feat/feedback-2026-12-20`)
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| 1 | Theme name "AppuBot" | Done. The tile reads "Orange theme" (ثيم برتقالي); its id stays `appubot` so saved choices keep working | `packages/theme/src/palettes.ts`, `core.en.ts`/`core.ar.ts`, `Appearance.tsx` |
+| 2 | No tanween, humanized Arabic | Done. Tanween removed from the app's Arabic (3,729 marks in 195 files, plus test expectations). Places that read what people type still accept it (dates, soul headings), and text normalizers keep their tanween handling. Humanizer pass: em dashes and stock words in the Arabic skills and app text. Agents get a writing rule: no tanween, everyday words, no AI tells | many files; `labib/packages/tasks/src/dates.ts`, `catalogue/src/soul.ts`, `bots.ts` (`ARABIC_WRITING_LINE`) |
+| 3 | Voice conversations in Files | Done, then widened (2026-12-21): every recording and spoken reply is kept in one folder, `files/_voice`, deleted a day after it was made (checked hourly). Voices are out of Files and out of the chat too: a spoken message shows as its words, on the desktop and the phone | `store.ts` (`VOICE_DIR`, `VOICE_KEEP_MS`), `files.ts` (`voicePath`, `markVoice`, `sweepVoice`), `storage.ts`, `UserMessage.tsx`, `AgentTurn.tsx`, `labib/mobile/src/core/chatView.ts` |
+| 4 | Pages tab edges | Done. The Pages list passed an empty lead, so its name tab sat on the panel's corner instead of where every rail page's sits. Not checked by eye yet. Library and Search use the same empty lead; left as they are | `features/pages/PagesView.tsx` |
+| 5 | Pages like artifacts, with a chat | Done. A page in a chat is now a card that opens it in Pages (a voice call's canvas still draws it whole). An open page fills Pages, with back, share, save and go-to-chat, and a chat dock like Workflows and Dashboard: on an open page it talks in the page's own chat to change it, on the list it starts a new page with the picked agent (Labib first). A page built again under the same title takes the old one's place. Not checked by eye yet | `features/pages/` (`PageChat.tsx`, `pagesNav.ts`, `pages.css`), `PagePart.tsx` (`PageLink`), `chat.ts` (`pagesHint`), `wire.ts`, `files.ts` (`latestPage`), `show_page` text in `bots.ts` and `mcp-bridge/src/tools.ts` |
+| 6 | Leader star | Done. The star shows for leaders only: an agent with Leader on, the team's leader inside teams, and Labib always (its switch is on and locked). Each team member has a leader switch | `BotPanel.tsx`, `TeamPanel.tsx`, `GroupView.tsx`, `labib/packages/ui/src/words/features.ts` |
+| 7 | Everyday Arabic words | Done for the new-task card: إدراج and حذف (Add and Delete in English), and «اتركها في المحادثة». The writing rule in item 2 covers agents' replies | `labib/packages/ui/src/tasks/strings.ts`, `labib/mobile/src/core/tasksStrings.ts`, chat words |
+| 8 | Voice by the agent's gender | Done. Live calls and replies read aloud both use the agent's voice: a female name keeps Sulafat, a male name gets Varo (guessed from the agent's instructions, then its name). The server takes a `voice` on `/v1/voice/speak` and keeps sessions ahead per voice; a voice Google refuses is read in the server's own. Reaches run.labib.bot once merged to `main` (CranL `labib-api` builds from it) | `voiceGender.ts`, `voiceLive.ts`, `voiceSpeech.ts`, `packages/protocol/src/cloud.ts`, `labib/server/src/adapters/speech/gemini.ts`, `labib/server/src/services/voice.ts` |
+
+Tests: 36 desktop failures and the package failures also fail on a clean `328d447c` on this Windows machine (symlinks, file modes, POSIX paths); none are new. The `[Answer as you would speak...` chat title leak was traced to ACP `title` ops echoing prompt hints and fixed in `chat.ts` (`isHintTitle`).
+
+## Status (branch `feat/feedback-2026-12-19`, PR #1, merged)
 
 | # | Item | Status | Where |
 |---|---|---|---|
@@ -96,3 +111,127 @@ Meaning: the avatar still sits on a pink/red circle. Show it with no background 
 Meaning: when the agent uses a tool (search, `set_role`, and so on), the label reads `appubot: set_role`. The `appubot` prefix is left over from the port and should read `Labibbot`.
 
 ![Tool call labeled appubot: set_role](feedback/08-tool-label-appubot.png)
+
+## 2026-12-20 · version `328d447c`
+
+Logged only. Fixes come later.
+
+### 1. Rename the "AppuBot" theme to "Orange theme"
+
+**Area:** Settings › Appearance, theme (palette) tiles
+
+> Change the name for this theme to Orange theme.
+
+Meaning: the orange palette tile is still labeled "AppuBot", the name it had in the port. Rename it to **Orange theme**.
+
+Where: `packages/theme/src/palettes.ts` (`id: 'appubot', name: 'AppuBot'`). The default palette shows `p.name` without translating it (`Appearance.tsx`, `nameOf`), so the Arabic label needs a string too.
+
+![Theme tile labeled AppuBot](feedback/2026-12-20-01-theme-name-appubot.png)
+
+### 2. Arabic: remove all tanween, and humanize the Arabic text
+
+**Area:** All Arabic text in the app
+
+> في اللغة العربية يوجد الكثير من التنوين. لا أحتاج أي تنوين، وأيضا أحتاج استخدام هذه المهارة في اللغة العربية /humanizer:humanizer
+
+Meaning: the Arabic text is full of tanween marks (ـً ـٌ ـٍ, as in "شكراً"). Remove every one. Then go over the Arabic text with the humanizer skill so it reads like a person wrote it: no staged contrasts, closers, triads, dashes, inflated words or chatbot leftovers.
+
+Where: about 5,100 tanween marks across the `.ts`, `.tsx`, `.json` and `.md` files in `apps/`, `labib/` and `packages/`. Most are in `packages/chat-core/src/i18n/upstream/*.ar.ts` (shared, main, cloud, shell, prefs), `labib/packages/ui/src/` (accountPages, words, appWords), `labib/mobile/src/core/strings.ts`, `labib/site/lib/strings.ts` and the team files in `labib/packages/catalogue/data/teams/`. (`apps/desktop/release/` is build output and gets rebuilt.)
+
+Open question: should this also cover what Labib's agents write in chat (their prompts telling them to write Arabic without tanween and in a human voice), or only the app's own text?
+
+### 3. Files: don't list voice conversations
+
+**Area:** Files (الملفات), the "All" and "Audio and video" (صوت وفيديو) tabs
+
+> Do not list the voice conversations inside the files section
+
+Meaning: every voice conversation leaves its recordings (`…Z.webm`, `voice-NN.ogg`) in Files, so they make up 35 of the 43 items and bury the real files (documents, spreadsheets, decks). Voice conversation recordings should not show in Files at all.
+
+Also seen in the screenshot: several of those recordings show their chat's title as `[Answer as you would speak: plain sente…`, which is the start of the voice instructions leaking in as the chat title. Worth checking when this is fixed.
+
+Where: `apps/desktop/src/renderer/src/features/files/FilesPanel.tsx`, fed by `files.list` in `apps/desktop/src/main/core/handlers.ts`.
+
+![Files section filled with voice recordings](feedback/2026-12-20-03-files-voice-recordings.png)
+
+### 4. Pages: tab edges don't match the other pages
+
+**Area:** Pages (الصفحات), the tab at the top
+
+> The tab edges design it is not aligned with the look of the pages. See it the small touches, but it is different.
+
+Meaning: the الصفحات tab's edges and corners (the curve where it meets the panel, the border line) look different from the tabs on the other rail pages. The differences are small, but they show. It should use the same tab shape as the others.
+
+Where: `apps/desktop/src/renderer/src/features/pages/PagesView.tsx` (added yesterday, item 4 of 2026-12-19). The tab shapes fixed yesterday (item 5) live in `page.css`, `planning.css` and `workflows.css`, so Pages probably needs to use the same shape.
+
+![Pages tab with different edges](feedback/2026-12-20-04-pages-tab-edges.png)
+
+### 5. Pages: where pages are made, shown, shared and edited by chat
+
+**Area:** Pages (الصفحات) and chat
+
+> the Pages section actually it is, it's sort of whenever the user asks to create a page and this page will be located in here. Not wherever it's been showing in the conversations as in HTML it has to be in the pages. Pages is just like a, a page that it can be shared with others similar to artifacts. That in other application like a cloud, but here it it's can he can, see the page and he can share it and everything, Also,Inside pages will be chat windows Same as workflow and dashboard sections, so user can chat with while building the page.
+
+Meaning: Pages is the home of every page the user asks Labib to make, like artifacts in Claude.
+
+- When the user asks for a page, it is saved to Pages. The chat no longer shows the whole HTML page inline: it points to the page in Pages.
+- In Pages the user can open the page, look at it, share it with others and do the rest (copy link, save as file and so on).
+- Each page has a chat window beside it, like the Workflows and Dashboard sections have, so the user can keep talking to Labib to build and change the page while watching it update.
+
+Where: `apps/desktop/src/renderer/src/features/pages/PagesView.tsx` (today it only lists pages). The chat beside a workflow is `features/workflows/WorkflowChat.tsx`, `useChatSession.ts` and `workflowChatClient.ts`, and is the model to follow. Page sharing goes through `labib/packages/share/src/host.ts`.
+
+Open question: should a page made inside a normal chat still show a small card there (title and an "open in Pages" button), or nothing at all?
+
+### 6. Gold star badge only for leaders, with a leader toggle
+
+**Area:** Agent avatars (the gold star at the top corner), Teams
+
+> عملية أو شعار الباج الستار الذهبي هذا يعطى لليوزر إذا كان عنده القائد مفعل. So it has to be leader. Once it's been leader, it's gonna be have this, star inside teams. But Labib it will be exceptional because it's gonna be the leader for everyone. And the user he can. Use the toggle to leader or unleading anyone.
+
+Meaning: the gold star on an avatar means one thing: this agent is a leader.
+
+- An agent gets the star only when "leader" (القائد) is turned on for it. Inside a team, the team's leader shows the star.
+- Labib is the exception. Labib leads everyone, so it always has the star.
+- The user can turn leader on or off for any agent with a toggle.
+
+Where: the star is drawn by `labib/packages/ui/src/BotAvatar.tsx` (`chief` / `bot.chief`). The sidebar passes `chief={bot.chief || leader}` (`apps/desktop/src/renderer/src/components/layout/Sidebar.tsx`). Labib's own star is set in `features/bots/LabibAgentHost.tsx`. The team wizard already has a "Leads" (القائد) choice (`labib/packages/ui/src/teamWizardText.ts`, `labib.team.isLead`).
+
+Open question: where should the toggle live: on the agent's own settings page, in the team's member list, or both? And can a team have more than one leader?
+
+![Avatar with the gold star badge](feedback/2026-12-20-06-leader-star-badge.png)
+
+### 7. Arabic wording: use everyday words (example: "أبقها" and "تجاهلها")
+
+**Area:** Tasks, the card for a new task Labib picked up (one example; the same applies to all Arabic text)
+
+> هذا على سبيل المثال، إذا مهمة جديدة كلمة أبقها في اللغة العربية ما هي دارجة، ممكن الأفضل أنها تستبدل إلى إدراج و تجاهلها الى حذف.
+
+Meaning: on a new task's card, the buttons read "أبقِها" (keep it) and "تجاهلها" (ignore it). "أبقها" is not a word people use. Change them to:
+
+- أبقِها → **إدراج**
+- تجاهلها → **حذف**
+
+This is one example. The Arabic text should use common, everyday words throughout, so the same check applies when going over the Arabic in item 2.
+
+Where: `labib/packages/ui/src/tasks/strings.ts` (`labib.tasks.keep`, `labib.tasks.dismiss`) and the phone app's `labib/mobile/src/core/tasksStrings.ts` (`tasks.keep`, `tasks.dismiss`). `labib/packages/ui/test/tasks.test.tsx` checks for the old words and needs updating too.
+
+![New task card with أبقها and تجاهلها buttons](feedback/2026-12-20-07-new-task-keep-ignore.png)
+
+### 8. Voice: a male voice for male agents
+
+**Area:** Voice conversation (live voice)
+
+> The current, voice is, woman while some of the agent gender is male. So it is not make sense. What I need if the name of the new agent is woman, it's gonna be what it as is now. But if it's, man or male, it's gonna be "Varo"
+
+Meaning: every agent speaks with the same female voice, even agents with a male name (راكان, سند and so on), which sounds wrong. Pick the voice from the agent:
+
+- Agent with a female name: keep today's voice.
+- Agent with a male name: use the male voice "Varo".
+
+Where: the live voice is set once for everyone by the server's `GEMINI_VOICE` (default `Sulafat`, a female voice) in `labib/server/src/config.ts`, used by `labib/server/src/adapters/speech/geminiLive.ts`. That provider already takes a voice per session (`s.voice ?? this.o.voice`), so the app can send one for each agent from `apps/desktop/src/main/core/services/voiceLive.ts`. Agents have no gender field today, so it would come from the name (or a new choice in the agent wizard).
+
+Answered (2026-12-21):
+- "Varo" is a real Gemini Live voice. It's in Google AI Studio's voice setting (screenshot below). The app's own list in `apps/desktop/src/main/core/services/voiceCloud/google.ts` (`GOOGLE_VOICES`, 30 voices) is older and doesn't have it yet, so add it there too.
+- The agent guesses the gender from the name. No new question in the agent wizard.
+
+![Varo in Google AI Studio's voice setting](feedback/2026-12-20-08-varo-voice-ai-studio.png)

@@ -230,7 +230,7 @@ describe('the Library', () => {
 describe('a chat whose files are links and a voice message', () => {
   // the dev profile from the bug: a bot's answers linking PDFs on the web, search results with pictures inside its
   // tools, and the person's voice message; no attachment at all. The Library showed "Nothing shared yet".
-  it('lists the files the replies link to and the voice message, and not what the tools read', async () => {
+  it('lists the files the replies link to, and not the voice message or what the tools read', async () => {
     const t = core.services.threads.create({ botId: ada.id, title: 'Cars' });
     const voice = core.services.files.upload(new Uint8Array([1, 2, 3]), 'voice-2026-12-07.webm', 'audio/webm');
     core.ctx.store.threads.setMessages(t.id, [
@@ -250,10 +250,10 @@ describe('a chat whose files are links and a voice message', () => {
     expect(r.items.map((i) => [i.from, i.kind, i.file?.name ?? i.link?.name])).toEqual([
       ['bot', 'file', 'ct0936.pdf'],
       ['bot', 'file', 'Audi specs'],
-      ['you', 'audio', 'voice-2026-12-07.webm'],
+      // LABIB: a voice message stays in its chat, not in Files (feedback 2026-12-20 #3)
     ]);
     expect(r.items[0]!.link?.url).toBe('https://assets.adac.de/image/upload/PDF/ct0936.pdf');
-    expect(new Set(r.items.map((i) => i.key)).size).toBe(3);
+    expect(new Set(r.items.map((i) => i.key)).size).toBe(2);
     expect(library({ query: 'adac', botId: ada.id }).items.map((i) => i.link?.name)).toEqual(['ct0936.pdf', 'Audi specs']);
   });
 

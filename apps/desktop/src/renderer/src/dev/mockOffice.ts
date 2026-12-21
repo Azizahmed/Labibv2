@@ -71,7 +71,7 @@ export function officeCardsThread(threadId: string, t0: number): Message[] {
     id, threadId, role, parts, status: 'complete', createdAt: at, updatedAt: at, rev: 1,
   } as Message);
   return [
-    m('m_office_1', 'user', t0, [{ type: 'text', text: lang === 'ar' ? 'خلّ المظهر داكنًا، وخلّ Ledger على «تلقائي».' : 'Make the theme dark, and put Ledger on Auto.' }]),
+    m('m_office_1', 'user', t0, [{ type: 'text', text: lang === 'ar' ? 'خلّ المظهر داكنا، وخلّ Ledger على «تلقائي».' : 'Make the theme dark, and put Ledger on Auto.' }]),
     m('m_office_2', 'agent', t0 + 2_000, [
       card('q_office_setting', say.setting(who), [say.settingLine(lang === 'ar' ? theme.ar.label : 'theme', word('dark'), word('system')), '', lang === 'ar' ? theme.ar.describe : theme.describe]),
       card('q_office_safety', say.safety(who), [say.botAuto('Ledger')]),

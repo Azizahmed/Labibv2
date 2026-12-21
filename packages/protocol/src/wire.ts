@@ -199,6 +199,7 @@ export const OutwardHoldSchema = z.object({
 export type OutwardHoldInfo = z.infer<typeof OutwardHoldSchema>;
 /** `voice.warm` / `voice.prepare`: one half of voice alone (a computer from before strips the key and does both) */
 const VoiceOnly = z.object({ only: z.enum(['voice', 'speech']).optional() }).default({});
+const VoiceWarmParams = z.object({ only: z.enum(['voice', 'speech']).optional(), /* LABIB: warm the agent's own voice */ botId: Id.optional() }).default({});
 
 /** where a page of history ends: the oldest message the caller has (see `threads.history`, `bots.history`) */
 const HistoryCursor = z.object({ id: Id, createdAt: Timestamp, role: z.enum(['user', 'agent']) });
@@ -814,6 +815,11 @@ export const Methods = {
        * gets the line saying it was said aloud, so it answers to be heard.
        */
       spoken: z.boolean().optional(),
+      /**
+       * LABIB: sent from Pages (feedback 2026-12-20 #5): the bot is told which page the person is looking at (`title`) or
+       * that they want a new one, and how a change reaches Pages; the message keeps only their words.
+       */
+      pages: z.object({ title: z.string().max(300).optional() }).optional(),
       /**
        * The sending device's own id for this message (a phone's local copy): sent again after a dropped connection, the
        * same message comes back instead of a second one, and the message carries it so the device knows its copy.
@@ -1670,7 +1676,7 @@ export const Methods = {
    * turn waits for a model to load. Answers once both are loaded; `stt`/`tts`: which ones are. `only`: `'voice'`
    * leaves the speech model alone (the client hears you itself), `'speech'` the voice (it reads elsewhere).
    */
-  'voice.warm': { params: VoiceOnly, result: z.object({ stt: z.boolean(), tts: z.boolean() }) },
+  'voice.warm': { params: VoiceWarmParams, result: z.object({ stt: z.boolean(), tts: z.boolean() }) },
   /**
    * Speech → text on this computer. `audio` is base64: 16 kHz mono 16-bit little-endian PCM (`pcm16`), an OGG/Opus
    * file (`ogg`: a Telegram voice note, a phone's recording), or anything else this computer decodes (`encoded` with

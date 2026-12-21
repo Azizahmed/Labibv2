@@ -205,7 +205,15 @@ export class VoiceService {
       if (ran) throw new Error('a reading runs once');
       ran = true;
       try {
-        const out = await speech.speak({ text: req.text, ...(req.language ? { language: req.language } : {}) }, opts);
+        const ask = { text: req.text, ...(req.language ? { language: req.language } : {}) };
+        // LABIB: the agent's own voice (feedback 2026-12-20 #8); one Google won't take is read in the server's own instead
+        const out = req.voice
+          ? await speech.speak({ ...ask, voice: req.voice }, opts).catch((e: unknown) => {
+            if (!(e instanceof SpeechError) || e.kind !== 'rejected' || opts.signal?.aborted) throw e;
+            this.ctx.log(`voice: ${speech.name} refused the voice ${req.voice}; read in the server's own`);
+            return speech.speak(ask, opts);
+          })
+          : await speech.speak(ask, opts);
         const ms = speechMs(out);
         const t = out.timing;
         // one line per reading: sizes and times, never the words
@@ -286,10 +294,23 @@ export class VoiceService {
     try {
       session = await live.open(setup, events);
     } catch (e) {
-      free();
-      if (!(e instanceof SpeechError)) throw e;
-      this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e.kind}): ${e.message}`);
-      throw E.voiceUnavailable();
+      if (setup.voice && e instanceof SpeechError && e.kind === 'rejected') {
+        this.ctx.log(`voice: ${live.name} refused the voice ${setup.voice}; opening in the server's own`);
+        const { voice: _drop, ...fallback } = setup;
+        try {
+          session = await live.open(fallback, events);
+        } catch (e2) {
+          free();
+          if (!(e2 instanceof SpeechError)) throw e2;
+          this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e2.kind}): ${e2.message}`);
+          throw E.voiceUnavailable();
+        }
+      } else {
+        free();
+        if (!(e instanceof SpeechError)) throw e;
+        this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e.kind}): ${e.message}`);
+        throw E.voiceUnavailable();
+      }
     }
     let ended = false;
     return {
@@ -324,7 +345,7 @@ export class VoiceService {
     const speech = this.ctx.speech;
     if (!speech?.warm) return { ok: true };
     const now = this.ctx.clock();
-    if (voiceLeft(await this.row(p, now), await this.grants(p, now)).total > 0) speech.warm(req.language);
+    if (voiceLeft(await this.row(p, now), await this.grants(p, now)).total > 0) speech.warm(req.language, req.voice);
     return { ok: true };
   }
 

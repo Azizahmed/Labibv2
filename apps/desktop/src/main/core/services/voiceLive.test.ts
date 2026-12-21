@@ -377,10 +377,10 @@ describe('a live call: real work is the agent’s', () => {
     expect(c.messages().map((x) => [x.role, said(x)])).toEqual([['user', 'اعرض فواتير الأسبوع الماضي'], ['agent', 'Three invoices, 4,200 SAR in all.']]);
     expect(c.messages()[1]!.id).toBe((done as { messageId?: string }).messageId);
     // and an ordinary turn after it is kept as ever
-    c.server.say({ type: 'inputTranscript', text: 'شكرًا' });
+    c.server.say({ type: 'inputTranscript', text: 'شكرا' });
     c.server.say({ type: 'outputTranscript', text: 'العفو.' });
     c.server.say({ type: 'turnComplete' });
-    expect(c.messages().slice(2).map((x) => said(x))).toEqual(['شكرًا', 'العفو.']);
+    expect(c.messages().slice(2).map((x) => said(x))).toEqual(['شكرا', 'العفو.']);
   });
 
   it('answers the voice with an error when the task is empty, the tool unknown, or the turn fails', async () => {

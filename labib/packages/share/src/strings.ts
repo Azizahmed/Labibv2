@@ -21,13 +21,13 @@ export const isShare = (answer: string | null | undefined): boolean => {
   return a === SHARE.en.toLowerCase() || a === SHARE.ar;
 };
 
-/** "30 days" / "30 يومًا", with Arabic's number agreement */
+/** "30 days" / "30 يوما", with Arabic's number agreement */
 export function daysText(lang: ShareLang, n: number): string {
   if (lang === 'en') return n === 1 ? '1 day' : `${n} days`;
   if (n === 1) return 'يوم واحد';
   if (n === 2) return 'يومان';
   if (n >= 3 && n <= 10) return `${n} أيام`;
-  return n % 100 >= 11 && n % 100 <= 99 ? `${n} يومًا` : `${n} يوم`;
+  return n % 100 >= 11 && n % 100 <= 99 ? `${n} يوما` : `${n} يوم`;
 }
 
 /** a date as the person reads it, Latin digits and the Gregorian calendar in Arabic too */

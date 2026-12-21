@@ -75,11 +75,11 @@ describe('the + menu beside the workspace switcher', async () => {
     }
   });
 
-  it('says بحث · وكيل جديد · وظّف فريقًا in Arabic, and the + says البحث والإضافة', async () => {
+  it('says بحث · وكيل جديد · وظّف فريقا in Arabic, and the + says البحث والإضافة', async () => {
     setLocale('ar');
     await vi.waitFor(() => expect(t('labib.rail.newAgent')).toBe('وكيل جديد'));
-    expect(plusMenuItems().map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'وظّف فريقًا']);
-    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'وظّف فريقًا', 'مجلد جديد']);
+    expect(plusMenuItems().map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'وظّف فريقا']);
+    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'وظّف فريقا', 'مجلد جديد']);
     expect(renderToStaticMarkup(createElement(PlusMenu))).toContain('aria-label="البحث والإضافة"');
     setLocale('en');
     expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['Search', 'New agent', 'Hire a team', 'New folder']);

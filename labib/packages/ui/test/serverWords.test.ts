@@ -60,7 +60,7 @@ describe('the backend’s own words in Arabic', () => {
     expect(errorWords('invalid_params', 'name is required', 'ar')).toBe('name is required');
     expect(errorWords(undefined, 'Cancelled.', 'ar')).toBe('Cancelled.');
     expect(errorWords('on_hold', 'Your payment is on hold.', 'ar')).toBe('دفعتك معلّقة، فحدّث بطاقتك من إدارة الفوترة.');
-    expect(errorWords('closed', 'socket closed', 'ar')).toBe('انقطع الاتصال بالكمبيوتر. حاول مجددًا بعد لحظة.');
+    expect(errorWords('closed', 'socket closed', 'ar')).toBe('انقطع الاتصال بالكمبيوتر. حاول مجددا بعد لحظة.');
   });
 
   it('have Arabic for every English line, and nothing else', () => {

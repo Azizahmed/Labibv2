@@ -237,11 +237,11 @@ class Session implements CallSession {
   private keepWarm(): void {
     const warm = () => {
       if (!this.alive || getState().conn !== 'connected') return;
-      if (this.route.hear !== 'mac') { void rpc('voice.warm').catch(() => undefined); return; }
+      if (this.route.hear !== 'mac') { void rpc('voice.warm', { botId: this.botId }).catch(() => undefined); return; }
       // this Mac hears: its speech model stays loaded here (and its voice, when it also reads), the other
       // computer's voice there
-      void localGateway().call('voice.warm', this.route.speak === 'mac' ? {} : { only: 'speech' }).catch(() => undefined);
-      if (this.route.speak === 'screen') void rpc('voice.warm', { only: 'voice' }).catch(() => undefined);
+      void localGateway().call('voice.warm', this.route.speak === 'mac' ? { botId: this.botId } : { only: 'speech' }).catch(() => undefined);
+      if (this.route.speak === 'screen') void rpc('voice.warm', { only: 'voice', botId: this.botId }).catch(() => undefined);
     };
     warm();
     if (this.warmTimer) clearInterval(this.warmTimer);

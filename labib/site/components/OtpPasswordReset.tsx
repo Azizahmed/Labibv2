@@ -60,7 +60,7 @@ export function OtpPasswordReset({
       <p className="field-hint" style={{ marginBottom: 16 }}>
         {step === 'email'
           ? (ar
-            ? 'أدخل بريدك الإلكتروني لإرسال رمز تحقق من 6 أرقام (في وضع التطوير يظهر الرمز فورًا في CranL › labib-api › Logs).'
+            ? 'أدخل بريدك الإلكتروني لإرسال رمز تحقق من 6 أرقام (في وضع التطوير يظهر الرمز فورا في CranL › labib-api › Logs).'
             : 'Enter your email to request a 6-digit code (in dev mode, the code appears immediately in CranL › labib-api › Logs).')
           : (ar
             ? 'افتح CranL › Labib › labib-api › Logs وانسخ رمز التحقق المكوّن من 6 أرقام ثم اختر كلمة مرور جديدة (10 أحرف على الأقل).'

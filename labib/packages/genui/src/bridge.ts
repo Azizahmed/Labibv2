@@ -41,7 +41,7 @@ export const CARD_EXAMPLE_CALLS: { component: string; props: Record<string, unkn
     props: {
       title: 'آخر أخبار الهلال', layout: 'list',
       items: [
-        { title: 'الهلال يعاود تدريباته استعدادًا للخلود', description: 'سطر واحد يلخّص الخبر.', source: 'الرياضية', date: '9 ديسمبر 2026', url: 'https://arriyadiyah.com/123456' },
+        { title: 'الهلال يعاود تدريباته استعدادا للخلود', description: 'سطر واحد يلخّص الخبر.', source: 'الرياضية', date: '9 ديسمبر 2026', url: 'https://arriyadiyah.com/123456' },
         { title: 'أنباء عن تجديد عقد المدرب', source: 'كووورة', date: '8 ديسمبر 2026', url: 'https://www.kooora.com/news/98765', unconfirmed: true },
       ],
     },

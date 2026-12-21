@@ -15,21 +15,21 @@
   },
   "dependencies": {
     "@appubot/protocol": "workspace:*",
-    "@hono/node-server": "^2.1.11",
+    "@hono/node-server": "^2.1.13",
     "@labib/brand": "workspace:*",
     "hono": "^4.13.23",
     "pg": "^8.13.0",
-    "tsx": "^4.23.15",
-    "ws": "^8.23.1",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@appubot/client": "workspace:*",
     "@labib/hostd": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.11.0",
     "@types/ws": "^8.18.1",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
 }

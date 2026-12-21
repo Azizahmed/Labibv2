@@ -1,6 +1,6 @@
 /**
- * The post-processor on its own, on small hand-made XML and on real Weavon 0.2.0 output saved in
- * test/fixtures/weavon-0.2.0/ (made from test/golden/*.md with the direction filter, before post-processing), so these
+ * The post-processor on its own, on small hand-made XML and on real Weavon 0.3.1 output saved in
+ * test/fixtures/weavon-0.3.1/ (made from test/golden/*.md with the direction filter, before post-processing), so these
  * run without the binary. The golden test runs the same against the live binary.
  */
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fixDirections, fixDocument, fixSlide, fixTables, isSlidePart, LRM, RLM, rightToLeftTable, slideParagraphDir } from '../src/ooxml.mjs';
 
-const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', 'weavon-0.2.0', name), 'utf8');
+const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', 'weavon-0.3.1', name), 'utf8');
 const pPrs = (xml: string) => [...xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>/g)].map(m => ({
   pPr: /<a:pPr\b[^>]*>/.exec(m[1]!)?.[0] ?? '', text: [...m[1]!.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(t => t[1]).join(''),
 }));
@@ -87,19 +87,20 @@ describe('fixDocument on real Weavon output', () => {
     const out = fixDocument(fixture('report-ar-document.xml'), 'ar');
     const tables = [...out.matchAll(/<w:tblPr>([\s\S]*?)<\/w:tblPr>/g)].map(m => m[1]);
     expect(tables).toHaveLength(2);
-    expect(tables[0]).toContain('<w:bidiVisual/>');
+    // since 0.3 Weavon marks the Arabic table right to left itself (<w:bidiVisual />); the English one is the add-on's
+    expect(tables[0]).toMatch(/<w:bidiVisual\s*\/>/);
     expect(tables[1]).toContain('<w:bidiVisual w:val="0"/>');
     expect(out).toMatch(/<w:pStyle w:val="Heading2" \/><w:bidi w:val="0"\/><\/w:pPr>(?:<w:bookmarkStart[^>]*>)?<w:r><w:rPr><w:lang w:val="en" \/><\/w:rPr><w:t[^>]*>English Section/);
     expect(fixDocument(out, 'ar')).toBe(out);
   });
 
-  it('English report: only the Arabic table changes', () => {
+  it('English report: the Arabic table right to left (Weavon 0.3 writes it), nothing else changes', () => {
     const xml = fixture('report-en-document.xml');
     const out = fixDocument(xml, 'en');
     const tables = [...out.matchAll(/<w:tblPr>([\s\S]*?)<\/w:tblPr>/g)].map(m => m[1]);
-    expect(tables[0]).toContain('<w:bidiVisual/>');
+    expect(tables[0]).toMatch(/<w:bidiVisual\s*\/>/);
     expect(tables[1]).not.toContain('bidiVisual');
-    expect(out.replace('<w:bidiVisual/>', '')).toBe(xml);
+    expect(out).toBe(xml);
     expect(fixDocument(out, 'en')).toBe(out);
   });
 });

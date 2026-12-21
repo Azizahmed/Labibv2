@@ -75,7 +75,7 @@ describe.skipIf(!weavon)(`golden: labib-doc with the pinned Weavon (${'version' 
     // tables: the Arabic one right to left, the English one left to right
     const [ar, en] = wordTables(xml);
     expect(ar!.text).toContain('المنطقة');
-    expect(ar!.tblPr).toMatch(/<w:bidiVisual\/>/);
+    expect(ar!.tblPr).toMatch(/<w:bidiVisual\s*\/>/);
     expect(en!.text).toContain('Partner');
     expect(en!.tblPr).toContain('<w:bidiVisual w:val="0"/>');
   });
@@ -94,7 +94,7 @@ describe.skipIf(!weavon)(`golden: labib-doc with the pinned Weavon (${'version' 
     expect(para(ps, 'هذا السطر العربي').pPr).not.toMatch(RTL_PARA);
     const [ar, en] = wordTables(xml);
     expect(ar!.text).toContain('المنطقة');
-    expect(ar!.tblPr).toMatch(/<w:bidiVisual\/>/);
+    expect(ar!.tblPr).toMatch(/<w:bidiVisual\s*\/>/);
     expect(en!.text).toContain('Region');
     expect(en!.tblPr).not.toMatch(/bidiVisual/);
   });
@@ -247,10 +247,11 @@ describe.skipIf(!weavon)('golden: labib-doc read with the pinned Weavon, on file
       'Slide 4: شعار الشركة', 'Slide 5: الخطوات التالية',
     ]);
     const slide = (n: number) => md.split(/^## /m).find(s => s.startsWith(`Slide ${n}`))!;
-    for (const b of ['رفع رضا العملاء إلى ٩٠٪', 'أتمتة إصدار الفواتير', 'افتتاح فرع جديد في الدمام']) expect(slide(2)).toContain(`\n${b}\n`);
+    // since Weavon 0.3 its PowerPoint reader keeps a slide's bullets as a list
+    for (const b of ['رفع رضا العملاء إلى ٩٠٪', 'أتمتة إصدار الفواتير', 'افتتاح فرع جديد في الدمام']) expect(slide(2)).toContain(`\n- ${b}\n`);
     expect(rows(slide(3))[2]).toEqual(['الرياض', '1,250,000', '12%']);
     expect(slide(4)).toContain('*(image, not read)*');
-    expect(slide(5)).toContain('لا تأجيل في تسليم التقارير');
+    expect(slide(5)).toContain('\n- لا تأجيل في تسليم التقارير');
   });
 
   it('two-sheet Arabic workbook: one section per sheet, in order, Arabic headers, whole numbers without .0, SAR amounts', async () => {

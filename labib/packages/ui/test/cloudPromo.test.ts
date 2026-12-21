@@ -24,10 +24,10 @@ describe('the cloud card', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     expect(priceText(starter, 'ar')).toBe('89 ر.س');
-    expect(cloudPromoFrom(0, starter)).toBe('من 89 ر.س شهريًا');
-    expect(cloudPromoCta(3)).toBe('جرّبه مجانًا 3 أيام');
-    expect(cloudPromoCta(2)).toBe('جرّبه مجانًا يومين');
-    expect(cloudPromoCta(14)).toBe('جرّبه مجانًا 14 يومًا');
+    expect(cloudPromoFrom(0, starter)).toBe('من 89 ر.س شهريا');
+    expect(cloudPromoCta(3)).toBe('جرّبه مجانا 3 أيام');
+    expect(cloudPromoCta(2)).toBe('جرّبه مجانا يومين');
+    expect(cloudPromoCta(14)).toBe('جرّبه مجانا 14 يوما');
     expect(cloudPromoCta(0)).toBe('اطّلع على الخطط');
     setLocale('en');
   });

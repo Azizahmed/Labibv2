@@ -11,6 +11,8 @@ export class FakeSpeechProvider implements SpeechProvider {
   readonly sampleRate = 24_000;
   /** every request made, in order */
   readonly asked: SpeechRequest[] = [];
+  /** LABIB: voices refused the way Google refuses a name it doesn't have */
+  refusesVoices: string[] = [];
   /** the languages warmed, in order */
   readonly warmed: (string | undefined)[] = [];
   failWith: SpeechError | null = null;
@@ -27,6 +29,7 @@ export class FakeSpeechProvider implements SpeechProvider {
   async speak(req: SpeechRequest, opts: SpeechOptions = {}): Promise<SpeechResult> {
     this.asked.push(req);
     if (this.failWith) throw this.failWith;
+    if (req.voice && this.refusesVoices.includes(req.voice)) throw new SpeechError('rejected', `Unknown voice: ${req.voice}`);
     const t0 = Date.now();
     const seconds = this.seconds ?? Math.max(0.5, req.text.length / 15);
     const samples = Math.round(seconds * this.sampleRate);
@@ -72,6 +75,8 @@ export class FakeLiveProvider implements LiveProvider {
   readonly sampleRate = 24_000;
   readonly sessions: FakeLiveLog[] = [];
   failWith: SpeechError | null = null;
+  /** LABIB: voices refused the way Google refuses a name it doesn't have */
+  refusesVoices: string[] = [];
   /** seconds of voice per answer */
   replySeconds = 2;
   pieceMs = 100;
@@ -87,6 +92,7 @@ export class FakeLiveProvider implements LiveProvider {
 
   async open(setup: LiveSetup, events: LiveEvents): Promise<LiveSession> {
     if (this.failWith) throw this.failWith;
+    if (setup.voice && this.refusesVoices.includes(setup.voice)) throw new SpeechError('rejected', `Unknown voice: ${setup.voice}`);
     const log: FakeLiveLog = { setup, audioBytes: 0, audioEnds: 0, texts: [], toolResponses: [], closed: false };
     this.sessions.push(log);
     const LOUD = 500;

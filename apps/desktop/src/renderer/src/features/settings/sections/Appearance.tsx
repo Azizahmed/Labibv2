@@ -82,7 +82,7 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
     if (activeLabibTheme === 'labib') labibTheme.set('default');
     void updateMacSettings({ palette: id });
   };
-  const nameOf = (p: Palette) => (!isBuiltInPalette(p.id) || p.id === DEFAULT_PALETTE ? p.name : t(`appearance.theme.${p.id}`));
+  const nameOf = (p: Palette) => (!isBuiltInPalette(p.id) ? p.name : t(`appearance.theme.${p.id}`)); // LABIB: the default one too ("Orange theme", feedback 2026-12-20 #1)
   // gone at once, with Undo on a toast: back in its place, and on screen again if it was
   const remove = (p: Palette) => {
     const at = custom.findIndex((c) => c.id === p.id);

@@ -298,12 +298,12 @@ export class VoiceService {
    * Loads the speech model the settings pick and the voice (those on disk) and keeps them loaded `VOICE_WARM_MS`
    * from now, so a live conversation never waits for a model to load. Says which ones are loaded.
    */
-  async warm(only?: 'voice' | 'speech'): Promise<{ stt: boolean; tts: boolean }> {
+  async warm(only?: 'voice' | 'speech', botId?: string): Promise<{ stt: boolean; tts: boolean }> {
     const rt = this.runtime();
     // LABIB: Labib's server speaks: it gets its voice ready too while a call is on, in the language spoken here
     if (only !== 'speech' && this.offer().server) {
       const said = this.ctx.s.settings.get().voice.language;
-      this.speech.warm(/^[a-z]{2,3}$/.test(said) ? said : /^ar\b/i.test(this.ctx.deps.systemLanguage?.() ?? '') ? 'ar' : 'en');
+      this.speech.warm(/^[a-z]{2,3}$/.test(said) ? said : /^ar\b/i.test(this.ctx.deps.systemLanguage?.() ?? '') ? 'ar' : 'en', botId);
     }
     if (!rt.speaks) return { stt: false, tts: false };
     // a client that hears you itself asks for the voice alone (no 2 GB speech model loaded for nothing), and one
@@ -366,7 +366,7 @@ export class VoiceService {
     const { reading, words, notice } = await this.read({ ...o, botId: o.botId ?? this.ctx.s.threads.get(threadId)?.botId });
     const result = { ...asOgg(reading), ...(notice ? { notice } : {}) };
     // no thread: a reply's reading is never copied into the bot's inbox
-    const file = this.ctx.s.files.upload(result.audio, `reply-${new Date().toISOString().replace(/[:.]/g, '-')}.ogg`, 'audio/ogg');
+    const file = this.ctx.s.files.upload(result.audio, `reply-${new Date().toISOString().replace(/[:.]/g, '-')}.ogg`, 'audio/ogg', undefined, { voice: true }); // LABIB: never in Files (feedback 2026-12-20 #3)
     this.ctx.s.threads.appendPart(threadId, messageId, { type: 'voice', file, durationMs: result.durationMs, kind: 'reply', transcript: words });
     return { ...result, file };
   }
@@ -514,7 +514,7 @@ export class VoiceService {
       try { out = await decodeAudio(bytes, rec.mimeType || 'application/octet-stream'); } catch (e) { throw unreadable(e); }
     }
     const pcm = new Uint8Array(out.pcm16.buffer, out.pcm16.byteOffset, out.pcm16.byteLength);
-    const wav = this.ctx.s.files.upload(pcmToWav(pcm, out.sampleRate), rec.name.replace(/\.[^.]+$/, '') + '.wav', 'audio/wav');
+    const wav = this.ctx.s.files.upload(pcmToWav(pcm, out.sampleRate), rec.name.replace(/\.[^.]+$/, '') + '.wav', 'audio/wav', undefined, { voice: true }); // LABIB: never in Files (feedback 2026-12-20 #3)
     this.converted.set(fileId, wav);
     return wav;
   }

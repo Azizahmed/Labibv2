@@ -81,6 +81,6 @@ export const VOICE_SPEECH_AR: Record<string, string> = {
   'labib.hearing.missing': 'تنزيل اختياري لمرة واحدة ({size})، للإملاء الصوتي فقط.',
   'labib.hearing.download': 'تنزيل',
   'labib.hearing.language': 'اللغة التي تتحدث بها',
-  'labib.hearing.language.about': 'يستمع لبيب إلى هذه اللغة حين تملي. اختر اللغة التي تتحدث بها غالبًا.',
+  'labib.hearing.language.about': 'يستمع لبيب إلى هذه اللغة حين تملي. اختر اللغة التي تتحدث بها غالبا.',
   'labib.hearing.language.app': 'مثل لغة لبيب ({name})',
 };

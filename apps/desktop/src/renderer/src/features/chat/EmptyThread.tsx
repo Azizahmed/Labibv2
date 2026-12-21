@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { BotAvatar } from '../../components/ui';
+import { useLabibAgent } from '../bots/LabibAgentHost';
 
 /** The empty chat's chip (the system's asks sit in a centred row of them): Suggestions.tsx `SetupPill chip` wears it. */
 export const LANDING_CHIP = 'ab-press ab-pill squircle inline-flex h-9 items-center rounded-control bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-content))] px-3.5 text-copy font-medium text-fg-2 shadow-edge hover:bg-[color-mix(in_srgb,var(--ab-fg)_9%,var(--ab-content))] hover:text-fg focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-bg),0_0_0_4px_var(--ab-ring)]';
@@ -17,10 +18,11 @@ export function EmptyThread({ bot, setup, problem }: {
   /** why the chat can't open, with Try again: said in place of the chips */
   problem?: ReactNode;
 }) {
+  const isLabib = useLabibAgent(bot?.id);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-8">
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
-        <BotAvatar bot={bot} size={40} />
+        <BotAvatar bot={bot} size={40} chief={isLabib || !!bot?.chief} />
         {problem ? <div className="mt-6 flex w-full justify-center text-start">{problem}</div> : setup ? <div className="mt-6 flex flex-wrap justify-center gap-2">{setup}</div> : null}
       </div>
     </div>

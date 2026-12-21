@@ -576,6 +576,7 @@ export class TelegramRunner {
       if (!rec) throw new Error('the file is gone');
       const { text } = await this.ctx.s.voice.transcribe({ audio: await readFile(rec.storedPath), format: 'ogg' });
       into.voice = { recordingId: fileId, durationMs: seconds * 1000, text: text.trim() };
+      this.ctx.s.files.markVoice(fileId); // LABIB: never in Files (feedback 2026-12-20 #3)
     } catch (e) {
       this.ctx.log.warn('telegram: transcribing a voice message failed', errMsg(e));
       into.attachments.push(fileId);

@@ -101,12 +101,12 @@ describe('Settings and the Vault in Arabic', () => {
   });
 
   it('count in Arabic’s plurals, the digits Latin', () => {
-    expect(stn('imp.import', 1)).toBe('استورد وكيلًا واحدًا');
+    expect(stn('imp.import', 1)).toBe('استورد وكيلا واحدا');
     expect(stn('imp.import', 2)).toBe('استورد وكيلين');
     expect(stn('imp.import', 3)).toBe('استورد 3 وكلاء');
-    expect(stn('imp.import', 11)).toBe('استورد 11 وكيلًا');
+    expect(stn('imp.import', 11)).toBe('استورد 11 وكيلا');
     expect(stn('imp.import', 100)).toBe('استورد 100 وكيل');
-    expect(stn('apps.count', 1234)).toBe('1,234 تطبيقًا');
+    expect(stn('apps.count', 1234)).toBe('1,234 تطبيقا');
     expect(importSummaryWords({ memory: ['a', 'b'], routines: [], skills: [{} as never] })).toBe('ذكريان · مهارة واحدة');
   });
 

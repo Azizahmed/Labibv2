@@ -1,5 +1,5 @@
 /**
- * LABIB (owner, 2026-12-07, 5.png): with the window in English, a "Not sent" message still read «لم تُرسل · حاول مجددًا ·
+ * LABIB (owner, 2026-12-07, 5.png): with the window in English, a "Not sent" message still read «لم تُرسل · حاول مجددا ·
  * عدّل · احذف», and a file card «فتح · تنزيل». Those rows are `memo`: after a switch of language their props hadn't
  * changed, so React kept the words they were drawn with. Every memo'd component in the renderer now follows the
  * language itself (`useLocale`, `useT` or `useWordsKey` in its body), so nothing on screen keeps the other language.

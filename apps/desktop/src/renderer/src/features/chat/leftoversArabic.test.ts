@@ -33,9 +33,9 @@ describe('the approval bar', () => {
   it('asks in Arabic: who, what, and its three answers', () => {
     const html = renderToStaticMarkup(createElement(ApprovalBar, { requests: [req, { ...req, id: 'p2' }], botName: 'Labib' }));
     const text = words(html);
-    expect(text).toContain('يريد Labib أن ينفّذ أمرًا');
+    expect(text).toContain('يريد Labib أن ينفّذ أمرا');
     expect(text).toContain('السماح مرة واحدة');
-    expect(text).toContain('السماح دائمًا');
+    expect(text).toContain('السماح دائما');
     expect(text).toContain('رفض');
     expect(text).toContain('1 من 2');
     expect(html).toContain('aria-label="مطلوبة موافقتك"');

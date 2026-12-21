@@ -157,10 +157,10 @@ describe('a live call starts with nothing downloaded', () => {
 describe('a live call plays the voice as it comes', () => {
   it('sets each piece to start where the one before ends', async () => {
     await call();
-    emit({ sessionId: 'vlive_1', type: 'outputTranscript', text: 'أهلًا بك' });
+    emit({ sessionId: 'vlive_1', type: 'outputTranscript', text: 'أهلا بك' });
     emit(voice(0)); emit(voice(1)); emit(voice(2, 50));
     expect(ctx.sources.map((x) => [Number(x.startedAt!.toFixed(3)), x.buffer!.duration])).toEqual([[LIVE_LEAD_S, 0.1], [LIVE_LEAD_S + 0.1, 0.1], [LIVE_LEAD_S + 0.2, 0.05]]);
-    expect(useVoiceState.getState()).toMatchObject({ phase: 'speaking', said: 'أهلًا بك' });
+    expect(useVoiceState.getState()).toMatchObject({ phase: 'speaking', said: 'أهلا بك' });
     // another call's audio is not this one's
     emit({ ...voice(3), sessionId: 'someone-else' });
     expect(ctx.sources.length).toBe(3);

@@ -254,7 +254,7 @@ describe('a call on the phone (the desktop’s voice mode loop)', () => {
     await t.feed(false, 256);
     expect(t.sent).toEqual(['مرحبا لبيب']);
 
-    t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'أهلاً بك، كيف أساعدك؟' }], createdAt: 2 } as Message);
+    t.messages.set('r1', { id: 'r1', threadId: 't1', role: 'agent', status: 'complete', parts: [{ type: 'text', text: 'أهلا بك، كيف أساعدك؟' }], createdAt: 2 } as Message);
     t.call.onConvo();
     await t.feed(false, 200);
     expect(timings).toHaveLength(1);

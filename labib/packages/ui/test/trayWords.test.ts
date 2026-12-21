@@ -6,7 +6,7 @@ describe("the tray menu's words", () => {
   it('count working agents with the Arabic forms, and say idle when none is', () => {
     const ar = trayWords('ar');
     expect([0, 1, 2, 3, 10, 11, 100, 103].map((n) => ar.status('Labib', n).split(': ')[1])).toEqual([
-      'لا عمل الآن', 'وكيل واحد يعمل', 'وكيلان يعملان', '3 وكلاء يعملون', '10 وكلاء يعملون', '11 وكيلًا يعملون', '100 وكيلًا يعملون', '103 وكلاء يعملون',
+      'لا عمل الآن', 'وكيل واحد يعمل', 'وكيلان يعملان', '3 وكلاء يعملون', '10 وكلاء يعملون', '11 وكيلا يعملون', '100 وكيلا يعملون', '103 وكلاء يعملون',
     ]);
     expect(trayWords('en').status('Labib', 1)).toBe('Labib: 1 bot working');
   });
@@ -17,8 +17,8 @@ describe("the tray menu's words", () => {
     expect(Object.keys(ar).sort()).toEqual(Object.keys(en).sort());
     for (const s of ['on', 'off', 'setup', 'paused-battery', 'paused-heat', 'error'] as const) expect(ar.lid(s)).toMatch(/[؀-ۿ]/);
     expect(ar.endCall('Echo')).toBe('أنهِ المكالمة مع ⁨Echo⁩');
-    expect(ar.keepAwake('Mac')).toBe('أبقِ ⁨Mac⁩ مستيقظًا');
-    expect(ar.keepAwake('computer')).toBe('أبقِ الكمبيوتر مستيقظًا');
+    expect(ar.keepAwake('Mac')).toBe('أبقِ ⁨Mac⁩ مستيقظا');
+    expect(ar.keepAwake('computer')).toBe('أبقِ الكمبيوتر مستيقظا');
     expect(ar.waitingFor(undefined)).toMatch(/نافذته/);
   });
 

@@ -15,7 +15,7 @@ async function speaking(seconds = 60, env: Record<string, string> = {}) {
   const h = await harness(env, undefined, { speech });
   return { h, speech };
 }
-const say = (h: Awaited<ReturnType<typeof harness>>, token: string, text = 'مرحبًا، كيف أساعدك اليوم؟') => h.call('POST', '/v1/voice/speak', { token, body: { text, language: 'ar' } });
+const say = (h: Awaited<ReturnType<typeof harness>>, token: string, text = 'مرحبا، كيف أساعدك اليوم؟') => h.call('POST', '/v1/voice/speak', { token, body: { text, language: 'ar' } });
 
 describe('spoken replies: the allowance', () => {
   it('gives every account 15 free minutes once, and says what one more hour costs', async () => {
@@ -41,7 +41,7 @@ describe('spoken replies: the allowance', () => {
     // 60 s of 16-bit samples at 24 kHz
     expect(Buffer.from(r.json.audio, 'base64').byteLength).toBe(60 * 24_000 * 2);
     expect(r.json.allowance.remainingSeconds).toBe(840);
-    expect(speech.asked).toEqual([{ text: 'مرحبًا، كيف أساعدك اليوم؟', language: 'ar' }]);
+    expect(speech.asked).toEqual([{ text: 'مرحبا، كيف أساعدك اليوم؟', language: 'ar' }]);
     await say(h, a);
     expect((await h.call('GET', '/v1/voice/allowance', { token: a })).json.free).toEqual({ seconds: 900, usedSeconds: 120 });
     // another account's minutes are its own
@@ -306,7 +306,7 @@ describe('spoken replies: a team’s cloud computer', () => {
 
 /** a streamed reading's lines, read as they come; `stopAfter`: the app hangs up after that many audio lines */
 async function stream(h: Awaited<ReturnType<typeof harness>>, token: string, o: { text?: string; stopAfter?: number } = {}) {
-  const res = await h.app.request('/v1/voice/speak/stream', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: o.text ?? 'مرحبًا، كيف أساعدك اليوم؟', language: 'ar' }) });
+  const res = await h.app.request('/v1/voice/speak/stream', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: o.text ?? 'مرحبا، كيف أساعدك اليوم؟', language: 'ar' }) });
   const lines: any[] = [];
   if (res.status !== 200) return { status: res.status, lines, json: await res.json() as any };
   const reader = res.body!.getReader();
@@ -336,7 +336,7 @@ describe('spoken replies: a reading streamed while it is made', () => {
     expect(last).toMatchObject({ done: true, durationMs: 2000, timing: { warm: false } });
     expect(last.cut).toBeUndefined();
     expect(last.allowance.remainingSeconds).toBe(898);
-    expect(speech.asked).toEqual([{ text: 'مرحبًا، كيف أساعدك اليوم؟', language: 'ar' }]);
+    expect(speech.asked).toEqual([{ text: 'مرحبا، كيف أساعدك اليوم؟', language: 'ar' }]);
   });
 
   it('refuses before any audio exactly as the whole reading does: signed out, the minutes used up, speech off', async () => {
@@ -384,7 +384,7 @@ describe('spoken replies: a reading streamed while it is made', () => {
     try {
       await new Promise<void>((res) => server.once('listening', () => res()));
       const port = (server.address() as { port: number }).port;
-      const ask = (signal?: AbortSignal) => fetch(`http://127.0.0.1:${port}/v1/voice/speak/stream`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: 'مرحبًا', language: 'ar' }), ...(signal ? { signal } : {}) });
+      const ask = (signal?: AbortSignal) => fetch(`http://127.0.0.1:${port}/v1/voice/speak/stream`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ text: 'مرحبا', language: 'ar' }), ...(signal ? { signal } : {}) });
       const t0 = Date.now();
       const res = await ask();
       expect(res.headers.get('content-type')).toContain('application/x-ndjson');
@@ -417,6 +417,17 @@ describe('spoken replies: a reading streamed while it is made', () => {
     expect(r.status).toBe(200);
     expect(r.lines).toEqual([{ error: { code: 'voice_unavailable', message: expect.any(String) } }]);
     expect((await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds).toBe(0);
+  });
+
+  it('reads in the agent’s voice when one is asked for, and in the server’s own when the provider refuses it (feedback 2026-12-20 #8)', async () => {
+    const { h, speech } = await speaking(2);
+    const token = await h.signIn('you@example.com');
+    expect((await h.call('POST', '/v1/voice/speak', { token, body: { text: 'Hello', language: 'en', voice: 'Varo' } })).status).toBe(200);
+    expect(speech.asked.at(-1)).toMatchObject({ voice: 'Varo' });
+    speech.refusesVoices = ['Varo'];
+    expect((await h.call('POST', '/v1/voice/speak', { token, body: { text: 'Hello', language: 'en', voice: 'Varo' } })).status).toBe(200);
+    expect(speech.asked.at(-1)!.voice).toBeUndefined();
+    expect((await h.call('POST', '/v1/voice/speak', { token, body: { text: 'Hello', voice: 'not a voice!' } })).status).toBe(400);
   });
 
   it('gets the voice ready when a call starts, for an account with minutes left, and counts nothing', async () => {
@@ -477,7 +488,7 @@ describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not c
       if (m.setup) s.answer({ setupComplete: {} });
       if (m.clientContent) { s.answer(audio([1, 2, 3])); s.answer(audio([4, 5])); s.answer({ serverContent: { turnComplete: true } }); }
     }, sockets);
-    const out = await p.speak({ text: 'مرحبًا بك في لبيب', language: 'ar' });
+    const out = await p.speak({ text: 'مرحبا بك في لبيب', language: 'ar' });
     expect(out.sampleRate).toBe(24_000);
     expect([...new Int16Array(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength / 2)]).toEqual([1, 2, 3, 4, 5]);
     const s = sockets[0]!;
@@ -487,8 +498,23 @@ describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not c
       generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Sulafat' } }, languageCode: 'ar' } },
       systemInstruction: { parts: [{ text: GEMINI_READER }] },
     });
-    expect(s.sent[1]).toEqual({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'مرحبًا بك في لبيب' }] }], turnComplete: true } });
+    expect(s.sent[1]).toEqual({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'مرحبا بك في لبيب' }] }], turnComplete: true } });
     expect(s.closed).toBe(true);
+  });
+
+  // LABIB: feedback 2026-12-20 #8: a male agent's replies read as Varo, a female one's in the server's own voice
+  it('reads in the voice a reading asks for, and keeps a session ahead for that voice apart', async () => {
+    const sockets: ScriptedSocket[] = [];
+    const p = provider((s, m) => {
+      if (m.setup) s.answer({ setupComplete: {} });
+      if (m.clientContent) { s.answer(audio([1])); s.answer({ serverContent: { turnComplete: true } }); }
+    }, sockets);
+    await p.speak({ text: 'hello', language: 'en', voice: 'Varo' });
+    expect(sockets[0]!.sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Varo');
+    const out = await p.speak({ text: 'hello again', language: 'en' });
+    expect(out.timing!.warm).toBe(false);
+    const own = sockets.find((s) => s.sent[1]?.clientContent?.turns[0].parts[0].text === 'hello again')!;
+    expect(own.sent[0].setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Sulafat');
   });
 
   it('sorts a refused key as auth and never repeats the key', async () => {
@@ -536,15 +562,15 @@ describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not c
     await new Promise((r) => setTimeout(r, 5));
     expect(sockets.length).toBe(1);
     expect(sockets[0]!.sent.map((m) => Object.keys(m)[0])).toEqual(['setup']);
-    const out = await p.speak({ text: 'أهلًا', language: 'ar' });
+    const out = await p.speak({ text: 'أهلا', language: 'ar' });
     expect(out.timing!.warm).toBe(true);
     // the waiting session read it (one turn, then closed), and the next one is already being set up
-    expect(sockets[0]!.sent[1]).toEqual({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'أهلًا' }] }], turnComplete: true } });
+    expect(sockets[0]!.sent[1]).toEqual({ clientContent: { turns: [{ role: 'user', parts: [{ text: 'أهلا' }] }], turnComplete: true } });
     expect(sockets[0]!.closed).toBe(true);
     expect(sockets.length).toBe(2);
-    const next = await p.speak({ text: 'ثانيًا', language: 'ar' });
+    const next = await p.speak({ text: 'ثانيا', language: 'ar' });
     expect(next.timing!.warm).toBe(true);
-    expect(sockets[1]!.sent[1].clientContent.turns[0].parts[0].text).toBe('ثانيًا');
+    expect(sockets[1]!.sent[1].clientContent.turns[0].parts[0].text).toBe('ثانيا');
     // a session never reads two turns: no reading carries another's words
     expect(sockets.every((s) => s.sent.filter((m) => m.clientContent).length <= 1)).toBe(true);
     // another language has no session waiting
@@ -561,7 +587,7 @@ describe('spoken replies: Google Gemini 4 Live (against a scripted socket; not c
     }, sockets);
     p.warm('ar');
     await new Promise((r) => setTimeout(r, 5));
-    const out = await p.speak({ text: 'أهلًا', language: 'ar' });
+    const out = await p.speak({ text: 'أهلا', language: 'ar' });
     expect([...new Int16Array(out.pcm.buffer, out.pcm.byteOffset, out.pcm.byteLength / 2)]).toEqual([9]);
     expect(out.timing!.warm).toBe(false);
   });

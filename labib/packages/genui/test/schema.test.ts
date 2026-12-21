@@ -169,7 +169,7 @@ describe('componentText', () => {
   });
 
   it('says its own words in Arabic on an Arabic computer (the card\'s content stays the bot\'s)', () => {
-    expect(componentText('x', {}, { status: 'loading', lang: 'ar' })).toBe('⏳ جارٍ العمل عليها…');
+    expect(componentText('x', {}, { status: 'loading', lang: 'ar' })).toBe('⏳ جار العمل عليها…');
     expect(componentText('x', {}, { status: 'error', title: 'رحلات', lang: 'ar' })).toBe('**رحلات**\n⚠️ تعذّر ملء هذه البطاقة.');
     expect(componentText('tasks', { items: [] }, { lang: 'ar' })).toBe('_(فارغة)_');
     const inv = componentText('invoice', { currency: 'SAR', number: '7', lines: [{ description: 'تصميم', qty: 1, unitPrice: 1000 }], taxRate: 15 }, { lang: 'ar' });

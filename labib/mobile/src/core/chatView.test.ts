@@ -178,7 +178,7 @@ describe('the work, folded', () => {
   });
   test('a step says its verb in Arabic, the command kept in its own order (as the window does)', () => {
     expect(stepWords('Ran npm test', 'ar')).toBe('شغّل \u2068npm test\u2069');
-    expect(stepWords('Read a file', 'ar')).toBe('قرأ ملفًا');
+    expect(stepWords('Read a file', 'ar')).toBe('قرأ ملفا');
     expect(stepWords('Ran npm test', 'en')).toBe('Ran npm test');
     expect(stepWords('Rang the bell', 'ar')).toBe('Rang the bell');
   });
@@ -199,7 +199,7 @@ describe('a failed turn’s own words', () => {
   });
   test('a form card’s refusals from the computer read in Arabic too (ui/forms/FormCard.tsx)', () => {
     expect(failedWords('Write the expiry date as MM/YY.', 'ar')).toBe('اكتب تاريخ الانتهاء بصيغة MM/YY.');
-    expect(failedWords('A card number has 12 to 19 digits.', 'ar')).toBe('رقم البطاقة من 12 إلى 19 رقمًا.');
+    expect(failedWords('A card number has 12 to 19 digits.', 'ar')).toBe('رقم البطاقة من 12 إلى 19 رقما.');
     expect(failedWords('Write the expiry date as MM/YY.', 'en')).toBe('Write the expiry date as MM/YY.');
     const card = readFileSync(join(__dirname, '../ui/forms/FormCard.tsx'), 'utf8');
     expect(card).not.toContain("setError(r.message || t('form.failed'))");
@@ -220,13 +220,14 @@ describe("the chat's look on the phone (wave 3 #1)", () => {
     expect([...roomHeads([r('1', 'you'), r('2', 'bot', 'a'), r('3', 'bot', 'a'), r('4', 'bot', 'b'), r('5', 'you'), r('6', 'bot', 'b')])]).toEqual(['2', '4', '6']);
   });
 
-  it("keeps a spoken message's length and its waveform's seed, so its bubble draws the waveform over the words heard", () => {
+  it("shows a spoken message as its words alone: no waveform (voices stay out of the chat, feedback 2026-12-21)", () => {
     const m = { id: 'm1', threadId: 't', role: 'user', via: 'phone', status: 'complete', createdAt: 0, updatedAt: 0, parts: [
       { type: 'voice', file: { id: 'f_rec', name: 'r.ogg', mimeType: 'audio/ogg', size: 1, url: '/f' }, durationMs: 4_000, kind: 'recording', transcript: 'وش عندي مهام؟' },
       { type: 'text', text: 'وش عندي مهام؟' },
     ] } as unknown as Message;
     const row = rowOf(m);
-    expect(row).toMatchObject({ kind: 'user', text: 'وش عندي مهام؟', voice: { ms: 4_000, seed: 'f_rec' } });
+    expect(row).toMatchObject({ kind: 'user', text: 'وش عندي مهام؟' });
+    expect(row).not.toHaveProperty('voice');
     expect(clipLength(4_000)).toBe('0:04');
     const bars = waveBars('f_rec');
     expect(bars).toHaveLength(28);

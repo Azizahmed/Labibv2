@@ -7,7 +7,7 @@
  */
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
 import { ProviderSchema, type AgentAccount, type AgentTuning, type Bot, type DeviceLogin, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
@@ -56,8 +56,13 @@ const claude: Provider = ProviderSchema.parse({
 const codex: Provider = ProviderSchema.parse({ id: 'codex', name: 'Codex', command: 'node', builtin: true, installed: true, authStatus: 'needs_auth', authMethods: [] });
 
 beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   installTranslations();
   addTranslations(TRANSLATIONS);
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 
 describe('the strings', () => {
@@ -214,7 +219,7 @@ describe('Settings › Agents › Claude Code', () => {
     const out = render();
     for (const s of [
       'Claude Code', 'Connected', 'Default for new agents · 2 agents use it', '3 of 20. Each agent uses one account.', 'Add account',
-      's***@example.com', 'Work', 'w***@example.org', 'Account 3', 'Passed over until', 'Signed in', 'Used by Appu، Sara', '5 hours', 'Week · Opus',
+      's***@example.com', 'Work', 'w***@example.org', 'Account 3', 'Passed over until', 'Signed in', 'Used by \u2068Appu\u2069، \u2068Sara\u2069', '5 hours', 'Week · Opus',
       'Pool accounts', 'An agent uses one account until it nears its usage limit, then moves to the account whose limit resets first.',
       'No key. Or paste a Claude API key.', 'Paste key', 'v2.1.332', 'Update available: v2.1.340', 'Check for updates',
       'Prompt cache', '5 minutes', '1 hour', 'Compact before the cache expires', 'Auto-compact', 'Compact chats at', '1M tokens',
@@ -235,7 +240,7 @@ describe('Settings › Agents › Claude Code', () => {
     await arabic();
     const out = render();
     for (const s of [
-      'متصل', 'الافتراضي للوكلاء الجدد', 'يستخدمه وكيلان', '3 من 20. يستخدم كل وكيل حسابًا واحدًا.', 'إضافة حساب', 'الحساب 3', 'مُتخطّى حتى',
+      'متصل', 'الافتراضي للوكلاء الجدد', 'يستخدمه وكيلان', '3 من 20. يستخدم كل وكيل حسابا واحدا.', 'إضافة حساب', 'الحساب 3', 'مُتخطّى حتى',
       'تجميع الحسابات', 'لا مفتاح. أو الصق مفتاح API من Claude.', 'التحقق من التحديثات', 'التخزين المؤقت للطلب', 'ساعة', 'الضغط التلقائي',
       'ضغط المحادثات عند', 'مليون رمز', '5 ساعات', 'استُخدم 88%',
     ]) expect(out, s).toContain(s);
@@ -342,7 +347,7 @@ describe('Settings › Team › AI sign-ins', () => {
     await arabic();
     out = renderToStaticMarkup(h(TeamLogins, { SettingsGroup: Group }));
     expect(out).toContain('كل شخص يستخدم حساباته');
-    expect(out).toContain('لا تُشارَك حسابات الدخول بين أعضاء الفريق أبدًا');
+    expect(out).toContain('لا تُشارَك حسابات الدخول بين أعضاء الفريق أبدا');
     expect(out).not.toContain('labib.accounts.');
     setLocale('en');
   });

@@ -52,7 +52,7 @@ export const FOLDERS_AR: Table = {
   'labib.folders.saveFailed': 'تعذّر حفظ المجلدات',
   'labib.folders.restartNote': 'يصل التغيير إلى كل وكيل مع رسالته التالية.',
   'labib.folders.sandboxed': 'كل ما يشغّله الوكلاء هنا يبقى داخل هذه المجلدات، وأوامرهم كذلك.',
-  'labib.folders.rulesOnly': 'لا يستطيع لبيب على هذا الكمبيوتر أن يُبقي الوكلاء داخل هذه المجلدات تمامًا. يلتزم بها Claude Code وOpenCode وأدوات لبيب نفسها، لكن أوامر الوكلاء الآخرين (Codex وCursor وغيرهما) قد تصل إلى مجلدات أخرى.',
+  'labib.folders.rulesOnly': 'لا يستطيع لبيب على هذا الكمبيوتر أن يُبقي الوكلاء داخل هذه المجلدات تماما. يلتزم بها Claude Code وOpenCode وأدوات لبيب نفسها، لكن أوامر الوكلاء الآخرين (Codex وCursor وغيرهما) قد تصل إلى مجلدات أخرى.',
   'labib.folders.missing': 'ثبّت bubblewrap (الحزمة «bwrap») ليبقى كل وكيل داخل هذه المجلدات.',
   'labib.folders.cloud': 'كمبيوترك السحابي يُبقي كل وكيل في مساحته من قبل. هذه المجلدات لهذا الكمبيوتر.',
   'labib.folders.pickOnComputer': 'اختر المجلدات من الكمبيوتر نفسه.',
@@ -61,5 +61,5 @@ export const FOLDERS_AR: Table = {
   'labib.folders.readyBodyAll': 'لا يستطيع الوكلاء فتح هذا المجلد بعد. اسمح به من هنا.',
   'labib.folders.allow': 'اسمح',
   'labib.folders.allowedNow': 'تم السماح. يستطيع الوكلاء فتحه من رسالتهم التالية.',
-  'labib.folders.downloadsFirst': 'اسمح أولًا للوكلاء بفتح مجلد التنزيلات، بنقرة واحدة.',
+  'labib.folders.downloadsFirst': 'اسمح أولا للوكلاء بفتح مجلد التنزيلات، بنقرة واحدة.',
 };

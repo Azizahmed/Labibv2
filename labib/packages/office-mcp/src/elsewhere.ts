@@ -40,10 +40,10 @@ export const WHAT = {
   office_message: { en: 'message its bots', ar: 'يراسل وكلاءها' },
   setting_suggest: { en: 'change its settings', ar: 'يغيّر إعداداتها' },
   safety_mode: { en: 'change its approval modes', ar: 'يغيّر أوضاع الموافقة فيها' },
-  hire_team: { en: 'hire a team there', ar: 'يوظّف فريقًا فيها' },
-  office_create_bot: { en: 'make a bot there', ar: 'ينشئ وكيلًا فيها' },
+  hire_team: { en: 'hire a team there', ar: 'يوظّف فريقا فيها' },
+  office_create_bot: { en: 'make a bot there', ar: 'ينشئ وكيلا فيها' },
   office_update_bot: { en: 'change its bots', ar: 'يغيّر وكلاءها' },
-  office_create_routine: { en: 'make a routine there', ar: 'ينشئ روتينًا فيها' },
+  office_create_routine: { en: 'make a routine there', ar: 'ينشئ روتينا فيها' },
 } as const;
 export type ActingTool = keyof typeof WHAT;
 export const isActing = (tool: string): tool is ActingTool => Object.prototype.hasOwnProperty.call(WHAT, tool);

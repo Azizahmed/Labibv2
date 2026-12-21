@@ -45,8 +45,8 @@ test('the plans say agents at the same time, as the owner approved: 2, 5, 11, 25
   assert.deepEqual(WORK.map((p) => [p.id, p.monthly, p.maxMembers, p.agents]), [['team', 199, 5, 5], ['business', 299, 15, 11], ['scale', 409, 30, 25]]);
   assert.equal(MEMBER_MONTHLY_SAR, 75);
   assert.equal(MAX_TEAM, 30);
-  // Arabic counts agree with the noun: وكيلين، وكلاء، وكيلًا
-  assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.agents', p.agents)), ['حتى وكيلين في الوقت نفسه', 'حتى 5 وكلاء في الوقت نفسه', 'حتى 11 وكيلًا في الوقت نفسه', 'حتى 25 وكيلًا في الوقت نفسه']);
+  // Arabic counts agree with the noun: وكيلين، وكلاء، وكيلا
+  assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.agents', p.agents)), ['حتى وكيلين في الوقت نفسه', 'حتى 5 وكلاء في الوقت نفسه', 'حتى 11 وكيلا في الوقت نفسه', 'حتى 25 وكيلا في الوقت نفسه']);
   assert.deepEqual(PERSONAL.map((p) => tn('en', 'plan.agents', p.agents)), ['Up to 2 agents at the same time', 'Up to 5 agents at the same time', 'Up to 11 agents at the same time', 'Up to 25 agents at the same time']);
 });
 
@@ -54,7 +54,7 @@ test('each paid plan says its hours of voice a month, as the owner decided: 2, 5
   assert.deepEqual(PERSONAL.map((p) => [p.id, p.monthly, p.voiceHours]), [['starter', 89, 2], ['pro', 199, 5], ['max', 299, 10], ['ultra', 409, 20]]);
   assert.deepEqual(WORK.map((p) => [p.id, p.monthly, p.voiceHours]), [['team', 199, 5], ['business', 299, 10], ['scale', 409, 20]]);
   // Arabic counts agree with the noun: ساعتان، ساعات، ساعة
-  assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.voice', p.voiceHours)), ['ساعتان من المحادثة الصوتية شهريًا', '5 ساعات من المحادثة الصوتية شهريًا', '10 ساعات من المحادثة الصوتية شهريًا', '20 ساعة من المحادثة الصوتية شهريًا']);
+  assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.voice', p.voiceHours)), ['ساعتان من المحادثة الصوتية شهريا', '5 ساعات من المحادثة الصوتية شهريا', '10 ساعات من المحادثة الصوتية شهريا', '20 ساعة من المحادثة الصوتية شهريا']);
   assert.deepEqual(PERSONAL.map((p) => tn('en', 'plan.voice', p.voiceHours)), ['2 hours of voice a month', '5 hours of voice a month', '10 hours of voice a month', '20 hours of voice a month']);
   assert.equal(tn('en', 'plan.voice', 1), '1 hour of voice a month');
 });

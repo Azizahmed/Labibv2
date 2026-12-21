@@ -20,7 +20,6 @@ import { SENT_SIDE, SENT_SIDE_COLUMN, SENT_SIDE_LINE, SIDE_ROW } from './chatSid
 import { ReactionChip } from './Reactions';
 import { FileTile, ImageBox, PathChip, isPictureFile, type Picture } from './MediaParts';
 import { useCloudFiles } from '../cloud/cloudClient';
-import { VoiceNote, type VoicePart } from '../voice/VoiceNote';
 import { MAC_KEY, discardSend, isLocalId, retrySend, useOutbox, type QueuedSend } from '../../lib/outbox';
 import { editUnsent } from './editSend';
 import { canUnsend, editWaiting, editable, sendAgain, unsendWaiting } from './queued';
@@ -138,15 +137,15 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
   useLocale(); // LABIB: a memo'd row draws again when the language changes (its props alone wouldn't)
   // a cloud computer's pictures come through its channel: re-render once their bytes are here
   useCloudFiles((s) => s.rev);
-  const botColor = useStore((s) => s.bots.find((b) => b.id === s.threads.find((t) => t.id === msg.threadId)?.botId)?.color);
-  const raw = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+  const typed = msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+  // LABIB: no words typed: the words heard (the recording itself stays out of the chat)
+  const raw = typed.trim() ? typed : msg.parts.flatMap((p) => (p.type === 'voice' && p.transcript?.trim() ? [p.transcript.trim()] : [])).join('\n');
   const { body: words, paths } = splitFileLines(raw);
   // @Name of one of the bots (a task handed to it: chat-core handoff.ts) as that bot's chip, as in a group room
   const bots = useStore((s) => s.bots);
   const body = useMemo(() => linkMentions(words, bots), [words, bots]);
   const images = msg.parts.filter((p): p is Extract<Part, { type: 'image' }> => p.type === 'image');
   const files = msg.parts.filter((p): p is Extract<Part, { type: 'file' }> => p.type === 'file');
-  const voices = msg.parts.filter((p): p is VoicePart => p.type === 'voice');
   const pending = useOutbox((s) => (isLocalId(msg.id) ? s.sends[msg.id] : undefined));
   const look = useSendLook(pending);
   const pictures: Picture[] = [
@@ -154,12 +153,9 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
     ...files.flatMap((f, i) => (isPictureFile(f.file) ? [{ file: f.file, sending: pending ? fileSending(pending, i) : undefined }] : [])),
   ];
   const themed = useMessagesTheme();
-  // LABIB: outside the Messages theme a spoken message is one bubble: its recording over the words heard (wave 3 #1)
-  const voiceInside = !themed && voices.length > 0;
   // the bubble's inside, the same in either theme
   const inside = (
     <>
-      {voiceInside ? voices.map((v) => <VoiceNote key={v.file.id} part={v} color={botColor} className="chat-voice-in-bubble -mx-1.5 mb-1 flex last:mb-0" />) : null /* LABIB: wave 3 #1 */}
       {paths.length ? <div className="mb-1.5 flex flex-wrap justify-end gap-1.5 last:mb-0">{paths.map((p) => <PathChip key={p} path={p} />)}</div> : null}
       {body ? <ChatMarkdown text={body} variant="user" /> : null}
     </>
@@ -175,11 +171,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
         {/* pictures you sent show as themselves, side by side in one box; other files as tiles */}
         {pictures.length ? <div className="mb-1"><ImageBox pictures={pictures} /></div> : null}
         {files.map((f, i) => (isPictureFile(f.file) ? null : <div key={f.file.id} className="mb-1"><FileTile file={f.file} sending={pending ? fileSending(pending, i) : undefined} /></div>))}
-        {/* a spoken message: its recording over the words that were heard */}
-        {voiceInside ? null /* LABIB: inside the bubble (wave 3 #1) */ : voices.map((v) => (
-          <VoiceNote key={v.file.id} part={v} color={botColor} className="mb-1" />
-        ))}
-        {body || paths.length || voiceInside /* LABIB: wave 3 #1 */ ? (
+        {body || paths.length ? (
           <div className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}>
             <MessageActions text={raw} sent={msg} at={msg.createdAt} side="left" physical />
             {themed ? (

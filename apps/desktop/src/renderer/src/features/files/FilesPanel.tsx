@@ -67,7 +67,7 @@ const PAGE_W = 640;
 const PAGE_H = 320;
 
 /** A visual: the page itself in the tile, small and held still, under its title. */
-export function PageTile({ f }: { f: FileAttachment }) {
+export function PageTile({ f, onOpen }: { f: FileAttachment; /** LABIB: what a press does in Pages (open it there with its chat, feedback 2026-12-20 #5); else the viewer */ onOpen?: () => void }) {
   const dark = useIsDark();
   const { src } = usePageSrc(f, dark);
   const box = useRef<HTMLSpanElement>(null);
@@ -83,7 +83,7 @@ export function PageTile({ f }: { f: FileAttachment }) {
   }, []);
   const title = fileTitle(f);
   return (
-    <button type="button" onClick={() => openInApp(f)} className={TILE} aria-label={t('labib.ft.files.openName', { name: title }) /* LABIB: Arabic */}>
+    <button type="button" onClick={() => (onOpen ? onOpen() : openInApp(f))} className={TILE} aria-label={t('labib.ft.files.openName', { name: title }) /* LABIB: Arabic */}>
       <span ref={box} className={WIDE_BOX}>
         {typeof src === 'string' && src !== 'error' && width > 0 ? (
           <iframe

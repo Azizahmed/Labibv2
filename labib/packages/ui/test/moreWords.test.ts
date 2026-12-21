@@ -54,12 +54,12 @@ describe('the approval bar', () => {
   const req = (p: Partial<PermissionRequest>): PermissionRequest => ({ kind: 'execute', title: 'Run', content: [], rawInput: {}, ...p } as PermissionRequest);
 
   it('says what the bot wants as the phone does', () => {
-    expect(wantsToWords(req({ kind: 'execute' }), 'ar')).toBe('ينفّذ أمرًا');
+    expect(wantsToWords(req({ kind: 'execute' }), 'ar')).toBe('ينفّذ أمرا');
     expect(plain(wantsToWords(req({ kind: 'edit', rawInput: { file_path: '/w/invoice.ts' } }), 'ar'))).toBe('يعدّل invoice.ts');
     expect(plain(wantsToWords(req({ kind: 'edit', content: [{ type: 'diff', path: '/w/new.md', oldText: null, newText: 'x' }] as never }), 'ar'))).toBe('ينشئ new.md');
-    expect(wantsToWords(req({ kind: 'delete' }), 'ar')).toBe('يحذف ملفًا');
+    expect(wantsToWords(req({ kind: 'delete' }), 'ar')).toBe('يحذف ملفا');
     expect(plain(wantsToWords(req({ kind: 'computer', title: 'Click Save' }), 'ar'))).toBe('يستخدم كمبيوترك (click Save)');
-    expect(wantsToWords(req({ kind: 'other' as never, title: 'Ask you' }), 'ar')).toBe('يسألك سؤالًا');
+    expect(wantsToWords(req({ kind: 'other' as never, title: 'Ask you' }), 'ar')).toBe('يسألك سؤالا');
   });
 
   it('keeps the core’s English', () => {
@@ -145,7 +145,7 @@ describe('a team bot’s logins, the header and the thread rows', () => {
   it('say a bot row’s own words in Arabic, its last message and job as they were written', () => {
     expect(rosterPreviewWords({ job: 'Books' }, undefined, 'needs-you')).toBe('يحتاج إليك…');
     expect(rosterPreviewWords({ job: '' }, undefined, 'working')).toBe('يعمل…');
-    expect(rosterPreviewWords({ job: '' }, undefined, 'rest' as never)).toBe('قل مرحبًا');
+    expect(rosterPreviewWords({ job: '' }, undefined, 'rest' as never)).toBe('قل مرحبا');
     expect(rosterPreviewWords({ job: 'Keeps the books' }, undefined, 'rest' as never)).toBe('Keeps the books');
     setLocale('en');
     expect(rosterPreviewWords({ job: 'Books' }, undefined, 'needs-you')).toBe('Needs you…');

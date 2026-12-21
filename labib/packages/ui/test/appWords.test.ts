@@ -27,7 +27,7 @@ describe('permission modes', () => {
   it('name the four choices the same way on every engine, in Arabic and English', () => {
     // Codex's own ids for them, as the runtime sends them in English
     const codex = ['read-only', 'workspace-write', 'agent', 'agent-full-access'].map((id) => ({ id, name: id, description: 'engine words' }));
-    expect(codex.map((m) => modeWords(m, 'ar').name)).toEqual(['يستأذن أولًا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']);
+    expect(codex.map((m) => modeWords(m, 'ar').name)).toEqual(['يستأذن أولا', 'قبول التعديلات', 'تلقائي', 'وصول كامل']);
     expect(modeWords(codex[2]!, 'ar').description).toBe('يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي.');
     // an engine's own mode that is none of the four keeps its words
     const plan = { id: 'plan', name: 'Plan', description: 'Plans first' };
@@ -62,7 +62,7 @@ describe('permission modes', () => {
   });
 
   it('the Settings line names the choices the same way', () => {
-    expect(t('labib.app.settings.permissionsDesc')).toContain('«يستأذن أولًا»');
+    expect(t('labib.app.settings.permissionsDesc')).toContain('«يستأذن أولا»');
     expect(t('labib.app.settings.permissionsDesc')).toContain('«وصول كامل»');
     expect(read('features/settings/sections/General.tsx')).toContain("description={t('labib.app.settings.permissionsDesc')}");
   });
@@ -77,7 +77,7 @@ describe('permission modes', () => {
 describe('what the agents send', () => {
   it('says efforts in Arabic, keeping one it doesn’t know', () => {
     expect(effortWords({ id: 'medium', name: 'Medium' }, 'ar')).toBe('متوسط');
-    expect(effortWords({ id: 'xhigh', name: 'Extra high' }, 'ar')).toBe('مرتفع جدًا');
+    expect(effortWords({ id: 'xhigh', name: 'Extra high' }, 'ar')).toBe('مرتفع جدا');
     expect(effortWords({ id: 'turbo', name: 'Turbo' }, 'ar')).toBe('Turbo');
     expect(effortWords({ id: 'medium', name: 'Medium' }, 'en')).toBe('Medium');
   });
@@ -252,7 +252,7 @@ describe('the screens’ own words', () => {
     expect(read('features/providers/effortNames.ts')).toMatch(/effortWords\(e\)[^\n]*\[efforts, words\]/);
     const menu = read('features/cloud/ComputerMenu.tsx');
     expect(menu).not.toMatch(/ADD_COMPUTER_LABEL|`Computer: |`Settings for: /);
-    expect(t('labib.app.computer.add')).toBe('أضف كمبيوترًا سحابيًا');
+    expect(t('labib.app.computer.add')).toBe('أضف كمبيوترا سحابيا');
   });
 
   it('setup’s Claude Code name keeps its width beside the badge', () => {

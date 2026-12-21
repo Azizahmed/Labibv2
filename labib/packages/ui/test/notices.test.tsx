@@ -192,7 +192,7 @@ describe('the Undo setting', () => {
     expect(undoLabel(8)).toBe('8 seconds');
     expect(undoLabel(12)).toBe('12 s');
     await arabic();
-    expect(undoLabel(8)).toBe('8 ثوانٍ');
+    expect(undoLabel(8)).toBe('8 ثوان');
     expect(undoLabel(30)).toBe('30 ثانية');
   });
 });

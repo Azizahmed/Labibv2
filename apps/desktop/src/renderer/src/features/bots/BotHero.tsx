@@ -25,6 +25,7 @@ const NAME_MAX = 60;
 const JOB_MAX = 120;
 
 function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
+  const isLabib = useLabibAgent(bot.id);
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLSpanElement>(null);
   // the avatar cheers at each pick
@@ -60,7 +61,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
             open ? 'opacity-50' : 'opacity-0 group-hover/avatar:opacity-30 group-focus-visible/avatar:opacity-50',
           )}
         />
-        <BotAvatar bot={bot} size={72} mood={working ? 'working' : 'rest'} cheerKey={cheer} className="ab-bot-calm" />
+        <BotAvatar bot={bot} size={72} chief={isLabib || !!bot.chief} mood={working ? 'working' : 'rest'} cheerKey={cheer} className="ab-bot-calm" />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('labib.ft.bot.look', { name: iso(bot.name) })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">

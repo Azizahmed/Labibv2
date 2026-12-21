@@ -53,8 +53,8 @@ const TITLES: Rule[] = [
   [/^Approval needed: (.+)$/s, (m) => `مطلوب إذنك: ${iso(m[1]!)}`],
   [/^(.+) reached its goal$/s, (m) => `حقّق ${iso(m[1]!)} هدفه`],
   [/^(.+) needs you for its goal$/s, (m) => `يحتاجك ${iso(m[1]!)} لإكمال هدفه`],
-  [/^(.+) paused its goal$/s, (m) => `أوقف ${iso(m[1]!)} هدفه مؤقتًا`],
-  [/^(.+) sent a file$/s, (m) => `أرسل ${iso(m[1]!)} ملفًا`],
+  [/^(.+) paused its goal$/s, (m) => `أوقف ${iso(m[1]!)} هدفه مؤقتا`],
+  [/^(.+) sent a file$/s, (m) => `أرسل ${iso(m[1]!)} ملفا`],
   [/^Labib (\S+) is ready$/, (m) => `لبيب ${iso(m[1]!)} جاهز`],
   [/^Updating Labib to (\S+)$/, (m) => `يجري تحديث لبيب إلى ${iso(m[1]!)}`],
   [/^Labib needs an update$/, () => 'يحتاج لبيب إلى تحديث'],
@@ -63,7 +63,7 @@ const TITLES: Rule[] = [
   [/^Telegram paired$/, () => 'رُبط تيليجرام'],
   [/^Device paired$/, () => 'رُبط جهاز'],
   [/^Apps are ready$/, () => 'التطبيقات جاهزة'],
-  [/^Routines paused while Labib Cloud was paused$/, () => 'توقفت الروتينات أثناء إيقاف لبيب السحابي مؤقتًا'],
+  [/^Routines paused while Labib Cloud was paused$/, () => 'توقفت الروتينات أثناء إيقاف لبيب السحابي مؤقتا'],
   [/^Another (.+) account connected$/s, (m) => `رُبط حساب آخر في ${iso(m[1]!)}`],
   [/^(.+) (?:wasn't|isn't|wasn’t|isn’t) connected$/s, (m) => `لم يُربط ${iso(m[1]!)}`],
   [/^(.+) needs connecting again$/s, (m) => `يحتاج ${iso(m[1]!)} إلى ربطه من جديد`],
@@ -104,16 +104,16 @@ const BODIES: Rule[] = [
   [/^Labib keeps running in (the taskbar’s notification area|the system tray)\. To quit, use its icon there or press Ctrl\+Q in its window\.$/, (m) => `يبقى لبيب يعمل في ${m[1] === 'the system tray' ? 'علبة النظام' : 'منطقة الإشعارات في شريط المهام'}. لإنهائه استخدم أيقونته هناك أو اضغط Ctrl+Q في نافذته.`],
   [/^(A routine|(\d+) routines) didn’t run while your Labib computer was paused: (.+)\. (?:It runs|They run) again on schedule from now\.$/s, (m) => {
     const n = m[2] ? Number(m[2]) : 1;
-    const head = n === 1 ? 'لم يعمل روتين' : n === 2 ? 'لم يعمل روتينان' : n <= 10 ? `لم تعمل ${n} روتينات` : `لم يعمل ${n} روتينًا`;
+    const head = n === 1 ? 'لم يعمل روتين' : n === 2 ? 'لم يعمل روتينان' : n <= 10 ? `لم تعمل ${n} روتينات` : `لم يعمل ${n} روتينا`;
     const tail = n === 1 ? 'يعود للعمل في موعده من الآن.' : 'تعود للعمل في مواعيدها من الآن.';
-    return `${head} أثناء إيقاف كمبيوتر لبيب مؤقتًا: ${listWords(m[3]!)}. ${tail}`;
+    return `${head} أثناء إيقاف كمبيوتر لبيب مؤقتا: ${listWords(m[3]!)}. ${tail}`;
   }],
 ];
 
 /** what a phone push says that the core wrote (push.ts `pushText`, the `push.text` its callers give) */
 const PUSH_LINES: Rule[] = [
   [/^Approval needed: (.+)$/s, (m) => `مطلوب إذنك: ${iso(m[1]!)}`],
-  [/^Paused its goal: it (.+)$/s, (m) => `أوقف هدفه مؤقتًا: ${goalWhyWords(m[1]!, 'ar')}`],
+  [/^Paused its goal: it (.+)$/s, (m) => `أوقف هدفه مؤقتا: ${goalWhyWords(m[1]!, 'ar')}`],
   [/^Couldn’t finish$/, () => 'تعذّر الإنهاء'],
 ];
 

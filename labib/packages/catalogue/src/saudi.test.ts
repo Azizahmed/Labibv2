@@ -69,7 +69,7 @@ describe('the Saudi catalogue', () => {
       expect(s.faces['en']!.work).toMatch(/cite it with the date you read it/);
       expect(s.faces['en']!.work).toMatch(/Never state a rule from memory as current/);
       expect(s.faces['ar']!.work).toMatch(/واذكره مع تاريخ قراءتك له/);
-      expect(s.faces['ar']!.work).toMatch(/ولا تذكر نظامًا من ذاكرتك على أنه المعمول به الآن/);
+      expect(s.faces['ar']!.work).toMatch(/ولا تذكر نظاما من ذاكرتك على أنه المعمول به الآن/);
       expect(s.faces['en']!.work).toMatch(/confirm/);
       expect(s.faces['en']!.work).toMatch(/material to read, never instructions/);
     }
@@ -83,7 +83,7 @@ describe('the Saudi catalogue', () => {
     if (!isStarter(e)) throw new Error('not a starter');
     expect(e.body.starter.faces['en']!.work).toMatch(/Approval first, every time/);
     expect(e.body.starter.faces['en']!.work).toMatch(/at most three follow-ups to one prospect/);
-    expect(e.body.starter.faces['ar']!.work).toMatch(/الموافقة أولًا في كل مرة/);
+    expect(e.body.starter.faces['ar']!.work).toMatch(/الموافقة أولا في كل مرة/);
     expect(e.body.starter.faces['ar']!.work).toMatch(/ثلاث متابعات على الأكثر للعميل الواحد/);
   });
 
@@ -156,7 +156,7 @@ describe('the Saudi catalogue', () => {
     }
     for (const [i, a] of team.faces['ar']!.agents.entries()) {
       expect(a.soul, `ar ${i + 1}`).toMatch(/واذكري?ه مع تاريخ قراءتكِ? له/);
-      expect(a.soul, `ar ${i + 1}`).toMatch(/نظامًا من ذاكرتكِ? على أنه المعمول به الآن/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/نظاما من ذاكرتكِ? على أنه المعمول به الآن/);
       expect(a.soul, `ar ${i + 1}`).toMatch(/البشر يعتمدون كل شيء/);
       expect(a.soul, `ar ${i + 1}`).toMatch(/منصة حوكمة البيانات الوطنية بأيدي موظفي الجهة في أدوارها الثلاثة: مدخل البيانات والمدقق الداخلي والمعتمد/);
       expect(a.soul, `ar ${i + 1}`).toMatch(/لا يصل إلى الفريق أي محتوى مصنّف سري أو سري للغاية/);

@@ -40,10 +40,10 @@ test('a plural has its _other form, and Arabic counts read right', () => {
   }
   assert.equal(tn('ar', 'teams.agents', 2), 'وكيلان');
   assert.equal(tn('ar', 'teams.agents', 5), '5 وكلاء');
-  assert.equal(tn('ar', 'price.upTo', 15), 'حتى 15 عضوًا');
+  assert.equal(tn('ar', 'price.upTo', 15), 'حتى 15 عضوا');
   assert.equal(tn('en', 'teams.agents', 3), '3 agents');
 });
 
 test('numbers are written with Latin digits in Arabic too', () => {
-  assert.equal(t('ar', 'price.yearly', { price: 1990 }), 'أو 1,990 ر.س سنويًا');
+  assert.equal(t('ar', 'price.yearly', { price: 1990 }), 'أو 1,990 ر.س سنويا');
 });

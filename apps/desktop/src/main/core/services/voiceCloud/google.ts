@@ -51,7 +51,7 @@ const SETTLE_MS = 1_500;
 /** after the turn is complete: a moment for a transcription sent out of order */
 const STRAGGLER_MS = 300;
 
-/** Google's 30 curated prebuilt voices with the style its docs give each (the window says the style in its language) */
+/** Google's 30 curated prebuilt voices, and Varo (LABIB), with the style its docs give each (the window says the style in its language) */
 export const GOOGLE_VOICES = [
   ['Zephyr', 'Bright'], ['Puck', 'Upbeat'], ['Charon', 'Informative'], ['Kore', 'Firm'], ['Fenrir', 'Excitable'],
   ['Leda', 'Youthful'], ['Orus', 'Firm'], ['Aoede', 'Breezy'], ['Callirrhoe', 'Easy-going'], ['Autonoe', 'Bright'],
@@ -59,6 +59,8 @@ export const GOOGLE_VOICES = [
   ['Erinome', 'Clear'], ['Algenib', 'Gravelly'], ['Rasalgethi', 'Informative'], ['Laomedeia', 'Upbeat'], ['Achernar', 'Soft'],
   ['Alnilam', 'Firm'], ['Schedar', 'Even'], ['Gacrux', 'Mature'], ['Pulcherrima', 'Forward'], ['Achird', 'Friendly'],
   ['Zubenelgenubi', 'Casual'], ['Vindemiatrix', 'Gentle'], ['Sadachbia', 'Lively'], ['Sadaltager', 'Knowledgeable'], ['Sulafat', 'Warm'],
+  // LABIB: Live's male voice for agents with a man's name (feedback 2026-12-20 #8); Google gives it no style word
+  ['Varo', ''],
 ] as const;
 
 /**

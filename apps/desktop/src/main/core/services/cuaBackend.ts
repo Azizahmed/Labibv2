@@ -1127,9 +1127,10 @@ export class CuaBackend implements ComputerBackend {
         return out(await this.call('bring_to_front', { pid, window_id: typeof d.window_id === 'number' ? d.window_id : undefined }));
       }
       case 'accessibility': {
-        const pid = typeof d.pid === 'number' ? d.pid : undefined;
-        const r = pid ? await this.call('get_window_state', { pid, include_accessibility_tree: true }) : await this.call('get_accessibility_tree');
-        return out(r);
+        // LABIB: cua-driver 0.82 removed get_accessibility_tree: without a pid, the tree of the app in front
+        const pid = typeof d.pid === 'number' ? d.pid : (await this.front())?.pid;
+        if (!pid) throw new Error('accessibility: no app is in front; pass a pid (computer_list_windows)');
+        return out(await this.call('get_window_state', { pid, include_accessibility_tree: true }));
       }
       case 'clipboard': {
         if (d.op === 'write') return out(await this.call('clipboard_write', { text: a.text ?? '' }));

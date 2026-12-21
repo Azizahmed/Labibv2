@@ -273,7 +273,7 @@ Licence: MIT. Full text: `labib/vmd/licenses/musl-COPYRIGHT`, shipped in `lib/la
 
 ### voxl and libx264 (cloud computer image only)
 
-https://crates.io/crates/voxl-server (voxl-server 0.4.0) and https://code.videolan.org/videolan/x264
+https://crates.io/crates/voxl-server (voxl-server 0.4.1) and https://code.videolan.org/videolan/x264
 
 Ships in: the cloud computer's image only (`labib/images/computer/setup.sh`), to stream its screen. voxl is built there from source and links Debian's `libx264`. Neither is in the desktop app or the phone app.
 
@@ -281,7 +281,7 @@ Licence: voxl is MIT. libx264 is GPL-2.0-or-later; its source is Debian's `x264`
 
 ### Weavon (cloud computer image only)
 
-https://github.com/weavon/weavon (v0.2.0, the release's Linux x86_64 and arm64 binaries, pinned by SHA-256 in `labib/images/computer/Dockerfile`)
+https://github.com/weavon/weavon (v0.3.1, the release's Linux x86_64 and arm64 binaries, pinned by SHA-256 in `labib/images/computer/Dockerfile`)
 
 Ships in: the cloud computer's image only, as `/opt/labib/weavon/weavon`, which `labib-doc` (`labib/packages/doc-output`) runs, unmodified, to turn Markdown into Word files and PowerPoint decks. It is not in the desktop app or the phone app.
 

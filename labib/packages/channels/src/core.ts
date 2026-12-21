@@ -41,6 +41,7 @@ export interface ChannelsCore {
     files: {
       getRecord(id: string): { storedPath: string; name: string; mimeType: string; size: number } | undefined;
       upload(data: Uint8Array, name: string, mimeType: string | undefined, threadId?: string): FileAttachment;
+      markVoice?(id: string): void;
     };
     voice: {
       ready(kind: 'stt' | 'tts'): boolean;

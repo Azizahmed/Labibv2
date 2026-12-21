@@ -2,6 +2,8 @@
  * Pages (owner feedback, 2026-12-19 #4): every page the agents built, once each, in the order picked, matching the
  * search; never another kind of file.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { FileAttachment } from '@appubot/protocol';
 import { pagesShown } from './PagesView';
@@ -42,5 +44,24 @@ describe('the pages shown', () => {
     const y = page('file_y', 'Y');
     expect(pagesShown([[x, y]], '', 'newest').map((f) => f.id)).toEqual(['file_x', 'file_y']);
     expect(pagesShown([[x, y]], '', 'oldest').map((f) => f.id)).toEqual(['file_y', 'file_x']);
+  });
+
+  it('collapses rebuilt revisions with the same threadId and title to the newest while keeping different threads separate', () => {
+    const v1 = page('file_v1', 'Sales report', 100);
+    const v2 = page('file_v2', 'sales report ', 250);
+    const otherThread: FileAttachment = { ...page('file_other', 'Sales report', 150), threadId: 'thr_2' };
+    expect(pagesShown([[v1], [v2, otherThread]], '', 'newest').map((f) => f.id)).toEqual(['file_v2', 'file_other']);
+  });
+
+  it('wires Pages chat dock to existing workflowChat styles without overriding LTR right placement', () => {
+    const chat = readFileSync(join(__dirname, 'PageChat.tsx'), 'utf8');
+    const view = readFileSync(join(__dirname, 'PagesView.tsx'), 'utf8');
+    const css = readFileSync(join(__dirname, 'pages.css'), 'utf8');
+    expect(chat).toContain('wf-chat-log-in');
+    expect(chat).toContain('wf-chat-form pages-chat-form');
+    expect(chat).not.toContain('wf-chat-entries');
+    expect(chat).not.toContain('wf-chat-box');
+    expect(view).toContain('data-chat-open=');
+    expect(css).not.toMatch(/\.pages-chat-dock[^}]*right\s*:\s*auto/);
   });
 });

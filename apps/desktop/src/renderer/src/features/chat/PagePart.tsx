@@ -15,7 +15,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import type { Part } from '@appubot/protocol';
-import { Spinner } from '../../components/ui';
+import { Icon, Spinner } from '../../components/ui';
+import { AppWindow, ChevronRight } from '../../components/ui/icons';
+import { openInPages } from '../pages/pagesNav';
+import '../pages/pages.css';
 import { localGatewayUrl, rpc } from '../../lib/gateway';
 import { LruStore } from '../../lib/lruStore';
 import { native } from '../../lib/native';
@@ -198,12 +201,31 @@ export function PagePart({ part }: { part: PagePart }) {
   );
 }
 
-/** A page by itself, live, on the reply bubble's fill (the file viewer shows a bot's visual with it). */
-export function PageViewerBody({ file, title }: { file: { id: string; name: string }; title: string }) {
+/**
+ * LABIB: a page in a chat is a card that opens it in Pages, where it lives and has its chat beside it (feedback
+ * 2026-12-20 #5: "not wherever it's been showing in the conversations as HTML: it has to be in Pages"). A voice call's
+ * canvas still draws it whole (`PagePart`).
+ */
+export function PageLink({ part, threadId }: { part: PagePart; threadId?: string }) {
+  const title = part.title || part.file.name;
+  return (
+    <button type="button" className="page-link-card" onClick={() => openInPages(part.file, threadId)} aria-label={say('labib.chat.page.openInPages', { name: title })}>
+      <span className="page-link-icon" aria-hidden><Icon icon={AppWindow} size={17} /></span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span dir="auto" className="truncate text-copy font-medium text-fg">{title}</span>
+        <span className="truncate text-note text-muted">{say('labib.chat.page.inPages')}</span>
+      </span>
+      <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted rtl:-scale-x-100" />
+    </button>
+  );
+}
+
+/** A page by itself, live, on the reply bubble's fill (the file viewer shows a bot's visual with it); `fill`: as tall as its place (Pages) */
+export function PageViewerBody({ file, title, fill }: { file: { id: string; name: string }; title: string; fill?: boolean }) {
   const dark = useIsDark();
   const { src, tag, key } = usePageSrc(file, dark);
   return (
-    <div className="chat-page max-h-[calc(100vh-11rem)] overflow-y-auto bg-agent-bubble">
+    <div className={fill ? 'chat-page min-h-full bg-agent-bubble' : 'chat-page max-h-[calc(100vh-11rem)] overflow-y-auto bg-agent-bubble'}>
       {src === null ? (
         <div className="flex h-60 items-center justify-center text-muted"><Spinner size={16} /></div>
       ) : src === 'error' ? (

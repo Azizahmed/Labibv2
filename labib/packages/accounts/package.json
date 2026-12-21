@@ -22,8 +22,8 @@
   "devDependencies": {
     "@appubot/client": "workspace:*",
     "@types/ws": "^8.18.2",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.2",
-    "ws": "^8.23.1"
+    "ws": "^8.23.4"
   }
 }

@@ -10,7 +10,7 @@ export type RefusalLang = 'en' | 'ar';
 /** every session group of the cloud computer still has a program running (`NetPoolFull`) */
 const NET_POOL_FULL = {
   en: 'Your cloud computer has {n} agent sessions with programs still running. Stop a bot’s background work, or wait for it to finish, and try again.',
-  ar: 'بلغ كمبيوترك السحابي حدّه من جلسات الوكلاء، وهو {n}، وكلها ما زالت برامجها تعمل. أوقف عمل أحد الوكلاء في الخلفية أو انتظر حتى ينتهي، ثم حاول مجددًا.',
+  ar: 'بلغ كمبيوترك السحابي حدّه من جلسات الوكلاء، وهو {n}، وكلها ما زالت برامجها تعمل. أوقف عمل أحد الوكلاء في الخلفية أو انتظر حتى ينتهي، ثم حاول مجددا.',
 };
 
 export const REFUSALS = {
@@ -18,15 +18,15 @@ export const REFUSALS = {
   // apps/desktop/src/main/core/services/chat.ts, the cloud computer's agents at once
   cloudBotsCap: {
     en: 'Your cloud computer is already running {n} agents at once. Wait for one to finish, or stop it, and try again.',
-    ar: 'يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معًا، وهو {n}. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددًا.',
+    ar: 'يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معا، وهو {n}. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددا.',
   },
   // the same line as a cloud computer from before 2026-12-10 writes it ("bots"): read, never written
   cloudBotsCapBefore: {
     en: 'Your cloud computer is already running {n} bots at once. Wait for one to finish, or stop it, and try again.',
-    ar: 'يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معًا، وهو {n}. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددًا.',
+    ar: 'يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معا، وهو {n}. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددا.',
   },
   // the same file: a Labib computer whose plan stopped it
-  computerPaused: { en: 'This Labib computer is paused', ar: 'كمبيوتر لبيب هذا متوقّف مؤقتًا.' },
+  computerPaused: { en: 'This Labib computer is paused', ar: 'كمبيوتر لبيب هذا متوقّف مؤقتا.' },
 } as const satisfies Record<string, { en: string; ar: string }>;
 
 export type RefusalKey = keyof typeof REFUSALS;
@@ -38,7 +38,7 @@ export type RefusalKey = keyof typeof REFUSALS;
  * ones written for a bot (a tool's answer) stay English: no one reads them in the window.
  */
 export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
-  botName: { en: 'Bot name is required', ar: 'اكتب اسمًا للوكيل.' },
+  botName: { en: 'Bot name is required', ar: 'اكتب اسما للوكيل.' },
   botNeedsName: { en: 'A bot needs a name', ar: 'يحتاج الوكيل إلى اسم.' },
   botNeedsNameField: { en: 'Name: a bot needs a name', ar: 'الاسم: يحتاج الوكيل إلى اسم.' },
   nameRequired: { en: 'Name is required', ar: 'الاسم مطلوب.' },
@@ -46,20 +46,20 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   groupBot: { en: 'A group needs at least one bot', ar: 'تحتاج المجموعة إلى وكيل واحد على الأقل.' },
   groupLead: { en: 'The lead must be one of the members', ar: 'يجب أن يكون القائد أحد أعضاء المجموعة.' },
   routineNamePrompt: { en: 'A routine needs a name and a prompt', ar: 'يحتاج الروتين إلى اسم وطلب.' },
-  scheduleNever: { en: 'Schedule: this never runs', ar: 'الجدول: لن يعمل هذا أبدًا.' },
-  skillName: { en: 'Give the skill a name', ar: 'أعطِ المهارة اسمًا.' },
+  scheduleNever: { en: 'Schedule: this never runs', ar: 'الجدول: لن يعمل هذا أبدا.' },
+  skillName: { en: 'Give the skill a name', ar: 'أعطِ المهارة اسما.' },
   messageEmpty: { en: 'Message is empty', ar: 'الرسالة فارغة.' },
   commandRequired: { en: 'Command is required', ar: 'اكتب الأمر.' },
   promptRequired: { en: 'Prompt is required', ar: 'اكتب الطلب.' },
-  pathAbsolute: { en: 'Path must be absolute', ar: 'يجب أن يكون المسار كاملًا.' },
+  pathAbsolute: { en: 'Path must be absolute', ar: 'يجب أن يكون المسار كاملا.' },
   fileOver2gb: { en: 'File is larger than 2 GB', ar: 'الملف أكبر من \u20682 GB\u2069.' },
-  providerName: { en: 'Give the provider a name.', ar: 'أعطِ المزوّد اسمًا.' },
+  providerName: { en: 'Give the provider a name.', ar: 'أعطِ المزوّد اسما.' },
   keyVariable: { en: 'Give the key a variable name, like OPENAI_API_KEY.', ar: 'أعطِ المفتاح اسم متغيّر، مثل OPENAI_API_KEY.' },
-  providerKeyFirst: { en: 'Save the provider’s key first.', ar: 'احفظ مفتاح المزوّد أولًا.' },
-  tenProviders: { en: 'Ten providers at most: remove one first.', ar: 'عشرة مزوّدين على الأكثر: احذف واحدًا أولًا.' },
+  providerKeyFirst: { en: 'Save the provider’s key first.', ar: 'احفظ مفتاح المزوّد أولا.' },
+  tenProviders: { en: 'Ten providers at most: remove one first.', ar: 'عشرة مزوّدين على الأكثر: احذف واحدا أولا.' },
   providerGone: { en: 'That provider isn’t here any more.', ar: 'لم يعد هذا المزوّد هنا.' },
   // apps/desktop core chat.ts `ENGINE_GONE`: a bot on an engine no longer on the computer
-  engineGone: { en: 'This agent’s engine is no longer available. Pick another in its settings.', ar: 'لم يعد محرّك هذا الوكيل متاحًا. اختر محرّكًا آخر من إعداداته.' },
+  engineGone: { en: 'This agent’s engine is no longer available. Pick another in its settings.', ar: 'لم يعد محرّك هذا الوكيل متاحا. اختر محرّكا آخر من إعداداته.' },
   builtInProvider: { en: 'Built-in providers cannot be deleted', ar: 'لا يمكن حذف المزوّدين المدمجين.' },
   serverCommand: { en: 'Enter the command that starts the server, like npx.', ar: 'اكتب الأمر الذي يشغّل الخادم، مثل npx.' },
   serverAddressLocal: { en: 'Enter the server’s address, like http://127.0.0.1:11434/v1.', ar: 'اكتب عنوان الخادم، مثل http://127.0.0.1:11434/v1.' },
@@ -70,7 +70,7 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   telegramNotToken: { en: 'Bot token: not a Telegram bot token (123456789:AAH…)', ar: 'رمز الوكيل: ليس رمز وكيل في Telegram (123456789:AAH…).' },
   telegramRequired: { en: 'Bot token: Required', ar: 'رمز الوكيل: مطلوب.' },
   noThread: { en: 'No such thread', ar: 'هذه المحادثة غير موجودة.' },
-  routineGone: { en: 'That routine is gone.', ar: 'لم يعد هذا الروتين موجودًا.' },
+  routineGone: { en: 'That routine is gone.', ar: 'لم يعد هذا الروتين موجودا.' },
   connectorGone: { en: 'That connector was removed.', ar: 'أُزيل هذا الخادم.' },
   officeBuiltIn: { en: 'The Office manager is built in and cannot be deleted.', ar: 'مدير المكتب مدمج ولا يمكن حذفه.' },
   // apps/desktop core services/officeName.ts: Labib's own agent keeps its name (item 49)
@@ -83,14 +83,14 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   voiceSettingUp: { en: 'The voice is still being set up on this computer. Try again in a minute.', ar: 'لا يزال الصوت قيد الإعداد على هذا الكمبيوتر. حاول بعد دقيقة.' },
   voiceUnavailable: { en: 'Voice is not available on this computer.', ar: 'الصوت غير متاح على هذا الكمبيوتر.' },
   nothingHeard: { en: 'Nothing was heard in the recording', ar: 'لم يُسمع شيء في التسجيل.' },
-  recordingTooLarge: { en: 'That recording is too large.', ar: 'هذا التسجيل كبير جدًا.' },
+  recordingTooLarge: { en: 'That recording is too large.', ar: 'هذا التسجيل كبير جدا.' },
   teachBusy: { en: 'A teach session is already in progress', ar: 'هناك جلسة تعليم جارية بالفعل.' },
   drawingBusy: { en: 'Already drawing characters. Wait for those, or stop them.', ar: 'يجري رسم شخصيات بالفعل. انتظرها أو أوقفها.' },
   characterGone: { en: 'That character isn’t in the library any more', ar: 'لم تعد هذه الشخصية في المكتبة.' },
-  signInAccount: { en: 'Sign in to your Labib account first.', ar: 'سجّل الدخول إلى حسابك في لبيب أولًا.' },
-  signInSettings: { en: 'Sign in to Labib first (Settings › Account).', ar: 'سجّل الدخول إلى لبيب أولًا (الإعدادات › الحساب).' },
-  signInSlow: { en: 'The sign-in took too long. Start it again from Settings › Account.', ar: 'استغرق تسجيل الدخول وقتًا طويلًا. ابدأه من جديد من الإعدادات › الحساب.' },
-  noCodeWaiting: { en: 'No login is waiting for a code. Start it again.', ar: 'لا يوجد تسجيل دخول ينتظر رمزًا. ابدأه من جديد.' },
+  signInAccount: { en: 'Sign in to your Labib account first.', ar: 'سجّل الدخول إلى حسابك في لبيب أولا.' },
+  signInSettings: { en: 'Sign in to Labib first (Settings › Account).', ar: 'سجّل الدخول إلى لبيب أولا (الإعدادات › الحساب).' },
+  signInSlow: { en: 'The sign-in took too long. Start it again from Settings › Account.', ar: 'استغرق تسجيل الدخول وقتا طويلا. ابدأه من جديد من الإعدادات › الحساب.' },
+  noCodeWaiting: { en: 'No login is waiting for a code. Start it again.', ar: 'لا يوجد تسجيل دخول ينتظر رمزا. ابدأه من جديد.' },
   noSignInWaiting: { en: 'No sign-in is waiting here any more. Start it again.', ar: 'لم يعد هنا تسجيل دخول ينتظر. ابدأه من جديد.' },
   noUpdate: { en: 'No update has been downloaded yet.', ar: 'لم يُنزَّل أي تحديث بعد.' },
   noSelfUpdate: { en: 'This build of Labib doesn’t update itself.', ar: 'هذا الإصدار من لبيب لا يحدّث نفسه.' },
@@ -101,11 +101,11 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   channelsOff: { en: 'Chat channels are not available on this computer.', ar: 'قنوات الدردشة غير متاحة على هذا الكمبيوتر.' },
   liveViewOff: { en: 'Live view isn’t available on this computer', ar: 'العرض المباشر غير متاح على هذا الكمبيوتر.' },
   screenOff: { en: 'The screen is not available right now', ar: 'الشاشة غير متاحة الآن.' },
-  notCloud: { en: 'Not a Labib Cloud computer', ar: 'هذا ليس كمبيوتر لبيب سحابيًا.' },
+  notCloud: { en: 'Not a Labib Cloud computer', ar: 'هذا ليس كمبيوتر لبيب سحابيا.' },
   bundleNoManifest: { en: 'That isn’t a bot bundle (no manifest).', ar: 'هذه ليست حزمة وكيل (لا بيان فيها).' },
-  bundleTooLarge: { en: 'That bundle is too large to be a bot.', ar: 'هذه الحزمة أكبر من أن تكون وكيلًا.' },
+  bundleTooLarge: { en: 'That bundle is too large to be a bot.', ar: 'هذه الحزمة أكبر من أن تكون وكيلا.' },
   cardExpiry: { en: 'Write the expiry date as MM/YY.', ar: 'اكتب تاريخ الانتهاء بصيغة MM/YY.' },
-  cardDigits: { en: 'A card number has 12 to 19 digits.', ar: 'رقم البطاقة من 12 إلى 19 رقمًا.' },
+  cardDigits: { en: 'A card number has 12 to 19 digits.', ar: 'رقم البطاقة من 12 إلى 19 رقما.' },
   // apps/desktop core services/vault.ts: an item whose saved secret the key here can't open (#81), a secret it can't seal
   vaultLocked: { en: 'This item’s saved secret can’t be opened on this computer. Enter it again and save it.', ar: 'تعذّر فتح السرّ المحفوظ في هذا العنصر على هذا الكمبيوتر. أدخله مرة أخرى واحفظه.' },
   // apps/desktop core services/connectors.ts: a connector whose saved values the key here can't open

@@ -188,7 +188,9 @@ export class CloudApi {
     }
   }
   /** a call is on: the server gets the voice ready for the next reading (nothing is counted); a server from before answers 404 */
-  voiceWarm(language?: string): Promise<{ ok: boolean }> { return this.call('POST', '/voice/warm', okSchema, language ? { language } : {}, { timeoutMs: 10_000 }); }
+  voiceWarm(language?: string, voice?: string): Promise<{ ok: boolean }> {
+    return this.call('POST', '/voice/warm', okSchema, { ...(language ? { language } : {}), ...(voice ? { voice } : {}) }, { timeoutMs: 10_000 });
+  }
   /**
    * LABIB: a live call as this account (or this computer): the line to `/v1/voice/live` (voiceLive.ts). Rejects as
    * `unauthorized` without a token.

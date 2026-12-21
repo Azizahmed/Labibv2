@@ -1,0 +1,92 @@
+/* LABIB: Pages (PagesView.tsx): a page open full size, and the chat dock beside it (PageChat.tsx), in the Workflows and
+   Dashboard docks' look (workflowChat.css), on the rail pages' tokens (feedback 2026-12-20 #5) */
+.pages-root {
+  --wf-chat-inset: 12px;
+  --wf-chat-radius: 22px;
+  --wf-chat-bar: 42px;
+  --wf-glass: var(--page-glass);
+  --wf-bar: var(--page-bar);
+  --wf-panel: var(--page-panel);
+  --wf-canvas: var(--page-canvas);
+  --wf-hover: var(--page-hover);
+  --wf-pressed: var(--page-pressed);
+  --wf-ring: var(--page-ring);
+  --wf-ring-strong: var(--page-ring-strong);
+  --wf-fg: var(--page-fg);
+  --wf-fg-2: var(--page-fg-2);
+  --wf-muted: var(--page-muted);
+  --wf-placeholder: var(--page-placeholder);
+  --wf-danger: var(--page-danger);
+  --wf-chip: var(--page-chip);
+  --wf-accent: var(--page-accent);
+  --wf-text-xs: var(--page-text-xs);
+  --wf-text-sm: var(--page-text-sm);
+  --wf-text-md: var(--page-text-md);
+  --wf-r-row: var(--page-r-row);
+  --wf-ease: var(--page-ease);
+}
+.pages-anchor { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* the open page leaves room at its end for the open dock, so the dock never covers what it is changing */
+.pages-open-page { flex: 1; min-height: 0; overflow-y: auto; }
+@media (min-width: 1100px) {
+  .pages-anchor[data-chat-open] .pages-open-page,
+  .pages-anchor:has(.pages-chat-dock:not([data-minimized])) .pages-open-page {
+    padding-inline-end: calc(380px + var(--wf-chat-inset) * 2);
+  }
+}
+.pages-chat-form { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'field send'; padding-inline-start: 10px; }
+.pages-chat-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--wf-muted);
+}
+.pages-chat-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--wf-panel);
+  font-size: 12.5px;
+  color: var(--wf-fg);
+}
+.pages-chat-open:hover { background: var(--wf-hover); }
+
+/* the card a page leaves in its chat (PagePart.tsx `PageLink`): the page lives in Pages */
+.page-link-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  margin-block: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ab-bubble-in, var(--color-agent-bubble));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ab-fg) 8%, transparent);
+  text-align: start;
+}
+.page-link-card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ab-fg) 16%, transparent); }
+.page-link-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ab-ring); }
+.page-link-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--ab-accent) 14%, transparent); color: var(--ab-accent); }
+.pages-chat-agent-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  margin: -2px 0;
+  margin-inline-start: -6px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--wf-muted);
+  background: transparent;
+}
+.pages-chat-agent-btn:hover,
+.pages-chat-agent-btn[aria-expanded='true'] { background: var(--wf-panel); color: var(--wf-fg); }
