@@ -3,7 +3,7 @@
  * message names (@Name), who answers it, the words a bot gets with a message from another bot or a group, and how
  * a bot's reply is read back. The computer (`GroupsService`, `AgentBridgeService`) and both apps use these.
  */
-import { GROUP_HOPS_MAX, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
+import { GROUP_HOPS_MAX, groupHopsMax, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
 
 export { GROUP_HOPS_MAX };
 
@@ -110,8 +110,8 @@ export function groupRecipients<B extends GroupBot>(o: { from: GroupAuthor; ment
   return lead ? [lead].filter(notSelf) : [];
 }
 
-/** The room is paused: bots have sent each other `GROUP_HOPS_MAX` messages since the user's last. */
-export const groupPaused = (hop: number): boolean => hop >= GROUP_HOPS_MAX;
+/** The room is paused: bots have sent each other `limit` messages since the user's last (LABIB: the room's `groupHopsMax`). */
+export const groupPaused = (hop: number, limit: number = GROUP_HOPS_MAX): boolean => hop >= limit;
 
 /** How a room message's author is named ("You", the bot's name, "AppuBot"). */
 export function groupAuthorName(from: GroupAuthor, you = 'You'): string {
@@ -131,7 +131,7 @@ export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text'>): string {
  * where it is, who is in the room, who speaks and the rules (its reply is posted; @Name to address; NO_REPLY to keep
  * quiet; keep it short; no loops).
  */
-export function renderGroupPrompt(o: { group: Pick<Group, 'name'>; you: GroupBot; members: readonly GroupBot[]; lead?: GroupBot; message: Pick<GroupMessage, 'from' | 'text' | 'hop'>; /** more room messages for the same bot, taken in one turn (two members reporting back) */ also?: readonly Pick<GroupMessage, 'from' | 'text' | 'hop'>[]; recent?: readonly Pick<GroupMessage, 'from' | 'text'>[]; /** the goal the group works toward on its own, when one is on */ goal?: { objective: string; turns: number; maxTurns: number } }): string {
+export function renderGroupPrompt(o: { /* LABIB: its members and `hopsMax`, for the room's own hop limit */ group: Pick<Group, 'name'> & Partial<Pick<Group, 'botIds' | 'hopsMax'>>; you: GroupBot; members: readonly GroupBot[]; lead?: GroupBot; message: Pick<GroupMessage, 'from' | 'text' | 'hop'>; /** more room messages for the same bot, taken in one turn (two members reporting back) */ also?: readonly Pick<GroupMessage, 'from' | 'text' | 'hop'>[]; recent?: readonly Pick<GroupMessage, 'from' | 'text'>[]; /** the goal the group works toward on its own, when one is on */ goal?: { objective: string; turns: number; maxTurns: number } }): string {
   const others = o.members.filter((b) => b.id !== o.you.id).map((b) => `${b.name}${o.lead?.id === b.id ? ' (lead)' : ''}`);
   const role = o.lead?.id === o.you.id ? 'You lead this group: the user\'s messages come to you first; hand each part to the one member it needs with @Name (members answer one at a time, so name only who is needed; @everyone is for the rare notice all must hear), then report to the user in plain words when it is done (a message of yours with no @Name goes to the user alone).'
     : o.lead ? `${o.lead.name} leads this group: a message of yours with no @Name goes to ${o.lead.name}.` : 'Nobody leads this group: a message of yours with no @Name goes to the user only.';
@@ -142,7 +142,7 @@ export function renderGroupPrompt(o: { group: Pick<Group, 'name'>; you: GroupBot
     `[Group "${o.group.name}": you (${o.you.name}) work here with ${others.length ? others.join(', ') : 'nobody else yet'}; the user reads everything. ${role}`,
     o.goal
       ? `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise.]\n[The group has a goal it works toward on its own, without the user: ${o.goal.objective} (${o.goal.turns} of ${o.goal.maxTurns} messages used). Keep the work moving: whoever leads hands out the next part as soon as one is done. When the goal is achieved, ${o.lead ? o.lead.name : 'whoever sees it'} calls finish_goal with status "done" and a short note; if the group can't go on without the user, call finish_goal with status "blocked" and say exactly what is needed.]`
-      : `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise. Don't ask a bot to ask you back: after ${GROUP_HOPS_MAX} messages between bots Labib pauses the room until the user writes.]`,
+      : `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise. Don't ask a bot to ask you back: after ${o.group.botIds ? groupHopsMax({ botIds: o.group.botIds, hopsMax: o.group.hopsMax }) : GROUP_HOPS_MAX} messages between bots Labib pauses the room until the user writes.]`,
     recent,
     ...(all.length > 1 ? [`${all.length} messages came for you; answer them in one reply:`] : []),
     ...all.map((m) => `${who(m)} wrote:\n${m.text}`),

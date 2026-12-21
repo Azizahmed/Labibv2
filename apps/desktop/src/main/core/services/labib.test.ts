@@ -1,6 +1,6 @@
 /**
  * LABIB: what Labib added to AppuBot's core: a bot's `avatarStyle` (kept by `bots.create` / `bots.update`, read with the
- * avatar package's rules), a group's own hop limit (`hopsMax`, over the global `GROUP_HOPS_MAX`), a bot made by the
+ * avatar package's rules), a group's own hop limit (`hopsMax`, over the default of 3 per member), a bot made by the
  * bot wizard with its instructions and skills (and a greeting that keeps those instructions), and the folder a group
  * works in (`folder`: its members answer the room there, and still get their own instructions), and the folder a bot
  * works in on its own (`Bot.folder`: its chats run there; its memory and skills stay in its own folder), and what a cloud
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BotSchema, GROUP_HOPS_MAX, Methods, type Bot, type GroupMessage } from '@appubot/protocol';
+import { BotSchema, Methods, groupHopsDefault, groupHopsMax, type Bot, type GroupMessage } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -108,14 +108,19 @@ describe('a bot’s face (avatarStyle)', () => {
 });
 
 describe('a group’s own hop limit (hopsMax)', () => {
-  it('is kept at creation and cleared by 0; absent means the global limit', () => {
+  it('is kept at creation (marked chosen) and cleared by 0; absent means 3 per member', () => {
     const plain = core.services.groups.create({ name: 'Plain room', botIds: [ada.id, bo.id] });
     expect(plain.hopsMax).toBeUndefined();
+    expect(groupHopsMax(plain)).toBe(6);
     const g = core.services.groups.create({ name: 'Short room', botIds: [ada.id, bo.id], hopsMax: 4 });
     expect(g.hopsMax).toBe(4);
+    expect(g.hopsChosen).toBe(true);
     expect(core.services.groups.update(g.id, { name: 'Short room 2' }).hopsMax).toBe(4);
     expect(core.services.groups.update(g.id, { hopsMax: 6 }).hopsMax).toBe(6);
-    expect(core.services.groups.update(g.id, { hopsMax: 0 }).hopsMax).toBeUndefined();
+    const back = core.services.groups.update(g.id, { hopsMax: 0 });
+    expect(back.hopsMax).toBeUndefined();
+    expect(back.hopsChosen).toBeUndefined();
+    expect(groupHopsMax(plain)).toBe(groupHopsDefault(2));
   });
 
   it('is held to 1..GROUP_HOPS_LIMIT by the schema, and a record saved without one still parses', () => {
@@ -139,13 +144,14 @@ describe('a group’s own hop limit (hopsMax)', () => {
     await core.services.groups.stop(g.id);
   });
 
-  it('still pauses at the global limit when the room has none of its own', async () => {
+  it('pauses at 3 messages per member when the room has none of its own', async () => {
     const g = core.services.groups.create({ name: 'Loop global', botIds: [ada.id, bo.id], leadId: ada.id });
     script.set('Ada', () => '@Bo again?');
     script.set('Bo', () => '@Ada again!');
     core.services.groups.send({ id: g.id, text: 'Go', limit: undefined } as never);
     await until(() => room(g.id).some((x) => x.from.kind === 'system' && x.text.startsWith('Paused')), 15000);
-    expect(room(g.id).filter((x) => x.from.kind === 'bot').length).toBe(GROUP_HOPS_MAX);
+    expect(room(g.id).filter((x) => x.from.kind === 'bot').length).toBe(6);
+    expect(room(g.id).find((x) => x.from.kind === 'system')?.text).toContain('each other 6 messages');
     await until(() => core.services.groups.require(g.id).working.length === 0);
     await core.services.groups.stop(g.id);
   });

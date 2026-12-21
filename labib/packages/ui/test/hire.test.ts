@@ -66,16 +66,17 @@ describe('hiring the operations office', () => {
     ]);
     expect([...gw.bots.values()].map((b) => b.skills.length)).toEqual([2, 2, 1, 2, 2]);
     const [group] = [...gw.groups.values()];
-    expect(group).toMatchObject({ name: 'مكتب العمليات', leadId: hired.botIds['operations-office:1'], hopsMax: 4 });
+    expect(group).toMatchObject({ name: 'مكتب العمليات', leadId: hired.botIds['operations-office:1'] });
+    expect(group).not.toHaveProperty('hopsMax'); // the room keeps its default, 3 per member
     expect(group!['botIds']).toEqual(Object.values(hired.botIds));
     expect(hired.groupId).toBe('grp-1');
   });
 
-  it('works in English too, and sends every team\'s own hop limit', async () => {
+  it('works in English too, and leaves every room on the default hop limit (3 per member)', async () => {
     for (const team of catalogue.teams) {
       const gw = fakeGateway();
       await hireTeam(bridge(gw.call), catalogue, team.id, 'en');
-      expect([...gw.groups.values()][0]!['hopsMax'], team.id).toBe(team.body.team.room!.hops);
+      expect([...gw.groups.values()][0]!['hopsMax'], team.id).toBeUndefined();
       expect(gw.bots.size, team.id).toBe(team.body.team.agents.length);
     }
   });

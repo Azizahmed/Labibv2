@@ -1,5 +1,5 @@
 /** What Labib added to AppuBot's protocol: a bot's `avatarStyle` and a group's `hopsMax`. */
-import { BotSchema, GROUP_HOPS_LIMIT, GROUP_HOPS_MAX, GroupSchema, Methods } from '@appubot/protocol';
+import { BotSchema, GROUP_HOPS_LIMIT, GROUP_HOPS_MAX, GroupSchema, Methods, groupHopsDefault, groupHopsMax } from '@appubot/protocol';
 import { describe, expect, it } from 'vitest';
 
 const bot = { id: 'bot_1', slug: 'b', name: 'B', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 };
@@ -45,6 +45,15 @@ describe('Group.hopsMax', () => {
     expect(GroupSchema.safeParse({ ...group, hopsMax: 0 }).success).toBe(false);
     expect(GroupSchema.safeParse({ ...group, hopsMax: GROUP_HOPS_LIMIT + 1 }).success).toBe(false);
     expect(GROUP_HOPS_LIMIT).toBeGreaterThanOrEqual(GROUP_HOPS_MAX);
+  });
+
+  it('defaults to 3 per member, within 1 to the limit, unless the room sets its own', () => {
+    expect(groupHopsDefault(3)).toBe(9);
+    expect(groupHopsDefault(4)).toBe(12);
+    expect(groupHopsDefault(0)).toBe(1);
+    expect(groupHopsDefault(30)).toBe(GROUP_HOPS_LIMIT);
+    expect(groupHopsMax({ botIds: ['a', 'b', 'c'] })).toBe(9);
+    expect(groupHopsMax({ botIds: ['a', 'b', 'c'], hopsMax: 20 })).toBe(20);
   });
 
   it('is taken by groups.create and groups.update (0 there goes back to the global limit)', () => {

@@ -16,7 +16,7 @@ import { closeHire, defaultEngine, showHirePage, type HireBridge } from './hireS
 import { useLang } from './lang';
 import {
   TEAM_MEMBERS_MAX, WIZARD_STEPS, addExisting, blockedAt, canHireWizard, goNextStep, goPrevStep, goToStep, joinable, leadName,
-  memberWords, nextOf, prevOf, putBack, removeMember, removedAgents, restoreMember, setFolder, setLead, swapMember,
+  memberWords, nextOf, prevOf, putBack, removeMember, removedAgents, restoreMember, setFolder, setLead, swapMember, wizardHops,
   type ExistingAgent, type Member, type TeamWizard as Wizard, type WizardStep,
 } from './teamWizard';
 import { styleOfFace } from './teams';
@@ -153,7 +153,7 @@ function TeamStep({ w }: { w: Wizard }) {
         <section className="lb-card">
           <h2>{t('labib.team.rules')}</h2>
           <p>{t('labib.team.roomName', { room: w.room })}</p>
-          <p className="lb-tw-rule" data-rule="hops"><span className="lb-tw-num">{w.hops}</span>{t('labib.team.hops', { hops: w.hops })}</p>
+          <p className="lb-tw-rule" data-rule="hops"><span className="lb-tw-num">{wizardHops(w)}</span>{t('labib.team.hops', { hops: wizardHops(w) })}</p>
           <p>{t('labib.team.mention')}</p>
         </section>
       </div>
@@ -319,7 +319,7 @@ function ReviewStep({ w }: { w: Wizard }) {
           {made ? <li>{tn('labib.team.makes', made)}</li> : null}
           {joins ? <li>{tn('labib.team.joins', joins)}</li> : null}
           <li>{lead ? t('labib.team.makesRoom', { room: w.room, lead }) : t('labib.team.makesRoomNoLead', { room: w.room })}</li>
-          <li>{t('labib.team.rulesShort', { hops: w.hops })}</li>
+          <li>{t('labib.team.rulesShort', { hops: wizardHops(w) })}</li>
         </ul>
         <span className="lb-label">{t('labib.team.worksIn')}</span>
         <code className="lb-tw-path" dir="ltr">{w.folder.trim()}</code>

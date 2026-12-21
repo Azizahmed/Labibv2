@@ -127,14 +127,14 @@ describe('groups', () => {
     core.services.groups.delete(g.id);
   });
 
-  it('pauses the bots’ exchange after GROUP_HOPS_MAX and takes a stop', async () => {
+  it('pauses the bots’ exchange after 3 messages per member and takes a stop', async () => {
     const g = core.services.groups.create({ name: 'Loop', botIds: [ada.id, bo.id], leadId: ada.id });
     script.set('Ada', () => '@Bo again?');
     script.set('Bo', () => '@Ada again!');
     core.services.groups.send({ id: g.id, text: 'Go', limit: undefined } as never);
     await until(() => room(g.id).some((x) => x.from.kind === 'system' && x.text.startsWith('Paused')), 15000);
     const bots = room(g.id).filter((x) => x.from.kind === 'bot');
-    expect(bots.length).toBe(12);
+    expect(bots.length).toBe(6); // LABIB: two members, 3 each (`groupHopsMax`)
     await until(() => core.services.groups.require(g.id).working.length === 0);
     await core.services.groups.stop(g.id);
     expect(core.services.groups.require(g.id).working).toEqual([]);

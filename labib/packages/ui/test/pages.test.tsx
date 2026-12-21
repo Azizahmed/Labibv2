@@ -328,7 +328,7 @@ describe('the hire-a-team wizard', () => {
     for (const s of ['1. The team', '2. The agents', '3. The folder', '4. Review']) expect(out).toContain(s);
     expect(out).toContain('What this team does');
     expect(out).toContain('Lamia leads the team');
-    expect(out).toContain('up to 4 messages');
+    expect(out).toContain('up to 15 messages (3 for each agent)'); // five agents
     // one close: the ✕ (CloseButton.tsx), no Close or Cancel words beside it; Back on the first step goes to the gallery
     expect(out.match(/class="lb-close"/g)).toHaveLength(1);
     expect(out).toContain('aria-label="Close"');

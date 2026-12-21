@@ -16,7 +16,7 @@ export const TEAM_EN: Record<string, string> = {
   'labib.team.noLead': 'Nobody leads this team: your messages to the room go to every agent.',
   'labib.team.rules': 'The room’s rules',
   'labib.team.roomName': 'The agents work together in a room called “{room}”. You read everything they say there.',
-  'labib.team.hops': 'After your last message, the agents can send each other up to {hops} messages. Then the room pauses until you write again, so they never talk on without you.',
+  'labib.team.hops': 'After your last message, the agents can send each other up to {hops} messages (3 for each agent). Then the room pauses until you write again, so they never talk on without you. You can change this in the team’s settings.',
   'labib.team.mention': 'Name an agent with @Name to hand it something directly.',
   'labib.team.who': 'Who is in it',
   // 2. the agents
@@ -78,7 +78,7 @@ export const TEAM_AR: Record<string, string> = {
   'labib.team.noLead': 'لا أحد يقود هذا الفريق: رسائلك إلى الغرفة تصل إلى كل الوكلاء.',
   'labib.team.rules': 'قواعد الغرفة',
   'labib.team.roomName': 'يعمل الوكلاء معا في غرفة اسمها «{room}». تقرأ كل ما يقولونه فيها.',
-  'labib.team.hops': 'بعد آخر رسالة منك، يستطيع الوكلاء أن يتبادلوا حتى {hops} رسائل. ثم تتوقف الغرفة حتى تكتب من جديد، فلا يستمرون في الحديث من دونك.',
+  'labib.team.hops': 'بعد آخر رسالة منك، يستطيع الوكلاء أن يتبادلوا حتى {hops} رسائل (3 لكل وكيل). ثم تتوقف الغرفة حتى تكتب من جديد، فلا يستمرون في الحديث من دونك. يمكنك تغيير ذلك من إعدادات الفريق.',
   'labib.team.mention': 'اذكر وكيلا بـ ‎@الاسم لتسلّمه شيئا مباشرة.',
   'labib.team.who': 'من فيه',
   'labib.team.agentsLede': 'تعرّف على كل وكيل. أبقِ من تريد، أو استبدل أحدهم بوكيل لديك، أو أضف واحدا من وكلائك.',

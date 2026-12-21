@@ -41,8 +41,16 @@ export const GroupSchema = z.object({
   botIds: z.array(Id).default([]),
   /** the member that leads it (a chief bot); absent: the first chief among the members, else no lead */
   leadId: Id.optional(),
-  /** LABIB: how many messages bots may send each other here after the user's last; absent: `GROUP_HOPS_MAX` for every room */
+  /**
+   * LABIB: how many messages bots may send each other here after the user's last, as the person set it in the room's
+   * settings; absent: `GROUP_HOPS_PER_MEMBER` for each member (`groupHopsMax`)
+   */
   hopsMax: z.number().int().min(1).max(GROUP_HOPS_LIMIT).optional(),
+  /**
+   * LABIB: `hopsMax` was set on purpose (the room's settings, `groups.create`/`update`). A `hopsMax` stored without it is
+   * a catalogue team's own `hops`, from before the default was 3 per member: the store drops it when it reads the groups.
+   */
+  hopsChosen: z.literal(true).optional(),
   /** LABIB: the folder the room works in (absolute, on its computer): each member answers the room there; absent: each in its own folder */
   folder: z.string().optional(),
   /** pinned to the top of the roster as a tile, like a pinned bot (`Bot.pinned`); any device sees it. Absent: not pinned */
@@ -73,6 +81,15 @@ export const GroupSchema = z.object({
   lastActiveAt: Timestamp.optional(),
 });
 export type Group = z.infer<typeof GroupSchema>;
+
+/** LABIB: a room with no `hopsMax` of its own lets its bots send each other this many messages per member (3 members: 9) */
+export const GROUP_HOPS_PER_MEMBER = 3;
+
+/** LABIB: the default hop limit of a room of `members` members: `GROUP_HOPS_PER_MEMBER` each, held to 1..`GROUP_HOPS_LIMIT` */
+export const groupHopsDefault = (members: number): number => Math.min(GROUP_HOPS_LIMIT, Math.max(1, Math.round(members) * GROUP_HOPS_PER_MEMBER));
+
+/** LABIB: how many messages a room's bots may send each other after the user's last: its own `hopsMax`, else 3 per member */
+export const groupHopsMax = (g: Pick<Group, 'botIds' | 'hopsMax'>): number => g.hopsMax ?? groupHopsDefault(g.botIds.length);
 
 /** Who posted a room message: the user (from an app), a member bot, or AppuBot itself (a note: paused, stopped). */
 export const GroupAuthorSchema = z.object({
@@ -123,7 +140,10 @@ export const GROUP_RESTORE_CHARS_MAX = 8_000_000;
 export const GROUP_GOAL_MESSAGES_DEFAULT = 40;
 /** how many members of a group take a turn at the same time (the rest wait their turn, like people in a chat: one agent process at a time per room) */
 export const GROUP_TURNS_AT_ONCE = 1;
-/** how many messages bots may send each other in a group after the user's last one before AppuBot pauses the room */
+/**
+ * how many messages bots may send each other in a group after the user's last one before AppuBot pauses the room
+ * (LABIB: upstream's one limit for every room; Labib's rooms use `groupHopsMax`, 3 per member unless the room sets its own)
+ */
 export const GROUP_HOPS_MAX = 12;
 /** how many room messages a group keeps */
 export const GROUP_MESSAGES_MAX = 2000;

@@ -760,7 +760,11 @@ export class Store {
     // groups of bots; nobody is working on a room when the app starts
     this.groups = new JsonFile<Group[]>(f('groups.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).flatMap((g: unknown) => {
       const p = GroupSchema.safeParse(g);
-      return p.success ? [{ ...p.data, working: [] }] : [];
+      if (!p.success) return [];
+      // LABIB: a hop limit nobody chose (a catalogue team's own `hops`, from before the default was 3 per member) goes
+      const out: Group = { ...p.data, working: [] };
+      if (!out.hopsChosen) delete out.hopsMax;
+      return [out];
     }));
     this.providers = new JsonFile<ProviderSpec[]>(f('providers.json'), () => [], 150, log);
     this.channels = new JsonFile<StoredChannel[]>(f('channels.json'), () => [], 150, log);
