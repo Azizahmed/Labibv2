@@ -85,4 +85,16 @@ describe('voices', () => {
     expect(existsSync(stray)).toBe(false);
     expect(existsSync(files.getRecord(doc.id)!.storedPath)).toBe(true);
   });
+
+  it('keeps voice WAVs made by voice.convert in the voices folder and out of Files', async () => {
+    const core = await makeCore();
+    const { encodeOggOpus } = await import('../audio/opus');
+    const ogg = encodeOggOpus(new Int16Array(1600), 16_000);
+    const rec = core.services.files.upload(ogg, 'voice-convert.ogg', 'audio/ogg', undefined, { voice: true });
+    const wav = await core.services.voice.convert(rec.id);
+    const wavRec = core.services.files.getRecord(wav.id)!;
+    expect(wavRec.voice).toBe(true);
+    expect(wavRec.storedPath).toBe(join(core.ctx.paths.filesDir, '_voice', `${wav.id}-voice-convert.wav`));
+    expect(core.services.files.list({}).map((f) => f.id)).not.toContain(wav.id);
+  });
 });

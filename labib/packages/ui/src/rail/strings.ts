@@ -89,7 +89,7 @@ export const RAIL_AR: Table = {
   'labib.pages.chat.newTitle': 'صفحة جديدة',
   'labib.pages.chat.failed': 'تعذّر إرسال الرسالة',
   'labib.pages.chat.noAgent': 'أضف وكيلا لتبني معه الصفحات.',
-  'labib.pages.chat.emptyPage': 'اطلب أي تعديل على «{name}» وتتحدث الصفحة هنا.',
+  'labib.pages.chat.emptyPage': 'اطلب أي تعديل على «{name}» وتتحدّث الصفحة هنا.',
   'labib.pages.chat.emptyNew': 'صف الصفحة التي تريدها وتفتح هنا حين تجهز.',
   'labib.pages.chat.placeholderPage': 'ماذا تريد أن تغيّر في هذه الصفحة؟',
   'labib.pages.chat.placeholderNew': 'صف صفحة لنبنيها…',

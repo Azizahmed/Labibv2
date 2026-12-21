@@ -294,10 +294,23 @@ export class VoiceService {
     try {
       session = await live.open(setup, events);
     } catch (e) {
-      free();
-      if (!(e instanceof SpeechError)) throw e;
-      this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e.kind}): ${e.message}`);
-      throw E.voiceUnavailable();
+      if (setup.voice && e instanceof SpeechError && e.kind === 'rejected') {
+        this.ctx.log(`voice: ${live.name} refused the voice ${setup.voice}; opening in the server's own`);
+        const { voice: _drop, ...fallback } = setup;
+        try {
+          session = await live.open(fallback, events);
+        } catch (e2) {
+          free();
+          if (!(e2 instanceof SpeechError)) throw e2;
+          this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e2.kind}): ${e2.message}`);
+          throw E.voiceUnavailable();
+        }
+      } else {
+        free();
+        if (!(e instanceof SpeechError)) throw e;
+        this.ctx.log(`voice: ${live.name} couldn’t open a live call (${e.kind}): ${e.message}`);
+        throw E.voiceUnavailable();
+      }
     }
     let ended = false;
     return {

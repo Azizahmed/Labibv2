@@ -398,7 +398,7 @@ export class FilesService {
     const sha256 = this.storeBlobFromBytes(data, storedPath);
     let rec: FileRecord = {
       id, name: clean, mimeType: mimeType && mimeType !== 'application/octet-stream' ? mimeType : mimeFromName(clean), size: data.byteLength,
-      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256, ...(o.voice ? { voice: true } : {}),
+      url: `/files/${id}`, storedPath, threadId, createdAt: Date.now(), sha256,
     };
     const thread = threadId ? this.ctx.s.threads.get(threadId) : undefined;
     const bot = thread ? this.ctx.s.bots.get(thread.botId) : undefined;

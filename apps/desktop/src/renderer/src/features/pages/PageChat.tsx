@@ -36,7 +36,7 @@ function textOf(m: Message): string {
 }
 const pagesOf = (m: Message): FileAttachment[] => m.parts.flatMap((p) => (p.type === 'page' ? [p.file] : []));
 
-export function PageChat({ page, onPage }: { page: FileAttachment | null; onPage: (f: FileAttachment) => void }) {
+export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment | null; onPage: (f: FileAttachment) => void; onOpenChange?: (open: boolean) => void }) {
   const bots = useStore((s) => s.bots);
   const threads = useStore((s) => s.threads);
   const officeManagerId = useStore((s) => s.system?.officeManagerId);
@@ -55,6 +55,7 @@ export function PageChat({ page, onPage }: { page: FileAttachment | null; onPage
   const [threadId, setThreadId] = useState<string | null>(() => pageThread?.id ?? savedThread(key));
   useEffect(() => { setThreadId(pageThread?.id ?? savedThread(key)); }, [pageThread?.id, key]);
   useEffect(() => { setOpen(!!page); }, [page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -65,30 +66,47 @@ export function PageChat({ page, onPage }: { page: FileAttachment | null; onPage
   const working = sending || thread?.status === 'running';
 
   // the chat's history, once it is open
+  const seenPages = useRef(new Set<string>());
+  const armed = useRef(false);
+  useEffect(() => {
+    armed.current = false;
+    if (page?.id) seenPages.current.add(page.id);
+    for (const m of messages) for (const f of pagesOf(m)) seenPages.current.add(f.id);
+  }, [page?.id, threadId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!threadId) return;
     let live = true;
     void rpc('threads.history', { id: threadId, limit: 50 }).then(
-      (res) => { if (live) mergeConversation(threadId, res.messages, { newest: true, hasMore: res.hasMore }); },
+      (res) => {
+        if (!live) return;
+        if (!armed.current) for (const m of res.messages) for (const f of pagesOf(m)) seenPages.current.add(f.id);
+        mergeConversation(threadId, res.messages, { newest: true, hasMore: res.hasMore });
+      },
       () => { if (live && !pageThread) { setThreadId(null); saveThread(key, null); } },
     );
     return () => { live = false; };
   }, [threadId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a page built here after the dock came up opens at once (a new version of the open page, or the new page)
-  const since = useRef(Date.now());
-  useEffect(() => { since.current = Date.now(); }, [page?.id]);
-  const handled = useRef(new Set<string>());
+  // a page built after the user sends a message here opens at once (without relying on clock sync with a cloud computer)
   useEffect(() => {
+    if (!armed.current) {
+      for (const m of messages) for (const f of pagesOf(m)) seenPages.current.add(f.id);
+      return;
+    }
+    const arrived: { f: FileAttachment; createdAt: number }[] = [];
     for (const m of messages) {
-      if (m.role !== 'agent' || m.createdAt < since.current - 1000) continue;
+      if (m.role !== 'agent') continue;
       for (const f of pagesOf(m)) {
-        if (f.id === page?.id || handled.current.has(f.id)) continue;
-        handled.current.add(f.id);
-        onPage({ ...f, ...(threadId ? { threadId } : {}), createdAt: f.createdAt ?? m.createdAt });
+        if (f.id === page?.id || seenPages.current.has(f.id)) continue;
+        seenPages.current.add(f.id);
+        arrived.push({ f, createdAt: m.createdAt });
       }
     }
-  }, [messages, page?.id, threadId, onPage]);
+    const latest = arrived.at(-1);
+    if (!latest) return;
+    if (!page) saveThread(key, null);
+    onPage({ ...latest.f, ...(threadId ? { threadId } : {}), createdAt: latest.f.createdAt ?? latest.createdAt });
+  }, [messages, page, key, threadId, onPage]);
 
   const replies = useMemo(() => messages.filter((m) => m.role === 'agent').length, [messages]);
   useEffect(() => { if (open) setSeen(replies); }, [open, replies]);
@@ -129,7 +147,9 @@ export function PageChat({ page, onPage }: { page: FileAttachment | null; onPage
         setThreadId(tid);
         saveThread(key, tid);
       }
-      since.current = Math.min(since.current, Date.now());
+      if (page?.id) seenPages.current.add(page.id);
+      for (const m of messages) for (const f of pagesOf(m)) seenPages.current.add(f.id);
+      armed.current = true;
       // which page, and how a change reaches it, go to the agent as Labib's note (`pages`): the chat keeps only the words
       await rpc('chat.send', { botId: bot.id, threadId: tid, text, pages: page ? { title: fileTitle(page) } : {} });
     } catch (e) {
@@ -213,7 +233,7 @@ export function PageChat({ page, onPage }: { page: FileAttachment | null; onPage
           ) : !shown.length ? (
             <p className="wf-chat-empty">{page ? t('labib.pages.chat.emptyPage', { name: fileTitle(page) }) : t('labib.pages.chat.emptyNew')}</p>
           ) : (
-            <div className="wf-chat-entries">
+            <div className="wf-chat-log-in">
               {shown.map((m) => {
                 const own = m.role === 'user';
                 const text = textOf(m);
@@ -240,7 +260,7 @@ export function PageChat({ page, onPage }: { page: FileAttachment | null; onPage
         </div>
 
         <div className="wf-chat-composer">
-          <form className="wf-chat-box" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <form className="wf-chat-form pages-chat-form" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <textarea
               ref={field}
               rows={1}

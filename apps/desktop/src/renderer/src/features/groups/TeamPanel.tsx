@@ -22,6 +22,7 @@ import { InlineField, RoleField } from '../bots/BotHero';
 import { ComputerPanel } from '../cloud/ComputerPanel';
 import { useNow } from '../../lib/hooks';
 import { t } from '../../lib/i18n';
+import { updateBot } from '../../lib/actions';
 import { getState, ui, useStore } from '../../lib/store';
 import { deleteGroup, newGroupChat, openGroupChat, updateGroup } from './groups';
 
@@ -146,7 +147,11 @@ export function TeamMembers({ group, members }: { group: Group; members: Bot[] }
                 checked={b.id === labibId || b.id === lead?.id}
                 disabled={b.id === labibId}
                 label={b.id === labibId ? t('labib.ft.team.labibLeads') : t('labib.ft.team.leadSwitch', { name: iso(b.name) })}
-                onChange={(on) => void updateGroup(group.id, { leadId: on ? b.id : '' })}
+                onChange={(on) => {
+                  if (on) { void updateGroup(group.id, { leadId: b.id }); return; }
+                  if (group.leadId === b.id) void updateGroup(group.id, { leadId: '' });
+                  if (b.chief) void updateBot(b, { chief: false });
+                }}
               />
             </li>
           ))}

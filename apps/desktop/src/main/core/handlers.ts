@@ -945,7 +945,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       const recording = s.files.upload(bytes, `voice-${new Date().toISOString().replace(/[:.]/g, '-')}.${ext}`, mime, undefined, { voice: true }); // LABIB: never in Files (feedback 2026-12-20 #3)
       return { ...r, recording };
     },
-    'voice.warm': (p) => s.voice.warm(p.only),
+    'voice.warm': (p) => s.voice.warm(p.only, p.botId),
     'voice.convert': (p) => s.voice.convert(p.fileId),
     // LABIB: cloud voice by API (services/voiceCloud.ts); a key is typed on the computer only (`checkRole`)
     'voice.cloud.save': (p) => s.voice.cloud.save(p),

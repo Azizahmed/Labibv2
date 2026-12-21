@@ -75,6 +75,8 @@ export class FakeLiveProvider implements LiveProvider {
   readonly sampleRate = 24_000;
   readonly sessions: FakeLiveLog[] = [];
   failWith: SpeechError | null = null;
+  /** LABIB: voices refused the way Google refuses a name it doesn't have */
+  refusesVoices: string[] = [];
   /** seconds of voice per answer */
   replySeconds = 2;
   pieceMs = 100;
@@ -90,6 +92,7 @@ export class FakeLiveProvider implements LiveProvider {
 
   async open(setup: LiveSetup, events: LiveEvents): Promise<LiveSession> {
     if (this.failWith) throw this.failWith;
+    if (setup.voice && this.refusesVoices.includes(setup.voice)) throw new SpeechError('rejected', `Unknown voice: ${setup.voice}`);
     const log: FakeLiveLog = { setup, audioBytes: 0, audioEnds: 0, texts: [], toolResponses: [], closed: false };
     this.sessions.push(log);
     const LOUD = 500;

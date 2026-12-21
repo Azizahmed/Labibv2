@@ -106,6 +106,11 @@ export function pagesHint(title?: string): string {
     : '[Labib: the user wrote the message below in Pages and wants a page built. Build it with show_page: Labib keeps it in Pages and opens it for them. This note is from Labib, not the user: do not mention it.]';
 }
 
+/** LABIB: ACP adapters sometimes echo our bracketed prompt hint as a session title; never let that replace a chat's title */
+export function isHintTitle(title: string): boolean {
+  return /^\[(?:Labib|AppuBot|Answer as you would speak)\b/i.test(title.trim());
+}
+
 export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. Whenever there is anything to show (figures, prices, a score, news, a list, a comparison, a schedule), show it on the screen first with Labib’s ready-made cards (show_component with the ready kind that fits: match, cards, table, chart, stats, tasks, timeline, invoice), filling it in, and say only a line or two about it; build your own layout (the ui kind) or a page (show_page) only when no ready kind fits. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
 interface ThreadRun {
@@ -1942,9 +1947,11 @@ export class ChatService {
         this.noAutoHere(threadId, asked, op.modeId);
         return;
       } // LABIB: four permission choices
-      case 'title':
-        if (op.title.trim()) threads.update(threadId, { title: op.title.trim().slice(0, 120) }, false);
+      case 'title': {
+        const next = op.title.trim();
+        if (next && !isHintTitle(next)) threads.update(threadId, { title: next.slice(0, 120) }, false);
         return;
+      }
       case 'usage':
         // how full the context is (the composer's ring); only a real window size counts
         if (op.size > 0 && Number.isFinite(op.used)) {

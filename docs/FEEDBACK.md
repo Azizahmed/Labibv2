@@ -15,7 +15,7 @@ Comments on the current version, logged as given.
 | 7 | Everyday Arabic words | Done for the new-task card: إدراج and حذف (Add and Delete in English), and «اتركها في المحادثة». The writing rule in item 2 covers agents' replies | `labib/packages/ui/src/tasks/strings.ts`, `labib/mobile/src/core/tasksStrings.ts`, chat words |
 | 8 | Voice by the agent's gender | Done. Live calls and replies read aloud both use the agent's voice: a female name keeps Sulafat, a male name gets Varo (guessed from the agent's instructions, then its name). The server takes a `voice` on `/v1/voice/speak` and keeps sessions ahead per voice; a voice Google refuses is read in the server's own. Reaches run.labib.bot once merged to `main` (CranL `labib-api` builds from it) | `voiceGender.ts`, `voiceLive.ts`, `voiceSpeech.ts`, `packages/protocol/src/cloud.ts`, `labib/server/src/adapters/speech/gemini.ts`, `labib/server/src/services/voice.ts` |
 
-Tests: 36 desktop failures and the package failures also fail on a clean `328d447c` on this Windows machine (symlinks, file modes, POSIX paths); none are new. One open question from testing: a chat once got the title "[Answer as you would speak..." (the voice note leaking into the title); not traced yet.
+Tests: 36 desktop failures and the package failures also fail on a clean `328d447c` on this Windows machine (symlinks, file modes, POSIX paths); none are new. The `[Answer as you would speak...` chat title leak was traced to ACP `title` ops echoing prompt hints and fixed in `chat.ts` (`isHintTitle`).
 
 ## Status (branch `feat/feedback-2026-12-19`, PR #1, merged)
 

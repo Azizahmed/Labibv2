@@ -176,15 +176,19 @@ export class VoiceSpeechService {
   /** when the server last said it has no streamed readings */
   private noStreamAt = 0;
   private warmedAt = 0;
+  private warmedKey = '';
 
   /**
    * A call is on: the server gets its voice ready for the next reading in `language`, so the first sentence doesn't
-   * wait for a session to open. Asked at most every `WARM_EVERY_MS`; never fails and counts nothing.
+   * wait for a session to open. Asked at most every `WARM_EVERY_MS` per language and voice; never fails and counts nothing.
    */
-  warm(language?: string): void {
-    if (!this.signedIn() || Date.now() - this.warmedAt < WARM_EVERY_MS) return;
+  warm(language?: string, botId?: string): void {
+    const voice = this.voiceOf({ botId }).voice;
+    const key = `${language ?? ''}|${voice ?? ''}`;
+    if (!this.signedIn() || (this.warmedKey === key && Date.now() - this.warmedAt < WARM_EVERY_MS)) return;
     this.warmedAt = Date.now();
-    void this.ask((api) => api.voiceWarm(language)).catch(() => undefined);
+    this.warmedKey = key;
+    void this.ask((api) => api.voiceWarm(language, voice)).catch(() => undefined);
   }
 
   /** a failed reading as the apps hear of it: `voice_unavailable` with why, noted for `voice.allowance` */

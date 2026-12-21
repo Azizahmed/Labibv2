@@ -19,11 +19,20 @@ const FEMALE_NAMES = new Set([
   'روان', 'أفنان', 'جمان', 'حنين', 'ميار', 'رغد', 'وعد', 'دلال', 'نوال', 'إيمان', 'ايمان', 'منال', 'نجود', 'عهود', 'تسنيم',
   'رزان', 'سديم', 'ديم', 'غزل', 'وجد', 'لميس', 'نسرين', 'ياسمين', 'شيرين', 'جيهان', 'سوزان', 'بثينة', 'هديل', 'أسيل', 'اسيل',
   'رتاج', 'ملاك', 'آلاء', 'الاء', 'وئام', 'سلاف', 'نوف', 'عزيزة', 'بيان', 'جوري', 'لولوة', 'مزنة', 'العنود', 'عنود',
+  'مشاعل', 'أثير', 'اثير', 'شوق', 'مرام', 'سمر', 'حنان', 'خلود', 'تهاني', 'أماني', 'اماني', 'أحلام', 'احلام', 'أنوار', 'انوار',
+  'أفراح', 'افراح', 'ابتسام', 'انتصار', 'أم', 'ام', 'بشاير', 'جواهر', 'سماهر', 'مضاوي', 'بدور', 'زهور', 'نرمين',
   'ada', 'sara', 'sarah', 'maria', 'mia', 'emma', 'olivia', 'sophia', 'sofia', 'lina', 'layla', 'leila', 'nora', 'noura',
   'maya', 'lily', 'grace', 'alice', 'eve', 'luna', 'zoe', 'chloe', 'ella', 'anna', 'hannah', 'amira', 'yasmin', 'jasmine',
   'dana', 'reem', 'rania', 'huda', 'hind', 'salma', 'mona', 'lama', 'rana', 'ruba', 'dina', 'leen', 'lujain', 'jood',
   'rahaf', 'ghada', 'fatima', 'aisha', 'mariam', 'maryam', 'zainab', 'nour', 'noor', 'shahad', 'haya', 'ghala', 'joury',
   'nouf', 'alanoud', 'anoud', 'ruby', 'iris', 'rose', 'julia', 'laura', 'kate', 'claire', 'nina', 'elena', 'clara',
+  'waad', 'lulwa', 'hessa', 'hissa', 'mashael', 'mashaal', 'razan', 'areej', 'abeer', 'lamia', 'lamya', 'asma', 'asmaa',
+  'nada', 'maha', 'atheer', 'latifa', 'manal', 'amal', 'hanan', 'khulood', 'kholoud', 'shaima', 'shayma', 'afnan', 'hanin',
+  'haneen', 'raghad', 'dalal', 'nawal', 'iman', 'eman', 'njood', 'nujood', 'ohoud', 'tasneem', 'tasnim', 'sadeem', 'deem',
+  'ghazal', 'wajd', 'lamees', 'nisreen', 'nesreen', 'shereen', 'jehan', 'suzanne', 'buthaina', 'hadeel', 'aseel', 'ritaj',
+  'malak', 'alaa', 'wiam', 'sulaf', 'aziza', 'bayan', 'mazna', 'muzna', 'bushra', 'boshra', 'munira', 'monira', 'shatha',
+  'tahani', 'amani', 'samar', 'samira', 'sana', 'sanaa', 'maram', 'mayar', 'rawan', 'wijdan', 'ghadeer', 'suad', 'souad',
+  'juman', 'jumana', 'tamara', 'yara', 'tala', 'lara', 'shoug', 'shouq', 'shoq', 'reema', 'rima',
 ]);
 
 /** men's names that end as most women's do (ة, ى, اء, ا) */
@@ -31,6 +40,7 @@ const MALE_NAMES = new Set([
   'حمزة', 'أسامة', 'اسامة', 'عبيدة', 'طلحة', 'عكرمة', 'معاوية', 'قتادة', 'حذيفة', 'عروة', 'جبلة', 'ميسرة', 'عطية',
   'مصطفى', 'موسى', 'عيسى', 'يحيى', 'مرتضى', 'مجتبى', 'مرتضي', 'يحيي',
   'علاء', 'بهاء', 'ضياء', 'زكريا', 'رضا', 'طه', 'لوقا', 'يوشع',
+  'براء', 'زكرياء', 'خليفة', 'مثنى', 'ربيعة',
 ]);
 
 /** the first word of a name, without «ال» and its marks, for the lists */

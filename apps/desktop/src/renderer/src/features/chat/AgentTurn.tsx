@@ -465,9 +465,10 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
  */
 function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>; children: ReactNode }) {
   const bot = useStore((s) => s.bots.find((b) => b.id === from.botId));
+  const labibId = useStore((s) => s.system?.officeManagerId);
   return (
     <div className={cn('flex items-start gap-2', SIDE_ROW) /* LABIB: picture and name on the left in Arabic too */}>
-      <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} still /></span>
+      <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} chief={!!bot && (bot.id === labibId || !!bot.chief)} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={cn('mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold', AGENT_SIDE_NAME)} style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
         {children}

@@ -472,6 +472,7 @@ export class ChatChannelsService {
         try {
           const ogg = /ogg|opus/i.test(f.mime ?? '') || /\.(ogg|oga|opus)$/i.test(f.name);
           const heard = await this.core.s.voice.transcribe({ audio: bytes, format: ogg ? 'ogg' : 'encoded', ...(f.mime ? { mimeType: f.mime } : {}) });
+          this.core.s.files.markVoice?.(rec.id); // LABIB: never in Files even if silent (feedback 2026-12-20 #3)
           voice = { recordingId: rec.id, durationMs: Math.round((f.voice.seconds ?? 0) * 1000), text: heard.text.trim() };
           continue;
         } catch (e) {

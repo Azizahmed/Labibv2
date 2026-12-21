@@ -53,15 +53,23 @@ export function pagesShown(lists: readonly (readonly FileAttachment[])[], query:
     byId.set(f.id, f);
     orderIds.push(f.id);
   }
-  const out = orderIds
-    .map((id) => byId.get(id)!)
-    .filter((f) => {
-      const title = fileTitle(f).toLocaleLowerCase(lang);
-      return words.every((w) => title.includes(w));
-    });
+  // LABIB: a page rebuilt under the same title in the same chat replaces the old one (even when merged from `listed` and `arrived`)
+  const newestFirst = orderIds.map((id) => byId.get(id)!).sort((a, b) => when(b) - when(a));
+  const seenTitles = new Set<string>();
+  const deduped = newestFirst.filter((f) => {
+    if (!f.threadId) return true;
+    const k = `${f.threadId}\u0000${fileTitle(f).trim().toLowerCase()}`;
+    if (seenTitles.has(k)) return false;
+    seenTitles.add(k);
+    return true;
+  });
+  const out = deduped.filter((f) => {
+    const title = fileTitle(f).toLocaleLowerCase(lang);
+    return words.every((w) => title.includes(w));
+  });
   if (order === 'name') return out.sort((a, b) => fileTitle(a).localeCompare(fileTitle(b), lang) || when(b) - when(a));
   // stable: pages a computer from before sent without a time keep its order (newest first), reversed for Oldest
-  return order === 'oldest' ? out.reverse().sort((a, b) => when(a) - when(b)) : out.sort((a, b) => when(b) - when(a));
+  return order === 'oldest' ? out.reverse().sort((a, b) => when(a) - when(b)) : out;
 }
 
 const ACTION = 'inline-flex size-7 items-center justify-center rounded-[8px] text-[var(--page-muted)] outline-none hover:bg-[var(--page-hover)] hover:text-[var(--page-fg)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)] disabled:opacity-40';
@@ -184,6 +192,8 @@ export function PagesView() {
   const pages = useMemo(() => pagesShown([listed ?? [], arrived], query, order, lang), [arrived, listed, query, order, lang]);
   const any = useMemo(() => pagesShown([listed ?? [], arrived], '', 'newest').length > 0, [arrived, listed]);
   const open = usePagesNav((s) => s.open);
+  const [chatOpen, setChatOpen] = useState(true);
+  useEffect(() => { if (open) setChatOpen(true); }, [open?.id]);
   const showPage = useCallback((f: FileAttachment) => openInPages(f), []);
 
   // LABIB: a page open full size, its chat beside it (feedback 2026-12-20 #5)
@@ -197,9 +207,9 @@ export function PagesView() {
         lead={<PageHistoryNav back={closePageInPages} />}
         actions={<OpenPageActions f={open} remote={remote} />}
       >
-        <div className="pages-anchor">
+        <div className="pages-anchor" data-chat-open={chatOpen ? '' : undefined}>
           <div className="pages-open-page"><PageViewerBody key={open.id} file={open} title={fileTitle(open)} fill /></div>
-          <PageChat page={open} onPage={showPage} />
+          <PageChat page={open} onPage={showPage} onOpenChange={setChatOpen} />
         </div>
       </PageFrame>
     );

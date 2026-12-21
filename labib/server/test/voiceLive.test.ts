@@ -321,6 +321,21 @@ describe('a live call: the count is the server’s', () => {
     expect(log).not.toMatch(/SECRET/);
     expect(log).not.toContain(token);
   });
+
+  it('opens a live call in the requested voice, and falls back to the server’s own when the provider refuses it (feedback 2026-12-20 #8)', async () => {
+    const { h, url, live } = await calling();
+    const token = await h.signIn('you@example.com');
+    const c1 = await started(url, token, { voice: 'Varo' });
+    expect(live.sessions[0]!.setup.voice).toBe('Varo');
+    c1.ws.close();
+    await c1.closed();
+
+    live.refusesVoices = ['Varo'];
+    const c2 = await started(url, token, { voice: 'Varo' });
+    expect(live.sessions[1]!.setup.voice).toBeUndefined();
+    c2.ws.close();
+    await c2.closed();
+  });
 });
 
 /** a socket that answers as Google's Live API does */

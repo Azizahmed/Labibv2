@@ -3,8 +3,8 @@ import { MALE_LIVE_VOICE, genderOfName, guessAgentGender, liveVoiceFor } from '.
 
 describe('voiceGender (feedback 2026-12-20 #8)', () => {
   it('reads men’s and women’s names', () => {
-    for (const n of ['راكان', 'سند', 'لبيب', 'Ledger', 'حمزة', 'مصطفى', 'علاء', 'عبدالله', 'رضا']) expect(guessAgentGender({ name: n }), n).toBe('male');
-    for (const n of ['سارة', 'فاطمه'.replace('ه', 'ة'), 'مريم', 'ليلى', 'هيفاء', 'رنا', 'نور', 'Ada', 'Sarah', 'العنود']) expect(guessAgentGender({ name: n }), n).toBe('female');
+    for (const n of ['راكان', 'سند', 'لبيب', 'Ledger', 'حمزة', 'مصطفى', 'علاء', 'عبدالله', 'رضا', 'خليفة', 'براء', 'زكرياء']) expect(guessAgentGender({ name: n }), n).toBe('male');
+    for (const n of ['سارة', 'فاطمه'.replace('ه', 'ة'), 'مريم', 'ليلى', 'هيفاء', 'رنا', 'نور', 'مشاعل', 'أثير', 'Ada', 'Sarah', 'العنود', 'Hessa', 'Lulwa', 'Waad', 'Mashael', 'Razan', 'Areej', 'Abeer', 'Lamia', 'Asma', 'Nada', 'Maha', 'Atheer', 'Latifa']) expect(guessAgentGender({ name: n }), n).toBe('female');
   });
 
   it('takes the first word and ignores marks', () => {
