@@ -47,6 +47,8 @@ export interface ChannelsCore {
       ready(kind: 'stt' | 'tts'): boolean;
       transcribe(o: { audio: Uint8Array; format: 'pcm16' | 'ogg' | 'encoded'; mimeType?: string }): Promise<{ text: string }>;
     };
+    /** several copies of one synced Labib (docs/SYNC-PLAN.md, Phase 4): whether there are, and whether this one listens */
+    channels?: { readonly shared: boolean; mayListen(how: 'socket' | 'webhook', botId?: string): boolean };
     notifications: { notify(o: { title: string; body?: string; level?: 'info' | 'success' | 'warning' | 'error' }): void };
   };
 }

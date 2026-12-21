@@ -400,4 +400,14 @@ export const runners: TableDef<RunnerRow> = {
   index: [['expiresAt']],
 };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners] as const;
+/**
+ * The sealed shelf (docs/SYNC-PLAN.md, Phase 4; services/sealed.ts): an account's synced secrets as its own copies sealed
+ * them. `id` is the account; `rev` goes up by one with each text kept. The key is never here.
+ */
+export interface SealedRow { id: string; rev: number; data: string; updatedAt: number }
+export const sealed: TableDef<SealedRow> = {
+  name: 'sealed',
+  cols: { id: t(), rev: i(), data: t(), updatedAt: n() },
+};
+
+export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed] as const;

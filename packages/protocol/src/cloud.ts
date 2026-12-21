@@ -911,7 +911,7 @@ export const CloudRunnerRequestSchema = z.object({
   coveredTo: Ms,
   /** when its next routine is due (null: none), so the cloud computer is woken for it once the lease is there */
   nextDueAt: Ms.nullable().optional(),
-  /** a goal is under way: the cloud computer is woken at once to go on with it */
+  /** a goal is under way, or chats (Telegram…) are answered: the cloud computer is woken at once to go on with it */
   working: z.boolean().optional(),
 });
 export type CloudRunnerRequest = z.input<typeof CloudRunnerRequestSchema>;
@@ -929,6 +929,28 @@ export const CloudRunnerSchema = z.object({
   cloudWorked: z.boolean(),
 });
 export type CloudRunner = z.infer<typeof CloudRunnerSchema>;
+
+/** the most sealed secrets an account's shelf keeps (characters of the sealed text) */
+export const SEALED_MAX = 4 * 1024 * 1024;
+/**
+ * LABIB: the sealed shelf (docs/SYNC-PLAN.md, Phase 4; `POST /v1/sealed` with a session, `POST /v1/computer/sealed` with
+ * the cloud computer's token): the newest secrets of one synced Labib, sealed with a key the backend never has.
+ */
+export const CloudSealedRequestSchema = z.object({
+  /** the number of the text this copy last read or wrote (0: none yet) */
+  rev: z.number().int().nonnegative().default(0),
+  /** a new text to keep, taken only when nobody wrote since `rev`; none: only read */
+  data: z.string().min(1).max(SEALED_MAX).optional(),
+});
+export type CloudSealedRequest = z.input<typeof CloudSealedRequestSchema>;
+export const CloudSealedSchema = z.object({
+  rev: z.number().int().nonnegative(),
+  /** `data` was kept */
+  stored: z.boolean(),
+  /** the text kept now, when it isn't the one of the asker's `rev` */
+  data: z.string().optional(),
+});
+export type CloudSealed = z.infer<typeof CloudSealedSchema>;
 
 /**
  * The owner's time zone (IANA, "Asia/Kolkata") and locale (BCP 47, "en-IN"): the cloud computer's clock, routines'

@@ -4,15 +4,16 @@
  * (`mayRun`), so two copies never start the same one however their clocks or connections are.
  *
  * What a person does themselves is never held back: a message they send, a routine's Run now, and a goal they start all
- * run on the copy they are using. Workflows and the chat channels (Telegram…) aren't gated either while each lives on
- * one copy only (they don't sync yet, so nothing runs twice).
+ * run on the copy they are using. Workflows aren't gated either while each lives on one copy only (they don't sync yet,
+ * so nothing runs twice). The chat channels (Telegram…) are answered where the lease is (services/channels.ts
+ * `mayListen`, Phase 4), told of every change by `onChange`.
  *
  * A person's own computer takes the lease as Labib starts, after fetching what the cloud computer did meanwhile, gives
  * it back as Labib quits, and takes it again whenever it finds the cloud computer has it (a sleep, a network gone).
  * With the backend out of reach nothing scheduled starts here: another copy may hold the lease. What came due meanwhile
  * runs once it answers.
  */
-import type { CloudRunner, CloudRunnerRequest } from '@appubot/protocol';
+import { RUNNER_TTL_MS, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol';
 import { errMsg, type Logger } from '../util';
 
 export const RUNNER_TICK_MS = 20_000;
@@ -49,6 +50,8 @@ export class Runner {
   /** an ask failed: what came due after this didn't start, and is caught up with once one is answered */
   private missedFrom: number | null = null;
   private pullSince = 0;
+  private changed = new Set<() => void>();
+  private said = '';
   private stopped = false;
   private failing = false;
   private now: () => number;
@@ -57,6 +60,16 @@ export class Runner {
 
   /** told when this copy becomes the one that runs, or held on through a time the backend couldn't be asked */
   onGained(fn: RunnerGained): () => void { this.gained.add(fn); return () => this.gained.delete(fn); }
+
+  /** told when whether this copy runs things changed, or how sure it is (`mine`, `alone`, `unsure`) */
+  onChange(fn: () => void): () => void { this.changed.add(fn); return () => this.changed.delete(fn); }
+
+  private tellChange(): void {
+    const now = `${this.mine}|${this.alone}|${this.unsure}`;
+    if (now === this.said) return;
+    this.said = now;
+    for (const l of this.changed) { try { l(); } catch (e) { this.o.log.warn('runner: following the lease failed', errMsg(e)); } }
+  }
 
   start(): void {
     if (this.timer) return;
@@ -78,6 +91,13 @@ export class Runner {
 
   /** whether this copy ran things when last asked (the heartbeat's "routine due"): no word yet counts as no */
   get mine(): boolean { return this.state === 'alone' || !!this.state?.mine; }
+  /** there is no other copy to share with */
+  get alone(): boolean { return this.state === 'alone'; }
+  /**
+   * The lease couldn't be renewed for so long that another copy may have it by now: what two copies must not both do
+   * (hold a chat's socket) stops here until the backend answers.
+   */
+  get unsure(): boolean { return this.failing && !this.alone && this.now() - this.confirmedAt >= RUNNER_TTL_MS - 15_000; }
   /** which turn of the lease it is, whoever holds it */
   get epoch(): number { return this.state && this.state !== 'alone' ? this.state.epoch : 0; }
 
@@ -138,6 +158,7 @@ export class Runner {
       if (!this.failing) this.o.log.warn('runner: the account service can\'t be asked who runs the routines; they wait', errMsg(e));
       this.failing = true;
       this.missedFrom = Math.min(this.missedFrom ?? this.confirmedAt, (due ?? Infinity) - 1);
+      this.tellChange();
       return false;
     }
     if (this.failing) this.o.log.info('runner: the account service answers again');
@@ -152,6 +173,7 @@ export class Runner {
     this.missedFrom = null;
     this.state = r?.shared ? r : 'alone';
     if (this.mine) this.confirmedAt = at;
+    this.tellChange();
     if (this.state === 'alone') {
       if (was !== 'alone') this.tell(null);
       return;

@@ -160,6 +160,8 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
   // team member, a limited device or a bot
   if (method.startsWith('sync.')) {
     if ((cx.role !== 'owner' && cx.role !== 'full') || cx.member) deny();
+    // the key of every secret (Phase 4): the person's own computer alone, which is paired as the owner; no phone
+    if (method === 'sync.keys' && cx.role !== 'owner') deny();
     return;
   }
   switch (cx.role) {
@@ -387,6 +389,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'bots.duplicate': (p, cx) => s.bots.duplicate(p.id, cx.member),
     // LABIB: one synced Labib, the cloud computer's side (sync/peer.ts); `unavailable` where sync is off
     'sync.hello': () => syncPeer().hello(),
+    'sync.keys': async (p) => ({ keys: await syncPeer().keys(p.keys) }),
     'sync.receive': (p) => syncPeer().receive(p.ops as Op[]),
     'sync.missing': (p) => syncPeer().missing(p.vector, p.limit),
     'sync.wanted': () => syncPeer().wanted(),

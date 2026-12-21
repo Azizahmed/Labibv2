@@ -31,7 +31,7 @@ function copy(start: number) {
   return { store, sync, addBot };
 }
 
-const TIMING: CloudSyncTiming = { awakeEveryMs: 60_000, awakeQuietMs: 600_000, asleepEveryMs: 6 * 3_600_000, checkEveryMs: 30_000 };
+const TIMING: CloudSyncTiming = { awakeEveryMs: 60_000, awakeQuietMs: 600_000, soonAfterMs: 20_000, asleepEveryMs: 6 * 3_600_000, checkEveryMs: 30_000 };
 const CONN = { publicUrl: 'https://x.example', key: 'k', token: 't', deviceId: 'd', hostName: 'h', role: 'owner', pairedAt: 1 } as unknown as CloudConnection;
 
 /** the computer's copy, its link to a cloud copy over `localPeer`, and a clock and cloud state the test moves */
@@ -46,7 +46,9 @@ function setup(o: { state?: string; paired?: boolean; openPeer?: OpenPeer } = {}
   } as unknown as CoreCtx;
   const openPeer: OpenPeer = o.openPeer ?? (async () => { world.opened++; return { peer: localPeer(cloud.sync), close: () => { world.closed++; } }; });
   const link = new CloudSyncLink(ctx, computer.sync, TIMING, openPeer, () => world.now);
-  return { computer, cloud, world, link };
+  /** Labib started again on the computer */
+  const again = () => new CloudSyncLink(ctx, computer.sync, TIMING, openPeer, () => world.now);
+  return { computer, cloud, world, link, again };
 }
 
 describe('the computer keeping the cloud computer up to date', () => {
@@ -84,6 +86,47 @@ describe('the computer keeping the cloud computer up to date', () => {
     await link.round('test');
     world.now += 7 * 3_600_000; // nothing new here: it sleeps on
     expect(await link.due()).toBe(false);
+  });
+
+  it('wakes a sleeping cloud computer soon for what it must know, once, twenty seconds after the last such change', async () => {
+    const { computer, cloud, world, link, again } = setup({ state: 'asleep' });
+    await link.round('test');
+    computer.sync.onUrgent = () => link.soon();
+    computer.addBot('writer');
+    world.now += 60_000;
+    expect(await link.due()).toBe(false); // an agent alone waits its six hours
+    const routine = (f: string, v: unknown) => computer.sync.emit([{ c: 'routines', k: 'r1', f, v }]);
+    routine('schedule', '0 7 * * *');
+    world.now += 15_000;
+    routine('prompt', 'Morning brief');
+    world.now += 15_000;
+    expect(await link.due()).toBe(false); // still being written
+    world.now += 5_000;
+    expect(await again().due()).toBe(true); // Labib quit meanwhile: not forgotten
+    expect(await link.due()).toBe(true);
+    const opened = world.opened;
+    await link.round('test');
+    expect(world.opened).toBe(opened + 1);
+    expect(cloud.sync.oplog.size).toBeGreaterThan(0);
+    world.now += 60_000;
+    expect(await link.due()).toBe(false);
+    expect(await again().due()).toBe(false);
+  });
+
+  it('takes a routine or goal the person changed for one of those, and not what a run writes', () => {
+    const { computer } = setup();
+    let soon = 0;
+    computer.sync.onUrgent = () => { soon++; };
+    const did = (ops: { c: string; k: string; f?: string; v?: unknown }[]) => { const was = soon; computer.sync.emit(ops as never); return soon > was; };
+    expect(did([{ c: 'routines', k: 'r1', f: 'id', v: 'r1' }, { c: 'routines', k: 'r1', f: 'enabled', v: true }])).toBe(true);
+    expect(did([{ c: 'routines', k: 'r1', f: 'lastRunAt', v: 5 }])).toBe(false);
+    expect(did([{ c: 'routines', k: 'r1', f: 'lastRunAt', v: 6 }, { c: 'routines', k: 'r1', f: 'enabled', v: false }])).toBe(false); // a one-off, done
+    expect(did([{ c: 'routines', k: 'r1' }])).toBe(true); // deleted
+    const goal = (g: unknown) => did([{ c: 'threads', k: 't1', f: 'goal', v: g }]);
+    expect(goal({ status: 'active', startedAt: 1, turns: 0 })).toBe(true);
+    expect(goal({ status: 'active', startedAt: 1, turns: 1 })).toBe(false); // its next step
+    expect(goal({ status: 'paused', startedAt: 1, turns: 1 })).toBe(true);
+    expect(did([{ c: 'threads', k: 't1', f: 'title', v: 'Trip' }])).toBe(false);
   });
 
   it('doesn\'t wake a sleeping cloud computer as Labib quits (it takes longer than quitting may), nor for a quiet look', async () => {

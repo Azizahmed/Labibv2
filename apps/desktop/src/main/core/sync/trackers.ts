@@ -10,22 +10,33 @@ import type { OpDraft, OpState } from './ops';
 
 export const hashOf = (v: unknown): string => createHash('sha1').update(JSON.stringify(v) ?? 'undefined').digest('base64');
 
+/** A value sealed with a key this copy doesn't have (or a local one it can't open): never taken for a change or a delete. */
+export const LOCKED: unique symbol = Symbol('locked');
+const LOCKED_HASH = '!locked';
+
 /** The register `#pos` keeps a record's place in its list. */
 export const POS = '#pos';
 
 /** Records of one collection (an agent, a routine, the settings…): a register per field, latest change wins on each. */
 export class RecordTracker {
   private snap = new Map<string, Map<string, string>>();
-  constructor(readonly c: string, private local: ReadonlySet<string> = new Set()) {}
+  /** `open`: a collection kept sealed in the log (Phase 4): its value as this copy uses it, or `LOCKED` */
+  constructor(readonly c: string, private local: ReadonlySet<string> = new Set(), private open?: (k: string, f: string, v: unknown) => unknown) {}
 
   seed(state: OpState): void {
     this.snap.clear();
     for (const k of state.keys(this.c)) {
       const m = new Map<string, string>();
-      for (const [f, v] of state.live(this.c, k)!) m.set(f, hashOf(v));
+      for (const [f, v] of state.live(this.c, k)!) {
+        const plain = this.open ? this.open(k, f, v) : v;
+        m.set(f, plain === LOCKED ? LOCKED_HASH : hashOf(plain));
+      }
       this.snap.set(k, m);
     }
   }
+
+  /** What a record holds here is taken as seen, whatever the state says (a value there this copy can't open). */
+  note(k: string, f: string, v: unknown): void { this.snap.get(k)?.set(f, hashOf(v)); }
 
   /** The operations that turn the records last seen into `records` (all of the collection's, by key). */
   diff(records: ReadonlyMap<string, Record<string, unknown>>): OpDraft[] {
@@ -35,15 +46,20 @@ export class RecordTracker {
       const after = new Map<string, string>();
       for (const [f, v] of Object.entries(rec)) {
         if (v === undefined || this.local.has(f)) continue;
+        if (v === LOCKED) { const was = before.get(f); if (was) after.set(f, was); continue; }
         const h = hashOf(v);
         after.set(f, h);
         if (before.get(f) !== h) out.push({ c: this.c, k, f, v });
       }
-      for (const f of before.keys()) if (!after.has(f)) out.push({ c: this.c, k, f, d: 1 });
+      for (const [f, was] of before) {
+        if (after.has(f)) continue;
+        if (was === LOCKED_HASH) after.set(f, was); // it isn't here because it can't be opened, not because it went
+        else out.push({ c: this.c, k, f, d: 1 });
+      }
       this.snap.set(k, after);
     }
     for (const k of [...this.snap.keys()]) {
-      if (records.has(k)) continue;
+      if (records.has(k) || [...this.snap.get(k)!.values()].includes(LOCKED_HASH)) continue;
       out.push({ c: this.c, k, d: 1 });
       this.snap.delete(k);
     }

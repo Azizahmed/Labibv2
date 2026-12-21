@@ -93,9 +93,10 @@ export class OpState {
   }
 
   /** The state as the fewest operations that build it: each tombstone and each register's latest, oldest first. */
-  toOps(): Op[] {
+  toOps(only?: ReadonlySet<string>): Op[] {
     const out: Op[] = [];
     for (const [c, recs] of this.colls) {
+      if (only && !only.has(c)) continue;
       for (const [k, rec] of recs) {
         if (rec.del) out.push({ h: rec.del, c, k, d: 1 });
         for (const [f, r] of rec.regs) {

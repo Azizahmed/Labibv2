@@ -4,6 +4,7 @@
  * agent's folder made whole, its memory's search index caught up, and a changed routine scheduled again.
  */
 import { readFileSync } from 'node:fs';
+import { ChannelSchema } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
 import type { SyncChange } from './syncOps';
@@ -11,6 +12,7 @@ import type { SyncChange } from './syncOps';
 export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): void {
   const { bus, s, store } = ctx;
   const once = new Set<string>();
+  let channels = false;
   const first = (key: string) => (once.has(key) ? false : (once.add(key), true));
   for (const ch of changes) {
     try {
@@ -19,7 +21,7 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
           if (!first(`b:${ch.k}`)) break;
           const bot = s.bots.get(ch.k);
           if (!bot) { s.memory?.forget(ch.k); bus.emit('bot.deleted', { id: ch.k }); break; }
-          if (ch.isNew) s.bots.scaffold(bot, false);
+          if (ch.isNew) { s.bots.scaffold(bot, false); channels = true; } // a channel may have waited for its agent
           bus.emit('bot.updated', bot);
           break;
         }
@@ -65,11 +67,29 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
         case 'libraryFolders':
           if (first('library')) bus.emit('library.folders', {});
           break;
+        case 'channels': {
+          channels = true;
+          const c = store.channels.get().find((x) => x.id === ch.k);
+          if (c) bus.emit('channel.updated', ChannelSchema.parse(c));
+          else bus.emit('channel.removed', { id: ch.k });
+          break;
+        }
+        case 'messengers': {
+          channels = true;
+          const m = s.messengers.list().find((x) => x.id === ch.k);
+          if (m) bus.emit('messenger.updated', m);
+          else bus.emit('messenger.removed', { id: ch.k });
+          break;
+        }
+        case 'chatChannels':
+          channels = true;
+          break;
         default:
-          break; // routine runs, an agent's folder: read when they're looked at
+          break; // the other secrets: their services follow by themselves (`synced`); routine runs, an agent's folder: read when they're looked at
       }
     } catch (e) {
       ctx.log.warn(`sync: telling the windows about ${ch.c} ${ch.k} failed`, errMsg(e));
     }
   }
+  if (channels) void s.channels.follow();
 }

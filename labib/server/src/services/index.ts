@@ -4,15 +4,16 @@ import { BillingService } from './billing';
 import { ComputerService } from './computers';
 import { TeamService } from './teams';
 import { RunnerService } from './runner';
+import { SealedService } from './sealed';
 import { VoiceService } from './voice';
 import { TeamWorkspaceService } from './workspaces';
 import { PanelService } from '../panel/service';
 
-export interface Services { ctx: Ctx; auth: AuthService; computers: ComputerService; billing: BillingService; teams: TeamService; workspaces: TeamWorkspaceService; /** the operator panel (src/panel) */ panel: PanelService; voice: VoiceService; /** which copy runs (docs/SYNC-PLAN.md, Phase 3) */ runner: RunnerService }
+export interface Services { ctx: Ctx; auth: AuthService; computers: ComputerService; billing: BillingService; teams: TeamService; workspaces: TeamWorkspaceService; /** the operator panel (src/panel) */ panel: PanelService; voice: VoiceService; /** which copy runs (docs/SYNC-PLAN.md, Phase 3) */ runner: RunnerService; /** the copies' sealed secrets (Phase 4) */ sealed: SealedService }
 
 export function createServices(ctx: Ctx): Services {
   const computers = new ComputerService(ctx);
   const billing = new BillingService(ctx, computers);
   const teams = new TeamService(ctx, computers, billing);
-  return { ctx, auth: new AuthService(ctx), computers, billing, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers) };
+  return { ctx, auth: new AuthService(ctx), computers, billing, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx) };
 }

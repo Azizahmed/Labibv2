@@ -14,6 +14,7 @@ import {
 } from '@appubot/protocol';
 import { VAULT_CONTACT_FIELDS, VAULT_FORM_WHAT, cleanFormValues, formProblems, vaultAnswerText, vaultFormFields } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
+import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
 import type { CoreCtx } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 
@@ -91,6 +92,31 @@ export class VaultService {
   private holdWrites = false;
 
   constructor(private ctx: CoreCtx) {}
+
+  /** LABIB: the computer's own Vault as it syncs (docs/SYNC-PLAN.md, Phase 4) */
+  readonly synced: SecretSource = {
+    onWrite: null,
+    read: () => this.read('').map(({ id, secrets, ...fields }) => {
+      try { return { id, fields: { ...fields, secrets: Object.fromEntries(Object.entries(secrets).map(([f, s]) => [f, this.open(s!)])) } }; } catch { return { id, fields, locked: ['secrets'] }; }
+    }),
+    write: (records, changed) => {
+      const before = this.read('');
+      const next = records.map((r) => {
+        const had = before.find((i) => i.id === r.id);
+        if (had && !changed.has(r.id)) return had;
+        const { secrets, ...fields } = r.fields as Omit<StoredItem, 'id' | 'secrets'> & { secrets?: Partial<Record<VaultSecretField, string>> };
+        return { ...fields, id: r.id, secrets: r.locked?.includes('secrets') ? had?.secrets ?? {} : Object.fromEntries(Object.entries(secrets ?? {}).map(([f, v]) => [f, this.seal(v)])) } as StoredItem;
+      });
+      const keyOf = (i: StoredItem | undefined) => { try { return i?.secrets.key ? this.open(i.secrets.key) : undefined; } catch { return undefined; } };
+      const stale = before.filter((i) => {
+        if (i.kind !== 'apiKey' || !changed.has(i.id)) return false;
+        const now = next.find((x) => x.id === i.id);
+        return !now || now.envName !== i.envName || keyOf(now) !== keyOf(i);
+      });
+      this.write('', next);
+      for (const i of stale) this.dropKeyEverywhere(i.envName!);
+    },
+  };
 
   // ---------- the owner's editor (`scope`: a team member's own Vault on a team's computer set to each person's own logins) ----------
 
@@ -444,6 +470,7 @@ export class VaultService {
     } catch (e) {
       throw new RpcError('internal', `Could not save the Vault: ${errMsg(e)}`);
     }
+    if (!scope) this.synced.onWrite?.(); // LABIB
   }
 
   private keysFile(botId: string): string { return join(this.ctx.paths.dataDir, 'vault-keys', `${botId}.env`); }

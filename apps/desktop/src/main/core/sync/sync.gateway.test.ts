@@ -113,6 +113,7 @@ describe('sync over the gateway', () => {
     await connected(ipad);
     expect(core.ctx.gateway.onlineDevices().size).toBe(1);
     await expect(ipad.call('sync.hello', {})).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(ipad.call('sync.keys', { keys: [] })).rejects.toMatchObject({ code: 'forbidden' });
     await expect(ipad.call('sync.missing', { vector: {}, limit: 10 })).rejects.toMatchObject({ code: 'forbidden' });
   });
 
@@ -129,6 +130,10 @@ describe('sync over the gateway', () => {
     const sync = client(body.token, 'pc');
     await connected(sync);
     await sync.call('sync.hello', {});
+    // the key to the secrets isn't for a device that can only use this Labib, however much it may
+    await expect(sync.call('sync.keys', { keys: [] })).rejects.toMatchObject({ code: 'forbidden' });
+    core.services.vault.save({ kind: 'login', name: 'Bank', secrets: { password: 'hunter2' } });
+    expect((await owner.call('sync.keys', { keys: [] })).keys).toHaveLength(1);
     await new Promise((r) => setTimeout(r, 100));
     expect(core.ctx.gateway.onlineDevices().has(body.deviceId)).toBe(false);
   });

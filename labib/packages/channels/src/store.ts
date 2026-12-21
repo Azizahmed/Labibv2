@@ -33,6 +33,9 @@ export interface StoredChat {
   threads?: Record<string, string>;
 }
 
+/** One channel as it syncs between the person's copies of Labib (the core's `SecretSource`, sync/secretSource.ts). */
+export interface SyncedChat { id: string; fields: Record<string, unknown>; locked?: readonly string[] }
+
 interface FileShape { channels: StoredChat[] }
 
 export class ChatStore {
@@ -60,11 +63,36 @@ export class ChatStore {
     }
   }
 
+  /** the channels as they sync (docs/SYNC-PLAN.md, Phase 4), their credentials opened: what goes on is sealed there */
+  readonly synced: { read(): SyncedChat[]; write(records: SyncedChat[], changed: ReadonlySet<string>): void; onWrite: (() => void) | null } = {
+    onWrite: null,
+    read: () => this.items.map((c) => {
+      const { id, secrets, ...fields } = c;
+      if (!secrets) return { id, fields };
+      const credentials = this.open(c);
+      return credentials ? { id, fields: { ...fields, credentials } } : { id, fields, locked: ['credentials'] };
+    }),
+    write: (records, changed) => {
+      const before = new Map(this.items.map((c) => [c.id, c]));
+      const next = records.map((r): StoredChat => {
+        const had = before.get(r.id);
+        if (had && !changed.has(r.id)) return had;
+        const { credentials, ...fields } = r.fields;
+        const secrets = r.locked?.includes('credentials') ? had?.secrets : this.seal((credentials ?? {}) as Record<string, string>);
+        return { allowedUsers: [], enabled: false, status: 'stopped', ...fields, id: r.id, ...(secrets ? { secrets } : {}) } as unknown as StoredChat;
+      });
+      const was = this.items;
+      this.items = next;
+      try { this.write(); } catch (e) { this.items = was; throw e; }
+    },
+  };
+
   private write(): void {
     mkdirSync(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     writeFileSync(tmp, `${JSON.stringify({ channels: this.items } satisfies FileShape, null, 2)}\n`, { mode: 0o600 });
     renameSync(tmp, this.file);
+    this.synced.onWrite?.();
   }
 
   all(): StoredChat[] { return this.items; }

@@ -4,18 +4,22 @@
  * window's, `cloudAccount.connection`), runs one round (peer.ts `syncWith`) and closes it again.
  *
  * When: often while the cloud computer is awake anyway (`awakeEveryMs`, when something changed on either side), and it
- * is woken only now and then to catch up (`asleepEveryMs`, and only with changes to bring). A round isn't a person using
+ * is woken only now and then to catch up (`asleepEveryMs`, and only with changes to bring), or soon for what it has to
+ * know to take over well (`soon`: a routine or goal made or changed, a chat channel connected). A round isn't a person using
  * it (gateway `onlineDevices`), so it still sleeps after its 15 idle minutes. Once more as Labib quits (`final`), if it
  * is awake: waking it takes longer than quitting may.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl } from '@appubot/client';
 import { fromBase64Url, type CloudConnection, type MethodName } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
 import type { Op } from './ops';
 import { syncWith, type SyncPeer, type SyncReport } from './peer';
-import type { SyncOps } from './syncOps';
+import { SYNC_DIR, type SyncOps } from './syncOps';
 
 export interface CloudSyncTiming {
   /** while the cloud computer is awake: a round this often when something changed */
@@ -24,6 +28,8 @@ export interface CloudSyncTiming {
   awakeQuietMs: number;
   /** while it sleeps: woken for a round this often, when something changed here */
   asleepEveryMs: number;
+  /** after a change the cloud computer has to know soon: a round this long after the last of them, awake or not */
+  soonAfterMs: number;
   /** how often whether a round is due is looked at */
   checkEveryMs: number;
 }
@@ -32,6 +38,7 @@ export const DEFAULT_TIMING: CloudSyncTiming = {
   awakeEveryMs: 60_000,
   awakeQuietMs: 10 * 60_000,
   asleepEveryMs: 6 * 60 * 60_000,
+  soonAfterMs: 20_000,
   checkEveryMs: 30_000,
 };
 
@@ -49,6 +56,9 @@ export class CloudSyncLink {
   private lastSize = -1;
   private failures = 0;
   private nextTry = 0;
+  /** when the last change the cloud computer has to know soon was made; null: it knows them all */
+  private soonAt: number | null = null;
+  private readonly file: string;
 
   constructor(
     private ctx: CoreCtx,
@@ -56,7 +66,26 @@ export class CloudSyncLink {
     private timing: CloudSyncTiming = DEFAULT_TIMING,
     private openPeer: OpenPeer = openCloudPeer,
     private now: () => number = Date.now,
-  ) {}
+  ) {
+    // kept over a restart, or every start of Labib would wake the cloud computer
+    this.file = join(sync.dataDir, SYNC_DIR, 'round.json');
+    try {
+      const r = JSON.parse(readFileSync(this.file, 'utf8')) as { at?: number; size?: number; soonAt?: number | null };
+      if (typeof r.at === 'number' && r.at <= this.now()) this.lastRound = r.at;
+      if (typeof r.size === 'number') this.lastSize = r.size;
+      if (typeof r.soonAt === 'number') this.soonAt = r.soonAt;
+    } catch { /* no round yet */ }
+  }
+
+  private keep(): void {
+    try { writeFileAtomic(this.file, JSON.stringify({ at: this.lastRound, size: this.lastSize, soonAt: this.soonAt })); } catch (e) { this.ctx.log.warn('sync: could not note the last round', errMsg(e)); }
+  }
+
+  /** Something changed here the cloud computer has to know soon, asleep or not. */
+  soon(): void {
+    this.soonAt = this.now();
+    this.keep();
+  }
 
   start(): void {
     if (this.timer) return;
@@ -90,6 +119,7 @@ export class CloudSyncLink {
     if (t < this.nextTry || !this.connection()) return false;
     const since = t - this.lastRound;
     const changed = this.changedHere();
+    if (this.soonAt !== null && t - this.soonAt >= this.timing.soonAfterMs) return true;
     if (changed && since >= this.timing.asleepEveryMs) return true;
     return since >= (changed ? this.timing.awakeEveryMs : this.timing.awakeQuietMs) && (await this.cloudAwake()) && (await this.cloudAwake(true));
   }
@@ -119,6 +149,7 @@ export class CloudSyncLink {
     const info = this.connection();
     if (!info) return null;
     const started = this.now();
+    const soonAt = this.soonAt;
     let link: PeerLink | null = null;
     try {
       link = await this.openPeer(info, { name: this.ctx.deps.hostName, version: this.ctx.deps.version });
@@ -127,6 +158,8 @@ export class CloudSyncLink {
       this.lastSize = this.sync.oplog.size;
       this.failures = 0;
       this.nextTry = 0;
+      if (this.soonAt === soonAt) this.soonAt = null;
+      this.keep();
       if (r.sent || r.received || r.fetched || r.given || r.missingThere.length) {
         this.ctx.log.info(`sync: ${reason} round with the cloud computer in ${this.now() - started} ms: ${r.sent} changes sent, ${r.received} taken, ${r.fetched} files fetched, ${r.given} given${r.missingThere.length ? `, ${r.missingThere.length} files it doesn't have` : ''}`);
       }
@@ -178,6 +211,7 @@ export function gatewayPeer(client: Pick<GatewayClient, 'call'>): SyncPeer {
   const call = <M extends MethodName>(m: M, p: unknown) => client.call(m, p as never);
   return {
     hello: () => call('sync.hello', {}),
+    keys: async (keys) => (await call('sync.keys', { keys })).keys,
     receive: async (ops) => call('sync.receive', { ops }),
     missing: async (vector, limit) => {
       const r = await call('sync.missing', { vector, limit });

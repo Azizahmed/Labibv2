@@ -137,6 +137,78 @@ export class ChannelsService {
     return c.botId && this.ctx.s.bots.get(c.botId) ? c.botId : this.ctx.s.bots.list()[0]?.id;
   }
 
+  /* ----------------------------------------- LABIB: one synced Labib, several copies (docs/SYNC-PLAN.md, Phase 4) */
+
+  /** there is another copy of this Labib its channels are shared with */
+  get shared(): boolean { return !!this.ctx.s.runner && !this.ctx.s.runner.alone; }
+
+  /**
+   * Whether this copy listens on a channel now. Two copies never both do: Telegram, and what holds a socket open, go
+   * where the routines run (sync/runner.ts); what is delivered to a public address (WhatsApp Business, Teams) stays
+   * with the cloud computer, the one that has an address. `botId`: the agent it answers as, which may not be here yet
+   * (nobody else answers in its place).
+   */
+  mayListen(how: 'telegram' | 'socket' | 'webhook', botId?: string): boolean {
+    if (this.paused()) return false;
+    const r = this.ctx.s.runner;
+    if (!r || r.alone) return true;
+    if (botId && !this.ctx.s.bots.get(botId)) return false;
+    if (how === 'webhook') return !!this.ctx.deps.cloud;
+    // Telegram itself lets one listen at a time; two sockets would both be told every message
+    return r.mine && (how === 'telegram' || !r.unsure);
+  }
+
+  /** this computer took over from its cloud computer: that one's public address, whose webhooks it may take off */
+  ownCloudUrl(): string | null {
+    const r = this.ctx.s.runner;
+    if (this.ctx.deps.cloud || !r || r.alone || !r.mine || r.unsure) return null;
+    return this.ctx.s.cloudAccount?.connection()?.publicUrl ?? null;
+  }
+
+  /** channels the cloud computer has to take over once this computer is gone */
+  toHandOver(): boolean {
+    return this.all().some((c) => c.enabled && c.token) || this.ctx.s.messengers.toHandOver() || !!this.ctx.s.chatChannels?.toHandOver?.();
+  }
+
+  private started = false;
+  private held = false;
+  private following: Promise<void> = Promise.resolve();
+  private offRunner: (() => void) | null = null;
+
+  /** The lease moved, or a channel changed on the other copy: what may listen here does, and the rest doesn't. */
+  follow(): Promise<void> {
+    this.following = this.following.then(() => this.doFollow()).catch((e) => this.ctx.log.warn('channels: following the other copy failed', errMsg(e)));
+    return this.following;
+  }
+
+  private async doFollow(): Promise<void> {
+    if (!this.started || this.paused()) return;
+    const mine = !!this.ctx.s.runner?.mine;
+    // what the other copy connected or renewed last, before anything here signs in with it
+    if (mine && !this.held && this.shared) await this.ctx.s.shelf?.pull(5_000);
+    this.held = mine;
+    if (!this.started) return;
+    for (const [id, r] of [...this.runners]) if (!this.stored(id)) { await r.stop(); this.runners.delete(id); }
+    await Promise.all([
+      ...this.all().map(async (c) => {
+        const r = this.runner(c.id);
+        if (!c.enabled || !c.token) await r.stop();
+        else if (!this.mayListen('telegram', c.botId)) await r.rest();
+        else if (!r.current) await r.start(true);
+        else if (this.ctx.deps.cloud) await r.recheckWebhook().catch((e) => this.ctx.log.warn(`telegram ${c.id}: checking the webhook failed`, telegramErrorText(e)));
+      }),
+      this.ctx.s.messengers.follow(),
+      this.ctx.s.chatChannels?.follow?.(),
+    ]);
+  }
+
+  /** As Labib quits on this computer: nothing more is taken in here, so the cloud computer gets it. */
+  async handOver(): Promise<void> {
+    if (!this.started || !this.shared) return;
+    this.started = false;
+    await Promise.all([...[...this.runners.values()].map((r) => r.rest()), this.ctx.s.messengers.rest(), this.ctx.s.chatChannels?.rest?.()]);
+  }
+
   add(p: MethodParams<'channels.add'>): Channel {
     if (p.botId) this.ctx.s.bots.require(p.botId);
     const taken = new Set(this.all().map((c) => c.botId).filter(Boolean));
@@ -185,7 +257,12 @@ export class ChannelsService {
     const c = this.stored(id);
     if (!c?.enabled) return 'off';
     const r = this.runners.get(id);
+    if (this.shared && !this.mayListen('telegram', c.botId)) { if (!this.runner(id).forSending()) return 'down'; return this.sendVia(this.runner(id), chatId, o); } // LABIB
     if (!r || c.status !== 'running') return 'down';
+    return this.sendVia(r, chatId, o);
+  }
+
+  private async sendVia(r: TelegramRunner, chatId: string, o: { text?: string; replyTo?: string; emoji?: string }): Promise<'ok'> {
     const replyTo = o.replyTo && /^\d+$/.test(o.replyTo) ? Number(o.replyTo) : undefined;
     if (o.emoji) {
       if (!replyTo) throw new Error('Reaction requires a message to reply to.');
@@ -238,6 +315,9 @@ export class ChannelsService {
       void (on ? this.stop() : this.start()).catch((e) => this.ctx.log.warn('telegram: following "only in the cloud" failed', errMsg(e)));
     }) ?? null;
     if (this.paused()) return;
+    this.started = true; // LABIB
+    this.held = !!this.ctx.s.runner?.mine;
+    this.offRunner ??= this.ctx.s.runner?.onChange(() => { void this.follow(); }) ?? null;
     // LABIB: Labib's other chat channels start and stop with Telegram's (and pause with them while only the cloud is used)
     const labib = this.ctx.s.chatChannels?.start().catch((e) => this.ctx.log.warn('chat channels start failed', errMsg(e)));
     await Promise.all([
@@ -253,6 +333,7 @@ export class ChannelsService {
   paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
+    this.started = false; // LABIB
     await Promise.all([
       ...[...this.runners.values()].map((r) => r.stop(markStopped)),
       this.ctx.s.messengers.stop(markStopped),
@@ -296,12 +377,25 @@ export class ChannelsService {
 
   /** The webhooks are set again (the computer is back, it started): the updates Telegram kept arrive. */
   async resumeWebhooks(): Promise<void> {
+    if (!(await this.stillMine())) return; // LABIB
     await Promise.all([...this.runners.values()].map((r) => r.resumeWebhook().catch((e) => this.ctx.log.warn(`telegram ${r.id}: setting the webhook failed`, errMsg(e)))));
   }
 
   /** After a restore from sleep (or a start): each webhook is checked against Telegram and set again where it differs. */
   async recheckWebhooks(): Promise<void> {
+    if (!(await this.stillMine())) return; // LABIB
     await Promise.all([...this.runners.values()].map((r) => r.recheckWebhook().catch((e) => this.ctx.log.warn(`telegram ${r.id}: checking the webhook failed`, errMsg(e)))));
+  }
+
+  /**
+   * LABIB: after a sleep the person's computer may have taken over: asked first, or a webhook set again here would take
+   * its messages. Not known (the backend can't be asked): left alone, and looked at when it is (`follow`).
+   */
+  private async stillMine(): Promise<boolean> {
+    const r = this.ctx.s.runner;
+    if (!r) return true;
+    await r.tick();
+    return r.alone || (r.mine && !r.unsure);
   }
 
   /** the waits between a start that failed for a passing reason and the next try (tests shorten them) */
@@ -314,13 +408,15 @@ export class ChannelsService {
    */
   async afterWake(why: string): Promise<void> {
     telegramAgent.destroy();
+    if (this.ctx.s.runner && !this.ctx.s.runner.alone) await this.ctx.s.runner.tick(); // LABIB: who listens may have changed meanwhile
     void this.ctx.s.messengers.afterWake().catch((e) => this.ctx.log.warn(`messengers: after ${why}`, errMsg(e)));
     // LABIB: Labib's other chat channels start and stop with Telegram, and get what the bot sends mid-turn
     void this.ctx.s.chatChannels?.afterWake(why).catch((e) => this.ctx.log.warn(`chat channels: after ${why}`, errMsg(e))); // LABIB
     await Promise.all(this.all().filter((c) => c.enabled && c.token).map(async (c) => {
       const r = this.runner(c.id);
       try {
-        if (r.listening) { if (this.ctx.deps.cloud) await r.recheckWebhook(); }
+        if (r.listening && this.shared && !this.mayListen('telegram', c.botId)) await r.rest(); // LABIB
+        else if (r.listening) { if (this.ctx.deps.cloud && !this.ctx.s.runner?.unsure) await r.recheckWebhook(); }
         else await r.start(true);
       } catch (e) { this.ctx.log.warn(`telegram ${c.id}: after ${why}`, telegramErrorText(e)); }
     }));

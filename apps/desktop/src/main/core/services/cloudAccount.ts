@@ -24,7 +24,7 @@ import {
   type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
-import { CloudRunnerSchema, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol'; // LABIB: the runner lease
+import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB: the runner lease, the sealed shelf
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
 import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
@@ -318,20 +318,40 @@ export class CloudAccountService {
    * cloud computer, a backend from before the lease). Throws when the backend can't be asked.
    */
   async runner(req: CloudRunnerRequest): Promise<CloudRunner | null> {
-    const cloud = this.ctx.deps.cloud;
-    if (cloud) {
-      if (!cloud.backendUrl || !cloud.backendToken) return null;
-      const f = this.ctx.deps.fetch ?? fetch;
-      const res = await f(`${cloud.backendUrl.replace(/\/+$/, '')}/v1/computer/runner`, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cloud.backendToken}` },
-        body: JSON.stringify(req), signal: AbortSignal.timeout(10_000),
-      });
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`the backend answered ${res.status}`);
-      return CloudRunnerSchema.parse(await res.json());
+    if (this.ctx.deps.cloud) {
+      const r = await this.asCloud('/v1/computer/runner', req, 10_000);
+      return r === null ? null : CloudRunnerSchema.parse(r);
     }
+    return this.asComputer(() => this.api.runner(req));
+  }
+
+  /** LABIB: the sealed shelf (sync/shelf.ts): the synced secrets, as the backend keeps them. Null and throwing as `runner`. */
+  async sealed(req: CloudSealedRequest): Promise<CloudSealed | null> {
+    if (this.ctx.deps.cloud) {
+      const r = await this.asCloud('/v1/computer/sealed', req, 30_000);
+      return r === null ? null : CloudSealedSchema.parse(r);
+    }
+    return this.asComputer(() => this.api.sealed(req, 30_000));
+  }
+
+  /** a question the cloud computer asks the backend with its own token; null: the backend has no such thing */
+  private async asCloud(path: string, req: unknown, timeoutMs: number): Promise<unknown> {
+    const cloud = this.ctx.deps.cloud!;
+    if (!cloud.backendUrl || !cloud.backendToken) return null;
+    const f = this.ctx.deps.fetch ?? fetch;
+    const res = await f(`${cloud.backendUrl.replace(/\/+$/, '')}${path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cloud.backendToken}` },
+      body: JSON.stringify(req), signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`the backend answered ${res.status}`);
+    return res.json();
+  }
+
+  /** the same from the person's own computer, with its session; null too when it has no paired cloud computer */
+  private async asComputer<T>(ask: () => Promise<T>): Promise<T | null> {
     if (!this.account?.cloud) return null;
-    try { return await this.api.runner(req); } catch (e) {
+    try { return await ask(); } catch (e) {
       if (e instanceof CloudApiError && e.status === 404) return null;
       throw e;
     }

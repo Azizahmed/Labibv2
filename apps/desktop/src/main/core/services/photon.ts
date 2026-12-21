@@ -6,6 +6,7 @@
  * number or Apple ID, messages, attachments and read marks. The event stream is `photonSocket.ts`.
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { SignInUnsure } from '../sync/shelf'; // LABIB: a sign-in two copies share
 
 /** where Photon answers (tests point these at a stand-in) */
 export interface PhotonOrigins { oauth: string; api: string }
@@ -94,7 +95,11 @@ export class PhotonAuth {
   private tokens: PhotonTokens | null = null;
   private refreshing: Promise<string> | null = null;
 
-  constructor(readonly clientId: string, private refreshToken: string, private oauth: PhotonOAuth, private save: (refresh: string) => void, first?: PhotonTokens) {
+  constructor(
+    readonly clientId: string, private refreshToken: string, private oauth: PhotonOAuth, private save: (refresh: string) => void, first?: PhotonTokens,
+    /** LABIB: where a person has several copies: the refresh token kept now, and the shelf it may be newer on (sync/shelf.ts) */
+    private shared?: { held: () => string | undefined; shelf: () => { pull(): Promise<boolean>; flush(): Promise<boolean> } | undefined },
+  ) {
     if (first) this.tokens = first;
   }
 
@@ -105,13 +110,33 @@ export class PhotonAuth {
     if (!force && this.tokens && this.tokens.expiresAt - Date.now() > 30_000) return this.tokens.access;
     this.refreshing ??= (async () => {
       try {
-        const next = await this.oauth.refresh(this.clientId, this.refreshValue);
+        const shelf = this.shared?.shelf();
+        const asked = shelf ? await shelf.pull() : true;
+        this.adopt();
+        const renew = () => this.oauth.refresh(this.clientId, this.refreshValue);
+        const next = await renew().catch(async (e: unknown) => {
+          if (!shelf || !signedOut(e)) throw e;
+          // the other copy may have renewed it at the same moment
+          const again = await shelf.pull();
+          if (this.adopt()) return renew();
+          throw asked || again ? e : new SignInUnsure();
+        });
         this.save(next.refresh);
         this.tokens = next;
+        void shelf?.flush();
         return next.access;
       } finally { this.refreshing = null; }
     })();
     return this.refreshing;
+  }
+
+  /** the refresh token kept now, when another copy renewed it; whether it was another */
+  private adopt(): boolean {
+    const held = this.shared?.held();
+    if (!held || held === this.refreshValue) return false;
+    this.tokens = null;
+    this.refreshToken = held;
+    return true;
   }
 
   async revoke(): Promise<void> { await this.oauth.revoke(this.clientId, this.refreshValue).catch(() => undefined); }

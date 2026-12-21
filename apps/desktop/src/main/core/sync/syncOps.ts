@@ -10,8 +10,12 @@
  *
  * What syncs: the settings and records below, less the fields that belong to one machine (`SYNCED`); every thread's
  * messages; each agent's memory, line by line; the files of each agent's folder and the files of the chats, by content
- * hash. What doesn't: devices and pairings, channels', messengers' and apps' tokens and the agents' providers (they
- * come with sealed secrets, Phase 4), and everything §4 of the plan names.
+ * hash. What doesn't: devices and pairings, the agents' own sign-ins, and everything §4 of the plan names.
+ *
+ * Phase 4: the person's secrets (`SEALED`: the Vault, agents' keys, channels, connectors, apps' sign-ins) are operations
+ * too, each value sealed with the copies' own key (keyring.ts) before it reaches the log, so no secret is ever in it,
+ * nor in a backup of it, in the clear. Where each lives is its service's business (secretSources.ts). `peek` takes in the
+ * newest of them ahead of the log, from the sealed shelf (shelf.ts).
  */
 import { createHash } from 'node:crypto';
 import {
@@ -28,7 +32,9 @@ import type { Logger } from '../util';
 import { EXCLUDED_BOT_DIRS, walk } from '../services/cloudExport';
 import { Hlc, newNodeId } from './hlc';
 import { OpLog, OpState, type Op, type OpDraft } from './ops';
-import { MapTracker, MessageTracker, RecordTracker, keyed, memoryLines, memoryText } from './trackers';
+import { isSealed, type Keyring } from './keyring';
+import type { SecretRecord, SecretSpec } from './secretSource';
+import { LOCKED, MapTracker, MessageTracker, POS, RecordTracker, keyed, memoryLines, memoryText } from './trackers';
 
 export const SYNC_DIR = 'sync';
 
@@ -67,6 +73,17 @@ export const SYNCED: readonly Synced[] = [
   { c: 'libraryFolders', file: (s) => s.libraryFolders as JsonFile<unknown>, records: single('library'), single: 'library' },
 ];
 
+/** The collections whose values are sealed in the log: one that comes unsealed is refused. */
+export const SEALED: ReadonlySet<string> = new Set(['vault', 'channels', 'messengers', 'chatChannels', 'connectors', 'passwordManagers', 'agentKeys', 'endpoints', 'apps']);
+const about = (c: string, k: string, f: string): string => `${c}\0${k}\0${f}`;
+
+/**
+ * What the cloud computer has to know soon, asleep or not: a routine a person made, changed or removed (not what a run
+ * writes on it), a goal begun or ended, a chat channel connected or taken off.
+ */
+const URGENT_ROUTINE: ReadonlySet<string> = new Set(['name', 'prompt', 'schedule', 'enabled', 'once', 'timeZone', 'botId', 'deliverTo', 'onLimit', 'onMissed', 'newThread']);
+const CHANNELS: ReadonlySet<string> = new Set(['channels', 'messengers', 'chatChannels']);
+
 /** A thread's fields that are this machine's: the agent session, its folder, whether it is running now. */
 export const THREAD_LOCAL: readonly string[] = ['acpSessionId', 'cwd', 'status', 'held', 'fallback'];
 
@@ -97,6 +114,8 @@ export interface SyncOpsOptions {
   botsRoot?: string;
   /** where chat files are kept (default `<dataDir>/files`) */
   filesDir?: string;
+  /** the key secrets are sealed with (Phase 4); without it they don't sync */
+  keyring?: Keyring;
 }
 
 export class SyncOps {
@@ -109,6 +128,18 @@ export class SyncOps {
   readonly folders = new MapTracker('folder');
   /** told what another copy changed once it is in the store */
   onApplied: ((changes: SyncChange[]) => void) | null = null;
+  /** told when two copies swapped their keys: each has the other's now (the shelf can be read) */
+  onKeys: (() => void) | null = null;
+  /** told when a secret changed on this copy (the shelf gets it) */
+  onSecrets: (() => void) | null = null;
+  /** told when something changed here the cloud computer has to know soon (`URGENT_ROUTINE`) */
+  onUrgent: (() => void) | null = null;
+  readonly keyring: Keyring | undefined;
+  private secrets = new Map<string, { spec: SecretSpec; tracker: RecordTracker }>();
+  /** operations taken from the shelf that the log doesn't have yet (`ahead.json`) */
+  private ahead: Op[] = [];
+  /** secrets another copy changed that this one couldn't seal and keep yet (`unwritten.json`): never taken for deleted here */
+  private unwritten: Record<string, string[]> = {};
   private records = new Map<string, RecordTracker>();
   private store: Store | null = null;
   /** sha256 by path, size and time: a file not touched since is not read again */
@@ -124,12 +155,15 @@ export class SyncOps {
     mkdirSync(this.dir, { recursive: true });
     this.botsRoot = o.botsRoot ?? join(dataDir, 'bots');
     this.filesDir = o.filesDir ?? join(dataDir, 'files');
+    this.keyring = o.keyring;
     this.node = readNode(join(this.dir, 'node.json'), o.random);
     this.clock = new Hlc(this.node, o.now);
     this.oplog = new OpLog(join(this.dir, 'ops.jsonl'));
     for (const op of this.oplog.read()) { this.state.apply(op); this.clock.see(op.h); }
     if (this.oplog.size > COMPACT_MIN && this.oplog.size > 2 * this.state.size) this.compact();
     this.readPending();
+    try { this.unwritten = JSON.parse(readFileSync(join(this.dir, 'unwritten.json'), 'utf8')) as Record<string, string[]>; } catch { /* none */ }
+    this.readAhead(); // after compacting: the log must never say it holds what only the shelf brought
   }
 
   /** The log rewritten as the fewest operations that build the same state. */
@@ -147,10 +181,169 @@ export class SyncOps {
   /** Stamps, applies and logs operations; returns them stamped. */
   emit(drafts: readonly OpDraft[]): Op[] {
     if (!drafts.length) return [];
-    const ops = drafts.map((d) => ({ h: this.clock.tick(), ...d }) as Op);
+    const urgent = !!this.onUrgent && this.urgent(drafts);
+    const ops = drafts.map((d) => ({ h: this.clock.tick(), ...d, ...(SEALED.has(d.c) && d.f !== undefined && d.v !== undefined && !d.f.startsWith('#') ? { v: this.keyring!.seal(JSON.stringify(d.v), about(d.c, d.k, d.f)) } : {}) }) as Op);
     for (const op of ops) this.state.apply(op);
     try { this.oplog.append(ops); } catch (e) { this.log.error('sync: could not write operations', String(e)); }
+    if (this.onSecrets && ops.some((o) => SEALED.has(o.c))) this.onSecrets();
+    if (urgent) this.onUrgent?.();
     return ops;
+  }
+
+  /** Whether these changes, not yet in the state, are ones the cloud computer has to know soon. */
+  private urgent(drafts: readonly OpDraft[]): boolean {
+    // what a run writes: its time comes with it (a one-off's switching itself off too)
+    const ran = new Set(drafts.filter((d) => d.c === 'routines' && d.f === 'lastRunAt').map((d) => d.k));
+    return drafts.some((d) => {
+      if (d.c === 'routines') return d.f === undefined || (URGENT_ROUTINE.has(d.f) && !ran.has(d.k));
+      if (CHANNELS.has(d.c)) return d.f === undefined || d.f === 'enabled' || d.f === 'botId' || d.f === 'token' || d.f === 'credentials';
+      if (d.c !== 'threads' || d.f !== 'goal') return false;
+      const was = this.state.live('threads', d.k)?.get('goal') as { status?: string; startedAt?: number } | undefined;
+      const now = d.v as { status?: string; startedAt?: number } | undefined;
+      return was?.status !== now?.status || was?.startedAt !== now?.startedAt;
+    });
+  }
+
+  /* ------------------------------------------------------------------------------------------ secrets (Phase 4) */
+
+  /** A sealed value as this copy uses it, or `LOCKED` when the key that sealed it isn't here. */
+  private openValue(c: string, k: string, f: string, v: unknown): unknown {
+    if (f.startsWith('#')) return v;
+    try { return JSON.parse(this.keyring!.open(String(v), about(c, k, f))) as unknown; } catch { return LOCKED; }
+  }
+
+  /**
+   * The services that keep the person's secrets, once they stand and before another copy can connect: what they hold
+   * syncs from now, sealed. A secret this computer can no longer open is brought back from the log where that has it.
+   */
+  attachSecrets(specs: readonly SecretSpec[]): void {
+    if (!this.keyring || !this.store) return;
+    for (const spec of specs) {
+      const tracker = new RecordTracker(spec.c, new Set(spec.local ?? []), (k, f, v) => this.openValue(spec.c, k, f, v));
+      tracker.seed(this.state);
+      this.secrets.set(spec.c, { spec, tracker });
+      const run = () => {
+        const waiting = this.unwritten[spec.c];
+        if (waiting?.length) this.writeSecrets(spec.c, new Set(waiting));
+        if (this.unwritten[spec.c]) return [];
+        const recs = spec.source.read();
+        const mine = recs.filter((r) => !spec.mine?.(r));
+        this.emit(tracker.diff(new Map(mine.map((r, i) => [r.id, { ...r.fields, ...Object.fromEntries((r.locked ?? []).map((f) => [f, LOCKED])), [POS]: i }]))));
+        return mine;
+      };
+      const healed = run().filter((r) => (r.locked ?? []).some((f) => {
+        const v = this.state.live(spec.c, r.id)?.get(f);
+        return v !== undefined && this.openValue(spec.c, r.id, f, v) !== LOCKED;
+      })).map((r) => r.id);
+      if (healed.length) this.writeSecrets(spec.c, new Set(healed));
+      spec.source.onWrite = () => { try { run(); } catch (e) { this.log.error(`sync: ${spec.c} could not be sealed`, String(e)); } };
+    }
+  }
+
+  /** The state's secrets of one collection written where their service keeps them; `ks`: the records that changed. */
+  private writeSecrets(c: string, ks: ReadonlySet<string>): SyncChange[] {
+    const s = this.secrets.get(c);
+    if (!s) return [];
+    const { spec, tracker } = s;
+    const all = spec.source.read();
+    const current = new Map(all.map((r) => [r.id, r]));
+    const local = spec.local ?? [];
+    const next: SecretRecord[] = [];
+    const kept: [string, string, unknown][] = [];
+    for (const k of this.state.entries(c).map(([id]) => id)) {
+      const had = current.get(k);
+      if (had && spec.mine?.(had)) continue; // one of this machine's own under the same name stays
+      const fields: Record<string, unknown> = { ...(spec.defaults ?? {}), ...pick(had?.fields ?? {}, local) };
+      const locked: string[] = [];
+      for (const [f, sealed] of this.state.live(c, k) ?? []) {
+        if (f.startsWith('#')) continue;
+        const v = this.openValue(c, k, f, sealed);
+        if (v !== LOCKED) fields[f] = v;
+        else if (had && f in had.fields) { fields[f] = had.fields[f]; kept.push([k, f, had.fields[f]]); }
+        else locked.push(f);
+      }
+      // one new here that can't be opened yet waits for its key
+      if (locked.length && !had) continue;
+      next.push({ id: k, fields, ...(locked.length ? { locked } : {}) });
+    }
+    if (spec.mine) for (const r of all) if (spec.mine(r)) next.push(r);
+    tracker.seed(this.state);
+    for (const [k, f, v] of kept) tracker.note(k, f, v);
+    const wasWrite = spec.source.onWrite;
+    spec.source.onWrite = null;
+    try {
+      spec.source.write(next, ks);
+      this.keepUnwritten(c, undefined);
+    } catch (e) {
+      this.log.error(`sync: ${c} from the other copy could not be kept here; trying again with the next change`, String(e));
+      this.keepUnwritten(c, [...new Set([...(this.unwritten[c] ?? []), ...ks])]);
+      return [];
+    } finally { spec.source.onWrite = wasWrite; }
+    const there = new Set(next.map((r) => r.id));
+    return [...ks].map((k) => ({ c, k, gone: !there.has(k), isNew: !current.has(k) && there.has(k) }));
+  }
+
+  private keepUnwritten(c: string, ks: string[] | undefined): void {
+    if (!ks && !this.unwritten[c]) return;
+    if (ks) this.unwritten[c] = ks; else delete this.unwritten[c];
+    try { writeFileAtomic(join(this.dir, 'unwritten.json'), JSON.stringify(this.unwritten)); } catch (e) { this.log.warn('sync: could not note what is still to be kept', String(e)); }
+  }
+
+  /** Another copy's keys: what they open is written into the services now. This copy's keys back. */
+  swapKeys(theirs: readonly { id: string; key: string; at: number }[]): { id: string; key: string; at: number }[] {
+    if (!this.keyring) return [];
+    if (this.keyring.add(theirs)) {
+      const changes: SyncChange[] = [];
+      for (const c of this.secrets.keys()) {
+        const ks = this.state.keys(c);
+        if (ks.length) changes.push(...this.writeSecrets(c, new Set(ks)));
+      }
+      this.told(changes);
+    }
+    this.onKeys?.();
+    return this.keyring.all();
+  }
+
+  private told(changes: SyncChange[]): void {
+    if (!changes.length) return;
+    try { this.onApplied?.(changes); } catch (e) { this.log.warn('sync: telling the windows failed', String(e)); }
+  }
+
+  /** The newest secrets this copy knows, sealed, for the shelf. */
+  sealedOps(): Op[] {
+    this.settle();
+    return this.state.toOps(SEALED);
+  }
+
+  /**
+   * Secrets from the shelf, newer than the log's: used at once. They aren't put in the log (it would then say it has
+   * everything the other copy did before them); they are kept beside it until the log brings them.
+   */
+  peek(incoming: readonly Op[]): number {
+    this.settle();
+    const won: Op[] = [];
+    for (const op of incoming) {
+      if (!validOp(op) || !SEALED.has(op.c)) continue;
+      this.clock.see(op.h);
+      if (this.state.apply(op)) won.push(op);
+    }
+    if (!won.length) return 0;
+    let changes: SyncChange[] = [];
+    if (this.store) {
+      try { changes = this.materialize(won, new Map()); } catch (e) { this.log.error('sync: could not write the shelf\'s changes', String(e)); }
+    }
+    this.ahead = [...this.ahead.filter((op) => !this.oplog.has(op.h)), ...won];
+    try { writeFileAtomic(join(this.dir, 'ahead.json'), JSON.stringify(this.ahead)); } catch (e) { this.log.warn('sync: could not keep the shelf\'s changes', String(e)); }
+    this.told(changes);
+    return won.length;
+  }
+
+  private readAhead(): void {
+    try {
+      const raw = JSON.parse(readFileSync(join(this.dir, 'ahead.json'), 'utf8')) as unknown;
+      this.ahead = (Array.isArray(raw) ? raw : []).filter((op): op is Op => validOp(op) && SEALED.has(op.c) && !this.oplog.has(op.h));
+      for (const op of this.ahead) { this.state.apply(op); this.clock.see(op.h); }
+    } catch { /* none */ }
   }
 
   /**
@@ -227,6 +420,7 @@ export class SyncOps {
   /** Writes still waiting in the store become operations now (before another copy's are taken in, or sent). */
   settle(): void {
     this.store?.flush();
+    for (const { spec } of this.secrets.values()) spec.source.flush?.();
   }
 
   /** An agent's memory as the file now says it. */
@@ -337,9 +531,7 @@ export class SyncOps {
       try { changes = this.materialize(won, before); } catch (e) { this.log.error('sync: could not write the other copy\'s changes', String(e)); }
     }
     this.oplog.append(fresh);
-    if (changes.length) {
-      try { this.onApplied?.(changes); } catch (e) { this.log.warn('sync: telling the windows failed', String(e)); }
-    }
+    this.told(changes);
     return fresh.length;
   }
 
@@ -375,6 +567,10 @@ export class SyncOps {
         for (const k of ks) changes.push({ c: spec.c, k, gone: !now.has(k), isNew: !current.has(k) && now.has(k) });
       }
       file.flush();
+    }
+    for (const c of this.secrets.keys()) {
+      const ks = touched.get(c);
+      if (ks) changes.push(...this.writeSecrets(c, ks));
     }
     // a chat file that is new here waits for its bytes
     for (const k of touched.get('files') ?? []) {
@@ -678,7 +874,9 @@ function validOp(op: unknown): op is Op {
   const o = op as Partial<Op>;
   return typeof o.h === 'string' && /^[0-9a-z]{9}-[0-9a-z]{4}-[0-9a-z]+$/.test(o.h)
     && typeof o.c === 'string' && typeof o.k === 'string' && (o.f === undefined || typeof o.f === 'string')
-    && (o.d === undefined || o.d === 1);
+    && (o.d === undefined || o.d === 1)
+    // a secret in the clear never enters the log, whoever sent it
+    && (!SEALED.has(o.c) || o.v === undefined || (o.f?.startsWith('#') ? typeof o.v === 'number' : isSealed(o.v)));
 }
 
 /** A path in an agent's folder as another copy may name it: relative, `/` between parts, no `..`, no drive. */

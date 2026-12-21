@@ -23,11 +23,13 @@ export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
   'version-policy.json', 'provider-choices.json', 'model-catalog.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
   'messengers.json', 'api.json', 'mcp-access.json', 'password-managers.json', 'backup.json', 'cloud-account.json', 'cloud-device.json',
   'mac-link.json', 'desktop-control.json',
+  'labib-chat-channels.json', // LABIB: the chat channels' credentials
 ]);
 /** folders of the data folder left out: what Labib can download or make again, and what is secret */
 export const EXCLUDED_DATA_DIRS: ReadonlySet<string> = new Set([
   'vault-keys', 'logs', 'agents', 'agent-tmp', 'agent-homes', 'agent-probe', 'character-studio', 'profiles', 'voice-models', 'npm', 'uv', 'electron',
   'whatsapp', 'browsers', 'members', 'login-links', 'live-call', 'backups', 'before-restore', 'restore-staging',
+  'sync', // LABIB: this copy's own log and its keys (docs/SYNC-PLAN.md): another copy makes its own
 ]);
 /** folders inside the bots' folder that are made again by tools, never the user's work: left out (they can run to thousands of files) */
 export const EXCLUDED_BOT_DIRS: ReadonlySet<string> = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', '.cache', '.pnpm-store']);

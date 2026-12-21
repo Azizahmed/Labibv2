@@ -1,0 +1,86 @@
+/**
+ * One Labib on two machines, in one process: the person's computer and their cloud computer are real cores, the backend
+ * is labib/server itself. Faked: the agents, the machine under the cloud computer, and the channel between the two (they
+ * swap changes in memory).
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createCore, type Core } from '../../desktop/src/main/core/app';
+import type { CoreDeps } from '../../desktop/src/main/core/context';
+import { cloudSecretBox, keyedSecretBox } from '../../desktop/src/main/core/secretBox';
+import { FakeRuntime } from '../../desktop/src/main/core/testing/fakeRuntime';
+import { silentLogger } from '../../desktop/src/main/core/util';
+import { CloudSyncLink } from '../../desktop/src/main/core/sync/cloudLink';
+import { localPeer } from '../../desktop/src/main/core/sync/peer';
+import { backendTokenFor } from '../../../labib/server/src/context';
+import { harness, subscribe, type Harness } from '../../../labib/server/test/helpers';
+
+export interface Copy { core: Core; runtime: FakeRuntime; dataDir: string }
+export interface TwoCopies {
+  h: Harness; mac: Copy; cloud: Copy;
+  /** the cloud computer's public address */
+  publicUrl: string;
+  /** whether the computer reaches anything */
+  net: { online: boolean };
+  /** the computer has been gone for longer than the lease lasts, and the backend noticed */
+  lapse(): Promise<void>;
+  stop(): Promise<void>;
+}
+
+/** `outside`: what either copy reaches on the internet beside the backend (Telegram) */
+export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch): Promise<TwoCopies> {
+  const wasSync = process.env.LABIB_SYNC;
+  process.env.LABIB_SYNC = '1';
+  const root = mkdtempSync(join(tmpdir(), 'labib-two-'));
+  const net = { online: true };
+  const core = async (name: 'mac' | 'cloud', extra: Partial<CoreDeps>): Promise<Copy> => {
+    const dir = join(root, name);
+    let runtime!: FakeRuntime;
+    const c = createCore({
+      paths: { dataDir: join(dir, 'data'), botsRoot: join(dir, 'bots'), filesDir: join(dir, 'data', 'files'), logsDir: join(dir, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+      version: '0.0.0-test', hostName: name, log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
+      computerBackends: () => [], helperTransport: () => null, ...extra,
+    });
+    await c.start();
+    runtime.reply = () => `done on ${name}`;
+    return { core: c, runtime, dataDir: join(dir, 'data') };
+  };
+  const h = await harness();
+  const { token } = await subscribe(h);
+  const toServer = (async (url: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(url instanceof Request ? url.url : url));
+    if (u.host !== 'api.test' && outside) return outside('cloud')(url, init);
+    return h.app.request(u.pathname + u.search, init);
+  }) as typeof fetch;
+  const plugged = (f: typeof fetch) => (async (...a: Parameters<typeof fetch>) => { if (!net.online) throw new Error('offline'); return f(...a); }) as typeof fetch;
+  const row = (await h.ctx.repo.computers.find())[0]!;
+  const cloud = await core('cloud', {
+    cloud: { publicUrl: row.publicUrl!, controlToken: 'ctl', backendUrl: 'https://api.test', backendToken: backendTokenFor(h.ctx, row.id), maxLiveSessions: 3 },
+    fetch: toServer, secretBox: cloudSecretBox('control-token-of-the-cloud'),
+  });
+  const mac = await core('mac', {
+    cloudBackendUrl: 'https://api.test', cloudFetch: plugged(toServer), secretBox: keyedSecretBox(Buffer.alloc(32, 7)),
+    ...(outside ? { fetch: plugged(outside('mac')) } : {}),
+  });
+  // signed in and paired, as the browser sign-in and the pairing leave it
+  const acc = mac.core.services.cloudAccount as unknown as { account: unknown; api: { setToken(t: string): void } };
+  acc.account = { token, sealed: false, cloud: { publicUrl: row.publicUrl, key: 'k', token: 't', sealed: false, deviceId: 'd', hostName: 'cloud', role: 'owner', pairedAt: 1 } };
+  acc.api.setToken(token);
+  mac.core.services.cloudSync = new CloudSyncLink(mac.core.ctx, mac.core.services.sync!, undefined, async () => {
+    if (!net.online) throw new Error('offline');
+    return { peer: localPeer(cloud.core.services.sync!), close: () => undefined };
+  });
+  return {
+    h, mac, cloud, net, publicUrl: row.publicUrl!,
+    lapse: async () => { h.advance(61_000); await h.services.runner.sweep(); },
+    stop: async () => {
+      await mac.core.stop();
+      await cloud.core.stop();
+      rmSync(root, { recursive: true, force: true });
+      if (wasSync === undefined) delete process.env.LABIB_SYNC; else process.env.LABIB_SYNC = wasSync;
+    },
+  };
+}

@@ -27,6 +27,7 @@ import {
   type Bot, type PasswordManagerState, type VaultItem,
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
 import { errMsg, RpcError } from '../util';
 import { t } from '../i18n';
 
@@ -218,6 +219,28 @@ export class PasswordManagersService {
 
   constructor(private ctx: CoreCtx) {}
 
+  /** LABIB: the computer's own connections as they sync (docs/SYNC-PLAN.md, Phase 4) */
+  readonly synced: SecretSource = {
+    onWrite: null,
+    read: () => Object.entries(this.read('')).map(([id, c]) => {
+      const fields = c.account ? { account: c.account } : {};
+      try { return { id, fields: { ...fields, token: this.open(c.token) } }; } catch { return { id, fields, locked: ['token'] }; }
+    }),
+    write: (records, changed) => {
+      const before = this.read('');
+      const next: Connections = {};
+      for (const r of records) {
+        const id = r.id as PasswordManagerId;
+        const had = before[id];
+        if (had && !changed.has(id)) { next[id] = had; continue; }
+        const token = r.locked?.includes('token') ? had?.token : typeof r.fields.token === 'string' ? this.seal(r.fields.token) : undefined;
+        if (token) next[id] = { token, ...(typeof r.fields.account === 'string' ? { account: r.fields.account } : {}) };
+      }
+      this.write('', next);
+      for (const id of changed) this.forget('', id as PasswordManagerId);
+    },
+  };
+
   private backend(id: PasswordManagerId): ManagerBackend {
     const given = this.ctx.deps.passwordManagers?.[id];
     if (given) return given;
@@ -376,5 +399,6 @@ export class PasswordManagersService {
       throw new RpcError('internal', t('main.vault.saveFailed', { error: errMsg(e) }));
     }
     this.files.set(scope, conns);
+    if (!scope) this.synced.onWrite?.(); // LABIB
   }
 }

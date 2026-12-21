@@ -625,6 +625,7 @@ export const SyncOpSchema = z.object({
 export type SyncOpWire = z.infer<typeof SyncOpSchema>;
 const SyncVector = z.record(z.string().max(40), z.string().max(80));
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const SyncKeys = z.array(z.object({ id: z.string().regex(/^[0-9a-f]{16}$/), key: z.string().max(64), at: z.number() })).max(32);
 
 export const Methods = {
   /*
@@ -633,6 +634,8 @@ export const Methods = {
    * devices only, never a team member's; `unavailable` where sync is off.
    */
   'sync.hello': { params: Empty, result: z.object({ node: z.string(), vector: SyncVector }) },
+  // LABIB: Phase 4: the keys the synced secrets are sealed with, each side given the other's (owner devices only)
+  'sync.keys': { params: z.object({ keys: SyncKeys }), result: z.object({ keys: SyncKeys }) },
   'sync.receive': { params: z.object({ ops: z.array(SyncOpSchema).max(2_000) }), result: z.object({ applied: z.number().int(), vector: SyncVector }) },
   'sync.missing': { params: z.object({ vector: SyncVector, limit: z.number().int().min(1).max(2_000) }), result: z.object({ ops: z.array(SyncOpSchema), more: z.boolean() }) },
   'sync.wanted': { params: Empty, result: z.array(Sha256) },

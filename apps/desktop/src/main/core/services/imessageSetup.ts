@@ -73,6 +73,9 @@ export class ImessageSetup {
     }));
   }
 
+  /** LABIB: the sign-in as this computer keeps it now, and the shelf the other copy's renewals are on */
+  private shared(id: string) { return { held: () => this.tokens(id).refresh, shelf: () => this.ctx.s.shelf }; }
+
   signedIn(m: StoredMessenger): boolean { return !!(m.tokens?.refresh && m.tokens.project && m.tokens.assignment); }
   awaitingHandle(m: StoredMessenger): boolean { return !!(m.tokens?.refresh && m.tokens.project && !m.tokens.assignment); }
 
@@ -82,7 +85,7 @@ export class ImessageSetup {
     if (!tk.client || !tk.refresh) return null;
     const known = this.auths.get(id);
     if (known && known.clientId === tk.client) return known;
-    const auth = new PhotonAuth(tk.client, tk.refresh, this.oauth, (refresh) => this.setTokens(id, { refresh }));
+    const auth = new PhotonAuth(tk.client, tk.refresh, this.oauth, (refresh) => this.setTokens(id, { refresh }), undefined, this.shared(id));
     this.auths.set(id, auth);
     return auth;
   }
@@ -152,7 +155,7 @@ export class ImessageSetup {
       const old = this.auths.get(s.id);
       this.auths.delete(s.id);
       this.setTokens(s.id, { client: s.clientId, redirect: s.redirectUri, refresh: first.refresh });
-      const auth = new PhotonAuth(s.clientId, first.refresh, this.oauth, (refresh) => this.setTokens(s.id, { refresh }), first);
+      const auth = new PhotonAuth(s.clientId, first.refresh, this.oauth, (refresh) => this.setTokens(s.id, { refresh }), first, this.shared(s.id));
       this.auths.set(s.id, auth);
       // the connection this one replaces ends
       if (old && before.refresh && before.refresh !== first.refresh) void old.revoke();

@@ -2,7 +2,7 @@
  * LABIB: swapping with the other copy (docs/SYNC-PLAN.md §3). One side drives (`syncWith`, the user's computer), the
  * other answers (`localPeer` over its SyncOps: what the cloud computer's gateway serves as `sync.*`). Each round:
  *
- *  1. both sides' waiting writes become operations;
+ *  1. both sides' waiting writes become operations, and each gets the other's keys for the sealed secrets;
  *  2. the driver sends what the other lacks (by the other's version vector), a page at a time;
  *  3. it takes what it lacks, a page at a time;
  *  4. it fetches the bytes of files it waits for, then sends the ones the other waits for, a piece at a time.
@@ -10,12 +10,15 @@
  * A round cut short anywhere is safe to run again: operations already taken are skipped by stamp, and a file's
  * pieces start again from where they stopped.
  */
+import type { KeyEntry } from './keyring';
 import type { Op } from './ops';
 import type { SyncOps } from './syncOps';
 
 export interface SyncPeer {
   /** settles the peer's waiting writes; its copy id and version vector */
   hello(): Promise<{ node: string; vector: Record<string, string> }>;
+  /** each side's keys for the synced secrets, before any of them (Phase 4) */
+  keys(mine: KeyEntry[]): Promise<KeyEntry[]>;
   /** operations for the peer; how many were new, and its vector after */
   receive(ops: Op[]): Promise<{ applied: number; vector: Record<string, string> }>;
   /** operations the peer has that a copy with `vector` lacks */
@@ -32,6 +35,7 @@ export interface SyncPeer {
 export function localPeer(sync: SyncOps): SyncPeer {
   return {
     hello: async () => { sync.settle(); return { node: sync.node, vector: sync.vector() }; },
+    keys: async (theirs) => sync.swapKeys(theirs),
     receive: async (ops) => ({ applied: sync.receive(ops), vector: sync.vector() }),
     missing: async (vector, limit) => sync.oplog.missing(vector, Math.max(1, Math.min(limit, PAGE_MAX))),
     wanted: async () => sync.wanted(),
@@ -54,6 +58,8 @@ export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: numbe
   const report: SyncReport = { sent: 0, received: 0, fetched: 0, given: 0, missingThere: [] };
   local.settle();
   let theirs = (await peer.hello()).vector;
+  // Phase 4: the keys first, so every sealed value that comes can be opened
+  if (local.keyring) local.swapKeys(await peer.keys(local.keyring.all()));
 
   // what they lack
   for (;;) {

@@ -13,6 +13,7 @@ import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs
 import { join } from 'node:path';
 import { DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MethodParams } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
 import type { JsonFile, StoredApps, StoredDirectApp } from '../store';
 import { errMsg, RpcError } from '../util';
 import { pkce } from './composioConnect';
@@ -106,7 +107,8 @@ export class DirectApps {
   constructor(private ctx: CoreCtx, private file: JsonFile<StoredApps>, private changed: () => void) {
     this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch);
     // an AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there yet
-    this.bySlug = new Map((ctx.deps.cloud ? [] : DIRECT_APPS).map((d) => [d.slug, d]));
+    // LABIB: with one synced Labib, the ones connected on the person's computer come here with their sign-in
+    this.bySlug = new Map((ctx.deps.cloud && process.env.LABIB_SYNC !== '1' ? [] : DIRECT_APPS).map((d) => [d.slug, d]));
   }
 
   /** Whether this computer connects apps on their own servers at all. */
@@ -183,7 +185,7 @@ export class DirectApps {
     let at: RemoteSignIn | null = null;
     if (d.auth !== 'none') {
       // the page returns to this computer's own address, which another device's browser can't reach
-      if (onCaller) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
+      if (onCaller || this.ctx.deps.cloud) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
       try { at = await this.api.signIn(d.url); }
       catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`); }
     }
@@ -276,23 +278,32 @@ export class DirectApps {
     if (!this.usable(d, s)) return Promise.reject(new RpcError('apps_unavailable', `${d.name} isn't connected: ask the user to connect it in Labib → Apps.`));
     const t = s!.tokens;
     if (!t) return Promise.resolve(undefined);
-    if (!force && (!t.expiresAt || t.expiresAt - REFRESH_EARLY_MS > Date.now())) return Promise.resolve(t.accessToken);
+    // LABIB: a sign-in the person's other copy may renew too (sync/shelf.ts)
+    if (!force && (!t.expiresAt || t.expiresAt - renewEarly(this.ctx.s, REFRESH_EARLY_MS) > Date.now())) return Promise.resolve(t.accessToken);
+    const refused = (e: unknown) => e instanceof RemoteHttpError && (e.status === 400 || e.status === 401);
     let job = this.refreshing.get(d.slug);
     if (!job) {
       job = (async () => {
         if (!t.refreshToken || !s!.client || !s!.at) throw this.ended(d);
-        let next;
-        try { next = await this.api.refresh({ at: s!.at, client: s!.client, refreshToken: t.refreshToken }); }
+        let next: Awaited<ReturnType<RemoteMcp['refresh']>> | undefined;
+        try {
+          await renewShared(this.ctx.s.shelf, { held: () => this.stored(d.slug)?.tokens?.refreshToken, refused, renew: async () => {
+            next = await this.api.refresh({ at: s!.at!, client: s!.client!, refreshToken: t.refreshToken! });
+            const now = this.stored(d.slug);
+            // disconnected (or connected again) meanwhile: these tokens are stale
+            if (now?.tokens?.refreshToken !== t.refreshToken) return;
+            const { account: _a, ...kept } = next;
+            this.save(d.slug, { ...now!, tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
+          } });
+        }
         catch (e) {
-          if (e instanceof RemoteHttpError && (e.status === 400 || e.status === 401)) throw this.ended(d);
+          if (refused(e)) throw this.ended(d);
+          if (e instanceof SignInUnsure) throw new RpcError('apps_unavailable', `${d.name}: ${e.message}`);
           throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`);
         }
-        const now = this.stored(d.slug);
-        // disconnected (or connected again) meanwhile: these tokens are stale
-        if (now?.tokens?.refreshToken !== t.refreshToken) throw new RpcError('apps_unavailable', `${d.name} was disconnected.`);
-        const { account: _a, ...kept } = next;
-        this.save(d.slug, { ...now, tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
-        return kept.accessToken;
+        const now = this.stored(d.slug)?.tokens;
+        if (!now || (next && now.accessToken !== next.accessToken)) throw new RpcError('apps_unavailable', `${d.name} was disconnected.`);
+        return now.accessToken;
       })().finally(() => { this.refreshing.delete(d.slug); });
       this.refreshing.set(d.slug, job);
     }

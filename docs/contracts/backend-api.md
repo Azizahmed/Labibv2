@@ -136,6 +136,7 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 | `GET /v1/teams/:id/computer` | S | - | `CloudComputerSchema` with `team` | `cloudApi.ts:141` with `team` |
 | `POST /v1/computer/start` | S | `{}` | `CloudComputerSchema` (`waking` at once when it was asleep) | `start`, `cloudApi.ts:142`; `cloudAccount.ts:621` |
 | `POST /v1/runner` | S | `CloudRunnerRequestSchema` (`cloud.ts:902`): `{ copy, name?, epoch?, do?: renew\|take\|release, coveredTo, nextDueAt?, working? }` | `CloudRunnerSchema` (`cloud.ts:918`): `{ shared, mine, holder: computer\|cloud, name?, epoch, fromAt, cloudWorked }`. Which copy runs the routines and goals (`docs/SYNC-PLAN.md`, only with sync on); `shared: false`: each copy runs its own | `runner`, `cloudApi.ts:121`; every 20 s and before each scheduled run |
+| `POST /v1/sealed` | S | `CloudSealedRequestSchema` (`cloud.ts:939`): `{ rev, data? }`, `rev` the number last read (0: none), `data` at most 4 MiB | `CloudSealedSchema` (`cloud.ts:946`): `{ rev, stored, data? }`. The newest secrets of the account's one Labib, sealed by its own computers (`docs/SYNC-PLAN.md`, only with sync on); kept only when `rev` is still the latest, else the newer text comes back in `data` | `sealed`, `cloudApi.ts:123`; as Labib starts, before a sign-in is renewed, 3 s after a secret changes |
 | `POST /v1/computer/pair` | S | `CloudPairRequestSchema` (`cloud.ts:551`): `{ device, role?: 'owner'\|'full', identity? }` | `CloudPairResponseSchema` (`cloud.ts:552`): `{ code, hosts[], port, hostName, key, url, role, expiresAt, replaced? }` | `pair`, `cloudApi.ts:146`; `cloudAccount.ts:700` |
 | `GET /v1/computer/devices` | S | - | `CloudPairedDevicesSchema` (`cloud.ts:535`): `{ devices[], max: 3 }` | `pairedDevices`, `cloudApi.ts:152` |
 | `POST /v1/computer/devices/remove` | S | `{ id }` (`cloud.ts:537`) | `CloudPairedDevicesSchema` | `removePairedDevice`, `cloudApi.ts:155` |
@@ -254,6 +255,7 @@ and English.
 |---|---|---|---|
 | `POST /v1/computer/heartbeat` | C | `CloudHeartbeatSchema` (`cloud.ts:743`) every minute while awake | `CloudHeartbeatResponseSchema` (`cloud.ts:775`): `{ state: ok\|on-hold\|export-only, idleSleepSeconds, noticeSeq, agentsAtOnce? }` (`agentsAtOnce`: the owner's plan's agents at the same time, 2 / 5 / 11 / 25; the computer's core holds to it) |
 | `POST /v1/computer/runner` | C | `CloudRunnerRequestSchema` without `copy` | `CloudRunnerSchema`, the cloud computer's side of `POST /v1/runner` |
+| `POST /v1/computer/sealed` | C | `CloudSealedRequestSchema` | `CloudSealedSchema`, the cloud computer's side of `POST /v1/sealed`; 404 for a team's computer |
 | `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
 
 The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses

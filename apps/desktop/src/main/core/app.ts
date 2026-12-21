@@ -1,5 +1,6 @@
 /** createCore(deps): wires store, event bus, auth, services, runtime and the gateway. Electron-free. */
 import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import type { CoreCtx, CoreDeps, Services } from './context';
 import { systemDirOf } from './context';
 import { Store, type StoredApps } from './store';
@@ -78,7 +79,10 @@ import { traceMark } from './startupTrace';
 import { createOutwardGate } from '@labib/outward';
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
-import { SyncOps } from './sync/syncOps'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+import { SYNC_DIR, SyncOps } from './sync/syncOps'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+import { Keyring } from './sync/keyring';
+import { SecretShelf } from './sync/shelf';
+import { secretSpecs } from './sync/secretSources';
 import { announceSynced } from './sync/announce';
 import { CloudSyncLink } from './sync/cloudLink';
 import { Runner } from './sync/runner';
@@ -176,7 +180,10 @@ export function createCore(deps: CoreDeps): Core {
   // (on a person's computer their Personal workspace alone: the others share its account, not its data, and must never mix)
   if (process.env.LABIB_SYNC === '1' && (deps.cloud || systemDirOf(paths) === paths.dataDir)) {
     try {
-      s.sync = new SyncOps(paths.dataDir, log, { botsRoot: paths.botsRoot, filesDir: paths.filesDir });
+      s.sync = new SyncOps(paths.dataDir, log, {
+        botsRoot: paths.botsRoot, filesDir: paths.filesDir,
+        keyring: new Keyring(join(paths.dataDir, SYNC_DIR, 'keys.json'), deps.secretBox, log), // Phase 4: secrets sync sealed
+      });
       s.sync.onApplied = (changes) => announceSynced(ctx, changes);
       s.sync.attach(store);
       s.sync.attachBus(bus);
@@ -249,6 +256,17 @@ export function createCore(deps: CoreDeps): Core {
       s.knowledge = deps.knowledge?.(ctx);
       for (const b of s.bots.list()) if (s.knowledge?.hasReferences(b.id)) s.bots.scaffold(b, false);
       s.netHold = deps.netHold?.(ctx); // LABIB: the network hold (apps/headless netHold.ts), before any turn runs
+      // LABIB: the person's secrets sync too, sealed (docs/SYNC-PLAN.md, Phase 4): once every service that keeps some stands,
+      // and before another copy can connect
+      if (s.sync) {
+        const sync = s.sync;
+        try {
+          s.shelf = new SecretShelf({ ask: (req) => s.cloudAccount.sealed(req), sync, log });
+          sync.onSecrets = () => s.shelf?.push();
+          sync.onKeys = () => { void s.shelf?.keysMet(); };
+          sync.attachSecrets(secretSpecs(ctx));
+        } catch (e) { log.error('sync: the secrets could not be made ready to sync', errMsg(e)); }
+      }
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
@@ -273,12 +291,15 @@ export function createCore(deps: CoreDeps): Core {
       // LABIB: which copy of the person's one Labib runs the routines and goals (docs/SYNC-PLAN.md, Phase 3), before they start
       if (s.sync) {
         const sync = s.sync;
-        if (!deps.cloud) s.cloudSync = new CloudSyncLink(ctx, sync);
+        if (!deps.cloud) {
+          s.cloudSync = new CloudSyncLink(ctx, sync);
+          sync.onUrgent = () => s.cloudSync?.soon();
+        }
         s.runner = new Runner({
           kind: deps.cloud ? 'cloud' : 'computer', log,
           ask: (req) => s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }),
           pull: async () => !!(await s.cloudSync?.round('takeover')),
-          work: () => ({ nextDueAt: s.routines.nextRunAt() ?? null, working: s.goals.working }),
+          work: () => ({ nextDueAt: s.routines.nextRunAt() ?? null, working: s.goals.working || (!deps.cloud && s.channels.toHandOver()) }),
         });
         s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); });
       }
@@ -314,11 +335,17 @@ export function createCore(deps: CoreDeps): Core {
         s.providers.warmChoices();
         s.limits.start();
         s.chat.restoreHolds();
-        void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
-        // check (or make) the bots' Composio sessions before their first turns need them
-        void s.composio.warm();
-        // the person's own MCP servers, so their status is known and their tools are fresh
-        s.connectors.start();
+        const signIns = () => {
+          if (!started) return;
+          void s.channels.start().catch((e) => log.error('channels start failed', errMsg(e)));
+          // check (or make) the bots' Composio sessions before their first turns need them
+          void s.composio.warm();
+          // the person's own MCP servers, so their status is known and their tools are fresh
+          s.connectors.start();
+        };
+        // LABIB: with what the other copy connected or renewed while this one was off (docs/SYNC-PLAN.md, Phase 4)
+        if (s.shelf) void s.shelf.pull(5_000).then(signIns);
+        else signIns();
         // the work a restart for an update stopped
         s.appUpdate.scheduleResume();
       }
@@ -334,9 +361,16 @@ export function createCore(deps: CoreDeps): Core {
       offWake = null;
       // LABIB: what changed here since the last round goes to the cloud computer before Labib quits (at most 5s of the 8)
       s.cloudSync?.stop();
-      await step('cloudSync', () => s.cloudSync?.final(4_000));
+      // (and nothing more is taken in from the chat channels here: the cloud computer answers them next)
+      await step('cloudSync', () => Promise.all([
+        s.cloudSync?.final(4_000),
+        Promise.race([s.channels.handOver(), new Promise((r) => setTimeout(r, 3_000).unref?.())]),
+      ]));
+      s.sync?.settle();
+      const shelved = s.shelf?.stop(2_000);
       // LABIB: and the routines and goals to the cloud computer (at most 2s; else it has them a minute from now)
       await step('runner', () => Promise.race([s.runner?.stop(), new Promise((r) => setTimeout(r, 2_000).unref?.())]));
+      await step('shelf', () => shelved);
       await step('connect', () => s.connect.stop('shutdown'));
       s.push.stop();
       s.cloudAccount.shutdown();

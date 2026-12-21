@@ -90,6 +90,8 @@ import type { DeviceLoginService } from './services/deviceLogin';
 import type { SyncOps } from './sync/syncOps';
 import type { CloudSyncLink } from './sync/cloudLink';
 import type { Runner } from './sync/runner';
+import type { SecretSource } from './sync/secretSource';
+import type { SecretShelf } from './sync/shelf';
 
 export interface MemberUser { uid: number; gid: number; home: string; name?: string }
 
@@ -278,6 +280,12 @@ export interface ChatChannelsHost {
   /** a platform's delivery to this computer's public port; null: no channel takes it (404) */
   webhook(platform: string, id: string, req: Request): Promise<Response | null>;
   listening(): string[];
+  // one synced Labib, several copies (docs/SYNC-PLAN.md, Phase 4): the channels as they sync; each listening or resting as
+  // `ChannelsService.mayListen` says now; none taking anything more in; whether there are any to hand over
+  synced?: SecretSource;
+  follow?(): Promise<void>;
+  rest?(): Promise<void>;
+  toHandOver?(): boolean;
 }
 
 // LABIB: workspaces (labib/packages/workspaces), given by the desktop app (`CoreDeps.workspaces`, from
@@ -681,6 +689,8 @@ export interface Services {
   sync?: SyncOps;
   /** LABIB: this computer keeping its cloud computer's copy up to date (sync/cloudLink.ts), where it has one */
   cloudSync?: CloudSyncLink;
+  /** LABIB: the newest synced secrets, sealed, kept by the backend for when the other copy is gone (sync/shelf.ts) */
+  shelf?: SecretShelf;
   /** LABIB: whether this copy runs the routines and goals (sync/runner.ts); none while sync is off: it does */
   runner?: Runner;
   machineLoad: MachineLoad;

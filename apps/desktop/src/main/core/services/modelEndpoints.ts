@@ -9,6 +9,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newId, providerBase, slugify, type MethodParams, type MethodResult, type ModelEndpoint } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
 import { errMsg, notFound, RpcError } from '../util';
 import { OPENCODE_BASH_RULES } from '@labib/outward'; // LABIB: outward shell commands ask first
 
@@ -161,6 +162,16 @@ export class ModelEndpointsService {
     await this.ctx.s.providers.refresh(this.ctx.s.providers.list().filter((x) => isOpenCode(x.id)).map((x) => x.id)).catch(() => undefined);
   }
 
+  /** LABIB: the model servers as they sync (docs/SYNC-PLAN.md, Phase 4) */
+  readonly synced: SecretSource = {
+    onWrite: null,
+    read: () => this.read().map(({ id, ...fields }) => ({ id, fields })),
+    write: (records) => {
+      this.write(records.map((r) => ({ ...r.fields, id: r.id }) as StoredEndpoint));
+      setImmediate(() => { void this.changed().catch((e) => this.ctx.log.warn('model endpoints: following a change failed', errMsg(e))); });
+    },
+  };
+
   private read(): StoredEndpoint[] {
     if (this.items) return this.items;
     try {
@@ -183,5 +194,6 @@ export class ModelEndpointsService {
     } catch (e) {
       throw new RpcError('internal', `Could not save the endpoint: ${errMsg(e)}`);
     }
+    this.synced.onWrite?.(); // LABIB
   }
 }

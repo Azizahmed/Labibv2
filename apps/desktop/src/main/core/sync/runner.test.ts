@@ -143,6 +143,44 @@ describe('who runs', () => {
     expect(pulls).toBe(2);
   });
 
+  it('tells what follows the lease each time it moves, and stops being sure before another copy can have it', async () => {
+    const lease = new Lease();
+    const mac = setup(lease, 'mac', { pull: async () => true });
+    const said: string[] = [];
+    mac.runner.onChange(() => said.push(`${mac.runner.mine ? 'mine' : 'not'}${mac.runner.unsure ? ' unsure' : ''}`));
+    await mac.runner.tick();
+    expect(said.at(-1)).toBe('mine');
+    const n = said.length;
+    await mac.runner.tick();
+    expect(said).toHaveLength(n); // nothing new
+    lease.down.add('mac');
+    mac.clock.now += 20_000;
+    await mac.runner.tick();
+    expect(mac.runner.unsure).toBe(false); // a short gap
+    mac.clock.now += 26_000;
+    await mac.runner.tick();
+    expect(mac.runner.unsure).toBe(true); // well within the minute after which the cloud takes over
+    expect(said.at(-1)).toBe('mine unsure');
+    lease.down.clear();
+    await mac.runner.tick();
+    expect(said.at(-1)).toBe('mine');
+    const other = setup(lease, 'pc', { pull: async () => true });
+    await other.runner.tick();
+    await mac.runner.tick();
+    expect(said.at(-1)).toBe('not');
+  });
+
+  it('is never unsure with nothing to share it with', async () => {
+    let down = false;
+    let now = 1;
+    const r = new Runner({ kind: 'computer', ask: async () => { if (down) throw new Error('offline'); return null; }, work: () => ({ nextDueAt: null, working: false }), log: silentLogger, now: () => now });
+    await r.tick();
+    down = true;
+    now += 600_000;
+    await r.tick();
+    expect([r.alone, r.mine, r.unsure]).toEqual([true, true, false]);
+  });
+
   it('lets a goal the person started on another copy go on there, until the lease moves', async () => {
     const lease = new Lease();
     const cloud = setup(lease, 'cloud');

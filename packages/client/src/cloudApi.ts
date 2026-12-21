@@ -16,7 +16,7 @@ import {
   CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema, CloudVoiceStreamLineSchema, type CloudVoiceStreamDone,
   type CloudVoiceAllowance, type CloudVoiceCheckoutResponse, type CloudVoiceSpeakRequest, type CloudVoiceSpeakResponse,
 } from '@appubot/protocol';
-import { CloudRunnerSchema, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol'; // LABIB
+import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
 import {
   CloudJoinCodeSchema, CloudJoinRequestsSchema, CloudJoinResponseSchema, CloudTeamArchiveResponseSchema, CloudTeamWorkspaceResponseSchema,
@@ -119,6 +119,8 @@ export class CloudApi {
 
   // --- LABIB: the runner lease (docs/SYNC-PLAN.md, Phase 3): which copy runs the routines and goals ---
   runner(req: CloudRunnerRequest, timeoutMs = 10_000): Promise<CloudRunner> { return this.call('POST', '/runner', CloudRunnerSchema, req, { timeoutMs }); }
+  /** LABIB: the sealed secrets of the person's one synced Labib (docs/SYNC-PLAN.md, Phase 4): read, or keep newer ones */
+  sealed(req: CloudSealedRequest, timeoutMs = 10_000): Promise<CloudSealed> { return this.call('POST', '/sealed', CloudSealedSchema, req, { timeoutMs }); }
 
   // --- LABIB: spoken replies (the server reads aloud and counts the seconds; §"Spoken replies") ---
   voiceAllowance(): Promise<CloudVoiceAllowance> { return this.call('GET', '/voice/allowance', CloudVoiceAllowanceSchema); }
