@@ -202,7 +202,7 @@ function PagesTabs({ tabs, active }: { tabs: readonly FileAttachment[]; active: 
     );
   };
   return (
-    <div ref={list} role="tablist" aria-label={t('labib.pages.tabs')} className="page-tabs">
+    <div ref={list} role="tablist" aria-label={t('labib.pages.tabs')} className="page-tabs pages-tabs">
       {tab(null, 0, t('labib.rail.pages'))}
       {tabs.map((f, i) => tab(f.id, i + 1, fileTitle(f), () => closePageTab(f.id)))}
     </div>

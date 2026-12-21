@@ -93,9 +93,12 @@
 
 /* LABIB: the top bar's tabs (PagesView.tsx `PagesTabs`, feedback 2026-12-21 #1): the list's tab, then one per open page
    with its ×, in the rail pages' tab look (page.css .page-tab) */
+/* the list scrolls sideways (page.css .page-tabs), which would clip the curved feet a joined tab puts 11px past its
+   sides: room for them inside the list, taken back outside it so the first tab starts where Files' does */
+.pages-tabs { padding-inline: 11px; margin-inline: -11px; }
 .pages-tab { padding-inline-end: 4px; }
 .pages-tab[data-joined] { padding-inline-end: 6px; }
-.pages-tab:not([data-page-tab]) { padding-inline-end: 8px; }
+.pages-tab:not([data-page-tab]) { flex: none; padding-inline-end: 8px; }
 .pages-tab:not([data-page-tab])[data-joined] { padding-inline-end: 12px; }
 .pages-tab[data-page-tab] { max-width: 220px; }
 .pages-tab-main { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 100%; color: inherit; outline: none; }
