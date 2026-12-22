@@ -94,4 +94,11 @@ Some things belong to a machine and don't sync: computer use and its permissions
 3. New accounts: add `since:YYYY-MM-DD`, a day after the release is out (Riyadh time).
 4. Everyone: `all`. Someone with agents in both places keeps the cloud's; the computer's go into the backup, and Settings › Account says so. That surprises people who only read about it afterwards, so tell them first.
 
+**Step 1 and the start of step 2, 2026-12-22:** the backend, one cloud computer and one Windows computer run this branch, with one account in `SYNC_ACCOUNTS`. Both copies began by themselves within two minutes, and the first merge kept the cloud's 14 agents and put the computer's in its backup. The computer's Office manager stayed, as the cloud had none, and the cloud's first agent, called Labib, became المساعد because Labib is the Office manager's name. Two faults came up and are fixed:
+
+- The app stopped on an error dialog after it drew a Telegram profile photo (`electron/svgImage.ts`; older than sync, but taking Telegram over draws the photo). The cloud computer took the routines back a minute later, as planned.
+- The two copies logged every chat's place in the list again at each exchange, for ever. A chat's place isn't synced any more.
+
+Afterwards both held the same data, collection by collection, and exchanged nothing while idle. Still to try: a phone, a message through Telegram, a closed laptop, a cut network, and a normal quit.
+
 To stop it from reaching more people, take the entry out of `SYNC_ACCOUNTS`; those who have begun go on. `LABIB_SYNC=0` in the environment keeps one copy out of it whatever the backend says, and `LABIB_SYNC=1` puts it in without the backend's word. Both are for finding a fault, not for running that way: with only one of the two in it, each runs everything.
