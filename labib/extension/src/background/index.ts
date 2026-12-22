@@ -21,5 +21,7 @@ chrome.tabs.onRemoved.addListener((id) => then(() => app.sharing.onRemoved(id)))
 chrome.tabs.onReplaced.addListener((added, removed) => then(() => app.sharing.onReplaced(added, removed)));
 chrome.downloads.onCreated.addListener((item) => then(() => (item.state === 'interrupted' || Date.now() - new Date(item.startTime).getTime() > 60_000 ? undefined : holdDownload(item, app.sharing, app.gate))));
 chrome.permissions.onRemoved.addListener((p) => then(() => app.onAccessRemoved(p.origins ?? [])));
+chrome.debugger.onEvent.addListener((from, method, params) => then(() => app.debug.onEvent(from.tabId, method, params)));
+chrome.debugger.onDetach.addListener((from, reason) => then(() => app.debug.onDetach(from.tabId, reason)));
 chrome.alarms.onAlarm.addListener((a) => then(() => app.onAlarm(a.name)));
 self.addEventListener('online', () => then(() => app.onOnline()));

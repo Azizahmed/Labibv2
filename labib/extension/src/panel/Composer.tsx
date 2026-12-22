@@ -2,11 +2,36 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { client, clock, langOf, useModel, useT } from './client';
 import { micAccess, record, type Recording } from './dictate';
-import { IconButton, Spinner, dirOf, useNow } from './ui';
+import { isWebPage } from '../shared/hosts';
+import { Icon, IconButton, Spinner, dirOf, useNow } from './ui';
 
 const drafts = new Map<string, string>();
 
-export function Composer({ id, placeholder, running, onSend, onStop, left }: { /** the chat it writes in: a draft waits there */ id: string; placeholder: string; running: boolean; onSend: (text: string) => Promise<void>; onStop: () => void; left?: ReactNode }) {
+/** The page in front of the person, which goes with their message unless they switch it off. */
+function PageChip() {
+  const t = useT();
+  const { state } = useModel();
+  const [tab, setTab] = useState<{ title: string; icon?: string } | null>(null);
+  useEffect(() => {
+    let win: number | undefined;
+    const read = () => void (async () => {
+      win ??= (await chrome.windows.getCurrent()).id;
+      const [x] = await chrome.tabs.query({ active: true, ...(win !== undefined ? { windowId: win } : {}) });
+      setTab(x && isWebPage(x.url) ? { title: x.title || new URL(x.url!).host, ...(x.favIconUrl?.startsWith('data:') ? { icon: x.favIconUrl } : {}) } : null);
+    })().catch(() => undefined);
+    read();
+    chrome.tabs.onActivated.addListener(read); chrome.tabs.onUpdated.addListener(read);
+    return () => { chrome.tabs.onActivated.removeListener(read); chrome.tabs.onUpdated.removeListener(read); };
+  }, []);
+  const on = state!.settings.page;
+  return (
+    <button type="button" className={`pagechip ${on ? 'on' : ''}`} aria-pressed={on} title={t(on ? 'page.on.sub' : 'page.off.sub')} onClick={() => void client.try(() => client.call('settings.set', { patch: { page: !on } }))}>
+      {on && tab?.icon ? <img src={tab.icon} alt="" /> : <Icon name="tab" size={14} />}<span dir="auto">{!on ? t('page.off') : tab ? tab.title : t('page.none')}</span>
+    </button>
+  );
+}
+
+export function Composer({ id, placeholder, running, onSend, onStop, left, page }: { /** the chat it writes in: a draft waits there */ id: string; placeholder: string; running: boolean; onSend: (text: string) => Promise<void>; onStop: () => void; left?: ReactNode; /** the page in front goes with what is written here */ page?: boolean }) {
   const t = useT();
   const { state } = useModel();
   const [text, set] = useState(() => drafts.get(id) ?? '');
@@ -58,6 +83,7 @@ export function Composer({ id, placeholder, running, onSend, onStop, left }: { /
   );
   return (
     <div className="composer">
+      {page ? <PageChip /> : null}
       <textarea ref={box} rows={1} value={text} placeholder={placeholder} aria-label={placeholder} dir={text ? dirOf(text) : langOf(state) === 'ar' ? 'rtl' : 'ltr'} onChange={(e) => write(e.target.value)} onKeyDown={key} />
       <div className="tools">
         {left}

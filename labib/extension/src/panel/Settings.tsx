@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { X_ACCOUNT } from '@labib/brand';
 import type { Settings as S, XItemView } from '../shared/types';
-import { X_ORIGINS } from '../shared/hosts';
+import { ALL_ORIGINS, X_ORIGINS } from '../shared/hosts';
 import { client, clock, failureText, langOf, useModel, useT } from './client';
 import { Button, Choice, Field, Page, Switch, TextInput, useNow } from './ui';
 
@@ -43,6 +43,12 @@ function XSettings() {
   );
 }
 
+/** Off by itself: every site is asked about until the person says otherwise, here or on the card. */
+async function allSites(on: boolean, blocked: string): Promise<void> {
+  if (on && !(await chrome.permissions.request({ origins: ALL_ORIGINS }).catch(() => false))) { client.toast(blocked); return; }
+  await save({ allSites: on });
+}
+
 export function Settings() {
   const t = useT();
   const s = useModel().state!;
@@ -53,8 +59,14 @@ export function Settings() {
         <div className="line"><span>{t('set.lang')}</span><Choice label={t('set.lang')} value={s.settings.lang ?? 'auto'} options={[{ value: 'auto', label: t('set.lang.auto') }, { value: 'ar', label: 'العربية' }, { value: 'en', label: 'English' }]} onChange={(v) => void save({ lang: v === 'auto' ? undefined : v })} /></div>
         <div className="line"><span>{t('set.theme')}</span><Choice label={t('set.theme')} value={s.settings.theme} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t(`set.theme.${v}`) }))} onChange={(theme) => void save({ theme })} /></div>
       </section>
+      <section><h2 className="over">{t('set.agents')}</h2>
+        <Switch on={s.settings.page} label={t('set.page')} onChange={(page) => void save({ page })} />
+        <p className="hint">{t('page.on.sub')}</p>
+        <Switch on={s.settings.allSites} label={t('set.all')} onChange={(on) => void allSites(on, t('ask.blocked'))} />
+        <p className="hint">{t('set.all.sub')}</p>
+      </section>
       <section><h2 className="over">{t('set.sites')}</h2>
-        {s.sites.length ? <ul className="list">{s.sites.map((x) => <li key={x.site} className="item"><b className="grow" dir="ltr">{x.site.replace(/^https:\/\//, '')}</b><Button kind="quiet" onClick={() => void client.try(() => client.call('sites.remove', { site: x.site }))}>{t('set.sites.remove')}</Button></li>)}</ul> : <p className="hint">{t('set.sites.none')}</p>}
+        {s.settings.allSites ? null : s.sites.length ? <ul className="list">{s.sites.map((x) => <li key={x.site} className="item"><b className="grow" dir="ltr">{x.site.replace(/^https:\/\//, '')}</b><Button kind="quiet" onClick={() => void client.try(() => client.call('sites.remove', { site: x.site }))}>{t('set.sites.remove')}</Button></li>)}</ul> : <p className="hint">{t('set.sites.none')}</p>}
         <Switch on={s.settings.keepShared} label={t('set.keep')} onChange={(keepShared) => void save({ keepShared })} />
       </section>
       <XSettings />

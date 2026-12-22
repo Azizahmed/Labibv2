@@ -75,13 +75,29 @@ export type PageOp =
   | { op: 'typed'; ref: string; token: string; text: string }
   /** type, submit's fallback when Enter did not reach the field: the form is sent */
   | { op: 'submitFallback'; ref: string; token: string }
-  | { op: 'scroll'; direction: 'up' | 'down'; ref?: string; token?: string };
+  | { op: 'scroll'; direction: 'up' | 'down'; ref?: string; token?: string }
+  /** type, on a list to choose from (`<select>`): the option that says `text` is picked */
+  | { op: 'choose'; ref: string; token: string; text: string }
+  /** the element at a point of the view, or (no point) the one the keyboard is in: it gets a ref of the latest read */
+  | { op: 'find'; x?: number; y?: number }
+  /** whether the point still lands on the element */
+  | { op: 'hit'; ref: string; token: string; x: number; y: number }
+  /** a card or code that was typed shows as dots while a picture of the page is taken */
+  | { op: 'veil'; on: boolean };
 
 /** what a step answers (not a read) */
 export interface OpAnswer {
   ok: boolean;
-  error?: 'stale' | 'secret' | 'not-typable' | 'disabled';
+  error?: 'stale' | 'secret' | 'not-typable' | 'disabled' | 'no-option' | 'frame';
   secret?: SecretKind;
+  /** `find`: the element's ref, and the read it belongs to; `frame`: the other site's frame that is there instead */
+  ref?: string;
+  token?: string;
+  site?: string;
+  /** `find`: a plain field (`input`, `textarea`), which takes text whole */
+  field?: boolean;
+  /** `choose`: what there is to pick */
+  options?: string[];
   /** `button "Send"` */
   label?: string;
   x?: number;
@@ -117,6 +133,8 @@ export interface ElementLook {
   file?: boolean;
   /** pressing it (or Enter in it) sends a form */
   submits?: boolean;
+  /** the button Enter in it presses, by its name */
+  sends?: string;
   /** the secret fields in its form, or, with no form around it, on the page */
   near?: SecretKind[];
 }
@@ -270,6 +288,45 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
     if (!h) return false;
     if (h === el || (el.contains && el.contains(h))) return true;
     return tagOf(h) === 'label' && h.control === el;
+  };
+
+  // what is at a point of the top page's view, through shadow roots and same-origin frames; Labib's own pill is no part of the page
+  const deepAt = (x: number, y: number): any => {
+    let root = doc;
+    let px = x;
+    let py = y;
+    let el: any = null;
+    for (let i = 0; i < 16; i++) {
+      const all = typeof root.elementsFromPoint === 'function' ? root.elementsFromPoint(px, py) : [root.elementFromPoint(px, py)];
+      const h = Array.from(all).find((e: any) => e && tagOf(e) !== 'labib-shared-tab') as any;
+      if (!h) return el;
+      if (h.shadowRoot && h !== el) { el = h; root = h.shadowRoot; continue; }
+      if (h === el) return el;
+      el = h;
+      if (tagOf(h) !== 'iframe' && tagOf(h) !== 'frame') return el;
+      let d: any = null;
+      try { d = h.contentDocument; } catch { d = null; }
+      if (!d || !d.body) return el;
+      const r = h.getBoundingClientRect();
+      const cs = styleOf(h);
+      px -= r.left + (h.clientLeft || 0) + (parseFloat(cs && cs.paddingLeft) || 0);
+      py -= r.top + (h.clientTop || 0) + (parseFloat(cs && cs.paddingTop) || 0);
+      root = d;
+    }
+    return el;
+  };
+  // the element the keyboard is in
+  const deepActive = (): any => {
+    let el = doc.activeElement;
+    for (let i = 0; i < 16 && el; i++) {
+      if (el.shadowRoot && el.shadowRoot.activeElement) { el = el.shadowRoot.activeElement; continue; }
+      if (tagOf(el) !== 'iframe' && tagOf(el) !== 'frame') break;
+      let d: any = null;
+      try { d = el.contentDocument; } catch { d = null; }
+      if (!d || !d.activeElement) break;
+      el = d.activeElement;
+    }
+    return el || doc.body;
   };
 
   const watch = (el: any, type: string, key?: string) => {
@@ -453,6 +510,8 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
         if (seen) near.add(k);
       }
       const secret = secretOf(el, tag);
+      // Enter in a field presses its form's first submit button
+      const first = form ? (Array.from(form.querySelectorAll('button, input')) as any[]).find((b: any) => (tagOf(b) === 'button' ? (attr(b, 'type') || 'submit').toLowerCase() : inputType(b)) === 'submit') : null;
       const href = link ? String(link.href || attr(link, 'href')) : '';
       const textField = (tag === 'input' && !NOT_TEXT.has(inputType(el))) || tag === 'textarea';
       const look: ElementLook = {
@@ -462,9 +521,76 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
         ...(link && link.hasAttribute('download') ? { download: true } : {}),
         ...(type === 'file' ? { file: true } : {}),
         ...((form && (type === 'submit' || type === 'image' || (textField && tag === 'input'))) ? { submits: true } : {}),
+        ...(first && textField ? { sends: nameOf(first, tagOf(first), 'button') } : {}),
         ...(near.size ? { near: Array.from(near) as any } : {}),
       };
       return { ok: true, label: labelOf(el), look } satisfies OpAnswer;
+    }
+
+    case 'find': {
+      let el = op.x === undefined || op.y === undefined ? deepActive() : deepAt(op.x, op.y);
+      if (!el) return { ok: false, error: 'stale' } satisfies OpAnswer;
+      if (tagOf(el) === 'iframe' || tagOf(el) === 'frame') return { ok: false, error: 'frame', site: siteOfSrc(el) } satisfies OpAnswer;
+      // a click on a button's icon or words is a click on the button
+      if (op.x !== undefined) {
+        for (let p = el, i = 0; p && i < 8; i++) {
+          if (roleOf(p, tagOf(p))) { el = p; break; }
+          p = p.parentElement || (p.getRootNode && p.getRootNode().host) || null;
+        }
+      }
+      let ref = st.ids.get(el);
+      if (!ref) { ref = `e${st.next++}`; st.ids.set(el, ref); }
+      st.latest.add(ref);
+      st.els.set(ref, el);
+      const secret = secretOf(el, tagOf(el));
+      return { ok: true, ref, token: st.token, label: labelOf(el), field: tagOf(el) === 'input' || tagOf(el) === 'textarea', ...(secret ? { secret } : {}) } satisfies OpAnswer;
+    }
+
+    case 'hit': {
+      const el = find(op.ref, op.token);
+      if (!el) return { ok: false, error: 'stale' } satisfies OpAnswer;
+      const h = deepAt(op.x, op.y);
+      const on = !!h && (h === el || (el.contains && el.contains(h)) || (h.getRootNode && h.getRootNode().host === el) || (tagOf(h) === 'label' && h.control === el));
+      return { ok: on } satisfies OpAnswer;
+    }
+
+    case 'veil': {
+      const PROP = '-webkit-text-security';
+      if (!op.on) {
+        for (const [el, was, how] of st.veiled || []) { try { if (was) el.style.setProperty(PROP, was, how); else el.style.removeProperty(PROP); } catch { /* gone */ } }
+        st.veiled = [];
+        return { ok: true } satisfies OpAnswer;
+      }
+      st.veiled = [];
+      const veil = (d: any, depth: number) => {
+        for (const f of Array.from(d.querySelectorAll('input, textarea')) as any[]) {
+          const k = secretOf(f, tagOf(f));
+          if (!k || k === 'password' && inputType(f) === 'password' || !f.style) continue;
+          st.veiled.push([f, f.style.getPropertyValue(PROP), f.style.getPropertyPriority(PROP)]);
+          f.style.setProperty(PROP, 'disc', 'important');
+        }
+        if (depth < 4) for (const fr of Array.from(d.querySelectorAll('iframe')) as any[]) { let c: any = null; try { c = fr.contentDocument; } catch { c = null; } if (c) veil(c, depth + 1); }
+      };
+      veil(doc, 0);
+      return { ok: true } satisfies OpAnswer;
+    }
+
+    case 'choose': {
+      const el = find(op.ref, op.token);
+      if (!el) return { ok: false, error: 'stale' } satisfies OpAnswer;
+      const label = labelOf(el);
+      if (tagOf(el) !== 'select') return { ok: false, error: 'not-typable', label } satisfies OpAnswer;
+      if (disabledOf(el)) return { ok: false, error: 'disabled', label } satisfies OpAnswer;
+      const all = Array.from(el.options) as any[];
+      const said = (o: any): string => squash(o.text ?? o.textContent, 80);
+      const want = squash(op.text, 80).toLowerCase();
+      const pick = all.find((o) => said(o).toLowerCase() === want) || all.find((o) => String(o.value).toLowerCase() === want) || (want ? all.filter((o) => said(o).toLowerCase().includes(want)) : []).find((_o, _i, some) => some.length === 1);
+      if (!pick || pick.disabled) return { ok: false, error: 'no-option', label, options: all.slice(0, 40).map(said) } satisfies OpAnswer;
+      into(el);
+      if (el.multiple) pick.selected = true; else el.value = pick.value;
+      el.dispatchEvent(new g.Event('input', { bubbles: true, composed: true }));
+      el.dispatchEvent(new g.Event('change', { bubbles: true }));
+      return { ok: true, how: 'input', label, value: said(pick) } satisfies OpAnswer;
     }
 
     case 'focus': {

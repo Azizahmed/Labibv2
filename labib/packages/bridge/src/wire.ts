@@ -34,12 +34,21 @@ export const SharedTabSchema = z.object({
   threadId: Id.optional(),
   url: z.string().max(4096), title: z.string().max(500),
   tools: z.array(SharedTabToolSchema).max(100).default([]),
+  /** the tab the person was looking at when they wrote their last message */
+  front: z.boolean().optional(),
 });
 export type SharedTab = z.infer<typeof SharedTabSchema>;
 
+/** a chat whose person writes in it from this browser, and lets its agent open pages there */
+export const SharedBrowserSchema = z.object({ botId: Id, threadId: Id });
+export type SharedBrowser = z.infer<typeof SharedBrowserSchema>;
+
+/** a point of the last picture taken of the tab, in its pixels */
+const Point = z.object({ x: z.number().min(0), y: z.number().min(0) });
 export const TabActionSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('click'), ref: z.string(), token: z.string() }),
-  z.object({ kind: z.literal('type'), ref: z.string(), token: z.string(), text: z.string().max(20_000), submit: z.boolean().optional() }),
+  z.object({ kind: z.literal('click'), ref: z.string(), token: z.string(), at: Point.optional(), how: z.enum(['double', 'hover']).optional() }),
+  z.object({ kind: z.literal('type'), ref: z.string(), token: z.string(), text: z.string().max(20_000), submit: z.boolean().optional(), here: z.boolean().optional() }),
+  z.object({ kind: z.literal('key'), ref: z.string(), token: z.string(), key: z.string().max(40), times: z.number().int().min(1).max(50).optional() }),
   z.object({ kind: z.literal('scroll'), direction: z.enum(['up', 'down']), ref: z.string().optional(), token: z.string().optional() }),
 ]);
 export const TabOpSchema = z.discriminatedUnion('op', [
@@ -48,7 +57,14 @@ export const TabOpSchema = z.discriminatedUnion('op', [
   /** another page in the same tab: its site is asked about like any other */
   z.object({ op: z.literal('go'), url: z.string().max(4096) }),
   z.object({ op: z.literal('call'), site: z.string(), tool: z.string().max(128), input: z.record(z.string(), z.unknown()) }),
-  /** the agent is done with the tab */
+  /** the element at a point of the last picture, or the one the keyboard is in: an `OpAnswer` with its ref */
+  z.object({ op: z.literal('find'), site: z.string(), at: Point.optional() }),
+  /** what is in view, as a picture: `{ data, mimeType, width, height }` */
+  z.object({ op: z.literal('shot') }),
+  z.object({ op: z.literal('nav'), action: z.enum(['back', 'forward', 'reload', 'show']) }),
+  /** a new tab (the request's own `tabId` is -1): `{ tabId }`, shared already when it answers */
+  z.object({ op: z.literal('open'), url: z.string().max(4096), show: z.boolean().optional() }),
+  /** the agent is done with the tab: `{ closed: true }` when it was one it opened, and it is gone */
   z.object({ op: z.literal('close') }),
 ]);
 export type TabOp = z.infer<typeof TabOpSchema>;
@@ -58,7 +74,7 @@ export type TabRequest = z.infer<typeof TabRequestSchema>;
 
 export const TabResultSchema = z.object({
   id: Id, ok: z.boolean(),
-  /** a `PageRead`, `ActOutcome` or `CallOutcome` (@labib/webmcp) */
+  /** a `PageRead`, `ActOutcome` or `CallOutcome` (@labib/webmcp), or what the op says */
   value: z.unknown().optional(),
   /** why not, in words the agent may read */
   error: z.string().max(4000).optional(),
@@ -73,7 +89,7 @@ export const LabibBridgeMethods = {
   'signin.list': { params: Empty, result: z.object({ items: z.array(SignInRequestSchema) }) },
   'signin.answer': { params: z.object({ id: Id, approve: z.boolean() }), result: Ok },
   /** `fresh`: the browser started again, so it no longer has the requests it was sent before */
-  'tabs.sync': { params: z.object({ tabs: z.array(SharedTabSchema).max(30), fresh: z.boolean().optional() }), result: z.object({ tabs: z.array(z.object({ tabId: z.number(), ref: z.string() })) }) },
+  'tabs.sync': { params: z.object({ tabs: z.array(SharedTabSchema).max(30), fresh: z.boolean().optional(), browsers: z.array(SharedBrowserSchema).max(50).optional() }), result: z.object({ tabs: z.array(z.object({ tabId: z.number(), ref: z.string() })) }) },
   'tabs.result': { params: TabResultSchema, result: Ok },
 } as const;
 

@@ -176,6 +176,8 @@ class Client {
     const body = text.trim();
     if (!body) return;
     const t = await this.threadFor(botId, threadId);
+    // the page in front goes with the message; a message never waits on it for long, nor fails for it
+    if (this.model.state?.settings.page) await Promise.race([chrome.windows.getCurrent().then((w) => this.call('page.attach', { botId, threadId: t.id, ...(w.id !== undefined ? { windowId: w.id } : {}) })).catch(() => undefined), new Promise((r) => { setTimeout(r, 2500); })]);
     const list = this.model.data.messages[t.id] ?? [];
     const question = retryId ? undefined : openQuestion(list);
     if (question) {

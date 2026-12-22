@@ -46,7 +46,7 @@ export function Chat({ botId, threadId }: { botId: string; threadId?: string }) 
   const chat = id ? data.chats[id] : undefined;
   const running = thread?.status === 'running' || thread?.status === 'waiting' || list.some((m) => m.role === 'agent' && m.status === 'streaming');
   const chats = useMemo(() => botThreads(data.threads, botId), [data.threads, botId]);
-  const shared = state!.shared.some((s) => s.botId === botId);
+  const shared = state!.shared.some((s) => s.botId === botId && !s.auto);
   if (!bot) return <main className="page"><header className="bar"><IconButton name="back" flip label={t('back')} onClick={() => client.go({ at: 'home' })} /></header><p className="empty">{data.hydrated ? null : <Spinner />}</p></main>;
   const fresh = async () => { const th = await client.try(() => client.rpc('threads.start', { botId, fresh: true })); if (th) { client.data((d) => ({ ...d, threads: [...d.threads.filter((x) => x.id !== th.id), th] })); client.go({ at: 'chat', botId, threadId: th.id }); } };
   return (
@@ -61,7 +61,7 @@ export function Chat({ botId, threadId }: { botId: string; threadId?: string }) 
         {list.map((m) => <MessageView key={m.id} m={m} failed={!!failed[m.id]} onRetry={() => void client.try(() => client.send(botId, failed[m.id]!, id, m.id))} />)}
         {id ? <Pending threadId={id} /> : null}
       </Scroll>
-      <Composer key={id ?? botId} id={id ?? botId} placeholder={t('chat.write', { name: bot.name })} running={running} onSend={(text) => client.send(botId, text, id)} onStop={() => { if (id) void client.try(() => client.rpc('chat.cancel', { threadId: id })); }}
+      <Composer key={id ?? botId} id={id ?? botId} placeholder={t('chat.write', { name: bot.name })} running={running} page onSend={(text) => client.send(botId, text, id)} onStop={() => { if (id) void client.try(() => client.rpc('chat.cancel', { threadId: id })); }}
         left={<IconButton name="tab" className={shared ? 'on' : ''} label={t('share.tab')} disabled={state?.conn?.phase !== 'connected'} onClick={() => setSheet('share')} />} />
       {sheet === 'share' ? <ShareSheet botId={botId} {...(id ? { threadId: id } : {})} name={bot.name} onClose={() => setSheet(null)} /> : null}
       {sheet === 'chats' ? <Sheet title={t('chat.chats')} onClose={() => setSheet(null)}><ul className="menu">{chats.map((c) => <li key={c.id}><button type="button" aria-current={c.id === id || undefined} onClick={() => { setSheet(null); client.go({ at: 'chat', botId, threadId: c.id }); }}><span className="grow" dir="auto">{titleOf(c, t)}</span>{data.unread[c.id] ? <i className="dot" /> : null}<time>{when(c.updatedAt)}</time></button></li>)}</ul></Sheet> : null}

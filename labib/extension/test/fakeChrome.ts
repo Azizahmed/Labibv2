@@ -9,7 +9,7 @@ import { parseHtml, type MWindow } from '../../packages/webmcp/test/miniDom';
 import { clickAt, insertText, pressEnter } from '../src/background/driver';
 
 export interface FakeTab { id: number; url: string; title: string; status: 'complete' | 'loading'; pinned: boolean; active: boolean; windowId: number; groupId: number; documentId: string; dom: MWindow; messages: any[]; files: string[] }
-export const matches = (pattern: string, url: string): boolean => { const u = new URL(url), p = new URL(pattern.replace('/*', '/')); return u.protocol === p.protocol && (p.hostname === u.hostname); };
+export const matches = (pattern: string, url: string): boolean => { const all = pattern.includes('//*/'); const u = new URL(url), p = new URL(pattern.replace('//*/', '//any/').replace('/*', '/')); return u.protocol === p.protocol && (all || p.hostname === u.hostname); };
 class Event1 { fns = new Set<(...a: any[]) => void>(); addListener = (f: any) => { this.fns.add(f); }; removeListener = (f: any) => { this.fns.delete(f); }; hasListener = () => this.fns.size > 0; fire(...a: any[]) { for (const f of [...this.fns]) f(...a); } }
 const area = () => {
   const all: Record<string, any> = {};
@@ -29,6 +29,11 @@ export class FakeChrome {
   groups = new Map<number, { title: string; color?: string }>();
   registered: { id: string; matches: string[] }[] = [];
   opened: string[] = [];
+  /** what a page opened by an agent holds, by its address */
+  pages: Record<string, string> = {};
+  held = new Set<number>();
+  input: [string, any][] = [];
+  noDebugger = false;
   downloadLog: string[] = [];
   badge = '';
   /** plays the hosted sign-in page: the address the window ends on */
@@ -73,18 +78,35 @@ export class FakeChrome {
       alarms: { create: async (n: string, o: any) => { self.alarmsSet.set(n, o); }, clear: async (n: string) => self.alarmsSet.delete(n) },
       windows: { update: async () => undefined },
       permissions: {
-        contains: async ({ origins }: { origins: string[] }) => origins.every((o) => self.granted.has(o)),
+        contains: async ({ origins }: { origins: string[] }) => origins.every((o) => self.granted.has(o) || (!o.includes('//*/') && self.may(o.replace('/*', '/')))),
         remove: async ({ origins }: { origins: string[] }) => { for (const o of origins) self.granted.delete(o); return true; },
       },
       tabs: {
         get: async (id: number) => self.view(self.tab(id)),
-        query: async () => [...self.tabsById.values()].map((t) => self.view(t)),
-        create: async ({ url }: { url: string }) => { self.opened.push(url); },
+        query: async (q: { active?: boolean; windowId?: number } = {}) => [...self.tabsById.values()].filter((t) => (q.active === undefined || t.active === q.active) && (q.windowId === undefined || t.windowId === q.windowId)).map((t) => self.view(t)),
+        create: async ({ url, active }: { url: string; active?: boolean }) => { self.opened.push(url); return self.view(self.open(url, self.pages[url] ?? '<h1>Opened</h1>', { active: active !== false })); },
+        remove: async (id: number) => { self.close(self.tab(id)); },
+        goBack: async (id: number) => { self.tab(id); throw new Error('Cannot find a next page in history.'); },
+        reload: async (id: number) => { const t = self.tab(id); self.navigate(t, t.url, '<h1>Again</h1>'); },
         update: async (id: number, o: { url?: string; active?: boolean }) => { const t = self.tab(id); if (o.url) self.navigate(t, o.url, '<h1>Opened</h1>'); if (o.active) t.active = true; return self.view(t); },
         group: async ({ tabIds, groupId }: { tabIds: number | number[]; groupId?: number }) => { const g = groupId ?? ++self.n; if (!self.groups.has(g)) self.groups.set(g, { title: '' }); for (const id of [tabIds].flat()) self.tab(id).groupId = g; return g; },
         ungroup: async (ids: number | number[]) => { for (const id of [ids].flat()) self.tab(id).groupId = -1; for (const g of [...self.groups.keys()]) if (![...self.tabsById.values()].some((t) => t.groupId === g)) self.groups.delete(g); },
         sendMessage: async (id: number, m: any, o: { documentId?: string } = {}) => { const t = self.tab(id); if (!t.files.includes('content/tab.js') || (o.documentId && o.documentId !== t.documentId)) throw new Error('Could not establish connection. Receiving end does not exist.'); t.messages.push(m); },
         onUpdated: self.onUpdated, onRemoved: new Event1(),
+      },
+      // Chrome's own mouse and keyboard; `noDebugger`: it refuses, as it does when another tool holds the tab
+      debugger: {
+        attach: async ({ tabId }: { tabId: number }) => { if (self.noDebugger) throw new Error('Cannot attach to this target.'); self.held.add(tabId); },
+        detach: async ({ tabId }: { tabId: number }) => { self.held.delete(tabId); },
+        sendCommand: async ({ tabId }: { tabId: number }, method: string, p: any = {}) => {
+          if (!self.held.has(tabId)) throw new Error('Debugger is not attached to the tab.');
+          const t = self.tab(tabId);
+          self.input.push([method, p]);
+          if (method === 'Input.dispatchMouseEvent' && p.type === 'mouseReleased') t.dom.clickAt(p.x, p.y);
+          if (method === 'Input.insertText') t.dom.insertText(p.text);
+          if (method === 'Input.dispatchKeyEvent' && p.type !== 'keyUp') t.dom.key(p.key);
+          return {};
+        },
       },
       tabGroups: {
         TAB_GROUP_ID_NONE: -1,
@@ -102,7 +124,7 @@ export class FakeChrome {
           if (target.documentIds && !target.documentIds.includes(t.documentId)) throw new Error(`No document with id ${target.documentIds[0]} in tab with id ${t.id}`);
           if (files) { t.files.push(...files); return [{ documentId: t.documentId, frameId: 0, result: null }]; }
           const documentId = t.documentId;
-          const result = func === pageTools ? await pageToolsFromText(args[0], t.dom) : func === clickAt ? (t.dom.clickAt(args[0], args[1]), true) : func === insertText ? (t.dom.insertText(args[0]), true) : func === pressEnter ? (t.dom.key('Enter'), true) : t.url;
+          const result = func === pageTools ? await pageToolsFromText(args[0], t.dom) : func === clickAt ? (t.dom.clickAt(args[0], args[1]), true) : func === insertText ? (t.dom.insertText(args[0]), true) : func === pressEnter ? (t.dom.key('Enter'), true) : String(func).replace(/\s/g, '') === '()=>true' ? true : t.url;
           // the script's own page went away under it: Chrome answers with nothing
           if (t.documentId !== documentId) throw new Error('Frame was removed.');
           return [{ documentId, frameId: 0, result }];

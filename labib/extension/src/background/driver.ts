@@ -3,11 +3,12 @@
  * world (the page's scripts can't see it) and is pinned to one document by its id: a page that navigates between the
  * person's yes and the step is another document, and the step then fails instead of landing there.
  *
- * Input is the page's own events and `execCommand`, not Chrome's debugger: that one shows a warning bar over every
- * window and needs a permission over everything.
+ * Input is the browser's own mouse and keyboard (./debug.ts) where Chrome allows it on the tab; where it doesn't, the
+ * page's own events and `execCommand`, which most pages take as well.
  */
 import { pageTools, type OpAnswer, type PageDriver, type PageOp } from '@labib/webmcp/page-tools';
 import { CodedError } from '../shared/failure';
+import type { Debug } from './debug';
 
 type World = 'ISOLATED';
 const WORLD: World = 'ISOLATED';
@@ -108,18 +109,19 @@ export async function pageOf(tabId: number): Promise<TabPage> {
   return { documentId: r.documentId, url: r.result };
 }
 
-export interface DriverOptions { signal: AbortSignal; pause?: (ms: number) => Promise<void> }
+export interface DriverOptions { signal: AbortSignal; pause?: (ms: number) => Promise<void>; /** on for this tab already */ real?: Debug | undefined; /** the one that is, or may be: a dialog of the page's is told by it */ debug?: Debug | undefined }
 
 export function tabDriver(tabId: number, page: TabPage, o: DriverOptions): PageDriver {
   const pause = o.pause ?? ((ms: number) => new Promise<void>((r) => { setTimeout(r, ms); }));
   // `undefined`: the document is gone (the page went elsewhere, or the tab closed)
   const inPage = async <A extends unknown[], R>(func: (...a: A) => R, args: A): Promise<Awaited<R> | undefined> => {
     o.signal.throwIfAborted();
-    try {
-      const [r] = await chrome.scripting.executeScript({ target: { tabId, documentIds: [page.documentId] }, world: WORLD, func: func as (...a: unknown[]) => R, args });
-      return r?.result as Awaited<R>;
-    } catch { return undefined; }
+    const run = chrome.scripting.executeScript({ target: { tabId, documentIds: [page.documentId] }, world: WORLD, func: func as (...a: unknown[]) => R, args }).then(([r]) => r?.result as Awaited<R>, () => undefined);
+    return o.debug ? o.debug.guard(tabId, run) : run;
   };
+  const real = o.real;
+  // the browser's input goes to whatever the tab shows: only while that is still this document
+  const here = async (): Promise<boolean> => (await inPage(() => true, [])) === true;
   return {
     async run(op: PageOp): Promise<unknown> {
       const r = (await inPage(pageTools as (op: PageOp) => unknown, [op])) as OpAnswer | undefined;
@@ -129,9 +131,17 @@ export function tabDriver(tabId: number, page: TabPage, o: DriverOptions): PageD
       if (op.op === 'submitFallback') return { ok: true, how: 'input', navigated: true };
       return { ok: false, error: 'stale' };
     },
-    async click(x, y) { await inPage(clickAt, [x, y]); },
-    async insertText(text) { await inPage(insertText, [text]); },
-    async key(key) { if (key === 'Enter') await inPage(pressEnter, []); else await inPage(insertText, ['']); },
+    async click(x, y, c) {
+      if (!real) { if (c?.still && !(await c.still())) return false; await inPage(clickAt, [x, y]); if (c?.times === 2) await inPage(clickAt, [x, y]); return undefined; }
+      return real.click(tabId, x, y, { ...(c?.times ? { times: c.times } : {}), still: async () => (await here()) && (!c?.still || (await c.still())) });
+    },
+    async insertText(text) { if (!real) await inPage(insertText, [text]); else if (await here()) await real.insertText(tabId, text); },
+    async key(key) { if (real) { if (await here()) await real.press(tabId, key); } else if (key === 'Enter') await inPage(pressEnter, []); else await inPage(insertText, ['']); },
+    ...(real ? {
+      async hover(x: number, y: number) { if (await here()) await real.hover(tabId, x, y); },
+      async press(key: string) { if (await here()) await real.press(tabId, key); },
+      async typeKeys(text: string) { if (await here()) await real.typeKeys(tabId, text); },
+    } : {}),
     async pause(ms) { o.signal.throwIfAborted(); await pause(ms); },
     settle: () => settled(tabId, o.signal, pause),
   };

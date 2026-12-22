@@ -1393,6 +1393,9 @@ export class ChatService {
     // LABIB: what the user changed on the bot's cards since its last reply (labib/packages/genui) rides along the same way
     const cardNote = job.userMsg ? this.ctx.s.genui?.takeNote(job.userMsg.threadId) : undefined;
     if (cardNote) blocks.unshift({ type: 'text', text: cardNote });
+    // LABIB: written from Labib in Chrome: which tab the person is looking at (labib/packages/bridge)
+    const tabNote = job.userMsg ? this.ctx.s.bridge?.tabs.note({ botId: this.ctx.s.threads.get(job.userMsg.threadId)?.botId ?? '', threadId: job.userMsg.threadId }) : undefined;
+    if (tabNote) blocks.unshift({ type: 'text', text: tabNote });
     for (const img of job.images) blocks.push({ type: 'image', mimeType: img.mimeType, data: img.data });
     for (const a of job.attachments) {
       const p = a.path ?? a.storedPath;

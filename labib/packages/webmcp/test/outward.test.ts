@@ -151,4 +151,38 @@ describe('a web page’s outward actions wait with Undo', () => {
     expect((await agent.call('agent.web', { tool: 'web_click', args: { tab_id: '1', ref: sendRef } })).isError).toBeUndefined();
     expect(clicked).toBe(1);
   });
+
+  it('in a tab of the person’s own Chrome too: a point of a picture on Send, and the shortcut that sends', async () => {
+    const bot = core.services.bots.list()[0]!;
+    const a = { botId: bot.id, threadId: core.services.threads.create({ botId: bot.id }).id };
+    const agent = await connect(core.ctx.auth.issueAgentToken(a), 'agent-chrome');
+    const owner = await connect(core.ownerToken, 'desktop-3');
+    const tabs = core.services.bridge.tabs;
+    const [t] = tabs.sync('chrome', [{ tabId: 3, ...a, url: 'https://mail.example/', title: 'Mail', tools: [] }]);
+    let there = 'button "Send"';
+    const acted: string[] = [];
+    const off = core.ctx.bus.on((e) => {
+      if (e.event !== 'tabs.request') return;
+      const r = e.payload as EventPayload<'tabs.request'>;
+      if (r.request.op === 'act') acted.push(r.request.action.kind);
+      const value = r.request.op === 'find' ? { ok: true, ref: 'e1', token: 'tk', label: there } : r.request.op === 'act' ? { ok: true, how: 'input', label: there } : { token: 'tk', title: 'Mail', items: [], more: 0, text: '', textChars: 0 };
+      setTimeout(() => tabs.result('chrome', { id: r.id, ok: true, value }), 1);
+    });
+    const web = (tool: string, args: object) => agent.call('agent.web', { tool, args: { tab_id: t!.ref, ...args } });
+    for (const [label, tool, args] of [['button "Send"', 'web_click', { x: 5, y: 5 }], ['textbox "Message"', 'web_key', { key: 'Ctrl+Enter' }], ['button "Send"', 'web_key', { key: 'Enter' }]] as const) {
+      there = label;
+      const before = pendings().length;
+      const going = web(tool, args);
+      const h = await nextPending(before + 1);
+      expect(h).toMatchObject({ kind: 'send' });
+      await owner.call('outward.undo', { id: h.id });
+      expect((await going).text).toMatch(/pressed Undo/);
+      expect(acted).toEqual([]);
+    }
+    // resting the pointer on it, and an ordinary key, wait for nothing
+    const before = pendings().length;
+    await web('web_click', { x: 5, y: 5, how: 'hover' }); await web('web_key', { key: 'ArrowDown' });
+    expect(pendings()).toHaveLength(before); expect(acted).toEqual(['click', 'key']);
+    off();
+  });
 });

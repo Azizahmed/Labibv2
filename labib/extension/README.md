@@ -1,7 +1,7 @@
 # Labib in Chrome
 
 `@labib/extension`, Manifest V3. A side panel to the person's own computer: their agents, chats, groups and folders, the
-tabs they share with an agent, dictation, and their replies on X. Chats and files stay on the computer it connects to.
+pages their agents see and work in, dictation, and their replies on X. Chats and files stay on the computer it connects to.
 
 ## Build and load it
 
@@ -39,9 +39,23 @@ It speaks to the computer over the same end-to-end encrypted channel as the phon
 when it can, else through the relay. `@labib/bridge` holds what the extension, the backend and the computer say to each
 other. The three ways to sign in are in `docs/contracts/backend-api.md`, section 2.1.
 
+**What an agent can do in the browser.** Each message to an agent takes the page in front along (`page.attach`; the chip
+above the message shows it and switches it off). The agent hears only which site it is on, and reads it once the person
+allows that site. It can then read the page, click, type, choose, scroll, press keys and shortcuts, take a picture of the
+tab, go back and forward, and, until its turn ends, open more tabs beside it, which stay in the "Labib" group. The tools
+are `web_*` in `labib/packages/webmcp/src/spec.ts`; the computer's app has to be as new as the extension for the newer ones.
+
+**The mouse, the keyboard and pictures** are the browser's own (`src/background/debug.ts`, `chrome.debugger`), so editors
+such as Google Docs and canvas apps take them, in a tab that isn't in front too. Chrome shows a bar ("Labib started
+debugging this browser") from the first such step until the agent's turn ends; Cancel on it is the same as Stop sharing.
+Where Chrome refuses (another tool holds the tab), clicks and typing fall back to scripted events, and there are no
+pictures or shortcuts. Labib never clicks inside another site's frame, never pastes, and shows typed card numbers and
+codes as dots in pictures. This permission can't be optional in Chrome, so it is asked for at install.
+
 **Permissions.** `src/background/gate.ts` is the only way to a page. A site the person hasn't answered for is asked about
-in the panel: once (until that tab's sharing stops), always (listed in Settings, and removable there) or no. A password, a
-card, a download and a sign-in (`sensitive.ts`) are asked about every time, on allowed sites too. The manifest asks for
+in the panel: once (for that chat, until its sharing stops), always (listed in Settings, and removable there) or no, which
+holds until the person writes again. "Allow on all sites", off until the person turns it on there or in Settings, ends
+these questions. A password, a card, a download and a sign-in (`sensitive.ts`) are asked about every time all the same. The manifest asks for
 the account server's address alone; each site is asked for when the person allows it.
 
 ## Tests
@@ -66,7 +80,9 @@ covered: check it by hand.
 3. **Share a tab** and ask the agent to read it. The panel asks about the site, Chrome asks too, and the tab goes into the
    "Labib" group with a glow and the agent's name. Press Stop sharing on the page while the agent works.
 4. Ask it to fill in a sign-in form on a site set to Always: it still asks before the password and before signing in.
-5. **Dictate** a message; refuse the microphone once and see what the panel says.
-6. **X**: in Settings turn on replies and choose the name and the agent. Reply to a post naming it, once with the computer
+5. **The page in front**: with a page open, ask "what is on this page?". Then ask it to open another site, to write a line in
+   a Google Doc, and to describe a map. Press Cancel on Chrome's bar while it works: the sharing ends.
+6. **Dictate** a message; refuse the microphone once and see what the panel says.
+7. **X**: in Settings turn on replies and choose the name and the agent. Reply to a post naming it, once with the computer
    off: the reply waits in Settings and goes when the computer is back.
-7. Change the language in Settings and look at each screen again.
+8. Change the language in Settings and look at each screen again.

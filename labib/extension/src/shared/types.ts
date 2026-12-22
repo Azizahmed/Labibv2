@@ -11,6 +11,10 @@ export interface Settings {
   theme: Theme;
   /** a tab stays shared after the agent's turn ends */
   keepShared: boolean;
+  /** an agent sees the page the person is on as they write, and may open others beside it */
+  page: boolean;
+  /** no site is asked about any more (passwords, payments, downloads and sign-ins still are) */
+  allSites: boolean;
   x: { on: boolean; /** without the @ */ handle: string; computerId?: string; botId?: string };
 }
 
@@ -35,13 +39,13 @@ export interface CloudChoice { key: string; team?: string; name: string; state: 
 export interface ComputerView { id: string; name: string; cloud: boolean; active: boolean; pairedAt: number }
 
 export type SensitiveKind = 'password' | 'code' | 'payment' | 'download' | 'upload' | 'sign-in';
-export type Ask = { id: string; tabId: number; botId: string; botName: string; site: string; createdAt: number } & (
+export type Ask = { id: string; /** -1: a tab it wants to open */ tabId: number; botId: string; botName: string; site: string; createdAt: number } & (
   | { kind: 'site' }
   | { kind: 'sensitive'; what: SensitiveKind; /** the element or the file, as the page names it */ label: string }
 );
 export type AskAnswer = 'once' | 'always' | 'deny';
 
-export interface SharedView { tabId: number; botId: string; botName: string; threadId?: string; title: string; url: string; icon?: string; working: boolean; keep: boolean }
+export interface SharedView { tabId: number; botId: string; botName: string; threadId?: string; title: string; url: string; icon?: string; working: boolean; keep: boolean; /** by itself, with a message or by the agent (background/sharing.ts) */ auto: boolean }
 export interface AllowedSite { site: string; at: number }
 
 export type XStatus = 'waiting' | 'sending' | 'failed' | 'sent';
@@ -78,6 +82,8 @@ export interface BackgroundApi {
   'computers.use': [{ id: string }, void];
   'computers.remove': [{ id: string }, void];
   'computers.retry': [undefined, void];
+  /** before each message: the tab in front of the panel's window goes with it */
+  'page.attach': [{ botId: string; threadId: string; windowId?: number }, void];
   'share.start': [{ tabIds: number[]; botId: string; threadId?: string }, void];
   'share.stop': [{ tabId?: number }, void];
   'share.keep': [{ tabId: number; keep: boolean }, void];

@@ -242,6 +242,11 @@ textarea.tall { resize: vertical; line-height: inherit; }
 .composer { margin: 0 10px 10px; padding: 6px; border: 1px solid var(--lb-line-strong); border-radius: 14px; background: var(--lb-surface-raised); }
 .composer:focus-within { border-color: var(--lb-sage-deep); }
 .composer textarea { display: block; width: 100%; border: 0; outline: 0; background: none; resize: none; padding: 5px 7px; max-height: 180px; }
+.pagechip { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 4px; padding: 3px 9px 3px 7px; border: 1px dashed var(--lb-line-strong); border-radius: 99px; font-size: .86em; color: var(--lb-ink-muted); }
+.pagechip.on { border-style: solid; background: var(--lb-surface-sunken); color: var(--lb-ink); }
+.pagechip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pagechip img { width: 14px; height: 14px; flex: none; }
+.pagechip:hover { border-color: var(--lb-sage-deep); }
 .tools { display: flex; align-items: center; gap: 4px; }
 .composer.rec { display: flex; align-items: center; gap: 10px; }
 .meter { flex: 1; height: 6px; border-radius: 99px; background: var(--lb-surface-sunken); overflow: hidden; }
@@ -263,6 +268,7 @@ textarea.tall { resize: vertical; line-height: inherit; }
 .sharedbar { border-top: 1px solid var(--lb-line); background: var(--lb-surface-sunken); padding: 6px 10px; display: grid; max-height: 34%; overflow-y: auto; }
 .shared { display: flex; align-items: center; gap: 9px; padding: 3px 0; }
 .shared .btn { min-height: 30px; padding: 3px 10px; font-size: .93em; }
+.resting { display: flex; align-items: center; gap: 9px; font-size: .93em; color: var(--lb-ink-muted); }
 .sharedbar li.live b { color: var(--lb-sage-deep); }
 .sharedbar .more { display: grid; justify-items: start; padding-inline-start: 35px; }
 .sharedbar .more .switch { justify-self: stretch; }
