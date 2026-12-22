@@ -12,6 +12,7 @@ import { activeComputer } from '../../src/core/computers';
 import { isConnected } from '../../src/core/conn';
 import { cloudAddress } from '../../src/core/route';
 import { buildHomeRoster, type HomeListItem } from '../../src/core/rosterHome';
+import { hasRoster, shownManager, shownRoster } from '../../src/core/rosterKept';
 import { dayKey, dueNowCount } from '../../src/core/tasks';
 import { roleLine } from '../../src/core/team';
 import { refresh } from '../../src/platform/app';
@@ -36,19 +37,22 @@ export default function Home() {
   const { c } = useTheme();
   const s = useStyles();
 
-  const bots = useApp((m) => m.data.bots);
-  const threads = useApp((m) => m.data.threads);
-  const groups = useApp((m) => m.data.groups);
+  // until the computer answers: its agents as last seen here (core/rosterKept.ts), dimmed
+  const bots = useApp((m) => shownRoster(m).bots);
+  const threads = useApp((m) => shownRoster(m).threads);
+  const groups = useApp((m) => shownRoster(m).groups);
   const unread = useApp((m) => m.data.unread);
   const pending = useApp((m) => m.data.pending);
   const outward = useApp((m) => m.data.outward);
-  const managerId = useApp((m) => m.data.system?.officeManagerId);
+  const managerId = useApp(shownManager);
   const hydrated = useApp((m) => m.data.hydrated);
+  const known = useApp(hasRoster);
   const conn = useApp((m) => m.conn);
   const computers = useApp((m) => m.computers);
   const tasks = useApp((m) => m.tasks);
 
   const connected = isConnected(conn);
+  const dimmed = !connected;
   const coming = conn.phase === 'finding' || conn.phase === 'connecting' || conn.phase === 'reconnecting';
   const current = activeComputer(computers);
   const isCloud = !!current && !!cloudAddress(current);
@@ -87,20 +91,21 @@ export default function Home() {
 
   const deviceIcon = isCloud ? 'cloud' : 'laptop';
 
+  // what an agent does now isn't known while the line is down
   const renderPinnedTile = (r: RosterRow) => {
-    const needs = r.presence === 'needs-you';
-    const working = r.presence === 'working';
+    const needs = !dimmed && r.presence === 'needs-you';
+    const working = !dimmed && r.presence === 'working';
     return (
       <Pressable
         key={r.bot.id}
         accessibilityRole="button"
         accessibilityLabel={`${r.bot.name}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
         onPress={() => openBot(r)}
-        onLongPress={() => { haptics.press(); setHeld(r.bot); }}
+        onLongPress={hydrated ? () => { haptics.press(); setHeld(r.bot); } : undefined}
         style={({ pressed }) => [s.pinTile, pressed && { opacity: 0.75 }]}
       >
         <View style={s.pinAvatarWrap}>
-          <BotFace bot={r.bot} size={72} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
+          <BotFace bot={r.bot} size={72} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
           <View style={s.pinDeviceBadge}>
             <Icon name={deviceIcon} size={13} color={c.fg} />
           </View>
@@ -117,7 +122,7 @@ export default function Home() {
   const renderItem = ({ item }: { item: HomeListItem }) => {
     if (item.kind === 'group') {
       const g = item.group;
-      const working = g.working.length > 0;
+      const working = !dimmed && g.working.length > 0;
       const faces = g.botIds.slice(0, 3).flatMap((bid) => bots.find((b) => b.id === bid) ?? []);
       const subtitle = working ? t('groups.working') : item.preview || tn('groups.members', g.botIds.length);
       return (
@@ -130,7 +135,7 @@ export default function Home() {
           <View style={s.groupFaces}>
             {faces.map((b, i) => (
               <View key={b.id} style={[s.groupFace, i > 0 && { marginStart: -14 }]}>
-                <BotFace bot={b} size={32} />
+                <BotFace bot={b} size={32} dimmed={dimmed} />
               </View>
             ))}
           </View>
@@ -148,19 +153,19 @@ export default function Home() {
     }
 
     const r = item.row;
-    const needs = r.presence === 'needs-you';
-    const working = r.presence === 'working';
+    const needs = !dimmed && r.presence === 'needs-you';
+    const working = !dimmed && r.presence === 'working';
     const line = item.preview || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${r.bot.name}. ${line}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
         onPress={() => openBot(r)}
-        onLongPress={() => { haptics.press(); setHeld(r.bot); }}
+        onLongPress={hydrated ? () => { haptics.press(); setHeld(r.bot); } : undefined}
         style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
       >
         <View style={s.rowAvatarWrap}>
-          <BotFace bot={r.bot} size={52} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
+          <BotFace bot={r.bot} size={52} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
           <View style={s.rowDeviceBadge}>
             <Icon name={deviceIcon} size={11} color={c.fg} />
           </View>
@@ -218,7 +223,7 @@ export default function Home() {
           </Pressable>
         ) : null}
 
-        {!hydrated ? (
+        {!known ? (
           <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>
         ) : (
           <FlatList

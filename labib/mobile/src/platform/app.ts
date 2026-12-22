@@ -39,6 +39,7 @@ import {
 } from '../core/workspaces';
 import type { Mark } from '@labib/workspaces/marks';
 import { emptyTasks, tasksAnswered, tasksNotRead, tasksOnArrival, withTask, type PhoneTasks } from '../core/tasks';
+import { rosterToKeep, type KeptRoster } from '../core/rosterKept';
 import { emptyNotes, withNote, type NoteSave, type PhoneNotes } from '../core/notes';
 import { ComputerLink } from './link';
 import { ensurePush, type PushAvailability } from './push';
@@ -52,6 +53,8 @@ export interface Model {
   lang: Lang;
   conn: Conn;
   data: Data;
+  /** its agents as this phone last saw them, on screen until its hello comes (core/rosterKept.ts) */
+  kept: KeptRoster | null;
   /** the thread on screen (so a reply there is not marked unread) */
   openThreadId: string | null;
   /** sends that did not go (local ids): the chat shows them with Try again */
@@ -85,6 +88,7 @@ export const model = createStore<Model>({
   lang: 'en',
   conn: { phase: 'none' },
   data: emptyData(),
+  kept: null,
   openThreadId: null,
   failedSends: {},
   push: { state: 'unknown' },
@@ -129,10 +133,42 @@ async function restoreTasks(id: string): Promise<void> {
   patch((m) => (m.tasks.stale && !m.tasks.loaded ? { tasks: tasksOnArrival(items) } : {}));
 }
 
-/** A computer's list is forgotten, here and in the secure store: unpaired, forgotten, or this phone removed there. */
-function forgetTasks(id: string): Promise<void> {
+/** each computer's agents as this phone last saw them, for its next launch and for a switch back (core/rosterKept.ts) */
+const keptRosters = new Map<string, KeptRoster>();
+/** a change waits this long before it is written: a reply changes its chat's last line often */
+const KEEP_ROSTER_MS = 4000;
+let rosterTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function restoreRoster(id: string): Promise<void> {
+  const kept = await storage.keptRoster.load(id).catch(() => null);
+  if (!kept || linkComputer !== id || keptRosters.has(id)) return;
+  keptRosters.set(id, kept);
+  patch((m) => (m.data.hydrated ? {} : { kept }));
+}
+
+/** Keep the agents on screen now, if they are that of a computer still paired and connected. */
+function keepRoster(): void {
+  if (rosterTimer) clearTimeout(rosterTimer);
+  rosterTimer = null;
+  const id = linkComputer;
+  const m = model.get();
+  if (!id || !m.data.hydrated || !isConnected(m.conn) || !m.computers.computers.some((c) => c.id === id)) return;
+  const kept = rosterToKeep(m.data);
+  keptRosters.set(id, kept);
+  void storage.keptRoster.save(id, kept).catch(() => undefined);
+}
+const keepRosterSoon = (): void => { rosterTimer ??= setTimeout(keepRoster, KEEP_ROSTER_MS); };
+
+/** What is kept of a computer is forgotten, here and in the secure store: unpaired, forgotten, or this phone removed there. */
+async function forgetKept(id: string): Promise<void> {
   keptTasks.delete(id);
-  return storage.keptTasks.clear(id).catch(() => undefined);
+  keptRosters.delete(id);
+  if (linkComputer === id) {
+    if (rosterTimer) clearTimeout(rosterTimer);
+    rosterTimer = null;
+    patch((m) => (m.kept ? { kept: null } : {}));
+  }
+  await Promise.all([storage.keptTasks.clear(id).catch(() => undefined), storage.keptRoster.clear(id).catch(() => undefined)]);
 }
 let systemTags: readonly string[] = ['en'];
 
@@ -159,6 +195,7 @@ export async function boot(tags: readonly string[]): Promise<void> {
 
 /** `same`: the computer holds the Labib that is on screen already, so what is shown stays while it answers */
 async function connect(c: Computer, same = false): Promise<void> {
+  if (rosterTimer) keepRoster();
   link?.stop();
   link = null;
   const turn = ++connects;
@@ -171,12 +208,13 @@ async function connect(c: Computer, same = false): Promise<void> {
   patch(() => ({ move: null, copyAt: null, unreached: false, linking: 'none' }));
   if (same) patch(() => ({ conn: { phase: 'finding' } }));
   else {
-    patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes(), runs: null }));
+    patch(() => ({ data: emptyData(), kept: keptRosters.get(c.id) ?? null, openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes(), runs: null }));
     if (!keptTasks.has(c.id)) void restoreTasks(c.id);
+    if (!keptRosters.has(c.id)) void restoreRoster(c.id);
   }
   const token = await storage.getToken(c.id);
   if (turn !== connects) return; // another computer was chosen meanwhile
-  if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); void forgetTasks(c.id); return; }
+  if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); void forgetKept(c.id); return; }
   const device = await storage.deviceIdentity();
   if (turn !== connects) return;
   const l = new ComputerLink(c, token, device, {
@@ -187,8 +225,8 @@ async function connect(c: Computer, same = false): Promise<void> {
         patch(() => ({ unreached: false, ...(cloudAddress(c) ? { cloudAway: false } : {}) }));
         if (cloudAddress(c)) cloudAwayAt = 0;
       }
-      // the computer removed this phone: what it kept of that computer's tasks goes too
-      if (conn.phase === 'unauthorized') void forgetTasks(c.id);
+      // the computer removed this phone: what it kept of that computer's tasks and agents goes too
+      if (conn.phase === 'unauthorized') void forgetKept(c.id);
       if (conn.phase === 'unauthorized') void leaveCopy(c.id);
     },
     onLost: () => { if (link === l) lost(c.id); },
@@ -214,6 +252,9 @@ async function connect(c: Computer, same = false): Promise<void> {
   void l.start();
 }
 
+/** what changes the agents' lists */
+const ROSTER_EVENTS: ReadonlySet<string> = new Set(['hello', 'bot.updated', 'bot.deleted', 'thread.updated', 'thread.deleted', 'message.created', 'message.completed', 'group.updated', 'group.removed']);
+
 function onEvent(event: EventName | 'hello', payload: unknown): void {
   const done = finishesReply(event, payload);
   model.set((m) => {
@@ -223,6 +264,7 @@ function onEvent(event: EventName | 'hello', payload: unknown): void {
     return data === m.data ? m : { ...m, data };
   });
   if (event === 'hello') learnAddresses();
+  if (ROSTER_EVENTS.has(event)) keepRosterSoon();
   // what became of an outward action shows for a moment, then its card goes
   if (event === 'outward.settled') { const id = (payload as { id: string }).id; setTimeout(() => dropOutward(id), OUTWARD_RESULT_MS); }
 }
@@ -531,6 +573,8 @@ async function leaveCopy(id: string): Promise<void> {
 
 /** The app came to the front or went to the background. */
 export function setForeground(front: boolean): void {
+  // the phone may stop the app once it is behind another
+  if (!front && rosterTimer) keepRoster();
   link?.setForeground(front);
 }
 
@@ -563,7 +607,7 @@ export async function pairWith(info: PairInfo, onStep?: (s: PairStep) => void, s
   const computer: Computer = { ...computerFrom(info, res, newId('pc')), ...(route.host ? { lastHost: route.host } : {}), ...(labib ? { labib } : {}) };
   await storage.setToken(computer.id, res.token);
   const { file, replacedId } = addComputer(model.get().computers, computer);
-  if (replacedId) { await storage.deleteToken(replacedId).catch(() => undefined); await forgetTasks(replacedId); }
+  if (replacedId) { await storage.deleteToken(replacedId).catch(() => undefined); await forgetKept(replacedId); }
   await persistComputers(file);
   askPushOnHello = true;
   await connect(computer, !!labib);
@@ -580,7 +624,7 @@ export async function unpair(id: string): Promise<void> {
     if (mine) await link.call('devices.revoke', { id: mine }, { timeoutMs: 4000 }).catch(() => undefined);
   }
   await storage.deleteToken(id).catch(() => undefined);
-  await forgetTasks(id);
+  await forgetKept(id);
   patchWorkspaces((w) => forgetComputer(w, id));
   const file = removeComputer(m.computers, id);
   await persistComputers(file);
@@ -590,7 +634,7 @@ export async function unpair(id: string): Promise<void> {
   const next = activeComputer(file);
   const was = m.computers.computers.find((c) => c.id === id);
   if (next) await connect(next, !!next.labib && next.labib === was?.labib);
-  else patch(() => ({ conn: { phase: 'none' }, data: emptyData(), openThreadId: null, runs: null, move: null, copyAt: null, unreached: false, cloudAway: false, linking: 'none' }));
+  else patch(() => ({ conn: { phase: 'none' }, data: emptyData(), kept: null, openThreadId: null, runs: null, move: null, copyAt: null, unreached: false, cloudAway: false, linking: 'none' }));
 }
 
 export async function switchComputer(id: string): Promise<void> {

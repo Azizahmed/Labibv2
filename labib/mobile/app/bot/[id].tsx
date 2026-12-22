@@ -11,6 +11,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 
 import { cards } from '../../src/core/approvals';
 import { isBusy, replyHeads, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
+import { shownRoster } from '../../src/core/rosterKept';
 import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { canChange, startThread, togglePinBot } from '../../src/platform/team';
@@ -38,8 +39,10 @@ export default function BotChat() {
   const { c } = useTheme();
   const s = useStyles();
   const router = useRouter();
-  const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
-  const threads = useApp((m) => m.data.threads);
+  const hydrated = useApp((m) => m.data.hydrated);
+  // opened before the computer answered: the agent as last seen here (core/rosterKept.ts)
+  const bot = useApp((m) => shownRoster(m).bots.find((b) => b.id === id));
+  const threads = useApp((m) => shownRoster(m).threads);
   const pending = useApp((m) => m.data.pending);
   const bots = useApp((m) => m.data.bots);
   const failedSends = useApp((m) => m.failedSends);
@@ -119,9 +122,9 @@ export default function BotChat() {
       style={({ pressed }) => [s.pill, pressed && { opacity: 0.78 }]}
       accessibilityRole="button"
       accessibilityLabel={bot ? t('team.settings', { name: bot.name }) : undefined}
-      onPress={bot ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
+      onPress={bot && hydrated ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
     >
-      {bot ? <BotFace bot={bot} size={26} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
+      {bot ? <BotFace bot={bot} size={26} dimmed={!connected} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 1 }}>{bot?.name ?? ''}</AppText>
       <LabibAgentBadge botId={bot?.id} />
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
@@ -134,7 +137,7 @@ export default function BotChat() {
         back
         title={bot?.name ?? ''}
         center={head}
-        trailing={bot ? (
+        trailing={bot && hydrated ? (
           <CircleButton icon="more" label={t('chat.menu')} onPress={() => setMenuOpen(true)} size={42} />
         ) : undefined}
       />
@@ -152,7 +155,7 @@ export default function BotChat() {
         {!rows.length && (chat?.loaded || !threadId) && !findQuery.trim() ? (
           <View style={s.emptyWrap}>
             <View style={s.empty}>
-              {bot ? <BotFace bot={bot} size={84} /> : null}
+              {bot ? <BotFace bot={bot} size={84} dimmed={!connected} /> : null}
               <AppText weight="semibold" size="heading" auto style={{ textAlign: 'center' }}>{t('chat.empty.title', { name: bot?.name ?? '' })}</AppText>
               <AppText tone="muted" auto style={{ textAlign: 'center' }}>{bot?.job || t('chat.empty')}</AppText>
             </View>

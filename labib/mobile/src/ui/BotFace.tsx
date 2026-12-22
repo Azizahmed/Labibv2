@@ -5,7 +5,7 @@
  * The markup goes through `nativeSafeSvg` first: react-native-svg aborts the app on a filter it can't draw.
  */
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { avatarForBot, hex, live, resolveStyle, safeId, styleSvg, type Activity } from '@labib/avatar';
 import type { Bot } from '@appubot/protocol';
@@ -17,11 +17,17 @@ export const faceStyleOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unk
 /** `#rrggbb`: the colour of the bot's face (a call's ring and canvas are tinted with it). */
 export const faceColourOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }) => hex(resolveStyle(faceStyleOf(bot)).colour);
 
-export function BotFace({ bot, size = 48, activity }: { bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }; size?: number; activity?: Activity }) {
-  const state = live(activity ?? {}).state;
+/**
+ * The faces while the phone isn't connected: darker and without a state, in either theme. Dimmed by `filter`, not by
+ * see-through: on a light page that would make them paler, not darker.
+ */
+const DIMMED: ViewStyle = { filter: [{ brightness: 0.5 }] };
+
+export function BotFace({ bot, size = 48, activity, dimmed }: { bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }; size?: number; activity?: Activity; dimmed?: boolean }) {
+  const state = live(dimmed ? {} : activity ?? {}).state;
   const xml = useMemo(() => nativeSafeSvg(styleSvg(faceStyleOf(bot), { id: safeId(`f-${bot.id}-${state}`), state, framed: false })), [bot.id, bot.color, bot.avatarStyle, state]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[{ width: size, height: size }, dimmed && DIMMED]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <SvgXml xml={xml} width={size} height={size} />
     </View>
   );

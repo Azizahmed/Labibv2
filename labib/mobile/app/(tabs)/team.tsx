@@ -11,6 +11,8 @@ import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { buildRoster, type RosterRow } from '@appubot/chat-core';
 import type { Bot } from '@appubot/protocol';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
+import { isConnected } from '../../src/core/conn';
+import { hasRoster, shownManager, shownRoster } from '../../src/core/rosterKept';
 import { levelOf, roleLine, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
@@ -30,12 +32,15 @@ export default function Team() {
   const { t, tn } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const bots = useApp((m) => m.data.bots);
-  const threads = useApp((m) => m.data.threads);
+  // until the computer answers: its agents as last seen here (core/rosterKept.ts), dimmed
+  const bots = useApp((m) => shownRoster(m).bots);
+  const threads = useApp((m) => shownRoster(m).threads);
   const unread = useApp((m) => m.data.unread);
   const pending = useApp((m) => m.data.pending);
-  const managerId = useApp((m) => m.data.system?.officeManagerId);
+  const managerId = useApp(shownManager);
   const hydrated = useApp((m) => m.data.hydrated);
+  const known = useApp(hasRoster);
+  const dimmed = useApp((m) => !isConnected(m.conn));
   const coming = useApp((m) => m.conn.phase === 'finding' || m.conn.phase === 'connecting' || m.conn.phase === 'reconnecting');
 
   const { pinned, tiles } = useMemo(() => {
@@ -47,7 +52,7 @@ export default function Team() {
   const [held, setHeld] = useState<Bot | null>(null);
 
   const botTile = ({ bot, presence, unread: dot }: RosterRow) => {
-    const needs = presence === 'needs-you';
+    const needs = !dimmed && presence === 'needs-you';
     return (
       <Pressable
         key={bot.id}
@@ -55,14 +60,16 @@ export default function Team() {
         accessibilityLabel={`${bot.name}. ${roleLine(bot)}`}
         accessibilityHint={t('team.settings', { name: bot.name })}
         onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
-        onLongPress={() => { haptics.press(); setHeld(bot); }}
+        onLongPress={hydrated ? () => { haptics.press(); setHeld(bot); } : undefined}
         style={({ pressed }) => [s.tile, pressed && { backgroundColor: c.surface2 }]}
       >
-        <Pressable accessibilityRole="button" accessibilityLabel={t('team.settings', { name: bot.name })} hitSlop={10} onPress={() => settings(bot.id)} style={s.gear}>
-          <Icon name="gear" size={16} color={c.muted} />
-        </Pressable>
+        {hydrated ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('team.settings', { name: bot.name })} hitSlop={10} onPress={() => settings(bot.id)} style={s.gear}>
+            <Icon name="gear" size={16} color={c.muted} />
+          </Pressable>
+        ) : null}
         <View>
-          <BotFace bot={bot} size={68} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs, unread: dot }} />
+          <BotFace bot={bot} size={68} dimmed={dimmed} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs, unread: dot }} />
           {dot ? <View style={[s.badge, { top: 0, end: 0 }]}><Dot tone="unread" size={11} /></View> : null}
           {needs ? <View style={[s.badge, { bottom: 0, end: 0 }]}><Dot tone="attention" size={11} /></View> : null}
         </View>
@@ -79,10 +86,10 @@ export default function Team() {
 
   return (
     <Screen>
-      <Header back title={t('tabs.team')} subtitle={hydrated ? tn('team.subtitle', bots.length) : undefined} />
+      <Header back title={t('tabs.team')} subtitle={known ? tn('team.subtitle', bots.length) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
-      {!hydrated ? (
+      {!known ? (
         <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>
       ) : (
         <FlatList
