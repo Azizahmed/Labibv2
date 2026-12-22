@@ -9,7 +9,7 @@
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
 import { heard, OUTWARD_RESULT_MS } from '../core/outward';
-import { currentChat, mergeHosts, newId, voiceThread, type EventName, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -26,6 +26,7 @@ import type { UiEvent } from '@labib/genui';
 import { pushRegistration, supportsPush } from '../core/push';
 import { fetchWithSignal, pairingDevice, type PairInfo } from '../core/pairing';
 import { cloudAddress, findRoute } from '../core/route';
+import { homeOf, noteLabib, otherCopies, standIn, type Runs } from '../core/oneLabib';
 import { DEFAULT_SETTINGS, type PhoneSettings } from '../core/settings';
 import {
   applyEvent, dropGroupMessage, emptyData, finishesReply, markLearnedUndone, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory,
@@ -61,6 +62,8 @@ export interface Model {
   tasks: PhoneTasks;
   /** Notes on the computer on screen (core/notes.ts): read once the person opens them */
   notes: PhoneNotes;
+  /** where the person's Labib runs now, as the computer on screen says; null: it is on that computer alone, or not known (core/oneLabib.ts) */
+  runs: Runs | null;
 }
 
 export const model = createStore<Model>({
@@ -76,6 +79,7 @@ export const model = createStore<Model>({
   workspaces: emptyWorkspaces(),
   tasks: emptyTasks(),
   notes: emptyNotes(),
+  runs: null,
 });
 
 const patch = (f: (m: Model) => Partial<Model>) => model.set((m) => ({ ...m, ...f(m) }));
@@ -92,6 +96,8 @@ export function onComputerEvent(fn: ComputerEventListener): () => void {
 }
 /** the computer the link is to */
 let linkComputer: string | null = null;
+/** how many times a computer was connected to: the newest one counts */
+let connects = 0;
 /**
  * each computer's list as this phone last saw it: a switch back shows it at once while it is asked again, and it is kept
  * in the secure store too (storage.keptTasks), so the next launch shows it at once
@@ -134,23 +140,33 @@ export async function boot(tags: readonly string[]): Promise<void> {
 
 /* ---------- connecting ---------- */
 
-async function connect(c: Computer): Promise<void> {
+/** `same`: the computer holds the Labib that is on screen already, so what is shown stays while it answers */
+async function connect(c: Computer, same = false): Promise<void> {
   link?.stop();
   link = null;
+  const turn = ++connects;
   endSwitching();
   linkComputer = c.id;
-  patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes() }));
-  if (!keptTasks.has(c.id)) void restoreTasks(c.id);
+  if (homeTimer) { clearTimeout(homeTimer); homeTimer = null; }
+  if (same) patch(() => ({ conn: { phase: 'finding' } }));
+  else {
+    patch(() => ({ data: emptyData(), openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes(), runs: null }));
+    if (!keptTasks.has(c.id)) void restoreTasks(c.id);
+  }
   const token = await storage.getToken(c.id);
+  if (turn !== connects) return; // another computer was chosen meanwhile
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); void forgetTasks(c.id); return; }
   const device = await storage.deviceIdentity();
+  if (turn !== connects) return;
   const l = new ComputerLink(c, token, device, {
     onConn: (conn) => {
       if (link !== l) return;
       patch(() => ({ conn }));
       // the computer removed this phone: what it kept of that computer's tasks goes too
       if (conn.phase === 'unauthorized') void forgetTasks(c.id);
+      if (conn.phase === 'unauthorized') void leaveCopy(c.id);
     },
+    onLost: () => { if (link === l) lost(c.id); },
     onEvent: (event, payload) => {
       if (link !== l) return;
       for (const fn of computerEventListeners) fn(event, payload);
@@ -161,6 +177,8 @@ async function connect(c: Computer): Promise<void> {
       if (event === 'tasks.changed') void loadTasks();
       // Notes changed on the computer (its window, another phone, a bot): the list again, once the person opened Notes
       if (event === 'notes.changed' && model.get().notes.opened) void loadNotes();
+      // where the person's Labib runs moved
+      if (event === 'sync.updated') heardSync(c.id, payload as SyncStatus);
       onEvent(event, payload);
     },
     onHello: (info) => { if (link === l) void onHello(info, l, c.id); },
@@ -249,6 +267,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   const doneSwitch = resynced(model.get().workspaces.switching, info);
   void loadWorkspaces(l, computerId).finally(() => { if (doneSwitch) endSwitching(); });
   void loadTasks();
+  void loadSync(l, computerId);
   void loadOutward(l);
   if (model.get().notes.opened) void loadNotes();
   const open = model.get().openThreadId;
@@ -257,6 +276,84 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   const ask = askPushOnHello;
   askPushOnHello = false;
   void syncPush(ask);
+}
+
+/* ---------- one Labib on several computers (core/oneLabib.ts) ---------- */
+
+/** how long after a look for the person's own computer the next one waits, while the cloud computer stands in for it */
+const HOME_AGAIN_MS = 60_000;
+let homeTimer: ReturnType<typeof setTimeout> | null = null;
+let lookingHome = false;
+/** something that must not be moved to another computer is under way (a voice call: platform/voiceCall.ts) */
+const holds = new Set<() => boolean>();
+export function holdComputer(fn: () => boolean): void { holds.add(fn); }
+const inUse = (): boolean => [...holds].some((f) => f()) || model.get().data.threads.some((t) => t.status !== 'idle');
+
+/** Which Labib a computer holds, and where that one runs; a computer from before, or one that won't say, holds its own. */
+async function loadSync(l: ComputerLink, computerId: string): Promise<void> {
+  try {
+    const s = await l.call('sync.status', {}, { background: true });
+    if (link === l) heardSync(computerId, s);
+  } catch (e) {
+    if (link === l && !isTransient(e)) heardSync(computerId, { on: false, one: false });
+  }
+}
+
+function heardSync(computerId: string, s: SyncStatus): void {
+  const file = noteLabib(model.get().computers, computerId, s.labib);
+  if (file !== model.get().computers) void persistComputers(file);
+  patch(() => ({ runs: s.runs ?? null }));
+  void goHome();
+}
+
+/** To another copy of the Labib on screen: what is shown stays. */
+async function moveTo(c: Computer): Promise<void> {
+  if (!(await storage.getToken(c.id))) return;
+  await persistComputers(setActive(model.get().computers, c.id));
+  await connect(c, true);
+}
+
+/** The computer on screen doesn't answer: the other copy of its Labib does its part, unless it is only changing workspaces. */
+function lost(from: string): void {
+  const m = model.get();
+  if (m.workspaces.switching) return;
+  const cloud = standIn(m.computers, from);
+  if (cloud) void moveTo(cloud);
+  else if (homeOf(m.computers, from, null)) { patch(() => ({ runs: null })); void goHome(true); }
+}
+
+/**
+ * From the cloud computer back to the person's own, once that one runs Labib (or the cloud doesn't answer: `down`) and it
+ * can be reached from here. Never under a reply or a call; looked for again a minute later.
+ */
+async function goHome(down = false): Promise<void> {
+  const from = linkComputer;
+  const m = model.get();
+  const home = from ? homeOf(m.computers, from, down ? null : m.runs) : undefined;
+  if (!home || (!down && !m.runs) || lookingHome) return;
+  const later = () => {
+    if (homeTimer) clearTimeout(homeTimer);
+    homeTimer = setTimeout(() => { homeTimer = null; void goHome(); }, HOME_AGAIN_MS);
+  };
+  if (!down && inUse()) { later(); return; }
+  lookingHome = true;
+  try {
+    await findRoute(home, { prefer: home.lastHost });
+    if (linkComputer !== from) return;
+    if (down ? isConnected(model.get().conn) : inUse()) { later(); return; }
+    await moveTo(home);
+  } catch {
+    if (linkComputer === from) later();
+  } finally { lookingHome = false; }
+}
+
+/** The computer on screen no longer knows this phone: it is shown by itself from now on, and the other copy of its Labib is used. */
+async function leaveCopy(id: string): Promise<void> {
+  const m = model.get();
+  const other = otherCopies(m.computers, m.computers.computers.find((c) => c.id === id) ?? null)[0];
+  if (!other) return;
+  await persistComputers(noteLabib(m.computers, id, undefined));
+  await moveTo(other);
 }
 
 /** The app came to the front or went to the background. */
@@ -318,17 +415,19 @@ export async function unpair(id: string): Promise<void> {
   link?.stop();
   link = null;
   const next = activeComputer(file);
-  if (next) await connect(next);
-  else patch(() => ({ conn: { phase: 'none' }, data: emptyData(), openThreadId: null }));
+  const was = m.computers.computers.find((c) => c.id === id);
+  if (next) await connect(next, !!next.labib && next.labib === was?.labib);
+  else patch(() => ({ conn: { phase: 'none' }, data: emptyData(), openThreadId: null, runs: null }));
 }
 
 export async function switchComputer(id: string): Promise<void> {
   const m = model.get();
   if (activeComputer(m.computers)?.id === id) return;
+  const same = otherCopies(m.computers, activeComputer(m.computers)).some((c) => c.id === id);
   const file = setActive(m.computers, id);
   await persistComputers(file);
   const c = activeComputer(file);
-  if (c) await connect(c);
+  if (c) await connect(c, same);
 }
 
 export const hasComputer = (m: Model): boolean => !!activeComputer(m.computers);

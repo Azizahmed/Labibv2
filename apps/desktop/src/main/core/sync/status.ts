@@ -11,8 +11,10 @@ export function syncStatus(ctx: CoreCtx): SyncStatus {
   const waiting = !one && !deps.cloud ? s.cloudSync?.waiting ?? undefined : undefined;
   const merged = s.firstMerge?.status();
   const lastAt = one ? s.cloudSync?.lastAt : undefined;
+  // named after the cloud computer's copy, which each of the person's computers knows
+  const labib = deps.cloud ? s.sync.node : one ? s.firstMerge?.cloud : undefined;
   return {
-    on: true, one,
+    on: true, one, ...(labib ? { labib } : {}),
     ...(h ? { runs: { where: h.where, here: !!s.runner?.mine, ...(h.name ? { name: h.name } : {}) } } : {}),
     ...(waiting ? { waiting } : {}), ...(lastAt ? { lastAt } : {}), ...(merged ? { merged } : {}),
   };

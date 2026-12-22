@@ -10,6 +10,7 @@ import type { Core } from '../../desktop/src/main/core/app';
 import type { CoreDeps } from '../../desktop/src/main/core/context';
 import { createOfficeHost } from '../../../labib/packages/office-mcp/src/host';
 import { MessageSchema, ThreadSchema } from '@appubot/protocol';
+import { syncStatus } from '../../desktop/src/main/core/sync/status';
 import { twoCopies, type TwoCopies } from './twoCopies';
 
 let two: TwoCopies;
@@ -64,8 +65,12 @@ describe('agents on the computer and in the cloud', () => {
     const said: string[] = [];
     mac.core.ctx.bus.on((e) => { if (e.event === 'bot.deleted') said.push((e.payload as { id: string }).id); });
 
+    expect(syncStatus(mac.core.ctx).labib).toBeUndefined();
     expect(await round()).not.toBeNull();
     await round();
+    // the phone app shows the two as one by this
+    expect(syncStatus(mac.core.ctx).labib).toBe(syncStatus(cloud.core.ctx).labib);
+    expect(syncStatus(mac.core.ctx).labib).toBeTruthy();
 
     // one Labib: the cloud's agents and Labib's own, the same on both; the cloud's first agent is no second Labib
     expect(names(mac.core)).toEqual(['Assistant', 'Cloudy', 'Labib']);

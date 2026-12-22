@@ -25,6 +25,8 @@ export interface LinkHandlers {
   onHello(info: { resumed: boolean; protocolVersion: number; bootId: string | null }): void;
   /** an address answered: remember it (tried first next time) */
   onHost(host: string): void;
+  /** the computer couldn't be reached, tried in full: said each time, while this goes on trying */
+  onLost?(): void;
 }
 
 /** The line is up (read afresh each time: the client's state moves while a call is awaited). */
@@ -70,6 +72,7 @@ export class ComputerLink {
       if (this.stopped) return;
       this.calm.push({ phase: 'offline', code: (e as { code?: string })?.code ?? 'unreachable' });
       this.later(() => { void this.start(); }, RETRY_MS[Math.min(this.retry++, RETRY_MS.length - 1)]!);
+      this.on.onLost?.();
       return;
     }
     if (this.stopped) return;
@@ -158,6 +161,9 @@ export class ComputerLink {
     try {
       const route = await findRoute(this.computer, { prefer: this.route?.host ?? this.computer.lastHost, deps: this.deps });
       if (this.stopped || client !== this.client || isUp(client)) return;
+      // a cloud computer always has an address: that its line stayed down this long says it doesn't answer
+      if (route.kind === 'cloud') this.on.onLost?.();
+      if (this.stopped) return;
       const changed = route.baseUrl !== this.route?.baseUrl;
       this.useRoute(route);
       // the same client moves to the new address (keeping its place in the event stream); the same address just tries again
@@ -165,6 +171,7 @@ export class ComputerLink {
       else client.reconnectNow();
     } catch {
       // still nowhere: the client keeps backing off, and this looks again
+      if (!this.stopped && client === this.client && !isUp(client)) this.on.onLost?.();
     } finally {
       this.reroutePending = false;
       if (!this.stopped && this.client === client && !isUp(client)) this.scheduleReroute();

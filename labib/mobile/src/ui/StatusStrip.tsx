@@ -6,7 +6,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { activeComputer } from '../core/computers';
+import { ownName, shownName } from '../core/oneLabib';
 import type { MessageKey } from '../core/i18n';
 import { retryConnection } from '../platform/app';
 import { haptics } from '../platform/haptics';
@@ -17,9 +17,11 @@ import { makeStyles, radius, space, useTheme } from './theme';
 
 export function StatusStrip() {
   const conn = useApp((m) => m.conn);
-  const name = useApp((m) => activeComputer(m.computers)?.name ?? '');
   const router = useRouter();
   const { t } = useWords();
+  const one = t('one.name');
+  const name = useApp((m) => shownName(m.computers, one));
+  const own = useApp((m) => ownName(m.computers));
   const { c } = useTheme();
   const s = useStyles();
   const [why, setWhy] = useState(false);
@@ -51,7 +53,7 @@ export function StatusStrip() {
           {(['conn.why.on', 'conn.why.network', 'conn.why.removed'] as const).map((k) => (
             <View key={k} style={{ flexDirection: 'row', gap: space.sm }}>
               <AppText size="small" tone="muted">•</AppText>
-              <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k, { name })}</AppText>
+              <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k, { name: own })}</AppText>
             </View>
           ))}
         </View>

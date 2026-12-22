@@ -11,6 +11,8 @@ export const SyncStatusSchema = z.object({
   on: z.boolean(),
   /** this computer is one of the copies: its agents are the cloud computer's too */
   one: z.boolean(),
+  /** which Labib it is a copy of: the same on each of its computers, so the phone app shows them as one */
+  labib: z.string().max(80).optional(),
   /** what runs routines and answers the chat channels now; absent while the account service hasn't said */
   runs: z.object({
     where: z.enum(['computer', 'cloud']),

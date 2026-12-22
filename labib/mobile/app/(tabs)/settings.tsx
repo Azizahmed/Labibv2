@@ -9,6 +9,7 @@ import { Alert, Linking, ScrollView, View } from 'react-native';
 import { downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
+import { entryOf, shownName } from '../../src/core/oneLabib';
 import { cloudAddress } from '../../src/core/route';
 import { teamWorkspaces } from '../../src/core/members';
 import type { LangSetting } from '../../src/core/i18n';
@@ -55,7 +56,7 @@ export default function Settings() {
 
   const confirmUnpair = () => {
     if (!computer) return;
-    Alert.alert(t('computers.unpair.title', { name: computer.name }), t('computers.unpair.body'), [
+    Alert.alert(t('computers.unpair.title', { name: computer.name }), t(entryOf(computers, computer.id)?.one ? 'one.unpair.body' : 'computers.unpair.body'), [
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('computers.unpair'), style: 'destructive', onPress: () => { setBusy(true); void unpair(computer.id).finally(() => setBusy(false)); } },
     ]);
@@ -70,7 +71,7 @@ export default function Settings() {
   const q = query.trim().toLowerCase();
   const match = (...parts: (string | undefined)[]) => !q || parts.some((p) => p && p.toLowerCase().includes(q));
 
-  const compName = computer?.name ?? '—';
+  const compName = shownName(computers, t('one.name')) || '—';
   const compConn = `${t(connLabel(conn))}${'route' in conn && conn.route ? ` · ${t(routeLabel(conn.route))}` : ''}`;
   const showComputer = match(t('settings.computer'), compName, compConn);
   const showComputers = match(t('computers.title'));
@@ -136,7 +137,7 @@ export default function Settings() {
               bareIcon
               icon="grid"
               label={wsName}
-              value={shown.current.kind === 'team' ? t('ws.kind.team') : shown.current.id === PERSONAL_ID ? t('ws.kind.personal') : t('ws.kind.local', { computer: computer?.name ?? '' })}
+              value={shown.current.kind === 'team' ? t('ws.kind.team') : shown.current.id === PERSONAL_ID ? t('ws.kind.personal') : t('ws.kind.local', { computer: compName })}
               last={shown.kind !== 'local'}
             />
             {shown.kind === 'local' ? <MuteRow workspace={shown.current} inRow /> : null}

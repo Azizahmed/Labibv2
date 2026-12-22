@@ -3,6 +3,7 @@
  * and to the same `{parameters}`). A key ending `_one` / `_other` (Arabic also `_zero`, `_two`, `_few`, `_many`) is a plural
  * form `translatePlural` picks by count. The chat's own words (a bot's, a tool's sentence) are not here.
  */
+import { oneLabibAr, oneLabibEn } from './oneLabibStrings';
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
 import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
@@ -36,6 +37,8 @@ export const en = {
   ...outwardEn,
   // sharing an agent as a link, and adding one someone shared (agentShareStrings.ts)
   ...agentShareEn,
+  // one Labib on the person's computer and their cloud computer (oneLabibStrings.ts)
+  ...oneLabibEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -445,6 +448,7 @@ export const ar: Record<string, string> = {
   ...membersAr,
   ...outwardAr,
   ...agentShareAr,
+  ...oneLabibAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',

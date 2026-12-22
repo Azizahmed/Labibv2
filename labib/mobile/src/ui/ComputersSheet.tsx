@@ -8,7 +8,7 @@ import { PAIRED_COMPUTERS_MAX } from '@appubot/protocol';
 import { PLAN_MONTHLY_HALALAS, SITE_ROOT, sarPrice } from '@labib/brand';
 import { activeComputer } from '../core/computers';
 import { connLabel, routeLabel } from '../core/conn';
-import { cloudAddress } from '../core/route';
+import { entriesOf, hasCloud, runsLine } from '../core/oneLabib';
 import { PERSONAL_ID, workspaceName } from '../core/workspaces';
 import { switchComputer } from '../platform/app';
 import { haptics } from '../platform/haptics';
@@ -30,16 +30,17 @@ export function ComputersSheet({ open, onClose, onOpenWorkspaces }: {
   const s = useStyles();
   const file = useApp((m) => m.computers);
   const conn = useApp((m) => m.conn);
+  const runs = runsLine(useApp((m) => m.runs));
   const shown = useShown();
   const current = activeComputer(file);
-  const onCloud = !!current && !!cloudAddress(current);
+  const withCloud = hasCloud(current);
   const full = file.computers.length >= PAIRED_COMPUTERS_MAX;
   const starterPrice = sarPrice(PLAN_MONTHLY_HALALAS.starter, 'month').display;
   const tone = conn.phase === 'connected' ? 'success' : conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible' ? 'danger' : 'attention';
 
   return (
     <Sheet open={open} onClose={onClose} title={t('computers.title')}>
-      {!onCloud ? (
+      {!withCloud ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('cloud.card.title')}
@@ -62,24 +63,26 @@ export function ComputersSheet({ open, onClose, onOpenWorkspaces }: {
       ) : null}
 
       <View style={s.list}>
-        {file.computers.map((item) => {
-          const active = item.id === file.activeId;
+        {entriesOf(file).map((entry) => {
+          // copies of one Labib are one row, which opens whichever of them answers
+          const active = entry.computers.some((x) => x.id === file.activeId);
+          const name = entry.one ? t('one.name') : entry.computers[0]!.name;
           return (
             <Pressable
-              key={item.id}
+              key={entry.id}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={item.name}
+              accessibilityLabel={name}
               onPress={() => {
                 haptics.tick();
                 onClose();
-                if (!active) void switchComputer(item.id);
+                if (!active) void switchComputer(entry.computers[0]!.id);
               }}
               style={({ pressed }) => [s.row, active && { backgroundColor: c.surface2 }, pressed && { opacity: 0.8 }]}
             >
               <Icon name="laptop" size={20} color={active ? c.accentStrong : c.fg2} />
               <View style={{ flex: 1, gap: 1 }}>
-                <AppText weight="semibold" numberOfLines={1} auto>{item.name}</AppText>
+                <AppText weight="semibold" numberOfLines={1} auto>{name}</AppText>
                 {active ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Dot tone={tone} size={7} />
@@ -88,6 +91,7 @@ export function ComputersSheet({ open, onClose, onOpenWorkspaces }: {
                     </AppText>
                   </View>
                 ) : null}
+                {active && runs ? <AppText size="small" tone="muted" numberOfLines={1}>{t(runs.key, runs.params)}</AppText> : null}
               </View>
               {active ? <Icon name="check" size={18} color={c.accentStrong} strokeWidth={2.4} /> : null}
             </Pressable>

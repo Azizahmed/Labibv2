@@ -1,7 +1,7 @@
 /** The computer the phone shows, as a pill under a tab's title: its name and whether it is connected. Opens the computers. */
 import { useRouter } from 'expo-router';
 import { Pressable } from 'react-native';
-import { activeComputer } from '../core/computers';
+import { shownName } from '../core/oneLabib';
 import { haptics } from '../platform/haptics';
 import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
@@ -13,7 +13,8 @@ export function ComputerPill() {
   const { t } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const name = useApp((m) => activeComputer(m.computers)?.name ?? '');
+  const one = t('one.name');
+  const name = useApp((m) => shownName(m.computers, one));
   const conn = useApp((m) => m.conn);
   const tone = conn.phase === 'connected' ? 'success' : conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible' ? 'danger' : 'attention';
   return (

@@ -24,6 +24,8 @@ export interface Computer {
   pairedAt: number;
   /** the address that answered last: tried first next time */
   lastHost?: string;
+  /** the one Labib it holds a copy of (`sync.status`): computers that name the same one are shown as one (core/oneLabib.ts) */
+  labib?: string;
 }
 
 export interface ComputersFile {
@@ -75,10 +77,11 @@ export function addComputer(file: ComputersFile, c: Computer): { file: Computers
   return { file: { ...file, computers, activeId: c.id }, replacedId: old && old.id !== c.id ? old.id : null };
 }
 
-/** Forget a computer; the active one moves to another when it was the one removed. */
+/** Forget a computer; the active one moves to another when it was the one removed: one with the same Labib first. */
 export function removeComputer(file: ComputersFile, id: string): ComputersFile {
   const computers = file.computers.filter((c) => c.id !== id);
-  const activeId = file.activeId === id ? (computers[0]?.id ?? null) : file.activeId;
+  const labib = file.computers.find((c) => c.id === id)?.labib;
+  const activeId = file.activeId === id ? ((labib ? computers.find((c) => c.labib === labib) : undefined) ?? computers[0])?.id ?? null : file.activeId;
   return { ...file, computers, activeId };
 }
 
@@ -126,6 +129,7 @@ export function parseComputersFile(raw: string | null): ComputersFile {
       role: c.role === 'owner' || c.role === 'limited' ? c.role : 'full',
       pairedAt: typeof c.pairedAt === 'number' ? c.pairedAt : 0,
       ...(typeof c.lastHost === 'string' ? { lastHost: c.lastHost } : {}),
+      ...(typeof c.labib === 'string' && c.labib ? { labib: c.labib } : {}),
     });
   }
   const activeId = (data as { activeId?: unknown }).activeId;

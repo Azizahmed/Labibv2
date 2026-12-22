@@ -81,6 +81,9 @@ export class FirstMerge {
   /** this computer is one of the copies of the signed-in account's one Labib */
   get done(): boolean { return !!this.rec && !this.rec.joining && !this.otherAccount(); }
 
+  /** the cloud computer's copy this computer is one Labib with */
+  get cloud(): string | undefined { return this.done ? this.rec?.cloud : undefined; }
+
   /** someone or something works here now: the agents aren't taken away under it */
   busy(): boolean {
     return this.ctx.s.threads.list({ limit: 100_000 }).some((t) => t.status !== 'idle') || this.ctx.s.groups.list().some((g) => g.working.length > 0) || this.ctx.s.workflows.busy;

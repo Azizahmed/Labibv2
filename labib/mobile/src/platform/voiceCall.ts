@@ -14,7 +14,7 @@ import { carefulHearing } from '../core/voice/shared';
 import { hearingLanguage } from '../core/voice/phoneModels';
 import { readyToHear } from '../core/voice/speechRoute';
 import { createVoiceLog } from '../core/voice/voiceLog';
-import { callComputer, model, onComputerEvent, sendToBot, voiceChatFor } from './app';
+import { callComputer, holdComputer, model, onComputerEvent, sendToBot, voiceChatFor } from './app';
 import { callEndedThread, callThreadOf } from '../core/voice/callThread'; // LABIB: the voice conversation (wave 4)
 import {
   canSpeakNow, canStreamLiveAudio, computerFallback, createLangDetector, currentRoute, endAudioSession,
@@ -67,6 +67,7 @@ interface ActiveCall {
 }
 
 let call: ActiveCall | null = null;
+holdComputer(() => call !== null); // the phone stays on the computer the call is with
 let unwatch: (() => void) | null = null;
 let warmTimer: ReturnType<typeof setInterval> | null = null;
 let closeMicFn: (() => void) | null = null;
