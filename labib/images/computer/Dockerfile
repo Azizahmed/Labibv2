@@ -39,10 +39,11 @@ ARG WEAVON_SHA256_AMD64=737de0503131d3741b324823d593f6bfe07a8b92a99a1b6a376ef548
 ARG WEAVON_SHA256_ARM64=7104322b87b79f492a3fc16bef8c2ebb1e57dfe3acc389c13b244eb2d8d872c6
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl >/dev/null
 RUN set -eu; \
-    case "${TARGETARCH:-amd64}" in \
+    # BuildKit sets TARGETARCH; without it (the old builder), this machine's own: an ARM64 host must not get the x86_64 build
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
       amd64) triple=x86_64-unknown-linux-gnu; sum="$WEAVON_SHA256_AMD64" ;; \
       arm64) triple=aarch64-unknown-linux-gnu; sum="$WEAVON_SHA256_ARM64" ;; \
-      *) echo "no Weavon build for $TARGETARCH" >&2; exit 1 ;; \
+      *) echo "no Weavon build for ${TARGETARCH:-$(dpkg --print-architecture)}" >&2; exit 1 ;; \
     esac; \
     name="weavon-v${WEAVON_VERSION}-${triple}"; \
     curl -fsSL --proto '=https' --tlsv1.2 -o "/tmp/$name.tar.gz" "https://github.com/weavon/weavon/releases/download/v${WEAVON_VERSION}/$name.tar.gz"; \

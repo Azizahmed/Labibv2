@@ -5,15 +5,14 @@ import type { ComputerProvider, Sandbox, SandboxSpec, SandboxStatus } from './ty
 /**
  * The computers as containers on Labib's own hosts, each run by labib-hostd (labib/hostd; docs/DEV-PLAN.md, phase B).
  * `COMPUTE_HOSTS` lists them (name, URL, token). A computer's provider id is `<host name>:<hostd id>`, so the host that
- * keeps it is remembered without a column of its own. A new computer goes to the host with the most room.
- *
- * A host's limits are hard: a plan bigger than they allow gets the host's maximum (hostd cuts it down), which is what a
- * development host is for. The image is the host's own; `spec.image` is not sent.
+ * keeps it is remembered without a column of its own. A new computer goes to the host with the most room among those that
+ * take its size: hosts differ (a small ARM64 one beside a large x86_64 one), and hostd refuses a plan above its caps, never
+ * cuts it down. The image is the host's own, built for its processor; `spec.image` is not sent.
  */
 export interface ComputeHost { name: string; url: string; token: string; state?: 'active' | 'draining' | 'removed' }
 
 interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number; /** an older hostd says nothing */ diskGb?: number | null }
-interface HostInfo { computers: number; running: number; maxComputers: number; memAvailableMb: number | null; imagePresent: boolean }
+interface HostInfo { computers: number; running: number; maxComputers: number; /** its caps for one computer; an older hostd says nothing */ maxCpus?: number; maxMemoryMb?: number; maxDiskGb?: number | null; memAvailableMb: number | null; imagePresent: boolean }
 
 /**
  * A backup of a computer's own data takes seconds to a few minutes (the agents' programs are left out; hostd's archive of a
@@ -94,16 +93,19 @@ export class HostProvider implements ComputerProvider {
     };
   }
 
-  /** the host with the most free places (then the most free memory) that has the image (active hosts only) */
-  private async pick(): Promise<ComputeHost> {
+  /** the host with the most free places (then the most free memory) that has the image and takes a computer of this size (active hosts only) */
+  private async pick(shape: CloudShape): Promise<ComputeHost> {
     const active = (await this.allHosts()).filter((h) => (h.state ?? 'active') === 'active');
     if (!active.length) throw E.providerError('no active compute host is configured');
     const infos = await Promise.all(active.map(async (h) => {
       try { return { h, i: (await this.call<HostInfo>(h, 'GET', '/info', undefined, { timeoutMs: 15_000 }))! }; } catch { return null; }
     }));
-    const ok = infos.filter((x): x is { h: ComputeHost; i: HostInfo } => !!x && x.i.imagePresent && x.i.computers < x.i.maxComputers);
+    const fits = (i: HostInfo): boolean => shape.cpu <= (i.maxCpus ?? Infinity) && shape.memory * 1024 <= (i.maxMemoryMb ?? Infinity) && shape.disk <= (i.maxDiskGb ?? Infinity);
+    // every host answered and none is large enough: no later try will do better, so it is refused for good, as hostd's too_big is
+    if (infos.every((x) => x && !fits(x.i))) throw E.providerRefused(`no compute host takes a computer of ${shape.cpu} CPU, ${shape.memory} GB and ${shape.disk} GB of disk (${active.map((h) => h.name).join(', ')}: MAX_CPUS, MAX_MEMORY_MB, MAX_DISK_GB)`);
+    const ok = infos.filter((x): x is { h: ComputeHost; i: HostInfo } => !!x && fits(x.i) && x.i.imagePresent && x.i.computers < x.i.maxComputers);
     ok.sort((a, b) => (b.i.maxComputers - b.i.computers) - (a.i.maxComputers - a.i.computers) || (b.i.memAvailableMb ?? 0) - (a.i.memAvailableMb ?? 0));
-    if (!ok.length) throw E.providerError(`no compute host has room (${infos.map((x, n) => (x ? `${x.h.name}: ${x.i.computers}/${x.i.maxComputers}${x.i.imagePresent ? '' : ', no image'}` : `${active[n]!.name}: unreachable`)).join('; ')})`);
+    if (!ok.length) throw E.providerError(`no compute host has room (${infos.map((x, n) => (x ? `${x.h.name}: ${x.i.computers}/${x.i.maxComputers}${x.i.imagePresent ? '' : ', no image'}${fits(x.i) ? '' : ', too small for this plan'}` : `${active[n]!.name}: unreachable`)).join('; ')})`);
     return ok[0]!.h;
   }
 
@@ -113,7 +115,7 @@ export class HostProvider implements ComputerProvider {
       const found = await this.call<HostView>(h, 'POST', '/computers/lookup', { idempotencyKey: spec.idempotencyKey }, { allow404: true, timeoutMs: 15_000 }).catch(() => null);
       if (found) return this.sandbox(h, found);
     }
-    const host = await this.pick();
+    const host = await this.pick(spec.shape);
     const v = (await this.call<HostView>(host, 'POST', '/computers', {
       idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), diskGb: spec.shape.disk, port: spec.port, env: spec.env,
     }, { timeoutMs: 600_000 }))!;

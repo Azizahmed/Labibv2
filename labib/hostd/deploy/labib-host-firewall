@@ -1,0 +1,20 @@
+#!/bin/sh
+# The host's firewall rules labib-hostd needs, beside whatever the provider's image came with (setup-host.sh installs it;
+# labib-host-firewall.service runs it at boot and after Docker restarts). Each rule is added only when it is missing.
+#
+#  1. In: 80 and 443. Oracle Cloud's Ubuntu image rejects everything but SSH in the machine itself, besides the network's
+#     own security list; an image with no such rule is not changed by these.
+#  2. From containers: nothing on a private or link-local network. A cloud VM's metadata service (169.254.169.254) hands
+#     whoever asks the machine's identity and settings, and a computer runs a stranger's programs. Answers to connections
+#     from outside pass first. The host's own calls to a computer (127.0.0.1:<port>) don't go through this chain.
+set -eu
+add() { t=$1; chain=$2; shift 2; "$t" -w -C "$chain" "$@" 2>/dev/null || "$t" -w -I "$chain" "$@"; }
+for t in iptables ip6tables; do
+  "$t" -w -L INPUT -n >/dev/null 2>&1 || continue
+  add "$t" INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
+done
+iptables -w -N DOCKER-USER 2>/dev/null || true
+for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16; do add iptables DOCKER-USER -d "$net" -j DROP; done
+# last in, so first in the chain, above the drops (and put back there if anything was added over it)
+iptables -w -D DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN 2>/dev/null || true
+iptables -w -I DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN

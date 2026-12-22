@@ -4,7 +4,7 @@
 #    HTTP-01 through /var/lib/labib-acme);
 #  - a deleted computer's certificate is removed;
 #  - nginx is checked and reloaded (nginx -t && nginx -s reload), never restarted.
-# Runs as root under OpenRC (labib-nginx-sync.initd). Settings (optional): /etc/conf.d/labib-nginx-sync, e.g. WILDCARD_DIR=...
+# Runs as root under OpenRC (labib-nginx-sync.initd) or systemd (labib-nginx-sync.service). Settings (optional): /etc/conf.d/labib-nginx-sync, e.g. WILDCARD_DIR=...
 [ -r /etc/conf.d/labib-nginx-sync ] && . /etc/conf.d/labib-nginx-sync
 MAP=${MAP:-/etc/nginx/labib/map/computers.map}
 CERTS=${CERTS:-/etc/nginx/labib/certs}
@@ -13,6 +13,8 @@ ACME=${ACME:-$(command -v acme.sh || { [ -x /usr/share/acme.sh/acme.sh ] && echo
 ACME_HOME=${ACME_HOME:-/root/.acme.sh}
 DOMAIN=${DOMAIN:-c.labib.bot}
 WILDCARD_DIR=${WILDCARD_DIR:-}
+# the group nginx's workers run as: nginx on Alpine, www-data on Ubuntu and Debian
+NGINX_GROUP=${NGINX_GROUP:-nginx}
 log() { echo "$(date -u +%FT%TZ) $*"; }
 mkdir -p "$CERTS" "$WEBROOT"
 last=""
@@ -24,13 +26,13 @@ while :; do
       name="$id.$DOMAIN"
       [ -s "$CERTS/$name.crt" ] && [ -s "$CERTS/$name.key" ] && continue
       if [ -n "$WILDCARD_DIR" ]; then
-        ln -sf "$WILDCARD_DIR/fullchain.pem" "$CERTS/$name.crt" && ln -sf "$WILDCARD_DIR/key.pem" "$CERTS/$name.key" && log "linked the wildcard certificate for $name (its key must be readable by group nginx)"
+        ln -sf "$WILDCARD_DIR/fullchain.pem" "$CERTS/$name.crt" && ln -sf "$WILDCARD_DIR/key.pem" "$CERTS/$name.key" && log "linked the wildcard certificate for $name (its key must be readable by group $NGINX_GROUP)"
       elif "$ACME" --home "$ACME_HOME" --issue -d "$name" -w "$WEBROOT" --server letsencrypt --keylength ec-256 >/dev/null 2>&1 || [ $? -eq 2 ]; then
         # the key is read by nginx's workers at the handshake (the certificate is chosen by name), not by the root master:
-        # group nginx, 0640, set again by every renewal's reload command
-        key="$CERTS/$name.key"; perms="chgrp nginx $key && chmod 0640 $key"
+        # nginx's group, 0640, set again by every renewal's reload command
+        key="$CERTS/$name.key"; perms="chgrp $NGINX_GROUP $key && chmod 0640 $key"
         "$ACME" --home "$ACME_HOME" --install-cert -d "$name" --ecc --fullchain-file "$CERTS/$name.crt" --key-file "$key" \
-          --reloadcmd "$perms && nginx -t -q && nginx -s reload" >/dev/null 2>&1 && chgrp nginx "$key" && chmod 0640 "$key" \
+          --reloadcmd "$perms && nginx -t -q && nginx -s reload" >/dev/null 2>&1 && chgrp $NGINX_GROUP "$key" && chmod 0640 "$key" \
           && log "certificate issued for $name" || log "ERROR installing the certificate for $name"
       else
         log "ERROR issuing a certificate for $name (will retry when the map changes)"

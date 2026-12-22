@@ -214,7 +214,7 @@ describe('labib-hostd HTTP', () => {
     expect((await s.app.request('/v1/info')).status).toBe(401);
     const r = await s.req('GET', '/v1/info');
     expect(r.status).toBe(200);
-    expect(await r.json()).toMatchObject({ computers: 0, maxComputers: 2, imagePresent: true, memAvailableMb: 8000 });
+    expect(await r.json()).toMatchObject({ computers: 0, maxComputers: 2, maxCpus: 4, maxMemoryMb: 32_768, maxDiskGb: 80, imagePresent: true, memAvailableMb: 8000 });
   });
 
   it('runs a computer through its life over HTTP', async () => {

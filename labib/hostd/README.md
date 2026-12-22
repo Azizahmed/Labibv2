@@ -14,7 +14,7 @@ phone / app ─────HTTPS / WSS─────► nginx <id>.c.labib.bot 
 | `src/hostd.ts` | the computers: container `lc-<id>` from the host's image under gVisor (`HOSTD_RUNTIME`, default `runsc`), volume `labib-c-<id>` at `/data`, network `labib-computers-isolated` (computers can't reach each other), `CapDrop: ALL` plus only `COMPUTER_CAPS`, `--cpus` / `--memory` (no swap) / `--pids-limit` / `--shm-size`, `no-new-privileges`, its port on **127.0.0.1 only**; start (waits for `/api/health`), pause and stop (`docker stop`: a computer boots in 2–4 s, so a sleeping one holds no memory), delete, resize (`docker update`), rebuild (new container from the current image, same volume), backups (a short job container tars the volume into `BACKUP_DIR/<id>/`, 7 kept per kind; one at a time per computer, a second request joins the running one; the agents' programs and caches are left out, `BACKUP_EXCLUDES` in `src/hostd.ts`, sign-ins and the people's data are not; unfinished `.part` archives are removed on failure and at start), the nginx map, the memory watchdog |
 | `src/http.ts` | the API: `Authorization: Bearer <HOSTD_TOKEN>` on every `/v1` route, a rate limit per address, errors as `{error:{code,message}}` |
 | `src/docker.ts` | the Docker Engine API calls, over HTTP to docker-socket-proxy (never the raw socket) |
-| `deploy/` | `compose.yml` (hostd + the proxy), nginx sites, `labib-nginx-sync` (certificates and reloads on the host) |
+| `deploy/` | `setup-host.sh` (a new Ubuntu or Debian host, ARM64 or x86_64), `check-computer.sh` (what a computer needs from its host, checked inside one; `RUNTIME=runc PLATFORM=linux/arm64` checks another processor's image under emulation, without gVisor), `compose.yml` (hostd + the proxy), nginx sites, `labib-nginx-sync` (certificates and reloads on the host), `labib-host-firewall` |
 
 Docker is the only state: a computer's id, host port and idempotency key are labels on its container.
 
@@ -23,7 +23,7 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | Route | Does |
 |---|---|
 | `GET /health` | `{ok:true}` (no token) |
-| `GET /v1/info` | computers, running, `maxComputers`, the host's `memAvailableMb`, the image and whether it is present |
+| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, the image and whether it is present |
 | `POST /v1/computers` `{idempotencyKey, cpu, memoryMb, port, env}` | create and start one; waits for its health, then (up to `PUBLIC_TIMEOUT_SECONDS`) for its public address. `env` keys must be `LABIB_*` and include `LABIB_CLOUD_CONTROL_TOKEN`; hostd adds `LABIB_CLOUD_PORT` and `LABIB_CLOUD_PUBLIC_URL` |
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
@@ -61,6 +61,63 @@ watchdog stops every running computer when the host falls under it.
 | `MAP_FILE`, `BACKUP_DIR`, `BACKUPS_KEPT` | `/nginx/computers.map`, `/srv/labib/backups`, 7 | |
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
 | `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |
+
+## Deploy: Ubuntu or Debian (a new host: Oracle Cloud ARM64, OVH x86_64)
+
+`deploy/setup-host.sh` does everything on the host, the same way on both processors: XFS with project quotas, Docker, gVisor
+(checked by its sha512), the firewall, nginx and certificates, `hostd.env` with limits worked out from the machine, both images
+built there (so for its own processor), and hostd. It can be run again: tokens, disk and certificates are kept.
+
+**Have ready:**
+
+| | Oracle Cloud, `oci1` | OVH SYS-GAME-2, `ovh1` |
+|---|---|---|
+| Machine | `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64 (4 KB pages; not Oracle Linux) | Ubuntu 24.04 x86_64, the two disks in RAID-1, one partition left empty |
+| `LABIB_DISK` | a 150 GB block volume, attached paravirtualized: `/dev/sdb` | the empty partition: `/dev/md3` |
+| Provider's firewall | the subnet's security list: TCP 80 and 443 in, from anywhere | none by default |
+| DNS (A records) | `oci1`, `*.oci1.c` → its public IP | `ovh1`, `*.ovh1.c` → its public IP |
+
+Oracle's IP should be a *reserved* public IP: an ephemeral one changes when the machine is made again.
+
+```sh
+# on your machine, from the repository: an export with Unix line endings, over SSH (the host needs no access to GitHub)
+git -c core.autocrlf=false archive HEAD | ssh ubuntu@<ip> 'mkdir -p labib && tar -x -C labib'
+# on the host
+lsblk                                                     # find the empty disk
+sudo LABIB_HOST_NAME=oci1 LABIB_DISK=/dev/sdb bash labib/labib/hostd/deploy/setup-host.sh
+sudo bash labib/labib/hostd/deploy/check-computer.sh --run labib-computer:latest       # must end in VERDICT: PASS
+```
+
+The limits it writes (`setup-host.sh limits <memory MB> <processors> <disk GB>` prints them for any machine; change them in
+`/srv/labib/hostd.env`, then `docker compose -p labib-hostd up -d` in `deploy/`):
+
+| Machine | `MAX_COMPUTERS` | `MAX_CPUS` | `MAX_MEMORY_MB` | `MAX_DISK_GB` | `MIN_AVAILABLE_MB` | Largest plan |
+|---|---|---|---|---|---|---|
+| A1.Flex 2 OCPU / 12 GB / 150 GB volume | 9 | 2 | 4096 | 12 | 1190 | Starter |
+| A1.Flex 4 OCPU / 24 GB / 150 GB volume | 10 | 4 | 8192 | 20 | 2390 | Pro |
+| SYS-GAME-2, 64 GB / about 890 GB | 55 | 4 | 16384 | 40 | 6400 | Max (`LABIB_MAX_MEMORY_MB=32768` and `MAX_DISK_GB=80` for Ultra) |
+
+`MAX_COMPUTERS` counts every computer kept, asleep or awake, each with its whole 12 GB of disk set aside. Quotas are ceilings,
+not reservations, so on a 150 GB volume 30 light testers fit as long as they stay under about 4 GB each: that is a choice to
+make (`LABIB_MAX_COMPUTERS=30`) and `df -h /srv/labib/disk` a number to watch. How many are awake at once is held by memory:
+a start needs the plan's whole size free above `MIN_AVAILABLE_MB`.
+
+**Then register it**, beside the others and never instead of them (a computer's id names its host): the panel's Servers page,
+or one entry per host in the backend's `COMPUTE_HOSTS`:
+
+```json
+[{"name":"host1","url":"https://host1.labib.bot","token":"…"},
+ {"name":"oci1","url":"https://oci1.labib.bot","token":"…"},
+ {"name":"ovh1","url":"https://ovh1.labib.bot","token":"…"}]
+```
+
+A new computer goes to the host with the most free places among those that take its size, so once `oci1` is registered it gets
+the new ones; set a host to draining in the panel to stop that. The processor is the host's own matter: each builds its image,
+and nothing in `COMPUTE_HOSTS` names it. A computer's files are the same on both, but what it installed for one processor
+(agents' programs, `node_modules` with native parts) isn't: a backup leaves the agents' programs out (`BACKUP_EXCLUDES`)
+and the core installs them again; a project's own packages have to be installed again.
+
+The one-line `enrol.sh` the panel offers does less: it expects Docker, gVisor and nginx to be there already.
 
 ## Deploy (an Alpine host with Docker and nginx; the Hostinger host is `host1`)
 
@@ -197,19 +254,35 @@ Docker learns new runtimes on a reload, so Docker is not restarted. Two runtimes
 netstack) need that flag as well as NET_ADMIN and NET_RAW, which hostd gives a computer under gVisor only.
 
 ```sh
-REL=20261130.0; ARCH=$(uname -m)   # a dated release (https://gvisor.dev/docs/user_guide/install/), x86_64
+REL=20261130.0; ARCH=$(uname -m)   # a dated release (https://gvisor.dev/docs/user_guide/install/), x86_64 or aarch64
 URL=https://storage.googleapis.com/gvisor/releases/release/$REL/$ARCH
 cd /tmp && wget -q $URL/gvisor.tar.bz2 $URL/gvisor.tar.bz2.sha512
 sha512sum -c gvisor.tar.bz2.sha512                                     # gvisor.tar.bz2: OK
 mkdir -p /opt/gvisor && tar xjf gvisor.tar.bz2 -C /opt/gvisor           # runsc keeps its gvisor-bin/ sidecars beside it
 ln -sf /opt/gvisor/containerd-shim-runsc-v1 /usr/local/bin/containerd-shim-runsc-v1
-/opt/gvisor/runsc install                                              # adds "runsc" to /etc/docker/daemon.json
-/opt/gvisor/runsc install --runtime=runsc-net -- --net-raw             # adds "runsc-net", runtimeArgs ["--net-raw"]
+mkdir -p -m 0700 /var/lib/labib-gvisor
+F="--oci-seccomp=false --overlay2=root:dir=/var/lib/labib-gvisor"       # why: below
+/opt/gvisor/runsc install -- $F                                        # adds "runsc" to /etc/docker/daemon.json
+/opt/gvisor/runsc install --runtime=runsc-net -- $F --net-raw          # adds "runsc-net"
 cat /etc/docker/daemon.json                                            # check the other settings there are untouched
 kill -HUP "$(pidof dockerd)"                                           # reload: runtimes are read again, nothing restarts
 docker info --format '{{json .Runtimes}}'                              # lists runsc and runsc-net
-docker run --rm --runtime=runsc alpine dmesg | head -3                 # "Starting gVisor..."
+docker run --rm --runtime=runsc alpine cat /proc/version               # "Linux version 4.19.0-gvisor"
+docker run --rm --runtime=runsc --user 1000 --cap-drop ALL --security-opt no-new-privileges:true alpine unshare -Ur true && echo ok
 ```
+
+`--oci-seccomp=false`: this release applies Docker's own seccomp profile inside the sandbox unless told not to, and that profile
+refuses the user namespaces Chromium's sandbox is made of. Without the flag the last line above says "Operation not permitted"
+and Chromium ends with "No usable sandbox!" (seen 2026-12-22 on a test host with this release). gVisor's own filter, between
+it and the host's kernel, isn't affected.
+
+`--overlay2=root:dir=…`: by default gVisor keeps a running container's scratch file inside the container's own folder. When the host
+loses power, or reboots before a computer has stopped, the file stays and Docker can't start that computer again
+("mount source already has a filestore file"; its data is safe, and a rebuild makes a new container). In a folder of its own
+nothing is left (both tried 2026-12-22 by cutting a test host off).
+
+**host1 was set up without these two flags.** Check it with the last line above and `cat /etc/docker/daemon.json`; to add them,
+install both runtimes again as above and reload Docker. A computer gets them at its next start, one stuck on a left file included.
 
 Then let hostd use them: `HOSTD_RUNTIME=runsc-net` and `HOSTD_JOB_RUNTIME=runsc` (with the default `HOSTD_RUNTIME=runsc`
 computers still run under gVisor, and the network hold stays off: its rules can't be written without `--net-raw`). The

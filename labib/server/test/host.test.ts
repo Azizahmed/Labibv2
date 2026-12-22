@@ -13,10 +13,10 @@ import { FakeDocker } from '../../hostd/test/fakeDocker';
 
 const TOKEN = 't'.repeat(40);
 
-function host(name: string, max = 1, mem = 16_000) {
+function host(name: string, max = 1, mem = 16_000, env: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), `host-${name}-`));
   mkdirSync(join(dir, 'nginx'));
-  const c = hostdConfig({ HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: 'k'.repeat(40), MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'b'), MAX_COMPUTERS: String(max), PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '5' });
+  const c = hostdConfig({ HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: 'k'.repeat(40), MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'b'), MAX_COMPUTERS: String(max), PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '5', ...env });
   const docker = new FakeDocker();
   docker.onJob = async (j) => {
     const m = /tar -czf \/backups\/(\S+)\.part/.exec(j.spec.Cmd?.[0] ?? '');
@@ -103,6 +103,29 @@ describe('HostProvider over labib-hostd', () => {
     const box = await p.create(spec());
     expect(box.id.startsWith('host1:')).toBe(true);
     await expect(p.create(spec('other'))).rejects.toThrow(/no compute host has room/);
+  });
+
+  it('places a plan only on a host that takes its size: a small ARM64 host beside a large x86_64 one', async () => {
+    const small = host('oci1', 9, 11_000, { MAX_CPUS: '2', MAX_MEMORY_MB: '4096', MAX_DISK_GB: '12', COMPUTER_DOMAIN: 'oci1.c.labib.bot' });
+    const large = host('ovh1', 2, 60_000, { COMPUTER_DOMAIN: 'ovh1.c.labib.bot' });
+    const down = new Set<string>();
+    const p = new HostProvider(list([small, large]), { fetch: router([small, large], down) });
+    const max = (key: string) => ({ ...spec(key), shape: { cpu: 4, memory: 16, disk: 40 } });
+    // Starter: the host with the most free places; its address is under that host's own name
+    const starter = await p.create(spec('starter'));
+    expect(starter.publicUrl).toMatch(/^https:\/\/c[a-z0-9]{11}\.oci1\.c\.labib\.bot$/);
+    // Max: the large host, though the small one has more places
+    expect((await p.create(max('max'))).id).toMatch(/^ovh1:/);
+    // the large host unreachable: tried again later, not refused for good
+    down.add('ovh1');
+    const later = await p.create(max('max-2')).catch((e: unknown) => e);
+    expect(String(later)).toMatch(/oci1: 1\/9, too small for this plan; ovh1: unreachable/);
+    expect((later as { refused?: boolean }).refused).toBeUndefined();
+    // no host is large enough, and all of them say so: refused, so the worker stops asking
+    const only = new HostProvider(list([small]), { fetch: router([small]) });
+    const never = await only.create(max('max-3')).catch((e: unknown) => e);
+    expect(String(never)).toMatch(/no compute host takes a computer of 4 CPU, 16 GB/);
+    expect((never as { refused?: boolean }).refused).toBe(true);
   });
 
   it('refuses ids of hosts it does not know, and passes the host\'s errors on', async () => {

@@ -1,0 +1,13 @@
+[Unit]
+Description=Labib host: 80/443 in, containers kept off private networks and the metadata service
+After=docker.service netfilter-persistent.service
+Wants=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/labib-host-firewall
+
+[Install]
+WantedBy=multi-user.target docker.service
