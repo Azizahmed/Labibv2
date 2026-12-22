@@ -88,6 +88,7 @@ import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
 import type { SyncOps } from './sync/syncOps';
+import type { SyncSwitch } from './sync/switch';
 import type { CloudSyncLink } from './sync/cloudLink';
 import type { Runner } from './sync/runner';
 import type { SecretSource } from './sync/secretSource';
@@ -702,7 +703,9 @@ export interface Services {
   freeAgent: FreeAgentService;
   backup: BackupService;
   memory?: MemorySearchService;
-  /** LABIB: the operations one synced Labib is made of (docs/SYNC-PLAN.md, Phase 1); only with `LABIB_SYNC=1` */
+  /** LABIB: whether this copy syncs, and the account's word on it (sync/switch.ts) */
+  syncSwitch?: SyncSwitch;
+  /** LABIB: the operations one synced Labib is made of (docs/SYNC-PLAN.md, Phase 1); none while sync is off */
   sync?: SyncOps;
   /** LABIB: this computer and its cloud computer becoming one Labib (sync/firstMerge.ts); a person's computer alone has it */
   firstMerge?: FirstMerge;

@@ -3,6 +3,7 @@ import { SITE, SITE_ROOT, APP } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
 import { OFFER_PLAN, PLANS } from './plans';
+import { parseSyncAccounts, type SyncAccounts } from './services/oneLabib';
 
 /**
  * Everything the server reads from its environment (labib/server/README.md lists them with what they do). Secrets only
@@ -128,6 +129,8 @@ const EnvSchema = z.object({
    * compute provider's prepaid credit runs low (docs/PLAN.md, 5.5). Customers never see it. Empty: the log line only.
    */
   ALERT_ACCOUNTS: z.string().default(''),
+  /** who has one synced Labib (services/oneLabib.ts): `all`, or `since:2027-01-31` (accounts made from that day) and emails, comma separated; empty: nobody begins */
+  SYNC_ACCOUNTS: z.string().default(''),
   /**
    * who may sign in to the operator panel (`/panel`): emails, comma separated, each optionally `=owner` (everything; the
    * default) or `=viewer` (reads only). Empty: there is no panel (every `/panel` address answers 404). Being listed is
@@ -198,6 +201,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   try { computeHosts = parseComputeHosts(e.COMPUTE_HOSTS); } catch (err) { problems.push((err as Error).message); }
   let panelOperators: PanelOperator[] = [];
   try { panelOperators = parsePanelOperators(e.PANEL_OPERATORS); } catch (err) { problems.push((err as Error).message); }
+  let syncAccounts: SyncAccounts = { all: false, since: null, emails: [] };
+  try { syncAccounts = parseSyncAccounts(e.SYNC_ACCOUNTS); } catch (err) { problems.push((err as Error).message); }
   if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
   const offerEndsAt = e.STARTER_OFFER_UNTIL ? offerEnd(e.STARTER_OFFER_UNTIL) : null;
   if (offerEndsAt !== null && Number.isNaN(offerEndsAt)) problems.push('STARTER_OFFER_UNTIL is a date like 2027-01-31 (or a full ISO time)');
@@ -230,6 +235,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     allowedRedirects,
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
     alertAccounts: e.ALERT_ACCOUNTS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+    syncAccounts,
     serverSecret: e.SERVER_SECRET ?? devServerSecret(),
   };
 }

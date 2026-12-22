@@ -14,6 +14,8 @@ import { silentLogger } from '../../desktop/src/main/core/util';
 import { CloudSyncLink } from '../../desktop/src/main/core/sync/cloudLink';
 import { localPeer } from '../../desktop/src/main/core/sync/peer';
 import { backendTokenFor } from '../../../labib/server/src/context';
+import type { HeadlessConfig } from '../src/config';
+import { Heartbeat } from '../src/heartbeat';
 import { harness, subscribe, type Harness } from '../../../labib/server/test/helpers';
 
 export interface Copy { core: Core; runtime: FakeRuntime; dataDir: string }
@@ -23,6 +25,10 @@ export interface TwoCopies {
   publicUrl: string;
   /** whether the computer reaches anything */
   net: { online: boolean };
+  /** the account has one synced Labib from now, and both hear of it as they do outside a test (`off`) */
+  switchOn(): Promise<void>;
+  /** the cloud computer stopped, and a new core started on its files */
+  restartCloud(): Promise<void>;
   /** the computer has been gone for longer than the lease lasts, and the backend noticed */
   lapse(): Promise<void>;
   stop(): Promise<void>;
@@ -30,11 +36,12 @@ export interface TwoCopies {
 
 /**
  * `outside`: what either copy reaches on the internet beside the backend (Telegram); `met: false`: the two haven't
- * become one Labib yet (their first round does that); `both`: more parts for each core
+ * become one Labib yet (their first round does that); `both`: more parts for each core; `off`: the account has no
+ * synced Labib yet (sync/switch.ts), until `switchOn`
  */
-export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch, o: { met?: boolean; mac?: Partial<CoreDeps>; both?: (copy: 'mac' | 'cloud') => Partial<CoreDeps> } = {}): Promise<TwoCopies> {
+export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch, o: { met?: boolean; mac?: Partial<CoreDeps>; both?: (copy: 'mac' | 'cloud') => Partial<CoreDeps>; off?: boolean } = {}): Promise<TwoCopies> {
   const wasSync = process.env.LABIB_SYNC;
-  process.env.LABIB_SYNC = '1';
+  if (o.off) delete process.env.LABIB_SYNC; else process.env.LABIB_SYNC = '1';
   const root = mkdtempSync(join(tmpdir(), 'labib-two-'));
   const net = { online: true };
   const core = async (name: 'mac' | 'cloud', extra: Partial<CoreDeps>): Promise<Copy> => {
@@ -60,10 +67,9 @@ export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetc
   }) as typeof fetch;
   const plugged = (f: typeof fetch) => (async (...a: Parameters<typeof fetch>) => { if (!net.online) throw new Error('offline'); return f(...a); }) as typeof fetch;
   const row = (await h.ctx.repo.computers.find())[0]!;
-  const cloud = await core('cloud', {
-    cloud: { publicUrl: row.publicUrl!, controlToken: 'ctl', backendUrl: 'https://api.test', backendToken: backendTokenFor(h.ctx, row.id), maxLiveSessions: 3 },
-    fetch: toServer, secretBox: cloudSecretBox('control-token-of-the-cloud'),
-  });
+  const cloudDeps = { publicUrl: row.publicUrl!, controlToken: 'ctl', backendUrl: 'https://api.test', backendToken: backendTokenFor(h.ctx, row.id), maxLiveSessions: 3 };
+  const startCloud = () => core('cloud', { cloud: cloudDeps, fetch: toServer, secretBox: cloudSecretBox('control-token-of-the-cloud') });
+  const cloud = await startCloud();
   const mac = await core('mac', {
     cloudBackendUrl: 'https://api.test', cloudFetch: plugged(toServer), secretBox: keyedSecretBox(Buffer.alloc(32, 7)),
     ...(outside ? { fetch: plugged(outside('mac')) } : {}), ...o.mac,
@@ -73,13 +79,24 @@ export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetc
   acc.account = { token, sealed: false, cloud: { publicUrl: row.publicUrl, key: 'k', token: 't', sealed: false, deviceId: 'd', hostName: 'cloud', role: 'owner', pairedAt: 1 } };
   acc.view = { signedIn: true, paired: true, account: { id: row.ownerId } };
   acc.api.setToken(token);
-  mac.core.services.cloudSync = new CloudSyncLink(mac.core.ctx, mac.core.services.sync!, undefined, async () => {
-    if (!net.online) throw new Error('offline');
-    return { peer: localPeer(cloud.core.services.sync!), close: () => undefined };
-  });
-  if (o.met !== false) await mac.core.services.cloudSync.round('first');
+  const link = () => {
+    mac.core.services.cloudSync = new CloudSyncLink(mac.core.ctx, mac.core.services.sync!, undefined, async () => {
+      if (!net.online) throw new Error('offline');
+      return { peer: localPeer(cloud.core.services.sync!), close: () => undefined };
+    });
+  };
+  if (!o.off) link();
+  if (o.met !== false && !o.off) await mac.core.services.cloudSync!.round('first');
   return {
     h, mac, cloud, net, publicUrl: row.publicUrl!,
+    switchOn: async () => {
+      h.ctx.config.syncAccounts.all = true;
+      const cfg = { systemDir: cloud.dataDir, heartbeatMs: 60_000, revision: 1 } as unknown as HeadlessConfig;
+      await new Heartbeat({ cfg, cloud: cloudDeps, log: silentLogger, core: () => cloud.core, fetch: toServer }).tick();
+      await mac.core.services.cloudAccount.refresh();
+      if (mac.core.services.sync) link();
+    },
+    restartCloud: async () => { await cloud.core.stop(); Object.assign(cloud, await startCloud()); },
     lapse: async () => { h.advance(61_000); await h.services.runner.sweep(); },
     stop: async () => {
       await mac.core.stop();

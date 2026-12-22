@@ -520,6 +520,7 @@ export class CloudAccountService {
       if (this.account?.email !== account.email) this.save({ ...this.account, email: account.email });
       this.failures = 0;
       const out = this.publish(next);
+      this.ctx.s.syncSwitch?.said(account.sync); // LABIB: one synced Labib (sync/switch.ts)
       await this.noticesFrom(computer);
       for (const t of teams) if (t.computer) await this.noticesFrom(t.computer, t.team);
       return out;

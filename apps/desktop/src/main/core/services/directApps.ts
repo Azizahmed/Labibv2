@@ -94,9 +94,11 @@ export function toolScore(words: readonly string[], tool: RemoteTool, appWords: 
 
 interface SignIn { slug: string; verifier: string; at: RemoteSignIn; client: NonNullable<StoredDirectApp['client']>; timer: ReturnType<typeof setTimeout> }
 
+const NONE: Map<string, DirectAppDef> = new Map();
+
 export class DirectApps {
   private api: RemoteMcp;
-  private bySlug: Map<string, DirectAppDef>;
+  private all: Map<string, DirectAppDef>;
   /** browser sign-ins under way, by their `state` */
   private signIns = new Map<string, SignIn>();
   private tools = new Map<string, { at: number; list: RemoteTool[] }>();
@@ -106,10 +108,14 @@ export class DirectApps {
   /** `changed`: an app was connected, disconnected or its sign-in ended (the service tells the bots and the apps). */
   constructor(private ctx: CoreCtx, private file: JsonFile<StoredApps>, private changed: () => void) {
     this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch);
-    // an AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there yet
-    // LABIB: with one synced Labib, the ones connected on the person's computer come here with their sign-in
-    this.bySlug = new Map((ctx.deps.cloud && process.env.LABIB_SYNC !== '1' ? [] : DIRECT_APPS).map((d) => [d.slug, d]));
+    this.all = new Map(DIRECT_APPS.map((d) => [d.slug, d]));
   }
+
+  /**
+   * An AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there. LABIB: with one
+   * synced Labib, the ones connected on the person's computer come here with their sign-in.
+   */
+  private get bySlug(): Map<string, DirectAppDef> { return this.ctx.deps.cloud && !this.ctx.s.sync ? NONE : this.all; }
 
   /** Whether this computer connects apps on their own servers at all. */
   get offered(): boolean { return this.bySlug.size > 0; }

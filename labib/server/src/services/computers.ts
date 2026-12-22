@@ -14,6 +14,7 @@ import { DAY, MINUTE, errMessage, newId } from '../util';
 /** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
 const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
 const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
+import { syncOn } from './oneLabib';
 import { computerRuns } from './runner';
 import { computerOf, computerView, subOf, teamLogins, type Owner } from './views';
 
@@ -386,7 +387,10 @@ export class ComputerService {
     const agentsAtOnce = sub ? PLANS[sub.plan]?.agentsAtOnce : undefined;
     // a team's computer: who is suspended now, whole (it catches a computer that slept through the call, or was restored)
     const suspendedMembers = c.ownerKind === 'team' ? (await this.ctx.repo.teamMemberStates.find({ teamId: c.ownerId })).filter((r) => r.suspendedAt).map((r) => r.accountId).slice(0, 500) : undefined;
-    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}) };
+    // one person's computer: whether it is a copy of their one synced Labib
+    const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : undefined;
+    const sync = !!owner && (await syncOn(this.ctx, owner));
+    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}), ...(sync ? { sync } : {}) };
   }
 
   /**

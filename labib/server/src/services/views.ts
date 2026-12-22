@@ -6,6 +6,7 @@ import type { Ctx } from '../context';
 import type { AccountRow, ComputerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
 import { dueAmount, offerOf } from './offer';
+import { syncOn } from './oneLabib';
 
 export interface Owner { kind: 'account' | 'team'; id: string }
 
@@ -105,6 +106,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
     // a first plan starts with the trial: not for someone who has had a plan, or is on a team
     trialDays: !sub && !teams.length ? trial : 0,
     teams, invites,
+    ...((await syncOn(ctx, account)) ? { sync: true } : {}),
   };
 }
 

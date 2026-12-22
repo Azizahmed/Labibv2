@@ -202,6 +202,11 @@ export class ChannelsService {
     ]);
   }
 
+  /** The lease is followed from now: as the channels start, or when sync begins after that (sync/switch.ts). */
+  followRunner(): void {
+    this.offRunner ??= this.ctx.s.runner?.onChange(() => { void this.follow(); }) ?? null;
+  }
+
   /** As Labib quits on this computer: nothing more is taken in here, so the cloud computer gets it. */
   async handOver(): Promise<void> {
     if (!this.started || !this.shared) return;
@@ -317,7 +322,7 @@ export class ChannelsService {
     if (this.paused()) return;
     this.started = true; // LABIB
     this.held = !!this.ctx.s.runner?.mine;
-    this.offRunner ??= this.ctx.s.runner?.onChange(() => { void this.follow(); }) ?? null;
+    this.followRunner();
     // LABIB: Labib's other chat channels start and stop with Telegram's (and pause with them while only the cloud is used)
     const labib = this.ctx.s.chatChannels?.start().catch((e) => this.ctx.log.warn('chat channels start failed', errMsg(e)));
     await Promise.all([

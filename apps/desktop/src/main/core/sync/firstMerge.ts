@@ -26,6 +26,7 @@ import { errMsg } from '../util';
 import { bringBack, writeMergeBackup, type MergeBackup } from './mergeBackup';
 import { OpState, type Op } from './ops';
 import { PAGE, type SyncPeer } from './peer';
+import { atWork } from './switch';
 import { SYNC_DIR, officeManagerOf, type SyncChange, type SyncOps } from './syncOps';
 
 /** the agents Labib makes by itself, in either language (bots.ts `DEFAULT_BOT`, office-mcp `ASSISTANT_NAME`) */
@@ -86,7 +87,7 @@ export class FirstMerge {
 
   /** someone or something works here now: the agents aren't taken away under it */
   busy(): boolean {
-    return this.ctx.s.threads.list({ limit: 100_000 }).some((t) => t.status !== 'idle') || this.ctx.s.groups.list().some((g) => g.working.length > 0) || this.ctx.s.workflows.busy;
+    return atWork(this.ctx);
   }
 
   private note(m: Merged | null): void {

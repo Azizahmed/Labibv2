@@ -1,5 +1,5 @@
 /**
- * LABIB: one synced Labib (docs/SYNC-PLAN.md). Off unless `LABIB_SYNC=1` (app.ts).
+ * LABIB: one synced Labib (docs/SYNC-PLAN.md). On once the account has it (switch.ts).
  *
  * Phase 1: every write to synced data becomes operations in this copy's log, `<dataDir>/sync/ops.jsonl`, and
  * replaying the log rebuilds the same data (`snapshot`).

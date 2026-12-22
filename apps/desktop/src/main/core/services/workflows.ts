@@ -218,6 +218,11 @@ export class WorkflowsService {
   /** the marks of a run this copy carries from now */
   private here(): Partial<WorkflowRun> { return this.copy ? { on: this.copy, begunIn: this.ctx.s.runner?.epoch ?? 0 } : {}; }
 
+  /** Runs from before copies synced are this copy's: as Labib starts, or when sync begins after that (sync/switch.ts). */
+  claim(): void {
+    if (this.copy) for (const r of this.allRuns()) if (isLiveRun(r) && r.on === undefined) this.putRun({ ...r, ...this.here() });
+  }
+
   /** A run is under way here (an agent's turn, a message being sent): the agents aren't taken away under it. */
   get busy(): boolean { return this.allRuns().some((r) => r.status === 'running' && this.mine(r)); }
   /** Runs that no copy carries now: the next one to run things takes them, woken for it. */
@@ -1198,8 +1203,7 @@ export class WorkflowsService {
     // or starting (within CATCH_UP_MS, as routines) runs now, once
     // LABIB: with synced copies, once it is known which of them runs (`takeOver`)
     if (!this.ctx.s.runner && (o.catchUp ?? !!this.ctx.deps.cloud)) this.catchUp(o.now ?? Date.now());
-    // LABIB: runs from before copies synced are this copy's
-    if (this.copy) for (const r of this.allRuns()) if (isLiveRun(r) && r.on === undefined) this.putRun({ ...r, ...this.here() });
+    this.claim();
     for (const r of this.allRuns()) {
       if ((r.status !== 'running' && r.status !== 'waiting') || !this.mine(r)) continue; // LABIB: another copy's go on there
       r.stepRuns.forEach((s, i) => {

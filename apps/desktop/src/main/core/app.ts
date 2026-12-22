@@ -89,6 +89,7 @@ import { secretSpecs } from './sync/secretSources';
 import { announceSynced } from './sync/announce';
 import { CloudSyncLink } from './sync/cloudLink';
 import { Runner } from './sync/runner';
+import { SyncSwitch } from './sync/switch';
 
 export interface Core {
   ctx: CoreCtx;
@@ -179,9 +180,9 @@ export function createCore(deps: CoreDeps): Core {
   s.cloudExport = new CloudExportService(ctx);
   s.backup = new BackupService(ctx);
   s.memory = new MemorySearchService(ctx);
-  // LABIB: every write to synced data becomes operations in this copy's log (docs/SYNC-PLAN.md, Phase 1); off unless switched on
-  // (on a person's computer their Personal workspace alone: the others share its account, not its data, and must never mix)
-  if (process.env.LABIB_SYNC === '1' && (deps.cloud || systemDirOf(paths) === paths.dataDir)) {
+  // LABIB: every write to synced data becomes operations in this copy's log (docs/SYNC-PLAN.md, Phase 1), once the account
+  // has one synced Labib (sync/switch.ts)
+  const openSync = () => {
     try {
       s.sync = new SyncOps(paths.dataDir, log, {
         botsRoot: paths.botsRoot, filesDir: paths.filesDir,
@@ -192,7 +193,9 @@ export function createCore(deps: CoreDeps): Core {
       s.sync.attachBus(bus);
       log.info(`sync: operations on (copy ${s.sync.node}, ${s.sync.oplog.size} in the log)`);
     } catch (e) { log.error('sync: could not start the operations log', String(e)); s.sync = undefined; }
-  }
+  };
+  s.syncSwitch = new SyncSwitch(ctx, () => beginSync());
+  if (s.syncSwitch.on) openSync();
   s.machineLoad = new MachineLoad(paths.dataDir);
   s.machineAlerts = new MachineAlertsService(ctx);
   s.dashboard = new DashboardService(ctx);
@@ -226,6 +229,73 @@ export function createCore(deps: CoreDeps): Core {
 
   let started = false;
   let offWake: (() => void) | null = null;
+
+  // LABIB: the person's secrets sync too, sealed (docs/SYNC-PLAN.md, Phase 4): once every service that keeps some stands,
+  // and before another copy can connect
+  const joinServices = () => {
+    if (!s.sync || s.shelf) return;
+    const sync = s.sync;
+    try {
+      // (Phase 5: until this computer is one of the copies, the shelf isn't its own to read or write)
+      if (!deps.cloud) s.firstMerge = new FirstMerge(ctx, sync);
+      const merged = () => deps.cloud || !!s.firstMerge?.done;
+      s.shelf = new SecretShelf({ ask: async (req) => (merged() ? s.cloudAccount.sealed(req) : null), sync, log });
+      sync.onSecrets = () => s.shelf?.push();
+      sync.onKeys = () => { void s.shelf?.keysMet(); };
+      sync.attachServices(secretSpecs(ctx), dataSpecs(ctx));
+      s.firstMerge?.resume();
+    } catch (e) { log.error('sync: the secrets could not be made ready to sync', errMsg(e)); }
+  };
+
+  // LABIB: which copy of the person's one Labib runs the routines and goals (docs/SYNC-PLAN.md, Phase 3)
+  const shareRuns = () => {
+    if (!s.sync || s.runner) return;
+    const sync = s.sync;
+    if (!deps.cloud) {
+      s.cloudSync = new CloudSyncLink(ctx, sync);
+      sync.onUrgent = () => s.cloudSync?.soon();
+    }
+    s.runner = new Runner({
+      kind: deps.cloud ? 'cloud' : 'computer', log,
+      // Phase 5: before the two are one Labib, this computer's routines are its own and run here
+      ask: async (req) => (deps.cloud || s.firstMerge?.done ? s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }) : null),
+      yields: () => !!s.cloudAccount?.cloudOnly(),
+      pull: async () => !!(await s.cloudSync?.round('takeover')),
+      work: () => {
+        const next = [s.routines.nextRunAt(), s.workflows.nextWakeAt()].filter((x): x is number => x !== undefined);
+        return { nextDueAt: next.length ? Math.min(...next) : null, working: s.goals.working || s.groups.goalOn || s.workflows.handed || (!deps.cloud && s.channels.toHandOver()) };
+      },
+    });
+    s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); s.groups.takeOver(); s.workflows.takeOver(fromAt); s.tasks?.takeOver?.(); });
+    // Phase 5: what the app says of it
+    const runner = s.runner;
+    let said = '';
+    const tell = () => {
+      const st = syncStatus(ctx);
+      const now = JSON.stringify({ ...st, lastAt: 0 });
+      if (now !== said) { said = now; bus.emit('sync.updated', st); }
+    };
+    runner.onChange(tell);
+    if (s.cloudSync) s.cloudSync.onRound = tell;
+    if (s.firstMerge) s.firstMerge.onChange = () => { tell(); void runner.tick(); };
+    s.cloudAccount?.onCloudOnlyChange(() => { void runner.tick(); });
+  };
+
+  /** LABIB: the same in a Labib that already runs, when the account is first heard to have one synced Labib (Phase 6). */
+  const beginSync = () => {
+    openSync();
+    if (!s.sync || !started) return;
+    const manager = s.office && s.bots.list().find((b) => s.office!.isManager(b.id));
+    if (manager) s.sync.setOfficeManager(manager.id);
+    joinServices();
+    shareRuns();
+    s.workflows.claim();
+    s.channels.followRunner();
+    if (deps.quiet) return;
+    s.cloudSync?.start();
+    void s.shelf?.pull(5_000);
+    s.runner?.start();
+  };
   const core: Core = {
     ctx, gateway, services: s, ownerToken: auth.ownerToken,
 
@@ -259,21 +329,7 @@ export function createCore(deps: CoreDeps): Core {
       s.knowledge = deps.knowledge?.(ctx);
       for (const b of s.bots.list()) if (s.knowledge?.hasReferences(b.id)) s.bots.scaffold(b, false);
       s.netHold = deps.netHold?.(ctx); // LABIB: the network hold (apps/headless netHold.ts), before any turn runs
-      // LABIB: the person's secrets sync too, sealed (docs/SYNC-PLAN.md, Phase 4): once every service that keeps some stands,
-      // and before another copy can connect
-      if (s.sync) {
-        const sync = s.sync;
-        try {
-          // (Phase 5: until this computer is one of the copies, the shelf isn't its own to read or write)
-          if (!deps.cloud) s.firstMerge = new FirstMerge(ctx, sync);
-          const merged = () => deps.cloud || !!s.firstMerge?.done;
-          s.shelf = new SecretShelf({ ask: async (req) => (merged() ? s.cloudAccount.sealed(req) : null), sync, log });
-          sync.onSecrets = () => s.shelf?.push();
-          sync.onKeys = () => { void s.shelf?.keysMet(); };
-          sync.attachServices(secretSpecs(ctx), dataSpecs(ctx));
-          s.firstMerge?.resume();
-        } catch (e) { log.error('sync: the secrets could not be made ready to sync', errMsg(e)); }
-      }
+      joinServices(); // LABIB: one synced Labib (docs/SYNC-PLAN.md)
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
@@ -296,37 +352,7 @@ export function createCore(deps: CoreDeps): Core {
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
       // LABIB: which copy of the person's one Labib runs the routines and goals (docs/SYNC-PLAN.md, Phase 3), before they start
-      if (s.sync) {
-        const sync = s.sync;
-        if (!deps.cloud) {
-          s.cloudSync = new CloudSyncLink(ctx, sync);
-          sync.onUrgent = () => s.cloudSync?.soon();
-        }
-        s.runner = new Runner({
-          kind: deps.cloud ? 'cloud' : 'computer', log,
-          // Phase 5: before the two are one Labib, this computer's routines are its own and run here
-          ask: async (req) => (deps.cloud || s.firstMerge?.done ? s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }) : null),
-          yields: () => !!s.cloudAccount?.cloudOnly(),
-          pull: async () => !!(await s.cloudSync?.round('takeover')),
-          work: () => {
-            const next = [s.routines.nextRunAt(), s.workflows.nextWakeAt()].filter((x): x is number => x !== undefined);
-            return { nextDueAt: next.length ? Math.min(...next) : null, working: s.goals.working || s.groups.goalOn || s.workflows.handed || (!deps.cloud && s.channels.toHandOver()) };
-          },
-        });
-        s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); s.groups.takeOver(); s.workflows.takeOver(fromAt); s.tasks?.takeOver?.(); });
-        // Phase 5: what the app says of it
-        const runner = s.runner;
-        let said = '';
-        const tell = () => {
-          const st = syncStatus(ctx);
-          const now = JSON.stringify({ ...st, lastAt: 0 });
-          if (now !== said) { said = now; bus.emit('sync.updated', st); }
-        };
-        runner.onChange(tell);
-        if (s.cloudSync) s.cloudSync.onRound = tell;
-        if (s.firstMerge) s.firstMerge.onChange = () => { tell(); void runner.tick(); };
-        s.cloudAccount?.onCloudOnlyChange(() => { void runner.tick(); });
-      }
+      shareRuns();
       s.routines.start();
       s.workflows.start();
       s.workflowChat.start();
@@ -383,6 +409,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('power', () => s.power.stop());
       offWake?.();
       offWake = null;
+      s.syncSwitch?.stop();
       // LABIB: what changed here since the last round goes to the cloud computer before Labib quits (at most 5s of the 8)
       s.cloudSync?.stop();
       // (and nothing more is taken in from the chat channels here: the cloud computer answers them next)

@@ -240,6 +240,11 @@ export const CloudAccountSchema = z.object({
   teams: z.array(z.lazy(() => CloudTeamSummarySchema)).optional(),
   /** team invites waiting for this person's email */
   invites: z.array(z.lazy(() => CloudInviteForMeSchema)).optional(),
+  /**
+   * LABIB: this account has one synced Labib (docs/SYNC-PLAN.md, Phase 6): its computers begin to sync when they read
+   * this, and never stop by its absence. Absent: not yet, or a backend from before it.
+   */
+  sync: z.boolean().optional().catch(undefined),
 });
 export type CloudAccount = z.infer<typeof CloudAccountSchema>;
 
@@ -889,6 +894,8 @@ export const CloudHeartbeatResponseSchema = z.object({
    * an older backend, or while no plan is active: the computer keeps the number it started with.
    */
   agentsAtOnce: z.number().int().min(1).max(100).optional(),
+  /** LABIB: the owner's account has one synced Labib (as `CloudAccount.sync`); never on a team's computer */
+  sync: z.boolean().optional().catch(undefined),
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
 
