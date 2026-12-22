@@ -61,7 +61,7 @@ export default function Computers() {
               </View>
               {item.one ? (
                 <View style={s.copies}>
-                  <AppText size="small" tone="muted">{t('one.copies')}</AppText>
+                  <AppText size="small" tone="muted">{t(item.computers.some((x) => x.home) ? 'one.copies.home' : 'one.copies')}</AppText>
                   {item.computers.map((x) => (
                     <View key={x.id} style={s.copy}>
                       <Icon name={isCloudCopy(x) ? 'cloud' : 'laptop'} size={18} color={x.id === file.activeId ? c.accentStrong : c.muted} />

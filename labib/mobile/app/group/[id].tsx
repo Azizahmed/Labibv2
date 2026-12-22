@@ -13,6 +13,7 @@ import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Empty, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
+import { useHomeNote } from '../../src/ui/HomeNote';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
@@ -43,6 +44,8 @@ export default function GroupRoom() {
   // a bot's face and name in its colour over the first of its run (wave 3 #1)
   const heads = useMemo(() => roomHeads(inOrder), [inOrder]);
   const busy = (group?.working.length ?? 0) > 0;
+  // nothing is started from here while Labib works elsewhere: the card above says why (core/home.ts)
+  const blocked = !!useHomeNote()?.blocks;
   const members = useMemo(() => (group?.botIds ?? []).slice(0, 3).flatMap((b) => bots.find((x) => x.id === b) ?? []), [group, bots]);
 
   const head = (
@@ -80,12 +83,14 @@ export default function GroupRoom() {
           renderItem={({ item }) => <RoomView row={item} bots={bots} head={heads.has(item.id)} />}
           keyboardShouldPersistTaps="handled"
         />
-        <Composer
-          placeholder={t('groups.placeholder')}
-          busy={busy}
-          onStop={id ? () => { void stopGroup(id); } : undefined}
-          onSend={(text) => { if (id) void sendToGroup(id, chatId, text); }}
-        />
+        {blocked ? null : (
+          <Composer
+            placeholder={t('groups.placeholder')}
+            busy={busy}
+            onStop={id ? () => { void stopGroup(id); } : undefined}
+            onSend={(text) => { if (id) void sendToGroup(id, chatId, text); }}
+          />
+        )}
       </KeyboardFrame>
     </Screen>
   );

@@ -57,10 +57,13 @@ export const hasCloud = (c: Computer | null): boolean => !!c && (isCloudCopy(c) 
 export const runsLine = (runs: Runs | null | undefined): { key: MessageKey; params: { name: string } } | undefined =>
   (runs ? { key: runs.where === 'cloud' ? 'one.cloud' : runs.name ? 'one.on' : 'one.other', params: { name: runs.name ?? '' } } : undefined);
 
-/** The computer on screen can't be reached: the cloud computer with the same Labib, if this phone is paired with it. */
+/**
+ * The computer on screen can't be reached: the cloud computer with the same Labib, if this phone is paired with it. Not
+ * when that computer is the home (or another computer is): the cloud runs nothing of it then (core/home.ts).
+ */
 export function standIn(file: ComputersFile, from: string): Computer | undefined {
   const c = file.computers.find((x) => x.id === from);
-  return c && !isCloudCopy(c) ? otherCopies(file, c).find(isCloudCopy) : undefined;
+  return c && !isCloudCopy(c) && c.home !== 'here' && c.home !== 'other' ? otherCopies(file, c).find(isCloudCopy) : undefined;
 }
 
 /** On the cloud computer: the person's own computer to go back to, once it runs this Labib again (`runs`) or the cloud doesn't answer (null). */

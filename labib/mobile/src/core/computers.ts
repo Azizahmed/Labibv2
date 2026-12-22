@@ -26,6 +26,15 @@ export interface Computer {
   lastHost?: string;
   /** the one Labib it holds a copy of (`sync.status`): computers that name the same one are shown as one (core/oneLabib.ts) */
   labib?: string;
+  /**
+   * Where this computer last said Labib works (core/home.ts): on it (`here`), in the cloud, or on another of the person's
+   * computers (`homeName`). Kept, because it is needed while the computer is off. Absent: it never moved.
+   */
+  home?: 'here' | 'cloud' | 'other';
+  homeName?: string;
+  /** the plan that pays for the cloud ended or is on hold, and the date the cloud keeps everything to */
+  ended?: boolean;
+  until?: number;
 }
 
 export interface ComputersFile {
@@ -130,6 +139,10 @@ export function parseComputersFile(raw: string | null): ComputersFile {
       pairedAt: typeof c.pairedAt === 'number' ? c.pairedAt : 0,
       ...(typeof c.lastHost === 'string' ? { lastHost: c.lastHost } : {}),
       ...(typeof c.labib === 'string' && c.labib ? { labib: c.labib } : {}),
+      ...(c.home === 'here' || c.home === 'cloud' || c.home === 'other' ? { home: c.home } : {}),
+      ...(typeof c.homeName === 'string' && c.homeName ? { homeName: c.homeName } : {}),
+      ...(c.ended === true ? { ended: true } : {}),
+      ...(typeof c.until === 'number' ? { until: c.until } : {}),
     });
   }
   const activeId = (data as { activeId?: unknown }).activeId;

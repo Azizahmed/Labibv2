@@ -145,6 +145,14 @@ backend for a pairing (`cloudAccount.pairPhone`, which uses the same control API
 sleeping cloud computer wakes on the connection, so pairing and the connection wait up to `CLOUD_READY_TIMEOUT_MS`. Typing an address
 cannot pair a cloud computer (the key is only in the QR or link).
 
+#### Where Labib works
+
+An account's Labib works in one place (docs/HOME-DESIGN.md), and the phone follows it by itself (src/core/home.ts, tests
+beside it). With the home in the cloud, a phone paired only with the computer asks it for the cloud computer's link
+(`cloudAccount.pairPhone`) and pairs itself; a computer that doesn't let a phone ask leaves one card with a button to scan
+the code. With the home on the computer, a computer that is off reads "Your agents work while … is on". A computer that
+never said `home` is shown as before.
+
 ## Voice
 
 The phone does voice as the desktop does (apps/desktop/src/renderer/src/features/voice, main/core/services/voice*), with

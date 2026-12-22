@@ -51,7 +51,7 @@ export function routeLabel(kind: Route['kind']): MessageKey {
 }
 
 const KNOWN = new Set([
-  'no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit', 'desktop_only',
+  'no_host', 'busy', 'connect_failed', 'unreachable', 'bad_code', 'pair_failed', 'timeout', 'incompatible', 'sign_in_required', 'not_connected', 'closed', 'disconnected', 'limit', 'desktop_only', 'home_elsewhere',
   // the computer's own refusals (its RpcError codes)
   'forbidden', 'not_found', 'unavailable', 'unsupported', 'update_required', 'too_large',
   // the phone's own

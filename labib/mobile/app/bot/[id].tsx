@@ -14,6 +14,7 @@ import { isConnected } from '../../src/core/conn';
 import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { canChange, startThread, togglePinBot } from '../../src/platform/team';
+import { useHomeNote } from '../../src/ui/HomeNote';
 import { ApprovalCard } from '../../src/ui/ApprovalCard';
 import { BotFace } from '../../src/ui/BotFace';
 import { RowView } from '../../src/ui/Bubbles';
@@ -43,6 +44,8 @@ export default function BotChat() {
   const bots = useApp((m) => m.data.bots);
   const failedSends = useApp((m) => m.failedSends);
   const connected = useApp((m) => isConnected(m.conn));
+  // Labib works elsewhere, or nowhere for now: nothing is started from here, and the card above says why (core/home.ts)
+  const blocked = !!useHomeNote()?.blocks;
   const allowed = useApp(canChange);
   const threadId = wanted || (id ? currentChat(threads, id)?.id : undefined);
   const messages = useApp((m) => (threadId ? m.data.messages[threadId] : undefined)) ?? NONE;
@@ -87,7 +90,7 @@ export default function BotChat() {
     const list: PopoverItem[] = [
       { id: 'find', label: t('chat.menu.find'), icon: 'search', onPress: () => { setFinding(true); } },
       { id: 'details', label: t('bot.settings'), icon: 'gear', onPress: () => { router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } },
-      { id: 'voice', label: t('voice.call'), icon: 'waveform', onPress: () => { router.push(`/voice/${bot.id}`); } },
+      ...(blocked ? [] : [{ id: 'voice', label: t('voice.call'), icon: 'waveform' as const, onPress: () => { router.push(`/voice/${bot.id}`); } }]),
       { id: 'new', label: t('threads.new'), icon: 'threads', onPress: () => {
         if (!connected) return;
         void startThread(bot.id).then((tid) => router.push({ pathname: '/bot/[id]', params: { id: bot.id, thread: tid } })).catch(() => undefined);
@@ -98,7 +101,7 @@ export default function BotChat() {
       list.push({ id: 'pin', label: t(bot.pinned ? 'chat.menu.unpin' : 'chat.menu.pin'), icon: 'pin', onPress: () => { void togglePinBot(bot).catch(() => undefined); } });
     }
     return list;
-  }, [bot, allowed, connected, router, t]);
+  }, [bot, allowed, blocked, connected, router, t]);
 
   const prompts: { icon: IconName; label: string }[] = useMemo(() => [
     { icon: 'sparkle', label: t('chat.suggest.1') },
@@ -154,7 +157,7 @@ export default function BotChat() {
               <AppText tone="muted" auto style={{ textAlign: 'center' }}>{bot?.job || t('chat.empty')}</AppText>
             </View>
             <View style={s.prompts}>
-              {prompts.map((p) => (
+              {(blocked ? [] : prompts).map((p) => (
                 <Pressable
                   key={p.label}
                   accessibilityRole="button"
@@ -191,15 +194,17 @@ export default function BotChat() {
           keyboardDismissMode="interactive"
         />
 
-        <Composer
-          placeholder={asking ? t('chat.placeholder.answer') : bot ? t('chat.placeholder.bot', { name: bot.name }) : t('chat.placeholder')}
-          busy={busy}
-          onAttach={() => setAttachOpen(true)}
-          onVoice={bot ? () => router.push(`/voice/${bot.id}`) : undefined}
-          onStop={threadId ? () => { void stopTurn(threadId); } : undefined}
-          onSend={(text) => { if (id) void sendToBot(id, text, undefined, threadId); }}
-          accessory={(draft) => <DictateButton {...draft} />}
-        />
+        {blocked ? null : (
+          <Composer
+            placeholder={asking ? t('chat.placeholder.answer') : bot ? t('chat.placeholder.bot', { name: bot.name }) : t('chat.placeholder')}
+            busy={busy}
+            onAttach={() => setAttachOpen(true)}
+            onVoice={bot ? () => router.push(`/voice/${bot.id}`) : undefined}
+            onStop={threadId ? () => { void stopTurn(threadId); } : undefined}
+            onSend={(text) => { if (id) void sendToBot(id, text, undefined, threadId); }}
+            accessory={(draft) => <DictateButton {...draft} />}
+          />
+        )}
       </KeyboardFrame>
 
       <PopoverMenu open={menuOpen} onClose={() => setMenuOpen(false)} items={menuItems} />
