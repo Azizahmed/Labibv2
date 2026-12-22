@@ -7,7 +7,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MethodParams, MethodResult, Note } from '@appubot/protocol';
+import { NoteSchema, type MethodParams, type MethodResult, type Note } from '@appubot/protocol';
 import { NoteBook } from './book';
 import { formatNote, NOTE_ID_RE, parseNote } from './format';
 import { NoteError, PERSON_VIAS, type NoteViewer } from './rules';
@@ -35,7 +35,20 @@ export interface NotesCore {
   };
 }
 
+/** the notes as one Labib on several computers keeps them (the core's `DataSource`, docs/SYNC-PLAN.md) */
+export interface SyncedNotes {
+  read(): Map<string, Record<string, unknown>>;
+  get(k: string): Record<string, unknown> | undefined;
+  write(changed: ReadonlyMap<string, Record<string, unknown> | undefined>): void;
+  onWrite: ((k?: string) => void) | null;
+  /** notes whose files are there but don't read */
+  unreadable(): Iterable<string>;
+  /** the words a note had here, changed on two copies at once: another note beside it */
+  keepBeside(id: string, body: string): void;
+}
+
 export interface NotesHostApi {
+  synced: SyncedNotes;
   list(p: MethodParams<'notes.list'>, who: NoteCaller): MethodResult<'notes.list'>;
   get(p: MethodParams<'notes.get'>, who: NoteCaller): MethodResult<'notes.get'>;
   add(p: MethodParams<'notes.add'>, who: NoteCaller): MethodResult<'notes.add'>;
@@ -49,8 +62,8 @@ export interface NotesHostOptions {
   now?: () => number;
 }
 
-/** every note in the folder that still reads (one bad file never loses the others) */
-export function readNotes(dir: string): Note[] {
+/** every note in the folder that still reads (one bad file never loses the others, and is named in `bad`) */
+export function readNotes(dir: string, bad?: Set<string>): Note[] {
   if (!existsSync(dir)) return [];
   const out: Note[] = [];
   const ids = new Set<string>();
@@ -62,7 +75,8 @@ export function readNotes(dir: string): Note[] {
       if (!st.isFile()) continue;
       const n = parseNote(readFileSync(file, 'utf8'), name.slice(0, -3), st.mtimeMs);
       if (n && !ids.has(n.id)) { ids.add(n.id); out.push(n); }
-    } catch { /* unreadable: left as it is */ }
+      else if (!n) bad?.add(name.slice(0, -3));
+    } catch { bad?.add(name.slice(0, -3)); /* unreadable: left as it is */ }
   }
   return out;
 }
@@ -81,27 +95,47 @@ export function createNotesHost(core: NotesCore, o: NotesHostOptions): NotesHost
     if (!NOTE_ID_RE.test(id)) throw new NoteError('invalid_params', `No note ${id}.`);
     return join(dir, `${id}.md`);
   };
+  const write = (id: string, note: Note | null) => {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = fileOf(id);
+    if (note) writePrivate(file, formatNote(note));
+    else if (existsSync(file)) {
+      const trash = join(dir, '.trash');
+      mkdirSync(trash, { recursive: true, mode: 0o700 });
+      renameSync(file, join(trash, `${id}.${now()}.md`));
+    }
+  };
   const keep = (id: string, note: Note | null) => {
-    try {
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const file = fileOf(id);
-      if (note) writePrivate(file, formatNote(note));
-      else if (existsSync(file)) {
-        const trash = join(dir, '.trash');
-        mkdirSync(trash, { recursive: true, mode: 0o700 });
-        renameSync(file, join(trash, `${id}.${now()}.md`));
-      }
-    } catch (e) {
+    try { write(id, note); } catch (e) {
       core.log.warn(`notes: couldn’t keep note ${id}: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
-  const book = new NoteBook(readNotes(dir), {
+  const bad = new Set<string>();
+  const book = new NoteBook(readNotes(dir, bad), {
     now,
     onChange: (id, note) => {
       keep(id, note);
+      synced.onWrite?.(id);
       core.bus.emit('notes.changed', { at: now(), id });
     },
   });
+  const synced: SyncedNotes = {
+    onWrite: null,
+    read: () => new Map(book.all().map((n) => [n.id, { ...n }])),
+    get: (k) => { const n = book.find(k); return n && { ...n }; },
+    write: (changed) => {
+      for (const [id, r] of changed) {
+        const n = r && NoteSchema.safeParse({ ...r, id });
+        if (!NOTE_ID_RE.test(id) || (n && !n.success)) { core.log.warn(`notes: a note from another copy doesn’t read: ${id}`); continue; }
+        write(id, n ? n.data : null);
+        bad.delete(id);
+        book.put(id, n?.data);
+        core.bus.emit('notes.changed', { at: now(), id });
+      }
+    },
+    unreadable: () => bad,
+    keepBeside: (id, body) => { if (body.trim()) book.beside(id, body); },
+  };
 
   /** the turn the bot is in came from the person: the chat's latest message from the user side was the person's */
   const askedByPerson = (threadId: string): boolean => {
@@ -133,6 +167,7 @@ export function createNotesHost(core: NotesCore, o: NotesHostOptions): NotesHost
   };
 
   return {
+    synced,
     list: (p, who) => run(() => book.list(viewerOf(who), { ...(p?.query ? { query: p.query } : {}), ...(p?.tag ? { tag: p.tag } : {}) })),
     get: (p, who) => run(() => book.get(p.id, viewerOf(who))),
     add: (p, who) => run(() => book.add(p ?? {}, viewerOf(who), who.agent ? { threadId: who.agent.threadId } : {})),

@@ -35,6 +35,14 @@ export type OpDraft = Omit<Op, 'h'>;
 export interface Register { h: string; v?: unknown; d?: 1 }
 export interface RecordState { del?: string; regs: Map<string, Register> }
 
+/** Set on a record when it is made, never changed: a record of a collection that has no field of its own for that. */
+export const IS = '#is';
+/** Collections whose records have a field that is there from the start; the others' have `#is`, but for the ones below. */
+const FIRST: Readonly<Record<string, string>> = { bots: 'id', threads: 'id', routines: 'id', groups: 'id', files: 'id', routineRuns: 'at' };
+/** Collections that are a set of entries, or one record that is never deleted. */
+const ENTRIES: ReadonlySet<string> = new Set(['messages', 'memory', 'folder', 'rooms', 'settings', 'libraryFolders', 'labib']);
+const firstOf = (c: string): string | undefined => (ENTRIES.has(c) ? undefined : FIRST[c] ?? IS);
+
 /** The state operations build: per collection, per record, its tombstone and its registers. */
 export class OpState {
   readonly colls = new Map<string, Map<string, RecordState>>();
@@ -56,13 +64,30 @@ export class OpState {
     return true;
   }
 
-  /** A record's live registers (set after its tombstone, not deleted), or undefined when it has none. */
+  /**
+   * A record one copy deleted, and another, which hadn't heard, changed later: it stays deleted (its other fields are gone
+   * with it, and half of one is worse than none) until it is made again whole.
+   */
+  private isGone(c: string, rec: RecordState): boolean {
+    const f = rec.del ? firstOf(c) : undefined;
+    if (!f) return false;
+    const r = rec.regs.get(f);
+    return !r || !!r.d || r.h <= rec.del!;
+  }
+
+  /** A record's live registers (set after its tombstone, not deleted), or undefined when it has none or was deleted. */
   live(c: string, k: string): Map<string, unknown> | undefined {
     const rec = this.colls.get(c)?.get(k);
-    if (!rec) return undefined;
+    if (!rec || this.isGone(c, rec)) return undefined;
     const out = new Map<string, unknown>();
     for (const [f, r] of rec.regs) if (!r.d && (!rec.del || r.h > rec.del)) out.set(f, r.v);
     return out.size ? out : undefined;
+  }
+
+  /** The copy that wrote a register's latest value, or undefined when it has none. */
+  writer(c: string, k: string, f: string): string | undefined {
+    const r = this.colls.get(c)?.get(k)?.regs.get(f);
+    return r && hlcNode(r.h);
   }
 
   /** The keys of a collection's records that have live registers. */

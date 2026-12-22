@@ -42,7 +42,7 @@ function copy(name: string, clock: number, dir = makeDir(), kept?: { vault: Memo
   const vault = kept?.vault ?? new Memory();
   const channels = kept?.channels ?? new Memory();
   const specs: SecretSpec[] = [{ c: 'vault', source: vault }, { c: 'channels', source: channels, local: ['status'], defaults: { status: 'stopped' }, mine: (r) => r.fields.here === true }];
-  sync.attachSecrets(specs);
+  sync.attachServices(specs);
   return { dir, sync, vault, channels, keys, start: () => { t += 1_000; return copy(name, t, dir, { vault, channels }); } };
 }
 const pair = () => [copy('mac', 1_800_000_000_000), copy('cloud', 1_800_000_000_000 + HOUR)] as const;

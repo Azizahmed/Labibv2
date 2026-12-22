@@ -17,6 +17,9 @@
  * nor in a backup of it, in the clear. Where each lives is its service's business (secretSources.ts). `peek` takes in the
  * newest of them ahead of the log, from the sealed shelf (shelf.ts).
  *
+ * What services keep for themselves (tasks, notes, workflows and their runs, rooms' messages…) syncs too, each through a
+ * `DataSpec` (dataSource.ts, dataSources.ts), attached with the secrets once those services stand.
+ *
  * Phase 5: the first merge (firstMerge.ts). `replaceWith` makes this copy the other one's: its agents, chats and the rest
  * go and the other's come, without a word of it in the log, so nothing is deleted there. `overrule` is the other way round.
  */
@@ -34,10 +37,11 @@ import type { EventBus } from '../events';
 import type { Logger } from '../util';
 import { EXCLUDED_BOT_DIRS, walk } from '../services/cloudExport';
 import { Hlc, newNodeId } from './hlc';
-import { OpLog, OpState, type Op, type OpDraft } from './ops';
+import { IS, OpLog, OpState, type Op, type OpDraft } from './ops';
 import { isSealed, type Keyring } from './keyring';
+import { isMarked, type DataRecord, type DataSpec, type Marked } from './dataSource';
 import type { SecretRecord, SecretSpec } from './secretSource';
-import { LOCKED, MapTracker, MessageTracker, POS, RecordTracker, keyed, memoryLines, memoryText } from './trackers';
+import { LOCKED, MapTracker, MessageTracker, POS, RecordTracker, hashOf, keyed, memoryLines, memoryText } from './trackers';
 
 export const SYNC_DIR = 'sync';
 
@@ -91,8 +95,9 @@ const CHANNELS: ReadonlySet<string> = new Set(['channels', 'messengers', 'chatCh
 export const THREAD_LOCAL: readonly string[] = ['acpSessionId', 'cwd', 'status', 'held', 'fallback'];
 
 /**
- * A file of an agent's folder as it syncs: its content hash and size, when it last changed, and the hash it replaced
- * (`prev`), so a copy can tell an edit made after its own from one made at the same time (it keeps both then).
+ * A file of an agent's folder as it syncs: its content hash and size, when it last changed, and the last content of
+ * another copy's it was made from (`prev`: edited again, it stays), so a copy can tell an edit made after its own from
+ * one made at the same time (it keeps both then).
  */
 export interface FolderFile { sha256?: string; size: number; mtime: number; prev?: string }
 /** Files bigger than this are listed by size and time only (not moved) for now. */
@@ -116,16 +121,28 @@ export function officeManagerOf(state: OpState): string | undefined {
 export interface Replacing {
   /** an agent of this computer's that stays, with its chats (Labib's own, when the other copy has none) */
   keepBot?: string;
-  /** this computer's own secrets: the ones the other copy lacks stay, or all of them go (they are another account's) */
+  /** this computer's own secrets, tasks, notes and workflows: the ones the other copy lacks stay, or all of them go (they are another account's) */
   secrets: 'merge' | 'replace';
-  /** the agents, chats and the rest are the other's already: only the secrets are left */
+  /** the agents, chats and the rest are the other's already: only what services keep for themselves is left */
   stored?: true;
   /** this computer's records that stay, noted before the first of them is touched: done again, it can't lose them */
   kept?: { bots: Bot[]; routines: Routine[]; routineRuns: StoredRoutineRun[]; files: FileRecord[] };
 }
 
 /** Where a file's bytes go once they come: a path in an agent's folder, or a chat file's place in the files folder. */
-interface BlobTarget { abs: string; bot?: string; path?: string; file?: string }
+interface BlobTarget {
+  abs: string; bot?: string; path?: string; file?: string;
+  /** the content on disk the coming one takes the place of: anything else there by then was changed here meanwhile */
+  over?: string;
+}
+/**
+ * What a register said before another copy's operations: its value, and the copy that wrote it; `from`: what the values
+ * that came were made from, one after another (an edit of an edit of this copy's has seen this copy's).
+ */
+interface Before { v: unknown; by: string | undefined; from: Set<string> }
+
+/** This copy's value of a `both` field that another copy's may write over, and what the ones that came were made from. */
+interface Lost { spec: DataSpec; k: string; v: unknown; from: Set<string> }
 
 /** One thing the other copy changed, for telling the windows (app.ts). */
 export interface SyncChange { c: string; k: string; f?: string; gone?: boolean; isNew?: boolean }
@@ -159,6 +176,7 @@ export class SyncOps {
   onUrgent: (() => void) | null = null;
   readonly keyring: Keyring | undefined;
   private secrets = new Map<string, { spec: SecretSpec; tracker: RecordTracker }>();
+  private data = new Map<string, { spec: DataSpec; tracker: RecordTracker }>();
   /** operations taken from the shelf that the log doesn't have yet (`ahead.json`) */
   private ahead: Op[] = [];
   /** secrets another copy changed that this one couldn't seal and keep yet (`unwritten.json`): never taken for deleted here */
@@ -171,6 +189,8 @@ export class SyncOps {
   private pending = new Map<string, BlobTarget[]>();
   /** this copy is being made the other one's (`replaceWith`) */
   private replacing: Replacing | null = null;
+  /** files whose bytes just came */
+  private arrived: string[] = [];
   /** writes make no operations now (the store is being filled from the state) */
   private quiet = false;
   private readonly dir: string;
@@ -223,6 +243,8 @@ export class SyncOps {
     // what a run writes: its time comes with it (a one-off's switching itself off too)
     const ran = new Set(drafts.filter((d) => d.c === 'routines' && d.f === 'lastRunAt').map((d) => d.k));
     return drafts.some((d) => {
+      const spec = this.data.get(d.c)?.spec;
+      if (spec) return !!spec.urgent?.(d.k, d.f, isMarked(d.v) && spec.both?.f === d.f ? d.v.v : d.v, this.state.live(d.c, d.k));
       if (d.c === 'routines') return d.f === undefined || (URGENT_ROUTINE.has(d.f) && !ran.has(d.k));
       if (CHANNELS.has(d.c)) return d.f === undefined || d.f === 'enabled' || d.f === 'botId' || d.f === 'token' || d.f === 'credentials';
       if (d.c !== 'threads' || d.f !== 'goal') return false;
@@ -241,13 +263,153 @@ export class SyncOps {
   }
 
   /**
-   * The services that keep the person's secrets, once they stand and before another copy can connect: what they hold
-   * syncs from now, sealed. A secret this computer can no longer open is brought back from the log where that has it.
+   * The services that keep the person's secrets, and those that keep records of their own, once they stand and before
+   * another copy can connect: what they hold syncs from now, the secrets sealed. A secret this computer can no longer
+   * open is brought back from the log where that has it.
    */
-  attachSecrets(specs: readonly SecretSpec[]): void {
-    if (!this.keyring || !this.store) return;
-    try { for (const spec of specs) this.attachSecret(spec); } finally { if (this.replacing) this.replaced(); }
+  attachServices(secrets: readonly SecretSpec[], data: readonly DataSpec[] = []): void {
+    if (!this.store) return;
+    try {
+      for (const spec of data) {
+        try { this.attachData(spec); } catch (e) { this.data.delete(spec.c); this.log.error(`sync: ${spec.c} could not be made ready to sync`, String(e)); }
+      }
+      if (this.keyring) for (const spec of secrets) this.attachSecret(spec);
+    } finally { if (this.replacing) this.replaced(); }
   }
+
+  /* --------------------------------------------------------------------------- records services keep for themselves */
+
+  /** What the log says of a field of a service's record, as the service has it. */
+  private plain(spec: DataSpec, f: string, v: unknown): unknown {
+    return spec.both?.f === f && isMarked(v) ? v.v : v;
+  }
+
+  private dataRecord(spec: DataSpec, k: string): DataRecord | undefined {
+    const live = this.state.live(spec.c, k);
+    if (!live) return undefined;
+    const out: DataRecord = {};
+    for (const [f, v] of live) if (f !== IS) out[f] = this.plain(spec, f, v);
+    return out;
+  }
+
+  private attachData(spec: DataSpec): void {
+    const { c, source } = spec;
+    const tracker = new RecordTracker(c, new Set(spec.local ?? []), (_k, f, v) => this.plain(spec, f, v));
+    tracker.seed(this.state);
+    this.data.set(c, { spec, tracker });
+    if (this.replacing) this.replaceData(c, this.replacing); // a restart in the middle of it
+    const all = source.read();
+    const known = this.state.keys(c);
+    // nothing here while the log has some: the service's file was lost, not every record deleted. They come back
+    const back = !all.size && known.length ? known : [...(source.unreadable?.() ?? [])].filter((k) => this.state.live(c, k));
+    if (back.length) { this.log.warn(`sync: ${back.length} of ${c} brought back from the log`); this.writeData(c, new Set(back)); }
+    const run = (k?: string) => {
+      const waiting = this.unwritten[c];
+      if (waiting?.length) this.writeData(c, new Set(waiting));
+      if (this.unwritten[c]) return;
+      this.emit(this.marked(spec, k === undefined ? tracker.diff(new Map([...source.read()].map(([id, r]) => [id, made(spec, r)!]))) : tracker.diffOne(k, made(spec, source.get(k)))));
+    };
+    run();
+    source.onWrite = (k) => {
+      if (this.quiet) return;
+      try { run(k); } catch (e) { this.log.error(`sync: a change to ${c} could not be logged`, String(e)); }
+    };
+  }
+
+  /** The `both` field's new values with the mark of the other copy's value they were made from (kept while this copy goes on editing). */
+  private marked(spec: DataSpec, drafts: OpDraft[]): OpDraft[] {
+    const f = spec.both?.f;
+    if (!f) return drafts;
+    return drafts.map((d) => {
+      if (d.f !== f || d.d) return d;
+      const was = this.state.live(d.c, d.k)?.get(f);
+      const prev = this.state.writer(d.c, d.k, f) === this.node ? (isMarked(was) ? was.prev : undefined) : was === undefined ? undefined : hashOf(this.plain(spec, f, was));
+      return { ...d, v: { v: d.v, ...(prev ? { prev } : {}) } satisfies Marked };
+    });
+  }
+
+  /** The state's records `ks` of one service written where it keeps them; `fields`: the entries that changed (`DataSpec.entries`). */
+  private writeData(c: string, ks: ReadonlySet<string>, fields?: ReadonlyMap<string, ReadonlySet<string>>): SyncChange[] {
+    const d = this.data.get(c);
+    if (!d || !ks.size) return [];
+    const { spec: { source, local = [], entries, single }, spec, tracker } = d;
+    const changes: SyncChange[] = [];
+    const next = new Map<string, DataRecord | undefined>();
+    for (const k of ks) {
+      const had = source.get(k);
+      const rec = this.dataRecord(spec, k);
+      next.set(k, rec && { ...pick(had ?? {}, local), ...rec });
+      tracker.seedOne(k, this.state);
+      if (!entries) { changes.push({ c, k, ...(single ? {} : { gone: !rec, isNew: !had && !!rec }) }); continue; }
+      for (const f of fields?.get(k) ?? []) {
+        const now = !!rec && f in rec;
+        const was = !!had && f in had;
+        if (now || was) changes.push({ c, k, f, gone: !now, isNew: now && !was });
+      }
+      if (!rec && had) changes.push({ c, k, gone: true });
+    }
+    const wasWrite = source.onWrite;
+    source.onWrite = null;
+    try {
+      source.write(next);
+      this.keepUnwritten(c, undefined);
+    } catch (e) {
+      this.log.error(`sync: ${c} from the other copy could not be kept here; trying again with the next change`, String(e));
+      this.keepUnwritten(c, [...new Set([...(this.unwritten[c] ?? []), ...ks])]);
+      return [];
+    } finally { source.onWrite = wasWrite; }
+    return changes;
+  }
+
+  /** One service's records when this copy becomes the other one's (`replaceWith`): the other's, and those of this computer's that join them. */
+  private replaceData(c: string, how: Replacing): SyncChange[] {
+    const { spec, tracker } = this.data.get(c)!;
+    const { source } = spec;
+    const bots = new Set(this.store!.bots.get().map((b) => b.id));
+    const joined = new Map<string, DataRecord | undefined>();
+    const gone = new Set<string>();
+    for (const [k, r] of source.read()) {
+      if (this.state.live(c, k)) continue;
+      const stays = how.secrets === 'replace' ? undefined : spec.joins?.(k, r, { ...(how.keepBot ? { keepBot: how.keepBot } : {}), hasBot: (id) => bots.has(id) });
+      if (stays) joined.set(k, stays); else gone.add(k);
+    }
+    const changes = this.writeData(c, new Set([...this.state.keys(c), ...gone]));
+    if (joined.size) {
+      const wasWrite = source.onWrite;
+      source.onWrite = null;
+      try { source.write(joined); } finally { source.onWrite = wasWrite; }
+      for (const [k, r] of joined) {
+        tracker.seedOne(k, this.state); // the log is another one now: all of it is new there
+        this.emit(this.marked(spec, tracker.diffOne(k, made(spec, r))));
+      }
+      for (const k of joined.keys()) changes.push({ c, k, isNew: true });
+    }
+    return changes;
+  }
+
+  /** Everything the log has of a service's records, as the service has them. */
+  kept(c: string): Map<string, DataRecord> {
+    const spec = this.data.get(c)?.spec;
+    return new Map(this.state.keys(c).map((k) => [k, spec ? this.dataRecord(spec, k)! : this.state.record(c, k)!]));
+  }
+
+  /** The same of every service, by collection (the first merge's backup). */
+  keptAll(): Record<string, Record<string, DataRecord>> {
+    return Object.fromEntries([...this.data.keys()].map((c) => [c, Object.fromEntries(this.kept(c))]));
+  }
+
+  /** Records put into a service from a backup, as if they had been made here now. */
+  bring(c: string, records: ReadonlyMap<string, DataRecord>): void {
+    const d = this.data.get(c);
+    if (!d || !records.size) return;
+    const { source } = d.spec;
+    const wasWrite = source.onWrite;
+    source.onWrite = null;
+    try { source.write(records); } finally { source.onWrite = wasWrite; }
+    for (const k of records.keys()) wasWrite?.(k);
+  }
+
+  /* ------------------------------------------------------------------------------------------ secrets, attached */
 
   private attachSecret(spec: SecretSpec): void {
     const tracker = new RecordTracker(spec.c, new Set(spec.local ?? []), (k, f, v) => this.openValue(spec.c, k, f, v));
@@ -260,7 +422,7 @@ export class SyncOps {
       if (this.unwritten[spec.c]) return [];
       const recs = spec.source.read();
       const mine = recs.filter((r) => !spec.mine?.(r));
-      this.emit(tracker.diff(new Map(mine.map((r, i) => [r.id, { ...r.fields, ...Object.fromEntries((r.locked ?? []).map((f) => [f, LOCKED])), [POS]: i }]))));
+      this.emit(tracker.diff(new Map(mine.map((r, i) => [r.id, { [IS]: 1, ...r.fields, ...Object.fromEntries((r.locked ?? []).map((f) => [f, LOCKED])), [POS]: i }]))));
       return mine;
     };
     const healed = run().filter((r) => (r.locked ?? []).some((f) => {
@@ -476,7 +638,10 @@ export class SyncOps {
       this.catchUp();
       this.markStored();
     }
-    try { for (const c of this.secrets.keys()) changes.push(...this.replaceSecrets(c, how)); } finally { this.replaced(); }
+    try {
+      for (const c of this.data.keys()) changes.push(...this.replaceData(c, how));
+      for (const c of this.secrets.keys()) changes.push(...this.replaceSecrets(c, how));
+    } finally { this.replaced(); }
     return changes;
   }
 
@@ -551,8 +716,9 @@ export class SyncOps {
       store.groups.set(store.groups.get().filter((g) => groups.has(g.id)));
       store.files.set(store.files.get().filter((f) => files.has(f.id)));
 
-      // (the secrets are replaceSecrets's: written here, this computer's own would be gone before it reads them)
-      changes.push(...this.materialize(this.state.toOps().filter((op) => !SEALED.has(op.c)), new Map()));
+      // (the secrets are replaceSecrets's and the services' records replaceData's: written here, this computer's own would
+      // be gone before those read them)
+      changes.push(...this.materialize(this.state.toOps().filter((op) => !SEALED.has(op.c) && !this.data.has(op.c)), new Map()));
 
       store.bots.set([...store.bots.get(), ...kept.bots]);
       store.routines.set([...store.routines.get(), ...kept.routines]);
@@ -597,9 +763,8 @@ export class SyncOps {
     for (const c of ['bots', 'threads', MessageTracker.C, 'memory', 'folder', 'routines', 'routineRuns', 'groups']) {
       for (const k of theirs.keys(c)) if (!this.state.live(c, k)) out.push({ c, k, d: 1 });
     }
-    for (const spec of SYNCED) {
-      if (!spec.single) continue;
-      for (const [f, v] of this.state.live(spec.c, spec.single) ?? []) out.push({ c: spec.c, k: spec.single, f, v });
+    for (const { c, single: k } of [...SYNCED, ...[...this.data.values()].map((d) => d.spec)]) {
+      if (k) for (const [f, v] of this.state.live(c, k) ?? []) out.push({ c, k, f, v });
     }
     this.emit(out);
   }
@@ -626,7 +791,7 @@ export class SyncOps {
   /** Writes still waiting in the store become operations now (before another copy's are taken in, or sent). */
   settle(): void {
     this.store?.flush();
-    for (const { spec } of this.secrets.values()) spec.source.flush?.();
+    for (const { spec } of [...this.secrets.values(), ...this.data.values()]) spec.source.flush?.();
   }
 
   /** An agent's memory as the file now says it. */
@@ -639,11 +804,13 @@ export class SyncOps {
     try {
       const memPath = join(bot.workspace, MEMORY_FILE);
       this.memoryChanged(bot.id, existsSync(memPath) ? readFileSync(memPath, 'utf8') : '');
-      const files = this.folderFiles(bot.workspace, this.state.live('folder', bot.id));
-      // a file still coming from the other copy isn't gone: it is as the state says until its bytes are here
+      const files = this.folderFiles(bot.workspace, this.state.live('folder', bot.id), (rel) => this.state.writer('folder', bot.id, rel) === this.node);
+      // a file still coming from the other copy isn't gone, nor changed here: it is as the state says until its bytes are here
       for (const targets of this.pending.values()) {
         for (const t of targets) {
-          if (t.bot !== bot.id || !t.path || files.has(t.path)) continue;
+          if (t.bot !== bot.id || !t.path) continue;
+          const here = files.get(t.path);
+          if (here && (!t.over || here.sha256 !== t.over)) continue;
           const v = this.state.live('folder', bot.id)?.get(t.path);
           if (v) files.set(t.path, v as FolderFile);
         }
@@ -655,9 +822,10 @@ export class SyncOps {
   /**
    * The files of an agent's folder that sync, by path: not its memory (synced line by line), the CLAUDE.md and
    * AGENTS.md Labib writes on each machine, Labib's own design skills while unchanged, bundles, or tool scratch.
-   * A file whose content is what `known` says keeps that entry (a new time alone changes nothing).
+   * A file whose content is what `known` says keeps that entry (a new time alone changes nothing). `own`: this copy wrote
+   * what `known` says of a file, so the other copy may still have what that one was made from.
    */
-  folderFiles(workspace: string, known?: ReadonlyMap<string, unknown>): Map<string, FolderFile> {
+  folderFiles(workspace: string, known?: ReadonlyMap<string, unknown>, own: (rel: string) => boolean = () => false): Map<string, FolderFile> {
     const out = new Map<string, FolderFile>();
     if (!existsSync(workspace)) return out;
     const inSkills = builtInSkillFile(join(workspace, '.claude', 'skills'));
@@ -677,7 +845,8 @@ export class SyncOps {
       if (before && sha256 && before.sha256 === sha256) { out.set(f.rel, before); continue; }
       const entry: FolderFile = { size: f.st.size, mtime };
       if (sha256) entry.sha256 = sha256;
-      if (before?.sha256) entry.prev = before.sha256;
+      const prev = own(f.rel) ? before?.prev : before?.sha256;
+      if (prev) entry.prev = prev;
       out.set(f.rel, entry);
     }
     return out;
@@ -721,12 +890,19 @@ export class SyncOps {
     if (!fresh.length) return 0;
     // this copy's own writes still waiting go first, so the latest change wins against them fairly
     this.settle();
-    const before = new Map<string, unknown>();
+    const before = new Map<string, Before>();
+    const note = (k: string, f: string, v: unknown, prev?: string) => {
+      const key = `${k}\0${f}`;
+      let b = before.get(key);
+      if (!b) before.set(key, b = { v, by: this.state.writer('folder', k, f), from: new Set() });
+      if (prev) b.from.add(prev);
+    };
     for (const op of fresh) {
       if (op.c !== 'folder') continue;
-      if (op.f !== undefined) before.set(`${op.k}\0${op.f}`, this.state.live('folder', op.k)?.get(op.f));
-      else for (const [f, v] of this.state.live('folder', op.k) ?? []) before.set(`${op.k}\0${f}`, v);
+      if (op.f !== undefined) note(op.k, op.f, this.state.live('folder', op.k)?.get(op.f), (op.v as FolderFile | undefined)?.prev);
+      else for (const [f, v] of this.state.live('folder', op.k) ?? []) note(op.k, f, v);
     }
+    const mine = this.mayLose(fresh);
     const won: Op[] = [];
     for (const op of fresh) {
       this.clock.see(op.h);
@@ -738,11 +914,37 @@ export class SyncOps {
     }
     this.oplog.append(fresh);
     this.told(changes);
+    this.keepLost(mine);
     return fresh.length;
   }
 
+  /** This copy's own values of the `both` fields that `fresh` may write over. */
+  private mayLose(fresh: readonly Op[]): Lost[] {
+    const out = new Map<string, Lost>();
+    for (const op of fresh) {
+      const spec = this.data.get(op.c)?.spec;
+      if (!spec?.both || op.f !== spec.both.f || this.state.writer(op.c, op.k, op.f) !== this.node) continue;
+      const key = `${op.c}\0${op.k}`;
+      const v = this.state.live(op.c, op.k)?.get(op.f);
+      if (v !== undefined && !out.has(key)) out.set(key, { spec, k: op.k, v: this.plain(spec, op.f, v), from: new Set() });
+      if (isMarked(op.v) && op.v.prev) out.get(key)?.from.add(op.v.prev);
+    }
+    return [...out.values()];
+  }
+
+  /** What this copy wrote and the other one, which hadn't seen it, wrote over: its service keeps it beside. */
+  private keepLost(mine: readonly Lost[]): void {
+    for (const { spec, k, v, from } of mine) {
+      const now = this.state.live(spec.c, k)?.get(spec.both!.f);
+      if (now === undefined || this.state.writer(spec.c, k, spec.both!.f) === this.node) continue;
+      const was = hashOf(v);
+      if (hashOf(this.plain(spec, spec.both!.f, now)) === was || from.has(was)) continue;
+      try { spec.both!.keep(k, v); } catch (e) { this.log.warn(`sync: what ${spec.c} ${k} was here could not be kept beside`, String(e)); }
+    }
+  }
+
   /** Writes what `ops` changed in the state into the store and the agents' folders. */
-  private materialize(ops: readonly Op[], before: ReadonlyMap<string, unknown>): SyncChange[] {
+  private materialize(ops: readonly Op[], before: ReadonlyMap<string, Before>): SyncChange[] {
     const store = this.store!;
     const changes: SyncChange[] = [];
     const touched = new Map<string, Set<string>>();
@@ -777,6 +979,13 @@ export class SyncOps {
     for (const c of this.secrets.keys()) {
       const ks = touched.get(c);
       if (ks) changes.push(...this.writeSecrets(c, ks));
+    }
+    for (const [c, d] of this.data) {
+      const ks = touched.get(c);
+      if (!ks) continue;
+      const fields = new Map<string, Set<string>>();
+      if (d.spec.entries) for (const op of ops) if (op.c === c && op.f !== undefined) { const set = fields.get(op.k); if (set) set.add(op.f); else fields.set(op.k, new Set([op.f])); }
+      changes.push(...this.writeData(c, ks, fields));
     }
     // a chat file that is new here waits for its bytes
     for (const k of touched.get('files') ?? []) {
@@ -873,7 +1082,8 @@ export class SyncOps {
         const abs = join(bot.workspace, ...rel.split('/'));
         if (!inside(bot.workspace, abs)) continue;
         const v = this.state.live('folder', op.k)?.get(rel) as FolderFile | undefined;
-        const was = before.get(`${op.k}\0${rel}`) as FolderFile | undefined;
+        const wasSaid = before.get(`${op.k}\0${rel}`);
+        const was = wasSaid?.v as FolderFile | undefined;
         const disk = this.diskHash(abs);
         if (!v) {
           // gone there: removed here too, unless this copy changed it since what the other copy last knew
@@ -881,12 +1091,16 @@ export class SyncOps {
           continue;
         }
         if (!v.sha256 || disk === v.sha256) continue;
-        if (disk && disk !== v.prev) {
+        // the copy that wrote what is here changed it again: nothing of this copy's is in it
+        const theirsAgain = !!disk && was?.sha256 === disk && !!wasSaid?.by && wasSaid.by === this.state.writer('folder', op.k, rel);
+        let over = disk;
+        if (disk && disk !== v.prev && !theirsAgain && !wasSaid?.from.has(disk)) {
           const copy = otherCopyPath(abs);
           renameSync(abs, copy);
+          over = undefined;
           this.log.info(`sync: ${rel} changed on both copies; this copy's is kept as ${basename(copy)}`);
         }
-        this.want(v.sha256, { abs, bot: op.k, path: rel });
+        this.want(v.sha256, { abs, bot: op.k, path: rel, ...(over ? { over } : {}) });
         changes.push({ c: 'folder', k: op.k, f: rel });
       }
       this.folders.seedOne(op.k, this.state);
@@ -923,8 +1137,7 @@ export class SyncOps {
 
   private want(sha: string, t: BlobTarget): void {
     const list = this.pending.get(sha) ?? [];
-    if (!list.some((x) => x.abs === t.abs)) list.push(t);
-    this.pending.set(sha, list);
+    this.pending.set(sha, [...list.filter((x) => x.abs !== t.abs), t]);
   }
 
   /** A piece of a file this copy has, by hash: `len` bytes from `at`, base64, and the file's size; null if it has none. */
@@ -990,6 +1203,8 @@ export class SyncOps {
     rmSync(part, { force: true });
     this.pending.delete(sha);
     this.savePending();
+    // a chat's or an agent's file whose bytes are here now
+    this.told(this.arrived.splice(0).map((k) => ({ c: 'files', k, f: 'bytes' })));
     return { done: true, next: size };
   }
 
@@ -1001,6 +1216,7 @@ export class SyncOps {
       if (!existsSync(blob)) copyInto(part, blob);
       mkdirSync(dirname(t.abs), { recursive: true });
       copyInto(blob, t.abs);
+      this.arrived.push(t.file);
       return;
     }
     const bot = this.store?.bots.get().find((b) => b.id === t.bot);
@@ -1012,7 +1228,7 @@ export class SyncOps {
     const v = this.state.live('folder', bot.id)?.get(t.path) as FolderFile | undefined;
     if (v?.sha256 !== sha) return;
     const disk = this.diskHash(abs);
-    if (disk && disk !== sha && disk !== v.prev) renameSync(abs, otherCopyPath(abs));
+    if (disk && disk !== sha && disk !== (t.over ?? v.prev)) renameSync(abs, otherCopyPath(abs));
     copyInto(part, abs);
     const st = statSync(abs);
     this.hashes.set(abs, { size: st.size, mtime: Math.floor(st.mtimeMs), sha256: sha });
@@ -1068,6 +1284,9 @@ export interface SyncSnapshot {
   memory: Record<string, string>;
   folder: Record<string, Record<string, FolderFile>>;
 }
+
+/** A service's record as it goes into the log. */
+const made = (spec: DataSpec, r: DataRecord | undefined): DataRecord | undefined => r && (spec.entries || spec.single ? r : { [IS]: 1, ...r });
 
 /** The named fields of a record (the ones that stay on this machine). */
 function pick(rec: Record<string, unknown>, fields: readonly string[]): Record<string, unknown> {

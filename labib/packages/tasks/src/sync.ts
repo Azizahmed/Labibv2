@@ -71,6 +71,8 @@ export interface CalendarSyncOptions {
   /** the calendar sync writes to, or null while sync is off */
   calendar: () => Promise<TaskCalendar | null>;
   today: () => string;
+  /** whether this copy of Labib is the one that writes tasks' events (one of them does; a task removed here is taken out here) */
+  writes?: () => boolean;
   timeZone?: () => string;
   /** a pass ended: the first error it met, or none */
   onResult?: (error: string | undefined) => void;
@@ -80,6 +82,8 @@ export interface CalendarSyncOptions {
 export interface CalendarSync {
   /** the tasks changed (or sync was switched on): bring the calendar up to date */
   kick(o?: { retry?: boolean }): Promise<void>;
+  /** these tasks went on another copy of Labib, which takes their events out itself */
+  forget(ids: Iterable<string>): void;
   /** the passes so far are done (tests) */
   idle(): Promise<void>;
 }
@@ -112,7 +116,7 @@ export function createCalendarSync(o: CalendarSyncOptions): CalendarSync {
       try { await cal.remove(link.eventId); } catch (e) { unremoved.set(id, link); fail(e); }
     }
     const today = o.today();
-    for (const t of items) {
+    for (const t of (o.writes?.() ?? true) ? items : []) {
       const link = t.calendar && t.calendar.app === cal.app ? t.calendar : undefined;
       const sig = eventSig(t);
       if (refused.get(t.id) === sig) continue;
@@ -155,6 +159,7 @@ export function createCalendarSync(o: CalendarSyncOptions): CalendarSync {
 
   return {
     kick,
+    forget(ids) { for (const id of ids) known.delete(id); },
     async idle() { while (running) await running; },
   };
 }

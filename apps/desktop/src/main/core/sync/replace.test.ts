@@ -31,7 +31,7 @@ function copy(dir = '', kept?: Memory) {
   const store = new Store(dir, silentLogger);
   const vault = kept ?? new Memory();
   sync.attach(store);
-  sync.attachSecrets([{ c: 'vault', source: vault, twin: (r) => String(r.fields.name) }]);
+  sync.attachServices([{ c: 'vault', source: vault, twin: (r) => String(r.fields.name) }]);
   const add = (id: string, threadId?: string) => {
     const workspace = join(dir, 'bots', id);
     if (!store.bots.get().some((b) => b.id === id)) {

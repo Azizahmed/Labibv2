@@ -94,6 +94,16 @@ export class KnowledgeStore {
   hasReferences(botId: string): boolean {
     return !!this.db.prepare('SELECT 1 FROM files WHERE bot_id = ? AND reference = 1 LIMIT 1').get(botId);
   }
+  all(): FileRow[] { return this.db.prepare('SELECT * FROM files').all().map(row); }
+  /** an agent's row set whole, as another copy of Labib has it */
+  set(f: FileRow): void {
+    this.tx(() => {
+      const was = this.file(f.botId, f.fileId);
+      this.db.prepare('DELETE FROM files WHERE bot_id = ? AND file_id = ?').run(f.botId, f.fileId);
+      this.put(f);
+      if (was && was.sha256 !== f.sha256) this.dropIfUnused(was.sha256);
+    });
+  }
   bots(): string[] {
     return this.db.prepare('SELECT DISTINCT bot_id FROM files').all().map((r) => String(r.bot_id));
   }

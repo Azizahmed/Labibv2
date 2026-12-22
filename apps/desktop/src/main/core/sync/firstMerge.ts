@@ -8,8 +8,8 @@
  * - unless the cloud computer has only what Labib makes by itself: then this computer's stay and go there.
  *
  * What is lost either way is agents and their chats, never what costs work to enter again: this computer's passwords, keys
- * and connections come along, and so do its files that belong to no chat. Chat channels don't: each answers as an agent
- * that goes.
+ * and connections come along, and so do its tasks, notes, workflows (one whose agent goes is switched off) and characters
+ * (dataSources.ts), and its files that belong to no chat. Chat channels don't: each answers as an agent that goes.
  *
  * Until it is done this computer is no copy: it runs its own routines, takes no lease (runner.ts), and neither reads nor
  * writes the sealed shelf. It waits for a moment when nobody works here, and checks that nothing changed during the backup.
@@ -39,6 +39,9 @@ export function untouched(state: OpState): boolean {
   if (state.keys('routines').length || state.keys('groups').length) return false;
   return !state.keys('messages').some((k) => [...state.live('messages', k)!.values()].some((m) => (m as { role?: string }).role === 'user'));
 }
+
+/** Whether a copy holds something the person made themselves that isn't an agent's: it goes with nobody, so it is never lost unnoticed. */
+const holdsWork = (state: OpState): boolean => ['tasks', 'notes', 'workflows', 'characters', 'dashboard'].some((c) => state.keys(c).some((k) => !k.startsWith('board:')));
 
 interface Merged {
   /** the cloud computer's copy it is one Labib with */
@@ -80,7 +83,7 @@ export class FirstMerge {
 
   /** someone or something works here now: the agents aren't taken away under it */
   busy(): boolean {
-    return this.ctx.s.threads.list({ limit: 100_000 }).some((t) => t.status !== 'idle') || this.ctx.s.groups.list().some((g) => g.working.length > 0);
+    return this.ctx.s.threads.list({ limit: 100_000 }).some((t) => t.status !== 'idle') || this.ctx.s.groups.list().some((g) => g.working.length > 0) || this.ctx.s.workflows.busy;
   }
 
   private note(m: Merged | null): void {
@@ -143,9 +146,9 @@ export class FirstMerge {
     const goes = store.bots.get().filter((b) => b.id !== keepBot && !state.live('bots', b.id));
     const groups = [...store.groups.get()];
     let backup: MergeBackup | undefined;
-    if (!untouched(this.sync.state)) {
+    if (!untouched(this.sync.state) || (switched && holdsWork(this.sync.state))) {
       const size = this.sync.oplog.size;
-      backup = await writeMergeBackup(this.ctx, goes, groups);
+      backup = await writeMergeBackup(this.ctx, goes, groups, { records: this.sync.keptAll(), switched });
       this.sync.settle();
       if (this.sync.oplog.size !== size || this.busy()) {
         rmSync(backup.path, { recursive: true, force: true });

@@ -66,11 +66,13 @@ describe('operations', () => {
     expect(states[2]).toEqual(states[0]);
   });
 
-  it('brings a record back when it is set again after its tombstone, without its fields from before', () => {
+  it('brings a record back when it is made again after its tombstone, without its fields from before; a field changed alone doesn\'t', () => {
     const s = new OpState();
     for (const op of ops) s.apply(op);
     s.apply({ h: '000000007-0000-a', c: 'bots', k: 'b2', f: 'job', v: 'Back' });
-    expect(s.record('bots', 'b2')).toEqual({ job: 'Back' });
+    expect(s.record('bots', 'b2')).toBeUndefined();
+    s.apply({ h: '000000008-0000-a', c: 'bots', k: 'b2', f: 'id', v: 'b2' });
+    expect(s.record('bots', 'b2')).toEqual({ id: 'b2', job: 'Back' });
   });
 
   it('drops a last line cut short and appends after it on a line of its own', () => {

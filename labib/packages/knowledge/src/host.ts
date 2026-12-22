@@ -32,10 +32,23 @@ export interface KnowledgeCore {
   s: {
     files: { record(id: string): StoredFile | undefined };
     bots: { get(id: string): { id: string } | undefined };
+    /** there when one Labib is on several computers */
+    sync?: unknown;
   };
 }
 
+/** the agents' files as records, `<agent>/<file>` (the core's `DataSource`, docs/SYNC-PLAN.md); each copy reads their text itself */
+export interface SyncedKnowledge {
+  read(): Map<string, Record<string, unknown>>;
+  get(k: string): Record<string, unknown> | undefined;
+  write(changed: ReadonlyMap<string, Record<string, unknown> | undefined>): void;
+  onWrite: ((k?: string) => void) | null;
+}
+
 export interface KnowledgeHostApi {
+  synced: SyncedKnowledge;
+  /** a stored file's bytes came from another copy of Labib: read now where it couldn't be before */
+  arrived(fileId: string): void;
   list(p: MethodParams<'knowledge.list'>): MethodResult<'knowledge.list'>;
   add(p: MethodParams<'knowledge.add'>): Promise<MethodResult<'knowledge.add'>>;
   pin(p: MethodParams<'knowledge.pin'>): Promise<MethodResult<'knowledge.pin'>>;
@@ -68,6 +81,9 @@ export interface KnowledgeHostOptions {
   run?: ExtractOptions['run'];
   now?: () => number;
 }
+
+/** a record's key as the agent and the file it is of */
+const split = (k: string): [string, string] => { const i = k.indexOf('/'); return [k.slice(0, i), k.slice(i + 1)]; };
 
 const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
@@ -105,13 +121,44 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
     if (!loadSqlite()) throw o.fail('unavailable', 'Reference files need SQLite, which this computer’s Node lacks.');
     mkdirSync(core.paths.dataDir, { recursive: true });
     store = new KnowledgeStore(join(core.paths.dataDir, KNOWLEDGE_DB));
-    // agents deleted while Labib was closed: their rows go
-    for (const b of store.bots()) if (!core.s.bots.get(b)) store.removeBot(b);
+    // agents deleted while Labib was closed: their rows go (with synced copies, an agent not here may still be on its way:
+    // the copy that deletes one says so, docs/SYNC-PLAN.md)
+    if (!core.s.sync) for (const b of store.bots()) if (!core.s.bots.get(b)) store.removeBot(b);
     queueMicrotask(() => void pump());
     return store;
   };
 
   const changed = (botId: string) => core.bus.emit('knowledge.changed', { at: now(), botId });
+  const told = (botId: string, fileId: string) => synced.onWrite?.(`${botId}/${fileId}`);
+
+  /** a file's status before it is read: known at once where it can be (shared text, size, kind) */
+  const firstStatus = (f: { name: string; mimeType: string; size: number; sha256: string }): FileStatus =>
+    (isSecretName(f.name) ? 'blocked' : f.size > KNOWLEDGE_LIMITS.fileBytesMax ? 'too_large' : db().hasDoc(f.sha256) ? 'ready'
+      : readable(f.name, o.extractor) ? 'indexing'
+        : /^image\//.test(f.mimeType) || /\.(png|jpe?g|gif|webp|heic|heif|bmp|tiff?|svg|avif)$/i.test(f.name) ? 'image_only' : 'unsupported');
+
+  // the text and how reading it went are each copy's own: its readers may differ
+  const recordOf = ({ status: _s, reason: _r, ...f }: FileRow): Record<string, unknown> => ({ ...f });
+  const synced: SyncedKnowledge = {
+    onWrite: null,
+    read: () => new Map(db().all().map((f) => [`${f.botId}/${f.fileId}`, recordOf(f)])),
+    get: (k) => { const f = db().file(...split(k)); return f && recordOf(f); },
+    write: (records) => {
+      const s = db();
+      const bots = new Set<string>();
+      for (const [k, r] of records) {
+        const [botId, fileId] = split(k);
+        bots.add(botId);
+        if (!r) { s.remove(botId, fileId); continue; }
+        if (typeof r.sha256 !== 'string' || typeof r.name !== 'string') { core.log.warn(`knowledge: a file from another copy doesn’t read: ${k}`); continue; }
+        const f = { botId, fileId, sha256: r.sha256, name: r.name, mimeType: String(r.mimeType ?? ''), size: Number(r.size ?? 0), addedAt: Number(r.addedAt ?? now()), reference: !!r.reference, pinned: !!r.pinned };
+        const was = s.file(botId, fileId);
+        s.set({ ...f, ...(was && was.sha256 === f.sha256 ? { status: was.status, ...(was.reason ? { reason: was.reason } : {}) } : { status: firstStatus(f) }) });
+      }
+      for (const b of bots) changed(b);
+      void pump();
+    },
+  };
 
   /** the file's bytes: Labib's stored original (`_blobs/<sha256>`), never the agent's editable inbox copy */
   const sourceOf = (f: FileRow): string | null => {
@@ -184,8 +231,8 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
     const s = db();
     const was = s.file(botId, fileId);
     if (was) {
-      if (as.reference && !was.reference) s.put({ ...was, reference: true, pinned: as.pinned || was.pinned });
-      else if (as.pinned && !was.pinned) s.setPinned(botId, fileId, true);
+      if (as.reference && !was.reference) { s.put({ ...was, reference: true, pinned: as.pinned || was.pinned }); told(botId, fileId); }
+      else if (as.pinned && !was.pinned) { s.setPinned(botId, fileId, true); told(botId, fileId); }
       return 'kept';
     }
     if (s.count(botId) >= KNOWLEDGE_LIMITS.filesPerAgent) return 'full';
@@ -196,12 +243,9 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
     }
     const sha = rec.sha256 ?? await sha256Of(rec.storedPath);
     const size = rec.size || statSync(rec.storedPath).size;
-    let status: FileStatus = 'indexing';
-    if (isSecretName(rec.name)) status = 'blocked';
-    else if (size > KNOWLEDGE_LIMITS.fileBytesMax) status = 'too_large';
-    else if (s.hasDoc(sha)) status = 'ready';
-    else if (!readable(rec.name, o.extractor)) status = /^image\//.test(rec.mimeType) || /\.(png|jpe?g|gif|webp|heic|heif|bmp|tiff?|svg|avif)$/i.test(rec.name) ? 'image_only' : 'unsupported';
+    const status = firstStatus({ name: rec.name, mimeType: rec.mimeType, size, sha256: sha });
     s.put({ botId, fileId, sha256: sha, name: rec.name, mimeType: rec.mimeType, size, addedAt: now(), reference: as.reference, pinned: as.pinned, status });
+    told(botId, fileId);
     return 'kept';
   };
 
@@ -234,6 +278,16 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
   };
 
   return {
+    synced,
+    arrived: (fileId) => {
+      try {
+        const rows = db().all().filter((f) => f.fileId === fileId && f.status === 'failed');
+        if (!rows.length) return;
+        for (const f of rows) db().setStatus(f.sha256, 'indexing');
+        for (const f of rows) changed(f.botId);
+        void pump();
+      } catch { /* closed */ }
+    },
     list: (p) => { needBot(p.botId); return { items: references(p.botId).map(toFile) }; },
 
     add: async (p) => {
@@ -255,6 +309,7 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
         if (!db().file(p.botId, p.fileId)) throw o.fail('not_found', `No file ${p.fileId} for this agent.`);
         db().setPinned(p.botId, p.fileId, false);
       }
+      told(p.botId, p.fileId);
       changed(p.botId);
       void pump();
       return { ok: true as const };
@@ -263,6 +318,7 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
     remove: (p) => {
       needBot(p.botId);
       if (!db().remove(p.botId, p.fileId)) throw o.fail('not_found', `No file ${p.fileId} for this agent.`);
+      told(p.botId, p.fileId);
       changed(p.botId);
       return { ok: true as const };
     },
@@ -371,7 +427,8 @@ export function createKnowledgeHost(core: KnowledgeCore, o: KnowledgeHostOptions
     },
 
     forgetBot: (botId) => {
-      try { db().removeBot(botId); } catch { /* nothing kept */ }
+      try { db().removeBot(botId); } catch { return; /* nothing kept */ }
+      synced.onWrite?.();
     },
 
     idle: async () => { while (running) await running; },

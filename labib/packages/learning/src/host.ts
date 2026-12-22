@@ -69,7 +69,16 @@ export interface LearningCore {
   };
 }
 
+/** what the core reads and writes the switches and lessons through, when one Labib is on several computers */
+export interface SyncedLearning {
+  read(): Map<string, Record<string, unknown>>;
+  get(k: string): Record<string, unknown> | undefined;
+  write(changed: ReadonlyMap<string, Record<string, unknown> | undefined>): void;
+  onWrite: ((k?: string) => void) | null;
+}
+
 export interface LearningHostApi {
+  synced: SyncedLearning;
   get(p: MethodParams<'learning.get'>): MethodResult<'learning.get'>;
   update(p: MethodParams<'learning.update'>): MethodResult<'learning.update'>;
   undo(id: string): MethodResult<'learning.undo'>;
@@ -161,7 +170,36 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
   const toPost = new Map<string, LearnedItem[]>();
 
   const learns = (bot: Bot): boolean => store.data.enabled && (store.data.bots[bot.id]?.learn ?? defaultLearn(bot));
-  const save = () => { try { store.save(); } catch (e) { core.log.warn('learning: saving learning.json failed', String(e)); } };
+  const save = () => {
+    try { store.save(); } catch (e) { core.log.warn('learning: saving learning.json failed', String(e)); }
+    synced.onWrite?.();
+  };
+  /** the switches and what was learned, as records (the core's `DataSource`, docs/SYNC-PLAN.md); how much each copy reflects is its own */
+  const synced: SyncedLearning = {
+    onWrite: null,
+    read: () => new Map<string, Record<string, unknown>>([
+      ['all', { enabled: store.data.enabled }],
+      ...Object.entries(store.data.bots).map(([id, b]) => [`bot:${id}`, { ...b }] as const),
+      ...store.data.items.map((i) => [`item:${i.id}`, { ...i }] as const),
+    ]),
+    get: (k) => synced.read().get(k),
+    write: (changed) => {
+      for (const [k, r] of changed) {
+        const id = k.slice(k.indexOf(':') + 1);
+        if (k === 'all') {
+          if (typeof r?.enabled === 'boolean') store.data.enabled = r.enabled;
+          if (!store.data.enabled) { pending.clear(); clearTimeout(timer); }
+        } else if (k.startsWith('bot:')) {
+          if (typeof r?.learn === 'boolean') store.data.bots[id] = { learn: r.learn }; else delete store.data.bots[id];
+        } else if (k.startsWith('item:')) {
+          const rest = store.data.items.filter((i) => i.id !== id);
+          const item = r as LearnedItem | undefined;
+          store.data.items = item && typeof item.botId === 'string' && typeof item.text === 'string' ? [...rest, { ...item, id }].sort((a, b) => a.createdAt - b.createdAt) : rest;
+        }
+      }
+      store.save();
+    },
+  };
 
   /* ------------------------------------------------------------------ watching */
 
@@ -414,6 +452,7 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
   }
 
   return {
+    synced,
     get: (p) => state(p?.botId),
     update(p) {
       if (p.enabled !== undefined) {

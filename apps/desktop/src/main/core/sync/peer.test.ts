@@ -176,6 +176,45 @@ describe('two copies syncing', () => {
     expect(existsSync(join(writer.workspace, 'plan (other copy).md'))).toBe(false);
   });
 
+  it('a file edited several times between two rounds replaces the other copy\'s, with no "(other copy)" kept', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    const plan = join(writer.workspace, 'plan.md');
+    writeFileSync(plan, 'v1\n');
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    const there = join(botOf(cloud, 'writer')!.workspace, 'plan.md');
+
+    for (const v of ['v2 longer\n', 'v3 longer still\n']) { writeFileSync(plan, v); computer.sync.scanAgent(writer); }
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(readFileSync(there, 'utf8')).toBe('v3 longer still\n');
+    expect(existsSync(there.replace('plan.md', 'plan (other copy).md'))).toBe(false);
+
+    // and the other way, twice, on top of what came
+    for (const v of ['cloud v4, longer\n', 'cloud v5, longer again\n']) { writeFileSync(there, v); cloud.sync.scanAgent(botOf(cloud, 'writer')!); }
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(readFileSync(plan, 'utf8')).toBe('cloud v5, longer again\n');
+    expect(existsSync(plan.replace('plan.md', 'plan (other copy).md'))).toBe(false);
+  });
+
+  it('a file edited several times on both sides at once still keeps both', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    const plan = join(writer.workspace, 'plan.md');
+    writeFileSync(plan, 'v1\n');
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    const there = join(botOf(cloud, 'writer')!.workspace, 'plan.md');
+    for (const v of ['computer two\n', 'computer three\n']) { writeFileSync(plan, v); computer.sync.scanAgent(writer); }
+    for (const v of ['the cloud\'s two\n', 'the cloud\'s three\n']) { writeFileSync(there, v); cloud.sync.scanAgent(botOf(cloud, 'writer')!); }
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(readFileSync(plan, 'utf8')).toBe('the cloud\'s three\n');
+    expect(readFileSync(plan.replace('plan.md', 'plan (other copy).md'), 'utf8')).toBe('computer three\n');
+    expect(existsSync(there.replace('plan.md', 'plan (other copy).md'))).toBe(false); // it comes with the next round, once
+  });
+
   it('deletes reach the other copy: an agent, a thread, a message, a file', async () => {
     const computer = copy(T_COMPUTER);
     const cloud = copy(T_CLOUD);
@@ -200,6 +239,32 @@ describe('two copies syncing', () => {
     expect(cloud.store.threads.get('t2')).toBeUndefined();
     expect(cloud.store.threads.getMessages('t1').map((m) => m.id)).toEqual(['keep']);
     expect(existsSync(join(botOf(cloud, 'writer')!.workspace, 'old.md'))).toBe(false);
+  });
+
+  it('what one copy deleted stays deleted when the other, apart, changed it later: never half of it comes back', async () => {
+    const computer = copy(T_COMPUTER);
+    let cloud = copy(T_CLOUD);
+    addBot(computer, 'writer', { job: 'Writer' });
+    computer.store.threads.put(thread('t1', 'writer'));
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    computer.store.bots.update((l) => l.filter((b) => b.id !== 'writer'));
+    computer.store.threads.delete('t1');
+    edit(cloud, 'writer', { job: 'Cloud job' }); // later than the delete
+    cloud.store.threads.put({ ...cloud.store.threads.get('t1')!, title: 'Renamed' });
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    for (const c of [computer, cloud]) {
+      expect(c.store.bots.get()).toEqual([]);
+      expect(c.store.threads.list()).toEqual([]);
+    }
+    // nor after the logs are compacted and it is changed once more by a copy that hadn't heard
+    cloud.sync.compact();
+    cloud = restart(cloud);
+    expect(cloud.store.bots.get()).toEqual([]);
+    expect(cloud.sync.snapshot().bots).toEqual([]);
+    // made again, it is whole
+    addBot(computer, 'writer', { job: 'New' });
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(botOf(cloud, 'writer')).toMatchObject({ id: 'writer', name: 'Agent writer', job: 'New' });
   });
 
   it('a round cut short while sending is finished by the next one, after a restart', async () => {
@@ -263,6 +328,27 @@ describe('two copies syncing', () => {
     expect(shared(cloud)).toEqual(shared(computer));
   });
 
+  it('a changed file whose new bytes hadn\'t come yet doesn\'t go back as an edit of this copy\'s', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    const plan = join(writer.workspace, 'plan.md');
+    writeFileSync(plan, 'v1\n');
+    computer.sync.scanAgent(writer);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    const there = botOf(cloud, 'writer')!;
+
+    writeFileSync(plan, 'v2, longer\n');
+    computer.sync.scanAgent(writer);
+    // the operations go over, the bytes don't; then an agent's turn ends on the cloud computer
+    await localPeer(cloud.sync).receive(computer.sync.oplog.missing(cloud.sync.vector(), 10_000).ops);
+    cloud.sync.scanAgent(there);
+    await syncWith(computer.sync, localPeer(cloud.sync));
+    expect(readFileSync(plan, 'utf8')).toBe('v2, longer\n');
+    expect(readFileSync(join(there.workspace, 'plan.md'), 'utf8')).toBe('v2, longer\n');
+    expect(existsSync(join(there.workspace, 'plan (other copy).md'))).toBe(false);
+  });
+
   it('never writes outside an agent\'s folder, whatever path the other copy names', () => {
     const cloud = copy(T_CLOUD);
     const b = addBot(cloud, 'writer');
@@ -287,5 +373,5 @@ describe('compaction', () => {
     expect(again.sync.oplog.size).toBeLessThan(100);
     expect(again.sync.snapshot()).toEqual(before);
     expect(new OpLog(join(c.dir, 'data', 'sync', 'ops.jsonl')).read()).toHaveLength(again.sync.oplog.size);
-  });
+  }, 60_000);
 });

@@ -4,9 +4,10 @@
  * (`mayRun`), so two copies never start the same one however their clocks or connections are.
  *
  * What a person does themselves is never held back: a message they send, a routine's Run now, and a goal they start all
- * run on the copy they are using. Workflows aren't gated either while each lives on one copy only (they don't sync yet,
- * so nothing runs twice). The chat channels (Telegram…) are answered where the lease is (services/channels.ts
- * `mayListen`, Phase 4), told of every change by `onChange`.
+ * run on the copy they are using, and so does a workflow run they start or an approval they answer; a workflow's schedule
+ * is gated as routines are, and a run that waits goes on where the lease is by then (services/workflows.ts). The chat
+ * channels (Telegram…) are answered where the lease is (services/channels.ts `mayListen`), told of every change by
+ * `onChange`; the calendar My tasks are copied to is written there too.
  *
  * A person's own computer takes the lease as Labib starts, after fetching what the cloud computer did meanwhile, gives
  * it back as Labib quits, and takes it again whenever it finds the cloud computer has it (a sleep, a network gone).

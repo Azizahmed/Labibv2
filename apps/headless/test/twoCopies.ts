@@ -30,9 +30,9 @@ export interface TwoCopies {
 
 /**
  * `outside`: what either copy reaches on the internet beside the backend (Telegram); `met: false`: the two haven't
- * become one Labib yet (their first round does that)
+ * become one Labib yet (their first round does that); `both`: more parts for each core
  */
-export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch, o: { met?: boolean; mac?: Partial<CoreDeps> } = {}): Promise<TwoCopies> {
+export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch, o: { met?: boolean; mac?: Partial<CoreDeps>; both?: (copy: 'mac' | 'cloud') => Partial<CoreDeps> } = {}): Promise<TwoCopies> {
   const wasSync = process.env.LABIB_SYNC;
   process.env.LABIB_SYNC = '1';
   const root = mkdtempSync(join(tmpdir(), 'labib-two-'));
@@ -45,7 +45,7 @@ export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetc
       runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
       openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
       version: '0.0.0-test', hostName: name, log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
-      computerBackends: () => [], helperTransport: () => null, ...extra,
+      computerBackends: () => [], helperTransport: () => null, ...o.both?.(name), ...extra,
     });
     await c.start();
     runtime.reply = () => `done on ${name}`;

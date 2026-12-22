@@ -60,6 +60,7 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
         }
         case 'groups': {
           if (!first(`g:${ch.k}`)) break;
+          s.groups.followed(ch.k);
           const g = s.groups.list().find((x) => x.id === ch.k);
           if (g) bus.emit('group.updated', g);
           else bus.emit('group.removed', { id: ch.k });
@@ -68,7 +69,29 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
         case 'settings':
           if (first('settings')) bus.emit('settings.updated', s.settings.get());
           break;
+        case 'rooms': {
+          const [groupId = '', chatId = ''] = ch.k.split('/');
+          if (!ch.f) break;
+          if (first(`room:${ch.k}`)) s.groups.followed(groupId);
+          if (ch.gone) { bus.emit('group.messageDeleted', { groupId, ...(chatId !== groupId ? { chatId } : {}), messageId: ch.f }); break; }
+          const m = ch.isNew ? s.groups.list().some((g) => g.id === groupId) && s.groups.messageOf(groupId, chatId, ch.f) : undefined;
+          if (m) bus.emit('group.message', m);
+          break;
+        }
+        case 'workflowRuns':
+          if (first(`run:${ch.k}`)) s.workflows.followed(ch.k);
+          break;
+        case 'knowledge': {
+          // its tools and the line about them in its instructions come with its first file, and go with its last
+          const botId = ch.k.slice(0, ch.k.indexOf('/'));
+          const bot = first(`kb:${botId}`) ? s.bots.get(botId) : undefined;
+          if (bot) s.bots.scaffold(bot, false);
+          break;
+        }
         case 'files':
+          if (ch.f === 'bytes') { s.knowledge?.arrived?.(ch.k); break; }
+          if (first('library')) bus.emit('library.folders', {});
+          break;
         case 'libraryFolders':
           if (first('library')) bus.emit('library.folders', {});
           break;
@@ -90,7 +113,7 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
           channels = true;
           break;
         default:
-          break; // the other secrets: their services follow by themselves (`synced`); routine runs, an agent's folder: read when they're looked at
+          break; // the other secrets, tasks, notes, workflows…: their services follow by themselves (`synced`); routine runs, an agent's folder: read when they're looked at
       }
     } catch (e) {
       ctx.log.warn(`sync: telling the windows about ${ch.c} ${ch.k} failed`, errMsg(e));

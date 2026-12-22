@@ -38,12 +38,27 @@ export interface TasksCore {
     bots: { get(id: string): { memberId?: string } | undefined };
     threads: { messages(id: string, o?: { before?: number; limit?: number }): { role: string; via?: string }[] };
     office?: { isManager(botId: string): boolean };
+    /** which copy of one Labib does what must be done once (absent, or `mine`: this one) */
+    runner?: { mine: boolean; unsure: boolean };
     /** the person's connected apps (Composio): the calendars sync can write to */
     composio?: ConnectedApps;
   };
 }
 
+/** what the core reads and writes tasks through when one Labib is on several computers (its `DataSource`, docs/SYNC-PLAN.md) */
+export interface SyncedTasks {
+  read(): Map<string, Record<string, unknown>>;
+  get(k: string): Record<string, unknown> | undefined;
+  write(changed: ReadonlyMap<string, Record<string, unknown> | undefined>): void;
+  onWrite: ((k?: string) => void) | null;
+}
+
 export interface TasksHostApi {
+  records: SyncedTasks;
+  /** the calendar they are copied to, one record (`calendar`) */
+  calendarChoice: SyncedTasks;
+  /** this copy of Labib writes the calendar from now */
+  takeOver(): void;
   list(p: MethodParams<'tasks.list'>, who: TaskCaller): MethodResult<'tasks.list'>;
   add(p: MethodParams<'tasks.add'>, who: TaskCaller): MethodResult<'tasks.add'>;
   update(p: MethodParams<'tasks.update'>, who: TaskCaller): MethodResult<'tasks.update'>;
@@ -119,10 +134,46 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
     ...(o.now ? { now: o.now } : {}),
     onChange: (items) => {
       keep(items);
+      records.onWrite?.();
       core.bus.emit('tasks.changed', { at: (o.now ?? Date.now)() });
       if (syncApp) void sync?.kick();
     },
   });
+
+  const changedNow = () => core.bus.emit('tasks.changed', { at: (o.now ?? Date.now)() });
+  const records: SyncedTasks = {
+    onWrite: null,
+    read: () => new Map(book.all().map((t) => [t.id, { ...t }])),
+    get: (k) => { const t = book.find(k); return t && { ...t }; },
+    write: (changed) => {
+      const next = new Map<string, Task | undefined>();
+      for (const [id, r] of changed) {
+        const t = r && TaskSchema.safeParse(withStatus({ ...r, id }));
+        if (t && !t.success) { core.log.warn(`tasks: a task from another copy doesn’t read: ${id}`); continue; }
+        next.set(id, t?.data);
+      }
+      book.put(next);
+      writeTasks(file, book.all(), { app: syncApp });
+      calSync.forget([...next].filter(([, t]) => !t).map(([id]) => id));
+      changedNow();
+      if (syncApp) void calSync.kick();
+    },
+  };
+  const calendarChoice: SyncedTasks = {
+    onWrite: null,
+    read: () => new Map([['calendar', { app: syncApp }]]),
+    get: () => ({ app: syncApp }),
+    write: (changed) => {
+      const app = changed.get('calendar')?.app;
+      const next = typeof app === 'string' && app ? app : null;
+      if (next === syncApp) return;
+      syncApp = next;
+      syncError = undefined;
+      writeTasks(file, book.all(), { app: syncApp });
+      changedNow();
+      if (syncApp) void calSync.kick();
+    },
+  };
 
   const calendarOf = o.calendar ?? ((slug: string) => (core.s.composio ? appCalendar(core.s.composio, slug) : null));
   const calendarsNow = o.calendars ?? (() => connectedCalendars(core.s.composio));
@@ -131,6 +182,7 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
     link: (id, link) => book.link(id, link),
     calendar: async () => (syncApp ? calendarOf(syncApp) : null),
     today: () => dayKey(new Date((o.now ?? Date.now)())),
+    writes: () => !core.s.runner || (core.s.runner.mine && !core.s.runner.unsure),
     ...(o.timeZone ? { timeZone: o.timeZone } : {}),
     onResult: (error) => {
       if (error === syncError) return;
@@ -183,6 +235,8 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
   };
 
   return {
+    records, calendarChoice,
+    takeOver: () => { if (syncApp) void calSync.kick(); },
     list: (p, who) => run(() => ({ items: book.list(viewerOf(who), { dismissed: p?.dismissed ?? false }) })),
     add: (p, who) => run(() => book.add(p, viewerOf(who), who.agent ? { threadId: who.agent.threadId } : {})),
     update: (p, who) => run(() => book.update(p.id, p.patch, viewerOf(who))),
@@ -198,6 +252,7 @@ export function createTasksHost(core: TasksCore, o: TasksHostOptions): TasksHost
         syncApp = p.app;
         syncError = undefined;
         keep(book.all());
+        calendarChoice.onWrite?.();
         core.bus.emit('tasks.changed', { at: (o.now ?? Date.now)() });
       }
       // on: the timed tasks go to the calendar now, the ones it refused before included

@@ -31,7 +31,9 @@ export function pulse(core: Core, now = Date.now()): Pulse {
   const viewers = s.liveView.watcherCount();
   const takeover = !!computer.control;
   const clients = core.ctx.gateway.onlineDevices().size;
-  const nextWakeAt = s.routines.nextRunAt() ?? null;
+  // LABIB: a workflow's schedule, or the end of a wait in one of its runs, needs the computer awake as a routine does
+  const due = [s.routines.nextRunAt(), s.workflows.nextWakeAt(now)].filter((x): x is number => x !== undefined);
+  const nextWakeAt = due.length ? Math.min(...due) : null;
   const settingUp = s.agentSetup.status()?.state === 'installing';
   const sockets = (s.chatChannels?.list().channels ?? []).filter((c) => c.status === 'running' && SOCKET_PLATFORMS.includes(c.platform)).length;
   const why: string[] = [];

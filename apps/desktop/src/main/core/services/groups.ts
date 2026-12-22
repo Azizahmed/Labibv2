@@ -23,6 +23,7 @@ import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients,
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
+import type { DataRecord, DataSource } from '../sync/dataSource'; // LABIB
 import { errMsg, notFound, RpcError } from '../util';
 
 /** how many of the room's latest messages a member sees with the one it answers */
@@ -38,6 +39,11 @@ function chatTitle(text: string): string {
   return line.length > 48 ? `${line.slice(0, 47).trimEnd()}…` : line;
 }
 
+/** LABIB: a room's key in the synced log, `<group>/<thread>`; ids another copy names become file names here */
+const ROOM_KEY = /^([\w-]{1,80})\/([\w-]{1,80})$/;
+/** LABIB: the backend couldn't say which copy goes on with a room's goal: asked again after this */
+const GOAL_ASK_AGAIN_MS = 30_000;
+
 interface Pending { groupId: string; chatId: string; botId: string; hop: number }
 /** a member's turn on a room message, waiting its go */
 interface Waiting { to: GroupBot; msg: GroupMessage }
@@ -49,6 +55,73 @@ export class GroupsService {
   /** members waiting their turn, per room, in the order the messages came */
   private waiting = new Map<string, Waiting[]>();
   private off: (() => void)[] = [];
+
+  /** LABIB: room goals begun or resumed on this copy, and the turn of the runner lease it was in (as goals.ts) */
+  private begun = new Map<string, number>();
+
+  /**
+   * LABIB: the rooms' messages as one Labib on several computers keeps them (docs/SYNC-PLAN.md): a record per thread, each
+   * message an entry of its own, so what was said on both sides is there on both. Members answer on the copy a message was
+   * posted on; what comes from the other copy asks nobody.
+   */
+  readonly synced: DataSource = {
+    onWrite: null,
+    flush: () => { for (const f of this.files.values()) f.flush(); },
+    read: () => new Map(this.list().flatMap((g) => groupChats(g).map((c) => [`${g.id}/${c.id}`, roomRecord(this.file(g.id, c.id).get())] as const))),
+    get: (k) => {
+      const [, gid, cid] = ROOM_KEY.exec(k) ?? [];
+      return gid && cid && (this.files.has(cid) || existsSync(this.path(gid, cid))) ? roomRecord(this.file(gid, cid).get()) : undefined;
+    },
+    write: (changed) => {
+      for (const [k, r] of changed) {
+        const [, gid, cid] = ROOM_KEY.exec(k) ?? [];
+        if (!gid || !cid) { this.ctx.log.warn(`groups: a room from another copy has a name no file may have: ${JSON.stringify(k)}`); continue; }
+        if (!r) {
+          this.files.get(cid)?.flush();
+          this.files.delete(cid);
+          rmSync(this.path(gid, cid), { force: true });
+          continue;
+        }
+        const messages = Object.values(r).flatMap((m) => { const p = GroupMessageSchema.safeParse(m); return p.success ? [p.data] : []; })
+          .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+        const file = this.file(gid, cid);
+        file.set(messages.slice(-GROUP_MESSAGES_MAX));
+        file.flush();
+      }
+    },
+  };
+
+  /**
+   * LABIB: what another copy changed is here: a thread begun on each copy at the same time is in the group's list on both
+   * (the list is one value: the later one took the other's place).
+   */
+  followed(groupId: string): void {
+    const g = this.list().find((x) => x.id === groupId);
+    if (!g) { this.waiting.delete(groupId); return; }
+    const known = new Set(groupChats(g).map((c) => c.id));
+    const lost = (this.ctx.s.sync?.state.keys('rooms') ?? []).flatMap((k) => { const [, gid, cid] = ROOM_KEY.exec(k) ?? []; return gid === groupId && cid && !known.has(cid) ? [cid] : []; });
+    if (!lost.length) return;
+    const back = lost.flatMap((id): GroupChat[] => {
+      const messages = this.file(groupId, id).get();
+      const first = messages[0];
+      const last = messages[messages.length - 1];
+      if (!first || !last) return [];
+      const said = messages.find((m) => m.from.kind === 'user');
+      return [{ id, title: id === groupId ? '' : chatTitle(said?.text ?? ''), lastMessagePreview: groupPreview(last), createdAt: first.createdAt, lastActiveAt: last.createdAt }];
+    });
+    if (back.length) this.save({ ...g, chats: [...groupChats(g), ...back].sort((a, b) => a.createdAt - b.createdAt), updatedAt: Date.now() });
+  }
+
+  /** LABIB: one message of a room (sync/announce.ts) */
+  messageOf(groupId: string, chatId: string, id: string): GroupMessage | undefined { return this.file(groupId, chatId).get().find((m) => m.id === id); }
+
+  /** LABIB: this copy runs what the person's one Labib does from now (sync/runner.ts): goals on in rooms go on here */
+  takeOver(): void {
+    for (const g of this.list()) for (const c of groupChats(g)) if (c.goal?.status === 'active' && !this.busyIn(g.id, c.id)) this.nudgeLater(g.id, c.id, 0);
+  }
+  /** LABIB: a room works toward a goal (the cloud computer is woken to go on with it when this copy goes) */
+  get goalOn(): boolean { return this.list().some((g) => groupChats(g).some((c) => c.goal?.status === 'active')); }
+  private begin(groupId: string, chatId: string): void { if (this.ctx.s.runner) this.begun.set(`${groupId}:${chatId}`, this.ctx.s.runner.epoch); }
 
   constructor(private ctx: CoreCtx) {
     this.off.push(ctx.s.chat.onTurnCompleted((e) => {
@@ -160,6 +233,7 @@ export class GroupsService {
       this.files.get(c.id)?.flush();
       this.files.delete(c.id);
       try { rmSync(this.path(g.id, c.id), { force: true }); } catch { /* ignore */ }
+      this.synced.onWrite?.(`${g.id}/${c.id}`); // LABIB: gone on the other copy too
     }
     this.ctx.store.groups.update((l) => l.filter((x) => x.id !== g.id));
     this.ctx.bus.emit('group.removed', { id });
@@ -206,6 +280,7 @@ export class GroupsService {
       const dir = join(this.ctx.paths.dataDir, 'groups');
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
       f = new JsonFile<GroupMessage[]>(this.path(groupId, chatId), () => [], 300, this.ctx.log, (raw) => (Array.isArray(raw) ? raw : []).flatMap((m: unknown) => { const p = GroupMessageSchema.safeParse(m); return p.success ? [p.data] : []; }));
+      f.onWrite = () => this.synced.onWrite?.(`${groupId}/${chatId}`); // LABIB
       this.files.set(chatId, f);
     }
     return f;
@@ -541,6 +616,7 @@ export class GroupsService {
     const now = Date.now();
     const goal: Goal = { objective: objective.trim(), status: 'active', turns: 0, maxTurns, ...(hours ? { until: now + hours * 3_600_000 } : {}), startedAt: now, updatedAt: now };
     this.setChatGoal(groupId, chatId, goal);
+    this.begin(groupId, chatId); // LABIB
     this.note(this.require(groupId), chatId, `Goal on: ${goal.objective}`);
     this.nudgeLater(groupId, chatId);
     return goal;
@@ -580,6 +656,7 @@ export class GroupsService {
         const maxTurns = goal.turns >= goal.maxTurns ? goal.turns + GROUP_GOAL_MORE : goal.maxTurns;
         const until = goal.until && goal.until <= now ? now + 3_600_000 : goal.until;
         const out = this.setChatGoal(groupId, cid, { ...goal, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
+        this.begin(groupId, cid); // LABIB
         this.nudgeLater(groupId, cid, 0);
         return out;
       }
@@ -603,7 +680,16 @@ export class GroupsService {
     if (old) clearTimeout(old);
     const t = setTimeout(() => {
       this.nudges.delete(key);
-      try { this.nudge(groupId, chatId); } catch (e) { this.ctx.log.warn('group goal nudge failed', errMsg(e)); }
+      const go = () => { try { this.nudge(groupId, chatId); } catch (e) { this.ctx.log.warn('group goal nudge failed', errMsg(e)); } };
+      // LABIB: another copy may run it by now: the goal goes on there, and stays on as it is here (as goals.ts)
+      const runner = this.ctx.s.runner;
+      const g = this.list().find((x) => x.id === groupId);
+      if (!runner || !g || this.chatGoal(g, chatId)?.status !== 'active') { go(); return; }
+      void runner.mayStep(this.begun.get(key)).then((may) => {
+        if (may === 'yes') go();
+        else if (may === 'later') { if (!this.nudges.has(key)) this.nudgeLater(groupId, chatId, GOAL_ASK_AGAIN_MS); }
+        else this.begun.delete(key);
+      });
     }, ms);
     t.unref?.();
     this.nudges.set(key, t);
@@ -650,6 +736,9 @@ export class GroupsService {
   /** Whether a thread is a bot's thread for a group (the apps show it with the group's name). */
   isGroupThread(t: Thread): boolean { return t.source === 'group'; }
 }
+
+/** LABIB: a room's messages by id, as they sync */
+const roomRecord = (l: readonly GroupMessage[]): DataRecord => Object.fromEntries(l.map((m) => [m.id, m]));
 
 /** LABIB: a room's folder as given: absolute, made when missing. */
 function roomFolder(folder: string): string {

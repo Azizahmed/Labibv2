@@ -25,14 +25,19 @@ export class RecordTracker {
 
   seed(state: OpState): void {
     this.snap.clear();
-    for (const k of state.keys(this.c)) {
-      const m = new Map<string, string>();
-      for (const [f, v] of state.live(this.c, k)!) {
-        const plain = this.open ? this.open(k, f, v) : v;
-        m.set(f, plain === LOCKED ? LOCKED_HASH : hashOf(plain));
-      }
-      this.snap.set(k, m);
+    for (const k of state.keys(this.c)) this.seedOne(k, state);
+  }
+
+  /** One record as the state has it (after the other copy's changes were applied). */
+  seedOne(k: string, state: OpState): void {
+    const live = state.live(this.c, k);
+    if (!live) { this.snap.delete(k); return; }
+    const m = new Map<string, string>();
+    for (const [f, v] of live) {
+      const plain = this.open ? this.open(k, f, v) : v;
+      m.set(f, plain === LOCKED ? LOCKED_HASH : hashOf(plain));
     }
+    this.snap.set(k, m);
   }
 
   /** What a record holds here is taken as seen, whatever the state says (a value there this copy can't open). */
@@ -41,28 +46,33 @@ export class RecordTracker {
   /** The operations that turn the records last seen into `records` (all of the collection's, by key). */
   diff(records: ReadonlyMap<string, Record<string, unknown>>): OpDraft[] {
     const out: OpDraft[] = [];
-    for (const [k, rec] of records) {
-      const before = this.snap.get(k) ?? new Map<string, string>();
-      const after = new Map<string, string>();
-      for (const [f, v] of Object.entries(rec)) {
-        if (v === undefined || this.local.has(f)) continue;
-        if (v === LOCKED) { const was = before.get(f); if (was) after.set(f, was); continue; }
-        const h = hashOf(v);
-        after.set(f, h);
-        if (before.get(f) !== h) out.push({ c: this.c, k, f, v });
-      }
-      for (const [f, was] of before) {
-        if (after.has(f)) continue;
-        if (was === LOCKED_HASH) after.set(f, was); // it isn't here because it can't be opened, not because it went
-        else out.push({ c: this.c, k, f, d: 1 });
-      }
-      this.snap.set(k, after);
-    }
+    for (const [k, rec] of records) out.push(...this.diffOne(k, rec));
     for (const k of [...this.snap.keys()]) {
       if (records.has(k) || [...this.snap.get(k)!.values()].includes(LOCKED_HASH)) continue;
-      out.push({ c: this.c, k, d: 1 });
-      this.snap.delete(k);
+      out.push(...this.diffOne(k, undefined));
     }
+    return out;
+  }
+
+  /** The operations that turn one record as last seen into `rec` (none: it went). */
+  diffOne(k: string, rec: Record<string, unknown> | undefined): OpDraft[] {
+    if (!rec) return this.snap.delete(k) ? [{ c: this.c, k, d: 1 }] : [];
+    const out: OpDraft[] = [];
+    const before = this.snap.get(k) ?? new Map<string, string>();
+    const after = new Map<string, string>();
+    for (const [f, v] of Object.entries(rec)) {
+      if (v === undefined || this.local.has(f)) continue;
+      if (v === LOCKED) { const was = before.get(f); if (was) after.set(f, was); continue; }
+      const h = hashOf(v);
+      after.set(f, h);
+      if (before.get(f) !== h) out.push({ c: this.c, k, f, v });
+    }
+    for (const [f, was] of before) {
+      if (after.has(f)) continue;
+      if (was === LOCKED_HASH) after.set(f, was); // it isn't here because it can't be opened, not because it went
+      else out.push({ c: this.c, k, f, d: 1 });
+    }
+    this.snap.set(k, after);
     return out;
   }
 }

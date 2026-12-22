@@ -2,7 +2,9 @@
  * LABIB: the backup made before a computer's agents make way for the cloud computer's (docs/SYNC-PLAN.md, Phase 5), and
  * bringing them back from it. A folder in the data folder's `backups`: a bundle per agent, the same file Move and Transfer
  * use (so each also opens by itself, on any computer), and `merge.json` with what a bundle doesn't hold: the groups with
- * their messages, and a few of each agent's own settings. No secret is in it.
+ * their messages, a few of each agent's own settings, and the tasks, notes, workflows and the like as they were (most of
+ * them stay; a workflow is switched off when its agent goes, and works again once the agent is brought back). No secret is
+ * in it.
  *
  * Written under another name and renamed once every bundle has been read back, so a backup that is there is whole.
  */
@@ -13,6 +15,7 @@ import type { CoreCtx } from '../context';
 import { BUNDLE_SUFFIX, ZipReader } from '../services/botBundle';
 import { EXCLUDED_BOT_DIRS, walk } from '../services/cloudExport';
 import { errMsg } from '../util';
+import type { DataRecord } from './dataSource';
 
 const MANIFEST = 'merge.json';
 /** a bundle this big can't be read back into Labib in one piece: its agent's folder is left where it is */
@@ -22,7 +25,9 @@ const EXTRA = ['role', 'autoApprove', 'chief', 'voice', 'template', 'rosterFolde
 
 interface BackedAgent { id: string; name: string; file: string; extra: Partial<Bot>; references: string[] }
 interface BackedGroup { group: Group; chats: GroupRestoreChat[] }
-interface Manifest { v: 1; at: number; hostName: string; agents: BackedAgent[]; groups: BackedGroup[]; back?: { agents: Record<string, string>; groups: string[] } }
+/** what services keep for themselves (dataSources.ts), by collection and key; `switched`: they were another account's, and went too */
+export interface BackedRecords { records: Record<string, Record<string, DataRecord>>; switched: boolean }
+interface Manifest { v: 1; at: number; hostName: string; agents: BackedAgent[]; groups: BackedGroup[]; back?: { agents: Record<string, string>; groups: string[]; records?: true }; kept?: BackedRecords }
 
 export interface MergeBackup {
   path: string; agents: number; groups: number;
@@ -39,7 +44,7 @@ function hasRepository(workspace: string): boolean {
 
 const stamp = (at: number): string => new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace(/:/g, '').replace('T', ' ');
 
-export async function writeMergeBackup(ctx: CoreCtx, bots: readonly Bot[], groups: readonly Group[], now = Date.now()): Promise<MergeBackup> {
+export async function writeMergeBackup(ctx: CoreCtx, bots: readonly Bot[], groups: readonly Group[], kept?: BackedRecords, now = Date.now()): Promise<MergeBackup> {
   const root = join(ctx.paths.dataDir, 'backups');
   const path = join(root, `Before one Labib ${stamp(now)}`);
   const tmp = `${path}.tmp`;
@@ -68,7 +73,7 @@ export async function writeMergeBackup(ctx: CoreCtx, bots: readonly Bot[], group
         messages: ctx.s.groups.history(group.id, { chatId: c.id, limit: 100_000 }).messages.map(({ from, text, mentions, hop, createdAt }) => ({ from, text, mentions, hop, createdAt })),
       })),
     }));
-    const m: Manifest = { v: 1, at: now, hostName: ctx.deps.hostName, agents, groups: rooms };
+    const m: Manifest = { v: 1, at: now, hostName: ctx.deps.hostName, agents, groups: rooms, ...(kept ? { kept } : {}) };
     writeFileSync(join(tmp, MANIFEST), JSON.stringify(m, null, 2), { mode: 0o600 });
     renameSync(tmp, path);
     return { path, agents: agents.length, groups: rooms.length, whole };
@@ -120,5 +125,44 @@ export async function bringBack(ctx: CoreCtx, path: string): Promise<{ agents: n
       ctx.s.groups.restore({ id: g.id, fromId: group.id, chats: chats.map((c) => ({ ...c, messages: c.messages.map((x) => ({ ...x, mentions: (x.mentions ?? []).map((id) => now(id)!), from: { ...x.from, ...(x.from.botId ? { botId: now(x.from.botId) } : {}) } })) })) });
     } catch (e) { ctx.log.warn(`first merge: the group ${group.name} could not be brought back`, errMsg(e)); failed.push(group.name); }
   }
+  if (m.kept) {
+    try { bringRecords(ctx, m.kept, back, m.agents.every((a) => back.agents[a.id])); keep(); } catch (e) { ctx.log.warn('first merge: the tasks, notes and workflows could not be brought back', errMsg(e)); }
+  }
   return { agents, failed };
+}
+
+/** every id in a value that `ids` names, as what it is now */
+function renamed<T>(v: T, ids: Record<string, string>): T {
+  if (typeof v === 'string') return (Object.hasOwn(ids, v) ? ids[v] : v) as T;
+  if (Array.isArray(v)) return v.map((x) => renamed(x, ids)) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renamed(x, ids)])) as T;
+  return v;
+}
+
+/**
+ * What the agents that came back worked on, theirs again: a workflow that stayed asks them by their new ids and is on as
+ * it was, unless the person changed it since; the cards they made come back. Of another account's, everything that went.
+ */
+function bringRecords(ctx: CoreCtx, kept: BackedRecords, back: NonNullable<Manifest['back']>, all: boolean): void {
+  const sync = ctx.s.sync;
+  if (!sync) return;
+  const ids = back.agents;
+  const theirs = (v: unknown): boolean => { const s = JSON.stringify(v); return Object.keys(ids).some((id) => s.includes(JSON.stringify(id))); };
+  const put = new Map<string, Map<string, DataRecord>>();
+  const add = (c: string, k: string, r: DataRecord) => { let l = put.get(c); if (!l) put.set(c, l = new Map()); l.set(k, renamed(r, ids)); };
+  for (const [k, now] of sync.kept('workflows')) {
+    const was = kept.records.workflows?.[k];
+    if (was && theirs(now)) add('workflows', k, { ...now, ...(now.updatedAt === was.updatedAt ? { enabled: was.enabled } : {}) });
+  }
+  if (!back.records) {
+    for (const c of kept.switched ? ['tasks', 'notes', 'characters', 'workflows', 'workflowVersions', 'workflowRuns', 'workflowFolders', 'dashboard'] : ['dashboard']) {
+      const here = sync.kept(c);
+      for (const [k, r] of Object.entries(kept.records[c] ?? {})) {
+        if (here.has(k) || (c === 'workflowRuns' && ['queued', 'running', 'waiting'].includes(String(r.status)))) continue;
+        if (kept.switched || (k.startsWith('card:') && Object.hasOwn(ids, String(r.botId)))) add(c, k, r);
+      }
+    }
+    if (all) back.records = true;
+  }
+  for (const [c, records] of put) sync.bring(c, records);
 }

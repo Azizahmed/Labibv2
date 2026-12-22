@@ -12,6 +12,7 @@ import { applyWorkflowEdits, changeItems, workflowChatPreface } from '@appubot/c
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
+import { listSource, type DataSource } from '../sync/dataSource'; // LABIB
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 import type { TurnCompleted } from './chat';
@@ -24,10 +25,17 @@ export class WorkflowChatService {
   /** replies going: the reply's message id → its workflow */
   private going = new Map<string, string>();
   private offs: (() => void)[] = [];
+  /** LABIB: each workflow's chat as one Labib on several computers keeps it (docs/SYNC-PLAN.md) */
+  readonly synced: DataSource;
 
   constructor(private ctx: CoreCtx) {
     const chats = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((c) => { const p = WorkflowChatSchema.safeParse(c); return p.success ? [p.data] : []; });
     this.file = new JsonFile<WorkflowChat[]>(join(ctx.paths.dataDir, FILE), () => [], 150, ctx.log, chats);
+    this.synced = listSource(this.file, {
+      key: (c) => c.workflowId, to: (c) => ({ ...c }), order: (a, b) => (a.workflowId < b.workflowId ? -1 : 1),
+      from: (id, r) => { const p = WorkflowChatSchema.safeParse({ ...r, workflowId: id }); return p.success ? p.data : undefined; },
+      written: (l) => { for (const c of l.values()) if (c) this.ctx.bus.emit('workflow.chat', c); },
+    });
   }
 
   /** Hears replies end and workflows go; a reply cut off by a restart isn't going any more. */

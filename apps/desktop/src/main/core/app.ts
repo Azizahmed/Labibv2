@@ -84,6 +84,7 @@ import { syncStatus } from './sync/status'; // LABIB
 import { SYNC_DIR, SyncOps } from './sync/syncOps'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
 import { Keyring } from './sync/keyring';
 import { SecretShelf } from './sync/shelf';
+import { dataSpecs } from './sync/dataSources';
 import { secretSpecs } from './sync/secretSources';
 import { announceSynced } from './sync/announce';
 import { CloudSyncLink } from './sync/cloudLink';
@@ -269,7 +270,7 @@ export function createCore(deps: CoreDeps): Core {
           s.shelf = new SecretShelf({ ask: async (req) => (merged() ? s.cloudAccount.sealed(req) : null), sync, log });
           sync.onSecrets = () => s.shelf?.push();
           sync.onKeys = () => { void s.shelf?.keysMet(); };
-          sync.attachSecrets(secretSpecs(ctx));
+          sync.attachServices(secretSpecs(ctx), dataSpecs(ctx));
           s.firstMerge?.resume();
         } catch (e) { log.error('sync: the secrets could not be made ready to sync', errMsg(e)); }
       }
@@ -307,9 +308,12 @@ export function createCore(deps: CoreDeps): Core {
           ask: async (req) => (deps.cloud || s.firstMerge?.done ? s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }) : null),
           yields: () => !!s.cloudAccount?.cloudOnly(),
           pull: async () => !!(await s.cloudSync?.round('takeover')),
-          work: () => ({ nextDueAt: s.routines.nextRunAt() ?? null, working: s.goals.working || (!deps.cloud && s.channels.toHandOver()) }),
+          work: () => {
+            const next = [s.routines.nextRunAt(), s.workflows.nextWakeAt()].filter((x): x is number => x !== undefined);
+            return { nextDueAt: next.length ? Math.min(...next) : null, working: s.goals.working || s.groups.goalOn || s.workflows.handed || (!deps.cloud && s.channels.toHandOver()) };
+          },
         });
-        s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); });
+        s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); s.groups.takeOver(); s.workflows.takeOver(fromAt); s.tasks?.takeOver?.(); });
         // Phase 5: what the app says of it
         const runner = s.runner;
         let said = '';
@@ -382,6 +386,8 @@ export function createCore(deps: CoreDeps): Core {
       // LABIB: what changed here since the last round goes to the cloud computer before Labib quits (at most 5s of the 8)
       s.cloudSync?.stop();
       // (and nothing more is taken in from the chat channels here: the cloud computer answers them next)
+      // (the workflow runs under way are left for it to go on with, in that same round)
+      await step('workflow runs', () => s.workflows.handOver());
       await step('cloudSync', () => Promise.all([
         s.cloudSync?.final(4_000),
         Promise.race([s.channels.handOver(), new Promise((r) => setTimeout(r, 3_000).unref?.())]),

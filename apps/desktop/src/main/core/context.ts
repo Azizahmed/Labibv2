@@ -91,6 +91,7 @@ import type { SyncOps } from './sync/syncOps';
 import type { CloudSyncLink } from './sync/cloudLink';
 import type { Runner } from './sync/runner';
 import type { SecretSource } from './sync/secretSource';
+import type { DataSource } from './sync/dataSource';
 import type { SecretShelf } from './sync/shelf';
 import type { FirstMerge } from './sync/firstMerge';
 
@@ -212,6 +213,8 @@ export interface GenuiHost {
 // `@labib/wiring/main`): it watches the chats through the services, reflects in sessions of its own and answers
 // `learning.*`. Absent (tests, the headless computer for now): bots learn only what they choose to remember.
 export interface LearningHost {
+  /** LABIB: its switches and lessons as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
+  synced?: DataSource;
   get(p: MethodParams<'learning.get'>): MethodResult<'learning.get'>;
   update(p: MethodParams<'learning.update'>): MethodResult<'learning.update'>;
   undo(id: string): MethodResult<'learning.undo'>;
@@ -349,6 +352,11 @@ export interface AccountsHost {
 // data folder, and who may see and change which (from the caller's role, team member and bot id, `who`). Absent (tests,
 // an app that gave none): `tasks.*` answers `unavailable`.
 export interface TasksHost {
+  /** LABIB: the tasks, and the calendar they are copied to, as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
+  records?: DataSource;
+  calendarChoice?: DataSource;
+  /** LABIB: this copy of Labib writes the calendar from now */
+  takeOver?(): void;
   list(p: MethodParams<'tasks.list'>, who: TaskCaller): MethodResult<'tasks.list'>;
   add(p: MethodParams<'tasks.add'>, who: TaskCaller): MethodResult<'tasks.add'>;
   update(p: MethodParams<'tasks.update'>, who: TaskCaller): MethodResult<'tasks.update'>;
@@ -363,6 +371,8 @@ export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; memb
 // folder, and who may see and change which (the caller's role, team member, bot id and the turn's origin, `who`, the
 // same caller as My tasks'). Absent (tests, an app that gave none): `notes.*` answers `unavailable`.
 export interface NotesHost {
+  /** LABIB: the notes as one Labib on several computers keeps them (docs/SYNC-PLAN.md); `keepBeside`: words two copies changed at once */
+  synced?: DataSource & { keepBeside(id: string, body: string): void };
   list(p: MethodParams<'notes.list'>, who: TaskCaller): MethodResult<'notes.list'>;
   get(p: MethodParams<'notes.get'>, who: TaskCaller): MethodResult<'notes.get'>;
   add(p: MethodParams<'notes.add'>, who: TaskCaller): MethodResult<'notes.add'>;
@@ -375,6 +385,10 @@ export interface NotesHost {
 // (`botId`, checked in handlers.ts against the caller's team member); an agent's calls take its session's bot id, never a
 // param. Absent (tests, an app that gave none): `knowledge.*` answers `unavailable` and no agent gets the tools.
 export interface KnowledgeHost {
+  /** LABIB: the agents' files as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
+  synced?: DataSource;
+  /** LABIB: a stored file's bytes came from another copy of Labib */
+  arrived?(fileId: string): void;
   list(p: MethodParams<'knowledge.list'>): MethodResult<'knowledge.list'>;
   add(p: MethodParams<'knowledge.add'>): Promise<MethodResult<'knowledge.add'>>;
   pin(p: MethodParams<'knowledge.pin'>): Promise<MethodResult<'knowledge.pin'>>;
