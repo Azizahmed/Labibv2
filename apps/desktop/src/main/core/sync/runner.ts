@@ -29,6 +29,8 @@ export interface RunnerOptions {
   pull?: () => Promise<boolean>;
   /** what there is to run, for the cloud computer to be woken for once this one is gone */
   work: () => { nextDueAt: number | null; working: boolean };
+  /** a computer: the person chose that the cloud computer always runs ("Only in the cloud"), so it takes no lease */
+  yields?: () => boolean;
   log: Logger;
   now?: () => number;
   tickMs?: number;
@@ -65,7 +67,7 @@ export class Runner {
   onChange(fn: () => void): () => void { this.changed.add(fn); return () => this.changed.delete(fn); }
 
   private tellChange(): void {
-    const now = `${this.mine}|${this.alone}|${this.unsure}`;
+    const now = `${this.mine}|${this.alone}|${this.unsure}|${JSON.stringify(this.holder)}`;
     if (now === this.said) return;
     this.said = now;
     for (const l of this.changed) { try { l(); } catch (e) { this.o.log.warn('runner: following the lease failed', errMsg(e)); } }
@@ -98,6 +100,11 @@ export class Runner {
    * (hold a chat's socket) stops here until the backend answers.
    */
   get unsure(): boolean { return this.failing && !this.alone && this.now() - this.confirmedAt >= RUNNER_TTL_MS - 15_000; }
+  /** who runs things, as last heard; null while it isn't known, or this copy is alone */
+  get holder(): { where: 'computer' | 'cloud'; name?: string } | null {
+    const s = this.state;
+    return s && s !== 'alone' ? { where: s.holder, ...(s.name ? { name: s.name } : {}) } : null;
+  }
   /** which turn of the lease it is, whoever holds it */
   get epoch(): number { return this.state && this.state !== 'alone' ? this.state.epoch : 0; }
 
@@ -130,7 +137,14 @@ export class Runner {
       const first = this.state === null;
       if (!(await this.renew()) || this.stopped) return;
       const s = this.state;
-      if (this.o.kind !== 'computer' || !s || s === 'alone' || s.mine) return;
+      if (this.o.kind !== 'computer' || !s || s === 'alone') return;
+      if (this.o.yields?.()) {
+        if (!s.mine) return;
+        // the cloud computer's from now, as when Labib quits
+        try { this.take(await this.o.ask({ do: 'release', epoch: s.epoch, coveredTo: this.covered(), ...this.o.work() }), this.now()); } catch (e) { this.o.log.warn('runner: giving the lease to the cloud computer failed; trying again', errMsg(e)); }
+        return;
+      }
+      if (s.mine) return;
       // another of the person's computers took it after this one: that one runs
       if (s.holder === 'computer' && !first && !this.pullSince) return;
       await this.takeOver(s);

@@ -108,6 +108,15 @@ export class SecretShelf {
     if (n) this.o.log.info(`sync: ${n} newer secret${n === 1 ? '' : 's'} taken from the shelf`);
   }
 
+  /** This computer became another copy (firstMerge.ts): nothing it knew of the shelf holds any more. */
+  restart(): void {
+    this.rev = 0;
+    this.last = '';
+    this.locked = false;
+    this.met = false;
+    void this.keysMet();
+  }
+
   /** The copies swapped their keys: what waited for one is read now, and what this copy has goes there. */
   async keysMet(): Promise<void> {
     if (this.met && !this.locked) return;

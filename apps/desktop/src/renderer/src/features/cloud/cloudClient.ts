@@ -36,6 +36,7 @@ import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
 import { cloudCacheKey, launchComputer, lostCloudCaches, savedCloudComputer, t, workingClouds } from '@appubot/chat-core'; // LABIB: t, notices in the window's language
 import { cloudOnlyNow } from './cloudOnly';
+import { syncStatusNow } from './oneLabib'; // LABIB: one Labib on the person's computers
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
@@ -707,7 +708,12 @@ async function openLaunchComputer(): Promise<void> {
   if (activeComputer() !== 'local') return;
   const view = useCloud.getState().view ?? await loadCloud();
   if (!view?.signedIn) return;
-  const target = launchComputer(saved, { chosen: cloudOnlyNow().chosen, usable: workingClouds(view) });
+  // LABIB: with sync on, their own cloud computer has this one's agents (or is about to): the window stays here, unless the
+  // person chose only the cloud
+  const clouds = workingClouds(view);
+  const only = cloudOnlyNow();
+  const usable = clouds.some((c) => !c.team) && !only.inEffect && (await syncStatusNow())?.on ? clouds.filter((c) => !!c.team) : clouds;
+  const target = launchComputer(saved, { chosen: only.chosen, usable });
   if (!target) return;
   // nothing in the way: the person hasn't gone anywhere yet in the moments this took
   if (activeComputer() !== 'local' || getState().settingsSection || getState().modal) return;

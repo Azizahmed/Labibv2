@@ -19,6 +19,8 @@ import { rpc } from './lib/gateway';
 import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
+import { watchSync } from './features/cloud/oneLabib'; // LABIB: one Labib on the person's computers
+import { OneLabibNotice } from './features/cloud/OneLabibNotice'; // LABIB
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
@@ -64,6 +66,8 @@ export default function App() {
   }, [cloudReady, onboarded, cloudKey]);
   // this Mac's "Only in the cloud", whichever computer is on screen (features/cloud/cloudOnly.ts)
   useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
+  // LABIB: whether this computer and the cloud computer are one Labib, and where it runs (features/cloud/oneLabib.ts)
+  useEffect(() => (hydrated ? watchSync() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
   // looks-only loops hold still while the window is hidden or another app is in front (lib/away.ts)
@@ -89,6 +93,7 @@ export default function App() {
       {hydrated ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
+      {hydrated && onboarded && !isVoiceBarView() ? <OneLabibNotice /> : null}
       <Toaster />
       <TooltipHost />
       <ConnectionOverlay />

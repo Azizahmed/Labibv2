@@ -1040,6 +1040,8 @@ export class Gateway {
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
       if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
+      // LABIB: as `sync.status` (handlers.ts): the person's own devices alone (it names a folder on this computer)
+      if (e.event === 'sync.updated' && ((c.role !== 'owner' && c.role !== 'full') || c.member)) continue;
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);

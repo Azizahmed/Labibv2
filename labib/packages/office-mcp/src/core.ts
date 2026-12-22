@@ -45,6 +45,8 @@ export interface OfficeCore {
       createBot(a: CallerContext, p: MethodParams<'agent.bots.create'>): Promise<MethodResult<'agent.bots.create'>>;
       createRoutine(a: CallerContext, p: MethodParams<'agent.routines.create'>): Promise<MethodResult<'agent.routines.create'>>;
     };
+    /** one synced Labib (docs/SYNC-PLAN.md): which agent the person's other computers know as the Office manager */
+    sync?: { officeManager(): string | undefined; setOfficeManager(id: string): void };
     groups: { list(): Group[]; create(p: MethodParams<'groups.create'>): Group; delete(id: string): unknown };
     routines: { list(): Routine[]; create(p: MethodParams<'routines.create'>): Routine };
     providers: { list(): Provider[] };

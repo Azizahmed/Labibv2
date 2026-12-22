@@ -29,4 +29,6 @@ export interface SecretSpec {
   defaults?: Record<string, unknown>;
   /** records that stay on this computer (an address only it can reach, a phone linked to it) */
   mine?: (r: SecretRecord) => boolean;
+  /** what makes two records the same thing entered twice: at the first merge the one already there is kept (firstMerge.ts) */
+  twin?: (r: SecretRecord) => string | undefined;
 }

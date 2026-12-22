@@ -92,6 +92,7 @@ import type { CloudSyncLink } from './sync/cloudLink';
 import type { Runner } from './sync/runner';
 import type { SecretSource } from './sync/secretSource';
 import type { SecretShelf } from './sync/shelf';
+import type { FirstMerge } from './sync/firstMerge';
 
 export interface MemberUser { uid: number; gid: number; home: string; name?: string }
 
@@ -189,6 +190,8 @@ export interface ScreenFrame {
 // that bot's session gets. Absent (tests, the headless computer for now): no bot is the Office manager.
 export interface OfficeHost {
   isManager(botId: string): boolean;
+  /** one synced Labib (docs/SYNC-PLAN.md): another copy's changes came, and with them maybe its Office manager */
+  follow?(merged?: boolean): void;
   /** a call the core refused (the caller was not the Office manager): for the audit */
   refused(a: AgentContext, tool: string): void;
   call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
@@ -687,6 +690,8 @@ export interface Services {
   memory?: MemorySearchService;
   /** LABIB: the operations one synced Labib is made of (docs/SYNC-PLAN.md, Phase 1); only with `LABIB_SYNC=1` */
   sync?: SyncOps;
+  /** LABIB: this computer and its cloud computer becoming one Labib (sync/firstMerge.ts); a person's computer alone has it */
+  firstMerge?: FirstMerge;
   /** LABIB: this computer keeping its cloud computer's copy up to date (sync/cloudLink.ts), where it has one */
   cloudSync?: CloudSyncLink;
   /** LABIB: the newest synced secrets, sealed, kept by the backend for when the other copy is gone (sync/shelf.ts) */

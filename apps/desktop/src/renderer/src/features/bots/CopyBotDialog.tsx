@@ -27,6 +27,7 @@ import { useT } from '../../lib/i18n';
 import { pushToast, setState, ui, useStore } from '../../lib/store';
 import { useCloud } from '../cloud/cloudAccount';
 import { switchComputer } from '../cloud/cloudClient';
+import { useSync } from '../cloud/oneLabib';
 import { LONG_MS, blobFrom, clientFor, moveTargets, openCopyBot, uploadTo, useMoveBot } from './MoveBotDialog';
 
 type Step = 'idle' | 'packing' | 'downloading' | 'uploading' | 'unpacking' | 'removing';
@@ -50,11 +51,12 @@ export function CopyBotDialog() {
   const bot = useMoveBot((s) => s.bot);
   const from = useMoveBot((s) => s.from);
   const view = useCloud((s) => s.view);
+  const one = useSync((s) => !!s.status?.one); // this computer and the person's cloud computer have the same agents
   // the other workspaces on this computer (6B): only for a bot on this computer, whose workspaces they are
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
   const destinations: CopyDestination[] = [
     ...(from === 'local' ? workspaceDestinations(workspaces) : []),
-    ...computerDestinations(moveTargets(from, view), view?.teams),
+    ...computerDestinations(moveTargets(from, view, one), view?.teams),
   ];
   const [picked, setPicked] = useState<string | null>(null);
   const [choices, setChoices] = useState<CopyChoices>({ ...COPY_DEFAULTS });

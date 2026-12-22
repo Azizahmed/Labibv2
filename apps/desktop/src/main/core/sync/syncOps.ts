@@ -16,6 +16,9 @@
  * too, each value sealed with the copies' own key (keyring.ts) before it reaches the log, so no secret is ever in it,
  * nor in a backup of it, in the clear. Where each lives is its service's business (secretSources.ts). `peek` takes in the
  * newest of them ahead of the log, from the sealed shelf (shelf.ts).
+ *
+ * Phase 5: the first merge (firstMerge.ts). `replaceWith` makes this copy the other one's: its agents, chats and the rest
+ * go and the other's come, without a word of it in the log, so nothing is deleted there. `overrule` is the other way round.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -23,10 +26,10 @@ import {
   statSync, writeFileSync, writeSync,
 } from 'node:fs';
 import { basename, dirname, extname, join, resolve, sep } from 'node:path';
-import type { Bot, Message, Thread } from '@appubot/protocol';
+import type { Bot, Message, Routine, Thread } from '@appubot/protocol';
 import { MEMORY_FILE } from '@appubot/chat-core';
 import { builtInSkillFile } from '@labib/doc-output/design-skills';
-import { writeFileAtomic, type JsonFile, type Store } from '../store';
+import { writeFileAtomic, type FileRecord, type JsonFile, type Store, type StoredRoutineRun } from '../store';
 import type { EventBus } from '../events';
 import type { Logger } from '../util';
 import { EXCLUDED_BOT_DIRS, walk } from '../services/cloudExport';
@@ -101,6 +104,26 @@ const DESIGN_RECORD = '.claude/skills/.labib-design-skills.json';
 /** A log this long and more than twice what its state holds is compacted when Labib starts. */
 const COMPACT_MIN = 1_000;
 
+/** What the copies agree on about themselves: which agent is Labib's own (the Office manager). Only the core writes it. */
+const SHARED = 'labib';
+/** Labib's own agent (the Office manager), as the copies agree on it: undefined while none said, or it is gone */
+export function officeManagerOf(state: OpState): string | undefined {
+  const id = state.live(SHARED, 'shared')?.get('officeManager');
+  return typeof id === 'string' && state.live('bots', id) ? id : undefined;
+}
+
+/** How `replaceWith` goes about it, kept in `joining.json` until it is done: a restart in the middle finishes it. */
+export interface Replacing {
+  /** an agent of this computer's that stays, with its chats (Labib's own, when the other copy has none) */
+  keepBot?: string;
+  /** this computer's own secrets: the ones the other copy lacks stay, or all of them go (they are another account's) */
+  secrets: 'merge' | 'replace';
+  /** the agents, chats and the rest are the other's already: only the secrets are left */
+  stored?: true;
+  /** this computer's records that stay, noted before the first of them is touched: done again, it can't lose them */
+  kept?: { bots: Bot[]; routines: Routine[]; routineRuns: StoredRoutineRun[]; files: FileRecord[] };
+}
+
 /** Where a file's bytes go once they come: a path in an agent's folder, or a chat file's place in the files folder. */
 interface BlobTarget { abs: string; bot?: string; path?: string; file?: string }
 
@@ -146,6 +169,10 @@ export class SyncOps {
   private hashes = new Map<string, { size: number; mtime: number; sha256: string }>();
   /** the bytes this copy waits for, by hash (kept in `pending.json`, so a restart doesn't take a missing file for a deleted one) */
   private pending = new Map<string, BlobTarget[]>();
+  /** this copy is being made the other one's (`replaceWith`) */
+  private replacing: Replacing | null = null;
+  /** writes make no operations now (the store is being filled from the state) */
+  private quiet = false;
   private readonly dir: string;
   private readonly botsRoot: string;
   private readonly filesDir: string;
@@ -159,6 +186,7 @@ export class SyncOps {
     this.node = readNode(join(this.dir, 'node.json'), o.random);
     this.clock = new Hlc(this.node, o.now);
     this.oplog = new OpLog(join(this.dir, 'ops.jsonl'));
+    this.readReplacing();
     for (const op of this.oplog.read()) { this.state.apply(op); this.clock.see(op.h); }
     if (this.oplog.size > COMPACT_MIN && this.oplog.size > 2 * this.state.size) this.compact();
     this.readPending();
@@ -180,7 +208,7 @@ export class SyncOps {
 
   /** Stamps, applies and logs operations; returns them stamped. */
   emit(drafts: readonly OpDraft[]): Op[] {
-    if (!drafts.length) return [];
+    if (!drafts.length || this.quiet) return [];
     const urgent = !!this.onUrgent && this.urgent(drafts);
     const ops = drafts.map((d) => ({ h: this.clock.tick(), ...d, ...(SEALED.has(d.c) && d.f !== undefined && d.v !== undefined && !d.f.startsWith('#') ? { v: this.keyring!.seal(JSON.stringify(d.v), about(d.c, d.k, d.f)) } : {}) }) as Op);
     for (const op of ops) this.state.apply(op);
@@ -218,30 +246,36 @@ export class SyncOps {
    */
   attachSecrets(specs: readonly SecretSpec[]): void {
     if (!this.keyring || !this.store) return;
-    for (const spec of specs) {
-      const tracker = new RecordTracker(spec.c, new Set(spec.local ?? []), (k, f, v) => this.openValue(spec.c, k, f, v));
-      tracker.seed(this.state);
-      this.secrets.set(spec.c, { spec, tracker });
-      const run = () => {
-        const waiting = this.unwritten[spec.c];
-        if (waiting?.length) this.writeSecrets(spec.c, new Set(waiting));
-        if (this.unwritten[spec.c]) return [];
-        const recs = spec.source.read();
-        const mine = recs.filter((r) => !spec.mine?.(r));
-        this.emit(tracker.diff(new Map(mine.map((r, i) => [r.id, { ...r.fields, ...Object.fromEntries((r.locked ?? []).map((f) => [f, LOCKED])), [POS]: i }]))));
-        return mine;
-      };
-      const healed = run().filter((r) => (r.locked ?? []).some((f) => {
-        const v = this.state.live(spec.c, r.id)?.get(f);
-        return v !== undefined && this.openValue(spec.c, r.id, f, v) !== LOCKED;
-      })).map((r) => r.id);
-      if (healed.length) this.writeSecrets(spec.c, new Set(healed));
-      spec.source.onWrite = () => { try { run(); } catch (e) { this.log.error(`sync: ${spec.c} could not be sealed`, String(e)); } };
-    }
+    try { for (const spec of specs) this.attachSecret(spec); } finally { if (this.replacing) this.replaced(); }
   }
 
-  /** The state's secrets of one collection written where their service keeps them; `ks`: the records that changed. */
-  private writeSecrets(c: string, ks: ReadonlySet<string>): SyncChange[] {
+  private attachSecret(spec: SecretSpec): void {
+    const tracker = new RecordTracker(spec.c, new Set(spec.local ?? []), (k, f, v) => this.openValue(spec.c, k, f, v));
+    tracker.seed(this.state);
+    this.secrets.set(spec.c, { spec, tracker });
+    if (this.replacing) this.replaceSecrets(spec.c, this.replacing); // a restart in the middle of it
+    const run = () => {
+      const waiting = this.unwritten[spec.c];
+      if (waiting?.length) this.writeSecrets(spec.c, new Set(waiting));
+      if (this.unwritten[spec.c]) return [];
+      const recs = spec.source.read();
+      const mine = recs.filter((r) => !spec.mine?.(r));
+      this.emit(tracker.diff(new Map(mine.map((r, i) => [r.id, { ...r.fields, ...Object.fromEntries((r.locked ?? []).map((f) => [f, LOCKED])), [POS]: i }]))));
+      return mine;
+    };
+    const healed = run().filter((r) => (r.locked ?? []).some((f) => {
+      const v = this.state.live(spec.c, r.id)?.get(f);
+      return v !== undefined && this.openValue(spec.c, r.id, f, v) !== LOCKED;
+    })).map((r) => r.id);
+    if (healed.length) this.writeSecrets(spec.c, new Set(healed));
+    spec.source.onWrite = () => { try { run(); } catch (e) { this.log.error(`sync: ${spec.c} could not be sealed`, String(e)); } };
+  }
+
+  /**
+   * The state's secrets of one collection written where their service keeps them; `ks`: the records that changed;
+   * `also`: this computer's own to keep beside them, which sync from now.
+   */
+  private writeSecrets(c: string, ks: ReadonlySet<string>, also: readonly SecretRecord[] = []): SyncChange[] {
     const s = this.secrets.get(c);
     if (!s) return [];
     const { spec, tracker } = s;
@@ -267,6 +301,7 @@ export class SyncOps {
       next.push({ id: k, fields, ...(locked.length ? { locked } : {}) });
     }
     if (spec.mine) for (const r of all) if (spec.mine(r)) next.push(r);
+    next.push(...also);
     tracker.seed(this.state);
     for (const [k, f, v] of kept) tracker.note(k, f, v);
     const wasWrite = spec.source.onWrite;
@@ -279,6 +314,7 @@ export class SyncOps {
       this.keepUnwritten(c, [...new Set([...(this.unwritten[c] ?? []), ...ks])]);
       return [];
     } finally { spec.source.onWrite = wasWrite; }
+    if (also.length) wasWrite?.();
     const there = new Set(next.map((r) => r.id));
     return [...ks].map((k) => ({ c, k, gone: !there.has(k), isNew: !current.has(k) && there.has(k) }));
   }
@@ -353,49 +389,219 @@ export class SyncOps {
    */
   attach(store: Store): void {
     this.store = store;
-    // seeded first: deleting an agent below ends its memory and folder too
-    this.messages.seed(this.state);
-    this.memory.seed(this.state);
-    this.folders.seed(this.state);
-    for (const spec of SYNCED) {
-      const t = new RecordTracker(spec.c, new Set(spec.local ?? []));
-      t.seed(this.state);
-      this.records.set(spec.c, t);
-      const file = spec.file(store);
-      const run = (v: unknown): Op[] => {
-        const ops = this.emit(t.diff(spec.records(v)));
-        if (spec.c === 'bots') for (const op of ops) if (op.f === undefined && op.d) this.emit([...this.memory.gone(op.k), ...this.folders.gone(op.k)]);
-        return ops;
-      };
-      file.onWrite = (v) => { run(v); };
-      run(file.get());
-    }
-
-    const threads = new RecordTracker('threads', new Set(THREAD_LOCAL));
-    threads.seed(this.state);
-    this.records.set('threads', threads);
-    const runThreads = (list: unknown): Set<string> => {
-      const ops = this.emit(threads.diff(byId(list)));
-      const changed = new Set<string>();
-      for (const op of ops) {
-        if (op.f === undefined && op.d) this.emit(this.messages.threadGone(op.k));
-        else changed.add(op.k);
-      }
-      return changed;
-    };
-    store.threads.onIndexWrite((list) => { runThreads(list); });
-    const changed = runThreads(store.threads.list());
-    for (const t of store.threads.list()) {
-      if (this.messages.known(t.id) && !changed.has(t.id)) continue;
-      this.emit(this.messages.seen(t.id, store.threads.readAllMessages(t.id)));
-    }
+    for (const spec of SYNCED) this.records.set(spec.c, new RecordTracker(spec.c, new Set(spec.local ?? [])));
+    this.records.set('threads', new RecordTracker('threads', new Set(THREAD_LOCAL)));
+    if (this.replacing && !this.replacing.stored) { // a restart in the middle of it
+      this.replaceStore(this.replacing);
+      this.catchUp();
+      this.markStored();
+    } else this.catchUp();
+    if (this.replacing && !this.keyring) this.replaced();
+    for (const spec of SYNCED) spec.file(store).onWrite = (v) => { if (!this.quiet) this.recordsWritten(spec, v); };
+    store.threads.onIndexWrite((list) => { if (!this.quiet) this.threadsWritten(list); });
     store.threads.observer = {
       messages: (id, list) => { this.emit(this.messages.seen(id, list)); },
       removed: (id, messageId) => { this.emit(this.messages.removed(id, messageId)); },
       replaced: (id, list) => { this.emit(this.messages.replaced(id, list)); },
     };
+  }
 
+  private recordsWritten(spec: Synced, v: unknown): void {
+    const ops = this.emit(this.records.get(spec.c)!.diff(spec.records(v)));
+    if (spec.c === 'bots') for (const op of ops) if (op.f === undefined && op.d) this.emit([...this.memory.gone(op.k), ...this.folders.gone(op.k)]);
+  }
+
+  /** the threads that are new or changed */
+  private threadsWritten(list: unknown): Set<string> {
+    const changed = new Set<string>();
+    for (const op of this.emit(this.records.get('threads')!.diff(byId(list)))) {
+      if (op.f === undefined && op.d) this.emit(this.messages.threadGone(op.k));
+      else changed.add(op.k);
+    }
+    return changed;
+  }
+
+  /** What the store has and the state doesn't say, logged. */
+  private catchUp(): void {
+    const store = this.store!;
+    // seeded first: deleting an agent below ends its memory and folder too
+    this.messages.seed(this.state);
+    this.memory.seed(this.state);
+    this.folders.seed(this.state);
+    for (const spec of SYNCED) {
+      this.records.get(spec.c)!.seed(this.state);
+      this.recordsWritten(spec, spec.file(store).get());
+    }
+    this.records.get('threads')!.seed(this.state);
+    const changed = this.threadsWritten(store.threads.list());
+    for (const t of store.threads.list()) {
+      if (this.messages.known(t.id) && !changed.has(t.id)) continue;
+      this.emit(this.messages.seen(t.id, store.threads.readAllMessages(t.id)));
+    }
     for (const bot of store.bots.get()) this.scanAgent(bot);
+  }
+
+  /* ------------------------------------------------------------------------------------ the first merge (Phase 5) */
+
+  officeManager(): string | undefined { return officeManagerOf(this.state); }
+
+  setOfficeManager(id: string): void {
+    if (this.officeManager() !== id) this.emit([{ c: SHARED, k: 'shared', f: 'officeManager', v: id }]);
+  }
+
+  /**
+   * This copy becomes the other one's: `ops` is all the other's log builds, and what this computer had of agents, chats,
+   * routines and groups goes from the store. Nothing of it was ever sent, and nothing is said about it: no delete reaches
+   * the other copy. What is this machine's own stays (its pairing, lent folders…), and so do files that belong to no chat.
+   * Noted on disk first, so a restart in the middle finishes it. The caller made the backup.
+   */
+  replaceWith(ops: readonly Op[], how: Replacing): SyncChange[] {
+    if (!this.store) return [];
+    new OpLog(join(this.dir, 'joining.jsonl')).rewrite(ops);
+    writeFileAtomic(join(this.dir, 'joining.json'), JSON.stringify(how));
+    this.replacing = how;
+    return this.finishReplacing();
+  }
+
+  /** What `replaceWith` began, done (or done again, when the disk failed on it). */
+  finishReplacing(): SyncChange[] {
+    const how = this.replacing;
+    if (!this.store || !how) return [];
+    const changes: SyncChange[] = [];
+    if (!how.stored) {
+      this.readReplacing();
+      this.state.colls.clear();
+      for (const op of this.oplog.read()) { this.state.apply(op); this.clock.see(op.h); }
+      changes.push(...this.replaceStore(how));
+      this.catchUp();
+      this.markStored();
+    }
+    try { for (const c of this.secrets.keys()) changes.push(...this.replaceSecrets(c, how)); } finally { this.replaced(); }
+    return changes;
+  }
+
+  /** The other copy's log in place of this one's, when a replacement was begun (now, or before Labib stopped). */
+  private readReplacing(): void {
+    const mark = join(this.dir, 'joining.json');
+    if (!existsSync(mark)) return;
+    this.replacing = JSON.parse(readFileSync(mark, 'utf8')) as Replacing;
+    if (this.replacing.stored) return;
+    // copied, not moved: until the mark goes this can be done again from the start
+    copyInto(join(this.dir, 'joining.jsonl'), this.oplog.path);
+    for (const f of ['ahead.json', 'unwritten.json', 'pending.json', 'round.json']) rmSync(join(this.dir, f), { force: true });
+    this.oplog.vector.clear();
+    this.pending.clear();
+    this.ahead = [];
+    this.unwritten = {};
+  }
+
+  /** from here on a restart must not start it over: what is written next is the person's */
+  private markStored(): void {
+    this.store!.flush();
+    this.replacing = { ...this.replacing!, stored: true };
+    writeFileAtomic(join(this.dir, 'joining.json'), JSON.stringify(this.replacing));
+  }
+
+  /** the replacement is whole: the next start is an ordinary one */
+  private replaced(): void {
+    this.store!.flush();
+    this.replacing = null;
+    rmSync(join(this.dir, 'joining.json'), { force: true });
+    rmSync(join(this.dir, 'joining.jsonl'), { force: true });
+  }
+
+  private replaceStore(how: Replacing): SyncChange[] {
+    const store = this.store!;
+    this.quiet = true;
+    try {
+      store.flush();
+      const stays = (botId: unknown): boolean => how.keepBot !== undefined && botId === how.keepBot;
+      const theirs = (c: string) => new Set(this.state.keys(c));
+      const changes: SyncChange[] = [];
+      const gone = (c: string, k: string) => { if (!this.state.live(c, k)) changes.push({ c, k, gone: true }); };
+
+      const bots = theirs('bots');
+      const routines = theirs('routines');
+      const threads = theirs('threads');
+      const dropped = store.threads.list().filter((t) => !threads.has(t.id) && !(stays(t.botId) && t.source !== 'group'));
+      const droppedIds = new Set(dropped.map((t) => t.id));
+      const files = theirs('files');
+      let kept = how.kept;
+      if (!kept) {
+        const keptRoutines = store.routines.get().filter((r) => stays(r.botId) && !routines.has(r.id));
+        kept = {
+          bots: store.bots.get().filter((b) => stays(b.id) && !bots.has(b.id)),
+          routines: keptRoutines,
+          routineRuns: store.routineRuns.get().filter((r) => keptRoutines.some((k) => k.id === r.routineId)),
+          files: store.files.get().filter((f) => !files.has(f.id) && !(f.threadId && droppedIds.has(f.threadId))),
+        };
+        this.replacing = { ...how, kept };
+        writeFileAtomic(join(this.dir, 'joining.json'), JSON.stringify(this.replacing));
+      }
+
+      for (const b of store.bots.get()) if (!stays(b.id)) gone('bots', b.id);
+      for (const r of store.routines.get()) if (!stays(r.botId)) gone('routines', r.id);
+      for (const g of store.groups.get()) gone('groups', g.id);
+      for (const t of dropped) { store.threads.delete(t.id); gone('threads', t.id); }
+      // only what both copies have is left for the state to be written over: its folders and places stay as they are here
+      store.bots.set(store.bots.get().filter((b) => bots.has(b.id)));
+      store.routines.set(store.routines.get().filter((r) => routines.has(r.id)));
+      store.routineRuns.set([]);
+      const groups = theirs('groups');
+      store.groups.set(store.groups.get().filter((g) => groups.has(g.id)));
+      store.files.set(store.files.get().filter((f) => files.has(f.id)));
+
+      // (the secrets are replaceSecrets's: written here, this computer's own would be gone before it reads them)
+      changes.push(...this.materialize(this.state.toOps().filter((op) => !SEALED.has(op.c)), new Map()));
+
+      store.bots.set([...store.bots.get(), ...kept.bots]);
+      store.routines.set([...store.routines.get(), ...kept.routines]);
+      store.routineRuns.set([...store.routineRuns.get(), ...kept.routineRuns]);
+      store.files.set([...store.files.get(), ...kept.files]);
+      store.flush();
+      return changes;
+    } finally { this.quiet = false; }
+  }
+
+  /** One service's secrets when this copy becomes the other one's: the other's, and this computer's that it lacks. */
+  private replaceSecrets(c: string, how: Replacing): SyncChange[] {
+    const { spec } = this.secrets.get(c)!;
+    const all = spec.source.read();
+    // a chat channel answers as one of the agents that go: it goes with them
+    const kept = how.secrets === 'replace' || CHANNELS.has(c) ? [] : all.filter((r) => {
+      if (spec.mine?.(r) || this.state.live(c, r.id)) return false;
+      const mine = spec.twin?.(r);
+      return !mine || !this.state.keys(c).some((k) => spec.twin!({ id: k, fields: this.openRecord(c, k) }) === mine);
+    });
+    return this.writeSecrets(c, new Set([...this.state.keys(c), ...all.filter((r) => !spec.mine?.(r)).map((r) => r.id)]), kept);
+  }
+
+  private openRecord(c: string, k: string): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const [f, v] of this.state.live(c, k) ?? []) {
+      if (f.startsWith('#')) continue;
+      const open = this.openValue(c, k, f, v);
+      if (open !== LOCKED) out[f] = open;
+    }
+    return out;
+  }
+
+  /**
+   * The other way round: the other copy has only what Labib makes by itself, so this computer's is the one that stays.
+   * What `theirs` holds and this copy doesn't is deleted there, and this copy's settings are the latest.
+   */
+  overrule(theirs: OpState): void {
+    this.settle();
+    for (const op of theirs.toOps()) this.clock.see(op.h);
+    const out: OpDraft[] = [];
+    for (const c of ['bots', 'threads', MessageTracker.C, 'memory', 'folder', 'routines', 'routineRuns', 'groups']) {
+      for (const k of theirs.keys(c)) if (!this.state.live(c, k)) out.push({ c, k, d: 1 });
+    }
+    for (const spec of SYNCED) {
+      if (!spec.single) continue;
+      for (const [f, v] of this.state.live(spec.c, spec.single) ?? []) out.push({ c: spec.c, k: spec.single, f, v });
+    }
+    this.emit(out);
   }
 
   /** After a turn, an agent's memory and folder are looked at again (it may have written to them). */
@@ -577,6 +783,8 @@ export class SyncOps {
       const rec = store.files.get().find((f) => f.id === k);
       if (rec?.sha256 && !existsSync(rec.storedPath)) this.want(rec.sha256, { abs: rec.storedPath, file: rec.id });
     }
+
+    if (touched.has(SHARED)) changes.push({ c: SHARED, k: 'shared' });
 
     const newThreads = new Set<string>();
     const threadKs = touched.get('threads');

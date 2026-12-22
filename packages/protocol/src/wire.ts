@@ -18,6 +18,7 @@ import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'
 import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
+import { OneLabibEvents, OneLabibMethods } from './oneLabib'; // LABIB
 import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
@@ -1836,6 +1837,7 @@ export const Methods = {
   ...CloudGatewayMethods,
   /* Encrypted all-in-one backups (`backup.*`) */
   ...BackupMethods,
+  ...OneLabibMethods, // LABIB
   /* Persistent Dashboard board (`dashboard.*`, `agent.dashboard.*`) */
   ...DashboardMethods,
   /** Every chat's messages searched for words (`search.messages`). */
@@ -1992,6 +1994,7 @@ export const Events = {
   ...CloudGatewayEvents,
   /* Encrypted all-in-one backups status event */
   ...BackupEvents,
+  ...OneLabibEvents, // LABIB
   /* Persistent Dashboard events */
   ...DashboardEvents,
   /* Visual Workflows & AI Builder events */

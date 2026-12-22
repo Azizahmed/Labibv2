@@ -28,8 +28,11 @@ export interface TwoCopies {
   stop(): Promise<void>;
 }
 
-/** `outside`: what either copy reaches on the internet beside the backend (Telegram) */
-export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch): Promise<TwoCopies> {
+/**
+ * `outside`: what either copy reaches on the internet beside the backend (Telegram); `met: false`: the two haven't
+ * become one Labib yet (their first round does that)
+ */
+export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetch, o: { met?: boolean; mac?: Partial<CoreDeps> } = {}): Promise<TwoCopies> {
   const wasSync = process.env.LABIB_SYNC;
   process.env.LABIB_SYNC = '1';
   const root = mkdtempSync(join(tmpdir(), 'labib-two-'));
@@ -63,16 +66,18 @@ export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetc
   });
   const mac = await core('mac', {
     cloudBackendUrl: 'https://api.test', cloudFetch: plugged(toServer), secretBox: keyedSecretBox(Buffer.alloc(32, 7)),
-    ...(outside ? { fetch: plugged(outside('mac')) } : {}),
+    ...(outside ? { fetch: plugged(outside('mac')) } : {}), ...o.mac,
   });
   // signed in and paired, as the browser sign-in and the pairing leave it
-  const acc = mac.core.services.cloudAccount as unknown as { account: unknown; api: { setToken(t: string): void } };
+  const acc = mac.core.services.cloudAccount as unknown as { account: unknown; view: object; api: { setToken(t: string): void } };
   acc.account = { token, sealed: false, cloud: { publicUrl: row.publicUrl, key: 'k', token: 't', sealed: false, deviceId: 'd', hostName: 'cloud', role: 'owner', pairedAt: 1 } };
+  acc.view = { signedIn: true, paired: true, account: { id: row.ownerId } };
   acc.api.setToken(token);
   mac.core.services.cloudSync = new CloudSyncLink(mac.core.ctx, mac.core.services.sync!, undefined, async () => {
     if (!net.online) throw new Error('offline');
     return { peer: localPeer(cloud.core.services.sync!), close: () => undefined };
   });
+  if (o.met !== false) await mac.core.services.cloudSync.round('first');
   return {
     h, mac, cloud, net, publicUrl: row.publicUrl!,
     lapse: async () => { h.advance(61_000); await h.services.runner.sweep(); },

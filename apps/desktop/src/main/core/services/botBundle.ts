@@ -90,89 +90,8 @@ export class BotBundleService {
     const dir = join(paths.filesDir, id);
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, name);
-    const zip = new ZipWriter(createWriteStream(storedPath));
-    const counts = { threads: 0, messages: 0, routines: 0, skills: 0, files: 0, workspaceFiles: 0, bytes: 0 };
     try {
-      // the bot's setup
-      const fields: BundleBot = {
-        name: bot.name, emoji: bot.emoji, color: bot.color, shape: bot.shape, job: bot.job, instructions: bot.instructions, providerId: bot.providerId,
-        ...(bot.modelId ? { modelId: bot.modelId } : {}), ...(bot.modeId ? { modeId: bot.modeId } : {}), effort: bot.effort, fast: bot.fast,
-        computerUse: bot.computerUse, appsOff: bot.appsOff, pinned: bot.pinned,
-        ...(bot.avatarStyle ? { avatarStyle: bot.avatarStyle } : {}), ...(bot.folder ? { folder: bot.folder } : {}), // LABIB: its face and working folder
-      };
-      await zip.bytes('bot.json', Buffer.from(JSON.stringify(fields, null, 2)));
-      const character = this.ctx.s.characters?.get(bot.characterId);
-      if (character) await zip.bytes('character.json', Buffer.from(JSON.stringify(character, null, 2)));
-      // its folder: memory, skills, inbox and outbox, the user's own files; scratch and generated instructions left out
-      const ownSkills = new Set<string>();
-      if (existsSync(bot.workspace)) {
-        const builtIn = builtInOf(bot.workspace); // LABIB: feedback 2026-12-21 #6
-        for (const f of walk(bot.workspace, (abs, rel, isDir) => (isDir ? !EXCLUDED_BOT_DIRS.has(basename(abs)) : !(rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel) && isGenerated(abs)) && !rel.endsWith(BUNDLE_SUFFIX)))) {
-          if (f.st.size >= ENTRY_MAX || builtIn(f.rel)) continue;
-          if (!inc[workspacePart(f.rel)]) continue;
-          await zip.file(`workspace/${f.rel}`, f.abs, f.st);
-          counts.workspaceFiles++;
-          counts.bytes += f.st.size;
-          if (f.rel.startsWith(SKILLS_PREFIX) && basename(f.rel) === 'SKILL.md') { counts.skills++; ownSkills.add(f.rel.split('/')[2]!); }
-        }
-      }
-      // shared skills picked to go with it, beside its own (its own win a clash)
-      const sharedAdded: string[] = [];
-      for (const { skill, dir: skillDir } of shared) {
-        if (ownSkills.has(skill.name)) continue;
-        for (const f of walk(skillDir, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)))) {
-          await zip.file(`workspace/${SKILLS_PREFIX}${skill.name}/${f.rel}`, f.abs, f.st);
-          counts.workspaceFiles++;
-          counts.bytes += f.st.size;
-        }
-        counts.skills++;
-        sharedAdded.push(skill.name);
-      }
-      // routines
-      const routines = inc.routines ? this.ctx.s.routines.list().filter((r) => r.botId === bot.id) : [];
-      await zip.bytes('routines.json', Buffer.from(JSON.stringify(routines, null, 2)));
-      counts.routines = routines.length;
-      // chats, whole, and the files in them
-      const fileIds = new Set<string>();
-      const threads = inc.chats ? this.ctx.s.threads.list({ limit: 100_000 }).filter((t) => t.botId === bot.id) : [];
-      for (const t of threads) {
-        const messages = this.ctx.store.threads.allMessages(t.id);
-        await zip.bytes(`threads/${t.id}.json`, Buffer.from(JSON.stringify({ thread: t, messages })));
-        counts.threads++;
-        counts.messages += messages.length;
-        for (const m of messages) for (const fid of fileIdsIn(m)) fileIds.add(fid);
-      }
-      const threadIds = new Set(threads.map((t) => t.id));
-      const files: BundleFile[] = [];
-      for (const rec of this.ctx.store.files.get()) {
-        if (!(fileIds.has(rec.id) || (rec.threadId && threadIds.has(rec.threadId)))) continue;
-        let st;
-        try { st = statSync(rec.storedPath); } catch { continue; }
-        if (!st.isFile() || st.size >= ENTRY_MAX) continue;
-        const entry = `files/${rec.id}/${safeName(rec.name)}`;
-        await zip.file(entry, rec.storedPath, st);
-        files.push({ id: rec.id, name: rec.name, mimeType: rec.mimeType, size: rec.size, ...(rec.threadId ? { threadId: rec.threadId } : {}), createdAt: rec.createdAt, entry });
-        counts.files++;
-        counts.bytes += st.size;
-      }
-      await zip.bytes('files.json', Buffer.from(JSON.stringify(files, null, 2)));
-      // the Telegram bot it answered as, by handle only
-      const channel = this.ctx.s.channels.list().find((c) => (c.botId ?? this.ctx.s.bots.list()[0]?.id) === bot.id && c.botUsername);
-      const apps = this.appsOf(bot);
-      const manifest: BotBundleManifest = BotBundleManifestSchema.parse({
-        version: 1, exportedAt: Date.now(),
-        from: { hostName: this.ctx.deps.hostName, platform: process.platform, cloud: !!this.ctx.deps.cloud, version: this.ctx.deps.version, computerId: this.computerId() /* LABIB: */ },
-        bot: { name: bot.name, job: bot.job, color: bot.color, shape: bot.shape, providerId: bot.providerId, ...(bot.modelId ? { modelId: bot.modelId } : {}), effort: bot.effort, computerUse: bot.computerUse, ...(character ? { characterName: character.name } : {}) },
-        counts, ...(channel?.botUsername ? { telegram: { handle: channel.botUsername.replace(/^@/, '') } } : {}), apps,
-      });
-      await zip.bytes('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2)));
-      await zip.bytes('README.txt', Buffer.from([
-        `Labib bot bundle: ${bot.name}, from ${this.ctx.deps.hostName}, ${new Date().toISOString()}`, '',
-        'Open it in Labib on another computer (the bot’s menu → Move) to carry the bot over.', '',
-        'bot.json       its setup   workspace/   its folder (memory, skills, files)   routines.json   threads/   its chats   files/   the chats’ files',
-        'Left out on purpose: agent keys and logins, the Vault, connected apps’ tokens, Telegram tokens.', '',
-      ].join('\n')));
-      await zip.finish();
+      const { manifest, counts, sharedAdded } = await this.pack(bot, storedPath, inc, shared);
       const rec: FileRecord = { id, name, mimeType: 'application/zip', size: statSync(storedPath).size, url: `/files/${id}`, storedPath, createdAt: Date.now() };
       this.ctx.store.files.update((l) => [...l, rec]);
       this.ctx.store.files.flush();
@@ -185,6 +104,99 @@ export class BotBundleService {
       if (e instanceof RpcError) throw e;
       throw new RpcError('internal', `Packing the bot failed: ${errMsg(e)}`);
     }
+  }
+
+  /**
+   * LABIB: one bot written as a bundle at `storedPath`, nothing else on this computer touched (the first merge's backup
+   * uses it too, sync/mergeBackup.ts). `left`: files of its folder or its chats too big for a bundle.
+   */
+  async pack(bot: Bot, storedPath: string, inc: ReturnType<typeof resolveInclude> = resolveInclude(), shared: { skill: SharedSkill; dir: string }[] = []): Promise<{ manifest: BotBundleManifest; counts: BotBundleManifest['counts']; sharedAdded: string[]; left: number }> {
+    const zip = new ZipWriter(createWriteStream(storedPath));
+    const counts = { threads: 0, messages: 0, routines: 0, skills: 0, files: 0, workspaceFiles: 0, bytes: 0 };
+    let left = 0;
+    // the bot's setup
+    const fields: BundleBot = {
+      name: bot.name, emoji: bot.emoji, color: bot.color, shape: bot.shape, job: bot.job, instructions: bot.instructions, providerId: bot.providerId,
+      ...(bot.modelId ? { modelId: bot.modelId } : {}), ...(bot.modeId ? { modeId: bot.modeId } : {}), effort: bot.effort, fast: bot.fast,
+      computerUse: bot.computerUse, appsOff: bot.appsOff, pinned: bot.pinned,
+      ...(bot.avatarStyle ? { avatarStyle: bot.avatarStyle } : {}), ...(bot.folder ? { folder: bot.folder } : {}), // LABIB: its face and working folder
+    };
+    await zip.bytes('bot.json', Buffer.from(JSON.stringify(fields, null, 2)));
+    const character = this.ctx.s.characters?.get(bot.characterId);
+    if (character) await zip.bytes('character.json', Buffer.from(JSON.stringify(character, null, 2)));
+    // its folder: memory, skills, inbox and outbox, the user's own files; scratch and generated instructions left out
+    const ownSkills = new Set<string>();
+    if (existsSync(bot.workspace)) {
+      const builtIn = builtInOf(bot.workspace); // LABIB: feedback 2026-12-21 #6
+      for (const f of walk(bot.workspace, (abs, rel, isDir) => (isDir ? !EXCLUDED_BOT_DIRS.has(basename(abs)) : !(rel.split('/').length === 1 && INSTRUCTION_FILES.has(rel) && isGenerated(abs)) && !rel.endsWith(BUNDLE_SUFFIX)))) {
+        if (builtIn(f.rel)) continue;
+        if (f.st.size >= ENTRY_MAX) { left++; continue; }
+        if (!inc[workspacePart(f.rel)]) continue;
+        await zip.file(`workspace/${f.rel}`, f.abs, f.st);
+        counts.workspaceFiles++;
+        counts.bytes += f.st.size;
+        if (f.rel.startsWith(SKILLS_PREFIX) && basename(f.rel) === 'SKILL.md') { counts.skills++; ownSkills.add(f.rel.split('/')[2]!); }
+      }
+    }
+    // shared skills picked to go with it, beside its own (its own win a clash)
+    const sharedAdded: string[] = [];
+    for (const { skill, dir: skillDir } of shared) {
+      if (ownSkills.has(skill.name)) continue;
+      for (const f of walk(skillDir, (abs, _rel, isDir) => !isDir || !EXCLUDED_BOT_DIRS.has(basename(abs)))) {
+        await zip.file(`workspace/${SKILLS_PREFIX}${skill.name}/${f.rel}`, f.abs, f.st);
+        counts.workspaceFiles++;
+        counts.bytes += f.st.size;
+      }
+      counts.skills++;
+      sharedAdded.push(skill.name);
+    }
+    // routines
+    const routines = inc.routines ? this.ctx.s.routines.list().filter((r) => r.botId === bot.id) : [];
+    await zip.bytes('routines.json', Buffer.from(JSON.stringify(routines, null, 2)));
+    counts.routines = routines.length;
+    // chats, whole, and the files in them
+    const fileIds = new Set<string>();
+    const threads = inc.chats ? this.ctx.s.threads.list({ limit: 100_000 }).filter((t) => t.botId === bot.id) : [];
+    for (const t of threads) {
+      const messages = this.ctx.store.threads.allMessages(t.id);
+      await zip.bytes(`threads/${t.id}.json`, Buffer.from(JSON.stringify({ thread: t, messages })));
+      counts.threads++;
+      counts.messages += messages.length;
+      for (const m of messages) for (const fid of fileIdsIn(m)) fileIds.add(fid);
+    }
+    const threadIds = new Set(threads.map((t) => t.id));
+    const files: BundleFile[] = [];
+    for (const rec of this.ctx.store.files.get()) {
+      if (!(fileIds.has(rec.id) || (rec.threadId && threadIds.has(rec.threadId)))) continue;
+      let st;
+      try { st = statSync(rec.storedPath); } catch { continue; }
+      if (!st.isFile()) continue;
+      if (st.size >= ENTRY_MAX) { left++; continue; }
+      const entry = `files/${rec.id}/${safeName(rec.name)}`;
+      await zip.file(entry, rec.storedPath, st);
+      files.push({ id: rec.id, name: rec.name, mimeType: rec.mimeType, size: rec.size, ...(rec.threadId ? { threadId: rec.threadId } : {}), createdAt: rec.createdAt, entry });
+      counts.files++;
+      counts.bytes += st.size;
+    }
+    await zip.bytes('files.json', Buffer.from(JSON.stringify(files, null, 2)));
+    // the Telegram bot it answered as, by handle only
+    const channel = this.ctx.s.channels.list().find((c) => (c.botId ?? this.ctx.s.bots.list()[0]?.id) === bot.id && c.botUsername);
+    const apps = this.appsOf(bot);
+    const manifest: BotBundleManifest = BotBundleManifestSchema.parse({
+      version: 1, exportedAt: Date.now(),
+      from: { hostName: this.ctx.deps.hostName, platform: process.platform, cloud: !!this.ctx.deps.cloud, version: this.ctx.deps.version, computerId: this.computerId() /* LABIB: */ },
+      bot: { name: bot.name, job: bot.job, color: bot.color, shape: bot.shape, providerId: bot.providerId, ...(bot.modelId ? { modelId: bot.modelId } : {}), effort: bot.effort, computerUse: bot.computerUse, ...(character ? { characterName: character.name } : {}) },
+      counts, ...(channel?.botUsername ? { telegram: { handle: channel.botUsername.replace(/^@/, '') } } : {}), apps,
+    });
+    await zip.bytes('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2)));
+    await zip.bytes('README.txt', Buffer.from([
+      `Labib bot bundle: ${bot.name}, from ${this.ctx.deps.hostName}, ${new Date().toISOString()}`, '',
+      'Open it in Labib on another computer (the bot’s menu → Move) to carry the bot over.', '',
+      'bot.json       its setup   workspace/   its folder (memory, skills, files)   routines.json   threads/   its chats   files/   the chats’ files',
+      'Left out on purpose: agent keys and logins, the Vault, connected apps’ tokens, Telegram tokens.', '',
+    ].join('\n')));
+    await zip.finish();
+    return { manifest, counts, sharedAdded, left };
   }
 
   /* ------------------------------------------------------- what a transfer could carry */
@@ -387,7 +399,10 @@ export class BotBundleService {
         const r = RoutineSchema.safeParse(raw);
         if (!r.success) continue;
         try {
-          this.ctx.s.routines.create({ botId: bot.id, name: r.data.name, prompt: r.data.prompt, schedule: r.data.schedule, enabled: o.routines === false ? false : r.data.enabled, deliverTo: r.data.deliverTo });
+          this.ctx.s.routines.create({
+            botId: bot.id, name: r.data.name, prompt: r.data.prompt, schedule: r.data.schedule, enabled: o.routines === false ? false : r.data.enabled, deliverTo: r.data.deliverTo,
+            once: r.data.once, timeZone: r.data.timeZone, onLimit: r.data.onLimit, onMissed: r.data.onMissed, newThread: r.data.newThread, // LABIB: its time zone and rules come too
+          });
           counts.routines++;
         } catch (e) { notes.push(`The routine “${r.data.name}” couldn’t be set up here: ${errMsg(e)}`); }
       }
@@ -398,6 +413,7 @@ export class BotBundleService {
       if (m.from.cloud !== !!this.ctx.deps.cloud) notes.push('The Vault’s logins and the agents’ keys stayed where they were: they never travel.');
       this.ctx.bus.emit('bot.updated', this.ctx.s.bots.require(bot.id));
       this.ctx.store.flush();
+      this.ctx.s.sync?.scanAgent(this.ctx.s.bots.require(bot.id)); // LABIB: its files and memory sync now, not first after a turn
       this.ctx.log.info(`bot bundle: ${bot.name} unpacked, ${counts.threads} chats, ${counts.messages} messages, ${counts.files} files, ${counts.routines} routines`);
       return { bot: this.ctx.s.bots.require(bot.id), manifest: m, notes, counts };
     } catch (e) {

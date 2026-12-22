@@ -42,6 +42,7 @@ import { TransferSection } from './sections/Transfer';
 import { ImportSection } from './sections/Import';
 import { ComputerMenu } from '../cloud/ComputerMenu';
 import { useCloudLink } from '../cloud/cloudClient';
+import { useSync } from '../cloud/oneLabib'; // LABIB: one Labib on the person's computers
 import { useMacName } from '../../lib/macName';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { useCloud } from '../cloud/cloudAccount';
@@ -111,9 +112,12 @@ function useShownPages(): (id: SettingsSection) => boolean {
   const onTeam = useCloud((s) => !!s.view?.signedIn && !!s.view.teams?.length);
   // Transfer brings bots from this Mac to the AppuBot computer on screen: only there (one way)
   const onCloud = useCloudLink((s) => s.computer === 'cloud');
+  // LABIB: nothing to bring to their own cloud computer once it has the same agents (features/cloud/oneLabib.ts)
+  const same = useSync((s) => !!s.status?.one);
+  const ownCloud = useCloudLink((s) => s.computer === 'cloud' && !s.team);
   const workspaces = useWorkspaceSettingsShown(); // LABIB: the Workspace page only where this computer keeps workspaces
   return (id) => !(id === 'workspace' && !workspaces) && !(id === 'voice' && lacks.voice && !speaks)
-    && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && !onCloud)
+    && !((id === 'account' || id === 'billing') && accountOff) && !(id === 'team' && !onTeam) && !(id === 'transfer' && (!onCloud || (same && ownCloud)))
     && !(id === 'shares' && !onCloud) // LABIB: share links are a cloud computer's alone
     && !(id === 'folders' && onCloud); // LABIB: and the folders agents may use are this computer's alone
 }

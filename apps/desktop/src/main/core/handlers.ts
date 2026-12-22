@@ -4,7 +4,7 @@ import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type Metho
 import type { AgentContext, Role } from './auth';
 import type { AccountsViewer, CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP), `AccountsViewer` (the account pool)
 import { agentKind } from './services/analytics';
-import { RpcError } from './util';
+import { errMsg, RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
@@ -13,6 +13,7 @@ import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its
 import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 import { installSkill } from './services/skillInstall'; // LABIB: Marketplace › Upload skill (wave 4)
 import { localPeer, type SyncPeer } from './sync/peer'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+import { syncStatus } from './sync/status'; // LABIB
 import type { Op } from './sync/ops';
 
 export interface CallCtx {
@@ -349,6 +350,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     return localPeer(ctx.s.sync);
   };
   const s = ctx.s;
+  // the cloud computer has no Office manager's host, but knows which synced agent it is on the person's computers
+  const syncedOffice = { isManager: (id: string) => s.sync?.officeManager() === id };
   // LABIB: the chat channels' host (`CoreDeps.chatChannels`), or `unavailable` where the app gave none
   const chatChannels = () => { if (!s.chatChannels) throw new RpcError('unavailable', 'Chat channels are not available on this computer.'); return s.chatChannels; };
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
@@ -380,15 +383,21 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return bot;
     },
     // LABIB: Labib's own agent (the Office manager) keeps its name (item 49)
-    'bots.update': (p) => { refuseOfficeRename(s.office, s.bots.require(p.id), p.patch); return s.bots.update(p.id, p.patch); },
+    'bots.update': (p) => { refuseOfficeRename(s.office ?? syncedOffice, s.bots.require(p.id), p.patch); return s.bots.update(p.id, p.patch); },
     // LABIB: the Office manager is built in: it is never deleted
     'bots.delete': (p) => {
-      if (s.office?.isManager(p.id)) throw new RpcError('forbidden', 'The Office manager is built in and cannot be deleted.');
+      if (s.office?.isManager(p.id) || s.sync?.officeManager() === p.id) throw new RpcError('forbidden', 'The Office manager is built in and cannot be deleted.');
       return s.bots.delete(p.id, p.deleteWorkspace);
     },
     'bots.duplicate': (p, cx) => s.bots.duplicate(p.id, cx.member),
     // LABIB: one synced Labib, the cloud computer's side (sync/peer.ts); `unavailable` where sync is off
     'sync.hello': () => syncPeer().hello(),
+    'sync.status': () => syncStatus(ctx),
+    'sync.seen': () => { s.firstMerge?.seen(); return syncStatus(ctx); },
+    'sync.bringBack': async () => {
+      if (!s.firstMerge) throw new RpcError('unavailable', 'Sync is off on this computer.');
+      try { return await s.firstMerge.bringBack(); } catch (e) { throw e instanceof RpcError ? e : new RpcError('internal', errMsg(e)); }
+    },
     'sync.keys': async (p) => ({ keys: await syncPeer().keys(p.keys) }),
     'sync.receive': (p) => syncPeer().receive(p.ops as Op[]),
     'sync.missing': (p) => syncPeer().missing(p.vector, p.limit),

@@ -79,6 +79,8 @@ import { traceMark } from './startupTrace';
 import { createOutwardGate } from '@labib/outward';
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
+import { FirstMerge } from './sync/firstMerge'; // LABIB
+import { syncStatus } from './sync/status'; // LABIB
 import { SYNC_DIR, SyncOps } from './sync/syncOps'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
 import { Keyring } from './sync/keyring';
 import { SecretShelf } from './sync/shelf';
@@ -261,10 +263,14 @@ export function createCore(deps: CoreDeps): Core {
       if (s.sync) {
         const sync = s.sync;
         try {
-          s.shelf = new SecretShelf({ ask: (req) => s.cloudAccount.sealed(req), sync, log });
+          // (Phase 5: until this computer is one of the copies, the shelf isn't its own to read or write)
+          if (!deps.cloud) s.firstMerge = new FirstMerge(ctx, sync);
+          const merged = () => deps.cloud || !!s.firstMerge?.done;
+          s.shelf = new SecretShelf({ ask: async (req) => (merged() ? s.cloudAccount.sealed(req) : null), sync, log });
           sync.onSecrets = () => s.shelf?.push();
           sync.onKeys = () => { void s.shelf?.keysMet(); };
           sync.attachSecrets(secretSpecs(ctx));
+          s.firstMerge?.resume();
         } catch (e) { log.error('sync: the secrets could not be made ready to sync', errMsg(e)); }
       }
       traceMark('core:stores');
@@ -297,11 +303,25 @@ export function createCore(deps: CoreDeps): Core {
         }
         s.runner = new Runner({
           kind: deps.cloud ? 'cloud' : 'computer', log,
-          ask: (req) => s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }),
+          // Phase 5: before the two are one Labib, this computer's routines are its own and run here
+          ask: async (req) => (deps.cloud || s.firstMerge?.done ? s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }) : null),
+          yields: () => !!s.cloudAccount?.cloudOnly(),
           pull: async () => !!(await s.cloudSync?.round('takeover')),
           work: () => ({ nextDueAt: s.routines.nextRunAt() ?? null, working: s.goals.working || (!deps.cloud && s.channels.toHandOver()) }),
         });
         s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); });
+        // Phase 5: what the app says of it
+        const runner = s.runner;
+        let said = '';
+        const tell = () => {
+          const st = syncStatus(ctx);
+          const now = JSON.stringify({ ...st, lastAt: 0 });
+          if (now !== said) { said = now; bus.emit('sync.updated', st); }
+        };
+        runner.onChange(tell);
+        if (s.cloudSync) s.cloudSync.onRound = tell;
+        if (s.firstMerge) s.firstMerge.onChange = () => { tell(); void runner.tick(); };
+        s.cloudAccount?.onCloudOnlyChange(() => { void runner.tick(); });
       }
       s.routines.start();
       s.workflows.start();

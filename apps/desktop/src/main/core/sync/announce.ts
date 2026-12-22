@@ -13,12 +13,17 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
   const { bus, s, store } = ctx;
   const once = new Set<string>();
   let channels = false;
+  let agents = false;
   const first = (key: string) => (once.has(key) ? false : (once.add(key), true));
   for (const ch of changes) {
     try {
       switch (ch.c) {
+        case 'labib':
+          agents = true;
+          break;
         case 'bots': {
           if (!first(`b:${ch.k}`)) break;
+          agents = true;
           const bot = s.bots.get(ch.k);
           if (!bot) { s.memory?.forget(ch.k); bus.emit('bot.deleted', { id: ch.k }); break; }
           if (ch.isNew) { s.bots.scaffold(bot, false); channels = true; } // a channel may have waited for its agent
@@ -92,4 +97,5 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
     }
   }
   if (channels) void s.channels.follow();
+  if (agents) { try { s.office?.follow?.(); } catch (e) { ctx.log.warn('sync: following the Office manager failed', errMsg(e)); } }
 }

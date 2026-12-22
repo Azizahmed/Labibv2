@@ -3,7 +3,7 @@
  * `sync.*` methods with their schemas and who may call them, the bytes of an agent's files included, and that copy's
  * windows told what came in.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,6 +115,16 @@ describe('sync over the gateway', () => {
     await expect(ipad.call('sync.hello', {})).rejects.toMatchObject({ code: 'forbidden' });
     await expect(ipad.call('sync.keys', { keys: [] })).rejects.toMatchObject({ code: 'forbidden' });
     await expect(ipad.call('sync.missing', { vector: {}, limit: 10 })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(ipad.call('sync.status', {})).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(ipad.call('sync.bringBack', {})).rejects.toMatchObject({ code: 'forbidden' });
+    // nor does it hear of it
+    const heard: Record<'owner' | 'ipad', string[]> = { owner: [], ipad: [] };
+    owner.onAny((e) => { heard.owner.push(e); });
+    ipad.onAny((e) => { heard.ipad.push(e); });
+    core.ctx.bus.emit('sync.updated', { on: true, one: false });
+    await vi.waitFor(() => expect(heard.owner).toContain('sync.updated'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(heard.ipad).not.toContain('sync.updated');
   });
 
   it('isn\'t a person using the computer, so a cloud computer still goes to sleep', async () => {

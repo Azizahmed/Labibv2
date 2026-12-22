@@ -8,10 +8,15 @@
  * know to take over well (`soon`: a routine or goal made or changed, a chat channel connected). A round isn't a person using
  * it (gateway `onlineDevices`), so it still sleeps after its 15 idle minutes. Once more as Labib quits (`final`), if it
  * is awake: waking it takes longer than quitting may.
+ *
+ * The person's own cloud computer this computer isn't paired with yet is paired by itself (Phase 5): with one Labib there
+ * is no second set of agents for the window to open and pair with. So is one that refused this computer (it made room for
+ * another device, or was made new).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
+import { workingClouds } from '@appubot/chat-core';
 import { CLOUD_READY_TIMEOUT_MS, GatewayClient, cloudDirectUrl, directSession, pathOfUrl } from '@appubot/client';
 import { fromBase64Url, type CloudConnection, type MethodName } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
@@ -48,14 +53,24 @@ export interface PeerLink { peer: SyncPeer; close(): void }
 export interface PeerDevice { name: string; version: string }
 export type OpenPeer = (info: CloudConnection, device: PeerDevice) => Promise<PeerLink>;
 
+/** the cloud computer doesn't know this computer any more */
+export class PairingRefused extends Error {}
+
 export class CloudSyncLink {
+  /** it refused this computer: paired again before the next round */
+  private refused = false;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running: Promise<SyncReport | null> | null = null;
   private lastRound = 0;
   /** the log's length and the files waited for at the end of the last round: what "something changed" is measured by */
   private lastSize = -1;
   private failures = 0;
+  private lastTry = 0;
   private nextTry = 0;
+  /** why the copies haven't met yet (firstMerge.ts), for the app to say */
+  waiting: 'busy' | 'cloud' | null = null;
+  /** told after each round */
+  onRound: (() => void) | null = null;
   /** when the last change the cloud computer has to know soon was made; null: it knows them all */
   private soonAt: number | null = null;
   private readonly file: string;
@@ -104,6 +119,15 @@ export class CloudSyncLink {
     try { return this.ctx.s.cloudAccount?.connection() ?? null; } catch { return null; }
   }
 
+  /** Signed in, with a cloud computer of their own that can work, and not paired with it yet. */
+  private async toPair(): Promise<boolean> {
+    if (!this.ctx.s.firstMerge) return false;
+    try {
+      const view = await this.ctx.s.cloudAccount.status();
+      return view.signedIn && !view.paired && workingClouds(view).some((c) => !c.team);
+    } catch { return false; }
+  }
+
   /** `fresh`: read now (it may have gone to sleep since the last look, and a round would wake it) */
   private async cloudAwake(fresh = false): Promise<boolean> {
     try { return (await this.ctx.s.cloudAccount.status(fresh)).computer?.state === 'running'; } catch { return false; }
@@ -116,8 +140,12 @@ export class CloudSyncLink {
   /** Whether a round is due now (see the top of this file). */
   async due(): Promise<boolean> {
     const t = this.now();
-    if (t < this.nextTry || !this.connection()) return false;
+    if (t < this.nextTry) return false;
+    if (!this.connection()) return this.toPair();
     const since = t - this.lastRound;
+    // the first merge is done as soon as it can be; a cloud computer that keeps refusing isn't woken every hour for it
+    const merge = this.ctx.s.firstMerge;
+    if (merge && !merge.done) return this.failures < 3 || t - this.lastTry >= this.timing.asleepEveryMs || this.cloudAwake();
     const changed = this.changedHere();
     if (this.soonAt !== null && t - this.soonAt >= this.timing.soonAfterMs) return true;
     if (changed && since >= this.timing.asleepEveryMs) return true;
@@ -136,9 +164,13 @@ export class CloudSyncLink {
     return this.running;
   }
 
+  /** when the copies last swapped changes */
+  get lastAt(): number | undefined { return this.lastRound || undefined; }
+
   /** The last round as Labib quits, given at most `timeoutMs`. */
   async final(timeoutMs = 20_000): Promise<void> {
-    if (!this.connection() || !this.changedHere()) return;
+    // (never the first one: a merge isn't begun with seconds to go)
+    if (!this.connection() || !this.changedHere() || (this.ctx.s.firstMerge && !this.ctx.s.firstMerge.done)) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const last = async () => { if (this.running || (await this.cloudAwake(true))) await this.round('quit'); };
     await Promise.race([last(), new Promise((r) => { timer = setTimeout(r, timeoutMs); })]);
@@ -146,14 +178,22 @@ export class CloudSyncLink {
   }
 
   private async runRound(reason: string): Promise<SyncReport | null> {
-    const info = this.connection();
-    if (!info) return null;
+    if (!this.connection() && !(await this.toPair())) return null;
+    const merge = this.ctx.s.firstMerge;
+    if (merge && !merge.done && merge.busy()) return this.wait();
     const started = this.now();
+    this.lastTry = started;
     const soonAt = this.soonAt;
     let link: PeerLink | null = null;
     try {
+      if (!this.connection() || this.refused) await this.ctx.s.cloudAccount.pair();
+      this.refused = false;
+      const info = this.connection();
+      if (!info) throw new Error('the cloud computer could not be paired with');
       link = await this.openPeer(info, { name: this.ctx.deps.hostName, version: this.ctx.deps.version });
+      if (merge && !(await merge.ready(link.peer))) return this.wait();
       const r = await syncWith(this.sync, link.peer);
+      this.waiting = null;
       this.lastRound = this.now();
       this.lastSize = this.sync.oplog.size;
       this.failures = 0;
@@ -167,12 +207,23 @@ export class CloudSyncLink {
     } catch (e) {
       // tried again later, waiting longer each time (1, 2, 4… minutes, at most an hour)
       this.failures++;
+      if (e instanceof PairingRefused) this.refused = true;
+      if (merge && !merge.done) this.waiting = 'cloud';
       this.nextTry = this.now() + Math.min(60, 2 ** (this.failures - 1)) * 60_000;
       this.ctx.log.warn(`sync: ${reason} round with the cloud computer failed (${this.failures} in a row)`, errMsg(e));
       return null;
     } finally {
       link?.close();
+      this.onRound?.();
     }
+  }
+
+  /** The first merge waits until nobody works here. */
+  private wait(): null {
+    this.waiting = 'busy';
+    this.nextTry = this.now() + this.timing.awakeEveryMs;
+    this.onRound?.();
+    return null;
   }
 }
 
@@ -195,7 +246,7 @@ export async function openCloudPeer(info: CloudConnection, device: PeerDevice): 
       const timer = setTimeout(() => { off(); reject(new Error('the cloud computer didn\'t answer')); }, CLOUD_READY_TIMEOUT_MS + 20_000);
       const off = client.onState((s, err) => {
         if (s === 'connected') { clearTimeout(timer); off(); resolve(); }
-        else if (s === 'unauthorized' || s === 'incompatible' || s === 'closed') { clearTimeout(timer); off(); reject(new Error(err ?? s)); }
+        else if (s === 'unauthorized' || s === 'incompatible' || s === 'closed') { clearTimeout(timer); off(); reject(s === 'unauthorized' ? new PairingRefused(err ?? s) : new Error(err ?? s)); }
       });
       client.connect();
     });

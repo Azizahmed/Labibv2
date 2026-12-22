@@ -6,7 +6,7 @@ import { BotSchema, type CloudConnection } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { Store } from '../store';
 import { silentLogger } from '../util';
-import { CloudSyncLink, type CloudSyncTiming, type OpenPeer } from './cloudLink';
+import { CloudSyncLink, PairingRefused, type CloudSyncTiming, type OpenPeer } from './cloudLink';
 import { localPeer } from './peer';
 import { SyncOps } from './syncOps';
 
@@ -180,5 +180,68 @@ describe('the computer keeping the cloud computer up to date', () => {
     expect(Date.now() - t).toBeLessThan(2_000);
     release();
     expect(await running).toBeNull();
+  });
+});
+
+describe('before the two are one Labib', () => {
+  /** the same, with a first merge the test answers for, and an account whose own cloud computer works */
+  function unmerged(o: { paired?: boolean; ready?: () => Promise<boolean>; openPeer?: OpenPeer } = {}) {
+    const all = setup({ paired: o.paired ?? true, ...(o.openPeer ? { openPeer: o.openPeer } : {}) });
+    const merge = { done: false, isBusy: false, busy: () => merge.isBusy, ready: o.ready ?? (async () => { merge.done = true; return true; }) };
+    const pairs = { n: 0 };
+    const s = (all.link as unknown as { ctx: { s: Record<string, unknown> } }).ctx.s;
+    s.firstMerge = merge;
+    const now = Date.now();
+    s.cloudAccount = {
+      connection: () => (all.world.paired ? CONN : null),
+      pair: async () => { pairs.n++; all.world.paired = true; },
+      status: async () => ({
+        signedIn: true, paired: all.world.paired,
+        account: { id: 'a', email: 'a@b.co', createdAt: 0, signupsOpen: true, subscription: { status: 'active', plan: 'pro', interval: 'monthly', periodStart: now, periodEnd: now + 1e9, cancelAtPeriodEnd: false } },
+        computer: { state: all.world.state, computer: { id: 'i', region: 'us', publicUrl: 'https://x.example', hostName: 'c', recentWakes: [] } },
+      }),
+    };
+    return { ...all, merge, pairs };
+  }
+
+  it('pairs with the person’s cloud computer by itself, and again when it refused this computer', async () => {
+    let refuse = false;
+    const all = unmerged({ paired: false, openPeer: async () => { if (refuse) { refuse = false; throw new PairingRefused('revoked'); } return { peer: localPeer(all.cloud.sync), close: () => undefined }; } });
+    expect(await all.link.due()).toBe(true);
+    expect(await all.link.round('test')).not.toBeNull();
+    expect(all.pairs.n).toBe(1);
+    refuse = true;
+    expect(await all.link.round('test')).toBeNull();
+    expect(await all.link.round('test')).not.toBeNull();
+    expect(all.pairs.n).toBe(2);
+    await all.link.round('test');
+    expect(all.pairs.n).toBe(2);
+  });
+
+  it('comes soon, waits a minute while someone works here, and says why', async () => {
+    const { world, merge, link } = unmerged();
+    merge.isBusy = true;
+    expect(await link.due()).toBe(true);
+    expect(await link.round('test')).toBeNull();
+    expect([link.waiting, world.opened]).toEqual(['busy', 0]);
+    expect(await link.due()).toBe(false);
+    world.now += 60_000;
+    merge.isBusy = false;
+    expect(await link.due()).toBe(true);
+    expect(await link.round('test')).not.toBeNull();
+    expect(link.waiting).toBeNull();
+  });
+
+  it('doesn’t wake a cloud computer that keeps failing more than every six hours', async () => {
+    const { world, link } = unmerged({ ready: async () => { throw new Error('no'); } });
+    world.state = 'asleep';
+    for (let i = 0; i < 3; i++) { await link.round('test'); world.now += 3_600_000; }
+    expect(link.waiting).toBe('cloud');
+    expect(await link.due()).toBe(false);
+    world.now += 6 * 3_600_000;
+    expect(await link.due()).toBe(true);
+    world.now -= 6 * 3_600_000;
+    world.state = 'running';
+    expect(await link.due()).toBe(true);
   });
 });

@@ -434,6 +434,9 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     /* a sign-in run on this computer for a device elsewhere: its dialog follows it (features/cloud/CloudAgentLogin) */
     case 'provider.login':
       return;
+    // LABIB: one Labib on the person's computers: this computer's is followed apart (features/cloud/oneLabib.ts)
+    case 'sync.updated':
+      return;
     // LABIB: the Browser tab (@labib/ui's BrowserPanel) listens for its own bot's pages and reads `web.tabs` again
     case 'web.tabs.changed':
     // LABIB: the workspaces changed (labib/packages/workspaces): the switcher keeps them itself (@labib/ui, wave 2)

@@ -166,6 +166,17 @@ export class GroupsService {
     return { ok: true };
   }
 
+  /** LABIB: a group's messages, once the group itself went with the first merge (sync/firstMerge.ts) */
+  dropRoom(g: Group): void {
+    this.waiting.delete(g.id);
+    if (this.list().some((x) => x.id === g.id)) return;
+    for (const c of groupChats(g)) {
+      this.files.get(c.id)?.flush();
+      this.files.delete(c.id);
+      rmSync(this.path(g.id, c.id), { force: true });
+    }
+  }
+
   /** Remove one message from a group room (`groups.deleteMessage`). */
   deleteMessage(p: MethodParams<'groups.deleteMessage'>): { ok: true } {
     const g = this.require(p.id);

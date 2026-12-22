@@ -7,7 +7,7 @@ import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProb
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, botFolderName, currentChat, messagePreview, newId, slugify, voiceThread,
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
-  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
+  type ConnectStatus, type SyncStatus /* LABIB */, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
@@ -95,6 +95,21 @@ const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, La
 
 /** LABIB: the preview's share links (`?shares=none` starts with none) */
 const mockShares = typeof location !== 'undefined' && new URLSearchParams(location.search).get('shares') === 'none' ? [] : previewShares();
+
+/* LABIB: one Labib on the person's computers in the preview: `?one=here|cloud|other|busy`; `&onemerged=1`: just now, with a backup */
+let oneSeen = false;
+let oneBack = 0;
+function mockSync(): SyncStatus {
+  const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+  const one = q.get('one');
+  if (!one) return { on: false, one: false };
+  if (one === 'busy') return { on: true, one: false, waiting: 'busy' };
+  return {
+    on: true, one: true, lastAt: Date.now() - 40_000,
+    runs: one === 'cloud' ? { where: 'cloud', here: false } : one === 'other' ? { where: 'computer', here: false, name: 'Sarthak’s iMac' } : { where: 'computer', here: true, name: 'Sarthak’s MacBook Pro' },
+    ...(q.get('onemerged') === '1' ? { merged: { at: Date.now() - 60_000, kept: 'cloud' as const, backup: { path: '/Users/sarthak/Library/Application Support/Labib/backups/Before one Labib', agents: 3, groups: 1 }, ...(oneSeen ? { seen: true } : {}), ...(oneBack ? { broughtBack: oneBack } : {}) } } : {}),
+  };
+}
 
 export function createHandlers(g: MockGateway): Handlers {
   let registry = MOCK_REGISTRY.map((a) => ({ ...a }));
@@ -194,9 +209,13 @@ export function createHandlers(g: MockGateway): Handlers {
     return summarizing;
   };
 
-  // LABIB: one synced Labib (docs/SYNC-PLAN.md): a cloud computer's methods; the preview has no sync
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md): a cloud computer's methods; the preview has no sync.
+  // `?one=here|cloud|other|busy` (with `?cloud=running`): as if this computer and the cloud computer were one Labib, or waited to be
   const syncOff = (): never => { throw new GatewayError('unavailable', 'Sync is off on this computer.'); };
   return {
+    'sync.status': () => mockSync(),
+    'sync.seen': () => { oneSeen = true; const s = mockSync(); g.emit('sync.updated', s); return s; },
+    'sync.bringBack': async () => { await new Promise((r) => setTimeout(r, 1200)); oneBack = Date.now(); g.emit('sync.updated', mockSync()); return { agents: 3, failed: [] }; },
     'sync.hello': syncOff, 'sync.keys': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.blob': syncOff, 'sync.putBlob': syncOff,
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
     'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,

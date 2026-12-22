@@ -29,14 +29,19 @@ function loopback(url: unknown): boolean {
   } catch { return false; }
 }
 
+/** a key is its variable's name (the Vault takes one of each); anything else is the same when all of it is, secrets too */
+function vaultTwin({ fields: { createdAt: _c, updatedAt: _u, ...f } }: SecretRecord): string {
+  return f.kind === 'apiKey' ? `key:${String(f.envName)}` : JSON.stringify(Object.entries(f).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
 export function secretSpecs(ctx: CoreCtx): SecretSpec[] {
   const { s, store } = ctx;
   return [
-    { c: 'vault', source: s.vault.synced },
+    { c: 'vault', source: s.vault.synced, twin: vaultTwin },
     { c: 'passwordManagers', source: s.passwordManagers.synced },
     { c: 'agentKeys', source: s.providers.syncedKeys },
-    { c: 'endpoints', source: s.endpoints.synced, mine: (r) => loopback(r.fields.baseUrl) },
-    { c: 'connectors', source: s.connectors.synced, local: ['tools', 'server'], defaults: { tools: [] }, mine: (r) => loopback(r.fields.url) },
+    { c: 'endpoints', source: s.endpoints.synced, mine: (r) => loopback(r.fields.baseUrl), twin: (r) => String(r.fields.baseUrl ?? '') || undefined },
+    { c: 'connectors', source: s.connectors.synced, local: ['tools', 'server'], defaults: { tools: [] }, mine: (r) => loopback(r.fields.url), twin: (r) => String(r.fields.url ?? '') || undefined },
     { c: 'apps', source: s.composio.synced },
     // the status is each copy's own: one listens, the other rests
     { c: 'channels', source: listSource(store.channels), local: ['status', 'error'], defaults: { status: 'stopped', allowedUsers: [], enabled: false } },

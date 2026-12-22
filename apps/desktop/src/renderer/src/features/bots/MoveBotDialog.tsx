@@ -20,6 +20,7 @@ import { THIS_MACHINE } from '../../lib/platform';
 import { pushToast, setState, ui, useStore } from '../../lib/store';
 import { useCloud } from '../cloud/cloudAccount';
 import { cloudClientReady, cloudFileBlob, switchComputer, useCloudLink } from '../cloud/cloudClient';
+import { useSync } from '../cloud/oneLabib'; // LABIB: one Labib on the person's computers
 import { CopyBotDialog } from './CopyBotDialog'; // LABIB: Copy to… (the bot's menu): this dialog in copy mode
 // LABIB: the dialog in the interface's language (labib.app.move.*), names kept whole
 import { getLocale } from '@appubot/chat-core';
@@ -42,15 +43,18 @@ export const openCopyBot = (bot: Bot): void => openMoveBot(bot, 'copy');
 
 export interface MoveTarget { key: ComputerKey; label: string; team?: string }
 
-/** Every computer a bot could move to from `from`: this Mac, your AppuBot computer (once paired or bought), each team's. */
-export function moveTargets(from: ComputerKey, view: { paired?: boolean; computer?: { state?: string } | null; teams?: { team: { id: string; name: string }; paired?: boolean }[] } | null | undefined): MoveTarget[] {
+/**
+ * Every computer a bot could move to from `from`: this Mac, your AppuBot computer (once paired or bought), each team's.
+ * LABIB: `same`: this computer and the person's cloud computer have the same agents (oneLabib.ts), so neither is another place.
+ */
+export function moveTargets(from: ComputerKey, view: { paired?: boolean; computer?: { state?: string } | null; teams?: { team: { id: string; name: string }; paired?: boolean }[] } | null | undefined, same = false): MoveTarget[] {
   // moving is one way: a bot on an AppuBot computer goes only to another one, never back to this Mac (as Transfer)
   // LABIB: in the interface's language
   const here = getLocale() === 'ar' ? thisMachineWords() : `${THIS_MACHINE[0]!.toUpperCase()}${THIS_MACHINE.slice(1)}`;
   const out: MoveTarget[] = from === 'local' ? [{ key: 'local', label: here }] : [];
   if (view && (view.paired || (view.computer?.state && view.computer.state !== 'none' && view.computer.state !== 'deleted'))) out.push({ key: 'cloud', label: t('labib.app.move.yourComputer') });
   for (const x of view?.teams ?? []) out.push({ key: `cloud:${x.team.id}`, label: t('labib.app.move.teamComputer', { team: iso(x.team.name) }), team: x.team.id });
-  return out.filter((t) => t.key !== from);
+  return out.filter((t) => t.key !== from && !(same && !t.team));
 }
 
 // LABIB: in the interface's language
@@ -100,7 +104,7 @@ function MoveOnlyDialog() {
   useEffect(() => { if (!PREVIEW || !firstBot || useMoveBot.getState().bot) return; const t = setTimeout(() => openMoveBot(firstBot), 600); return () => clearTimeout(t); }, [firstBot?.id]);
   const from = useMoveBot((s) => s.from);
   const view = useCloud((s) => s.view);
-  const targets = moveTargets(from, view);
+  const targets = moveTargets(from, view, useSync((s) => !!s.status?.one));
   const [target, setTarget] = useState<ComputerKey | null>(null);
   const [keepCopy, setKeepCopy] = useState(false);
   const [step, setStep] = useState<Step>('idle');

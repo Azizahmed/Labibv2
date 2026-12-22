@@ -405,6 +405,9 @@ export class CloudAccountService {
     return this.view;
   }
 
+  /** LABIB: the signed-in account's id (one synced Labib is one account's: sync/firstMerge.ts) */
+  accountId(): string | undefined { return this.account ? this.view.account?.id : undefined; }
+
   /* ------------------------------------------------------- only in the cloud */
 
   private cloudOnlyWas = false;

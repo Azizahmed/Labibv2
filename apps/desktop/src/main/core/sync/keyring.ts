@@ -55,6 +55,9 @@ export class Keyring {
     return n;
   }
 
+  /** another account's: none of these keys goes to this one's copies */
+  forget(): void { this.keys.clear(); this.save(); }
+
   /** another copy's keys; whether any was new here */
   add(list: readonly KeyEntry[]): boolean {
     if (!this.take(list)) return false;
