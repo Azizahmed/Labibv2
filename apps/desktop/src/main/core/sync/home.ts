@@ -532,6 +532,9 @@ export function coreWorld(ctx: CoreCtx, sync: SyncOps, o: { free?: () => Promise
     return r;
   };
 
+  /** the kept cloud computer was asked to open for the copy, and hasn't yet */
+  let opening = false;
+
   /** the agents' folders read again: a file changed by hand is in no write of the store's */
   const scan = () => { for (const b of ctx.store.bots.get()) sync.scanAgent(b); };
 
@@ -564,9 +567,14 @@ export function coreWorld(ctx: CoreCtx, sync: SyncOps, o: { free?: () => Promise
     ask: (req) => s.cloudAccount.home(req),
     openCopy: async () => {
       const state = () => s.cloudAccount.current().computer?.copy?.state;
-      if (state() === 'ready') return true;
       if (state() === 'starting') await s.cloudAccount.status(true);
-      else await s.cloudAccount.exportStart();
+      // closed again after it was asked: the backend gave up. Said as a failed move (tried again later), not waited on
+      if (opening && state() === 'closed') {
+        opening = false;
+        throw new Error(s.cloudAccount.current().computer?.message ?? 'The cloud computer couldn’t be opened this time');
+      }
+      if (state() !== 'starting' && state() !== 'ready') await s.cloudAccount.exportStart();
+      opening = state() === 'starting';
       return state() === 'ready';
     },
     round: async () => {

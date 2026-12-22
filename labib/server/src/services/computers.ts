@@ -784,7 +784,7 @@ export class ComputerService {
   async runOpen(computerId: string): Promise<void> {
     let c = await this.ctx.repo.computers.get(computerId);
     if (!c || !c.openState || !canOpen(c, this.ctx.clock())) return;
-    await this.ctx.compute.start(c.providerId!);
+    await this.ctx.compute.start(c.providerId!, { copy: true });
     await this.ctx.control.state(this.target(c), this.stateFor(c));
     // devices removed while it was stopped lose it before anyone connects
     for (const j of await this.ctx.repo.jobs.find({ kind: 'computer.revoke', status: 'queued' })) {

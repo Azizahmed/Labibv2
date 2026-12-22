@@ -41,8 +41,8 @@ export interface ComputerProvider {
   /** create the machine, wait until it runs, and publish its port */
   create(spec: SandboxSpec): Promise<Sandbox>;
   get(id: string): Promise<Sandbox | null>;
-  /** wake or start it and wait until it runs */
-  start(id: string): Promise<Sandbox>;
+  /** wake or start it and wait until it runs; `copy`: only to be copied from, so no agent will run on it */
+  start(id: string, o?: { copy?: boolean }): Promise<Sandbox>;
   /** pause it (its memory is kept): the idle sleep */
   pause(id: string): Promise<Sandbox>;
   /** stop it (its disk is kept, compute billing stops): payment on hold, plan ended */

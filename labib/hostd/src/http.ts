@@ -141,7 +141,10 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
     const v = await h.get(ctx.req.param('id'));
     return v ? ctx.json(v) : ctx.json({ error: { code: 'not_found', message: 'No such computer.' } }, 404);
   });
-  app.post('/v1/computers/:id/start', async (ctx) => ctx.json(await h.start(ctx.req.param('id'))));
+  app.post('/v1/computers/:id/start', async (ctx) => {
+    const b = (await ctx.req.json().catch(() => null)) as { copy?: unknown } | null;
+    return ctx.json(await h.start(ctx.req.param('id'), { copy: b?.copy === true }));
+  });
   app.post('/v1/computers/:id/pause', async (ctx) => ctx.json(await h.pause(ctx.req.param('id'))));
   app.post('/v1/computers/:id/stop', async (ctx) => ctx.json(await h.stop(ctx.req.param('id'))));
   app.post('/v1/computers/:id/rebuild', async (ctx) => ctx.json(await h.rebuild(ctx.req.param('id'))));
