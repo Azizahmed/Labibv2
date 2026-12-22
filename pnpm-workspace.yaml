@@ -9,6 +9,8 @@ packages:
   - labib/hostd
   # LABIB: the phone app (Expo), docs/PLAN.md phase 9
   - labib/mobile
+  # LABIB: Labib in Chrome (Manifest V3)
+  - labib/extension
 allowBuilds:
   electron: true
   electron-winstaller: false

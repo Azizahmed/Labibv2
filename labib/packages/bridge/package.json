@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./wire": "./src/wire.ts",
+    "./requests": "./src/requests.ts",
     "./host": "./src/host.ts"
   },
   "sideEffects": false,

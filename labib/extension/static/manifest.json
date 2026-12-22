@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "short_name": "Labib",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "version": "0.0.0",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvZT0np6xYEv/wJLLFKUiplEsPLezmgrUdde6iOU0hLAPCKDUZeqWQdIBMTkxK9OqwHJuQ5Jr4x3nFl+1B0BPmqpEGpBmDGKqoTDmRmjpaqbNvNNmaV4z1enSvCf3h85FS7RSrh31P0pxFcjQcC+puA5KOxadB1X65TbSDkvW9mqwnNG24IqdyuCoCz4cXKQ0yCD4o4mXCxUy1Cv43XdSeMWuh+qjCruZy+xRIbM9w+cdvgKaBeuvteRjc0xIx4ofK1tUlX4Y2dnUeQTQWLy7OYnvQej76FvKYqwZD1B7gdHKqSBUIQ3dWREMOarN0Bf1wh8Y35zdnHOxiDSwyiDtSQIDAQAB",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "__MSG_open__", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "side_panel": { "default_path": "panel.html" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["sidePanel", "storage", "identity", "alarms", "tabs", "tabGroups", "scripting", "downloads"],
+  "host_permissions": ["__API__/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' __API__ ws: wss:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+  },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+L" } } }
+}

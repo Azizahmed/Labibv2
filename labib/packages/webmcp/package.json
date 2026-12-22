@@ -9,6 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./bridge": "./src/bridge.ts",
+    "./page": "./src/page.ts",
+    "./page-tools": "./src/pageSide.ts",
     "./electron": "./src/electron.ts",
     "./cdp": "./src/cdp.ts"
   },

@@ -32,6 +32,8 @@ interface Waiting { deviceId: string; ref: string; done(r: TabResult): void; fai
 const GONE = 'The user stopped sharing this tab, so nothing more happens on it. Carry on without it, or ask them to share it again.';
 const AWAY = 'The user’s browser is not connected now, so nothing happened. Try again only if they say it is open.';
 
+const RESTARTED = 'The user’s browser started again in the middle of that, so it may not have happened. Read the page before you try again.';
+
 export class SharedTabs {
   private byRef = new Map<string, SharedTabInfo>();
   private waiting = new Map<string, Waiting>();
@@ -40,8 +42,9 @@ export class SharedTabs {
   constructor(private o: SharedTabsOptions) {}
 
   /** The device's shared tabs now. A tab keeps its ref for as long as it is shared with the same agent. */
-  sync(deviceId: string, tabs: SharedTab[]): { tabId: number; ref: string }[] {
+  sync(deviceId: string, tabs: SharedTab[], o: { fresh?: boolean | undefined } = {}): { tabId: number; ref: string }[] {
     this.back(deviceId);
+    if (o.fresh) for (const [id, w] of [...this.waiting]) if (w.deviceId === deviceId) this.end(id, w, RESTARTED);
     const mine = new Map([...this.byRef.values()].filter((t) => t.deviceId === deviceId).map((t) => [`${t.tabId}:${t.botId}`, t]));
     const out: { tabId: number; ref: string }[] = [];
     for (const t of tabs) {

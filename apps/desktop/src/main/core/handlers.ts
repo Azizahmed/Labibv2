@@ -931,7 +931,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
         if (!bot || !mayUse(bot, cx)) throw new RpcError('not_found', 'That agent isn’t on this computer.');
         if (t.threadId && s.threads.get(t.threadId)?.botId !== t.botId) throw new RpcError('not_found', 'That chat isn’t on this computer.');
       }
-      return { tabs: s.bridge.tabs.sync(cx.deviceId, p.tabs) };
+      return { tabs: s.bridge.tabs.sync(cx.deviceId, p.tabs, { fresh: p.fresh }) };
     },
     'tabs.result': (p, cx) => {
       if (!s.bridge.tabs.result(cx.deviceId, p)) throw new RpcError('not_found', 'Nothing waits for this answer any more.');
