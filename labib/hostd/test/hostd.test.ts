@@ -133,6 +133,12 @@ describe('labib-hostd', () => {
     expect((await s.hostd.get(v.id))!.status).toBe('stopped');
     s.setMem(4500); // 4500 - 4096 < 800
     await expect(s.hostd.start(v.id)).rejects.toMatchObject({ code: 'low_memory' });
+    // opened only to be copied from: no agent runs, so it needs less; still never past what the host keeps
+    s.setMem(1700); // 1700 - 1024 < 800
+    await expect(s.hostd.start(v.id, { copy: true })).rejects.toMatchObject({ code: 'low_memory' });
+    s.setMem(4500);
+    expect((await s.hostd.start(v.id, { copy: true })).status).toBe('running');
+    await s.hostd.pause(v.id);
     s.setMem(8000);
     expect((await s.hostd.start(v.id)).status).toBe('running');
     expect(s.probes.at(-1)).toBe(`http://127.0.0.1:${s.fd.containers.get(`lc-${v.id}`)!.spec.Labels!['labib.port']}/api/health`);

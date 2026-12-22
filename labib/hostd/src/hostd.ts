@@ -161,6 +161,9 @@ const defaultProbe = async (url: string): Promise<boolean> => {
   try { return (await fetch(url, { signal: AbortSignal.timeout(5_000) })).ok; } catch { return false; }
 };
 
+/** what a computer opened only for a copy is counted as: Labib without agents takes about half of it (measured 2026-12-22), and the watchdog still guards the host */
+const COPY_MEMORY_MB = 1024;
+
 export class Hostd {
   private docker: Docker;
   private probe: (url: string) => Promise<boolean>;
@@ -442,13 +445,15 @@ export class Hostd {
     }
   }
 
-  start(id: string): Promise<ComputerView> {
+  /** `copy`: started only to be copied from (its plan is over): no agent runs, so it needs far less than its size */
+  start(id: string, o: { copy?: boolean } = {}): Promise<ComputerView> {
     return this.serial(id, async () => {
       const i = await this.must(id);
       if (!i.State.Running) {
         await this.reattach(id, i);
         const avail = await this.d.memAvailableMb?.();
-        const need = Math.round((i.HostConfig.Memory ?? 0) / 1048576);
+        const size = Math.round((i.HostConfig.Memory ?? 0) / 1048576);
+        const need = o.copy ? Math.min(size, COPY_MEMORY_MB) : size;
         if (this.c.MIN_AVAILABLE_MB > 0 && avail != null && avail - need < this.c.MIN_AVAILABLE_MB) {
           throw new HostdError(503, 'low_memory', `The host has ${avail} MB free; starting a ${need} MB computer would leave less than ${this.c.MIN_AVAILABLE_MB} MB.`);
         }
