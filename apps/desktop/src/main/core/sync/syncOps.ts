@@ -93,6 +93,8 @@ const CHANNELS: ReadonlySet<string> = new Set(['channels', 'messengers', 'chatCh
 
 /** A thread's fields that are this machine's: the agent session, its folder, whether it is running now. */
 export const THREAD_LOCAL: readonly string[] = ['acpSessionId', 'cwd', 'status', 'held', 'fallback'];
+/** A chat has no place of its own (the apps list chats by date): told, two copies would overrule each other's for ever. */
+const THREAD_UNSYNCED: ReadonlySet<string> = new Set([...THREAD_LOCAL, POS]);
 
 /**
  * A file of an agent's folder as it syncs: its content hash and size, when it last changed, and the last content of
@@ -552,7 +554,7 @@ export class SyncOps {
   attach(store: Store): void {
     this.store = store;
     for (const spec of SYNCED) this.records.set(spec.c, new RecordTracker(spec.c, new Set(spec.local ?? [])));
-    this.records.set('threads', new RecordTracker('threads', new Set(THREAD_LOCAL)));
+    this.records.set('threads', new RecordTracker('threads', THREAD_UNSYNCED));
     if (this.replacing && !this.replacing.stored) { // a restart in the middle of it
       this.replaceStore(this.replacing);
       this.catchUp();

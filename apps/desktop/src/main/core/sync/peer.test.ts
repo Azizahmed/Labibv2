@@ -147,6 +147,37 @@ describe('two copies syncing', () => {
     expect(shared(cloud)).toEqual(shared(computer));
   });
 
+  it('chats made apart, in another order on each copy: once swapped, both are quiet', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    for (const id of ['c1', 'c2']) computer.store.threads.put(thread(id, 'b'));
+    for (const id of ['d1', 'd2']) cloud.store.threads.put(thread(id, 'b'));
+    for (let i = 0; i < 2; i++) { computer.store.flush(); cloud.store.flush(); await syncWith(computer.sync, localPeer(cloud.sync)); }
+    const sizes = () => [computer.sync.oplog.size, cloud.sync.oplog.size];
+    const settled = sizes();
+    // each copy's own list keeps its order, which is no change to tell the other of
+    for (let i = 0; i < 3; i++) {
+      computer.store.threads.put({ ...computer.store.threads.get('c1')! });
+      cloud.store.threads.put({ ...cloud.store.threads.get('d1')! });
+      computer.store.flush(); cloud.store.flush();
+      await syncWith(computer.sync, localPeer(cloud.sync));
+    }
+    expect(sizes()).toEqual(settled);
+    expect(shared(computer)).toEqual(shared(cloud));
+  });
+
+  it('a chat\'s place that an earlier version logged is left as it is', () => {
+    const c = copy(T_COMPUTER);
+    c.store.threads.put(thread('t1', 'b'));
+    c.store.flush();
+    c.sync.oplog.append([{ h: '0zzzzzzzz-0000-othercopy0', c: 'threads', k: 't1', f: '#pos', v: 7 }]);
+    const size = c.sync.oplog.size;
+    const again = restart(c);
+    again.store.threads.put({ ...again.store.threads.get('t1')! });
+    again.store.flush();
+    expect(again.sync.oplog.size).toBe(size);
+  });
+
   it('an agent whose memory and files come a page before the agent itself still gets them', async () => {
     const computer = copy(T_COMPUTER);
     const cloud = copy(T_CLOUD);

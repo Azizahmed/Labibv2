@@ -34,6 +34,7 @@ export class RecordTracker {
     if (!live) { this.snap.delete(k); return; }
     const m = new Map<string, string>();
     for (const [f, v] of live) {
+      if (this.local.has(f)) continue; // logged by an earlier version: left as it is
       const plain = this.open ? this.open(k, f, v) : v;
       m.set(f, plain === LOCKED ? LOCKED_HASH : hashOf(plain));
     }
