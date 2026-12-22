@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { markSvg } from '@labib/brand';
+import { EXTENSION, markSvg } from '@labib/brand';
 import { loadConfig } from '../src/config';
 import { harness, subscribe } from './helpers';
 
@@ -112,7 +112,7 @@ describe('configuration', () => {
     expect(c.publicUrl).toBe('https://run.labib.bot');
     expect(c.webUrl).toBe('https://labib.azoz.cloud');
     expect(c.APP_SCHEME).toBe('labib');
-    expect(c.allowedRedirects).toEqual(['labib://cloud/signed-in']);
+    expect(c.allowedRedirects).toEqual(['labib://cloud/signed-in', EXTENSION.redirect]);
     expect(c.joinUrl).toBe('https://run.labib.bot');
     const p = loadConfig({
       NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SERVER_SECRET: 's'.repeat(40), CONNECT_TICKET_SECRET_HEX: 'a'.repeat(64), PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'k',

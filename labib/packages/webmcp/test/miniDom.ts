@@ -92,10 +92,14 @@ export class MElement extends MTarget {
     return false;
   }
   getRootNode() { return this.ownerDocument; }
-  closest(tag: string): MElement | null {
-    for (let n: any = this; n instanceof MElement; n = n.parentNode) if (n.tag === tag) return n;
+  /** `tag` or `tag[attribute]` */
+  closest(sel: string): MElement | null {
+    const [, tag, a] = /^(\w+)(?:\[(\w+)\])?$/.exec(sel)!;
+    for (let n: any = this; n instanceof MElement; n = n.parentNode) if (n.tag === tag && (!a || n.hasAttribute(a))) return n;
     return null;
   }
+  /** tags only: `input, textarea` */
+  querySelectorAll(sel: string): MElement[] { const tags = sel.split(',').map((x) => x.trim()); return (this.descendants() as MElement[]).filter((e) => tags.includes(e.tag)); }
   get textContent(): string { return this.childNodes.map((c) => c.textContent).join(''); }
   set textContent(v: string) { const t = new MText(String(v)); t.parentNode = this; this.childNodes = [t]; }
   get innerText(): string { return this.ownerDocument.defaultView.textOf(this).replace(/\n{3,}/g, '\n\n').trim(); }
@@ -188,6 +192,7 @@ export class MDocument extends MTarget {
   get body(): MElement { return this.documentElement.children.find((c) => c.tag === 'body')!; }
   get title() { return this.all().find((e) => e.tag === 'title')?.textContent.trim() ?? ''; }
   all(): MElement[] { return [this.documentElement, ...this.documentElement.descendants()]; }
+  querySelectorAll(sel: string): MElement[] { return this.documentElement.querySelectorAll(sel); }
   getElementById(id: string) { return this.all().find((e) => e.id === id) ?? null; }
   elementFromPoint(x: number, y: number): MElement | null {
     let hit: MElement | null = null;

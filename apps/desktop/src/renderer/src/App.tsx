@@ -27,6 +27,7 @@ import { HomeNotices } from './features/cloud/HomeNotices'; // LABIB: the home (
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
+import { SignInAsk } from './features/cloud/SignInAsk'; // LABIB: a browser asking to sign in (Labib in Chrome)
 import { WindowButtons } from '@labib/ui/windowButtons'; // LABIB: the window's own buttons, on the left in Arabic
 
 // first-run setup only: its code loads when it is shown (the splash stays up meanwhile)
@@ -99,6 +100,7 @@ export default function App() {
       {hydrated ? <UpdateRequired /> : null}
       {hydrated && onboarded && !isVoiceBarView() ? <OneLabibNotice /> : null}
       {hydrated && !isVoiceBarView() && !IS_WEB ? <HomeNotices /> : null} {/* LABIB: it outlives a switch of computers */}
+      {hydrated && !isVoiceBarView() && !IS_WEB ? <SignInAsk /> : null} {/* LABIB: a browser asking to sign in (Labib in Chrome) */}
       <Toaster />
       <TooltipHost />
       <ConnectionOverlay />

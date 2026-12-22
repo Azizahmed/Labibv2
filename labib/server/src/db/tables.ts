@@ -1,3 +1,4 @@
+import type { RequestDevice, RequestKind } from '@labib/bridge';
 import type { CloudBackup, CloudInterval, CloudPlanId, CloudRegion, CloudRepair, CloudShape } from '@appubot/protocol';
 
 /**
@@ -60,6 +61,30 @@ export interface GrantRow {
 export const grants: TableDef<GrantRow> = {
   name: 'auth_grants',
   cols: { id: t(), accountId: t(), challenge: t(), state: t(), redirect: t(), createdAt: n(), expiresAt: n(), usedAt: n(true) },
+};
+
+/** A browser asking the person's Labib apps to let it in (services/appRequests.ts); rows go after a day. */
+export interface AppRequestRow {
+  /** sha256 of the id the browser holds */
+  id: string;
+  /** what the account's apps call it by: knowing it doesn't let anyone poll or redeem */
+  handle: string;
+  kind: RequestKind;
+  /** a keyed hash of the address asked for: only the limits read it */
+  subject: string;
+  /** null: no account has that address (the row is there all the same) */
+  accountId: string | null;
+  challenge: string; publicKey: string; device: RequestDevice;
+  status: 'waiting' | 'approved' | 'refused' | 'cancelled';
+  /** a computer's pairing, sealed for the browser's key: this server can't open it */
+  sealed: string | null;
+  createdAt: number; expiresAt: number; answeredAt: number | null; usedAt: number | null;
+}
+export const appRequests: TableDef<AppRequestRow> = {
+  name: 'app_requests',
+  cols: { id: t(), handle: t(), kind: t(), subject: t(), accountId: t(true), challenge: t(), publicKey: t(), device: j(), status: t(), sealed: t(true), createdAt: n(), expiresAt: n(), answeredAt: n(true), usedAt: n(true) },
+  unique: [['handle']],
+  index: [['subject', 'createdAt'], ['accountId', 'status']],
 };
 
 export interface TeamRow { id: string; name: string; logins: 'own' | 'shared'; createdAt: number; deletedAt: number | null }
@@ -426,4 +451,4 @@ export const sealed: TableDef<SealedRow> = {
   cols: { id: t(), rev: i(), data: t(), updatedAt: n() },
 };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed] as const;
+export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;

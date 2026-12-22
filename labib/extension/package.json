@@ -1,0 +1,42 @@
+{
+  "name": "@labib/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Labib in Chrome (Manifest V3): the side panel to the person's own computer, the tabs they share with an agent, and their replies on X.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch",
+    "zip": "node scripts/build.mjs --zip",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@appubot/chat-core": "workspace:*",
+    "@appubot/client": "workspace:*",
+    "@appubot/protocol": "workspace:*",
+    "@labib/avatar": "workspace:*",
+    "@labib/brand": "workspace:*",
+    "@labib/bridge": "workspace:*",
+    "@labib/mobile": "workspace:*",
+    "@labib/webmcp": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@labib/server": "workspace:*",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4"
+  }
+}

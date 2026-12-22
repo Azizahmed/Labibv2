@@ -1,0 +1,31 @@
+{
+  "name": "@labib/bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What Labib in Chrome (labib/extension) shares with the backend, the computer and the phone: the sign-in request sent to the person's Labib apps, the pairing sealed for the extension alone, and the wire of the browser tabs a person shares with an agent.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./wire": "./src/wire.ts",
+    "./requests": "./src/requests.ts",
+    "./host": "./src/host.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

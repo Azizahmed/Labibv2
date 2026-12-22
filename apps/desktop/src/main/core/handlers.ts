@@ -5,10 +5,12 @@ import type { AgentContext, Role } from './auth';
 import type { AccountsViewer, CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP), `AccountsViewer` (the account pool)
 import { agentKind } from './services/analytics';
 import { errMsg, RpcError } from './util';
+import { mayUse } from './memberAccess'; // LABIB: whose agent a tab is shared with
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import type { LiveCaller, VoiceLiveEvent } from './services/voiceLive'; // LABIB: live calls (item 83)
+import { BridgeAnswerError } from '@labib/bridge/host'; // LABIB: Labib in Chrome
 import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
 import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 import { installSkill } from './services/skillInstall'; // LABIB: Marketplace › Upload skill (wave 4)
@@ -171,6 +173,13 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
     if ((cx.role !== 'owner' && cx.role !== 'full') || cx.member) deny();
     // the key of every secret (Phase 4): the person's own computer alone, which is paired as the owner; no phone
     if ((method === 'sync.keys' || method === 'sync.phonesRemoved') && cx.role !== 'owner') deny();
+    return;
+  }
+  // LABIB: Labib in Chrome (labib/packages/bridge): a sign-in to the account is answered by the person's own window or
+  // phone; tabs are shared by a paired browser. Never a team member's or a limited device's, never a bot's
+  if (method.startsWith('signin.') || method.startsWith('tabs.')) {
+    if ((cx.role !== 'owner' && cx.role !== 'full') || (method.startsWith('signin.') && cx.member)) deny();
+    if (method.startsWith('tabs.') && cx.deviceId === 'desktop') deny();
     return;
   }
   switch (cx.role) {
@@ -907,6 +916,27 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'web.dock': async (p) => { if (!(await webOf().dock(p.tabId, p.bounds, p.radius))) throw noTab(p.tabId ?? ''); return { ok: true as const }; },
     'web.nav': async (p) => { if (!(await webOf().nav(p.tabId, p.action))) throw noTab(p.tabId); return { ok: true as const }; },
     'web.revoke': (p) => { webOf().revoke(p.threadId, p.site); return { ok: true as const }; },
+
+    // LABIB: Labib in Chrome (labib/packages/bridge, `s.bridge`)
+    'signin.list': () => ({ items: s.bridge.signin.list() }),
+    'signin.answer': async (p, cx) => {
+      // one browser doesn't let another in: the answer is the person's, on their computer or phone
+      if (s.devices.list().find((d) => d.id === cx.deviceId)?.platform === 'web') throw new RpcError('forbidden', 'Answer this in Labib on your computer or phone.');
+      try { await s.bridge.signin.answer(p.id, p.approve); } catch (e) { throw e instanceof BridgeAnswerError ? new RpcError(e.code, e.message) : e; }
+      return { ok: true as const };
+    },
+    'tabs.sync': (p, cx) => {
+      for (const t of p.tabs) {
+        const bot = s.bots.get(t.botId);
+        if (!bot || !mayUse(bot, cx)) throw new RpcError('not_found', 'That agent isn’t on this computer.');
+        if (t.threadId && s.threads.get(t.threadId)?.botId !== t.botId) throw new RpcError('not_found', 'That chat isn’t on this computer.');
+      }
+      return { tabs: s.bridge.tabs.sync(cx.deviceId, p.tabs, { fresh: p.fresh }) };
+    },
+    'tabs.result': (p, cx) => {
+      if (!s.bridge.tabs.result(cx.deviceId, p)) throw new RpcError('not_found', 'Nothing waits for this answer any more.');
+      return { ok: true as const };
+    },
 
     'settings.get': () => s.settings.get(),
     // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses)

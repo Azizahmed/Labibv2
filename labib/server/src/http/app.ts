@@ -9,6 +9,7 @@ import {
   CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
+import { AnswerRequestSchema, CreateConnectSchema, CreateRequestSchema, PendingQuerySchema, PollRequestSchema, RedeemRequestSchema } from '@labib/bridge';
 import { ApiError, E } from '../errors';
 import type { AccountRow, SessionRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
@@ -63,7 +64,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const passwordGate = (c: Context, email: unknown) => {
     for (const g of [signInLimit.hit(`pw:${clientIp(c)}`), passwordLimit.hit(`pw:${String(email ?? '').trim().toLowerCase()}`)]) if (!g.ok) throw E.rateLimited(g.retryAfter);
   };
-  // the one-time code signs in only in development (OTP_SENDER=dev): people use Google or a password
+  // the one-time code signs in in development (OTP_SENDER=dev), and by email where that is set up (OTP_SENDER=email)
   const otpOnly = () => { if (!ctx.config.otpSignIn) throw E.notFound(); };
 
   const clientIp = (c: Context): string => {
@@ -153,7 +154,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path.replace(/^\/app\/v1\//, '/v1/');
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -204,6 +205,43 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await s.auth.setPasswordAfterOtp(account.id, b.newPassword);
     return c.json({ ok: true });
   });
+  // "Send to my Labib apps" (services/appRequests.ts): a browser asks, the account's apps answer, the browser takes its session
+  const appGate = (c: Context, what: string) => { const gate = signInLimit.hit(`${what}:${clientIp(c)}`); if (!gate.ok) throw E.rateLimited(gate.retryAfter); };
+  v1.post('/auth/app/request', async (c) => {
+    appGate(c, 'app');
+    const { identifier, ...b } = await body(c, CreateRequestSchema);
+    return c.json(await s.appRequests.create(identifier, b));
+  });
+  v1.post('/auth/app/poll', async (c) => {
+    const b = await body(c, PollRequestSchema);
+    return c.json(await s.appRequests.poll(b.id, b.wait, c.req.raw.signal));
+  });
+  v1.post('/auth/app/redeem', async (c) => {
+    appGate(c, 'appr');
+    const b = await body(c, RedeemRequestSchema);
+    const r = await s.appRequests.redeem(b.id, b.verifier);
+    if (r.kind === 'connect') return c.json({ sealed: r.sealed });
+    // the session is named as the request was: what the person approved is what their list of devices shows
+    const n = await s.auth.createSession(r.account, { name: r.device.name, platform: 'web' });
+    return c.json({ token: n.token, session: { account: await accountView(ctx, r.account), device: { name: n.session.deviceName, platform: n.session.devicePlatform }, expiresAt: n.session.expiresAt }, sealed: r.sealed });
+  });
+  v1.post('/auth/app/cancel', async (c) => {
+    appGate(c, 'appc');
+    const b = await body(c, RedeemRequestSchema);
+    await s.appRequests.cancel(b.id, b.verifier);
+    return c.json({ ok: true });
+  });
+  v1.post('/app-requests/connect', async (c) => c.json(await s.appRequests.connect(A(c).account, await body(c, CreateConnectSchema))));
+  /** the apps that answer: a computer's session. A browser's (the extension's own, the website's) can't let another one in */
+  const answers = (c: Ctx0): string => {
+    const { account, session } = A(c);
+    if (c.get('webToken') || session.devicePlatform === 'web') throw E.unauthorized('Answer this from Labib on your computer or phone.');
+    return account.id;
+  };
+  v1.post('/app-requests/list', async (c) => { const b = await body(c, PendingQuerySchema); return c.json(await s.appRequests.list(answers(c), b.rev, b.wait, c.req.raw.signal)); });
+  v1.post('/app-requests/answer', async (c) => { const b = await body(c, AnswerRequestSchema); await s.appRequests.answer(answers(c), b.id, b.approve, b.sealed); return c.json({ ok: true }); });
+  v1.post('/computer/app-requests/list', async (c) => { const id = await s.appRequests.accountOfComputer(bearer(c)); const b = await body(c, PendingQuerySchema); return c.json(await s.appRequests.list(id, b.rev, b.wait, c.req.raw.signal)); });
+  v1.post('/computer/app-requests/answer', async (c) => { const id = await s.appRequests.accountOfComputer(bearer(c)); const b = await body(c, AnswerRequestSchema); await s.appRequests.answer(id, b.id, b.approve, b.sealed); return c.json({ ok: true }); });
   // scripts and phones without a browser: an email and a password, straight for a session
   const pwBody = z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(1024), name: z.string().max(120).nullish(), device: CloudDeviceSchema });
   v1.post('/auth/password/sign-in', async (c) => {
@@ -532,7 +570,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       return fail(e instanceof ApiError && /verified/.test(e.message) ? 'googleUnverified' : 'googleFailed');
     }
     const to = await finish(c, account, f);
-    if (f.challenge) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('done', l), { href: to, label: tr('openApp', l) }, true));
+    // Labib in Chrome waits for its own https address: straight there. The app's own link opens from a button
+    if (f.challenge && !to.startsWith('https://')) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('done', l), { href: to, label: tr('openApp', l) }, true));
     return c.redirect(to, 303);
   });
 

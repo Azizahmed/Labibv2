@@ -63,6 +63,7 @@
     "./settingsGroups": "./src/settingsGroups/index.ts",
     "./agentHealth": "./src/agentHealth/index.ts",
     "./notices": "./src/notices/index.ts",
+    "./signIn": "./src/signIn/index.ts",
     "./accountPages": "./src/accountPages/index.ts"
   },
   "sideEffects": [

@@ -6,7 +6,7 @@ import { HostProvider, type ComputeHost } from './adapters/compute/host';
 import { openSecret, sealSecret } from './panel/totp';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, NoKeptMailer, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
-import { CranlMailer } from './adapters/messaging/cranl';
+import { CranlMailer, EmailMessenger } from './adapters/messaging/cranl';
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
@@ -69,7 +69,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? new GeminiLiveProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
       : config.SPEECH_PROVIDER === 'fake' ? new FakeLiveProvider() : null,
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
-    messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
+    messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : config.OTP_SENDER === 'email' && config.email ? new EmailMessenger(new CranlMailer(config.email)) : new UnconfiguredMessenger(),
     resetMailer: new NoResetMailer(),
     keptMailer: config.email ? new CranlMailer(config.email) : new NoKeptMailer(),
     google: config.google ? new GoogleOidc(config.google) : null,

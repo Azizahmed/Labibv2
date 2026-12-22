@@ -1,3 +1,4 @@
+import { EXTENSION } from '@labib/brand';
 import { describe, expect, it, vi } from 'vitest';
 import { loadConfig, redirectMatches } from '../src/config';
 import { backendTokenFor, computerIdFromBackendToken } from '../src/context';
@@ -13,8 +14,8 @@ const PROD = {
 };
 
 describe('sign-in return addresses', () => {
-  it('production allows only labib://cloud/signed-in, and refuses to start with exp:// or appubot://', () => {
-    expect(loadConfig(PROD).allowedRedirects).toEqual(['labib://cloud/signed-in']);
+  it('production allows only labib://cloud/signed-in and Labib in Chrome, and refuses to start with exp:// or appubot://', () => {
+    expect(loadConfig(PROD).allowedRedirects).toEqual(['labib://cloud/signed-in', EXTENSION.redirect]);
     expect(() => loadConfig({ ...PROD, ALLOWED_REDIRECTS: 'labib://cloud/signed-in,exp://192.168.1.5:8081/--/cloud/signed-in' })).toThrow(/exp:\/\/.*development only/);
     expect(() => loadConfig({ ...PROD, ALLOWED_REDIRECTS: 'appubot://cloud/signed-in' })).toThrow(/AppuBot/);
   });

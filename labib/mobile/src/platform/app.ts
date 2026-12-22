@@ -283,6 +283,24 @@ async function loadOutward(l: ComputerLink): Promise<void> {
   } catch { /* none to show */ }
 }
 
+/** The browsers asking to sign in now (Labib in Chrome); a computer from before knows of none. */
+async function loadSignIns(l: ComputerLink): Promise<void> {
+  let items: Data['signIns'] = [];
+  try { items = (await l.call('signin.list')).items; } catch { /* none to show */ }
+  if (link === l) patchData((d) => ({ ...d, signIns: items }));
+}
+
+/**
+ * The person's answer to a browser asking to sign in. This phone has no account session: its computer passes the answer
+ * on. `gone`: it had ended or was answered elsewhere; `failed`: the answer didn't reach Labib's server.
+ */
+export async function answerSignIn(id: string, approve: boolean): Promise<'ok' | 'gone' | 'failed'> {
+  if (!link) return 'failed';
+  try { await link.call('signin.answer', { id, approve }); return 'ok'; } catch (e) {
+    return (e as { code?: string }).code === 'not_found' ? 'gone' : 'failed';
+  }
+}
+
 /**
  * The person's Undo on a bot's outward action. The computer's `outward.settled` says how it ended; when it had
  * already gone, the card says it was too late. Resolves false when the computer couldn't be reached.
@@ -337,6 +355,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   void loadTasks();
   void loadSync(l, computerId);
   void loadOutward(l);
+  void loadSignIns(l);
   if (model.get().notes.opened) void loadNotes();
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
