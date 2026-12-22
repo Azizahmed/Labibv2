@@ -15,7 +15,7 @@ import { buildDeps } from './deps';
 import { Heartbeat } from './heartbeat';
 import { LocaleState } from './locale';
 
-/** how long a start waits for that answer */
+/** how long a start waits for the backend's word (`standing`) once the core is built */
 const STANDING_WAIT_MS = 3_000;
 
 export interface StartOptions {
@@ -53,10 +53,10 @@ export function stdLogger(debug = false): Logger {
  * Whether the backend lets this computer work, asked while it starts. Null when it can't say in time (it is down, or
  * older): the state kept from last time holds, and the first heartbeat brings the answer.
  */
-async function standing(cloud: CloudDeps, get: typeof fetch, log: Logger): Promise<CloudStanding | null> {
+async function standing(cloud: CloudDeps, get: typeof fetch, log: Logger, signal: AbortSignal): Promise<CloudStanding | null> {
   if (!cloud.backendUrl || !cloud.backendToken) return null;
   try {
-    const res = await get(`${cloud.backendUrl.replace(/\/+$/, '')}/v1/computer/standing`, { headers: { authorization: `Bearer ${cloud.backendToken}` }, signal: AbortSignal.timeout(STANDING_WAIT_MS) });
+    const res = await get(`${cloud.backendUrl.replace(/\/+$/, '')}/v1/computer/standing`, { headers: { authorization: `Bearer ${cloud.backendToken}` }, signal });
     if (!res.ok) throw new Error(`the backend answered ${res.status}`);
     return CloudStandingSchema.parse(await res.json());
   } catch (e) {
@@ -81,10 +81,15 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
     upgrade: (req, socket, head) => !!controlRoutes.upgrade?.(req, socket, head),
   };
   const deps = buildDeps(cfg, { cloud, edge, onShare: (h) => { shares = h; }, locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
-  const said = standing(cloud, o.fetch ?? fetch, log);
+  // Asked before the core is built, timed only after: building it keeps a small computer's one processor busy for
+  // seconds, in which no answer can be read (seen on the first real one: it always ran out).
+  const asked = new AbortController();
+  const said = standing(cloud, o.fetch ?? fetch, log, asked.signal);
   core = createCore(deps);
+  const late = setTimeout(() => asked.abort(new Error(`no answer in ${STANDING_WAIT_MS} ms`)), STANDING_WAIT_MS);
   // before anything starts: a plan that ended while this computer slept, and it is up for a copy only
   const now = await said;
+  clearTimeout(late);
   const system = core.ctx.s.system;
   if (now && now.state !== system.cloudState()) system.setCloudState(now);
   await core.start();

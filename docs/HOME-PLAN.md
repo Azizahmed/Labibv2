@@ -1,6 +1,6 @@
 # One home at a time
 
-**Status: agreed with the owner 2026-12-22. Part 1 is built (not deployed yet).** It changes the direction of `docs/SYNC-PLAN.md` (issue #6, item 3).
+**Status: agreed with the owner 2026-12-22. Part 1 is live since 2026-12-22 (backend, the owner's cloud computer and Windows app).** It changes the direction of `docs/SYNC-PLAN.md` (issue #6, item 3).
 
 ## The idea
 

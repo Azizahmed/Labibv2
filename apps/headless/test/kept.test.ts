@@ -29,6 +29,12 @@ it('gives everything back and runs nothing, then works again once the plan is ba
     const u = new URL(String(url instanceof Request ? url.url : url));
     if (u.host !== 'api.test') return tg.fetch('cloud')(url, init);
     if (!backendUp) throw new Error('offline');
+    // as on a small computer: building the core keeps the one processor busy for longer than the wait for this answer,
+    // and the answer still takes a few turns after that
+    if (u.pathname.endsWith('/computer/standing')) {
+      for (const t0 = Date.now(); Date.now() - t0 < 3_200;);
+      for (let i = 0; i < 20; i++) { await wait(10); init?.signal?.throwIfAborted(); }
+    }
     return h.app.request(u.pathname + u.search, init);
   }) as typeof fetch;
   const boot = () => makeHeadless({
