@@ -75,6 +75,33 @@ If it is cut short, the computer is still the home and it goes on later. There i
 | WhatsApp linked to a phone, local model servers | They belong to one computer. The app lists what must be linked again |
 | Teams | Not part of this. A team's computer is the team's, and there is no one computer to go back to |
 
+## Settled questions (2026-12-22)
+
+The owner said yes to every suggestion below.
+
+| # | Part | Question | Decision |
+|---|---|---|---|
+| 1 | 1 | What sends the emails | CranL's email service, to the address the customer registered with. The owner connects it |
+| 2 | 1 | How customers hear of the new terms | After the legal check: a short notice in the app and one email |
+| 3 | 2 | What the daily backup holds | Everything: agents, chats, memory, files. Secrets stay sealed |
+| 4 | 2 | How many stay on the computer | The latest one. The cloud keeps its seven nightly copies |
+| 5 | 2 | Folders on the customer's computer | Cloud agents may use the folders the customer allowed, while that computer is on |
+| 6 | 3 | When the move up starts | By itself after payment; they go on working meanwhile |
+| 7 | 3 | Files that don't fit the plan | Said before paying, with a bigger plan suggested. Nothing is dropped silently |
+| 8 | 3 | Two agents of the same name | Both kept, one marked "from your computer" |
+| 9 | 3 | Subscribing from the phone or the web | The cloud starts at once; the computer's agents join when Labib next opens there |
+| 10 | 4 | Automatic, or asked | Automatic, the next time Labib opens on their computer |
+| 11 | 4 | Two computers | Asked once: "Make this computer Labib's home?" |
+| 12 | 4 | Teams | No move. An admin downloads everything within the 60 days |
+| 13 | 5 | How much an agent rereads after a move | A short summary of the older messages and the latest ones in full |
+| 14 | 5 | Whether the customer sees it | One small line in the chat: "Labib moved to the cloud" |
+| 15 | 6 | The web address | `run.labib.bot/app` |
+| 16 | 6 | A free customer on the web | The plans, and a link to the computer app |
+| 17 | 7 | Whose plan is ended in the trial | A separate test account's |
+| 18 | 7 | Who gets it after the owner | New customers after one good week, then everyone |
+| 19 | 7 | Real payments | After the trial and the legal check |
+| 20 | 2-4 | Released one by one | Together: nobody is moved up before there is a way back |
+
 ## The build
 
 | # | What | Done when |

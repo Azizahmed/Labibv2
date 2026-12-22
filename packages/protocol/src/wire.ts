@@ -640,6 +640,8 @@ export const Methods = {
   'sync.receive': { params: z.object({ ops: z.array(SyncOpSchema).max(2_000) }), result: z.object({ applied: z.number().int(), vector: SyncVector }) },
   'sync.missing': { params: z.object({ vector: SyncVector, limit: z.number().int().min(1).max(2_000) }), result: z.object({ ops: z.array(SyncOpSchema), more: z.boolean() }) },
   'sync.wanted': { params: Empty, result: z.array(Sha256) },
+  /** what a copy holds, a line per collection, to compare two before one takes the other's place (docs/HOME-DESIGN.md) */
+  'sync.digest': { params: Empty, result: z.object({ collections: z.record(z.string(), z.object({ count: z.number().int().nonnegative(), hash: z.string() })), wanted: z.number().int().nonnegative() }) },
   'sync.blob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), len: z.number().int().min(1).max(4 * 1024 * 1024) }), result: z.object({ data: z.string(), total: z.number().int().nonnegative() }).nullable() },
   'sync.putBlob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), total: z.number().int().nonnegative(), data: z.string().max(6 * 1024 * 1024) }), result: z.object({ done: z.boolean(), next: z.number().int().nonnegative() }) },
 

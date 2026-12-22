@@ -216,7 +216,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'sync.status': () => mockSync(),
     'sync.seen': () => { oneSeen = true; const s = mockSync(); g.emit('sync.updated', s); return s; },
     'sync.bringBack': async () => { await new Promise((r) => setTimeout(r, 1200)); oneBack = Date.now(); g.emit('sync.updated', mockSync()); return { agents: 3, failed: [] }; },
-    'sync.hello': syncOff, 'sync.keys': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.blob': syncOff, 'sync.putBlob': syncOff,
+    'sync.hello': syncOff, 'sync.keys': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.digest': syncOff, 'sync.home': () => mockSync(), 'sync.blob': syncOff, 'sync.putBlob': syncOff,
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
     'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
     'cloudAccount.cacheSet': (p) => {

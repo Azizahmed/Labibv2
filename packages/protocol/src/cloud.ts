@@ -245,6 +245,8 @@ export const CloudAccountSchema = z.object({
    * this, and never stop by its absence. Absent: not yet, or a backend from before it.
    */
   sync: z.boolean().optional().catch(undefined),
+  /** LABIB: the one place this account's Labib works (docs/HOME-DESIGN.md). Absent: it never moved */
+  home: z.lazy(() => CloudHomeSchema).optional().catch(undefined),
 });
 export type CloudAccount = z.infer<typeof CloudAccountSchema>;
 
@@ -944,8 +946,38 @@ export const CloudRunnerSchema = z.object({
   fromAt: Ms,
   /** the cloud computer was up since it last got the lease, so it may hold changes to fetch before taking it back */
   cloudWorked: z.boolean(),
+  /** where the account's home is (docs/HOME-DESIGN.md); absent: it never moved, or an older backend */
+  home: z.lazy(() => CloudHomeSchema).optional().catch(undefined),
 });
 export type CloudRunner = z.infer<typeof CloudRunnerSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// LABIB: the home (docs/HOME-DESIGN.md): the one place an account's Labib works. The backend keeps it, everything obeys it.
+
+/** Where it is. Absent on an account: it never moved, and each place runs its own as before (or by the lease above). */
+export const CloudHomeSchema = z.object({
+  where: z.enum(['cloud', 'computer']),
+  since: Ms,
+  /** `computer`: which of the person's computers (its sync copy's id), and its name */
+  copy: z.string().max(80).optional(), name: z.string().max(120).optional(),
+});
+export type CloudHome = z.infer<typeof CloudHomeSchema>;
+/**
+ * `POST /v1/home` (a computer's session): it asks for the move. `cloud`: the cloud computer holds everything this computer
+ * has, and nobody works here. `computer`: the plan ended (or is on hold, or there is no cloud computer) and this
+ * computer holds everything the cloud had. Asked again, the same answer.
+ */
+export const CloudHomeRequestSchema = z.object({
+  to: z.enum(['cloud', 'computer']),
+  copy: z.string().min(1).max(80), name: z.string().max(120).optional(),
+  /** the lease's part, as in `CloudRunnerRequest`: so no run is missed or made twice across the move */
+  coveredTo: Ms, nextDueAt: Ms.nullable().optional(), working: z.boolean().optional(),
+  /** the home is another computer, and the person said this one takes its place */
+  instead: z.boolean().optional(),
+});
+export type CloudHomeRequest = z.input<typeof CloudHomeRequestSchema>;
+export const CloudHomeResponseSchema = z.object({ home: CloudHomeSchema, runner: CloudRunnerSchema });
+export type CloudHomeResponse = z.infer<typeof CloudHomeResponseSchema>;
 
 /** the most sealed secrets an account's shelf keeps (characters of the sealed text) */
 export const SEALED_MAX = 4 * 1024 * 1024;

@@ -402,6 +402,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'sync.receive': (p) => syncPeer().receive(p.ops as Op[]),
     'sync.missing': (p) => syncPeer().missing(p.vector, p.limit),
     'sync.wanted': () => syncPeer().wanted(),
+    'sync.digest': () => { throw new RpcError('unavailable', 'not built yet'); },
+    'sync.home': () => syncStatus(ctx),
     'sync.blob': (p) => syncPeer().blob(p.sha, p.at, p.len),
     'sync.putBlob': (p) => syncPeer().putBlob(p.sha, p.at, p.total, p.data),
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),

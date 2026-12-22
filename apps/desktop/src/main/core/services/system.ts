@@ -75,8 +75,11 @@ export class SystemService {
   /** The cloud computer's state: `ok` everywhere but on a cloud computer the backend paused. */
   cloudState(): CloudState { return this.cloud?.state ?? 'ok'; }
 
-  /** Whether turns and routines may run: always on a Mac; on the cloud only while the backend says `ok`. */
-  cloudWorking(): boolean { return this.cloudState() === 'ok'; }
+  /**
+   * Whether turns, routines, workflows and chat channels may run here: on the cloud while the backend says `ok`; on a
+   * person's computer unless their Labib's home is elsewhere (LABIB: sync/home.ts).
+   */
+  cloudWorking(): boolean { return this.cloudState() === 'ok' && !this.ctx.s.home?.away; }
 
   /**
    * The backend's word (`POST /control/state`): saved, so a restart keeps it, and told to everyone (`system.updated`)

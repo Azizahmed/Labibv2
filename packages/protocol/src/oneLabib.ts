@@ -25,6 +25,28 @@ export const SyncStatusSchema = z.object({
   waiting: z.enum(['busy', 'cloud']).optional(),
   /** the copies last swapped changes */
   lastAt: Ms.optional(),
+  /**
+   * Where this Labib works (docs/HOME-DESIGN.md), on a person's computer; absent while it never moved. `here` false: this
+   * computer starts nothing, and what it holds is the last daily copy (`lastAt`), to read.
+   */
+  home: z.object({
+    where: z.enum(['cloud', 'computer']), here: z.boolean(),
+    /** the computer it is, by name, when that is another one */
+    name: z.string().optional(),
+  }).optional(),
+  /** a move under way, or one that waits; absent when there is none */
+  move: z.object({
+    to: z.enum(['cloud', 'computer']),
+    /**
+     * `waiting`: for the agents to finish, or for the other side to answer; `copying` (`part` 0..1 when known);
+     * `checking` both sides hold the same; `ask`: the home is another computer, and the person has to say whether this
+     * one takes its place (`sync.home`); `room`: too little space where it goes (`needs` bytes); `failed`: tried again by itself
+     */
+    step: z.enum(['waiting', 'copying', 'checking', 'ask', 'room', 'failed']),
+    part: z.number().min(0).max(1).optional(),
+    needs: z.number().int().nonnegative().optional(),
+    error: z.string().optional(),
+  }).optional(),
   /** how the first merge went on this computer */
   merged: z.object({
     at: Ms,
@@ -40,6 +62,8 @@ export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 
 export const OneLabibMethods = {
   'sync.status': { params: z.object({}), result: SyncStatusSchema },
+  /** "Make this computer Labib's home": the answer to `move.step` `ask`; or a failed move tried again now */
+  'sync.home': { params: z.object({ here: z.literal(true).optional() }), result: SyncStatusSchema },
   /** the person read what became of this computer's agents */
   'sync.seen': { params: z.object({}), result: SyncStatusSchema },
   /** this computer's own agents again, from the backup, as new ones beside those that are here; `failed`: the ones that couldn't */
