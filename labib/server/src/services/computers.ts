@@ -28,7 +28,7 @@ const OPEN_MS = 6 * 60 * MINUTE;
 const STOP_WAIT_MS = 30 * MINUTE;
 /**
  * An agent is at work, as far as a heartbeat says: not only something that keeps the computer up, like a screen watched
- * or a channel left connected (the words are apps/headless pulse.ts's). One from before it said why counts when busy.
+ * a question nobody has answered, or a channel left connected (the words are apps/headless pulse.ts's). One from before it said why counts when busy.
  */
 const agentWorks = (hb: CloudHeartbeat): boolean => hb.busy && (hb.busyWhy?.some((w) => /^(\d+ turns?|computer use)$/.test(w)) ?? true);
 const OPEN_FAILED = 'Your cloud computer couldn’t be opened this time. Nothing was lost; try again in a moment.';

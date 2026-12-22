@@ -420,6 +420,16 @@ describe('a plan that ends while an agent works', () => {
     });
   }
 
+  it('doesn’t wait for a chat that only waits for an answer', async () => {
+    const asking = { busy: true, busyWhy: ['1 waiting for an answer'] };
+    const w = await inCloud();
+    await over(w, asking);
+    await minute(w, asking);
+    expect(box(w.h).status).toBe('stopped');
+    expect((await comp(w.h)).state).toBe('export-only');
+    expect((await w.move('computer', 'mac')).home.where).toBe('computer');
+  });
+
   it('stops after 30 minutes, whatever the computer says', async () => {
     const w = await inCloud();
     await over(w, working);

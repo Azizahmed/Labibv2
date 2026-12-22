@@ -2356,6 +2356,13 @@ export class ChatService {
     return n;
   }
 
+  /** LABIB: of `busyThreads`, those that only wait for the person's answer (a question, an approval) with nothing behind it: no agent works there. */
+  askingThreads(): number {
+    let n = 0;
+    for (const run of this.runs.values()) if (run.inflight && !run.hidden && !run.queue.length && this.ctx.s.threads.get(run.threadId)?.status === 'waiting') n++;
+    return n;
+  }
+
   /** Threads with work a restart would stop: the turn running now (not AppuBot's own hidden or greeting turns) and queued messages. */
   workToResume(): ResumeThread[] {
     const out: ResumeThread[] = [];

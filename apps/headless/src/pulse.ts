@@ -29,7 +29,10 @@ export interface Pulse {
 
 export function pulse(core: Core, now = Date.now()): Pulse {
   const s = core.ctx.s;
-  const turns = s.chat.busyThreads();
+  // one that only waits for the person's answer keeps the computer up too, but it is no agent at work: a plan that ends
+  // doesn't wait for it (the backend's `agentWorks` reads these words)
+  const asking = s.chat.askingThreads();
+  const turns = s.chat.busyThreads() - asking;
   const computer = s.computer.status();
   const viewers = s.liveView.watcherCount();
   const takeover = !!computer.control;
@@ -41,6 +44,7 @@ export function pulse(core: Core, now = Date.now()): Pulse {
   const sockets = (s.chatChannels?.list().channels ?? []).filter((c) => c.status === 'running' && SOCKET_PLATFORMS.includes(c.platform)).length;
   const why: string[] = [];
   if (turns) why.push(`${turns} turn${turns === 1 ? '' : 's'}`);
+  if (asking) why.push(`${asking} waiting for an answer`);
   if (computer.busy) why.push('computer use');
   if (takeover) why.push('a person has the screen');
   if (viewers) why.push(`${viewers} watching the screen`);

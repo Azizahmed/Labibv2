@@ -75,6 +75,22 @@ describe('the heartbeat', () => {
     expect(hb.busyWhy).toContain('1 chat channel connected');
   });
 
+  it('says a chat that only waits for an answer apart from an agent at work', async () => {
+    const b = backend();
+    const h = await makeHeadless({ env: ENV, fetch: b.f });
+    const chat = h.core.ctx.s.chat;
+    let turns = 1;
+    chat.busyThreads = () => turns;
+    chat.askingThreads = () => 1;
+    await h.heartbeat.tick();
+    const hb = CloudHeartbeatSchema.parse(b.calls.at(-1)!.body);
+    expect(hb.busy).toBe(true);
+    expect(hb.busyWhy).toEqual(['1 waiting for an answer']);
+    turns = 3;
+    await h.heartbeat.tick();
+    expect(CloudHeartbeatSchema.parse(b.calls.at(-1)!.body).busyWhy).toEqual(['2 turns', '1 waiting for an answer']);
+  });
+
   it('keeps awake for a lesson about to be drawn from a chat, not for one hours away', async () => {
     const b = backend();
     const h = await makeHeadless({ env: ENV, fetch: b.f });
