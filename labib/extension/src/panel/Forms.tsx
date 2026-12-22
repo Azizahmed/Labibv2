@@ -19,8 +19,9 @@ export function BotForm({ botId }: { botId?: string }) {
   const t = useT();
   const { data, providers, computerSettings } = useModel();
   const bot = botId ? data.bots.find((b) => b.id === botId) : undefined;
-  const usable = providers.filter((p) => p.enabled && (p.installed || p.id === bot?.providerId));
-  const [f, setF] = useState(() => ({ name: bot?.name ?? '', job: bot?.job ?? '', instructions: bot?.instructions ?? '', providerId: bot?.providerId ?? computerSettings?.defaultProviderId ?? usable[0]?.id ?? '', modelId: bot?.modelId ?? '', rosterFolder: bot?.rosterFolder ?? '', pinned: bot?.pinned ?? false }));
+  const ready = providers.filter((p) => p.enabled && p.installed);
+  const [f, setF] = useState(() => ({ name: bot?.name ?? '', job: bot?.job ?? '', instructions: bot?.instructions ?? '', providerId: bot?.providerId ?? (ready.find((p) => p.id === computerSettings?.defaultProviderId) ?? ready[0])?.id ?? computerSettings?.defaultProviderId ?? '', modelId: bot?.modelId ?? '', rosterFolder: bot?.rosterFolder ?? '', pinned: bot?.pinned ?? false }));
+  const usable = providers.filter((p) => ready.includes(p) || p.id === f.providerId);
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<MethodResult<'providers.choices'> | null>(null);

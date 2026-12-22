@@ -1,7 +1,7 @@
 /**
  * Builds the extension into dist/: a folder Chrome loads as it is ("Load unpacked"), or with --zip a file for the store.
  *   node scripts/build.mjs [--watch] [--zip]
- * LABIB_API points it at another account server (http://localhost:… for one run here).
+ * LABIB_API points it at another account server (http://localhost:… for one run here), LABIB_OUT puts it elsewhere.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -13,8 +13,10 @@ import { SITE } from '../../packages/brand/src/site.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const brand = resolve(root, '../packages/brand');
-const dist = join(root, 'dist');
+const dist = process.env.LABIB_OUT ? resolve(process.env.LABIB_OUT) : join(root, 'dist');
 const watch = process.argv.includes('--watch');
+// whatever called this (a test runner has its own), React's build and its JSX have to be of one kind
+process.env.NODE_ENV = watch ? 'development' : 'production';
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const api = (process.env.LABIB_API || SITE.api).replace(/\/$/, '');
 if (!/^https?:\/\/[^/]+$/.test(api)) throw new Error(`Not an account server's address: "${api}"`);
@@ -49,7 +51,7 @@ for (const f of ['tab', 'page', 'x']) if (/^\s*(import|export)\b/m.test(readFile
 console.log(`Labib in Chrome ${version} for ${api}: ${relative(process.cwd(), dist) || dist}`);
 
 if (process.argv.includes('--zip')) {
-  const file = join(root, 'dist', `labib-chrome-${version}.zip`);
+  const file = join(dist, `labib-chrome-${version}.zip`);
   writeFileSync(file, zip(dist));
   console.log(relative(process.cwd(), file));
 }

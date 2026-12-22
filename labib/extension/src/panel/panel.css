@@ -78,7 +78,7 @@
   --lb-info-soft: #1f2e38;
 }
 
-* { box-sizing: border-box; margin: 0; }
+* { box-sizing: border-box; margin: 0; scrollbar-width: thin; scrollbar-color: var(--lb-line-strong) transparent; }
 html, body { height: 100%; }
 body { background: var(--lb-surface); color: var(--lb-ink); font: 400 14px/1.5 var(--sans); overflow: hidden; }
 :lang(ar) body, html[lang='ar'] body { font-size: 15px; line-height: 1.65; }
@@ -107,6 +107,8 @@ h1, h2, h3 { font-weight: 600; text-wrap: balance; }
 .row.end { justify-content: flex-end; }
 .row > .input { flex: 1; }
 .stack { display: grid; gap: 8px; }
+/* a long line ends in dots, and never widens what holds it */
+.roster, .menu, .list, .tabs, .stack, .form, .field, .card, .sheet-in, .sharedbar, .sharedbar ul, .askcard, .body > section { grid-template-columns: minmax(0, 1fr); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--lb-line-strong); background: var(--lb-surface-raised); font-weight: 600; text-align: center; transition: transform .12s, box-shadow .12s, background .12s; }
 .btn:hover:not(:disabled) { background: var(--lb-surface-sunken); }
@@ -140,10 +142,10 @@ textarea.tall { resize: vertical; line-height: inherit; }
 .switch > span { flex: 1; }
 .switch small { display: block; }
 .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
-.switch i { flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--lb-line-strong); position: relative; transition: background .15s; }
-.switch i::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--lb-surface-raised); transition: inset-inline-start .15s; }
-.switch input:checked + i { background: var(--lb-sage-deep); }
-.switch input:checked + i::after { inset-inline-start: 19px; }
+.switch i { flex: none; width: 38px; height: 22px; border-radius: 99px; border: 1.5px solid var(--lb-line-strong); position: relative; transition: background .15s, border-color .15s; }
+.switch i::after { content: ''; position: absolute; inset-block-start: 2.5px; inset-inline-start: 2.5px; width: 14px; height: 14px; border-radius: 50%; background: var(--lb-line-strong); transition: inset-inline-start .15s, background .15s; }
+.switch input:checked + i { background: var(--lb-sage-deep); border-color: var(--lb-sage-deep); }
+.switch input:checked + i::after { inset-inline-start: 18.5px; background: var(--lb-surface-raised); }
 .switch input:focus-visible + i { outline: 2px solid var(--lb-sage-deep); outline-offset: 2px; }
 .choice { display: inline-flex; border: 1px solid var(--lb-line); border-radius: 8px; padding: 2px; background: var(--lb-surface-sunken); }
 .choice button { padding: 4px 10px; border-radius: 6px; font-size: .93em; }
@@ -163,7 +165,8 @@ textarea.tall { resize: vertical; line-height: inherit; }
 .foot { padding: 10px 12px; border-top: 1px solid var(--lb-line); display: grid; }
 .form { display: grid; gap: 16px; }
 .center { display: grid; place-items: center; }
-.over { font-size: .86em; color: var(--lb-ink-muted); padding-inline: 8px; }
+.over { font-size: .86em; color: var(--lb-ink-muted); }
+.over:has(+ .roster), .over:has(> button), .sheet .over { padding-inline: 8px; }
 .over button { display: flex; align-items: center; gap: 6px; width: 100%; font-weight: inherit; }
 .conn { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--lb-warning-soft); color: var(--lb-warning); font-size: .93em; }
 .conn span:not(.spin) { flex: 1; }
@@ -251,7 +254,7 @@ textarea.tall { resize: vertical; line-height: inherit; }
 .sheet-in { padding: 12px 14px 16px; display: grid; gap: 10px; }
 .sheet header { display: flex; align-items: center; justify-content: space-between; }
 .sheet h2 { font-size: 1.1em; }
-@keyframes up { from { translate: 0 24px; opacity: 0; } }
+@keyframes up { from { translate: 0 100%; } }
 .tabs { display: grid; gap: 1px; }
 .tabrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
 .tabrow input { accent-color: var(--lb-sage-deep); width: 16px; height: 16px; flex: none; }

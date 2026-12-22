@@ -883,7 +883,7 @@ export class Gateway {
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
       const caller = this.callerOfConn(conn);
       for (const e of missed) {
-        if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event, e.payload) /* LABIB */) continue;
+        if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event, e.payload) /* LABIB: not every device hears every event */) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
