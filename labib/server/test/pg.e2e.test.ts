@@ -55,11 +55,15 @@ describe.skipIf(!url)('the server on Postgres', () => {
     const { default: pg } = await import('pg');
     const db = new pg.Client({ connectionString: at });
     await db.connect();
-    await db.query('ALTER TABLE computers DROP COLUMN open_state, DROP COLUMN open_until, DROP COLUMN reminded');
+    await db.query('ALTER TABLE computers DROP COLUMN open_state, DROP COLUMN open_until, DROP COLUMN reminded, DROP COLUMN agent_busy');
+    await db.query('ALTER TABLE runners DROP COLUMN home, DROP COLUMN home_since, DROP COLUMN home_copy, DROP COLUMN home_name');
+    await db.query("INSERT INTO runners (id, epoch, covered_to, from_at, working, updated_at) VALUES ('acc_older', 3, 1, 1, false, 1)");
     const before = (await db.query('SELECT * FROM computers')).rows;
     // two servers that start together
     const again = await Promise.all([pgRepo(at), pgRepo(at)]);
-    expect((await db.query('SELECT * FROM computers')).rows).toEqual(before.map((r) => ({ ...r, open_state: null, open_until: null, reminded: null })));
+    expect((await db.query('SELECT * FROM computers')).rows).toEqual(before.map((r) => ({ ...r, open_state: null, open_until: null, reminded: null, agent_busy: null })));
+    // the home (docs/HOME-DESIGN.md): an account from before it never moved
+    expect(await again[0].runners.get('acc_older')).toMatchObject({ epoch: 3, home: null, homeSince: null, homeCopy: null, homeName: null });
     const c = (await again[0].computers.find({}))[0]!;
     expect(await again[1].computers.update(c.id, { openState: 'ready', reminded: 30 })).toMatchObject({ openState: 'ready', reminded: 30 });
     await db.end();

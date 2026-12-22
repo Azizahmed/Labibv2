@@ -1,9 +1,9 @@
 import type {
-  CloudAccount, CloudAccountStatus, CloudComputer, CloudInviteForMe, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamSummary,
+  CloudAccount, CloudAccountStatus, CloudComputer, CloudHome, CloudInviteForMe, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamSummary,
 } from '@appubot/protocol';
 import { CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import type { Ctx } from '../context';
-import type { AccountRow, ComputerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountRow, ComputerRow, RunnerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
 import { dueAmount, offerOf } from './offer';
 import { syncOn } from './oneLabib';
@@ -89,6 +89,12 @@ export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<Cloud
   return out;
 }
 
+/** where the account's home is, as the apps read it; undefined: it never moved */
+export function homeOf(r: RunnerRow | undefined): CloudHome | undefined {
+  if (!r?.home) return undefined;
+  return { where: r.home, since: r.homeSince ?? r.updatedAt, ...(r.homeCopy ? { copy: r.homeCopy } : {}), ...(r.homeName ? { name: r.homeName } : {}) };
+}
+
 export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudAccount> {
   const sub = await subOf(ctx, { kind: 'account', id: account.id });
   const comp = await computerOf(ctx, { kind: 'account', id: account.id });
@@ -97,6 +103,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
   const status = accountStatus(sub, comp, account);
   const ended = status === 'ended' || status === 'on_hold';
   const trial = ctx.config.TRIAL_DAYS;
+  const home = homeOf(await ctx.repo.runners.get(account.id));
   return {
     id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN, emailVerified: account.emailVerified,
     ...(account.name ? { name: account.name } : {}),
@@ -107,6 +114,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
     trialDays: !sub && !teams.length ? trial : 0,
     teams, invites,
     ...((await syncOn(ctx, account)) ? { sync: true } : {}),
+    ...(home ? { home } : {}),
   };
 }
 

@@ -6,6 +6,7 @@ import { HostProvider, type ComputeHost } from './adapters/compute/host';
 import { openSecret, sealSecret } from './panel/totp';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, NoKeptMailer, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
+import { CranlMailer } from './adapters/messaging/cranl';
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
@@ -70,7 +71,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger(),
     resetMailer: new NoResetMailer(),
-    keptMailer: new NoKeptMailer(),
+    keptMailer: config.email ? new CranlMailer(config.email) : new NoKeptMailer(),
     google: config.google ? new GoogleOidc(config.google) : null,
     connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))

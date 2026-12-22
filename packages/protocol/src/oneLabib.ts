@@ -56,7 +56,18 @@ export const SyncStatusSchema = z.object({
     backup: z.object({ path: z.string(), agents: z.number().int(), groups: z.number().int() }).optional(),
     seen: z.boolean().optional(),
     broughtBack: Ms.optional(),
+    /** both sets stayed: what the person may notice, by name */
+    changed: z.object({
+      /** this computer's agents that took another name */
+      agents: z.array(z.object({ from: z.string(), to: z.string() })).max(200).optional(),
+      /** its routines switched off, as the cloud ran the same one already */
+      routines: z.array(z.string()).max(200).optional(),
+      /** its keys and passwords kept under another name, as the cloud had another value for the same one */
+      keys: z.array(z.object({ from: z.string(), to: z.string() })).max(200).optional(),
+    }).optional(),
   }).optional(),
+  /** files too big to copy: they stay on the computer they are on */
+  tooBig: z.object({ count: z.number().int(), names: z.array(z.string()).max(20), limit: z.number().int() }).optional(),
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 

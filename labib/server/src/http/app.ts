@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import {
-  CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
+  CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudHomeRequestSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
   CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
@@ -281,6 +281,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return c.json(await s.runner.cloud(bearer(c), b));
   });
   v1.post('/runner', async (c) => c.json(await s.runner.computer(A(c).account.id, await body(c, CloudRunnerRequestSchema))));
+  // the home (docs/HOME-DESIGN.md): a computer asks for the one place this account's Labib works to move
+  v1.post('/home', async (c) => c.json(await s.runner.home(A(c).account.id, await body(c, CloudHomeRequestSchema))));
   // the sealed shelf (Phase 4): secrets this server keeps and can't read
   v1.post('/computer/sealed', async (c) => {
     const b = await body(c, CloudSealedRequestSchema);

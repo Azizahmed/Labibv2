@@ -87,6 +87,12 @@ const EnvSchema = z.object({
    * password; the code's routes exist only with `dev`, outside production. Unset: `dev` outside production, `none` in it
    */
   OTP_SENDER: z.enum(['dev', 'none']).optional(),
+  /**
+   * Email through CranL's email service: a key that may only send email (scope `email:send`), and the address it is from,
+   * on a domain verified there. Unset: no email is sent (the apps show the dates themselves).
+   */
+  EMAIL_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default(`Labib <support@${SITE_ROOT}>`),
   /** Sign in with Google (OpenID Connect): both, or neither (then the button isn't shown). The redirect URI to register is {PUBLIC_URL}/auth/google/callback */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -220,6 +226,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     OTP_SENDER: otpSender,
     /** the one-time code's sign-in routes are served (development only) */
     otpSignIn: !production && otpSender === 'dev',
+    email: e.EMAIL_API_KEY ? { apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */

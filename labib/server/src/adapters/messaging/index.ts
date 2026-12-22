@@ -26,7 +26,7 @@ export class DevResetMailer implements PasswordResetMailer {
 }
 
 /** The email that a computer kept after its plan ended will be deleted (services/keptMail.ts writes it; `locale` null: in both languages). */
-export interface KeptMessage { to: string; locale: 'ar' | 'en' | null; subject: string; text: string }
+export interface KeptMessage { /** the same for the same message, however often it is asked for */ key: string; to: string; locale: 'ar' | 'en' | null; subject: string; text: string }
 export interface KeptMailer { readonly configured: boolean; sendKept(m: KeptMessage): Promise<void> }
 /** no email service is chosen: nothing is sent, and none is marked as sent (the apps show the date) */
 export class NoKeptMailer implements KeptMailer {

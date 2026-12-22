@@ -17,6 +17,8 @@ export function dueReminder(msLeft: number): number {
 }
 
 export interface KeptMailFacts {
+  /** the computer it is about */
+  computerId: string;
   to: string; locale: 'ar' | 'en' | null; reminder: number; deleteAt: number; now: number;
   /** stopped by a payment that didn't go through, not by an ended plan */
   onHold: boolean;
@@ -60,8 +62,9 @@ function arabic(f: KeptMailFacts, days: number): { subject: string; text: string
 
 export function keptMail(f: KeptMailFacts): KeptMessage {
   const days = Math.max(1, Math.round((f.deleteAt - f.now) / DAY));
-  if (f.locale === 'en') return { to: f.to, locale: 'en', ...english(f, days) };
-  if (f.locale === 'ar') return { to: f.to, locale: 'ar', ...arabic(f, days) };
+  const key = `kept:${f.computerId}:${f.deleteAt}:${f.reminder}`;
+  if (f.locale === 'en') return { key, to: f.to, locale: 'en', ...english(f, days) };
+  if (f.locale === 'ar') return { key, to: f.to, locale: 'ar', ...arabic(f, days) };
   const [ar, en] = [arabic(f, days), english(f, days)];
-  return { to: f.to, locale: null, subject: `${ar.subject} | ${en.subject}`, text: `${ar.text}\n\n---\n\n${en.text}` };
+  return { key, to: f.to, locale: null, subject: `${ar.subject} | ${en.subject}`, text: `${ar.text}\n\n---\n\n${en.text}` };
 }

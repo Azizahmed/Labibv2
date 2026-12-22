@@ -24,6 +24,13 @@ const WAKE_WAIT_MS = 200_000;
 const MAX_NOTICES = CLOUD_NOTICES_KEPT;
 /** a computer opened for a copy closes after this long, however busy, unless its owner asks again */
 const OPEN_MS = 6 * 60 * MINUTE;
+/** a plan that ends while an agent works: its stop waits this long at most for it to finish */
+const STOP_WAIT_MS = 30 * MINUTE;
+/**
+ * An agent is at work, as far as a heartbeat says: not only something that keeps the computer up, like a screen watched
+ * or a channel left connected (the words are apps/headless pulse.ts's). One from before it said why counts when busy.
+ */
+const agentWorks = (hb: CloudHeartbeat): boolean => hb.busy && (hb.busyWhy?.some((w) => /^(\d+ turns?|computer use)$/.test(w)) ?? true);
 const OPEN_FAILED = 'Your cloud computer couldn’t be opened this time. Nothing was lost; try again in a moment.';
 /** stopped by its plan: kept, and opened only for a copy */
 const isEnded = (c: ComputerRow): boolean => c.state === 'export-only' || c.state === 'on-hold';
@@ -427,7 +434,7 @@ export class ComputerService {
     const woke = c.state === 'asleep' || c.state === 'waking';
     const state = woke ? 'running' : c.state;
     await this.ctx.repo.computers.update(c.id, {
-      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}),
+      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}), agentBusy: agentWorks(hb),
       ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
     });
     if (hb.devices) await this.syncDevices(c, hb.devices, now);
@@ -745,12 +752,19 @@ export class ComputerService {
     await this.log(c.id, 'instance.sleep', 'system', `idle ${this.ctx.config.IDLE_MINUTES} min`);
   }
 
-  async runStop(computerId: string, to: 'on-hold' | 'export-only'): Promise<void> {
+  /**
+   * `askedAt`: when the plan's end queued this. With the home in the cloud and an agent at work, the stop waits for it,
+   * STOP_WAIT_MS at most (nothing new starts meanwhile: the runner lease); answers when to look again, else null.
+   */
+  async runStop(computerId: string, to: 'on-hold' | 'export-only', askedAt = this.ctx.clock()): Promise<number | null> {
     const c = await this.ctx.repo.computers.get(computerId);
-    if (!c || c.state === 'deleted') return;
+    if (!c || c.state === 'deleted') return null;
     // the plan came back before this ran
     const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
-    if (sub && sub.status === 'active') return;
+    if (sub && sub.status === 'active') return null;
+    const now = this.ctx.clock();
+    const latest = askedAt + STOP_WAIT_MS;
+    if (now < latest && (await this.finishing(c))) return Math.min(latest, now + MINUTE);
     if ((c.state === 'running' || c.openState === 'ready') && c.publicUrl) {
       await this.ctx.control.prepare(this.target(c), { reason: 'stop', graceMs: 60_000 }).catch((e) => this.ctx.log(`prepare failed: ${errMessage(e)}`));
       await this.ctx.control.state(this.target(c), { state: to, ...(c.exportUntil ? { resetsAt: c.exportUntil } : {}) }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
@@ -758,6 +772,12 @@ export class ComputerService {
     if (c.providerId) await this.ctx.compute.stop(c.providerId);
     await this.ctx.repo.computers.update(c.id, { state: to, openState: null, openUntil: null });
     await this.log(c.id, 'instance.stop', 'system', to);
+    return null;
+  }
+
+  /** the cloud is this account's home, and its last heartbeat said an agent works there */
+  private async finishing(c: ComputerRow): Promise<boolean> {
+    return c.state === 'running' && !!c.agentBusy && c.ownerKind === 'account' && (await this.ctx.repo.runners.get(c.ownerId))?.home === 'cloud';
   }
 
   /** opened for a copy: started, told it may not work, and only then said to be ready */
@@ -813,7 +833,7 @@ export class ComputerService {
     if (!account?.email || account.deletedAt) return;
     const reminder = dueReminder(c.exportUntil! - now);
     const locale = account.locale?.startsWith('ar') ? 'ar' : account.locale?.startsWith('en') ? 'en' : null;
-    await this.ctx.keptMailer.sendKept(keptMail({ to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), link: `${this.ctx.config.publicUrl}/account` }));
+    await this.ctx.keptMailer.sendKept(keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), link: `${this.ctx.config.publicUrl}/account` }));
     await this.ctx.repo.computers.update(c.id, { reminded: reminder });
   }
   private toRemind(c: ComputerRow, now: number): boolean {

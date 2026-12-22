@@ -1,6 +1,6 @@
 /**
  * Who has one synced Labib (docs/SYNC-PLAN.md, Phase 6): `SYNC_ACCOUNTS` says for whom it begins, and an account whose
- * cloud computer has begun keeps it, whatever the setting says later. From then on its computers hold the same agents:
+ * cloud computer has begun (or that has a home) keeps it, whatever the setting says later. From then on its computers hold the same agents:
  * switched off, each would run every routine and answer every chat of its own accord, twice over.
  *
  * The person's computers read it with their account (`accountView`), the cloud computer with its heartbeat's answer.
@@ -31,6 +31,7 @@ export function parseSyncAccounts(raw: string): SyncAccounts {
 export async function syncOn(ctx: Ctx, account: Pick<AccountRow, 'id' | 'email' | 'createdAt'>): Promise<boolean> {
   const { all, since, emails } = ctx.config.syncAccounts;
   if (all || (since !== null && account.createdAt >= since) || emails.includes(account.email.toLowerCase())) return true;
-  // its cloud computer shares the runner lease already: it has begun
-  return ((await ctx.repo.runners.get(account.id))?.cloudSeenAt ?? null) !== null;
+  // its cloud computer shares the runner lease already, or it has a home: it has begun
+  const r = await ctx.repo.runners.get(account.id);
+  return (r?.cloudSeenAt ?? null) !== null || !!r?.home;
 }

@@ -18,7 +18,7 @@ export interface TableDef<T> {
 const t = (nullable = false): Col => ({ type: 'text', nullable });
 const n = (nullable = false): Col => ({ type: 'bigint', nullable });
 const i = (nullable = false): Col => ({ type: 'int', nullable });
-const b = (): Col => ({ type: 'bool' });
+const b = (nullable = false): Col => ({ type: 'bool', nullable });
 const j = (nullable = false): Col => ({ type: 'json', nullable });
 
 export interface AccountRow {
@@ -175,6 +175,8 @@ export interface ComputerRow {
   openUntil?: number | null;
   /** the last reminder sent that it will be deleted (services/keptMail.ts); null: none yet */
   reminded?: number | null;
+  /** the last heartbeat said an agent works there: a plan's end waits for it (`ComputerService.runStop`) */
+  agentBusy?: boolean | null;
 }
 export const computers: TableDef<ComputerRow> = {
   name: 'computers',
@@ -182,7 +184,7 @@ export const computers: TableDef<ComputerRow> = {
     id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
     lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
     resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
-    openState: t(true), openUntil: n(true), reminded: i(true),
+    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['state']],
@@ -397,12 +399,17 @@ export interface RunnerRow {
   /** when the cloud computer got the lease last, and when it last asked: null until sync is on there */
   cloudSince: number | null; cloudSeenAt: number | null;
   updatedAt: number;
+  /**
+   * Where the account's home is (docs/HOME-DESIGN.md), since when, and for `computer` which copy, by name. Null: it
+   * never moved, and the lease above decides.
+   */
+  home?: 'cloud' | 'computer' | null; homeSince?: number | null; homeCopy?: string | null; homeName?: string | null;
 }
 export const runners: TableDef<RunnerRow> = {
   name: 'runners',
   cols: {
     id: t(), holder: t(true), holderName: t(true), epoch: i(), expiresAt: n(true), coveredTo: n(), fromAt: n(), nextDueAt: n(true), working: b(),
-    cloudSince: n(true), cloudSeenAt: n(true), updatedAt: n(),
+    cloudSince: n(true), cloudSeenAt: n(true), updatedAt: n(), home: t(true), homeSince: n(true), homeCopy: t(true), homeName: t(true),
   },
   index: [['expiresAt']],
 };

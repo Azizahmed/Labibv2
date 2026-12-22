@@ -47,14 +47,19 @@ export class Worker {
   private wakeAgain = false;
   constructor(private s: Services) {}
 
-  private async handle(j: JobRow): Promise<'done' | { retryAt: number }> {
+  /** `waited`: this run only looked and found it too soon, so it isn't one of the job's tries */
+  private async handle(j: JobRow): Promise<'done' | { retryAt: number; waited?: boolean }> {
     const p = j.payload as Record<string, unknown>;
     const cs = this.s.computers;
     switch (j.kind) {
       case 'computer.create': await cs.runCreate(String(p.computerId)); break;
       case 'computer.wake': await cs.runWake(String(p.computerId), String(p.reason ?? 'client'), p.fromStopped === true); break;
       case 'computer.pause': await cs.runPause(String(p.computerId)); break;
-      case 'computer.stop': await cs.runStop(String(p.computerId), p.to === 'on-hold' ? 'on-hold' : 'export-only'); break;
+      case 'computer.stop': {
+        const at = await cs.runStop(String(p.computerId), p.to === 'on-hold' ? 'on-hold' : 'export-only', j.createdAt);
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
       case 'computer.delete': {
         const until = await cs.runDelete(String(p.computerId));
         if (until !== null) return { retryAt: until };
@@ -99,7 +104,7 @@ export class Worker {
     try {
       const r = await this.handle(j);
       if (r === 'done') await ctx.repo.jobs.update(j.id, { status: 'done', lockedUntil: null, lastError: null });
-      else await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: r.retryAt, lockedUntil: null });
+      else await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: r.retryAt, lockedUntil: null, ...(r.waited ? { attempts: j.attempts - 1 } : {}) });
     } catch (e) {
       const msg = errMessage(e).slice(0, 500);
       const refused = isRefusal(e);
