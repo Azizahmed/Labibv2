@@ -21,6 +21,7 @@ import { ShareAgentDialog } from '../../features/bots/ShareAgentDialog'; // LABI
 import { AddSharedAgentDialog } from '../../features/bots/AddSharedAgentDialog'; // LABIB: Add a shared agent
 import { useCloudLink, watchCloudCopies, watchCloudVisibility } from '../../features/cloud/cloudClient';
 import { CloudSyncStrip } from '../../features/cloud/CloudSyncStrip';
+import { HomeStrip } from '../../features/cloud/HomeStrip'; // LABIB: where Labib is (docs/HOME-DESIGN.md)
 import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
@@ -160,6 +161,7 @@ export function MainLayout() {
         <section className="content-card flex min-w-0 flex-1 flex-col overflow-hidden">
           <ReconnectBanner />
           <CloudSyncStrip />
+          <HomeStrip /> {/* LABIB */}
           <TeachBanner />
           {settingsOpen ? (
             <SettingsPage /> /* LABIB: Settings, a page in the main area (wave 3, #4), there while a cloud computer wakes too */

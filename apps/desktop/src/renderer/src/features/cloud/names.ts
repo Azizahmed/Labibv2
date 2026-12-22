@@ -19,16 +19,21 @@ export function teamComputerLong(teamName: string | undefined): string {
   return teamComputerWords(teamName); // LABIB: in the interface's language
 }
 
-/** a payment on hold: the stopped computer is kept a day, then deleted (`until`: that day, when the backend said it) */
-export function onHoldText(until?: number, now = Date.now()): string {
+/**
+ * a payment on hold: the stopped computer is kept a day, then deleted (`until`: that day, when the backend said it).
+ * LABIB: `back`: Labib has a home (docs/HOME-DESIGN.md), so the agents come back to their computer and nothing is lost
+ */
+export function onHoldText(until?: number, now = Date.now(), back = false): string {
+  if (back) return until ? t('labib.acct.home.onHold', { date: dateWords(until, now) }) : t('labib.acct.home.onHoldFor', { days: keepDaysWords(CLOUD_KEEP_DAYS) }); // LABIB
   // LABIB: in the interface's language
   return until ? t('labib.acct.onHold.until', { date: dateWords(until, now) }) : t('labib.acct.onHold.for', { days: keepDaysWords(CLOUD_KEEP_DAYS) });
 }
 
 /** the plan has ended: "Your Pro plan has ended…" (the plan's name when known); the stopped computer is kept a day, then deleted */
-export function exportOnlyText(planName?: string, until?: number, now = Date.now()): string {
+export function exportOnlyText(planName?: string, until?: number, now = Date.now(), back = false): string {
   // LABIB: in the interface's language
   const lead = planName ? t('labib.acct.ended.lead', { plan: planName }) : t('labib.acct.ended.leadNoName');
+  if (back) return `${lead} ${until ? t('labib.acct.home.ended', { date: dateWords(until, now) }) : t('labib.acct.home.endedFor', { days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}`; // LABIB
   return `${lead} ${until ? t('labib.acct.ended.until', { date: dateWords(until, now) }) : t('labib.acct.ended.for', { days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}`;
 }
 

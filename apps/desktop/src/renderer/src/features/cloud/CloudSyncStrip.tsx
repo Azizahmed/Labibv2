@@ -7,6 +7,7 @@ import { backToThisMachine } from './CloudPane';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { syncStripView } from './cloudCacheData';
 import { useHeldFor } from '../../lib/connectionQuiet';
+import { useHomeInCloud } from './home'; // LABIB
 
 /**
  * A slim line at the top of the chat card when a cloud computer's saved copy is on screen and the computer hasn't
@@ -16,7 +17,9 @@ import { useHeldFor } from '../../lib/connectionQuiet';
 export function CloudSyncStrip() {
   const link = useCloudLink();
   const late = useHeldFor(link.computer === 'cloud' && link.cached && !link.ready);
-  const view = syncStripView({ ...link, late });
+  // LABIB: with the home in the cloud, their own computer's trouble is HomeStrip's (it offers the daily copy)
+  const home = useHomeInCloud() && !link.team;
+  const view = home ? null : syncStripView({ ...link, late });
   return (
     <AnimatePresence initial={false}>
       {view ? (

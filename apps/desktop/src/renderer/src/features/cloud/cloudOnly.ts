@@ -8,10 +8,11 @@
 import { create } from 'zustand';
 import { useMemo } from 'react';
 import { cloudOnlyInEffect, cloudOnlyOffered, workingClouds, type CloudSpot } from '@appubot/chat-core';
-import type { CloudAccountView, Settings, Snapshot } from '@appubot/protocol';
+import type { CloudAccountView, Settings, Snapshot, SyncStatus } from '@appubot/protocol';
 import { errorMessage, localGateway, type GatewayLike } from '../../lib/gateway';
 import { getState, pushToast } from '../../lib/store';
 import { useCloud } from './cloudAccount';
+import { useSync } from './syncStore'; // LABIB: with a home there is no choice (docs/HOME-DESIGN.md)
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /** this Mac's `settings.cloudOnly` (null until read) */
@@ -51,16 +52,16 @@ function chosenNow(): boolean {
   return useMacCloudOnly.getState().chosen ?? getState().settings?.cloudOnly ?? false;
 }
 
-export function cloudOnlyOf(chosen: boolean, view: CloudAccountView | null | undefined, supported: boolean | null = true): CloudOnlyNow {
+export function cloudOnlyOf(chosen: boolean, view: CloudAccountView | null | undefined, supported: boolean | null = true, home?: NonNullable<SyncStatus['home']>['where']): CloudOnlyNow {
   const usable = supported === false ? [] : workingClouds(view);
-  const s = { chosen, usable };
+  const s = { chosen, usable, ...(home ? { home } : {}) }; // LABIB: `home`
   return { chosen, usable, offered: cloudOnlyOffered(s), inEffect: cloudOnlyInEffect(s) };
 }
 
 /** The choice now, outside React. */
 export function cloudOnlyNow(): CloudOnlyNow {
   const c = useCloud.getState();
-  return cloudOnlyOf(chosenNow(), c.view, c.supported);
+  return cloudOnlyOf(chosenNow(), c.view, c.supported, useSync.getState().status?.home?.where);
 }
 
 /** The choice now, in React. */
@@ -68,7 +69,8 @@ export function useCloudOnly(): CloudOnlyNow {
   const chosen = useMacCloudOnly((s) => s.chosen);
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
-  return useMemo(() => cloudOnlyOf(chosen ?? false, view, supported), [chosen, view, supported]);
+  const home = useSync((s) => s.status?.home?.where); // LABIB
+  return useMemo(() => cloudOnlyOf(chosen ?? false, view, supported, home), [chosen, view, supported, home]);
 }
 
 /** Saves this Mac's choice (shown at once; back as it was, with a toast, if the Mac refuses). */

@@ -13,6 +13,7 @@ import { iso } from '@labib/ui/appWords';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useCloudOnly } from './cloudOnly';
 import { runsWords, useSameAsHere, useSync } from './oneLabib'; // LABIB: one Labib on the person's computers
+import { useHomeInCloud } from './home'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { cloudPhase, cloudTargets, hasPersonalPlan, ownComputerName, targetName, type CloudTarget } from './cloudView';
 
 /** the "Add a cloud computer" row's icon: a plus in a tile's outline */
@@ -47,6 +48,8 @@ function CloudMark({ team, size, warn }: { team?: string; size: number; warn?: b
  * suspended turns its cloud amber). No "Settings…" (the owner's call, 2026-11-24).
  * LABIB: once the person's own cloud computer has the same agents as this one (oneLabib.ts) it isn't listed, except while it
  * is on screen; where the agents run now is said in the button's hover label and at the menu's end.
+ * LABIB: with the home in the cloud it is the other way round: their own cloud computer is listed and this one isn't,
+ * except while it is on screen (the daily copy). Teams' computers stay.
  */
 export function ComputerMenu({ inSettings = false }: {
   /**
@@ -63,7 +66,8 @@ export function ComputerMenu({ inSettings = false }: {
   const onCloud = computer === 'cloud';
   const targets = supported ? cloudTargets(view) : [];
   const ownTarget = targets.find((t) => !t.team);
-  const same = useSameAsHere() && !(onCloud && !team);
+  const homeCloud = useHomeInCloud(); // LABIB
+  const same = useSameAsHere() && !(onCloud && !team) && !homeCloud;
   const own = same ? undefined : ownTarget;
   const runs = runsWords(useSync((s) => s.status));
   const teams = targets.filter((t) => !!t.team);
@@ -83,7 +87,7 @@ export function ComputerMenu({ inSettings = false }: {
   // LABIB: the window's connection to the computer on screen (this computer's core, or the cloud computer's), for the dot
   const windowConn = useStore((s) => s.conn);
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
-  const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
+  const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late, homeCloud }); // LABIB: `homeCloud`
 
   // LABIB: the tick leads the row, before the computer's mark, so in Arabic it reads first, on the right beside the
   // name (owner, 2026-12-07); a row with no tick keeps its room so the marks stay in one column

@@ -62,6 +62,8 @@ export interface Toast {
   id: string;
   title: string;
   body?: string;
+  /** LABIB: a list under the body, each said whole (the body is cut to two lines) */
+  lines?: string[];
   level: 'info' | 'success' | 'warning' | 'error';
   threadId?: string;
   /** a group's room to open on click (features/groups), and which of its threads */

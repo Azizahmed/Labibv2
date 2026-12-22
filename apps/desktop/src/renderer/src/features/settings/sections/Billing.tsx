@@ -17,11 +17,12 @@ import { canTakeOut, DeleteNow, TakeoutButton, TakeoutLine } from '../../cloud/K
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../../cloud/Paywall';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../../cloud/PlanParts';
 import {
-  cloudPhase, creditFact, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planName, planStatus, seatsBreakdown, seatsFree,
+  cloudPhase, creditFact, endingText, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard, type PlanMove,
 } from '../../cloud/cloudView';
 // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-import { exportOnlyText, teamComputerLong } from '../../cloud/names';
+import { exportOnlyText, onHoldText, teamComputerLong } from '../../cloud/names';
+import { useAgentsComeBack } from '../../cloud/home'; // LABIB
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState } from './shared';
@@ -68,7 +69,7 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 }
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
-function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean }, now: number) {
+function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
   const who = opts.team ? 'team' : 'own'; // LABIB: whose computer the sentences name
   let band: ReactNode = null;
@@ -81,16 +82,16 @@ function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number;
       break;
     case 'on-hold':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
+      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.back ? onHoldText(opts.exportUntil, now, true) : opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
       fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.onHold'), tone: 'danger', sub: t('labib.acct.fact.pausedUntilPaid') };
       break;
     case 'ending':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="warning" action={fix(t('labib.acct.keepMyPlan'))}>{t(`labib.acct.band.ending.${who}`, { plan: opts.plan, date: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.theRenewal'), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}</Band>;
+      band = <Band tone="warning" action={fix(t('labib.acct.keepMyPlan'))}>{opts.back ? endingText(opts.periodEnd, now) : t(`labib.acct.band.ending.${who}`, { plan: opts.plan, date: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.theRenewal'), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}</Band>;
       fact = { label: t('labib.acct.fact.endsOn'), value: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.fact.atRenewal'), tone: 'warning', sub: t('labib.acct.fact.noMoreCharges') };
       break;
     case 'export-only': case 'suspended':
-      band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now) : phaseWords(phase).line}</Band>;
+      band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now, opts.back) : phaseWords(phase).line}</Band>;
       break;
     default:
       if (opts.scheduled?.length) {
@@ -107,6 +108,7 @@ function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number;
 function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountView; phase: CloudPhase; onChange: () => void; onYearly: () => void }) {
   const now = useNow();
   const busy = useCloud((s) => s.busy);
+  const back = useAgentsComeBack(); // LABIB
   const card = planCard(view, phase, now);
   const sub = view.account?.subscription;
   if (!card || !sub) return null;
@@ -118,7 +120,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const credit = view.computer?.credit;
   const { band, fact } = phaseParts(phase, {
     plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
-    scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
+    scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal, back,
   }, now);
   const offer = subscriptionOfferWords(sub.offer); // LABIB
   const facts: Fact[] = ended ? [] : [

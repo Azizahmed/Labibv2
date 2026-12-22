@@ -5,17 +5,17 @@
  * Settings › Account (its agents sign in there, its screen is there), and with "Only in the cloud" the window is on it as
  * before. Teams' computers are other people's too, and stay as they were.
  *
- * The truth is this computer's core (`sync.status`), whichever computer is on screen.
+ * The truth is this computer's core (`sync.status`), whichever computer is on screen. Once the account's Labib has a home
+ * (docs/HOME-DESIGN.md) the rules of homeView.ts lead.
  */
-import { create } from 'zustand';
 import type { SyncStatus } from '@appubot/protocol';
 import { iso } from '@labib/ui/appWords';
 import { t } from '../../lib/i18n';
 import { localGateway, type GatewayLike } from '../../lib/gateway';
 import { cloudOnlyNow, useCloudOnly } from './cloudOnly';
+import { useSync } from './syncStore';
 
-/** this computer's sync status (null until read, or from a core without it) */
-export const useSync = create<{ status: SyncStatus | null }>(() => ({ status: null }));
+export { useSync };
 
 const take = (status: SyncStatus | null | undefined): void => { if (status) useSync.setState({ status }); };
 
@@ -38,8 +38,11 @@ export function watchSync(): () => void {
   return off;
 }
 
-/** The person's own cloud computer is this one's copy, and the window stays here: it is no place to switch, move or copy to. */
-export const sameAsHere = (status: SyncStatus | null, onlyInCloud: boolean): boolean => !!status?.one && !onlyInCloud;
+/**
+ * The person's own cloud computer is this one's copy, and the window stays here: it is no place to switch, move or copy to.
+ * Not while the home is the cloud: the window is there then.
+ */
+export const sameAsHere = (status: SyncStatus | null, onlyInCloud: boolean): boolean => !!status?.one && !onlyInCloud && status.home?.where !== 'cloud';
 export const sameAsHereNow = (): boolean => sameAsHere(useSync.getState().status, cloudOnlyNow().inEffect);
 export function useSameAsHere(): boolean {
   const status = useSync((s) => s.status);
@@ -48,8 +51,10 @@ export function useSameAsHere(): boolean {
 
 /** Where the agents run now, in a line; '' while it isn't known or there is only this computer's Labib. */
 export function runsWords(status: SyncStatus | null): string {
-  if (!status?.one || !status.runs) return '';
-  const { where, here, name } = status.runs;
+  // the home, when there is one, is the word on it
+  const runs = status?.home ?? status?.runs;
+  if (!status?.one || !runs) return '';
+  const { where, here, name } = runs;
   if (here) return t('labib.app.one.here');
   if (where === 'cloud') return t('labib.app.one.cloud');
   return name ? t('labib.app.one.other', { name: iso(name) }) : t('labib.app.one.otherComputer');

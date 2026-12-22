@@ -174,6 +174,12 @@ function ToastCard({ t, index, y, expanded, frontHeight, paused, onHeight, reduc
             {t.body ? (
               <p data-slot="toast-description" dir="auto" className={cn(TOAST_DESCRIPTION, '[overflow-wrap:anywhere]', t.level === 'error' ? 'line-clamp-4' : 'line-clamp-2')}>{t.body /* LABIB: dir="auto": a bot's English keeps its own order in an Arabic window */}</p>
             ) : null}
+            {/* LABIB: a list the card says whole, scrolling when it is long */}
+            {t.lines?.length ? (
+              <ul data-slot="toast-lines" className={cn(TOAST_DESCRIPTION, 'selectable mt-1 flex max-h-44 flex-col gap-1 overflow-y-auto [overflow-wrap:anywhere]')}>
+                {t.lines.map((line, i) => <li key={i} dir="auto">{line}</li>)}
+              </ul>
+            ) : null}
             {/* LABIB: a bot's outward action: the seconds left to undo it (@labib/ui/notices) */}
             {t.countdown && !t.busy ? <Countdown endsAt={t.countdown.endsAt} totalMs={t.countdown.totalMs} /> : null}
             {!t.busy && t.actions?.length ? (

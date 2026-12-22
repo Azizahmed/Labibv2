@@ -71,9 +71,11 @@ let mockEndpoints: ModelEndpoint[] = typeof location !== 'undefined' && new URLS
   ? [{ id: 'ep_ollama', kind: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', models: ['gemma3:12b', 'qwen3-coder:30b'], keySaved: false, providerKey: 'ollama', createdAt: Date.now() }]
   : [];
 const mockDiskParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('disk') : null;
+// LABIB: `&data=<GB>`: this computer's files are that big (a plan's card says when they don't fit)
+const mockDataGb = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('data')) : 0;
 const MOCK_STORAGE = {
   items: [
-    { id: 'files' as const, bytes: 486_000_000, count: 312, path: '/Users/you/Library/Application Support/Labib/files' },
+    { id: 'files' as const, bytes: mockDataGb > 0 ? mockDataGb * 2 ** 30 : 486_000_000, count: 312, path: '/Users/you/Library/Application Support/Labib/files' },
     { id: 'logs' as const, bytes: 12_400_000, count: 14, path: '/Users/you/Library/Logs/Labib' },
     { id: 'voice' as const, bytes: 1_020_000_000, path: '/Users/you/Library/Application Support/Labib/voice-models' },
     { id: 'agents' as const, bytes: 214_000_000, path: '/Users/you/Library/Application Support/Labib/agents' },
@@ -99,8 +101,55 @@ const mockShares = typeof location !== 'undefined' && new URLSearchParams(locati
 /* LABIB: one Labib on the person's computers in the preview: `?one=here|cloud|other|busy`; `&onemerged=1`: just now, with a backup */
 let oneSeen = false;
 let oneBack = 0;
+/*
+ * LABIB: the home (docs/HOME-DESIGN.md) in the preview: `?home=cloud|computer|other`,
+ * `&move=up|back|waiting|checking|ask|room|failed`, `&offline=1` (MockGateway.ts: the cloud never answers)
+ */
+let homeAccepted = false; // said yes to "Make this computer Labib's home?"
+const HOME_MOVES: Record<string, NonNullable<SyncStatus['move']>> = {
+  up: { to: 'cloud', step: 'copying', part: 0.42 },
+  waiting: { to: 'cloud', step: 'waiting' },
+  checking: { to: 'cloud', step: 'checking' },
+  back: { to: 'computer', step: 'copying', part: 0.6 },
+  ask: { to: 'computer', step: 'ask' },
+  room: { to: 'cloud', step: 'room', needs: 34_000_000_000 },
+  failed: { to: 'cloud', step: 'failed', error: 'The connection dropped' },
+};
+const HOMES: Record<string, NonNullable<SyncStatus['home']>> = {
+  cloud: { where: 'cloud', here: false },
+  computer: { where: 'computer', here: true, name: 'Sarthak’s MacBook Pro' },
+  other: { where: 'computer', here: false, name: 'Sarthak’s iMac' },
+};
+function mockHome(q: URLSearchParams): SyncStatus | null {
+  const asked = q.get('home');
+  const step = q.get('move') ?? '';
+  const move = homeAccepted ? undefined : HOME_MOVES[step];
+  if (!asked && !move && !homeAccepted) return null;
+  const home = HOMES[homeAccepted ? 'computer' : asked ?? (step === 'back' ? 'cloud' : step === 'ask' ? 'other' : 'computer')] ?? HOMES.computer!;
+  return { on: true, one: true, lastAt: Date.now() - 3 * 3_600_000, home, runs: home, ...(move ? { move } : {}) };
+}
+
+/** LABIB: `&merged=1`: both places' agents just kept, with what changed; `&toobig=1`: files too big to copy */
+function mockExtras(q: URLSearchParams): Partial<SyncStatus> {
+  return {
+    ...(q.get('merged') === '1' ? { one: true, on: true, merged: {
+      at: 1_765_000_000_000, kept: 'both' as const, ...(oneSeen ? { seen: true } : {}),
+      changed: {
+        agents: [{ from: 'Scout', to: 'Scout (this Mac)' }, { from: 'Ledger', to: 'Ledger (this Mac)' }],
+        routines: ['Asana check', 'Morning digest', 'Expense report', 'Inbox sweep'],
+        keys: [{ from: 'GITHUB_TOKEN', to: 'GITHUB_TOKEN_MAC' }],
+      },
+    } } : {}),
+    ...(q.get('toobig') === '1' ? { tooBig: { count: 3, names: ['product-demo.mov', 'team-offsite-4k.mp4'], limit: 256 * 2 ** 20 } } : {}),
+  };
+}
+
 function mockSync(): SyncStatus {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+  const home = mockHome(q);
+  if (home) return { ...home, ...mockExtras(q) };
+  const extras = mockExtras(q);
+  if (Object.keys(extras).length && !q.get('one')) return { on: false, one: false, ...extras };
   const one = q.get('one');
   if (!one) return { on: false, one: false };
   if (one === 'busy') return { on: true, one: false, waiting: 'busy' };
@@ -216,7 +265,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'sync.status': () => mockSync(),
     'sync.seen': () => { oneSeen = true; const s = mockSync(); g.emit('sync.updated', s); return s; },
     'sync.bringBack': async () => { await new Promise((r) => setTimeout(r, 1200)); oneBack = Date.now(); g.emit('sync.updated', mockSync()); return { agents: 3, failed: [] }; },
-    'sync.hello': syncOff, 'sync.keys': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.digest': syncOff, 'sync.home': () => mockSync(), 'sync.blob': syncOff, 'sync.putBlob': syncOff,
+    'sync.hello': syncOff, 'sync.keys': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.digest': syncOff, 'sync.home': (p) => { if (p?.here) homeAccepted = true; const s = mockSync(); g.emit('sync.updated', s); return s; }, 'sync.blob': syncOff, 'sync.putBlob': syncOff,
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
     'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
     'cloudAccount.cacheSet': (p) => {
@@ -968,7 +1017,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createDeviceLoginHandlers(g),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
-    'storage.summary': () => MOCK_STORAGE,
+    'storage.summary': () => MOCK_STORAGE, // LABIB: `&data=`
     'storage.clean': () => ({
       ...MOCK_STORAGE,
       caches: { ...MOCK_STORAGE.caches, bytes: 0, count: 0 },

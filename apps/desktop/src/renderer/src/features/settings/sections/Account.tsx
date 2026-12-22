@@ -16,6 +16,10 @@ import { fixStart, signOutOfCloud, useCloud } from '../../cloud/cloudAccount';
 import { forgetCloud, switchComputer, useCloudLink } from '../../cloud/cloudClient';
 import { setCloudOnly, useCloudOnly } from '../../cloud/cloudOnly';
 import { runsWords, useSync } from '../../cloud/oneLabib'; // LABIB: one Labib on the person's computers
+import { homeAccountLine } from '../../cloud/homeView'; // LABIB: the home (docs/HOME-DESIGN.md)
+import { useAgentsComeBack, useHomeInCloud } from '../../cloud/home';
+import { TooBigFiles } from '../../cloud/TooBigFiles';
+import { askHome } from '../../cloud/HomeStrip';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, RowIcon } from '../../cloud/PlanParts';
@@ -49,11 +53,12 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
   computer?: CloudComputer; team?: string; admin?: boolean; action?: ReactNode;
 }) {
   const now = useNow();
+  const back = useAgentsComeBack(team); // LABIB
   const offer = fixOffer(computer, admin);
   // opens by itself while a fix runs, or when asked (a notice's "Fix it", the dev mock's &fixdialog=)
   const [open, setOpen] = useState(() => (!team && !!fixStart.kind) || repairActive(computer?.repair));
   useEffect(() => { if (repairActive(computer?.repair)) setOpen(true); }, [computer?.repair]);
-  const words = phase ? phaseWords(phase, view, now) : null;
+  const words = phase ? phaseWords(phase, view, now, back) : null; // LABIB
   return (
     <>
       <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
@@ -93,13 +98,13 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
 
 
 /** what the computer row says under its name: the plan and the benefit, or what's going on */
-function ownLine(view: CloudAccountView, phase: CloudPhase, one: boolean): string {
+function ownLine(view: CloudAccountView, phase: CloudPhase, one: boolean, home?: 'cloud' | 'computer', back = false): string {
   const sub = view.account?.subscription;
   // LABIB: the plan as the site names it
   const plan = view.computer?.plan ? planWords(view.computer.plan.id, view.computer.plan.name) : (sub ? planName(view, sub.plan) : '');
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-  if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return joinWords([plan, t(one ? 'labib.acct.one.cloudLine' : 'labib.acct.ownLine')]); // LABIB
-  return phaseWords(phase, view).line || plan;
+  if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return joinWords([plan, home === 'cloud' ? t('labib.acct.home.cloudLine') : home ? '' : t(one ? 'labib.acct.one.cloudLine' : 'labib.acct.ownLine')]); // LABIB
+  return phaseWords(phase, view, Date.now(), back).line || plan;
 }
 
 function ComputersGroup({ view }: { view: CloudAccountView }) {
@@ -112,21 +117,28 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
   const sync = useSync((s) => s.status);
   const one = !!sync?.one && personal;
   const onOwn = useCloudLink((s) => s.computer === 'cloud' && !s.team);
-  const about = one ? [t('labib.acct.one.line'), runsWords(sync) ? `${runsWords(sync)}.` : ''].filter(Boolean).join(' ')
+  // LABIB: with a home there is one line, where Labib works, and nothing to open or choose (docs/HOME-DESIGN.md)
+  const home = sync?.home;
+  const back = useAgentsComeBack();
+  const inCloud = useHomeInCloud();
+  const about = home ? homeAccountLine(sync, inCloud || home.where !== 'cloud') : one ? [t('labib.acct.one.line'), runsWords(sync) ? `${runsWords(sync)}.` : ''].filter(Boolean).join(' ')
     : personal && sync?.waiting ? t(sync.waiting === 'busy' ? 'labib.acct.one.waitBusy' : 'labib.acct.one.waitCloud') : undefined;
+  const m = machineParams();
+  const macLine = home ? t(home.here ? 'labib.acct.home.macWorks' : 'labib.acct.home.macCopy')
+    : t(one ? (cloudOnly ? 'labib.acct.one.macCloudOnly' : 'labib.acct.one.macLine') : cloudOnly ? 'labib.acct.macCloudOnly' : 'labib.acct.macFree');
   return (
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    <SettingsGroup title={t('labib.acct.computers')} anchor={ACCOUNT_COMPUTERS_TITLE} description={about}>
+    <SettingsGroup title={t('labib.acct.computers')} anchor={ACCOUNT_COMPUTERS_TITLE} description={sync?.tooBig?.count ? <>{about}<TooBigFiles className={about ? 'mt-1' : undefined} /></> : about}>
       {personal ? (
         <ComputerRow
           tile={<CloudTile size={36} />}
           name={ownComputerName(view)}
           phase={phase}
           view={view}
-          line={ownLine(view, phase, one && !cloudOnly)}
+          line={ownLine(view, phase, one && !cloudOnly, home?.where, back)} // LABIB: `home`, `back`
           computer={view.computer}
           // LABIB: it isn't in the switcher then: this is the way to its screen and its agents' sign-ins, and back
-          action={one && !cloudOnly && canWork(phase) ? (
+          action={!home && one && !cloudOnly && canWork(phase) ? (
             <Button size="sm" variant="ghost" disabled={onOwn} title={t('labib.acct.one.openHint')} onClick={() => void switchComputer('cloud')}>{t('labib.acct.one.open')}</Button>
           ) : undefined}
         />
@@ -136,7 +148,9 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
         tile={<MacTile size={36} />}
         name={macName}
         // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-        line={t(one ? (cloudOnly ? 'labib.acct.one.macCloudOnly' : 'labib.acct.one.macLine') : cloudOnly ? 'labib.acct.macCloudOnly' : 'labib.acct.macFree')}
+        line={macLine}
+        // LABIB: "Not now" said to the question at the top of the window: it can be said yes to here
+        action={sync?.move?.step === 'ask' ? <Button size="sm" variant="outline" onClick={() => void askHome(true)}>{t('labib.acct.home.useThis', m)}</Button> : undefined}
       />
     </SettingsGroup>
   );

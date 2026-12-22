@@ -6,6 +6,7 @@ import { openBilling, useCloud } from './cloudAccount';
 import { useCloudLink } from './cloudClient';
 import { cloudPhase } from './cloudView';
 import { exportOnlyText, onHoldText } from './names';
+import { useAgentsComeBack } from './home'; // LABIB
 // LABIB: the notices in the interface's language (labib.ft.cloud.*, ar-features)
 import { t } from '@appubot/chat-core';
 
@@ -31,11 +32,12 @@ export function CloudStateNotice() {
   const kind = useCloudNoticeKind();
   const busy = useCloud((s) => s.busy);
   const keptUntil = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
+  const back = useAgentsComeBack(useCloudLink((s) => s.team)); // LABIB
   switch (kind) {
     case null: return null;
     case 'on-hold':
       return (
-        <NoticeCard tone="danger" icon={CreditCard} title={t('labib.ft.cloud.onHoldTitle')} detail={onHoldText(keptUntil)}>
+        <NoticeCard tone="danger" icon={CreditCard} title={t('labib.ft.cloud.onHoldTitle')} detail={onHoldText(keptUntil, Date.now(), back)}>
           <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.ft.cloud.manageBilling')}</Button>
         </NoticeCard>
       );
@@ -47,7 +49,7 @@ export function CloudStateNotice() {
       );
     case 'export-only':
       return (
-        <NoticeCard tone="attention" icon={CreditCard} title={t('labib.ft.cloud.endedTitle')} detail={exportOnlyText()}>
+        <NoticeCard tone="attention" icon={CreditCard} title={t('labib.ft.cloud.endedTitle')} detail={exportOnlyText(undefined, back ? keptUntil : undefined, Date.now(), back)}>
           <Button size="sm" variant="primary" onClick={() => ui.openSettings('billing')}>{t('labib.ft.cloud.seePlans')}</Button>
         </NoticeCard>
       );

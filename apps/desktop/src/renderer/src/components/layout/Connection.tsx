@@ -4,6 +4,7 @@ import { Button, Icon, Logo, Spinner } from '../ui';
 import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { useCloudLink } from '../../features/cloud/cloudClient';
+import { useHomeInCloud } from '../../features/cloud/home'; // LABIB
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
@@ -17,7 +18,10 @@ export function ReconnectBanner() {
   // a cloud computer's saved copy waiting on its first word: its own strip says so (CloudSyncStrip)
   const copyWaiting = useCloudLink((s) => s.computer === 'cloud' && s.cached && !s.ready);
   const late = useHeldFor(conn === 'reconnecting');
-  const show = late && !copyWaiting;
+  // LABIB: with the home in the cloud, their own computer's trouble is HomeStrip's (features/cloud/HomeStrip.tsx)
+  const home = useHomeInCloud() && onCloud;
+  const team = useCloudLink((s) => s.team);
+  const show = late && !copyWaiting && !(home && !team);
   return (
     <AnimatePresence initial={false}>
       {show ? (

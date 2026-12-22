@@ -133,6 +133,8 @@ export class MockGateway implements GatewayLike {
   /* ---------- GatewayLike ---------- */
   connect(): void {
     if (this.state === 'connected' || this.state === 'connecting') return;
+    // LABIB: `&offline=1`: the cloud computer never answers (docs/HOME-DESIGN.md, the daily copy)
+    if (this.cloud && new URLSearchParams(location.search).get('offline') === '1') { this.setState('reconnecting'); return; }
     this.setState('connecting');
     // a sleeping cloud computer takes a moment to wake (`?cloud=waking`: a long one, to see it)
     const wait = !this.cloud ? 250 : mockCloudState() === 'waking' ? 120_000 : 1800;
