@@ -208,8 +208,10 @@ export interface StoredDevice extends Device { tokenHash: string; push?: StoredP
  * `removedMembers`: team members removed from this computer (their devices revoked; a new pairing for them clears it).
  * LABIB: `suspendedMembers`: team members an admin suspended (the members panel): their devices are revoked and no
  * pairing is made for them until the backend lifts it (`DevicesService.setMemberSuspended`).
+ * LABIB: `removedPhones`: on a cloud computer, the phones the person removed, by the id each paired as: that id never
+ * pairs again (a phone connects itself through the person's computer), and that computer removes them too.
  */
-export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; removedMembers?: string[]; suspendedMembers?: string[] }
+export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; removedMembers?: string[]; suspendedMembers?: string[]; removedPhones?: string[] }
 /**
  * What was last pushed to the Telegram bot's own profile (`tgId`: which Telegram bot; a new token starts over):
  * its name, its description and a key of the avatar its photo was drawn from.
@@ -407,6 +409,8 @@ export class ThreadStore {
   /** loaded archive chunks by `<threadId>#<n>`, least recently used first */
   private chunks = new Map<string, Message[]>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** LABIB: threads whose last write failed (a full disk, a file held open): written again until it goes through */
+  private failing = new Set<string>();
   private dir: string;
   private debounceMs: number;
   private o: Required<Omit<ThreadStoreOptions, 'debounceMs'>>;
@@ -576,7 +580,17 @@ export class ThreadStore {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
       writeFileAtomic(join(this.dir, `${id}.json`), json, undefined, true);
-    } catch (e) { this.log.error(`store: write thread ${id} failed`, String(e)); }
+      if (this.failing.delete(id)) this.log.info(`store: thread ${id} written again`);
+    } catch (e) {
+      // LABIB: as `JsonFile` does: said once, kept in memory, and written once it can be
+      if (!this.failing.has(id)) this.log.error(`store: write thread ${id} failed; trying again every ${WRITE_RETRY_MS / 1000} s`, String(e));
+      this.failing.add(id);
+      if (!this.timers.has(id)) {
+        const timer = setTimeout(() => { this.timers.delete(id); this.writeThread(id); }, WRITE_RETRY_MS);
+        timer.unref?.();
+        this.timers.set(id, timer);
+      }
+    }
   }
 
   /**

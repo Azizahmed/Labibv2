@@ -317,7 +317,8 @@ describe('the cloud account', () => {
   });
 
   it('is the Mac’s alone: a phone may not call it, and a cloud computer has none (its export is there instead)', async () => {
-    expect(() => checkRole('cloudAccount.status', {}, { role: 'full', deviceId: 'd' })).toThrow(/not allowed/);
+    // LABIB: but for a phone connecting itself to the cloud computer (cloudPhones.test.ts)
+    expect(() => checkRole('cloudAccount.signOut', {}, { role: 'full', deviceId: 'd' })).toThrow(/not allowed/);
     expect(() => checkRole('cloudAccount.connection', {}, { role: 'full', deviceId: 'd' })).toThrow(/not allowed/);
     expect(() => checkRole('cloudAccount.status', {}, { role: 'owner', deviceId: 'desktop' })).not.toThrow();
     await expect(cloud.services.cloudAccount.status()).rejects.toMatchObject({ code: 'unsupported' });

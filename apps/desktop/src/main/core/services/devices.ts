@@ -149,6 +149,11 @@ export class DevicesService {
     // at most PAIRED_DEVICES_MAX devices (a team member's own on a team's computer); the same device pairing again
     // (reinstalled, its token lost) takes its old place instead of a new one
     const identity = parsed.data.device.id;
+    // LABIB: the person removed this phone: the one pairing it was given is over (a new code gives it a new id)
+    if (this.ctx.deps.cloud && this.removedPhones().includes(identity)) {
+      this.clearPairing();
+      return [403, { error: 'This phone was removed. Pair it again with a new code.' }];
+    }
     const { previous, counted } = this.pairSlots(identity, member?.id);
     if (!previous && counted >= PAIRED_DEVICES_MAX) {
       this.clearPairing();
@@ -193,6 +198,19 @@ export class DevicesService {
     const mine = this.ctx.store.devices.get().devices.filter((d) => (memberId ? d.memberId === memberId : !d.memberId));
     const previous = mine.find((d) => d.identity === identity);
     return { previous, counted: mine.length - (previous ? 1 : 0) };
+  }
+
+  /** LABIB: on a cloud computer, the phones the person removed, by the id each paired as */
+  removedPhones(): string[] { return this.ctx.store.devices.get().removedPhones ?? []; }
+
+  /**
+   * LABIB: the person removed this phone from their cloud computer (not the backend making room for another): kept, so
+   * the phone doesn't connect itself again and their own computer removes it too. Only ids given to phones (`ph_`): a
+   * computer that was removed pairs again by itself, as the same one.
+   */
+  phoneRemoved(identity: string | undefined): void {
+    if (!this.ctx.deps.cloud || !identity?.startsWith('ph_')) return;
+    this.ctx.store.devices.update((f) => ({ ...f, removedPhones: [...(f.removedPhones ?? []).filter((x) => x !== identity), identity].slice(-500) }));
   }
 
   /** `quiet`: the device is pairing again in its own place, so Connect isn't stopped under it */
@@ -242,7 +260,7 @@ export class DevicesService {
   snapshot(): ControlDevicesSnapshot {
     if (!this.ctx.deps.cloud) throw new RpcError('forbidden', 'Only a Labib Cloud computer hands out its device list.');
     const f = this.ctx.store.devices.get();
-    return { devices: f.devices.map((d) => ({ ...d }) as unknown as Record<string, unknown>), revoked: [...f.revoked], removedMembers: [...(f.removedMembers ?? [])], suspendedMembers: [...(f.suspendedMembers ?? [])], at: Date.now() };
+    return { devices: f.devices.map((d) => ({ ...d }) as unknown as Record<string, unknown>), revoked: [...f.revoked], removedMembers: [...(f.removedMembers ?? [])], suspendedMembers: [...(f.suspendedMembers ?? [])], removedPhones: [...(f.removedPhones ?? [])], at: Date.now() };
   }
 
   /**
@@ -266,11 +284,12 @@ export class DevicesService {
     // in since must not be suspended again); the heartbeat's answer brings the backend's own list right after
     const suspendedMembers = snap.suspendedMembers ?? f.suspendedMembers ?? [];
     const suspendedSet = new Set(suspendedMembers);
+    const removedPhones = [...new Set([...(f.removedPhones ?? []), ...(snap.removedPhones ?? [])])];
     const keep = (d: StoredDevice) => !gone.has(d.tokenHash) && !(d.memberId && (removedSet.has(d.memberId) || suspendedSet.has(d.memberId)));
     const merged = [...theirs.filter(keep), ...f.devices.filter((d) => keep(d) && !theirs.some((t) => t.id === d.id))];
     const added = merged.filter((d) => !f.devices.some((x) => x.id === d.id && x.tokenHash === d.tokenHash));
     const dropped = f.devices.filter((d) => !merged.some((x) => x.id === d.id));
-    this.ctx.store.devices.set({ ...f, devices: merged, revoked: revoked.slice(-500), removedMembers: removedMembers.slice(-500), suspendedMembers: suspendedMembers.slice(-500) });
+    this.ctx.store.devices.set({ ...f, devices: merged, revoked: revoked.slice(-500), removedMembers: removedMembers.slice(-500), suspendedMembers: suspendedMembers.slice(-500), ...(removedPhones.length ? { removedPhones: removedPhones.slice(-500) } : {}) });
     for (const d of dropped) {
       this.online.delete(d.id);
       this.ctx.gateway.disconnectDevice(d.id);

@@ -90,6 +90,7 @@ import { announceSynced } from './sync/announce';
 import { CloudSyncLink } from './sync/cloudLink';
 import { Runner } from './sync/runner';
 import { SyncSwitch } from './sync/switch';
+import { Home, coreWorld } from './sync/home'; // LABIB: docs/HOME-DESIGN.md
 
 export interface Core {
   ctx: CoreCtx;
@@ -191,6 +192,8 @@ export function createCore(deps: CoreDeps): Core {
       s.sync.onApplied = (changes) => announceSynced(ctx, changes);
       s.sync.attach(store);
       s.sync.attachBus(bus);
+      // LABIB: where the account's Labib works (docs/HOME-DESIGN.md), its last word read before anything starts here
+      if (!deps.cloud) s.home = new Home({ dir: s.sync.dataDir, copy: s.sync.node, name: deps.hostName, world: coreWorld(ctx, s.sync), log });
       log.info(`sync: operations on (copy ${s.sync.node}, ${s.sync.oplog.size} in the log)`);
     } catch (e) { log.error('sync: could not start the operations log', String(e)); s.sync = undefined; }
   };
@@ -258,15 +261,25 @@ export function createCore(deps: CoreDeps): Core {
     s.runner = new Runner({
       kind: deps.cloud ? 'cloud' : 'computer', log,
       // Phase 5: before the two are one Labib, this computer's routines are its own and run here
-      ask: async (req) => (deps.cloud || s.firstMerge?.done ? s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }) : null),
-      yields: () => !!s.cloudAccount?.cloudOnly(),
+      ask: async (req) => {
+        const r = deps.cloud || s.firstMerge?.done ? await s.cloudAccount.runner({ ...req, copy: sync.node, name: deps.hostName.slice(0, 80) }) : null;
+        // LABIB: the answer names the home: a computer keeps it, the cloud computer's chats say when it moved
+        if (r?.home) { if (deps.cloud) s.chat.noteMove(r.home.where, r.home.since); else s.home?.heard(r.home); }
+        return r;
+      },
+      yields: () => !!s.home?.elsewhere || !!s.cloudAccount?.cloudOnly(),
       pull: async () => !!(await s.cloudSync?.round('takeover')),
       work: () => {
         const next = [s.routines.nextRunAt(), s.workflows.nextWakeAt()].filter((x): x is number => x !== undefined);
         return { nextDueAt: next.length ? Math.min(...next) : null, working: s.goals.working || s.groups.goalOn || s.workflows.handed || (!deps.cloud && s.channels.toHandOver()) };
       },
     });
-    s.runner.onGained((fromAt) => { s.routines.takeOver(fromAt); s.goals.takeOver(); s.groups.takeOver(); s.workflows.takeOver(fromAt); s.tasks?.takeOver?.(); });
+    s.runner.onGained((fromAt) => {
+      if (s.home?.quiet) return; // LABIB: an answer from before a move
+      s.routines.takeOver(fromAt); s.goals.takeOver(); s.groups.takeOver(); s.workflows.takeOver(fromAt); s.tasks?.takeOver?.();
+    });
+    // LABIB: a move cut short by a restart: still held, until the backend says where the home is
+    if (s.home?.latched) void s.runner.hold(s.home.latched.covered);
     // Phase 5: what the app says of it
     const runner = s.runner;
     let said = '';
@@ -277,7 +290,9 @@ export function createCore(deps: CoreDeps): Core {
     };
     runner.onChange(tell);
     if (s.cloudSync) s.cloudSync.onRound = tell;
-    if (s.firstMerge) s.firstMerge.onChange = () => { tell(); void runner.tick(); };
+    if (s.firstMerge) s.firstMerge.onChange = () => { s.home?.look(); tell(); void runner.tick(); };
+    // LABIB: what the runs under way here do once Labib works elsewhere, and what the app and the lease are told
+    s.home?.onChange(() => { if (s.home?.quiet) s.workflows.handOver(); tell(); s.cloudAccount.homeChanged(); void runner.tick(); });
     s.cloudAccount?.onCloudOnlyChange(() => { void runner.tick(); });
   };
 
@@ -295,6 +310,7 @@ export function createCore(deps: CoreDeps): Core {
     s.cloudSync?.start();
     void s.shelf?.pull(5_000);
     s.runner?.start();
+    s.home?.start();
   };
   const core: Core = {
     ctx, gateway, services: s, ownerToken: auth.ownerToken,
@@ -361,12 +377,14 @@ export function createCore(deps: CoreDeps): Core {
       void s.connect.start('launch');
       // after a sleep its relay socket may look open and be long dead: checked at once
       offWake = deps.onWake?.((why) => { s.connect.nudge(why); void s.channels.afterWake(why); }) ?? null;
+      if (!deps.cloud) s.cloudAccount.watchPhones(); // LABIB: a phone removed here is removed at the cloud computer too
       if (!deps.quiet) {
         // the user's own computer: their AppuBot Cloud account's notices while the window is hidden (nothing without one)
         if (!deps.cloud) s.cloudAccount.startPolling();
         // LABIB: the person's own computer keeps their cloud computer's copy up to date (docs/SYNC-PLAN.md, Phase 2)
         s.cloudSync?.start();
         s.runner?.start(); // LABIB: Phase 3
+        s.home?.start(); // LABIB: moving it, where a move is due
         void s.tailscale.status(true).then(() => bus.emit('system.updated', s.system.info())).catch(() => undefined);
         s.system.watchNetwork();
         void s.providers.refreshQuiet();
@@ -410,6 +428,7 @@ export function createCore(deps: CoreDeps): Core {
       offWake?.();
       offWake = null;
       s.syncSwitch?.stop();
+      s.home?.stop(); // LABIB: no move begins as Labib quits
       // LABIB: what changed here since the last round goes to the cloud computer before Labib quits (at most 5s of the 8)
       s.cloudSync?.stop();
       // (and nothing more is taken in from the chat channels here: the cloud computer answers them next)

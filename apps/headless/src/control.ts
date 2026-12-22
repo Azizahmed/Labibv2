@@ -54,7 +54,8 @@ export const DESKTOP_PATH = '/websockify';
 interface BootstrapFile { publicUrl: string; backendUrl?: string; hostName?: string }
 
 const DesktopRequestSchema = z.object({ ttlSec: z.number().int().min(5).max(600).optional() });
-const DeviceRevokeSchema = z.object({ id: z.string().min(1).max(120) });
+/** `person`: the person removed it (absent: the backend made room for another device) */
+const DeviceRevokeSchema = z.object({ id: z.string().min(1).max(120), person: z.boolean().optional() });
 
 export type Reply = [status: number, body: unknown];
 const ok = (body: unknown = { ok: true }): Reply => [200, body];
@@ -241,9 +242,10 @@ export class ControlApi {
   }
 
   private revokeDevice(core: Core, body: unknown): Reply {
-    const { id } = DeviceRevokeSchema.parse(body);
+    const { id, person } = DeviceRevokeSchema.parse(body);
     // the backend knows a device by the id it paired as (`CloudPairedDevice.id`), the computer by its own: either names it
     const dev = core.ctx.store.devices.get().devices.find((d) => d.id === id || d.identity === id);
+    if (person && !dev?.memberId) core.ctx.s.devices.phoneRemoved(dev?.identity ?? id);
     if (!dev) return ok({ ok: true, revoked: false });
     core.ctx.s.devices.revoke(dev.id);
     return ok({ ok: true, revoked: true });

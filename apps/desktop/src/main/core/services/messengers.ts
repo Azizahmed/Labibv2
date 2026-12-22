@@ -336,6 +336,8 @@ export class MessengersService {
   /** whether this copy listens on it (services/channels.ts `mayListen`) */
   private may(m: StoredMessenger): boolean {
     const c = this.ctx.s.channels;
+    // LABIB: one linked to the cloud computer is quiet there while Labib works on the person's computer, which may have its own
+    if (m.kind === 'whatsapp' && this.ctx.deps.cloud && this.ctx.s.runner?.home?.where === 'computer') return false;
     return m.kind === 'whatsapp' || !c?.shared || c.mayListen('socket', m.botId);
   }
 
@@ -377,7 +379,7 @@ export class MessengersService {
     const l = this.live.get(id);
     if (l) return l.tr;
     const m = this.stored(id);
-    if (!m?.enabled || !this.signedIn(m) || this.may(m)) return undefined;
+    if (!m?.enabled || !this.signedIn(m) || this.may(m) || m.kind === 'whatsapp' /* one link, no second client to send with */) return undefined;
     const key = this.keyOf(m);
     const s = this.spare.get(id);
     if (s?.key === key) return s.tr;

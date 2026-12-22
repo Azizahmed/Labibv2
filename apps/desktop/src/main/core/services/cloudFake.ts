@@ -20,11 +20,16 @@
  * mark the one picked, comes a moment later), and on a team you own or administer `/teams/:id/join-code`,
  * `/join-requests` (Acme's admin states seed Sara's), `/join-requests/:id` (accepted takes a seat, or adds one),
  * `/archive` and `/restore` (the owner's; restoring is a checkout that lands a moment later).
+ *
+ * LABIB: the home (docs/HOME-DESIGN.md), as labib/server keeps it: `"home": "cloud"` or `"computer"` in the state file,
+ * or `POST /v1/home`; told with the account. Home cloud with `export-only` or `on-hold` is a plan that ended, whose move
+ * back `/home` then takes. The account says nothing of sync, so this Mac's own core has no home to follow.
  */
 import { existsSync, readFileSync, unwatchFile, watchFile } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import type { CloudAccount, CloudBackup, CloudRepair, CloudRepairKind, CloudRepairState, CloudAwake, CloudCatalog, CloudComputer, CloudComputerState, CloudInterval, CloudInviteForMe, CloudNotice, CloudPairResponse, CloudPlanChangePreview, CloudPlanId, CloudPrice, CloudShape, CloudTeam, CloudTeamMember, CloudTeamRole, CloudTeamSummary, CloudWorkPlanId } from '@appubot/protocol';
-import { CLOUD_API_PREFIX, CLOUD_TEAM_MEMBERS, cloudPaidSeats, isWorkPlan } from '@appubot/protocol';
+import { CLOUD_API_PREFIX, CLOUD_TEAM_MEMBERS, cloudPaidSeats, isWorkPlan, PAIRED_DEVICES_MAX } from '@appubot/protocol';
+import type { CloudHome, CloudHomeRequest } from '@appubot/protocol'; // LABIB: where Labib works
 // LABIB: team workspaces (2C)
 import { CloudTeamWorkspaceRequestSchema, JOIN_CODE_ALPHABET, parseJoinCode } from '@appubot/protocol';
 import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/ui/cloudPromo'; // LABIB: Labib's SAR prices
@@ -42,6 +47,8 @@ export const isFakeCloudState = (s: string): s is FakeCloudState => (FAKE_CLOUD_
 /** `cloud-fake.json`: the state, and knobs the UI sessions turn */
 export interface FakeCloudFile {
   state?: FakeCloudState;
+  /** LABIB: where the account's Labib works; absent: as last moved, or never moved */
+  home?: 'cloud' | 'computer';
   /** the plan and how it is paid (default pro, monthly) */
   plan?: CloudPlanId;
   interval?: CloudInterval;
@@ -135,6 +142,8 @@ export class CloudFakeBackend {
   private cycleStart: number;
   /** the plan the account is on, and a downgrade waiting for the period's end */
   private plan: { plan: CloudPlanId; interval: CloudInterval } | null = null;
+  /** LABIB: where the account's Labib works, once it has moved */
+  private homed: CloudHome | null = null;
   private scheduled: { plan: CloudPlanId; interval: CloudInterval } | null = null;
   /** people removed from a team (a second remove answers the same, idempotent) */
   private removed = new Set<string>();
@@ -245,6 +254,7 @@ export class CloudFakeBackend {
       if ((raw.notice ?? 0) > prevNotice) for (let i = prevNotice; i < (raw.notice ?? 0); i++) this.addNotice(i % 3 === 0 ? 'needs-you' : i % 3 === 1 ? 'failed' : 'done');
       // a file that moves the team's plan or seats re-seeds the same state
       if (raw.state && TEAM_STATES.includes(raw.state) && (raw.team !== undefined || raw.seats !== undefined || raw.teamName !== undefined)) this.seeded = null;
+      if (raw.home && raw.home !== this.homed?.where) { this.homed = { where: raw.home, since: this.now(), ...(raw.home === 'computer' ? { name: 'Your computer' } : {}) }; if (raw.state === this.state) this.o.onChange?.(); } // LABIB
       if (raw.state && isFakeCloudState(raw.state)) this.set(raw.state);
       else this.o.onChange?.();
     } catch (e) { this.o.log?.(`cloud fake: ${this.o.file} unreadable: ${String(e)}`); }
@@ -281,6 +291,7 @@ export class CloudFakeBackend {
       id: ME, email: this.file.email ?? 'you@example.com', createdAt: now - 40 * DAY, signupsOpen: this.state !== 'sold-out', emailVerified: true,
       teams: this.teams.map((t) => this.teamSummary(t)),
       invites: this.invitesForMe.filter((i) => i.expiresAt > now).map(({ team: _t, ...i }) => i),
+      ...(this.homed ? { home: this.homed } : {}), // LABIB
     };
     // a first plan starts with the free trial (as the real backend offers it)
     if (['no-plan', 'sold-out'].includes(this.state)) return { ...base, trialDays: this.teams.length ? 0 : FAKE_TRIAL_DAYS };
@@ -518,6 +529,9 @@ export class CloudFakeBackend {
       this.voice.boughtSeconds += 3600;
       return this.json(200, { checkoutUrl: 'https://cloud.test/checkout/voice-hour', sessionId: `ord_fake_${randomBytes(4).toString('hex')}` });
     }
+    if (path === '/home' && method === 'POST') return this.moveHome(body as CloudHomeRequest); // LABIB
+    // LABIB: the computer's paired devices; the stand-in keeps none, so a removal is taken at once
+    if (path === '/computer/devices' || path === '/computer/devices/remove') return this.json(200, { devices: [], max: PAIRED_DEVICES_MAX });
     if (path === '/computer') return this.json(200, this.computer());
     // the account views in one request, as the backend answers them
     if (path === '/overview' && method === 'GET') return this.json(200, { account: this.account(), computer: this.computer(), teams: this.teams.map((t) => ({ team: this.team(t), computer: this.teamComputer(t) })) });
@@ -645,6 +659,23 @@ export class CloudFakeBackend {
   }
 
   /* -------------------------------------------------------------- teams */
+
+  /** LABIB: `POST /v1/home`, by the backend's rules (docs/HOME-DESIGN.md) */
+  private moveHome(ask: CloudHomeRequest): Response {
+    const works = ['running', 'asleep', 'waking', 'stopped', 'past-due', 'cancelling', 'scheduled', 'personal-team'].includes(this.state);
+    const home = this.homed;
+    const mine = home?.where === 'computer' && home.copy === ask.copy;
+    if (ask.to === 'cloud' ? home?.where !== 'cloud' : !mine) {
+      const another = home?.where === 'computer' && !mine && !ask.instead;
+      if (ask.to === 'cloud' && !works) return this.error(409, 'conflict', 'Labib moves to the cloud only while your plan works.');
+      if (ask.to === 'computer' && home?.where === 'cloud' && works) return this.error(409, 'conflict', 'Labib stays in the cloud while the cloud computer works.');
+      if (another) return this.error(409, 'conflict', 'Another of your computers is Labib’s home.');
+      this.homed = ask.to === 'cloud' ? { where: 'cloud', since: this.now() } : { where: 'computer', since: this.now(), copy: ask.copy, ...(ask.name ? { name: ask.name } : {}) };
+      this.o.onChange?.();
+    }
+    const now = this.homed!;
+    return this.json(200, { home: now, runner: { shared: false, mine: true, holder: now.where, epoch: 0, fromAt: this.now(), cloudWorked: false, home: now } });
+  }
 
   private teamUsed(t: FakeTeam): number { return t.people.length + t.invites.filter((i) => i.expiresAt > this.now()).length; }
   private myRole(t: FakeTeam): CloudTeamRole { return t.people.find((p) => p.id === ME)?.role ?? 'member'; }

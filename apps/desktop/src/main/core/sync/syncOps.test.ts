@@ -207,6 +207,66 @@ describe('SyncOps on a store', () => {
     expect(added.map((o) => [o.c, o.k, o.f])).toEqual([['bots', 'b2', 'job'], ['folder', 'b1', 'notes/new.md']]);
   });
 
+  it('doesn’t take a message’s revision for a change, however it came to be on the message', () => {
+    const { dataDir, store } = setUp();
+    const sync = new SyncOps(dataDir, silentLogger, { now: ticking() });
+    sync.attach(store);
+    const theirs = { ...message('t1', 2, 'from the other copy'), id: 'msg_theirs' };
+    sync.receive([{ h: encodeHlc({ ms: 1_900_000_000_000, counter: 0, node: 'othercopy0' }), c: 'messages', k: 't1', f: 'msg_theirs', v: theirs }]);
+    // the event bus stamps the stored object, which is the one the log's state holds
+    for (const m of store.threads.getMessages('t1')) m.rev = (m.rev ?? 0) + 1;
+    store.threads.scheduleSave('t1');
+    store.flush();
+    expect(sync.state.writer('messages', 't1', 'msg_theirs')).toBe('othercopy0');
+
+    const size = sync.oplog.size;
+    // and again once the trackers are read from the state anew, as after a restart or a swap
+    sync.receive([{ h: encodeHlc({ ms: 1_900_000_000_001, counter: 0, node: 'othercopy0' }), c: 'messages', k: 't1', f: 'msg_more', v: { ...theirs, id: 'msg_more' } }]);
+    store.threads.scheduleSave('t1');
+    store.flush();
+    expect(sync.oplog.size).toBe(size + 1);
+    expect(sync.state.writer('messages', 't1', 'msg_theirs')).toBe('othercopy0');
+  });
+
+  it('waits for the rest of a chat that a page of changes cut in two, and takes it for no delete meanwhile', () => {
+    const { dataDir, store } = setUp();
+    const sync = new SyncOps(dataDir, silentLogger, { now: ticking() });
+    sync.attach(store);
+    const theirs = thread('t9', 'b1');
+    const ops = Object.entries(theirs).map(([f, v], i) => ({ h: encodeHlc({ ms: 1_900_000_000_000, counter: i, node: 'othercopy0' }), c: 'threads', k: 't9', f, v }));
+    const at = ops.findIndex((o) => o.f === 'providerId');
+    const whole = { ...thread('t8', 'b1') };
+    // (a third copy's, so that it sorts after the half chat and doesn't hide its rest)
+    const other = Object.entries(whole).map(([f, v], i) => ({ h: encodeHlc({ ms: 1_900_000_000_001, counter: i, node: 'othercopy1' }), c: 'threads', k: 't8', f, v }));
+    sync.receive([...other, ...ops.slice(0, at)]);
+    // the rest of the page is written, the half chat isn't
+    expect(store.threads.get('t8')).toBeTruthy();
+    expect(store.threads.get('t9')).toBeUndefined();
+    store.flush();
+
+    const again = new Store(dataDir, silentLogger);
+    const restarted = new SyncOps(dataDir, silentLogger, { now: ticking(1_950_000_000_000) });
+    restarted.attach(again);
+    expect(restarted.state.live('threads', 't9')).toBeTruthy();
+    restarted.receive(ops.slice(at));
+    expect(again.threads.get('t9')).toMatchObject({ title: 'Thread t9', providerId: 'claude-code' });
+  });
+
+  it('logs nothing of what the disk refused, so that it all comes again', () => {
+    const { dataDir, store } = setUp();
+    const sync = new SyncOps(dataDir, silentLogger, { now: ticking() });
+    sync.attach(store);
+    const ops = Object.entries(thread('t9', 'b1')).map(([f, v], i) => ({ h: encodeHlc({ ms: 1_900_000_000_000, counter: i, node: 'othercopy0' }), c: 'threads', k: 't9', f, v }));
+    const put = store.threads.put.bind(store.threads);
+    store.threads.put = () => { throw Object.assign(new Error('in use by another program'), { code: 'EPERM' }); };
+    const size = sync.oplog.size;
+    expect(() => sync.receive(ops)).toThrow('in use');
+    expect([sync.oplog.size, sync.state.live('threads', 't9')]).toEqual([size, undefined]);
+    store.threads.put = put;
+    expect(sync.receive(ops)).toBe(ops.length);
+    expect(store.threads.get('t9')).toBeTruthy();
+  });
+
   it('keeps one node id per copy', () => {
     const { dataDir } = setUp();
     const a = new SyncOps(dataDir, silentLogger);

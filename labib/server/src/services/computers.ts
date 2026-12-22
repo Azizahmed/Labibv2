@@ -57,7 +57,7 @@ export const PENDING_PAIRING_GRACE_MS = 15 * MINUTE;
 const isPending = (d: PairingRow): boolean => d.lastSeenAt <= d.pairedAt;
 
 /** a removed device or member, or a member's change, that a computer has to be told of */
-interface Revoke { deviceId?: string; memberId?: string; role?: 'owner' | 'full'; suspend?: boolean }
+interface Revoke { deviceId?: string; /** the person removed it, nobody made room */ person?: boolean; memberId?: string; role?: 'owner' | 'full'; suspend?: boolean }
 
 export class ComputerService {
   constructor(private ctx: Ctx) {}
@@ -286,7 +286,7 @@ export class ComputerService {
       const d = await this.ctx.repo.pairings.get(`${c.id}:${deviceId}`);
       if (d && (o.kind === 'account' || d.accountId === account.id)) {
         await this.ctx.repo.pairings.delete(d.id);
-        await this.revokeDevice(c, deviceId);
+        await this.revokeDevice(c, deviceId, true);
         await this.log(c.id, 'control.device_removed', 'user', d.name);
       }
     }
@@ -294,8 +294,8 @@ export class ComputerService {
   }
 
   /** tell the computer to drop a device now, or when it next runs (a stopped computer can't be asked) */
-  private async revokeDevice(c: ComputerRow, deviceId: string): Promise<void> {
-    await enqueue(this.ctx, 'computer.revoke', { computerId: c.id, deviceId }, { key: `revoke:${c.id}:device:${deviceId}` });
+  private async revokeDevice(c: ComputerRow, deviceId: string, person = false): Promise<void> {
+    await enqueue(this.ctx, 'computer.revoke', { computerId: c.id, deviceId, ...(person ? { person } : {}) }, { key: `revoke:${c.id}:device:${deviceId}` });
   }
   async revokeMember(computerId: string, memberId: string): Promise<void> {
     await this.ctx.repo.pairings.deleteWhere({ computerId, memberId });
@@ -882,7 +882,7 @@ export class ComputerService {
       const st = c.ownerKind === 'team' ? await this.ctx.repo.teamMemberStates.get(`${c.ownerId}:${p.memberId}`) : undefined;
       await this.ctx.control.suspendMember(this.target(c), p.memberId, !!st?.suspendedAt);
     }
-    else if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId);
+    else if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId, p.person);
     else if (p.memberId && p.role) await this.ctx.control.memberRole(this.target(c), p.memberId, p.role);
     else if (p.memberId) await this.ctx.control.revokeMember(this.target(c), p.memberId);
   }

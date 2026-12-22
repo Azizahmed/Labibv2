@@ -883,7 +883,7 @@ export class Gateway {
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
       const caller = this.callerOfConn(conn);
       for (const e of missed) {
-        if (!seesEvent(this.ctx, e.event, e.payload, caller)) continue;
+        if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event) /* LABIB */) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
@@ -1031,6 +1031,17 @@ export class Gateway {
     try { conn.ws.send(raw); } catch { /* ignore */ }
   }
 
+  /**
+   * LABIB: events that aren't for every device, as the methods that read the same aren't (handlers.ts `checkRole`):
+   * `sync.updated` is for the person's own devices (it names a folder on this computer), the account (its email, its
+   * plan) for this computer's own window.
+   */
+  private mayHear(c: Conn, event: string): boolean {
+    if (event === 'sync.updated') return (c.role === 'owner' || c.role === 'full') && !c.member;
+    if (event.startsWith('cloudAccount.')) return c.role === 'owner' && !c.isPairedDevice;
+    return true;
+  }
+
   private broadcast(e: BusEvent): void {
     // encoding frames for watchers waits until the bot has its answer (the emit happens inside its action)
     // (the payload is held now: the bus drops an older frame's pixels once a newer one comes)
@@ -1040,8 +1051,7 @@ export class Gateway {
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
       if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
-      // LABIB: as `sync.status` (handlers.ts): the person's own devices alone (it names a folder on this computer)
-      if (e.event === 'sync.updated' && ((c.role !== 'owner' && c.role !== 'full') || c.member)) continue;
+      if (!this.mayHear(c, e.event)) continue; // LABIB
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);

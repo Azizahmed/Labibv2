@@ -35,6 +35,27 @@ const read = (name: string) => readFileSync(file(name), 'utf8');
 const leftovers = () => readdirSync(dir).filter((n) => n.endsWith('.tmp'));
 const corrupt = () => readdirSync(dir).filter((n) => n.includes('.corrupt-'));
 
+describe('a chat whose file can’t be written', () => {
+  it('is written once it can be, without another change to it', () => {
+    vi.useFakeTimers();
+    try {
+      const threads = new ThreadStore(dir);
+      const thread = ThreadSchema.parse({ id: 'thr_1', botId: 'bot_1', title: 'T', cwd: '/tmp', providerId: 'claude-code', status: 'idle', createdAt: 1, updatedAt: 1, models: [], modes: [], commands: [], configOptions: [] });
+      threads.put(thread);
+      threads.getMessages('thr_1').push({ id: 'm1', threadId: 'thr_1', role: 'user', parts: [{ type: 'text', text: 'hello' }], createdAt: 1, status: 'complete' } as unknown as Message);
+      io.failRename = true;
+      threads.flushThread('thr_1');
+      expect(existsSync(join(dir, 'threads', 'thr_1.json'))).toBe(false);
+      vi.advanceTimersByTime(60_000);
+      io.failRename = false;
+      vi.advanceTimersByTime(60_000);
+      expect(readFileSync(join(dir, 'threads', 'thr_1.json'), 'utf8')).toContain('hello');
+      vi.advanceTimersByTime(60_000);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+});
+
 describe('writing a file', () => {
   it('flushes the data before the rename and the folder after it', () => {
     writeFileAtomic(file('a.json'), '{"v":1}');

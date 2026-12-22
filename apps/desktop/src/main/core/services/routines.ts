@@ -180,6 +180,8 @@ export class RoutinesService {
    * is. LABIB: with synced copies, only the one that holds the lease runs it (sync/runner.ts), asked for each run.
    */
   due(id: string, at?: number): void {
+    // LABIB: Labib works elsewhere (sync/home.ts): the run is that one's
+    if (this.ctx.s.home?.quiet) return;
     if (this.ctx.s.cloudAccount?.cloudOnly()) { this.ctx.log.info(`routine ${id} not run: only in the cloud`); return; }
     const run = () => { void this.run(id, { due: true }).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e))); };
     const runner = this.ctx.s.runner;
@@ -264,6 +266,11 @@ export class RoutinesService {
   /** `due`: its time came (Run now never waits for a limit, nor is skipped for one). */
   async run(id: string, o: { due?: boolean } = {}): Promise<Thread> {
     const r = this.require(id);
+    // LABIB: Labib works elsewhere: a run that came due is that one's, and isn't noted here as skipped; Run now is refused
+    if (this.ctx.s.home?.quiet) {
+      if (o.due) return this.ctx.s.threads.chatFor(r.botId);
+      this.ctx.s.home.check();
+    }
     // the cloud computer is paused (payment on hold): the run is skipped and listed once it is back
     if (!this.ctx.s.system.cloudWorking()) {
       const list = this.skipped.get(r.botId) ?? [];

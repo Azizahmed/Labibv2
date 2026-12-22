@@ -10,6 +10,7 @@
  * A round cut short anywhere is safe to run again: operations already taken are skipped by stamp, and a file's
  * pieces start again from where they stopped.
  */
+import { digestOf, type Digest } from './digest';
 import type { KeyEntry } from './keyring';
 import type { Op } from './ops';
 import type { SyncOps } from './syncOps';
@@ -23,11 +24,13 @@ export interface SyncPeer {
   receive(ops: Op[]): Promise<{ applied: number; vector: Record<string, string> }>;
   /** operations the peer has that a copy with `vector` lacks */
   missing(vector: Record<string, string>, limit: number): Promise<{ ops: Op[]; more: boolean }>;
-  /** the hashes of the files the peer waits for */
+  /** the hashes of the files the peer waits for, those the other copy didn't have when asked among them */
   wanted(): Promise<string[]>;
+  /** what the peer holds, in a few lines (digest.ts) */
+  digest(): Promise<Digest>;
   /** a piece of a file the peer has */
   blob(sha: string, at: number, len: number): Promise<{ data: string; total: number } | null>;
-  /** a piece of a file the peer waits for */
+  /** a piece of a file the peer waits for; `total` 0 of a file that isn't empty: this copy doesn't have it */
   putBlob(sha: string, at: number, total: number, data: string): Promise<{ done: boolean; next: number }>;
 }
 
@@ -38,11 +41,19 @@ export function localPeer(sync: SyncOps): SyncPeer {
     keys: async (theirs) => sync.swapKeys(theirs),
     receive: async (ops) => ({ applied: sync.receive(ops), vector: sync.vector() }),
     missing: async (vector, limit) => sync.oplog.missing(vector, Math.max(1, Math.min(limit, PAGE_MAX))),
-    wanted: async () => sync.wanted(),
+    wanted: async () => sync.awaited(),
+    digest: async () => digestOf(sync),
     blob: async (sha, at, len) => sync.blobRead(sha, at, Math.max(1, Math.min(len, CHUNK_MAX))),
-    putBlob: async (sha, at, total, data) => sync.blobWrite(sha, at, total, data),
+    putBlob: async (sha, at, total, data) => {
+      if (total || data || sha === EMPTY) return sync.blobWrite(sha, at, total, data);
+      sync.lose(sha);
+      return { done: false, next: 0 };
+    },
   };
 }
+
+/** the hash of an empty file */
+const EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 
 export const PAGE = 500;
 export const PAGE_MAX = 2_000;
@@ -81,12 +92,13 @@ export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: numbe
   }
 
   // files' bytes, both ways
-  for (const sha of local.wanted()) {
+  for (const sha of local.awaited()) {
     let at = 0;
     let restarts = 0;
     for (;;) {
       const piece = await peer.blob(sha, at, chunk);
-      if (!piece) { report.missingThere.push(sha); break; }
+      // it answered, and hasn't got them: nothing here waits for them until they are back (unreachable, it throws)
+      if (!piece) { local.lose(sha); report.missingThere.push(sha); break; }
       const w = local.blobWrite(sha, at, piece.total, piece.data);
       if (w.done) { report.fetched++; break; }
       // damaged on the way: asked for again from the start, twice at most
@@ -100,7 +112,8 @@ export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: numbe
     let restarts = 0;
     for (;;) {
       const piece = local.blobRead(sha, at, chunk);
-      if (!piece) break;
+      // said, so that the peer stops waiting for them
+      if (!piece) { await peer.putBlob(sha, 0, 0, ''); break; }
       const w = await peer.putBlob(sha, at, piece.total, piece.data);
       if (w.done) { report.given++; break; }
       // damaged on the way: asked for again from the start, twice at most

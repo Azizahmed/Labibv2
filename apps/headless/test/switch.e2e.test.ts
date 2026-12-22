@@ -51,7 +51,7 @@ describe('an account given one synced Labib', () => {
     // one Labib, with what the cloud computer had before anything was logged there, and the one leader agent
     expect(mac.core.services.bots.list().map((b) => b.name).sort()).toEqual(cloud.core.services.bots.list().map((b) => b.name).sort());
     expect(mac.core.services.bots.list().map((b) => b.name)).toContain('Cloudy');
-    expect(mac.core.services.bots.list().map((b) => b.name)).not.toContain('Local');
+    expect(mac.core.services.bots.list().map((b) => b.name)).toContain('Local');
     expect(cloud.core.ctx.s.system.info().officeManagerId).toBe(manager);
     expect(cloud.core.services.composio.status().direct).toBe(true);
     expect(syncStatus(mac.core.ctx)).toMatchObject({ on: true, one: true, runs: { where: 'computer', here: true } });

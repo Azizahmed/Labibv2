@@ -78,7 +78,9 @@ export class FakeControl implements ComputerControl {
   async revokeMember(c: ControlTarget, memberId: string) { this.rec('revokeMember', c, memberId); }
   async suspendMember(c: ControlTarget, memberId: string, suspended: boolean) { this.rec('suspendMember', c, { memberId, suspended }); }
   async memberRole(c: ControlTarget, memberId: string, role: 'owner' | 'full') { this.rec('memberRole', c, { memberId, role }); }
-  async revokeDevice(c: ControlTarget, deviceId: string) { this.rec('revokeDevice', c, deviceId); }
+  /** the devices a person removed (`revokeDevice` with `person`) */
+  removedByPerson: string[] = [];
+  async revokeDevice(c: ControlTarget, deviceId: string, person?: boolean) { this.rec('revokeDevice', c, deviceId); if (person) this.removedByPerson.push(deviceId); }
   /** what `saveDevices` answers (tests set it) */
   devices: ControlDevicesSnapshot = { devices: [{ id: 'dev_phone', role: 'owner', tokenHash: 'h' }], revoked: [], at: 0 };
   async saveDevices(c: ControlTarget) { this.rec('saveDevices', c); return this.devices; }

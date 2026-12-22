@@ -33,7 +33,7 @@ export interface WakePlan {
 /** What the plan is made of (`gatherWake` reads it off the core). */
 export interface WakeInput {
   now: number;
-  /** the next routine run (`RoutinesService.nextRunAt`), none while "Only in the cloud" holds */
+  /** the next routine run (`RoutinesService.nextRunAt`), none while "Only in the cloud" holds or Labib works elsewhere */
   nextRoutineAt?: number;
   gateway?: { port: number; bind: string; allowLan: boolean };
   telegram: { id: string; token: string }[];
@@ -89,7 +89,7 @@ export async function gatherWake(c: RestCore, o: { now?: number; env?: Record<st
     const ticket = await s.connect.relayPass().catch(() => null);
     relay = { url: relayUrlOf(c, o.env), seed: toBase64Url(s.connect.keys.edSecret), ...(ticket ? { ticket } : {}), userAgent: `Labib/${c.deps.version}` };
   }
-  const next = cloudOnly ? undefined : s.routines.nextRunAt();
+  const next = cloudOnly || s.home?.quiet ? undefined : s.routines.nextRunAt();
   return {
     now: o.now ?? Date.now(),
     ...(next !== undefined ? { nextRoutineAt: next } : {}),

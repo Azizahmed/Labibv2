@@ -1,21 +1,17 @@
 /**
  * LABIB: the first time a computer meets its cloud computer (docs/SYNC-PLAN.md, Phase 5). Until then each has a Labib of
- * its own; from then on there is one. Swapping changes at once would mix two sets of agents, so before the first swap
- * one of the two is chosen (the owner's decision, 2026-12-21):
+ * its own; from then on there is one. Before the first swap of changes (the owner's decision, 2026-12-22):
  *
- * - the cloud computer's agents stay, and this computer's make way for them, after a backup (mergeBackup.ts) they can be
- *   brought back from;
- * - unless the cloud computer has only what Labib makes by itself: then this computer's stay and go there.
- *
- * What is lost either way is agents and their chats, never what costs work to enter again: this computer's passwords, keys
- * and connections come along, and so do its tasks, notes, workflows (one whose agent goes is switched off) and characters
- * (dataSources.ts), and its files that belong to no chat. Chat channels don't: each answers as an agent that goes.
+ * - both sets stay, on both (bothSets.ts);
+ * - a cloud computer with only what Labib makes by itself takes this computer's.
  *
  * Until it is done this computer is no copy: it runs its own routines, takes no lease (runner.ts), and neither reads nor
- * writes the sealed shelf. It waits for a moment when nobody works here, and checks that nothing changed during the backup.
+ * writes the sealed shelf. It waits for a moment when nobody works here.
  *
- * Another account signed in later: its agents come, and nothing of the first account's goes there. The same account's
- * cloud computer made new: this computer's goes there again.
+ * Another account's data never mixes. Signed in later, its cloud computer's agents come and this computer's make way for
+ * them, after a backup (mergeBackup.ts) they can be brought back from, and nothing of the first account's goes there:
+ * passwords, keys and connections neither, nor tasks, notes, workflows and characters. It checks that nothing changed
+ * during the backup. The same account's cloud computer made new: this computer's goes there again.
  */
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
@@ -23,14 +19,12 @@ import type { Group, SyncStatus } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { errMsg } from '../util';
+import { STARTERS, apartChannels, changedBy, keepBeside, keepValues, planBoth, tidyBoth, type Tidy } from './bothSets';
 import { bringBack, writeMergeBackup, type MergeBackup } from './mergeBackup';
 import { OpState, type Op } from './ops';
 import { PAGE, type SyncPeer } from './peer';
 import { atWork } from './switch';
 import { SYNC_DIR, officeManagerOf, type SyncChange, type SyncOps } from './syncOps';
-
-/** the agents Labib makes by itself, in either language (bots.ts `DEFAULT_BOT`, office-mcp `ASSISTANT_NAME`) */
-const STARTERS: ReadonlySet<string> = new Set(['Labib', 'لبيب', 'Assistant', 'المساعد']);
 
 /** Whether a copy holds only what Labib makes by itself: nobody ever wrote to it, hired, planned or grouped anything. */
 export function untouched(state: OpState): boolean {
@@ -55,10 +49,14 @@ interface Merged {
   seen?: boolean;
   broughtBack?: number;
   /**
-   * Not whole yet: noted before the computer's agents go, so that a stop in the middle loses neither the backup nor what
-   * is left to clear away. `before`: the note this one replaces, should nothing have happened yet.
+   * Not whole yet: noted before the computer's agents go (another account's), so that a stop in the middle loses neither
+   * the backup nor what is left to clear away. `before`: the note this one replaces, should nothing have happened yet.
    */
   joining?: { folders: string[]; groups: Group[]; before: Merged | null };
+  /** both sets stayed, and what is left to do about it (bothSets.ts) */
+  tidy?: Tidy;
+  /** what the person may notice of that, by name */
+  changed?: NonNullable<SyncStatus['merged']>['changed'];
 }
 
 export class FirstMerge {
@@ -102,11 +100,15 @@ export class FirstMerge {
    * each round.
    */
   resume(): void {
-    const j = this.rec?.joining;
-    if (!j) return;
-    // the log is the cloud computer's from the moment the replacement began
-    if (this.sync.vector()[this.rec!.cloud]) this.finish(this.sync.finishReplacing());
-    else this.note(j.before);
+    const rec = this.rec;
+    if (rec?.joining) {
+      // the log is the cloud computer's from the moment the replacement began
+      if (this.sync.vector()[rec.cloud]) this.finish(this.sync.finishReplacing());
+      else this.note(rec.joining.before);
+    } else if (rec?.tidy && this.sync.vector()[rec.cloud] && !this.busy()) {
+      // the cloud computer's came in before the stop: the rest needs nobody else
+      try { this.tidy(); } catch (e) { this.ctx.log.warn('first merge: what is left of it could not be done', errMsg(e)); }
+    }
   }
 
   /** Before each swap: true when the two may swap as they are; false when it has to wait for a quieter moment. */
@@ -117,11 +119,11 @@ export class FirstMerge {
     if (!this.account()) await this.ctx.s.cloudAccount.status(true).catch(() => undefined);
     const account = this.account();
     if (!account) {
-      if (this.done && this.rec!.cloud === node) return true;
+      if (this.done && this.rec!.cloud === node) return this.caughtUp(peer);
       throw new Error('whose cloud computer this is isn\'t known yet'); // two accounts must never be mixed
     }
     const base = { cloud: node, account, at: this.now() };
-    if (this.done && this.rec!.cloud === node) return true;
+    if (this.done && this.rec!.cloud === node) return this.caughtUp(peer);
     // the two swapped before there was a first merge (sync's own test installs), or this note was lost
     if (!this.otherAccount() && this.sync.vector()[node] && vector[this.sync.node]) { this.note({ ...base, kept: 'both' }); return true; }
 
@@ -137,22 +139,70 @@ export class FirstMerge {
       return true;
     }
     if (this.done) { this.note({ ...base, kept: 'both' }); return true; } // the same account's new cloud computer, used already
-    return this.takeCloud(peer, theirs, state, base);
+    return this.otherAccount() ? this.takeCloud(peer, theirs, state, base) : this.join(peer, theirs, state, base);
   }
 
+  /** The same account's, used on both sides: both sets stay, on both (bothSets.ts). */
+  private async join(peer: SyncPeer, theirs: readonly Op[], state: OpState, base: Pick<Merged, 'cloud' | 'account' | 'at'>): Promise<boolean> {
+    const { s, store, log } = this.ctx;
+    if (this.busy()) return false;
+    this.sync.keyring?.add(await peer.keys([]));
+    apartChannels(this.ctx, this.sync, state);
+    this.sync.settle();
+    const plan = planBoth(this.ctx, this.sync, state);
+    // the sessions of chats that move to another agent, or go with one, end first (none is in a turn)
+    for (const t of store.threads.list()) if (t.botId === plan.manager?.from || t.botId === plan.drop) await s.chat.closeThread(t.id).catch(() => undefined);
+    if (this.busy()) return false;
+    const changed = changedBy(this.ctx, this.sync, plan, keepValues(this.ctx, this.sync, state, plan));
+    this.sync.settle();
+    // from here on they are one: cut short, the rest is done from this note, never the other way round
+    this.note({ ...base, kept: 'both', tidy: plan, ...(changed ? { changed } : {}) });
+    this.takeIn(theirs, base.cloud);
+    this.tidy();
+    log.info('first merge: both sets of agents stay, on this computer and the cloud computer');
+    return true;
+  }
+
+  /** Before an ordinary swap: what a merge cut short left to do, once the cloud computer's is all here. */
+  private async caughtUp(peer: SyncPeer): Promise<boolean> {
+    if (!this.rec?.tidy) return true;
+    if (this.busy()) return false;
+    this.sync.keyring?.add(await peer.keys([]));
+    this.takeIn(await everything(peer), this.rec.cloud);
+    this.tidy();
+    return true;
+  }
+
+  /** The cloud computer's records come in. Until they have, this copy's log first yields where both have the same. */
+  private takeIn(theirs: readonly Op[], cloud: string): void {
+    if (!this.sync.vector()[cloud]) {
+      const state = new OpState();
+      for (const op of theirs) state.apply(op);
+      keepBeside(this.sync, state);
+      this.sync.yieldTo(state);
+    }
+    this.sync.receive(theirs, { strict: true });
+  }
+
+  private tidy(): void {
+    const { tidy, ...rec } = this.rec!;
+    this.sync.onApplied?.(tidyBoth(this.ctx, this.sync, tidy!));
+    try { this.ctx.s.office?.follow?.(); } catch (e) { this.ctx.log.warn('first merge: the Office manager could not be set', errMsg(e)); }
+    this.note(rec);
+    this.ctx.s.shelf?.restart();
+  }
+
+  /** Another account's: its cloud computer's takes this computer's place, after a backup, and nothing of this one goes there. */
   private async takeCloud(peer: SyncPeer, theirs: readonly Op[], state: OpState, base: Pick<Merged, 'cloud' | 'account' | 'at'>): Promise<boolean> {
     const { s, store, log } = this.ctx;
     if (this.busy()) return false;
-    const switched = this.otherAccount();
-    // Labib's own agent stays when the cloud computer has none (one from before, or that never had one)
     const own = this.sync.officeManager();
-    const keepBot = !switched && own && !officeManagerOf(state) ? own : undefined;
-    const goes = store.bots.get().filter((b) => b.id !== keepBot && !state.live('bots', b.id));
+    const goes = store.bots.get().filter((b) => !state.live('bots', b.id));
     const groups = [...store.groups.get()];
     let backup: MergeBackup | undefined;
-    if (!untouched(this.sync.state) || (switched && holdsWork(this.sync.state))) {
+    if (!untouched(this.sync.state) || holdsWork(this.sync.state)) {
       const size = this.sync.oplog.size;
-      backup = await writeMergeBackup(this.ctx, goes, groups, { records: this.sync.keptAll(), switched });
+      backup = await writeMergeBackup(this.ctx, goes, groups, { records: this.sync.keptAll(), switched: true });
       this.sync.settle();
       if (this.sync.oplog.size !== size || this.busy()) {
         rmSync(backup.path, { recursive: true, force: true });
@@ -170,13 +220,13 @@ export class FirstMerge {
       ...base, kept: 'cloud', ...(backup ? { backup: { path: backup.path, agents: backup.agents, groups: backup.groups } } : {}),
       joining: { folders: this.foldersOf(goes, backup, own), groups, before: this.rec },
     });
-    if (switched) this.sync.keyring?.forget();
+    this.sync.keyring?.forget();
     this.sync.keyring?.add(keys);
-    this.finish(this.sync.replaceWith(theirs, { ...(keepBot ? { keepBot } : {}), secrets: switched ? 'replace' : 'merge' }));
+    this.finish(this.sync.replaceWith(theirs, { secrets: 'replace' }));
     return true;
   }
 
-  /** The computer's agents are the cloud's now: what the ones that went leave behind is cleared, and the app hears of it. */
+  /** This computer's agents are the cloud's now: what the ones that went leave behind is cleared, and the app hears of it. */
   private finish(changes: SyncChange[]): void {
     const { s, store, log } = this.ctx;
     const { joining, ...rec } = this.rec!;
@@ -203,9 +253,9 @@ export class FirstMerge {
 
   status(): SyncStatus['merged'] {
     if (!this.done || !this.rec) return undefined;
-    const { at, kept, backup, seen, broughtBack } = this.rec;
+    const { at, kept, backup, seen, broughtBack, changed } = this.rec;
     return {
-      at, kept, ...(seen ? { seen } : {}), ...(broughtBack ? { broughtBack } : {}),
+      at, kept, ...(seen ? { seen } : {}), ...(broughtBack ? { broughtBack } : {}), ...(changed ? { changed } : {}),
       ...(backup && existsSync(backup.path) ? { backup } : {}),
     };
   }

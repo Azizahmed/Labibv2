@@ -13,8 +13,11 @@
  * it back as Labib quits, and takes it again whenever it finds the cloud computer has it (a sleep, a network gone).
  * With the backend out of reach nothing scheduled starts here: another copy may hold the lease. What came due meanwhile
  * runs once it answers.
+ *
+ * While the home moves (sync/home.ts) a computer holds its runs (`hold`): nothing starts, and the lease keeps covering
+ * only what was due before, so the copy that becomes the home runs what came due after it, or this one does (`release`).
  */
-import { RUNNER_TTL_MS, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol';
+import { RUNNER_TTL_MS, type CloudHome, type CloudRunner, type CloudRunnerRequest } from '@appubot/protocol';
 import { errMsg, type Logger } from '../util';
 
 export const RUNNER_TICK_MS = 20_000;
@@ -57,6 +60,9 @@ export class Runner {
   private said = '';
   private stopped = false;
   private failing = false;
+  /** a move under way: what came due after this moment is the home's to run */
+  private heldAt: number | null = null;
+  private heardHome: CloudHome | undefined;
   private now: () => number;
 
   constructor(private o: RunnerOptions) { this.now = o.now ?? Date.now; }
@@ -68,7 +74,7 @@ export class Runner {
   onChange(fn: () => void): () => void { this.changed.add(fn); return () => this.changed.delete(fn); }
 
   private tellChange(): void {
-    const now = `${this.mine}|${this.alone}|${this.unsure}|${JSON.stringify(this.holder)}`;
+    const now = `${this.mine}|${this.alone}|${this.unsure}|${JSON.stringify(this.holder)}|${JSON.stringify(this.heardHome)}`;
     if (now === this.said) return;
     this.said = now;
     for (const l of this.changed) { try { l(); } catch (e) { this.o.log.warn('runner: following the lease failed', errMsg(e)); } }
@@ -108,12 +114,35 @@ export class Runner {
   }
   /** which turn of the lease it is, whoever holds it */
   get epoch(): number { return this.state && this.state !== 'alone' ? this.state.epoch : 0; }
+  /** where the last answers put the account's home; undefined: it never moved, as far as they said */
+  get home(): CloudHome | undefined { return this.heardHome; }
+  /** what there is to run here (`RunnerOptions.work`) */
+  doing(): { nextDueAt: number | null; working: boolean } { return this.o.work(); }
+
+  /** nothing more starts here, and the lease covers no more than what was due by now (or `at`: a hold kept over a restart) */
+  hold(at?: number): Promise<number> {
+    return this.queue(async () => (this.heldAt = at ?? this.covered()));
+  }
+
+  /** the move didn't happen (or is over): what came due meanwhile is caught up with, where this copy runs */
+  release(): void {
+    const at = this.heldAt;
+    this.heldAt = null;
+    if (at !== null && this.mine) this.tell(at);
+  }
+
+  /** the lease as another answer of the backend's gave it (`POST /v1/home`) */
+  told(r: CloudRunner): Promise<void> {
+    return this.queue(async () => { this.take(r, this.now()); });
+  }
 
   /**
    * Whether a run due at `due` may start here now, asked of the backend. `false` leaves it to the copy that holds the
    * lease; when the backend can't be asked, it is caught up with (`onGained`) once this copy is known to hold it still.
    */
   mayRun(due: number): Promise<boolean> {
+    // not claimed: left for whoever runs after the move
+    if (this.heldAt !== null) return Promise.resolve(false);
     this.pending.add(due);
     return this.queue(async () => {
       // claimed before it starts: should this copy die right after, no other one runs it again
@@ -129,7 +158,7 @@ export class Runner {
    * (`begunIn`) and the lease hasn't moved since. `later`: the backend can't be asked now.
    */
   mayStep(begunIn?: number): Promise<'yes' | 'no' | 'later'> {
-    return this.queue(async () => (!(await this.renew()) ? 'later' : this.mine || (begunIn !== undefined && begunIn === this.epoch) ? 'yes' : 'no'));
+    return this.queue(async () => (this.heldAt !== null || !(await this.renew()) ? 'later' : this.mine || (begunIn !== undefined && begunIn === this.epoch) ? 'yes' : 'no'));
   }
 
   /** one look (the timer's): renew, or take the lease where it is this computer's to take */
@@ -138,7 +167,7 @@ export class Runner {
       const first = this.state === null;
       if (!(await this.renew()) || this.stopped) return;
       const s = this.state;
-      if (this.o.kind !== 'computer' || !s || s === 'alone') return;
+      if (this.o.kind !== 'computer' || !s || s === 'alone' || this.heldAt !== null) return;
       if (this.o.yields?.()) {
         if (!s.mine) return;
         // the cloud computer's from now, as when Labib quits
@@ -160,7 +189,7 @@ export class Runner {
   }
 
   /** scheduled runs due up to then were started here (one waiting for an answer wasn't) */
-  private covered(): number { return Math.min(this.now(), ...[...this.pending].map((d) => d - 1)); }
+  private covered(): number { return Math.min(this.heldAt ?? this.now(), ...[...this.pending].map((d) => d - 1)); }
 
   /** ask where the lease is, renewing it if it is here; false when the backend can't be asked */
   private async renew(due?: number): Promise<boolean> {
@@ -187,6 +216,7 @@ export class Runner {
     const missedFrom = this.missedFrom;
     this.missedFrom = null;
     this.state = r?.shared ? r : 'alone';
+    this.heardHome = r?.home ?? this.heardHome;
     if (this.mine) this.confirmedAt = at;
     this.tellChange();
     if (this.state === 'alone') {

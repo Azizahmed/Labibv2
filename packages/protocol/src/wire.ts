@@ -642,6 +642,8 @@ export const Methods = {
   'sync.wanted': { params: Empty, result: z.array(Sha256) },
   /** what a copy holds, a line per collection, to compare two before one takes the other's place (docs/HOME-DESIGN.md) */
   'sync.digest': { params: Empty, result: z.object({ collections: z.record(z.string(), z.object({ count: z.number().int().nonnegative(), hash: z.string() })), wanted: z.number().int().nonnegative() }) },
+  /** the phones the person removed on this cloud computer, by the id each paired as: their other computer removes them too */
+  'sync.phonesRemoved': { params: Empty, result: z.array(z.string()) },
   'sync.blob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), len: z.number().int().min(1).max(4 * 1024 * 1024) }), result: z.object({ data: z.string(), total: z.number().int().nonnegative() }).nullable() },
   'sync.putBlob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), total: z.number().int().nonnegative(), data: z.string().max(6 * 1024 * 1024) }), result: z.object({ done: z.boolean(), next: z.number().int().nonnegative() }) },
 

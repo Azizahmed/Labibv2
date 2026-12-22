@@ -47,7 +47,7 @@ function go(to: { to: 'settings' | 'bot'; id?: string }): void {
   if (w.webContents.isLoading()) w.webContents.once('did-finish-load', send); else send();
 }
 
-const REBUILD_ON = new Set<EventName>(['computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.updated', 'bot.deleted', 'cloudAccount.updated']);
+const REBUILD_ON = new Set<EventName>(['computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.updated', 'bot.deleted', 'cloudAccount.updated', /* LABIB: where Labib works */ 'sync.updated']);
 
 const SUPPORT_EMAIL = 'support@labib.bot';
 const SITE = 'labib.azoz.cloud';
@@ -110,7 +110,7 @@ export function createTray(core: Core, quit: () => void): Tray {
       ...notes.map((label) => ({ label, enabled: false })),
       { type: 'separator' },
       // "Only in the cloud": this computer's bots aren't offered for a call (one already on stays, to be ended)
-      ...(bots.length && (inCall || !core.services.cloudAccount.cloudOnly()) ? [header(inCall ? w.onCall : w.talkTo), ...talk, { type: 'separator' as const }] : []),
+      ...(bots.length && (inCall || !(core.services.cloudAccount.cloudOnly() || core.services.home?.away /* LABIB: it works elsewhere */)) ? [header(inCall ? w.onCall : w.talkTo), ...talk, { type: 'separator' as const }] : []),
       { label: w.open(name), accelerator: 'CommandOrControl+O', registerAccelerator: false, click: () => showMainWindow() },
       ...(quick.length ? [{ label: w.quickSettings, submenu: quick }] : []),
       { label: w.settings, accelerator: 'CommandOrControl+,', registerAccelerator: false, click: () => go({ to: 'settings' }) },

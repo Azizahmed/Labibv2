@@ -79,6 +79,13 @@ A plan that ends (or goes on hold) while the last heartbeat said an agent works:
 - A move shows as one quiet line with how far it is. It never blocks the window.
 - After the move back the window is on the computer again.
 
+## The person's phones
+
+With the home in the cloud, a phone paired with the person's computer connects itself to the cloud computer: it asks the computer (`cloudAccount.pairPhone`), which gives it an id of its own there (`ph_…`, kept in `cloud-phones.json`). Only the person's own full-access phone, never a team member's or a limited one.
+
+- **Removed in one place is removed in both.** Removed on the computer: the computer tells the backend, again and again until it is taken. Removed on the cloud computer by the person: it keeps the id (`removedPhones`), never lets it pair again, and the computer reads the list with each round (`sync.phonesRemoved`), at once when the window removed it (`cloudAccount.phonesChanged`). A device the backend removed to make room for another isn't one the person removed, and connects again.
+- **The account stays in the window.** A phone hears only whether the plan stopped and until when the copy is kept; `cloudAccount.*` events go to no paired device.
+
 ## What an agent knows after a move
 
 The agent program's own session file doesn't move. When a turn starts in a chat whose session isn't here, or that holds messages from another copy since the last turn here, the turn begins with a briefing: a short summary of the older messages and the latest ones in full. The chat shows one small line at the place it moved.

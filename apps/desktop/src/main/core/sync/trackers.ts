@@ -21,7 +21,9 @@ export const POS = '#pos';
 export class RecordTracker {
   private snap = new Map<string, Map<string, string>>();
   /** `open`: a collection kept sealed in the log (Phase 4): its value as this copy uses it, or `LOCKED` */
-  constructor(readonly c: string, private local: ReadonlySet<string> = new Set(), private open?: (k: string, f: string, v: unknown) => unknown) {}
+  constructor(readonly c: string, private local: ReadonlySet<string> = new Set(), private open?: (k: string, f: string, v: unknown) => unknown,
+    /** whether a record of the log has all it takes to be written here: one still arriving was never seen */
+    private whole?: (live: ReadonlyMap<string, unknown>) => boolean) {}
 
   seed(state: OpState): void {
     this.snap.clear();
@@ -31,7 +33,7 @@ export class RecordTracker {
   /** One record as the state has it (after the other copy's changes were applied). */
   seedOne(k: string, state: OpState): void {
     const live = state.live(this.c, k);
-    if (!live) { this.snap.delete(k); return; }
+    if (!live || (this.whole && !this.whole(live))) { this.snap.delete(k); return; }
     const m = new Map<string, string>();
     for (const [f, v] of live) {
       if (this.local.has(f)) continue; // logged by an earlier version: left as it is
@@ -104,7 +106,7 @@ export class MessageTracker {
     this.snap.clear();
     for (const k of state.keys(MessageTracker.C)) {
       const m = new Map<string, string>();
-      for (const [f, v] of state.live(MessageTracker.C, k)!) m.set(f, hashOf(v));
+      for (const [f, v] of state.live(MessageTracker.C, k)!) m.set(f, hashOf(syncedMessage(v as Message)));
       this.snap.set(k, m);
     }
   }
@@ -115,7 +117,8 @@ export class MessageTracker {
   seedThread(threadId: string, state: OpState): void {
     const live = state.live(MessageTracker.C, threadId);
     if (!live) { this.snap.delete(threadId); return; }
-    this.snap.set(threadId, new Map([...live].map(([f, v]) => [f, hashOf(v)])));
+    // (the state may hold the very object the store does, `rev` stamped on it: it never counts)
+    this.snap.set(threadId, new Map([...live].map(([f, v]) => [f, hashOf(syncedMessage(v as Message))])));
   }
 
   seen(threadId: string, messages: readonly Message[]): OpDraft[] {

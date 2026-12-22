@@ -10,12 +10,18 @@ export function syncStatus(ctx: CoreCtx): SyncStatus {
   const h = one ? s.runner?.holder : null;
   const waiting = !one && !deps.cloud ? s.cloudSync?.waiting ?? undefined : undefined;
   const merged = s.firstMerge?.status();
-  const lastAt = one ? s.cloudSync?.lastAt : undefined;
+  // LABIB: a computer with a home shows when its copy was taken, one of several or not
+  const lastAt = one || s.home?.known ? s.cloudSync?.lastAt : undefined;
+  // LABIB: where Labib works (docs/HOME-DESIGN.md). The cloud computer says it too, as the lease's answers name it: a
+  // phone paired only with it reads it there
+  const said = deps.cloud ? s.runner?.home : undefined;
+  const home = said ? { home: { where: said.where, here: said.where === 'cloud', ...(said.where === 'computer' && said.name ? { name: said.name } : {}) } } : s.home?.status() ?? {};
   // named after the cloud computer's copy, which each of the person's computers knows
   const labib = deps.cloud ? s.sync.node : one ? s.firstMerge?.cloud : undefined;
+  const big = s.sync.tooBig(); // LABIB: files too big to copy, which stay where they are
   return {
     on: true, one, ...(labib ? { labib } : {}),
     ...(h ? { runs: { where: h.where, here: !!s.runner?.mine, ...(h.name ? { name: h.name } : {}) } } : {}),
-    ...(waiting ? { waiting } : {}), ...(lastAt ? { lastAt } : {}), ...(merged ? { merged } : {}),
+    ...(waiting ? { waiting } : {}), ...(lastAt ? { lastAt } : {}), ...(merged ? { merged } : {}), ...(big.count ? { tooBig: big } : {}), ...home,
   };
 }

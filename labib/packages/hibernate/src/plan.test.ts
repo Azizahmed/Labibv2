@@ -13,6 +13,7 @@ function fakeCore(p: Partial<{
   channels: { id: string; enabled: boolean; token?: string; error?: string }[]; paused: boolean; cloudOnly: boolean;
   connect: boolean; ticket: string | null; bind: string; learning: { running: boolean; nextAt?: number }; listening: string[];
   voice: { busy: { stt: boolean; tts: boolean }; models: { phase: string }[] }; activeThreadId: string; pairing: boolean;
+  home: { quiet: boolean; step?: string };
 }> = {}): RestCore {
   const seed = new Uint8Array(32).fill(3);
   return {
@@ -36,12 +37,27 @@ function fakeCore(p: Partial<{
       channels: { all: () => p.channels ?? [], paused: () => !!p.paused },
       connect: { active: () => !!p.connect, keys: { edSecret: seed }, relayPass: async () => p.ticket ?? null },
       cloudAccount: { cloudOnly: () => !!p.cloudOnly },
+      ...(p.home ? { home: { quiet: p.home.quiet, status: () => (p.home!.step ? { move: { step: p.home!.step } } : {}) } } : {}),
       notifications: { notify: () => undefined },
       learning: { activity: () => p.learning ?? { running: false } },
       chatChannels: { listening: () => p.listening ?? [] },
     },
   };
 }
+
+describe('where Labib works (docs/HOME-DESIGN.md)', () => {
+  it('wakes for no routine while it works elsewhere, and rests despite one that is soon', async () => {
+    const core = fakeCore({ nextRunAt: NOW + 60_000, home: { quiet: true } });
+    expect((await gatherWake(core, { now: NOW })).nextRoutineAt).toBeUndefined();
+    expect(coreBusy(core, { now: NOW })).not.toContain('a routine due soon');
+    expect(coreBusy(fakeCore({ nextRunAt: NOW + 60_000, home: { quiet: false } }), { now: NOW })).toContain('a routine due soon');
+  });
+
+  it('stays awake while its files move', () => {
+    for (const step of ['copying', 'checking']) expect(coreBusy(fakeCore({ home: { quiet: false, step } }), { now: NOW })).toContain('Labib is moving');
+    for (const step of ['waiting', 'ask', 'failed']) expect(coreBusy(fakeCore({ home: { quiet: false, step } }), { now: NOW })).not.toContain('Labib is moving');
+  });
+});
 
 describe('buildWakePlan', () => {
   it('wakes a minute before the next routine, on the gateway port, with the Telegram bots', () => {

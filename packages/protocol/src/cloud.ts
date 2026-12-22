@@ -1073,6 +1073,8 @@ export const ControlDevicesSnapshotSchema = z.object({
   removedMembers: z.array(z.string()).max(1000).optional(),
   /** LABIB: the members suspended when it was read (they stay off the computer after the restore) */
   suspendedMembers: z.array(z.string()).max(1000).optional(),
+  /** LABIB: the phones the person removed (`sync.phonesRemoved`) */
+  removedPhones: z.array(z.string()).max(1000).optional(),
   at: Ms,
 });
 export type ControlDevicesSnapshot = z.infer<typeof ControlDevicesSnapshotSchema>;
@@ -1202,6 +1204,8 @@ export const CloudGatewayMethods = {
    */
   'cloudAccount.devices': { params: z.object(Target), result: CloudPairedDevicesSchema },
   'cloudAccount.removeDevice': { params: z.object({ ...Target, id: z.string().min(1).max(80) }), result: CloudPairedDevicesSchema },
+  /** LABIB: a device was removed on the cloud computer's own list: this computer looks now which of its phones that was */
+  'cloudAccount.phonesChanged': { params: z.object({}), result: z.object({ ok: z.literal(true) }) },
   /** how the window reaches a cloud computer's channel (null until paired); owner only */
   /**
    * LABIB: forget this computer's stored link to the cloud computer (its address, key and device token) so the next

@@ -117,6 +117,7 @@ export class GroupsService {
 
   /** LABIB: this copy runs what the person's one Labib does from now (sync/runner.ts): goals on in rooms go on here */
   takeOver(): void {
+    if (this.ctx.s.home?.quiet) return; // LABIB: they go on where Labib works
     for (const g of this.list()) for (const c of groupChats(g)) if (c.goal?.status === 'active' && !this.busyIn(g.id, c.id)) this.nudgeLater(g.id, c.id, 0);
   }
   /** LABIB: a room works toward a goal (the cloud computer is woken to go on with it when this copy goes) */
@@ -303,6 +304,7 @@ export class GroupsService {
   /** The user posts to the room (`groups.send`). */
   send(p: MethodParams<'groups.send'>, via: 'desktop' | 'mobile' = 'desktop'): GroupMessage {
     this.ctx.s.appUpdate?.assertWorking();
+    this.ctx.s.home?.check(); // LABIB
     let g = this.require(p.id);
     const chat = this.chatOf(g, p.chatId);
     if (p.clientId) {
@@ -534,6 +536,8 @@ export class GroupsService {
 
   private async dispatch(g: Group, chatId: string, to: GroupBot, msgs: GroupMessage[], members: GroupBot[], lead: GroupBot | undefined, recent: GroupMessage[], hold: string): Promise<void> {
     const [msg, ...also] = msgs as [GroupMessage, ...GroupMessage[]];
+    // LABIB: Labib works elsewhere (sync/home.ts): nothing is asked here, and the room's goal goes on there
+    if (this.ctx.s.home?.away) { this.pending.delete(hold); this.waiting.delete(g.id); return; }
     // a paused AppuBot computer answers a send at once with its own note, before this turn would be counted: the room
     // waits instead (a goal there pauses), and carries on when the user writes once it works again
     if (!this.ctx.s.system.cloudWorking()) {
@@ -611,6 +615,7 @@ export class GroupsService {
    * lead is sent on at once when the room is quiet.
    */
   startGoal(groupId: string, chatId: string, objective: string, maxTurns = GROUP_GOAL_MESSAGES_DEFAULT, hours?: number): Goal {
+    this.ctx.s.home?.check(); // LABIB
     const g = this.require(groupId);
     if (this.chatGoal(g, chatId)?.status === 'active') throw new RpcError('invalid_params', 'This group already has a goal on: call finish_goal first');
     const now = Date.now();
@@ -653,6 +658,7 @@ export class GroupsService {
         return this.require(groupId) ?? out;
       }
       case 'resume': {
+        this.ctx.s.home?.check(); // LABIB
         const maxTurns = goal.turns >= goal.maxTurns ? goal.turns + GROUP_GOAL_MORE : goal.maxTurns;
         const until = goal.until && goal.until <= now ? now + 3_600_000 : goal.until;
         const out = this.setChatGoal(groupId, cid, { ...goal, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
@@ -698,7 +704,7 @@ export class GroupsService {
   private nudge(groupId: string, chatId: string): void {
     const g = this.list().find((x) => x.id === groupId);
     const goal = g && this.chatGoal(g, chatId);
-    if (!g || goal?.status !== 'active' || this.busyIn(groupId, chatId)) return;
+    if (!g || goal?.status !== 'active' || this.busyIn(groupId, chatId) || this.ctx.s.home?.away /* LABIB */) return;
     const members = this.members(g);
     const to = groupLead(g, members) ?? members[0];
     if (!to) return;

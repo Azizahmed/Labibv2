@@ -1,10 +1,12 @@
 /**
  * LABIB: the backup made before a computer's agents make way for the cloud computer's (docs/SYNC-PLAN.md, Phase 5), and
- * bringing them back from it. A folder in the data folder's `backups`: a bundle per agent, the same file Move and Transfer
- * use (so each also opens by itself, on any computer), and `merge.json` with what a bundle doesn't hold: the groups with
- * their messages, a few of each agent's own settings, and the tasks, notes, workflows and the like as they were (most of
- * them stay; a workflow is switched off when its agent goes, and works again once the agent is brought back). No secret is
- * in it.
+ * bringing them back from it. Made now only when another account signs in: the same account's two sets both stay
+ * (bothSets.ts); backups from before that still come back.
+ *
+ * A folder in the data folder's `backups`: a bundle per agent, the same file Move and Transfer use (so each also opens
+ * by itself, on any computer), and `merge.json` with what a bundle doesn't hold: the groups with their messages, a few
+ * of each agent's own settings, and the tasks, notes, workflows and the like as they were (most of them stay; a
+ * workflow is switched off when its agent goes, and works again once the agent is brought back). No secret is in it.
  *
  * Written under another name and renamed once every bundle has been read back, so a backup that is there is whole.
  */
@@ -132,9 +134,13 @@ export async function bringBack(ctx: CoreCtx, path: string): Promise<{ agents: n
 }
 
 /** every id in a value that `ids` names, as what it is now */
-function renamed<T>(v: T, ids: Record<string, string>): T {
+export function renamed<T>(v: T, ids: Record<string, string>): T {
   if (typeof v === 'string') return (Object.hasOwn(ids, v) ? ids[v] : v) as T;
-  if (Array.isArray(v)) return v.map((x) => renamed(x, ids)) as T;
+  if (Array.isArray(v)) {
+    const out = v.map((x) => renamed(x, ids));
+    // two ids that became one are named once (a group's members, a connector's agents)
+    return (out.some((x, i) => x !== v[i]) && out.every((x) => typeof x === 'string') ? [...new Set(out)] : out) as T;
+  }
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, renamed(x, ids)])) as T;
   return v;
 }

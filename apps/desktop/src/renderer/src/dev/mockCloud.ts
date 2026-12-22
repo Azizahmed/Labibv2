@@ -33,7 +33,7 @@ type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
-  | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
+  | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.phonesChanged' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
   | 'cloudAccount.takeout' | 'cloudAccount.takeoutClear' | 'cloudAccount.deleteComputer'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
@@ -504,6 +504,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     },
     'cloudAccount.devices': () => ({ devices: paired, max: 3 }),
     'cloudAccount.removeDevice': (p) => { paired = paired.filter((d) => d.id !== p.id); return { devices: paired, max: 3 }; },
+    'cloudAccount.phonesChanged': () => ({ ok: true as const }),
     'cloudAccount.connection': (p) => {
       if (p.team) {
         const t = needTeam(p.team);

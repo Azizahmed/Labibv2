@@ -14,6 +14,7 @@ import { createTasksHost } from '../../../labib/packages/tasks/src/host';
 import { createNotesHost } from '../../../labib/packages/notes/src/host';
 import { createLearningHost } from '../../../labib/packages/learning/src/host';
 import { createKnowledgeHost } from '../../../labib/packages/knowledge/src/host';
+import { digestOf } from '../../desktop/src/main/core/sync/digest';
 import { twoCopies, type TwoCopies } from './twoCopies';
 
 let two: TwoCopies;
@@ -290,7 +291,7 @@ describe('the first merge', () => {
     expect(mac.workflows.list().map((w) => w.name)).toEqual(['First brief']);
   }, 60_000);
 
-  it('keeps the computer’s tasks, notes, workflows and characters beside the cloud’s, and a workflow works again once its agent is back', async () => {
+  it('keeps the computer’s tasks, notes, workflows and characters of both, on both, and every workflow goes on working', async () => {
     const { mac, cloud } = await start(false);
     const bot = mac.bots.create({ name: 'Local', providerId: 'claude-code' });
     const other = cloud.bots.create({ name: 'Cloudy', providerId: 'claude-code' });
@@ -310,18 +311,12 @@ describe('the first merge', () => {
       expect(s.tasks!.list({ dismissed: false }, me).items.map((t) => t.title).sort()).toEqual(['Mine', 'Theirs']);
       expect(s.notes!.list({}, me).items.map((n) => n.title)).toEqual(['My note']);
       expect(s.characters.list().map((c) => c.name)).toEqual(['Fox']);
-      expect(on(s)).toEqual({ 'Local brief': false, Reminder: true, 'Cloud brief': true });
-      expect(s.dashboard.get().cards.map((c) => c.id)).toEqual(['cloud']);
+      expect(on(s)).toEqual({ 'Local brief': true, Reminder: true, 'Cloud brief': true });
+      expect(s.dashboard.get().cards.map((c) => c.id).sort()).toEqual(['cloud', 'local']);
+      expect(s.workflows.list().find((x) => x.id === w.id)!.nodes[1]).toMatchObject({ botId: bot.id });
     }
     expect(mac.workflows.list().map((x) => x.id).sort()).toEqual([w.id, plain.id, theirs.id].sort());
 
-    expect(await mac.firstMerge!.bringBack()).toMatchObject({ failed: [] });
-    await round();
-    for (const s of [mac, cloud]) {
-      const back = s.bots.list().find((b) => b.name === 'Local')!;
-      expect(on(s)).toEqual({ 'Local brief': true, Reminder: true, 'Cloud brief': true });
-      expect(s.workflows.list().find((x) => x.id === w.id)!.nodes[1]).toMatchObject({ botId: back.id });
-      expect(s.dashboard.get().cards.map((c) => c.id).sort()).toEqual(['cloud', 'local']);
-    }
+    expect(digestOf(two.mac.core.services.sync!)).toEqual(digestOf(two.cloud.core.services.sync!));
   }, 60_000);
 });

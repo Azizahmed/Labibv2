@@ -158,7 +158,8 @@ export class ChannelsService {
     const r = this.ctx.s.runner;
     if (!r || r.alone) return true;
     if (botId && !this.ctx.s.bots.get(botId)) return false;
-    if (how === 'webhook') return !!this.ctx.deps.cloud;
+    // LABIB: with a home, a webhook too is answered only where Labib works (not in the cloud after a plan's end either)
+    if (how === 'webhook') return !!this.ctx.deps.cloud && (!r.home || r.mine);
     // Telegram itself lets one listen at a time; two sockets would both be told every message
     return r.mine && (how === 'telegram' || !r.unsure);
   }
@@ -209,8 +210,26 @@ export class ChannelsService {
     ]);
   }
 
+  private offHome: (() => void) | null = null;
+  private homing: Promise<void> = Promise.resolve();
+
+  /** LABIB: nothing is taken in here while Labib works elsewhere (sync/home.ts), and all of it again after, one at a time */
+  homeMoved(): Promise<void> {
+    this.homing = this.homing.then(async () => {
+      if (!this.wanted) return;
+      if (this.ctx.s.home?.quiet) { if (this.started) await this.stop(false); }
+      else if (!this.started) await this.start();
+    }).catch((e) => this.ctx.log.warn('channels: following where Labib works failed', errMsg(e)));
+    return this.homing;
+  }
+
+  private followHome(): void {
+    this.offHome ??= this.ctx.s.home?.onChange(() => { void this.homeMoved(); }) ?? null;
+  }
+
   /** The lease is followed from now: as the channels start, or when sync begins after that (sync/switch.ts). */
   followRunner(): void {
+    this.followHome(); // LABIB
     this.offRunner ??= this.ctx.s.runner?.onChange(() => { void this.follow(); }) ?? null;
   }
 
@@ -327,6 +346,7 @@ export class ChannelsService {
     this.offCloudOnly ??= this.ctx.s.cloudAccount?.onCloudOnlyChange((on) => {
       void (on ? this.stop() : this.start()).catch((e) => this.ctx.log.warn('telegram: following "only in the cloud" failed', errMsg(e)));
     }) ?? null;
+    this.followHome(); // LABIB
     if (this.paused()) return;
     this.started = true; // LABIB
     this.held = !!this.ctx.s.runner?.mine;
@@ -346,7 +366,7 @@ export class ChannelsService {
    * "Only in the cloud" holds on this computer (settings.cloudOnly), or this is a cloud computer on hold or whose plan
    * ended: its Telegram bots don't listen; nothing about them is changed
    */
-  paused(): boolean { return !this.ctx.s.system.cloudWorking() || !!this.ctx.s.cloudAccount?.cloudOnly(); }
+  paused(): boolean { return !this.ctx.s.system.cloudWorking() || !!this.ctx.s.home?.quiet /* LABIB */ || !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
     this.started = false; // LABIB

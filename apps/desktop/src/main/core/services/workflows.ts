@@ -290,7 +290,27 @@ export class WorkflowsService {
       const turns = new Set([...this.turns.values()].filter((x) => x.runId === r.id).map((x) => x.index));
       if (working.some((i) => !turns.has(i))) continue;
       this.letGo(r.id);
-      this.putRun({ ...r, on: '', stepRuns: r.stepRuns.map((s, i) => (working.includes(i) ? { ...s, status: nextStepStatus(nextStepStatus(s.status, 'stop'), 'retry'), attempts: s.attempts.slice(0, -1) } : s)) });
+      this.putRun({ ...r, on: '', stepRuns: this.begunAgain(r, working) });
+    }
+    this.runsFile.flush();
+  }
+
+  /** the steps of a run with those under way put back, to begin again where the run goes on */
+  private begunAgain(r: WorkflowRun, working: number[]): WorkflowStepRun[] {
+    return r.stepRuns.map((s, i) => (working.includes(i) ? { ...s, status: nextStepStatus(nextStepStatus(s.status, 'stop'), 'retry'), attempts: s.attempts.slice(0, -1) } : s));
+  }
+
+  /**
+   * LABIB: this computer is the home now (sync/home.ts): what another copy had under way when it was stopped is left for
+   * whoever runs here. A message being sent isn't sent twice: that run stays where it was.
+   */
+  orphaned(): void {
+    if (!this.copy) return;
+    for (const r of this.allRuns()) {
+      if (!isLiveRun(r) || r.on === '' || this.mine(r)) continue;
+      const working = r.stepRuns.flatMap((s, i) => (s.status === 'running' ? [i] : []));
+      if (!working.length || working.some((i) => r.nodes[i]!.kind === 'output')) continue;
+      this.putRun({ ...r, on: '', stepRuns: this.begunAgain(r, working) });
     }
     this.runsFile.flush();
   }
@@ -527,6 +547,7 @@ export class WorkflowsService {
   }
 
   private startDue(w: Workflow, nodeId: string): void {
+    if (this.ctx.s.home?.quiet) return; // LABIB: it runs where Labib works
     try {
       if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
       else { this.versionBeforeRun(w); this.enqueue(w, { trigger: 'schedule', from: nodeId }); }
@@ -573,6 +594,7 @@ export class WorkflowsService {
   /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. */
   run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean; replay?: boolean } = {}): WorkflowRun {
     const w = this.require(id);
+    if (!o.dryRun) this.ctx.s.home?.check(); // LABIB
     if (o.replay && o.from) {
       const last = this.runsOf(id).filter((r) => r.trigger === 'message' && r.origin && r.from?.nodeId === o.from).sort((a, b) => b.number - a.number)[0];
       if (!last) throw new RpcError('invalid_params', t('shared.workflow.noReplay'));
@@ -1049,6 +1071,8 @@ export class WorkflowsService {
     const r = this.allRuns().find((x) => x.id === runId);
     const runner = this.ctx.s.runner;
     if (!r || !this.mine(r)) return;
+    // LABIB: not here now (sync/home.ts): looked at again later
+    if (this.ctx.s.home?.quiet) { this.timer(runId, index, Date.now() + RUN_ASK_AGAIN_MS); return; }
     if (!runner) { this.woke(runId, index); return; }
     void runner.mayStep(r.begunIn).then((may) => {
       const now = this.allRuns().find((x) => x.id === runId);
@@ -1076,6 +1100,7 @@ export class WorkflowsService {
 
   /** The person's answer to the approval the run waits on (`nodeId`: that one). */
   answer(p: MethodParams<'workflows.answer'>): WorkflowRun {
+    this.ctx.s.home?.check(); // LABIB
     const r = this.getRun(p.runId);
     const index = r.stepRuns.findIndex((s, i) => s.status === 'waiting' && r.nodes[i]!.kind === 'approval' && (!p.nodeId || r.nodes[i]!.id === p.nodeId));
     if (r.status !== 'waiting' || index < 0) throw new RpcError('invalid_params', t('main.workflows.noApproval'));
@@ -1122,6 +1147,7 @@ export class WorkflowsService {
 
   /** A run that ended other than done goes on from the steps it ended at, once it is its turn; what was done stays. */
   retry(runId: string): WorkflowRun {
+    this.ctx.s.home?.check(); // LABIB
     const r = this.getRun(runId);
     if (r.dryRun || isLiveRun(r) || r.status === 'done') throw new RpcError('invalid_params', t('main.workflows.cantRetry'));
     const scope = runScope(r.nodes, r.edges, r.from?.nodeId, r.from?.only);
