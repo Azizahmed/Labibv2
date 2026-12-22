@@ -1,0 +1,31 @@
+/** A browser asking to sign in to the account (Labib in Chrome), as the window asks about it (i18n.ts adds these). */
+export const SIGN_IN_EN: Record<string, string> = {
+  'labib.browserSignIn.title': 'Sign in to Labib?',
+  'labib.browserSignIn.titleConnect': 'Connect this browser?',
+  'labib.browserSignIn.body': '{device} wants to sign in to your Labib account.',
+  'labib.browserSignIn.bodyConnect': '{device} wants to use Labib on this computer.',
+  'labib.browserSignIn.adds': 'Approving also connects it to this computer. You can remove it in Settings › Devices.',
+  'labib.browserSignIn.code': 'The browser shows this code. Approve only if the two are the same.',
+  'labib.browserSignIn.warn': 'If this isn’t you, refuse it. Nobody from Labib will ask you to approve.',
+  'labib.browserSignIn.left': 'Ends in {time}',
+  'labib.browserSignIn.approve': 'Approve',
+  'labib.browserSignIn.refuse': 'Refuse',
+  'labib.browserSignIn.gone': 'This request has ended. Send it again from the browser.',
+  'labib.browserSignIn.failed': 'Couldn’t send your answer. Try again.',
+  'labib.browserSignIn.close': 'Close',
+};
+export const SIGN_IN_AR: Record<string, string> = {
+  'labib.browserSignIn.title': 'تسجيل دخول إلى لبيب؟',
+  'labib.browserSignIn.titleConnect': 'توصيل هذا المتصفح؟',
+  'labib.browserSignIn.body': 'يطلب {device} تسجيل الدخول إلى حسابك في لبيب.',
+  'labib.browserSignIn.bodyConnect': 'يطلب {device} استخدام لبيب على هذا الحاسوب.',
+  'labib.browserSignIn.adds': 'الموافقة توصله بهذا الحاسوب أيضا، ويمكنك إزالته من الإعدادات › الأجهزة.',
+  'labib.browserSignIn.code': 'يظهر هذا الرمز في المتصفح. وافق فقط إن تطابق الرمزان.',
+  'labib.browserSignIn.warn': 'إن لم تكن أنت فارفض. لن يطلب منك أحد من لبيب الموافقة.',
+  'labib.browserSignIn.left': 'ينتهي خلال {time}',
+  'labib.browserSignIn.approve': 'موافقة',
+  'labib.browserSignIn.refuse': 'رفض',
+  'labib.browserSignIn.gone': 'انتهى هذا الطلب. أرسله من المتصفح مرة أخرى.',
+  'labib.browserSignIn.failed': 'تعذّر إرسال جوابك. حاول مرة أخرى.',
+  'labib.browserSignIn.close': 'إغلاق',
+};

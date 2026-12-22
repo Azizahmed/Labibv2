@@ -17,6 +17,7 @@ import { addTranslations, en, getLocale, hasTranslations, onLocaleChange, type M
 import { CHANNELS_AR, CHANNELS_EN } from './chatChannelsText';
 import { REST_AR, REST_EN } from './restText';
 import { NOTICES_AR, NOTICES_EN } from './notices/strings';
+import { SIGN_IN_AR, SIGN_IN_EN } from './signIn/strings'; // a browser asking to sign in (Labib in Chrome)
 import { WIZARD_AR, WIZARD_EN } from './botWizard/strings';
 import { TEAM_AR, TEAM_EN } from './teamWizardText';
 import { FOLDER_AR, FOLDER_EN } from './folderText';
@@ -96,6 +97,7 @@ export const EN: Table = {
   ...CHANNELS_EN,
   ...REST_EN,
   ...NOTICES_EN,
+  ...SIGN_IN_EN,
   // the bot wizard (create a bot, or edit one: name and look, instructions, skills, review)
   ...WIZARD_EN,
   // the hire-a-team wizard
@@ -324,6 +326,7 @@ export const AR: Table = {
   ...CHANNELS_AR,
   ...REST_AR,
   ...NOTICES_AR,
+  ...SIGN_IN_AR,
   ...WIZARD_AR,
   ...TEAM_AR,
   ...FOLDER_AR,

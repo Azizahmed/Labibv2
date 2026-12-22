@@ -19,6 +19,7 @@ import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, Vau
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
 import { OneLabibEvents, OneLabibMethods } from './oneLabib'; // LABIB
+import { LabibBridgeEvents, LabibBridgeMethods } from '@labib/bridge/wire'; // LABIB: Labib in Chrome
 import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
@@ -1857,6 +1858,7 @@ export const Methods = {
   /* Encrypted all-in-one backups (`backup.*`) */
   ...BackupMethods,
   ...OneLabibMethods, // LABIB
+  ...LabibBridgeMethods, // LABIB: Labib in Chrome (labib/packages/bridge): sign-in requests to answer, tabs shared from the browser
   /* Persistent Dashboard board (`dashboard.*`, `agent.dashboard.*`) */
   ...DashboardMethods,
   /** Every chat's messages searched for words (`search.messages`). */
@@ -2014,6 +2016,7 @@ export const Events = {
   /* Encrypted all-in-one backups status event */
   ...BackupEvents,
   ...OneLabibEvents, // LABIB
+  ...LabibBridgeEvents, // LABIB: Labib in Chrome (labib/packages/bridge)
   /* Persistent Dashboard events */
   ...DashboardEvents,
   /* Visual Workflows & AI Builder events */

@@ -43,14 +43,18 @@ export interface Data {
   unread: Record<string, true>;
   /** a bot's outward actions counting down with Undo, and for a moment what became of them (core/outward.ts) */
   outward: OutwardItem[];
+  /** browsers asking to sign in to this account, waiting for the person's answer (`signin.changed`) */
+  signIns: SignInItem[];
   /** the computer holds its agents' network sends too (`outward.list`): the "on its own" warning is softer */
   netHold: boolean;
 }
 
 export const emptyData = (): Data => ({
   hydrated: false, bots: [], threads: [], groups: [], pending: [], system: null,
-  messages: {}, chats: {}, groupMessages: {}, groupChats: {}, unread: {}, outward: [], netHold: false,
+  messages: {}, chats: {}, groupMessages: {}, groupChats: {}, unread: {}, outward: [], signIns: [], netHold: false,
 });
+
+export type SignInItem = EventPayload<'signin.changed'>['items'][number];
 
 type P<E extends EventName> = EventPayload<E>;
 
@@ -198,6 +202,8 @@ export function applyEvent(d: Data, event: EventName | 'hello', payload: unknown
 
     case 'permission.requested': return { ...d, pending: upsert(d.pending, payload as P<'permission.requested'>) };
     case 'permission.resolved': return { ...d, pending: without(d.pending, (payload as P<'permission.resolved'>).id) };
+
+    case 'signin.changed': return { ...d, signIns: (payload as P<'signin.changed'>).items };
 
     // a bot's outward action started its countdown on the computer, and how it ended (core/outward.ts)
     case 'outward.pending': return { ...d, outward: upsert(d.outward, heard(payload as P<'outward.pending'>, Date.now())) };

@@ -45,6 +45,8 @@ export const TabActionSchema = z.discriminatedUnion('kind', [
 export const TabOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('read'), maxChars: z.number().int().positive().max(100_000), maxItems: z.number().int().positive().max(2000) }),
   z.object({ op: z.literal('act'), site: z.string(), action: TabActionSchema }),
+  /** another page in the same tab: its site is asked about like any other */
+  z.object({ op: z.literal('go'), url: z.string().max(4096) }),
   z.object({ op: z.literal('call'), site: z.string(), tool: z.string().max(128), input: z.record(z.string(), z.unknown()) }),
   /** the agent is done with the tab */
   z.object({ op: z.literal('close') }),
@@ -60,6 +62,8 @@ export const TabResultSchema = z.object({
   value: z.unknown().optional(),
   /** why not, in words the agent may read */
   error: z.string().max(4000).optional(),
+  /** the tab as it is after it */
+  tab: z.object({ url: z.string().max(4096), title: z.string().max(500) }).optional(),
 });
 
 const Ok = z.object({ ok: z.literal(true) });

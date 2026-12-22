@@ -28,6 +28,7 @@
     "@labib/doc-output": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/file-access": "workspace:*",
+    "@labib/bridge": "workspace:*",
     "@labib/outward": "workspace:*",
     "@labib/tasks": "workspace:*",
     "@labib/ui": "workspace:*",

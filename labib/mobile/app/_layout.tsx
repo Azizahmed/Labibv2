@@ -16,6 +16,7 @@ import { installCipher } from '../src/platform/cipher';
 import { setupNotifications } from '../src/platform/push';
 import { appearanceOverride } from '../src/core/theme';
 import { useApp, useWords } from '../src/ui/hooks';
+import { SignInSheet } from '../src/ui/SignInCard';
 import { useTheme } from '../src/ui/theme';
 
 installCipher();
@@ -95,6 +96,8 @@ export default function RootLayout() {
       <View style={{ flex: 1, backgroundColor: theme.c.bg }}>
         <StatusBar style={theme.c.statusBar} />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.c.bg }, animation: 'slide_from_right' }} />
+        {/* a browser asking to sign in ends within minutes: it is asked about over whatever screen is open */}
+        <SignInSheet />
       </View>
     </SafeAreaProvider>
   );

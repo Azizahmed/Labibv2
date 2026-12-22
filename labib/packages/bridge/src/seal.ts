@@ -1,7 +1,7 @@
 /**
  * A message only one key can open: X25519 with a fresh key each time, HKDF-SHA256 over both public keys, ChaCha20-Poly1305.
  * The computer seals a pairing for the extension with it, so the backend that carries it can't read or change it.
- * `context` (the request's id) is bound in: a sealed pairing can't be moved to another request.
+ * `context` (the request's challenge, which both sides know) is bound in: a sealed pairing can't be moved to another request.
  */
 import { chacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { x25519 } from '@noble/curves/ed25519.js';
@@ -55,7 +55,7 @@ export const SealedPairingSchema = z.object({
   connectId: z.string().max(80).optional(),
 });
 export type SealedPairing = z.infer<typeof SealedPairingSchema>;
-export function openPairing(keys: SealKeys, requestId: string, sealed: string): SealedPairing | null {
-  const r = SealedPairingSchema.safeParse(open(keys, requestId, sealed));
+export function openPairing(keys: SealKeys, challenge: string, sealed: string): SealedPairing | null {
+  const r = SealedPairingSchema.safeParse(open(keys, challenge, sealed));
   return r.success ? r.data : null;
 }

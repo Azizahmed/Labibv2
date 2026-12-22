@@ -551,6 +551,12 @@ export function createHandlers(g: MockGateway): Handlers {
       return OK;
     },
 
+    // LABIB: Labib in Chrome: no browser asks to sign in to the preview, and none shares a tab with it
+    'signin.list': () => ({ items: [] }),
+    'signin.answer': () => OK,
+    'tabs.sync': (p) => ({ tabs: p.tabs.map((x, i) => ({ tabId: x.tabId, ref: `c${i + 1}` })) }),
+    'tabs.result': () => OK,
+
     // LABIB: a bot's outward actions counting down with Undo (dev/mockOutward.ts, the core's own gate)
     'outward.list': () => ({ items: mockOutwardGate(g).list() }),
     'outward.undo': (p) => ({ undone: mockOutwardGate(g).undo(p.id, 'desktop') }),
