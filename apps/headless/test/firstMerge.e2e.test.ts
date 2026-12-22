@@ -183,7 +183,7 @@ describe('agents on the computer and in the cloud', () => {
   }, 60_000);
 
   it('keep one of a chat bot both have connected, and whoever either let write to it still may', async () => {
-    two = await twoCopies(undefined, { met: false, mac: { fetch: telegram() }, cloud: { fetch: telegram() } } as never);
+    two = await twoCopies(() => telegram(), { met: false });
     const { mac, cloud } = two;
     const people = (c: Core, token: string) => c.ctx.store.channels.get().filter((x) => x.token === token).map((x) => [...x.allowedUsers].sort());
     for (const [c, side] of [[mac.core, 'mac'], [cloud.core, 'cloud']] as const) {
