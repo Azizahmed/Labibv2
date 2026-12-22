@@ -19,7 +19,7 @@
  */
 import type {
   CloudAccountView, CloudBackup, CloudCatalog, CloudRepair, CloudRepairKind, CloudRepairState, CloudComputer, CloudInterval, CloudPlanChangePreview, CloudPlanId, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamRole,
-  CloudTeamView, CloudWorkPlanId, DeviceLogin, CloudCredit, CloudPairedDevice,
+  CloudTakeout, CloudTeamView, CloudWorkPlanId, DeviceLogin, CloudCredit, CloudPairedDevice,
 } from '@appubot/protocol';
 import { APPUBOT_AI_DEFAULT_MODEL, cloudCreditUsd, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import { seatDropOffer } from '@appubot/chat-core';
@@ -35,6 +35,7 @@ type CloudHandlers = Pick<Handlers,
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
+  | 'cloudAccount.takeout' | 'cloudAccount.takeoutClear' | 'cloudAccount.deleteComputer'
   | 'cloudAccount.backups' | 'cloudAccount.repair'
   | 'cloudAccount.team' | 'cloudAccount.invite' | 'cloudAccount.resendInvite' | 'cloudAccount.revokeInvite' | 'cloudAccount.setMemberRole'
   | 'cloudAccount.suspendMember' | 'cloudAccount.removeMember' | 'cloudAccount.renameTeam' | 'cloudAccount.setTeamLogins' | 'cloudAccount.leaveTeam' | 'cloudAccount.acceptInvite' | 'cloudAccount.declineInvite'>;
@@ -186,9 +187,9 @@ function computerFor(s: MockCloudState): CloudComputer | undefined {
     case 'running': case 'past-due': case 'ending': return { state: 'running', ...withPlan, awake: awake(37.5), computer: machine };
     case 'asleep': case 'scheduled': return { state: 'asleep', ...withPlan, awake: awake(37.5), computer: machine };
     case 'waking': return { state: 'waking', ...withPlan, awake: awake(37.5), computer: machine };
-    case 'on-hold': return { state: 'on-hold', ...withPlan, awake: awake(12), resetsAt: now + 25 * DAY, exportUntil: now + DAY, computer: machine };
+    case 'on-hold': return { state: 'on-hold', ...withPlan, awake: awake(12), resetsAt: now + 25 * DAY, exportUntil: now + 60 * DAY, copy: { state: 'closed' }, computer: machine };
     case 'suspended': return { state: 'suspended', ...withPlan, awake: awake(12), computer: machine };
-    case 'export-only': return { state: 'export-only', ...withPlan, exportUntil: now + DAY, computer: machine };
+    case 'export-only': return { state: 'export-only', ...withPlan, exportUntil: now + 60 * DAY, copy: { state: 'closed' }, computer: machine };
   }
 }
 
@@ -245,7 +246,7 @@ function personalView(s: PersonalState): CloudAccountView {
       trialDays: subscribed ? 0 : mockTrialDays(),
       ...(subscribed ? {
         status, plan: currentPlan, interval: currentInterval, region: 'us' as const,
-        ...(s === 'export-only' ? { exportUntil: now + DAY } : { subscription }),
+        ...(s === 'export-only' ? { exportUntil: now + 60 * DAY, subscription: { ...subscription, status: 'expired' as const } } : { subscription }),
       } : {}),
     },
     computer: computerFor(s),
@@ -433,7 +434,9 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
   const fd = qs.get('fixdialog');
   if (fd === 'update' || fd === 'recover' || fd === 'reset') fixStart.kind = fd;
   let view = mockCloudView(state);
-  const refresh = (): void => { view = mockCloudView(state); g.emit('cloudAccount.updated', view); };
+  let takeout: CloudTakeout | undefined;
+  let takeoutTurn = 0;
+  const refresh = (): void => { view = { ...mockCloudView(state), ...(takeout ? { takeout } : {}) }; g.emit('cloudAccount.updated', view); };
   const move = (next: MockCloudState, delay = 0): void => {
     g.later(() => { state = next; refresh(); }, delay);
   };
@@ -533,6 +536,21 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
         ],
       };
     },
+    // the download, a few seconds a step; `&takeout=fail`: it ends in the "didn't finish" line
+    'cloudAccount.takeout': (p) => {
+      const turn = ++takeoutTurn;
+      const size = 48_200_000;
+      const say = (after: number, x: CloudTakeout): void => { g.later(() => { if (turn === takeoutTurn) { takeout = { ...x, ...(p.team ? { team: p.team } : {}) }; refresh(); } }, after); };
+      const first: CloudTakeout = { step: 'opening', ...(p.team ? { team: p.team } : {}) };
+      say(0, { step: 'opening' });
+      say(1500, { step: 'packing' });
+      for (let i = 0; i < 6; i++) say(3000 + i * 500, { step: 'downloading', received: (size / 6) * i, size });
+      if (q().get('takeout') === 'fail') say(5500, { step: 'failed', error: 'Your cloud computer didn’t answer. Try again in a moment.' });
+      else say(6000, { step: 'done', size, path: '/Users/you/Downloads/Labib 2026-01-01.zip' });
+      return first;
+    },
+    'cloudAccount.takeoutClear': () => { takeoutTurn++; takeout = undefined; g.later(refresh, 0); return { ok: true as const }; },
+    'cloudAccount.deleteComputer': () => { move('no-plan', 600); return { state: 'none' as const, noticeSeq: 4 }; },
     'cloudAccount.exportStart': () => ({ ...computer(), state: 'waking' as const }),
     'cloud.export': () => ({ fileId: 'file_export', name: 'Labib bots.zip', size: 48_200_000 }),
     'cloudAccount.backups': (p) => { if (p.team) needAdmin(p.team); return { backups: mockBackups(), asOf: Date.now() }; },

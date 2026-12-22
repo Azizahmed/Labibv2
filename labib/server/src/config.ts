@@ -116,8 +116,8 @@ const EnvSchema = z.object({
   STARTER_OFFER_UNTIL: z.string().trim().optional(),
   /** a running computer with no heartbeat saying busy and no client for this long is paused */
   IDLE_MINUTES: int(15),
-  /** the days a plan's stopped computer is kept before it is deleted (docs/PLAN.md, 5.5: one day) */
-  KEEP_DAYS_AFTER_END: int(1),
+  /** the days a plan's stopped computer is kept before it is deleted, a person's and a team's (docs/HOME-PLAN.md) */
+  KEEP_DAYS_AFTER_END: int(60),
   /** days a failed renewal may be retried before the computer goes on hold */
   GRACE_DAYS: int(3),
   RUN_WORKER: bool(true),

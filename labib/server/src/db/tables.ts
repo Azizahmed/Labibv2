@@ -169,6 +169,12 @@ export interface ComputerRow {
   controlKey: string | null;
   repair: CloudRepair | null; resizing: boolean; suspended: boolean;
   createdAt: number; deletedAt: number | null;
+  /** opened for copying while on hold or after the plan ended (nothing runs there); null: closed */
+  openState?: 'starting' | 'ready' | null;
+  /** it closes then, unless its owner asks again */
+  openUntil?: number | null;
+  /** the last reminder sent that it will be deleted (services/keptMail.ts); null: none yet */
+  reminded?: number | null;
 }
 export const computers: TableDef<ComputerRow> = {
   name: 'computers',
@@ -176,6 +182,7 @@ export const computers: TableDef<ComputerRow> = {
     id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
     lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
     resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
+    openState: t(true), openUntil: n(true), reminded: i(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['state']],

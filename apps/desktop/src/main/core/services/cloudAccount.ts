@@ -23,7 +23,7 @@ import {
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
-import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
+import type { CloudPhonePairing, CloudTakeout as CloudTakeoutState } from '@appubot/protocol'; // LABIB
 import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB: the runner lease, the sealed shelf
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
 import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
@@ -32,6 +32,7 @@ import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, repairActive,
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
+import { CloudTakeout } from './cloudTakeout'; // LABIB
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
 import { errMsg, RpcError } from '../util';
@@ -143,6 +144,11 @@ export class CloudAccountService {
     ctx.s.settings?.onChange((next, prev) => { if (next.cloudOnly !== prev.cloudOnly) this.noteCloudOnly(); });
     const owner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
     this.cache = new CloudCache(ctx, owner);
+    this.takeouts = new CloudTakeout(ctx, {
+      open: (team) => this.exportStart(team), computer: (team) => this.api.computer(team),
+      connection: (team) => this.connection(team), pair: (team) => this.pair(team), forgetLink: (team) => this.forgetLink(team),
+      onChange: (takeout) => { this.publish({ takeout }); },
+    });
     this.pages = new CloudPages({
       dataDir: ctx.paths.dataDir, owner, secretBox: deps.secretBox,
       viewKey: (id) => ctx.s.files.pageViewKey(id),
@@ -208,7 +214,7 @@ export class CloudAccountService {
       // another account's (a sign-in since), or unreadable: dropped
       const email = this.account.email?.toLowerCase();
       if (!view?.account || (email && f.email && f.email.toLowerCase() !== email)) { rmSync(this.viewFile, { force: true }); return null; }
-      const { signingIn: _s, error: _e, ...rest } = view;
+      const { signingIn: _s, error: _e, takeout: _t, ...rest } = view;
       return rest;
     } catch {
       try { rmSync(this.viewFile, { force: true }); } catch { /* fine */ }
@@ -219,7 +225,7 @@ export class CloudAccountService {
   private saveLastView(): void {
     const v = this.view;
     if (!this.account || !v.account || !v.readAt || v.error) return;
-    const { signingIn: _s, error: _e, ...rest } = v;
+    const { signingIn: _s, error: _e, takeout: _t, ...rest } = v;
     const json = JSON.stringify(rest);
     if (json === this.savedView) return;
     this.savedView = json;
@@ -615,6 +621,7 @@ export class CloudAccountService {
   }
 
   private forget(error?: string): void {
+    this.takeouts.clear();
     this.save(null);
     this.cache.clear();
     this.restored = false;
@@ -727,7 +734,25 @@ export class CloudAccountService {
     return r;
   }
 
-  /** Wakes a live computer for "Download my bots" (the backend refuses one on hold or whose plan ended). */
+  /** LABIB: "Download my agents and files", from opening the computer to a zip in Downloads (cloudTakeout.ts) */
+  readonly takeouts: CloudTakeout;
+  takeout(team?: string): CloudTakeoutState {
+    this.signedIn();
+    return this.takeouts.start(team);
+  }
+  takeoutClear(): { ok: true } { this.takeouts.clear(); return { ok: true }; }
+
+  /** LABIB: a computer kept after its plan ended is deleted now, and what this computer keeps for reaching it goes too */
+  async deleteComputer(): Promise<CloudComputer> {
+    const c = await this.call(() => this.api.deleteComputer());
+    this.forgetLink();
+    this.publishComputer(undefined, c);
+    this.expectUntil = Date.now() + 60_000; // gone in a moment: read soon
+    this.schedule();
+    return c;
+  }
+
+  /** Wakes a computer for that download, or opens one kept after its plan ended (`copy`). */
   async exportStart(team?: string): Promise<CloudComputer> {
     const c = await this.call(() => this.api.exportStart(team));
     this.publishComputer(team, c);
@@ -968,7 +993,7 @@ export class CloudAccountService {
   /** something is under way whose end the person waits for: setting up, waking, a repair, a checkout just made */
   private inProgress(): boolean {
     if (Date.now() < this.expectUntil) return true;
-    const moving = (c: CloudComputer | undefined) => !!c && (c.state === 'provisioning' || c.state === 'waking' || repairActive(c.repair));
+    const moving = (c: CloudComputer | undefined) => !!c && (c.state === 'provisioning' || c.state === 'waking' || c.copy?.state === 'starting' || repairActive(c.repair));
     return moving(this.view.computer) || (this.view.teams ?? []).some((t) => moving(t.computer));
   }
 
@@ -1018,6 +1043,7 @@ export class CloudAccountService {
   }
 
   shutdown(): void {
+    this.takeouts.clear();
     this.stopPolling();
     this.fake?.close();
   }

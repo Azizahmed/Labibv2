@@ -30,8 +30,13 @@ export class ChannelsService {
   private webhookListeners = new Set<(channelId: string) => void>();
 
   constructor(private ctx: CoreCtx) {
-    // the cloud computer's payment was sorted (or it is back after a stop): its Telegram bots listen again
-    if (ctx.deps.cloud) ctx.s.system.onCloudState((info, prev) => { if (info.state === 'ok' && prev && prev.state !== 'ok') void this.resumeWebhooks(); });
+    // the cloud computer's payment was sorted (or it is back after a stop): its Telegram bots listen again. On hold or
+    // after its plan ended it may be up for a copy: it takes no messages, they wait for whoever answers next
+    if (ctx.deps.cloud) ctx.s.system.onCloudState((info, prev) => {
+      if (!prev || (info.state === 'ok') === (prev.state === 'ok')) return;
+      const go = info.state !== 'ok' ? (this.started ? this.stop(false) : Promise.resolve()) : this.wanted && !this.started ? this.start() : this.resumeWebhooks();
+      void go.catch((e) => this.ctx.log.warn(`channels: following the state ${info.state} failed`, errMsg(e)));
+    });
     ctx.s.chat.onTurnCompleted((e) => {
       const t = this.telegramTurns.get(e.message.id);
       if (!t) return;
@@ -171,6 +176,8 @@ export class ChannelsService {
   }
 
   private started = false;
+  /** the core has started its channels, whether they may listen yet or not */
+  private wanted = false;
   private held = false;
   private following: Promise<void> = Promise.resolve();
   private offRunner: (() => void) | null = null;
@@ -315,6 +322,7 @@ export class ChannelsService {
 
   /** every enabled channel with a token (none while "Only in the cloud" holds: `paused`) */
   async start(): Promise<void> {
+    this.wanted = true;
     // this computer's Telegram bots stop while only the cloud is used, and start again as they were when it isn't
     this.offCloudOnly ??= this.ctx.s.cloudAccount?.onCloudOnlyChange((on) => {
       void (on ? this.stop() : this.start()).catch((e) => this.ctx.log.warn('telegram: following "only in the cloud" failed', errMsg(e)));
@@ -334,8 +342,11 @@ export class ChannelsService {
 
   private offCloudOnly: (() => void) | null = null;
 
-  /** "Only in the cloud" holds on this computer (settings.cloudOnly): its Telegram bots don't listen; nothing about them is changed */
-  paused(): boolean { return !!this.ctx.s.cloudAccount?.cloudOnly(); }
+  /**
+   * "Only in the cloud" holds on this computer (settings.cloudOnly), or this is a cloud computer on hold or whose plan
+   * ended: its Telegram bots don't listen; nothing about them is changed
+   */
+  paused(): boolean { return !this.ctx.s.system.cloudWorking() || !!this.ctx.s.cloudAccount?.cloudOnly(); }
 
   async stop(markStopped = true): Promise<void> {
     this.started = false; // LABIB

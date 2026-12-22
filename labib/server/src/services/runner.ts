@@ -83,6 +83,8 @@ export class RunnerService {
     const c = id ? await this.ctx.repo.computers.get(id) : undefined;
     if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
     const now = this.ctx.clock();
+    // on hold or after the plan ended: it is up for a copy only, and runs nothing
+    if (!USABLE.includes(c.state)) return { shared: true, mine: false, holder: 'computer', epoch: 0, fromAt: now, cloudWorked: true };
     if (c.ownerKind !== 'account') return { shared: false, mine: true, holder: 'cloud', epoch: 0, fromAt: now, cloudWorked: true };
     const next = await this.ctx.repo.changeRunner(this.fresh(c.ownerId, now), (r) => {
       if (r.holder && (r.expiresAt ?? 0) <= now) return { ...this.toCloud(r, now), cloudSeenAt: now };

@@ -59,7 +59,7 @@ beforeAll(async () => {
   mac = createCore(base(join(root, 'mac'), {
     cloudBackendUrl: 'https://cloud.test/', cloudFetch: fake.fetch,
     secretBox: { encrypt: (s) => `sealed:${s}`, decrypt: (s) => s.replace(/^sealed:/, '') },
-    windowHidden: () => hidden,
+    windowHidden: () => hidden, downloadsDir: () => join(root, 'downloads'),
   }));
   mac.ctx.bus.on((e) => { if (e.event.startsWith('cloudAccount.')) events.push({ event: e.event, payload: e.payload }); });
   await mac.start();
@@ -219,10 +219,49 @@ describe('the cloud account', () => {
     expect((await acc.accountPage()).url).toBe('https://cloud.test/account');
     fake.set('asleep');
     expect((await acc.start()).state).toBe('waking');
-    // an ended plan's computer stays stopped: nothing starts it for a download
+    // an ended plan's computer is kept, and closed until it is asked for
     fake.set('export-only');
-    await expect(acc.exportStart()).rejects.toMatchObject({ code: 'export_only' });
-    expect((await acc.status(true)).account).toMatchObject({ status: 'ended', exportUntil: expect.any(Number) });
+    await expect(acc.start()).rejects.toMatchObject({ code: 'export_only' });
+    const ended = await acc.status(true);
+    expect(ended.account).toMatchObject({ status: 'ended', exportUntil: expect.any(Number) });
+    expect(ended.computer?.copy).toEqual({ state: 'closed' });
+  });
+
+  it('downloads everything on a computer whose plan ended, even when this one has to pair again', async () => {
+    const acc = mac.services.cloudAccount;
+    fake.set('export-only');
+    await acc.status(true);
+    // its pairing there is gone: made again once the computer is open
+    acc.forgetLink();
+    expect(acc.connection()).toBeNull();
+    events.length = 0;
+    expect(acc.takeout()).toEqual({ step: 'opening' });
+    expect(acc.takeout()).toEqual({ step: 'opening' }); // asked twice: the same download
+    await expect.poll(async () => (await acc.status()).takeout?.step, { timeout: 30_000, interval: 100 }).toMatch(/done|failed/);
+    const done = (await acc.status()).takeout!;
+    expect(done).toMatchObject({ step: 'done' });
+    const zip = readFileSync(done.path!);
+    expect(done.path!.startsWith(join(root, 'downloads'))).toBe(true);
+    expect(zip.length).toBe(done.size);
+    expect(zip.subarray(0, 2).toString()).toBe('PK');
+    const steps = events.filter((e) => e.event === 'cloudAccount.updated').map((e) => (e.payload as { takeout?: { step: string } }).takeout?.step).filter(Boolean);
+    expect([...new Set(steps)]).toEqual(['opening', 'packing', 'downloading', 'done']);
+    // how it went is for this run only: never in the copy of the view kept on disk
+    expect(readFileSync(join(root, 'mac', 'data', 'cloud-view.json'), 'utf8')).not.toContain('takeout');
+    acc.takeoutClear();
+    expect((await acc.status()).takeout).toBeUndefined();
+  }, 40_000);
+
+  it('deletes a kept computer now, and not one whose plan is going', async () => {
+    const acc = mac.services.cloudAccount;
+    fake.set('running');
+    await acc.status(true);
+    await expect(acc.deleteComputer()).rejects.toThrow(/still going/);
+    fake.set('export-only');
+    await acc.status(true);
+    await acc.deleteComputer();
+    expect(acc.connection()).toBeNull();
+    expect((await acc.status(true)).computer?.state).not.toBe('export-only');
   });
 
   it('signs out when the backend refuses the session, and on request', async () => {

@@ -122,6 +122,9 @@ export function wholeGb<S extends { memory: number }>(shape: S): S {
   return Number.isInteger(shape.memory) ? shape : { ...shape, memory: Math.max(1, Math.floor(shape.memory)) };
 }
 
+/** on hold or after the plan ended, and still kept: its owner may have it opened for copying */
+export const canOpen = (c: ComputerRow, now: number): boolean => (c.state === 'export-only' || c.state === 'on-hold') && !!c.providerId && (c.exportUntil ?? 0) > now;
+
 export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   const c = await computerOf(ctx, o);
   const sub = await subOf(ctx, o);
@@ -140,6 +143,7 @@ export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   if (!c) return out;
   if (c.state === 'on-hold' && sub?.pastDueEndsAt) out.resetsAt = sub.pastDueEndsAt;
   if (c.exportUntil && (c.state === 'export-only' || c.state === 'on-hold')) out.exportUntil = c.exportUntil;
+  if (canOpen(c, ctx.clock())) out.copy = { state: c.openState ?? 'closed', ...(c.openState === 'ready' && c.openUntil ? { until: c.openUntil } : {}) };
   if (c.progress) out.progress = c.progress;
   if (c.message) out.message = c.message;
   if (c.publicUrl && !['provisioning', 'failed', 'deleted'].includes(c.state)) {

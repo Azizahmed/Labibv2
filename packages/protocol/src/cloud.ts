@@ -460,6 +460,8 @@ export const CloudRepairRequestSchema = z.object({
   requestId: z.string().min(8).max(80).optional(),
 });
 export type CloudRepairRequest = z.infer<typeof CloudRepairRequestSchema>;
+/** `POST /v1/computer/delete`: a computer kept after its plan ended is deleted now, with its saved copies */
+export const CloudDeleteRequestSchema = z.object({ confirm: z.literal('delete') });
 /** the repair it started (or the same one again), or none with why (Update on a computer already up to date) */
 export const CloudRepairResponseSchema = z.object({ repair: CloudRepairSchema.nullable(), message: z.string().optional() });
 export type CloudRepairResponse = z.infer<typeof CloudRepairResponseSchema>;
@@ -496,8 +498,13 @@ export const CloudComputerSchema = z.object({
    * didn't happen, e.g. a plan's resize given up (the computer kept its size) or a wake that didn't work.
    */
   message: z.string().optional(),
-  /** `export-only`: until when */
+  /** `export-only` and `on-hold`: kept until then, then deleted */
   exportUntil: Ms.optional(),
+  /**
+   * Kept after its plan ended (or on hold): whether it is open for a copy. `export-start` opens it; its owner connects
+   * and takes what is there, and nothing runs. Absent when there is nothing to open, and from an older backend.
+   */
+  copy: z.object({ state: z.enum(['closed', 'starting', 'ready']), until: Ms.optional() }).optional().catch(undefined),
   /** the notice counter (§5.8 item 8), so one read tells whether to fetch notices */
   noticeSeq: z.number().int().nonnegative(),
   /** a team's computer: which team (`GET /v1/teams/:id/computer`) */
@@ -867,6 +874,9 @@ export const CloudHeartbeatSchema = z.object({
   devices: z.array(z.object({ id: z.string().min(1).max(120), lastSeenAt: Ms })).max(50).optional(),
 });
 export type CloudHeartbeat = z.infer<typeof CloudHeartbeatSchema>;
+/** `GET /v1/computer/standing` (the computer's backend token): whether it may work, asked as it starts, before it runs anything */
+export const CloudStandingSchema = z.object({ state: CloudGatewayState, resetsAt: Ms.optional() });
+export type CloudStanding = z.infer<typeof CloudStandingSchema>;
 /** what the backend answers: the state to show, so the gateway needs no second call */
 export const CloudHeartbeatResponseSchema = z.object({
   state: CloudGatewayState, resetsAt: Ms.optional(),
@@ -1051,6 +1061,19 @@ export const ControlHealthSchema = z.object({ ok: z.boolean(), healthy: z.boolea
 // Gateway methods and events on the Mac (`services/cloudAccount.ts`, owner only) and the cloud gateway. Schemas only:
 // `wire.ts` spreads them into `Methods` / `Events`.
 
+/**
+ * "Download my agents and files" (`cloudAccount.takeout`): the cloud computer is opened, packs everything in one zip, and
+ * the zip comes to this computer's Downloads. `team`: a team's computer; absent: the person's own.
+ */
+export const CloudTakeoutSchema = z.object({
+  step: z.enum(['opening', 'packing', 'downloading', 'done', 'failed']), team: z.string().optional(),
+  received: z.number().int().nonnegative().optional(), size: z.number().int().nonnegative().optional(),
+  /** `done`: where it is */
+  path: z.string().optional(),
+  error: z.string().optional(),
+});
+export type CloudTakeout = z.infer<typeof CloudTakeoutSchema>;
+
 /** what the Mac's core knows: signed in or not, then the account and the computer as last read */
 export const CloudAccountViewSchema = z.object({
   signedIn: z.boolean(),
@@ -1069,6 +1092,8 @@ export const CloudAccountViewSchema = z.object({
    * (the switcher shows This Mac / My cloud / each team by name). Absent from a core from before teams.
    */
   teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional(), paired: z.boolean() })).optional(),
+  /** the download of what is on a cloud computer, while it runs and until its end was seen */
+  takeout: CloudTakeoutSchema.optional(),
 });
 export type CloudAccountView = z.infer<typeof CloudAccountViewSchema>;
 export type CloudTeamView = NonNullable<CloudAccountView['teams']>[number];
@@ -1176,8 +1201,14 @@ export const CloudGatewayMethods = {
   'cloudAccount.start': { params: z.object(Target), result: CloudComputerSchema },
   'cloudAccount.notices': { params: z.object({ after: z.number().int().nonnegative(), ...Target }), result: CloudNoticesSchema },
   'cloudAccount.accessLog': { params: z.object(Target), result: CloudAccessLogSchema },
-  /** wakes a live computer for "Download my bots"; refused on hold or after the plan ended (`on_hold` / `export_only`) */
+  /** wakes a computer for "Download my agents and files", or opens one kept after its plan ended for the copy only (`computer.copy`) */
   'cloudAccount.exportStart': { params: z.object(Target), result: CloudComputerSchema },
+  /** that download from start to end; its progress rides `cloudAccount.updated` (`takeout`). Asked again while it runs: the same one */
+  'cloudAccount.takeout': { params: z.object(Target), result: CloudTakeoutSchema },
+  /** stop it, or put its end away */
+  'cloudAccount.takeoutClear': { params: z.object({}), result: z.object({ ok: z.literal(true) }) },
+  /** delete the person's own cloud computer now, kept after its plan ended (refused while the plan works) */
+  'cloudAccount.deleteComputer': { params: CloudDeleteRequestSchema, result: CloudComputerSchema },
   /** the computer's saved copies, newest first (owners; a team's admins) */
   'cloudAccount.backups': { params: z.object(Target), result: CloudBackupListSchema },
   /** Fix your computer: Update, Recover or Reset (owners; a team's admins); it runs on the backend, its progress rides `computer.repair` */

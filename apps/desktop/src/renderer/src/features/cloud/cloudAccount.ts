@@ -196,6 +196,21 @@ export async function startCloud(team?: string): Promise<void> {
   takeComputer(await act(busyKey('start', team), tr('labib.cloud.err.start'), () => cloudCall('cloudAccount.start', target(team))), team);
 }
 
+/** LABIB: everything on a cloud computer into Downloads (the core does it; its progress rides `view.takeout`) */
+export async function startTakeout(team?: string): Promise<void> {
+  await act('takeout', tr('labib.cloud.err.takeout'), () => cloudCall('cloudAccount.takeout', target(team)));
+}
+/** LABIB: stop that download, or put its last line away */
+export async function clearTakeout(): Promise<void> {
+  await act('takeoutClear', tr('labib.cloud.err.takeout'), () => cloudCall('cloudAccount.takeoutClear', {}));
+}
+/** LABIB: the person's own cloud computer, kept after its plan ended, deleted now */
+export async function deleteCloudComputer(): Promise<boolean> {
+  const c = await act('deleteComputer', tr('labib.cloud.err.delete'), () => cloudCall('cloudAccount.deleteComputer', { confirm: 'delete' }));
+  takeComputer(c);
+  return !!c;
+}
+
 /** A 60 s signed link to the cloud's desktop (Open desktop). */
 export function desktopLink(team?: string): Promise<CloudDesktopLink | undefined> {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)

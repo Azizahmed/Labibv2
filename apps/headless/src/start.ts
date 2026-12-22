@@ -8,11 +8,15 @@ import { createCore, type Core } from '../../desktop/src/main/core/app';
 import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
 import type { ShareHostApi } from '@labib/share/host';
 import { errMsg, type Logger } from '../../desktop/src/main/core/util';
+import { CloudStandingSchema, type CloudStanding } from '@appubot/protocol';
 import type { HeadlessConfig } from './config';
 import { ControlApi, controlEdge } from './control';
 import { buildDeps } from './deps';
 import { Heartbeat } from './heartbeat';
 import { LocaleState } from './locale';
+
+/** how long a start waits for that answer */
+const STANDING_WAIT_MS = 3_000;
 
 export interface StartOptions {
   log?: Logger;
@@ -45,6 +49,22 @@ export function stdLogger(debug = false): Logger {
   };
 }
 
+/**
+ * Whether the backend lets this computer work, asked while it starts. Null when it can't say in time (it is down, or
+ * older): the state kept from last time holds, and the first heartbeat brings the answer.
+ */
+async function standing(cloud: CloudDeps, get: typeof fetch, log: Logger): Promise<CloudStanding | null> {
+  if (!cloud.backendUrl || !cloud.backendToken) return null;
+  try {
+    const res = await get(`${cloud.backendUrl.replace(/\/+$/, '')}/v1/computer/standing`, { headers: { authorization: `Bearer ${cloud.backendToken}` }, signal: AbortSignal.timeout(STANDING_WAIT_MS) });
+    if (!res.ok) throw new Error(`the backend answered ${res.status}`);
+    return CloudStandingSchema.parse(await res.json());
+  } catch (e) {
+    log.warn('the backend didn’t say whether this computer may work; going by what it said last', errMsg(e));
+    return null;
+  }
+}
+
 export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): Promise<Headless> {
   const log = o.log ?? stdLogger(process.env.LABIB_DEBUG === '1');
   mkdirSync(cfg.systemDir, { recursive: true, mode: 0o700 });
@@ -61,7 +81,12 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
     upgrade: (req, socket, head) => !!controlRoutes.upgrade?.(req, socket, head),
   };
   const deps = buildDeps(cfg, { cloud, edge, onShare: (h) => { shares = h; }, locale, log, ...(o.deps || o.fetch ? { override: { ...(o.fetch ? { fetch: o.fetch, cloudFetch: o.fetch } : {}), ...o.deps } } : {}) });
+  const said = standing(cloud, o.fetch ?? fetch, log);
   core = createCore(deps);
+  // before anything starts: a plan that ended while this computer slept, and it is up for a copy only
+  const now = await said;
+  const system = core.ctx.s.system;
+  if (now && now.state !== system.cloudState()) system.setCloudState(now);
   await core.start();
   const heartbeat = new Heartbeat({ cfg, cloud, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });
   heartbeat.start();

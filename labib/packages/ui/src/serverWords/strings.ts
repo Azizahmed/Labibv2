@@ -13,6 +13,12 @@ export const SERVER_WORDS_EN: Table = {
   // why a cloud computer can't be used (`computer.message`)
   'labib.server.message.setupFailed': 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.',
   'labib.server.message.wakeFailed': 'Waking your computer didn’t work this time. Try again in a moment.',
+  // a computer kept after its plan ended, opened for a copy (and what the download itself says: services/cloudTakeout.ts)
+  'labib.server.message.openFailed': 'Your cloud computer couldn’t be opened this time. Nothing was lost; try again in a moment.',
+  'labib.server.message.openSlow': 'Your cloud computer is taking a while to open. Try again in a moment.',
+  'labib.server.message.takeoutNoLink': 'This computer couldn’t connect to your cloud computer. Try again in a moment.',
+  'labib.server.message.takeoutNoAnswer': 'Your cloud computer didn’t answer. Try again in a moment.',
+  'labib.server.message.takeoutNoRoom': 'There isn’t enough free space on this computer for the download. Make room, then try again.',
   // a size that didn't happen: a plan change's resize given up (the computer keeps its size), a new computer the host refused
   'labib.server.message.resizeNotApplied': 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.',
   'labib.server.message.createRefused': 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.',
@@ -93,6 +99,11 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.progress.starting': 'يجري تشغيل لبيب عليه',
   'labib.server.message.setupFailed': 'لم يكتمل الإعداد. نحن نتابع الأمر، وراسل الدعم إن تأخر أكثر من يوم.',
   'labib.server.message.wakeFailed': 'لم ينجح إيقاظ كمبيوترك هذه المرة. حاول مجددا بعد لحظة.',
+  'labib.server.message.openFailed': 'لم ينجح فتح كمبيوترك السحابي هذه المرة. لم يضِع شيء؛ حاول مجددا بعد لحظة.',
+  'labib.server.message.openSlow': 'يستغرق فتح كمبيوترك السحابي وقتا. حاول مجددا بعد لحظة.',
+  'labib.server.message.takeoutNoLink': 'لم يتمكن هذا الجهاز من الاتصال بكمبيوترك السحابي. حاول مجددا بعد لحظة.',
+  'labib.server.message.takeoutNoAnswer': 'لم يرد كمبيوترك السحابي. حاول مجددا بعد لحظة.',
+  'labib.server.message.takeoutNoRoom': 'لا توجد مساحة كافية على هذا الجهاز للتنزيل. أفسح مساحة ثم حاول مجددا.',
   'labib.server.message.resizeNotApplied': 'تعذّر تغيير كمبيوترك إلى حجم خطتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.',
   'labib.server.message.createRefused': 'تعذّر إعداد كمبيوترك بحجم خطتك. راسلنا على support@labib.bot وسنحلّ الأمر.',
   'labib.server.error.unauthorized': 'سجّل الدخول من جديد.',

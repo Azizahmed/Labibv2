@@ -333,6 +333,7 @@ export class WebCore implements GatewayLike {
     'cloudAccount.notices': (p) => this.act(() => this.api.notices(p.after, p.team)),
     'cloudAccount.accessLog': (p) => this.act(() => this.api.accessLog(p.team)),
     'cloudAccount.exportStart': (p) => this.act(() => this.api.exportStart(p.team), true),
+    'cloudAccount.deleteComputer': async () => { const c = await this.act(() => this.api.deleteComputer(), true); await this.forgetPairing(); return c; },
     'cloudAccount.backups': (p) => this.act(() => this.api.backups(p.team)),
     'cloudAccount.repair': (p) => { const { team, ...b } = p; return this.act(() => this.api.repair(b, team), true); },
     'cloudAccount.team': (p) => this.act(() => this.api.team(p.team)),

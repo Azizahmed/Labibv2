@@ -1,7 +1,7 @@
 import type { Config } from './config';
 import type { Repo } from './db/repo';
 import { UniqueViolation } from './db/table';
-import type { InviteMailer, OtpSender, PasswordResetMailer } from './adapters/messaging';
+import type { InviteMailer, KeptMailer, OtpSender, PasswordResetMailer } from './adapters/messaging';
 import type { GoogleOAuth } from './adapters/google';
 import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
 import type { PaymentProvider } from './adapters/payment/types';
@@ -22,6 +22,8 @@ export interface Ctx {
   messenger: OtpSender & InviteMailer;
   /** the password-reset email (none configured yet: the reset page points to support) */
   resetMailer: PasswordResetMailer;
+  /** the emails before a kept computer is deleted (none configured yet: nothing is sent) */
+  keptMailer: KeptMailer;
   /** Sign in with Google, when GOOGLE_CLIENT_ID and _SECRET are set */
   google: GoogleOAuth | null;
   clock: Clock;

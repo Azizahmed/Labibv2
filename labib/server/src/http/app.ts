@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import {
-  CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
+  CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
   CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
@@ -147,7 +147,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path;
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -273,6 +273,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const hb = await body(c, CloudHeartbeatSchema);
     return c.json(await s.computers.heartbeat(bearer(c), hb));
   });
+  // a cloud computer that is starting: whether it may work, before it starts anything
+  v1.get('/computer/standing', async (c) => c.json(await s.computers.standing(bearer(c))));
   // the runner lease (docs/SYNC-PLAN.md, Phase 3): the cloud computer asks with its backend token, a computer with its session
   v1.post('/computer/runner', async (c) => {
     const b = await body(c, CloudRunnerRequestSchema);
@@ -302,7 +304,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     r.post(`${base}/computer/desktop`, async (c) => c.json(await s.computers.desktop((await target(c)).owner)));
     r.get(`${base}/computer/notices`, async (c) => c.json(await s.computers.notices((await target(c)).owner, Math.max(0, Number(c.req.query('after') ?? 0) || 0))));
     r.get(`${base}/computer/access-log`, async (c) => c.json(await s.computers.accessLog((await target(c)).owner)));
-    r.post(`${base}/computer/export-start`, async (c) => c.json(await s.computers.exportStart((await target(c)).owner)));
+    r.post(`${base}/computer/export-start`, async (c) => c.json(await s.computers.exportStart(await target(c))));
     r.get(`${base}/computer/backups`, async (c) => c.json(await s.computers.backups((await adminTarget(c)).owner)));
     r.post(`${base}/computer/repair`, async (c) => {
       const b = await body(c, CloudRepairRequestSchema);
@@ -310,6 +312,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     });
   };
   computerRoutes(v1, '', personal, personal);
+  // "Delete now", of a computer kept after its plan ended (a team's goes with its workspace instead)
+  v1.post('/computer/delete', async (c) => { await body(c, CloudDeleteRequestSchema); return c.json(await s.computers.deleteNow(personal(c).owner)); });
   computerRoutes(v1, '/teams/:id', teamTarget(), teamTarget(true));
 
   /* ------------------------------------------------------------- billing */

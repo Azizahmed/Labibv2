@@ -10,7 +10,8 @@ import { MINUTE, errMessage } from '../util';
  *  - creates a computer when a plan is paid (`computer.create`, then bootstraps it through its control API),
  *  - pauses an idle one (`computer.pause`, queued by the minute sweep) and wakes one on demand or when a routine is due
  *    (`computer.wake`),
- *  - stops one whose payment is on hold or whose plan ended (`computer.stop`) and deletes it a day later (`computer.delete`),
+ *  - stops one whose payment is on hold or whose plan ended (`computer.stop`), opens it for a copy when its owner asks (`computer.open`,
+ *    `computer.close`), reminds them before it goes (`computer.remind`) and deletes it 60 days later (`computer.delete`),
  *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
  *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`),
  *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
@@ -26,6 +27,7 @@ const expo = (base: number, cap: number) => (n: number) => Math.min(cap, base * 
 const POLICIES: Record<string, Policy> = {
   'computer.create': { maxAttempts: 8, backoffMs: expo(20_000, 5 * MINUTE), giveUp: (j, s, refused) => s.computers.giveUpCreate(String(j.payload.computerId), j.lastError ?? '', refused) },
   'computer.wake': { maxAttempts: 5, backoffMs: expo(10_000, 2 * MINUTE), giveUp: (j, s) => s.computers.giveUpWake(String(j.payload.computerId)) },
+  'computer.open': { maxAttempts: 4, backoffMs: expo(10_000, MINUTE), giveUp: (j, s) => s.computers.giveUpOpen(String(j.payload.computerId)) },
   'computer.resize': {
     maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE),
     // the payload as stored now: a plan change made while this one was retrying added its payment to it
@@ -53,7 +55,14 @@ export class Worker {
       case 'computer.wake': await cs.runWake(String(p.computerId), String(p.reason ?? 'client'), p.fromStopped === true); break;
       case 'computer.pause': await cs.runPause(String(p.computerId)); break;
       case 'computer.stop': await cs.runStop(String(p.computerId), p.to === 'on-hold' ? 'on-hold' : 'export-only'); break;
-      case 'computer.delete': await cs.runDelete(String(p.computerId)); break;
+      case 'computer.delete': {
+        const until = await cs.runDelete(String(p.computerId));
+        if (until !== null) return { retryAt: until };
+        break;
+      }
+      case 'computer.open': await cs.runOpen(String(p.computerId)); break;
+      case 'computer.close': await cs.runClose(String(p.computerId)); break;
+      case 'computer.remind': await cs.runRemind(String(p.computerId)); break;
       case 'computer.resize': await cs.runResize(String(p.computerId), p.shape as { cpu: number; memory: number; disk: number }); break;
       case 'computer.repair': await cs.runRepair(String(p.computerId), String(p.repairId)); break;
       case 'computer.backup': await cs.runBackup(String(p.computerId)); break;

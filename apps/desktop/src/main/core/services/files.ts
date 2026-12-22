@@ -55,7 +55,7 @@ export function safeName(name: string): string {
   return b.slice(0, 180 - ext.length) + ext;
 }
 
-function uniquePath(dir: string, name: string): string {
+export function uniquePath(dir: string, name: string): string {
   let p = join(dir, name);
   if (!existsSync(p)) return p;
   const ext = extname(name);

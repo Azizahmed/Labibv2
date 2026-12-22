@@ -260,7 +260,9 @@ export class CloudApi {
   desktopLink(team?: string): Promise<CloudDesktopLink> { return this.call('POST', `${scope(team)}/computer/desktop`, CloudDesktopLinkSchema, {}); }
   notices(after: number, team?: string): Promise<CloudNotices> { return this.call('GET', `${scope(team)}/computer/notices?after=${after}`, CloudNoticesSchema); }
   accessLog(team?: string): Promise<CloudAccessLog> { return this.call('GET', `${scope(team)}/computer/access-log`, CloudAccessLogSchema); }
-  /** wakes a live computer for "Download my bots" (refused on hold or after the plan ended) */
+  /** delete the person's own computer now, kept after its plan ended */
+  deleteComputer(): Promise<CloudComputer> { return this.call('POST', '/computer/delete', CloudComputerSchema, { confirm: 'delete' }); }
+  /** wakes a computer for "Download my agents and files", or opens one kept after its plan ended for the copy only (`copy`) */
   exportStart(team?: string): Promise<CloudComputer> { return this.call('POST', `${scope(team)}/computer/export-start`, CloudComputerSchema, {}); }
   /** Fix your computer (owners; a team's admins): its saved copies, newest first (an Agent37 read: never wakes it) */
   backups(team?: string): Promise<CloudBackupList> { return this.call('GET', `${scope(team)}/computer/backups`, CloudBackupListSchema); }

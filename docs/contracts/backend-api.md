@@ -143,7 +143,8 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 | `POST /v1/computer/desktop` | S | `{}` | `CloudDesktopLinkSchema` (`cloud.ts:569`): `{ websocketUrl, expiresAt, pageUrl? }` (60 s; Labib's `pageUrl` is the high-definition view, voxl's page under `/screen/` signed for 8 hours, present only when the computer runs voxl and only as https). No `url` property: no page for a browser (`cloudAccount.test.ts`) | `desktopLink`, `cloudApi.ts:157` |
 | `GET /v1/computer/notices?after=<seq>` | S | query `after` >= 0 | `CloudNoticesSchema` (`cloud.ts:581`): `{ seq, items[] }`, names and kinds only, never text | `notices`, `cloudApi.ts:158`; only when the overview's `noticeSeq` moved |
 | `GET /v1/computer/access-log` | S | - | `CloudAccessLogSchema` (`cloud.ts:586`): `{ items: [{ at, action, actor: system\|user\|support, reason? }] }`, newest first | `cloudApi.ts:159` |
-| `POST /v1/computer/export-start` | S | `{}` | `CloudComputerSchema`. Wakes a live computer for "Download my bots"; refused `on_hold` / `export_only` | `cloudApi.ts:161` |
+| `POST /v1/computer/export-start` | S | `{}` | `CloudComputerSchema`. Wakes a live computer for "Download my agents and files". One stopped by its plan (`on-hold`, `export-only`) is opened for the copy only: `copy.state` goes `starting` → `ready`, its owner pairs and downloads, nothing runs on it, and it closes when unused (6 hours at most). Refused for a team member who isn't an admin | `cloudApi.ts:161` |
+| `POST /v1/computer/delete` | S | `CloudDeleteRequestSchema` `{ confirm: "delete" }` | `CloudComputerSchema`. Labib: deletes the person's own computer now, with its saved copies, once its plan ended or is on hold; `conflict` while the plan works | `packages/client/src/cloudApi.ts` `deleteComputer` |
 | `GET /v1/computer/backups` | S (owner; a team's admins) | - | `CloudBackupListSchema` (`cloud.ts:440`): `{ backups: [{ id, kind: nightly\|manual, createdAt, sizeBytes? }], asOf }`, newest first | `cloudApi.ts:163` |
 | `POST /v1/computer/repair` | S (owner; a team's admins) | `CloudRepairRequestSchema` (`cloud.ts:464`): `{ kind: update\|recover\|reset, backupId?, confirm?: 'reset', requestId? (8-80) }` | `CloudRepairResponseSchema` (`cloud.ts:472`): `{ repair, message? }`; `repair: null` + a message when Update has nothing to do. Progress rides `computer.repair` | `repair`, `cloudApi.ts:165` |
 | `POST /v1/connect/ticket` | S, or C | `ConnectTicketRequestSchema` (`cloud.ts:540`): `{ publicKey }` (base64url Ed25519, 40-64 chars) | `ConnectTicketResponseSchema` (`cloud.ts:541`): `{ ticket, expiresAt }` | `connectTicket`, `cloudApi.ts:154`; a cloud computer calls it itself with its backend token, `cloudAccount.ts:288` |
@@ -240,7 +241,7 @@ The worker's `team.purge` job runs at `purgeAt`: unless the team was bought agai
 (`computer.delete`), its members, codes and requests go, and the team is marked deleted (it leaves every account).
 
 **What is reused.** The archive stops the computer through `ComputerService.stopFor`, the path a plan that ended takes,
-with the archive's six months in place of `KEEP_DAYS_AFTER_END` (one day: it would delete what the archive promises to
+with the archive's six months in place of `KEEP_DAYS_AFTER_END` (60 days: it would delete what the archive promises to
 keep). `GRACE_DAYS` does not apply: the archive ends the plan at once, so there is no renewal to retry; a plan past due
 still counts as running for the desktop's plan gate. Seats on accepting reuse `changePlan`'s seat rules and charge.
 
@@ -254,6 +255,7 @@ and English.
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
 | `POST /v1/computer/heartbeat` | C | `CloudHeartbeatSchema` (`cloud.ts:743`) every minute while awake | `CloudHeartbeatResponseSchema` (`cloud.ts:775`): `{ state: ok\|on-hold\|export-only, idleSleepSeconds, noticeSeq, agentsAtOnce? }` (`agentsAtOnce`: the owner's plan's agents at the same time, 2 / 5 / 11 / 25; the computer's core holds to it) |
+| `GET /v1/computer/standing` | C | - | `CloudStandingSchema`: `{ state, resetsAt? }`. Labib: asked once as the computer starts (3 s at most), before it runs anything, so one opened only for a download runs no routine and no channel | `apps/headless/src/start.ts` |
 | `POST /v1/computer/runner` | C | `CloudRunnerRequestSchema` without `copy` | `CloudRunnerSchema`, the cloud computer's side of `POST /v1/runner` |
 | `POST /v1/computer/sealed` | C | `CloudSealedRequestSchema` | `CloudSealedSchema`, the cloud computer's side of `POST /v1/sealed`; 404 for a team's computer |
 | `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
@@ -384,7 +386,7 @@ publicly (`POST /sandboxes/{id}/ports`), `start`/`pause`/`stop`, resize, checkpo
 The server bootstraps it right after creation (it retries while the gateway boots).
 
 **Lifecycle the apps see** (`CloudComputerState`, `cloud.ts:304`): `provisioning` (plan paid, being created) -> `running` <-> `asleep` (idle pause) / `waking`; `on-hold`, `export-only` (stopped, kept
-`KEEP_DAYS_AFTER_END` = 1 day, then `deleted`); `suspended`; `failed` (creation gave up after 8 tries, or at once when the host refused its size). Subscribing again inside the day brings the same computer back; after it, a new one is created.
+`KEEP_DAYS_AFTER_END` = 60 days, then `deleted`; `copy` says whether it is open for a download: `closed`, `starting`, `ready` with `until`); `suspended`; `failed` (creation gave up after 8 tries, or at once when the host refused its size). Subscribing again inside the 60 days brings the same computer back; after it, a new one is created.
 
 **A size that doesn't happen.** A refusal that another try won't change (labib-hostd's `409 too_big`: a size above the host's caps) is not retried: the worker gives up at once (`E.providerRefused`). A plan's resize
 (`computer.resize`) gives up after 5 tries or at that refusal: `resizing` ends, the computer keeps its size and state, and `message` says the size change didn't happen and to write to support@labib.bot (it stays through

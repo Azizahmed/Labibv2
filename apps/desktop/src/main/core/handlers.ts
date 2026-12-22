@@ -939,6 +939,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.notices': (p) => s.cloudAccount.notices(p.after, p.team),
     'cloudAccount.accessLog': (p) => s.cloudAccount.accessLog(p.team),
     'cloudAccount.exportStart': (p) => s.cloudAccount.exportStart(p.team),
+    'cloudAccount.takeout': (p) => s.cloudAccount.takeout(p.team), // LABIB
+    'cloudAccount.takeoutClear': () => s.cloudAccount.takeoutClear(), // LABIB
+    'cloudAccount.deleteComputer': () => s.cloudAccount.deleteComputer(), // LABIB
     'cloudAccount.team': (p) => s.cloudAccount.team(p.team),
     'cloudAccount.invite': (p) => s.cloudAccount.invite(p.team, p.email, p.role),
     'cloudAccount.resendInvite': (p) => s.cloudAccount.resendInvite(p.team, p.inviteId),

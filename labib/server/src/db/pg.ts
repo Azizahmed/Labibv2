@@ -18,9 +18,29 @@ export function ddl(): string[] {
   return out;
 }
 
+/** the columns a table made by an older version lacks. Only one that may be null can be added: its rows have none. */
+async function newColumns(pool: pg.Pool): Promise<string[]> {
+  const r = await pool.query('SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()');
+  const has = new Map<string, Set<string>>();
+  for (const x of r.rows as { table_name: string; column_name: string }[]) (has.get(x.table_name) ?? has.set(x.table_name, new Set()).get(x.table_name)!).add(x.column_name);
+  const out: string[] = [];
+  for (const def of ALL_TABLES as readonly TableDef<never>[]) {
+    const cols = has.get(def.name);
+    if (!cols) continue;
+    for (const [k, c] of Object.entries(def.cols as Record<string, Col>)) {
+      if (cols.has(snake(k))) continue;
+      if (!c.nullable) throw new Error(`${def.name}.${snake(k)} is new and may not be null: rows already there have no value for it`);
+      out.push(`ALTER TABLE ${def.name} ADD COLUMN IF NOT EXISTS ${snake(k)} ${sqlType[c.type]}`);
+    }
+  }
+  return out;
+}
+
 export async function migrate(pool: pg.Pool): Promise<void> {
   await pool.query('SELECT pg_advisory_lock(7_700_001)');
   try {
+    // columns first: an index below may be on a new one
+    for (const stmt of await newColumns(pool)) await pool.query(stmt);
     for (const stmt of ddl()) await pool.query(stmt);
   } finally {
     await pool.query('SELECT pg_advisory_unlock(7_700_001)');

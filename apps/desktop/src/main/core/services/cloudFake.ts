@@ -183,6 +183,7 @@ export class CloudFakeBackend {
     }
     if (state === this.state) return;
     this.state = state;
+    this.opened = 'closed';
     this.o.log?.(`cloud fake: state ${state}`);
     if (state === 'signed-out') { this.token = null; this.signedOutByState = true; }
     if (state === 'scheduled' && !this.scheduled) this.scheduled = { plan: 'starter', interval: 'monthly' };
@@ -290,9 +291,9 @@ export class CloudFakeBackend {
     const withPlan = { ...base, plan: p.plan, interval: p.interval, region: 'us' as const };
     switch (this.state) {
       case 'past-due': return { ...withPlan, status: 'past_due', subscription: sub('past_due', { pastDueEndsAt: now + 2 * DAY }) };
-      case 'on-hold': return { ...withPlan, status: 'on_hold', subscription: sub('on_hold'), exportUntil: now + DAY };
+      case 'on-hold': return { ...withPlan, status: 'on_hold', subscription: sub('on_hold'), exportUntil: now + 60 * DAY };
       case 'cancelling': return { ...withPlan, status: 'cancelling', subscription: sub('active', { cancelAtPeriodEnd: true }) };
-      case 'export-only': return { ...withPlan, status: 'ended', exportUntil: now + DAY };
+      case 'export-only': return { ...withPlan, status: 'ended', subscription: sub('expired'), exportUntil: now + 60 * DAY };
       case 'suspended': return { ...withPlan, status: 'suspended', subscription: sub('active') };
       default: return { ...withPlan, status: 'active', subscription: sub('active') };
     }
@@ -344,6 +345,9 @@ export class CloudFakeBackend {
     return this.json(200, { repair: r });
   }
 
+  /** a computer kept after its plan ended (or on hold): whether it is open for a copy */
+  private opened: 'closed' | 'starting' | 'ready' = 'closed';
+
   computer(): CloudComputer {
     const state = this.computerState();
     const now = this.now();
@@ -355,7 +359,7 @@ export class CloudFakeBackend {
     }
     if (awake) out.awake = awake;
     if (state === 'on-hold') out.resetsAt = now + 25 * DAY;
-    if (this.state === 'export-only' || this.state === 'on-hold') out.exportUntil = now + DAY;
+    if (this.state === 'export-only' || this.state === 'on-hold') { out.exportUntil = now + 60 * DAY; out.copy = { state: this.opened, ...(this.opened === 'ready' ? { until: now + DAY / 4 } : {}) }; }
     if (state === 'provisioning') { out.progress = 'Creating your computer'; }
     if (state === 'failed') out.message = 'Setting up didn’t finish. We’re on it; write to support@labib.bot if it takes more than a day.';
     if (!['none', 'provisioning', 'failed', 'deleted'].includes(state)) {
@@ -525,7 +529,7 @@ export class CloudFakeBackend {
       return this.json(200, this.computer());
     }
     if (path === '/computer/pair' && method === 'POST') {
-      const refused = this.refusal();
+      const refused = this.refusal(this.opened === 'ready' ? ['on-hold', 'export-only'] : []);
       if (refused) return refused;
       if (!this.o.pairing) return this.error(503, 'not_ready', 'The fake cloud has no computer to pair with.');
       const p = await this.o.pairing();
@@ -556,10 +560,20 @@ export class CloudFakeBackend {
       ] });
     }
     if (path === '/computer/export-start' && method === 'POST') {
-      // only a live computer is woken for the download: on hold or after the plan ended it stays stopped (§6.7)
+      // on hold or after the plan ended it is opened for the copy only
+      if (this.state === 'on-hold' || this.state === 'export-only') {
+        if (this.opened === 'closed') { this.opened = 'starting'; this.later(2500, () => { if (this.opened === 'starting') { this.opened = 'ready'; this.o.onChange?.(); } }); }
+        return this.json(200, this.computer());
+      }
       const refused = this.refusal();
       if (refused) return refused;
       if (!['running', 'asleep', 'waking', 'stopped', 'cancelling', 'scheduled', 'past-due'].includes(this.state)) return this.error(409, 'conflict', 'Nothing to download.');
+      return this.json(200, this.computer());
+    }
+    if (path === '/computer/delete' && method === 'POST') {
+      if (this.state !== 'on-hold' && this.state !== 'export-only') return this.error(409, 'conflict', 'Your plan is still going. Cancel it first; what’s in the cloud can be deleted once it ends.');
+      this.opened = 'closed';
+      this.set('deleted');
       return this.json(200, this.computer());
     }
     if (path === '/billing/checkout' && method === 'POST') {
@@ -570,7 +584,8 @@ export class CloudFakeBackend {
       if (isWorkPlan(plan)) return this.teamCheckout(plan, interval, b.members, b.teamName);
       if (!['no-plan', 'export-only', 'deleted'].includes(this.state)) return this.error(409, 'conflict', 'You already have a Labib Cloud plan. Change it from your account page.');
       this.plan = { plan, interval }; this.shape = { ...PLANS[plan].shape }; this.scheduled = null;
-      this.later(3000, () => this.set('provisioning'));
+      const from = this.state;
+      this.later(3000, () => { if (this.state === from) this.set('provisioning'); }); // not over a state set since
       this.later(11_000, () => { if (this.state === 'provisioning') this.set('running'); });
       return this.json(200, { checkoutUrl: `https://cloud.fake/checkout/${plan}:${interval}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
     }
