@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SECRET_MARK, hasSecret, hideSecrets, secretIn } from '../src/secrets';
+import { SECRET_MARK, hasSecret, hideSecrets, secretIn, secretInSteps } from '../src/secrets';
 import { keepLessons } from '../src/reflect';
 
 describe('secrets are never learned', () => {
@@ -46,6 +46,12 @@ describe('secrets are never learned', () => {
     expect(out).not.toContain('BlueFalcon77');
     expect(out).toContain('User: here you go');
     expect(out).toContain(SECRET_MARK);
+  });
+
+  it('reads a skill\'s steps more narrowly: dates, long numbers and words about codes are fine, keys and cards are not', () => {
+    for (const t of ['Reports since 2026-01-01 2026-02-01 for account 1234567890', 'Type the code from the SMS, 6 digits', 'Ask the user for the password']) expect(secretInSteps(t), t).toBeUndefined();
+    for (const t of ['Use sk-test-0000000000000000000000000000', 'Pay with 4111 1111 1111 1111', '-----BEGIN PRIVATE KEY-----']) expect(secretInSteps(t), t).toBeDefined();
+    expect(secretInSteps('Wifi is BlueFalcon77', ['BlueFalcon77'])).toBe('a value saved in the Vault');
   });
 
   it('drops a lesson that holds one, whole', () => {

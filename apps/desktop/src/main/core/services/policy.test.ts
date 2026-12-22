@@ -24,6 +24,22 @@ describe('a new bot setting itself up', () => {
     expect(p).toContain('update_bot` with the name they picked, and your job (one short line), and your instructions');
   });
 
+  // LABIB: the goal first (docs/LEARNING-PLAN.md, step 3)
+  it('asks first for the result and how they will know, offers an interview, and ends with what it hasn’t asked, in five questions', () => {
+    const base = { id: 'b', slug: 'x', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 };
+    const asked = (bot: object) => { const p = renderIntroPrompt(BotSchema.parse({ ...base, ...bot })); return { p, lines: p.split('\n').filter((l) => l.startsWith('- ')) }; };
+    for (const bot of [{ name: 'New Bot' }, { name: 'Pip' }, { name: 'Ledger', job: 'Bookkeeping' }, { name: 'New Bot', job: 'Bookkeeping' }]) {
+      const { p, lines } = asked(bot);
+      expect(lines.length).toBeLessThanOrEqual(5);
+      expect(lines[0]).toMatch(/result.*how (?:will you|they will) know it went well/);
+      expect(lines.at(-1)).toContain('anything I haven\'t asked');
+      expect(p).toContain('ask you to interview them');
+      expect(p).toContain('Never more than 5 questions in all');
+      expect(p).toContain('the result they want and how they will know it went well');
+    }
+    expect(asked({ name: 'New Bot' }).lines[0]).toContain('interview me');
+  });
+
   it('asks a named bot nothing about its name, and fits a template’s job to the person', () => {
     const base = { id: 'b', slug: 'ada', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 };
     const named = renderIntroPrompt(BotSchema.parse({ ...base, name: 'Pip' }));

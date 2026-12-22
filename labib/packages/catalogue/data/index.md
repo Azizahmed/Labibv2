@@ -6,6 +6,7 @@ title: Labib
 @@@ entries
 skills/arabic-english-translation.md
 skills/arabic-proofread.md
+skills/check-work.md
 skills/clear-writing.md
 skills/client-discovery-brief.md
 skills/commit-message.md
@@ -58,6 +59,7 @@ starters/study-partner.md
 starters/travel-planner.md
 starters/post-writer.md
 starters/code-reviewer.md
+starters/checker.md
 skills/saudi-official-sources.md
 skills/business-setup-path.md
 skills/funding-support-match.md

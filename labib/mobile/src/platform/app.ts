@@ -9,7 +9,7 @@
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
 import { heard, OUTWARD_RESULT_MS } from '../core/outward';
-import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Snapshot, type SystemInfo, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type LearnedItem, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Snapshot, type SystemInfo, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -30,7 +30,7 @@ import { homeOf, isCloudCopy, noteLabib, otherCopies, standIn, type Runs } from 
 import { cloudToUse, endedOf, needsCloudPairing, noteEnded, noteHome, otherHomeCopy, type Linking, type Move } from '../core/home';
 import { DEFAULT_SETTINGS, type PhoneSettings } from '../core/settings';
 import {
-  applyEvent, dropGroupMessage, emptyData, finishesReply, markLearnedUndone, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory,
+  applyEvent, dropGroupMessage, emptyData, finishesReply, markLoading, markGroupLoading, markRead, markUnread, mergeGroupHistory, mergeHistory, putLearned,
   putCardPart, putLocalGroupMessage, putMessages, settleSend, upsert, type Data,
 } from '../core/store';
 import {
@@ -1053,11 +1053,33 @@ export async function undoLearned(id: string): Promise<boolean> {
   const l = link;
   if (!l) return false;
   try {
-    await l.call('learning.undo', { id });
-    patchData((d) => markLearnedUndone(d, id));
+    const { item } = await l.call('learning.undo', { id });
+    patchData((d) => putLearned(d, item));
     return true;
   } catch {
     return false;
+  }
+}
+
+/** A lesson as the computer has it (a waiting skill's text is not in the chat's line); undefined when it can't be read. */
+export async function readLearned(id: string): Promise<LearnedItem | undefined> {
+  try {
+    return (await link?.call('learning.get', { id }))?.items[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keep a lesson that waits (`text`: in the person's own wording; a skill's: its steps), or turn it down. The computer's words when it refused. */
+export async function answerLearned(id: string, answer: 'keep' | 'discard', text?: string): Promise<{ ok: true } | { ok: false; message?: string }> {
+  const l = link;
+  if (!l) return { ok: false };
+  try {
+    const { item } = answer === 'keep' ? await l.call('learning.keep', { id, ...(text !== undefined ? { text } : {}) }) : await l.call('learning.discard', { id });
+    patchData((d) => putLearned(d, item));
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, ...((e as { code?: string }).code === 'invalid_params' && e instanceof Error ? { message: e.message } : {}) };
   }
 }
 

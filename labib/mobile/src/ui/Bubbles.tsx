@@ -10,6 +10,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { Bot } from '@appubot/protocol';
 import { chatSides } from '../core/chatSides';
 import { clipLength, durationText, failedWords, liveStep, stepWords, stepsTally, waveBars, type Block, type Row, type RoomRow, type Step } from '../core/chatView';
+import type { LearnedLine } from '../core/learned';
 import { retrySend, undoLearned } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { BotFace } from './BotFace';
@@ -18,6 +19,7 @@ import { FormCard, QuestionCard } from './forms';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText, Dot } from './kit';
+import { LearnedSuggestion } from './LearnedSuggestion';
 import { Markdown } from './Markdown';
 import { FileTile, Pictures } from './Media';
 import { makeStyles, radius, space, useTheme } from './theme';
@@ -113,23 +115,23 @@ function HeadLine({ bot, name, colored, steps, live, workedMs }: { bot?: Pick<Bo
   );
 }
 
-/** A note in a reply or the thread; what the bot learned on its own comes with Undo (`learning.undo`). */
-function NoteLine({ text, level, learned }: { text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean } }) {
+/** A note in a reply or the thread; what the bot learned on its own comes with Undo (`learning.undo`), or waits (LearnedSuggestion). */
+function NoteLine({ text, level, learned }: { text: string; level: 'info' | 'warning' | 'error'; learned?: LearnedLine }) {
   const { t } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const [undone, setUndone] = useState(false);
   const [failed, setFailed] = useState(false);
+  if (learned?.state === 'waiting') return <LearnedSuggestion learned={learned} />;
   if (learned) {
-    const off = learned.undone || undone;
+    const off = learned.state !== 'learned';
     return (
       <View style={s.learned}>
         <Icon name="sparkle" size={14} color={c.accentStrong} />
         <AppText size="small" tone={off ? 'muted' : 'fg2'} auto style={[{ flex: 1 }, off && { textDecorationLine: 'line-through' }]} numberOfLines={4}>
-          <AppText size="small" weight="semibold" tone={off ? 'muted' : 'fg'}>{t('chat.learned')}: </AppText>{text.replace(/^Learned:\s*/i, '')}
+          <AppText size="small" weight="semibold" tone={off ? 'muted' : 'fg'}>{t(learned.state === 'discarded' ? (learned.skill ? 'chat.learned.suggestedSkill' : 'chat.learned.suggested') : learned.skill ? 'chat.learned.skill' : 'chat.learned')}: </AppText>{learned.lesson}
         </AppText>
-        {off ? <AppText size="note" tone="muted">{t('chat.learned.undone')}</AppText> : (
-          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { haptics.tick(); void undoLearned(learned.id).then((ok) => { if (ok) setUndone(true); else setFailed(true); }); }}>
+        {off ? <AppText size="note" tone="muted">{t(learned.state === 'discarded' ? 'chat.learned.discarded' : 'chat.learned.undone')}</AppText> : (
+          <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { haptics.tick(); void undoLearned(learned.id).then((ok) => setFailed(!ok)); }}>
             <AppText size="small" weight="semibold" tone="link">{t('common.undo')}</AppText>
           </Pressable>
         )}

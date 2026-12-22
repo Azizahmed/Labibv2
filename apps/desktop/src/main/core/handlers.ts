@@ -867,6 +867,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'learning.get': (p) => learningOf(s).get(p),
     'learning.update': (p) => learningOf(s).update(p),
     'learning.undo': (p) => learningOf(s).undo(p.id),
+    'learning.keep': (p) => learningOf(s).keep(p.id, p.text),
+    'learning.discard': (p) => learningOf(s).discard(p.id),
     // LABIB: workspaces (labib/packages/workspaces); the owner's only (`checkRole`)
     'workspaces.list': () => workspacesOf(s).list(),
     'workspaces.create': (p) => workspacesOf(s).create(p),

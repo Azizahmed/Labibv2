@@ -220,6 +220,13 @@ export interface LearningHost {
   get(p: MethodParams<'learning.get'>): MethodResult<'learning.get'>;
   update(p: MethodParams<'learning.update'>): MethodResult<'learning.update'>;
   undo(id: string): MethodResult<'learning.undo'>;
+  /** a lesson that waits is written, or turned down */
+  keep(id: string, text?: string): MethodResult<'learning.keep'>;
+  discard(id: string): MethodResult<'learning.discard'>;
+  /** a skill a bot wants to save (`save_skill`) waits for the person; `saved`: it is there already, word for word */
+  propose(p: { botId: string; threadId: string; name: string; description: string; body: string }): 'waiting' | 'saved';
+  /** whose lesson an id is (memberAccess.ts) */
+  botOf(id: string): string | undefined;
   /** stops its timers and any reflection running (the core is stopping) */
   stop(): void;
 }

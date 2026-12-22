@@ -706,8 +706,11 @@ export const PartSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('system'), text: z.string(), level: z.enum(['info', 'warning', 'error']).default('info'), signIn: z.object({ providerId: Id }).optional(),
     model: z.object({ providerId: Id, modelId: z.string().optional(), reason: z.enum(['limit', 'sign-in', 'down', 'back']) }).optional(),
-    // LABIB: what the bot learned from the chat on its own (labib/packages/learning): the window offers Undo (`learning.undo`)
-    learned: z.object({ id: Id, undone: z.boolean().optional() }).optional(),
+    // LABIB: what the bot learned from the chat on its own (labib/packages/learning): the window offers Undo (`learning.undo`);
+    // `waiting`: a suggestion the person keeps, edits or discards; `skill`: a skill's name; `quote`: their words it comes from
+    learned: z.object({
+      id: Id, undone: z.boolean().optional(), status: z.enum(['waiting', 'discarded']).optional(), skill: z.string().optional(), quote: z.string().optional(),
+    }).optional(),
   }),
   /**
    * Speech: the user's recording behind a spoken message (`kind: 'recording'`; the bot only ever got its text) or the

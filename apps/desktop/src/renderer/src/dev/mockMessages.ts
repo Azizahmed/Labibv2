@@ -3,6 +3,7 @@
  * you scroll up) and ends on the rich invoice turn that exercises every part type; Ledger has a short one and a
  * Telegram chat of its own.
  */
+import { previewLearnedParts } from '@labib/ui/learningPreview'; // LABIB: learned lines in the preview
 import type { ComputerAction, Message, Part } from '@appubot/protocol';
 import { suggestionCount } from '@appubot/chat-core';
 import type { MockOptions } from './mockData';
@@ -144,6 +145,7 @@ function mainThread(opts: MockOptions): Message[] {
     : [
         text('Done - all 6 invoice templates were rebuilt and now include the GST line. I left the old PDFs untouched.'),
         { type: 'system', level: 'warning', text: 'Build finished with 2 warnings: unused font `Inter-Light.ttf` in templates/minimal.html.' },
+        ...previewLearnedParts(), // LABIB: `?learning=1`: what the bot learned, and what waits for the person
       ];
 
   return [

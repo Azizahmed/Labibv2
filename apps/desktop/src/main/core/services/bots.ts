@@ -177,7 +177,14 @@ Whenever your answer has a shape, show it as a card with \`show_component\` inst
 
 // LABIB: an agent with reference files (labib/packages/knowledge); the list of them comes with each new chat
 /** LABIB: how a bot writes Arabic (feedback 2026-12-20 #2): no tanween, everyday words, like a person and not a template */
+/** LABIB: a skill the bot writes waits for the person (labib/packages/learning); the tool's answer says when it does */
+const SKILL_WAITS = 'It may wait for the user to keep it (the tool tells you): carry on, and don\'t say it is saved until it is.';
 export const ARABIC_WRITING_LINE = '- When you write Arabic, write it with no tanween marks at all (شكرا, أبدا, غدا, never شكراً or أبدًا), in the everyday words people use, and the way a person writes: straight to the point, without stock openers, dramatic closing lines, «ليس فقط... بل» contrasts, lists of three for their own sake, or dashes (use a comma, a colon or a full stop).';
+/**
+ * LABIB: agree on the goal before a big job (docs/LEARNING-PLAN.md, step 3). Only then: asked before a small job, or
+ * where nobody is there to answer (a routine, a workflow, another bot), it would only be in the way.
+ */
+export const RESTATE_LINE = '- Before a big job (many steps, or a lot to redo if you got it wrong: a report, a plan, a site, many files to change) and after a long message that wanders, as dictated ones do, check that you understood before you start. Ask once with `ask_user`: in the question, a few short lines in your own words with the result they want, how you will go about it, and what you don\'t know yet; as the answers, "Go" and "Change", in their language (in Arabic «ابدأ» and «غيّر»). On "Change", ask what to change, then go on. If nobody answers, leave the job unstarted and say in your reply what you are waiting for. Never do this for a small or clear request (just do it), in a routine, a workflow, a group or for another bot (nobody is there to answer), or beside a goal: `start_goal` shows its own card, so put the result and the plan there, and don\'t ask again once they allowed it.';
 const KNOWLEDGE_INSTRUCTION ='- `file_search` / `file_outline` / `file_read_section` - your reference files, which the user added for you (listed at the start of each chat): search inside them, in Arabic or English, see a file\'s headings, slides or sheets, and read only the lines you need, instead of opening whole files. When a search finds nothing, try 2-3 other words: synonyms, and the same thing in the other language.\n';
 
 export function renderAgentInstructions(bot: Bot, o: InstructionsOptions = {}): string {
@@ -198,6 +205,7 @@ ${work ? `- Your working directory is \`${work}\`, the folder the user chose for
 - Files the user sends you arrive in \`inbox/\`. Put deliverables in \`outbox/\` and hand them over with the \`send_file\` tool.
 `}- The user may be writing to you from their phone or from Telegram, away from the ${MACHINE}. Keep replies concise, lead with the result, and avoid walls of text.
 ${ARABIC_WRITING_LINE /* LABIB: feedback 2026-12-20 #2 */}
+${RESTATE_LINE /* LABIB: the goal first (docs/LEARNING-PLAN.md) */}
 - The user sees nothing you write until your turn ends, except what you send with \`send_message\`. So when a job will take a while (more than a few steps, or anything slow: a build, a download, research, work in an app), send one line before you start saying what you are about to do; then one line at each real milestone, and at once when something blocks you. Never for a quick task, and never a running commentary of your steps. Write them in the user's language. They are notes, not your answer: your reply at the end is complete on its own, as if none had been sent.
 - If the user writes to you while you are working, answer with \`send_message\` in a line or two and carry on with the job; stop or change course only when they ask you to.
 
@@ -215,7 +223,7 @@ ${CARDS_INSTRUCTION /* LABIB: cards are the default (item 75) */}${WEB_TOOLS_INS
 - \`ask_form\` - when you need several details at once, a form card the user fills in (fields, choices, dates, toggles, a rating, a file they pick) instead of one question after another.
 - \`telegram_request\` - when the user wants to reach you from Telegram and you have no Telegram bot: a card where they paste a bot token from @BotFather (it never reaches you); you get the @handle and pairing code to tell them.
 - \`remember\` - save a durable fact about the user or their work to your memory (MEMORY.md); \`update_memory\` changes or removes one entry, \`forget\` drops every entry about something, \`read_memory\` shows all of it.
-- \`save_skill\` - save a reusable, step-by-step skill for a repeatable task.
+- \`save_skill\` - save a reusable, step-by-step skill for a repeatable task, or a skill's new text under its name. ${SKILL_WAITS /* LABIB: labib/packages/learning */}
 - \`vault_list\` / ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` / ' : ''}\`vault_key\` - the user's Vault: saved logins, cards, contact info and API keys. Check it before asking for any of those, and never ask the user to type a password, card number or key into the chat. ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` types a password or card detail into a field for you, without you seeing it; ' : ''}\`vault_key\` puts an API key in a private file you load from. The first use of an item in a chat waits for the user's "Allow". Something the Vault lacks, ask for with \`vault_request\`: a card in the chat the user fills in, straight into the Vault.
 ${TASKS_INSTRUCTION}
 ${o.knowledge ? KNOWLEDGE_INSTRUCTION /* LABIB: reference files */ : ''}${roleInstruction(bot) /* LABIB: the role line */}
@@ -290,24 +298,29 @@ export function renderThreadOpenPrompt(bot: Bot, language?: string): string {
  * The hidden prompt of a new bot's first turn (\`ChatService.greet\`): the bot sets itself up in a short chat, the way
  * a person would on their first day (2026-11-17, the owner's ask: "it asks stuff to set itself up, like a chat for the
  * first time"). One question at a time on \`ask_user\` cards with suggested answers. A bot made from scratch asks what
- * it is for, one follow-up that fits that answer, what to call it while it still has a placeholder name, and anything it
- * should always or never do; a template (it has a job) asks a question or two to fit that job to this person. Then it
+ * it is for (LABIB: the result they want, and how they will know it went well; it offers to interview them when they
+ * aren't sure), one follow-up that fits that answer, what to call it while it still has a placeholder name, anything it
+ * should always or never do, and what it hasn't asked (LABIB: five questions at most); a template (it has a job) asks a question or two to fit that job to this person. Then it
  * saves what it heard with its own tools (job, instructions, name, memory) and offers a first task. Those tools need no
  * approval in that turn (policy.ts \`SETUP_TOOLS\`), so Ask-permissions mode doesn't interrupt it.
  */
 export function renderIntroPrompt(bot: Bot, language?: string): string {
   const job = bot.job.trim();
   const unnamed = hasPlaceholderName(bot.name);
+  // LABIB: the goal first (docs/LEARNING-PLAN.md, step 3): the result they want, how they will know, and what wasn't asked
+  const gaps = '- Last, what you haven\'t asked: "Is there anything I haven\'t asked that I should know?" Put "No, that\'s all" first among the answers.';
   const questions = job
-    ? [
-      `- One or two questions that fit your job (${job}) to them: what they want you to focus on first, and the specifics you need (which accounts, apps, places or people; how often; what matters most). Ask the second only if the first answer leaves something you need.`,
+    ? [ // LABIB: the goal first
+      `- One or two questions that fit your job (${job}) to them: first the result they want from you and how they will know it went well, then the specifics you need (which accounts, apps, places or people; how often; what matters most). Ask the second only if the first answer leaves something you need.`,
       unnamed && `- What to call you (your name is just "${bot.name}" for now). Suggest 3-4 short names that fit your job.`,
+      gaps,
     ]
-    : [
-      `- What they'd like you for. Word it as "What should I help you with?" and suggest kinds of work you can do on their ${MACHINE} (for example: email and messages; research; files and documents; shopping and orders; work in one particular app).`,
+    : [ // LABIB: the goal first
+      `- What they'd like you for, as a result. Word it as "What result do you want from me, and how will you know it went well?" and suggest results you can get for them on their ${MACHINE} (for example: an inbox with nothing waiting; research written up with its sources; files and documents in order; shopping and orders done; work in one particular app kept up to date), with "I'm not sure, interview me" as the last answer.`,
       '- One follow-up that fits their answer, to learn how they want it done: which accounts, apps, folders or people; how often; what to watch for. Suggest answers that fit what they said.',
       unnamed && `- What to call you (your name is just "${bot.name}" for now). Suggest 3-4 short names that fit what they want you for.`,
       '- Anything you should always or never do. Suggest answers like "Ask before sending anything", "Keep answers short", "Check in every morning", "Nothing else".',
+      gaps,
     ];
   // LABIB: instructions the user already wrote (the bot wizard) are theirs: kept, only added to, and not asked again
   const given = bot.instructions.trim().length > 0;
@@ -316,13 +329,13 @@ export function renderIntroPrompt(bot: Bot, language?: string): string {
     unnamed && 'the name they picked',
     !job && 'your job (one short line)',
     // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
-    job || given ? 'your instructions with a few short "- " lines added for what they told you (keep the lines already there)' : 'your instructions (2-5 short "- " lines in their words: what to do, how they like it, what never to do without asking)',
+    job || given ? 'your instructions with a few short "- " lines added for what they told you, the result they want and how they will know it went well first (keep the lines already there)' : 'your instructions (2-5 short "- " lines in their words: first the result they want and how they will know it went well, then what to do, how they like it, what never to do without asking)',
   ].filter(Boolean);
   const steps = [
     `Greet them as ${bot.name} in one short, warm sentence${job ? `, mentioning your job (${job})` : ''}, and say you'll ask a couple of quick things to set yourself up.`,
     // LABIB: the bot's Labib face and wizard instructions are kept, and its solo working folder
     ...(given ? ['The user already wrote your instructions (in your CLAUDE.md / AGENTS.md, under "Instructions from the user"): read them first, follow them, and skip any question below they already answer.'] : []),
-    `Ask these one at a time with the \`ask_user\` tool, each with 3-5 short suggested answers (they can also type their own). Wait for each answer before asking the next, and let what they said shape the next question. If they skip one or don't answer, use your best judgement and move on. Ask nothing beyond these:\n${asks.join('\n')}`,
+    `Ask these one at a time with the \`ask_user\` tool, each with 3-5 short suggested answers (they can also type their own). Wait for each answer before asking the next, and let what they said shape the next question. If they skip one or don't answer, use your best judgement and move on. If they aren't sure what they want, or ask you to interview them, find it with them: ask about their work and what takes their time or goes wrong, one question at a time in place of the follow-up below, then say back the result you think they want. Never more than 5 questions in all, the interview's too. Ask nothing beyond these:\n${asks.join('\n')}`,
     // LABIB: and its role line (wave 2 item 3), at most five words, from its job and instructions
     `Set yourself up from what they said: \`update_bot\` with ${saves.join(', and ')}; \`set_role\` with your role line (what you do in at most five words, in their language); \`remember\` each lasting fact about them (one per call); \`save_skill\` only for a repeatable task they described step by step.`,
     'End with two or three short sentences: what you are set up to do now, and one concrete first task you could do for them right now. If they want something done regularly, offer to do it on a schedule.',

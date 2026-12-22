@@ -291,6 +291,12 @@ const VaultSaveSchema = VaultItemFieldsSchema.extend({
 export const LearnedItemSchema = z.object({
   id: Id, botId: Id, threadId: Id.optional(), kind: z.enum(['memory', 'skill']), text: z.string(), skill: z.string().optional(),
   signals: z.array(z.string()).default([]), createdAt: Timestamp, undoneAt: Timestamp.optional(),
+  /** `waiting` for the person to keep it (nothing is written yet), or `discarded` by them (`undoneAt` too); none: kept, or undone */
+  status: z.enum(['waiting', 'discarded']).optional(),
+  /** the person's own words a lesson was worked out from */
+  quote: z.string().optional(),
+  /** a waiting skill: what would be written, and the skill's text now when it would change one */
+  proposal: z.object({ description: z.string(), body: z.string(), before: z.object({ description: z.string(), body: z.string() }).optional() }).optional(),
 });
 export type LearnedItem = z.infer<typeof LearnedItemSchema>;
 export const LearningStateSchema = z.object({
@@ -300,6 +306,11 @@ export const LearningStateSchema = z.object({
   bot: z.object({ id: Id, learn: z.boolean() }).optional(),
   /** what it learned, newest first (kept and undone) */
   items: z.array(LearnedItemSchema).default([]),
+  /**
+   * How often the bot asked about was corrected, counted from its chats: runs of seven days, oldest first, the last one
+   * ending now. `requests`: what people asked it for and it answered; `corrected`: how many of those they corrected.
+   */
+  corrections: z.array(z.object({ start: Timestamp, requests: z.number().int(), corrected: z.number().int() })).optional(),
 });
 export type LearningState = z.infer<typeof LearningStateSchema>;
 // LABIB: workspaces (labib/packages/workspaces): separate data sets on one computer, Personal (today's data) and others
@@ -1433,7 +1444,8 @@ export const Methods = {
     result: z.object({ ok: z.literal(true), path: z.string(), removed: z.string(), added: z.string().optional(), chars: z.number().int() }),
   },
   'agent.memory.forget': { params: z.object({ text: z.string().min(1) }), result: z.object({ ok: z.literal(true), path: z.string(), removed: z.array(z.string()), chars: z.number().int() }) },
-  'agent.saveSkill': { params: z.object({ name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema },
+  // LABIB: `waiting`: the skill isn't written yet, it waits for the person to keep it (labib/packages/learning)
+  'agent.saveSkill': { params: z.object({ name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema.extend({ waiting: z.boolean().optional() }) },
   'agent.context': { params: Empty, result: z.object({ botId: Id, threadId: Id, botName: z.string(), workspace: z.string(), computerUse: z.boolean() }) },
   /*
    * A bot looking after itself and the other bots: its own profile and theirs, and their conversations (text only).
@@ -1571,8 +1583,11 @@ export const Methods = {
     params: z.object({ op: z.enum(['show', 'update', 'read']), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
-  // LABIB: learning from conversations (labib/packages/learning): the global switch, a bot's own, what it learned, Undo
-  'learning.get': { params: z.object({ botId: Id.optional() }).default({}), result: LearningStateSchema },
+  // LABIB: learning from conversations (labib/packages/learning): the global switch, a bot's own, what it learned, Undo;
+  // a lesson that waits is kept (`text`: the person's own wording of it, a skill's steps) or discarded. `get` with an `id`: only that one
+  'learning.get': { params: z.object({ botId: Id.optional(), id: Id.optional() }).default({}), result: LearningStateSchema },
+  'learning.keep': { params: z.object({ id: Id, text: z.string().max(100_000).optional() }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema }) },
+  'learning.discard': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema }) },
   'learning.update': { params: z.object({ enabled: z.boolean().optional(), botId: Id.optional(), learn: z.boolean().optional() }), result: LearningStateSchema },
   'learning.undo': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema, removed: z.boolean() }) },
   // LABIB: workspaces (labib/packages/workspaces, `CoreDeps.workspaces`): the owner's, on the computer or a full phone;

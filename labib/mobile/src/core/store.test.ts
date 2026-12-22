@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Bot, Group, GroupMessage, Message, PermissionRequest, Snapshot, Thread } from '@appubot/protocol';
 import { localMessages, localTime } from '@appubot/chat-core';
 import {
-  applyEvent, emptyData, finishesReply, hydrate, markLearnedUndone, markRead, markUnread, mergeGroupHistory, mergeHistory, putCardPart, putMessages, settleSend, type Data,
+  applyEvent, emptyData, finishesReply, hydrate, markRead, markUnread, mergeGroupHistory, mergeHistory, putCardPart, putLearned, putMessages, settleSend, type Data,
 } from './store';
 
 const bot = (id: string): Bot => ({ id, slug: id, name: id, emoji: '🤖', color: '#2E8EFF', shape: 'circle', job: '', instructions: '', providerId: 'p', effort: 'medium', fast: false, workspace: '/w', computerUse: true, autoApprove: 'safe', appsOff: [], pinned: false, chief: false, createdAt: 1, updatedAt: 1 });
@@ -200,8 +200,17 @@ describe('a bot’s cards and what it learned', () => {
   test('a lesson taken back is marked undone wherever it is', () => {
     const learned = { type: 'system' as const, text: 'Learned: answer in Arabic', level: 'info' as const, learned: { id: 'l1' } };
     const d = applyEvent(hello(), 'message.created', msg('s1', 't1', 'agent', '', 5, { via: 'system', parts: [learned] }));
-    const after = markLearnedUndone(d, 'l1');
-    expect(after.messages.t1![0]!.parts[0]).toMatchObject({ learned: { id: 'l1', undone: true } });
-    expect(markLearnedUndone(after, 'l1')).toBe(after);
+    const item = { id: 'l1', kind: 'memory' as const, text: 'answer in Arabic', undoneAt: 9 };
+    const after = putLearned(d, item);
+    expect(after.messages.t1![0]!.parts[0]).toMatchObject({ text: 'Learned: answer in Arabic (undone)', learned: { id: 'l1', undone: true } });
+    expect(putLearned(after, item)).toBe(after);
+  });
+  test('a suggestion kept in the person’s own words reads as learned, and one turned down as discarded', () => {
+    const waits = { type: 'system' as const, text: 'Suggested lesson: check totals', level: 'info' as const, learned: { id: 'l2', status: 'waiting' as const, quote: 'you forgot the totals' } };
+    const d = applyEvent(hello(), 'message.created', msg('s1', 't1', 'agent', '', 5, { via: 'system', parts: [waits] }));
+    const part = (x: Data) => x.messages.t1![0]!.parts[0];
+    expect(part(putLearned(d, { id: 'l2', kind: 'memory', text: 'check totals twice' }))).toEqual({ type: 'system', text: 'Learned: check totals twice', level: 'info', learned: { id: 'l2' } });
+    expect(part(putLearned(d, { id: 'l2', kind: 'memory', text: 'check totals', status: 'discarded', undoneAt: 9 })))
+      .toEqual({ type: 'system', text: 'Suggested lesson: check totals (discarded)', level: 'info', learned: { id: 'l2', undone: true, status: 'discarded' } });
   });
 });

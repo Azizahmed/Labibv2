@@ -33,6 +33,7 @@ import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared pages in the preview
 import { previewSharedAgent } from '@labib/ui/agentShare'; // LABIB: sharing an agent in the preview
+import { previewLearningHandlers } from '@labib/ui/learningPreview'; // LABIB: learning from conversations in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
@@ -1183,10 +1184,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.askForm': () => ({ values: null }),
     'agent.office': () => ({ text: 'The Office manager is not part of the preview.', isError: true }), // LABIB: the method's reply in the preview
     'agent.ui': () => ({ text: 'Cards are shown from the mock chat in the preview.', isError: true }), // LABIB: the method's reply in the preview
-    // LABIB: learning from conversations in the preview: on, and nothing learned yet
-    'learning.get': (p) => ({ enabled: true, ...(p?.botId ? { bot: { id: p.botId, learn: true } } : {}), items: [] }),
-    'learning.update': (p) => ({ enabled: p.enabled ?? true, ...(p.botId ? { bot: { id: p.botId, learn: p.learn ?? true } } : {}), items: [] }),
-    'learning.undo': (p) => ({ ok: true as const, item: { id: p.id, botId: 'mock', kind: 'memory' as const, text: '', signals: [], createdAt: Date.now(), undoneAt: Date.now() }, removed: false }),
+    // LABIB: learning from conversations in the preview: on, and nothing learned yet; `?learning=1`: lessons waiting, kept, and corrections counted
+    ...previewLearningHandlers(IDS.appu),
     // LABIB: workspaces (labib/packages/workspaces) in the preview, kept in memory; a switch only moves the tick (the real
     // app restarts its core and reloads the window). Personal and Studio; `?workspaces=1` adds Acme's team workspace
     // (open `&cloud=team-admin` too for its members, invite and join requests) and an archived one; `?workspaces=studio`

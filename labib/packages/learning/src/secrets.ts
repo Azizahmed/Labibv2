@@ -61,6 +61,20 @@ export function secretIn(text: string, known: readonly string[] = []): string | 
 export const hasSecret = (text: string, known: readonly string[] = []): boolean => secretIn(text, known) !== undefined;
 
 /**
+ * Why a skill's text holds a secret, or undefined. Narrower than `secretIn`: steps are full of long numbers and dates
+ * and speak of passwords and codes ("type the code from the SMS"), so only what is surely a secret counts: a value
+ * from the Vault, a key or token, a private key, a card number.
+ */
+export function secretInSteps(text: string, known: readonly string[] = []): string | undefined {
+  const raw = asciiDigits(text);
+  if (known.some((k) => [...k.trim()].length >= 4 && raw.includes(k.trim()))) return 'a value saved in the Vault';
+  if (looksSecret(raw)) return 'a key or token';
+  if (raw.includes('PRIVATE KEY')) return 'a private key';
+  if (hasCardNumber(raw)) return 'a card number';
+  return undefined;
+}
+
+/**
  * `text` with what looks secret hidden, line by line (for the transcript the reflection reads): the Vault's values
  * and keys replaced where they are, and a line still holding a secret after that replaced whole.
  */

@@ -45,24 +45,47 @@ const S = '(?:^|[\\s،,.!?؟:;"\'«(])';
 const E = '(?=$|[\\s،,.!?؟:;"\'»)])';
 const ar = (alts: string): RegExp => new RegExp(`${S}(?:${alts})${E}`, 'u');
 
-const CORRECTION: RegExp[] = [
-  /^(?:no|nope|nah|wrong|incorrect|not quite|not that|not what i|that'?s not|that is not|thats not)\b/,
-  /\b(?:i meant|i mean|what i meant|i said|i asked (?:for|you)|i wanted|i told you)\b/,
+/** after لا: "no problem", "no worries", "you're welcome" */
+const NOT_NO = '[\\s،,.!]*(?:باس|مشكله|شكر|عليك|تقلق|يهمك|بالعكس)';
+/** "no, …" at the start: a correction, unless it only answers what the bot asked (`isCorrection`) */
+const NO: RegExp[] = [
+  /^(?:no|nope|nah)\b(?!\s*,?\s*(?:problem|worries|need|thanks|thank you|rush|hurry|doubt|idea|matter|one|more|longer)\b)/,
+  // Arabic: "no" alone, "no, …", "no the other…"; not "no problem", "no worries", "thanks", nor "don't …" (لا ت…)
+  new RegExp(`^لا(?=$|\\s*[،,.!؟]|\\sال)(?!${NOT_NO})`, 'u'),
+];
+
+/** The reply was wrong, in so many words: what the corrections counter counts (corrections.ts). */
+const STRONG: RegExp[] = [
+  /^(?:wrong|incorrect|not quite|not that|not what i|that'?s (?:not (?!bad|a problem|necessary)|wrong)|that is (?:not (?!bad|a problem|necessary)|wrong))/,
+  /\b(?:i meant|what i meant|i said|i asked (?:for|you)|i told you|not what i (?:asked|meant|wanted|said))\b/,
+  /\byou (?:forgot|missed|misunderstood|got (?:it|that|this) wrong|ignored)\b/,
+  ar('مو كذا|مب كذا|مش كذا|مو هذا|مب هذا|مش هذا|ليس هذا|ليس كذلك|مو صحيح|مب صحيح|مش صحيح|غير صحيح|ما قصدت|مو قصدي|مب قصدي|مش قصدي'),
+  ar('قصدت|اقصد|قصدي|كنت اقصد|اعني|قلت لك|قلتلك|طلبت منك|ترا قلت|تري قلت'),
+  ar('غلط|غلطان'),
+  ar('ما فهمتني|ما فهمت علي|فهمتني غلط'),
+];
+
+/**
+ * How the user wants it, or what they changed their mind about: worth a reflection, but as often a new request as a
+ * complaint ("don't send it yet", "use the other folder instead"), so the counter leaves these out.
+ */
+const SOFT: RegExp[] = [
+  /^(?:no|nope|nah|that'?s not|that is not)\b/,
+  /\b(?:i mean|i wanted)\b/,
   /\b(?:don'?t|do not|never|stop|quit)\s+[a-z]+/,
   /\b(?:instead|rather than)\b/,
-  /\byou (?:forgot|missed|misunderstood|got it wrong|didn'?t|did not|ignored)\b/,
+  /\byou (?:didn'?t|did not)\b/,
   /^actually\b/,
-  // Arabic: "no," at the start (but not "no problem", "no worries", "thanks")
-  new RegExp(`^لا(?=$|[\\s،,.!؟])(?!\\s*(?:باس|مشكله|شكر|عليك|تقلق|يهمك|بالعكس))`, 'u'),
-  ar('مو كذا|مب كذا|مش كذا|مو هذا|مب هذا|مش هذا|ليس هذا|ليس كذلك|مو صحيح|مب صحيح|مش صحيح|غير صحيح|ما قصدت|مو قصدي|مب قصدي|مش قصدي'),
-  ar('قصدت|اقصد|قصدي|كنت اقصد|اعني|قلت لك|قلتلك|طلبت منك|ترا قلت|ترى قلت'),
-  ar('غلط|خطا|غلطان|خطاء'),
+  new RegExp(`^لا(?=$|[\\s،,.!؟])(?!${NOT_NO})`, 'u'),
+  ar('خطا|خطاء'),
   // "don't …": لا تكتب، لا تستخدم، لا ترسل
   new RegExp(`${S}لا ت${AR}{2,}`, 'u'),
   ar('ما ابغي|ما ابي|ما بدي|لا اريد|ما اريد|لا ابغي|لا ابي|بلاش|ما له داعي|ماله داعي'),
   ar('بدل|بدال|بدلا من|بدلا عن|عوضا عن|عوض'),
-  ar('نسيت|ما فهمتني|ما فهمت علي|فهمتني غلط'),
+  ar('نسيت'),
 ];
+
+const CORRECTION: RegExp[] = [...NO, ...STRONG, ...SOFT];
 
 const PREFERENCE: RegExp[] = [
   /\b(?:always|from now on|next time|in (?:the )?future|going forward|every time|by default|whenever)\b/,
@@ -85,6 +108,15 @@ export function textSignals(text: string): ('correction' | 'preference')[] {
   if (CORRECTION.some((r) => r.test(t))) out.push('correction');
   if (PREFERENCE.some((r) => r.test(t))) out.push('preference');
   return out;
+}
+
+/**
+ * The message says the reply before it was wrong: the strict reading the counter uses. `asked`: that reply ended in a
+ * question, so a bare "no" answers it and corrects nothing.
+ */
+export function isCorrection(text: string, o: { asked?: boolean } = {}): boolean {
+  const t = fold(text);
+  return !!t && (STRONG.some((r) => r.test(t)) || (!o.asked && NO.some((r) => r.test(t))));
 }
 
 /** Reactions that say a reply missed (skin tones and variation selectors aside). */

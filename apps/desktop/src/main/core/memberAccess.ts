@@ -119,6 +119,9 @@ export function botsOfCall(ctx: CoreCtx, method: string, params: unknown): strin
   else if (method === 'permissions.respond' && id) { const r = s.chat.listPermissions().find((x) => x.id === id); if (r) out.push(r.botId); }
   else if (method === 'teach.stop') { const t = s.teach.status(); if (t && t.id === id) out.push(t.botId); }
   else if (area === 'workflows' && id) { const w = (s as DynServices).workflows?.list().find((x) => x.id === id); if (w) out.push(...workflowBots(w.nodes)); }
+  // LABIB: a lesson is its bot's (labib/packages/learning); reading another person's answers without it (`filterResult`),
+  // as a shared bot's chat may show its line to them
+  else if (area === 'learning' && id && method !== 'learning.get') { const b = s.learning?.botOf(id); if (b) out.push(b); }
   if (method === 'chat.answer' || method === 'chat.answerForm') thread(s.agentBridge.questionThread(String(p.questionId ?? '')));
   if (area === 'files') for (const f of [...strs([p.id]), ...strs(p.ids)]) thread(s.files.getRecord(f)?.threadId);
   if (area === 'liveCall') thread((s as DynServices).liveCall?.threadOfCall(String(p.callId ?? '')));
@@ -250,6 +253,10 @@ export function filterResult(ctx: CoreCtx, method: MethodName, result: unknown, 
     return { ...r, ...(Array.isArray(r.items) ? { items: items(r.items) } : {}), ...(Array.isArray(r.folders) ? { folders: (r.folders as unknown[]).map((f) => (rec(f) && Array.isArray((f as Rec).peek) ? { ...(f as Rec), peek: items((f as Rec).peek) } : f)) } : {}) };
   }
   if (m === 'teach.status' && rec(result)) return seesItem(ctx, 'item', result, caller) ? result : null;
+  // LABIB: lessons only of the bots they may change (labib/packages/learning)
+  if (m === 'learning.get' && rec(result) && Array.isArray((result as Rec).items)) {
+    return { ...(result as Rec), items: ((result as Rec).items as { botId: string }[]).filter((i) => { const b = ctx.s.bots.get(i.botId); return !!b && mayChange(b, caller); }) };
+  }
   // what a transfer could carry: only bots the device may export (its person's own)
   if (m === 'bots.exportable' && rec(result) && Array.isArray((result as Rec).bots)) {
     return { ...(result as Rec), bots: ((result as Rec).bots as { bot: BotLike }[]).filter((x) => mayChange(x.bot, caller)) };
