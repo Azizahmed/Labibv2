@@ -24,7 +24,7 @@ import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, we
 import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
-import { MACHINE } from '../../lib/platform';
+import { IS_WEB, MACHINE } from '../../lib/platform'; // LABIB: IS_WEB
 import { machinePhrase } from '@labib/ui/onboarding'; // LABIB
 import { macName } from '../../lib/macName';
 import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
@@ -36,6 +36,7 @@ import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
 import { cloudCacheKey, launchComputer, lostCloudCaches, savedCloudComputer, t, workingClouds } from '@appubot/chat-core'; // LABIB: t, notices in the window's language
 import { cloudOnlyNow } from './cloudOnly';
+import { inertType } from './webRules'; // LABIB
 import { syncStatusNow } from './oneLabib'; // LABIB: one Labib on the person's computers
 import { useSync } from './syncStore';
 import { homeInCloud } from './homeView'; // LABIB: the home (docs/HOME-DESIGN.md)
@@ -64,6 +65,8 @@ export interface CloudLink {
   cachedAt?: number;
   /** at launch only: the window is still being put on the cloud computer it opens on, so nothing of this one shows meanwhile */
   placing: boolean;
+  /** LABIB: a computer that dropped this device is being paired with again (`pairAgainOnce`), so nothing else should open it */
+  repairing?: boolean;
 }
 
 /** which computer was on screen last (`local`, `cloud`, `cloud:<team>`): the next launch opens on it, as the phone does */
@@ -73,7 +76,7 @@ const LAUNCHED_ON_CLOUD_KEY = 'appubot:launchedOnCloud';
 
 /** Whether this launch will most likely end on a cloud computer: the splash then stays up until it has (`placing`). */
 function expectsCloudAtLaunch(): boolean {
-  if (isVoiceBarView()) return false;
+  if (isVoiceBarView() || IS_WEB) return false; // LABIB: the web version has its own front (WebHome)
   try { return !!savedCloudComputer(localStorage.getItem(LAST_COMPUTER_KEY)) || localStorage.getItem(LAUNCHED_ON_CLOUD_KEY) === '1'; } catch { return false; }
 }
 
@@ -111,7 +114,8 @@ function cloudFileUrl(path: string, fetchImpl: typeof fetch, token: string): str
     void fetchImpl(safe, { headers: { authorization: `Bearer ${token}` } })
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        blobs.set(safe, URL.createObjectURL(await r.blob()));
+        const bytes = await r.blob();
+        blobs.set(safe, URL.createObjectURL(IS_WEB ? bytes.slice(0, bytes.size, inertType(bytes.type)) : bytes)); // LABIB: webRules.ts
       })
       .catch((e: unknown) => { blobs.set(safe, 'error'); console.warn('[cloud] file', safe, errorMessage(e)); })
       .finally(() => useCloudFiles.setState((s) => ({ rev: s.rev + 1 })));
@@ -218,6 +222,7 @@ async function pairAgainOnce(team?: string): Promise<void> {
   if (pairedAgain.has(key)) return;
   pairedAgain.add(key);
   const onScreen = activeComputer() === 'cloud' && (useCloudLink.getState().team ?? undefined) === team;
+  useCloudLink.setState({ repairing: true }); // LABIB: the web front waits (it would reopen the refused connection)
   try {
     await forgetCloudLink(team);
     await loadCloud();
@@ -228,6 +233,8 @@ async function pairAgainOnce(team?: string): Promise<void> {
   } catch (e) {
     // LABIB: in the window's language (labib.cloud.err.*)
     pushToast({ title: t(team ? 'labib.cloud.err.reconnectTeam' : 'labib.cloud.err.reconnect'), body: errorMessage(e), level: 'error' });
+  } finally {
+    useCloudLink.setState({ repairing: false }); // LABIB
   }
 }
 
@@ -544,7 +551,8 @@ export async function switchComputer(to: ComputerId, team?: string, opts: { keep
     if (!cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
       // LABIB: with a home there is nothing to choose or set up there: the card after the move says it (HomeNotices)
-      if (team || !useSync.getState().status?.home) ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}) });
+      // LABIB: and in the web version there is no other computer to choose
+      if (!IS_WEB && (team || !useSync.getState().status?.home)) ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}) });
     }
     // what was on its way there: from the copy, and what this run still holds for it
     const live = sendsFor(cloudCacheKey(team));

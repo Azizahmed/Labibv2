@@ -307,6 +307,29 @@ describe('renewals', () => {
     expect([...h.compute.boxes.values()][0]!.status).toBe('running');
   });
 
+  it('takes a new card while the last payment is still owed, before anything stops', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    h.payments.declineCharges = true;
+    h.advance(30 * DAY + 1000);
+    await renew(h);
+    expect((await account(h, token)).status).toBe('past_due');
+    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'starter', interval: 'monthly' } });
+    expect(co.status).toBe(200);
+    h.payments.declineCharges = false;
+    await h.pay(co.json.sessionId);
+    const sub = (await account(h, token)).subscription!;
+    expect(sub).toMatchObject({ status: 'active' });
+    expect(Math.abs(sub.periodStart - h.now())).toBeLessThan(5000); // a new month from today
+    expect(sub.periodEnd - sub.periodStart).toBe(30 * DAY);
+    expect(sub.pastDueEndsAt).toBeUndefined();
+    // nothing more is taken for the days already paid
+    const taken = h.payments.charges.length;
+    h.advance(2 * DAY);
+    await renew(h);
+    expect(h.payments.charges).toHaveLength(taken);
+  });
+
   it('ends a plan cancelled at the period’s end: the computer stops, is kept 60 days, then deleted; subscribing again makes a new one', async () => {
     const h = await harness();
     const { token } = await subscribe(h);

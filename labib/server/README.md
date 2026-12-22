@@ -79,6 +79,12 @@ Things you set up by hand at the providers:
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
 3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
 
+## The web version (`/app`)
+
+`https://run.labib.bot/app` is the desktop window built for a browser (`apps/desktop/vite.web.config.ts`, the design in [HOME-DESIGN.md](../../docs/HOME-DESIGN.md), "The web"). `Dockerfile.server` builds it in a stage of its own and copies only its output into the image. From source: `pnpm --filter @appubot/desktop build:web`, then start the server; `WEB_APP_DIR` names another folder. With nothing built, `/app` answers a short page saying so (503).
+
+For work on the window, `pnpm --filter @appubot/desktop dev:web` serves it at `http://localhost:5199/app` against `LABIB_WEB_BACKEND` (default `https://run.labib.bot`).
+
 ## The operator panel (`/panel`)
 
 Labib's own panel for running the business, served by this server (`src/panel`): an overview (customers, paying

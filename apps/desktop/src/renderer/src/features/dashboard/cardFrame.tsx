@@ -13,6 +13,7 @@ import type { DashboardCard } from '@appubot/protocol';
 import { Globe, RotateCw } from '../../components/ui/icons';
 import { Button, Icon, cn } from '../../components/ui';
 import { pageFrameUrl } from '../../lib/gateway';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 import { native } from '../../lib/native';
 import { useIsDark } from '../../lib/theme';
 import { useT } from '../../lib/i18n';
@@ -75,6 +76,9 @@ export function FramedBody({ card }: { card: DashboardCard }) {
         </div>
       ) : blocked ? (
         <div className="grid h-full place-items-center text-muted"><Icon icon={Globe} size={22} /></div>
+      ) : IS_WEB ? (
+        // LABIB: a browser doesn't run an agent's page (PagePart): the card says so instead of staying empty
+        <p className="grid h-full place-items-center px-3 text-center text-ui text-muted">{t('labib.web.pageElsewhere')}</p>
       ) : null}
     </div>
   );

@@ -330,6 +330,25 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 
 ---
 
+### 2.7 The web version (`/app`, 2026-12-22)
+
+| Method path | Auth | Answer |
+|---|---|---|
+| `GET /app`, `/app/`, `/app/imessage/signed-in` | P | the web window's page: `cache-control: no-cache`, its own policy. 503 and a plain page while there is no build |
+| `GET /app/web/assets/:file` | P | one of its files, cached for a year (the names carry their content's hash) |
+| `GET /app/favicon.svg` | P | the mark |
+| `GET`/`POST /app/v1/...` | web session cookie | the same route under `/v1`, for the list below only |
+
+**What `/app/v1` takes.** The cookie (`__Host-labib_web`, the one the sign-in pages set) counts only with the header `x-labib-web: 1` **and** an `Origin` equal to the server's own, or, for a GET that names no origin, `Sec-Fetch-Site: same-origin`. Missing either: 403. No cookie: 401. A route outside the list: 404. There is no CORS on `/app`, and `/v1` never reads the cookie. Rate limits, session expiry and sign-out (`POST /account/sign-out`) are the website's and the API's own.
+
+- GET: `overview`, `account`, `billing/catalog`, `teams/:id`, `computer`, `computer/devices`, `computer/notices`, `computer/access-log`, `computer/backups` (the `computer` ones also under `teams/:id/`).
+- POST: `computer/start`, `pair`, `devices/remove`, `desktop`, `export-start`, `repair` and `billing/change-plan`, `.../preview`, `.../cancel` (these also under `teams/:id/`), `computer/delete`, `billing/checkout`, `teams/:id/rename`, `logins`, `leave`, `invites`, `invites/:id/resend`, `invites/:id/revoke`, `members/:id/role`, `members/:id/remove`, `invites/accept`, `invites/decline`.
+- So a computer's own calls, sync, voice, webhooks, `/v1/admin`, hosts' enrolment and the sign-in routes are not reachable there.
+
+There is no presence socket: the window reads `/overview` about every two minutes and when its tab comes back. It talks to the cloud computer directly (`wss://<id>.c.labib.bot/secure`, paired as any device).
+
+A checkout started there returns to `/checkout/return?...&to=web`, which answers 303 to `/app?checkout=success|failure`. The account pages' forms (`POST /account/*`) are refused (403) when the browser says they come from another site or a neighbouring one, which SameSite alone would let through.
+
 ## 3. The sign-in round trip (browser)
 
 ```

@@ -125,6 +125,8 @@ export interface PaymentMeta {
   /** charged (or, with `trial`, to be charged) at an offer's price: the price, and for a checkout the months it was promised for (0: no limit) */
   offer?: { priceHalalas: number; months?: number };
   returnTo?: string;
+  /** a checkout started in the web version: the payment page's return goes to /app */
+  web?: boolean;
   /** an order for spoken replies (`purpose: 'voice_hour'`): the seconds it buys */
   voiceSeconds?: number;
   /** the one refund the gateway allows (`BillingService.refund`) */

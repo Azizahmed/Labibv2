@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import type { CloudAccountView, CloudBackupList, CloudConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudAccessLog, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 import { pushToast, ui } from '../../lib/store';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
@@ -135,7 +136,9 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   }
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const r = await act('checkout', tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
-  if (r) await native().openExternal(r.checkoutUrl);
+  if (!r) return;
+  // LABIB: the web version goes to the payment page in this tab (a new one would be blocked after the wait) and comes back to /app
+  if (IS_WEB) location.assign(r.checkoutUrl); else await native().openExternal(r.checkoutUrl);
 }
 
 /** a plan picked while signed out waits this long for the browser sign-in to come back */

@@ -22,6 +22,8 @@ import { browserName, browserOs, kvGet, kvKeys, kvSet } from './webNative';
 export const WEB_BASE = (import.meta.env.BASE_URL || '/app/').replace(/\/+$/, '');
 /** the header that marks the app's own requests (the backend takes the session cookie only with it) */
 export const WEB_HEADER = 'x-labib-web';
+/** LABIB: what a browser keeps after a sign-out: the language, which version's news were seen, and its own id (a new one would take another of the computer's device places) */
+const KEPT_AFTER_SIGN_OUT: readonly string[] = ['appubot:language', 'appubot.whatsNewSeen', 'labib:web:deviceId'];
 
 const READ_EVERY_MS = 2 * 60_000;
 const VIEW_FRESH_MS = 20_000;
@@ -37,8 +39,8 @@ interface Pairing { publicUrl: string; key: string; token: string; deviceId: str
 export function signInUrl(): string {
   const q = new URLSearchParams(location.search);
   const app = q.get('app');
-  const next = app && /^[a-z0-9_]{1,64}$/.test(app) ? `/?app=${app}` : '/';
-  return `${WEB_BASE}/account/sign-in?next=${encodeURIComponent(next)}`;
+  const next = app && /^[a-z0-9_]{1,64}$/.test(app) ? `${WEB_BASE}?app=${app}` : WEB_BASE;
+  return `/sign-in?next=${encodeURIComponent(next)}`; // LABIB: the server's own sign-in page, then back to /app
 }
 
 const OS_LABEL = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' } as const;
@@ -78,9 +80,9 @@ export class WebCore implements GatewayLike {
   private reading: Promise<CloudAccountView> | null = null;
   private pairings: Record<string, Pairing> = {};
   private pairingsOf: string | null = null;
+  /** LABIB: signed out by the person: nothing is kept here from then on */
+  private left = false;
   private timer: ReturnType<typeof setInterval> | null = null;
-  private push: WebSocket | null = null;
-  private pushRetry: ReturnType<typeof setTimeout> | null = null;
   private signedOut = false;
 
   constructor(private origin = location.origin) {
@@ -182,11 +184,13 @@ export class WebCore implements GatewayLike {
   }
 
   private async savePairings(): Promise<void> {
-    if (!this.pairingsOf) return;
+    if (!this.pairingsOf || this.left) return;
     await kvSet(`pairings:${this.pairingsOf}`, this.pairings).catch(() => undefined);
   }
 
   private slotKey(team?: string): string { return team ?? ''; }
+
+  private accountUrl(team?: string): string { return `${this.origin}/account${team ? `/teams/${encodeURIComponent(team)}` : ''}`; }
 
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
     const merged = { ...this.view, ...next };
@@ -291,9 +295,17 @@ export class WebCore implements GatewayLike {
   }
 
   private async signOut(): Promise<{ ok: true }> {
-    await fetch(`${WEB_BASE}/account/sign-out`, { method: 'POST', credentials: 'same-origin', headers: { [WEB_HEADER]: '1' } }).catch(() => undefined);
-    for (const k of await kvKeys().catch(() => [] as string[])) if (k.startsWith('pairings:') || k.startsWith('cache:') || k.startsWith('page:')) await kvSet(k, undefined).catch(() => undefined);
+    // LABIB: the server's own. Not signed out there (offline): not signed out here either, and it says so
+    const res = await fetch('/account/sign-out', { method: 'POST', credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    // LABIB: nothing of theirs stays in a browser someone else may use. The window writes its chats' copy as it is left: not any more
+    this.left = true;
     this.pairings = {};
+    for (const k of await kvKeys().catch(() => [] as string[])) await kvSet(k, undefined).catch(() => undefined);
+    try {
+      sessionStorage.clear(); // (with SIGN_IN_AT_KEY: signing out right after signing in still goes to the sign-in page)
+      for (const k of Object.keys(localStorage)) if (!KEPT_AFTER_SIGN_OUT.includes(k)) localStorage.removeItem(k);
+    } catch { /* storage off */ }
     this.toSignIn();
     return { ok: true };
   }
@@ -312,8 +324,8 @@ export class WebCore implements GatewayLike {
     'cloudAccount.signIn': () => { location.assign(signInUrl()); return { url: `${this.origin}${signInUrl()}`, state: '' }; },
     'cloudAccount.signOut': () => this.signOut(),
     'cloudAccount.checkout': (p) => this.act(() => this.api.checkout(p)),
-    'cloudAccount.portal': (p) => this.act(() => this.api.portal(p.team)),
-    'cloudAccount.accountPage': (p) => ({ url: `${this.origin}${WEB_BASE}/account${p.team ? `/teams/${encodeURIComponent(p.team)}` : ''}` }),
+    'cloudAccount.portal': (p) => ({ url: this.accountUrl(p.team), expiresAt: Date.now() + 60_000 }), // LABIB: the account page, signed in by the same cookie
+    'cloudAccount.accountPage': (p) => ({ url: this.accountUrl(p.team) }),
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },
     'cloudAccount.changePlan': (p) => { const { team, ...b } = p; return this.act(() => this.api.changePlan(b, team), true); },
     'cloudAccount.cancelPlanChange': (p) => this.act(() => this.api.cancelPlanChange(p.team), true),
@@ -325,8 +337,10 @@ export class WebCore implements GatewayLike {
       return r;
     },
     'cloudAccount.connection': (p) => this.connection(p.team),
+    // LABIB: a computer that dropped this browser is paired with again (cloudClient `pairAgainOnce`)
+    'cloudAccount.forgetLink': async (p) => { await this.forgetPairing(p.team); return { ok: true as const }; },
     'cloudAccount.cacheGet': async (p) => (await kvGet<{ data: string; savedAt: number }>(this.cacheKey('cache', p.team)).catch(() => undefined)) ?? null,
-    'cloudAccount.cacheSet': async (p) => { await kvSet(this.cacheKey('cache', p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
+    'cloudAccount.cacheSet': async (p) => { if (this.left) return { ok: true as const }; await kvSet(this.cacheKey('cache', p.team), p.data ? { data: p.data, savedAt: Date.now() } : undefined).catch(() => undefined); return { ok: true as const }; },
     'cloudAccount.pageGet': async () => null,
     'cloudAccount.desktopLink': (p) => this.act(() => this.api.desktopLink(p.team)),
     'cloudAccount.start': async (p) => { const c = await this.act(() => this.api.start(p.team)); this.publishComputer(p.team, c); return c; },
@@ -367,34 +381,10 @@ export class WebCore implements GatewayLike {
 
   private startTimers(): void {
     this.timer ??= setInterval(() => void this.refresh(), READ_EVERY_MS);
-    this.openPush();
   }
 
   private stopTimers(): void {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
-    if (this.pushRetry) { clearTimeout(this.pushRetry); this.pushRetry = null; }
-    const ws = this.push;
-    this.push = null;
-    ws?.close();
-  }
-
-  /** the account's push (`/v1/presence`): a nudge to read the account again when a computer wakes or sleeps; it never touches a computer */
-  private openPush(tries = 0): void {
-    if (this.push || this.signedOut || document.visibilityState !== 'visible') return;
-    const url = `${this.origin.replace(/^http/, 'ws')}${WEB_BASE}/v1/presence`;
-    let ws: WebSocket;
-    try { ws = new WebSocket(url); } catch { return; }
-    this.push = ws;
-    let ping: ReturnType<typeof setInterval> | null = null;
-    ws.onopen = () => { ping = setInterval(() => { try { ws.send('ping'); } catch { /* closing */ } }, 50_000); };
-    ws.onmessage = (e) => { if (e.data !== 'pong') void this.refresh(); };
-    ws.onclose = () => {
-      if (ping) clearInterval(ping);
-      if (this.push !== ws) return;
-      this.push = null;
-      const wait = [5_000, 15_000, 60_000, 300_000][Math.min(tries, 3)]!;
-      this.pushRetry = setTimeout(() => { this.pushRetry = null; this.openPush(tries + 1); }, wait);
-    };
   }
 
   /* ---------- plumbing ---------- */

@@ -832,8 +832,12 @@ export class ComputerService {
     const account = who ? await this.ctx.repo.accounts.get(who) : undefined;
     if (!account?.email || account.deletedAt) return;
     const reminder = dueReminder(c.exportUntil! - now);
+    // everything is back on their computer: what is deleted is only the cloud's copy, and a warning would frighten for nothing
+    const home = team ? undefined : (await this.ctx.repo.runners.get(c.ownerId))?.home;
+    if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return; }
+    const movesBack = !team && c.ownerKind === 'account' && (await syncOn(this.ctx, account));
     const locale = account.locale?.startsWith('ar') ? 'ar' : account.locale?.startsWith('en') ? 'en' : null;
-    await this.ctx.keptMailer.sendKept(keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), link: `${this.ctx.config.publicUrl}/account` }));
+    await this.ctx.keptMailer.sendKept(keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), ...(movesBack ? { movesBack } : {}), link: `${this.ctx.config.publicUrl}/account` }));
     await this.ctx.repo.computers.update(c.id, { reminded: reminder });
   }
   private toRemind(c: ComputerRow, now: number): boolean {

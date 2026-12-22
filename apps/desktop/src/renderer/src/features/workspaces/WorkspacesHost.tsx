@@ -17,6 +17,7 @@ import { paywallStart, useCloud } from '../cloud/cloudAccount';
 import { hasPersonalPlan } from '../cloud/cloudView';
 import { accountPlan } from '../../components/layout/accountMenu';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 
 const PREVIEW = import.meta.env.VITE_APPUBOT_MOCK === '1';
 
@@ -42,7 +43,7 @@ export const workspacesBridge: WorkspacesBridge = {
     return useMemo(() => (entry ? { name: entry.team.name, members: entry.team.members, admin: entry.team.canManage } : undefined), [entry]);
   },
   openTeam: (team) => switchComputer('cloud', team),
-  openLocal: () => switchComputer('local'),
+  openLocal: () => switchComputer(IS_WEB ? 'cloud' : 'local'), // LABIB: on the web, the person's own is their cloud computer
   // Settings › Plan as the account menu's Upgrade opens it
   openPlan: () => {
     paywallStart.kind = 'work';

@@ -24,6 +24,8 @@ export interface KeptMailFacts {
   onHold: boolean;
   /** a team's computer: its name */
   team?: string;
+  /** Labib moves back to the person's computer by itself once it is open there (docs/HOME-DESIGN.md) */
+  movesBack?: boolean;
   link: string;
 }
 
@@ -39,7 +41,9 @@ function english(f: KeptMailFacts, days: number): { subject: string; text: strin
     text: [
       why,
       `${what} are kept until ${date(f.deleteAt, 'en')}, and nothing is deleted before then.`,
-      'To keep them, open Labib on your computer, then Settings › Billing: you can download them there, or start your plan again and everything carries on where it was.',
+      f.movesBack
+        ? 'To keep them, open Labib on your computer and sign in: everything moves back to it by itself, and your agents work there for free. Or start your plan again and everything carries on where it was.'
+        : 'To keep them, open Labib on your computer, then Settings › Billing: you can download them there, or start your plan again and everything carries on where it was.',
       f.link,
     ].join('\n\n'),
   };
@@ -54,7 +58,9 @@ function arabic(f: KeptMailFacts, days: number): { subject: string; text: string
     text: [
       why,
       `نحفظ كل شيء حتى ${date(f.deleteAt, 'ar')}، ولا نحذف شيئًا قبل ذلك.`,
-      'للاحتفاظ بها، افتح لبيب على كمبيوترك ثم الإعدادات › الفوترة: يمكنك تنزيلها من هناك، أو تشغيل خطتك من جديد ليكمل كل شيء من حيث توقف.',
+      f.movesBack
+        ? 'للاحتفاظ بها، افتح لبيب على كمبيوترك وسجّل الدخول: يعود إليه كل شيء من تلقاء نفسه، ويعمل وكلاؤك عليه مجانا. أو شغّل خطتك من جديد ليكمل كل شيء من حيث توقف.'
+        : 'للاحتفاظ بها، افتح لبيب على كمبيوترك ثم الإعدادات › الفوترة: يمكنك تنزيلها من هناك، أو تشغيل خطتك من جديد ليكمل كل شيء من حيث توقف.',
       f.link,
     ].join('\n\n'),
   };

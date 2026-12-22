@@ -21,6 +21,8 @@ import { galleryProps, openGalleryAt } from './imageGallery';
 import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the code block's and alerts' words in the interface's language (labib.chat.md.*)
 import { CodeFrame, CodeHeaderButton } from '../../components/rare/CodeBlock';
 import { readTable, tableCsv, tableMarkdown } from './tableCopy';
+import { IS_WEB } from '../../lib/platform'; // LABIB
+import { webHref } from '../cloud/webRules'; // LABIB
 
 export function CopyButton({ text, className, label = say('labib.chat.md.copy') /* LABIB: Arabic */, iconOnly }: { text: string; className?: string; label?: string; iconOnly?: boolean }) {
   const [done, setDone] = useState(false);
@@ -235,7 +237,7 @@ const components: Components = {
   // a group message's @Name (chat-core linkMentions): the bot's chip
   a: ({ href, children }) => (href?.startsWith(MENTION_HREF) ? <MentionChip id={href.slice(MENTION_HREF.length)} fallback={children} /> : (
     <a
-      href={href}
+      href={IS_WEB ? webHref(href) : href} // LABIB: the web version shares its origin with the account pages (webRules.ts)
       title={href}
       onClick={(e) => { e.preventDefault(); if (href && /^(https?:|mailto:)/.test(href)) void native().openExternal(href); }}
     >

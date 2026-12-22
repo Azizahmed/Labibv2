@@ -5,7 +5,7 @@ import { fixOffer, unreachableFixes } from '@appubot/chat-core';
 import { repairOptionWords, unreachableHintWords } from '@labib/ui/accountPages';
 import { Cloud, Laptop, RefreshCw, RotateCw, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { IS_WEB, MACHINE } from '../../lib/platform'; // LABIB: IS_WEB
 import { ui } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
@@ -68,7 +68,7 @@ export function CloudPane() {
         <div className="flex items-center gap-2">
           {home
             ? failed ? <Button variant="secondary" icon={Laptop} onClick={readCopy}>{readCopyWords(lastAt)}</Button> : null /* LABIB */
-            : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{backToThisMachine()}</Button>}
+            : IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{backToThisMachine()}</Button> /* LABIB: a browser has no computer of its own */}
           {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('labib.cloudPane.tryAgain')}</Button> : null}
           {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('labib.cloudPane.settings')}</Button> : null}
         </div>

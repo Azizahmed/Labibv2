@@ -15,6 +15,7 @@ import { useCloudOnly } from './cloudOnly';
 import { runsWords, useSameAsHere, useSync } from './oneLabib'; // LABIB: one Labib on the person's computers
 import { useHomeInCloud } from './home'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { cloudPhase, cloudTargets, hasPersonalPlan, ownComputerName, targetName, type CloudTarget } from './cloudView';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 
 /** the "Add a cloud computer" row's icon: a plus in a tile's outline */
 function AddComputerIcon() {
@@ -107,7 +108,7 @@ export function ComputerMenu({ inSettings = false }: {
     ui.openSettings('billing', settingAnchorId(BILLING_PLANS_TITLE));
   };
   const items: (MenuItem | 'separator')[] = [
-    ...(listsMac ? [{ label: macName, leading: lead(!onCloud, <Icon icon={Laptop} size={16} className="shrink-0 text-muted" />), current: !onCloud, onSelect: () => void switchComputer('local') }] : []),
+    ...(listsMac && !IS_WEB ? [{ label: macName, leading: lead(!onCloud, <Icon icon={Laptop} size={16} className="shrink-0 text-muted" />), current: !onCloud, onSelect: () => void switchComputer('local') }] : []),
     ...(own ? [row(own)] : []),
     ...(ownPending ? [{ label: ownComputerName(view), leading: lead(false, <Spinner size={14} className="shrink-0 text-muted" />), disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),

@@ -21,6 +21,8 @@ import { forgetLegacyPages } from './remotePages';
 import { RemoteFileLoader, THUMB_EDGE, computerKey, lostComputers, previewable, refKey, remoteRef, type RemoteFileDeps, type RemoteProgress, type RemoteRef } from './remoteFileCore';
 import { forgetShown } from '../../lib/imageCache';
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { IS_WEB } from '../../lib/platform'; // LABIB
+import { inertType } from './webRules'; // LABIB
 
 export { progressLabel } from './remoteFileCore';
 
@@ -157,7 +159,7 @@ const failedAt = new Map<string, number>();
 const RETRY_MS = 30_000;
 
 function showBytes(key: string, bytes: Uint8Array, mimeType: string): void {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: IS_WEB ? inertType(mimeType) : mimeType })); // LABIB: webRules.ts
   useRemoteFiles.setState((s) => {
     const srcs = { ...s.srcs, [key]: url };
     const keys = Object.keys(srcs);
@@ -216,7 +218,7 @@ export function useFileProgress(file: Partial<Pick<FileAttachment, 'id' | 'url'>
 
 /** The browser engine saves bytes where main can't (it asks where). */
 export function browserSave(bytes: Uint8Array, name: string, mimeType?: string): void {
-  const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType ?? '' }));
+  const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: IS_WEB ? inertType(mimeType ?? '') : mimeType ?? '' })); // LABIB: webRules.ts
   const a = document.createElement('a');
   a.href = href;
   a.download = name;

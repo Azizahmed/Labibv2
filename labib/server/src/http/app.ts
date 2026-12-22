@@ -25,15 +25,16 @@ import { randomBytes as rnd } from 'node:crypto';
 import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
 import { safeNext } from './next';
+import { mountWebApp, ownForm, webCookie } from './webApp';
 import { RateLimiter } from './ratelimit';
 import { mountPanel } from '../panel/routes';
 import { mountAdminApi } from '../panel/api';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
-type Env = { Variables: { auth: Auth; nonce: string } };
+// `webToken`: the cookie's session, on /app/v1 only (webApp.ts). `ownHeaders`: the response set its own policy and caching
+type Env = { Variables: { auth: Auth; nonce: string; webToken?: string; ownHeaders?: boolean } };
 type Ctx0 = Context<Env>;
 
-const WEB_COOKIE = 'labib_web';
 const WEB_SESSION_MS = 30 * 86_400_000;
 const bearer = (c: Context): string | null => {
   const h = c.req.header('authorization');
@@ -46,6 +47,8 @@ export interface AppOptions { trustProxy?: number }
 
 /** The HTTP surface. `/v1/*` is the contract with the apps (docs/contracts/backend-api.md); the rest are the few web pages. */
 export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
+  // `__Host-` (https only): a cloud computer's page, a neighbour under the same domain, can't plant a session cookie here
+  const WEB_COOKIE = webCookie(s.ctx.config.secureCookies);
   const { ctx } = s;
   const app = new Hono<Env>();
   const ipLimit = new RateLimiter(ctx.config.RATE_LIMIT_IP_PER_MIN, 60_000, ctx.clock);
@@ -116,7 +119,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await next();
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'no-referrer');
-    if (!c.req.path.startsWith('/v1/')) {
+    if (c.get('ownHeaders')) return;
+    if (!c.req.path.startsWith('/v1/') && !c.req.path.startsWith('/app/v1/')) {
       // img-src data: only: the tab's icon is Labib's mark inlined as a data URL (pages.ts layout); nothing is fetched
       c.header('content-security-policy', `default-src 'none'; img-src data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
       c.header('cache-control', 'no-store');
@@ -134,8 +138,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   app.notFound((c) => c.json(E.notFound().body(), 404));
 
+  /** the session a request carries: a bearer token, or on /app/v1 the web app's cookie */
+  const sessionToken = (c: Ctx0): string | null => c.get('webToken') ?? bearer(c);
   const authed = async (c: Ctx0): Promise<Auth> => {
-    const token = bearer(c);
+    const token = sessionToken(c);
     const { account, session } = await s.auth.authenticate(token);
     const gate = accountLimit.hit(account.id);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
@@ -145,7 +151,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   };
   const v1 = new Hono<Env>();
   v1.use('*', async (c, next) => {
-    const path = c.req.path;
+    const path = c.req.path.replace(/^\/app\/v1\//, '/v1/');
     // public routes and the computers' own (they carry a backend token, not a session)
     const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
     if (open.includes(path)) return next();
@@ -158,7 +164,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   v1.get('/health', (c) => c.json({ ok: true }));
   // public and the same for everyone, so the website's pricing page may read it from the browser (the pre-launch offer shows there while it is on)
-  v1.get('/billing/catalog', (c) => { c.header('Access-Control-Allow-Origin', '*'); return c.json(s.billing.catalog(Number(c.req.query('v') ?? 1) || 1)); });
+  v1.get('/billing/catalog', (c) => { if (c.req.path.startsWith('/v1/')) c.header('Access-Control-Allow-Origin', '*'); return c.json(s.billing.catalog(Number(c.req.query('v') ?? 1) || 1)); });
   // Labib has no free Claude day: the apps no longer ask (2026-12-09), and older desktops that still do hear "no"
   v1.get('/promo', (c) => c.json({ id: 'none', open: false, model: 'none' }));
   v1.post('/promo/start', (c) => c.json({ enabled: false }));
@@ -320,7 +326,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   /* ------------------------------------------------------------- billing */
 
-  v1.post('/billing/checkout', async (c) => c.json(await s.billing.checkout(A(c).account, await body(c, CloudCheckoutRequestSchema))));
+  v1.post('/billing/checkout', async (c) => c.json(await s.billing.checkout(A(c).account, await body(c, CloudCheckoutRequestSchema), c.get('webToken') ? { web: true } : {})));
   v1.get('/billing/payments', async (c) => {
     const rows = await ctx.repo.payments.find({ accountId: A(c).account.id }, { orderBy: ['createdAt', 'desc'], limit: 100 });
     return c.json({
@@ -435,6 +441,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // Technical Admin Console JSON API (`/v1/admin/*`) and VPS enrollment (`/v1/hosts/enrol`, `/enrol.sh`)
   mountAdminApi(app, s, { clientIp, passwordGate, signInLimit: (k) => signInLimit.hit(k) });
   app.route('/v1', v1);
+  // the web version at /app: its page, its files, and the same API for its cookie (webApp.ts guards it)
+  mountWebApp(app, ctx.config, WEB_COOKIE);
+  app.route('/app/v1', v1);
   app.get('/health', (c) => c.json({ ok: true }));
 
   /* ------------------------------------------------------------ web pages */
@@ -623,6 +632,11 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await s.billing.setCancelAtPeriodEnd(sc.owner, form.do === 'cancel');
     return c.redirect(c.req.path.replace(/\/subscription$/, ''), 303);
   };
+  // these forms act on the cookie alone, and a cloud computer's page is the same *site*: from this origin's own pages only
+  app.use('/account/*', async (c, next) => {
+    if (c.req.method === 'POST' && !ownForm(c, new URL(ctx.config.publicUrl).origin)) throw new ApiError(403, 'invalid_request', 'This request isn’t from Labib’s own page.');
+    await next();
+  });
   app.get('/account', renderAccount);
   app.get('/account/teams/:id', renderAccount);
   app.post('/account/subscription', changeSubscription);
@@ -630,7 +644,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   app.post('/account/sign-out', async (c) => {
     const t = getCookie(c, WEB_COOKIE);
     if (t) await s.auth.signOut(t);
-    deleteCookie(c, WEB_COOKIE, { path: '/' });
+    deleteCookie(c, WEB_COOKIE, { path: '/', secure: ctx.config.secureCookies });
     return c.redirect('/sign-in', 303);
   });
 
@@ -638,6 +652,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   app.get('/checkout/return', async (c) => {
     const l = lang(c);
     const status = c.req.query('status') === 'success' ? 'success' : 'failure';
+    // paid from the web version: back into it, which reads the account again
+    if (c.req.query('to') === 'web') return c.redirect(`/app?checkout=${status}`, 303);
     const order = c.req.query('order') ?? '';
     const link = `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=${status}&order=${encodeURIComponent(order)}`;
     return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(status === 'success' ? 'paymentOk' : 'paymentFail', l), { href: link, label: tr('back', l) }, true));
@@ -671,7 +687,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       const w = fake.webhookForOrder({ orderId: order, amountHalalas: t.pay.amount, saveCard: true }, { status: approve ? 'Approved' : 'Declined' });
       await s.billing.handleWebhook(w.body, new Headers(w.headers));
       ctx.log(`test checkout: ${order} ${approve ? 'approved' : 'declined'} for ${t.account.id}`);
-      return c.redirect(`/checkout/return?order=${encodeURIComponent(order)}&status=${approve ? 'success' : 'failure'}`, 303);
+      return c.redirect(`/checkout/return?order=${encodeURIComponent(order)}&status=${approve ? 'success' : 'failure'}${t.pay.meta.web ? '&to=web' : ''}`, 303);
     });
   }
 

@@ -90,6 +90,31 @@ With the home in the cloud, a phone paired with the person's computer connects i
 
 The agent program's own session file doesn't move. When a turn starts in a chat whose session isn't here, or that holds messages from another copy since the last turn here, the turn begins with a briefing: a short summary of the older messages and the latest ones in full. The chat shows one small line at the place it moved.
 
+## The web
+
+`run.labib.bot/app` is the desktop window in a browser. It has no Labib of its own: it shows the one in the cloud.
+
+What a signed-in person sees (`webRules.ts`):
+
+- The plan works and the home isn't a computer: the window, on the cloud computer, opened and paired by itself.
+- No plan: the plans, and "Labib also works free on your computer" with the download.
+- The plan works and the home is a computer: that is said, with the computer's name. The empty cloud Labib is never shown.
+- The plan ended or a payment didn't go through: until when everything is kept, how it comes back, and the plans. Paying again wakes a held computer.
+- Paid and not ready yet, suspended, or failed: said, with a way to try again or write to support.
+- Signed out: the website's own sign-in page, then back to `/app` (`?app=` kept). A payment also comes back to `/app`.
+
+A cloud computer keeps a few paired devices. A browser that another device replaced pairs again by itself once; if it is replaced again, the window says it was disconnected and offers "Connect again". It never retries in a loop.
+
+The page shares its origin with the account pages and the operators' panel, so:
+
+- It has its own strict policy (`labib/server/src/http/webApp.ts`): scripts from this origin only, no `eval`, no frames but `blob:`, and it can't be framed.
+- **Agent-made pages don't run there**: a page in a chat, a dashboard's own card and a connector's own interface are not framed; the window says so in their place.
+- A file that a browser would open as a document (HTML, XML) is handed over as text. A link in a chat goes to another site or nowhere.
+- The session cookie is `__Host-`, so a cloud computer’s page (the same domain) can’t plant one.
+- Signing out empties the browser: chats, pairings and drafts. Only the language, the news seen and the browser’s device id stay.
+
+In a narrow window (a phone’s browser) the list of agents starts closed and closes again when one is opened.
+
 ## Rules for the code
 
 - Tests first for the rules above. Cut each move at every step (network, quit, restart) and show one home at most, nothing lost, nothing run twice.

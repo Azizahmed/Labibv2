@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { SITE, SITE_ROOT, APP } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
@@ -17,6 +18,8 @@ const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   /** this server's own public origin (links in checkout returns, portal links) */
   PUBLIC_URL: z.string().url().default(SITE.api),
+  /** the built web version of the app, served at /app (apps/desktop, `vite build --config vite.web.config.ts`). Unset: apps/desktop/out/web */
+  WEB_APP_DIR: z.string().optional(),
   /** the website (invite links, legal pages) */
   WEB_URL: z.string().url().default(SITE.web),
   /** the app's URL scheme for the links the server sends the browser back to (checkout-done, invite) */
@@ -237,6 +240,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     secureCookies: production || e.PUBLIC_URL.startsWith('https://'),
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ''),
     webUrl: e.WEB_URL.replace(/\/+$/, ''),
+    webAppDir: e.WEB_APP_DIR || fileURLToPath(new URL('../../../apps/desktop/out/web', import.meta.url)),
     /** the origin of invite and join links: JOIN_URL, or this server's own address (it serves `/j/<code>` and `/invite`) */
     joinUrl: (e.JOIN_URL ?? e.PUBLIC_URL).replace(/\/+$/, ''),
     allowedRedirects,

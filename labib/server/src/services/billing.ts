@@ -22,6 +22,8 @@ const PORTAL_TTL_MS = DAY;
 type Plan = { plan: CloudPlanId; interval: CloudInterval; seats?: number };
 /** what a team workspace adds to a Work plan's order (labib/packages/workspaces) */
 export interface WorkExtra { mark?: { colour: number; pattern: number }; teamId?: string }
+/** `web`: bought in the web version, so the payment page sends the person back to /app */
+export interface CheckoutExtra extends WorkExtra { web?: boolean }
 /** the team a Work plan's order makes (from the order, so a retried activation finds it) or brings back */
 export const teamIdOf = (pay: PaymentRow): string => pay.meta.teamId ?? `team_${pay.id.replace(/^ord_/, '')}`;
 
@@ -33,8 +35,8 @@ export class BillingService {
     return catalog(now, { version, trialDays: this.ctx.config.TRIAL_DAYS, trialPriceHalalas: this.ctx.config.TRIAL_PRICE_HALALAS, offer: offerAt(this.ctx.config.starterOffer, now) });
   }
 
-  private returnUrl(orderId: string, status: 'success' | 'failure'): string {
-    return `${this.ctx.config.publicUrl}/checkout/return?order=${encodeURIComponent(orderId)}&status=${status}`;
+  private returnUrl(order: PaymentRow, status: 'success' | 'failure'): string {
+    return `${this.ctx.config.publicUrl}/checkout/return?order=${encodeURIComponent(order.id)}&status=${status}${order.meta.web ? '&to=web' : ''}`;
   }
 
   private async teamUsed(teamId: string): Promise<number> {
@@ -46,7 +48,7 @@ export class BillingService {
   /* ---------------------------------------------------------------- checkout */
 
   /** `POST /v1/billing/checkout`: a hosted EdfaPay checkout for one plan. A Work plan makes a team (the buyer its first admin) once paid. */
-  async checkout(account: AccountRow, req: CloudCheckoutRequest, extra: WorkExtra = {}): Promise<CloudCheckoutResponse> {
+  async checkout(account: AccountRow, req: CloudCheckoutRequest, extra: CheckoutExtra = {}): Promise<CloudCheckoutResponse> {
     return this.hosted(account, await this.newOrder(account, req, extra));
   }
 
@@ -65,7 +67,7 @@ export class BillingService {
     return { status: 'checkout', checkoutUrl: r.checkoutUrl, sessionId: r.sessionId };
   }
 
-  private async newOrder(account: AccountRow, req: CloudCheckoutRequest, extra: WorkExtra): Promise<PaymentRow> {
+  private async newOrder(account: AccountRow, req: CloudCheckoutRequest, extra: CheckoutExtra): Promise<PaymentRow> {
     if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
     if (!account.emailVerified) throw E.emailUnverified();
     const work = isWorkPlan(req.plan);
@@ -89,7 +91,7 @@ export class BillingService {
     const amount = trial ? this.ctx.config.TRIAL_PRICE_HALALAS : offer ? offer.priceHalalas : periodAmount(req.plan, req.interval, work ? req.members : undefined);
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: null, ownerId: null, accountId: account.id, purpose: 'checkout', amount, currency: 'SAR', status: 'pending', providerTxnId: null,
-      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(offer ? { offer: { priceHalalas: offer.priceHalalas, months: offer.months } } : {}), ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}) }, createdAt: now, updatedAt: now,
+      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(offer ? { offer: { priceHalalas: offer.priceHalalas, months: offer.months } } : {}), ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}), ...(extra.web ? { web: true } : {}) }, createdAt: now, updatedAt: now,
     };
     await this.ctx.repo.payments.insert(order);
     return order;
@@ -102,7 +104,7 @@ export class BillingService {
       const s = await this.ctx.payments.createCheckout({
         orderId: order.id, amountHalalas: amount, currency: 'SAR', saveCard: true,
         customer: { name: account.name ?? account.email.split('@')[0]!, email: account.email, ...(account.phone ? { phone: account.phone } : {}) },
-        successUrl: this.returnUrl(order.id, 'success'), failureUrl: this.returnUrl(order.id, 'failure'),
+        successUrl: this.returnUrl(order, 'success'), failureUrl: this.returnUrl(order, 'failure'),
       });
       return { checkoutUrl: s.redirectUrl, sessionId: order.id, ...(trial ? { trialDays: this.ctx.config.TRIAL_DAYS } : {}) };
     } catch (e) {

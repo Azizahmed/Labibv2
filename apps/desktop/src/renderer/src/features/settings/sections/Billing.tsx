@@ -69,20 +69,21 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 }
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
-function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
+function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: pays again with a new card (the account page can't change one); a team's goes to its page */ onPay?: () => void; payLoading?: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
+  const pay = () => (opts.onPay ? <Button size="xs" variant="primary" loading={opts.payLoading} onClick={opts.onPay}>{t('labib.acct.updateCard')}</Button> : fix(t('labib.acct.updateCard'))); // LABIB
   const who = opts.team ? 'team' : 'own'; // LABIB: whose computer the sentences name
   let band: ReactNode = null;
   let fact: Fact | null = null;
   switch (phase) {
     case 'past-due':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.pastDueEndsAt ? t(`labib.acct.band.pastDueBy.${who}`, { date: dateWords(opts.pastDueEndsAt, now) }) : t(`labib.acct.band.pastDue.${who}`)}</Band>;
+      band = <Band tone="danger" action={pay()}>{opts.pastDueEndsAt ? t(`labib.acct.band.pastDueBy.${who}`, { date: dateWords(opts.pastDueEndsAt, now) }) : t(`labib.acct.band.pastDue.${who}`)}</Band>;
       fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.failed'), tone: 'danger', sub: opts.pastDueEndsAt ? t('labib.acct.fact.pauses', { date: dateWords(opts.pastDueEndsAt, now) }) : t('labib.acct.fact.retrying') };
       break;
     case 'on-hold':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.back ? onHoldText(opts.exportUntil, now, true) : opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
+      band = <Band tone="danger" action={pay()}>{opts.back ? onHoldText(opts.exportUntil, now, true) : opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
       fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.onHold'), tone: 'danger', sub: t('labib.acct.fact.pausedUntilPaid') };
       break;
     case 'ending':
@@ -121,6 +122,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const { band, fact } = phaseParts(phase, {
     plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal, back,
+    onPay: () => void buyCloud(sub.plan, sub.interval), payLoading: !!busy.checkout, // LABIB
   }, now);
   const offer = subscriptionOfferWords(sub.offer); // LABIB
   const facts: Fact[] = ended ? [] : [

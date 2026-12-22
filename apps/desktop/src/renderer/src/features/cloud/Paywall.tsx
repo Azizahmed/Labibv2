@@ -188,7 +188,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   };
 
   return (
-    <div className="pw" data-row="">
+    <div className="pw" data-row={IS_WEB ? undefined : ''}> {/* LABIB: the desktop keeps one row at any width; a phone's browser stacks the cards */}
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (

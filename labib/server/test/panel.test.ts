@@ -32,7 +32,7 @@ async function start(env: Record<string, string> = {}, pgUrl?: string) {
     const account = (await h.ctx.repo.accounts.one({ email }))!;
     const web = await h.services.auth.createSession(account, { name: 'Web', platform: 'web' });
     const v: Visitor = {
-      cookie: `labib_web=${web.token}`,
+      cookie: `__Host-labib_web=${web.token}`,
       async get(path, headers = {}) {
         const res = await h.app.request(path, { headers: { cookie: v.cookie, ...headers } });
         return { status: res.status, html: await res.text(), res };

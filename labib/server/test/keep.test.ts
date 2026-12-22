@@ -251,6 +251,24 @@ describe('reminders before it is deleted', () => {
     expect(keptMailer.sent).toHaveLength(1);
   });
 
+  it('says that everything moves back by itself where it does, and nothing once it is back', async () => {
+    const keptMailer = new DevKeptMailer();
+    const h = await harness({ SYNC_ACCOUNTS: 'all' }, undefined, { keptMailer });
+    await ended(h);
+    h.advance(MINUTE); await tick(h);
+    expect(keptMailer.sent).toHaveLength(1);
+    expect(keptMailer.sent[0]!.text).toContain('everything moves back to it by itself');
+    expect(keptMailer.sent[0]!.text).toContain('يعود إليه كل شيء من تلقاء نفسه');
+    expect(keptMailer.sent[0]!.text).not.toContain('download');
+    // their computer has it all: only the cloud's copy is deleted, and no email says otherwise
+    const id = (await h.ctx.repo.accounts.find({}))[0]!.id;
+    const now = h.now();
+    await h.ctx.repo.changeRunner({ id, holder: null, holderName: null, epoch: 0, expiresAt: null, coveredTo: 0, fromAt: 0, nextDueAt: null, working: false, cloudSince: null, cloudSeenAt: null, updatedAt: now }, () => ({ home: 'computer', homeSince: now, homeCopy: 'copy-1', homeName: 'PC' }));
+    for (let d = 1; d <= 61; d++) { h.advance(DAY); await tick(h); await tick(h); }
+    expect(keptMailer.sent).toHaveLength(1);
+    expect((await row(h)).state).toBe('deleted');
+  });
+
   it('stops when the plan is bought again', async () => {
     const keptMailer = new DevKeptMailer();
     const h = await harness({}, undefined, { keptMailer });

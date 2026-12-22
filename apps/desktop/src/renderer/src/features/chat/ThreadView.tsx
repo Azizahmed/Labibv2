@@ -209,6 +209,8 @@ export function ThreadView() {
     </div>
   ) : null;
 
+  // LABIB: above the early return (a hook after it broke the window when the first agent arrived, as on a fresh cloud computer)
+  const overPicture = useChatBackgroundOn();
   if (!bot) {
     return (
       <div className="flex h-full min-w-0 flex-1 flex-col">
@@ -248,7 +250,6 @@ export function ThreadView() {
   ) : null;
 
   // one draft per thread (per bot until its first message makes one)
-  const overPicture = useChatBackgroundOn();
   const draftKey = thread ? `thread:${thread.id}` : `bot:${bot.id}`;
   return (
     // `chat-wallpaper`: the Messages theme's lines behind the whole chat column (themes/messages.css)

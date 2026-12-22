@@ -32,19 +32,22 @@ export function CloudStateNotice() {
   const kind = useCloudNoticeKind();
   const busy = useCloud((s) => s.busy);
   const keptUntil = useCloud((s) => s.view?.computer?.exportUntil ?? s.view?.account?.exportUntil);
-  const back = useAgentsComeBack(useCloudLink((s) => s.team)); // LABIB
+  const team = useCloudLink((s) => s.team);
+  const back = useAgentsComeBack(team); // LABIB
+  // LABIB: paying again is in Settings (Update card); a team’s plan is its page’s
+  const manage = () => { if (team) void openBilling(team); else ui.openSettings('billing'); };
   switch (kind) {
     case null: return null;
     case 'on-hold':
       return (
         <NoticeCard tone="danger" icon={CreditCard} title={t('labib.ft.cloud.onHoldTitle')} detail={onHoldText(keptUntil, Date.now(), back)}>
-          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.ft.cloud.manageBilling')}</Button>
+          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={manage}>{t('labib.ft.cloud.manageBilling')}</Button>
         </NoticeCard>
       );
     case 'past-due':
       return (
         <NoticeCard tone="attention" icon={CreditCard} title={t('labib.ft.cloud.pastDueTitle')} detail={t('labib.ft.cloud.pastDueLine', { computer: t('labib.acct.yourComputerCap') })}>
-          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={() => void openBilling()}>{t('labib.ft.cloud.manageBilling')}</Button>
+          <Button size="sm" variant="primary" loading={!!busy.portal} onClick={manage}>{t('labib.ft.cloud.manageBilling')}</Button>
         </NoticeCard>
       );
     case 'export-only':

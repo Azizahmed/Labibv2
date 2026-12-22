@@ -46,7 +46,7 @@
 
 ## 6. ملفات تعريف الارتباط (الكوكي)
 - **هذا الموقع** لا يضع أي كوكي، ولا يستخدم أدوات تحليل أو تتبع، ولا يحمّل خطوطًا أو ملفات من جهات أخرى.
-- **صفحة حسابك على الويب** (run.labib.bot) تضع كوكي جلسة واحدًا ضروريًا اسمه `labib_web` يُبقيك مسجّلًا لمدة 30 يومًا. لا يُقرأ بالبرمجيات في الصفحة، ولا يُستخدم للتتبع، ويُحذف عند تسجيل الخروج.
+- **صفحة حسابك على الويب** (run.labib.bot) تضع كوكي جلسة واحدًا ضروريًا اسمه `__Host-labib_web` يُبقيك مسجّلًا لمدة 30 يومًا. لا يُقرأ بالبرمجيات في الصفحة، ولا يُستخدم للتتبع، ويُحذف عند تسجيل الخروج.
 
 ## 7. الجهات الأخرى التي تعالج بياناتك
 - **CranL**: استضافة خوادمنا ووسيط الاتصال، في الرياض.
@@ -127,7 +127,7 @@ We also use your IP address to protect the service from abuse (rate limiting).
 
 ## 6. Cookies
 - **This website** sets no cookies, uses no analytics or trackers, and loads no fonts or files from anyone else.
-- **Your account's web page** (run.labib.bot) sets one strictly necessary session cookie, `labib_web`, that keeps you signed in for 30 days. Scripts on the page cannot read it, it is never used for tracking, and it is removed when you sign out.
+- **Your account's web page** (run.labib.bot) sets one strictly necessary session cookie, `__Host-labib_web`, that keeps you signed in for 30 days. Scripts on the page cannot read it, it is never used for tracking, and it is removed when you sign out.
 
 ## 7. Others who process your data
 - **CranL**: hosts our servers and the relay, in Riyadh.
