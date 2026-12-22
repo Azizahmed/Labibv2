@@ -125,6 +125,29 @@ export function everyKind(c: Core, big = 1_300_000): Thing[] {
   const ch = s.channels.add({ botId: w.id });
   c.ctx.store.channels.update((list) => list.map((x) => (x.id === ch.id ? { ...x, token: '111:aaa', enabled: true, allowedUsers: ['me'] } : x)));
   things.push({ what: 'channel', has: (x) => expect(x.ctx.store.channels.get().find((y) => y.token === '111:aaa'), 'channel').toMatchObject({ botId: w.id, enabled: true, allowedUsers: ['me'] }) });
+
+  // lessons: one that waits, one kept (a skill in the agent's folder), one turned down, and an agent that doesn't learn
+  const threadId = s.threads.list({ botId: w.id })[0]!.id;
+  const lesson = (name: string) => {
+    s.learning!.propose({ botId: w.id, threadId, name, description: `When to ${name}`, body: `1. Do ${name}` });
+    return s.learning!.get({ botId: w.id }).items.find((i) => i.skill === name)!.id;
+  };
+  const waits = lesson('count-twice');
+  const kept = lesson('cite-sources');
+  s.learning!.keep(kept);
+  const refused = lesson('shout-loud');
+  s.learning!.discard(refused);
+  s.learning!.update({ botId: l.id, learn: false });
+  things.push({ what: 'lessons', has: (x) => {
+    const of = (id: string) => x.services.learning!.get({ botId: w.id }).items.find((i) => i.id === id);
+    expect(of(waits), 'a lesson that waits').toMatchObject({ status: 'waiting', proposal: { body: '1. Do count-twice' } });
+    expect(of(kept), 'a lesson kept').toMatchObject({ skill: 'cite-sources' });
+    expect(of(kept)!.status, 'a lesson kept').toBeUndefined();
+    expect(of(refused)?.status, 'a lesson turned down').toBe('discarded');
+    expect(x.services.skills.get(w.id, 'cite-sources').body, 'the skill kept').toContain('1. Do cite-sources');
+    expect(x.services.skills.list(w.id).map((k) => k.name)).not.toContain('count-twice');
+    expect(x.services.learning!.get({ botId: l.id }).bot?.learn, 'the switch').toBe(false);
+  } });
   return things;
 }
 

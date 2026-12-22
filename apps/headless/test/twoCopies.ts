@@ -10,7 +10,8 @@ import { createCore, type Core } from '../../desktop/src/main/core/app';
 import type { CoreDeps } from '../../desktop/src/main/core/context';
 import { cloudSecretBox, keyedSecretBox } from '../../desktop/src/main/core/secretBox';
 import { FakeRuntime } from '../../desktop/src/main/core/testing/fakeRuntime';
-import { silentLogger } from '../../desktop/src/main/core/util';
+import { RpcError, silentLogger } from '../../desktop/src/main/core/util';
+import { createLearningHost } from '@labib/learning';
 import { CloudSyncLink } from '../../desktop/src/main/core/sync/cloudLink';
 import { localPeer, type SyncPeer } from '../../desktop/src/main/core/sync/peer';
 import { backendTokenFor } from '../../../labib/server/src/context';
@@ -90,7 +91,8 @@ export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetc
         runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
         openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
         version: '0.0.0-test', hostName: name, log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
-        computerBackends: () => [], helperTransport: () => null, ...o.both?.(name === 'cloud' ? 'cloud' : 'mac'), ...extra(),
+        computerBackends: () => [], helperTransport: () => null,
+        learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }), ...o.both?.(name === 'cloud' ? 'cloud' : 'mac'), ...extra(),
       });
       await c.start();
       runtime.reply = () => `done on ${name}`;

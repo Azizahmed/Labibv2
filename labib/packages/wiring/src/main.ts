@@ -141,7 +141,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
   return {
     office: (ctx) => createOfficeHost(ctx, { workspaces: officeWorkspaces, secrets: () => knownSecrets(ctx) }),
     genui: (ctx) => genuiFromCore(ctx),
-    learning: (ctx) => createLearningHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    learning: (ctx) => createLearningHost(ctx, { runs: () => !(ctx as unknown as CoreCtx).s.home?.away, fail: (code, message) => new RpcError(code, message) }),
     inspector: (ctx) => stampInspector(createInspectorHost({ dataDir: ctx.paths.dataDir, secrets: () => knownSecrets(ctx), log: (m) => ctx.log.warn(m) })),
     mcpApps: (ctx) => (apps = stampMcpApps(createMcpAppsHost(ctx))),
     edge: { request: (req, res) => { const served = apps?.serve(req, res) ?? false; if (served) activity.stamp(MCP_APP_OPEN); return served; } },

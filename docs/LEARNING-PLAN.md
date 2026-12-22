@@ -1,6 +1,6 @@
 # Agents that learn from corrections: a small first version
 
-Plan for issue #8. It replaces the ten-phase draft of 2026-12-22, which is still in the issue's edit history. **Status, 2026-12-22: steps 1 to 4 are built on the branch `feat/learning-from-corrections`, not merged. Not yet tried in the real app, on a phone or with a real model. Step 5 has not started.**
+Plan for issue #8. It replaces the ten-phase draft of 2026-12-22, which is still in the issue's edit history. **Status, 2026-12-22: steps 1 to 4 are built and part of PR #7, not live. Not yet tried in the real app, on a phone or with a real model. Step 5 has not started.**
 
 ## The goal
 
@@ -28,7 +28,7 @@ Checked in the code and on the owner's Windows computer, 2026-12-22.
 
 ## Before starting
 
-PR #7 is merged, and sync has passed the tests still open in `docs/SYNC-PLAN.md`: a phone, a message through Telegram, a closed laptop, a cut network and a normal quit. Lessons are synced, so building on unproven sync would make faults hard to place.
+This was the plan's order. The owner chose on 2026-12-22 to ship both as one PR (#7). Before it goes to everyone, sync still has to pass the tests open in `docs/SYNC-PLAN.md`: a phone, a message through Telegram, a closed laptop, a cut network and a normal quit. Lessons are synced, so building on unproven sync would make faults hard to place.
 
 ## What was built, and what differs from the plan
 
@@ -39,7 +39,7 @@ PR #7 is merged, and sync has passed the tests still open in `docs/SYNC-PLAN.md`
 | 3 Goal first | Built and tested as text | None |
 | 4 Checker | Built and tested: starter `checker` (Talal, «طلال») and skill `check-work` | None. The text is our own, so no pstack credit is needed |
 
-**Cloud computers:** `apps/headless` has no learning host. There `save_skill` still saves at once, and nothing is learned or counted.
+**Cloud computers** learn as the desktop does (`apps/headless/src/deps.ts`), a team's too. A lesson that waits, one kept and one discarded survive the move up and back (`apps/headless/test/cuts.ts`). Nothing is reflected on where the agents don't work now: on the computer while Labib is in the cloud, or in the cloud once the plan is over. A reflection that is running holds a move back until it ends, and keeps the cloud computer awake.
 
 **Still to check by hand:**
 

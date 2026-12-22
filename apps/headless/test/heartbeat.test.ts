@@ -75,6 +75,19 @@ describe('the heartbeat', () => {
     expect(hb.busyWhy).toContain('1 chat channel connected');
   });
 
+  it('keeps awake for a lesson about to be drawn from a chat, not for one hours away', async () => {
+    const b = backend();
+    const h = await makeHeadless({ env: ENV, fetch: b.f });
+    const learning = h.core.ctx.s.learning!;
+    let next = 4 * 3_600_000;
+    learning.activity = () => ({ running: false, nextAt: Date.now() + next });
+    await h.heartbeat.tick();
+    expect(CloudHeartbeatSchema.parse(b.calls.at(-1)!.body).busy).toBe(false);
+    next = 60_000;
+    await h.heartbeat.tick();
+    expect(CloudHeartbeatSchema.parse(b.calls.at(-1)!.body).busyWhy).toContain('learning from a chat');
+  });
+
   it('applies the answer: a state the backend changed, members it dropped, and the notice number it holds', async () => {
     let answer: Record<string, unknown> = { state: 'ok', idleSleepSeconds: 900, noticeSeq: 0 };
     const b = backend(() => answer);

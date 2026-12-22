@@ -21,6 +21,7 @@ import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
 import { createKnowledgeHost } from '@labib/knowledge/host';
+import { createLearningHost } from '@labib/learning';
 import { createShareHost, type ShareHostApi } from '@labib/share/host';
 import { createWebMcpHost } from '@labib/webmcp';
 import { createCdpBrowser, launchChromium } from '@labib/webmcp/cdp';
@@ -106,6 +107,9 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     // an agent's reference files (@labib/knowledge): read with the image's `labib-doc read` and `pdftotext`, which run as
     // the agents' user on a copy given to it
     knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'cloud', ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) }),
+    // learning from conversations (@labib/learning), as on the desktop: lessons and skills wait for the person. Not once the
+    // plan is over and only the last work finishes
+    learning: (ctx) => createLearningHost(ctx, { runs: () => !ctx.s.system.finishing(), fail: (code, message) => new RpcError(code, message) }),
     // Share links (@labib/share): a page a bot showed, at this computer's public address once the person allows it
     share: (ctx) => {
       const host = createShareHost(ctx, { fail: (code, message) => new RpcError(code, message), clientIp: (req) => forwardedAddress(req.headers, req.socket.remoteAddress) });

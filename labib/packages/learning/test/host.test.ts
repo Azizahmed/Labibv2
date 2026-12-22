@@ -19,6 +19,8 @@ import { LearningStore, createLearningHost, learnedPart, type LearningHostApi } 
 let core: Core;
 let runtime: FakeRuntime;
 let host: LearningHostApi;
+/** the bots work on this computer */
+let here = true;
 let root: string;
 let ada: Bot;
 /** what the next reflection answers */
@@ -49,7 +51,7 @@ beforeAll(async () => {
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
-    learning: (ctx) => (host = createLearningHost(ctx, { limits: { quietMs: 40, botPerDay: 100, perDay: 100 }, timeoutMs: 5_000, fail: (code, message) => new RpcError(code, message) })),
+    learning: (ctx) => (host = createLearningHost(ctx, { limits: { quietMs: 40, botPerDay: 100, perDay: 100 }, timeoutMs: 5_000, runs: () => here, fail: (code, message) => new RpcError(code, message) })),
   });
   await core.start();
   await core.services.providers.refresh();
@@ -121,6 +123,19 @@ describe('a chat with a correction', () => {
     await say(chat, 'No, I meant shorter than that');
     await host.flush();
     expect(reflections.length).toBe(1);
+  });
+
+  it('is not reflected on where the bots don’t work now (Labib moved)', async () => {
+    const chat = newChat();
+    await say(chat, 'Book the room');
+    answer = 'MEMORY: Wants the big room';
+    here = false;
+    try {
+      await say(chat, 'No, I meant the big room');
+      await host.flush();
+    } finally { here = true; }
+    expect(reflections).toEqual([]);
+    expect(host.activity()).toEqual({ running: false });
   });
 
   it('never learns again what the user undid', async () => {

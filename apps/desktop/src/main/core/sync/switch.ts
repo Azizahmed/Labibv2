@@ -20,7 +20,8 @@ const LOOK_AGAIN_MS = 30_000;
 
 /** Someone or something works here now: an agent's turn, a group's, or a workflow run. */
 export function atWork({ s }: Pick<CoreCtx, 's'>): boolean {
-  return s.threads.list({ limit: 100_000 }).some((t) => t.status !== 'idle') || s.groups.list().some((g) => g.working.length > 0) || s.workflows.busy;
+  return s.threads.list({ limit: 100_000 }).some((t) => t.status !== 'idle') || s.groups.list().some((g) => g.working.length > 0) || s.workflows.busy
+    || !!s.learning?.activity?.().running; // it writes what it learned when it ends
 }
 
 export class SyncSwitch {

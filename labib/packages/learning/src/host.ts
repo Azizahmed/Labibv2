@@ -111,6 +111,8 @@ export interface LearningOptions {
   timeoutMs?: number;
   /** what runs the reflection (tests may swap it; default: a side session on the bot's agent) */
   run?: (core: LearningCore, r: SideRequest) => Promise<SideAnswer>;
+  /** whether the bots work on this computer now: where they don't (Labib's home is elsewhere), nothing is reflected on */
+  runs?: () => boolean;
   /** the error a refused call throws (the core's `RpcError`, so the window reads its code and words) */
   fail?: (code: string, message: string) => Error;
 }
@@ -363,7 +365,7 @@ export function createLearningHost(core: LearningCore, o: LearningOptions = {}):
     if (stopped) return;
     const at = threadOf(threadId);
     const waiting = pending.get(threadId);
-    if (!at || !waiting) { pending.drop(threadId); return; }
+    if (!at || !waiting || o.runs?.() === false) { pending.drop(threadId); return; }
     const { thread, bot } = at;
     // a turn running (or one just started): the chat isn't quiet yet
     if (core.s.chat.isBusy(threadId)) { pending.touch(threadId, now()); return; }

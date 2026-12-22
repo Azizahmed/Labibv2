@@ -213,7 +213,7 @@ export interface GenuiHost {
 
 // LABIB: learning from conversations (labib/packages/learning), given by the app (`CoreDeps.learning`, from
 // `@labib/wiring/main`): it watches the chats through the services, reflects in sessions of its own and answers
-// `learning.*`. Absent (tests, the headless computer for now): bots learn only what they choose to remember.
+// `learning.*`. Absent (tests): bots learn only what they choose to remember.
 export interface LearningHost {
   /** LABIB: its switches and lessons as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
   synced?: DataSource;
@@ -227,6 +227,8 @@ export interface LearningHost {
   propose(p: { botId: string; threadId: string; name: string; description: string; body: string }): 'waiting' | 'saved';
   /** whose lesson an id is (memberAccess.ts) */
   botOf(id: string): string | undefined;
+  /** a reflection running now, and when the next one is due */
+  activity?(): { running: boolean; nextAt?: number };
   /** stops its timers and any reflection running (the core is stopping) */
   stop(): void;
 }
