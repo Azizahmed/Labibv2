@@ -147,6 +147,26 @@ export class RoutinesService {
     }
   }
 
+  /**
+   * LABIB: these went to another copy of Labib for the first time at the moment given (sync/cloudLink.ts), so it can't
+   * have run what came due before that, whatever it has told the lease was covered. A run nobody made (this computer
+   * couldn't ask who runs) is made here now, as its own rule for a missed run says.
+   */
+  unheard(sent: ReadonlyMap<string, number>, now = Date.now()): void {
+    if (this.ctx.s.cloudAccount?.cloudOnly()) return;
+    const runs = this.ctx.store.routineRuns.get();
+    for (const r of this.list()) {
+      const at = sent.get(r.id);
+      if (at === undefined || !r.enabled) continue;
+      const prev = lastDueOf(r, now);
+      // nothing due before it was last changed is owed, nor what ran or is noted as skipped
+      if (prev === null || prev >= at || r.updatedAt > prev || (r.lastRunAt ?? 0) >= prev || runs.some((x) => x.routineId === r.id && x.at >= prev)) continue;
+      if ((r.onMissed ?? (r.once != null ? 'once' : 'skip')) !== 'once' && now - prev > CATCH_UP_MS) continue;
+      this.ctx.log.info(`routine ${r.name}: its ${new Date(prev).toISOString()} run was made nowhere; running it now`);
+      void this.run(r.id, { due: true }).catch((e) => this.ctx.log.error(`routine ${r.id} catch-up failed`, errMsg(e)));
+    }
+  }
+
   private save(r: Routine, emit = true): Routine {
     this.ctx.store.routines.update((l) => (l.some((x) => x.id === r.id) ? l.map((x) => (x.id === r.id ? r : x)) : [...l, r]));
     if (emit) this.ctx.bus.emit('routine.updated', r);
@@ -271,6 +291,7 @@ export class RoutinesService {
       if (o.due) return this.ctx.s.threads.chatFor(r.botId);
       this.ctx.s.home.check();
     }
+    if (!o.due) this.ctx.s.system.checkTakesNew(); // LABIB
     // the cloud computer is paused (payment on hold): the run is skipped and listed once it is back
     if (!this.ctx.s.system.cloudWorking()) {
       const list = this.skipped.get(r.botId) ?? [];

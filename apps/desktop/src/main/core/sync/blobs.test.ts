@@ -120,8 +120,8 @@ describe('a file over the size that is copied', () => {
     // the home up and back: the cloud computer drives nothing, and looks at its folders
     for (let i = 0; i < 3; i++) await quiet(cloud, mac);
     expect(readFileSync(at(mac, 'film.mp4'), 'utf8')).toBe(BIG);
-    expect(cloud.sync.tooBig()).toEqual({ count: 1, names: ['film.mp4'], limit: LIMIT });
-    expect(mac.sync.tooBig()).toEqual(cloud.sync.tooBig());
+    expect(mac.sync.tooBig()).toEqual({ count: 1, names: ['film.mp4'], limit: LIMIT });
+    expect(cloud.sync.tooBig()).toEqual({ ...mac.sync.tooBig(), away: { count: 1, names: ['film.mp4'] } });
 
     // deleted where it is: said
     rmSync(at(mac, 'film.mp4'));
@@ -181,7 +181,8 @@ describe('a file over the size that is copied', () => {
     mac.store.files.flush();
     await swap(mac, cloud);
     expect(cloud.sync.wanted()).toEqual([]);
-    expect(cloud.sync.tooBig()).toEqual({ count: 1, names: ['film.mp4'], limit: LIMIT });
+    expect(mac.sync.tooBig()).toEqual({ count: 1, names: ['film.mp4'], limit: LIMIT });
+    expect(cloud.sync.tooBig()).toEqual({ ...mac.sync.tooBig(), away: { count: 1, names: ['film.mp4'] } });
     for (let i = 0; i < 2; i++) { await swap(mac, cloud); same(mac, cloud); }
     expect(readFileSync(storedPath, 'utf8')).toBe(BIG);
   });

@@ -98,6 +98,27 @@ describe('who runs', () => {
     expect(lease.coveredTo).toBeLessThan(due);
   });
 
+  // LABIB: a move says `hold`'s answer to the backend as what was already run, maybe before the lease was renewed
+  it('holds for a move without claiming what came due while the backend couldn’t be asked, or before it ever answered', async () => {
+    const lease = new Lease();
+    const mac = setup(lease, 'mac', { pull: async () => true });
+    lease.down.add('mac');
+    await mac.runner.tick();
+    expect(await mac.runner.hold()).toBe(0); // never answered: nothing was started here
+    mac.runner.release();
+    lease.down.clear();
+    await mac.runner.tick();
+    lease.down.add('mac');
+    const due = (mac.clock.now += 60_000);
+    expect(await mac.runner.mayRun(due)).toBe(false);
+    mac.clock.now += 20_000;
+    expect(await mac.runner.hold()).toBeLessThan(due);
+    mac.gained.length = 0;
+    mac.runner.release(); // the move didn't happen: it is caught up with here
+    expect(mac.gained).toHaveLength(1);
+    expect(mac.gained[0]!).toBeLessThan(due);
+  });
+
   it('keeps the second of two routines of one minute whose question failed', async () => {
     const lease = new Lease();
     const mac = setup(lease, 'mac', { pull: async () => true });

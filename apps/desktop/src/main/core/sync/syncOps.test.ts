@@ -267,6 +267,20 @@ describe('SyncOps on a store', () => {
     expect(store.threads.get('t9')).toBeTruthy();
   });
 
+  it('takes nothing while the disk is full: a write that failed would look like a delete after a restart', () => {
+    const { dataDir, store } = setUp();
+    let free = 10_000_000;
+    const sync = new SyncOps(dataDir, silentLogger, { now: ticking(), free: () => free });
+    sync.attach(store);
+    const ops = Object.entries(thread('t9', 'b1')).map(([f, v], i) => ({ h: encodeHlc({ ms: 1_900_000_000_000, counter: i, node: 'othercopy0' }), c: 'threads', k: 't9', f, v }));
+    const size = sync.oplog.size;
+    expect(() => sync.receive(ops)).toThrow(expect.objectContaining({ code: 'ENOSPC' }));
+    expect([sync.oplog.size, store.threads.get('t9')]).toEqual([size, undefined]);
+    free = 1e12;
+    expect(sync.receive(ops)).toBe(ops.length);
+    expect(store.threads.get('t9')).toBeTruthy();
+  });
+
   it('keeps one node id per copy', () => {
     const { dataDir } = setUp();
     const a = new SyncOps(dataDir, silentLogger);

@@ -380,6 +380,48 @@ describe('two copies syncing', () => {
     expect(existsSync(join(there.workspace, 'plan (other copy).md'))).toBe(false);
   });
 
+  it('a page never ends inside a record, so a round cut between two leaves no half of an agent or a routine', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    addBot(computer, 'b1', { slug: 'the-writer', name: 'Writer', job: 'Writes' });
+    computer.store.routines.update((l) => [...l, { id: 'r1', botId: 'b1', name: 'Brief', prompt: 'brief me', schedule: '0 9 * * *', enabled: true, createdAt: 1, updatedAt: 1 } as never]);
+    computer.sync.settle();
+    const routine = computer.store.routines.get()[0]!;
+
+    // the smallest pages there are, looked at after each one (where a dropped line would leave the other copy)
+    for (let more = true; more;) {
+      const page = computer.sync.oplog.missing(cloud.sync.vector(), 1);
+      cloud.sync.receive(page.ops);
+      more = page.more;
+      for (const b of cloud.store.bots.get()) {
+        expect(b).toMatchObject({ slug: 'the-writer', name: 'Writer', job: 'Writes', providerId: 'claude-code' });
+        expect(b.workspace).toBe(join(cloud.botsRoot, 'the-writer'));
+      }
+      for (const r of cloud.store.routines.get()) expect(r).toEqual(routine);
+    }
+    expect([cloud.store.bots.get().length, cloud.store.routines.get().length]).toEqual([1, 1]);
+  });
+
+  it('nothing is taken in when what is still to come can\'t be noted: a restart would forget it, and delete it there', async () => {
+    const computer = copy(T_COMPUTER);
+    const cloud = copy(T_CLOUD);
+    const writer = addBot(computer, 'writer');
+    writeFileSync(join(writer.workspace, 'plan.md'), 'the only one\n');
+    computer.sync.scanAgent(writer);
+    computer.sync.settle();
+
+    const note = join(cloud.dir, 'data', 'sync', 'pending.json');
+    mkdirSync(note, { recursive: true }); // it can't be written
+    expect(() => cloud.sync.receive(computer.sync.oplog.missing({}, 10_000).ops)).toThrow();
+    rmSync(note, { recursive: true });
+
+    const again = restart(cloud);
+    await syncWith(again.sync, localPeer(computer.sync));
+    computer.sync.scanAgent(writer);
+    expect(readFileSync(join(writer.workspace, 'plan.md'), 'utf8')).toBe('the only one\n');
+    expect(readFileSync(join(botOf(again, 'writer')!.workspace, 'plan.md'), 'utf8')).toBe('the only one\n');
+  });
+
   it('never writes outside an agent\'s folder, whatever path the other copy names', () => {
     const cloud = copy(T_CLOUD);
     const b = addBot(cloud, 'writer');

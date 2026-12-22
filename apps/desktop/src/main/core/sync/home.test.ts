@@ -30,6 +30,8 @@ class Backend {
   works = true;
   /** the plan ended, and the cloud computer still finishes its last task */
   finishing = false;
+  /** the account has one synced Labib */
+  synced = true;
   down = false;
   clock = 1_000;
   asks: CloudHomeRequest[] = [];
@@ -106,6 +108,7 @@ class Computer {
     return {
       account: () => (this.signedIn ? { signedIn: true, id: this.account } : { signedIn: false }),
       merged: () => this.merged,
+      synced: () => this.backend.synced,
       cloud: async () => (this.cloud !== 'by-plan' ? this.cloud : this.backend.works ? 'works' : 'over'),
       where: async () => (this.backend.down ? undefined : this.backend.home ?? null),
       ask: async (req) => { this.log.push(`ask:${req.to}`); this.during.ask?.(); this.check(); return this.backend.ask(req); },
@@ -323,6 +326,8 @@ describe('an ask that got no answer', () => {
     expect(mac.home.latched).toBeNull();
     expect(mac.runs).toBe(false);
     expect(mac.moved).toHaveLength(1);
+    // the hold made for the ask is let go (or nothing would run here after it comes back)
+    expect(mac.log.filter((l) => l === 'arrived:cloud')).toHaveLength(1);
   });
 
   it('never arrived: unlatched once the backend is asked, and tried again', async () => {
@@ -433,6 +438,77 @@ describe('the move back', () => {
     await mac.tick();
     expect(backend.asks).toHaveLength(0);
     expect(mac.runs).toBe(false);
+  });
+});
+
+describe('no home yet, and the plan is over (a subscriber who never opened Labib on a computer)', () => {
+  const over = (o: { merged?: boolean } = {}) => { const s = setup({ works: false }); s.mac.merged = o.merged ?? false; return s; };
+
+  for (const merged of [false, true]) {
+    it(`takes everything from the kept cloud computer and is the home${merged ? ' (merged before)' : ''}`, async () => {
+      const { backend, mac } = over({ merged });
+      expect(mac.runs).toBe(true); // it goes on working meanwhile
+      await mac.tick();
+      expect(mac.log).toEqual(['openCopy', 'round', 'check', 'ask:computer', 'arrived:computer']);
+      expect(backend.home).toMatchObject({ where: 'computer', copy: 'mac' });
+      expect(mac.status).toEqual({ home: { where: 'computer', here: true } });
+      expect(mac.runs).toBe(true);
+    });
+  }
+
+  it('does not ask before holding everything', async () => {
+    const { backend, mac } = over();
+    mac.equal = false;
+    await mac.tick();
+    expect(mac.status.move).toMatchObject({ to: 'computer', step: 'failed' });
+    expect(backend.asks).toHaveLength(0);
+    mac.equal = true;
+    await mac.tick(HOUR);
+    expect(backend.home?.where).toBe('computer');
+  });
+
+  it('waits while somebody works here, without waking the cloud computer or failing', async () => {
+    const { backend, mac } = over();
+    mac.busy = true;
+    await mac.tick();
+    expect(mac.status.move).toEqual({ to: 'computer', step: 'waiting' });
+    expect(mac.log).toEqual([]);
+    expect(mac.runs).toBe(true);
+    mac.busy = false;
+    await mac.tick();
+    expect(backend.home?.where).toBe('computer');
+  });
+
+  it('waits when somebody began while it was copying', async () => {
+    const { backend, mac } = over({ merged: true });
+    mac.during.round = () => { mac.busy = true; };
+    await mac.tick();
+    expect(mac.status.move).toEqual({ to: 'computer', step: 'waiting' });
+    expect(mac.log).toEqual(['openCopy', 'round']);
+    expect(backend.asks).toHaveLength(0);
+  });
+
+  it('does nothing for an account without synced copies', async () => {
+    const { backend, mac } = over();
+    backend.synced = false;
+    for (let i = 0; i < 3; i++) await mac.tick(HOUR);
+    expect(mac.log).toEqual([]);
+    expect(mac.status).toEqual({});
+    expect(mac.runs).toBe(true);
+    backend.works = true; // nor with a plan that works
+    await mac.tick();
+    expect(mac.log).toEqual([]);
+    expect(mac.status).toEqual({});
+  });
+
+  it('does nothing, and asks nothing, with no cloud computer any more', async () => {
+    for (const merged of [false, true]) {
+      const { mac } = over({ merged });
+      mac.cloud = 'none';
+      await mac.tick();
+      expect(mac.log).toEqual([]);
+      expect(mac.status).toEqual({});
+    }
   });
 });
 
@@ -580,6 +656,14 @@ function core(o: { view?: Partial<CloudAccountView>; free?: number; peer?: (p: S
   } as unknown as CoreCtx;
   return { mac, cloud, world: coreWorld(ctx, mac.sync, { free: async () => o.free ?? 1e12 }) };
 }
+
+describe('a disk that fills as a file is written', () => {
+  it('is said as no room, with how much there is to bring', async () => {
+    const full = core({ peer: (p) => ({ ...p, blob: async () => { throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' }); } }) });
+    full.cloud.addAgent('writer', 'twelve bytes');
+    await expect(full.world.round()).rejects.toMatchObject({ constructor: NoRoom, needs: 12 });
+  });
+});
 
 describe('in a running core', () => {
   it('compares the two after a round, and tells a change on either side', async () => {

@@ -64,6 +64,7 @@ export class GoalsService {
     const thread = this.ctx.s.threads.require(threadId);
     if (thread.source === 'group') throw new RpcError('forbidden', 'Goals run in your own chat, not in a group');
     this.ctx.s.home?.check(); // LABIB
+    this.ctx.s.system.checkTakesNew(); // LABIB
     const now = Date.now();
     const goal: Goal = { objective: objective.trim(), status: 'active', turns: 0, maxTurns, ...(hours ? { until: now + hours * 3_600_000 } : {}), startedAt: now, updatedAt: now };
     this.save(threadId, goal);
@@ -113,6 +114,7 @@ export class GoalsService {
         return this.save(threadId, { ...g, status: 'stopped', updatedAt: now });
       case 'resume': {
         this.ctx.s.home?.check(); // LABIB
+        this.ctx.s.system.checkTakesNew(); // LABIB
         // out of turns or time: a little more of each
         const maxTurns = g.turns >= g.maxTurns ? g.turns + GOAL_MORE_TURNS : g.maxTurns;
         const until = g.until && g.until <= now ? now + 3_600_000 : g.until;
@@ -181,7 +183,7 @@ export class GoalsService {
       const g = this.ctx.s.threads.get(threadId)?.goal;
       if (!g || g.status !== 'active' || this.ctx.s.chat.hasWork(threadId)) return;
       // LABIB: Labib works elsewhere: the goal goes on there, and isn't paused here (that would sync, and stop it there)
-      if (this.ctx.s.home?.away) return;
+      if (this.ctx.s.home?.away || this.ctx.s.system.finishing()) return;
       try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); } catch (e) {
         // AppuBot can't run turns now (a stopped version, a paused computer): the goal waits, paused, for the user
         this.ctx.log.warn(`goal turn for ${threadId} failed to start`, errMsg(e));

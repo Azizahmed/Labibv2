@@ -11,7 +11,7 @@ import { dismissToast, pushToast, ui, useStore } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { cloudClientReady, switchComputer, useCloudLink } from './cloudClient';
 import { useHomeInCloud } from './home';
-import { homeFollow, homeMemo, needsSignIn, seenHome, type HomeMemo, type HomeSeen } from './homeView';
+import { homeFollow, homeMemo, needsSignIn, seenHome, tooBigLeft, type HomeMemo, type HomeSeen } from './homeView';
 import { useSync } from './syncStore';
 
 const ID = 'home-moved';
@@ -79,6 +79,8 @@ export function HomeNotices() {
   // going up, its sign-ins are the cloud computer's: said once that computer has said what it has
   const there = card === 'cloud' ? computer === 'cloud' && !team && ready : card === 'computer' ? computer === 'local' : false;
   const signIn = useStore((s) => card === 'cloud' && needsSignIn(s.bots, s.providers));
+  // files too big to come: the cloud computer has them until it is deleted
+  const left = card === 'computer' ? tooBigLeft(status, !!view?.computer?.copy) : '';
   useEffect(() => {
     if (!card || !there) return;
     const mac = machineParams();
@@ -92,12 +94,13 @@ export function HomeNotices() {
     pushToast({
       id: ID, source: ID, level: 'info', sticky: true, onClose: read,
       title: card === 'cloud' ? t('labib.app.home.movedUpTitle') : t('labib.app.home.movedBackTitle', mac),
-      body: card === 'computer' ? t('labib.app.home.movedBack') : t(signIn ? 'labib.app.home.movedUpSignIn' : 'labib.app.home.movedUp', mac),
+      body: card === 'computer' ? [t('labib.app.home.movedBack'), left].filter(Boolean).join(' ') : t(signIn ? 'labib.app.home.movedUpSignIn' : 'labib.app.home.movedUp', mac),
       actions: [
         ...(signIn ? [{ label: t('labib.app.home.signIn'), primary: true, onClick: () => { read(); ui.openSettings('providers'); } }] : []),
-        { label: t('labib.acct.oneNotice.ok'), primary: !signIn, onClick: read },
+        ...(left ? [{ label: t('labib.app.home.bigBilling'), primary: true, onClick: () => { read(); ui.openSettings('billing'); } }] : []),
+        { label: t('labib.acct.oneNotice.ok'), primary: !signIn && !left, onClick: read },
       ],
     });
-  }, [card, there, signIn]);
+  }, [card, there, signIn, left]);
   return null;
 }

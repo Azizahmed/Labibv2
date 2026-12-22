@@ -136,18 +136,18 @@ export class CloudExportService {
 interface Found { abs: string; rel: string; st: Stats }
 
 /** Every regular file under `root` (symlinks skipped), relative paths with `/`, in a stable order. */
-export function* walk(root: string, keep: (abs: string, rel: string, isDir: boolean) => boolean): Generator<Found> {
+export function* walk(root: string, keep: (abs: string, rel: string, isDir: boolean) => boolean, failed: (rel: string, e: unknown) => void = () => undefined): Generator<Found> { // LABIB: `failed`
   const stack = [root];
   while (stack.length) {
     const dir = stack.pop()!;
     let names: string[];
-    try { names = readdirSync(dir).sort(); } catch { continue; }
+    try { names = readdirSync(dir).sort(); } catch (e) { failed(relative(root, dir).split(sep).join('/'), e); continue; }
     // deepest-first stack: push in reverse so the sorted order comes out
     for (const n of names.reverse()) {
       const abs = join(dir, n);
       const rel = relative(root, abs).split(sep).join('/');
       let st: Stats;
-      try { st = lstatSync(abs); } catch { continue; }
+      try { st = lstatSync(abs); } catch (e) { failed(rel, e); continue; }
       // symlinks are skipped: a bot's `.agents/skills` link points inside its folder, which comes anyway
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { if (keep(abs, rel, true)) stack.push(abs); continue; }

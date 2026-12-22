@@ -147,16 +147,32 @@ export function needsSignIn(bots: readonly Pick<Bot, 'providerId'>[], providers:
 
 /* ---------- files too big to copy ---------- */
 
-/** The line about them, their names for who asks, and how many more there are than named; null while there are none. */
-export function tooBigWords(status: SyncStatus | null): { text: string; names: string[]; more: string } | null {
+/**
+ * The lines about them, each with its files' names for who asks and how many more there are than named: those on this
+ * computer, and those only the cloud has. `kept`: the cloud computer is over and still there to download from.
+ */
+export function tooBigWords(status: SyncStatus | null, kept = false): { text: string; names: string[]; more: string }[] {
   const big = status?.tooBig;
-  if (!big?.count) return null;
-  const rest = big.count - big.names.length;
-  return {
-    text: tn('labib.app.home.bigFiles', big.count, { ...machineParams(), size: iso(bytes(big.limit)) }),
-    names: big.names,
-    more: big.names.length && rest > 0 ? t('labib.app.home.bigMore', { count: rest }) : '',
-  };
+  if (!big?.count) return [];
+  const say = (key: string, count: number, names: string[]) => (count > 0 ? [{
+    text: tn(key, count, { ...machineParams(), size: iso(bytes(big.limit)) }),
+    names,
+    more: names.length && count > names.length ? t('labib.app.home.bigMore', { count: count - names.length }) : '',
+  }] : []);
+  const away = big.away ?? { count: 0, names: [] };
+  // each name once: two files may have the same
+  const others = [...away.names];
+  const here = big.names.filter((n) => { const i = others.indexOf(n); if (i >= 0) others.splice(i, 1); return i < 0; });
+  return [
+    ...say('labib.app.home.bigFiles', big.count - away.count, here),
+    // only in the cloud: to be downloaded while it is kept; once that is deleted there is nothing to say
+    ...(kept ? say('labib.app.home.bigLeft', away.count, away.names) : status?.home?.where === 'computer' ? [] : say('labib.app.home.bigCloud', away.count, away.names)),
+  ];
+}
+
+/** the line of those that are only in a cloud computer that will be deleted; '' when there are none */
+export function tooBigLeft(status: SyncStatus | null, kept: boolean): string {
+  return kept && status?.tooBig?.away?.count ? tooBigWords(status, kept).at(-1)!.text : '';
 }
 
 /* ---------- before paying: does this computer's data fit? ---------- */

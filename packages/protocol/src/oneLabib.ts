@@ -66,8 +66,11 @@ export const SyncStatusSchema = z.object({
       keys: z.array(z.object({ from: z.string(), to: z.string() })).max(200).optional(),
     }).optional(),
   }).optional(),
-  /** files too big to copy: they stay on the computer they are on */
-  tooBig: z.object({ count: z.number().int(), names: z.array(z.string()).max(20), limit: z.number().int() }).optional(),
+  /** files too big to copy: they stay where they are. `away`: those of them that aren't on this computer (the cloud has them) */
+  tooBig: z.object({
+    count: z.number().int(), names: z.array(z.string()).max(20), limit: z.number().int(),
+    away: z.object({ count: z.number().int(), names: z.array(z.string()).max(20) }).optional(),
+  }).optional(),
 });
 export type SyncStatus = z.infer<typeof SyncStatusSchema>;
 

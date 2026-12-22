@@ -305,6 +305,7 @@ export class GroupsService {
   send(p: MethodParams<'groups.send'>, via: 'desktop' | 'mobile' = 'desktop'): GroupMessage {
     this.ctx.s.appUpdate?.assertWorking();
     this.ctx.s.home?.check(); // LABIB
+    this.ctx.s.system.checkTakesNew(); // LABIB
     let g = this.require(p.id);
     const chat = this.chatOf(g, p.chatId);
     if (p.clientId) {
@@ -616,6 +617,7 @@ export class GroupsService {
    */
   startGoal(groupId: string, chatId: string, objective: string, maxTurns = GROUP_GOAL_MESSAGES_DEFAULT, hours?: number): Goal {
     this.ctx.s.home?.check(); // LABIB
+    this.ctx.s.system.checkTakesNew(); // LABIB
     const g = this.require(groupId);
     if (this.chatGoal(g, chatId)?.status === 'active') throw new RpcError('invalid_params', 'This group already has a goal on: call finish_goal first');
     const now = Date.now();
@@ -659,6 +661,7 @@ export class GroupsService {
       }
       case 'resume': {
         this.ctx.s.home?.check(); // LABIB
+        this.ctx.s.system.checkTakesNew(); // LABIB
         const maxTurns = goal.turns >= goal.maxTurns ? goal.turns + GROUP_GOAL_MORE : goal.maxTurns;
         const until = goal.until && goal.until <= now ? now + 3_600_000 : goal.until;
         const out = this.setChatGoal(groupId, cid, { ...goal, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
@@ -704,7 +707,7 @@ export class GroupsService {
   private nudge(groupId: string, chatId: string): void {
     const g = this.list().find((x) => x.id === groupId);
     const goal = g && this.chatGoal(g, chatId);
-    if (!g || goal?.status !== 'active' || this.busyIn(groupId, chatId) || this.ctx.s.home?.away /* LABIB */) return;
+    if (!g || goal?.status !== 'active' || this.busyIn(groupId, chatId) || this.ctx.s.home?.away || this.ctx.s.system.finishing() /* LABIB */) return;
     const members = this.members(g);
     const to = groupLead(g, members) ?? members[0];
     if (!to) return;

@@ -43,5 +43,5 @@ export function digestOf(sync: SyncOps): Digest {
     // one with nothing live is as good as none: a compacted log may not even name it
     if (count) collections[c] = { count, hash: hash.digest('base64') };
   }
-  return { collections, wanted: sync.wanted().length };
+  return { collections, wanted: sync.wanted().length + sync.unread() };
 }

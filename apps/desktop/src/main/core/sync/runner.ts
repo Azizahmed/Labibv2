@@ -188,8 +188,12 @@ export class Runner {
     return r;
   }
 
-  /** scheduled runs due up to then were started here (one waiting for an answer wasn't) */
-  private covered(): number { return Math.min(this.heldAt ?? this.now(), ...[...this.pending].map((d) => d - 1)); }
+  /**
+   * Scheduled runs due up to then were started here: not one waiting for an answer, nor what came due while none could be
+   * had, and nothing at all before the first answer. (A move says this as the home's `coveredTo`, so claiming more than
+   * was started would leave a run to nobody.)
+   */
+  private covered(): number { return Math.min(this.heldAt ?? this.missedFrom ?? (this.state === null ? 0 : this.now()), ...[...this.pending].map((d) => d - 1)); }
 
   /** ask where the lease is, renewing it if it is here; false when the backend can't be asked */
   private async renew(due?: number): Promise<boolean> {

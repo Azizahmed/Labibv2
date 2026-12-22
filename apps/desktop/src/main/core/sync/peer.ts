@@ -92,11 +92,14 @@ export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: numbe
   }
 
   // files' bytes, both ways
+  let failed: { e: unknown } | undefined;
   for (const sha of local.awaited()) {
     let at = 0;
     let restarts = 0;
     for (;;) {
-      const piece = await peer.blob(sha, at, chunk);
+      // one it has and can't read just now throws: waited for still, the other files go on, and the round fails at its end
+      let piece: Awaited<ReturnType<SyncPeer['blob']>>;
+      try { piece = await peer.blob(sha, at, chunk); } catch (e) { failed ??= { e }; break; }
       // it answered, and hasn't got them: nothing here waits for them until they are back (unreachable, it throws)
       if (!piece) { local.lose(sha); report.missingThere.push(sha); break; }
       const w = local.blobWrite(sha, at, piece.total, piece.data);
@@ -111,7 +114,9 @@ export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: numbe
     let at = 0;
     let restarts = 0;
     for (;;) {
-      const piece = local.blobRead(sha, at, chunk);
+      // (not readable just now: nothing is said, so the peer goes on waiting)
+      let piece: ReturnType<SyncOps['blobRead']>;
+      try { piece = local.blobRead(sha, at, chunk); } catch { break; }
       // said, so that the peer stops waiting for them
       if (!piece) { await peer.putBlob(sha, 0, 0, ''); break; }
       const w = await peer.putBlob(sha, at, piece.total, piece.data);
@@ -122,5 +127,6 @@ export async function syncWith(local: SyncOps, peer: SyncPeer, o: { page?: numbe
       at = w.next;
     }
   }
+  if (failed) throw failed.e;
   return report;
 }

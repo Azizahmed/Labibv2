@@ -140,7 +140,7 @@ function mockExtras(q: URLSearchParams): Partial<SyncStatus> {
         keys: [{ from: 'GITHUB_TOKEN', to: 'GITHUB_TOKEN_MAC' }],
       },
     } } : {}),
-    ...(q.get('toobig') === '1' ? { tooBig: { count: 3, names: ['product-demo.mov', 'team-offsite-4k.mp4'], limit: 256 * 2 ** 20 } } : {}),
+    ...(q.get('toobig') === '1' ? { tooBig: { count: 3, names: ['product-demo.mov', 'team-offsite-4k.mp4'], limit: 256 * 2 ** 20, away: { count: 1, names: ['team-offsite-4k.mp4'] } } } : {}),
   };
 }
 

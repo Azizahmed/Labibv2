@@ -96,6 +96,43 @@ describe('the cloud computer finishing its last task after the plan ended', () =
     expect(asked).toBe(1);
   });
 
+  it('starts nothing new: a typed message is kept and answered with a note, goals wait, and a run is refused', async () => {
+    const { core, runtime } = await cloudCore();
+    const lease = { mine: true, alone: false, unsure: false, home: { where: 'cloud', since: 1 }, onChange: () => () => undefined, tick: async () => undefined, mayStep: async () => 'yes' };
+    (core.services as { runner: unknown }).runner = lease;
+    let finish = () => {};
+    const held = new Promise<void>((r) => { finish = r; });
+    let asked = 0;
+    runtime.reply = async () => { asked++; await held; return 'the report is ready'; };
+    const { chat, goals, routines, groups, workflows, threads, bots } = core.services;
+    const botId = bots.list()[0]!.id;
+    const threadId = threads.chatFor(botId).id;
+    const routine = routines.create({ botId, name: 'Brief', prompt: 'brief me', schedule: '0 9 * * *' });
+    const group = groups.create({ name: 'Room', botIds: [botId] });
+
+    chat.send({ threadId, text: 'the report, please' });
+    await until(() => asked === 1);
+    goals.start(threadId, 'keep the books');
+    lease.mine = false; // the plan ended
+
+    const sent = chat.send({ threadId, text: 'and one more thing' });
+    const said = core.ctx.store.threads.getMessages(threadId).find((m) => m.id === sent.agentMessageId)!;
+    expect(said.parts).toEqual([{ type: 'text', text: expect.stringContaining('Your plan has ended') }]);
+    expect(threads.require(threadId).status).toBe('running'); // the turn under way is still under way
+    await expect(routines.run(routine.id)).rejects.toThrow(/plan has ended/);
+    expect(() => goals.start(threads.create({ botId }).id, 'another')).toThrow(/plan has ended/);
+    expect(() => groups.send({ id: group.id, text: 'hello all' })).toThrow(/plan has ended/);
+    const flow = workflows.create({ name: 'Flow' });
+    expect(() => workflows.run(flow.id)).toThrow(/plan has ended/);
+
+    finish();
+    await until(() => chat.busyThreads() === 0);
+    // the goal stays on (it goes on on the computer), and takes no step here
+    await new Promise((r) => setTimeout(r, 2_000));
+    expect(threads.require(threadId).goal?.status).toBe('active');
+    expect(asked).toBe(1);
+  });
+
   it('a channel reached by a webhook alone listens only where Labib works', async () => {
     const { core } = await cloudCore();
     const lease = { mine: false, alone: false, unsure: false, home: { where: 'cloud', since: 1 } as object | undefined, onChange: () => () => undefined };

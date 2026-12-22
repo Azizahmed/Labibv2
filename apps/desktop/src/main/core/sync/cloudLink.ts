@@ -92,6 +92,8 @@ export class CloudSyncLink {
   onRound: (() => void) | null = null;
   /** when the last change the cloud computer has to know soon was made; null: it knows them all */
   private soonAt: number | null = null;
+  /** routines and workflows sent, by `<collection>/<id>`, with when: not yet looked at for a run nobody made */
+  private sent = new Map<string, number>();
   private readonly file: string;
 
   constructor(
@@ -104,7 +106,8 @@ export class CloudSyncLink {
     // kept over a restart, or every start of Labib would wake the cloud computer
     this.file = join(sync.dataDir, SYNC_DIR, 'round.json');
     try {
-      const r = JSON.parse(readFileSync(this.file, 'utf8')) as { at?: number; size?: number; soonAt?: number | null; with?: string };
+      const r = JSON.parse(readFileSync(this.file, 'utf8')) as { at?: number; size?: number; soonAt?: number | null; with?: string; sent?: Record<string, number> };
+      this.sent = new Map(Object.entries(r.sent ?? {}));
       if (typeof r.with === 'string') this.with = r.with;
       if (typeof r.at === 'number' && r.at <= this.now()) this.lastRound = r.at;
       if (typeof r.size === 'number') this.lastSize = r.size;
@@ -113,7 +116,34 @@ export class CloudSyncLink {
   }
 
   private keep(): void {
-    try { writeFileAtomic(this.file, JSON.stringify({ at: this.lastRound, size: this.lastSize, soonAt: this.soonAt, ...(this.with ? { with: this.with } : {}) })); } catch (e) { this.ctx.log.warn('sync: could not note the last round', errMsg(e)); }
+    try { writeFileAtomic(this.file, JSON.stringify({ at: this.lastRound, size: this.lastSize, soonAt: this.soonAt, ...(this.with ? { with: this.with } : {}), ...(this.sent.size ? { sent: Object.fromEntries(this.sent) } : {}) })); } catch (e) { this.ctx.log.warn('sync: could not note the last round', errMsg(e)); }
+  }
+
+  /**
+   * What the other copy is given is noted as it goes: it may not have had these when their time came, while it told the
+   * lease that everything due was run (a computer that was offline). Looked at once a round has brought back what it did
+   * run (`services/routines.ts` `unheard`), unless this computer may run nothing now.
+   */
+  private noting(peer: SyncPeer): SyncPeer {
+    return {
+      ...peer,
+      receive: (ops) => {
+        const at = Date.now();
+        let noted = false;
+        for (const op of ops) if (op.c === 'routines' || op.c === 'workflows') { this.sent.set(`${op.c}/${op.k}`, at); noted = true; }
+        if (noted) this.keep();
+        return peer.receive(ops);
+      },
+    };
+  }
+
+  private madeNowhere(): void {
+    const { home, routines, workflows } = this.ctx.s;
+    if (!this.sent.size || home?.quiet) return;
+    const of = (c: string) => new Map([...this.sent].filter(([k]) => k.startsWith(`${c}/`)).map(([k, at]) => [k.slice(c.length + 1), at]));
+    routines?.unheard(of('routines'));
+    workflows?.unheard(of('workflows'));
+    this.sent.clear();
   }
 
   /** Something changed here the cloud computer has to know soon, asleep or not. */
@@ -246,7 +276,7 @@ export class CloudSyncLink {
       link = await this.openPeer(info, { name: this.ctx.deps.hostName, version: this.ctx.deps.version });
       // (before the rest, which may fail; a cloud computer from before this has no such list)
       if (link.phonesRemoved) this.ctx.s.cloudAccount.phonesRemovedThere(await link.phonesRemoved().catch(() => []));
-      const peer = own?.wrap ? own.wrap(link.peer) : link.peer;
+      const peer = this.noting(own?.wrap ? own.wrap(link.peer) : link.peer);
       if (merge && !(await merge.ready(peer))) return this.wait();
       const r = await syncWith(this.sync, peer);
       await own?.then?.(peer);
@@ -257,6 +287,7 @@ export class CloudSyncLink {
       this.failures = 0;
       this.nextTry = 0;
       if (this.soonAt === soonAt) this.soonAt = null;
+      try { this.madeNowhere(); } catch (e) { this.ctx.log.warn('sync: a missed run could not be started', errMsg(e)); }
       this.keep();
       if (r.sent || r.received || r.fetched || r.given || r.missingThere.length) {
         this.ctx.log.info(`sync: ${reason} round with the cloud computer in ${this.now() - started} ms: ${r.sent} changes sent, ${r.received} taken, ${r.fetched} files fetched, ${r.given} given${r.missingThere.length ? `, ${r.missingThere.length} files it doesn't have` : ''}`);

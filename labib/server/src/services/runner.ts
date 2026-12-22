@@ -176,6 +176,10 @@ export class RunnerService {
     const next = await this.ctx.repo.changeRunner(this.fresh(c.ownerId, now), (r) => {
       // the home is a computer, or the plan is over and only the last task finishes: nothing starts here, so nothing is covered
       if (r.home === 'computer' || (r.home === 'cloud' && !works)) return { cloudSeenAt: now, updatedAt: now };
+      // a plan that ended before the home was ever set: it was here, where it ran. A computer that holds the lease keeps it
+      if (!works && r.cloudSeenAt !== null && (!r.holder || lapsed(r, now))) {
+        return { ...(r.holder ? this.toCloud(r, now) : {}), home: 'cloud', homeSince: now, homeCopy: null, homeName: null, cloudSeenAt: now, updatedAt: now };
+      }
       if (lapsed(r, now)) return { ...this.toCloud(r, now), cloudSeenAt: now };
       return { cloudSeenAt: now, ...(r.holder ? {} : { coveredTo: this.covered(r, ask, now) }), updatedAt: now };
     });

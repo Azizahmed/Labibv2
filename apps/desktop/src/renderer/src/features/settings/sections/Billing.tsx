@@ -14,6 +14,7 @@ import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPl
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InviteCard, SeatsDialog } from '../../cloud/CloudTeams';
 import { canTakeOut, DeleteNow, TakeoutButton, TakeoutLine } from '../../cloud/KeptComputer'; // LABIB
+import { TooBigLeft } from '../../cloud/TooBigFiles'; // LABIB
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../../cloud/Paywall';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../../cloud/PlanParts';
 import {
@@ -162,6 +163,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
       )}
       facts={facts}
     >
+      {kept ? <TooBigLeft /> : null}
       <TakeoutLine kept={!!kept} />
     </PlanCardBox>
   );

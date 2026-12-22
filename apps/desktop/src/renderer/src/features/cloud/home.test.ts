@@ -5,7 +5,7 @@ import { TRANSLATIONS, addTranslations, cloudOnlyInEffect, cloudOnlyOffered, lau
 import { dateWords } from '@labib/ui/accountPages';
 import { installTranslations } from '@labib/ui/i18n';
 import { mergeNotice } from './OneLabibNotice';
-import { cloudOutOfReach, copyOnly, dataBytes, homeAccountLine, homeFollow, homeInCloud, homeMemo, moveLine, needsSignIn, planFitWords, refusedLine, seenHome, tooBigWords, type HomeMemo } from './homeView';
+import { cloudOutOfReach, copyOnly, dataBytes, homeAccountLine, homeFollow, homeInCloud, homeMemo, moveLine, needsSignIn, planFitWords, refusedLine, seenHome, tooBigLeft, tooBigWords, type HomeMemo } from './homeView';
 
 const NOW = Date.now();
 const DAY = 86_400_000;
@@ -118,17 +118,32 @@ describe('files too big to copy', () => {
 
   it('are one line with their names, and how many more there are', () => {
     setLocale('en');
-    expect(tooBigWords(st())).toBeNull();
-    expect(tooBigWords(big(0, []))).toBeNull();
-    expect(tooBigWords(big(1))).toMatchObject({ names: ['a.mov'], more: '', text: expect.stringMatching(/^1 file is too big to copy \(over .*256 MB.*\) and stays on this /) });
-    expect(tooBigWords(big(5, ['a.mov', 'b.mov']))).toMatchObject({ more: 'and 3 more', text: expect.stringContaining('5 files are') });
+    expect(tooBigWords(st())).toEqual([]);
+    expect(tooBigWords(big(0, []))).toEqual([]);
+    expect(tooBigWords(big(1))[0]).toMatchObject({ names: ['a.mov'], more: '', text: expect.stringMatching(/^1 file is too big to copy \(over .*256 MB.*\) and stays on this /) });
+    expect(tooBigWords(big(5, ['a.mov', 'b.mov']))[0]).toMatchObject({ more: 'and 3 more', text: expect.stringContaining('5 files are') });
+  });
+
+  it('that only the cloud has are said to be there, and to be downloaded before it is deleted', () => {
+    setLocale('en');
+    const away = (where: 'cloud' | 'computer') => st({ home: { where, here: where === 'computer' }, tooBig: { count: 3, names: ['a.mov', 'a.mov', 'b.mov'], limit: 256 * 2 ** 20, away: { count: 2, names: ['a.mov', 'b.mov'] } } });
+    const [here, there, ...none] = tooBigWords(away('cloud'));
+    expect(none).toEqual([]);
+    expect(here).toMatchObject({ names: ['a.mov'], text: expect.stringMatching(/^1 file .* stays on this /) });
+    expect(there).toMatchObject({ names: ['a.mov', 'b.mov'], text: expect.stringMatching(/^2 files .* stay in the cloud\.$/) });
+    expect(tooBigWords(away('computer'), true)[1]!.text).toMatch(/^2 files .*Download them from Settings › Billing/);
+    expect(tooBigLeft(away('computer'), true)).toBe(tooBigWords(away('computer'), true)[1]!.text);
+    // deleted: nothing left to say about them
+    expect(tooBigWords(away('computer'))).toHaveLength(1);
+    expect(tooBigLeft(away('computer'), false)).toBe('');
+    expect(tooBigLeft(big(1), true)).toBe('');
   });
 
   it('are said in Arabic too', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    for (const n of [1, 2, 5, 40]) expect(tooBigWords(big(n))!.text).not.toMatch(/too big/);
-    expect(tooBigWords(big(2))!.text).toContain('ملفان');
+    for (const n of [1, 2, 5, 40]) expect(tooBigWords(big(n))[0]!.text).not.toMatch(/too big/);
+    expect(tooBigWords(big(2))[0]!.text).toContain('ملفان');
   });
 });
 

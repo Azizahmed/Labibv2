@@ -459,6 +459,28 @@ describe('a plan that ends while an agent works', () => {
     expect(box(w.h).status).toBe('stopped');
   });
 
+  it('that never had a home ends where it ran: the cloud, starting nothing new', async () => {
+    const w = await world();
+    await w.cloud();
+    const row = await runnerRow(w.h);
+    expect(row).toMatchObject({ holder: null });
+    expect(row.home ?? null).toBeNull();
+    await w.beat(working);
+    await w.h.ctx.repo.subscriptions.update((await sub(w.h)).id, { status: 'expired' });
+    expect(await w.cloud()).toMatchObject({ mine: false, home: { where: 'cloud' } });
+    expect((await runnerRow(w.h)).home).toBe('cloud');
+  });
+
+  it('that never had a home leaves a computer that runs it alone', async () => {
+    const w = await world();
+    await w.cloud();
+    await w.computer('mac', { do: 'take' });
+    await w.h.ctx.repo.subscriptions.update((await sub(w.h)).id, { status: 'expired' });
+    await w.cloud();
+    expect(await runnerRow(w.h)).toMatchObject({ holder: 'mac' });
+    expect((await runnerRow(w.h)).home ?? null).toBeNull();
+  });
+
   it('doesn’t wait for an account whose home isn’t the cloud, or one without sync', async () => {
     const w = await world();
     await w.cloud();

@@ -519,8 +519,11 @@ export class ChatService {
 
     // an AppuBot Cloud computer the backend paused (payment on hold, plan ended): the message is kept, and answered
     // with the reason instead of a turn (the agent never starts)
-    if (!this.ctx.s.system.cloudWorking()) {
-      const reply = this.cloudPausedReply(thread, userMsg, via);
+    // LABIB: nor does a person's message start one on a cloud computer whose plan has ended (a turn of another agent's or
+    // of a room's carries `hop`: that is the work under way)
+    const over = opts.hop === undefined && via !== 'routine' && this.ctx.s.system.finishing();
+    if (over || !this.ctx.s.system.cloudWorking()) {
+      const reply = this.cloudPausedReply(thread, userMsg, via, over ? this.ctx.s.system.planOver() : undefined);
       if (sentKey) this.sentIds.note(sentKey, { at: now, threadId: thread.id, userMessageId: userMsg.id, agentMessageId: reply.id, userMessage: lightMessage(userMsg) });
       return { userMessage: structuredClone(userMsg), agentMessageId: reply.id };
     }
@@ -554,14 +557,16 @@ export class ChatService {
    * 'system'`) saying why, under the user's message. The turn listeners hear it like a finished turn, so a message
    * from Telegram gets the same line back there.
    */
-  private cloudPausedReply(thread: Thread, userMsg: Message, via: Via): Message {
+  private cloudPausedReply(thread: Thread, userMsg: Message, via: Via, planOver?: string /* LABIB */): Message {
     const info = this.ctx.s.system.cloudInfo();
-    const text = cloudStateText(info?.state ?? 'on-hold');
+    const text = planOver ?? cloudStateText(info?.state ?? 'on-hold');
     const now = Math.max(Date.now(), userMsg.createdAt + 1);
     const msg: Message = { id: newId('msg'), threadId: thread.id, role: 'agent', parts: [{ type: 'text', text }], status: 'complete', stopReason: 'cloud_paused', via: 'system', createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(msg);
-    this.ctx.s.threads.update(thread.id, { status: 'idle', lastMessagePreview: text.slice(0, 200) });
+    this.ctx.s.threads.update(thread.id, { ...(planOver && this.hasWork(thread.id) ? {} : { status: 'idle' }), lastMessagePreview: text.slice(0, 200) });
     this.ctx.bus.emit('message.completed', { threadId: thread.id, messageId: msg.id, status: 'complete', stopReason: 'cloud_paused' });
+    // LABIB: it ends no turn (the one under way goes on): only the chat channel it came from is told
+    if (planOver && via !== 'channel') return msg;
     const ev: TurnCompleted = { threadId: thread.id, message: structuredClone(msg), via, status: 'complete' };
     for (const l of this.completedListeners) {
       try { l(ev); } catch (e) { this.ctx.log.error('turn listener failed', errMsg(e)); }

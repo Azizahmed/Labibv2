@@ -14,6 +14,10 @@
  *
  * A computer that never merged holds none of the account's Labib, only its own: the word doesn't stop it, or show it as
  * moved, until its first merge (cloudLink.ts does that at once).
+ *
+ * An account with synced copies may have no home though its plan is over: someone who subscribed on a phone or in the
+ * browser and never opened Labib on a computer. What their kept cloud computer holds comes down as any move back does,
+ * and this computer, which goes on working meanwhile, is the home. An account without synced copies has no home.
  */
 import { readFileSync } from 'node:fs';
 import { statfs } from 'node:fs/promises';
@@ -50,6 +54,8 @@ export interface HomeWorld {
   account(): { signedIn: boolean; id?: string };
   /** this computer's data is one with the signed-in account's (firstMerge.ts) */
   merged(): boolean;
+  /** the signed-in account has one synced Labib, as it was last read: only such a one has a home to make */
+  synced(): boolean;
   cloud(): Promise<CloudStanding>;
   /** asks the backend afresh; undefined: it can't be asked; null: it names no home */
   where(): Promise<CloudHome | null | undefined>;
@@ -57,8 +63,8 @@ export interface HomeWorld {
   ask(req: CloudHomeRequest): Promise<CloudHomeResponse | null>;
   /** a cloud computer kept after its plan: open for the copy. False: not yet */
   openCopy(): Promise<boolean>;
-  /** one round of this move's own; `quiet`: there was nothing to swap. Throws when it didn't get through */
-  round(): Promise<{ quiet: boolean }>;
+  /** one round of this move's own; `quiet`: there was nothing to swap; `files`: a file's bytes moved. Throws when it didn't get through */
+  round(): Promise<{ quiet: boolean; files?: boolean }>;
   /** one more round, then both digests: a mark of this copy as compared, or null when the two differ */
   check(): Promise<number | null>;
   /** the mark as this copy stands now */
@@ -225,6 +231,8 @@ export class Home {
     if (landed) this.moving = undefined;
     if (moved) this.note(home);
     this.changed();
+    // an ask whose answer was lost, learnt of here: the lease held for it is let go as for an answered one
+    if (landed) this.o.world.arrived(home.where, null);
     this.kick();
   }
 
@@ -247,6 +255,8 @@ export class Home {
     if (latch) this.kept = { account: this.kept.account, home: latch.to === 'cloud' ? { where: 'cloud', since: 0 } : this.kept.home };
     if (this.o.world.merged()) this.kept = { account: this.o.world.account().id };
     this.keep();
+    // the latch is gone, so is the hold made for it (what may not run here is `quiet`'s to say)
+    if (latch) this.o.world.release();
   }
 
   /* ----------------------------------------------------------------------------------------------------- moving */
@@ -325,8 +335,11 @@ export class Home {
     // these are another account's agents still: the first merge comes first (cloudLink.ts)
     if (this.placeElsewhere() && this.otherAccount()) { this.say(undefined); return; }
     const to = cloud === 'works' ? 'cloud' : 'computer';
-    // already where it belongs; or it never moved and there is no plan to move it for
-    if (to === 'cloud' ? home?.where === 'cloud' : !home || mine) { this.yes = false; this.failures = 0; this.say(undefined); return; }
+    // never moved: an account without synced copies has no home to make; and after a plan's end there is something to
+    // take only while its cloud computer is kept
+    const nothing = !home && (!this.o.world.synced() || cloud === 'none');
+    // already where it belongs
+    if (nothing || (to === 'cloud' ? home?.where === 'cloud' : mine)) { this.yes = false; this.failures = 0; this.say(undefined); return; }
     // another computer's: only the person says this one takes its place (and so for a computer that holds no copy)
     if (!this.yes && (other || (cloud === 'none' && !this.o.world.merged()))) { this.say({ to, step: 'ask' }); return; }
     if (this.now() < this.nextTry) return;
@@ -334,11 +347,20 @@ export class Home {
     else await this.moveBack(cloud === 'over', other || this.yes);
   }
 
-  /** rounds until there is nothing left to swap; false: still coming, the next look goes on */
+  /**
+   * Rounds until there is nothing left to swap; false: still coming, the next look goes on. Something written all the time
+   * (someone typing) never leaves a round with nothing: once no file moves any more, that is enough to latch, which stops
+   * the writing, and the check after it has to find the two the same.
+   */
   private async copy(to: Move['to']): Promise<boolean> {
     this.say({ to, step: 'copying' });
-    for (let i = 0; i < ROUNDS && !this.stopped; i++) if ((await this.o.world.round()).quiet) return !this.stopped;
-    return false;
+    let files = true;
+    for (let i = 0; i < ROUNDS && !this.stopped; i++) {
+      const r = await this.o.world.round();
+      if (r.quiet) return !this.stopped;
+      files = r.files ?? true;
+    }
+    return !this.stopped && !files;
   }
 
   private async moveUp(instead: boolean): Promise<void> {
@@ -363,9 +385,14 @@ export class Home {
   private async moveBack(kept: boolean, instead: boolean): Promise<void> {
     // no cloud computer any more: the last copy is what there is
     if (kept) {
+      // a computer that still works (it isn't away: no home yet, or it is still its own) isn't merged or compared while
+      // someone does
+      const atWork = () => !this.away && this.o.world.busy();
       this.say({ to: 'computer', step: 'waiting' });
+      if (atWork()) return;
       if (!(await this.o.world.openCopy()) || this.stopped) return;
       if (!(await this.copy('computer'))) return;
+      if (atWork()) { this.say({ to: 'computer', step: 'waiting' }); return; }
       this.say({ to: 'computer', step: 'checking' });
       if ((await this.o.world.check()) === null) throw new Error('This computer doesn’t hold everything yet');
       if (this.stopped) return;
@@ -428,9 +455,9 @@ export class Home {
     if (home === undefined) { this.say({ to: latch.to, step: 'waiting' }); return; }
     if (home && home.where === latch.to && (home.where === 'cloud' || home.copy === this.o.copy)) {
       this.heard(home);
-      if (this.kept.latch) { delete this.kept.latch; this.keep(); }
+      // (older than the last word heard: `heard` left the latch)
+      if (this.kept.latch) { delete this.kept.latch; this.keep(); this.o.world.arrived(latch.to, null); }
       this.say(undefined);
-      this.o.world.arrived(latch.to, null);
       return;
     }
     // it never arrived
@@ -497,6 +524,10 @@ export function coreWorld(ctx: CoreCtx, sync: SyncOps, o: { free?: () => Promise
         },
       }),
       ...(then ? { then } : {}),
+    }).catch((e) => {
+      // (this computer's disk filled as a file was written: said with how much there is to bring)
+      if (!(e instanceof NoRoom) && /ENOSPC|no space/i.test(errMsg(e))) throw new NoRoom(waitingBytes(sync) || SPARE_BYTES);
+      throw e;
     });
     return r;
   };
@@ -511,6 +542,7 @@ export function coreWorld(ctx: CoreCtx, sync: SyncOps, o: { free?: () => Promise
       return { signedIn, ...(id ? { id } : {}) };
     },
     merged: () => !!s.firstMerge?.done,
+    synced: () => s.cloudAccount.current().account?.sync === true,
     cloud: async () => {
       const v = await view();
       if (!v.signedIn || !v.readAt || v.error) return 'unknown';
@@ -539,7 +571,7 @@ export function coreWorld(ctx: CoreCtx, sync: SyncOps, o: { free?: () => Promise
     },
     round: async () => {
       const r = await round();
-      return { quiet: !r.sent && !r.received && !r.fetched && !r.given };
+      return { quiet: !r.sent && !r.received && !r.fetched && !r.given, files: !!(r.fetched || r.given) };
     },
     check: async () => {
       let same = false;

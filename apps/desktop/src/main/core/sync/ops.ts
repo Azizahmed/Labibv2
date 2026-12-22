@@ -142,6 +142,9 @@ export class OpState {
   }
 }
 
+/** A page goes on past its size to the end of a record, this far (what one `receive` may carry). */
+const PAGE_WHOLE = 2_000;
+
 /** Append-only operations on disk, one JSON line each; the version vector of what it holds. */
 export class OpLog {
   /** per copy (node), the latest stamp of it this log holds */
@@ -189,7 +192,9 @@ export class OpLog {
 
   /**
    * The operations a copy that has `vector` lacks, in log order: at most `limit` of them and, past the first, about
-   * `maxBytes` of JSON (a page has to fit one message of the channel).
+   * `maxBytes` of JSON (a page has to fit one message of the channel). A record's operations that lie together stay in
+   * one page: the copy that takes a page writes what it has of each record, and half of one (an agent with no folder name
+   * yet) would stay as written if the next page never came.
    */
   missing(vector: Readonly<Record<string, string>>, limit: number, maxBytes = 4 * 1024 * 1024): { ops: Op[]; more: boolean } {
     const ops: Op[] = [];
@@ -201,7 +206,10 @@ export class OpLog {
       try { op = JSON.parse(line) as Op; } catch { continue; }
       const seen = vector[hlcNode(op.h)];
       if (seen && seen >= op.h) continue;
-      if (ops.length >= limit || (ops.length && bytes + line.length > maxBytes)) return { ops, more: true };
+      if (ops.length >= limit || (ops.length && bytes + line.length > maxBytes)) {
+        const last = ops[ops.length - 1]!;
+        if (op.c !== last.c || op.k !== last.k || !firstOf(op.c) || ops.length >= PAGE_WHOLE) return { ops, more: true };
+      }
       bytes += line.length;
       ops.push(op);
     }

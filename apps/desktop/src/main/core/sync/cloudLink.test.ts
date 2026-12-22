@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BotSchema, type CloudConnection } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
-import { Store } from '../store';
+import { JsonFile, Store } from '../store';
 import { silentLogger } from '../util';
 import { CloudSyncLink, PairingRefused, type CloudSyncTiming, type OpenPeer } from './cloudLink';
+import { listSource } from './dataSource';
 import { localPeer } from './peer';
 import { SyncOps } from './syncOps';
 
@@ -180,6 +181,43 @@ describe('the computer keeping the cloud computer up to date', () => {
     expect(Date.now() - t).toBeLessThan(2_000);
     release();
     expect(await running).toBeNull();
+  });
+});
+
+describe('a move’s own round', () => {
+  it('joins none under way, and two asked at once run one after the other, each with its own look', async () => {
+    const { computer, link } = setup();
+    computer.addBot('writer');
+    const seen: string[] = [];
+    const own = (name: string) => link.own({ then: async () => { seen.push(`${name} began`); await new Promise((r) => setTimeout(r, 20)); seen.push(`${name} ended`); } });
+    const timer = link.round('timer');
+    await Promise.all([own('the move'), own('the phones'), timer]);
+    expect(seen).toEqual(['the move began', 'the move ended', 'the phones began', 'the phones ended']);
+  });
+});
+
+describe('what goes to the cloud computer for the first time', () => {
+  it('routines and workflows are looked at again after the round, for a run nobody made', async () => {
+    const computer = copy(1_800_000_000_000);
+    const cloud = copy(1_800_000_060_000);
+    const flows = new JsonFile<{ id: string; name: string }[]>(join(dirs[0]!, 'flows.json'), () => [], 150, silentLogger);
+    computer.sync.attachServices([], [{ c: 'workflows', source: listSource(flows, { key: (x) => x.id, to: (x) => ({ ...x }), from: (id, r) => ({ ...(r as { name: string }), id }), order: () => 0 }) }]);
+    const looked: Record<string, string[]> = {};
+    const unheard = (c: string) => ({ unheard: (sent: ReadonlyMap<string, number>) => { (looked[c] ??= []).push(...sent.keys()); } });
+    const ctx = {
+      log: silentLogger, deps: { hostName: 'PC', version: '1' },
+      s: { cloudAccount: { connection: () => CONN, status: async () => ({ computer: { state: 'running' } }) }, routines: unheard('routines'), workflows: unheard('workflows') },
+    } as unknown as CoreCtx;
+    const link = new CloudSyncLink(ctx, computer.sync, TIMING, async () => ({ peer: localPeer(cloud.sync), close: () => undefined }), () => 1_800_000_000_000);
+    computer.store.routines.update((l) => [...l, { id: 'r1', botId: 'b', name: 'Brief', prompt: 'p', schedule: '0 9 * * *', enabled: true, createdAt: 1, updatedAt: 1 } as never]);
+    computer.store.flush();
+    flows.set([{ id: 'w1', name: 'Flow' }]);
+    flows.flush();
+
+    await link.round('test');
+    expect(looked).toEqual({ routines: ['r1'], workflows: ['w1'] });
+    await link.round('test');
+    expect(looked).toEqual({ routines: ['r1'], workflows: ['w1'] }); // nothing new went: nothing to look at
   });
 });
 

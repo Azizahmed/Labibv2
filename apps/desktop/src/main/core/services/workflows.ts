@@ -256,6 +256,22 @@ export class WorkflowsService {
     for (const r of this.allRuns()) this.adopt(r, fromAt);
   }
 
+  /** LABIB: as `routines.unheard`: workflows that went to another copy for the first time at the moment given */
+  unheard(sent: ReadonlyMap<string, number>, now = Date.now()): void {
+    for (const w of this.list()) {
+      const at = sent.get(w.id);
+      if (at === undefined || !w.enabled) continue;
+      for (const n of w.nodes) {
+        if (n.kind !== 'trigger' || n.trigger.type !== 'schedule' || n.locked) continue;
+        const prev = previousRunOf(n.trigger.cron, new Date(now))?.getTime();
+        if (prev === undefined || prev >= at || now - prev > CATCH_UP_MS || w.updatedAt > prev || (w.lastRun?.at ?? 0) >= prev || this.runsOf(w.id).some((r) => r.createdAt >= prev)) continue;
+        this.ctx.log.info(`workflow ${w.name}: its ${new Date(prev).toISOString()} run was made nowhere; running it now`);
+        this.startDue(w, n.id);
+        break;
+      }
+    }
+  }
+
   private adopt(r: WorkflowRun, fromAt: number | null): void {
     if (!isLiveRun(r) || this.mine(r)) return;
     const waits = r.stepRuns.map((s, i) => (s.status === 'waiting' && s.wakeAt ? { i, at: s.wakeAt } : null)).filter((x) => !!x);
@@ -594,7 +610,7 @@ export class WorkflowsService {
   /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. */
   run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean; replay?: boolean } = {}): WorkflowRun {
     const w = this.require(id);
-    if (!o.dryRun) this.ctx.s.home?.check(); // LABIB
+    if (!o.dryRun) { this.ctx.s.home?.check(); this.ctx.s.system.checkTakesNew(); } // LABIB
     if (o.replay && o.from) {
       const last = this.runsOf(id).filter((r) => r.trigger === 'message' && r.origin && r.from?.nodeId === o.from).sort((a, b) => b.number - a.number)[0];
       if (!last) throw new RpcError('invalid_params', t('shared.workflow.noReplay'));
@@ -1148,6 +1164,7 @@ export class WorkflowsService {
   /** A run that ended other than done goes on from the steps it ended at, once it is its turn; what was done stays. */
   retry(runId: string): WorkflowRun {
     this.ctx.s.home?.check(); // LABIB
+    this.ctx.s.system.checkTakesNew(); // LABIB
     const r = this.getRun(runId);
     if (r.dryRun || isLiveRun(r) || r.status === 'done') throw new RpcError('invalid_params', t('main.workflows.cantRetry'));
     const scope = runScope(r.nodes, r.edges, r.from?.nodeId, r.from?.only);
