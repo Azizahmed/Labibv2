@@ -38,6 +38,7 @@ export interface Repo {
   hostEnrolTokens: Table<T.HostEnrolTokenRow>;
   runners: Table<T.RunnerRow>;
   sealed: Table<T.SealedRow>;
+  appRequests: Table<T.AppRequestRow>;
   /**
    * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
    * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
@@ -56,6 +57,10 @@ export interface Repo {
   takeOtpAttempt(id: string, max: number): Promise<T.OtpRow | undefined>;
   /** mark a sign-in code used, if it wasn't: true when this call used it (atomic) */
   consumeOtp(id: string, at: number): Promise<boolean>;
+  /** answer or take back a browser's request that still waits: false when it was answered or ran out meanwhile (atomic) */
+  settleAppRequest(id: string, patch: { status: T.AppRequestRow['status']; answeredAt: number; sealed?: string | null; expiresAt?: number }, now: number): Promise<boolean>;
+  /** take an approved request, once: the row with its sealed pairing, which then leaves the table; undefined when there is none to take (atomic) */
+  takeAppRequest(id: string, now: number): Promise<T.AppRequestRow | undefined>;
   close(): Promise<void>;
 }
 
@@ -75,6 +80,7 @@ export function memoryRepo(): Repo {
     computeHosts: new MemoryTable(T.computeHosts), hostEnrolTokens: new MemoryTable(T.hostEnrolTokens),
     runners: new MemoryTable(T.runners),
     sealed: new MemoryTable(T.sealed),
+    appRequests: new MemoryTable(T.appRequests),
   };
   return {
     ...tables,
@@ -99,6 +105,16 @@ export function memoryRepo(): Repo {
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
     consumeOtp: async (id, at) => !!(await tables.otps.mutate(id, (r) => (r.consumedAt === null ? { consumedAt: at } : null))),
+    settleAppRequest: async (id, patch, now) => !!(await tables.appRequests.mutate(id, (r) => (r.status === 'waiting' && r.expiresAt > now ? patch : null))),
+    async takeAppRequest(id, now) {
+      let was: T.AppRequestRow | undefined;
+      await tables.appRequests.mutate(id, (r) => {
+        if (r.status !== 'approved' || r.usedAt !== null || r.expiresAt <= now) return null;
+        was = { ...r };
+        return { usedAt: now, sealed: null };
+      });
+      return was;
+    },
     async close() { /* nothing to close */ },
   };
 }
@@ -142,6 +158,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     computeHosts: new PgTable(pool, T.computeHosts), hostEnrolTokens: new PgTable(pool, T.hostEnrolTokens),
     runners: new PgTable(pool, T.runners),
     sealed: new PgTable(pool, T.sealed),
+    appRequests: new PgTable(pool, T.appRequests),
   };
   return {
     ...tables,
@@ -193,6 +210,21 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     async consumeOtp(id, at) {
       const r = await pool.query(`UPDATE ${T.otps.name} SET consumed_at = $2 WHERE id = $1 AND consumed_at IS NULL`, [id, at]);
       return (r.rowCount ?? 0) > 0;
+    },
+    async settleAppRequest(id, patch, now) {
+      const r = await pool.query(
+        `UPDATE ${T.appRequests.name} SET status = $2, answered_at = $3, sealed = $4, expires_at = COALESCE($5, expires_at) WHERE id = $1 AND status = 'waiting' AND expires_at > $6`,
+        [id, patch.status, patch.answeredAt, patch.sealed ?? null, patch.expiresAt ?? null, now],
+      );
+      return (r.rowCount ?? 0) > 0;
+    },
+    async takeAppRequest(id, now) {
+      // of any number of calls, one UPDATE lands; that call then reads the row and clears its pairing
+      const r = await pool.query(`UPDATE ${T.appRequests.name} SET used_at = $2 WHERE id = $1 AND status = 'approved' AND used_at IS NULL AND expires_at > $2`, [id, now]);
+      if (!r.rowCount) return undefined;
+      const row = await tables.appRequests.get(id);
+      await tables.appRequests.update(id, { sealed: null });
+      return row;
     },
     async close() { await pool.end(); },
   };

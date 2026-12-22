@@ -558,6 +558,31 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
+  labib/packages/bridge:
+    dependencies:
+      '@noble/ciphers':
+        specifier: ^2.5.0
+        version: 2.5.0
+      '@noble/curves':
+        specifier: ^2.5.1
+        version: 2.5.1
+      '@noble/hashes':
+        specifier: ^2.5.1
+        version: 2.5.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
   labib/packages/catalogue:
     dependencies:
       '@appubot/protocol':
@@ -1202,6 +1227,9 @@ importers:
       '@labib/brand':
         specifier: workspace:*
         version: link:../packages/brand
+      '@labib/bridge':
+        specifier: workspace:*
+        version: link:../packages/bridge
       hono:
         specifier: ^4.13.23
         version: 4.13.23
@@ -13602,7 +13630,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 26.6.11
+      '@types/node': 26.6.12
       long: 5.3.2
 
   proxy-addr@2.0.8:

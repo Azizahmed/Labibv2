@@ -59,6 +59,7 @@ export class AuthService {
   async requestOtp(raw: string): Promise<{ sent: true; ttlSeconds: number }> {
     const id = parseIdentifier(raw);
     if (!id) throw E.invalid('Enter an email address or a mobile number with its country code.');
+    if (id.kind === 'phone' && this.ctx.config.otpEmailOnly) throw E.invalid('Codes go by email only. Enter your email address.');
     const now = this.ctx.clock();
     const recent = await this.ctx.repo.otps.find({ identifier: id.value, createdAt: { gt: now - OTP_WINDOW_MS } }, { orderBy: ['createdAt', 'desc'] });
     if (recent[0] && now - recent[0].createdAt < RESEND_MS) throw E.rateLimited(Math.ceil((RESEND_MS - (now - recent[0].createdAt)) / 1000), 'Wait a few seconds before asking for another code.');
