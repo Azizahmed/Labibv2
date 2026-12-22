@@ -8,6 +8,7 @@
  * queue's local copies); this module is only the glue that applies them to a list of messages.
  */
 import { heard, settle, type OutwardItem } from './outward';
+import { learnedAs, type AnsweredLesson } from './learned';
 import {
   applyDelta, groupChatOf, groupChats, messagePreview, setPart,
   type Bot, type EventName, type EventPayload, type Group, type GroupMessage, type Message, type PermissionRequest, type Snapshot, type SystemInfo, type Thread,
@@ -311,15 +312,23 @@ export function putCardPart(d: Data, threadId: string, messageId: string, part: 
   return { ...d, messages: { ...d.messages, [threadId]: out } };
 }
 
-/** A note of what the bot learned, marked undone (the computer's own copy of the message says so too, when it sends one). */
-export function markLearnedUndone(d: Data, learnedId: string): Data {
+/** The note of a lesson as the person just answered it, wherever it is (the computer's own copy of the message says so too, when it sends one). */
+export function putLearned(d: Data, item: AnsweredLesson & { id: string }): Data {
   let changed = false;
   const messages: Data['messages'] = {};
   for (const [threadId, list] of Object.entries(d.messages)) {
     messages[threadId] = list.map((m) => {
-      if (!m.parts.some((p) => p.type === 'system' && p.learned?.id === learnedId && !p.learned.undone)) return m;
+      let mine = false;
+      const parts = m.parts.map((p) => {
+        if (p.type !== 'system' || !p.learned || p.learned.id !== item.id) return p;
+        const next = learnedAs({ ...p, learned: p.learned }, item);
+        if (next.text === p.text && next.learned.status === p.learned.status && !!next.learned.undone === !!p.learned.undone) return p;
+        mine = true;
+        return next;
+      });
+      if (!mine) return m;
       changed = true;
-      return { ...m, parts: m.parts.map((p) => (p.type === 'system' && p.learned?.id === learnedId ? { ...p, learned: { ...p.learned, undone: true } } : p)) };
+      return { ...m, parts };
     });
   }
   return changed ? { ...d, messages } : d;

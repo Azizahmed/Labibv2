@@ -47,7 +47,7 @@
 - الإلغاء والاسترجاع وفق [سياسة الإلغاء والاسترجاع](refunds.md).
 
 ## 7. عند انتهاء الاشتراك
-يتوقف الكمبيوتر السحابي، ثم يُحذف بعد يوم واحد مع نسخه الاحتياطية. نزّل وكلاءك وملفاتك قبل ذلك (الإعدادات › الحساب). ومساحة الفريق التي يحذفها صاحبها تُحفظ ستة أشهر كما في البند 5.
+يتوقف الكمبيوتر السحابي ويُحفظ 60 يومًا، ثم يُحذف مع نسخه الاحتياطية. نزّل وكلاءك وملفاتك قبل ذلك (الإعدادات › الفوترة)، أو اشترك من جديد ليعود كما كان. وتستطيع حذفه قبل ذلك. ومساحة الفريق التي يحذفها صاحبها تُحفظ ستة أشهر كما في البند 5.
 
 ## 8. النسخ الاحتياطية
 نأخذ نسخة ليلية من كمبيوترك السحابي ونحتفظ بآخر سبع نسخ على الخادم نفسه. هذه النسخ وسيلة إنقاذ وليست ضمانًا، فاحتفظ بنسخة خاصة بك من ملفاتك المهمة.
@@ -126,7 +126,7 @@ By using the Labib app, the phone app, a cloud computer or this website, you agr
 - Cancellation and refunds follow the [refund policy](refunds.md).
 
 ## 7. When a plan ends
-The cloud computer stops, and one day later it is deleted together with its backups. Download your agents and files before then (Settings › Account). A team workspace deleted by its owner is kept for six months, as in section 5.
+The cloud computer stops and is kept for 60 days, then deleted together with its backups. Download your agents and files before then (Settings › Billing), or subscribe again and it comes back as it was. You can also delete it sooner. A team workspace deleted by its owner is kept for six months, as in section 5.
 
 ## 8. Backups
 We take a nightly copy of your cloud computer and keep the latest seven on the same server. They are a safety net, not a guarantee: keep your own copy of important files.

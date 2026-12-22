@@ -23,14 +23,18 @@ import {
   CLOUD_NOTICES_POLL_MS, CLOUD_SIGNED_IN_LINK, ConnectTicketResponseSchema, fromBase64Url, newId, toBase64Url, type ConnectTicketResponse,
   type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
-import type { CloudPhonePairing } from '@appubot/protocol'; // LABIB
+import type { CloudPhonePairing, CloudTakeout as CloudTakeoutState } from '@appubot/protocol'; // LABIB
+import type { CloudHomeRequest, CloudHomeResponse } from '@appubot/protocol'; // LABIB: where Labib works
+import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB: the runner lease, the sealed shelf
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
 import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
+import { CloudPhones } from './cloudPhones'; // LABIB: phones that connected themselves to the cloud computer
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch, startPkce, type RelayTransportCtor } from '@appubot/client';
 import { cloudNoticeTitle, cloudOnlyInEffect, computerDisplayName, repairActive, workingClouds } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
+import { CloudTakeout } from './cloudTakeout'; // LABIB
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
 import { errMsg, RpcError } from '../util';
@@ -142,6 +146,11 @@ export class CloudAccountService {
     ctx.s.settings?.onChange((next, prev) => { if (next.cloudOnly !== prev.cloudOnly) this.noteCloudOnly(); });
     const owner = () => (this.account ? { ...(this.account.email ? { email: this.account.email } : {}), ...(this.view.account?.id ? { id: this.view.account.id } : {}) } : null);
     this.cache = new CloudCache(ctx, owner);
+    this.takeouts = new CloudTakeout(ctx, {
+      open: (team) => this.exportStart(team), computer: (team) => this.api.computer(team),
+      connection: (team) => this.connection(team), pair: (team) => this.pair(team), forgetLink: (team) => this.forgetLink(team),
+      onChange: (takeout) => { this.publish({ takeout }); },
+    });
     this.pages = new CloudPages({
       dataDir: ctx.paths.dataDir, owner, secretBox: deps.secretBox,
       viewKey: (id) => ctx.s.files.pageViewKey(id),
@@ -196,6 +205,30 @@ export class CloudAccountService {
   /** `view` is the last run's copy, not read yet this run */
   private restored = false;
   private savedView = '';
+  // LABIB: the phones that connected themselves through here (made on first use: it reads this computer's devices)
+  private phonesKept: CloudPhones | null = null;
+  private offDevices: (() => void) | null = null;
+
+  private get phones(): CloudPhones {
+    return this.phonesKept ??= new CloudPhones({
+      file: join(this.ctx.paths.dataDir, 'cloud-phones.json'),
+      paired: () => this.ctx.store.devices.get().devices.map((d) => d.identity ?? d.id),
+      account: () => (this.account && this.api.signedIn ? this.account.email?.toLowerCase() ?? '' : null),
+      remove: (id) => this.api.removePairedDevice(id),
+      forget: (here) => { for (const d of this.ctx.store.devices.get().devices) if ((d.identity ?? d.id) === here && !d.memberId) this.ctx.s.devices.revoke(d.id); },
+      warn: (m, d) => this.ctx.log.warn(m, d),
+    });
+  }
+
+  /** LABIB: phones the person removed at the cloud computer, by the id each has there: removed here too */
+  phonesRemovedThere(ids: readonly string[]): void { if (ids.length) this.phones.removedThere(ids); }
+
+  /** LABIB: a phone removed here is removed at the cloud computer too (the person's own computer, from its start) */
+  watchPhones(): void {
+    // after the whole change: a phone pairing again is removed and added in one go
+    this.offDevices ??= this.ctx.bus.on((e) => { if (e.event === 'device.deleted') queueMicrotask(() => { void this.phones.sync(); }); });
+    void this.phones.sync();
+  }
 
   private readLastView(): CloudAccountView | null {
     if (!this.account) return null;
@@ -207,7 +240,7 @@ export class CloudAccountService {
       // another account's (a sign-in since), or unreadable: dropped
       const email = this.account.email?.toLowerCase();
       if (!view?.account || (email && f.email && f.email.toLowerCase() !== email)) { rmSync(this.viewFile, { force: true }); return null; }
-      const { signingIn: _s, error: _e, ...rest } = view;
+      const { signingIn: _s, error: _e, takeout: _t, ...rest } = view;
       return rest;
     } catch {
       try { rmSync(this.viewFile, { force: true }); } catch { /* fine */ }
@@ -218,7 +251,7 @@ export class CloudAccountService {
   private saveLastView(): void {
     const v = this.view;
     if (!this.account || !v.account || !v.readAt || v.error) return;
-    const { signingIn: _s, error: _e, ...rest } = v;
+    const { signingIn: _s, error: _e, takeout: _t, ...rest } = v;
     const json = JSON.stringify(rest);
     if (json === this.savedView) return;
     this.savedView = json;
@@ -312,6 +345,51 @@ export class CloudAccountService {
   }
 
   /**
+   * LABIB: which copy of the person's one Labib runs the routines and goals (sync/runner.ts): asked with this computer's
+   * session, or as the cloud computer with its backend token. Null: nothing to share it with (signed out, no paired
+   * cloud computer, a backend from before the lease). Throws when the backend can't be asked.
+   */
+  async runner(req: CloudRunnerRequest): Promise<CloudRunner | null> {
+    if (this.ctx.deps.cloud) {
+      const r = await this.asCloud('/v1/computer/runner', req, 10_000);
+      return r === null ? null : CloudRunnerSchema.parse(r);
+    }
+    return this.asComputer(() => this.api.runner(req));
+  }
+
+  /** LABIB: the sealed shelf (sync/shelf.ts): the synced secrets, as the backend keeps them. Null and throwing as `runner`. */
+  async sealed(req: CloudSealedRequest): Promise<CloudSealed | null> {
+    if (this.ctx.deps.cloud) {
+      const r = await this.asCloud('/v1/computer/sealed', req, 30_000);
+      return r === null ? null : CloudSealedSchema.parse(r);
+    }
+    return this.asComputer(() => this.api.sealed(req, 30_000));
+  }
+
+  /** a question the cloud computer asks the backend with its own token; null: the backend has no such thing */
+  private async asCloud(path: string, req: unknown, timeoutMs: number): Promise<unknown> {
+    const cloud = this.ctx.deps.cloud!;
+    if (!cloud.backendUrl || !cloud.backendToken) return null;
+    const f = this.ctx.deps.fetch ?? fetch;
+    const res = await f(`${cloud.backendUrl.replace(/\/+$/, '')}${path}`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${cloud.backendToken}` },
+      body: JSON.stringify(req), signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`the backend answered ${res.status}`);
+    return res.json();
+  }
+
+  /** the same from the person's own computer, with its session; null too when it has no paired cloud computer */
+  private async asComputer<T>(ask: () => Promise<T>): Promise<T | null> {
+    if (!this.account?.cloud) return null;
+    try { return await ask(); } catch (e) {
+      if (e instanceof CloudApiError && e.status === 404) return null;
+      throw e;
+    }
+  }
+
+  /**
    * A relay pass for this computer's AppuBot Connect key (protocol connectTicket.ts): what lets it use the hosted relay.
    * The Mac asks with its session; a cloud computer with its backend token. Null signed out, or when none can be had.
    */
@@ -359,6 +437,9 @@ export class CloudAccountService {
     return this.view;
   }
 
+  /** LABIB: the signed-in account's id (one synced Labib is one account's: sync/firstMerge.ts) */
+  accountId(): string | undefined { return this.account ? this.view.account?.id : undefined; }
+
   /* ------------------------------------------------------- only in the cloud */
 
   private cloudOnlyWas = false;
@@ -372,7 +453,23 @@ export class CloudAccountService {
    */
   cloudOnly(): boolean {
     if (this.ctx.deps.cloud) return false;
-    return cloudOnlyInEffect({ chosen: !!this.ctx.s.settings?.get().cloudOnly, usable: workingClouds(this.view) });
+    const home = this.ctx.s.home?.where; // LABIB: with a home there is nothing to choose
+    return cloudOnlyInEffect({ chosen: !!this.ctx.s.settings?.get().cloudOnly, usable: workingClouds(this.view), ...(home ? { home } : {}) });
+  }
+
+  /** LABIB: the home moved, or became known (sync/home.ts) */
+  homeChanged(): void { this.noteCloudOnly(); }
+
+  /** LABIB: the account as last read, nothing asked */
+  current(): CloudAccountView { return this.view; }
+
+  /** LABIB: `POST /v1/home` (sync/home.ts); null: a backend from before homes */
+  async home(req: CloudHomeRequest): Promise<CloudHomeResponse | null> {
+    this.signedIn();
+    try { return await this.api.home(req); } catch (e) {
+      if (e instanceof CloudApiError && e.status === 404) return null;
+      throw e;
+    }
   }
 
   /** Told when `cloudOnly()` changes (ChannelsService stops or starts this computer's Telegram bots). */
@@ -471,6 +568,9 @@ export class CloudAccountService {
       if (this.account?.email !== account.email) this.save({ ...this.account, email: account.email });
       this.failures = 0;
       const out = this.publish(next);
+      this.ctx.s.syncSwitch?.said(account.sync); // LABIB: one synced Labib (sync/switch.ts)
+      this.ctx.s.home?.heard(account.home, account.id); // LABIB: where it works (sync/home.ts)
+      if (this.offDevices) void this.phones.sync(); // LABIB: the cloud answers: what waited to be removed goes now
       await this.noticesFrom(computer);
       for (const t of teams) if (t.computer) await this.noticesFrom(t.computer, t.team);
       return out;
@@ -545,6 +645,7 @@ export class CloudAccountService {
     this.save({ token: sealed.value, sealed: sealed.sealed, email: r.session.account.email, signedInAt: Date.now(), deviceId: this.pairId(), noticeSeq: 0 });
     this.ctx.log.info(`cloud: signed in as ${r.session.account.email}`);
     this.publish({ account: r.session.account, error: undefined });
+    this.ctx.s.home?.accountChanged(); // LABIB
     this.startPolling();
     // startPolling's read is running: joined, not doubled
     return this.readIfOlder(0);
@@ -565,6 +666,7 @@ export class CloudAccountService {
   }
 
   private forget(error?: string): void {
+    this.takeouts.clear();
     this.save(null);
     this.cache.clear();
     this.restored = false;
@@ -575,6 +677,7 @@ export class CloudAccountService {
     this.failures = 0;
     this.expectUntil = 0;
     this.publish({ account: undefined, computer: undefined, teams: undefined, readAt: undefined, error });
+    this.ctx.s.home?.accountChanged(); // LABIB
   }
 
   /* ------------------------------------------------------------ the API */
@@ -677,7 +780,25 @@ export class CloudAccountService {
     return r;
   }
 
-  /** Wakes a live computer for "Download my bots" (the backend refuses one on hold or whose plan ended). */
+  /** LABIB: "Download my agents and files", from opening the computer to a zip in Downloads (cloudTakeout.ts) */
+  readonly takeouts: CloudTakeout;
+  takeout(team?: string): CloudTakeoutState {
+    this.signedIn();
+    return this.takeouts.start(team);
+  }
+  takeoutClear(): { ok: true } { this.takeouts.clear(); return { ok: true }; }
+
+  /** LABIB: a computer kept after its plan ended is deleted now, and what this computer keeps for reaching it goes too */
+  async deleteComputer(): Promise<CloudComputer> {
+    const c = await this.call(() => this.api.deleteComputer());
+    this.forgetLink();
+    this.publishComputer(undefined, c);
+    this.expectUntil = Date.now() + 60_000; // gone in a moment: read soon
+    this.schedule();
+    return c;
+  }
+
+  /** Wakes a computer for that download, or opens one kept after its plan ended (`copy`). */
   async exportStart(team?: string): Promise<CloudComputer> {
     const c = await this.call(() => this.api.exportStart(team));
     this.publishComputer(team, c);
@@ -830,6 +951,35 @@ export class CloudAccountService {
     return { url, code: p.code, expiresAt: p.expiresAt, hostName: p.hostName, deviceId: identity, ...(p.replaced?.length ? { replaced: p.replaced } : {}) };
   }
 
+  // LABIB: what a paired phone may ask of this account (handlers.ts checks who asks, and that the home is the cloud)
+  /** a pairing for this phone with the cloud computer; `here` is the phone as paired with this computer */
+  async phonePair(here: string, deviceId?: string): Promise<CloudPhonePairing> {
+    // the code the phone's app reads as "sign in on your computer"
+    if (!this.account || !this.api.signedIn) throw new RpcError('not_signed_in', 'Sign in to Labib on your computer first.');
+    const known = this.phones.idFor(here);
+    // only the id it got from here before: a phone never takes another device's place at the cloud
+    if (deviceId !== undefined && deviceId !== known) throw new RpcError('invalid_request', 'That isn’t this phone’s id.');
+    const there = known ?? newId('ph');
+    this.phones.keep(here, there);
+    const { replaced: _names, ...pairing } = await this.pairPhone(undefined, there);
+    // removed while the cloud was answering
+    void this.phones.sync();
+    return pairing;
+  }
+
+  /**
+   * As `status`, cut to what a phone reads: whether the plan stopped and until when its copy is kept. The schema
+   * requires an id, an email, dates and a notice number: they are blank, never the account's.
+   */
+  async phoneStatus(): Promise<CloudAccountView> {
+    const { signedIn, account, computer } = await this.status();
+    return {
+      signedIn, paired: false,
+      ...(account ? { account: { id: '', email: 'hidden@labib.invalid', createdAt: 0, signupsOpen: false, ...(account.status ? { status: account.status } : {}), ...(account.exportUntil ? { exportUntil: account.exportUntil } : {}) } } : {}),
+      ...(computer?.exportUntil ? { computer: { state: computer.state, noticeSeq: 0, exportUntil: computer.exportUntil } } : {}),
+    };
+  }
+
   /**
    * The devices paired with a cloud computer, read through the account (the backend asks the computer; it wakes), and
    * one of them removed: for when `pair` is refused with `device_limit`. On a team's computer, this person's own.
@@ -839,9 +989,11 @@ export class CloudAccountService {
     return this.call(() => this.api.pairedDevices(team));
   }
 
-  removeDevice(id: string, team?: string): Promise<CloudPairedDevices> {
+  async removeDevice(id: string, team?: string): Promise<CloudPairedDevices> {
     this.notCloud();
-    return this.call(() => this.api.removePairedDevice(id, team));
+    const r = await this.call(() => this.api.removePairedDevice(id, team));
+    if (!team) this.phonesRemovedThere([id]); // LABIB
+    return r;
   }
 
   /** The window's saved copy of a cloud computer's chats (a file on this Mac: never the backend or the computer). */
@@ -918,7 +1070,7 @@ export class CloudAccountService {
   /** something is under way whose end the person waits for: setting up, waking, a repair, a checkout just made */
   private inProgress(): boolean {
     if (Date.now() < this.expectUntil) return true;
-    const moving = (c: CloudComputer | undefined) => !!c && (c.state === 'provisioning' || c.state === 'waking' || repairActive(c.repair));
+    const moving = (c: CloudComputer | undefined) => !!c && (c.state === 'provisioning' || c.state === 'waking' || c.copy?.state === 'starting' || repairActive(c.repair));
     return moving(this.view.computer) || (this.view.teams ?? []).some((t) => moving(t.computer));
   }
 
@@ -929,7 +1081,7 @@ export class CloudAccountService {
    * the window open, 240 requests a day for an answer that never changes).
    */
   private nothingToWatch(): boolean {
-    if (this.inProgress() || this.hearsNotices()) return false;
+    if (this.inProgress() || this.hearsNotices() || this.ctx.s.home?.elsewhere) return false; // LABIB: a home elsewhere is followed
     const v = this.view;
     return !v.computer?.plan && !v.account?.plan && !v.teams?.length && !v.account?.invites?.length && (v.computer?.state ?? 'none') === 'none';
   }
@@ -957,7 +1109,7 @@ export class CloudAccountService {
       this.pollTimer = null;
       if (!this.polling || !this.account) return;
       const hidden = this.windowHidden();
-      const maxAge = this.inProgress() ? POLL_BUSY_MS - 2_000 : hidden ? (this.hearsNotices() || this.cloudOnly() ? POLL_HIDDEN_MS - 5_000 : Infinity) : this.nothingToWatch() ? Infinity : POLL_VISIBLE_MS - 5_000;
+      const maxAge = this.inProgress() ? POLL_BUSY_MS - 2_000 : hidden ? (this.hearsNotices() || this.cloudOnly() || this.ctx.s.home?.elsewhere /* LABIB */ ? POLL_HIDDEN_MS - 5_000 : Infinity) : this.nothingToWatch() ? Infinity : POLL_VISIBLE_MS - 5_000;
       // hidden with no notices to raise, or nothing on the account to watch: nothing is read (the window asks for itself)
       if (maxAge === Infinity) { this.schedule(); return; }
       // a read reschedules when it ends; nothing to read: look again later
@@ -968,6 +1120,10 @@ export class CloudAccountService {
   }
 
   shutdown(): void {
+    this.offDevices?.(); // LABIB
+    this.offDevices = null;
+    this.phonesKept?.stop();
+    this.takeouts.clear();
     this.stopPolling();
     this.fake?.close();
   }

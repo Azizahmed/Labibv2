@@ -141,6 +141,8 @@ export function readJson<T>(path: string, log: Logger = silentLogger): T | undef
 const WRITE_RETRY_MS = 5_000;
 
 export class JsonFile<T> {
+  /** LABIB: told the value each time it is about to be written (sync/syncOps.ts makes its operations from it) */
+  onWrite: ((v: T) => void) | null = null;
   private value: T;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private failing = false;
@@ -174,6 +176,9 @@ export class JsonFile<T> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; this.writeNow(); }
   }
   private writeNow(): void {
+    if (this.onWrite) {
+      try { this.onWrite(this.value); } catch (e) { this.log.error(`store: ${this.path}: the write's observer failed`, String(e)); }
+    }
     try {
       writeFileAtomic(this.path, JSON.stringify(this.value, null, 2), this.mode, true);
       if (this.failing) this.log.info(`store: ${this.path} written again`);
@@ -203,8 +208,10 @@ export interface StoredDevice extends Device { tokenHash: string; push?: StoredP
  * `removedMembers`: team members removed from this computer (their devices revoked; a new pairing for them clears it).
  * LABIB: `suspendedMembers`: team members an admin suspended (the members panel): their devices are revoked and no
  * pairing is made for them until the backend lifts it (`DevicesService.setMemberSuspended`).
+ * LABIB: `removedPhones`: on a cloud computer, the phones the person removed, by the id each paired as: that id never
+ * pairs again (a phone connects itself through the person's computer), and that computer removes them too.
  */
-export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; removedMembers?: string[]; suspendedMembers?: string[] }
+export interface DevicesFile { devices: StoredDevice[]; revoked: string[]; removedMembers?: string[]; suspendedMembers?: string[]; removedPhones?: string[] }
 /**
  * What was last pushed to the Telegram bot's own profile (`tgId`: which Telegram bot; a new token starts over):
  * its name, its description and a key of the avatar its photo was drawn from.
@@ -384,7 +391,16 @@ function creditTidyBot(b: Bot): Bot {
   return next;
 }
 
+/** LABIB: what a thread's writes tell sync/syncOps.ts: its messages as written, one removed, all of them replaced */
+export interface ThreadObserver {
+  messages(threadId: string, messages: readonly Message[]): void;
+  removed(threadId: string, messageId: string): void;
+  replaced(threadId: string, messages: readonly Message[]): void;
+}
+
 export class ThreadStore {
+  /** LABIB: sync's observer (sync/syncOps.ts), none while sync is off */
+  observer: ThreadObserver | null = null;
   private index: JsonFile<Thread[]>;
   private byId = new Map<string, Thread>();
   /** each thread's recent messages (the rest are archived) */
@@ -393,6 +409,8 @@ export class ThreadStore {
   /** loaded archive chunks by `<threadId>#<n>`, least recently used first */
   private chunks = new Map<string, Message[]>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** LABIB: threads whose last write failed (a full disk, a file held open): written again until it goes through */
+  private failing = new Set<string>();
   private dir: string;
   private debounceMs: number;
   private o: Required<Omit<ThreadStoreOptions, 'debounceMs'>>;
@@ -431,6 +449,14 @@ export class ThreadStore {
   }
 
   private persistIndex(): void { this.index.set([...this.byId.values()]); }
+
+  /** LABIB: told the thread list each time it is about to be written (sync/syncOps.ts) */
+  onIndexWrite(fn: ((threads: Thread[]) => void) | null): void { this.index.onWrite = fn; }
+
+  private observe(fn: (o: ThreadObserver) => void): void {
+    if (!this.observer) return;
+    try { fn(this.observer); } catch (e) { this.log.error('store: the threads\' observer failed', String(e)); }
+  }
 
   list(): Thread[] { return [...this.byId.values()]; }
   get(id: string): Thread | undefined { return this.byId.get(id); }
@@ -547,12 +573,24 @@ export class ThreadStore {
     if (!thread) return;
     try {
       const messages = this.getMessages(id);
+      // before the oldest move to the archive: sync sees every message as written
+      this.observe((o) => o.messages(id, messages));
       let json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       if ((messages.length > this.o.hotMax || json.length > this.o.hotMaxBytes) && this.archiveOldest(id, messages, json.length > this.o.hotMaxBytes)) {
         json = JSON.stringify({ thread, messages, archive: this.refs.get(id) ?? [] });
       }
       writeFileAtomic(join(this.dir, `${id}.json`), json, undefined, true);
-    } catch (e) { this.log.error(`store: write thread ${id} failed`, String(e)); }
+      if (this.failing.delete(id)) this.log.info(`store: thread ${id} written again`);
+    } catch (e) {
+      // LABIB: as `JsonFile` does: said once, kept in memory, and written once it can be
+      if (!this.failing.has(id)) this.log.error(`store: write thread ${id} failed; trying again every ${WRITE_RETRY_MS / 1000} s`, String(e));
+      this.failing.add(id);
+      if (!this.timers.has(id)) {
+        const timer = setTimeout(() => { this.timers.delete(id); this.writeThread(id); }, WRITE_RETRY_MS);
+        timer.unref?.();
+        this.timers.set(id, timer);
+      }
+    }
   }
 
   /**
@@ -636,6 +674,7 @@ export class ThreadStore {
 
   /** A thread's messages set whole (a bot imported with its chats): all hot, archived as it grows. */
   setMessages(id: string, messages: Message[]): void {
+    this.observe((o) => o.replaced(id, messages));
     this.messages.set(id, messages);
     this.refs.delete(id);
     this.scheduleSave(id);
@@ -647,6 +686,7 @@ export class ThreadStore {
     const at = hot.findIndex((m) => m.id === messageId);
     if (at >= 0) {
       const [gone] = hot.splice(at, 1);
+      this.observe((o) => o.removed(id, messageId));
       this.scheduleSave(id);
       return gone;
     }
@@ -667,6 +707,7 @@ export class ThreadStore {
         rmSync(join(this.archiveDir(id), `${r.n}.json`), { force: true });
         rmSync(join(this.archiveDir(id), `${r.n}.json.gz`), { force: true });
       }
+      this.observe((o) => o.removed(id, messageId));
       this.scheduleSave(id);
       return gone;
     }

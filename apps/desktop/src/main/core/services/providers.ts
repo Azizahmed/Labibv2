@@ -9,6 +9,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
+import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
 // LABIB: B.4: agents' folders outside the core's data, and unused agents aren't launched at start
 import { agentDirOf } from '../context';
 import { findProfiles, profileSlug } from './providerProfiles';
@@ -482,6 +483,25 @@ export class ProvidersService {
     return (this.seenAuth ??= this.readJson<Record<string, 'authenticated' | 'needs_auth'>>('agent-auth.json'));
   }
 
+  /** LABIB: the keys saved for the computer's own agents as they sync (docs/SYNC-PLAN.md, Phase 4) */
+  readonly syncedKeys: SecretSource = {
+    onWrite: null,
+    read: () => Object.entries(this.readKeys()).map(([id, vars]) => ({ id, fields: { ...vars } })),
+    write: (records, changed) => {
+      const next = Object.fromEntries(records.map((r) => [r.id, r.fields as Record<string, string>]));
+      this.keys.set('', next);
+      this.writeJson('agent-keys.json', next);
+      const known = new Set(this.ctx.runtime.getProviders().map((p) => p.id));
+      const ids = [...changed].filter((id) => known.has(id));
+      if (!ids.length) return;
+      setImmediate(() => {
+        for (const id of ids) this.forgetChoices(id);
+        this.ctx.s.chat.restartAgents((pid) => ids.includes(pid));
+        void this.refresh(ids).catch((e) => this.ctx.log.warn('providers: checking a synced key failed', errMsg(e)));
+      });
+    },
+  };
+
   private readKeys(scope = ''): Record<string, Record<string, string>> {
     let k = this.keys.get(scope);
     if (!k) { k = this.readJson<Record<string, Record<string, string>>>('agent-keys.json', scope); this.keys.set(scope, k); }
@@ -505,6 +525,7 @@ export class ProvidersService {
     } catch (e) {
       this.ctx.log.warn(`providers: could not save ${name}`, errMsg(e));
     }
+    if (name === 'agent-keys.json' && !scope) this.syncedKeys.onWrite?.(); // LABIB
   }
 
   /** The keys saved for an agent's login in a scope, for its environment (the runtime's `secretEnv`): never on the wire. */

@@ -529,6 +529,12 @@ export const WorkflowRunSchema = z.preprocess(boardOf(false), z.object({
   stepRuns: z.array(WorkflowStepRunSchema),
   tokens: WorkflowTokensSchema.optional(),
   error: z.string().optional(),
+  /**
+   * LABIB: with one Labib on several computers, the copy that carries the run (its sync id; '' while the copy that did
+   * has stopped and no other took it), and the turn of the runner lease it was begun in (docs/SYNC-PLAN.md)
+   */
+  on: z.string().optional(),
+  begunIn: z.number().optional(),
   createdAt: Timestamp,
   startedAt: Timestamp.optional(),
   endedAt: Timestamp.optional(),

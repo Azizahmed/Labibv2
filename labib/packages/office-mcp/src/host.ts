@@ -11,7 +11,7 @@ import { BUILTIN_DIR, loadCatalogueFromDir } from '@labib/catalogue/node';
 import { auditLine, writeAudit, type AuditLine, type AuditWhere } from './audit';
 import * as act from './act';
 import { isActing, NotOpen, otherWorkspaceOf, refuseElsewhere, workspacesWithBot } from './elsewhere';
-import { ensureManager } from './manager';
+import { ensureManager, forgetFirstName } from './manager';
 import { conversations, lookUpBot, overview, readConversation } from './read';
 import { OFFICE_SERVER_NAME, OFFICE_TOOLS, OFFICE_WAIT_MS, isOfficeTool, type OfficeAnswer, type OfficeToolName } from './spec';
 import { currentWorkspace, fileView, findWorkspace, type OfficeWorkspaceItem, type OfficeWorkspaces, type ReadView } from './workspaces';
@@ -20,6 +20,8 @@ import type { CallerContext, OfficeCore } from './core';
 /** The shape the core's `OfficeHost` asks for (apps/desktop/src/main/core/context.ts); the desktop's type-check holds them equal. */
 export interface OfficeHostApi {
   isManager(botId: string): boolean;
+  /** one synced Labib: the manager may be another one now (its other copy's); `merged`: the agents came from there just now */
+  follow(merged?: boolean): void;
   refused(a: CallerContext, tool: string): void;
   call(a: CallerContext, tool: string, args: Record<string, unknown>): Promise<OfficeAnswer>;
   mcpServers(o: { botId: string; threadId: string; token: string; port: number; bridgePath: string; launcher?: { command: string; env: Record<string, string> } }): McpServerStdio[];
@@ -160,7 +162,7 @@ export function defaultOfficeLauncher(): { command: string; env: Record<string, 
 
 export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): OfficeHostApi {
   const workspaces = () => o.workspaces?.();
-  const managerId = ensureManager(core, { workspaces: workspaces() });
+  let managerId = ensureManager(core, { workspaces: workspaces() });
   const waitMs = o.waitMs ?? OFFICE_WAIT_MS;
   let catalogue: ReturnType<typeof loadCatalogueFromDir> | undefined;
   const load = () => (catalogue ??= (o.catalogue ?? (() => loadCatalogueFromDir(defaultCatalogueDir(core.paths.bridgePath))))());
@@ -230,6 +232,10 @@ export function createOfficeHost(core: OfficeCore, o: OfficeHostOptions = {}): O
 
   return {
     isManager,
+    follow(merged) {
+      if (merged) forgetFirstName(core);
+      managerId = ensureManager(core, { workspaces: workspaces() });
+    },
 
     refused(a, tool) {
       writeAudit(core, audit(a, tool, 'refused: office_only', undefined, { workspace: openId() }));

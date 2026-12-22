@@ -4,6 +4,7 @@ import { native } from './native';
 import { IS_WEB, MACHINE } from './platform';
 // LABIB: an error notice's body in the window's language, by the refusal's code (labib.server.error.*)
 import { errorWords } from '@labib/ui/serverWords';
+import { t } from '@appubot/chat-core'; // LABIB
 
 export type { CallOptions, ConnectionState };
 export { GatewayError };
@@ -97,8 +98,20 @@ export function gateway(): GatewayLike {
   return client;
 }
 
+/**
+ * LABIB: the calls that start an agent working. The window holds them back while what it shows is a copy to read
+ * (features/cloud/home.ts, docs/HOME-DESIGN.md): `gate` says why, or null.
+ */
+const STARTS_WORK: ReadonlySet<MethodName> = new Set(['chat.send', 'groups.send', 'routines.runNow', 'workflows.run']);
+let startGate: (() => string | null) | null = null;
+export function setStartGate(gate: (() => string | null) | null): void { startGate = gate; }
+/** why nothing can be started from this window now, or null */
+export const workHeld = (): string | null => startGate?.() ?? null;
+
 /** Typed RPC call. */
 export function rpc<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: CallOptions): Promise<MethodResult<M>> {
+  const held = STARTS_WORK.has(method) ? startGate?.() : null; // LABIB
+  if (held) return Promise.reject(new GatewayError('home_elsewhere' as GatewayError['code'], held));
   return gateway().call(method, params, opts);
 }
 
@@ -181,6 +194,7 @@ export function linkTarget(uri: string): { url: string } | { fileId: string } | 
 export function errorMessage(e: unknown): string {
   if (e instanceof Error) {
     const code = (e as { code?: unknown }).code;
+    if (code === 'home_elsewhere') return workHeld() ?? t('labib.app.home.refused'); // LABIB: Labib works elsewhere (docs/HOME-DESIGN.md)
     return errorWords(typeof code === 'string' ? code : undefined, e.message);
   }
   return typeof e === 'string' ? e : 'Something went wrong';

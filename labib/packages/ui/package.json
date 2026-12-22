@@ -20,6 +20,7 @@
     "./i18n": "./src/i18n.ts",
     "./inspector": "./src/inspector/index.ts",
     "./learning": "./src/Learning.tsx",
+    "./learningPreview": "./src/learningPreview.ts",
     "./genui": "./src/genui/ComponentCard.tsx",
     "./McpAppCard": "./src/McpAppCard.tsx",
     "./ChatChannels": "./src/ChatChannels.tsx",

@@ -4,7 +4,7 @@
  * is lives in that file and nowhere a bot can write: a name, an instruction or a message cannot make another bot the
  * Office manager. It is the person's, not a workspace's: the same bot in every workspace (contract 2E).
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { toOfferedMode } from '@appubot/agent-runtime';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, creditModelAllowed, slugify, type Bot } from '@appubot/protocol';
@@ -250,11 +250,27 @@ export interface EnsureManagerOptions {
  *   so its `MEMORY.md`, skills and identity are the same everywhere: never a second manager;
  * - the copy here follows the newest copy (the person renamed it or moved it to another engine in another workspace);
  * - pinned when first made, and an install from before that is pinned once (`pinnedOnce`, kept per person): after that
- *   the pin is the person's, and a copy carries it as they left it.
+ *   the pin is the person's, and a copy carries it as they left it;
+ * - with one synced Labib on several computers (docs/SYNC-PLAN.md), it is the one they agree on, whichever made it.
  */
 export function ensureManager(core: OfficeCore, o: EnsureManagerOptions = {}): string {
   const stateDir = officeStateDir(core);
   setAsideOwnFile(core, stateDir);
+  const agreed = core.s.sync?.officeManager();
+  const theirs = agreed && agreed !== readFile(stateDir).botId ? core.s.bots.get(agreed) : undefined;
+  if (theirs) {
+    writeFile(stateDir, { botId: theirs.id, pinnedOnce: true, folder: theirs.workspace });
+    core.log.info(`the Office manager is ${theirs.id}, as on the person's other computers`);
+  }
+  const id = managerHere(core, stateDir, o);
+  core.s.sync?.setOfficeManager(id);
+  return id;
+}
+
+/** The first merge brought agents from another computer: the oldest is looked at once more, so only the manager is Labib. */
+export function forgetFirstName(core: OfficeCore): void { rmSync(join(core.paths.dataDir, NAMES_FILE), { force: true }); }
+
+function managerHere(core: OfficeCore, stateDir: string, o: EnsureManagerOptions): string {
   const known = readFile(stateDir);
   const home = o.workspaces?.home() ?? core.paths.botsRoot;
 

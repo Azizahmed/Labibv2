@@ -107,9 +107,11 @@ export class RoutinesService {
     this.started = true;
     const catchUp = o.catchUp ?? !!this.ctx.deps.cloud;
     const now = o.now ?? Date.now();
+    // LABIB: with synced copies, what was missed waits until it is known which of them runs (`takeOver`)
+    const shared = !!this.ctx.s.runner;
     for (const r of this.list()) {
       this.schedule(r);
-      if (!r.enabled) continue;
+      if (!r.enabled || shared) continue;
       const prev = lastDueOf(r, now);
       if (prev === null || (r.lastRunAt ?? 0) >= prev) continue;
       // asked for: once, however long ago (a routine made after that time has nothing to catch up)
@@ -122,6 +124,46 @@ export class RoutinesService {
     // the computer is back (the cloud): the skipped runs are listed, and the schedule goes on
     if (this.ctx.deps.cloud && !this.offCloud) {
       this.offCloud = this.ctx.s.system.onCloudState((info, prev) => { if (info.state === 'ok' && prev && prev.state !== 'ok') this.reportSkipped(); });
+    }
+  }
+
+  /**
+   * LABIB: this copy runs the routines from now (sync/runner.ts): one that came due after `fromAt` (before it, the copy
+   * that ran them until now started them) and hasn't run since runs now, as its own rule for a missed run says. Null:
+   * this is the only copy, and catches up as a start does.
+   */
+  takeOver(fromAt: number | null, now = Date.now()): void {
+    const late: { r: Routine; prev: number }[] = [];
+    for (const r of this.list()) {
+      if (!r.enabled) continue;
+      const prev = lastDueOf(r, now);
+      if (prev === null || (r.lastRunAt ?? 0) >= prev || r.createdAt > prev || (fromAt !== null && prev <= fromAt)) continue;
+      const ask = (r.onMissed ?? (r.once != null ? 'once' : 'skip')) === 'once';
+      if (ask || ((fromAt !== null || !!this.ctx.deps.cloud) && now - prev <= CATCH_UP_MS)) late.push({ r, prev });
+    }
+    for (const { r, prev } of late.sort((a, b) => a.prev - b.prev)) {
+      this.ctx.log.info(`routine ${r.name}: its ${new Date(prev).toISOString()} run hadn't started; running it now`);
+      this.due(r.id, prev);
+    }
+  }
+
+  /**
+   * LABIB: these went to another copy of Labib for the first time at the moment given (sync/cloudLink.ts), so it can't
+   * have run what came due before that, whatever it has told the lease was covered. A run nobody made (this computer
+   * couldn't ask who runs) is made here now, as its own rule for a missed run says.
+   */
+  unheard(sent: ReadonlyMap<string, number>, now = Date.now()): void {
+    if (this.ctx.s.cloudAccount?.cloudOnly()) return;
+    const runs = this.ctx.store.routineRuns.get();
+    for (const r of this.list()) {
+      const at = sent.get(r.id);
+      if (at === undefined || !r.enabled) continue;
+      const prev = lastDueOf(r, now);
+      // nothing due before it was last changed is owed, nor what ran or is noted as skipped
+      if (prev === null || prev >= at || r.updatedAt > prev || (r.lastRunAt ?? 0) >= prev || runs.some((x) => x.routineId === r.id && x.at >= prev)) continue;
+      if ((r.onMissed ?? (r.once != null ? 'once' : 'skip')) !== 'once' && now - prev > CATCH_UP_MS) continue;
+      this.ctx.log.info(`routine ${r.name}: its ${new Date(prev).toISOString()} run was made nowhere; running it now`);
+      void this.run(r.id, { due: true }).catch((e) => this.ctx.log.error(`routine ${r.id} catch-up failed`, errMsg(e)));
     }
   }
 
@@ -152,9 +194,28 @@ export class RoutinesService {
     return r;
   }
 
-  /** A routine's time came (croner): it runs, unless its model is at its usage limit (then it waits or is skipped). */
-  due(id: string): void {
-    void this.run(id, { due: true }).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e)));
+  /**
+   * A routine's time came (croner): it runs, unless its model is at its usage limit (then it waits or is skipped).
+   * "Only in the cloud" holds on this computer (`settings.cloudOnly`): this run is let go, and the routine stays as it
+   * is. LABIB: with synced copies, only the one that holds the lease runs it (sync/runner.ts), asked for each run.
+   */
+  due(id: string, at?: number): void {
+    // LABIB: Labib works elsewhere (sync/home.ts): the run is that one's
+    if (this.ctx.s.home?.quiet) return;
+    if (this.ctx.s.cloudAccount?.cloudOnly()) { this.ctx.log.info(`routine ${id} not run: only in the cloud`); return; }
+    const run = () => { void this.run(id, { due: true }).catch((e) => this.ctx.log.error(`routine ${id} run failed`, errMsg(e))); };
+    const runner = this.ctx.s.runner;
+    if (!runner) { run(); return; }
+    const r = this.list().find((x) => x.id === id);
+    if (!r) return;
+    // croner may fire a moment early: the minute it means
+    const due = at ?? lastDueOf(r, Date.now() + 1_000) ?? Date.now();
+    void runner.mayRun(due).then((ok) => {
+      const still = this.list().find((x) => x.id === id);
+      if (!still?.enabled || (still.lastRunAt ?? 0) >= due) return;
+      if (ok) run();
+      else this.ctx.log.info(`routine ${still.name} not started here: another copy of Labib runs it, or it can't be told yet`);
+    });
   }
 
   /** A routine's fields made whole: a one-off's schedule is its minute as a cron, and a null `once` is gone. */
@@ -194,6 +255,17 @@ export class RoutinesService {
     return r;
   }
 
+  /**
+   * LABIB: a routine another copy of Labib changed (sync/announce.ts): scheduled again as it now stands, or stopped when
+   * it is gone. Which copy runs the routines is the runner lease's question (docs/SYNC-PLAN.md, Phase 3).
+   */
+  resync(id: string): void {
+    const r = this.list().find((x) => x.id === id);
+    if (r) this.schedule(r);
+    else { this.jobs.get(id)?.stop(); this.jobs.delete(id); this.clearWait(id); }
+    this.announceNextRun();
+  }
+
   delete(id: string): { ok: true } {
     this.require(id);
     this.jobs.get(id)?.stop();
@@ -214,6 +286,12 @@ export class RoutinesService {
   /** `due`: its time came (Run now never waits for a limit, nor is skipped for one). */
   async run(id: string, o: { due?: boolean } = {}): Promise<Thread> {
     const r = this.require(id);
+    // LABIB: Labib works elsewhere: a run that came due is that one's, and isn't noted here as skipped; Run now is refused
+    if (this.ctx.s.home?.quiet) {
+      if (o.due) return this.ctx.s.threads.chatFor(r.botId);
+      this.ctx.s.home.check();
+    }
+    if (!o.due) this.ctx.s.system.checkTakesNew(); // LABIB
     // the cloud computer is paused (payment on hold): the run is skipped and listed once it is back
     if (!this.ctx.s.system.cloudWorking()) {
       const list = this.skipped.get(r.botId) ?? [];

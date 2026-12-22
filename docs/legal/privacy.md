@@ -2,7 +2,7 @@
   Before launch, a Saudi lawyer reviews this page against the Personal Data Protection Law (PDPL) and its regulations.
   Fields in [square brackets] are the owner's to fill: the company's legal name, CR number, VAT number and address.
   The retention periods below are the ones labib/server and labib/hostd enforce (sessions 90 and 30 days, the cloud
-  computer deleted a day after its plan ends, an archived team after six months, the latest seven nightly copies).
+  computer deleted 60 days after its plan ends, an archived team after six months, the latest seven nightly copies).
   The access log has no expiry in code, so it says "while the account exists". The site renders the Arabic part at
   /legal/privacy/ and the English part at /en/legal/privacy/ (labib/site).
 -->
@@ -46,7 +46,7 @@
 
 ## 6. ملفات تعريف الارتباط (الكوكي)
 - **هذا الموقع** لا يضع أي كوكي، ولا يستخدم أدوات تحليل أو تتبع، ولا يحمّل خطوطًا أو ملفات من جهات أخرى.
-- **صفحة حسابك على الويب** (run.labib.bot) تضع كوكي جلسة واحدًا ضروريًا اسمه `labib_web` يُبقيك مسجّلًا لمدة 30 يومًا. لا يُقرأ بالبرمجيات في الصفحة، ولا يُستخدم للتتبع، ويُحذف عند تسجيل الخروج.
+- **صفحة حسابك على الويب** (run.labib.bot) تضع كوكي جلسة واحدًا ضروريًا اسمه `__Host-labib_web` يُبقيك مسجّلًا لمدة 30 يومًا. لا يُقرأ بالبرمجيات في الصفحة، ولا يُستخدم للتتبع، ويُحذف عند تسجيل الخروج.
 
 ## 7. الجهات الأخرى التي تعالج بياناتك
 - **CranL**: استضافة خوادمنا ووسيط الاتصال، في الرياض.
@@ -64,7 +64,7 @@
 ## 9. مدة الحفظ
 - **بيانات الحساب** وسجل الوصول إلى الكمبيوتر السحابي: ما دام الحساب قائمًا. وإذا طلبت حذف حسابك، نحذفها خلال 30 يومًا، عدا ما يلزمنا النظام بحفظه مثل سجلات المدفوعات.
 - **جلسات الدخول**: 90 يومًا في التطبيقات، و30 يومًا على الويب، أو حتى تسجّل الخروج.
-- **الكمبيوتر السحابي ونسخه**: يُحذف بعد يوم واحد من انتهاء الاشتراك. نحتفظ بآخر سبع نسخ ليلية فقط ما دام الاشتراك قائمًا.
+- **الكمبيوتر السحابي ونسخه**: يُحفظ متوقفًا 60 يومًا بعد انتهاء الاشتراك لتنزّل ما عليه أو تعود إليه، ثم يُحذف. وتستطيع حذفه قبل ذلك من التطبيق. نحتفظ بآخر سبع نسخ ليلية فقط ما دام الاشتراك قائمًا.
 - **مساحة الفريق** التي يحذفها صاحبها: تُؤرشف ستة أشهر ثم تُحذف، إلا إذا اشتُركت من جديد قبل ذلك.
 - **سجلات خادم الموقع** (عنوان IP والصفحة والوقت): لمدة قصيرة لأغراض الأمان وتتبع الأعطال.
 
@@ -127,7 +127,7 @@ We also use your IP address to protect the service from abuse (rate limiting).
 
 ## 6. Cookies
 - **This website** sets no cookies, uses no analytics or trackers, and loads no fonts or files from anyone else.
-- **Your account's web page** (run.labib.bot) sets one strictly necessary session cookie, `labib_web`, that keeps you signed in for 30 days. Scripts on the page cannot read it, it is never used for tracking, and it is removed when you sign out.
+- **Your account's web page** (run.labib.bot) sets one strictly necessary session cookie, `__Host-labib_web`, that keeps you signed in for 30 days. Scripts on the page cannot read it, it is never used for tracking, and it is removed when you sign out.
 
 ## 7. Others who process your data
 - **CranL**: hosts our servers and the relay, in Riyadh.
@@ -145,7 +145,7 @@ Our main servers are in Riyadh. Hostinger, AI providers, Google, Telegram and th
 ## 9. How long we keep data
 - **Account data** and the cloud computer's access log: as long as the account exists. If you ask us to delete your account, we delete them within 30 days, except what the law requires us to keep, such as payment records.
 - **Sign-in sessions**: 90 days in the apps and 30 days on the web, or until you sign out.
-- **The cloud computer and its copies**: deleted one day after the plan ends. While the plan runs we keep only the latest seven nightly copies.
+- **The cloud computer and its copies**: kept, stopped, for 60 days after the plan ends so you can download what is on it or come back, then deleted. You can delete it sooner in the app. While the plan runs we keep only the latest seven nightly copies.
 - **A team workspace its owner deletes**: archived for six months, then deleted, unless the plan is bought again before then.
 - **The website's server logs** (IP address, page, time): for a short time, for security and fixing faults.
 

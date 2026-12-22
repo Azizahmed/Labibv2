@@ -48,6 +48,9 @@ export const RAIL_EN: Table = {
   'labib.pages.chat.emptyNew': 'Describe the page you want and it opens here when it’s ready.',
   'labib.pages.chat.placeholderPage': 'What should change on this page?',
   'labib.pages.chat.placeholderNew': 'Describe a page to build…',
+  // LABIB: each open page in a tab of its own (feedback 2026-12-21 #1)
+  'labib.pages.tabs': 'Open pages',
+  'labib.pages.closeTab': 'Close {name}',
   'labib.pages.noMatch': 'No page matches “{query}”',
 };
 
@@ -93,5 +96,7 @@ export const RAIL_AR: Table = {
   'labib.pages.chat.emptyNew': 'صف الصفحة التي تريدها وتفتح هنا حين تجهز.',
   'labib.pages.chat.placeholderPage': 'ماذا تريد أن تغيّر في هذه الصفحة؟',
   'labib.pages.chat.placeholderNew': 'صف صفحة لنبنيها…',
+  'labib.pages.tabs': 'الصفحات المفتوحة',
+  'labib.pages.closeTab': 'أغلق {name}',
   'labib.pages.noMatch': 'لا توجد صفحة تطابق «{query}»',
 };

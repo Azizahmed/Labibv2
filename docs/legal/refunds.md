@@ -1,6 +1,6 @@
 <!--
   Before launch, a Saudi lawyer reviews this page (the E-Commerce Law's cancellation and refund rules in particular).
-  The periods match labib/server: GRACE_DAYS 3, KEEP_DAYS_AFTER_END 1, the six-month team archive, TRIAL_DAYS 0 (no
+  The periods match labib/server: GRACE_DAYS 3, KEEP_DAYS_AFTER_END 60, the six-month team archive, TRIAL_DAYS 0 (no
   trial; a trial would charge TRIAL_PRICE_HALALAS, 1 SAR, and exists for Starter only: plans.ts TRIAL_PLANS). The site renders the Arabic part at /legal/refunds/ and the
   English part at /en/legal/refunds/ (labib/site).
 -->
@@ -28,7 +28,7 @@
 إذا تعذّر خصم التجديد نعيد المحاولة ثلاثة أيام، ثم يُوقف الكمبيوتر السحابي مؤقتًا وتُحفظ ملفاتك ووكلاؤك حتى يتم الدفع.
 
 ## 7. بعد انتهاء الاشتراك
-يتوقف الكمبيوتر السحابي ويُحذف بعد يوم واحد مع نسخه، فنزّل وكلاءك وملفاتك قبل ذلك (الإعدادات › الحساب). ومساحة الفريق التي يحذفها صاحبها تُحفظ ستة أشهر ثم تُحذف، إلا إذا اشتُركت من جديد قبل ذلك.
+يتوقف الكمبيوتر السحابي ويُحفظ 60 يومًا ثم يُحذف مع نسخه، فنزّل وكلاءك وملفاتك قبل ذلك (الإعدادات › الفوترة) أو اشترك من جديد ليعود كما كان. ومساحة الفريق التي يحذفها صاحبها تُحفظ ستة أشهر ثم تُحذف، إلا إذا اشتُركت من جديد قبل ذلك.
 
 ## 8. الفواتير
 الفواتير الضريبية والإيصالات تصدرها بوابة الدفع EdfaPay عند كل عملية دفع أو استرجاع.
@@ -67,7 +67,7 @@ We do not offer a free trial at present. If we do, it is for the Starter plan on
 If a renewal payment fails we retry for three days; then the cloud computer is paused, and your files and agents are kept until the payment goes through.
 
 ## 7. After a plan ends
-The cloud computer stops and is deleted one day later together with its copies, so download your agents and files before then (Settings › Account). A team workspace deleted by its owner is kept for six months, then deleted, unless the plan is bought again before then.
+The cloud computer stops and is kept for 60 days, then deleted together with its copies, so download your agents and files before then (Settings › Billing), or subscribe again and it comes back as it was. A team workspace deleted by its owner is kept for six months, then deleted, unless the plan is bought again before then.
 
 ## 8. Invoices
 VAT invoices and receipts are issued by the payment gateway, EdfaPay, for every payment and refund.

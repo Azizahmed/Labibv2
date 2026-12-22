@@ -26,8 +26,12 @@ export { cloudPhase, hasComputer, canWork, teamAsView, type CloudPhase } from '@
 
 export interface PhaseWords { label: string; tone: BadgeTone; line: string }
 
-/** The badge and one line for a phase ("Asleep" · "It wakes when a message or a routine needs it."). */
-export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Date.now()): PhaseWords {
+/**
+ * The badge and one line for a phase ("Asleep" · "It wakes when a message or a routine needs it.").
+ * LABIB: `back`: the person's own computer and Labib has a home (features/cloud/home.ts `useAgentsComeBack`): a plan
+ * ending says the agents come back to their computer.
+ */
+export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Date.now(), back = false): PhaseWords {
   const c = v?.computer;
   const sub = v?.account?.subscription;
   // LABIB: the badge and line in the interface's language
@@ -51,21 +55,27 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
       label: t('labib.acct.phase.pastDue'), tone: 'warning',
       line: sub?.pastDueEndsAt ? t('labib.acct.phase.pastDue.lineBy', { date: dateWords(sub.pastDueEndsAt, now) }) : t('labib.acct.phase.pastDue.line'),
     };
-    case 'on-hold': return { label: t('labib.acct.phase.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now) };
+    case 'on-hold': return { label: t('labib.acct.phase.onHold'), tone: 'danger', line: onHoldText(c?.exportUntil ?? v?.account?.exportUntil, now, back) };
     case 'ending': return {
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
       label: t('labib.acct.phase.ending'), tone: 'warning',
-      line: t(sub ? 'labib.acct.phase.ending.lineOn' : 'labib.acct.phase.ending.line', { ...(sub ? { date: dateWords(sub.periodEnd, now) } : {}), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) }),
+      line: back ? endingText(sub?.periodEnd, now) : t(sub ? 'labib.acct.phase.ending.lineOn' : 'labib.acct.phase.ending.line', { ...(sub ? { date: dateWords(sub.periodEnd, now) } : {}), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) }),
     };
     case 'export-only': {
       const until = c?.exportUntil ?? v?.account?.exportUntil;
-      return { label: t('labib.acct.phase.exportOnly'), tone: 'neutral', line: exportOnlyText(c?.plan ? planWords(c.plan.id, c.plan.name) : undefined, until, now) }; // LABIB: the plan as the site names it
+      return { label: t('labib.acct.phase.exportOnly'), tone: 'neutral', line: exportOnlyText(c?.plan ? planWords(c.plan.id, c.plan.name) : undefined, until, now, back) }; // LABIB: the plan as the site names it
     }
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     case 'suspended': return { label: t('labib.acct.phase.suspended'), tone: 'danger', line: c?.message ? serverLineWords(c.message, t('labib.acct.phase.suspended.line')) : t('labib.acct.phase.suspended.line') }; // LABIB: the backend's reason, in Arabic by its words
     case 'failed': return { label: t('labib.acct.phase.failed'), tone: 'warning', line: c?.message ? serverLineWords(c.message, t('labib.acct.phase.failed.line')) : t('labib.acct.phase.failed.line') }; // LABIB: the backend's reason, in Arabic by its words
     case 'deleted': return { label: t('labib.acct.phase.deleted'), tone: 'neutral', line: t('labib.acct.phase.deleted.line') };
   }
+}
+
+/** LABIB: a plan ending, with a home: when it ends, what happens to the agents, and until when the cloud's data is kept */
+export function endingText(periodEnd: number | undefined, now = Date.now()): string {
+  if (!periodEnd) return t('labib.acct.home.endingSoon', { days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) });
+  return t('labib.acct.home.ending', { date: dateWords(periodEnd, now), kept: dateWords(periodEnd + CLOUD_ENDED_KEEP_DAYS * 86_400_000, now) });
 }
 
 /**

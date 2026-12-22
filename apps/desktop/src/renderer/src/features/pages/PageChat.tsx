@@ -168,7 +168,8 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
     }
   };
 
-  const agents: MenuItem[] = bots.map((b) => ({ label: b.name, radio: true, checked: b.id === bot?.id, onSelect: () => setPickedBotId(b.id) }));
+  // LABIB: each agent with its avatar (feedback 2026-12-21 #4)
+  const agents: MenuItem[] = bots.map((b) => ({ label: b.name, leading: <BotAvatar bot={b} size={16} still />, radio: true, checked: b.id === bot?.id, onSelect: () => setPickedBotId(b.id) }));
   const minimized = !open;
   const shown = messages.filter((m) => textOf(m).length > 0 || pagesOf(m).length > 0);
   const canSend = !!bot && !!draft.trim() && !working;
@@ -195,11 +196,11 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
             {working ? (
               <span className="wf-chat-status" role="status">
                 <StatusOrb state="working" size={12} />
-                <span className="truncate">{bot?.name ?? ''}</span>
+                <span dir="auto" className="pages-chat-agent-name">{bot?.name ?? ''}</span>
               </span>
             ) : !minimized && bot ? (
               pageThread || bots.length < 2 ? (
-                <span className="pages-chat-agent"><BotAvatar bot={bot} size={15} still /><span className="truncate">{bot.name}</span></span>
+                <span className="pages-chat-agent"><BotAvatar bot={bot} size={15} still /><span dir="auto" className="pages-chat-agent-name">{bot.name}</span></span>
               ) : (
                 <Menu
                   align="start"
@@ -207,7 +208,7 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
                   trigger={(p) => (
                     <button type="button" {...p} aria-label={t('labib.pages.chat.agent')} className="pages-chat-agent-btn">
                       <BotAvatar bot={bot} size={15} still />
-                      <span className="truncate">{bot.name}</span>
+                      <span dir="auto" className="pages-chat-agent-name">{bot.name}</span>
                       <Icon icon={ChevronDown} size={12} className="shrink-0 opacity-70" />
                     </button>
                   )}

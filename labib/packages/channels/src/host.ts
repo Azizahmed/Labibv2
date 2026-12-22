@@ -100,6 +100,10 @@ type Pending =
 /** One channel's connection: its start, stop, retries and "typing…". */
 class Runner {
   conn: Connector | null = null;
+  /** while the person's other copy of Labib listens: what a reply under way here still goes out with */
+  spare: Connector | null = null;
+  /** what `conn` was made with (credentials changed on the other copy start it anew) */
+  key = '';
   private starting: Promise<void> = Promise.resolve();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retries = 0;
@@ -118,7 +122,9 @@ class Runner {
   }
 
   private async doStart(retry: boolean): Promise<void> {
-    if (retry && this.conn) return;
+    const set = this.host.store.get(this.id);
+    if (set?.enabled && !this.host.may(set)) { await this.doRest(); return; }
+    if (retry && this.conn && set && this.key === this.host.keyOf(set)) return;
     if (!retry) this.retries = 0;
     await this.stop(false);
     const c = this.host.store.get(this.id);
@@ -142,6 +148,8 @@ class Runner {
       const { handle } = await conn.start();
       if (!this.host.store.get(this.id)?.enabled) { await conn.stop().catch(() => undefined); return; }
       this.conn = conn;
+      this.spare = null;
+      this.key = this.host.keyOf(c);
       const now = this.host.store.get(this.id)!;
       this.host.save(this.id, { status: 'running', error: undefined, handle, pairingCode: now.pairingCode ?? newCode() });
       this.host.core.log.info(`chat channel ${this.id} (${spec.name}): connected as ${handle}`);
@@ -181,9 +189,32 @@ class Runner {
     return true;
   }
 
+  /** the other copy listens now: nothing more is taken in here, and what is being answered still goes out */
+  rest(): Promise<void> {
+    const run = this.starting.then(() => this.doRest());
+    this.starting = run.catch(() => undefined);
+    return run;
+  }
+
+  private async doRest(): Promise<void> {
+    if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
+    this.stopAllTyping();
+    const conn = this.conn;
+    if (conn) {
+      this.spare = conn;
+      this.conn = null;
+      await conn.stop().catch((e) => this.host.core.log.warn(`chat channel ${this.id}: stop failed`, errText(e)));
+      this.host.core.log.info(`chat channel ${this.id}: the other copy of Labib answers now`);
+    }
+    // it is connected, on the other copy
+    const c = this.host.store.get(this.id);
+    if (c && (c.status !== 'running' || c.error)) this.host.save(this.id, { status: 'running', error: undefined });
+  }
+
   async stop(markStopped = true): Promise<void> {
     const conn = this.conn;
     this.conn = null;
+    this.spare = null;
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     this.stopAllTyping();
     this.hinted.clear();
@@ -357,6 +388,35 @@ export class ChatChannelsService {
     for (const [k, t] of this.turns) if (t.channelId === id) this.turns.delete(k);
     return { ok: true };
   }
+
+  /* --------------- one synced Labib, several copies (docs/SYNC-PLAN.md, Phase 4) */
+
+  /** whether this copy listens on it now (the core's `ChannelsService.mayListen`) */
+  may(c: StoredChat): boolean {
+    const s = this.core.s.channels;
+    return !s?.shared || s.mayListen(this.platforms[c.platform].webhook ? 'webhook' : 'socket', c.botId);
+  }
+
+  keyOf(c: StoredChat): string { return JSON.stringify([this.store.credentials(c), c.verifyToken ?? '']); }
+
+  get synced(): ChatStore['synced'] { return this.store.synced; }
+
+  /** those that hold a connection open: the others are delivered to the cloud computer as it is */
+  toHandOver(): boolean { return this.store.all().some((c) => c.enabled && !this.platforms[c.platform].webhook); }
+
+  /** each channel listens here, or rests, as it should now; ones gone or switched off on the other copy stop */
+  async follow(): Promise<void> {
+    for (const [id, r] of [...this.runners]) if (!this.store.get(id)) { await r.stop(false); this.runners.delete(id); }
+    await Promise.all(this.store.all().map(async (c) => {
+      const r = this.runner(c.id);
+      if (!c.enabled) await r.stop();
+      else if (this.may(c)) await r.start(true);
+      else await r.rest();
+    }));
+  }
+
+  /** nothing more is taken in here (Labib quits, and the cloud computer goes on) */
+  async rest(): Promise<void> { await Promise.all([...this.runners.values()].filter((r) => r.listening).map((r) => r.rest())); }
 
   /* ------------------------------------------------------------ lifecycle */
 
@@ -550,7 +610,7 @@ export class ChatChannelsService {
 
   /* ---------------------------------------------------------------- turns */
 
-  private conn(t: Turn): Connector | null { return this.runners.get(t.channelId)?.conn ?? null; }
+  private conn(t: Turn): Connector | null { const r = this.runners.get(t.channelId); return r?.conn ?? r?.spare ?? null; }
 
   /** A message the bot sent mid-turn (`send_message`). */
   said(agentMessageId: string, text: string): void {

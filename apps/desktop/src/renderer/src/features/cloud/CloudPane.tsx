@@ -5,7 +5,7 @@ import { fixOffer, unreachableFixes } from '@appubot/chat-core';
 import { repairOptionWords, unreachableHintWords } from '@labib/ui/accountPages';
 import { Cloud, Laptop, RefreshCw, RotateCw, Settings, Wrench } from '../../components/ui/icons';
 import { Button, Icon } from '../../components/ui';
-import { MACHINE } from '../../lib/platform';
+import { IS_WEB, MACHINE } from '../../lib/platform'; // LABIB: IS_WEB
 import { ui } from '../../lib/store';
 import { useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
@@ -13,6 +13,10 @@ import { cloudPhase, phaseWords, teamAsView } from './cloudView';
 import { RepairDialog, RepairProgress } from './FixComputer';
 import { YOUR_COMPUTER } from './names';
 import { useHeldFor } from '../../lib/connectionQuiet';
+// LABIB: with the home in the cloud, the way back is to read the daily copy (docs/HOME-DESIGN.md)
+import { useAgentsComeBack, useHomeInCloud } from './home';
+import { readCopy, readCopyWords } from './HomeStrip';
+import { useSync } from './syncStore';
 // LABIB: in the window's language (labib.cloudPane.*): it is what a person sees as setup ends on the cloud computer
 import { getLocale, t } from '@appubot/chat-core';
 import { machinePhrase } from '@labib/ui/onboarding';
@@ -35,13 +39,15 @@ export function CloudPane() {
   const refused = link.conn === 'unauthorized' || link.conn === 'incompatible';
   const late = useHeldFor(!link.ready);
   const failed = refused || (late && (link.conn === 'closed' || !!link.error || link.conn !== 'connected'));
-  const words = phaseWords(phase, view);
+  const words = phaseWords(phase, view, Date.now(), useAgentsComeBack(link.team)); // LABIB
   // can't reach it: Update, then Recover, for whoever may fix it (the owner; a team's admins); a fix already running shows instead
   const computer = teamView ? teamView.computer : account?.computer;
   const admin = teamView ? teamView.team.canManage : true;
   const fixes = failed ? unreachableFixes(computer, admin) : [];
   const running = fixOffer(computer, admin).running ? computer?.repair : undefined;
   const [fixing, setFixing] = useState<CloudRepairKind | null>(null);
+  const home = useHomeInCloud() && !link.team; // LABIB
+  const lastAt = useSync((s) => s.status?.lastAt); // LABIB
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <div className="drag h-16 shrink-0" />
@@ -60,7 +66,9 @@ export function CloudPane() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{backToThisMachine()}</Button>
+          {home
+            ? failed ? <Button variant="secondary" icon={Laptop} onClick={readCopy}>{readCopyWords(lastAt)}</Button> : null /* LABIB */
+            : IS_WEB ? null : <Button variant="secondary" icon={Laptop} onClick={() => void switchComputer('local')}>{backToThisMachine()}</Button> /* LABIB: a browser has no computer of its own */}
           {failed ? <Button variant="primary" icon={RotateCw} onClick={() => void switchComputer('cloud', link.team)}>{t('labib.cloudPane.tryAgain')}</Button> : null}
           {failed ? <Button variant="ghost" icon={Settings} onClick={() => ui.openSettings('account')}>{t('labib.cloudPane.settings')}</Button> : null}
         </div>

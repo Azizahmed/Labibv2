@@ -70,6 +70,22 @@ describe('workflows', () => {
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
 
+  // LABIB: made while this computer couldn't ask who runs, and another copy claimed the time (sync/cloudLink.ts)
+  it('a scheduled run nobody made, of a workflow that only now went to the other copy, is made here, once', () => {
+    const t = trigger('0 0 1 1 *');
+    const w = core.services.workflows.create({ name: 'New year', ...chain(t, notify('happy new year')) });
+    core.services.workflows.update(w.id, { enabled: true });
+    const due = new Date(new Date().getFullYear() + 1, 0, 1).getTime();
+    const now = due + 10 * 60_000;
+    const runs = () => core.services.workflows.runs(w.id).length;
+
+    core.services.workflows.unheard(new Map([[w.id, due - 1]]), now); // gone before it came due: the other copy ran it
+    core.services.workflows.unheard(new Map(), now); // one the other copy had all along
+    expect(runs()).toBe(0);
+    core.services.workflows.unheard(new Map([[w.id, now]]), now);
+    expect(runs()).toBe(1);
+  });
+
   it('runs its steps once what feeds them is done, each bot step in a chat of its own that the next builds on', async () => {
     const main = core.services.threads.chatFor(ada.id);
     const t = trigger();

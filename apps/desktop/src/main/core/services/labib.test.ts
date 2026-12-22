@@ -16,6 +16,7 @@ import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { renderAgentInstructions, renderIntroPrompt } from './bots';
 import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
+import { DESIGN_SKILLS } from '@labib/doc-output/design-skills';
 
 let core: Core;
 let root: string;
@@ -170,7 +171,8 @@ describe('a bot from the bot wizard (instructions and skills given when it is ma
     expect(skill).toContain('description: "File the month’s invoices."');
     // Codex and the others read `.agents/skills`, the same folder
     expect(existsSync(join(made.workspace, '.agents', 'skills', 'file-invoices', 'SKILL.md'))).toBe(true);
-    expect(core.services.skills.list(made.id).map((k) => k.name)).toEqual(['file-invoices']);
+    // LABIB: beside Labib's design skills, which every bot has (feedback 2026-12-21 #6)
+    expect(new Set(core.services.skills.list(made.id).map((k) => k.name))).toEqual(new Set(['file-invoices', ...DESIGN_SKILLS.map((d) => d.name)]));
   });
 
   it('greets without writing over the instructions it was given', () => {
@@ -181,6 +183,19 @@ describe('a bot from the bot wizard (instructions and skills given when it is ma
     const none = renderIntroPrompt(BotSchema.parse({ id: 'b', slug: 'wiz', name: 'Wiz', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
     expect(none).not.toContain('The user already wrote your instructions');
     expect(none).toContain('your instructions (2-5 short');
+  });
+});
+
+describe('the goal first, in every bot\'s instructions (docs/LEARNING-PLAN.md)', () => {
+  it('restates a big job and asks Go or Change, and never where a small one or nobody waits', () => {
+    const text = renderAgentInstructions(BotSchema.parse({ id: 'b', slug: 'ada', name: 'Ada', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 }));
+    const line = text.split('\n').filter((l) => l.startsWith('- Before a big job'));
+    expect(line).toHaveLength(1);
+    for (const part of ['`ask_user`', '"Go" and "Change"', '«ابدأ» and «غيّر»', 'what you don\'t know yet', 'Never do this for a small or clear request', 'in a routine, a workflow, a group or for another bot', '`start_goal` shows its own card']) expect(line[0]).toContain(part);
+    // no tanween in the Arabic a bot is told to write
+    expect(line[0]).not.toMatch(/[\u064B-\u064D]/);
+    expect(text.indexOf('- Before a big job')).toBeLessThan(text.indexOf('## Keep these instructions'));
+    expect(text).toContain('It may wait for the user to keep it');
   });
 });
 

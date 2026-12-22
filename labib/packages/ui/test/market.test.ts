@@ -24,14 +24,14 @@ describe('the Marketplace\'s shelves', () => {
   it('list the rows shelf by shelf, in the shelves\' order, leaving empty shelves out', () => {
     const shelves = onShelves(skillRows(c, 'en'));
     expect(shelves.map((s) => s.shelf)).toEqual(SHELVES.filter((s) => shelves.some((x) => x.shelf === s)));
-    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(50);
+    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(51);
   });
 });
 
 describe('the Agents section', () => {
-  it('lists the fourteen teams, then the twenty-three single agents, in the interface\'s language', () => {
+  it('lists the fourteen teams, then the twenty-four single agents, in the interface\'s language', () => {
     const ar = agentRows(c, 'ar');
-    expect(ar).toHaveLength(37);
+    expect(ar).toHaveLength(38);
     expect(ar.slice(0, 14).every((r) => r.kind === 'team')).toBe(true);
     const ops = ar.find((r) => r.id === 'operations-office')!;
     expect(ops.name).toBe('مكتب العمليات');
@@ -49,7 +49,7 @@ describe('the Agents section', () => {
     // words built outside the catalogue (the person's own skills) are folded too
     expect(search([{ id: 'x', hay: 'مُسَوَّدة' }], 'مسودة')).toHaveLength(1);
     expect(search(rows, 'operations').map((r) => r.id)).toContain('operations-office');
-    expect(search(rows, '  ')).toHaveLength(37);
+    expect(search(rows, '  ')).toHaveLength(38);
     expect(search(rows, 'zzzz')).toEqual([]);
   });
 

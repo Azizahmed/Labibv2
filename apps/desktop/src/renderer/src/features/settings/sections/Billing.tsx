@@ -5,22 +5,25 @@ import { t, tn } from '@appubot/chat-core'; // LABIB: the billing page's line in
 // LABIB: every line of the page through t() in both languages; prices, dates and counts in the interface's language,
 // set apart from the Arabic around them so "SAR 199 + 4 extra seats × SAR 75" keeps its order right to left
 import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, planWords, priceAWord, priceWords, question, subscriptionOfferWords } from '@labib/ui/accountPages';
-import { ChevronRight, CreditCard, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
+import { ChevronRight, CreditCard, Download, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
 import { machineParams } from '../../../lib/i18n'; // LABIB: "this Mac" in the interface's language
 import { ui } from '../../../lib/store';
-import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, useCloud } from '../../cloud/cloudAccount';
+import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, startTakeout, useCloud } from '../../cloud/cloudAccount';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InviteCard, SeatsDialog } from '../../cloud/CloudTeams';
+import { canTakeOut, DeleteNow, TakeoutButton, TakeoutLine } from '../../cloud/KeptComputer'; // LABIB
+import { TooBigLeft } from '../../cloud/TooBigFiles'; // LABIB
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../../cloud/Paywall';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../../cloud/PlanParts';
 import {
-  cloudPhase, creditFact, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planName, planStatus, seatsBreakdown, seatsFree,
+  cloudPhase, creditFact, endingText, hasPersonalPlan, ownComputerName, perText, phaseWords, planCard, planMove, planName, planStatus, seatsBreakdown, seatsFree,
   teamAsView, teamCard, yearlySaving, type CloudPhase, type PaywallCard, type PlanMove,
 } from '../../cloud/cloudView';
 // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-import { exportOnlyText, teamComputerLong } from '../../cloud/names';
+import { exportOnlyText, onHoldText, teamComputerLong } from '../../cloud/names';
+import { useAgentsComeBack } from '../../cloud/home'; // LABIB
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
 import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState } from './shared';
@@ -67,29 +70,30 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 }
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
-function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean }, now: number) {
+function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: pays again with a new card (the account page can't change one); a team's goes to its page */ onPay?: () => void; payLoading?: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
+  const pay = () => (opts.onPay ? <Button size="xs" variant="primary" loading={opts.payLoading} onClick={opts.onPay}>{t('labib.acct.updateCard')}</Button> : fix(t('labib.acct.updateCard'))); // LABIB
   const who = opts.team ? 'team' : 'own'; // LABIB: whose computer the sentences name
   let band: ReactNode = null;
   let fact: Fact | null = null;
   switch (phase) {
     case 'past-due':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.pastDueEndsAt ? t(`labib.acct.band.pastDueBy.${who}`, { date: dateWords(opts.pastDueEndsAt, now) }) : t(`labib.acct.band.pastDue.${who}`)}</Band>;
+      band = <Band tone="danger" action={pay()}>{opts.pastDueEndsAt ? t(`labib.acct.band.pastDueBy.${who}`, { date: dateWords(opts.pastDueEndsAt, now) }) : t(`labib.acct.band.pastDue.${who}`)}</Band>;
       fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.failed'), tone: 'danger', sub: opts.pastDueEndsAt ? t('labib.acct.fact.pauses', { date: dateWords(opts.pastDueEndsAt, now) }) : t('labib.acct.fact.retrying') };
       break;
     case 'on-hold':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="danger" action={fix(t('labib.acct.updateCard'))}>{opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
+      band = <Band tone="danger" action={pay()}>{opts.back ? onHoldText(opts.exportUntil, now, true) : opts.exportUntil ? t(`labib.acct.band.onHoldUntil.${who}`, { date: dateWords(opts.exportUntil, now) }) : t(`labib.acct.band.onHoldFor.${who}`, { days: keepDaysWords(CLOUD_KEEP_DAYS) })}</Band>;
       fact = { label: t('labib.acct.fact.payment'), value: t('labib.acct.fact.onHold'), tone: 'danger', sub: t('labib.acct.fact.pausedUntilPaid') };
       break;
     case 'ending':
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      band = <Band tone="warning" action={fix(t('labib.acct.keepMyPlan'))}>{t(`labib.acct.band.ending.${who}`, { plan: opts.plan, date: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.theRenewal'), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}</Band>;
+      band = <Band tone="warning" action={fix(t('labib.acct.keepMyPlan'))}>{opts.back ? endingText(opts.periodEnd, now) : t(`labib.acct.band.ending.${who}`, { plan: opts.plan, date: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.theRenewal'), days: keepDaysWords(CLOUD_ENDED_KEEP_DAYS) })}</Band>;
       fact = { label: t('labib.acct.fact.endsOn'), value: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.fact.atRenewal'), tone: 'warning', sub: t('labib.acct.fact.noMoreCharges') };
       break;
     case 'export-only': case 'suspended':
-      band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now) : phaseWords(phase).line}</Band>;
+      band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now, opts.back) : phaseWords(phase).line}</Band>;
       break;
     default:
       if (opts.scheduled?.length) {
@@ -106,6 +110,7 @@ function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number;
 function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountView; phase: CloudPhase; onChange: () => void; onYearly: () => void }) {
   const now = useNow();
   const busy = useCloud((s) => s.busy);
+  const back = useAgentsComeBack(); // LABIB
   const card = planCard(view, phase, now);
   const sub = view.account?.subscription;
   if (!card || !sub) return null;
@@ -117,7 +122,8 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const credit = view.computer?.credit;
   const { band, fact } = phaseParts(phase, {
     plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
-    scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal,
+    scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal, back,
+    onPay: () => void buyCloud(sub.plan, sub.interval), payLoading: !!busy.checkout, // LABIB
   }, now);
   const offer = subscriptionOfferWords(sub.offer); // LABIB
   const facts: Fact[] = ended ? [] : [
@@ -127,9 +133,11 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
     ...(fact ? [fact] : []),
     ...(credit ? [(() => { const c = creditFact(credit, now); return { label: t('labib.acct.fact.bonus'), value: c.value, meter: c.fraction, accent: true, sub: c.sub } satisfies Fact; })()] : []),
   ];
+  const kept = view.computer?.copy ? view.computer : null; // LABIB: stopped by its plan, and there to be downloaded or deleted
   const menu: (MenuItem | 'separator')[] = ended ? [] : [
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     { label: t('labib.acct.manageBilling'), icon: ExternalLink, onSelect: () => void openBilling() },
+    ...(kept || !view.computer?.computer || !canTakeOut() ? [] : [{ label: t('labib.acct.takeout.button'), icon: Download, onSelect: () => void startTakeout() }]), // LABIB
     ...(save ? [{ label: t('labib.acct.switchYearlySave', { amount: save }), onSelect: onYearly }] : []),
     ...(phase !== 'ending' ? ['separator' as const, { label: t('labib.acct.cancelPlan'), danger: true, onSelect: () => void openBilling() }] : []),
   ];
@@ -145,15 +153,19 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
         <Badge tone={status.tone} dot>{status.label}</Badge>
       </>}
       line={[t('labib.acct.yourComputerCap'), card.shape].filter(Boolean).join(' · ')}
-      actions={ended ? null : (
+      actions={ended && !kept ? null : (
         <>
+          {kept ? <><DeleteNow computer={kept} /><TakeoutButton /></> : null}
           {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
-          {card.attention || phase === 'ending' ? null : <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button>}
+          {ended || card.attention || phase === 'ending' ? null : <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button>}
           <MoreMenu items={menu} label={t('labib.acct.moreOwn')} />
         </>
       )}
       facts={facts}
-    />
+    >
+      {kept ? <TooBigLeft /> : null}
+      <TakeoutLine kept={!!kept} />
+    </PlanCardBox>
   );
 }
 
@@ -200,7 +212,7 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const credit = tm.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: plan || t('labib.acct.teamPlanFallback'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}),
+    plan: plan || t('labib.acct.teamPlanFallback'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(tm.computer?.exportUntil ? { exportUntil: tm.computer.exportUntil } : {}),
     scheduled: card.scheduled, onKeep: () => void cancelPlanChange(team.id), keepLoading: !!busy[busyKey('cancelPlanChange', team.id)], portalLoading: !!busy[busyKey('portal', team.id)],
   }, now);
   const price = card.per || card.price; // LABIB: "SAR 499 / month" in the interface's language (was a regex on the English)
@@ -237,11 +249,14 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
         <>
           {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
           {team.plan && !card.attention && phase !== 'ending' ? <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button> : null}
+          {tm.computer?.copy ? <TakeoutButton team={team.id} /> : null}
           <MoreMenu items={menu} label={t('labib.acct.moreFor', { name: computerWords({ team: team.name }) })} />
         </>
       )}
       facts={facts}
-    />
+    >
+      <TakeoutLine team={team.id} kept={!!tm.computer?.copy} />
+    </PlanCardBox>
   );
 }
 

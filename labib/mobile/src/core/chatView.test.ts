@@ -132,7 +132,7 @@ describe('a reply’s parts, in order', () => {
     const b = blocksOf(parts);
     expect(b.map((x) => x.kind)).toEqual(['text', 'card', 'pictures', 'file', 'page', 'form', 'app', 'note', 'text']);
     expect(b[2]).toMatchObject({ pictures: [{ kind: 'data', data: 'AAAA' }, { kind: 'file', file: { name: 'owl.png' } }] });
-    expect(b[7]).toMatchObject({ learned: { id: 'l1', undone: false } });
+    expect(b[7]).toMatchObject({ learned: { id: 'l1', state: 'learned', lesson: 'answer in Arabic' } });
     const r = rowOf(msg('a1', 'agent', parts));
     // the words, for previews and copying: the cards are drawn, not read out
     expect(r).toMatchObject({ kind: 'agent', text: 'Here they are:\n\n[Weather · show] Sunny\n\nDone.' });
@@ -154,7 +154,7 @@ describe('a reply’s parts, in order', () => {
   });
   test('a learned line in a system message has Undo', () => {
     const r = rowOf(msg('s1', 'agent', [{ type: 'system', text: 'Learned: x', level: 'info', learned: { id: 'l9', undone: true } }], { via: 'system' }));
-    expect(r).toMatchObject({ kind: 'notice', learned: { id: 'l9', undone: true } });
+    expect(r).toMatchObject({ kind: 'notice', learned: { id: 'l9', state: 'undone', lesson: 'x' } });
   });
 });
 

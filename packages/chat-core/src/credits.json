@@ -76,6 +76,35 @@
     "licenseFile": "RareUI.txt"
   },
   {
+    "kind": "code",
+    "name": "Anthropic Agent Skills",
+    "by": "Anthropic",
+    "url": "https://github.com/anthropics/skills",
+    "used": "Labib's design skills for agents (labib-page-design, labib-sheet-design, labib-word-design, labib-deck-design) adapt the frontend-design, xlsx, docx and pptx skills, with Labib's Arabic and right-to-left rules added.",
+    "license": "Apache-2.0",
+    "licenseFile": "Apache-2.0.txt"
+  },
+  {
+    "kind": "code",
+    "name": "Impeccable",
+    "by": "Paul Bakaus",
+    "url": "https://github.com/pbakaus/impeccable",
+    "used": "labib-page-design, the agents' web page design skill, restates a set of its principles, modes and quality checks.",
+    "license": "Apache-2.0",
+    "licenseFile": "Apache-2.0.txt"
+  },
+  {
+    "kind": "code",
+    "name": "PPT Master",
+    "by": "Hugo He",
+    "url": "https://github.com/hugohe3/ppt-master",
+    "used": "labib-deck-design, the agents' PowerPoint skill, adapts its composition, type scale, palette and right-to-left rules.",
+    "license": "MIT",
+    "holders": [
+      "2025-2026 Hugo He"
+    ]
+  },
+  {
     "kind": "asset",
     "name": "Geist",
     "by": "Vercel",

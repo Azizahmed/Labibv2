@@ -34,6 +34,7 @@ import { actsInAccounts, isOwnTool, isSetupTool, pickAllowOnce, pickReject } fro
 import { inputCard } from './agentInput';
 import { autoTitle, isDefaultTitle } from './threads';
 import { Backups, backupReason, ownModel, sameModel, type Blocked } from './backups';
+import { Briefings, homeElsewhere, noteMove } from './briefing'; // LABIB: what an agent knows after a move
 import { t } from '../i18n';
 import { RESUME_PROMPT, type ResumeThread } from './updateRestart';
 import { checkCreditPick } from './credit';
@@ -348,9 +349,12 @@ export class ChatService {
   /** cross-model backup failover & limit tracking */
   readonly backups: Backups;
   private holdNoticed = new Set<string>();
+  /** LABIB: what a session on this machine hasn't seen of its chat (briefing.ts) */
+  private briefings: Briefings;
 
   constructor(private ctx: CoreCtx) {
     this.backups = new Backups(ctx);
+    this.briefings = new Briefings(ctx); // LABIB
     this.sentIds = new SentIds(join(systemDirOf(ctx.paths), 'sent-ids.json'), ctx.log);
     this.retiredFile = join(systemDirOf(ctx.paths), 'retired-models.json');
     try {
@@ -367,7 +371,14 @@ export class ChatService {
     // message events carry the message's revision (`Message.rev`), stamped on the stored copy (the newest is last)
     ctx.bus.trackRevisions((threadId, messageId) => {
       const list = ctx.store.threads.getMessages(threadId);
-      for (let i = list.length - 1; i >= 0; i--) if (list[i]!.id === messageId) return list[i];
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i]!.id !== messageId) continue;
+        // LABIB: a message another copy sent is the very object sync's state holds: the revision goes on a copy, else
+        // sync takes it for one changed here at the next round, and who said it is lost (briefing.ts)
+        const sync = ctx.s.sync;
+        if (sync && sync.state.writer('messages', threadId, messageId) !== sync.node && sync.state.colls.get('messages')?.get(threadId)?.regs.get(messageId)?.v === list[i]) list[i] = { ...list[i]! };
+        return list[i];
+      }
       return undefined;
     });
     this.hooks = {
@@ -463,6 +474,8 @@ export class ChatService {
       const msg = this.ctx.s.threads.findMessage(again.threadId, again.userMessageId) ?? again.userMessage;
       if (msg) return { userMessage: structuredClone(msg), agentMessageId: again.agentMessageId };
     }
+    // LABIB: Labib's home is elsewhere (sync/home.ts): refused before anything is kept or queued
+    if (this.ctx.s.home?.away) throw homeElsewhere(this.ctx.s.home);
     const thread = this.target(p);
     const bot = this.ctx.s.bots.require(thread.botId);
     const text = p.text ?? '';
@@ -506,8 +519,11 @@ export class ChatService {
 
     // an AppuBot Cloud computer the backend paused (payment on hold, plan ended): the message is kept, and answered
     // with the reason instead of a turn (the agent never starts)
-    if (!this.ctx.s.system.cloudWorking()) {
-      const reply = this.cloudPausedReply(thread, userMsg, via);
+    // LABIB: nor does a person's message start one on a cloud computer whose plan has ended (a turn of another agent's or
+    // of a room's carries `hop`: that is the work under way)
+    const over = opts.hop === undefined && via !== 'routine' && this.ctx.s.system.finishing();
+    if (over || !this.ctx.s.system.cloudWorking()) {
+      const reply = this.cloudPausedReply(thread, userMsg, via, over ? this.ctx.s.system.planOver() : undefined);
       if (sentKey) this.sentIds.note(sentKey, { at: now, threadId: thread.id, userMessageId: userMsg.id, agentMessageId: reply.id, userMessage: lightMessage(userMsg) });
       return { userMessage: structuredClone(userMsg), agentMessageId: reply.id };
     }
@@ -541,14 +557,16 @@ export class ChatService {
    * 'system'`) saying why, under the user's message. The turn listeners hear it like a finished turn, so a message
    * from Telegram gets the same line back there.
    */
-  private cloudPausedReply(thread: Thread, userMsg: Message, via: Via): Message {
+  private cloudPausedReply(thread: Thread, userMsg: Message, via: Via, planOver?: string /* LABIB */): Message {
     const info = this.ctx.s.system.cloudInfo();
-    const text = cloudStateText(info?.state ?? 'on-hold');
+    const text = planOver ?? cloudStateText(info?.state ?? 'on-hold');
     const now = Math.max(Date.now(), userMsg.createdAt + 1);
     const msg: Message = { id: newId('msg'), threadId: thread.id, role: 'agent', parts: [{ type: 'text', text }], status: 'complete', stopReason: 'cloud_paused', via: 'system', createdAt: now, updatedAt: now };
     this.ctx.s.threads.addMessage(msg);
-    this.ctx.s.threads.update(thread.id, { status: 'idle', lastMessagePreview: text.slice(0, 200) });
+    this.ctx.s.threads.update(thread.id, { ...(planOver && this.hasWork(thread.id) ? {} : { status: 'idle' }), lastMessagePreview: text.slice(0, 200) });
     this.ctx.bus.emit('message.completed', { threadId: thread.id, messageId: msg.id, status: 'complete', stopReason: 'cloud_paused' });
+    // LABIB: it ends no turn (the one under way goes on): only the chat channel it came from is told
+    if (planOver && via !== 'channel') return msg;
     const ev: TurnCompleted = { threadId: thread.id, message: structuredClone(msg), via, status: 'complete' };
     for (const l of this.completedListeners) {
       try { l(ev); } catch (e) { this.ctx.log.error('turn listener failed', errMsg(e)); }
@@ -575,6 +593,8 @@ export class ChatService {
   }
 
   private start(threadId: string, job: Job): void {
+    // LABIB: with the home elsewhere no turn of Labib's own starts here either (`send` and `ownTurn` refuse before this)
+    if (this.ctx.s.home?.away) return;
     const run = this.run(threadId);
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
@@ -832,7 +852,7 @@ export class ChatService {
   async compactIdle(threadId: string): Promise<boolean> {
     const thread = this.ctx.s.threads.get(threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
-    if (!thread || !bot || !thread.acpSessionId || this.closing || this.ctx.s.appUpdate?.stopped) return false;
+    if (!thread || !bot || !thread.acpSessionId || this.closing || this.ctx.s.appUpdate?.stopped || this.ctx.s.home?.away) return false; // LABIB: home
     const run = this.run(threadId);
     const idle = () => !run.inflight && !run.queue.length && !run.opening;
     if (!idle()) return false;
@@ -958,12 +978,15 @@ export class ChatService {
           if (run.cancelled) { this.finish(run, 'cancelled', 'cancelled'); return; }
           const blocks: PromptBlock[] = [...baseBlocks];
           if (run.carry) { blocks.unshift({ type: 'text', text: run.carry }); run.carry = undefined; }
+          // LABIB: what this machine's session hasn't seen: said on another copy of Labib (briefing.ts)
+          const brief = this.briefings.open(thread.id, { sessionId: sid, fresh: !!run.needsPreface, userMsg: job.userMsg, replyId: job.agentMessageId, botName: bot.name });
           let convo: string | null | undefined;
           if (run.needsPreface) {
             run.needsPreface = false;
             // a fresh session: the thread's recent turns when it had some (its own session was lost; a new thread has
             // none, and a turn of AppuBot's own has no message to put them before), and the bot's memory first of all
-            convo = job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name });
+            // LABIB: a chat that has been elsewhere is told by its briefing instead
+            convo = brief.text ?? (job.userMsg && conversationPreface(threads.conversationBefore(thread, job.userMsg), { botName: bot.name }));
             if (convo) blocks.unshift({ type: 'text', text: convo });
             // LABIB: beside the memory, the agent's reference files by name, kind, date and counts only (no words from
             // inside them), with how to search them (labib/packages/knowledge); none when it has none
@@ -971,6 +994,9 @@ export class ChatService {
             if (files) blocks.unshift({ type: 'text', text: files });
             const memory = this.ctx.s.bots.memoryPreface(bot);
             if (memory) blocks.unshift({ type: 'text', text: memory });
+          } else if (brief.text) { // LABIB: a session that goes on hears what it missed
+            blocks.unshift({ type: 'text', text: brief.text });
+            if (brief.whole) convo = brief.text;
           }
           // what it missed of its own chat: tasks handed to other bots there with @Name, and their answers (the recent
           // turns above, when they came, already hold them)
@@ -981,6 +1007,8 @@ export class ChatService {
             blocks.unshift({ type: 'text', text: renderInstructionsPreface(bot, run.needsInstructions.changed, this.ctx.s.bots.instructionsOptions(bot)) });
             run.needsInstructions = undefined;
           }
+          const words = () => run.agentMsg?.parts.filter((p) => p.type !== 'system').length ?? 0; // LABIB: see `brief.told`
+          const before = words();
           for (let moved = false; ; moved = true) {
             try {
               result = await this.ctx.runtime.prompt(sid, blocks);
@@ -991,11 +1019,13 @@ export class ChatService {
               }
               break;
             } catch (e) {
+              if (words() > before) brief.told(); // LABIB: it failed after the agent had the prompt
               // a free model the server has retired (or can't run now) before a word was said: the chat moves to another
               // free one and the same message is answered there, once
               if (moved || run.cancelled || this.saidAnything(run.threadId, job.agentMessageId) || !(await this.moveOffRetired(run.threadId, errMsg(e)))) throw e;
             }
           }
+          brief.told(); // LABIB: the agent has it
           const cur = threads.get(run.threadId) ?? thread;
           this.backups.clear(this.ctx.s.logins.scopeOfBot(bot), cur);
           this.holdNoticed.delete(`${this.ctx.s.logins.scopeOfBot(bot)}\u0000${cur.providerId}`);
@@ -1098,6 +1128,7 @@ export class ChatService {
     const thread = this.ctx.s.threads.get(threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!run?.held) return;
+    if (this.ctx.s.home?.away) { this.armHold(run, Date.now() + HOLD_RECHECK_MS); return; } // LABIB: not here now
     if (thread && bot) await this.ctx.s.limits.request(this.ctx.s.logins.scopeOfBot(bot), [thread.providerId], 'force').catch(() => undefined);
     this.releaseHold(run);
   }
@@ -2284,6 +2315,12 @@ export class ChatService {
     threads.touchMessage(threadId);
   }
 
+  /**
+   * LABIB: Labib's home moved (`to`), at the backend's `home.since`: each chat shows one line there (briefing.ts).
+   * For whoever learns of the move, on either side (sync/home.ts `onChange`, the cloud computer's heartbeat).
+   */
+  noteMove(to: 'cloud' | 'computer', at: number): number { return noteMove(this.ctx, to, at); }
+
   /* ------------------------------------------- restarting for an update */
 
   /** Whether a thread has a turn running (AppuBot's own hidden ones aside) or messages waiting. */
@@ -2302,6 +2339,7 @@ export class ChatService {
   ownTurn(threadId: string, text: string): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
+    if (this.ctx.s.home?.away) throw homeElsewhere(this.ctx.s.home); // LABIB
     if (!this.ctx.s.system.cloudWorking()) throw new RpcError('unavailable', 'This Labib computer is paused');
     const agentMessageId = newId('msg');
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
@@ -2315,6 +2353,13 @@ export class ChatService {
   busyThreads(): number {
     let n = 0;
     for (const run of this.runs.values()) if ((run.inflight && !run.hidden) || run.queue.length) n++;
+    return n;
+  }
+
+  /** LABIB: of `busyThreads`, those that only wait for the person's answer (a question, an approval) with nothing behind it: no agent works there. */
+  askingThreads(): number {
+    let n = 0;
+    for (const run of this.runs.values()) if (run.inflight && !run.hidden && !run.queue.length && this.ctx.s.threads.get(run.threadId)?.status === 'waiting') n++;
     return n;
   }
 

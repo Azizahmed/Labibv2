@@ -1,6 +1,7 @@
 export * from './entities';
 export * from './approvals';
 export * from './backup';
+export * from './oneLabib'; // LABIB
 export * from './dashboard';
 export * from './dashboardChartText';
 export * from './library';

@@ -24,7 +24,7 @@ import { subOf, teamOwnerId, teamSummary } from './views';
  *    one lapses with its JOIN_CODE_TTL_DAYS;
  *  - **a team made as a workspace**: a Work plan's checkout (`BillingService.workCheckout`) carrying the mark;
  *  - **its owner deleting it**: the plan ends at once, the computer stops and is kept (`ComputerService.stopFor`, with
- *    six months in place of KEEP_DAYS_AFTER_END's day), the team is archived; bought again within the six months it
+ *    six months in place of KEEP_DAYS_AFTER_END's 60 days), the team is archived; bought again within the six months it
  *    comes back as it was, otherwise it is purged.
  */
 

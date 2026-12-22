@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   PAYWALL_WHERE, clampMembers, getLocale, paywallCss, paywallIconPaths, stepPeople, trialDaysOf,
   type CurrentPlan, type PaywallCell, type PaywallIcon, type PaywallKind, type PaywallWhere, type PlanRow,
@@ -7,7 +7,7 @@ import {
 // Arabic is said by @labib/ui (English comes back exactly as chat-core wrote it)
 import {
   customCardWords, freeCardWords, paywallIntervalWords, paywallKindWords, paywallPeopleWords, paywallSpecWords, labibPaywallView,
-  paywallWhereWords, type PlanOfferWords,
+  paywallWhereWords, planWords, type PlanOfferWords,
 } from '@labib/ui/accountPages';
 import { CLOUD_TEAM_MEMBERS, type CloudAccountView, type CloudInterval } from '@appubot/protocol';
 import geistUrl from '../../assets/fonts/geist-latin-wght-normal.woff2?url';
@@ -15,6 +15,12 @@ import { t } from '@appubot/chat-core';
 import { Segmented as SegmentedBar } from '@labib/ui/segmented'; // LABIB: the app's one bar for a row of choices (wave 4)
 import { emailSupport } from '../support/support'; // LABIB: support is email only (no Crisp chat), its label through t()
 import { paywallStart } from './cloudAccount';
+// LABIB: the home: what this computer holds has to fit the plan it goes to (docs/HOME-DESIGN.md)
+import { localGateway } from '../../lib/gateway';
+import { IS_WEB } from '../../lib/platform';
+import { dataBytes, planFitWords } from './homeView';
+import { useSync } from './syncStore';
+import { TooBigFiles } from './TooBigFiles';
 import { SOLD_OUT_TEXT } from './names';
 
 /**
@@ -116,11 +122,40 @@ html[data-labib-theme="labib"] .pw-off{
 }
 `;
 
+/** LABIB: the person's own plan, a computer with Labib, and Labib not working in the cloud already: paying moves it up */
+function useMovingUp(own: boolean): boolean {
+  const up = useSync((s) => s.status?.home?.where === 'cloud');
+  return own && !up && !IS_WEB;
+}
+
+/** LABIB: a plan too small for what this computer holds says so under its price, with the one that fits */
+const NO_FIT = '.pw-nofit{display:block;margin-top:6px;font-size:12.5px;line-height:19px;color:var(--color-warning)}.pw-bigfiles{margin-top:10px;padding:0 4px;font-size:12.5px;line-height:19px;color:var(--pw-muted)}';
+
+/**
+ * LABIB: per plan too small for what this computer holds, the line its card says. Asked only where that data would move
+ * to the cloud (`ask`, `useMovingUp`).
+ */
+function useTooBig(view: CloudAccountView, ask: boolean): Record<string, string> {
+  const [size, setSize] = useState<number>();
+  useEffect(() => {
+    if (!ask) return;
+    let live = true;
+    // unmeasured, the cards say nothing about it (the move itself says when there isn't room)
+    void Promise.resolve()
+      .then(() => localGateway().call('storage.summary', {}, { timeoutMs: 60_000 }))
+      .then((s) => { if (live) setSize(dataBytes(s)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [ask]);
+  return ask && size !== undefined ? planFitWords(size, view.catalog?.plans ?? [], (p) => planWords(p.id, p.name)) : {};
+}
+
 /** the shared stylesheet, once: the site's paywall CSS with the app's light/dark, and the face */
 const STYLE = `@font-face{font-family:"Geist Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(${geistUrl}) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 ${paywallCss({ light: 'html:not(.dark) .pw', dark: 'html.dark .pw' })}
 ${RTL}
 ${OFFER}
+${NO_FIT}
 ${LABIB_THEME_PW}`;
 
 export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadingId, onPick, onFree, freeLabel }: {
@@ -143,6 +178,8 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   // LABIB: the trial's button only on the plans that have one (Starter); the others say Subscribe and go to payment
   const v = labibPaywallView(view.catalog, { mode, kind: choice.kind, interval: choice.interval, members: choice.members, current: current ?? null, soldOut: !!soldOut, blocked: !!blocked, trialDays }); // LABIB
+  const movingUp = useMovingUp(mode !== 'team' && v.kind === 'personal'); // LABIB
+  const tooBig = useTooBig(view, movingUp); // LABIB
   const bounds = view.catalog?.work?.members ?? CLOUD_TEAM_MEMBERS;
   const setPeople = (n: number) => {
     const next = stepPeople(mode, v.kind, n, bounds);
@@ -151,7 +188,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
   };
 
   return (
-    <div className="pw" data-row="">
+    <div className="pw" data-row={IS_WEB ? undefined : ''}> {/* LABIB: the desktop keeps one row at any width; a phone's browser stacks the cards */}
       <style>{STYLE}</style>
       <div className="pw-controls">
         {v.showKinds ? (
@@ -192,7 +229,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
               off={c.off}
               badge={c.badge ? <span className="pw-badge" data-tone={c.badge.tone}>{c.badge.text}</span> : null}
               // LABIB: the pre-launch offer on a first plan: its line under the price says how long it lasts and what comes after
-              price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} offer={c.offer} />}
+              price={<Price price={c.price} per={c.per} struck={c.struck} sub={c.sub} offer={c.offer} note={tooBig[c.id]} />}
               blurb={c.blurb}
               cta={(
                 <button
@@ -214,6 +251,7 @@ export function PlanCards({ view, choice, mode, current, soldOut, blocked, loadi
         </div>
       </div>
 
+      {movingUp ? <TooBigFiles className="pw-bigfiles" /> : null}
       {v.free ? <FreeCard onPick={onFree} label={freeLabel} /> : null}
       {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
       {blocked ? <p className="pw-warn">{blocked}</p> : soldOut && !current ? <p className="pw-warn">{getLocale() === 'ar' ? t('labib.pw.soldOut') : SOLD_OUT_TEXT}</p> : null}
@@ -242,7 +280,7 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 
 /* ---------- one plan's cell ---------- */
 
-function Price({ price, per, struck, sub, forever, offer }: { price: string; per?: string; struck?: string; sub: string; forever?: boolean; offer?: PlanOfferWords }) {
+function Price({ price, per, struck, sub, forever, offer, note }: { price: string; per?: string; struck?: string; sub: string; forever?: boolean; offer?: PlanOfferWords; /** LABIB: this computer's data doesn't fit */ note?: string }) {
   return (
     <>
       <div className="pw-price" data-forever={forever || undefined}>
@@ -252,7 +290,7 @@ function Price({ price, per, struck, sub, forever, offer }: { price: string; per
       </div>
       {/* LABIB: the offer says its later price itself, so the struck-through one above can stay hidden from a screen reader.
           It sits inside the line under the price: the cards share seven rows, and a row of its own would push the list out. */}
-      <p className="pw-sub">{sub}{offer ? <span className="pw-offer"><span className="pw-off">{offer.off}</span>{offer.line}{offer.until ? <span className="pw-until">{offer.until}</span> : null}</span> : null}</p>
+      <p className="pw-sub">{sub}{offer ? <span className="pw-offer"><span className="pw-off">{offer.off}</span>{offer.line}{offer.until ? <span className="pw-until">{offer.until}</span> : null}</span> : null}{note ? <span className="pw-nofit">{note}</span> : null}</p>
     </>
   );
 }

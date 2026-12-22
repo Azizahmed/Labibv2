@@ -17,6 +17,8 @@ import { RpcError, errMsg, notFound } from '../util';
 export const GOAL_GAP_MS = 1500;
 /** after a restart, how long before goals still on carry on */
 const GOAL_RESUME_MS = 10_000;
+/** LABIB: the backend couldn't say which copy goes on with a goal: asked again after this */
+const GOAL_ASK_AGAIN_MS = 30_000;
 /** turns a resumed goal gets when it had used all of its own */
 const GOAL_MORE_TURNS = 10;
 
@@ -24,12 +26,15 @@ export class GoalsService {
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
   private off: (() => void)[] = [];
   private boot?: ReturnType<typeof setTimeout>;
+  /** LABIB: goals the person started or resumed on this copy, and the turn of the runner lease it was in (sync/runner.ts) */
+  private begun = new Map<string, number>();
 
   constructor(private ctx: CoreCtx) {
     this.off.push(ctx.s.chat.onTurnCompleted((e) => { try { this.turnEnded(e); } catch (err) { ctx.log.warn('goal step failed', errMsg(err)); } }));
     // goals still on when AppuBot stopped carry on once it's up
     this.boot = setTimeout(() => {
-      for (const t of this.ctx.s.threads.list({ limit: 100_000 })) if (t.goal?.status === 'active') this.schedule(t.id, 0);
+      // LABIB: with synced copies, the one that holds the lease goes on with them (`takeOver`)
+      if (!this.ctx.s.runner) this.takeOver();
     }, GOAL_RESUME_MS);
     this.boot.unref?.();
   }
@@ -41,6 +46,15 @@ export class GoalsService {
     this.timers.clear();
   }
 
+  /** Goals still on go on here: AppuBot is up again, or (LABIB) this copy now runs what the person's one Labib does. */
+  takeOver(): void {
+    if (this.ctx.s.home?.quiet) return; // LABIB: they go on where Labib works
+    for (const t of this.ctx.s.threads.list({ limit: 100_000 })) if (t.goal?.status === 'active' && !this.ctx.s.chat.hasWork(t.id)) this.schedule(t.id, 0);
+  }
+  /** LABIB: a goal is under way (the cloud computer is woken to go on with it when this one goes) */
+  get working(): boolean { return this.ctx.s.threads.list({ limit: 100_000 }).some((t) => t.goal?.status === 'active'); }
+  private begin(threadId: string): void { if (this.ctx.s.runner) this.begun.set(threadId, this.ctx.s.runner.epoch); }
+
   private save(threadId: string, goal: Goal | undefined): Thread {
     return this.ctx.s.threads.update(threadId, { goal }, false);
   }
@@ -49,9 +63,12 @@ export class GoalsService {
   start(threadId: string, objective: string, maxTurns = GOAL_TURNS_DEFAULT, hours?: number): Goal {
     const thread = this.ctx.s.threads.require(threadId);
     if (thread.source === 'group') throw new RpcError('forbidden', 'Goals run in your own chat, not in a group');
+    this.ctx.s.home?.check(); // LABIB
+    this.ctx.s.system.checkTakesNew(); // LABIB
     const now = Date.now();
     const goal: Goal = { objective: objective.trim(), status: 'active', turns: 0, maxTurns, ...(hours ? { until: now + hours * 3_600_000 } : {}), startedAt: now, updatedAt: now };
     this.save(threadId, goal);
+    this.begin(threadId);
     // started from an idle chat (a card answered after its turn ended): its first step goes now
     if (!this.ctx.s.chat.hasWork(threadId)) this.schedule(threadId);
     return goal;
@@ -96,10 +113,13 @@ export class GoalsService {
         await this.stopTurn(threadId);
         return this.save(threadId, { ...g, status: 'stopped', updatedAt: now });
       case 'resume': {
+        this.ctx.s.home?.check(); // LABIB
+        this.ctx.s.system.checkTakesNew(); // LABIB
         // out of turns or time: a little more of each
         const maxTurns = g.turns >= g.maxTurns ? g.turns + GOAL_MORE_TURNS : g.maxTurns;
         const until = g.until && g.until <= now ? now + 3_600_000 : g.until;
         const t = this.save(threadId, { ...g, status: 'active', maxTurns, ...(until ? { until } : {}), note: undefined, updatedAt: now });
+        this.begin(threadId);
         if (!this.ctx.s.chat.hasWork(threadId)) this.schedule(threadId, 0);
         return t;
       }
@@ -146,15 +166,28 @@ export class GoalsService {
     this.unschedule(threadId);
     const t = setTimeout(() => {
       this.timers.delete(threadId);
+      const runner = this.ctx.s.runner;
+      if (!runner) { this.step(threadId); return; }
+      // LABIB: another copy may run it by now: it goes on there, and stays on as it is here
+      void runner.mayStep(this.begun.get(threadId)).then((may) => {
+        if (may === 'yes') this.step(threadId);
+        else if (may === 'later') { if (!this.timers.has(threadId)) this.schedule(threadId, GOAL_ASK_AGAIN_MS); }
+        else this.begun.delete(threadId);
+      });
+    }, ms);
+    t.unref?.();
+    this.timers.set(threadId, t);
+  }
+
+  private step(threadId: string): void {
       const g = this.ctx.s.threads.get(threadId)?.goal;
       if (!g || g.status !== 'active' || this.ctx.s.chat.hasWork(threadId)) return;
+      // LABIB: Labib works elsewhere: the goal goes on there, and isn't paused here (that would sync, and stop it there)
+      if (this.ctx.s.home?.away || this.ctx.s.system.finishing()) return;
       try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); } catch (e) {
         // AppuBot can't run turns now (a stopped version, a paused computer): the goal waits, paused, for the user
         this.ctx.log.warn(`goal turn for ${threadId} failed to start`, errMsg(e));
         this.save(threadId, { ...g, status: 'paused', note: 'Labib couldn’t carry on', updatedAt: Date.now() });
       }
-    }, ms);
-    t.unref?.();
-    this.timers.set(threadId, t);
   }
 }

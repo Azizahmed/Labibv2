@@ -18,7 +18,12 @@ import { openBot } from './lib/actions';
 import { rpc } from './lib/gateway';
 import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
+import { IS_WEB } from './lib/platform'; // LABIB
+import { WebHome } from './features/cloud/WebHome'; // LABIB: the web version's front (docs/HOME-DESIGN.md, "The web")
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
+import { watchSync } from './features/cloud/oneLabib'; // LABIB: one Labib on the person's computers
+import { OneLabibNotice } from './features/cloud/OneLabibNotice'; // LABIB
+import { HomeNotices } from './features/cloud/HomeNotices'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
@@ -64,6 +69,8 @@ export default function App() {
   }, [cloudReady, onboarded, cloudKey]);
   // this Mac's "Only in the cloud", whichever computer is on screen (features/cloud/cloudOnly.ts)
   useEffect(() => (hydrated ? watchMacCloudOnly() : undefined), [hydrated]);
+  // LABIB: whether this computer and the cloud computer are one Labib, and where it runs (features/cloud/oneLabib.ts)
+  useEffect(() => (hydrated ? watchSync() : undefined), [hydrated]);
   // this Mac's own settings and system info (the app's update, colour scheme, notifications), whichever computer is on screen
   useEffect(() => (hydrated ? watchThisMac() : undefined), [hydrated]);
   // looks-only loops hold still while the window is hidden or another app is in front (lib/away.ts)
@@ -81,19 +88,22 @@ export default function App() {
   }, []);
   // the computer used last comes back on screen at launch (the cloud computer, for someone who works there; always,
   // only in the cloud)
-  useEffect(() => { if (hydrated && !isVoiceBarView()) void reopenLastComputer(); }, [hydrated]);
+  // LABIB: in the web version WebHome does this: there is no computer behind the tab to stay on
+  useEffect(() => { if (hydrated && !isVoiceBarView() && !IS_WEB) void reopenLastComputer(); }, [hydrated]);
 
   return (
     <MotionConfig reducedMotion="user">
-      {!hydrated || placing ? <Splash error={error} /> : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /></Suspense>}
+      {!hydrated || placing ? <Splash error={error} /> : IS_WEB ? <WebHome><MainLayout /></WebHome> : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /></Suspense>}
       {hydrated ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
+      {hydrated && onboarded && !isVoiceBarView() ? <OneLabibNotice /> : null}
+      {hydrated && !isVoiceBarView() && !IS_WEB ? <HomeNotices /> : null} {/* LABIB: it outlives a switch of computers */}
       <Toaster />
       <TooltipHost />
       <ConnectionOverlay />
       {/* LABIB: Windows and Linux: minimise, maximise and close at the top strip's inline end (the left in Arabic) */}
-      {native().platform !== 'darwin' && !isVoiceBarView() ? <WindowButtons onAction={(a) => native().windowControl(a)} /> : null}
+      {native().platform !== 'darwin' && !IS_WEB && !isVoiceBarView() ? <WindowButtons onAction={(a) => native().windowControl(a)} /> : null}
     </MotionConfig>
   );
 }

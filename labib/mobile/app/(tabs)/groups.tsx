@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import type { Group } from '@appubot/protocol';
 import { refresh } from '../../src/platform/app';
+import { isConnected } from '../../src/core/conn';
+import { shownRoster } from '../../src/core/rosterKept';
 import { roleLine } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
@@ -18,8 +20,10 @@ export default function Groups() {
   const { t, tn } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const groups = useApp((m) => m.data.groups);
-  const bots = useApp((m) => m.data.bots);
+  // until the computer answers: its groups as last seen here (core/rosterKept.ts), dimmed
+  const groups = useApp((m) => shownRoster(m).groups);
+  const bots = useApp((m) => shownRoster(m).bots);
+  const dimmed = useApp((m) => !isConnected(m.conn));
   const [pulling, setPulling] = useState(false);
   // the latest room first
   const list = useMemo(() => [...groups].sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [groups]);
@@ -38,7 +42,7 @@ export default function Groups() {
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void refresh().finally(() => setPulling(false)); }} colors={[c.accent]} tintColor={c.accent} progressBackgroundColor={c.raised} />}
         ListEmptyComponent={<Empty icon="groups" title={t('groups.empty.title')} body={t('groups.empty.body')} />}
         renderItem={({ item }) => {
-          const working = item.working.length > 0;
+          const working = !dimmed && item.working.length > 0;
           return (
             <Pressable
               accessibilityRole="button" accessibilityLabel={item.name}
@@ -47,7 +51,7 @@ export default function Groups() {
             >
               <View style={s.faces}>
                 {faces(item).map((b, i) => (
-                  <View key={b.id} style={[s.face, i > 0 && { marginStart: -18 }]}><BotFace bot={b} size={36} /></View>
+                  <View key={b.id} style={[s.face, i > 0 && { marginStart: -18 }]}><BotFace bot={b} size={36} dimmed={dimmed} /></View>
                 ))}
               </View>
               <View style={{ flex: 1, gap: 1 }}>

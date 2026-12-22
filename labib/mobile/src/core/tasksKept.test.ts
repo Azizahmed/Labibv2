@@ -119,10 +119,11 @@ describe('the last task list, kept on the phone', () => {
     expect(app).toContain('void storage.keptTasks.save(linkComputer, items)');
     expect(app).toContain('if (!keptTasks.has(c.id)) void restoreTasks(c.id);');
     // unpair / forget, a computer paired again in its place, and this phone removed on the computer
-    expect(app).toContain('await storage.deleteToken(id).catch(() => undefined);\n  await forgetTasks(id);');
-    expect(app).toContain('await forgetTasks(replacedId)');
-    expect(app).toContain("if (conn.phase === 'unauthorized') void forgetTasks(c.id);");
+    expect(app).toContain('await storage.deleteToken(id).catch(() => undefined);\n  await forgetKept(id);');
+    expect(app).toContain('await forgetKept(replacedId)');
+    expect(app).toContain("if (conn.phase === 'unauthorized') void forgetKept(c.id);");
     const storage = readFileSync(join(__dirname, '../platform/storage.ts'), 'utf8');
     expect(storage).toContain('SecureStore.setItemAsync(k, v)');
+    expect(storage).toContain('export const keptTasks = tasksKeeper(');
   });
 });

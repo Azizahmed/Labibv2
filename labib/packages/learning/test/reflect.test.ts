@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Message } from '@appubot/protocol';
-import { alreadyKnown, keepLessons, parseReflection, reflectionPrompt, windowText, LESSONS_MAX } from '../src/reflect';
+import { alreadyKnown, keepLessons, parseReflection, reflectionPrompt, trueQuote, windowText, LESSONS_MAX } from '../src/reflect';
 
 const MEMORY = `# Memory - Ada
 
@@ -32,6 +32,29 @@ describe('the reflection\'s reply', () => {
     expect(parseReflection('I looked at the chat and found nothing new.')).toEqual([]);
     expect(parseReflection('SKILL: x | does a thing | just one step')).toEqual([]);
     expect(parseReflection(`MEMORY: ${'very long '.repeat(40)}`)).toEqual([]);
+  });
+});
+
+describe('a lesson the bot worked out', () => {
+  it('comes with the user\'s words, in English and Arabic, quotes and bold marks aside', () => {
+    expect(parseReflection('LESSON: Checks totals before sending | "you forgot the totals"\n**LESSON:** يراجع المجموع قبل الإرسال | «نسيت المجموع»\n- LESSON: No quote here')).toEqual([
+      { kind: 'memory', text: 'Checks totals before sending', inferred: true, quote: 'you forgot the totals' },
+      { kind: 'memory', text: 'يراجع المجموع قبل الإرسال', inferred: true, quote: 'نسيت المجموع' },
+      { kind: 'memory', text: 'No quote here', inferred: true },
+    ]);
+  });
+
+  it('keeps only a quote the user said, with nothing hidden in it', () => {
+    const said = ['No, you forgot the totals again', 'لا، نسيتَ المجموع'];
+    expect(trueQuote('You forgot the totals', said)).toBe('You forgot the totals');
+    expect(trueQuote('نسيت المجموع', said)).toBe('نسيت المجموع');
+    expect(trueQuote('please check totals', said)).toBeUndefined();
+    expect(trueQuote('the code is [secret]', ['the code is [secret]'])).toBeUndefined();
+    expect(trueQuote(undefined, said)).toBeUndefined();
+  });
+
+  it('is dropped whole with a secret in its quote', () => {
+    expect(keepLessons([{ kind: 'memory', text: 'Signs in first', inferred: true, quote: 'my password is Hunter2!' }], { memory: '' })).toEqual([]);
   });
 });
 
@@ -74,11 +97,13 @@ describe('the prompt', () => {
   });
 
   it('is short: the rules, the signals, the capped memory and the stretch', () => {
-    const p = reflectionPrompt({ botName: 'Ada', job: 'Office helper', memory: MEMORY + '- x\n'.repeat(3000), signals: [{ kind: 'correction', at: 1, evidence: 'no' }, { kind: 'correction', at: 2, evidence: 'no' }], transcript: 'User: hi', undone: ['Likes jokes'] });
+    const p = reflectionPrompt({ botName: 'Ada', job: 'Office helper', memory: MEMORY + '- x\n'.repeat(3000), signals: [{ kind: 'correction', at: 1, evidence: 'no' }, { kind: 'correction', at: 2, evidence: 'no' }], transcript: 'User: hi', undone: ['Likes jokes'], waiting: ['Checks totals'] });
     expect(p).toContain("Don't use any tools");
     expect(p.match(/the user corrected you/g)).toHaveLength(1);
     expect(p).toContain('never suggest them again');
     expect(p).toContain('- Likes jokes');
+    expect(p).toMatch(/wait for the user's answer[^\n]*\n- Checks totals/);
+    expect(p).toMatch(/^LESSON: .*general rule/m);
     expect(p.length).toBeLessThan(5_000);
   });
 });

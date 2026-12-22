@@ -36,6 +36,15 @@ export interface Repo {
   subscriptionOffers: Table<T.SubscriptionOfferRow>;
   computeHosts: Table<T.ComputeHostRow>;
   hostEnrolTokens: Table<T.HostEnrolTokenRow>;
+  runners: Table<T.RunnerRow>;
+  sealed: Table<T.SealedRow>;
+  /**
+   * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
+   * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
+   */
+  changeRunner(fresh: T.RunnerRow, f: (row: T.RunnerRow) => Partial<T.RunnerRow> | null): Promise<T.RunnerRow>;
+  /** the same for an account's sealed shelf */
+  changeSealed(fresh: T.SealedRow, f: (row: T.SealedRow) => Partial<T.SealedRow> | null): Promise<T.SealedRow>;
   /**
    * Change an account's spoken-replies counters by what they hold now (made at zero the first time): the row after.
    * Atomic: two readings that end together are both counted.
@@ -64,6 +73,8 @@ export function memoryRepo(): Repo {
     panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
     voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases), subscriptionOffers: new MemoryTable(T.subscriptionOffers),
     computeHosts: new MemoryTable(T.computeHosts), hostEnrolTokens: new MemoryTable(T.hostEnrolTokens),
+    runners: new MemoryTable(T.runners),
+    sealed: new MemoryTable(T.sealed),
   };
   return {
     ...tables,
@@ -77,11 +88,42 @@ export function memoryRepo(): Repo {
       try { await tables.voiceUsage.insert(zeroVoiceUsage(accountId, now)); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.voiceUsage.mutate(accountId, (r) => ({ ...f(r), updatedAt: now })))!;
     },
+    async changeRunner(fresh, f) {
+      try { await tables.runners.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.runners.mutate(fresh.id, f)) ?? (await tables.runners.get(fresh.id))!;
+    },
+    async changeSealed(fresh, f) {
+      try { await tables.sealed.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.sealed.mutate(fresh.id, f)) ?? (await tables.sealed.get(fresh.id))!;
+    },
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
     consumeOtp: async (id, at) => !!(await tables.otps.mutate(id, (r) => (r.consumedAt === null ? { consumedAt: at } : null))),
     async close() { /* nothing to close */ },
   };
+}
+
+/** a row changed by what it holds now, made from `fresh` the first time: atomic */
+async function changeRow<R extends { id: string }>(pool: pg.Pool, def: T.TableDef<R>, fresh: R, f: (row: R) => Partial<R> | null): Promise<R> {
+  const table = new PgTable<R>(pool, def);
+  if (!(await table.get(fresh.id))) {
+    try { await table.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // the row is locked until COMMIT: another copy asking meanwhile waits and then sees this one's change
+    await client.query(`SELECT id FROM ${def.name} WHERE id = $1 FOR UPDATE`, [fresh.id]);
+    const rows = new PgTable<R>(client, def);
+    const cur = (await rows.get(fresh.id))!;
+    const patch = f(cur);
+    const next = patch ? (await rows.update(fresh.id, patch))! : cur;
+    await client.query('COMMIT');
+    return next;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  } finally { client.release(); }
 }
 
 export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
@@ -98,6 +140,8 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
     voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases), subscriptionOffers: new PgTable(pool, T.subscriptionOffers),
     computeHosts: new PgTable(pool, T.computeHosts), hostEnrolTokens: new PgTable(pool, T.hostEnrolTokens),
+    runners: new PgTable(pool, T.runners),
+    sealed: new PgTable(pool, T.sealed),
   };
   return {
     ...tables,
@@ -140,6 +184,8 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
         throw e;
       } finally { client.release(); }
     },
+    changeRunner: (fresh, f) => changeRow(pool, T.runners, fresh, f),
+    changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
     async takeOtpAttempt(id, max) {
       const r = await pool.query(`UPDATE ${T.otps.name} SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id`, [id, max]);
       return r.rows[0] ? tables.otps.get(id) : undefined;

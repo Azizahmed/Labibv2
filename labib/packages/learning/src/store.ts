@@ -13,6 +13,9 @@ export const LEARNING_FILE = 'learning.json';
 /** items kept: the oldest undone ones go first, then the oldest */
 export const ITEMS_KEPT = 400;
 
+/** a skill's text */
+export interface SkillText { description: string; body: string }
+
 export interface LearnedItem {
   id: string;
   botId: string;
@@ -20,12 +23,23 @@ export interface LearnedItem {
   kind: 'memory' | 'skill';
   /** what was learned, as the chat's line and the list say it */
   text: string;
-  /** memory: the entry as written into MEMORY.md (`- [date] text`), to take that line out again */
+  /** memory: the entry as written into MEMORY.md (`- [date] text`), to take that line out again; '': it was there already */
   entry?: string;
   /** skill: its folder name */
   skill?: string;
   signals: SignalKind[];
   createdAt: number;
+  /**
+   * `waiting`: nothing is written until the person keeps it. `discarded`: they said no (`undoneAt` is set too, so a
+   * version that doesn't know this reads it as undone). None: it is kept, or was undone.
+   */
+  status?: 'waiting' | 'discarded';
+  /** the person's own words a lesson was worked out from */
+  quote?: string;
+  /** a waiting skill: what would be written */
+  proposal?: SkillText;
+  /** a kept change to a skill: the text it replaced, which Undo puts back */
+  before?: SkillText;
   undoneAt?: number;
   /** the chat's line about it (to mark it undone) */
   line?: { threadId: string; messageId: string; partIndex: number };

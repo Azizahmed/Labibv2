@@ -18,7 +18,7 @@ export interface TableDef<T> {
 const t = (nullable = false): Col => ({ type: 'text', nullable });
 const n = (nullable = false): Col => ({ type: 'bigint', nullable });
 const i = (nullable = false): Col => ({ type: 'int', nullable });
-const b = (): Col => ({ type: 'bool' });
+const b = (nullable = false): Col => ({ type: 'bool', nullable });
 const j = (nullable = false): Col => ({ type: 'json', nullable });
 
 export interface AccountRow {
@@ -125,6 +125,8 @@ export interface PaymentMeta {
   /** charged (or, with `trial`, to be charged) at an offer's price: the price, and for a checkout the months it was promised for (0: no limit) */
   offer?: { priceHalalas: number; months?: number };
   returnTo?: string;
+  /** a checkout started in the web version: the payment page's return goes to /app */
+  web?: boolean;
   /** an order for spoken replies (`purpose: 'voice_hour'`): the seconds it buys */
   voiceSeconds?: number;
   /** the one refund the gateway allows (`BillingService.refund`) */
@@ -169,6 +171,14 @@ export interface ComputerRow {
   controlKey: string | null;
   repair: CloudRepair | null; resizing: boolean; suspended: boolean;
   createdAt: number; deletedAt: number | null;
+  /** opened for copying while on hold or after the plan ended (nothing runs there); null: closed */
+  openState?: 'starting' | 'ready' | null;
+  /** it closes then, unless its owner asks again */
+  openUntil?: number | null;
+  /** the last reminder sent that it will be deleted (services/keptMail.ts); null: none yet */
+  reminded?: number | null;
+  /** the last heartbeat said an agent works there: a plan's end waits for it (`ComputerService.runStop`) */
+  agentBusy?: boolean | null;
 }
 export const computers: TableDef<ComputerRow> = {
   name: 'computers',
@@ -176,6 +186,7 @@ export const computers: TableDef<ComputerRow> = {
     id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
     lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
     resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
+    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['state']],
@@ -373,4 +384,46 @@ export const hostEnrolTokens: TableDef<HostEnrolTokenRow> = {
   cols: { id: t(), hostName: t(), region: t(), provider: t(), computerDomain: t(), createdAt: n(), expiresAt: n(), usedAt: n(true), createdBy: t() },
 };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens] as const;
+/**
+ * The runner lease (docs/SYNC-PLAN.md, Phase 3; services/runner.ts): which copy of an account's one Labib runs its
+ * routines and goals. `id` is the account; `holder` is a computer's copy id, null for the account's cloud computer.
+ */
+export interface RunnerRow {
+  id: string; holder: string | null; holderName: string | null;
+  /** up by one each time the lease moves */
+  epoch: number;
+  /** a computer's lease lapses here; null while the cloud computer holds it (its never lapses) */
+  expiresAt: number | null;
+  /** scheduled runs due up to here were some holder's; `fromAt` is what it was when the holder now took it */
+  coveredTo: number; fromAt: number;
+  /** what the computer said of its work as it last renewed: what the cloud computer is woken for */
+  nextDueAt: number | null; working: boolean;
+  /** when the cloud computer got the lease last, and when it last asked: null until sync is on there */
+  cloudSince: number | null; cloudSeenAt: number | null;
+  updatedAt: number;
+  /**
+   * Where the account's home is (docs/HOME-DESIGN.md), since when, and for `computer` which copy, by name. Null: it
+   * never moved, and the lease above decides.
+   */
+  home?: 'cloud' | 'computer' | null; homeSince?: number | null; homeCopy?: string | null; homeName?: string | null;
+}
+export const runners: TableDef<RunnerRow> = {
+  name: 'runners',
+  cols: {
+    id: t(), holder: t(true), holderName: t(true), epoch: i(), expiresAt: n(true), coveredTo: n(), fromAt: n(), nextDueAt: n(true), working: b(),
+    cloudSince: n(true), cloudSeenAt: n(true), updatedAt: n(), home: t(true), homeSince: n(true), homeCopy: t(true), homeName: t(true),
+  },
+  index: [['expiresAt']],
+};
+
+/**
+ * The sealed shelf (docs/SYNC-PLAN.md, Phase 4; services/sealed.ts): an account's synced secrets as its own copies sealed
+ * them. `id` is the account; `rev` goes up by one with each text kept. The key is never here.
+ */
+export interface SealedRow { id: string; rev: number; data: string; updatedAt: number }
+export const sealed: TableDef<SealedRow> = {
+  name: 'sealed',
+  cols: { id: t(), rev: i(), data: t(), updatedAt: n() },
+};
+
+export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed] as const;

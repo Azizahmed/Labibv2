@@ -201,7 +201,7 @@ describe('where the offer shows on the server’s own pages', () => {
     const { token } = await subscribe(h, 'web@example.com');
     const acc = (await h.ctx.repo.accounts.one({ email: 'web@example.com' }))!;
     const web = await h.services.auth.createSession(acc, { name: 'Web', platform: 'web' });
-    const page = async (lang: string) => (await h.call('GET', `/account?lang=${lang}`, { headers: { cookie: `labib_web=${web.token}` } })).json as string;
+    const page = async (lang: string) => (await h.call('GET', `/account?lang=${lang}`, { headers: { cookie: `__Host-labib_web=${web.token}` } })).json as string;
     const en = await page('en');
     expect(en).toContain('<s>SAR 89 a month</s> <strong>SAR 44 a month</strong>');
     expect(en).toContain('Pre-launch offer: This price holds for 2 more months, then SAR 89 a month.');
@@ -213,7 +213,7 @@ describe('where the offer shows on the server’s own pages', () => {
     await subscribe(off, 'web@example.com');
     const a2 = (await off.ctx.repo.accounts.one({ email: 'web@example.com' }))!;
     const w2 = await off.services.auth.createSession(a2, { name: 'Web', platform: 'web' });
-    const plain = (await off.call('GET', '/account?lang=en', { headers: { cookie: `labib_web=${w2.token}` } })).json as string;
+    const plain = (await off.call('GET', '/account?lang=en', { headers: { cookie: `__Host-labib_web=${w2.token}` } })).json as string;
     expect(plain).toContain('<dd>SAR 89 a month</dd>');
     expect(plain).not.toContain('<s>');
     expect(plain).not.toContain('Pre-launch');

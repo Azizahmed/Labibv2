@@ -3,6 +3,8 @@
 .git
 **/.env
 apps/desktop/release
+apps/desktop/release-*
+apps/desktop/out
 native
 assets
 labib/site

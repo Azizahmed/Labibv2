@@ -15,9 +15,7 @@ import { IS_WEB } from '../../lib/platform';
 import { byId, pushToast, setState, upsertBy } from '../../lib/store';
 import { t as tr } from '../../lib/i18n';
 import { connected, onCloud } from '../apps/cloudApps';
-
-/** the channel the web app's return page posts what came back on */
-export const IMESSAGE_CHANNEL = 'appubot-imessage';
+import { IMESSAGE_CHANNEL } from '../../web/imessageReturn'; // LABIB: the return page posts on it
 
 type Back = { code?: string; state?: string; error?: string };
 

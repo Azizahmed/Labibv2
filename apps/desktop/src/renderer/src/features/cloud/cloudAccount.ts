@@ -8,6 +8,7 @@ import { create } from 'zustand';
 import type { CloudAccountView, CloudBackupList, CloudConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudAccessLog, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 import { pushToast, ui } from '../../lib/store';
 import { hasPersonalPlan } from './cloudView';
 import { madeRoomNotice } from './devicesFull';
@@ -135,7 +136,9 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   }
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const r = await act('checkout', tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
-  if (r) await native().openExternal(r.checkoutUrl);
+  if (!r) return;
+  // LABIB: the web version goes to the payment page in this tab (a new one would be blocked after the wait) and comes back to /app
+  if (IS_WEB) location.assign(r.checkoutUrl); else await native().openExternal(r.checkoutUrl);
 }
 
 /** a plan picked while signed out waits this long for the browser sign-in to come back */
@@ -194,6 +197,21 @@ function takeComputer(computer: CloudAccountView['computer'], team?: string): vo
 export async function startCloud(team?: string): Promise<void> {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   takeComputer(await act(busyKey('start', team), tr('labib.cloud.err.start'), () => cloudCall('cloudAccount.start', target(team))), team);
+}
+
+/** LABIB: everything on a cloud computer into Downloads (the core does it; its progress rides `view.takeout`) */
+export async function startTakeout(team?: string): Promise<void> {
+  await act('takeout', tr('labib.cloud.err.takeout'), () => cloudCall('cloudAccount.takeout', target(team)));
+}
+/** LABIB: stop that download, or put its last line away */
+export async function clearTakeout(): Promise<void> {
+  await act('takeoutClear', tr('labib.cloud.err.takeout'), () => cloudCall('cloudAccount.takeoutClear', {}));
+}
+/** LABIB: the person's own cloud computer, kept after its plan ended, deleted now */
+export async function deleteCloudComputer(): Promise<boolean> {
+  const c = await act('deleteComputer', tr('labib.cloud.err.delete'), () => cloudCall('cloudAccount.deleteComputer', { confirm: 'delete' }));
+  takeComputer(c);
+  return !!c;
 }
 
 /** A 60 s signed link to the cloud's desktop (Open desktop). */

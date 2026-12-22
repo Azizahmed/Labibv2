@@ -5,6 +5,7 @@
  * its tool calls folded into one "Worked for …" line that opens to a list (chat-core's `toolSentence` words each).
  * Pure: the screen only draws rows.
  */
+import { learnedLine, type LearnedLine, type LearnedPart } from './learned';
 import { isLocalId, messageRawText, sentenceText, splitFileLines, toolSentence, withoutNoReply, groupAuthorName, type ToolCallPart } from '@appubot/chat-core';
 import type { FileAttachment, GroupMessage, Message, Part } from '@appubot/protocol';
 import { refusalWords, toolLineText } from '@labib/outward';
@@ -41,8 +42,8 @@ export type Block =
   | { kind: 'question'; key: string; question: Question }
   /** a connector's app (MCP Apps), as one plain line */
   | { kind: 'app'; key: string; text: string }
-  /** a note in the reply; `learned`: what the bot learned from the chat on its own, with Undo */
-  | { kind: 'note'; key: string; text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean } };
+  /** a note in the reply; `learned`: what the bot learned from the chat on its own, with Undo, or waits for the person to keep */
+  | { kind: 'note'; key: string; text: string; level: 'info' | 'warning' | 'error'; learned?: LearnedLine };
 
 export type Row =
   | {
@@ -81,7 +82,7 @@ export type Row =
       fromId?: string;
       createdAt: number;
     }
-  | { kind: 'notice'; id: string; text: string; level: 'info' | 'warning' | 'error'; learned?: { id: string; undone: boolean }; createdAt: number };
+  | { kind: 'notice'; id: string; text: string; level: 'info' | 'warning' | 'error'; learned?: LearnedLine; createdAt: number };
 
 const NONE: ReadonlySet<string> = new Set();
 const running = (m: Pick<Message, 'status'>) => m.status === 'streaming';
@@ -145,7 +146,7 @@ export function blocksOf(parts: readonly Part[]): Block[] {
         return;
       case 'app': out.push({ kind: 'app', key, text: appLine(p) }); return;
       case 'system':
-        out.push({ kind: 'note', key, text: p.text, level: p.level, ...(p.learned ? { learned: { id: p.learned.id, undone: !!p.learned.undone } } : {}) });
+        out.push({ kind: 'note', key, text: p.text, level: p.level, ...(p.learned ? { learned: learnedLine({ ...p, learned: p.learned }) } : {}) });
         return;
       default: return;
     }
@@ -195,11 +196,11 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
   const asked = m.parts.flatMap((p) => (p.type === 'question' && !p.form ? [p] : [])).at(-1);
   const system = m.parts.flatMap((p) => (p.type === 'system' ? [p] : []));
   if (m.via === 'system' && !text && system.length) {
-    const learned = system.find((s) => s.learned)?.learned;
+    const learned = system.find((s): s is LearnedPart => !!s.learned);
     return {
       kind: 'notice', id: m.id, text: system.map((s) => s.text).join('\n'),
       level: system.some((s) => s.level === 'error') ? 'error' : system.some((s) => s.level === 'warning') ? 'warning' : 'info',
-      ...(learned ? { learned: { id: learned.id, undone: !!learned.undone } } : {}),
+      ...(learned ? { learned: learnedLine(learned) } : {}),
       createdAt: m.createdAt,
     };
   }

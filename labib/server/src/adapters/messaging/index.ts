@@ -25,6 +25,22 @@ export class DevResetMailer implements PasswordResetMailer {
   async sendReset(m: ResetMessage): Promise<void> { this.sent.push(m); this.log(`[reset:dev] to ${maskAddress(m.to)}: ${m.link}`); }
 }
 
+/** The email that a computer kept after its plan ended will be deleted (services/keptMail.ts writes it; `locale` null: in both languages). */
+export interface KeptMessage { /** the same for the same message, however often it is asked for */ key: string; to: string; locale: 'ar' | 'en' | null; subject: string; text: string }
+export interface KeptMailer { readonly configured: boolean; sendKept(m: KeptMessage): Promise<void> }
+/** no email service is chosen: nothing is sent, and none is marked as sent (the apps show the date) */
+export class NoKeptMailer implements KeptMailer {
+  readonly configured = false;
+  async sendKept(): Promise<void> { throw new Error('no email service is configured'); }
+}
+/** development and tests: keeps the emails, logs only that one was made */
+export class DevKeptMailer implements KeptMailer {
+  readonly configured: boolean = true;
+  readonly sent: KeptMessage[] = [];
+  constructor(private log: (line: string) => void = () => undefined) {}
+  async sendKept(m: KeptMessage): Promise<void> { this.sent.push(m); this.log(`[kept:dev] to ${maskAddress(m.to)}: ${m.subject}`); }
+}
+
 /** `a…@example.com`, `+9665…67`: enough for a developer to tell whose code it is, without the address in the log */
 export function maskAddress(to: string): string {
   const at = to.indexOf('@');

@@ -10,6 +10,7 @@ import { shownPreview, stripMarkdown, type AppConnection, type Routine, type Ski
 import { PLAN_MONTHLY_HALALAS, SITE_ROOT, sarPrice } from '@labib/brand';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, isConnected, routeLabel } from '../../src/core/conn';
+import { hasCloud, shownName } from '../../src/core/oneLabib';
 import { cloudAddress } from '../../src/core/route';
 import { levelOf, pluginsOf, roleLine, routineRows, scheduleWords, type Level } from '../../src/core/team';
 import { bundledCatalogue } from '../../src/platform/catalogue';
@@ -170,14 +171,14 @@ export default function BotSettings() {
               <Row
                 bareIcon
                 icon={onCloud ? 'cloud' : 'laptop'}
-                label={computer?.name ?? '—'}
+                label={shownName(computers, t('one.name')) || '—'}
                 value={`${t(connLabel(conn))}${'route' in conn && conn.route ? ` · ${t(routeLabel(conn.route))}` : ''}`}
                 trailing={<Dot tone={connTone} />}
                 last
               />
             </Section>
 
-            {!onCloud ? (
+            {!hasCloud(computer) ? (
               <View style={s.cloudCard}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
                   <View style={s.cloudBadge}><Icon name="cloud" size={22} color={c.onAccent} /></View>

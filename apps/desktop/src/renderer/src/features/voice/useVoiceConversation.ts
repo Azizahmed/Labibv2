@@ -18,7 +18,7 @@
 import type { Message, SpeechLanguage } from '@appubot/protocol';
 import { findVoiceModel } from '@appubot/protocol';
 import { loadConversation, questionGone, sentShown, showSending, unsentShown } from '../../lib/actions';
-import { activeComputer, errorMessage, localGateway, rpc } from '../../lib/gateway';
+import { activeComputer, errorMessage, localGateway, rpc, workHeld } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { getState, isVoiceBarView, mergeConversation, voiceCallOffScreen, setState, touchConversation, ui, useStore } from '../../lib/store';
 import { capturePcm, closeStream, createMeter, createRecorder, openMic, recordingToPcm16, setMicDevice, toBase64, type Meter, type PcmCapture, type Recording } from './audio';
@@ -844,6 +844,9 @@ let unwatch: (() => void) | null = null;
 
 /** Voice mode for a bot's chat (`threadId` null: its first message makes the thread). */
 export function startVoice(botId: string, threadId: string | null): void {
+  // LABIB: no call while the window shows a copy to read (docs/HOME-DESIGN.md)
+  const held = workHeld();
+  if (held) { pushToast({ title: held, level: 'info' }); return; }
   // one conversation at a time on this computer: voice mode in the main window hangs up a menu bar call
   if (!isVoiceBarView()) native().endVoiceBar();
   session?.end();

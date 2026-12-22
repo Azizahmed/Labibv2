@@ -1,6 +1,6 @@
 /**
- * What the phone keeps. Secrets (a computer's token) go to the secure store (iOS Keychain, Android Keystore), and so does
- * each computer's last task list (core/tasksKept.ts); the rest (the computers' addresses, the settings, this phone's own
+ * What the phone keeps. Secrets (a computer's token) go to the secure store (iOS Keychain, Android Keystore), and so do
+ * each computer's last task list (core/tasksKept.ts) and agents (core/rosterKept.ts); the rest (the computers' addresses, the settings, this phone's own
  * id) is plain app storage.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -12,7 +12,8 @@ import { TaskSchema, WorkspaceSchema, newId, type DeviceIdentity, type Workspace
 import { parseComputersFile, serializeComputersFile, tokenKey, type ComputersFile } from '../core/computers';
 import { parseSettings, serializeSettings, type PhoneSettings } from '../core/settings';
 import { parseLists } from '../core/workspaces';
-import { tasksKeeper } from '../core/tasksKept';
+import { rosterKeeper } from '../core/rosterKept';
+import { tasksKeeper, type KeptStore } from '../core/tasksKept';
 
 const K = { computers: 'labib.computers.v1', settings: 'labib.settings.v1', device: 'labib.device.v1', workspaces: 'labib.workspaces.v1' } as const;
 
@@ -36,9 +37,14 @@ export const getToken = (id: string): Promise<string | null> => SecureStore.getI
 export const setToken = (id: string, token: string): Promise<void> => SecureStore.setItemAsync(tokenKey(id), token);
 export const deleteToken = (id: string): Promise<void> => SecureStore.deleteItemAsync(tokenKey(id));
 
+const secure: KeptStore = { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), delete: (k) => SecureStore.deleteItemAsync(k) };
+
+/** each computer's agents as last seen, in the secure store: Home shows them dimmed until it answers (core/rosterKept.ts) */
+export const keptRoster = rosterKeeper(secure);
+
 /** each computer's last task list, in the secure store, shown at once at the next launch (core/tasksKept.ts) */
 export const keptTasks = tasksKeeper(
-  { get: (k) => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v), delete: (k) => SecureStore.deleteItemAsync(k) },
+  secure,
   (raw) => { const r = TaskSchema.safeParse(raw); return r.success ? r.data : null; },
 );
 

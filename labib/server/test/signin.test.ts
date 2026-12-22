@@ -110,7 +110,7 @@ describe('email and password', () => {
     expect(t.status).toBe(200);
     const web = await h.call('POST', '/sign-in/password', { body: { email: 'web@example.com', password: PW, next: '/\\evil.com' } });
     expect(web.json.redirectUrl).toBe('/account');
-    expect(web.res.headers.get('set-cookie')).toMatch(/labib_web=cs_/);
+    expect(web.res.headers.get('set-cookie')).toMatch(/__Host-labib_web=cs_/);
     // a return address that isn't Labib's app: refused before anything else
     expect((await h.call('POST', '/sign-in/password', { body: { email: 'web@example.com', password: PW, challenge, state: 'state-state-2', redirect: 'exp://evil/' } })).status).toBe(400);
   });

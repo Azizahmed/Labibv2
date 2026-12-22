@@ -14,6 +14,9 @@
  *    copy brings them switched off, so nothing runs twice. Nothing is ever deleted from the Mac.
  * 3. A few things left: the phone app, agents' sign-ins, apps, Telegram.
  *
+ * LABIB: with one Labib on the person's computers (oneLabib.ts) their own has this one's agents by itself: no 1 and 2, the
+ * screen says so.
+ *
  * Once per computer on this Mac (localStorage `appubot.cloudWelcomed`); ✕ or Escape puts it away, and everything on
  * it is in Settings afterwards. Someone who took the cloud computer in first-run setup never sees it (setup marks it
  * seen: they have nothing here to bring, and its first bot says hello).
@@ -41,6 +44,7 @@ import { GroupMembers } from '../transfer/GroupMembers';
 import { useTransfer, type Transfer } from '../transfer/useTransfer';
 import { useCloud } from './cloudAccount';
 import { setCloudOnly } from './cloudOnly';
+import { useSync } from './oneLabib'; // LABIB: one Labib on the person's computers
 import { ownComputerName } from './cloudView';
 import { CloudTile } from './PlanParts';
 import { CloudConnectButton } from './CloudAgentLogin';
@@ -111,8 +115,9 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
   const name = teamName ? computerDisplayName({ team: teamName }) : ownComputerName(view);
   const transfer = useTransfer({ only: worthBringing });
   // a team's computer is shared: nothing of one person's goes there by a default
-  const looking = !teamName && !transfer.mac && !transfer.loadError;
-  const canTransfer = !teamName && !!transfer.mac?.bots.length;
+  const synced = useSync((s) => !!s.status?.on) && !teamName;
+  const looking = !teamName && !synced && !transfer.mac && !transfer.loadError;
+  const canTransfer = !teamName && !synced && !!transfer.mac?.bots.length;
   const steps: Step[] = ['start', ...(canTransfer ? ['transfer' as const] : []), 'next'];
   const [step, setStep] = useState<Step>(PREVIEW_STEP === 'next' ? 'next' : 'start');
   const [mode, setMode] = useState<Mode>(PREVIEW?.get('cloudmode') === 'both' ? 'both' : 'cloud');
@@ -150,7 +155,7 @@ function Flow({ teamName, onClose }: { teamName?: string; onClose: () => void })
       </div>
       <AnimatePresence mode="wait" custom={dir} initial={false}>
         <motion.div key={step} custom={dir} variants={SLIDE} initial="enter" animate="center" exit="exit" className="flex min-h-0 flex-1 flex-col">
-          {step === 'start' ? <Start name={name} teamName={teamName} looking={looking} choose={canTransfer} mode={mode} onMode={setMode} onNext={() => { if (canTransfer) void setCloudOnly(mode === 'cloud'); next(); }} /> : null}
+          {step === 'start' ? <Start name={name} teamName={teamName} synced={synced} looking={looking} choose={canTransfer} mode={mode} onMode={setMode} onNext={() => { if (canTransfer) void setCloudOnly(mode === 'cloud'); next(); }} /> : null}
           {step === 'transfer' ? <TransferStep t={transfer} mode={mode} onNext={() => goTo('next')} onBack={back} /> : null}
           {step === 'next' ? <NextStep onBack={busy ? undefined : back} onClose={onClose} /> : null}
         </motion.div>
@@ -174,8 +179,10 @@ function Progress({ at, of }: { at: number; of: number }) {
 
 /* ------------------------------------------------------------------ 1: where the bots work */
 
-function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
+function Start({ name, teamName, synced, looking, choose, mode, onMode, onNext }: {
   name: string; teamName?: string;
+  /** the person's own, with the same agents as this computer */
+  synced: boolean;
   /** this Mac's bots are still being read */
   looking: boolean;
   /** this Mac has bots to bring: ask where they work */
@@ -195,7 +202,7 @@ function Start({ name, teamName, looking, choose, mode, onMode, onNext }: {
         width="sm" title={title} actions={action}
         hero={<div className="mb-7"><CloudTile size={76} team={teamName ?? null} /></div>}
         // LABIB: in the interface's language
-        body={looking ? undefined : teamName ? tr('labib.app.cw.teamBody') : tr('labib.app.cw.body', { your: yourMachine() })}
+        body={looking ? undefined : teamName ? tr('labib.app.cw.teamBody') : tr(synced ? 'labib.app.cw.oneBody' : 'labib.app.cw.body', { your: yourMachine() })}
       />
     );
   }

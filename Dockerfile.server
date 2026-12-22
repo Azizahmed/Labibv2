@@ -1,6 +1,18 @@
 # Labib server (API and provisioning worker). Build from the repository root:
 #   docker build -f Dockerfile.server -t labib-server .
 # On CranL: an app built from this repository with Dockerfile path `Dockerfile.server`, port 8080.
+
+# the web version of the window (served at /app, docs/HOME-DESIGN.md "The web"): built here, and only its files go into
+# the image that runs. No install scripts: nothing the web build uses needs one, and they would fetch desktop-only binaries
+FROM node:22-slim AS web
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
+RUN corepack enable
+WORKDIR /app
+COPY . .
+RUN pnpm install --frozen-lockfile --ignore-scripts --filter "@appubot/desktop..."
+WORKDIR /app/apps/desktop
+RUN node_modules/.bin/vite build --config vite.web.config.ts
+
 FROM node:22-slim
 ENV NODE_ENV=production
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
@@ -10,6 +22,7 @@ WORKDIR /app
 # no test or build tools (tsx, which runs it, is one of the server's dependencies)
 COPY . .
 RUN pnpm install --frozen-lockfile --filter "@labib/server..." --prod
+COPY --from=web /app/apps/desktop/out/web apps/desktop/out/web
 USER node
 EXPOSE 8080
 CMD ["labib/server/node_modules/.bin/tsx", "labib/server/src/main.ts"]

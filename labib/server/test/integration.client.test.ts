@@ -256,7 +256,7 @@ describe('CloudAccountService (the desktop’s account service) against the serv
       // the backend's refusals come through the service with their codes
       const comp = (await h.ctx.repo.computers.find({ ownerId: running.account!.id }))[0]!;
       await h.ctx.repo.computers.update(comp.id, { state: 'export-only' });
-      await expect(acc.exportStart()).rejects.toMatchObject({ code: 'export_only' });
+      await expect(acc.start()).rejects.toMatchObject({ code: 'export_only' });
       expect(await acc.signOut()).toEqual({ ok: true });
       expect((await acc.status()).signedIn).toBe(false);
       await expect(acc.checkout({ plan: 'pro', interval: 'monthly' })).rejects.toMatchObject({ code: 'signed_out' });

@@ -1,7 +1,7 @@
 // The web build of the desktop window (appu.bot/app): the same renderer as electron.vite.config.ts's, served by the
 // backend under /app (its files under /app/web/), with the preload bridge and this Mac's gateway replaced in the
-// browser (src/renderer/src/web). `pnpm dev:web` serves it at http://localhost:5199/app with /app's account and API
-// proxied to appu.bot (APPUBOT_WEB_BACKEND for another), its cookies kept on localhost.
+// browser (src/renderer/src/web). `pnpm dev:web` serves it at http://localhost:5199/app with /app's API and the
+// backend's account pages proxied to run.labib.bot (LABIB_WEB_BACKEND for another), its cookies kept on localhost.
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -23,7 +23,7 @@ function latestVersion(): string {
 }
 
 /** /app and the app's own paths load the page (web.html); everything else under /app goes to the backend */
-const APP_PAGE = /^\/app\/?(\?.*)?$/;
+const APP_PAGE = /^\/app\/?(imessage\/signed-in)?(\?.*)?$/;
 const pageAtApp = (): Plugin => ({
   name: 'appubot-web-page',
   configureServer(server) {
@@ -70,8 +70,14 @@ export default defineConfig({
       '/bots': toSite,
       '/skills': toSite,
       '/app/v1': toBackend,
-      '/app/account': toBackend,
-      '/app/billing': toBackend,
+      // LABIB: signing in and the account are the backend's own pages, on the same host
+      '/sign-in': toBackend,
+      '/sign-up': toBackend,
+      '/account': toBackend,
+      '/auth': toBackend,
+      '/forgot-password': toBackend,
+      '/reset-password': toBackend,
+      '/portal': toBackend,
       '/app/favicon.svg': toBackend,
       '/app/fonts': toBackend,
       '/__/': toBackend,

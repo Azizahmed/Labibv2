@@ -25,6 +25,7 @@ import {
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
+import type { DataRecord, DataSource } from '../sync/dataSource';
 import { errMsg, RpcError } from '../util';
 
 const DEFAULT_BOARD_ID = 'default';
@@ -244,8 +245,10 @@ function normalize(raw: unknown): DashboardFile {
     return out;
   };
   return {
-    ...(boards.length ? { boards: boards.slice(0, DASHBOARD_BOARDS_MAX) } : {}),
-    cards: cards.slice(0, DASHBOARD_CARDS_MAX),
+    // LABIB: not cut at the most a person may make: two computers' boards joined may hold more, and what is left out here
+    // would be deleted there
+    ...(boards.length ? { boards } : {}),
+    cards,
     allowed: keep(file.allowed),
     allowedNetwork: keep(file.allowedNetwork),
   };
@@ -278,8 +281,77 @@ export class DashboardService {
   read = (url: string): Promise<string> => readUrl(this.ctx.deps.fetch ?? fetch, url);
   now = (): number => Date.now();
 
+  /**
+   * LABIB: the board as one Labib on several computers keeps it (docs/SYNC-PLAN.md): its boards (`board:<id>`), its cards
+   * (`card:<id>`) in their order, each with the Allow the person gave it. What a card's refresh reads is each copy's own
+   * (it reads it itself, every minute maybe): only what the card was made with goes along.
+   */
+  readonly synced: DataSource = {
+    onWrite: null,
+    flush: () => this.file.flush(),
+    read: () => {
+      const f = this.file.get();
+      return new Map<string, DataRecord>([
+        ...(f.boards ?? []).map((b, i) => [`board:${b.id}`, { ...b, '#pos': i }] as const),
+        ...f.cards.map((c, i) => [`card:${c.id}`, this.recordOf(f, c, i)] as const),
+      ]);
+    },
+    get: (k) => this.synced.read().get(k),
+    write: (changed) => this.fromOther(changed),
+  };
+  /** what a card that refreshes was made with, by the card and when that was */
+  private seeds = new Map<string, { at: number; data: unknown }>();
+
+  private recordOf(f: DashboardFile, c: StoredCard, i: number): DataRecord {
+    const { refreshedAt: _r, error: _e, data, ...rest } = c;
+    let seed = data as unknown;
+    if (c.source) {
+      const had = this.seeds.get(c.id);
+      if (had?.at === c.updatedAt) seed = had.data;
+      else this.seeds.set(c.id, { at: c.updatedAt, data });
+    }
+    return { ...rest, data: seed, ...(f.allowed[c.id] ? { allowed: f.allowed[c.id] } : {}), ...(f.allowedNetwork[c.id] ? { allowedNetwork: f.allowedNetwork[c.id] } : {}), '#pos': i };
+  }
+
+  private fromOther(changed: ReadonlyMap<string, DataRecord | undefined>): void {
+    const f = this.file.get();
+    const cards = new Map(f.cards.map((c) => [c.id, c]));
+    const boards = new Map((f.boards ?? []).map((b) => [b.id, b]));
+    const allowed = { ...f.allowed };
+    const allowedNetwork = { ...f.allowedNetwork };
+    const pos = new Map<string, number>([...f.cards, ...(f.boards ?? [])].map((x, i) => [x.id, i]));
+    for (const [k, r] of changed) {
+      const id = k.slice(k.indexOf(':') + 1);
+      if (typeof r?.['#pos'] === 'number') pos.set(id, r['#pos']);
+      if (k.startsWith('board:')) { if (r) boards.set(id, { id, name: String(r.name ?? '') || DEFAULT_BOARD_NAME }); else boards.delete(id); continue; }
+      const had = cards.get(id);
+      delete allowed[id];
+      delete allowedNetwork[id];
+      if (!r) { cards.delete(id); this.due.delete(id); this.seeds.delete(id); continue; }
+      const { allowed: ok, allowedNetwork: okNet, '#pos': _p, ...rest } = r;
+      const card = { ...rest, id } as unknown as StoredCard;
+      // the same card, still refreshed from the same place: what this copy last read stays
+      if (had?.source && card.source && had.updatedAt === card.updatedAt && dashboardSourceKey(had.source) === dashboardSourceKey(card.source)) {
+        card.data = had.data;
+        if (had.refreshedAt) card.refreshedAt = had.refreshedAt;
+        if (had.error) card.error = had.error;
+      }
+      if (card.source) this.seeds.set(id, { at: card.updatedAt, data: rest.data });
+      cards.set(id, card);
+      if (typeof ok === 'string') allowed[id] = ok;
+      if (typeof okNet === 'string') allowedNetwork[id] = okNet;
+    }
+    const inOrder = <T extends { id: string }>(l: Iterable<T>): T[] => [...l].sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || (a.id < b.id ? -1 : 1));
+    const list = inOrder(boards.values());
+    // through the same reading as the file's: a card that doesn't fit its shape is left out
+    this.file.set(normalize({ ...(list.length ? { boards: list } : {}), cards: inOrder(cards.values()), allowed, allowedNetwork }));
+    this.file.flush();
+    this.ctx.bus.emit('dashboard.updated', this.get());
+  }
+
   constructor(private ctx: CoreCtx) {
     this.file = new JsonFile<DashboardFile>(join(ctx.paths.dataDir, FILE), () => ({ cards: [], allowed: {}, allowedNetwork: {} }), 150, ctx.log, normalize);
+    this.file.onWrite = () => this.synced.onWrite?.(); // LABIB
   }
 
   start(): void {

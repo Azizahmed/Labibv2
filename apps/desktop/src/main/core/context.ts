@@ -87,6 +87,15 @@ import type { FreeAgentService } from './services/freeAgent';
 import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
+import type { SyncOps } from './sync/syncOps';
+import type { SyncSwitch } from './sync/switch';
+import type { CloudSyncLink } from './sync/cloudLink';
+import type { Runner } from './sync/runner';
+import type { SecretSource } from './sync/secretSource';
+import type { DataSource } from './sync/dataSource';
+import type { SecretShelf } from './sync/shelf';
+import type { FirstMerge } from './sync/firstMerge';
+import type { Home } from './sync/home';
 
 export interface MemberUser { uid: number; gid: number; home: string; name?: string }
 
@@ -184,6 +193,8 @@ export interface ScreenFrame {
 // that bot's session gets. Absent (tests, the headless computer for now): no bot is the Office manager.
 export interface OfficeHost {
   isManager(botId: string): boolean;
+  /** one synced Labib (docs/SYNC-PLAN.md): another copy's changes came, and with them maybe its Office manager */
+  follow?(merged?: boolean): void;
   /** a call the core refused (the caller was not the Office manager): for the audit */
   refused(a: AgentContext, tool: string): void;
   call(a: AgentContext, tool: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
@@ -202,11 +213,22 @@ export interface GenuiHost {
 
 // LABIB: learning from conversations (labib/packages/learning), given by the app (`CoreDeps.learning`, from
 // `@labib/wiring/main`): it watches the chats through the services, reflects in sessions of its own and answers
-// `learning.*`. Absent (tests, the headless computer for now): bots learn only what they choose to remember.
+// `learning.*`. Absent (tests): bots learn only what they choose to remember.
 export interface LearningHost {
+  /** LABIB: its switches and lessons as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
+  synced?: DataSource;
   get(p: MethodParams<'learning.get'>): MethodResult<'learning.get'>;
   update(p: MethodParams<'learning.update'>): MethodResult<'learning.update'>;
   undo(id: string): MethodResult<'learning.undo'>;
+  /** a lesson that waits is written, or turned down */
+  keep(id: string, text?: string): MethodResult<'learning.keep'>;
+  discard(id: string): MethodResult<'learning.discard'>;
+  /** a skill a bot wants to save (`save_skill`) waits for the person; `saved`: it is there already, word for word */
+  propose(p: { botId: string; threadId: string; name: string; description: string; body: string }): 'waiting' | 'saved';
+  /** whose lesson an id is (memberAccess.ts) */
+  botOf(id: string): string | undefined;
+  /** a reflection running now, and when the next one is due */
+  activity?(): { running: boolean; nextAt?: number };
   /** stops its timers and any reflection running (the core is stopping) */
   stop(): void;
 }
@@ -275,6 +297,12 @@ export interface ChatChannelsHost {
   /** a platform's delivery to this computer's public port; null: no channel takes it (404) */
   webhook(platform: string, id: string, req: Request): Promise<Response | null>;
   listening(): string[];
+  // one synced Labib, several copies (docs/SYNC-PLAN.md, Phase 4): the channels as they sync; each listening or resting as
+  // `ChannelsService.mayListen` says now; none taking anything more in; whether there are any to hand over
+  synced?: SecretSource;
+  follow?(): Promise<void>;
+  rest?(): Promise<void>;
+  toHandOver?(): boolean;
 }
 
 // LABIB: workspaces (labib/packages/workspaces), given by the desktop app (`CoreDeps.workspaces`, from
@@ -335,6 +363,11 @@ export interface AccountsHost {
 // data folder, and who may see and change which (from the caller's role, team member and bot id, `who`). Absent (tests,
 // an app that gave none): `tasks.*` answers `unavailable`.
 export interface TasksHost {
+  /** LABIB: the tasks, and the calendar they are copied to, as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
+  records?: DataSource;
+  calendarChoice?: DataSource;
+  /** LABIB: this copy of Labib writes the calendar from now */
+  takeOver?(): void;
   list(p: MethodParams<'tasks.list'>, who: TaskCaller): MethodResult<'tasks.list'>;
   add(p: MethodParams<'tasks.add'>, who: TaskCaller): MethodResult<'tasks.add'>;
   update(p: MethodParams<'tasks.update'>, who: TaskCaller): MethodResult<'tasks.update'>;
@@ -349,6 +382,8 @@ export interface TaskCaller { role: 'owner' | 'full' | 'limited' | 'agent'; memb
 // folder, and who may see and change which (the caller's role, team member, bot id and the turn's origin, `who`, the
 // same caller as My tasks'). Absent (tests, an app that gave none): `notes.*` answers `unavailable`.
 export interface NotesHost {
+  /** LABIB: the notes as one Labib on several computers keeps them (docs/SYNC-PLAN.md); `keepBeside`: words two copies changed at once */
+  synced?: DataSource & { keepBeside(id: string, body: string): void };
   list(p: MethodParams<'notes.list'>, who: TaskCaller): MethodResult<'notes.list'>;
   get(p: MethodParams<'notes.get'>, who: TaskCaller): MethodResult<'notes.get'>;
   add(p: MethodParams<'notes.add'>, who: TaskCaller): MethodResult<'notes.add'>;
@@ -361,6 +396,10 @@ export interface NotesHost {
 // (`botId`, checked in handlers.ts against the caller's team member); an agent's calls take its session's bot id, never a
 // param. Absent (tests, an app that gave none): `knowledge.*` answers `unavailable` and no agent gets the tools.
 export interface KnowledgeHost {
+  /** LABIB: the agents' files as one Labib on several computers keeps them (docs/SYNC-PLAN.md) */
+  synced?: DataSource;
+  /** LABIB: a stored file's bytes came from another copy of Labib */
+  arrived?(fileId: string): void;
   list(p: MethodParams<'knowledge.list'>): MethodResult<'knowledge.list'>;
   add(p: MethodParams<'knowledge.add'>): Promise<MethodResult<'knowledge.add'>>;
   pin(p: MethodParams<'knowledge.pin'>): Promise<MethodResult<'knowledge.pin'>>;
@@ -674,6 +713,20 @@ export interface Services {
   freeAgent: FreeAgentService;
   backup: BackupService;
   memory?: MemorySearchService;
+  /** LABIB: whether this copy syncs, and the account's word on it (sync/switch.ts) */
+  syncSwitch?: SyncSwitch;
+  /** LABIB: the operations one synced Labib is made of (docs/SYNC-PLAN.md, Phase 1); none while sync is off */
+  sync?: SyncOps;
+  /** LABIB: this computer and its cloud computer becoming one Labib (sync/firstMerge.ts); a person's computer alone has it */
+  firstMerge?: FirstMerge;
+  /** LABIB: where the person's one Labib works, and the moves between (sync/home.ts); a person's computer alone has it */
+  home?: Home;
+  /** LABIB: this computer keeping its cloud computer's copy up to date (sync/cloudLink.ts), where it has one */
+  cloudSync?: CloudSyncLink;
+  /** LABIB: the newest synced secrets, sealed, kept by the backend for when the other copy is gone (sync/shelf.ts) */
+  shelf?: SecretShelf;
+  /** LABIB: whether this copy runs the routines and goals (sync/runner.ts); none while sync is off: it does */
+  runner?: Runner;
   machineLoad: MachineLoad;
   machineAlerts: MachineAlertsService;
   dashboard: DashboardService;

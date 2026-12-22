@@ -2,14 +2,16 @@
  * The connection, said calmly under a screen's head while the phone isn't connected to its computer: "Connecting to
  * Sara's Mac…" with a small spinner; "Can't reach Sara's Mac" with Why? (what to check) and Try again; a phone that
  * was removed there is offered to pair again. Nothing at all while connected (calmConn keeps a blip quiet too).
+ * Where Labib works takes its place when that is what matters (HomeNote.tsx).
  */
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { activeComputer } from '../core/computers';
+import { ownName, shownName } from '../core/oneLabib';
 import type { MessageKey } from '../core/i18n';
 import { retryConnection } from '../platform/app';
 import { haptics } from '../platform/haptics';
+import { HomeNoteView, useHomeNote } from './HomeNote';
 import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText, Button } from './kit';
@@ -17,13 +19,18 @@ import { makeStyles, radius, space, useTheme } from './theme';
 
 export function StatusStrip() {
   const conn = useApp((m) => m.conn);
-  const name = useApp((m) => activeComputer(m.computers)?.name ?? '');
   const router = useRouter();
   const { t } = useWords();
+  const one = t('one.name');
+  const name = useApp((m) => shownName(m.computers, one));
+  const own = useApp((m) => ownName(m.computers));
   const { c } = useTheme();
   const s = useStyles();
   const [why, setWhy] = useState(false);
-  if (conn.phase === 'connected' || conn.phase === 'none') return null;
+  const note = useHomeNote();
+  if (note && !note.quiet) return <HomeNoteView note={note} />;
+  const moving = note ? <HomeNoteView note={note} /> : null;
+  if (conn.phase === 'connected' || conn.phase === 'none') return moving;
 
   const trouble = conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible';
   const line: string =
@@ -35,6 +42,8 @@ export function StatusStrip() {
     : t((conn.update === 'client' ? 'conn.incompatible.client' : conn.update === 'server' ? 'conn.incompatible.server' : 'conn.incompatible') as MessageKey);
 
   return (
+    <>
+    {moving}
     <View style={[s.strip, trouble && { backgroundColor: c.surface2 }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <View style={s.head}>
         {trouble ? <Icon name="alert" size={16} color={conn.phase === 'offline' ? c.attention : c.danger} /> : <ActivityIndicator size="small" color={c.muted} />}
@@ -51,7 +60,7 @@ export function StatusStrip() {
           {(['conn.why.on', 'conn.why.network', 'conn.why.removed'] as const).map((k) => (
             <View key={k} style={{ flexDirection: 'row', gap: space.sm }}>
               <AppText size="small" tone="muted">•</AppText>
-              <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k, { name })}</AppText>
+              <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k, { name: own })}</AppText>
             </View>
           ))}
         </View>
@@ -59,6 +68,7 @@ export function StatusStrip() {
       {conn.phase === 'offline' ? <Button size="sm" variant="secondary" icon="refresh" label={t('common.retry')} onPress={retryConnection} style={{ alignSelf: 'flex-start' }} /> : null}
       {conn.phase === 'unauthorized' ? <Button size="sm" variant="primary" label={t('conn.pairAgain')} onPress={() => router.push('/pair')} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
+    </>
   );
 }
 

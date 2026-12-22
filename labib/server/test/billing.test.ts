@@ -290,7 +290,7 @@ describe('renewals', () => {
     expect(c.state).toBe('on-hold');
     expect([...h.compute.boxes.values()][0]!.status).toBe('stopped');
     // the app is told why when it asks the computer to do anything
-    for (const [m, p] of [['POST', '/v1/computer/start'], ['POST', '/v1/computer/desktop'], ['POST', '/v1/computer/pair'], ['POST', '/v1/computer/export-start']] as const) {
+    for (const [m, p] of [['POST', '/v1/computer/start'], ['POST', '/v1/computer/desktop'], ['POST', '/v1/computer/pair']] as const) {
       const r = await h.call(m, p, { token, body: m === 'POST' && p.endsWith('pair') ? { device: { name: 'x', platform: 'macos' } } : {} });
       expect(r.status, p).toBe(409);
       expect(r.json.error.code, p).toBe('on_hold');
@@ -307,7 +307,30 @@ describe('renewals', () => {
     expect([...h.compute.boxes.values()][0]!.status).toBe('running');
   });
 
-  it('ends a plan cancelled at the period’s end: the computer stops, is kept a day, then deleted; subscribing again makes a new one', async () => {
+  it('takes a new card while the last payment is still owed, before anything stops', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    h.payments.declineCharges = true;
+    h.advance(30 * DAY + 1000);
+    await renew(h);
+    expect((await account(h, token)).status).toBe('past_due');
+    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'starter', interval: 'monthly' } });
+    expect(co.status).toBe(200);
+    h.payments.declineCharges = false;
+    await h.pay(co.json.sessionId);
+    const sub = (await account(h, token)).subscription!;
+    expect(sub).toMatchObject({ status: 'active' });
+    expect(Math.abs(sub.periodStart - h.now())).toBeLessThan(5000); // a new month from today
+    expect(sub.periodEnd - sub.periodStart).toBe(30 * DAY);
+    expect(sub.pastDueEndsAt).toBeUndefined();
+    // nothing more is taken for the days already paid
+    const taken = h.payments.charges.length;
+    h.advance(2 * DAY);
+    await renew(h);
+    expect(h.payments.charges).toHaveLength(taken);
+  });
+
+  it('ends a plan cancelled at the period’s end: the computer stops, is kept 60 days, then deleted; subscribing again makes a new one', async () => {
     const h = await harness();
     const { token } = await subscribe(h);
     // cancel through the account page the portal link opens
@@ -335,24 +358,26 @@ describe('renewals', () => {
     expect(await computer(h, token)).toMatchObject({ state: 'export-only', exportUntil: expect.any(Number) });
     expect([...h.compute.boxes.values()][0]!.status).toBe('stopped');
     expect((await h.call('POST', '/v1/computer/start', { token, body: {} })).json.error.code).toBe('export_only');
-    // before the day is out: still there. A day after: deleted
-    h.advance(DAY - 60_000);
+    // before the 60 days are out: still there. After: deleted
+    h.advance(60 * DAY - 60_000);
     await h.worker.schedule(); await h.work();
     expect(h.compute.boxes.size).toBe(1);
     h.advance(120_000);
     await h.worker.schedule(); await h.work();
     expect(h.compute.boxes.size).toBe(0);
-    expect((await computer(h, token)).state).toBe('deleted');
+    // (sessions last 90 days: signed in again)
+    const back = await h.signIn('you@example.com');
+    expect((await computer(h, back)).state).toBe('deleted');
     expect(h.compute.calls.filter((c) => c === 'delete')).toHaveLength(1);
     // subscribing again: a new computer
-    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'pro', interval: 'monthly' } });
+    const co = await h.call('POST', '/v1/billing/checkout', { token: back, body: { plan: 'pro', interval: 'monthly' } });
     await h.pay(co.json.sessionId);
     await h.work();
-    expect(await computer(h, token)).toMatchObject({ state: 'running', plan: { id: 'pro' }, computer: { shape: { memory: 8 } } });
+    expect(await computer(h, back)).toMatchObject({ state: 'running', plan: { id: 'pro' }, computer: { shape: { memory: 8 } } });
     expect(h.compute.boxes.size).toBe(1);
   });
 
-  it('brings an ended plan’s computer back when it is bought again inside the day, without deleting it', async () => {
+  it('brings an ended plan’s computer back when it is bought again inside the 60 days, without deleting it', async () => {
     const h = await harness();
     const { token } = await subscribe(h);
     await h.call('POST', '/v1/billing/portal', { token, body: {} });

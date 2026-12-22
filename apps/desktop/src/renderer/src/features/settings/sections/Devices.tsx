@@ -8,6 +8,7 @@ import { optimisticCall } from '../../../lib/optimistic';
 import { useNow } from '../../../lib/hooks';
 // LABIB: Labib's change, registered in docs/UPSTREAM.md
 import { useT } from '../../../lib/i18n'; // LABIB: in the interface's language
+import { activeComputer, localGateway } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
 import { setState, ui, useStore } from '../../../lib/store';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsGroup, updateSettings } from './shared';
@@ -48,8 +49,9 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
     if (!res) setName(d.name);
   };
 
-  const revoke = () =>
-    confirm({
+  const revoke = () => {
+    const onCloud = activeComputer() === 'cloud'; // LABIB
+    return confirm({
       // LABIB: in the interface's language
       title: st('dev.revokeQ', { name: keep(d.name) }),
       body: st('dev.revokeBody'),
@@ -57,9 +59,12 @@ function DeviceRow({ device: d, self, now }: { device: Device; self: boolean; no
       danger: true,
       onConfirm: () => {
         // LABIB: in the interface's language (العربية 6)
-        void optimisticCall('devices.revoke', { id: d.id }, [{ kind: 'remove', coll: 'devices', id: d.id }], { errorTitle: st('dev.couldNotRevoke') });
+        void optimisticCall('devices.revoke', { id: d.id }, [{ kind: 'remove', coll: 'devices', id: d.id }], { errorTitle: st('dev.couldNotRevoke') })
+          // LABIB: removed from the cloud computer, the person's own computer removes it too, now rather than at its next look
+          .then((r) => { if (r && onCloud) return localGateway().call('cloudAccount.phonesChanged', {}); return undefined; }).catch(() => undefined);
       },
     });
+  };
 
   // a phone's notifications from here: it registers for them itself (AppuBot on the phone › Settings › Notifications);
   // this switch only stops or allows them, and the computer-wide one in General stops every phone's

@@ -24,6 +24,7 @@ import { ArrowLeft, ArrowRight, ChevronRight, X } from '../../components/ui/icon
 import { Button, Dialog, Icon, Logo, cn, useDialogOpen } from '../../components/ui';
 import { macSystemOf, useStore } from '../../lib/store';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 import { SettingsCard, SettingsEmptyState } from '../settings/sections/shared';
 import { RELEASES } from './releases';
 
@@ -40,6 +41,9 @@ function readSeen(): string | null {
   if (PREVIEW) return null;
   try { return localStorage.getItem(SEEN_KEY); } catch { return null; }
 }
+
+// LABIB: a browser's first visit is a new install (there is no onboarding there to say so): only later updates are announced
+if (IS_WEB && readSeen() === null) { try { localStorage.setItem(SEEN_KEY, installed()); } catch { /* storage off */ } }
 
 type View = { kind: 'release'; version: string } | { kind: 'all'; open?: string };
 

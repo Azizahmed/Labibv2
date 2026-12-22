@@ -63,6 +63,8 @@ interface Conn {
   role: Role;
   deviceId: string;
   isPairedDevice: boolean;
+  /** LABIB: a computer swapping changes (`sync.*`, sync/cloudLink.ts), not a person's device in use */
+  syncing?: boolean;
   /** a team's cloud computer: the team member this paired device belongs to (§6.11) */
   member?: string;
   agent?: AgentContext;
@@ -881,7 +883,7 @@ export class Gateway {
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
       const caller = this.callerOfConn(conn);
       for (const e of missed) {
-        if (!seesEvent(this.ctx, e.event, e.payload, caller)) continue;
+        if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event) /* LABIB */) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
@@ -913,6 +915,7 @@ export class Gateway {
     };
     try {
       checkRole(m, p.data.params, cx);
+      if (m === 'sync.hello') conn.syncing = true; // LABIB
       checkOwnAccount(m, p.data.params, cx, this.ctx.s); // LABIB: a team member reaches only their own sign-ins (labib/packages/accounts)
       checkHiddenTurn(m, cx, (threadId) => this.ctx.s.chat.isHiddenTurn(threadId));
       checkWorking(m, this.ctx.s.appUpdate.stopped);
@@ -1028,6 +1031,17 @@ export class Gateway {
     try { conn.ws.send(raw); } catch { /* ignore */ }
   }
 
+  /**
+   * LABIB: events that aren't for every device, as the methods that read the same aren't (handlers.ts `checkRole`):
+   * `sync.updated` is for the person's own devices (it names a folder on this computer), the account (its email, its
+   * plan) for this computer's own window.
+   */
+  private mayHear(c: Conn, event: string): boolean {
+    if (event === 'sync.updated') return (c.role === 'owner' || c.role === 'full') && !c.member;
+    if (event.startsWith('cloudAccount.')) return c.role === 'owner' && !c.isPairedDevice;
+    return true;
+  }
+
   private broadcast(e: BusEvent): void {
     // encoding frames for watchers waits until the bot has its answer (the emit happens inside its action)
     // (the payload is held now: the bus drops an older frame's pixels once a newer one comes)
@@ -1037,6 +1051,7 @@ export class Gateway {
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
       if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
+      if (!this.mayHear(c, e.event)) continue; // LABIB
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);
@@ -1152,7 +1167,7 @@ export class Gateway {
   }
 
   onlineDevices(): Set<string> {
-    return new Set([...this.conns].filter((c) => c.isPairedDevice).map((c) => c.deviceId));
+    return new Set([...this.conns].filter((c) => c.isPairedDevice && !c.syncing).map((c) => c.deviceId)); // LABIB: `syncing`
   }
 
   async close(): Promise<void> {

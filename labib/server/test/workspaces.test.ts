@@ -234,8 +234,8 @@ describe('deleting a team workspace', () => {
     expect(comp!.state).toBe('export-only');
     // no joining an archived team, and no renewal
     expect((await ask(h, await h.signIn('carol@else.test'), c)).json.error.code).toBe('invalid_code');
-    // kept past the day a plan's computer is kept (KEEP_DAYS_AFTER_END)
-    h.advance(3 * DAY);
+    // kept past the 60 days a plan's computer is kept (KEEP_DAYS_AFTER_END)
+    h.advance(63 * DAY);
     await h.work();
     expect((await h.ctx.repo.computers.get(comp!.id))!.state).toBe('export-only');
     // past six months: purged

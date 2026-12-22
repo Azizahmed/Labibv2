@@ -57,6 +57,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `SPEECH_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL`, `GEMINI_VOICE` | spoken replies (contract 2.5.1): Google Gemini Live reads them here, so the key never reaches an app. `GEMINI_LIVE_MODEL` defaults to `gemini-4-live`, `GEMINI_VOICE` to `Sulafat`. `SPEECH_PROVIDER=none` (the default): replies arrive as text. `fake` is for tests and refused in production. **Never run against the live API** |
 | `VOICE_FREE_SECONDS`, `VOICE_HOUR_HALALAS` | the free spoken minutes every account gets once (default 900), and the price of one more hour in halalas (default 1000, SAR 10). Hours per paid plan are `voiceHoursMonthly` in `src/plans.ts` (2, 5, 10, 20 by price; a team's computer spends its team's hours, then its owner's minutes) |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
+| `EMAIL_API_KEY`, `EMAIL_FROM` | Email through CranL: a key with the scope `email:send` alone, and the sender (`Labib <support@labib.bot>`), on a domain verified there. Without the key no email is sent |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown |
 | `SUPPORT_EMAIL` | default `support@labib.bot`: the forgot-password page says to write there while no reset email can be sent (`PasswordResetMailer` in `adapters/messaging` is where a real one plugs in) |
 | `OTP_SENDER` | the one-time sign-in code, **development only**: `dev` (the default outside production) logs codes and serves the code routes; `none` (the default in production, and the only value it takes) removes them. People sign in with Google or an email and a password |
@@ -65,6 +66,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `TRUST_PROXY` | how many proxies in front append to `X-Forwarded-For` (CranL: 1). The client address is read that many entries from the right, as the relay does; default 1 in production, 0 (the socket) elsewhere |
 | `JOIN_URL` | the origin of join and invite links (`/j/<code>`, `/invite`). Default: `PUBLIC_URL`, since this server serves both |
 | `ALERT_ACCOUNTS` | Labib's operator accounts (emails): their own computers get a `credit_low` notice, at most once a day, when the compute provider's prepaid credit runs low. Customers never see it |
+| `SYNC_ACCOUNTS` | who has one synced Labib (`docs/SYNC-PLAN.md`). Empty (the default): nobody begins. `since:2027-01-31`: accounts made from that day on (Riyadh). Emails, comma separated, also beside a `since`: those accounts. `all`: everyone. Read by the apps with the account and by a cloud computer with its heartbeat. An account that has begun keeps it when it is no longer named here: its computers hold the same agents by then, and apart each would run everything twice |
 | `STARTER_OFFER`, `STARTER_OFFER_HALALAS`, `STARTER_OFFER_MONTHS`, `STARTER_OFFER_UNTIL` | the pre-launch offer on Starter, paid monthly. `STARTER_OFFER=1` switches it on: the catalog's Starter carries `offer` and a Starter monthly checkout is charged `STARTER_OFFER_HALALAS` (default 4400, SAR 44, VAT included) in place of the plan's SAR 89, for the subscriber's first `STARTER_OFFER_MONTHS` billing months (default 1; 0: for as long as they stay on Starter monthly), then the plan's price. `STARTER_OFFER_UNTIL` (`YYYY-MM-DD`, to the end of that day in Riyadh) closes it to newcomers; empty: until switched off. Off (the default): SAR 89 everywhere, no code change; whoever joined during the offer keeps what they were promised (`subscription_offers`). The price in `plans.ts` never changes |
 | `PANEL_OPERATORS` | who may sign in to the operator panel at `/panel` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Empty (the default): no panel, every `/panel` address answers 404. See "The operator panel" below |
 
@@ -76,6 +78,12 @@ Things you set up by hand at the providers:
 1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://run.labib.bot/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
 3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
+
+## The web version (`/app`)
+
+`https://run.labib.bot/app` is the desktop window built for a browser (`apps/desktop/vite.web.config.ts`, the design in [HOME-DESIGN.md](../../docs/HOME-DESIGN.md), "The web"). `Dockerfile.server` builds it in a stage of its own and copies only its output into the image. From source: `pnpm --filter @appubot/desktop build:web`, then start the server; `WEB_APP_DIR` names another folder. With nothing built, `/app` answers a short page saying so (503).
+
+For work on the window, `pnpm --filter @appubot/desktop dev:web` serves it at `http://localhost:5199/app` against `LABIB_WEB_BACKEND` (default `https://run.labib.bot`).
 
 ## The operator panel (`/panel`)
 

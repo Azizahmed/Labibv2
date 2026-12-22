@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { extname } from 'node:path';
 // LABIB: four permission choices
-import { appOn, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type Skill, type PermissionChoice } from '@appubot/protocol';
+import { appOn, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type PermissionChoice } from '@appubot/protocol';
 import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
 import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
@@ -12,6 +12,7 @@ import { mimeFromName, notFound, RpcError } from '../util';
 import { botMayReach } from '../memberAccess';
 import { cleanBotName } from './bots';
 import { validateCron } from './routines';
+import { skillSlug } from './skills'; // LABIB: the name a waiting skill is kept under
 import { questionTitle } from '@labib/ui/chatWordsCore'; // LABIB: a question's notification in the window's language
 import { refuseOfficeRename } from './officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 
@@ -356,8 +357,16 @@ export class AgentBridgeService {
   updateMemory(a: AgentContext, find: string, text: string): MethodResult<'agent.memory.update'> { return this.ctx.s.bots.updateMemory(a.botId, find, text); }
   forgetMemory(a: AgentContext, text: string): MethodResult<'agent.memory.forget'> { return this.ctx.s.bots.forgetMemory(a.botId, text); }
 
-  saveSkill(a: AgentContext, name: string, description: string, body: string): Skill {
+  saveSkill(a: AgentContext, name: string, description: string, body: string): MethodResult<'agent.saveSkill'> {
     const taught = this.ctx.s.teach.isTeachThread(a.threadId);
+    // LABIB: a skill the bot writes on its own waits for the person to keep it (labib/packages/learning); one they
+    // recorded with Teach is theirs already. A core without learning saves it, as AppuBot does.
+    const learning = taught ? undefined : this.ctx.s.learning;
+    if (learning) {
+      const slug = skillSlug(name);
+      if (learning.propose({ botId: a.botId, threadId: a.threadId, name: slug, description, body }) === 'saved') return this.ctx.s.skills.get(a.botId, slug);
+      return { name: slug, description, path: '', source: 'user', botId: a.botId, updatedAt: Date.now(), waiting: true };
+    }
     const s = this.ctx.s.skills.save(a.botId, name, description, body, taught ? 'taught' : 'user');
     if (taught) this.ctx.s.teach.onSkillSaved(a.threadId, s.name);
     return s;

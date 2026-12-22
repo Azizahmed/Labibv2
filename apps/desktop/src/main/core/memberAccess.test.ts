@@ -164,6 +164,27 @@ describe('a team member reaches only their own bots and shared ones', () => {
     expect((await cy.call('threads.history', { id: boThread })).error?.code).toBe('forbidden');
   });
 
+  // LABIB: labib/packages/learning; a shared bot too: who may chat with it doesn't decide what it keeps
+  it('only the person who may change a bot sees, keeps, discards or undoes its lessons', async () => {
+    const item = { id: 'learn_bo', botId: boBot.id, kind: 'memory' as const, text: 'x', signals: [], createdAt: 1 };
+    const done: string[] = [];
+    const answer = (what: string) => () => { done.push(what); return { ok: true as const, item, removed: false }; };
+    core.services.learning = {
+      get: () => ({ enabled: true, items: [item] }), update: () => ({ enabled: true, items: [] }),
+      undo: answer('undo'), keep: answer('keep'), discard: answer('discard'), propose: () => 'waiting', botOf: (id) => (id === item.id ? boBot.id : undefined), stop: () => undefined,
+    };
+    try {
+      for (const m of ['learning.keep', 'learning.discard', 'learning.undo']) expect((await cy.call(m, { id: item.id })).error?.code, m).toBe('forbidden');
+      expect((await cy.call('learning.get', { botId: boBot.id })).error?.code).toBe('forbidden');
+      expect((await cy.call('learning.get', { id: item.id })).result).toMatchObject({ items: [] });
+      expect((await cy.call('learning.get', {})).result).toMatchObject({ items: [] });
+      expect(done).toEqual([]);
+      expect((await bo.call('learning.get', { id: item.id })).result).toMatchObject({ items: [{ id: item.id }] });
+      expect((await bo.call('learning.keep', { id: item.id })).ok).toBe(true);
+      expect(done).toEqual(['keep']);
+    } finally { delete core.services.learning; }
+  });
+
   it('a bot reaches only its own person’s bots and shared ones', () => {
     const bridge = core.services.agentBridge;
     const cyChat = core.services.threads.chatFor(cyBot.id);

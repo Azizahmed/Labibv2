@@ -24,7 +24,7 @@ import { PRESENCE_EVERY_MS, fromBase64Url, safeGatewayPath, setChannelCipher, we
 import { GatewayError, activeComputer, cloudGateway, errorMessage, localGateway, setActiveComputer, setCloudGateway, type ComputerId, type GatewayLike } from '../../lib/gateway';
 import { applyEvent } from '../../lib/events';
 import { native } from '../../lib/native';
-import { MACHINE } from '../../lib/platform';
+import { IS_WEB, MACHINE } from '../../lib/platform'; // LABIB: IS_WEB
 import { machinePhrase } from '@labib/ui/onboarding'; // LABIB
 import { macName } from '../../lib/macName';
 import { getState, isVoiceBarView, pushToast, setState, ui, useStore, type AppState } from '../../lib/store';
@@ -36,6 +36,10 @@ import { forgetCommands } from '../chat/threadCommands';
 import { IDLE_CLOSE_MS, holdLeftMs, holdsCloud } from './cloudHold';
 import { cloudCacheKey, launchComputer, lostCloudCaches, savedCloudComputer, t, workingClouds } from '@appubot/chat-core'; // LABIB: t, notices in the window's language
 import { cloudOnlyNow } from './cloudOnly';
+import { inertType } from './webRules'; // LABIB
+import { syncStatusNow } from './oneLabib'; // LABIB: one Labib on the person's computers
+import { useSync } from './syncStore';
+import { homeInCloud } from './homeView'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { keepInMemory, restoreComputer, serializeComputer, type RestoredComputer } from './cloudCacheData';
 import { cloudWelcomedKeys, markCloudWelcomed } from './CloudWelcome';
 import { dropSendsFor, failWaiting, hasPending, pumpOutbox, restoreSends, sendsFor, setOutboxLink, useOutbox } from '../../lib/outbox';
@@ -61,6 +65,8 @@ export interface CloudLink {
   cachedAt?: number;
   /** at launch only: the window is still being put on the cloud computer it opens on, so nothing of this one shows meanwhile */
   placing: boolean;
+  /** LABIB: a computer that dropped this device is being paired with again (`pairAgainOnce`), so nothing else should open it */
+  repairing?: boolean;
 }
 
 /** which computer was on screen last (`local`, `cloud`, `cloud:<team>`): the next launch opens on it, as the phone does */
@@ -70,7 +76,7 @@ const LAUNCHED_ON_CLOUD_KEY = 'appubot:launchedOnCloud';
 
 /** Whether this launch will most likely end on a cloud computer: the splash then stays up until it has (`placing`). */
 function expectsCloudAtLaunch(): boolean {
-  if (isVoiceBarView()) return false;
+  if (isVoiceBarView() || IS_WEB) return false; // LABIB: the web version has its own front (WebHome)
   try { return !!savedCloudComputer(localStorage.getItem(LAST_COMPUTER_KEY)) || localStorage.getItem(LAUNCHED_ON_CLOUD_KEY) === '1'; } catch { return false; }
 }
 
@@ -108,7 +114,8 @@ function cloudFileUrl(path: string, fetchImpl: typeof fetch, token: string): str
     void fetchImpl(safe, { headers: { authorization: `Bearer ${token}` } })
       .then(async (r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        blobs.set(safe, URL.createObjectURL(await r.blob()));
+        const bytes = await r.blob();
+        blobs.set(safe, URL.createObjectURL(IS_WEB ? bytes.slice(0, bytes.size, inertType(bytes.type)) : bytes)); // LABIB: webRules.ts
       })
       .catch((e: unknown) => { blobs.set(safe, 'error'); console.warn('[cloud] file', safe, errorMessage(e)); })
       .finally(() => useCloudFiles.setState((s) => ({ rev: s.rev + 1 })));
@@ -215,6 +222,7 @@ async function pairAgainOnce(team?: string): Promise<void> {
   if (pairedAgain.has(key)) return;
   pairedAgain.add(key);
   const onScreen = activeComputer() === 'cloud' && (useCloudLink.getState().team ?? undefined) === team;
+  useCloudLink.setState({ repairing: true }); // LABIB: the web front waits (it would reopen the refused connection)
   try {
     await forgetCloudLink(team);
     await loadCloud();
@@ -225,6 +233,8 @@ async function pairAgainOnce(team?: string): Promise<void> {
   } catch (e) {
     // LABIB: in the window's language (labib.cloud.err.*)
     pushToast({ title: t(team ? 'labib.cloud.err.reconnectTeam' : 'labib.cloud.err.reconnect'), body: errorMessage(e), level: 'error' });
+  } finally {
+    useCloudLink.setState({ repairing: false }); // LABIB
   }
 }
 
@@ -354,24 +364,32 @@ export function forgetTeamCloud(team: string): void {
   const next = cloudOnlyNow();
   const other = next.inEffect ? next.usable.find((u) => u.team !== team) : undefined;
   if (other) void switchComputer('cloud', other.team);
+  else if (homeInCloud(useSync.getState().status, useCloud.getState().view)) void switchComputer('cloud'); // LABIB
 }
+
+/** LABIB: what stays on screen over a switch the home makes (`swapPlace`) */
+type Keep = boolean | 'place';
 
 /**
  * Swaps the store's computer slices: this one's place is kept (and its copy: this Mac's in memory, a cloud computer's
  * saved), the other's comes back at once from its copy (`copy`) when there is one, else once its hello lands.
+ * LABIB: `keep`, the home (docs/HOME-DESIGN.md): `true`, it moved under the window and both hold the same, so what is
+ * on screen stays, the open chat too, until the other computer's own word lands; `'place'`, to the daily copy and back:
+ * only the open chat stays, over the other computer's own saved data.
  */
-function swapPlace(from: string, to: string, copy?: RestoredComputer | null): void {
+function swapPlace(from: string, to: string, copy?: RestoredComputer | null, keep: Keep = false): void {
   const s = getState();
   places[from] = { selectedBotId: s.selectedBotId, threadPick: s.threadPick };
   if (from === 'local') localCopy = keepInMemory(s);
   else saveCopyNow();
   const back = places[to];
-  const restored: Partial<AppState> = to === 'local' ? (localCopy ?? {}) : (copy?.state ?? {});
+  const restored: Partial<AppState> = keep === true ? keepInMemory(s) : to === 'local' ? (localCopy ?? {}) : (copy?.state ?? {});
   setState({
     ...EMPTY_COMPUTER, ...restored,
     // where you were here this run wins over the saved copy's place
     selectedBotId: back?.selectedBotId ?? restored.selectedBotId ?? null, threadPick: back?.threadPick ?? restored.threadPick ?? {},
     selectedThreadId: null, settingsSection: s.settingsSection, appsOpen: false, // LABIB: no Crisp support chat widget to keep open
+    ...(keep ? { selectedBotId: s.selectedBotId, threadPick: s.threadPick, selectedGroupId: s.selectedGroupId, appsOpen: s.appsOpen } : {}), // LABIB
   });
   ui.syncSelection();
 }
@@ -480,8 +498,9 @@ setOutboxLink({
 /**
  * Shows this Mac's bots or the cloud's. The cloud's client connects (waking the computer) and its hello refills the
  * store; this Mac's reconnects for a fresh hello.
+ * LABIB: `keep` when the switch is the home's doing: the open chat stays open (`swapPlace`).
  */
-export async function switchComputer(to: ComputerId, team?: string): Promise<void> {
+export async function switchComputer(to: ComputerId, team?: string, opts: { keep?: Keep } = {}): Promise<void> {
   const from = activeComputer();
   const fromTeam = useCloudLink.getState().team;
   const fromKey = placeKey(from, fromTeam);
@@ -520,7 +539,9 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
       pushToast({ title: t(team ? 'labib.cloud.err.openTeam' : 'labib.cloud.err.open'), body: errorMessage(e), level: 'error' }); // LABIB: in the window's language
       return;
     }
-    swapPlace(fromKey, placeKey('cloud', team), copy);
+    // LABIB: kept: what is on screen is the newest there is, so it stands in for the saved copy
+    if (opts.keep === true) copy = { state: {}, outbox: copy?.outbox ?? [], savedAt: Date.now() };
+    swapPlace(fromKey, placeKey('cloud', team), copy, opts.keep);
     setActiveComputer('cloud');
     rememberComputer(placeKey('cloud', team));
     useCloudLink.setState({ computer: 'cloud', team, switching: false, ready: false, conn: client.state, cached: !!copy, cachedAt: copy?.savedAt });
@@ -529,7 +550,9 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
     const welcomeKey = cloudCacheKey(team);
     if (!cloudWelcomedKeys().includes(welcomeKey)) {
       markCloudWelcomed(welcomeKey);
-      ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}) });
+      // LABIB: with a home there is nothing to choose or set up there: the card after the move says it (HomeNotices)
+      // LABIB: and in the web version there is no other computer to choose
+      if (!IS_WEB && (team || !useSync.getState().status?.home)) ui.openModal({ kind: 'cloud-welcome', ...(team && teamView ? { teamName: teamView.team.name } : {}) });
     }
     // what was on its way there: from the copy, and what this run still holds for it
     const live = sendsFor(cloudCacheKey(team));
@@ -554,7 +577,7 @@ export async function switchComputer(to: ComputerId, team?: string): Promise<voi
   const local = localGateway();
   local.close();
   local.connect();
-  swapPlace(fromKey, 'local');
+  swapPlace(fromKey, 'local', null, opts.keep); // LABIB: `keep`
   setActiveComputer('local');
   rememberComputer('local');
   useCloudLink.setState({ computer: 'local', ready: false, cached: false, cachedAt: undefined });
@@ -707,7 +730,14 @@ async function openLaunchComputer(): Promise<void> {
   if (activeComputer() !== 'local') return;
   const view = useCloud.getState().view ?? await loadCloud();
   if (!view?.signedIn) return;
-  const target = launchComputer(saved, { chosen: cloudOnlyNow().chosen, usable: workingClouds(view) });
+  // LABIB: with sync on, their own cloud computer has this one's agents (or is about to): the window stays here, unless the
+  // person chose only the cloud. With a home (docs/HOME-DESIGN.md) that leads: in the cloud, the window opens there
+  const clouds = workingClouds(view);
+  const sync = clouds.some((c) => !c.team) ? await syncStatusNow() : null;
+  const only = cloudOnlyNow();
+  const home = homeInCloud(sync, view) ? 'cloud' as const : sync?.home?.where === 'computer' ? 'computer' as const : undefined;
+  const usable = !home && clouds.some((c) => !c.team) && !only.inEffect && sync?.on ? clouds.filter((c) => !!c.team) : clouds;
+  const target = launchComputer(saved, { chosen: only.chosen, usable, ...(home ? { home } : {}) });
   if (!target) return;
   // nothing in the way: the person hasn't gone anywhere yet in the moments this took
   if (activeComputer() !== 'local' || getState().settingsSection || getState().modal) return;

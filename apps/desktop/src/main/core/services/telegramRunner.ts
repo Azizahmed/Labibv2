@@ -21,6 +21,10 @@ import { GETME_RETRY_MS, NO_PUBLIC_URL, PAIR_TRIES_PER_ACCOUNT, PAIR_TRIES_TOTAL
 /** One Telegram bot: its polling, its chats and the face it wears. */
 export class TelegramRunner {
   private tg: TgBot | null = null;
+  /** LABIB: `tg` is only for sending: the person's other copy of Labib listens (docs/SYNC-PLAN.md, Phase 4) */
+  private deaf = false;
+  /** LABIB: the token `tg` was made with (a changed one, synced from the other copy, starts it anew) */
+  private token: string | undefined;
   /** chatId → the question waiting for an answer there (and the message with its buttons) */
   private pendingQuestion = new Map<string, { id: string; options: string[]; messageId?: number }>();
   private pendingPermission = new Map<string, { id: string; title: string; allow?: string; deny?: string; messageId?: number }>();
@@ -52,7 +56,10 @@ export class TelegramRunner {
   constructor(private ctx: CoreCtx, private svc: ChannelsService, readonly id: string) {}
 
   /** The Telegram bot is up and taking updates (polling on a Mac, a set webhook on the cloud). */
-  get listening(): boolean { return !!this.tg && (!this.webhook || !this.webhook.paused); }
+  get listening(): boolean { return !!this.tg && !this.deaf && (!this.webhook || !this.webhook.paused); }
+
+  /** LABIB: it is up as the channel is set now */
+  get current(): boolean { return !!this.tg && !this.deaf && this.token === this.svc.stored(this.id)?.token; }
 
   private stored(): StoredChannel {
     const c = this.svc.stored(this.id);
@@ -83,7 +90,7 @@ export class TelegramRunner {
   /** a bot changed (or went): the face follows on Telegram */
   botChanged(id: string | undefined): void {
     const linked = this.linkedBotId();
-    if (this.tg && (linked !== this.syncedFor || id === linked)) this.scheduleSync(1500);
+    if (this.tg && !this.deaf && (linked !== this.syncedFor || id === linked)) this.scheduleSync(1500);
   }
 
   /**
@@ -97,8 +104,11 @@ export class TelegramRunner {
   }
 
   private async doStart(retry: boolean): Promise<void> {
-    if (retry && this.tg) return;
+    if (retry && this.current) return;
     if (!retry) this.retries = 0;
+    // LABIB: the other copy of Labib answers this bot now
+    const set = this.svc.stored(this.id);
+    if (set?.enabled && set.token && this.svc.shared && !this.svc.mayListen('telegram', set.botId)) { await this.doRest(); return; }
     await this.stop(false);
     const c = this.stored();
     if (!c.enabled || !c.token) return;
@@ -110,6 +120,7 @@ export class TelegramRunner {
       const me = await this.getMe(bot);
       bot.botInfo = me; // so grammY's own start doesn't ask again
       this.tg = bot;
+      this.token = c.token;
       bot.catch((err) => this.ctx.log.warn('telegram handler error', errMsg(err.error)));
       bot.on('message', (cx) => this.onMessage(cx).catch((e) => this.ctx.log.warn('telegram message failed', errMsg(e))));
       bot.on('callback_query:data', (cx) => this.onButton(cx).catch((e) => this.ctx.log.warn('telegram button failed', errMsg(e))));
@@ -120,6 +131,13 @@ export class TelegramRunner {
       // takes it over (polling would delete the webhook silently, and a second webhook would steal the updates)
       const info = await bot.api.getWebhookInfo();
       const cloud = this.ctx.deps.cloud;
+      // LABIB: the webhook of the person's own cloud computer, which this one took over from: its updates come here now
+      const own = info.url ? this.svc.ownCloudUrl() : null;
+      if (own && info.url!.startsWith(this.webhookUrl(own))) {
+        await bot.api.deleteWebhook({ drop_pending_updates: false });
+        info.url = '';
+        this.ctx.log.info(`telegram ${this.id}: taken over from the cloud computer`);
+      }
       if (info.url && !(cloud && cloud.publicUrl && info.url.startsWith(this.webhookUrl(cloud.publicUrl)))) {
         this.ctx.log.warn(`telegram ${this.id}: the token has a webhook elsewhere (${info.url.replace(/\/telegram\/.*$/, '/…')})`);
         this.tg = null;
@@ -139,7 +157,14 @@ export class TelegramRunner {
         return;
       }
       bot.start({ drop_pending_updates: false }).catch((e) => {
-        if (this.tg !== bot) return;
+        if (this.tg !== bot || this.deaf) return;
+        // LABIB: the other copy listens (it took over while this one couldn't know): rest, or try again if it is this one's turn
+        if (this.svc.shared && e instanceof GrammyError && e.error_code === 409) {
+          this.deaf = true;
+          this.ctx.log.info(`telegram ${this.id}: another copy of Labib listens`);
+          this.scheduleRetry();
+          return;
+        }
         this.tg = null;
         this.failed('polling stopped', e);
       });
@@ -193,7 +218,7 @@ export class TelegramRunner {
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       const c = this.svc.stored(this.id);
-      if (!c || !c.enabled || !c.token || this.tg) return;
+      if (!c || !c.enabled || !c.token || (this.tg && !this.deaf)) return;
       void this.start(true).catch((err) => this.ctx.log.warn(`telegram ${this.id}: retry failed`, telegramErrorText(err)));
     }, ms);
     this.retryTimer.unref?.();
@@ -240,9 +265,49 @@ export class TelegramRunner {
     this.ctx.log.info(`telegram ${this.id}: webhook was gone; set again`);
   }
 
-  async stop(markStopped = true): Promise<void> {
+  /** LABIB: stops listening for the other copy to take over (what this one is still answering goes out all the same) */
+  rest(): Promise<void> {
+    const run = this.starting.then(() => this.doRest());
+    this.starting = run.catch(() => undefined);
+    return run;
+  }
+
+  private async doRest(): Promise<void> {
+    const c = this.svc.stored(this.id);
+    if (!c) return;
+    if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     const bot = this.tg;
     const webhook = this.webhook;
+    if (bot && !this.deaf) {
+      this.deaf = true;
+      this.webhook = null;
+      // grammY tells Telegram what it took as it stops, so the other copy gets none of it again
+      try {
+        if (!webhook) await bot.stop();
+        else if (!webhook.paused) await bot.api.deleteWebhook({ drop_pending_updates: false });
+      } catch (e) { this.ctx.log.warn(`telegram ${this.id}: handing over to the other copy`, telegramErrorText(e)); }
+      this.ctx.log.info(`telegram ${this.id}: the other copy of Labib answers now`);
+    }
+    // the bot answers, from the other copy: that is what its status is about
+    if (c.status !== 'running' || c.error) this.save({ status: 'running', error: undefined });
+  }
+
+  /** LABIB: something to send with while the other copy listens (a workflow's message out) */
+  forSending(): boolean {
+    const c = this.svc.stored(this.id);
+    if (!c?.enabled || !c.token) return false;
+    if (this.tg && this.token === c.token) return true;
+    if (!this.svc.shared || this.svc.mayListen('telegram', c.botId)) return !!this.tg;
+    this.tg = new TgBot(c.token, { client: { baseFetchConfig: { agent: telegramAgent }, ...(this.ctx.deps.fetch ? { fetch: this.ctx.deps.fetch } : {}) } });
+    this.token = c.token;
+    this.deaf = true;
+    return true;
+  }
+
+  async stop(markStopped = true): Promise<void> {
+    const bot = this.deaf ? null : this.tg;
+    const webhook = this.webhook;
+    this.deaf = false;
     this.tg = null;
     this.tgId = null;
     this.webhook = null;

@@ -23,11 +23,13 @@ export const EXCLUDED_DATA_FILES: ReadonlySet<string> = new Set([
   'version-policy.json', 'provider-choices.json', 'model-catalog.json', 'provider-updates.json', 'acp-registry.json', 'agent-auth.json',
   'messengers.json', 'api.json', 'mcp-access.json', 'password-managers.json', 'backup.json', 'cloud-account.json', 'cloud-device.json',
   'mac-link.json', 'desktop-control.json',
+  'labib-chat-channels.json', // LABIB: the chat channels' credentials
 ]);
 /** folders of the data folder left out: what Labib can download or make again, and what is secret */
 export const EXCLUDED_DATA_DIRS: ReadonlySet<string> = new Set([
   'vault-keys', 'logs', 'agents', 'agent-tmp', 'agent-homes', 'agent-probe', 'character-studio', 'profiles', 'voice-models', 'npm', 'uv', 'electron',
   'whatsapp', 'browsers', 'members', 'login-links', 'live-call', 'backups', 'before-restore', 'restore-staging',
+  'sync', // LABIB: this copy's own log and its keys (docs/SYNC-PLAN.md): another copy makes its own
 ]);
 /** folders inside the bots' folder that are made again by tools, never the user's work: left out (they can run to thousands of files) */
 export const EXCLUDED_BOT_DIRS: ReadonlySet<string> = new Set(['node_modules', '.git', '.venv', 'venv', '__pycache__', '.cache', '.pnpm-store']);
@@ -134,18 +136,18 @@ export class CloudExportService {
 interface Found { abs: string; rel: string; st: Stats }
 
 /** Every regular file under `root` (symlinks skipped), relative paths with `/`, in a stable order. */
-export function* walk(root: string, keep: (abs: string, rel: string, isDir: boolean) => boolean): Generator<Found> {
+export function* walk(root: string, keep: (abs: string, rel: string, isDir: boolean) => boolean, failed: (rel: string, e: unknown) => void = () => undefined): Generator<Found> { // LABIB: `failed`
   const stack = [root];
   while (stack.length) {
     const dir = stack.pop()!;
     let names: string[];
-    try { names = readdirSync(dir).sort(); } catch { continue; }
+    try { names = readdirSync(dir).sort(); } catch (e) { failed(relative(root, dir).split(sep).join('/'), e); continue; }
     // deepest-first stack: push in reverse so the sorted order comes out
     for (const n of names.reverse()) {
       const abs = join(dir, n);
       const rel = relative(root, abs).split(sep).join('/');
       let st: Stats;
-      try { st = lstatSync(abs); } catch { continue; }
+      try { st = lstatSync(abs); } catch (e) { failed(rel, e); continue; }
       // symlinks are skipped: a bot's `.agents/skills` link points inside its folder, which comes anyway
       if (st.isSymbolicLink()) continue;
       if (st.isDirectory()) { if (keep(abs, rel, true)) stack.push(abs); continue; }

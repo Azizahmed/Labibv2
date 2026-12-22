@@ -17,6 +17,8 @@ export function pickLang(acceptLanguage: string | null | undefined, q?: string |
 
 const T = {
   title: { ar: 'لبيب', en: 'Labib' },
+  webMissing: { ar: 'نسخة الويب من لبيب غير متاحة على هذا الخادم. لبيب يعمل على جهازك.', en: 'Labib’s web version isn’t available on this server. Labib works on your computer.' },
+  webDownload: { ar: 'حمّل لبيب', en: 'Download Labib' },
   signInTitle: { ar: 'تسجيل الدخول إلى لبيب', en: 'Sign in to Labib' },
   idLabel: { ar: 'البريد الإلكتروني أو رقم الجوال', en: 'Email or mobile number' },
   idHint: { ar: 'للدخول بالجوال يلزم أن يكون رقمك مسجلا في حسابك. في أول مرة استخدم بريدك.', en: 'To sign in by mobile your number must already be on your account. The first time, use your email.' },

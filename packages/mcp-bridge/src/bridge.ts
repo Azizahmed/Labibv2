@@ -259,7 +259,7 @@ server.registerTool('recall', { description: U.recall.description, inputSchema: 
   } catch (e) { return err(e); }
 });
 server.registerTool('save_skill', { description: U.save_skill.description, inputSchema: U.save_skill.input.shape }, async (a) => {
-  try { await waitConnected(); const s = await client.call('agent.saveSkill', a); return text(`Skill "${s.name}" saved at ${s.path}.`); } catch (e) { return err(e); }
+  try { await waitConnected(); const s = await client.call('agent.saveSkill', a); return text(s.waiting ? `Skill "${s.name}" is not saved yet: it waits for the user, who sees it under your reply with Keep, Edit and Discard. Carry on with the task without waiting for it, and don't say it is saved: say in a few words that it is there for them to look at.` : `Skill "${s.name}" saved at ${s.path}.`); } catch (e) { return err(e); } // LABIB: a skill waits for the person's yes (labib/packages/learning)
 });
 
 // the user's Vault: secrets are typed by AppuBot (vault_fill) or kept in a private file (vault_key), never shown

@@ -189,6 +189,17 @@ export class TaskBook {
     this.changed();
   }
 
+  find(id: string): Task | undefined { return this.items.find((x) => x.id === id); }
+
+  /** Tasks as another copy of Labib has them (none: removed there): nobody's change here, so nobody is asked and nothing is told. */
+  put(changed: ReadonlyMap<string, Task | undefined>): void {
+    const next = this.items.flatMap((x) => { if (!changed.has(x.id)) return [x]; const t = changed.get(x.id); return t ? [t] : []; });
+    const had = new Set(this.items.map((x) => x.id));
+    for (const [id, t] of changed) if (t && !had.has(id)) next.push(t);
+    // the list's order is the order they were made in, on every copy
+    this.items = next.sort((a, b) => a.createdAt - b.createdAt);
+  }
+
   /** removes a task with its subtasks, and takes them out of what others wait on; answers how many went */
   remove(id: string, v: TaskViewer): number {
     const t = this.get(id, v);

@@ -89,7 +89,7 @@ describe('the web pages', () => {
     await h.call('POST', '/sign-in/otp/request', { body: { identifier: 'web@example.com' } });
     const r = await h.call('POST', '/sign-in/otp/complete', { body: { identifier: 'web@example.com', code: h.mail.lastCode('web@example.com'), next: '//evil.example' } });
     expect(r.json.redirectUrl).toBe('/account');
-    expect(r.res.headers.get('set-cookie')).toMatch(/labib_web=cs_[^;]+; .*HttpOnly/i);
+    expect(r.res.headers.get('set-cookie')).toMatch(/__Host-labib_web=cs_[^;]+; .*HttpOnly/i);
     const cookie = r.res.headers.get('set-cookie')!.split(';')[0]!;
     const page = await h.call('GET', '/account', { headers: { cookie, 'accept-language': 'ar' } });
     expect(page.status).toBe(200);

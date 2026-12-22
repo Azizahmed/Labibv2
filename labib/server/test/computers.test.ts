@@ -216,6 +216,10 @@ describe('pairing and devices', () => {
     // one removed by hand
     const after = await h.call('POST', '/v1/computer/devices/remove', { token, body: { id: 'dev_b' } });
     expect(CloudPairedDevicesSchema.parse(after.json).devices.map((d) => d.id).sort()).toEqual(['dev_c', 'dev_d']);
+    // the computer is told which of the two the person removed: that one never connects itself again
+    await h.work();
+    expect(h.control.calls.some((x) => x.call === 'revokeDevice' && x.arg === 'dev_b')).toBe(true);
+    expect(h.control.removedByPerson).toEqual(['dev_b']);
   });
 
   it('never makes room by removing the device that is asking, and removes a pairing nobody completed before a real device', async () => {

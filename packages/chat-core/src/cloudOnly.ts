@@ -104,24 +104,32 @@ export interface CloudOnlyState {
   cloud?: boolean;
   /** the cloud computers the person can work on now (`workingClouds`) */
   usable: readonly CloudSpot[];
+  /**
+   * LABIB: where the account's Labib works (docs/HOME-DESIGN.md), once it has moved. There is nothing to choose then: the
+   * setting has no effect and isn't shown.
+   */
+  home?: 'cloud' | 'computer';
 }
 
 /** Settings shows the choice: there is a cloud computer to work on, or the choice is on (so it can always be turned off). */
 export function cloudOnlyOffered(s: CloudOnlyState): boolean {
-  return !s.cloud && (s.usable.length > 0 || s.chosen);
+  return !s.cloud && !s.home && (s.usable.length > 0 || s.chosen); // LABIB: no choice with a home
 }
 
 /** The choice holds: chosen here, and a cloud computer can work. Otherwise this computer works as before. */
 export function cloudOnlyInEffect(s: CloudOnlyState): boolean {
-  return !s.cloud && s.chosen && s.usable.length > 0;
+  return !s.cloud && !s.home && s.chosen && s.usable.length > 0; // LABIB
 }
 
 /**
  * Whether the computer switchers list this computer. Always while it is on screen or the choice doesn't hold; hidden
  * while it holds, unless the cloud computer on screen has been out of reach for a while (`late`: the same 30 s the app
  * keeps quiet about a connection), so this computer is never a dead end.
+ * LABIB: while Labib's home is the cloud it is listed only while on screen (the copy, read when the cloud can't be
+ * reached, is offered where that happens).
  */
-export function listsThisComputer(o: { inEffect: boolean; onThis: boolean; late: boolean }): boolean {
+export function listsThisComputer(o: { inEffect: boolean; onThis: boolean; late: boolean; homeCloud?: boolean }): boolean {
+  if (o.homeCloud) return o.onThis; // LABIB
   return !o.inEffect || o.onThis || o.late;
 }
 
@@ -141,7 +149,10 @@ const sameSpot = (a: CloudSpot, b: CloudSpot) => (a.team ?? '') === (b.team ?? '
  * computer. "Only in the cloud" no longer changes this; it still takes this computer out of the switcher.
  */
 export function launchComputer(saved: string | null | undefined, s: CloudOnlyState): CloudSpot | null {
+  // LABIB: with the home in the cloud, their own cloud computer; with it on a computer, never their own cloud computer
+  if (s.home === 'cloud' && s.usable.some((u) => !u.team)) return {};
+  const usable = s.home === 'computer' ? s.usable.filter((u) => !!u.team) : s.usable;
   const last = savedCloudComputer(saved);
-  if (last && s.usable.some((u) => sameSpot(u, last))) return last;
-  return s.usable[0] ?? null;
+  if (last && usable.some((u) => sameSpot(u, last))) return last;
+  return usable[0] ?? null;
 }

@@ -13,6 +13,7 @@
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
  *               switch refused while two bots work: dev/mockHandlers.ts)
+ *               LABIB: ?learning=1&approval=0 (Appu learned things and suggests more, in the chat and with &panel=memory)
  *               LABIB: ?folders=1|rules (Settings › Agent capabilities › Folders: two folders allowed; rules: agents not sandboxed here)
  *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds),
  *               ?outward=shell|web|click|telegram (the same for a shell command, a page's tool or button, a Telegram group), ?outward=all
@@ -44,6 +45,7 @@ import { installBench } from './mockBench';
 import { Runs } from './mockChat';
 import { mockCloudState, mockCredit, mockOpenComputerMenu, mockStartOnCloud } from './mockCloud';
 import { setCloudClientFactory, switchComputer } from '../features/cloud/cloudClient';
+import { previewLearns } from '@labib/ui/learningPreview'; // LABIB: learning in the preview
 import { mockCallOption, startMockCall } from './mockCall'; // LABIB: a voice call in the preview
 import { mockAccountsOption } from './mockAccounts'; // LABIB: an agent's page with its accounts in the preview
 import { openAgentPage } from '@labib/ui/accounts';
@@ -133,6 +135,8 @@ export class MockGateway implements GatewayLike {
   /* ---------- GatewayLike ---------- */
   connect(): void {
     if (this.state === 'connected' || this.state === 'connecting') return;
+    // LABIB: `&offline=1`: the cloud computer never answers (docs/HOME-DESIGN.md, the daily copy)
+    if (this.cloud && new URLSearchParams(location.search).get('offline') === '1') { this.setState('reconnecting'); return; }
     this.setState('connecting');
     // a sleeping cloud computer takes a moment to wake (`?cloud=waking`: a long one, to see it)
     const wait = !this.cloud ? 250 : mockCloudState() === 'waking' ? 120_000 : 1800;
@@ -256,6 +260,7 @@ export class MockGateway implements GatewayLike {
     if (this.opts.thread === 'note' || this.opts.thread === 'question' || this.opts.thread === 'waits') void openThread(IDS.appuMidJob);
     if (this.opts.thread === 'handoff') void openThread(IDS.appuHandoff);
     if (this.opts.thread === 'restarted' || this.opts.thread === 'gone') void openThread(IDS.appuQuestion); // LABIB: Jadawel 1171 #85
+    if (previewLearns()) void openThread(IDS.main); // LABIB: `?learning=1&approval=0`: lessons that wait, in the chat
     if (this.opts.shareCard) void openThread(IDS.main); // LABIB: the share card's chat, `?share=card`
     // the room first: showing it closes the side panel, which the switches below open
     if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);

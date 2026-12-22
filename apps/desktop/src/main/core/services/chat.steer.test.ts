@@ -182,8 +182,12 @@ describe('a message sent while the bot works', () => {
     const prompts = await startSlowTurn();
     const slow = messages().at(-1)!;
     // the bot asked something (a question card, an approval): the thread waits for the user
+    expect(core.services.chat.askingThreads()).toBe(0);
     core.services.chat.setWaiting(thread.id, true);
     expect(core.services.threads.require(thread.id).status).toBe('waiting');
+    // it still holds its thread, but nobody works there
+    expect(core.services.chat.busyThreads()).toBe(1);
+    expect(core.services.chat.askingThreads()).toBe(1);
     send('neither, do it the other way');
     await vi.waitFor(() => expect(runtime.prompts.length).toBe(prompts + 1));
     await idle();

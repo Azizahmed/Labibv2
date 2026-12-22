@@ -1,8 +1,10 @@
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { SITE, SITE_ROOT, APP } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
 import { OFFER_PLAN, PLANS } from './plans';
+import { parseSyncAccounts, type SyncAccounts } from './services/oneLabib';
 
 /**
  * Everything the server reads from its environment (labib/server/README.md lists them with what they do). Secrets only
@@ -16,6 +18,8 @@ const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   /** this server's own public origin (links in checkout returns, portal links) */
   PUBLIC_URL: z.string().url().default(SITE.api),
+  /** the built web version of the app, served at /app (apps/desktop, `vite build --config vite.web.config.ts`). Unset: apps/desktop/out/web */
+  WEB_APP_DIR: z.string().optional(),
   /** the website (invite links, legal pages) */
   WEB_URL: z.string().url().default(SITE.web),
   /** the app's URL scheme for the links the server sends the browser back to (checkout-done, invite) */
@@ -86,6 +90,12 @@ const EnvSchema = z.object({
    * password; the code's routes exist only with `dev`, outside production. Unset: `dev` outside production, `none` in it
    */
   OTP_SENDER: z.enum(['dev', 'none']).optional(),
+  /**
+   * Email through CranL's email service: a key that may only send email (scope `email:send`), and the address it is from,
+   * on a domain verified there. Unset: no email is sent (the apps show the dates themselves).
+   */
+  EMAIL_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default(`Labib <support@${SITE_ROOT}>`),
   /** Sign in with Google (OpenID Connect): both, or neither (then the button isn't shown). The redirect URI to register is {PUBLIC_URL}/auth/google/callback */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -115,8 +125,8 @@ const EnvSchema = z.object({
   STARTER_OFFER_UNTIL: z.string().trim().optional(),
   /** a running computer with no heartbeat saying busy and no client for this long is paused */
   IDLE_MINUTES: int(15),
-  /** the days a plan's stopped computer is kept before it is deleted (docs/PLAN.md, 5.5: one day) */
-  KEEP_DAYS_AFTER_END: int(1),
+  /** the days a plan's stopped computer is kept before it is deleted, a person's and a team's (docs/HOME-PLAN.md) */
+  KEEP_DAYS_AFTER_END: int(60),
   /** days a failed renewal may be retried before the computer goes on hold */
   GRACE_DAYS: int(3),
   RUN_WORKER: bool(true),
@@ -128,6 +138,8 @@ const EnvSchema = z.object({
    * compute provider's prepaid credit runs low (docs/PLAN.md, 5.5). Customers never see it. Empty: the log line only.
    */
   ALERT_ACCOUNTS: z.string().default(''),
+  /** who has one synced Labib (services/oneLabib.ts): `all`, or `since:2027-01-31` (accounts made from that day) and emails, comma separated; empty: nobody begins */
+  SYNC_ACCOUNTS: z.string().default(''),
   /**
    * who may sign in to the operator panel (`/panel`): emails, comma separated, each optionally `=owner` (everything; the
    * default) or `=viewer` (reads only). Empty: there is no panel (every `/panel` address answers 404). Being listed is
@@ -198,6 +210,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   try { computeHosts = parseComputeHosts(e.COMPUTE_HOSTS); } catch (err) { problems.push((err as Error).message); }
   let panelOperators: PanelOperator[] = [];
   try { panelOperators = parsePanelOperators(e.PANEL_OPERATORS); } catch (err) { problems.push((err as Error).message); }
+  let syncAccounts: SyncAccounts = { all: false, since: null, emails: [] };
+  try { syncAccounts = parseSyncAccounts(e.SYNC_ACCOUNTS); } catch (err) { problems.push((err as Error).message); }
   if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
   const offerEndsAt = e.STARTER_OFFER_UNTIL ? offerEnd(e.STARTER_OFFER_UNTIL) : null;
   if (offerEndsAt !== null && Number.isNaN(offerEndsAt)) problems.push('STARTER_OFFER_UNTIL is a date like 2027-01-31 (or a full ISO time)');
@@ -215,6 +229,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     OTP_SENDER: otpSender,
     /** the one-time code's sign-in routes are served (development only) */
     otpSignIn: !production && otpSender === 'dev',
+    email: e.EMAIL_API_KEY ? { apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */
@@ -225,11 +240,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     secureCookies: production || e.PUBLIC_URL.startsWith('https://'),
     publicUrl: e.PUBLIC_URL.replace(/\/+$/, ''),
     webUrl: e.WEB_URL.replace(/\/+$/, ''),
+    webAppDir: e.WEB_APP_DIR || fileURLToPath(new URL('../../../apps/desktop/out/web', import.meta.url)),
     /** the origin of invite and join links: JOIN_URL, or this server's own address (it serves `/j/<code>` and `/invite`) */
     joinUrl: (e.JOIN_URL ?? e.PUBLIC_URL).replace(/\/+$/, ''),
     allowedRedirects,
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
     alertAccounts: e.ALERT_ACCOUNTS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+    syncAccounts,
     serverSecret: e.SERVER_SECRET ?? devServerSecret(),
   };
 }

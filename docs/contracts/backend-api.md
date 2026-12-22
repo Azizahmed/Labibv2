@@ -131,17 +131,21 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 | Method path | Auth | Request | Answer | Client |
 |---|---|---|---|---|
 | `GET /v1/overview` | S | - | `CloudOverviewSchema` (`cloud.ts:703`): `{ account, computer, teams: [{ team, computer? }], failedTeams? }` | `overview`, `cloudApi.ts:123`; the one read the timer makes (`doRefresh`, `cloudAccount.ts:437`). 404 makes the client read the next three rows instead |
-| `GET /v1/account` | S | - | `CloudAccountSchema` (`cloud.ts:243`) | `account`, `cloudApi.ts:117`. `subscription.offer` (`{ price, regular, monthsLeft? }`) while the plan is charged an offer's price; `GET /v1/computer`'s `plan.price` is then the offer's |
+| `GET /v1/account` | S | - | `CloudAccountSchema` (`cloud.ts:243`) | `account`, `cloudApi.ts:117`. `subscription.offer` (`{ price, regular, monthsLeft? }`) while the plan is charged an offer's price; `GET /v1/computer`'s `plan.price` is then the offer's. Labib: `home` (`CloudHomeSchema`) once the account's one Labib has one |
 | `GET /v1/computer` | S | - | `CloudComputerSchema` (`cloud.ts:476`): `{ state: 'none', noticeSeq: 0 }` before a plan | `computer`, `cloudApi.ts:141` |
 | `GET /v1/teams/:id/computer` | S | - | `CloudComputerSchema` with `team` | `cloudApi.ts:141` with `team` |
 | `POST /v1/computer/start` | S | `{}` | `CloudComputerSchema` (`waking` at once when it was asleep) | `start`, `cloudApi.ts:142`; `cloudAccount.ts:621` |
+| `POST /v1/runner` | S | `CloudRunnerRequestSchema` (`cloud.ts:902`): `{ copy, name?, epoch?, do?: renew\|take\|release, coveredTo, nextDueAt?, working? }` | `CloudRunnerSchema` (`cloud.ts:918`): `{ shared, mine, holder: computer\|cloud, name?, epoch, fromAt, cloudWorked }`. Which copy runs the routines and goals (`docs/SYNC-PLAN.md`, only with sync on); `shared: false`: each copy runs its own. Once there is a home (`docs/HOME-DESIGN.md`) the answer carries it, `shared` is true and the lease follows it: `cloud`, no computer is ever `mine` (nobody is while the plan is on hold or ended); `computer`, that copy alone is, with no lapse and with or without a cloud computer | `runner`, `cloudApi.ts:121`; every 20 s and before each scheduled run |
+| `POST /v1/home` | S | `CloudHomeRequestSchema` (`cloud.ts:970`): `{ to: cloud\|computer, copy, name?, coveredTo, nextDueAt?, working?, instead? }` | `CloudHomeResponseSchema` (`cloud.ts:979`): `{ home: { where, since, copy?, name? }, runner: CloudRunnerSchema }`. Labib: moves the one place the account's Labib works; asked again, the same answer and no new `epoch`. Only with sync on, else `conflict`. `cloud`: `conflict` unless the plan works (a failed payment still being tried counts), the cloud computer has asked for the lease (it syncs), and the home is absent or this copy's (or `instead`); the lease goes to the cloud with `coveredTo`. `computer`: `conflict` while the home is the cloud and the plan works or the cloud computer isn't stopped yet; another computer's home needs `instead` | `home`, `cloudApi.ts:124` |
+| `POST /v1/sealed` | S | `CloudSealedRequestSchema` (`cloud.ts:939`): `{ rev, data? }`, `rev` the number last read (0: none), `data` at most 4 MiB | `CloudSealedSchema` (`cloud.ts:946`): `{ rev, stored, data? }`. The newest secrets of the account's one Labib, sealed by its own computers (`docs/SYNC-PLAN.md`, only with sync on); kept only when `rev` is still the latest, else the newer text comes back in `data` | `sealed`, `cloudApi.ts:123`; as Labib starts, before a sign-in is renewed, 3 s after a secret changes |
 | `POST /v1/computer/pair` | S | `CloudPairRequestSchema` (`cloud.ts:551`): `{ device, role?: 'owner'\|'full', identity? }` | `CloudPairResponseSchema` (`cloud.ts:552`): `{ code, hosts[], port, hostName, key, url, role, expiresAt, replaced? }` | `pair`, `cloudApi.ts:146`; `cloudAccount.ts:700` |
 | `GET /v1/computer/devices` | S | - | `CloudPairedDevicesSchema` (`cloud.ts:535`): `{ devices[], max: 3 }` | `pairedDevices`, `cloudApi.ts:152` |
 | `POST /v1/computer/devices/remove` | S | `{ id }` (`cloud.ts:537`) | `CloudPairedDevicesSchema` | `removePairedDevice`, `cloudApi.ts:155` |
 | `POST /v1/computer/desktop` | S | `{}` | `CloudDesktopLinkSchema` (`cloud.ts:569`): `{ websocketUrl, expiresAt, pageUrl? }` (60 s; Labib's `pageUrl` is the high-definition view, voxl's page under `/screen/` signed for 8 hours, present only when the computer runs voxl and only as https). No `url` property: no page for a browser (`cloudAccount.test.ts`) | `desktopLink`, `cloudApi.ts:157` |
 | `GET /v1/computer/notices?after=<seq>` | S | query `after` >= 0 | `CloudNoticesSchema` (`cloud.ts:581`): `{ seq, items[] }`, names and kinds only, never text | `notices`, `cloudApi.ts:158`; only when the overview's `noticeSeq` moved |
 | `GET /v1/computer/access-log` | S | - | `CloudAccessLogSchema` (`cloud.ts:586`): `{ items: [{ at, action, actor: system\|user\|support, reason? }] }`, newest first | `cloudApi.ts:159` |
-| `POST /v1/computer/export-start` | S | `{}` | `CloudComputerSchema`. Wakes a live computer for "Download my bots"; refused `on_hold` / `export_only` | `cloudApi.ts:161` |
+| `POST /v1/computer/export-start` | S | `{}` | `CloudComputerSchema`. Wakes a live computer for "Download my agents and files". One stopped by its plan (`on-hold`, `export-only`) is opened for the copy only: `copy.state` goes `starting` → `ready`, its owner pairs and downloads, nothing runs on it, and it closes when unused (6 hours at most). Refused for a team member who isn't an admin | `cloudApi.ts:161` |
+| `POST /v1/computer/delete` | S | `CloudDeleteRequestSchema` `{ confirm: "delete" }` | `CloudComputerSchema`. Labib: deletes the person's own computer now, with its saved copies, once its plan ended or is on hold; `conflict` while the plan works | `packages/client/src/cloudApi.ts` `deleteComputer` |
 | `GET /v1/computer/backups` | S (owner; a team's admins) | - | `CloudBackupListSchema` (`cloud.ts:440`): `{ backups: [{ id, kind: nightly\|manual, createdAt, sizeBytes? }], asOf }`, newest first | `cloudApi.ts:163` |
 | `POST /v1/computer/repair` | S (owner; a team's admins) | `CloudRepairRequestSchema` (`cloud.ts:464`): `{ kind: update\|recover\|reset, backupId?, confirm?: 'reset', requestId? (8-80) }` | `CloudRepairResponseSchema` (`cloud.ts:472`): `{ repair, message? }`; `repair: null` + a message when Update has nothing to do. Progress rides `computer.repair` | `repair`, `cloudApi.ts:165` |
 | `POST /v1/connect/ticket` | S, or C | `ConnectTicketRequestSchema` (`cloud.ts:540`): `{ publicKey }` (base64url Ed25519, 40-64 chars) | `ConnectTicketResponseSchema` (`cloud.ts:541`): `{ ticket, expiresAt }` | `connectTicket`, `cloudApi.ts:154`; a cloud computer calls it itself with its backend token, `cloudAccount.ts:288` |
@@ -238,7 +242,7 @@ The worker's `team.purge` job runs at `purgeAt`: unless the team was bought agai
 (`computer.delete`), its members, codes and requests go, and the team is marked deleted (it leaves every account).
 
 **What is reused.** The archive stops the computer through `ComputerService.stopFor`, the path a plan that ended takes,
-with the archive's six months in place of `KEEP_DAYS_AFTER_END` (one day: it would delete what the archive promises to
+with the archive's six months in place of `KEEP_DAYS_AFTER_END` (60 days: it would delete what the archive promises to
 keep). `GRACE_DAYS` does not apply: the archive ends the plan at once, so there is no renewal to retry; a plan past due
 still counts as running for the desktop's plan gate. Seats on accepting reuse `changePlan`'s seat rules and charge.
 
@@ -252,6 +256,9 @@ and English.
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
 | `POST /v1/computer/heartbeat` | C | `CloudHeartbeatSchema` (`cloud.ts:743`) every minute while awake | `CloudHeartbeatResponseSchema` (`cloud.ts:775`): `{ state: ok\|on-hold\|export-only, idleSleepSeconds, noticeSeq, agentsAtOnce? }` (`agentsAtOnce`: the owner's plan's agents at the same time, 2 / 5 / 11 / 25; the computer's core holds to it) |
+| `GET /v1/computer/standing` | C | - | `CloudStandingSchema`: `{ state, resetsAt? }`. Labib: asked once as the computer starts (3 s at most), before it runs anything, so one opened only for a download runs no routine and no channel | `apps/headless/src/start.ts` |
+| `POST /v1/computer/runner` | C | `CloudRunnerRequestSchema` without `copy` | `CloudRunnerSchema`, the cloud computer's side of `POST /v1/runner`. With a home it is `mine` only when the home is `cloud` and the plan works |
+| `POST /v1/computer/sealed` | C | `CloudSealedRequestSchema` | `CloudSealedSchema`, the cloud computer's side of `POST /v1/sealed`; 404 for a team's computer |
 | `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
 
 The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
@@ -323,6 +330,25 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 
 ---
 
+### 2.7 The web version (`/app`, 2026-12-22)
+
+| Method path | Auth | Answer |
+|---|---|---|
+| `GET /app`, `/app/`, `/app/imessage/signed-in` | P | the web window's page: `cache-control: no-cache`, its own policy. 503 and a plain page while there is no build |
+| `GET /app/web/assets/:file` | P | one of its files, cached for a year (the names carry their content's hash) |
+| `GET /app/favicon.svg` | P | the mark |
+| `GET`/`POST /app/v1/...` | web session cookie | the same route under `/v1`, for the list below only |
+
+**What `/app/v1` takes.** The cookie (`__Host-labib_web`, the one the sign-in pages set) counts only with the header `x-labib-web: 1` **and** an `Origin` equal to the server's own, or, for a GET that names no origin, `Sec-Fetch-Site: same-origin`. Missing either: 403. No cookie: 401. A route outside the list: 404. There is no CORS on `/app`, and `/v1` never reads the cookie. Rate limits, session expiry and sign-out (`POST /account/sign-out`) are the website's and the API's own.
+
+- GET: `overview`, `account`, `billing/catalog`, `teams/:id`, `computer`, `computer/devices`, `computer/notices`, `computer/access-log`, `computer/backups` (the `computer` ones also under `teams/:id/`).
+- POST: `computer/start`, `pair`, `devices/remove`, `desktop`, `export-start`, `repair` and `billing/change-plan`, `.../preview`, `.../cancel` (these also under `teams/:id/`), `computer/delete`, `billing/checkout`, `teams/:id/rename`, `logins`, `leave`, `invites`, `invites/:id/resend`, `invites/:id/revoke`, `members/:id/role`, `members/:id/remove`, `invites/accept`, `invites/decline`.
+- So a computer's own calls, sync, voice, webhooks, `/v1/admin`, hosts' enrolment and the sign-in routes are not reachable there.
+
+There is no presence socket: the window reads `/overview` about every two minutes and when its tab comes back. It talks to the cloud computer directly (`wss://<id>.c.labib.bot/secure`, paired as any device).
+
+A checkout started there returns to `/checkout/return?...&to=web`, which answers 303 to `/app?checkout=success|failure`. The account pages' forms (`POST /account/*`) are refused (403) when the browser says they come from another site or a neighbouring one, which SameSite alone would let through.
+
 ## 3. The sign-in round trip (browser)
 
 ```
@@ -380,7 +406,9 @@ publicly (`POST /sandboxes/{id}/ports`), `start`/`pause`/`stop`, resize, checkpo
 The server bootstraps it right after creation (it retries while the gateway boots).
 
 **Lifecycle the apps see** (`CloudComputerState`, `cloud.ts:304`): `provisioning` (plan paid, being created) -> `running` <-> `asleep` (idle pause) / `waking`; `on-hold`, `export-only` (stopped, kept
-`KEEP_DAYS_AFTER_END` = 1 day, then `deleted`); `suspended`; `failed` (creation gave up after 8 tries, or at once when the host refused its size). Subscribing again inside the day brings the same computer back; after it, a new one is created.
+`KEEP_DAYS_AFTER_END` = 60 days, then `deleted`; `copy` says whether it is open for a download: `closed`, `starting`, `ready` with `until`); `suspended`; `failed` (creation gave up after 8 tries, or at once when the host refused its size). Subscribing again inside the 60 days brings the same computer back; after it, a new one is created.
+
+**The task under way at a plan's end** (Labib, `docs/HOME-DESIGN.md`). With the home in the cloud, a plan that ends or goes on hold while the last heartbeat said an agent works (`busy`, for a turn or computer use: not for a screen watched or a channel connected) doesn't stop the computer yet. The stop waits until a heartbeat says it finished, 30 minutes at most. Meanwhile `GET /v1/computer` still says `running`, `POST /v1/computer/runner` answers `mine: false` (nothing new starts), and `POST /v1/home {to:'computer'}` is `conflict`.
 
 **A size that doesn't happen.** A refusal that another try won't change (labib-hostd's `409 too_big`: a size above the host's caps) is not retried: the worker gives up at once (`E.providerRefused`). A plan's resize
 (`computer.resize`) gives up after 5 tries or at that refusal: `resizing` ends, the computer keeps its size and state, and `message` says the size change didn't happen and to write to support@labib.bot (it stays through

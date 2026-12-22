@@ -25,10 +25,12 @@ import {
   newId, type Connector, type ConnectorBots, type ConnectorReason, type ConnectorReasonCode, type ConnectorStatus, type MethodParams, type MethodResult,
 } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
+import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
+import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
 import { JsonFile } from '../store';
 import { errMsg, notFound, RpcError } from '../util';
 import { pkce } from './composioConnect';
-import { remoteMcp, type RemoteClient, type RemoteMcp, type RemoteSignIn } from './mcpRemote';
+import { RemoteHttpError, remoteMcp, type RemoteClient, type RemoteMcp, type RemoteSignIn } from './mcpRemote';
 
 const FILE = 'connectors.json';
 /** a local server started with npx may first download its package */
@@ -280,9 +282,65 @@ export class ConnectorsService {
       connectors: Array.isArray((raw as StoredConnectors)?.connectors) ? (raw as StoredConnectors).connectors : [],
     }), 0o600);
     this.sealPlain();
+    this.file.onWrite = () => this.synced.onWrite?.(); // LABIB
     // a server on this computer may have its sign-in on this computer too (http://localhost)
     this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch, { loopback: true });
   }
+
+  /** LABIB: the connectors as they sync, their values and sign-ins opened (docs/SYNC-PLAN.md, Phase 4) */
+  readonly synced: SecretSource = {
+    onWrite: null,
+    flush: () => this.file.flush(),
+    read: () => this.all().map((c) => {
+      const { id, headers, env, oauth, ...fields } = c;
+      const locked: string[] = [];
+      const opened = (f: string, make: () => unknown) => { try { const v = make(); if (v !== undefined) (fields as Record<string, unknown>)[f] = v; } catch { locked.push(f); } };
+      const plain = (l: { name: string; value?: Sealed }[]) => l.map((h) => ({ name: h.name, ...(h.value ? { value: this.open(h.value) } : {}) }));
+      opened('headers', () => plain(headers));
+      opened('env', () => plain(env));
+      opened('oauth', () => oauth && {
+        ...oauth, client: this.openClientKept(oauth.client),
+        ...(oauth.tokens ? { tokens: { ...oauth.tokens, accessToken: this.open(oauth.tokens.accessToken), ...(oauth.tokens.refreshToken ? { refreshToken: this.open(oauth.tokens.refreshToken) } : {}) } } : {}),
+      });
+      return { id, fields, ...(locked.length ? { locked } : {}) };
+    }),
+    write: (records, changed) => {
+      const before = new Map(this.all().map((c) => [c.id, c]));
+      const sealAll = (l: unknown) => (Array.isArray(l) ? l as { name: string; value?: string }[] : []).map((h) => ({ name: h.name, ...(h.value !== undefined ? { value: this.seal(h.value) } : {}) }));
+      const next = records.map((r): StoredConnector => {
+        const had = before.get(r.id);
+        if (had && !changed.has(r.id)) return had;
+        const { headers, env, oauth, ...rest } = r.fields;
+        const o = oauth as { client: { clientSecret?: string }; tokens?: { accessToken: string; refreshToken?: string } } | undefined;
+        return {
+          args: [], off: [], bots: 'all', tools: [], ...rest, id: r.id,
+          headers: r.locked?.includes('headers') ? had?.headers ?? [] : sealAll(headers),
+          env: r.locked?.includes('env') ? had?.env ?? [] : sealAll(env),
+          ...(r.locked?.includes('oauth') ? (had?.oauth ? { oauth: had.oauth } : {}) : o ? {
+            oauth: {
+              ...o, client: { ...o.client, ...(o.client.clientSecret ? { clientSecret: this.seal(o.client.clientSecret) } : {}) },
+              ...(o.tokens ? { tokens: { ...o.tokens, accessToken: this.seal(o.tokens.accessToken), ...(o.tokens.refreshToken ? { refreshToken: this.seal(o.tokens.refreshToken) } : {}) } } : {}),
+            },
+          } : {}),
+        } as unknown as StoredConnector;
+      });
+      // what it is reached with: a sign-in only renewed doesn't cut a call under way
+      const how = (c: StoredConnector | undefined) => { try { return c && JSON.stringify([c.transport, c.url, c.command, c.args, c.headers.map((h) => [h.name, h.value && this.open(h.value)]), c.env.map((v) => [v.name, v.value && this.open(v.value)]), !!c.oauth?.tokens]); } catch { return ''; } };
+      const again = [...changed].filter((id) => how(before.get(id)) !== how(next.find((c) => c.id === id)));
+      this.file.set({ connectors: next });
+      this.file.flush();
+      setImmediate(() => {
+        for (const id of again) {
+          void this.drop(id).then(() => {
+            if (this.all().some((c) => c.id === id)) return this.reach(id);
+            this.live.delete(id);
+            return undefined;
+          }).catch(() => undefined);
+        }
+        this.emit();
+      });
+    },
+  };
 
   /** Reaches every connector in the background (app start). */
   start(): void {
@@ -546,6 +604,10 @@ export class ConnectorsService {
     return { redirectUrl: url };
   }
 
+  private openClientKept(c: NonNullable<StoredConnector['oauth']>['client']): Record<string, unknown> {
+    return { ...c, ...(c.clientSecret ? { clientSecret: this.open(c.clientSecret) } : {}) };
+  }
+
   private openClient(c: NonNullable<StoredConnector['oauth']>['client']): RemoteClient {
     return { clientId: c.clientId, authMethod: c.authMethod, ...(c.clientSecret ? { clientSecret: this.open(c.clientSecret) } : {}) };
   }
@@ -605,10 +667,13 @@ export class ConnectorsService {
     const c = this.stored(id);
     const t = c.oauth?.tokens;
     if (!t) return undefined;
-    if (!force && (!t.expiresAt || t.expiresAt - REFRESH_EARLY_MS > Date.now())) return this.open(t.accessToken);
+    // LABIB: a sign-in the person's other copy may renew too (sync/shelf.ts)
+    if (!force && (!t.expiresAt || t.expiresAt - renewEarly(this.ctx.s, REFRESH_EARLY_MS) > Date.now())) return this.open(t.accessToken);
+    const refused = (e: unknown) => e instanceof RemoteHttpError && (e.status === 400 || e.status === 401);
+    const kept = () => { const r = this.all().find((x) => x.id === id)?.oauth?.tokens?.refreshToken; try { return r && this.open(r); } catch { return undefined; } };
     let job = this.refreshing.get(id);
     if (!job) {
-      job = (async () => {
+      job = renewShared(this.ctx.s.shelf, { held: kept, refused, renew: async () => {
         if (!t.refreshToken || !c.oauth) throw new Error('its sign-in ended');
         const next = await this.api.refresh({ at: c.oauth.at, client: this.openClient(c.oauth.client), refreshToken: this.open(t.refreshToken) });
         this.patch(id, (now) => (now.oauth ? {
@@ -622,12 +687,14 @@ export class ConnectorsService {
             },
           },
         } : now));
-      })().finally(() => this.refreshing.delete(id));
+      } }).finally(() => this.refreshing.delete(id));
       this.refreshing.set(id, job);
     }
     try { await job; }
     catch (e) {
       this.ctx.log.warn(`connectors: renewing the ${c.name} sign-in failed`, errMsg(e));
+      // LABIB: a sign-in is the same on every copy: only one the server itself refused has ended
+      if (this.ctx.s.shelf && t.refreshToken && !refused(e)) throw e;
       this.patch(id, (now) => (now.oauth ? { ...now, oauth: { at: now.oauth.at, client: now.oauth.client } } : now));
       throw Object.assign(new Error('its sign-in ended'), { signIn: true });
     }
@@ -706,7 +773,7 @@ export class ConnectorsService {
   }
 
   /** Reaches a connector and reads its tools; its status says how that went. */
-  async reach(id: string): Promise<void> {
+  async reach(id: string, retried = false): Promise<void> {
     const live = this.liveOf(id);
     const c = this.stored(id);
     if (c.oauth && !c.oauth.tokens) { live.status = 'signIn'; live.reason = undefined; this.emit(); return; }
@@ -742,6 +809,15 @@ export class ConnectorsService {
       const now = this.all().find((x) => x.id === id);
       if (!now) return;
       // a server that wants a sign-in AppuBot can do: say so, rather than an error
+      // LABIB: the other copy may have renewed (or ended) this sign-in: its own is tried before it is taken for ended
+      const was = now.oauth?.tokens && this.ctx.s.shelf && !(e instanceof SignInUnsure) ? JSON.stringify(now.oauth.tokens) : undefined;
+      if (was && !retried && /401|Unauthorized/i.test(errMsg(e))) {
+        const asked = await this.ctx.s.shelf!.pull();
+        const then = this.all().find((x) => x.id === id);
+        if (!then) return;
+        if (then.oauth?.tokens?.refreshToken && JSON.stringify(then.oauth.tokens) !== was) return this.reach(id, true);
+        if (!asked) { live.status = 'error'; live.reason = connectorReason(new SignInUnsure(), now); this.emit(); return; }
+      }
       if (now.transport !== 'stdio' && /401|Unauthorized|sign-in ended/i.test(`${errMsg(e)} ${String((e as { code?: unknown }).code ?? '')}`) && !now.headers.some((h) => /^authorization$/i.test(h.name))) {
         const at = await this.api.signIn(now.url!).catch(() => null);
         if (at) {

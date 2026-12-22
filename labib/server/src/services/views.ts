@@ -1,11 +1,12 @@
 import type {
-  CloudAccount, CloudAccountStatus, CloudComputer, CloudInviteForMe, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamSummary,
+  CloudAccount, CloudAccountStatus, CloudComputer, CloudHome, CloudInviteForMe, CloudSubscription, CloudTeam, CloudTeamMember, CloudTeamSummary,
 } from '@appubot/protocol';
 import { CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import type { Ctx } from '../context';
-import type { AccountRow, ComputerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountRow, ComputerRow, RunnerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
 import { dueAmount, offerOf } from './offer';
+import { syncOn } from './oneLabib';
 
 export interface Owner { kind: 'account' | 'team'; id: string }
 
@@ -88,6 +89,12 @@ export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<Cloud
   return out;
 }
 
+/** where the account's home is, as the apps read it; undefined: it never moved */
+export function homeOf(r: RunnerRow | undefined): CloudHome | undefined {
+  if (!r?.home) return undefined;
+  return { where: r.home, since: r.homeSince ?? r.updatedAt, ...(r.homeCopy ? { copy: r.homeCopy } : {}), ...(r.homeName ? { name: r.homeName } : {}) };
+}
+
 export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudAccount> {
   const sub = await subOf(ctx, { kind: 'account', id: account.id });
   const comp = await computerOf(ctx, { kind: 'account', id: account.id });
@@ -96,6 +103,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
   const status = accountStatus(sub, comp, account);
   const ended = status === 'ended' || status === 'on_hold';
   const trial = ctx.config.TRIAL_DAYS;
+  const home = homeOf(await ctx.repo.runners.get(account.id));
   return {
     id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN, emailVerified: account.emailVerified,
     ...(account.name ? { name: account.name } : {}),
@@ -105,6 +113,8 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
     // a first plan starts with the trial: not for someone who has had a plan, or is on a team
     trialDays: !sub && !teams.length ? trial : 0,
     teams, invites,
+    ...((await syncOn(ctx, account)) ? { sync: true } : {}),
+    ...(home ? { home } : {}),
   };
 }
 
@@ -119,6 +129,9 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
 export function wholeGb<S extends { memory: number }>(shape: S): S {
   return Number.isInteger(shape.memory) ? shape : { ...shape, memory: Math.max(1, Math.floor(shape.memory)) };
 }
+
+/** on hold or after the plan ended, and still kept: its owner may have it opened for copying */
+export const canOpen = (c: ComputerRow, now: number): boolean => (c.state === 'export-only' || c.state === 'on-hold') && !!c.providerId && (c.exportUntil ?? 0) > now;
 
 export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   const c = await computerOf(ctx, o);
@@ -138,6 +151,7 @@ export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   if (!c) return out;
   if (c.state === 'on-hold' && sub?.pastDueEndsAt) out.resetsAt = sub.pastDueEndsAt;
   if (c.exportUntil && (c.state === 'export-only' || c.state === 'on-hold')) out.exportUntil = c.exportUntil;
+  if (canOpen(c, ctx.clock())) out.copy = { state: c.openState ?? 'closed', ...(c.openState === 'ready' && c.openUntil ? { until: c.openUntil } : {}) };
   if (c.progress) out.progress = c.progress;
   if (c.message) out.message = c.message;
   if (c.publicUrl && !['provisioning', 'failed', 'deleted'].includes(c.state)) {

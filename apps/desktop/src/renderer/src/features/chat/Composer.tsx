@@ -43,6 +43,7 @@ import { QUOTE_EVENT, type QuoteRequest } from './QuoteSelection';
 import { EDIT_SEND_EVENT, type EditSendRequest } from './editSend';
 import { splitDropped, tooBig } from './remoteAttachments'; // LABIB: `splitDropped`
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { useCopyOnly } from '../cloud/home'; // LABIB
 
 export interface ComposerProps {
   thread?: Thread;
@@ -241,7 +242,23 @@ const AddButton = memo(function AddButton({ files = true, extra = [], onFiles, o
   );
 });
 
-export function Composer({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
+/**
+ * LABIB: while the window shows this computer's copy of a Labib that works elsewhere (docs/HOME-DESIGN.md), there is
+ * nothing to type into; what was being typed is kept (`drafts`) and comes back with the box.
+ */
+export function Composer(props: ComposerProps) {
+  const t = useT();
+  if (useCopyOnly()) {
+    return (
+      <div data-composer-off="" className="flex h-[43px] items-center justify-center gap-2 rounded-[22px] bg-surface-2 px-4 text-ui text-muted">
+        {t('labib.app.home.readOnly')}
+      </div>
+    );
+  }
+  return <ComposerBox {...props} />;
+}
+
+function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = true, docked, plain = false, onStop, addItems, onVoiceText, footer, mentionable }: ComposerProps) {
   const t = useT();
   const [text, setText] = useState(() => drafts.get(draftKey) ?? '');
   const [images, setImages] = useState<PendingImage[]>([]);

@@ -18,6 +18,7 @@ import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'
 import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
 import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
+import { OneLabibEvents, OneLabibMethods } from './oneLabib'; // LABIB
 import { DashboardEvents, DashboardMethods } from './dashboard';
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
@@ -290,6 +291,12 @@ const VaultSaveSchema = VaultItemFieldsSchema.extend({
 export const LearnedItemSchema = z.object({
   id: Id, botId: Id, threadId: Id.optional(), kind: z.enum(['memory', 'skill']), text: z.string(), skill: z.string().optional(),
   signals: z.array(z.string()).default([]), createdAt: Timestamp, undoneAt: Timestamp.optional(),
+  /** `waiting` for the person to keep it (nothing is written yet), or `discarded` by them (`undoneAt` too); none: kept, or undone */
+  status: z.enum(['waiting', 'discarded']).optional(),
+  /** the person's own words a lesson was worked out from */
+  quote: z.string().optional(),
+  /** a waiting skill: what would be written, and the skill's text now when it would change one */
+  proposal: z.object({ description: z.string(), body: z.string(), before: z.object({ description: z.string(), body: z.string() }).optional() }).optional(),
 });
 export type LearnedItem = z.infer<typeof LearnedItemSchema>;
 export const LearningStateSchema = z.object({
@@ -299,6 +306,11 @@ export const LearningStateSchema = z.object({
   bot: z.object({ id: Id, learn: z.boolean() }).optional(),
   /** what it learned, newest first (kept and undone) */
   items: z.array(LearnedItemSchema).default([]),
+  /**
+   * How often the bot asked about was corrected, counted from its chats: runs of seven days, oldest first, the last one
+   * ending now. `requests`: what people asked it for and it answered; `corrected`: how many of those they corrected.
+   */
+  corrections: z.array(z.object({ start: Timestamp, requests: z.number().int(), corrected: z.number().int() })).optional(),
 });
 export type LearningState = z.infer<typeof LearningStateSchema>;
 // LABIB: workspaces (labib/packages/workspaces): separate data sets on one computer, Personal (today's data) and others
@@ -617,7 +629,35 @@ export type WebTab = z.infer<typeof WebTabSchema>;
 // a site a chat of the bot may use without asking (Remove takes it back)
 export const WebSiteGrantSchema = z.object({ threadId: Id, site: z.string() });
 export type WebSiteGrant = z.infer<typeof WebSiteGrantSchema>;
+// LABIB: one synced Labib (docs/SYNC-PLAN.md): an operation as the copies swap them (desktop core `sync/ops.ts`)
+export const SyncOpSchema = z.object({
+  h: z.string().max(80), c: z.string().max(40), k: z.string().max(400), f: z.string().max(1100).optional(),
+  v: z.unknown().optional(), d: z.literal(1).optional(),
+});
+export type SyncOpWire = z.infer<typeof SyncOpSchema>;
+const SyncVector = z.record(z.string().max(40), z.string().max(80));
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const SyncKeys = z.array(z.object({ id: z.string().regex(/^[0-9a-f]{16}$/), key: z.string().max(64), at: z.number() })).max(32);
+
 export const Methods = {
+  /*
+   * LABIB: one synced Labib (docs/SYNC-PLAN.md, Phase 2): the person's computer swaps operations and files' bytes
+   * with their cloud computer, which answers these (desktop core `sync/peer.ts` `localPeer`). The owner's own
+   * devices only, never a team member's; `unavailable` where sync is off.
+   */
+  'sync.hello': { params: Empty, result: z.object({ node: z.string(), vector: SyncVector }) },
+  // LABIB: Phase 4: the keys the synced secrets are sealed with, each side given the other's (owner devices only)
+  'sync.keys': { params: z.object({ keys: SyncKeys }), result: z.object({ keys: SyncKeys }) },
+  'sync.receive': { params: z.object({ ops: z.array(SyncOpSchema).max(2_000) }), result: z.object({ applied: z.number().int(), vector: SyncVector }) },
+  'sync.missing': { params: z.object({ vector: SyncVector, limit: z.number().int().min(1).max(2_000) }), result: z.object({ ops: z.array(SyncOpSchema), more: z.boolean() }) },
+  'sync.wanted': { params: Empty, result: z.array(Sha256) },
+  /** what a copy holds, a line per collection, to compare two before one takes the other's place (docs/HOME-DESIGN.md) */
+  'sync.digest': { params: Empty, result: z.object({ collections: z.record(z.string(), z.object({ count: z.number().int().nonnegative(), hash: z.string() })), wanted: z.number().int().nonnegative() }) },
+  /** the phones the person removed on this cloud computer, by the id each paired as: their other computer removes them too */
+  'sync.phonesRemoved': { params: Empty, result: z.array(z.string()) },
+  'sync.blob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), len: z.number().int().min(1).max(4 * 1024 * 1024) }), result: z.object({ data: z.string(), total: z.number().int().nonnegative() }).nullable() },
+  'sync.putBlob': { params: z.object({ sha: Sha256, at: z.number().int().nonnegative(), total: z.number().int().nonnegative(), data: z.string().max(6 * 1024 * 1024) }), result: z.object({ done: z.boolean(), next: z.number().int().nonnegative() }) },
+
   /* bots */
   'bots.list': { params: Empty, result: z.array(BotSchema) },
   /**
@@ -1404,7 +1444,8 @@ export const Methods = {
     result: z.object({ ok: z.literal(true), path: z.string(), removed: z.string(), added: z.string().optional(), chars: z.number().int() }),
   },
   'agent.memory.forget': { params: z.object({ text: z.string().min(1) }), result: z.object({ ok: z.literal(true), path: z.string(), removed: z.array(z.string()), chars: z.number().int() }) },
-  'agent.saveSkill': { params: z.object({ name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema },
+  // LABIB: `waiting`: the skill isn't written yet, it waits for the person to keep it (labib/packages/learning)
+  'agent.saveSkill': { params: z.object({ name: z.string(), description: z.string().default(''), body: z.string() }), result: SkillSchema.extend({ waiting: z.boolean().optional() }) },
   'agent.context': { params: Empty, result: z.object({ botId: Id, threadId: Id, botName: z.string(), workspace: z.string(), computerUse: z.boolean() }) },
   /*
    * A bot looking after itself and the other bots: its own profile and theirs, and their conversations (text only).
@@ -1542,8 +1583,11 @@ export const Methods = {
     params: z.object({ op: z.enum(['show', 'update', 'read']), args: z.record(z.string(), z.unknown()).default({}) }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
-  // LABIB: learning from conversations (labib/packages/learning): the global switch, a bot's own, what it learned, Undo
-  'learning.get': { params: z.object({ botId: Id.optional() }).default({}), result: LearningStateSchema },
+  // LABIB: learning from conversations (labib/packages/learning): the global switch, a bot's own, what it learned, Undo;
+  // a lesson that waits is kept (`text`: the person's own wording of it, a skill's steps) or discarded. `get` with an `id`: only that one
+  'learning.get': { params: z.object({ botId: Id.optional(), id: Id.optional() }).default({}), result: LearningStateSchema },
+  'learning.keep': { params: z.object({ id: Id, text: z.string().max(100_000).optional() }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema }) },
+  'learning.discard': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema }) },
   'learning.update': { params: z.object({ enabled: z.boolean().optional(), botId: Id.optional(), learn: z.boolean().optional() }), result: LearningStateSchema },
   'learning.undo': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true), item: LearnedItemSchema, removed: z.boolean() }) },
   // LABIB: workspaces (labib/packages/workspaces, `CoreDeps.workspaces`): the owner's, on the computer or a full phone;
@@ -1812,6 +1856,7 @@ export const Methods = {
   ...CloudGatewayMethods,
   /* Encrypted all-in-one backups (`backup.*`) */
   ...BackupMethods,
+  ...OneLabibMethods, // LABIB
   /* Persistent Dashboard board (`dashboard.*`, `agent.dashboard.*`) */
   ...DashboardMethods,
   /** Every chat's messages searched for words (`search.messages`). */
@@ -1968,6 +2013,7 @@ export const Events = {
   ...CloudGatewayEvents,
   /* Encrypted all-in-one backups status event */
   ...BackupEvents,
+  ...OneLabibEvents, // LABIB
   /* Persistent Dashboard events */
   ...DashboardEvents,
   /* Visual Workflows & AI Builder events */

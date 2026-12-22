@@ -14,11 +14,26 @@ import { DAY, MINUTE, errMessage, newId } from '../util';
 /** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
 const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
 const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
-import { computerOf, computerView, subOf, teamLogins, type Owner } from './views';
+import { syncOn } from './oneLabib';
+import { computerRuns } from './runner';
+import { FIRST, dueReminder, keptMail } from './keptMail';
+import { canOpen, computerOf, computerView, subOf, teamLogins, teamOwnerId, type Owner } from './views';
 
 /** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
 const WAKE_WAIT_MS = 200_000;
 const MAX_NOTICES = CLOUD_NOTICES_KEPT;
+/** a computer opened for a copy closes after this long, however busy, unless its owner asks again */
+const OPEN_MS = 6 * 60 * MINUTE;
+/** a plan that ends while an agent works: its stop waits this long at most for it to finish */
+const STOP_WAIT_MS = 30 * MINUTE;
+/**
+ * An agent is at work, as far as a heartbeat says: not only something that keeps the computer up, like a screen watched
+ * a question nobody has answered, or a channel left connected (the words are apps/headless pulse.ts's). One from before it said why counts when busy.
+ */
+const agentWorks = (hb: CloudHeartbeat): boolean => hb.busy && (hb.busyWhy?.some((w) => /^(\d+ turns?|computer use)$/.test(w)) ?? true);
+const OPEN_FAILED = 'Your cloud computer couldn’t be opened this time. Nothing was lost; try again in a moment.';
+/** stopped by its plan: kept, and opened only for a copy */
+const isEnded = (c: ComputerRow): boolean => c.state === 'export-only' || c.state === 'on-hold';
 
 /**
  * What the apps show when a size didn't happen (English here; the apps say it in Arabic by these exact words,
@@ -40,6 +55,9 @@ export interface Target { owner: Owner; role: 'owner' | 'admin' | 'member'; team
 export const PENDING_PAIRING_GRACE_MS = 15 * MINUTE;
 /** a pairing nobody has completed: never seen since it was made (`pair` stores both times alike) */
 const isPending = (d: PairingRow): boolean => d.lastSeenAt <= d.pairedAt;
+
+/** a removed device or member, or a member's change, that a computer has to be told of */
+interface Revoke { deviceId?: string; /** the person removed it, nobody made room */ person?: boolean; memberId?: string; role?: 'owner' | 'full'; suspend?: boolean }
 
 export class ComputerService {
   constructor(private ctx: Ctx) {}
@@ -112,10 +130,52 @@ export class ComputerService {
     return this.view(o);
   }
 
-  async exportStart(o: Owner): Promise<CloudComputer> {
+  /**
+   * "Download my agents and files": the computer runs, woken if it sleeps. On hold or after the plan ended it is opened
+   * for the copy only: its owner can connect to it and take what is there, but no agent, routine or channel runs.
+   */
+  async exportStart(t: Target): Promise<CloudComputer> {
+    const o = t.owner;
+    const kept = await computerOf(this.ctx, o);
+    if (kept && canOpen(kept, this.ctx.clock()) && t.role !== 'member') return this.open(kept, o);
     const { c } = await this.usable(o);
     if (c.state === 'asleep' || c.state === 'stopped') await this.wake(c, 'export');
     await this.log(c.id, 'instance.export', 'user', 'download my bots');
+    return this.view(o);
+  }
+
+  private async open(c: ComputerRow, o: Owner): Promise<CloudComputer> {
+    const now = this.ctx.clock();
+    await this.ctx.repo.computers.update(c.id, { openState: c.openState ?? 'starting', openUntil: now + OPEN_MS, lastActiveAt: now, message: null });
+    if (!c.openState) await this.log(c.id, 'instance.export', 'user', 'opened for a copy');
+    if (c.openState !== 'ready') await enqueue(this.ctx, 'computer.open', { computerId: c.id }, { key: `open:${c.id}` });
+    return this.view(o);
+  }
+
+  /** the computer to connect a device to: one that works, or one its owner had opened for a copy (waited for) */
+  private async reachable(t: Target, reason: string): Promise<ComputerRow> {
+    let c = await computerOf(this.ctx, t.owner);
+    if (!c || !isEnded(c) || !c.openState || t.role === 'member') return this.awake(t.owner, reason);
+    const t0 = this.ctx.clock();
+    while (c && isEnded(c) && c.openState === 'starting') {
+      if (this.ctx.clock() - t0 > WAKE_WAIT_MS) throw E.notReady('Your cloud computer is taking a while to open. Try again in a moment.');
+      await this.ctx.sleep(250);
+      c = await this.ctx.repo.computers.get(c.id);
+    }
+    if (!c || !isEnded(c)) return this.awake(t.owner, reason);
+    if (c.openState !== 'ready') throw E.notReady(OPEN_FAILED);
+    return (await this.ctx.repo.computers.update(c.id, { lastActiveAt: this.ctx.clock() }))!;
+  }
+
+  /** `POST /v1/computer/delete`: a computer kept after its plan ended goes now, not at the end of its 60 days. */
+  async deleteNow(o: Owner): Promise<CloudComputer> {
+    const c = await computerOf(this.ctx, o);
+    if (!c || c.state === 'deleted') throw E.noSubscription();
+    if (!isEnded(c)) throw E.conflict('Your plan is still going. Cancel it first; what’s in the cloud can be deleted once it ends.');
+    await this.ctx.repo.computers.update(c.id, { exportUntil: this.ctx.clock(), openState: null, openUntil: null });
+    await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}`, status: 'queued' });
+    await enqueue(this.ctx, 'computer.delete', { computerId: c.id }, { key: `delete:${c.id}` });
+    await this.log(c.id, 'instance.delete_asked', 'user');
     return this.view(o);
   }
 
@@ -176,7 +236,7 @@ export class ComputerService {
    * for a phone must not cut its own link to make room for the phone).
    */
   async pair(account: AccountRow, t: Target, req: { device: { name: string; platform: string }; role?: 'owner' | 'full'; identity?: string; keep?: string }): Promise<CloudPairResponse> {
-    const c = await this.awake(t.owner, 'client');
+    const c = await this.reachable(t, 'client');
     const isTeam = t.owner.kind === 'team';
     const role: 'owner' | 'full' = isTeam ? (t.role === 'admin' ? 'owner' : 'full') : (req.role ?? 'owner');
     const deviceId = req.identity ?? newId('dev');
@@ -226,7 +286,7 @@ export class ComputerService {
       const d = await this.ctx.repo.pairings.get(`${c.id}:${deviceId}`);
       if (d && (o.kind === 'account' || d.accountId === account.id)) {
         await this.ctx.repo.pairings.delete(d.id);
-        await this.revokeDevice(c, deviceId);
+        await this.revokeDevice(c, deviceId, true);
         await this.log(c.id, 'control.device_removed', 'user', d.name);
       }
     }
@@ -234,8 +294,8 @@ export class ComputerService {
   }
 
   /** tell the computer to drop a device now, or when it next runs (a stopped computer can't be asked) */
-  private async revokeDevice(c: ComputerRow, deviceId: string): Promise<void> {
-    await enqueue(this.ctx, 'computer.revoke', { computerId: c.id, deviceId }, { key: `revoke:${c.id}:device:${deviceId}` });
+  private async revokeDevice(c: ComputerRow, deviceId: string, person = false): Promise<void> {
+    await enqueue(this.ctx, 'computer.revoke', { computerId: c.id, deviceId, ...(person ? { person } : {}) }, { key: `revoke:${c.id}:device:${deviceId}` });
   }
   async revokeMember(computerId: string, memberId: string): Promise<void> {
     await this.ctx.repo.pairings.deleteWhere({ computerId, memberId });
@@ -347,6 +407,20 @@ export class ComputerService {
 
   /* ------------------------------------------------------ the computer calls */
 
+  /** whether this computer may work, and until when it is kept: what it shows, and what holds its agents back */
+  private stateFor(c: ComputerRow): { state: 'ok' | 'on-hold' | 'export-only'; resetsAt?: number } {
+    if (c.state !== 'on-hold' && c.state !== 'export-only') return { state: 'ok' };
+    return { state: c.state, ...(c.exportUntil ? { resetsAt: c.exportUntil } : {}) };
+  }
+
+  /** `GET /v1/computer/standing`: a computer that is starting asks before it starts anything (it may have been asleep when its plan ended) */
+  async standing(bearer: string | null): Promise<{ state: 'ok' | 'on-hold' | 'export-only'; resetsAt?: number }> {
+    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
+    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
+    return this.stateFor(c);
+  }
+
   /** the computer's own call: it is alive (and busy or not); the answer says what state to show and when we'd sleep it */
   async heartbeat(bearer: string | null, hb: CloudHeartbeat): Promise<CloudHeartbeatResponse> {
     const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
@@ -360,7 +434,7 @@ export class ComputerService {
     const woke = c.state === 'asleep' || c.state === 'waking';
     const state = woke ? 'running' : c.state;
     await this.ctx.repo.computers.update(c.id, {
-      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}),
+      lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}), agentBusy: agentWorks(hb),
       ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
     });
     if (hb.devices) await this.syncDevices(c, hb.devices, now);
@@ -378,14 +452,16 @@ export class ComputerService {
     }
     if (top > Math.max(c.noticeSeq, hb.noticeSeq)) await this.ctx.repo.computers.update(c.id, { noticeSeq: top });
     await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: top - MAX_NOTICES } });
-    const gateway = c.state === 'on-hold' ? 'on-hold' : c.state === 'export-only' ? 'export-only' : 'ok';
     // the plan's agents at the same time, by the computer's owner (never by anything the computer says): the core
     // refuses a turn past it. No plan on record (a computer being kept after its plan ended): nothing is said
     const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
     const agentsAtOnce = sub ? PLANS[sub.plan]?.agentsAtOnce : undefined;
     // a team's computer: who is suspended now, whole (it catches a computer that slept through the call, or was restored)
     const suspendedMembers = c.ownerKind === 'team' ? (await this.ctx.repo.teamMemberStates.find({ teamId: c.ownerId })).filter((r) => r.suspendedAt).map((r) => r.accountId).slice(0, 500) : undefined;
-    return { state: gateway, idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}) };
+    // one person's computer: whether it is a copy of their one synced Labib
+    const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : undefined;
+    const sync = !!owner && (await syncOn(this.ctx, owner));
+    return { ...this.stateFor(c), idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}), ...(sync ? { sync } : {}) };
   }
 
   /**
@@ -426,7 +502,7 @@ export class ComputerService {
   async ticketForComputer(bearer: string, publicKey: string): Promise<{ ticket: string; expiresAt: number }> {
     const id = computerIdFromBackendToken(this.ctx, bearer);
     const c = id ? await this.ctx.repo.computers.get(id) : undefined;
-    if (!c || ['deleted', 'export-only', 'on-hold', 'suspended'].includes(c.state)) throw E.unauthorized('Unknown computer.');
+    if (!c || ['deleted', 'suspended'].includes(c.state) || (isEnded(c) && !c.openState)) throw E.unauthorized('Unknown computer.');
     const ticket = this.makeTicket(publicKey, c.ownerId);
     // the one moment this server learns which room is this computer's: kept, so the relay can ask to wake it (`wakeForRoom`)
     const room = roomIdForPublicKey(fromBase64Url(publicKey)!);
@@ -449,6 +525,7 @@ export class ComputerService {
     const r = await this.ctx.repo.relayRooms.get(room);
     const c = r ? await this.ctx.repo.computers.get(r.computerId) : undefined;
     if (!r || !c || c.state === 'deleted') throw E.notFound('No computer has that room.');
+    if (isEnded(c) && c.openState) return { ok: true, state: c.state, woke: false }; // opened for a copy: it is on its way
     const { c: usable } = await this.usable({ kind: c.ownerKind, id: c.ownerId });
     if (usable.state !== 'asleep' && usable.state !== 'stopped') return { ok: true, state: usable.state, woke: false };
     const woken = await this.wake(usable, 'relay');
@@ -506,10 +583,10 @@ export class ComputerService {
     }
     await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}` });
     if (c.state === 'deleted' || (c.state === 'failed' && !c.providerId)) {
-      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null }))!;
+      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null, openState: null, openUntil: null, reminded: null }))!;
       await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
     } else if (c.state === 'on-hold' || c.state === 'export-only' || c.state === 'stopped') {
-      c = (await this.ctx.repo.computers.update(c.id, { state: 'waking', exportUntil: null, message: null, lastActiveAt: now }))!;
+      c = (await this.ctx.repo.computers.update(c.id, { state: 'waking', exportUntil: null, message: null, lastActiveAt: now, openState: null, openUntil: null, reminded: null }))!;
       await enqueue(this.ctx, 'computer.wake', { computerId: c.id, reason: 'plan', fromStopped: true }, { key: `wake:${c.id}` });
       await this.log(c.id, 'instance.resume', 'system', 'plan active again');
     }
@@ -534,16 +611,17 @@ export class ComputerService {
   }
 
   /**
-   * The plan ended or went on hold: stop it (a job), keep it a day (KEEP_DAYS_AFTER_END), then delete it. A team
+   * The plan ended or went on hold: stop it (a job), keep it 60 days (KEEP_DAYS_AFTER_END), then delete it. On hold
+   * first, the days count again from the plan's end. A team
    * workspace its owner deleted is kept until its archive is purged instead (`keepUntil`, six months).
    */
   async stopFor(o: Owner, to: 'on-hold' | 'export-only', keepUntil?: number): Promise<void> {
     const c = await computerOf(this.ctx, o);
     if (!c || c.state === 'deleted' || (c.state === to && keepUntil === undefined)) return;
     const exportUntil = keepUntil ?? this.ctx.clock() + this.ctx.config.KEEP_DAYS_AFTER_END * DAY;
-    // a longer keep replaces the deletion already queued for the day after a plan ended
+    // a longer keep replaces the deletion already queued for when a plan ended
     if (keepUntil !== undefined) await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}`, status: 'queued' });
-    await this.ctx.repo.computers.update(c.id, { exportUntil });
+    await this.ctx.repo.computers.update(c.id, { exportUntil, reminded: null });
     await enqueue(this.ctx, 'computer.stop', { computerId: c.id, to }, { key: `stop:${c.id}:${to}` });
     await enqueue(this.ctx, 'computer.delete', { computerId: c.id }, { key: `delete:${c.id}`, runAt: exportUntil });
   }
@@ -674,32 +752,114 @@ export class ComputerService {
     await this.log(c.id, 'instance.sleep', 'system', `idle ${this.ctx.config.IDLE_MINUTES} min`);
   }
 
-  async runStop(computerId: string, to: 'on-hold' | 'export-only'): Promise<void> {
+  /**
+   * `askedAt`: when the plan's end queued this. With the home in the cloud and an agent at work, the stop waits for it,
+   * STOP_WAIT_MS at most (nothing new starts meanwhile: the runner lease); answers when to look again, else null.
+   */
+  async runStop(computerId: string, to: 'on-hold' | 'export-only', askedAt = this.ctx.clock()): Promise<number | null> {
     const c = await this.ctx.repo.computers.get(computerId);
-    if (!c || c.state === 'deleted') return;
+    if (!c || c.state === 'deleted') return null;
     // the plan came back before this ran
     const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
-    if (sub && sub.status === 'active') return;
-    if (c.state === 'running' && c.publicUrl) {
+    if (sub && sub.status === 'active') return null;
+    const now = this.ctx.clock();
+    const latest = askedAt + STOP_WAIT_MS;
+    if (now < latest && (await this.finishing(c))) return Math.min(latest, now + MINUTE);
+    if ((c.state === 'running' || c.openState === 'ready') && c.publicUrl) {
       await this.ctx.control.prepare(this.target(c), { reason: 'stop', graceMs: 60_000 }).catch((e) => this.ctx.log(`prepare failed: ${errMessage(e)}`));
       await this.ctx.control.state(this.target(c), { state: to, ...(c.exportUntil ? { resetsAt: c.exportUntil } : {}) }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
     }
     if (c.providerId) await this.ctx.compute.stop(c.providerId);
-    await this.ctx.repo.computers.update(c.id, { state: to });
+    await this.ctx.repo.computers.update(c.id, { state: to, openState: null, openUntil: null });
     await this.log(c.id, 'instance.stop', 'system', to);
+    return null;
   }
 
-  async runDelete(computerId: string): Promise<void> {
+  /** the cloud is this account's home, and its last heartbeat said an agent works there */
+  private async finishing(c: ComputerRow): Promise<boolean> {
+    return c.state === 'running' && !!c.agentBusy && c.ownerKind === 'account' && (await this.ctx.repo.runners.get(c.ownerId))?.home === 'cloud';
+  }
+
+  /** opened for a copy: started, told it may not work, and only then said to be ready */
+  async runOpen(computerId: string): Promise<void> {
+    let c = await this.ctx.repo.computers.get(computerId);
+    if (!c || !c.openState || !canOpen(c, this.ctx.clock())) return;
+    await this.ctx.compute.start(c.providerId!, { copy: true });
+    await this.ctx.control.state(this.target(c), this.stateFor(c));
+    // devices removed while it was stopped lose it before anyone connects
+    for (const j of await this.ctx.repo.jobs.find({ kind: 'computer.revoke', status: 'queued' })) {
+      if (j.payload.computerId !== c.id) continue;
+      await this.revokeNow(c, j.payload as unknown as Revoke);
+      await this.ctx.repo.jobs.delete(j.id);
+    }
+    c = (await this.ctx.repo.computers.get(c.id))!;
+    // the plan came back, or its owner deleted it, meanwhile
+    if (!c.openState || !isEnded(c)) return;
+    const now = this.ctx.clock();
+    await this.ctx.repo.computers.update(c.id, { openState: 'ready', openUntil: now + OPEN_MS, lastActiveAt: now });
+    await this.log(c.id, 'instance.open', 'system', 'for a copy');
+  }
+
+  /** it couldn't be opened: stopped again (it may have started without answering), with a line saying so */
+  async giveUpOpen(computerId: string): Promise<void> {
     const c = await this.ctx.repo.computers.get(computerId);
-    if (!c || c.state === 'deleted') return;
+    if (!c || !isEnded(c) || !c.openState) return;
+    await this.ctx.repo.computers.update(c.id, { openState: null, openUntil: null, message: OPEN_FAILED });
+    if (c.providerId) await this.ctx.compute.stop(c.providerId);
+  }
+
+  /** the copy is done with (nobody connected for a while), or it was open its longest */
+  async runClose(computerId: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c || !this.toClose(c, this.ctx.clock()) || !c.providerId) return;
+    await this.ctx.repo.computers.update(c.id, { openState: null, openUntil: null });
+    await this.ctx.compute.stop(c.providerId);
+    await this.log(c.id, 'instance.close', 'system', 'the copy ended');
+  }
+  private toClose(c: ComputerRow, now: number): boolean {
+    return isEnded(c) && c.openState === 'ready' && ((c.openUntil ?? 0) <= now || c.lastActiveAt < now - this.ctx.config.IDLE_MINUTES * MINUTE);
+  }
+
+  /** the email due now about a computer that will be deleted (keptMail.ts): marked once it is sent */
+  async runRemind(computerId: string): Promise<void> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    const now = this.ctx.clock();
+    if (!c || !this.toRemind(c, now)) return;
+    const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : undefined;
+    // a workspace its owner deleted: they were told then, and it isn't a plan that ended
+    if (team && (await this.ctx.repo.teamSpaces.get(team.id))?.archivedAt) return;
+    const who = c.ownerKind === 'account' ? c.ownerId : await teamOwnerId(this.ctx, c.ownerId);
+    const account = who ? await this.ctx.repo.accounts.get(who) : undefined;
+    if (!account?.email || account.deletedAt) return;
+    const reminder = dueReminder(c.exportUntil! - now);
+    // everything is back on their computer: what is deleted is only the cloud's copy, and a warning would frighten for nothing
+    const home = team ? undefined : (await this.ctx.repo.runners.get(c.ownerId))?.home;
+    if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return; }
+    const movesBack = !team && c.ownerKind === 'account' && (await syncOn(this.ctx, account));
+    const locale = account.locale?.startsWith('ar') ? 'ar' : account.locale?.startsWith('en') ? 'en' : null;
+    await this.ctx.keptMailer.sendKept(keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), ...(movesBack ? { movesBack } : {}), link: `${this.ctx.config.publicUrl}/account` }));
+    await this.ctx.repo.computers.update(c.id, { reminded: reminder });
+  }
+  private toRemind(c: ComputerRow, now: number): boolean {
+    return this.ctx.keptMailer.configured && isEnded(c) && (c.exportUntil ?? 0) > now && dueReminder(c.exportUntil! - now) < (c.reminded ?? FIRST + 1);
+  }
+
+  /** answers when to look again, if it is kept longer than when this was queued (on hold first, then ended) */
+  async runDelete(computerId: string): Promise<number | null> {
+    const c = await this.ctx.repo.computers.get(computerId);
+    if (!c || c.state === 'deleted') return null;
     const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
     // paid again meanwhile
-    if (sub && sub.status === 'active') return;
-    if (c.exportUntil && c.exportUntil > this.ctx.clock()) return;
+    if (sub && sub.status === 'active') return null;
+    if (c.exportUntil && c.exportUntil > this.ctx.clock()) return c.exportUntil;
     if (c.providerId) await this.ctx.compute.delete(c.providerId);
     await this.ctx.repo.pairings.deleteWhere({ computerId: c.id });
-    await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null });
-    await this.log(c.id, 'instance.delete', 'system', 'a day after the plan ended');
+    // what this server kept of it goes too: its agents' notices, and the sealed secrets its owner's copies shared
+    await this.ctx.repo.notices.deleteWhere({ computerId: c.id });
+    if (c.ownerKind === 'account') await this.ctx.repo.sealed.delete(c.ownerId);
+    await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null, openState: null, openUntil: null, reminded: null });
+    await this.log(c.id, 'instance.delete', 'system', 'kept its days after the plan ended, or deleted by its owner');
+    return null;
   }
 
   async runResize(computerId: string, shape: { cpu: number; memory: number; disk: number }): Promise<void> {
@@ -713,18 +873,22 @@ export class ComputerService {
   }
 
   /** tell the computer about a removed device or member; a computer that isn't running is asked later */
-  async runRevoke(p: { computerId: string; deviceId?: string; memberId?: string; role?: 'owner' | 'full'; suspend?: boolean }): Promise<'done' | 'later'> {
+  async runRevoke(p: Revoke & { computerId: string }): Promise<'done' | 'later'> {
     const c = await this.ctx.repo.computers.get(p.computerId);
-    if (!c || !c.publicUrl || ['deleted', 'export-only', 'on-hold'].includes(c.state)) return 'done';
-    if (c.state !== 'running') return 'later';
+    if (!c || !c.publicUrl || c.state === 'deleted') return 'done';
+    // one stopped by its plan is told as it opens for a copy, or once it works again
+    if (c.state !== 'running' && !(isEnded(c) && c.openState === 'ready')) return 'later';
+    await this.revokeNow(c, p);
+    return 'done';
+  }
+  private async revokeNow(c: ComputerRow, p: Revoke): Promise<void> {
     if (p.suspend && p.memberId) {
       const st = c.ownerKind === 'team' ? await this.ctx.repo.teamMemberStates.get(`${c.ownerId}:${p.memberId}`) : undefined;
       await this.ctx.control.suspendMember(this.target(c), p.memberId, !!st?.suspendedAt);
     }
-    else if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId);
+    else if (p.deviceId) await this.ctx.control.revokeDevice(this.target(c), p.deviceId, p.person);
     else if (p.memberId && p.role) await this.ctx.control.memberRole(this.target(c), p.memberId, p.role);
     else if (p.memberId) await this.ctx.control.revokeMember(this.target(c), p.memberId);
-    return 'done';
   }
 
   /** every minute: idle computers go to sleep, sleeping ones with a routine due wake up, nightly copies are taken */
@@ -735,7 +899,12 @@ export class ComputerService {
       await enqueue(this.ctx, 'computer.pause', { computerId: c.id }, { key: `pause:${c.id}` });
     }
     for (const c of await this.ctx.repo.computers.find({ state: 'asleep', nextWakeAt: { lte: now + 60_000 } })) {
-      if (c.nextWakeAt !== null) await this.wake(c, 'routine');
+      // LABIB: the person's own computer runs the routines now (the runner lease): this one sleeps through them
+      if (c.nextWakeAt !== null && !(await computerRuns(this.ctx, c, now))) await this.wake(c, 'routine');
+    }
+    for (const c of await this.ctx.repo.computers.find({ state: { in: ['on-hold', 'export-only'] } })) {
+      if (this.toClose(c, now)) await enqueue(this.ctx, 'computer.close', { computerId: c.id }, { key: `close:${c.id}` });
+      if (this.toRemind(c, now)) await enqueue(this.ctx, 'computer.remind', { computerId: c.id }, { key: `remind:${c.id}` });
     }
     const day = new Date(now).toISOString().slice(0, 10);
     for (const c of await this.ctx.repo.computers.find({ state: { in: ['running', 'asleep'] } })) {

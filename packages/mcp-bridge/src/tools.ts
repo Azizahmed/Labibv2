@@ -192,7 +192,8 @@ export const userTools = {
       limit: z.number().int().min(1).max(20).optional().describe('How many entries at most (default 8)'),
     }),
   },
-  save_skill: { description: 'Save a reusable skill (markdown instructions for a repeatable task) so future sessions can follow it. Body is the SKILL.md content without frontmatter.', input: z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/), description: z.string(), body: z.string() }) },
+  // LABIB: a skill may wait for the person's yes, and can be changed (labib/packages/learning)
+  save_skill: { description: 'Save a reusable skill (markdown instructions for a repeatable task) so future sessions can follow it. Body is the SKILL.md content without frontmatter; to change a skill, give its name and its whole new text. The user may be asked to keep it first: the answer says so.', input: z.object({ name: z.string().regex(/^[a-z0-9][a-z0-9-]{1,40}$/), description: z.string(), body: z.string() }) },
 } as const;
 
 /** The user's Vault: saved logins, cards, contact info and API keys a bot uses without seeing the secrets. */

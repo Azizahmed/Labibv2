@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/cli.mjs",
     "./instructions": "./src/instructions.ts",
-    "./reference": "./src/reference.ts"
+    "./reference": "./src/reference.ts",
+    "./design-skills": "./src/designSkills.ts"
   },
   "bin": {
     "labib-doc": "./bin/labib-doc.mjs"
@@ -18,7 +19,8 @@
     "test": "vitest run",
     "test:golden": "vitest run test/golden.test.ts",
     "references": "tsx scripts/make-references.ts",
-    "fixtures": "tsx scripts/make-fixtures.ts"
+    "fixtures": "tsx scripts/make-fixtures.ts",
+    "design-skills": "tsx scripts/make-design-skills.ts"
   },
   "dependencies": {},
   "devDependencies": {

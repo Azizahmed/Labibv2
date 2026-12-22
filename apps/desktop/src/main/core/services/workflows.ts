@@ -16,6 +16,12 @@
  *   input on. `output`: a notice to the person. `wait`: a timer, then its input passes on.
  * A run that ends archives its steps' threads, and a failed one tells the person once. After a restart a step that
  * was mid-turn counts as a failed try, and waits, tries again and approvals' expiries go on from the saved times.
+ *
+ * LABIB: one Labib on several computers (docs/SYNC-PLAN.md): workflows, their versions, folders and runs sync. A run is
+ * carried by one copy (`WorkflowRun.on`), from its start until it ends or waits. A schedule's run starts on the copy that
+ * holds the runner lease (sync/runner.ts), what a person starts, answers or tries again on the copy they use. A run that
+ * waits goes on where the lease is by then; one under way when its computer quits is handed to the copy that runs next
+ * (`handOver`), its step begun again.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -34,6 +40,7 @@ import {
 } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
+import { listSource, type DataRecord, type DataSource } from '../sync/dataSource'; // LABIB
 import { errMsg, notFound, RpcError } from '../util';
 import { t } from '../i18n';
 import type { TurnCompleted } from './chat';
@@ -48,6 +55,11 @@ const PLACES_MAX = 60;
 const FOLDERS_FILE = 'workflow-folders.json';
 const VERSIONS_FILE = 'workflow-versions.json';
 
+/** LABIB: the backend couldn't say which copy goes on with a run that waited: asked again after this */
+const RUN_ASK_AGAIN_MS = 30_000;
+/** LABIB: a wait that ended under another copy's lease and that it still hasn't gone on from: this one does */
+const RUN_LEFT_MS = 5 * 60_000;
+
 type Timer = ReturnType<typeof setTimeout>;
 /** a step's turn going (an agent step's bot, or a condition's model): which run and step it is for */
 interface Turn { runId: string; index: number; threadId: string; timer: Timer; timedOut?: boolean; /** it is the one more try at a structured answer */ fixing?: boolean }
@@ -57,6 +69,15 @@ export interface StepModel { providerId?: string; modelId?: string; effort?: str
 const clip = (s: string): string => (s.length > WORKFLOW_OUTPUT_MAX ? s.slice(0, WORKFLOW_OUTPUT_MAX) : s);
 const addTokens = (a: WorkflowTokens | undefined, b: WorkflowTokens | undefined): WorkflowTokens | undefined =>
   (a || b ? { input: (a?.input ?? 0) + (b?.input ?? 0), output: (a?.output ?? 0) + (b?.output ?? 0) } : undefined);
+/** LABIB: a board is one value in the synced log, so one copy's steps never meet another's connections */
+type Board = Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>;
+/** LABIB: a run as it syncs: each step a value of its own (what one gave isn't sent again with the next) */
+const runRecord = ({ stepRuns, ...r }: WorkflowRun): DataRecord => ({ ...r, steps: stepRuns.length, ...Object.fromEntries(stepRuns.map((s, i) => [`step:${i}`, s])) });
+const runOf = (id: string, r: DataRecord): WorkflowRun | undefined => {
+  const steps = Array.from({ length: Math.min(Number(r.steps) || 0, 1000) }, (_, i) => r[`step:${i}`]);
+  const p = WorkflowRunSchema.safeParse({ ...Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('step:') && k !== 'steps')), id, stepRuns: steps });
+  return p.success ? p.data : undefined;
+};
 const SETTLED = new Set<WorkflowStepRun['status']>(['done', 'failed', 'skipped', 'stopped']);
 /** a board as one string, to tell whether two boards are the same */
 const boardKey = (b: Pick<Workflow, 'nodes' | 'edges' | 'groups' | 'annotations' | 'strokes'>): string => JSON.stringify([b.nodes, b.edges, b.groups ?? [], b.annotations ?? [], b.strokes ?? []]);
@@ -101,6 +122,8 @@ export class WorkflowsService {
   private nextRunListeners = new Set<(at: number | undefined) => void>();
   /** what the listeners were told last (they hear only a change) */
   private announced: number | undefined;
+  /** LABIB: what one Labib on several computers keeps in step (sync/dataSources.ts) */
+  readonly synced: { workflows: DataSource; runs: DataSource; versions: DataSource; folders: DataSource; places: DataSource };
 
   constructor(private ctx: CoreCtx) {
     const workflows = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((w) => { const p = WorkflowSchema.safeParse(w); return p.success ? [p.data] : []; });
@@ -113,6 +136,206 @@ export class WorkflowsService {
     this.foldersFile = new JsonFile<WorkflowFolders>(join(ctx.paths.dataDir, FOLDERS_FILE), () => NO_FOLDERS, 150, ctx.log, folders);
     const versions = (raw: unknown) => (Array.isArray(raw) ? raw : []).flatMap((v) => { const p = WorkflowVersionSchema.safeParse(v); return p.success ? [p.data] : []; });
     this.versionsFile = new JsonFile<WorkflowVersion[]>(join(ctx.paths.dataDir, VERSIONS_FILE), () => [], 300, ctx.log, versions);
+    this.synced = this.sources();
+  }
+
+  /* -------------------------------------------- LABIB: one Labib on several computers */
+
+  private sources(): WorkflowsService['synced'] {
+    const bus = this.ctx.bus;
+    const folders: DataSource = {
+      onWrite: null,
+      flush: () => this.foldersFile.flush(),
+      read: () => {
+        const f = this.foldersFile.get();
+        return new Map<string, DataRecord>([
+          ...f.folders.map((x, i) => [`folder:${x.id}`, { name: x.name, '#pos': i }] as const),
+          ...Object.entries(f.placement).map(([w, folder]) => [`in:${w}`, { folder }] as const),
+        ]);
+      },
+      get: (k) => folders.read().get(k),
+      write: (changed) => {
+        const f = this.foldersFile.get();
+        const pos = new Map(f.folders.map((x, i) => [x.id, i]));
+        const names = new Map(f.folders.map((x) => [x.id, x.name]));
+        const placement = { ...f.placement };
+        for (const [k, r] of changed) {
+          const id = k.slice(k.indexOf(':') + 1);
+          if (k.startsWith('in:')) { if (typeof r?.folder === 'string') placement[id] = r.folder; else delete placement[id]; continue; }
+          if (!r) { names.delete(id); continue; }
+          names.set(id, String(r.name ?? id));
+          if (typeof r['#pos'] === 'number') pos.set(id, r['#pos']);
+        }
+        const next = WorkflowFoldersSchema.safeParse({ folders: [...names].map(([id, name]) => ({ id, name })).sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9) || (a.id < b.id ? -1 : 1)), placement });
+        if (!next.success) { this.ctx.log.warn('workflows: the folders from another copy don\'t read'); return; }
+        this.foldersFile.set(next.data);
+        this.foldersFile.flush();
+        bus.emit('workflow.folders', this.folders());
+      },
+    };
+    this.foldersFile.onWrite = () => folders.onWrite?.();
+    return {
+      folders,
+      workflows: listSource(this.file, {
+        key: (w) => w.id,
+        to: ({ nodes, edges, groups, annotations, strokes, ...w }) => ({ ...w, board: { nodes, edges, groups, annotations, strokes } }),
+        from: (id, { board, ...r }) => { const p = WorkflowSchema.safeParse({ ...r, ...(board as object), id }); return p.success ? p.data : undefined; },
+        order: (a, b) => a.createdAt - b.createdAt,
+        written: (l) => {
+          for (const [id, w] of l) {
+            if (w) { this.schedule(w, true); continue; }
+            this.unschedule(id);
+            bus.emit('workflow.deleted', { id });
+          }
+        },
+      }),
+      runs: listSource(this.runsFile, {
+        key: (r) => r.id, to: runRecord, from: runOf, order: (a, b) => a.createdAt - b.createdAt,
+        written: (l) => { for (const r of l.values()) if (r) bus.emit('workflow.run', r); },
+      }),
+      versions: listSource(this.versionsFile, {
+        key: (v) => v.id, to: (v) => ({ ...v }), order: (a, b) => a.at - b.at,
+        from: (id, r) => { const p = WorkflowVersionSchema.safeParse({ ...r, id }); return p.success ? p.data : undefined; },
+        written: (l) => { for (const id of new Set([...l.values()].flatMap((v) => (v ? [v.workflowId] : [])))) if (this.list().some((w) => w.id === id)) bus.emit('workflow.versions', { id, versions: this.versions(id) }); },
+      }),
+      places: listSource(this.placesFile, {
+        key: (p) => `${p.via}/${p.conv}`, to: (p) => ({ ...p }), order: (a, b) => b.at - a.at,
+        from: (_k, r) => { const p = WorkflowPlaceSchema.safeParse(r); return p.success ? p.data : undefined; },
+      }),
+    };
+  }
+
+  /** The board a workflow had here, when another copy's took its place without having seen it: one of its versions, to go back to. */
+  keepBoard(id: string, board: unknown): void {
+    const w = this.list().find((x) => x.id === id);
+    if (w) this.addVersion({ ...w, ...(board as Board) }, 'auto');
+  }
+
+  /** this copy's id among the synced ones; undefined: there is only this one */
+  private get copy(): string | undefined { return this.ctx.s.sync?.node; }
+  /** this copy carries the run */
+  private mine(r: WorkflowRun): boolean { return !this.copy || r.on === undefined || r.on === this.copy; }
+  /** the marks of a run this copy carries from now */
+  private here(): Partial<WorkflowRun> { return this.copy ? { on: this.copy, begunIn: this.ctx.s.runner?.epoch ?? 0 } : {}; }
+
+  /** Runs from before copies synced are this copy's: as Labib starts, or when sync begins after that (sync/switch.ts). */
+  claim(): void {
+    if (this.copy) for (const r of this.allRuns()) if (isLiveRun(r) && r.on === undefined) this.putRun({ ...r, ...this.here() });
+  }
+
+  /** A run is under way here (an agent's turn, a message being sent): the agents aren't taken away under it. */
+  get busy(): boolean { return this.allRuns().some((r) => r.status === 'running' && this.mine(r)); }
+  /** Runs that no copy carries now: the next one to run things takes them, woken for it. */
+  get handed(): boolean { return this.allRuns().some((r) => isLiveRun(r) && r.on === ''); }
+
+  /** A run another copy moved, ended or removed: what still went on for it here ends; one left for this copy goes on. */
+  followed(runId: string): void {
+    const r = this.allRuns().find((x) => x.id === runId);
+    if (!r || !isLiveRun(r) || !this.mine(r)) this.letGo(runId);
+    if (r && this.ctx.s.runner?.mine) this.adopt(r, null);
+  }
+
+  /** the timers and turns of a run this copy no longer carries */
+  private letGo(runId: string): void {
+    this.clearTimers(runId);
+    for (const [id, turn] of this.turns) {
+      if (turn.runId !== runId) continue;
+      this.turns.delete(id);
+      clearTimeout(turn.timer);
+      try { void this.ctx.s.chat.cancel(turn.threadId); } catch (e) { this.ctx.log.warn('workflow: stopping a step\'s turn failed', errMsg(e)); }
+    }
+  }
+
+  /**
+   * This copy runs what the person's one Labib does from now (sync/runner.ts): a schedule's run that came due after
+   * `fromAt` (null: this is the only copy) and hasn't started starts, and runs that waited on another copy, or that one
+   * left as it quit, go on here.
+   */
+  takeOver(fromAt: number | null, now = Date.now()): void {
+    if (fromAt !== null || !!this.ctx.deps.cloud) this.catchUp(now, fromAt);
+    for (const r of this.allRuns()) this.adopt(r, fromAt);
+  }
+
+  /** LABIB: as `routines.unheard`: workflows that went to another copy for the first time at the moment given */
+  unheard(sent: ReadonlyMap<string, number>, now = Date.now()): void {
+    for (const w of this.list()) {
+      const at = sent.get(w.id);
+      if (at === undefined || !w.enabled) continue;
+      for (const n of w.nodes) {
+        if (n.kind !== 'trigger' || n.trigger.type !== 'schedule' || n.locked) continue;
+        const prev = previousRunOf(n.trigger.cron, new Date(now))?.getTime();
+        if (prev === undefined || prev >= at || now - prev > CATCH_UP_MS || w.updatedAt > prev || (w.lastRun?.at ?? 0) >= prev || this.runsOf(w.id).some((r) => r.createdAt >= prev)) continue;
+        this.ctx.log.info(`workflow ${w.name}: its ${new Date(prev).toISOString()} run was made nowhere; running it now`);
+        this.startDue(w, n.id);
+        break;
+      }
+    }
+  }
+
+  private adopt(r: WorkflowRun, fromAt: number | null): void {
+    if (!isLiveRun(r) || this.mine(r)) return;
+    const waits = r.stepRuns.map((s, i) => (s.status === 'waiting' && s.wakeAt ? { i, at: s.wakeAt } : null)).filter((x) => !!x);
+    // one under way, or begun by the person there in this turn of the lease, goes on there
+    if (r.on !== '' && (r.status !== 'waiting' || !waits.length || r.begunIn === this.ctx.s.runner?.epoch)) return;
+    // the copy that had the lease may have gone on from a wait that ended before this one had it: it is given time to say so
+    const left = waits.filter((x) => r.on !== '' && fromAt !== null && x.at <= fromAt && Date.now() - x.at < RUN_LEFT_MS);
+    if (left.length) {
+      const key = `left:${r.id}`;
+      if (this.timers.has(key)) return;
+      const t = setTimeout(() => { this.timers.delete(key); const now = this.allRuns().find((x) => x.id === r.id); if (now && this.ctx.s.runner?.mine) this.adopt(now, null); }, RUN_LEFT_MS);
+      t.unref?.();
+      this.timers.set(key, t);
+      return;
+    }
+    this.putRun({ ...r, ...this.here() });
+    for (const w of waits) this.timer(r.id, w.i, w.at);
+    if (r.status === 'running') this.advance(r.id);
+    else if (r.status === 'queued') this.pump(r.workflowId);
+  }
+
+  /**
+   * This computer quits while another copy of Labib may go on: the runs it carries are left for that one. A step whose
+   * agent is at work begins again there; a message being sent isn't sent twice (that run waits for this computer).
+   */
+  handOver(): void {
+    const runner = this.ctx.s.runner;
+    if (!this.copy || !runner || runner.alone) return;
+    for (const r of this.allRuns()) {
+      if (!isLiveRun(r) || !this.mine(r)) continue;
+      const working = r.stepRuns.flatMap((s, i) => (s.status === 'running' ? [i] : []));
+      const turns = new Set([...this.turns.values()].filter((x) => x.runId === r.id).map((x) => x.index));
+      if (working.some((i) => !turns.has(i))) continue;
+      this.letGo(r.id);
+      this.putRun({ ...r, on: '', stepRuns: this.begunAgain(r, working) });
+    }
+    this.runsFile.flush();
+  }
+
+  /** the steps of a run with those under way put back, to begin again where the run goes on */
+  private begunAgain(r: WorkflowRun, working: number[]): WorkflowStepRun[] {
+    return r.stepRuns.map((s, i) => (working.includes(i) ? { ...s, status: nextStepStatus(nextStepStatus(s.status, 'stop'), 'retry'), attempts: s.attempts.slice(0, -1) } : s));
+  }
+
+  /**
+   * LABIB: this computer is the home now (sync/home.ts): what another copy had under way when it was stopped is left for
+   * whoever runs here. A message being sent isn't sent twice: that run stays where it was.
+   */
+  orphaned(): void {
+    if (!this.copy) return;
+    for (const r of this.allRuns()) {
+      if (!isLiveRun(r) || r.on === '' || this.mine(r)) continue;
+      const working = r.stepRuns.flatMap((s, i) => (s.status === 'running' ? [i] : []));
+      if (!working.length || working.some((i) => r.nodes[i]!.kind === 'output')) continue;
+      this.putRun({ ...r, on: '', stepRuns: this.begunAgain(r, working) });
+    }
+    this.runsFile.flush();
+  }
+
+  /** When there is next something to do here: a schedule's run, or the end of a run's wait (the cloud computer is awake for it). */
+  nextWakeAt(now = Date.now()): number | undefined {
+    const waits = this.allRuns().flatMap((r) => (r.status === 'waiting' ? r.stepRuns.flatMap((s) => (s.status === 'waiting' && s.wakeAt && s.wakeAt > now - RUN_LEFT_MS ? [s.wakeAt] : [])) : []));
+    const all = [this.nextRunAt(), ...waits].filter((x): x is number => x !== undefined);
+    return all.length ? Math.min(...all) : undefined;
   }
 
   /* ------------------------------------------------------------ workflows */
@@ -313,21 +536,40 @@ export class WorkflowsService {
     return w;
   }
 
-  /** A schedule trigger's time came (croner): a run from it, unless the computer is paused or the queue is full. */
-  due(id: string, nodeId: string): void {
+  /**
+   * A schedule trigger's time came (croner): a run from it, unless the computer is paused or the queue is full. LABIB: with
+   * synced copies, only on the one that holds the lease, asked for each run (as routines).
+   */
+  due(id: string, nodeId: string, at?: number): void {
     const w = this.list().find((x) => x.id === id);
     if (!w) return;
+    const runner = this.ctx.s.runner;
+    if (runner) {
+      const n = w.nodes.find((x) => x.id === nodeId);
+      // croner may fire a moment early: the minute it means
+      const due = at ?? (n?.kind === 'trigger' && n.trigger.type === 'schedule' ? previousRunOf(n.trigger.cron, new Date(Date.now() + 1_000))?.getTime() : undefined) ?? Date.now();
+      void runner.mayRun(due).then((ok) => {
+        const still = this.list().find((x) => x.id === id);
+        if (!this.started || !still?.enabled || this.runsOf(id).some((r) => r.trigger === 'schedule' && r.from?.nodeId === nodeId && r.createdAt >= due)) return;
+        if (ok) this.startDue(still, nodeId);
+        else this.ctx.log.info(`workflow ${still.name} not started here: another copy of Labib runs it, or it can't be told yet`);
+      });
+    } else this.startDue(w, nodeId);
+    const times = [...this.jobs].filter(([k]) => k.startsWith(`${id}:`)).map(([, j]) => j.nextRun()?.getTime()).filter((x): x is number => x !== undefined);
+    const next = times.length ? Math.min(...times) : undefined;
+    const now = this.list().find((x) => x.id === id);
+    if (now && now.nextRunAt !== next) this.save({ ...now, nextRunAt: next });
+    this.announceNextRun();
+  }
+
+  private startDue(w: Workflow, nodeId: string): void {
+    if (this.ctx.s.home?.quiet) return; // LABIB: it runs where Labib works
     try {
       if (!this.ctx.s.system.cloudWorking()) this.ctx.log.info(`workflow ${w.name} skipped: the computer is ${this.ctx.s.system.cloudState()}`);
       else { this.versionBeforeRun(w); this.enqueue(w, { trigger: 'schedule', from: nodeId }); }
     } catch (e) {
       this.ctx.log.warn(`workflow ${w.name}: its scheduled run didn't start`, errMsg(e));
     }
-    const times = [...this.jobs].filter(([k]) => k.startsWith(`${id}:`)).map(([, j]) => j.nextRun()?.getTime()).filter((x): x is number => x !== undefined);
-    const next = times.length ? Math.min(...times) : undefined;
-    const now = this.list().find((x) => x.id === id);
-    if (now && now.nextRunAt !== next) this.save({ ...now, nextRunAt: next });
-    this.announceNextRun();
   }
 
   /* ------------------------------------------------------------------ runs */
@@ -368,6 +610,7 @@ export class WorkflowsService {
   /** Run a workflow now: the whole board, or from one step (`only`: that step alone). `dryRun`: walk it, asking nobody. */
   run(id: string, o: { input?: string; dryRun?: boolean; from?: string; only?: boolean; replay?: boolean } = {}): WorkflowRun {
     const w = this.require(id);
+    if (!o.dryRun) { this.ctx.s.home?.check(); this.ctx.s.system.checkTakesNew(); } // LABIB
     if (o.replay && o.from) {
       const last = this.runsOf(id).filter((r) => r.trigger === 'message' && r.origin && r.from?.nodeId === o.from).sort((a, b) => b.number - a.number)[0];
       if (!last) throw new RpcError('invalid_params', t('shared.workflow.noReplay'));
@@ -478,7 +721,7 @@ export class WorkflowsService {
   }
 
   private enqueue(w: Workflow, o: { trigger: WorkflowRun['trigger']; input?: string; from?: string; only?: boolean; origin?: WorkflowOrigin }): WorkflowRun {
-    const live = this.runsOf(w.id).filter(isLiveRun);
+    const live = this.runsOf(w.id).filter((r) => isLiveRun(r) && this.mine(r)); // LABIB: another copy's runs are its own queue
     if (live.length > WORKFLOW_QUEUE_MAX) throw new RpcError('busy', t('main.workflows.queueFull', { max: WORKFLOW_QUEUE_MAX }));
     const scope = runScope(w.nodes, w.edges, o.from, o.only);
     const reused = o.from ? this.reused(w, scope) : new Map<string, WorkflowStepRun>();
@@ -488,6 +731,7 @@ export class WorkflowsService {
       ...(o.from ? { from: { nodeId: o.from, ...(o.only ? { only: true } : {}) } } : {}),
       status: 'queued', name: w.name, nodes: w.nodes, edges: w.edges,
       stepRuns: w.nodes.map((n) => reused.get(n.id) ?? { stepId: n.id, status: scope.has(n.id) ? 'pending' : 'skipped', attempts: [] }),
+      ...this.here(), // LABIB
       createdAt: now,
     });
     this.putRun(run);
@@ -498,7 +742,7 @@ export class WorkflowsService {
 
   /** The workflow's next run waiting its turn starts, when none of its runs is going. */
   private pump(workflowId: string): void {
-    const runs = this.runsOf(workflowId);
+    const runs = this.runsOf(workflowId).filter((r) => this.mine(r)); // LABIB
     if (runs.some((r) => r.status === 'running' || r.status === 'waiting')) return;
     const next = runs.filter((r) => r.status === 'queued').sort((a, b) => a.number - b.number)[0];
     if (!next) return;
@@ -829,13 +1073,29 @@ export class WorkflowsService {
     const prev = this.timers.get(key);
     if (prev) clearTimeout(prev);
     // setTimeout holds at most about 24.8 days; a wait is a week at most
-    const timer = setTimeout(() => { this.timers.delete(key); this.woke(runId, index); }, Math.max(0, at - Date.now()));
+    const timer = setTimeout(() => { this.timers.delete(key); this.wakeUp(runId, index); }, Math.max(0, at - Date.now()));
     timer.unref?.();
     this.timers.set(key, timer);
   }
 
   private clearTimers(runId: string): void {
-    for (const [key, timer] of this.timers) if (key.startsWith(`${runId}:`)) { clearTimeout(timer); this.timers.delete(key); }
+    for (const [key, timer] of this.timers) if (key.startsWith(`${runId}:`) || key === `left:${runId}`) { clearTimeout(timer); this.timers.delete(key); }
+  }
+
+  /** LABIB: a wait here is over: the run goes on, unless another copy runs things by now (that one goes on with it, `adopt`) */
+  private wakeUp(runId: string, index: number): void {
+    const r = this.allRuns().find((x) => x.id === runId);
+    const runner = this.ctx.s.runner;
+    if (!r || !this.mine(r)) return;
+    // LABIB: not here now (sync/home.ts): looked at again later
+    if (this.ctx.s.home?.quiet) { this.timer(runId, index, Date.now() + RUN_ASK_AGAIN_MS); return; }
+    if (!runner) { this.woke(runId, index); return; }
+    void runner.mayStep(r.begunIn).then((may) => {
+      const now = this.allRuns().find((x) => x.id === runId);
+      if (!this.started || !now || !this.mine(now) || now.stepRuns[index]?.status !== 'waiting') return;
+      if (may === 'yes') this.woke(runId, index);
+      else if (may === 'later') this.timer(runId, index, Date.now() + RUN_ASK_AGAIN_MS);
+    }).catch((e) => this.ctx.log.warn('workflow: going on after a wait failed', errMsg(e)));
   }
 
   private woke(runId: string, index: number): void {
@@ -856,9 +1116,11 @@ export class WorkflowsService {
 
   /** The person's answer to the approval the run waits on (`nodeId`: that one). */
   answer(p: MethodParams<'workflows.answer'>): WorkflowRun {
+    this.ctx.s.home?.check(); // LABIB
     const r = this.getRun(p.runId);
     const index = r.stepRuns.findIndex((s, i) => s.status === 'waiting' && r.nodes[i]!.kind === 'approval' && (!p.nodeId || r.nodes[i]!.id === p.nodeId));
     if (r.status !== 'waiting' || index < 0) throw new RpcError('invalid_params', t('main.workflows.noApproval'));
+    if (this.copy) this.putRun({ ...r, ...this.here() }); // LABIB: it goes on where the person answered
     this.answered(r.id, index, p.approve ? 'approved' : 'declined', p.note?.trim() || undefined);
     return this.getRun(r.id);
   }
@@ -901,6 +1163,8 @@ export class WorkflowsService {
 
   /** A run that ended other than done goes on from the steps it ended at, once it is its turn; what was done stays. */
   retry(runId: string): WorkflowRun {
+    this.ctx.s.home?.check(); // LABIB
+    this.ctx.s.system.checkTakesNew(); // LABIB
     const r = this.getRun(runId);
     if (r.dryRun || isLiveRun(r) || r.status === 'done') throw new RpcError('invalid_params', t('main.workflows.cantRetry'));
     const scope = runScope(r.nodes, r.edges, r.from?.nodeId, r.from?.only);
@@ -911,7 +1175,7 @@ export class WorkflowsService {
         || (node.kind === 'approval' && !!s.answer && s.answer !== 'approved' && node.onDecline === 'stop'));
       return again ? { ...s, status: nextStepStatus(s.status, 'retry'), resetAt: at, wakeAt: undefined, endedAt: undefined, ...(s.answer ? { answer: undefined, note: undefined, output: undefined } : {}) } : s;
     });
-    this.putRun({ ...r, stepRuns, status: nextRunStatus(r.status, 'retry'), error: undefined, endedAt: undefined });
+    this.putRun({ ...r, ...this.here(), stepRuns, status: nextRunStatus(r.status, 'retry'), error: undefined, endedAt: undefined });
     this.noteLast(this.getRun(runId));
     this.pump(r.workflowId);
     return this.getRun(runId);
@@ -955,15 +1219,16 @@ export class WorkflowsService {
 
   /* --------------------------------------------------------------- lifetime */
 
-  private catchUp(now: number): void {
+  /** `fromAt`: LABIB: what came due up to then was another copy's */
+  private catchUp(now: number, fromAt: number | null = null): void {
     for (const w of this.list()) {
       if (!w.enabled) continue;
       for (const n of w.nodes) {
         if (n.kind !== 'trigger' || n.trigger.type !== 'schedule' || n.locked) continue;
         const prev = previousRunOf(n.trigger.cron, new Date(now))?.getTime();
-        if (prev === undefined || now - prev > CATCH_UP_MS || w.createdAt > prev || (w.lastRun?.at ?? 0) >= prev) continue;
+        if (prev === undefined || now - prev > CATCH_UP_MS || w.createdAt > prev || (w.lastRun?.at ?? 0) >= prev || (fromAt !== null && prev <= fromAt)) continue;
         this.ctx.log.info(`workflow ${w.name}: its ${new Date(prev).toISOString()} run was missed while this computer was down; running it now`);
-        this.due(w.id, n.id);
+        this.due(w.id, n.id, prev);
         break;
       }
     }
@@ -979,9 +1244,11 @@ export class WorkflowsService {
     for (const w of this.list()) this.schedule(w);
     // an AppuBot Cloud computer starts and stops with its work: a scheduled run whose minute passed while it was asleep
     // or starting (within CATCH_UP_MS, as routines) runs now, once
-    if (o.catchUp ?? !!this.ctx.deps.cloud) this.catchUp(o.now ?? Date.now());
+    // LABIB: with synced copies, once it is known which of them runs (`takeOver`)
+    if (!this.ctx.s.runner && (o.catchUp ?? !!this.ctx.deps.cloud)) this.catchUp(o.now ?? Date.now());
+    this.claim();
     for (const r of this.allRuns()) {
-      if (r.status !== 'running' && r.status !== 'waiting') continue;
+      if ((r.status !== 'running' && r.status !== 'waiting') || !this.mine(r)) continue; // LABIB: another copy's go on there
       r.stepRuns.forEach((s, i) => {
         if (s.status === 'waiting' && s.wakeAt) this.timer(r.id, i, s.wakeAt);
         else if (s.status === 'running' && (r.nodes[i]!.kind === 'agent' || r.nodes[i]!.kind === 'llm' || r.nodes[i]!.kind === 'condition')) this.failed(r.id, i, t('main.workflows.restarted'));

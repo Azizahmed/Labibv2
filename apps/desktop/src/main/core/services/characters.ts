@@ -23,6 +23,7 @@ import type { CoreCtx } from '../context';
 import { agentDirOf } from '../context';
 import { errMsg, notFound, RpcError } from '../util';
 import { writeFileAtomic } from '../store';
+import type { DataSource } from '../sync/dataSource';
 
 /** The whole generation, agent start to last reply. */
 export const GENERATE_TIMEOUT_MS = 90_000;
@@ -43,6 +44,26 @@ export class CharactersService {
   private running = new Map<string, Generation>();
   private started: number[] = [];
 
+  /** LABIB: the library as one Labib on several computers keeps it (docs/SYNC-PLAN.md) */
+  readonly synced: DataSource = {
+    onWrite: null,
+    read: () => new Map(this.items.map((c) => [c.id, { ...c }])),
+    get: (k) => { const c = this.get(k); return c && { ...c }; },
+    write: (changed) => {
+      const items = this.items.filter((c) => !changed.has(c.id));
+      for (const [id, r] of changed) {
+        const c = r && CharacterSchema.safeParse({ ...r, id });
+        if (c?.success) items.push(c.data);
+      }
+      this.items = items.sort((a, b) => a.createdAt - b.createdAt);
+      writeFileAtomic(this.file(), JSON.stringify({ characters: this.items }, null, 2));
+      for (const id of changed.keys()) {
+        const c = this.get(id);
+        if (c) this.ctx.bus.emit('character.updated', c); else this.ctx.bus.emit('character.removed', { id });
+      }
+    },
+  };
+
   constructor(private ctx: CoreCtx) {
     this.items = this.read();
   }
@@ -57,11 +78,12 @@ export class CharactersService {
     return list.flatMap((c) => {
       const r = CharacterSchema.safeParse(c);
       return r.success ? [r.data] : [];
-    }).slice(0, CHARACTERS_MAX);
+    }); // LABIB: not cut at CHARACTERS_MAX: two computers' libraries joined may hold more, and what is left out here would be deleted there
   }
 
   private write(): void {
     try { writeFileAtomic(this.file(), JSON.stringify({ characters: this.items }, null, 2)); } catch (e) { this.ctx.log.error('characters: could not save', errMsg(e)); }
+    this.synced.onWrite?.(); // LABIB
   }
 
   list(): Character[] { return this.items; }

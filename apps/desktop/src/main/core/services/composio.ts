@@ -24,6 +24,8 @@ import type { CoreCtx } from '../context';
 import type { JsonFile, StoredApps } from '../store';
 import type { StoredComposioAuth } from '../store';
 import { errMsg, notFound, RpcError, sleep } from '../util';
+import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
+import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
 import { NEEDS_ACCOUNT, accountLabel, accountNames, accountsText, defaultAccount, pickAccount, workingAccounts } from './composioAccounts';
 import { ComposioHttpError, composioConnect, pkce, type ComposioConnect } from './composioConnect';
 // LABIB: the 2046-app directory is read lazily, not into memory at start
@@ -215,6 +217,7 @@ export class ComposioService {
     this.direct = new DirectApps(ctx, this.file, () => this.signedInOrOut());
     // LABIB: the 2046-app directory is read lazily, not into memory at start
     for (const t of this.direct.toolkits()) this.directBySlug.set(t.slug, t);
+    this.file.onWrite ??= () => this.synced.onWrite?.(); // LABIB
     // what the API-key version kept (the key, its user id and sessions) has no use any more
     const f = this.file.get() as Record<string, unknown>;
     if ('apiKey' in f || 'userId' in f || 'session' in f || 'bots' in f) {
@@ -226,6 +229,41 @@ export class ComposioService {
   }
 
   private auth(): StoredComposioAuth | undefined { return this.file.get().auth; }
+
+  /**
+   * LABIB: the apps' sign-ins as they sync (docs/SYNC-PLAN.md, Phase 4): Composio's, and one for each app on its own
+   * server. What was last listed, and the clients registered for this computer's own return address, stay here.
+   */
+  readonly synced: SecretSource = {
+    onWrite: null,
+    flush: () => this.file.flush(),
+    read: () => {
+      const f = this.file.get();
+      return [
+        ...(f.auth || f.defaults ? [{ id: 'composio', fields: { ...(f.auth ? { auth: f.auth } : {}), ...(f.defaults ? { defaults: f.defaults } : {}) } }] : []),
+        ...Object.entries(f.direct ?? {}).map(([slug, app]) => ({ id: `direct:${slug}`, fields: { ...app } })),
+      ];
+    },
+    write: (records) => {
+      const f = this.file.get();
+      const { auth: _a, defaults: _d, direct: _r, ...rest } = f;
+      const own = records.find((r) => r.id === 'composio')?.fields as Pick<StoredApps, 'auth' | 'defaults'> | undefined;
+      const direct = Object.fromEntries(records.filter((r) => r.id.startsWith('direct:')).map((r) => [r.id.slice(7), r.fields as unknown as NonNullable<StoredApps['direct']>[string]]));
+      const next: StoredApps = { ...rest, ...own, ...(Object.keys(direct).length ? { direct } : {}) };
+      const who = (x: StoredApps) => (x.auth ? `${x.auth.clientId}|${x.auth.account ?? ''}` : '');
+      const signedIn = (x: StoredApps) => JSON.stringify([who(x), Object.entries(x.direct ?? {}).map(([slug, a]) => [slug, !!a.tokens, !!a.open, !!a.expired]).sort()]);
+      const another = who(next) !== who(f);
+      if (another) { delete next.connected; delete next.watched; delete next.sweptAt; }
+      this.file.set(next);
+      this.file.flush();
+      if (signedIn(next) === signedIn(f)) return;
+      setImmediate(() => {
+        if (another) { this.forgetConnections(); this.error = undefined; }
+        this.signedInOrOut();
+        void this.warm();
+      });
+    },
+  };
 
   status(): AppsStatus {
     const auth = this.auth();
@@ -372,20 +410,29 @@ export class ComposioService {
   private token(force = false): Promise<string> {
     const auth = this.auth();
     if (!auth) return Promise.reject(new RpcError('apps_not_configured', NEEDS_SIGN_IN));
-    if (!force && auth.expiresAt - REFRESH_EARLY_MS > Date.now()) return Promise.resolve(auth.accessToken);
+    // LABIB: a sign-in the person's other copy may renew too (sync/shelf.ts)
+    if (!force && auth.expiresAt - renewEarly(this.ctx.s, REFRESH_EARLY_MS) > Date.now()) return Promise.resolve(auth.accessToken);
+    const refused = (e: unknown) => e instanceof ComposioHttpError && (e.status === 400 || e.status === 401);
     this.refreshing ??= (async () => {
       if (!auth.refreshToken) throw this.ended();
-      let next;
-      try { next = await this.api.refresh({ clientId: auth.clientId, refreshToken: auth.refreshToken }); }
-      catch (e) {
-        if (e instanceof ComposioHttpError && (e.status === 400 || e.status === 401)) throw this.ended();
+      let next: Awaited<ReturnType<ComposioConnect['refresh']>> | undefined;
+      try {
+        await renewShared(this.ctx.s.shelf, { held: () => this.auth()?.refreshToken, refused, renew: async () => {
+          next = await this.api.refresh({ clientId: auth.clientId, refreshToken: auth.refreshToken! });
+          // signed out (or in again) meanwhile: these tokens are stale
+          if (this.auth()?.refreshToken !== auth.refreshToken) return;
+          const renewed: StoredComposioAuth = { ...auth, ...next, refreshToken: next.refreshToken ?? auth.refreshToken, account: next.account ?? auth.account };
+          this.file.update((f) => ({ ...f, auth: renewed }));
+        } });
+      } catch (e) {
+        if (refused(e)) throw this.ended();
+        if (e instanceof SignInUnsure) throw new RpcError('apps_unavailable', e.message);
         throw new RpcError('apps_unavailable', `Couldn't reach the apps service: ${errMsg(e)}`);
       }
-      // signed out (or in again) meanwhile: these tokens are stale
-      if (this.auth()?.refreshToken !== auth.refreshToken) throw new RpcError('apps_not_configured', NEEDS_SIGN_IN);
-      const renewed: StoredComposioAuth = { ...auth, ...next, refreshToken: next.refreshToken ?? auth.refreshToken, account: next.account ?? auth.account };
-      this.file.update((f) => ({ ...f, auth: renewed }));
-      return renewed.accessToken;
+      const now = this.auth();
+      // renewed here, or by the other copy; signed out (or in again) here meanwhile is neither
+      if (!now || (next && now.accessToken !== next.accessToken)) throw new RpcError('apps_not_configured', NEEDS_SIGN_IN);
+      return now.accessToken;
     })().finally(() => { this.refreshing = null; });
     return this.refreshing;
   }

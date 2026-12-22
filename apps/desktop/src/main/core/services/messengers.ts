@@ -117,7 +117,9 @@ export class MessengersService {
   readonly imessage: ImessageSetup;
   private cards: ContactCards;
   retryDelays = MESSENGER_RETRY_MS;
-  private live = new Map<string, { tr: MessengerTransport; gen: number }>();
+  private live = new Map<string, { tr: MessengerTransport; gen: number; key: string }>();
+  /** LABIB: while the person's other copy of Labib listens: what this one still sends with (docs/SYNC-PLAN.md, Phase 4) */
+  private spare = new Map<string, { tr: MessengerTransport; key: string }>();
   private gen = 0;
   private retries = new Map<string, { n: number; timer: ReturnType<typeof setTimeout> | null }>();
   private turns = new Map<string, Turn>();
@@ -259,7 +261,7 @@ export class MessengersService {
     if (!p.allow) return this.wire(this.save(p.id, { pending }));
     const { conv: _conv, text: _text, at: _at, ...person } = req;
     const next = this.save(p.id, { pending, allowed: [...m.allowed.filter((a) => a.id !== person.id), person] });
-    const tr = this.live.get(p.id)?.tr;
+    const tr = this.via(p.id);
     const bot = this.ctx.s.bots.get(m.botId ?? '');
     if (tr) {
       void (async () => {
@@ -323,6 +325,74 @@ export class MessengersService {
     await Promise.all(this.all().filter((m) => m.enabled && this.signedIn(m)).map((m) => this.restart(m.id)));
   }
 
+  /* LABIB: one synced Labib, several copies (docs/SYNC-PLAN.md, Phase 4). WhatsApp here is a phone linked to this very computer: it stays. */
+
+  /** what it connects with, less what changes by itself */
+  private keyOf(m: StoredMessenger): string {
+    const { cursor: _c, refresh: _r, ...tokens } = m.tokens ?? {};
+    return JSON.stringify([tokens, m.mode ?? '']);
+  }
+
+  /** whether this copy listens on it (services/channels.ts `mayListen`) */
+  private may(m: StoredMessenger): boolean {
+    const c = this.ctx.s.channels;
+    // LABIB: one linked to the cloud computer is quiet there while Labib works on the person's computer, which may have its own
+    if (m.kind === 'whatsapp' && this.ctx.deps.cloud && this.ctx.s.runner?.home?.where === 'computer') return false;
+    return m.kind === 'whatsapp' || !c?.shared || c.mayListen('socket', m.botId);
+  }
+
+  toHandOver(): boolean { return this.all().some((m) => m.enabled && m.kind !== 'whatsapp' && this.signedIn(m)); }
+
+  /** each account listens here, or rests, as it should now; ones gone or switched off on the other copy stop */
+  async follow(): Promise<void> {
+    for (const id of new Set([...this.live.keys(), ...this.spare.keys()])) if (!this.stored(id)) { await this.disconnect(id, false); this.spare.delete(id); }
+    await Promise.all(this.all().map(async (m) => {
+      if (!m.enabled) { if (this.live.has(m.id) || m.status !== 'stopped') await this.disconnect(m.id); return; }
+      if (!this.signedIn(m)) return;
+      if (!this.may(m)) await this.restOne(m.id);
+      else if (this.live.get(m.id)?.key !== this.keyOf(m)) await this.restart(m.id, true);
+    }));
+  }
+
+  /** nothing more is taken in here (Labib quits, and the cloud computer goes on) */
+  async rest(): Promise<void> {
+    await Promise.all(this.all().filter((m) => m.enabled && m.kind !== 'whatsapp' && this.live.has(m.id)).map((m) => this.restOne(m.id)));
+  }
+
+  private async restOne(id: string): Promise<void> {
+    const r = this.retries.get(id);
+    if (r?.timer) clearTimeout(r.timer);
+    this.retries.delete(id);
+    const l = this.live.get(id);
+    if (l) {
+      this.live.delete(id);
+      this.spare.set(id, { tr: l.tr, key: l.key });
+      await l.tr.stop().catch(() => undefined);
+    }
+    const m = this.stored(id);
+    // it is connected, on the other copy
+    if (m && (m.status !== 'connected' || m.error)) this.save(id, { status: 'connected', error: undefined });
+  }
+
+  /** what an account sends with: its connection, or while the other copy holds that, a client that only sends */
+  private via(id: string): MessengerTransport | undefined {
+    const l = this.live.get(id);
+    if (l) return l.tr;
+    const m = this.stored(id);
+    if (!m?.enabled || !this.signedIn(m) || this.may(m) || m.kind === 'whatsapp' /* one link, no second client to send with */) return undefined;
+    const key = this.keyOf(m);
+    const s = this.spare.get(id);
+    if (s?.key === key) return s.tr;
+    const opts = m.kind === 'imessage' ? this.imessage.transportOptions(id) : undefined;
+    if (m.kind === 'imessage' && !opts) return undefined;
+    const none = () => undefined;
+    const tr = this.transports[m.kind as MessengerKind]?.({ ...m.tokens }, {
+      fetch: this.ctx.deps.fetch ?? fetch, events: { status: none, failed: none, message: none, button: none, log: none },
+    }, { dir: this.authDir(id), ...(opts ? { imessage: opts } : {}) });
+    if (tr) this.spare.set(id, { tr, key });
+    return tr;
+  }
+
   /** the accounts that are connected now */
   listening(): string[] { return this.all().filter((m) => m.status === 'connected' && this.live.has(m.id)).map((m) => m.id); }
 
@@ -343,7 +413,10 @@ export class MessengersService {
 
   /** (re)connects one account as it is set now: on and signed in (or signing in), or not at all */
   private async restart(id: string, retry = false, signIn?: { phone?: string }): Promise<void> {
+    const set = this.stored(id);
+    if (set?.enabled && this.signedIn(set) && !this.may(set)) { await this.restOne(id); return; } // LABIB: the other copy listens
     await this.disconnect(id, false);
+    this.spare.delete(id);
     const m = this.stored(id);
     if (!m) return;
     if (!this.signedIn(m) && !signIn) { this.save(id, { status: 'needs-sign-in', error: undefined }); return; }
@@ -370,7 +443,7 @@ export class MessengersService {
         log: (msg) => this.ctx.log.info(`${m.kind} ${id}: ${msg}`),
       },
     }, { dir: this.authDir(id), ...(m.mode ? { mode: m.mode } : {}), ...(signIn ? { signIn } : {}), ...(m.kind === 'imessage' ? { imessage: this.imessage.transportOptions(id) } : {}) });
-    this.live.set(id, { tr, gen });
+    this.live.set(id, { tr, gen, key: this.keyOf(m) });
     this.save(id, { status: 'connecting', error: undefined });
     try {
       const face = await tr.start();
@@ -413,7 +486,7 @@ export class MessengersService {
    */
   /** the roles a workflow can ask the sender to have, on account `id`: none while it is off or not connected */
   async roles(id: string): Promise<WorkflowRole[]> {
-    const tr = this.live.get(id)?.tr;
+    const tr = this.via(id);
     if (!tr?.roles || this.stored(id)?.status !== 'connected') return [];
     return tr.roles();
   }
@@ -421,7 +494,7 @@ export class MessengersService {
   async deliver(id: string, place: Place, o: { text?: string; emoji?: string }): Promise<'ok' | 'off' | 'down' | 'cant'> {
     const m = this.stored(id);
     if (!m?.enabled) return 'off';
-    const tr = this.live.get(id)?.tr;
+    const tr = this.via(id);
     if (!tr || m.status !== 'connected') return 'down';
     if (o.emoji) {
       if (!tr.react || !place.replyTo) return 'cant';
@@ -436,7 +509,7 @@ export class MessengersService {
 
   private async onMessage(id: string, msg: Inbound): Promise<void> {
     const m = this.require(id);
-    const tr = this.live.get(id)?.tr;
+    const tr = this.via(id);
     if (!tr) return;
     if (!msg.owner && !m.allowed.some((a) => a.id === msg.user.id)) { await this.ask(m, tr, msg); return; }
     const key = `${id}|${msg.place.conv}`;
@@ -500,7 +573,7 @@ export class MessengersService {
   /* -------------------------------------------------------- replies out */
 
   private async completed(turn: Turn, e: TurnCompleted): Promise<void> {
-    const tr = this.live.get(turn.runnerId)?.tr;
+    const tr = this.via(turn.runnerId);
     if (!tr) return;
     tr.working(turn.place, false);
     if (e.status === 'error') { await tr.sendText(turn.place, `⚠️ ${e.message.error ?? t('telegram.error.generic')}`); return; }
@@ -534,7 +607,7 @@ export class MessengersService {
   /** a message the bot sent on its own mid-turn (\`send_message\`): there at once */
   said(agentMessageId: string, text: string): void {
     const turn = this.turns.get(agentMessageId);
-    const tr = turn && this.live.get(turn.runnerId)?.tr;
+    const tr = turn && this.via(turn.runnerId);
     if (!turn || !tr) return;
     turn.sending = (turn.sending ?? Promise.resolve()).then(() => tr.sendText(turn.place, text)).catch((e) => this.ctx.log.warn('messenger message failed', errMsg(e)));
   }
@@ -542,7 +615,7 @@ export class MessengersService {
   /** a file (or a voice message) the bot sent mid-turn: there at once, and not again with the reply */
   fileSent(agentMessageId: string, file: FileAttachment): void {
     const turn = this.turns.get(agentMessageId);
-    const tr = turn && this.live.get(turn.runnerId)?.tr;
+    const tr = turn && this.via(turn.runnerId);
     if (!turn || !tr) return;
     (turn.sentFiles ??= new Set()).add(file.id);
     turn.sending = (turn.sending ?? Promise.resolve()).then(() => this.sendFile(tr, turn.place, file)).catch((e) => this.ctx.log.warn('messenger file failed', errMsg(e)));
@@ -558,7 +631,7 @@ export class MessengersService {
   }
 
   private async forwardQuestion(turn: Turn, q: { questionId: string; question: string; options: string[]; form?: QuestionForm }): Promise<void> {
-    const tr = this.live.get(turn.runnerId)?.tr;
+    const tr = this.via(turn.runnerId);
     if (!tr) return;
     tr.working(turn.place, false);
     const key = `${turn.runnerId}|${turn.place.conv}`;
@@ -589,7 +662,7 @@ export class MessengersService {
   }
 
   private async forwardPermission(turn: Turn, p: { id: string; title: string; options: { optionId: string; kind: string }[] }): Promise<void> {
-    const tr = this.live.get(turn.runnerId)?.tr;
+    const tr = this.via(turn.runnerId);
     if (!tr) return;
     tr.working(turn.place, false);
     const allow = p.options.find((o) => o.kind === 'allow_once')?.optionId ?? p.options.find((o) => o.kind.startsWith('allow'))?.optionId;
@@ -606,7 +679,7 @@ export class MessengersService {
 
   private async onButton(id: string, b: { place: Place; user: ChannelPerson; data: string; ref: string }): Promise<void> {
     const m = this.require(id);
-    const tr = this.live.get(id)?.tr;
+    const tr = this.via(id);
     if (!tr || (m.mode !== 'personal' && !m.allowed.some((a) => a.id === b.user.id))) return;
     const key = `${id}|${b.place.conv}`;
     if (b.data.startsWith('p:')) {

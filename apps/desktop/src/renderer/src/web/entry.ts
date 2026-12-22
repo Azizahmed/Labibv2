@@ -1,6 +1,7 @@
 // The web build's start (appu.bot/app, vite.web.config.ts): the browser's stand-in for the preload bridge goes in
 // before anything reads it, then the same window as the desktop app's.
 import { createWebNative } from './webNative';
+import { handImessageBack } from './imessageReturn'; // LABIB
 
 // Safari has no idle callbacks (the window uses them for work that can wait, after the first paint): a short timer
 // stands in
@@ -12,5 +13,16 @@ if (typeof window.requestIdleCallback !== 'function') {
   window.cancelIdleCallback = (id) => window.clearTimeout(id);
 }
 
+// LABIB: a tab left open while a new version went out asks for a file that is gone: the page is loaded again, once a minute at most
+window.addEventListener('vite:preloadError', () => {
+  const KEY = 'appubot:staleReload';
+  try {
+    if (!navigator.onLine || Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return;
+    sessionStorage.setItem(KEY, String(Date.now()));
+  } catch { return; }
+  location.reload();
+});
+
+handImessageBack(); // LABIB: Photon's sign-in comes back to its own address
 window.appubot = createWebNative(import.meta.env.VITE_APPUBOT_VERSION ?? '0.0.0');
 void import('../main');

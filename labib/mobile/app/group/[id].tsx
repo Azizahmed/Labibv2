@@ -7,12 +7,14 @@ import { roomHeads, roomRows } from '../../src/core/chatView';
 import { roleLine } from '../../src/core/team';
 import { groupNoteWords } from '../../src/core/groupNotes';
 import { isConnected } from '../../src/core/conn';
+import { shownRoster } from '../../src/core/rosterKept';
 import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app';
 import { RoomView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { AppText, Empty, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
+import { useHomeNote } from '../../src/ui/HomeNote';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
@@ -23,8 +25,9 @@ export default function GroupRoom() {
   const { t, tn, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const group = useApp((m) => m.data.groups.find((g) => g.id === id));
-  const bots = useApp((m) => m.data.bots);
+  // opened before the computer answered: the group as last seen here (core/rosterKept.ts)
+  const group = useApp((m) => shownRoster(m).groups.find((g) => g.id === id));
+  const bots = useApp((m) => shownRoster(m).bots);
   const connected = useApp((m) => isConnected(m.conn));
   // the room's thread on screen: its own id when the group has only its first thread
   const chat = group ? currentGroupChat(group) : undefined;
@@ -43,11 +46,13 @@ export default function GroupRoom() {
   // a bot's face and name in its colour over the first of its run (wave 3 #1)
   const heads = useMemo(() => roomHeads(inOrder), [inOrder]);
   const busy = (group?.working.length ?? 0) > 0;
+  // nothing is started from here while Labib works elsewhere: the card above says why (core/home.ts)
+  const blocked = !!useHomeNote()?.blocks;
   const members = useMemo(() => (group?.botIds ?? []).slice(0, 3).flatMap((b) => bots.find((x) => x.id === b) ?? []), [group, bots]);
 
   const head = (
     <View style={s.pill} accessibilityRole="header">
-      <View style={{ flexDirection: 'row' }}>{members.map((b, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={22} /></View>)}</View>
+      <View style={{ flexDirection: 'row' }}>{members.map((b, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={22} dimmed={!connected} /></View>)}</View>
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 0, maxWidth: '60%' }}>{group?.name ?? ''}</AppText>
       {/* its short description on the same line, the first to give way (wave 3 #2, the desktop's header) */}
       {group && roleLine(group) ? <AppText size="note" tone="muted" numberOfLines={1} auto style={{ flexShrink: 1 }}>{roleLine(group)}</AppText> : null}
@@ -80,12 +85,14 @@ export default function GroupRoom() {
           renderItem={({ item }) => <RoomView row={item} bots={bots} head={heads.has(item.id)} />}
           keyboardShouldPersistTaps="handled"
         />
-        <Composer
-          placeholder={t('groups.placeholder')}
-          busy={busy}
-          onStop={id ? () => { void stopGroup(id); } : undefined}
-          onSend={(text) => { if (id) void sendToGroup(id, chatId, text); }}
-        />
+        {blocked ? null : (
+          <Composer
+            placeholder={t('groups.placeholder')}
+            busy={busy}
+            onStop={id ? () => { void stopGroup(id); } : undefined}
+            onSend={(text) => { if (id) void sendToGroup(id, chatId, text); }}
+          />
+        )}
       </KeyboardFrame>
     </Screen>
   );

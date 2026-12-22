@@ -6,12 +6,12 @@ import { searchTeams, styleOfFace, teamCards } from '../src/teams';
 describe('the bundled catalogue', () => {
   it('is the whole catalogue, read from text embedded by the bundler (no Node files)', () => {
     const files = bundledFiles();
-    expect(Object.keys(files)).toHaveLength(88); // the index and 87 entries
+    expect(Object.keys(files)).toHaveLength(90); // the index and 89 entries
     expect(files['index.md']).toContain('labib-catalogue-index');
     const c = bundledCatalogue();
     expect(c.teams).toHaveLength(14);
-    expect(c.starters).toHaveLength(23);
-    expect(c.skills).toHaveLength(50);
+    expect(c.starters).toHaveLength(24);
+    expect(c.skills).toHaveLength(51);
     expect(bundledCatalogue()).toBe(c); // read once
   });
 });

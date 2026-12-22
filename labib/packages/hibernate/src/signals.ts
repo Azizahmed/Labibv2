@@ -16,6 +16,7 @@
  *    message being lost or raced; while one is connected Labib stays awake
  *  - the Inspector read, or an MCP app's frame calling in, within RECENT_MS (`activity`, stamped by the wiring)
  *  - a routine due within RESTLESS_MS (resting would only wake again)
+ *  - Labib moving between this computer and the cloud (its files being copied or checked)
  * The window, the voice bar and WebMCP's windows are the Electron side's (electron.ts).
  */
 
@@ -45,6 +46,8 @@ export interface RestCore {
     channels: { all(): { id: string; enabled: boolean; token?: string; error?: string }[]; paused(): boolean };
     connect: { active(): boolean; keys: { edSecret: Uint8Array }; relayPass(): Promise<string | null> };
     cloudAccount?: { cloudOnly(): boolean };
+    /** where the account's Labib works (core sync/home.ts) */
+    home?: { quiet: boolean; status(): { move?: { step: string } } };
     notifications: { notify(o: { title: string; body?: string; level?: 'info' | 'warning' | 'error'; native?: boolean }): void };
     /** Labib's learning host (`LearningHostApi.activity`) */
     learning?: unknown;
@@ -107,7 +110,10 @@ export function coreBusy(c: RestCore, o: { now?: number; marks?: Activity; restl
   const chats = safe(() => s.chatChannels?.listening() ?? [], []);
   if (chats.length) out.push(`${chats.length} Slack or Discord channel(s) connected`);
   for (const k of o.marks?.recent() ?? []) out.push(k);
+  const moving = safe(() => s.home?.status().move?.step, undefined);
+  if (moving === 'copying' || moving === 'checking') out.push('Labib is moving');
   const next = safe(() => s.routines.nextRunAt(), undefined);
-  if (next !== undefined && next - now < restless && !safe(() => !!s.cloudAccount?.cloudOnly(), false)) out.push('a routine due soon');
+  // none runs here while Labib works elsewhere, or only in the cloud
+  if (next !== undefined && next - now < restless && !safe(() => !!s.cloudAccount?.cloudOnly() || !!s.home?.quiet, false)) out.push('a routine due soon');
   return out;
 }

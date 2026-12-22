@@ -113,6 +113,23 @@ export class NoteBook {
     return note;
   }
 
+  find(id: string): Note | undefined { return this.items.get(id); }
+
+  /** What a note said on this copy, when another copy's words took its place at the same time: a note of its own beside it. */
+  beside(id: string, body: string): Note | undefined {
+    const n = this.items.get(id);
+    if (!n) return undefined;
+    const now = this.now();
+    const { pinned: _p, ...rest } = n;
+    const note: Note = { ...rest, id: this.newId(), title: `${n.title || previewOf(body).slice(0, 60)} (other copy)`.trim(), body, pinned: false, updatedAt: now };
+    this.items.set(note.id, note);
+    this.o.onChange?.(note.id, note);
+    return note;
+  }
+
+  /** A note as another copy of Labib has it (none: it was removed there): no one's change here, so nobody is asked and nothing is told. */
+  put(id: string, note: Note | undefined): void { if (note) this.items.set(id, note); else this.items.delete(id); }
+
   remove(id: string, v: NoteViewer): void {
     const n = this.items.get(id);
     if (!n) throw new NoteError('not_found', `No note ${id}.`);

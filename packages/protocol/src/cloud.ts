@@ -240,6 +240,13 @@ export const CloudAccountSchema = z.object({
   teams: z.array(z.lazy(() => CloudTeamSummarySchema)).optional(),
   /** team invites waiting for this person's email */
   invites: z.array(z.lazy(() => CloudInviteForMeSchema)).optional(),
+  /**
+   * LABIB: this account has one synced Labib (docs/SYNC-PLAN.md, Phase 6): its computers begin to sync when they read
+   * this, and never stop by its absence. Absent: not yet, or a backend from before it.
+   */
+  sync: z.boolean().optional().catch(undefined),
+  /** LABIB: the one place this account's Labib works (docs/HOME-DESIGN.md). Absent: it never moved */
+  home: z.lazy(() => CloudHomeSchema).optional().catch(undefined),
 });
 export type CloudAccount = z.infer<typeof CloudAccountSchema>;
 
@@ -455,6 +462,8 @@ export const CloudRepairRequestSchema = z.object({
   requestId: z.string().min(8).max(80).optional(),
 });
 export type CloudRepairRequest = z.infer<typeof CloudRepairRequestSchema>;
+/** `POST /v1/computer/delete`: a computer kept after its plan ended is deleted now, with its saved copies */
+export const CloudDeleteRequestSchema = z.object({ confirm: z.literal('delete') });
 /** the repair it started (or the same one again), or none with why (Update on a computer already up to date) */
 export const CloudRepairResponseSchema = z.object({ repair: CloudRepairSchema.nullable(), message: z.string().optional() });
 export type CloudRepairResponse = z.infer<typeof CloudRepairResponseSchema>;
@@ -491,8 +500,13 @@ export const CloudComputerSchema = z.object({
    * didn't happen, e.g. a plan's resize given up (the computer kept its size) or a wake that didn't work.
    */
   message: z.string().optional(),
-  /** `export-only`: until when */
+  /** `export-only` and `on-hold`: kept until then, then deleted */
   exportUntil: Ms.optional(),
+  /**
+   * Kept after its plan ended (or on hold): whether it is open for a copy. `export-start` opens it; its owner connects
+   * and takes what is there, and nothing runs. Absent when there is nothing to open, and from an older backend.
+   */
+  copy: z.object({ state: z.enum(['closed', 'starting', 'ready']), until: Ms.optional() }).optional().catch(undefined),
   /** the notice counter (§5.8 item 8), so one read tells whether to fetch notices */
   noticeSeq: z.number().int().nonnegative(),
   /** a team's computer: which team (`GET /v1/teams/:id/computer`) */
@@ -862,6 +876,9 @@ export const CloudHeartbeatSchema = z.object({
   devices: z.array(z.object({ id: z.string().min(1).max(120), lastSeenAt: Ms })).max(50).optional(),
 });
 export type CloudHeartbeat = z.infer<typeof CloudHeartbeatSchema>;
+/** `GET /v1/computer/standing` (the computer's backend token): whether it may work, asked as it starts, before it runs anything */
+export const CloudStandingSchema = z.object({ state: CloudGatewayState, resetsAt: Ms.optional() });
+export type CloudStanding = z.infer<typeof CloudStandingSchema>;
 /** what the backend answers: the state to show, so the gateway needs no second call */
 export const CloudHeartbeatResponseSchema = z.object({
   state: CloudGatewayState, resetsAt: Ms.optional(),
@@ -889,8 +906,100 @@ export const CloudHeartbeatResponseSchema = z.object({
    * an older backend, or while no plan is active: the computer keeps the number it started with.
    */
   agentsAtOnce: z.number().int().min(1).max(100).optional(),
+  /** LABIB: the owner's account has one synced Labib (as `CloudAccount.sync`); never on a team's computer */
+  sync: z.boolean().optional().catch(undefined),
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// LABIB: the runner lease (docs/SYNC-PLAN.md, Phase 3): which copy of the person's one Labib runs its routines and goals.
+
+/** a computer's lease lapses this long after it was last renewed; the cloud computer runs from then */
+export const RUNNER_TTL_MS = 60_000;
+
+/** what a copy says: a computer (`POST /v1/runner`, its session) or the cloud computer (`POST /v1/computer/runner`, its backend token) */
+export const CloudRunnerRequestSchema = z.object({
+  /** which computer this is (its sync copy's id); the cloud computer sends none */
+  copy: z.string().min(1).max(80).optional(),
+  name: z.string().max(120).optional(),
+  /** the turn it holds, from the last answer: only that one is renewed or given back */
+  epoch: z.number().int().nonnegative().optional(),
+  /** `renew` (and ask), `take` it whoever holds it, `release` it to the cloud computer (Labib quits) */
+  do: z.enum(['renew', 'take', 'release']).default('renew'),
+  /** every scheduled run due up to here was started by this copy, or isn't one it has (its own clock, as schedules are) */
+  coveredTo: Ms,
+  /** when its next routine is due (null: none), so the cloud computer is woken for it once the lease is there */
+  nextDueAt: Ms.nullable().optional(),
+  /** a goal is under way, or chats (Telegram…) are answered: the cloud computer is woken at once to go on with it */
+  working: z.boolean().optional(),
+});
+export type CloudRunnerRequest = z.input<typeof CloudRunnerRequestSchema>;
+export const CloudRunnerSchema = z.object({
+  /** false: nothing to share (no cloud computer, or sync is off there), so this copy runs its own as ever */
+  shared: z.boolean(),
+  mine: z.boolean(),
+  holder: z.enum(['computer', 'cloud']),
+  /** the computer that holds it, by name */
+  name: z.string().optional(),
+  epoch: z.number().int().nonnegative(),
+  /** runs due up to here were the previous holder's: never run again */
+  fromAt: Ms,
+  /** the cloud computer was up since it last got the lease, so it may hold changes to fetch before taking it back */
+  cloudWorked: z.boolean(),
+  /** where the account's home is (docs/HOME-DESIGN.md); absent: it never moved, or an older backend */
+  home: z.lazy(() => CloudHomeSchema).optional().catch(undefined),
+});
+export type CloudRunner = z.infer<typeof CloudRunnerSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// LABIB: the home (docs/HOME-DESIGN.md): the one place an account's Labib works. The backend keeps it, everything obeys it.
+
+/** Where it is. Absent on an account: it never moved, and each place runs its own as before (or by the lease above). */
+export const CloudHomeSchema = z.object({
+  where: z.enum(['cloud', 'computer']),
+  since: Ms,
+  /** `computer`: which of the person's computers (its sync copy's id), and its name */
+  copy: z.string().max(80).optional(), name: z.string().max(120).optional(),
+});
+export type CloudHome = z.infer<typeof CloudHomeSchema>;
+/**
+ * `POST /v1/home` (a computer's session): it asks for the move. `cloud`: the cloud computer holds everything this computer
+ * has, and nobody works here. `computer`: the plan ended (or is on hold, or there is no cloud computer) and this
+ * computer holds everything the cloud had. Asked again, the same answer.
+ */
+export const CloudHomeRequestSchema = z.object({
+  to: z.enum(['cloud', 'computer']),
+  copy: z.string().min(1).max(80), name: z.string().max(120).optional(),
+  /** the lease's part, as in `CloudRunnerRequest`: so no run is missed or made twice across the move */
+  coveredTo: Ms, nextDueAt: Ms.nullable().optional(), working: z.boolean().optional(),
+  /** the home is another computer, and the person said this one takes its place */
+  instead: z.boolean().optional(),
+});
+export type CloudHomeRequest = z.input<typeof CloudHomeRequestSchema>;
+export const CloudHomeResponseSchema = z.object({ home: CloudHomeSchema, runner: CloudRunnerSchema });
+export type CloudHomeResponse = z.infer<typeof CloudHomeResponseSchema>;
+
+/** the most sealed secrets an account's shelf keeps (characters of the sealed text) */
+export const SEALED_MAX = 4 * 1024 * 1024;
+/**
+ * LABIB: the sealed shelf (docs/SYNC-PLAN.md, Phase 4; `POST /v1/sealed` with a session, `POST /v1/computer/sealed` with
+ * the cloud computer's token): the newest secrets of one synced Labib, sealed with a key the backend never has.
+ */
+export const CloudSealedRequestSchema = z.object({
+  /** the number of the text this copy last read or wrote (0: none yet) */
+  rev: z.number().int().nonnegative().default(0),
+  /** a new text to keep, taken only when nobody wrote since `rev`; none: only read */
+  data: z.string().min(1).max(SEALED_MAX).optional(),
+});
+export type CloudSealedRequest = z.input<typeof CloudSealedRequestSchema>;
+export const CloudSealedSchema = z.object({
+  rev: z.number().int().nonnegative(),
+  /** `data` was kept */
+  stored: z.boolean(),
+  /** the text kept now, when it isn't the one of the asker's `rev` */
+  data: z.string().optional(),
+});
+export type CloudSealed = z.infer<typeof CloudSealedSchema>;
 
 /**
  * The owner's time zone (IANA, "Asia/Kolkata") and locale (BCP 47, "en-IN"): the cloud computer's clock, routines'
@@ -964,6 +1073,8 @@ export const ControlDevicesSnapshotSchema = z.object({
   removedMembers: z.array(z.string()).max(1000).optional(),
   /** LABIB: the members suspended when it was read (they stay off the computer after the restore) */
   suspendedMembers: z.array(z.string()).max(1000).optional(),
+  /** LABIB: the phones the person removed (`sync.phonesRemoved`) */
+  removedPhones: z.array(z.string()).max(1000).optional(),
   at: Ms,
 });
 export type ControlDevicesSnapshot = z.infer<typeof ControlDevicesSnapshotSchema>;
@@ -984,6 +1095,19 @@ export const ControlHealthSchema = z.object({ ok: z.boolean(), healthy: z.boolea
 // Gateway methods and events on the Mac (`services/cloudAccount.ts`, owner only) and the cloud gateway. Schemas only:
 // `wire.ts` spreads them into `Methods` / `Events`.
 
+/**
+ * "Download my agents and files" (`cloudAccount.takeout`): the cloud computer is opened, packs everything in one zip, and
+ * the zip comes to this computer's Downloads. `team`: a team's computer; absent: the person's own.
+ */
+export const CloudTakeoutSchema = z.object({
+  step: z.enum(['opening', 'packing', 'downloading', 'done', 'failed']), team: z.string().optional(),
+  received: z.number().int().nonnegative().optional(), size: z.number().int().nonnegative().optional(),
+  /** `done`: where it is */
+  path: z.string().optional(),
+  error: z.string().optional(),
+});
+export type CloudTakeout = z.infer<typeof CloudTakeoutSchema>;
+
 /** what the Mac's core knows: signed in or not, then the account and the computer as last read */
 export const CloudAccountViewSchema = z.object({
   signedIn: z.boolean(),
@@ -1002,6 +1126,8 @@ export const CloudAccountViewSchema = z.object({
    * (the switcher shows This Mac / My cloud / each team by name). Absent from a core from before teams.
    */
   teams: z.array(z.object({ team: CloudTeamSchema, computer: CloudComputerSchema.optional(), paired: z.boolean() })).optional(),
+  /** the download of what is on a cloud computer, while it runs and until its end was seen */
+  takeout: CloudTakeoutSchema.optional(),
 });
 export type CloudAccountView = z.infer<typeof CloudAccountViewSchema>;
 export type CloudTeamView = NonNullable<CloudAccountView['teams']>[number];
@@ -1078,6 +1204,8 @@ export const CloudGatewayMethods = {
    */
   'cloudAccount.devices': { params: z.object(Target), result: CloudPairedDevicesSchema },
   'cloudAccount.removeDevice': { params: z.object({ ...Target, id: z.string().min(1).max(80) }), result: CloudPairedDevicesSchema },
+  /** LABIB: a device was removed on the cloud computer's own list: this computer looks now which of its phones that was */
+  'cloudAccount.phonesChanged': { params: z.object({}), result: z.object({ ok: z.literal(true) }) },
   /** how the window reaches a cloud computer's channel (null until paired); owner only */
   /**
    * LABIB: forget this computer's stored link to the cloud computer (its address, key and device token) so the next
@@ -1109,8 +1237,14 @@ export const CloudGatewayMethods = {
   'cloudAccount.start': { params: z.object(Target), result: CloudComputerSchema },
   'cloudAccount.notices': { params: z.object({ after: z.number().int().nonnegative(), ...Target }), result: CloudNoticesSchema },
   'cloudAccount.accessLog': { params: z.object(Target), result: CloudAccessLogSchema },
-  /** wakes a live computer for "Download my bots"; refused on hold or after the plan ended (`on_hold` / `export_only`) */
+  /** wakes a computer for "Download my agents and files", or opens one kept after its plan ended for the copy only (`computer.copy`) */
   'cloudAccount.exportStart': { params: z.object(Target), result: CloudComputerSchema },
+  /** that download from start to end; its progress rides `cloudAccount.updated` (`takeout`). Asked again while it runs: the same one */
+  'cloudAccount.takeout': { params: z.object(Target), result: CloudTakeoutSchema },
+  /** stop it, or put its end away */
+  'cloudAccount.takeoutClear': { params: z.object({}), result: z.object({ ok: z.literal(true) }) },
+  /** delete the person's own cloud computer now, kept after its plan ended (refused while the plan works) */
+  'cloudAccount.deleteComputer': { params: CloudDeleteRequestSchema, result: CloudComputerSchema },
   /** the computer's saved copies, newest first (owners; a team's admins) */
   'cloudAccount.backups': { params: z.object(Target), result: CloudBackupListSchema },
   /** Fix your computer: Update, Recover or Reset (owners; a team's admins); it runs on the backend, its progress rides `computer.repair` */

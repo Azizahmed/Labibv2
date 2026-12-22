@@ -7,7 +7,7 @@ import { appendMemory, cleanFormValues, forgetInMemory, formAnswerText, formProb
 import {
   BotSchema, ProviderSchema, RoutineSchema, SettingsSchema, buildPairUrl, botFolderName, currentChat, messagePreview, newId, slugify, voiceThread,
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
-  type ConnectStatus, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
+  type ConnectStatus, type SyncStatus /* LABIB */, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
 import { parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
@@ -33,6 +33,7 @@ import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared pages in the preview
 import { previewSharedAgent } from '@labib/ui/agentShare'; // LABIB: sharing an agent in the preview
+import { previewLearningHandlers } from '@labib/ui/learningPreview'; // LABIB: learning from conversations in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
@@ -71,9 +72,11 @@ let mockEndpoints: ModelEndpoint[] = typeof location !== 'undefined' && new URLS
   ? [{ id: 'ep_ollama', kind: 'ollama', name: 'Ollama', baseUrl: 'http://127.0.0.1:11434/v1', models: ['gemma3:12b', 'qwen3-coder:30b'], keySaved: false, providerKey: 'ollama', createdAt: Date.now() }]
   : [];
 const mockDiskParam = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('disk') : null;
+// LABIB: `&data=<GB>`: this computer's files are that big (a plan's card says when they don't fit)
+const mockDataGb = typeof location !== 'undefined' ? Number(new URLSearchParams(location.search).get('data')) : 0;
 const MOCK_STORAGE = {
   items: [
-    { id: 'files' as const, bytes: 486_000_000, count: 312, path: '/Users/you/Library/Application Support/Labib/files' },
+    { id: 'files' as const, bytes: mockDataGb > 0 ? mockDataGb * 2 ** 30 : 486_000_000, count: 312, path: '/Users/you/Library/Application Support/Labib/files' },
     { id: 'logs' as const, bytes: 12_400_000, count: 14, path: '/Users/you/Library/Logs/Labib' },
     { id: 'voice' as const, bytes: 1_020_000_000, path: '/Users/you/Library/Application Support/Labib/voice-models' },
     { id: 'agents' as const, bytes: 214_000_000, path: '/Users/you/Library/Application Support/Labib/agents' },
@@ -95,6 +98,68 @@ const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, La
 
 /** LABIB: the preview's share links (`?shares=none` starts with none) */
 const mockShares = typeof location !== 'undefined' && new URLSearchParams(location.search).get('shares') === 'none' ? [] : previewShares();
+
+/* LABIB: one Labib on the person's computers in the preview: `?one=here|cloud|other|busy`; `&onemerged=1`: just now, with a backup */
+let oneSeen = false;
+let oneBack = 0;
+/*
+ * LABIB: the home (docs/HOME-DESIGN.md) in the preview: `?home=cloud|computer|other`,
+ * `&move=up|back|waiting|checking|ask|room|failed`, `&offline=1` (MockGateway.ts: the cloud never answers)
+ */
+let homeAccepted = false; // said yes to "Make this computer Labib's home?"
+const HOME_MOVES: Record<string, NonNullable<SyncStatus['move']>> = {
+  up: { to: 'cloud', step: 'copying', part: 0.42 },
+  waiting: { to: 'cloud', step: 'waiting' },
+  checking: { to: 'cloud', step: 'checking' },
+  back: { to: 'computer', step: 'copying', part: 0.6 },
+  ask: { to: 'computer', step: 'ask' },
+  room: { to: 'cloud', step: 'room', needs: 34_000_000_000 },
+  failed: { to: 'cloud', step: 'failed', error: 'The connection dropped' },
+};
+const HOMES: Record<string, NonNullable<SyncStatus['home']>> = {
+  cloud: { where: 'cloud', here: false },
+  computer: { where: 'computer', here: true, name: 'Sarthak’s MacBook Pro' },
+  other: { where: 'computer', here: false, name: 'Sarthak’s iMac' },
+};
+function mockHome(q: URLSearchParams): SyncStatus | null {
+  const asked = q.get('home');
+  const step = q.get('move') ?? '';
+  const move = homeAccepted ? undefined : HOME_MOVES[step];
+  if (!asked && !move && !homeAccepted) return null;
+  const home = HOMES[homeAccepted ? 'computer' : asked ?? (step === 'back' ? 'cloud' : step === 'ask' ? 'other' : 'computer')] ?? HOMES.computer!;
+  return { on: true, one: true, lastAt: Date.now() - 3 * 3_600_000, home, runs: home, ...(move ? { move } : {}) };
+}
+
+/** LABIB: `&merged=1`: both places' agents just kept, with what changed; `&toobig=1`: files too big to copy */
+function mockExtras(q: URLSearchParams): Partial<SyncStatus> {
+  return {
+    ...(q.get('merged') === '1' ? { one: true, on: true, merged: {
+      at: 1_765_000_000_000, kept: 'both' as const, ...(oneSeen ? { seen: true } : {}),
+      changed: {
+        agents: [{ from: 'Scout', to: 'Scout (this Mac)' }, { from: 'Ledger', to: 'Ledger (this Mac)' }],
+        routines: ['Asana check', 'Morning digest', 'Expense report', 'Inbox sweep'],
+        keys: [{ from: 'GITHUB_TOKEN', to: 'GITHUB_TOKEN_MAC' }],
+      },
+    } } : {}),
+    ...(q.get('toobig') === '1' ? { tooBig: { count: 3, names: ['product-demo.mov', 'team-offsite-4k.mp4'], limit: 256 * 2 ** 20, away: { count: 1, names: ['team-offsite-4k.mp4'] } } } : {}),
+  };
+}
+
+function mockSync(): SyncStatus {
+  const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+  const home = mockHome(q);
+  if (home) return { ...home, ...mockExtras(q) };
+  const extras = mockExtras(q);
+  if (Object.keys(extras).length && !q.get('one')) return { on: false, one: false, ...extras };
+  const one = q.get('one');
+  if (!one) return { on: false, one: false };
+  if (one === 'busy') return { on: true, one: false, waiting: 'busy' };
+  return {
+    on: true, one: true, lastAt: Date.now() - 40_000,
+    runs: one === 'cloud' ? { where: 'cloud', here: false } : one === 'other' ? { where: 'computer', here: false, name: 'Sarthak’s iMac' } : { where: 'computer', here: true, name: 'Sarthak’s MacBook Pro' },
+    ...(q.get('onemerged') === '1' ? { merged: { at: Date.now() - 60_000, kept: 'cloud' as const, backup: { path: '/Users/sarthak/Library/Application Support/Labib/backups/Before one Labib', agents: 3, groups: 1 }, ...(oneSeen ? { seen: true } : {}), ...(oneBack ? { broughtBack: oneBack } : {}) } } : {}),
+  };
+}
 
 export function createHandlers(g: MockGateway): Handlers {
   let registry = MOCK_REGISTRY.map((a) => ({ ...a }));
@@ -194,7 +259,15 @@ export function createHandlers(g: MockGateway): Handlers {
     return summarizing;
   };
 
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md): a cloud computer's methods; the preview has no sync.
+  // `?one=here|cloud|other|busy` (with `?cloud=running`): as if this computer and the cloud computer were one Labib, or waited to be
+  const syncOff = (): never => { throw new GatewayError('unavailable', 'Sync is off on this computer.'); };
   return {
+    'sync.status': () => mockSync(),
+    'sync.seen': () => { oneSeen = true; const s = mockSync(); g.emit('sync.updated', s); return s; },
+    'sync.bringBack': async () => { await new Promise((r) => setTimeout(r, 1200)); oneBack = Date.now(); g.emit('sync.updated', mockSync()); return { agents: 3, failed: [] }; },
+    'sync.hello': syncOff, 'sync.keys': syncOff, 'sync.receive': syncOff, 'sync.missing': syncOff, 'sync.wanted': syncOff, 'sync.phonesRemoved': () => [],
+    'sync.digest': syncOff, 'sync.home': (p) => { if (p?.here) homeAccepted = true; const s = mockSync(); g.emit('sync.updated', s); return s; }, 'sync.blob': syncOff, 'sync.putBlob': syncOff,
     /* ---------- the window's saved copies of cloud computers (in memory here; the Mac keeps them sealed on disk) ---------- */
     'cloudAccount.cacheGet': (p) => mockCloudCopies.get(p.team ?? '') ?? null,
     'cloudAccount.cacheSet': (p) => {
@@ -946,7 +1019,7 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createDeviceLoginHandlers(g),
     'usage.summary': (p) => mockUsageSummary(p),
     'providers.limits': async (p = {}) => { if (p.refresh) await new Promise((r) => setTimeout(r, 600)); const limits = g.opts.limits === 'none' ? [] : mockLimits(g.opts.limits, g.db.providers); if (g.opts.limits !== 'none') g.db.limits = limits; return { limits: p.ids ? limits.filter((l) => p.ids!.includes(l.providerId)) : limits }; },
-    'storage.summary': () => MOCK_STORAGE,
+    'storage.summary': () => MOCK_STORAGE, // LABIB: `&data=`
     'storage.clean': () => ({
       ...MOCK_STORAGE,
       caches: { ...MOCK_STORAGE.caches, bytes: 0, count: 0 },
@@ -1111,10 +1184,8 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.askForm': () => ({ values: null }),
     'agent.office': () => ({ text: 'The Office manager is not part of the preview.', isError: true }), // LABIB: the method's reply in the preview
     'agent.ui': () => ({ text: 'Cards are shown from the mock chat in the preview.', isError: true }), // LABIB: the method's reply in the preview
-    // LABIB: learning from conversations in the preview: on, and nothing learned yet
-    'learning.get': (p) => ({ enabled: true, ...(p?.botId ? { bot: { id: p.botId, learn: true } } : {}), items: [] }),
-    'learning.update': (p) => ({ enabled: p.enabled ?? true, ...(p.botId ? { bot: { id: p.botId, learn: p.learn ?? true } } : {}), items: [] }),
-    'learning.undo': (p) => ({ ok: true as const, item: { id: p.id, botId: 'mock', kind: 'memory' as const, text: '', signals: [], createdAt: Date.now(), undoneAt: Date.now() }, removed: false }),
+    // LABIB: learning from conversations in the preview: on, and nothing learned yet; `?learning=1`: lessons waiting, kept, and corrections counted
+    ...previewLearningHandlers(IDS.appu),
     // LABIB: workspaces (labib/packages/workspaces) in the preview, kept in memory; a switch only moves the tick (the real
     // app restarts its core and reloads the window). Personal and Studio; `?workspaces=1` adds Acme's team workspace
     // (open `&cloud=team-admin` too for its members, invite and join requests) and an archived one; `?workspaces=studio`

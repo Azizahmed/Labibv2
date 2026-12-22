@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type SystemInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
+import { getLocale } from '@appubot/chat-core'; // LABIB
 import { RpcError, errMsg } from '../util';
 import { writeFileAtomic } from '../store';
 import { lanAdmitted } from './devices';
@@ -75,8 +76,27 @@ export class SystemService {
   /** The cloud computer's state: `ok` everywhere but on a cloud computer the backend paused. */
   cloudState(): CloudState { return this.cloud?.state ?? 'ok'; }
 
-  /** Whether turns and routines may run: always on a Mac; on the cloud only while the backend says `ok`. */
-  cloudWorking(): boolean { return this.cloudState() === 'ok'; }
+  /**
+   * Whether turns, routines, workflows and chat channels may run here: on the cloud while the backend says `ok`; on a
+   * person's computer unless their Labib's home is elsewhere (LABIB: sync/home.ts).
+   */
+  cloudWorking(): boolean { return this.cloudState() === 'ok' && !this.ctx.s.home?.away; }
+
+  /**
+   * LABIB: a cloud computer whose plan has ended, finishing its last task (docs/HOME-DESIGN.md): the home still says the
+   * cloud and the lease is no longer this computer's. What is under way goes on; nothing new starts.
+   */
+  finishing(): boolean { const r = this.ctx.s.runner; return !!this.ctx.deps.cloud && r?.home?.where === 'cloud' && !r.mine; }
+
+  /** LABIB: why nothing new is taken then. */
+  planOver(): string {
+    return getLocale().startsWith('ar')
+      ? 'انتهت خطتك. يُكمل لبيب هنا ما كان قيد العمل ولا يبدأ جديدا، ويتابع على جهازك.'
+      : 'Your plan has ended. Labib is finishing what was under way here and takes nothing new. It goes on on your computer.';
+  }
+
+  /** LABIB: throws when a person asks a finishing cloud computer to start something. */
+  checkTakesNew(): void { if (this.finishing()) throw new RpcError('home_elsewhere', this.planOver()); }
 
   /**
    * The backend's word (`POST /control/state`): saved, so a restart keeps it, and told to everyone (`system.updated`)
@@ -175,7 +195,7 @@ export class SystemService {
       groupPins: true,
       botShapes: [...BotShape.options],
       // LABIB: which bot is the Office manager, asked of its host, so the window and the phone put its pinned tile first
-      ...(this.ctx.s.office ? { officeManagerId: this.ctx.s.bots.list().find((b) => this.ctx.s.office!.isManager(b.id))?.id } : {}),
+      ...(this.ctx.s.office ? { officeManagerId: this.ctx.s.bots.list().find((b) => this.ctx.s.office!.isManager(b.id))?.id } : this.ctx.s.sync?.officeManager() ? { officeManagerId: this.ctx.s.sync.officeManager() } : {}),
       messageSearch: true,
       rosterFolders: true,
       backupModels: true,

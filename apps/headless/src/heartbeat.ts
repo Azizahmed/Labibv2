@@ -155,6 +155,7 @@ export class Heartbeat {
       this.o.log.info(`heartbeat: the plan works ${a.agentsAtOnce} agents at the same time (was ${this.o.cloud.maxLiveSessions})`);
       this.o.cloud.maxLiveSessions = a.agentsAtOnce;
     }
+    s.syncSwitch?.said(a.sync); // LABIB: the owner has one synced Labib (sync/switch.ts)
     // LABIB: the members panel: the backend's whole list of who is suspended now
     if (a.suspendedMembers) s.devices.syncSuspendedMembers(a.suspendedMembers);
   }

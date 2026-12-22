@@ -391,6 +391,16 @@ export const seedFiles: FileAttachment[] = [
   { id: 'f_6', name: 'voice.wav', mimeType: 'audio/wav', size: 110_400, url: '/files/f_6', path: `${APPU_WS}/inbox/voice.wav` },
 ];
 
+// LABIB: `?pages=1`: three pages the agents built, so Pages has a list to open in tabs (feedback 2026-12-21 #1)
+const PAGES_PREVIEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pages') === '1';
+if (PAGES_PREVIEW) {
+  seedFiles.push(
+    { id: 'f_page_1', name: 'october-spending.html', mimeType: 'text/html', size: 6_200, url: '/files/f_page_1', path: `${LEDGER_WS}/pages/october-spending.html`, caption: 'October spending by week' },
+    { id: 'f_page_2', name: 'goa-trip.html', mimeType: 'text/html', size: 8_400, url: '/files/f_page_2', path: `${APPU_WS}/pages/goa-trip.html`, caption: 'رحلة غوا: الجدول والميزانية' },
+    { id: 'f_page_3', name: 'q4-board-summary.html', mimeType: 'text/html', size: 12_900, url: '/files/f_page_3', path: `${APPU_WS}/pages/q4-board-summary.html`, caption: 'Q4 board summary with revenue, hiring and the plan for next year' },
+  );
+}
+
 export const seedMemory: Record<string, string> = {
   [IDS.appu]: '# Memory\n\n- Sarthak runs **AppGrowthKit** from Bengaluru.\n- Invoices are in INR with 18% GST; numbering continues from INV-0042.\n- Accountant: Priya (priya@ledgerworks.in) - CC her on invoices.\n- Prefers short answers and bullet points.\n',
   [IDS.ledger]: '# Memory\n\n- Financial year runs April → March.\n- GST returns (GSTR-1) are due on the 11th.\n',

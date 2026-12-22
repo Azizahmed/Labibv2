@@ -202,6 +202,25 @@ button.lb-card[aria-pressed='true'], button.lb-card[aria-checked='true'] { box-s
 .lb-learned-items { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; max-height: 160px; overflow-y: auto; }
 .lb-learned-items li { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; line-height: 18px; color: var(--ab-fg); }
 .lb-learned-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lb-learned-rate { margin: 0; font-size: 12px; line-height: 17px; color: var(--ab-muted); }
+.lb-learned-waiting { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+/* a lesson that waits for Keep, Edit or Discard (Suggestion) */
+.lb-suggest {
+  display: flex; flex-direction: column; gap: 6px; max-inline-size: 560px; padding: 12px; border-radius: 14px; font-size: 13px; line-height: 19px;
+  color: var(--ab-fg); background: var(--ab-surface-1, var(--ab-surface-2)); box-shadow: inset 0 0 0 1px var(--ab-border);
+}
+.lb-suggest p { margin: 0; overflow-wrap: anywhere; }
+.lb-suggest-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ab-muted); }
+.lb-suggest-quote { font-size: 12px; line-height: 17px; color: var(--ab-muted); }
+.lb-suggest-edit { inline-size: 100%; resize: vertical; padding-block: 8px; line-height: 19px; block-size: auto; }
+.lb-suggest-skill { display: flex; flex-direction: column; gap: 3px; }
+.lb-suggest-label { font-size: 11.5px; font-weight: 600; color: var(--ab-muted); }
+.lb-suggest-skill pre {
+  margin: 0; padding: 8px 10px; max-height: 160px; overflow: auto; border-radius: 10px; background: var(--ab-surface-2);
+  font: inherit; font-size: 12px; line-height: 18px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.lb-suggest-skill pre:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }
+.lb-suggest-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 2px; }
 .lb-switch-row { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 .lb-switch-words { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .lb-switch-label { font-size: 13px; font-weight: 500; color: var(--ab-fg); }

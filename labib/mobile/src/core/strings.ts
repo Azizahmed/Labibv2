@@ -3,6 +3,7 @@
  * and to the same `{parameters}`). A key ending `_one` / `_other` (Arabic also `_zero`, `_two`, `_few`, `_many`) is a plural
  * form `translatePlural` picks by count. The chat's own words (a bot's, a tool's sentence) are not here.
  */
+import { oneLabibAr, oneLabibEn } from './oneLabibStrings';
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
 import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
@@ -36,6 +37,8 @@ export const en = {
   ...outwardEn,
   // sharing an agent as a link, and adding one someone shared (agentShareStrings.ts)
   ...agentShareEn,
+  // one Labib on the person's computer and their cloud computer (oneLabibStrings.ts)
+  ...oneLabibEn,
   // the team screens: Threads, Team, Hire a bot, a bot's settings, plugins, routines (teamStrings.ts)
   ...teamEn,
   'common.back': 'Back',
@@ -97,6 +100,7 @@ export const en = {
   'err.disconnected': 'The connection dropped. Trying again…',
   'err.limit': 'This phone already has the most computers it can keep. Remove one first.',
   'err.desktop_only': 'Do this from your computer.',
+  'err.home_elsewhere': 'Labib works somewhere else now, so nothing can start here.',
   'err.forbidden': 'This phone isn’t allowed to do that.',
   'err.not_found': 'It isn’t on the computer any more.',
   'err.unavailable': 'That isn’t available on the computer right now.',
@@ -202,8 +206,22 @@ export const en = {
   'chat.file.failed': 'Couldn’t open this file. Try again when connected.',
   'chat.page': 'A page from {name}',
   'chat.learned': 'Learned',
+  'chat.learned.skill': 'Learned a skill',
   'chat.learned.undone': 'Undone',
   'chat.learned.failed': 'Couldn’t undo that. Try on the computer.',
+  // a lesson or a skill that waits for the person (as the desktop's labib.learn.*)
+  'chat.learned.suggested': 'Suggested lesson',
+  'chat.learned.suggestedSkill': 'Suggested skill',
+  'chat.learned.suggestedChange': 'Suggested change to a skill',
+  'chat.learned.quote': 'From your words: “{quote}”',
+  'chat.learned.keep': 'Keep',
+  'chat.learned.edit': 'Edit',
+  'chat.learned.discard': 'Discard',
+  'chat.learned.discarded': 'Discarded',
+  'chat.learned.editLabel': 'What to keep',
+  'chat.learned.now': 'Now',
+  'chat.learned.after': 'After the change',
+  'chat.learned.answerFailed': 'That didn’t reach the computer. Try again.',
   'chat.question.answered': 'You answered',
   // LABIB: a question the computer no longer has (Labib restarted since it was asked)
   'chat.question.gone': 'This question has closed. Write your answer in the chat box and it goes to the bot as a message.',
@@ -445,6 +463,7 @@ export const ar: Record<string, string> = {
   ...membersAr,
   ...outwardAr,
   ...agentShareAr,
+  ...oneLabibAr,
   ...teamAr,
   'common.back': 'رجوع',
   'common.cancel': 'إلغاء',
@@ -503,6 +522,7 @@ export const ar: Record<string, string> = {
   'err.disconnected': 'انقطع الاتصال. جار المحاولة مرة أخرى…',
   'err.limit': 'وصل هذا الجوال إلى أقصى عدد من أجهزة الكمبيوتر يمكنه حفظه. أزل أحدها أولا.',
   'err.desktop_only': 'افعل هذا من كمبيوترك.',
+  'err.home_elsewhere': 'لبيب يعمل الآن في مكان آخر، فلا يبدأ شيء هنا.',
   'err.forbidden': 'لا يُسمح لهذا الجوال بذلك.',
   'err.not_found': 'لم يعد موجودا على الكمبيوتر.',
   'err.unavailable': 'هذا غير متاح على الكمبيوتر الآن.',
@@ -615,8 +635,21 @@ export const ar: Record<string, string> = {
   'chat.file.failed': 'تعذّر فتح هذا الملف. حاول مرة أخرى عند الاتصال.',
   'chat.page': 'صفحة من {name}',
   'chat.learned': 'تعلّم',
+  'chat.learned.skill': 'تعلّم مهارة',
   'chat.learned.undone': 'أُلغي',
   'chat.learned.failed': 'تعذّر التراجع. جرّب على الكمبيوتر.',
+  'chat.learned.suggested': 'درس مقترح',
+  'chat.learned.suggestedSkill': 'مهارة مقترحة',
+  'chat.learned.suggestedChange': 'تعديل مقترح على مهارة',
+  'chat.learned.quote': 'من كلامك: «{quote}»',
+  'chat.learned.keep': 'احفظ',
+  'chat.learned.edit': 'عدّل',
+  'chat.learned.discard': 'تجاهل',
+  'chat.learned.discarded': 'لم يُحفظ',
+  'chat.learned.editLabel': 'ما الذي يُحفظ',
+  'chat.learned.now': 'الآن',
+  'chat.learned.after': 'بعد التعديل',
+  'chat.learned.answerFailed': 'لم يصل ذلك إلى الكمبيوتر. حاول مرة أخرى.',
   'chat.question.answered': 'أجبت',
   'chat.question.gone': 'أُغلق هذا السؤال. اكتب إجابتك في مربع المحادثة وستصل إلى الوكيل رسالة.',
 

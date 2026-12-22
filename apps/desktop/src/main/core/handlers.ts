@@ -4,7 +4,7 @@ import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type Metho
 import type { AgentContext, Role } from './auth';
 import type { AccountsViewer, CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP), `AccountsViewer` (the account pool)
 import { agentKind } from './services/analytics';
-import { RpcError } from './util';
+import { errMsg, RpcError } from './util';
 import { controlKey, type Watcher } from './services/liveView';
 import { encodeOggOpus } from './audio/opus';
 import { withoutCloud } from './services/voiceCloud'; // LABIB: cloud voice by API (contract 3)
@@ -12,6 +12,9 @@ import type { LiveCaller, VoiceLiveEvent } from './services/voiceLive'; // LABIB
 import { notRunText } from '@labib/outward'; // LABIB: what a bot hears when its outward action didn't run
 import { refuseOfficeRename } from './services/officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 import { installSkill } from './services/skillInstall'; // LABIB: Marketplace › Upload skill (wave 4)
+import { localPeer, type SyncPeer } from './sync/peer'; // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+import { syncStatus } from './sync/status'; // LABIB
+import type { Op } from './sync/ops';
 
 export interface CallCtx {
   role: Role;
@@ -127,6 +130,14 @@ function carriesSecret(params: unknown, key: string): boolean {
   return !!v && typeof v === 'object' && Object.values(v).some((x) => typeof x === 'string' && x !== '');
 }
 
+// LABIB: a paired phone asking for the person's cloud computer: one of this computer's own devices, on the person's own
+// computer. Answers the identity it paired as, which it keeps when it pairs again
+function phoneHere(ctx: CoreCtx, cx: CallCtx): string {
+  const d = ctx.deps.cloud || cx.member ? undefined : ctx.store.devices.get().devices.find((x) => x.id === cx.deviceId);
+  if (!d || d.memberId) throw new RpcError('forbidden', 'Your device is not allowed to do that');
+  return d.identity ?? d.id;
+}
+
 /** Throws `forbidden` when the role may not call the method with these params. */
 // LABIB: what spends money or archives a team (accepting a join request, which may buy a seat; a new team; deleting a team
 // workspace) is the owner's on the computer only: a paired phone (`full`) hears `desktop_only`. Joining, invite codes and
@@ -154,6 +165,14 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
     if (cx.role === 'full' && cx.member && (method === 'agents.tuning.set' || method === 'accounts.dismissNotice')) deny();
     return;
   }
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md): the person's own computer swapping with their cloud computer; never a
+  // team member, a limited device or a bot
+  if (method.startsWith('sync.')) {
+    if ((cx.role !== 'owner' && cx.role !== 'full') || cx.member) deny();
+    // the key of every secret (Phase 4): the person's own computer alone, which is paired as the owner; no phone
+    if ((method === 'sync.keys' || method === 'sync.phonesRemoved') && cx.role !== 'owner') deny();
+    return;
+  }
   switch (cx.role) {
     case 'owner':
       if (isAgentMethod) deny();
@@ -165,8 +184,10 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (!LIMITED_ALLOWED.has(method)) deny();
       return;
     case 'full': {
-      // the Mac's AppuBot Cloud account is the Mac's own: a phone has its own account with the backend
-      if (method.startsWith('cloudAccount.')) deny();
+      // the Mac's AppuBot Cloud account is the Mac's own. LABIB: but for a phone connecting itself to the person's cloud
+      // computer (never a team member, never a team's computer; the handlers check the rest)
+      if (method.startsWith('cloudAccount.') && !(!cx.member && (method === 'cloudAccount.status'
+        || (method === 'cloudAccount.pairPhone' && (params as { team?: unknown } | undefined)?.team === undefined)))) deny();
       // a team member on the team's shared computer signs in only agent profiles of their own; the shared logins are
       // the admins' (their keys too: a member's own profile's keys are theirs to set)
       if (cx.member && MEMBER_PROFILE_METHODS.has(method)) {
@@ -333,7 +354,14 @@ function workspacesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['workspaces']> 
 }
 
 export function buildHandlers(ctx: CoreCtx): Handlers {
+  // LABIB: one synced Labib (docs/SYNC-PLAN.md)
+  const syncPeer = (): SyncPeer => {
+    if (!ctx.s.sync) throw new RpcError('unavailable', 'Sync is off on this computer.');
+    return localPeer(ctx.s.sync);
+  };
   const s = ctx.s;
+  // the cloud computer has no Office manager's host, but knows which synced agent it is on the person's computers
+  const syncedOffice = { isManager: (id: string) => s.sync?.officeManager() === id };
   // LABIB: the chat channels' host (`CoreDeps.chatChannels`), or `unavailable` where the app gave none
   const chatChannels = () => { if (!s.chatChannels) throw new RpcError('unavailable', 'Chat channels are not available on this computer.'); return s.chatChannels; };
   /** whose logins a device's call works with (a team member's own on a team's computer set so, §6.11; else the computer's) */
@@ -365,13 +393,34 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       return bot;
     },
     // LABIB: Labib's own agent (the Office manager) keeps its name (item 49)
-    'bots.update': (p) => { refuseOfficeRename(s.office, s.bots.require(p.id), p.patch); return s.bots.update(p.id, p.patch); },
+    'bots.update': (p) => { refuseOfficeRename(s.office ?? syncedOffice, s.bots.require(p.id), p.patch); return s.bots.update(p.id, p.patch); },
     // LABIB: the Office manager is built in: it is never deleted
     'bots.delete': (p) => {
-      if (s.office?.isManager(p.id)) throw new RpcError('forbidden', 'The Office manager is built in and cannot be deleted.');
+      if (s.office?.isManager(p.id) || s.sync?.officeManager() === p.id) throw new RpcError('forbidden', 'The Office manager is built in and cannot be deleted.');
       return s.bots.delete(p.id, p.deleteWorkspace);
     },
     'bots.duplicate': (p, cx) => s.bots.duplicate(p.id, cx.member),
+    // LABIB: one synced Labib, the cloud computer's side (sync/peer.ts); `unavailable` where sync is off
+    'sync.hello': () => syncPeer().hello(),
+    'sync.status': () => syncStatus(ctx),
+    'sync.seen': () => { s.firstMerge?.seen(); return syncStatus(ctx); },
+    'sync.bringBack': async () => {
+      if (!s.firstMerge) throw new RpcError('unavailable', 'Sync is off on this computer.');
+      try { return await s.firstMerge.bringBack(); } catch (e) { throw e instanceof RpcError ? e : new RpcError('internal', errMsg(e)); }
+    },
+    'sync.keys': async (p) => ({ keys: await syncPeer().keys(p.keys) }),
+    'sync.receive': (p) => syncPeer().receive(p.ops as Op[]),
+    'sync.missing': (p) => syncPeer().missing(p.vector, p.limit),
+    'sync.wanted': () => syncPeer().wanted(),
+    'sync.digest': () => {
+      const peer = syncPeer();
+      for (const b of ctx.store.bots.get()) s.sync!.scanAgent(b); // as this copy's folders stand now, not as last read
+      return peer.digest();
+    },
+    'sync.phonesRemoved': () => s.devices.removedPhones(),
+    'sync.home': (p) => { s.home?.again(p.here); return syncStatus(ctx); },
+    'sync.blob': (p) => syncPeer().blob(p.sha, p.at, p.len),
+    'sync.putBlob': (p) => syncPeer().putBlob(p.sha, p.at, p.total, p.data),
     'bots.export': (p, cx) => s.botBundle.export(p.id, cx.member, { include: p.include, sharedSkills: p.sharedSkills }),
     'bots.exportable': (_p, cx) => s.botBundle.exportable(cx.member),
     // LABIB: sharing an agent (services/agentShare.ts): the person's own click is the approval; a team member shares only
@@ -690,6 +739,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'devices.revoke': (p, cx) => {
       // a team member's phone (full) may remove its own devices, never an admin's or another member's; admins (owner) any
       if (cx.role === 'full' && cx.member && s.devices.memberOf(p.id) !== cx.member) throw new RpcError('forbidden', 'Only an admin can remove another person’s device.');
+      s.devices.phoneRemoved(ctx.store.devices.get().devices.find((d) => d.id === p.id && !d.memberId)?.identity); // LABIB
       return s.devices.revoke(p.id);
     },
     'devices.rename': (p) => s.devices.rename(p.id, p.name),
@@ -817,6 +867,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'learning.get': (p) => learningOf(s).get(p),
     'learning.update': (p) => learningOf(s).update(p),
     'learning.undo': (p) => learningOf(s).undo(p.id),
+    'learning.keep': (p) => learningOf(s).keep(p.id, p.text),
+    'learning.discard': (p) => learningOf(s).discard(p.id),
     // LABIB: workspaces (labib/packages/workspaces); the owner's only (`checkRole`)
     'workspaces.list': () => workspacesOf(s).list(),
     'workspaces.create': (p) => workspacesOf(s).create(p),
@@ -880,7 +932,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'power.setLidClosed': (p, cx) => s.power.setLidClosed(p.on, { forgetRule: p.forgetRule, onMac: cx.role === 'owner' }),
 
     // AppuBot Cloud: the Mac's account (owner only, see checkRole) and the cloud computer's export
-    'cloudAccount.status': (p) => s.cloudAccount.status(p.refresh),
+    'cloudAccount.status': (p, cx) => { if (cx.role !== 'full') return s.cloudAccount.status(p.refresh); phoneHere(ctx, cx); return s.cloudAccount.phoneStatus(); }, // LABIB: a phone hears less
     'cloudAccount.signIn': () => s.cloudAccount.startSignIn(),
     'cloudAccount.finishSignIn': (p) => s.cloudAccount.finishSignIn(p),
     'cloudAccount.signOut': () => s.cloudAccount.signOut(),
@@ -892,9 +944,20 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),
     'cloudAccount.pair': (p) => s.cloudAccount.pair(p.team),
     // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
-    'cloudAccount.pairPhone': (p) => s.cloudAccount.pairPhone(p.team, p.deviceId), // LABIB
+    // LABIB: a phone connects itself only while Labib works in the cloud
+    'cloudAccount.pairPhone': (p, cx) => {
+      if (cx.role !== 'full') return s.cloudAccount.pairPhone(p.team, p.deviceId);
+      const here = phoneHere(ctx, cx);
+      if (s.home?.where !== 'cloud') throw new RpcError('forbidden', 'Labib works on your computer. There is nothing else to connect to.');
+      return s.cloudAccount.phonePair(here, p.deviceId);
+    },
     'cloudAccount.devices': (p) => s.cloudAccount.devices(p.team),
     'cloudAccount.removeDevice': (p) => s.cloudAccount.removeDevice(p.id, p.team),
+    // LABIB: the round asks the cloud computer which phones were removed there (sync/cloudLink.ts)
+    'cloudAccount.phonesChanged': () => {
+      if (s.home?.where === 'cloud' && s.firstMerge?.done) void s.cloudSync?.own({}).catch((e) => ctx.log.warn('cloud: could not ask which phones were removed', errMsg(e)));
+      return { ok: true as const };
+    },
     'cloudAccount.connection': (p) => s.cloudAccount.connection(p.team),
     // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
     'cloudAccount.forgetLink': (p) => s.cloudAccount.forgetLink(p.team), // LABIB
@@ -907,6 +970,9 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.notices': (p) => s.cloudAccount.notices(p.after, p.team),
     'cloudAccount.accessLog': (p) => s.cloudAccount.accessLog(p.team),
     'cloudAccount.exportStart': (p) => s.cloudAccount.exportStart(p.team),
+    'cloudAccount.takeout': (p) => s.cloudAccount.takeout(p.team), // LABIB
+    'cloudAccount.takeoutClear': () => s.cloudAccount.takeoutClear(), // LABIB
+    'cloudAccount.deleteComputer': () => s.cloudAccount.deleteComputer(), // LABIB
     'cloudAccount.team': (p) => s.cloudAccount.team(p.team),
     'cloudAccount.invite': (p) => s.cloudAccount.invite(p.team, p.email, p.role),
     'cloudAccount.resendInvite': (p) => s.cloudAccount.resendInvite(p.team, p.inviteId),

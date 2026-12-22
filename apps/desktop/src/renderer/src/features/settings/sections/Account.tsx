@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { repairActive, fixOffer, t } from '@appubot/chat-core';
 // LABIB: the page in both languages (t('labib.acct.*')), names and counts through Labib's words
-import { computerWords, iso, joinWords, peopleWords, planWords } from '@labib/ui/accountPages';
-import { machineParams } from '../../../lib/i18n';
+import { computerWords, dateWords, iso, joinWords, peopleWords, planWords } from '@labib/ui/accountPages';
+import { machineParams, tn } from '../../../lib/i18n';
 import type { CloudAccountView, CloudComputer, CloudTeamView } from '@appubot/protocol';
 import { ChevronDown, ChevronRight, Cloud, Laptop, LogOut } from '../../../components/ui/icons';
 import {
@@ -15,14 +15,23 @@ import { ui } from '../../../lib/store';
 import { fixStart, signOutOfCloud, useCloud } from '../../cloud/cloudAccount';
 import { forgetCloud, switchComputer, useCloudLink } from '../../cloud/cloudClient';
 import { setCloudOnly, useCloudOnly } from '../../cloud/cloudOnly';
+import { runsWords, useSync } from '../../cloud/oneLabib'; // LABIB: one Labib on the person's computers
+import { homeAccountLine } from '../../cloud/homeView'; // LABIB: the home (docs/HOME-DESIGN.md)
+import { useAgentsComeBack, useHomeInCloud } from '../../cloud/home';
+import { TooBigFiles } from '../../cloud/TooBigFiles';
+import { askHome } from '../../cloud/HomeStrip';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, RowIcon } from '../../cloud/PlanParts';
 import { FixComputerGroup } from '../../cloud/FixComputer';
-import { cloudPhase, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
+import { canWork, cloudPhase, hasPersonalPlan, ownComputerName, phaseWords, planName, teamAsView, type CloudPhase } from '../../cloud/cloudView';
 // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
-import { ACCOUNT_COMPUTERS_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
+import { errorMessage, localGateway } from '../../../lib/gateway';
+import { native } from '../../../lib/native';
+import { pushToast } from '../../../lib/store';
+import { listWords } from '@labib/ui/appWords';
+import { ACCOUNT_BEFORE_TITLE, ACCOUNT_COMPUTERS_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup } from './shared';
 
 /*
@@ -44,11 +53,12 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
   computer?: CloudComputer; team?: string; admin?: boolean; action?: ReactNode;
 }) {
   const now = useNow();
+  const back = useAgentsComeBack(team); // LABIB
   const offer = fixOffer(computer, admin);
   // opens by itself while a fix runs, or when asked (a notice's "Fix it", the dev mock's &fixdialog=)
   const [open, setOpen] = useState(() => (!team && !!fixStart.kind) || repairActive(computer?.repair));
   useEffect(() => { if (repairActive(computer?.repair)) setOpen(true); }, [computer?.repair]);
-  const words = phase ? phaseWords(phase, view, now) : null;
+  const words = phase ? phaseWords(phase, view, now, back) : null; // LABIB
   return (
     <>
       <div className={cn(SETTINGS_ROW, 'flex items-center gap-3')}>
@@ -88,13 +98,13 @@ function ComputerRow({ tile, name, phase, view, line, computer, team, admin = tr
 
 
 /** what the computer row says under its name: the plan and the benefit, or what's going on */
-function ownLine(view: CloudAccountView, phase: CloudPhase): string {
+function ownLine(view: CloudAccountView, phase: CloudPhase, one: boolean, home?: 'cloud' | 'computer', back = false): string {
   const sub = view.account?.subscription;
   // LABIB: the plan as the site names it
   const plan = view.computer?.plan ? planWords(view.computer.plan.id, view.computer.plan.name) : (sub ? planName(view, sub.plan) : '');
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-  if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return joinWords([plan, t('labib.acct.ownLine')]); // LABIB
-  return phaseWords(phase, view).line || plan;
+  if (phase === 'running' || phase === 'asleep' || phase === 'stopped') return joinWords([plan, home === 'cloud' ? t('labib.acct.home.cloudLine') : home ? '' : t(one ? 'labib.acct.one.cloudLine' : 'labib.acct.ownLine')]); // LABIB
+  return phaseWords(phase, view, Date.now(), back).line || plan;
 }
 
 function ComputersGroup({ view }: { view: CloudAccountView }) {
@@ -103,17 +113,34 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
   const teams = view.signedIn ? (view.teams ?? []) : [];
   const macName = useMacName();
   const cloudOnly = useCloudOnly().inEffect;
+  // LABIB: one Labib on the person's computers: that it is one, and where it runs now; before that, what it waits for
+  const sync = useSync((s) => s.status);
+  const one = !!sync?.one && personal;
+  const onOwn = useCloudLink((s) => s.computer === 'cloud' && !s.team);
+  // LABIB: with a home there is one line, where Labib works, and nothing to open or choose (docs/HOME-DESIGN.md)
+  const home = sync?.home;
+  const back = useAgentsComeBack();
+  const inCloud = useHomeInCloud();
+  const about = home ? homeAccountLine(sync, inCloud || home.where !== 'cloud') : one ? [t('labib.acct.one.line'), runsWords(sync) ? `${runsWords(sync)}.` : ''].filter(Boolean).join(' ')
+    : personal && sync?.waiting ? t(sync.waiting === 'busy' ? 'labib.acct.one.waitBusy' : 'labib.acct.one.waitCloud') : undefined;
+  const m = machineParams();
+  const macLine = home ? t(home.here ? 'labib.acct.home.macWorks' : 'labib.acct.home.macCopy')
+    : t(one ? (cloudOnly ? 'labib.acct.one.macCloudOnly' : 'labib.acct.one.macLine') : cloudOnly ? 'labib.acct.macCloudOnly' : 'labib.acct.macFree');
   return (
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    <SettingsGroup title={t('labib.acct.computers')} anchor={ACCOUNT_COMPUTERS_TITLE}>
+    <SettingsGroup title={t('labib.acct.computers')} anchor={ACCOUNT_COMPUTERS_TITLE} description={sync?.tooBig?.count ? <>{about}<TooBigFiles className={about ? 'mt-1' : undefined} /></> : about}>
       {personal ? (
         <ComputerRow
           tile={<CloudTile size={36} />}
           name={ownComputerName(view)}
           phase={phase}
           view={view}
-          line={ownLine(view, phase)}
+          line={ownLine(view, phase, one && !cloudOnly, home?.where, back)} // LABIB: `home`, `back`
           computer={view.computer}
+          // LABIB: it isn't in the switcher then: this is the way to its screen and its agents' sign-ins, and back
+          action={!home && one && !cloudOnly && canWork(phase) ? (
+            <Button size="sm" variant="ghost" disabled={onOwn} title={t('labib.acct.one.openHint')} onClick={() => void switchComputer('cloud')}>{t('labib.acct.one.open')}</Button>
+          ) : undefined}
         />
       ) : null}
       {teams.map((t) => <TeamComputerRow key={t.team.id} view={view} t={t} />)}
@@ -121,7 +148,9 @@ function ComputersGroup({ view }: { view: CloudAccountView }) {
         tile={<MacTile size={36} />}
         name={macName}
         // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-        line={t(cloudOnly ? 'labib.acct.macCloudOnly' : 'labib.acct.macFree')}
+        line={macLine}
+        // LABIB: "Not now" said to the question at the top of the window: it can be said yes to here
+        action={sync?.move?.step === 'ask' ? <Button size="sm" variant="outline" onClick={() => void askHome(true)}>{t('labib.acct.home.useThis', m)}</Button> : undefined}
       />
     </SettingsGroup>
   );
@@ -138,6 +167,7 @@ function WhereGroup() {
   const macName = useMacName();
   const onMac = useCloudLink((s) => s.computer !== 'cloud');
   const [busy, setBusy] = useState(false);
+  const one = useSync((s) => !!s.status?.one); // LABIB: the same agents either way: the choice is what runs them
   if (!c.offered) return null;
   const pick = async (cloudOnly: boolean) => {
     if (busy || cloudOnly === c.chosen) return;
@@ -153,14 +183,14 @@ function WhereGroup() {
   const mac = iso(macName);
   const cards = [
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    { on: true, icon: Cloud, title: t('labib.acct.where.cloud'), line: t('labib.acct.where.cloudLine', { mac }) },
-    { on: false, icon: Laptop, title: t('labib.acct.where.both', m), line: t('labib.acct.where.bothLine') },
+    { on: true, icon: Cloud, title: t('labib.acct.where.cloud'), line: t(one ? 'labib.acct.one.whereCloudLine' : 'labib.acct.where.cloudLine', { mac }) },
+    { on: false, icon: Laptop, title: t(one ? 'labib.acct.one.whereBoth' : 'labib.acct.where.both', m), line: t(one ? 'labib.acct.one.whereBothLine' : 'labib.acct.where.bothLine') },
   ];
-  const note = c.chosen && !c.inEffect ? t('labib.acct.where.noneCan', { mac }) : t('labib.acct.where.nothingDeleted', m);
+  const note = c.chosen && !c.inEffect ? t('labib.acct.where.noneCan', { mac }) : t(one ? 'labib.acct.one.whereNote' : 'labib.acct.where.nothingDeleted', m);
   const title = t('labib.acct.where.title');
   return (
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-    <SettingsGroup title={title} anchor={ACCOUNT_WHERE_TITLE} description={t('labib.acct.where.line', m)} bare>
+    <SettingsGroup title={title} anchor={ACCOUNT_WHERE_TITLE} description={t(one ? 'labib.acct.one.whereLine' : 'labib.acct.where.line', m)} bare>
       <div role="radiogroup" aria-label={title} className="grid gap-2.5 sm:grid-cols-2">
         {cards.map((o) => {
           const on = o.on === c.chosen;
@@ -192,6 +222,41 @@ function WhereGroup() {
         })}
       </div>
       <p className="text-note leading-5 text-muted">{note}</p>
+    </SettingsGroup>
+  );
+}
+
+/**
+ * LABIB: this computer's own agents from before it and the cloud computer became one Labib (docs/SYNC-PLAN.md, Phase 5),
+ * while their backup is there: where it is, and bringing them back.
+ */
+function BeforeGroup() {
+  const merged = useSync((s) => s.status?.merged);
+  const [busy, setBusy] = useState(false);
+  const b = merged?.backup;
+  if (!b) return null;
+  const count = [b.agents ? tn('labib.app.count.bot', b.agents) : '', b.groups ? tn('labib.app.count.group', b.groups) : ''].filter(Boolean);
+  const bring = async () => {
+    setBusy(true);
+    try {
+      const r = await localGateway().call('sync.bringBack', {}, { timeoutMs: 30 * 60_000 });
+      if (r.failed.length) pushToast({ level: 'warning', title: t('labib.acct.before.failed'), body: t('labib.acct.before.failedBody', { names: listWords(r.failed) }) });
+      else pushToast({ level: 'success', title: t('labib.acct.before.ok') });
+    } catch (e) { pushToast({ level: 'error', title: t('labib.acct.before.failed'), body: errorMessage(e) }); }
+    setBusy(false);
+  };
+  return (
+    <SettingsGroup title={t('labib.acct.before.title')} anchor={ACCOUNT_BEFORE_TITLE} description={t('labib.acct.before.line', machineParams())}>
+      <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center gap-3')}>
+        <div className="min-w-0 flex-1 basis-60">
+          <h3 className={SETTINGS_ROW_TITLE}>{t('labib.acct.before.has', { what: listWords(count) })}</h3>
+          <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{merged.broughtBack ? t('labib.acct.before.done', { date: dateWords(merged.broughtBack) }) : t('labib.acct.before.backLine')}</p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button size="sm" variant="ghost" onClick={() => void native().showInFolder(b.path)}>{t('labib.acct.before.show')}</Button>
+          {merged.broughtBack ? null : <Button size="sm" variant="outline" loading={busy} onClick={() => void bring()}>{t('labib.acct.before.back')}</Button>}
+        </div>
+      </div>
     </SettingsGroup>
   );
 }
@@ -263,6 +328,7 @@ export function AccountSection() {
       {view.signedIn ? <InvitesGroup view={view} /> : null}
       <ComputersGroup view={view} />
       <WhereGroup />
+      <BeforeGroup />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../component
 import { useMacName } from '../../lib/macName';
 import { ui, useStore } from '../../lib/store';
 import { DOT_CLASS, computerDot, computerDotWords } from './computerDot'; // LABIB: the rail's status dot (wave 2 item 8)
-import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
+import { ACCOUNT_COMPUTERS_TITLE, BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
 import { listsThisComputer, teamTint } from '@appubot/chat-core';
@@ -12,7 +12,10 @@ import { useT } from '../../lib/i18n'; // LABIB: the menu's own words in the int
 import { iso } from '@labib/ui/appWords';
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useCloudOnly } from './cloudOnly';
+import { runsWords, useSameAsHere, useSync } from './oneLabib'; // LABIB: one Labib on the person's computers
+import { useHomeInCloud } from './home'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { cloudPhase, cloudTargets, hasPersonalPlan, ownComputerName, targetName, type CloudTarget } from './cloudView';
+import { IS_WEB } from '../../lib/platform'; // LABIB
 
 /** the "Add a cloud computer" row's icon: a plus in a tile's outline */
 function AddComputerIcon() {
@@ -44,6 +47,10 @@ function CloudMark({ team, size, warn }: { team?: string; size: number; warn?: b
  * set up), each team's shared computer (§6.11, its cloud in the team's colour), else "Add a cloud computer" (no plan
  * of their own: Billing's plan cards, Personal), a check on the one on screen (no state beside it: only on hold or
  * suspended turns its cloud amber). No "Settings…" (the owner's call, 2026-11-24).
+ * LABIB: once the person's own cloud computer has the same agents as this one (oneLabib.ts) it isn't listed, except while it
+ * is on screen; where the agents run now is said in the button's hover label and at the menu's end.
+ * LABIB: with the home in the cloud it is the other way round: their own cloud computer is listed and this one isn't,
+ * except while it is on screen (the daily copy). Teams' computers stay.
  */
 export function ComputerMenu({ inSettings = false }: {
   /**
@@ -59,11 +66,15 @@ export function ComputerMenu({ inSettings = false }: {
   const switching = useCloudLink((s) => s.switching);
   const onCloud = computer === 'cloud';
   const targets = supported ? cloudTargets(view) : [];
-  const own = targets.find((t) => !t.team);
+  const ownTarget = targets.find((t) => !t.team);
+  const homeCloud = useHomeInCloud(); // LABIB
+  const same = useSameAsHere() && !(onCloud && !team) && !homeCloud;
+  const own = same ? undefined : ownTarget;
+  const runs = runsWords(useSync((s) => s.status));
   const teams = targets.filter((t) => !!t.team);
   // a plan of their own whose computer isn't ready yet (being set up): listed, greyed
-  const ownPending = !own && supported !== false && hasPersonalPlan(view) && cloudPhase(view) === 'provisioning';
-  const addOwn = supported !== false && !own && !ownPending && !hasPersonalPlan(view);
+  const ownPending = !ownTarget && supported !== false && hasPersonalPlan(view) && cloudPhase(view) === 'provisioning';
+  const addOwn = supported !== false && !ownTarget && !ownPending && !hasPersonalPlan(view);
   // a spinner only while switching (pairing); waking or connecting says nothing (lib/connectionQuiet.ts)
   const busy = switching;
   const macName = useMacName();
@@ -77,7 +88,7 @@ export function ComputerMenu({ inSettings = false }: {
   // LABIB: the window's connection to the computer on screen (this computer's core, or the cloud computer's), for the dot
   const windowConn = useStore((s) => s.conn);
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
-  const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late });
+  const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late, homeCloud }); // LABIB: `homeCloud`
 
   // LABIB: the tick leads the row, before the computer's mark, so in Arabic it reads first, on the right beside the
   // name (owner, 2026-12-07); a row with no tick keeps its room so the marks stay in one column
@@ -97,7 +108,7 @@ export function ComputerMenu({ inSettings = false }: {
     ui.openSettings('billing', settingAnchorId(BILLING_PLANS_TITLE));
   };
   const items: (MenuItem | 'separator')[] = [
-    ...(listsMac ? [{ label: macName, leading: lead(!onCloud, <Icon icon={Laptop} size={16} className="shrink-0 text-muted" />), current: !onCloud, onSelect: () => void switchComputer('local') }] : []),
+    ...(listsMac && !IS_WEB ? [{ label: macName, leading: lead(!onCloud, <Icon icon={Laptop} size={16} className="shrink-0 text-muted" />), current: !onCloud, onSelect: () => void switchComputer('local') }] : []),
     ...(own ? [row(own)] : []),
     ...(ownPending ? [{ label: ownComputerName(view), leading: lead(false, <Spinner size={14} className="shrink-0 text-muted" />), disabled: true, onSelect: () => {} }] : []),
     ...teams.map(row),
@@ -140,6 +151,8 @@ export function ComputerMenu({ inSettings = false }: {
   // LABIB: the dot on its top end edge is the computer's status (wave 2 item 8: it was a blue dot always there, meant
   // only to make the button read as a switch): green while the computer on screen runs and this window is connected,
   // gray otherwise; its hover label says which in words, and that a click switches computers (computerDot.ts)
+  // LABIB: and where the one Labib runs now, which leads to Settings › Account (what runs it is chosen there)
+  const runsRow: (MenuItem | 'separator')[] = runs && !team ? ['separator', { label: runs, onSelect: () => ui.openSettings('account', settingAnchorId(ACCOUNT_COMPUTERS_TITLE)) }] : [];
   const dot = computerDot(windowConn);
   const words = computerDotWords(dot);
   return (
@@ -147,17 +160,17 @@ export function ComputerMenu({ inSettings = false }: {
       align="end"
       className="min-w-[248px] whitespace-nowrap"
       anchorClassName="flex shrink-0"
-      items={items}
+      items={[...items, ...runsRow]}
       trigger={(p) => (
         <Tooltip
           side="end"
           always // the status is said only here, so it shows even while tooltips are off (Settings › Appearance)
-          label={<span className="flex flex-col"><span><bdi>{label}</bdi>: {words.state}</span><span className="opacity-70">{words.hint}</span></span>}
+          label={<span className="flex flex-col"><span><bdi>{label}</bdi>: {words.state}</span>{runs && !team ? <span>{runs}</span> : null}{items.length > 1 ? <span className="opacity-70">{words.hint}</span> : null}</span>}
         >
           <button
             {...p}
             type="button"
-            aria-label={/* LABIB: in the interface's language */ `${t('labib.app.computer.aria', { name: iso(label) })}. ${words.state}`}
+            aria-label={/* LABIB: in the interface's language */ `${t('labib.app.computer.aria', { name: iso(label) })}. ${words.state}${runs && !team ? `. ${runs}` : ''}`}
             data-computer-menu=""
             data-computer-dot={dot}
             className={cn(

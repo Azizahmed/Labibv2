@@ -4,7 +4,7 @@
 import { BotSchema, currentChat, type Bot, type FormValue, type Message, type MethodName, type MethodParams, type MethodResult, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, TRANSIENT_CODES, chatsToPrefetch, openQuestion } from '@appubot/chat-core';
 import { create } from 'zustand';
-import { GatewayError, activeComputer, errorMessage, rpc, type ComputerId } from './gateway';
+import { GatewayError, activeComputer, errorMessage, rpc, workHeld, type ComputerId } from './gateway';
 import {
   byId, dropLocalReply, getState, homeThreadFor, keepConversationLast, upsertBy, mergeConversation, moveConversation, pushToast, replaceLocal, setState, settleSent, touchConversation, ui, upsertThreads,
   type Conversation,
@@ -387,6 +387,9 @@ export async function sendMessage(
   botId: string, threadId: string | null, text: string, images: { mimeType: string; data: string }[] = [],
   opts: { blobs?: File[]; attachments?: Attached[]; direct?: boolean; asMessage?: boolean; notAnAnswer?: boolean } = {}, // LABIB: `notAnAnswer`: the question it would answer is gone
 ): Promise<boolean> {
+  // LABIB: a copy to read takes nothing new (docs/HOME-DESIGN.md): the words stay in the box
+  const held = workHeld();
+  if (held) { pushToast({ title: held, level: 'info' }); return false; }
   // the bot is waiting on a question (a new bot setting itself up, an ask_user): typing answers it. Not a message made
   // for the chat by a button (a selection's Explain, Try again: `asMessage`), and not one carrying files. An answer the
   // computer refuses resolves false, so the composer gets the words back

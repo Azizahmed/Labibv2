@@ -8,7 +8,8 @@ const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 
 describe('the server image', () => {
   it('installs production dependencies only, and what runs the server is one of them', () => {
-    const docker = read('Dockerfile.server');
+    // LABIB: the image that runs is the last stage; the one before it only builds the web version
+    const docker = read('Dockerfile.server').split(/^FROM /m).at(-1)!;
     const install = /RUN pnpm install ([^\n]*)/.exec(docker)?.[1] ?? '';
     expect(install).toContain('--filter "@labib/server..."');
     expect(install).toMatch(/--prod(\s|$)/);
@@ -19,6 +20,14 @@ describe('the server image', () => {
     expect(pkg.dependencies.tsx).toBeTruthy();
     expect(pkg.devDependencies.tsx).toBeUndefined();
     expect(pkg.dependencies.vitest).toBeUndefined();
+  });
+
+  it('takes the web version’s built files, and nothing else, from the stage that builds them', () => {
+    const [, build, run] = read('Dockerfile.server').split(/^FROM /m);
+    expect(build).toMatch(/AS web\b/);
+    expect(build).toContain('ELECTRON_SKIP_BINARY_DOWNLOAD=1');
+    expect(run!.match(/--from=web[^\n]*/g)).toEqual([expect.stringMatching(/^--from=web \/app\/apps\/desktop\/out\/web apps\/desktop\/out\/web\r?$/)]);
+    expect(run).toContain('USER node');
   });
 });
 
