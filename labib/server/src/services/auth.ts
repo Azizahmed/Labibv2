@@ -274,6 +274,21 @@ export class AuthService {
     return (await this.ctx.repo.accounts.update(accountId, next))!;
   }
 
+  /**
+   * An account made by an operator for someone who has none yet (the admin website, a free plan): no password and nothing
+   * proved, so nobody can sign in to it until its person sets a password from the link the operator passes on
+   * (`createResetLink`), or signs in with that email's Google account. Not held back by SIGNUPS_OPEN: this is the owner's own invite.
+   */
+  async makeAccount(rawEmail: string, name?: string | null): Promise<AccountRow> {
+    const row: AccountRow = { id: newId('acc'), email: this.email(rawEmail), phone: null, name: name?.trim().slice(0, 120) || null, createdAt: this.ctx.clock(), emailVerified: false, timeZone: null, locale: null, suspended: false, deletedAt: null };
+    try { return await this.ctx.repo.accounts.insert(row); } catch (e) {
+      if (e instanceof UniqueViolation) throw E.conflict('That email got an account a moment ago. Search for it and try again.');
+      throw e;
+    }
+  }
+  /** the account behind an email as a person types it, if there is one */
+  findByEmail(rawEmail: string): Promise<AccountRow | undefined> { return this.ctx.repo.accounts.one({ email: this.email(rawEmail) }); }
+
   /** Operator-generated 30-minute signed password reset link for any customer account. */
   async createResetLink(accountId: string, linkBase: string): Promise<{ url: string; expiresAt: number }> {
     const account = await this.ctx.repo.accounts.get(accountId);

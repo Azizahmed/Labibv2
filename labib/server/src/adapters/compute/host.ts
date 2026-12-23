@@ -93,10 +93,13 @@ export class HostProvider implements ComputerProvider {
     };
   }
 
-  /** the host with the most free places (then the most free memory) that has the image and takes a computer of this size (active hosts only) */
-  private async pick(shape: CloudShape): Promise<ComputeHost> {
-    const active = (await this.allHosts()).filter((h) => (h.state ?? 'active') === 'active');
-    if (!active.length) throw E.providerError('no active compute host is configured');
+  /**
+   * The host with the most free places (then the most free memory) that has the image and takes a computer of this size
+   * (active hosts only). `want`: that host and no other, so a full or draining one is an error here, never another host.
+   */
+  private async pick(shape: CloudShape, want?: string): Promise<ComputeHost> {
+    const active = (await this.allHosts()).filter((h) => (h.state ?? 'active') === 'active' && (!want || h.name === want));
+    if (!active.length) throw E.providerError(want ? `host ${want}, picked for this computer, isn't taking new ones` : 'no active compute host is configured');
     const infos = await Promise.all(active.map(async (h) => {
       try { return { h, i: (await this.call<HostInfo>(h, 'GET', '/info', undefined, { timeoutMs: 15_000 }))! }; } catch { return null; }
     }));
@@ -115,7 +118,7 @@ export class HostProvider implements ComputerProvider {
       const found = await this.call<HostView>(h, 'POST', '/computers/lookup', { idempotencyKey: spec.idempotencyKey }, { allow404: true, timeoutMs: 15_000 }).catch(() => null);
       if (found) return this.sandbox(h, found);
     }
-    const host = await this.pick(spec.shape);
+    const host = await this.pick(spec.shape, spec.host);
     const v = (await this.call<HostView>(host, 'POST', '/computers', {
       idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), diskGb: spec.shape.disk, port: spec.port, env: spec.env,
     }, { timeoutMs: 600_000 }))!;

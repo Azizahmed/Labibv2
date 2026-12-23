@@ -19,9 +19,9 @@ export async function offerOf(ctx: Ctx, sub: SubscriptionRow | undefined): Promi
   return offerHolds(sub, await ctx.repo.subscriptionOffers.get(sub.id));
 }
 
-/** what one period of this subscription is charged, in halalas: the offer's price while it holds, else the plan's */
-export const dueAmount = (sub: { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats?: number | null | undefined }, offer: SubscriptionOfferRow | undefined): number =>
-  (offer ? offer.priceHalalas : periodAmount(sub.plan, sub.interval, sub.seats ?? undefined));
+/** what one period of this subscription is charged, in halalas: nothing for a free plan, the offer's price while it holds, else the plan's */
+export const dueAmount = (sub: { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats?: number | null | undefined; free?: SubscriptionRow['free'] }, offer: SubscriptionOfferRow | undefined): number =>
+  (sub.free ? 0 : offer ? offer.priceHalalas : periodAmount(sub.plan, sub.interval, sub.seats ?? undefined));
 
 /** a subscription starts under the offer: `monthsLeft` months still to charge at its price (null: no limit) */
 export async function grantOffer(ctx: Ctx, subscriptionId: string, priceHalalas: number, monthsLeft: number | null): Promise<void> {

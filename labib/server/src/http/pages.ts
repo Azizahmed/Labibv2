@@ -38,6 +38,7 @@ const T = {
   plan: { ar: 'الباقة', en: 'Plan' },
   status: { ar: 'الحالة', en: 'Status' },
   price: { ar: 'السعر', en: 'Price' },
+  priceFree: { ar: 'مجانا', en: 'Free' },
   priceMonth: { ar: '{amount} ر.س شهريا', en: 'SAR {amount} a month' },
   priceYear: { ar: '{amount} ر.س سنويا', en: 'SAR {amount} a year' },
   offer: { ar: 'عرض ما قبل الإطلاق', en: 'Pre-launch offer' },
@@ -232,7 +233,7 @@ const sarText = (halalas: number): string => { const v = halalas / 100; return N
 
 export interface AccountPageData {
   /** what the plan is charged each period, in halalas; `offer`: at an offer's price for now, the plan's own (`regular`) struck through beside it */
-  price?: { amount: number; interval: 'monthly' | 'yearly'; offer?: { regular: number; monthsLeft: number | null } };
+  price?: { /** given for nothing by Labib's owner */ free?: boolean; amount: number; interval: 'monthly' | 'yearly'; offer?: { regular: number; monthsLeft: number | null } };
   heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean; action: string;
 }
 export function accountPage(lang: Lang, nonce: string, d: AccountPageData): string {
@@ -242,9 +243,9 @@ export function accountPage(lang: Lang, nonce: string, d: AccountPageData): stri
   // under an offer: the plan's own price struck through beside what is charged, and for how long, so the later price is known
   const price = !d.price ? '' : `<dt>${esc(tr('price', lang))}</dt><dd>${o
     ? `<s>${esc(per(o.regular))}</s> <strong>${esc(per(d.price.amount))}</strong><br><span class="hint">${esc(tr('offer', lang))}: ${esc(o.monthsLeft === null ? tr('offerKept', lang) : tr('offerLeft', lang, { months: monthsMore(o.monthsLeft, lang), regular: per(o.regular) }))}</span>`
-    : esc(per(d.price.amount))}</dd>`;
+    : esc(d.price.free ? tr('priceFree', lang) : per(d.price.amount))}</dd>`;
   const rows = d.planName
-    ? `<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd>${price}<dt>${esc(tr('status', lang))}</dt><dd>${esc(statusText(d.status, lang))}</dd>${d.periodEnd ? `<dt>${esc(d.cancelling ? tr('ends', lang) : tr('renews', lang))}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}</dl>`
+    ? `<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd>${price}<dt>${esc(tr('status', lang))}</dt><dd>${esc(statusText(d.status, lang))}</dd>${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${esc(d.cancelling ? tr('ends', lang) : tr('renews', lang))}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}</dl>`
     : `<p>${esc(tr('none', lang))}</p>`;
   const act = d.planName && d.canManage
     ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>`

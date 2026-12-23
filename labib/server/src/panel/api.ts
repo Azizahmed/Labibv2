@@ -2,7 +2,7 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { E } from '../errors';
 import type { Services } from '../services';
-import { can, PanelRefusal, type Operator } from './service';
+import { can, FreeRefusal, PanelRefusal, type Operator } from './service';
 
 const bearer = (c: Context): string | null => {
   const h = c.req.header('authorization');
@@ -59,6 +59,7 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
       return c.json(await fn(c, a));
     } catch (e) {
       if (e instanceof PanelRefusal) return c.json({ error: { code: e.key, message: e.key } }, e.status);
+      if (e instanceof FreeRefusal) return c.json({ error: { code: e.code, message: e.message } }, e.status);
       if (e instanceof Error && !('status' in e)) return c.json({ error: { code: 'bad_request', message: e.message } }, 400);
       throw e;
     }
@@ -146,6 +147,21 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     await panel.audit(op.email, 'customer.reset_link', { targetKind: 'account', targetId: id, ip: m.clientIp(c) });
     return r;
   }));
+
+  /** a free computer: for a customer (`accountId`) or an email that may have no account yet; `until` null: no end date */
+  app.post('/v1/admin/free', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({
+      accountId: z.string().min(1).max(80).optional(),
+      email: z.string().trim().min(3).max(254).optional(),
+      name: z.string().max(120).optional(),
+      plan: z.string().max(20),
+      server: z.string().max(30).optional(),
+      until: z.number().int().positive().nullable().optional(),
+      replacePaid: z.boolean().optional(),
+    }).refine((x) => !!x.accountId !== !!x.email, 'give either accountId or email'));
+    return panel.giveFree(op, { ...b, ip: m.clientIp(c) });
+  }));
+  app.post('/v1/admin/customers/:id/free/end', wrapRefusal(async (c, { op }) => ({ ok: true, ...(await panel.endFree(op, c.req.param('id') ?? '', m.clientIp(c))) })));
 
   app.get('/v1/admin/teams', wrapRefusal(async () => ({ items: await panel.teams() })));
   app.get('/v1/admin/teams/:id', wrapRefusal(async (c) => {

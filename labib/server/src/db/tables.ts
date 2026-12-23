@@ -112,6 +112,8 @@ export const teamInvites: TableDef<TeamInviteRow> = {
 };
 
 export interface ScheduledChange { plan: CloudPlanId; interval: CloudInterval; at: number; seats?: number }
+/** a plan the owner gave for nothing from the admin website: who gave it, when, and its last moment (null: until it is ended by hand) */
+export interface FreePlan { by: string; at: number; until: number | null }
 export interface SubscriptionRow {
   id: string; ownerKind: 'account' | 'team'; ownerId: string; plan: CloudPlanId; interval: CloudInterval;
   status: 'pending' | 'active' | 'past_due' | 'on_hold' | 'paused' | 'cancelled' | 'failed' | 'expired';
@@ -120,12 +122,15 @@ export interface SubscriptionRow {
   /** EdfaPay's token for charging the saved card again (assumption: see adapters/payment/edfapay.ts) */
   recurringToken: string | null;
   region: CloudRegion; endedAt: number | null; createdAt: number; updatedAt: number;
+  /** given for nothing (`BillingService.giveFree`): never charged, its periods roll on by themselves; null: a plan that is paid for */
+  free?: FreePlan | null;
 }
 export const subscriptions: TableDef<SubscriptionRow> = {
   name: 'subscriptions',
   cols: {
     id: t(), ownerKind: t(), ownerId: t(), plan: t(), interval: t(), status: t(), periodStart: n(), periodEnd: n(), seats: i(true), cancelAtPeriodEnd: b(),
     scheduledChange: j(true), trialEndsAt: n(true), pastDueEndsAt: n(true), recurringToken: t(true), region: t(), endedAt: n(true), createdAt: n(), updatedAt: n(),
+    free: j(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['status', 'periodEnd']],
@@ -204,6 +209,8 @@ export interface ComputerRow {
   reminded?: number | null;
   /** the last heartbeat said an agent works there: a plan's end waits for it (`ComputerService.runStop`) */
   agentBusy?: boolean | null;
+  /** the server the owner picked for it, by name (a free plan): it is made there or nowhere. Null: the one with the most room */
+  wantHost?: string | null;
 }
 export const computers: TableDef<ComputerRow> = {
   name: 'computers',
@@ -211,7 +218,7 @@ export const computers: TableDef<ComputerRow> = {
     id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
     lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
     resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
-    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true),
+    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true), wantHost: t(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['state']],
