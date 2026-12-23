@@ -35,6 +35,7 @@ import type { CoreCtx } from '../context';
 import { writeFileAtomic } from '../store';
 import { CloudFakeBackend } from './cloudFake';
 import { CloudTakeout } from './cloudTakeout'; // LABIB
+import { saidWindowLanguage } from '@labib/ui/chatWordsCore'; // LABIB
 import { CloudCache } from './cloudCache';
 import { CloudPages, type KeptPage } from './cloudPages';
 import { errMsg, RpcError } from '../util';
@@ -136,6 +137,7 @@ export class CloudAccountService {
     this.api = new CloudApi({
       baseUrl: this.backendUrl, token: this.token(), fetch: this.fake?.fetch ?? deps.cloudFetch ?? deps.fetch,
       onUnauthorized: () => this.sessionRefused(),
+      language: saidWindowLanguage, // LABIB: the cloud computer's agents write in the window's language
     });
     this.view = { signedIn: !!this.account, paired: !!this.account?.cloud };
     // the last run's view, so the window's Account and Billing pages show at once while the first read runs

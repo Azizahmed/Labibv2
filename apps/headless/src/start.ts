@@ -7,6 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { createCore, type Core } from '../../desktop/src/main/core/app';
 import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
 import type { ShareHostApi } from '@labib/share/host';
+import { setWindowLanguage } from '../../../labib/packages/ui/src/chatWords/core';
 import { errMsg, type Logger } from '../../desktop/src/main/core/util';
 import { CloudStandingSchema, type CloudStanding } from '@appubot/protocol';
 import type { HeadlessConfig } from './config';
@@ -70,6 +71,13 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
   mkdirSync(cfg.systemDir, { recursive: true, mode: 0o700 });
   const locale = new LocaleState(cfg.systemDir, o.env ?? process.env);
   locale.apply();
+  // LABIB: what this computer says by itself (a notification, a refusal), and its agents' instructions, are in the person's language
+  const speak = () => { setWindowLanguage(locale.get().locale.startsWith('ar') ? 'ar' : 'en'); };
+  speak();
+  locale.onLanguage = () => {
+    speak();
+    try { core?.ctx.s.bots.rescaffold(); } catch (e) { log.warn('language: the agents’ instructions could not follow', errMsg(e)); }
+  };
   const cloud: CloudDeps = { publicUrl: cfg.publicUrl, controlToken: cfg.controlToken, backendUrl: cfg.backendUrl, backendToken: cfg.backendToken, maxLiveSessions: cfg.maxLiveSessions };
   let core: Core | null = null;
   const control = new ControlApi({ cfg, cloud, locale, log, core: () => core });
@@ -93,7 +101,7 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
   const system = core.ctx.s.system;
   if (now && now.state !== system.cloudState()) system.setCloudState(now);
   await core.start();
-  const heartbeat = new Heartbeat({ cfg, cloud, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });
+  const heartbeat = new Heartbeat({ cfg, cloud, locale, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });
   heartbeat.start();
   log.info(`labib-headless: gateway on port ${core.gateway.port}, ${cloud.publicUrl ? `public address ${cloud.publicUrl}` : 'waiting for the backend to bootstrap it'}`);
   const running = core;

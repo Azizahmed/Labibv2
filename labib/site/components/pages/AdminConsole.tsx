@@ -778,7 +778,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                         {!selectedCustomer.isOperator ? (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--line)' }}>
                             <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} placeholder={c.reasonPlaceholder} value={suspReason} onChange={(e) => setSuspReason(e.target.value)} />
-                            <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} dir="ltr" placeholder={c.confirmPlaceholder} value={suspConfirm} onChange={(e) => setSuspConfirm(e.target.value)} />
+                            <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} dir={suspConfirm ? 'ltr' : 'auto'} placeholder={c.confirmPlaceholder} value={suspConfirm} onChange={(e) => setSuspConfirm(e.target.value)} />
                             <button type="button" className={selectedCustomer.line.suspended ? 'button button-sm' : 'button button-danger button-sm'} disabled={busy} onClick={() => void handleSuspend(selectedCustomer.line.id, !selectedCustomer.line.suspended)}>
                               {selectedCustomer.line.suspended ? c.unsuspendBtn : c.suspendBtn}
                             </button>

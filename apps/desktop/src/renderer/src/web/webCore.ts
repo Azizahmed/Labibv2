@@ -9,6 +9,7 @@
  * Each browser pairs once with each cloud computer as a device of its own ("Chrome on Mac"); the device token and the
  * pinned key are kept in this origin's IndexedDB under the account, and forgotten at sign-out.
  */
+import { getLocale } from '@appubot/chat-core';
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch } from '@appubot/client';
 import {
   SettingsSchema, fromBase64Url, newId, setChannelCipher, webCryptoChannelCipher,
@@ -89,7 +90,7 @@ export class WebCore implements GatewayLike {
     const c = webCryptoChannelCipher();
     if (c) setChannelCipher(c);
     this.settings = this.loadSettings();
-    this.api = new CloudApi({ baseUrl: `${origin}${WEB_BASE}`, token: null, fetch: webFetch(), onUnauthorized: () => this.toSignIn() });
+    this.api = new CloudApi({ baseUrl: `${origin}${WEB_BASE}`, token: null, fetch: webFetch(), onUnauthorized: () => this.toSignIn(), language: getLocale });
   }
 
   /* ---------- GatewayLike ---------- */

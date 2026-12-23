@@ -2,8 +2,11 @@
  * The heartbeat to the backend: the request is the protocol's `CloudHeartbeat` with the backend token, it says what keeps
  * the computer awake, and the answer's state, members and notice number are applied.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CloudHeartbeatSchema } from '@appubot/protocol';
+import { windowLanguage } from '../../../labib/packages/ui/src/chatWords/core';
 import { BACKEND_TOKEN, cleanup, makeHeadless } from './support';
 
 afterEach(cleanup);
@@ -187,6 +190,22 @@ describe('the heartbeat', () => {
     const second = await makeHeadless({ env: ENV, fetch: b.f, root });
     second.core.ctx.s.notifications.notify({ title: 'Ada', push: { kind: 'done', botId: 'bot_1', botName: 'Ada', text: '' }, native: false });
     expect(second.heartbeat.payload(second.core)).toMatchObject({ noticeSeq: 11, notices: [{ seq: 11, bot: 'Ada' }] });
+  });
+
+  it('takes the owner’s language and time zone from the answer: the agents’ instructions and what the computer says follow', async () => {
+    let locale = 'ar';
+    const b = backend(() => ({ state: 'ok', idleSleepSeconds: 900, noticeSeq: 0, locale, timeZone: 'Asia/Riyadh' }));
+    const h = await makeHeadless({ env: ENV, fetch: b.f });
+    const bot = h.core.ctx.s.bots.list()[0]!;
+    const told = () => readFileSync(join(h.core.ctx.paths.botsRoot, bot.slug, 'CLAUDE.md'), 'utf8').match(/device is set to (\w+)/)?.[1];
+    await h.heartbeat.tick();
+    expect(h.locale.get()).toEqual({ locale: 'ar', timeZone: 'Asia/Riyadh' });
+    expect(told()).toBe('Arabic');
+    expect(windowLanguage()).toBe('ar');
+    locale = 'en';
+    await h.heartbeat.tick();
+    expect(told()).toBe('English');
+    expect(windowLanguage()).toBe('en');
   });
 
   it('survives a backend that is down or refuses, tries again, and sends nothing without an address and token', async () => {

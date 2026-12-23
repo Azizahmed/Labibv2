@@ -343,6 +343,25 @@ describe('the computer’s own calls', () => {
     expect((await h.ctx.repo.accounts.find())[0]!.timeZone).toBe('Asia/Riyadh');
     expect(h.control.calls.at(-1)).toMatchObject({ call: 'locale', arg: { timeZone: 'Asia/Riyadh' } });
   });
+
+  it('keeps the language of the owner’s app: a running computer is told at once, one that slept hears it in its next heartbeat', async () => {
+    const h = await harness();
+    const { token } = await subscribe(h);
+    const c = await computerRow(h);
+    const say = async (lang: string) => { await h.call('GET', '/v1/account', { token, headers: { 'x-labib-language': lang } }); await new Promise((r) => setTimeout(r, 20)); };
+    const told = () => h.control.calls.filter((x) => x.call === 'locale').map((x) => x.arg);
+    const beat = async () => (await h.call('POST', '/v1/computer/heartbeat', { token: backendTokenFor(h.ctx, c.id), body: { busy: false, clients: 0, takeover: false, noticeSeq: 0 } })).json;
+    expect(await beat()).not.toHaveProperty('locale');
+    await say('ar');
+    expect(told()).toEqual([{ locale: 'ar' }]);
+    await say('ar');
+    await say('klingon');
+    expect(told()).toHaveLength(1);
+    await h.ctx.repo.computers.update(c.id, { state: 'asleep' });
+    await say('en');
+    expect(told()).toHaveLength(1);
+    expect(await beat()).toMatchObject({ locale: 'en' });
+  });
 });
 
 describe('stopping and the plan’s edges', () => {
