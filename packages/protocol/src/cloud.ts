@@ -686,6 +686,8 @@ export const CloudTeamMemberSchema = z.object({
   expiresAt: Ms.optional(),
   /** an invite: who sent it */
   invitedBy: z.string().optional(),
+  /** LABIB: an invite whose email didn't go out (told to admins): it stands, and resending tries again */
+  mailFailed: z.boolean().optional().catch(undefined),
   /** this row is the person asking */
   you: z.boolean().optional(),
   /** LABIB: this row is the team's owner (its first admin, who pays): never suspended. Told to admins only. */

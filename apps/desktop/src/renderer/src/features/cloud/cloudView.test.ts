@@ -196,6 +196,8 @@ describe('teams', async () => {
     const rows = memberRows(team, now);
     expect(rows.map((r) => [r.email, r.role, r.invited, r.you])).toEqual([['a@b.co', 'Admin', false, true], ['dev@acme.com', 'Member', false, false], ['omar@acme.com', 'Member', true, false]]);
     expect(rows[2]!.line).toMatch(/^Invited · expires .* · by priya@acme\.com$/);
+    // LABIB: an invite whose email didn't go out says so, until it lapses
+    expect(memberRows({ ...team, people: [{ ...team.people[0]!, mailFailed: true }] }, now)[0]!.line).toBe('The invite email didn’t go out. Resend it');
     expect(memberRows({ ...team, people: [{ ...team.people[0]!, expiresAt: now - 1 }] }, now)[0]).toMatchObject({ expired: true, line: expect.stringMatching(/^Invite expired/) });
   });
   it('the members panel: a row says who is suspended, who owns the team and when they were last active', () => {
