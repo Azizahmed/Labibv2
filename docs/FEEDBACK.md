@@ -362,3 +362,96 @@ Rejected in that thread: `guizang-ppt` (AGPL-3.0, can't ship inside Labib, and i
 Where: Labib's skills live in `labib/packages/catalogue/data/skills/*.md` (credits in `data/NOTICE`). Agents get skills one by one from their catalogue entry (`catalogue/src/hire.ts`). Nothing today gives a skill to every agent, so "installed by default" needs a new set of always-on skills. The Word and PowerPoint output is built in `labib/packages/doc-output` (`instructions.ts`, `reference.ts`) from the reference templates, so `ppt-master`, `docx` and `xlsx` should fit into that path rather than sitting beside it. Spreadsheets today only have `sheet-check`, which checks a sheet but doesn't style it. Every adopted skill gets a credit line in `NOTICE`. Before switching any of them on for everyone, test it on a real Arabic deck and spreadsheet.
 
 Answered (2026-12-21): yes. Install `frontend-design` and `impeccable` in this repo's own Claude Code setup too, for building Labib's screens. Use the per-project install, read its hooks before leaving sessions running unattended, and point it at `labib/packages/ui` first so it doesn't add registered edits to AppuBot's files (see the thread).
+
+## 2026-12-23 · Labib in Chrome 0.2.0, version `e2c85853`
+
+Comments on the Chrome extension and the desktop app built with it. Logged only; nothing is fixed until the owner says so.
+
+### 1. Humanize the wording everywhere in this version
+
+**Area:** the Chrome extension, every screen, plus the sign-in and shared-tab wording this version added to the desktop and phone apps
+
+> use /humanizer:humanizer for this version eveywhere
+
+Meaning: run the humanizer over all the text this version added, Arabic and English, so it reads like a person wrote it. The screenshot shows the extension's Settings page in Arabic, as an example of the problem.
+
+It also breaks two rules already given on 2026-12-20: no tanween (#2) and everyday Arabic words (#7).
+
+- Tanween: 39 marks on 32 lines of the extension's words. On this screen: «دائمًا», «وكيلًا».
+- «أبقِ العلامات مشتركة بعد انتهاء الوكيل»: "أبقِ" is the word #7 flagged, and «العلامات» alone doesn't say browser tabs.
+- «دون سؤال عن كل موقع جديد. وتبقى كلمات المرور… بانتظار موافقتك في كل مرة.»: stiff and formal, starts mid-thought.
+- «اذكر اسم لبيب في رد على X، فيصل الرد مع المنشور الذي رددت عليه إلى الوكيل الذي تختاره.»: one long chain, hard to follow.
+- «مرّر ردودي», «الاسم المطلوب», «السمة»: read like translations of the English.
+
+Where: `labib/extension/src/shared/strings.ts` (about 230 entries, English and Arabic side by side) and `labib/extension/static/_locales/{ar,en}/messages.json`; for the other apps, `labib/packages/ui/src/signIn/strings.ts`, `labib/mobile/src/core/strings.ts` (only the lines this version added) and the approval message in `labib/packages/bridge/src/host.ts` and the sign-in code email in `labib/server/src/adapters/messaging/cranl.ts` (the email changes on the live server only after a merge and deploy). Also `labib/extension/README.md`. Leave alone the Arabic word lists in `background/sensitive.ts`: they match button names on websites, they aren't shown to anyone. When fixing, add a test that fails on tanween in the extension's words, so it can't come back.
+
+![The extension's Settings in Arabic (email covered)](feedback/2026-12-23-01-extension-settings-wording.png)
+
+### 2. The agent still can't read the page in front
+
+**Area:** the Chrome extension, chat with an agent; the cloud computer; the desktop app
+
+> still it doesn't working to make the agent reading from the any page, web page.
+
+Meaning: with Al Jazeera's home page open and its name shown above the message box, the owner asked «إيش هو الخبر الرئيسي لهذه الصفحة؟». The agent took a screenshot of its own computer, looked for a browser there, and answered that it can't see the page and to send a link. It should read the page in front and answer.
+
+Cause (checked in the code and on this machine, not on the cloud computer itself):
+
+- The chat ran on the **cloud computer**. The agent called `list_shared_pages`, a tool only cloud computers have, and its files are under a Linux home. The cloud computer's image hasn't been rebuilt with the browser-control code, so its agents have no tool for the person's browser.
+- Switching to this computer wouldn't have helped. The Labib app installed here was built on 2026-12-23 at 15:17, two minutes after PR #11 was merged to `main`, and lacks the new code (no `web_screenshot` in `app.asar` or `bridge.mjs`). `e2c85853` is only on this branch, so any build from `main` removes it.
+- The extension hides the problem. `syncNow` in `labib/extension/src/background/sharing.ts` ignores a failed `tabs.sync`, and `PageChip` in `labib/extension/src/panel/Composer.tsx` shows the page's name whether or not the computer can receive it.
+
+To fix:
+
+1. Merge `main` into this branch, then this branch into `main`, so every later build has the code. Rebuild the app and install it.
+2. Rebuild the cloud computer's image (`labib/images/computer/Dockerfile`) and update the running cloud computer. Needs the owner's go-ahead, like any deploy.
+3. In the extension, check that the connected computer supports this. If it doesn't, the chip says so and how to update, and never shows the page as attached.
+4. Try it with a real agent on both computers, on this same page and question, before calling it done. The earlier check used a scripted agent only.
+
+![The page's name shown as attached, and the agent saying it can't see it](feedback/2026-12-23-02-page-not-read-steps-shown.png)
+
+### 3. Don't show tool calls or steps to users
+
+**Area:** the Chrome extension, chat
+
+> I don't want to show the users the tool calling and all this been attached. Even if it's been, I have to click it, but still I don't want to the users see how many steps and all this stuff
+
+Meaning: remove the «7 خطوات» line and the list behind it (tool names, commands, file paths), even closed. Users see the agent's answer only. While it works, one plain line such as «يفكّر» with no tool name; after it finishes, nothing. Questions and approval cards stay, since the person has to answer them.
+
+Where: `Steps` in `labib/extension/src/panel/Message.tsx:102` (both the closed list and the live line, which shows the current tool's title), the `working` line in `labib/extension/src/panel/Chat.tsx:102` if it can carry a tool title, the `chat.step*` words in `src/shared/strings.ts`, `.steps` in `panel.css`, and group chats if they show steps too.
+
+Open question: the desktop and phone apps show steps as well. Logged for the extension only until the owner says otherwise.
+
+![Same screenshot: the steps list](feedback/2026-12-23-02-page-not-read-steps-shown.png)
+
+### 4. New chat doesn't clear the old one
+
+**Area:** the Chrome extension, chat with an agent (+ button)
+
+> When I press to the, new thread, it is not clearing everything. Actually, it's just like in continuously open the same page.
+
+Meaning: pressing + should open an empty chat. Instead the old chat stays on top, each press adds another chat below it, and they share the panel's height. The screenshot shows three: the old messages, one still on «يفكّر», and the new one's greeting at the bottom.
+
+Cause (reproduced in Edge with a small page): in `labib/extension/src/panel/Chat.tsx`, `Chat` gives the message list and the message box next to it the same React key (`key={id ?? 'none'}` on `Scroll`, `key={id ?? botId}` on `Composer`). With two neighbours on one key, React loses track of the old list when the chat changes and never removes it. `Room` does the same with `key={key}`, so new group chats have it too, and so does switching between chats from the chat list.
+
+To fix: give the two different keys in `Chat` and `Room`. Add a browser test that presses + twice and switches chats from the list, for an agent and for a group, and checks that only one message list is on screen and none of the old messages are.
+
+![Three chats stacked in the panel after pressing +](feedback/2026-12-23-04-new-chat-keeps-old.png)
+
+### 5. Agents list: bigger avatars and names, no dates, pinned agents centred like the desktop app
+
+**Area:** the Chrome extension, the home list (agents, groups, pinned)
+
+> I need the avatars. It's coming a bit bigger, and the names of the agents. It is a bit bigger. No need to show the, the, the last date for the conversations. And once it's been attached, I need to be in the middle, same to as what happened in the, normal application.
+
+Meaning:
+
+- Avatars and agent names a bit bigger than now (avatar 40px, name at the 15px body size). Same for group rows, so the list stays even.
+- Remove the last conversation's date or time from every row («9:02 ص», «الاثنين»). The last message's line stays, and so does the unread dot.
+- "Attached" is read as **pinned** («المثبّتة»): a pinned agent or group shows as a tile in the middle, avatar large with its name under it, like the desktop app, not as a row.
+
+Where: `BotRow` and `GroupRow` in `labib/extension/src/panel/Home.tsx` (`Face`/`GroupFace` `size={40}`, the two `<time>` elements), `.rowbtn` in `panel.css`. For the pinned ones, follow the desktop app's `BotTile` and `GroupPinTile` (`apps/desktop/src/renderer/src/components/layout/Sidebar.tsx`: 56px avatar, 92px-high tile, three across) and use its own `pinnedTiles` from `@labib/ui/pinnedTiles`, which centres a row of fewer than three and puts Labib first.
+
+Also seen in the screenshot: English names («Labib», «Rasikh») sit at the left end of the name's space in the Arabic list, while Arabic names start beside the avatar. They should all start beside the avatar. Same rows, so fix it together with this.
+
+![The agents list in Arabic, with dates and Labib pinned as a row](feedback/2026-12-23-05-agents-list.png)
