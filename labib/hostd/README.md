@@ -145,7 +145,7 @@ KNOCK=$(rnd)
 ( umask 077; printf 'proxy_set_header X-Labib-Knock "%s";\n' "$KNOCK" > /etc/nginx/labib/knock-token.conf )
 cp deploy/nginx/*.conf /etc/nginx/http.d/
 install -m 0755 deploy/labib-nginx-sync /usr/local/bin/ && install -m 0755 deploy/labib-nginx-sync.initd /etc/init.d/labib-nginx-sync
-/usr/share/acme.sh/acme.sh --home /root/.acme.sh --issue -d host1.labib.bot -w /var/lib/labib-acme --server letsencrypt --keylength ec-256
+/usr/share/acme.sh/acme.sh --home /root/.acme.sh --issue -d host1.labib.bot -w /var/lib/labib-acme --server letsencrypt --keylength ec-384
 /usr/share/acme.sh/acme.sh --home /root/.acme.sh --install-cert -d host1.labib.bot --ecc --fullchain-file /etc/nginx/labib/certs/host1.labib.bot.crt \
   --key-file /etc/nginx/labib/certs/host1.labib.bot.key --reloadcmd "nginx -t -q && nginx -s reload"
 nginx -t && nginx -s reload

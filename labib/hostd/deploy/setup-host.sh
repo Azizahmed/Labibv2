@@ -239,7 +239,7 @@ if [ ! -x "$ACME" ]; then
 fi
 if [ "${LABIB_SKIP_CERT:-0}" = 1 ]; then note "LABIB_SKIP_CERT=1: $FQDN has a temporary self-signed certificate; the backend refuses it"
 elif grep -q "$FQDN" <<<"$(openssl x509 -in "$CRT.crt" -noout -issuer)"; then
-  "$ACME" --issue -d "$FQDN" -w /var/lib/labib-acme --server letsencrypt --keylength ec-256 >/tmp/labib-acme.log 2>&1 || [ $? -eq 2 ] \
+  "$ACME" --issue -d "$FQDN" -w /var/lib/labib-acme --server letsencrypt --keylength ec-384 >/tmp/labib-acme.log 2>&1 || [ $? -eq 2 ] \
     || die "Let's Encrypt refused $FQDN (/tmp/labib-acme.log). Its A record must point here and port 80 must be open in the provider's firewall as well; or run with LABIB_SKIP_CERT=1"
   "$ACME" --install-cert -d "$FQDN" --ecc --fullchain-file "$CRT.crt" --key-file "$CRT.key" --reloadcmd "nginx -t -q && nginx -s reload" >/dev/null 2>&1
   note "certificate issued for $FQDN"

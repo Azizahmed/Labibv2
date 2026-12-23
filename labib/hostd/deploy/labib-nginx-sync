@@ -27,7 +27,7 @@ while :; do
       [ -s "$CERTS/$name.crt" ] && [ -s "$CERTS/$name.key" ] && continue
       if [ -n "$WILDCARD_DIR" ]; then
         ln -sf "$WILDCARD_DIR/fullchain.pem" "$CERTS/$name.crt" && ln -sf "$WILDCARD_DIR/key.pem" "$CERTS/$name.key" && log "linked the wildcard certificate for $name (its key must be readable by group $NGINX_GROUP)"
-      elif "$ACME" --home "$ACME_HOME" --issue -d "$name" -w "$WEBROOT" --server letsencrypt --keylength ec-256 >/dev/null 2>&1 || [ $? -eq 2 ]; then
+      elif "$ACME" --home "$ACME_HOME" --issue -d "$name" -w "$WEBROOT" --server letsencrypt --keylength ec-384 >/dev/null 2>&1 || [ $? -eq 2 ]; then
         # the key is read by nginx's workers at the handshake (the certificate is chosen by name), not by the root master:
         # nginx's group, 0640, set again by every renewal's reload command
         key="$CERTS/$name.key"; perms="chgrp $NGINX_GROUP $key && chmod 0640 $key"

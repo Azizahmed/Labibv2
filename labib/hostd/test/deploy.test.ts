@@ -35,4 +35,8 @@ describe('setup-host.sh', () => {
     expect(read('setup-host.sh').match(/runsc install .*\$FLAGS/g)).toHaveLength(2);
     expect(read('labib-host-firewall')).toMatch(/169\.254\.0\.0\/16.*DOCKER-USER -d "\$net" -j DROP/);
   });
+
+  it('asks for a certificate key acme.sh still makes: it refuses ec-256 without --force', () => {
+    for (const f of ['setup-host.sh', 'labib-nginx-sync']) expect([...read(f).matchAll(/--keylength (\S+)/g)].map((m) => m[1])).toEqual(['ec-384']);
+  });
 });
