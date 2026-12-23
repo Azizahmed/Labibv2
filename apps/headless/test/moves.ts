@@ -14,6 +14,8 @@ import { settled, twoCopies, type TwoCopies } from './twoCopies';
 
 export let two: TwoCopies;
 export const stopTwo = async () => { await two?.stop(); };
+/** when the routine that must run once comes due: the move has begun by then on a slow machine too (it waits while an agent works) */
+const DUE_MS = 4000;
 /** a test's own start of the two: what the helpers here and it work with */
 export const use = (t: TwoCopies) => (two = t);
 
@@ -94,7 +96,7 @@ export async function moveUp(step: string, cut: Cut): Promise<void> {
   await two.mac.core.services.runner!.tick();
   await two.cloud.core.services.runner!.tick();
   const botId = two.mac.core.services.bots.list().find((b) => b.name === 'Writer')!.id;
-  const due = onceRoutine(two.mac.core, 'Call the bank today', 2500);
+  const due = onceRoutine(two.mac.core, 'Call the bank today', DUE_MS);
 
   let struck = false;
   const during: string[] = [];
@@ -196,7 +198,7 @@ export async function workedInCloud(): Promise<{ things: Thing[]; botId: string;
   await seen(() => two.cloud.runtime.prompts.length > asked0, 'the slow turn began');
   const session = two.cloud.runtime.prompts.at(-1)!.sessionId;
   await endPlan(two);
-  return { things, botId, session, due: onceRoutine(c, 'Call the bank today', 2500) };
+  return { things, botId, session, due: onceRoutine(c, 'Call the bank today', DUE_MS) };
 }
 
 export async function moveBack(step: string, cut: Cut): Promise<void> {

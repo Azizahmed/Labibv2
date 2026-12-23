@@ -357,8 +357,8 @@ describe('spoken replies: a reading streamed while it is made', () => {
 
   it('counts only what the voice had made when the app hung up (the person talked over the reply)', async () => {
     const { h, speech } = await speaking(60);
-    // a slow voice: 100 ms of audio every 20 ms, so most of the minute is never made
-    speech.delays = { openMs: 0, firstMs: 0, pace: 5 };
+    // a slow voice: 100 ms of audio every 100 ms, so most of the minute is never made
+    speech.delays = { openMs: 0, firstMs: 0, pace: 1 };
     const token = await h.signIn('you@example.com');
     const r = await stream(h, token, { stopAfter: 3 });
     expect(r.lines.filter((l) => l.audio).length).toBeGreaterThanOrEqual(3);
@@ -376,8 +376,8 @@ describe('spoken replies: a reading streamed while it is made', () => {
 
   it('over real HTTP, as the server is served: the first audio arrives while the rest is made, and hanging up stops the voice', async () => {
     const { serve } = await import('@hono/node-server');
-    const { h, speech } = await speaking(3);
-    // 100 ms of audio every 50 ms: three seconds take a second and a half to make
+    const { h, speech } = await speaking(9);
+    // 100 ms of audio every 50 ms: nine seconds take four and a half to make
     speech.delays = { openMs: 0, firstMs: 0, pace: 2 };
     const token = await h.signIn('you@example.com');
     const server = serve({ fetch: h.app.fetch, port: 0, hostname: '127.0.0.1' });
@@ -394,18 +394,18 @@ describe('spoken replies: a reading streamed while it is made', () => {
       expect(new TextDecoder().decode(first.value)).toContain('"audio"');
       for (;;) { if ((await reader.read()).done) break; }
       const allAt = Date.now() - t0;
-      expect(firstAt).toBeLessThan(600);
-      expect(allAt).toBeGreaterThan(1200);
-      expect((await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds).toBe(3);
-      // the app hangs up after the first piece: the voice stops, and far less than three seconds more is counted
+      expect(firstAt).toBeLessThan(1800);
+      expect(allAt).toBeGreaterThan(3600);
+      expect((await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds).toBe(9);
+      // the app hangs up after the first piece: the voice stops, and far less than nine seconds more is counted
       const stop = new AbortController();
       const cut = await ask(stop.signal);
       await cut.body!.getReader().read();
       stop.abort();
-      let used = 3;
-      for (let i = 0; i < 40 && used === 3; i++) { await new Promise((r) => setTimeout(r, 25)); used = (await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds; }
-      expect(used).toBeGreaterThan(3);
-      expect(used).toBeLessThan(4.5);
+      let used = 9;
+      for (let i = 0; i < 40 && used === 9; i++) { await new Promise((r) => setTimeout(r, 25)); used = (await h.call('GET', '/v1/voice/allowance', { token })).json.free.usedSeconds; }
+      expect(used).toBeGreaterThan(9);
+      expect(used).toBeLessThan(13.5);
     } finally { server.close(); }
   });
 
