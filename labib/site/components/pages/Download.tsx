@@ -13,13 +13,14 @@ function OsIcon({ os }: { os: 'linux' | 'android' | 'windows' | 'mac' | 'iphone'
   return <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[os]}</svg>;
 }
 
-function Soon({ lang, os, name, body }: { lang: Lang; os: 'windows' | 'mac' | 'iphone'; name: string; body: string }) {
+/** a system with nothing to download: on its way (`soon`), or just not available now */
+function Without({ lang, os, name, body, soon = false }: { lang: Lang; os: 'mac' | 'linux' | 'iphone'; name: string; body: string; soon?: boolean }) {
   return (
     <li className="dl dl-soon">
       <OsIcon os={os} />
       <h3>{name}</h3>
       <p className="dl-what">{body}</p>
-      <span className="soon">{t(lang, 'download.soon')}</span>
+      <span className="soon">{t(lang, soon ? 'download.soon' : 'download.none')}</span>
     </li>
   );
 }
@@ -42,15 +43,14 @@ export function DownloadPage({ lang }: { lang: Lang }) {
             <h2 id="dl-computer" className="group-title">{t(lang, 'download.computer')}</h2>
             <ul className="dls">
               <li className="dl">
-                <OsIcon os="linux" />
-                <h3>Linux</h3>
-                <p className="dl-what">{t(lang, 'download.linux.what')}</p>
-                <a className="button button-lg" href={DOWNLOADS.linux.url}>{t(lang, 'download.linux.cta')}</a>
-                <p className="dl-how">{t(lang, 'download.linux.how')}</p>
-                <pre dir="ltr"><code>chmod +x {DOWNLOADS.linux.file}{'\n'}./{DOWNLOADS.linux.file}</code></pre>
+                <OsIcon os="windows" />
+                <h3>Windows</h3>
+                <p className="dl-what">{t(lang, 'download.windows.what')}</p>
+                <a className="button button-lg" href={DOWNLOADS.windows.url}>{t(lang, 'download.windows.cta')}</a>
+                <p className="dl-how">{t(lang, 'download.windows.how')}</p>
               </li>
-              <Soon lang={lang} os="windows" name="Windows" body={t(lang, 'download.soon.body')} />
-              <Soon lang={lang} os="mac" name="Mac" body={t(lang, 'download.soon.body')} />
+              <Without lang={lang} os="mac" name="Mac" body={t(lang, 'download.none.body', { os: 'Mac' })} />
+              <Without lang={lang} os="linux" name="Linux" body={t(lang, 'download.none.body', { os: 'Linux' })} />
             </ul>
           </section>
 
@@ -64,7 +64,7 @@ export function DownloadPage({ lang }: { lang: Lang }) {
                 <a className="button button-lg" href={DOWNLOADS.android.url}>{t(lang, 'download.android.cta')}</a>
                 <p className="dl-how">{t(lang, 'download.android.how')}</p>
               </li>
-              <Soon lang={lang} os="iphone" name="iPhone" body={t(lang, 'download.ios.body')} />
+              <Without lang={lang} os="iphone" name="iPhone" body={t(lang, 'download.ios.body')} soon />
             </ul>
           </section>
 

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Labib's website (labib.azoz.cloud): Arabic at /, English at /en/, built as static files for nginx.",
+  "description": "Labib's website (labib.bot): Arabic at /, English at /en/, built as static files for nginx.",
   "scripts": {
     "assets": "node scripts/brand-assets.mjs",
     "dev": "node scripts/brand-assets.mjs && next dev",

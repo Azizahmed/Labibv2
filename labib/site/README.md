@@ -1,6 +1,6 @@
 # labib/site
 
-Labib's website (`labib.azoz.cloud` for now): Arabic at `/` (right to left), English at `/en/`, with a language switch
+Labib's website (`labib.bot`): Arabic at `/` (right to left), English at `/en/`, with a language switch
 on every page. Home, pricing, downloads and the four legal pages, built with Next.js as **static files** (`output:
 'export'`). No server, no cookies, no analytics, no remote fonts: nginx serves the folder as it is.
 
@@ -27,17 +27,20 @@ Sans Arabic, copied from `labib/packages/brand` by `scripts/brand-assets.mjs`). 
 |---|---|
 | Every visible word, Arabic beside English | `lib/strings.ts` (`t()`, `tn()` for counts; Latin digits) |
 | Prices | `lib/plans.ts`, held to `labib/server/src/plans.ts` by `test/plans.test.ts` |
-| The pre-launch offer on Starter | not in the site's files: the pricing page is built with Starter's own price and, once open, asks the server's public catalog (`lib/offer.ts`, `components/StarterPrice.tsx`). While the owner has the offer on there (`STARTER_OFFER`), the card shows the plan's price struck through beside the offer's, the label and the price that comes after; off or out of reach, the plan's own price. The site's one request to another address: Labib's own server, with no cookie |
-| The 12 ready teams, their agents and faces | `labib/packages/catalogue/data` and `@labib/avatar`, read at build time |
+| The pre-launch offer on Starter | not in the site's files: the pricing page and the home page's tag are built with Starter's own price and, once open, ask the server's public catalog (`lib/useStarterOffer.ts`, `lib/offer.ts`, `components/StarterPrice.tsx`). While the owner has the offer on there (`STARTER_OFFER`), the card shows the plan's price struck through beside the offer's, the label and the price that comes after, and the tag says the offer; off or out of reach, the plan's own price. Besides the account and admin pages, the site's one request to another address: Labib's own server, with no cookie |
+| The ready teams, their agents and faces | `labib/packages/catalogue/data` and `@labib/avatar`, read at build time |
 | Legal pages | `docs/legal/*.md` (Arabic part, `---`, English part), rendered by `lib/legal.ts` |
 | Colours, logo, font, the site's address | `labib/packages/brand` |
-| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, assets `Labib-x86_64.AppImage` and `Labib-arm64-v8a.apk`. Windows and Mac show "coming soon" with no link until their builds are signed and tested |
+| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, assets `Labib-Setup-x64.exe` (not signed yet: the page says what Windows shows) and `Labib-arm64-v8a.apk`. Mac and Linux show "not available now" and iPhone "coming soon", with no link: the latest release has no build of them |
 
-## Serving it (nginx on host1)
+## Serving it
+
+The site is the CranL app `labib-site`, built from `Dockerfile.site` (nginx with the same rules as below) on each push to `main`. On a
+server of one's own:
 
 ```nginx
 server {
-  server_name labib.azoz.cloud;
+  server_name labib.bot www.labib.bot;
   root /var/www/labib-site;          # the contents of out/
   index index.html;
 
