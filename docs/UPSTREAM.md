@@ -500,7 +500,7 @@
 | `apps/desktop/src/renderer/src/features/cloud/SignInAsk.tsx` | ملف جديد: يصل بطاقة `SignInRequests` من `@labib/ui` بالكمبيوتر | الموافقة على دخول إضافة كروم من نافذة لبيب | لبيب في كروم (2026-12-22) |
 | `.gitattributes` | ملف جديد: نهايات أسطر LF في كل نسخة عمل، على Windows أيضًا | السكربتات تعمل في صور Linux، واختبارات كثيرة تقارن الملفات حرفًا بحرف | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/vitest.config.ts` | سطر `setupFiles` | اختبارات الواجهة تُقرأ بالإنجليزية | فحوص GitHub، 2026-12-23 |
-| `apps/desktop/vitest.setup.ts` | ملف جديد: اختبارات DOM تبدأ بالإنجليزية | لبيب يفتح بالعربية أول مرة، ونصوص اختبارات AppuBot إنجليزية | فحوص GitHub، 2026-12-23 |
+| `apps/desktop/vitest.setup.ts` | ملف جديد: اختبارات DOM تبدأ بالإنجليزية، ولا يقرأ أي اختبار مجلدات XDG الحقيقية | لبيب يفتح بالعربية أول مرة، ونصوص اختبارات AppuBot إنجليزية | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/renderer/src/lib/remembered.ts` | يسأل الكمبيوتر حين يعود الاتصال، ولا يقول «تعذّر» والاتصال مقطوع (من AppuBot #105) | اختبارات لوحة سير العمل مكتوبة لهذا السلوك | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/renderer/src/features/chat/Answered.tsx` | جانبا المحادثة بالعربية عادا (`SENT_SIDE` و`AGENT_SIDE_SELF`) | ضاعا مع نقل سير العمل في 2026-12-14 | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/services/contactCard.ts` | اسم المنتج «Labib» بدل «AppuBot» فيما يقرؤه الناس | الاسم القديم يظهر في الإشادات وحدها | فحوص GitHub، 2026-12-23 |
@@ -525,6 +525,9 @@
 | `apps/desktop/src/main/core/services/backups.ts` | `pool` لا يعيد حسابات Claude Code وCodex (مجمّع لبيب وحده يختارها)، و`rotates` | مبدّلان للحسابات كان كل منهما يلغي الآخر | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/services/backups.test.ts` | اختبار: البديل بلا نموذج محدد يُسأل مرة وينتهي الدور | الحلقة نفسها | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/services/botBundle.transfer.test.ts` | مهارات التصميم الأربع ضمن المتوقع | كل وكيل يحملها | فحوص GitHub، 2026-12-23 |
+| `apps/desktop/src/main/core/app.ts` | رفّ الأسرار لا يُكتب ولا يُقرأ قبل أن يكتمل الدمج الأول (`firstMerge.whole`) | دمج انقطع في منتصفه كان يعيد مفتاح الحاسوب القديم فوق مفتاح السحابة | فحوص GitHub، 2026-12-23 |
+| `apps/desktop/src/main/core/gateway.channel.test.ts` | مهلة إثبات الدخول في الاختبار أطول، وبقية المدد بنسبتها | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
+| `apps/desktop/src/main/core/services/chat.idle.test.ts` | مدة الخمول في الاختبار أطول، وبقية المدد بنسبتها | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/gateway.batch.test.ts` | ينتظر وصول آخر قطعة بدل مدة ثابتة | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 
 ## سجل الدمج

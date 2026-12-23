@@ -10,7 +10,7 @@ import {
   agent, asked, backendHome, endPlan, everyKind, finishCloud, folderFile, hasAll, later, look, lookUntil, memoryLine, movedBack, movedUp, onceRoutine,
   oneAtMost, runsOn, say, sameOnBoth, seen, sleep, telegram, texts, until, write, type Thing,
 } from './cuts';
-import { twoCopies, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type TwoCopies } from './twoCopies';
 
 export let two: TwoCopies;
 export const stopTwo = async () => { await two?.stop(); };
@@ -125,7 +125,7 @@ export async function moveUp(step: string, cut: Cut): Promise<void> {
   await oneAtMost(two, 'after');
   // what came due is taken up by the cloud, and has finished
   await two.cloud.core.services.runner!.tick();
-  await sleep(150);
+  await settled(two, 150);
   // the next day Labib is started again (its folders are looked at), and the daily copy carries what came after the compare
   await two.mac.restart();
   await two.mac.core.services.cloudSync!.round('daily');
@@ -255,7 +255,7 @@ export async function moveBack(step: string, cut: Cut): Promise<void> {
   if (finishing) await lastTask();
   await lookUntil(two, movedBack(two), 'moved back');
   await two.mac.core.services.runner!.tick();
-  await sleep(150);
+  await settled(two, 150);
   await oneAtMost(two, 'after');
 
   expect(differed, 'the two were the same as the move was asked').toEqual([]);
