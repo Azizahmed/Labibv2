@@ -48,7 +48,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
     case 'asleep': return c?.message
       ? { label: t('labib.acct.phase.asleep'), tone: 'warning', line: serverLineWords(c.message, t('labib.acct.phase.asleep.line')) }
       : { label: t('labib.acct.phase.asleep'), tone: 'neutral', line: t('labib.acct.phase.asleep.line') };
-    case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: t('labib.acct.phase.waking.line') };
+    case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: c?.progress ? serverLineWords(c.progress, t('labib.acct.phase.waking.line')) : t('labib.acct.phase.waking.line') }; // LABIB: being moved to another server says so
     case 'stopped': return { label: t('labib.acct.phase.stopped'), tone: 'neutral', line: t('labib.acct.phase.stopped.line') };
     case 'past-due': return {
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)

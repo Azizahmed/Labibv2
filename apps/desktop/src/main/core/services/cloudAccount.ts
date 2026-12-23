@@ -1058,7 +1058,10 @@ export class CloudAccountService {
     if (!c) return null;
     const token = this.open(c.token, c.sealed);
     if (!token) return null;
-    return { publicUrl: c.publicUrl, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(team ? { team } : {}) };
+    // LABIB: moved to another server since it was paired: the same computer (its key is pinned) at its new address
+    const now = (team ? this.view.teams?.find((t) => t.team.id === team)?.computer : this.view.computer)?.computer;
+    const publicUrl = now?.movedFrom?.includes(c.publicUrl) ? now.publicUrl : c.publicUrl;
+    return { publicUrl, key: c.key, token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(team ? { team } : {}) };
   }
 
   /* ----------------------------------------------------- notices, polling */
