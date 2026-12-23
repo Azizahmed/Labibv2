@@ -393,11 +393,11 @@ export class DeletionService {
     const say = {
       asked: {
         en: { subject: `Your Labib account will be deleted on ${date(at, 'en')}`, text: `You asked for your Labib account to be deleted. On ${date(at, 'en')} we delete it with its cloud computer, the files and agents on it, and their copies. It can't be brought back after that.\n\nUntil then everything works as before, and your plan won't renew. What is on your own computer stays there.\n\nChanged your mind, or wasn't it you? Call it off here:\n${link}\n\nIf you can't sign in, write to ${support}.` },
-        ar: { subject: `سيُحذف حسابك في لبيب يوم ${date(at, 'ar')}`, text: `طلبت حذف حسابك في لبيب. في ${date(at, 'ar')} نحذفه مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها، ولا يمكن استرجاعه بعد ذلك.\n\nحتى ذلك اليوم يعمل كل شيء كما كان، ولن تتجدد خطتك. ويبقى ما على كمبيوترك كما هو.\n\nغيّرت رأيك، أو لم تطلب ذلك؟ ألغِ الحذف من هنا:\n${link}\n\nإن لم تستطع تسجيل الدخول فاكتب إلى ${support}.` },
+        ar: { subject: `سيُحذف حسابك في لبيب يوم ${date(at, 'ar')}`, text: `طلبت حذف حسابك في لبيب. في ${date(at, 'ar')} نحذفه مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها، ولا يمكن استرجاعه بعد ذلك.\n\nحتى ذلك اليوم يعمل كل شيء كما كان، ولن تتجدد باقتك. ويبقى ما على كمبيوترك كما هو.\n\nغيّرت رأيك، أو لم تطلب ذلك؟ ألغِ الحذف من هنا:\n${link}\n\nإن لم تستطع تسجيل الدخول فاكتب إلى ${support}.` },
       },
       undone: {
         en: { subject: 'Your Labib account stays', text: 'The deletion of your Labib account was called off. Everything stays as it was, and your plan renews as before.' },
-        ar: { subject: 'حسابك في لبيب باقٍ', text: 'أُلغي حذف حسابك في لبيب. يبقى كل شيء كما كان، وتتجدد خطتك كالمعتاد.' },
+        ar: { subject: 'لم يُحذف حسابك في لبيب', text: 'أُلغي حذف حسابك في لبيب. يبقى كل شيء كما كان، وتتجدد باقتك كالمعتاد.' },
       },
       deleted: {
         en: { subject: 'Your Labib account is deleted', text: `Your Labib account is closed and your data is being deleted. We keep only the records of payments, as the law requires, without your name or email.\n\nThis is the last email about it. Questions: ${support}` },
