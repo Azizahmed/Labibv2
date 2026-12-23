@@ -188,9 +188,9 @@ export function VaultSection() {
                   key={k.kind}
                   type="button"
                   onClick={() => setEditing({ kind: k.kind })}
-                  className="ab-press group flex flex-col items-center gap-2 rounded-control-lg border border-[color:var(--st-card-edge)] bg-surface-2/50 px-3 py-3.5 text-center transition-colors hover:border-[color:var(--ab-accent)] hover:bg-accent-soft/50 focus-visible:outline-none"
+                  className="ab-press group flex flex-col items-center gap-2 rounded-control-lg border border-[color:var(--st-card-edge)] bg-surface-2/50 px-3 py-3.5 text-center hover:border-[color:var(--ab-accent)] hover:bg-accent-soft/50 focus-visible:outline-none"
                 >
-                  <span className="flex size-8 items-center justify-center rounded-control bg-content text-fg-2 transition-colors group-hover:text-accent-strong">
+                  <span className="flex size-8 items-center justify-center rounded-control bg-content text-fg-2 group-hover:text-accent-strong">
                     <Icon icon={k.icon} size={16} />
                   </span>
                   <span className="text-ui font-medium text-fg">{k.one}</span>
