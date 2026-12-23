@@ -6,7 +6,7 @@
   "main": "./out/main/index.js",
   "desktopName": "labib.desktop",
   "author": "Labib",
-  "homepage": "https://labib.azoz.cloud",
+  "homepage": "https://labib.bot",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "electron-vite dev",

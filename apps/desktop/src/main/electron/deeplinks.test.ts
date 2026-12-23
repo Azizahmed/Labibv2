@@ -131,7 +131,7 @@ describe('which scheme a build answers', async () => {
     expect(asAppLink('Labib-Dev://cloud/checkout-done', 'labib-dev')).toBe('labib://cloud/checkout-done');
     expect(asAppLink('labib-dev://cloud/checkout-done', 'labib')).toBeNull();
     expect(asAppLink('labib://cloud/checkout-done', 'labib-dev')).toBeNull();
-    expect(asAppLink('https://labib.azoz.cloud/app', 'labib')).toBeNull();
+    expect(asAppLink('https://labib.bot/app', 'labib')).toBeNull();
   });
 });
 
