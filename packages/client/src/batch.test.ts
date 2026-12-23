@@ -38,7 +38,7 @@ const event = (seq: number, delta: string) => ({ type: 'event', event: 'message.
 describe('batches from the server', () => {
   test('the connect frame says the client reads them', async () => {
     const { c, sockets } = await connected();
-    expect(sockets[0]!.frames[0]).toMatchObject({ type: 'connect', features: [BATCH_FEATURE] });
+    expect(sockets[0]!.frames[0]).toMatchObject({ type: 'connect', features: expect.arrayContaining([BATCH_FEATURE]) }); // LABIB: Labib's own features go with it
     c.close();
   });
 
