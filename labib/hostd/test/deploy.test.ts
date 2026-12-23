@@ -52,6 +52,10 @@ describe('setup-host.sh', () => {
     expect(read('setup-host.sh')).toMatch(/s\/host1\\\.labib\\\.bot\/\$FQDN\/g/);
   });
 
+  it('asks each nginx `if` about one variable: nginx refuses two joined, and the whole configuration with it', () => {
+    for (const f of ['nginx/labib-computers.conf', 'nginx/labib-hostd.conf']) for (const [, about] of read(f).matchAll(/\bif \((\S+) /g)) expect(about, f).toMatch(/^\$\w+$/);
+  });
+
   it('asks for a certificate key acme.sh still makes: it refuses ec-256 without --force', () => {
     for (const f of ['setup-host.sh', 'labib-nginx-sync']) expect([...read(f).matchAll(/--keylength (\S+)/g)].map((m) => m[1])).toEqual(['ec-384']);
   });

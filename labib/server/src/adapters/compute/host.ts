@@ -129,7 +129,7 @@ export class HostProvider implements ComputerProvider {
     const text = await res.text();
     if (res.status === 404 && o.allow404) return null;
     if (!res.ok) {
-      let msg = text.slice(0, 200), code = '';
+      let msg = /^\s*</.test(text) ? '(its nginx answers, not labib-hostd)' : text.slice(0, 200), code = '';
       try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; code = j.error?.code ?? ''; msg = `${code}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
       const line = `host ${host.name} ${method} ${path} answered ${res.status} ${msg}`;
       // a size above the host's caps: refused for good (labib/hostd `limits`), so the worker stops at once instead of asking again
