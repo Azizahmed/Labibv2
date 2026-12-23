@@ -29,10 +29,8 @@ jobs:
         run: |
           swift build -c release
           swift test
-      # pinned by commit, so the toolchain is named here (the action reads it from its ref otherwise)
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-12-01
-        with:
-          toolchain: stable
+      # the runner has rustup: no action needed (the repository allows only GitHub's own and pnpm's)
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: labib-vmd (cargo test)
         working-directory: labib/vmd
         run: cargo test --locked
@@ -42,10 +40,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # pinned by commit, so the toolchain is named here (the action reads it from its ref otherwise)
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch, 2026-12-01
-        with:
-          toolchain: stable
+      # the runner has rustup: no action needed (the repository allows only GitHub's own and pnpm's)
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: labib-vmd (cargo test)
         working-directory: labib/vmd
         run: cargo test --locked
