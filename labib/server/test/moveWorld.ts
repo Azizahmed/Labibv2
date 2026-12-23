@@ -27,7 +27,7 @@ export class World {
   static async make(o: { servers?: string[]; plan?: Record<string, unknown> } = {}): Promise<World> {
     const w = new World();
     w.repo = memoryRepo();
-    w.h = await harness({ PANEL_OPERATORS: 'boss@labib.bot:owner,look@labib.bot:viewer' }, w.repo);
+    w.h = await harness({ PANEL_OPERATORS: 'boss@labib.bot,look@labib.bot=viewer' }, w.repo);
     w.hosts = new FakeHosts(w.h.compute, o.servers ?? ['one', 'two']);
     const { token } = await subscribe(w.h, 'you@example.com', o.plan);
     w.token = token;
@@ -81,7 +81,8 @@ export class World {
       if (r.json.state === 'ok') this.working.add(id); else this.working.delete(id);
     }
     for (const id of [...this.working]) if (this.box(id)?.status !== 'running') this.working.delete(id);
-    if (this.working.size > 1) this.twice.push([...this.working].join(' and '));
+    const ids = [...this.working].map((id) => id.split(':')[1]);
+    if (new Set(ids).size !== ids.length) this.twice.push([...this.working].join(' and '));
   }
   /** time passes: the computers call, the worker works, until this is so (or it has been too long) */
   async until(ok: () => Promise<boolean> | boolean, what: string, max = 400): Promise<void> {

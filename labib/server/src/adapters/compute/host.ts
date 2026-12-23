@@ -87,6 +87,8 @@ export class HostProvider implements ComputerProvider {
     },
     send: async (from, to, key, a) => {
       const src = await this.split(from), dst = await this.split(to);
+      // the same computer on two hosts, never one's files into another's
+      if (src.id !== dst.id || src.host.name === dst.host.name) throw E.providerRefused(`${from} can't be sent to ${to}: not the same computer on another host`);
       const g = (await this.call<{ grant: string }>(src.host, 'POST', `/computers/${encodeURIComponent(src.id)}/backups/${encodeURIComponent(a.backupId)}/grant`, undefined, { timeoutMs: 30_000 }))!;
       await this.call(dst.host, 'POST', `/computers/${encodeURIComponent(dst.id)}/import`, { key, from: src.host.url, grant: g.grant, ...a }, { timeoutMs: 60_000 });
     },

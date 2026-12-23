@@ -254,7 +254,7 @@ export interface MoveRow {
   print: string | null;
   /** when the new computer first called this server with its own token */
   seenAt: number | null;
-  tries: number; createdAt: number; /** when this step began */ stepAt: number; startedAt: number | null; /** when it was closed, and when it was back */ closedAt: number | null; backAt: number | null; finishedAt: number | null;
+  tries: number; /** a server or the computer hasn't answered since then */ quietAt: number | null; createdAt: number; /** when this step began */ stepAt: number; startedAt: number | null; /** when it was closed, and when it was back */ closedAt: number | null; backAt: number | null; finishedAt: number | null;
   /** the copy on the old host: kept until then; `deleted`: gone; `lost`: its host couldn't be reached to delete it */
   copy: 'kept' | 'deleted' | 'lost' | null; keepUntil: number | null;
   /** which of the two is the copy left behind (the new one, once somebody went back to the old copy) */
@@ -264,7 +264,7 @@ export const moves: TableDef<MoveRow> = {
   name: 'computer_moves',
   cols: {
     id: t(), computerId: t(), live: t(true), fromHost: t(), toHost: t(true), fromProviderId: t(), fromUrl: t(), toProviderId: t(true), toUrl: t(true), step: t(), was: t(true), askedBy: t(), batch: t(true),
-    error: j(true), cancel: b(), force: b(), gen: i(), fromGen: i(), archive: j(true), fromArch: t(true), print: t(true), seenAt: n(true), tries: i(), createdAt: n(), stepAt: n(), startedAt: n(true), closedAt: n(true),
+    error: j(true), cancel: b(), force: b(), gen: i(), fromGen: i(), archive: j(true), fromArch: t(true), print: t(true), seenAt: n(true), tries: i(), quietAt: n(true), createdAt: n(), stepAt: n(), startedAt: n(true), closedAt: n(true),
     backAt: n(true), finishedAt: n(true), copy: t(true), keepUntil: n(true), leftId: t(true),
   },
   unique: [['live']],

@@ -47,6 +47,8 @@ const LIMIT: Partial<Record<MoveStep, number>> = {
   queued: 10 * MINUTE, reserving: 20 * MINUTE, waiting: 60 * MINUTE, closing: 20 * MINUTE, saving: 60 * MINUTE, copying: 120 * MINUTE, filling: 60 * MINUTE, checking: 12 * MINUTE, switching: 10 * MINUTE,
   returning: 15 * MINUTE, backing: 5 * MINUTE,
 };
+/** the person waits from `closing` on: a server that hasn't answered at all for this long ends the move, whatever the step's limit */
+const QUIET_MS = 10 * MINUTE;
 /** the steps before the switch: a failure or the owner's cancel takes the computer back */
 const BEFORE: readonly MoveStep[] = ['queued', 'reserving', 'waiting', 'closing', 'saving', 'copying', 'filling', 'checking', 'switching'];
 /** the states a computer is moved in, and those of them that count as stopped by its plan */
@@ -109,7 +111,7 @@ export class MoveService {
     const row: MoveRow = {
       id: newId('mv'), computerId: c.id, live: c.id, fromHost: from, toHost: o.toHost, fromProviderId: c.providerId, fromUrl: c.publicUrl, toProviderId: null, toUrl: null, step: 'queued', was: null, askedBy: o.by,
       batch: o.batch ?? null, error: null, cancel: false, force: false, gen: Math.max(c.tokenGen ?? 0, ...before.map((m) => m.gen)) + 1, fromGen: c.tokenGen ?? 0, archive: null, fromArch: null, print: null, seenAt: null,
-      tries: 0, createdAt: now, stepAt: now, startedAt: null, closedAt: null, backAt: null, finishedAt: null, copy: null, keepUntil: null, leftId: null,
+      tries: 0, quietAt: null, createdAt: now, stepAt: now, startedAt: null, closedAt: null, backAt: null, finishedAt: null, copy: null, keepUntil: null, leftId: null,
     };
     try { await this.ctx.repo.moves.insert(row); } catch (e) {
       if (e instanceof UniqueViolation) throw no('already', 'This computer is being moved already.');
@@ -198,7 +200,10 @@ export class MoveService {
       const m = await this.ctx.repo.moves.get(id);
       if (!m || !m.live) return null;
       let at: number | null;
-      try { at = await this.step(m); } catch (e) { at = await this.trouble(m, e); }
+      try {
+        at = await this.step(m);
+        if (m.quietAt) await this.ctx.repo.changeMove(m.id, (r) => (r.quietAt === m.quietAt ? { quietAt: null } : null));
+      } catch (e) { at = await this.trouble(m, e); }
       if (at !== null) return at;
     }
     return this.now() + 5_000;
@@ -226,10 +231,11 @@ export class MoveService {
 
   /** something didn't answer: again in a moment, until the step has taken its longest; a plain no ends it at once */
   private async trouble(m: MoveRow, e: unknown): Promise<number | null> {
-    const late = this.over(m);
+    const late = this.over(m) || (!!m.quietAt && this.now() - m.quietAt >= QUIET_MS);
     this.ctx.log(`move ${m.id} (${m.computerId}, ${m.fromHost} to ${m.toHost ?? '?'}): ${m.step}: ${errMessage(e).slice(0, 300)}`);
     if (BEFORE.includes(m.step)) {
       if (e instanceof MoveRefusal || isRefusal(e) || late) return this.fail(m, e instanceof MoveRefusal ? e : no(CODE_OF[m.step] ?? 'failed', errMessage(e).slice(0, 300)));
+      if (!m.quietAt) await this.ctx.repo.changeMove(m.id, (r) => (r.step === m.step && r.live ? { quietAt: this.now() } : null));
       return this.now() + 15_000;
     }
     if (m.step === 'backing' && (e instanceof MoveRefusal || late)) return this.stay(m, e);
@@ -242,7 +248,7 @@ export class MoveService {
 
   /** to the next step, unless another run went there first (then this one just looks again) */
   private async go(m: MoveRow, step: MoveStep, patch: Partial<MoveRow> = {}): Promise<null> {
-    await this.ctx.repo.changeMove(m.id, (r) => (r.step === m.step && r.live ? { ...patch, step, stepAt: this.now(), tries: 0 } : null));
+    await this.ctx.repo.changeMove(m.id, (r) => (r.step === m.step && r.live ? { ...patch, step, stepAt: this.now(), tries: 0, quietAt: null } : null));
     return null;
   }
   private async note(m: MoveRow, patch: Partial<MoveRow>): Promise<void> {

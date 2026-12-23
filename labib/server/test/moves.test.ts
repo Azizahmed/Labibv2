@@ -250,7 +250,7 @@ describe('moving a computer', () => {
     const sub = (await w.h.ctx.repo.subscriptions.find({}))[0]!;
     await w.h.ctx.repo.subscriptions.update(sub.id, { status: 'ended' } as never);
     await w.h.ctx.repo.computers.update(w.id, { state: 'export-only', exportUntil: w.h.now() });
-    expect((await w.h.call('POST', '/v1/computer/delete', { token: w.token, body: {} })).status).toBe(200);
+    expect((await w.h.call('POST', '/v1/computer/delete', { token: w.token, body: { confirm: 'delete' } })).status).toBe(200);
     w.h.advance(MINUTE); await w.h.work();
     expect((await w.row()).state).toBe('deleted');
     expect(w.h.compute.boxes.size).toBe(0);
