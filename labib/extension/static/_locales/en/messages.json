@@ -1,5 +1,5 @@
 {
   "name": { "message": "Labib in Chrome" },
-  "description": { "message": "Your Labib agents beside the page: chat with them, share a tab for them to work in, and approve each step that matters." },
+  "description": { "message": "Your Labib agents, next to the page you’re on. They read it and work in it with you, and ask before each step that matters." },
   "open": { "message": "Open Labib" }
 }

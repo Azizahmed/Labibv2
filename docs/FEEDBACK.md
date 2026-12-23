@@ -2,6 +2,16 @@
 
 Comments on the current version, logged as given.
 
+## Status (branch `feat/chrome-extension`, 2026-12-23, extension 0.3.0)
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| 1 | Humanize the wording everywhere | Done. The extension's Arabic is rewritten in everyday words with no tanween («تبويب» instead of «علامة»), and its English where it was stiff. Also the sign-in card on the desktop and the phone, its notification, the store description and the code email. A test fails on any tanween in these | `labib/extension/src/shared/strings.ts`, `static/_locales`, `labib/packages/ui/src/signIn/strings.ts`, `labib/mobile/src/core/strings.ts`, `bridge/src/host.ts`, `server/src/adapters/messaging/cranl.ts` |
+| 2 | The agent can't read the page in front | Fixed in the code, not yet on the owner's computers. A computer now says whether it can take the page; on an older one the chip asks to update Labib there and never shows the page as sent. Tried with a real agent (Claude Code) on Al Jazeera's live page with the owner's question: it asked about the site, then answered with the page's headline. Still to do: merge to `main`, install the new app, build the cloud computer's image and update the owner's cloud computer. Not tried with Antigravity, the agent in the screenshot | `background/sharing.ts` (`old`), `Composer.tsx` (`PageChip`), `tabs.sync` in `handlers.ts` and `bridge/src/wire.ts`, `test/agent.test.ts` |
+| 3 | No tool calls or steps | Done in the extension. While the agent works there is one line, «يفكر»; after it, its words alone. Approval cards and questions stay. The desktop and phone apps still show steps: waiting for the owner's answer | `panel/Message.tsx` |
+| 4 | New chat keeps the old one | Done, for agents and groups, and for switching chats from the list. Checked in a real browser, three new chats in a row | `panel/Chat.tsx` |
+| 5 | Agents list | Done. Avatars 48px (were 40), names a step larger, no dates. Pinned agents and groups are tiles in the middle, by the desktop's own `pinnedTiles`. Names in either script start beside the avatar | `panel/Home.tsx`, `panel.css` |
+
 ## Status (branch `feat/feedback-2026-12-21`, issue #6)
 
 | # | Item | Status | Where |

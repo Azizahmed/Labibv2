@@ -89,7 +89,7 @@ export const LabibBridgeMethods = {
   'signin.list': { params: Empty, result: z.object({ items: z.array(SignInRequestSchema) }) },
   'signin.answer': { params: z.object({ id: Id, approve: z.boolean() }), result: Ok },
   /** `fresh`: the browser started again, so it no longer has the requests it was sent before */
-  'tabs.sync': { params: z.object({ tabs: z.array(SharedTabSchema).max(30), fresh: z.boolean().optional(), browsers: z.array(SharedBrowserSchema).max(50).optional() }), result: z.object({ tabs: z.array(z.object({ tabId: z.number(), ref: z.string() })) }) },
+  'tabs.sync': { params: z.object({ tabs: z.array(SharedTabSchema).max(30), fresh: z.boolean().optional(), browsers: z.array(SharedBrowserSchema).max(50).optional() }), result: z.object({ /** this computer tells its agents about the page in front and lets them open others (`browsers`); one from before says nothing */ opens: z.literal(true).optional(), tabs: z.array(z.object({ tabId: z.number(), ref: z.string() })) }) },
   'tabs.result': { params: TabResultSchema, result: Ok },
 } as const;
 

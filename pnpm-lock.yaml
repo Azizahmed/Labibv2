@@ -377,6 +377,9 @@ importers:
       '@labib/mobile':
         specifier: workspace:*
         version: link:../mobile
+      '@labib/ui':
+        specifier: workspace:*
+        version: link:../packages/ui
       '@labib/webmcp':
         specifier: workspace:*
         version: link:../packages/webmcp

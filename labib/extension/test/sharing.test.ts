@@ -14,7 +14,7 @@ import { tick, useChrome, type FakeChrome, type FakeTab } from './fakeChrome';
 
 const SHOP = 'https://shop.example';
 const bot = { id: 'b1', name: 'Dana', job: '', avatar: {} } as unknown as Bot;
-let c: FakeChrome, gate: Gate, sharing: Sharing, saved: SharedRecord[], synced: any[], results: any[], clock: number, lang: 'en' | 'ar', keep: boolean, online: boolean, everywhere: boolean, debug: Debug, browsers: any[];
+let c: FakeChrome, gate: Gate, sharing: Sharing, saved: SharedRecord[], synced: any[], results: any[], clock: number, lang: 'en' | 'ar', keep: boolean, online: boolean, everywhere: boolean, debug: Debug, browsers: any[], computer: 'new' | 'before' | 'unaware';
 let n = 0;
 
 function make(records: SharedRecord[] = [], sites: { site: string; at: number }[] = []) {
@@ -22,11 +22,11 @@ function make(records: SharedRecord[] = [], sites: { site: string; at: number }[
   debug = new Debug({ cancelled: (id) => { void sharing.stop(id); }, pause: () => tick() });
   sharing = new Sharing({
     gate, debug, connected: () => online, bot: (id) => (id === 'b1' ? bot : undefined), thread: () => undefined, lang: () => lang, keepDefault: () => keep, save: (r) => { saved = structuredClone(r); }, onChange: () => undefined, pause: () => tick(), now: () => clock,
-    call: async (m, p: any) => { if (m === 'tabs.sync') { const { browsers: b, ...rest } = structuredClone(p); browsers = b; synced.push(rest); } else results.push(structuredClone(p)); },
+    call: async (m, p: any) => { if (computer === 'unaware') throw Object.assign(new Error(`Unknown method ${m}`), { code: 'unknown_method' }); if (m === 'tabs.sync') { const { browsers: b, ...rest } = structuredClone(p); browsers = b; synced.push(rest); return computer === 'new' ? { opens: true, tabs: [] } : { tabs: [] }; } results.push(structuredClone(p)); return { ok: true }; },
   }, records);
   c.heard = { updated: (...a) => sharing.onUpdated(...a), removed: (id) => sharing.onRemoved(id) };
 }
-beforeEach(() => { c = useChrome(); synced = []; results = []; saved = []; clock = 1_000_000; lang = 'en'; keep = false; online = true; everywhere = false; browsers = []; make(); });
+beforeEach(() => { c = useChrome(); synced = []; results = []; saved = []; clock = 1_000_000; lang = 'en'; keep = false; online = true; everywhere = false; browsers = []; computer = 'new'; make(); });
 
 /** the agent asks for something; the answer the computer gets */
 function ask(tab: FakeTab, request: any, o: { botId?: string; threadId?: string } = {}) {
@@ -320,6 +320,28 @@ describe('the page in front, with each message', () => {
     expect((await open(`${SHOP}/x`).done).ok).toBe(false);
     await write(); await turn('running'); await turn('idle'); expect((await open(`${SHOP}/x`).done).ok).toBe(false);
     expect(c.opened).toEqual([]);
+  });
+  it('a computer whose Labib is from before this gets no page, and the panel knows; updated, it does', async () => {
+    for (const old of ['before', 'unaware'] as const) {
+      computer = old; make();
+      page(); await write();
+      // it answered only as the page was on its way: nothing is left looking shared
+      expect(sharing.old).toBe(true); expect(sharing.records).toEqual([]); expect(sharing.chats).toEqual([]);
+      await write(); expect(sharing.records).toEqual([]);
+      computer = 'new'; await sharing.onHello([]);
+      expect(sharing.old).toBe(false);
+      await write(); expect(sharing.records).toHaveLength(1);
+    }
+  });
+  it('a tab shared by hand says so when the computer can’t have it, and another computer is asked afresh', async () => {
+    computer = 'unaware';
+    const tab = page();
+    await expect(sharing.share([tab.id], 'b1', 't1')).rejects.toMatchObject({ code: 'old_computer' });
+    expect(sharing.records).toEqual([]);
+    sharing.switched(); expect(sharing.old).toBe(false);
+  });
+  it('a line that drops says nothing about the computer', async () => {
+    await sharing.onHello([]); online = false; await sharing.syncNow(); expect(sharing.old).toBe(false);
   });
   it('switched off, everything that came that way is given back', async () => {
     const tab = page(); await write(); const r = ask(tab, read); await answer('once'); await r.done;

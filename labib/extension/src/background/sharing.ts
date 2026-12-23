@@ -94,6 +94,8 @@ export class Sharing {
   private syncing: ReturnType<typeof setTimeout> | null = null;
   private fresh = true;
   private now: () => number;
+  /** what the computer in use can do with this browser, as it last answered: all of it, shared tabs alone (Labib before 0.2), or nothing */
+  private can: 'unknown' | 'all' | 'tabs' | 'nothing' = 'unknown';
   /** tabs an agent asked to open, while the person is asked */
   private opens = new Map<string, { chat: ChatRecord; own: AbortController }>();
   constructor(private o: SharingDeps, public records: SharedRecord[] = [], public chats: ChatRecord[] = []) { this.now = o.now ?? Date.now; }
@@ -119,6 +121,11 @@ export class Sharing {
     });
   }
 
+  /** The computer's Labib is from before the page in front could go with a message: the panel says so, and none is taken along. */
+  get old(): boolean { return this.can === 'tabs' || this.can === 'nothing'; }
+  /** Another computer is in use: what the last one could do says nothing about it. */
+  switched(): void { this.can = 'unknown'; void this.stop(); }
+
   /* ---------- sharing and stopping ---------- */
 
   async share(tabIds: number[], botId: string, threadId?: string): Promise<void> {
@@ -137,6 +144,7 @@ export class Sharing {
     }
     this.changed();
     await this.syncNow();
+    if (this.can === 'nothing') { await this.release(this.records.filter((r) => tabIds.includes(r.tabId))); throw new CodedError('old_computer'); }
   }
 
   /**
@@ -145,7 +153,7 @@ export class Sharing {
    * like in any other tab.
    */
   async attach(botId: string, threadId: string, windowId?: number): Promise<void> {
-    if (!this.o.bot(botId)) return;
+    if (!this.o.bot(botId) || this.old) return;
     const [tab] = await chrome.tabs.query({ active: true, ...(windowId === undefined ? { lastFocusedWindow: true } : { windowId }) });
     const running = ['running', 'waiting'].includes(this.o.thread(threadId)?.status ?? '');
     // a no was the answer to the message before; this one may be asked about again
@@ -169,6 +177,8 @@ export class Sharing {
     await this.release(this.records.filter((r) => r.auto && !r.used && r.botId === botId && r.threadId === threadId && r.tabId !== chat.front && !this.at(r.tabId).ops.size));
     this.changed();
     await this.syncNow();
+    // it answered only now, and can't: nothing is said to be shared that no agent hears of
+    if (this.old) await this.leave();
   }
   /** The person no longer wants that: what was shared by itself is given back. */
   async leave(): Promise<void> { this.endChats(() => true); await this.release(this.records.filter((r) => r.auto)); this.changed(); await this.syncNow(); }
@@ -261,12 +271,18 @@ export class Sharing {
     if (this.syncing) { clearTimeout(this.syncing); this.syncing = null; }
     if (!this.o.connected()) return;
     const fresh = this.fresh;
-    try { await this.o.call('tabs.sync', { tabs: this.records.map((r) => this.wire(r)), browsers: this.chats.filter((c) => c.on).map(({ botId, threadId }) => ({ botId, threadId })), ...(fresh ? { fresh: true } : {}) }); this.fresh = false; } catch { /* said again on the next hello */ }
+    const was = this.can;
+    try {
+      const r = (await this.o.call('tabs.sync', { tabs: this.records.map((r) => this.wire(r)), browsers: this.chats.filter((c) => c.on).map(({ botId, threadId }) => ({ botId, threadId })), ...(fresh ? { fresh: true } : {}) })) as { opens?: boolean } | undefined;
+      this.fresh = false;
+      this.can = r?.opens ? 'all' : 'tabs';
+    } catch (e) { if ((e as { code?: string }).code === 'unknown_method') this.can = 'nothing'; /* anything else is said again on the next hello */ }
+    if (was !== this.can) this.o.onChange();
   }
 
-  /** The computer is connected (again): what is shared, then the answers it missed. */
+  /** The computer is connected (again), updated meanwhile perhaps: what is shared, which also asks what it can do, then the answers it missed. */
   async onHello(threads: readonly Pick<Thread, 'id' | 'status'>[]): Promise<void> {
-    if (this.records.length || this.chats.length || this.fresh) await this.syncNow();
+    await this.syncNow();
     const missed = this.results.splice(0);
     for (const r of missed) await this.result(r);
     for (const t of threads) this.onThread(t);

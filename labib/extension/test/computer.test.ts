@@ -119,6 +119,7 @@ describe('with a computer connected', () => {
     const tab = w.c.open('https://shop.example/tea', '<h1>Tea shop</h1>', { title: 'Tea' });
     await w.panel.call('page.attach', { ...a, windowId: 1 });
     expect(await w.panel.until((s) => s.shared[0])).toMatchObject({ tabId: tab.id, auto: true });
+    expect(w.panel.state.old).toBe(false);
     expect(w.pc.core.services.bridge.tabs.note(a)).toContain('(shop.example)');
     await expect(w.panel.call('settings.set', { patch: { allSites: true } })).rejects.toMatchObject({ code: 'site_blocked' });
     for (const o of ['https://*/*', 'http://*/*']) w.c.granted.add(o);

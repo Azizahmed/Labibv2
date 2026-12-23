@@ -2,18 +2,21 @@
 import { useMemo, useState } from 'react';
 import { buildRoster, folderOrder, inFolders, type RosterRow } from '@appubot/chat-core';
 import { stripMarkdown, type Group } from '@appubot/protocol';
-import { client, useModel, useT, when } from './client';
+import { pinnedTiles } from '@labib/ui/pinnedTiles';
+import { client, useModel, useT } from './client';
 import { ConnLine } from './Computers';
 import { Face, GroupFace, Icon, IconButton, Sheet, Spinner, TextInput, dirOf } from './ui';
+
+const AVATAR = 48, TILE_AVATAR = 60;
 
 function BotRow({ r }: { r: RosterRow }) {
   const t = useT();
   const line = r.presence === 'needs-you' ? t('needs') : r.latest?.lastMessagePreview ? stripMarkdown(r.latest.lastMessagePreview) : r.presence === 'working' ? t('working') : r.bot.job;
   return (
     <li><button type="button" className={`rowbtn ${r.unread ? 'unread' : ''}`} onClick={() => client.go({ at: 'chat', botId: r.bot.id })}>
-      <Face bot={r.bot} size={40} working={r.presence === 'working'} waiting={r.presence === 'needs-you'} />
+      <Face bot={r.bot} size={AVATAR} working={r.presence === 'working'} waiting={r.presence === 'needs-you'} />
       <span className="grow"><b dir="auto">{r.bot.name}</b><small dir={dirOf(line)} className={r.presence === 'needs-you' ? 'attn' : ''}>{line}</small></span>
-      {r.unread ? <i className="dot" /> : r.latest ? <time>{when(r.latest.updatedAt)}</time> : null}
+      {r.unread ? <i className="dot" /> : null}
     </button></li>
   );
 }
@@ -23,11 +26,28 @@ function GroupRow({ g }: { g: Group }) {
   const line = g.working.length ? t('working') : stripMarkdown(g.lastMessagePreview);
   return (
     <li><button type="button" className="rowbtn" onClick={() => client.go({ at: 'group', groupId: g.id })}>
-      <GroupFace group={g} bots={data.bots} size={40} />
+      <GroupFace group={g} bots={data.bots} size={AVATAR} />
       <span className="grow"><b dir="auto">{g.name}</b><small dir={dirOf(line)}>{line}</small></span>
-      {g.lastActiveAt ? <time>{when(g.lastActiveAt)}</time> : null}
     </button></li>
   );
+}
+
+/** The pinned ones: a large avatar with the name under it, Labib's own first. */
+function Pinned({ rows, groups }: { rows: RosterRow[]; groups: Group[] }) {
+  const t = useT();
+  const { data } = useModel();
+  const tiles = pinnedTiles<RosterRow | Group>([...rows, ...groups], (x) => 'bot' in x && x.bot.id === data.system?.officeManagerId);
+  return <ul className="tiles" aria-label={t('home.pinned')}>{tiles.map(({ item: x, start }) => {
+    const bot = 'bot' in x;
+    return (
+      <li key={bot ? x.bot.id : x.id} style={{ gridColumnStart: start }}><button type="button" className="tile" onClick={() => client.go(bot ? { at: 'chat', botId: x.bot.id } : { at: 'group', groupId: x.id })}>
+        {bot ? <Face bot={x.bot} size={TILE_AVATAR} working={x.presence === 'working'} waiting={x.presence === 'needs-you'} /> : <GroupFace group={x} bots={data.bots} size={TILE_AVATAR} />}
+        <b dir="auto">{bot ? x.bot.name : x.name}</b>
+        {bot && x.presence === 'needs-you' ? <small className="attn">{t('needs')}</small> : null}
+        {bot && x.unread ? <i className="dot" /> : null}
+      </button></li>
+    );
+  })}</ul>;
 }
 
 export function Home() {
@@ -56,7 +76,7 @@ export function Home() {
       <div className="body">
         {data.bots.length + data.groups.length > 6 || q ? <div className="search"><Icon name="search" size={16} /><TextInput type="search" aria-label={t('home.search')} placeholder={t('home.search')} value={query} onChange={(e) => setQuery(e.target.value)} /></div> : null}
         {!data.hydrated ? <p className="empty"><Spinner /></p> : none ? <p className="empty">{q ? t('home.none', { name: query.trim() }) : t('home.empty')}</p> : null}
-        {pinned.bots.length || pinned.groups.length ? <section><h2 className="over">{t('home.pinned')}</h2><ul className="roster">{pinned.bots.map((r) => <BotRow key={r.bot.id} r={r} />)}{pinned.groups.map((g) => <GroupRow key={g.id} g={g} />)}</ul></section> : null}
+        {pinned.bots.length || pinned.groups.length ? <section><Pinned rows={pinned.bots} groups={pinned.groups} /></section> : null}
         {sorted.folders.map((f) => (q && !f.bots.length && !f.groups.length ? null : (
           <section key={f.name}><h2 className="over"><button type="button" aria-expanded={!shut[f.name]} onClick={() => setShut((s) => { const n = { ...s }; if (n[f.name]) delete n[f.name]; else n[f.name] = true; return n; })}><Icon name="folder" size={14} /><span dir="auto">{f.name}</span><small>{f.bots.length + f.groups.length}</small></button></h2>
             {shut[f.name] && !q ? null : <ul className="roster">{f.bots.map((r) => <BotRow key={r.bot.id} r={r} />)}{f.groups.map((g) => <GroupRow key={g.id} g={g} />)}</ul>}</section>)))}

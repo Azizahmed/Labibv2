@@ -148,6 +148,10 @@ describe('the words and the look', () => {
       expect(b.sort(), k).toEqual(a.sort());
     }
   });
+  it('Arabic has no tanween, in the panel, the store’s words and the sign-in card', () => {
+    const files = ['../src/shared/strings.ts', '../static/_locales/ar/messages.json', '../../packages/ui/src/signIn/strings.ts'];
+    for (const f of files) expect(readFileSync(new URL(f, import.meta.url), 'utf8').match(/\S*[\u064b-\u064d]\S*/g), f).toBeNull();
+  });
   it('the colours are the brand kit’s, light and dark', () => {
     const css = readFileSync(new URL('../src/panel/panel.css', import.meta.url), 'utf8');
     const of = (block: string) => Object.fromEntries([...block.matchAll(/--lb-([a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!.replace(/-(.)/g, (_, x: string) => x.toUpperCase()), m[2]]));

@@ -291,7 +291,7 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.button('Settings');
     await panel.type('document.querySelector(".at input")', 'labib');
     await panel.eval(`(() => { const s = [...document.querySelectorAll('select')].at(-1); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(a.botId)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await panel.press('[...document.querySelectorAll(".switch")].find((x) => x.textContent.includes("Pass my replies on"))');
+    await panel.press('[...document.querySelectorAll(".switch")].find((x) => x.textContent.includes("Send my replies to the agent"))');
     await until(() => panel.eval('chrome.scripting.getRegisteredContentScripts().then((s) => s.length === 1)'), 'the script for X');
     const x = await b.open('https://x.com/sam/status/2', async (p) => {
       b.on((m) => { if (m.method === 'Fetch.requestPaused' && m.sessionId === p.sessionId) void p.send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from(X).toString('base64') }); });
@@ -307,7 +307,66 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.see('Sent'); await panel.shot('settings');
   });
 
+  const lists = () => panel.eval<string[]>('[...document.querySelectorAll(".scrollbox")].map((e) => e.innerText)');
+  const said = 'document.querySelector(".composer textarea")';
+  it('what an agent does on the way is never shown: one plain line while it works, its words after', async () => {
+    await panel.button('Back');
+    await panel.see('Dana');
+    await panel.press('[...document.querySelectorAll(".rowbtn")].find((x) => x.innerText.includes("Dana"))');
+    await panel.type(said, 'a long job');
+    await panel.button('Send');
+    // all of it, though the next step began while it was still being written out
+    await panel.see('I’ll pull the three reports and compare them.');
+    await panel.see('Thinking');
+    const session = pc.runtime.prompts.at(-1)!.sessionId;
+    expect((await lists())[0]).not.toMatch(/Read reports|step/i);
+    await panel.shot('chat-working');
+    (pc.runtime as unknown as { ends: Map<string, () => void> }).ends.get(session)!();
+    await until(async () => !(await panel.text()).includes('Thinking'), 'the turn to end');
+    expect((await lists())[0]).not.toMatch(/Read reports|step/i);
+  });
+
+  it('a new chat is empty, however often one is started, and so is the way back to an old one', async () => {
+    for (let i = 0; i < 3; i++) {
+      await panel.button('New chat');
+      await until(async () => { const l = await lists(); return l.length === 1 && !l[0]!.includes('three reports'); }, 'one empty chat');
+      expect(await panel.eval('document.querySelectorAll(".composer").length')).toBe(1);
+      // a chat nobody wrote in is the new chat itself: a word makes the next one another
+      await panel.type(said, `Hello ${i}`); await panel.button('Send');
+      await until(async () => (await lists())[0]!.includes(`Hello ${i}`) && !(await lists())[0]!.includes(`Hello ${i - 1}`), 'its own words alone');
+    }
+    await panel.shot('chat-new');
+    await panel.button('Chats');
+    await panel.press('[...document.querySelectorAll("dialog .menu button")].at(-1)');
+    await until(async () => { const l = await lists(); return l.length === 1 && l[0]!.includes('Order some tea') && !l[0]!.includes('Hello'); }, 'the first chat alone');
+    const g = await pc.owner.call('groups.create', { name: 'Tea room', botIds: [a.botId] });
+    await pc.owner.call('groups.update', { id: g.id, patch: { pinned: true } });
+    await panel.button('Back');
+    await panel.see('Tea room');
+    await panel.press('[...document.querySelectorAll(".tile")].find((x) => x.innerText.includes("Tea room"))');
+    for (let i = 0; i < 2; i++) {
+      await panel.type(said, `Room ${i}`); await panel.button('Send');
+      await until(async () => (await lists())[0]!.includes(`Room ${i}`), 'the words in the room');
+      await panel.button('New chat');
+      await until(async () => { const l = await lists(); return l.length === 1 && !l[0]!.includes('Room'); }, 'one empty room');
+    }
+    await panel.button('Back');
+  }, 60_000);
+
+  it('the pinned ones are tiles in the middle; the rest are rows without dates, each name beside its avatar', async () => {
+    await pc.owner.call("bots.create", { name: "سند", providerId: pc.core.services.bots.list()[0]!.providerId } as never);
+    await panel.see('سند');
+    const at = (sel: string) => panel.eval<{ x: number; r: number; w: number }[]>(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => { const b = e.getBoundingClientRect(); return { x: b.x, r: b.right, w: b.width }; })`);
+    const tiles = await at('.tile');
+    expect(tiles.length).toBeGreaterThan(0); expect(tiles.length).toBeLessThan(3);
+    const middle = (tiles[0]!.x + tiles.at(-1)!.r) / 2, body = (await at('.body'))[0]!;
+    expect(Math.abs(middle - (body.x + body.r) / 2)).toBeLessThan(8);
+    expect(await panel.eval('document.querySelectorAll(".body time").length')).toBe(0);
+    await panel.shot('home');
+  });
+
   it('is Arabic from right to left when asked, and light and dark', async () => {
+    await panel.button('Settings');
     await panel.button('العربية');
     await until(() => panel.eval('document.documentElement.dir === "rtl"'), 'the turn');
     await panel.shot('settings-ar');
@@ -316,6 +375,8 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.button('رجوع');
     await panel.see('Dana');
     await panel.shot('home-ar-light');
+    // a name in either script starts at the avatar's side
+    expect(await panel.eval(`[...document.querySelectorAll('.rowbtn')].every((r) => { const n = document.createRange(); n.selectNodeContents(r.querySelector('b')); return r.querySelector('.face').getBoundingClientRect().left - n.getBoundingClientRect().right < 20; })`)).toBe(true);
     expect(await panel.eval('getComputedStyle(document.body).backgroundColor')).toBe('rgb(242, 239, 225)');
     // nothing runs off the side
     expect(await panel.eval('[document.documentElement, ...document.querySelectorAll(".body, .scroll")].every((e) => e.scrollWidth <= e.clientWidth)')).toBe(true);

@@ -43,7 +43,8 @@ other. The three ways to sign in are in `docs/contracts/backend-api.md`, section
 above the message shows it and switches it off). The agent hears only which site it is on, and reads it once the person
 allows that site. It can then read the page, click, type, choose, scroll, press keys and shortcuts, take a picture of the
 tab, go back and forward, and, until its turn ends, open more tabs beside it, which stay in the "Labib" group. The tools
-are `web_*` in `labib/packages/webmcp/src/spec.ts`; the computer's app has to be as new as the extension for the newer ones.
+are `web_*` in `labib/packages/webmcp/src/spec.ts`; the computer's app has to be as new as the extension for the newer ones. A computer says so in its answer to `tabs.sync`
+(`opens`). On one that doesn't, the chip asks to update Labib there and no page goes with the message.
 
 **The mouse, the keyboard and pictures** are the browser's own (`src/background/debug.ts`, `chrome.debugger`), so editors
 such as Google Docs and canvas apps take them, in a tab that isn't in front too. Chrome shows a bar ("Labib started
@@ -64,6 +65,10 @@ the account server's address alone; each site is asked for when the person allow
 pnpm --filter @labib/extension test
 LABIB_BROWSER="C:/Program Files/Google/Chrome for Testing/chrome.exe" pnpm --filter @labib/extension exec vitest run test/browser.test.ts
 ```
+
+`test/agent.test.ts` asks a real agent about a live page and checks the answer against its headlines. It needs
+`LABIB_BROWSER` and `LABIB_AGENT`, an agent installed and signed in on this machine (`claude-code`, `codex`), and uses that
+sign-in for one short question.
 
 The first runs the background against a real account server, core and relay in the same process, with a stand-in for
 Chrome. The second builds the extension, loads it in a real Chromium browser and uses it as a person would; it is skipped

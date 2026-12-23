@@ -22,7 +22,7 @@ export class CranlMailer implements KeptMailer {
   sendCode(to: string, code: string, ttlMinutes: number): Promise<void> {
     return this.send({
       key: `otp-${randomUUID()}`, to, subject: `${code} · رمز الدخول إلى لبيب · Your Labib sign-in code`,
-      text: `رمز الدخول إلى لبيب: ${code}\nيعمل مدة ${ttlMinutes} دقائق ومرة واحدة. لا تعطه لأحد، ولبيب لا يطلبه منك.\nإن لم تطلبه فتجاهل هذه الرسالة.\n\nYour Labib sign-in code: ${code}\nIt works for ${ttlMinutes} minutes, once. Don't give it to anyone; Labib never asks for it.\nIf you didn't ask for it, ignore this email.\n`,
+      text: `رمز الدخول إلى لبيب: ${code}\nصالح لمدة ${ttlMinutes} دقائق ولمرة واحدة. لا تعطه لأحد. لبيب لن يطلبه منك أبدا.\nإذا لم تطلب هذا الرمز، تجاهل الرسالة.\n\nYour Labib sign-in code: ${code}\nIt works for ${ttlMinutes} minutes, once. Don't give it to anyone; Labib never asks for it.\nIf you didn't ask for it, ignore this email.\n`,
     });
   }
 

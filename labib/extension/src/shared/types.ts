@@ -61,6 +61,8 @@ export interface PanelState {
   computers: ComputerView[];
   conn: Conn | null;
   shared: SharedView[];
+  /** the computer's Labib is older than the page in front going with a message (background/sharing.ts) */
+  old: boolean;
   asks: Ask[];
   sites: AllowedSite[];
   x: XItemView[];

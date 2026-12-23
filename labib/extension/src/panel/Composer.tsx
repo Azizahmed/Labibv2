@@ -24,6 +24,11 @@ function PageChip() {
     return () => { chrome.tabs.onActivated.removeListener(read); chrome.tabs.onUpdated.removeListener(read); };
   }, []);
   const on = state!.settings.page;
+  // never a page's name on a computer whose agents wouldn't hear of it
+  if (on && state!.old) {
+    const name = state!.computers.find((c) => c.active)?.name ?? '';
+    return <button type="button" className="pagechip old" title={t('page.old.sub', { name })} onClick={() => client.toast(t('page.old.sub', { name }))}><Icon name="tab" size={14} /><span>{t('page.old', { name })}</span></button>;
+  }
   return (
     <button type="button" className={`pagechip ${on ? 'on' : ''}`} aria-pressed={on} title={t(on ? 'page.on.sub' : 'page.off.sub')} onClick={() => void client.try(() => client.call('settings.set', { patch: { page: !on } }))}>
       {on && tab?.icon ? <img src={tab.icon} alt="" /> : <Icon name="tab" size={14} />}<span dir="auto">{!on ? t('page.off') : tab ? tab.title : t('page.none')}</span>

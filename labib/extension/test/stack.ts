@@ -6,6 +6,7 @@ import WebSocket from 'ws';
 import { GatewayClient, RelaySession, relaySession } from '@appubot/client';
 import { makeConnectTicket, roomIdForPublicKey } from '@appubot/protocol';
 import { realRouteDeps, type RouteDeps } from '@labib/mobile/src/core/route';
+import { createAgentRuntime } from '../../../packages/agent-runtime/src';
 import { createCore, type Core } from '../../../apps/desktop/src/main/core/app';
 import { FakeRuntime } from '../../../apps/desktop/src/main/core/testing/fakeRuntime';
 import { silentLogger } from '../../../apps/desktop/src/main/core/util';
@@ -21,13 +22,13 @@ const client = async (core: Core, token: string, id: string): Promise<GatewayCli
 };
 
 /** a computer signed in to the account of `token`, answering sign-in requests as the desktop does */
-export async function computer(o: { api: string; token: string; fetch?: typeof fetch; name?: string; relayUrl?: string }): Promise<Computer> {
+export async function computer(o: { api: string; token: string; fetch?: typeof fetch; name?: string; relayUrl?: string; /** real agents (test/agent.test.ts): this bridge, and the CLIs installed here */ bridgePath?: string }): Promise<Computer> {
   const root = mkdtempSync(join(tmpdir(), 'labib-ext-'));
   let runtime!: FakeRuntime;
   const clients: GatewayClient[] = [];
   const core = createCore({
-    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
-    runtime: (hooks) => (runtime = new FakeRuntime(hooks)), openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
+    paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: o.bridgePath ?? '/nonexistent/bridge.mjs' },
+    runtime: (hooks) => (o.bridgePath ? createAgentRuntime({ hooks, dataDir: join(root, 'data') }) : (runtime = new FakeRuntime(hooks))), openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: o.name ?? 'Nora’s PC', log: silentLogger, validate: true, port: 0, quiet: true, undoDelayMs: 0,
     computerBackends: () => [], helperTransport: () => null, web: (ctx) => createWebMcpHost(ctx, new FakeBrowser({})),
     ...(o.relayUrl ? { connect: { relayUrl: o.relayUrl, spreadMs: 0 } } : {}),

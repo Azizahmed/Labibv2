@@ -93,7 +93,7 @@ export class App {
         void this.sharing.onHello(snapshot.threads);
         void this.x.flush(true);
       },
-      onSwitch: () => { void this.sharing.stop(); this.toPanels({ t: 'hello', snapshot: null, computerId: this.computers.active?.id ?? null, resumed: false }); },
+      onSwitch: () => { this.sharing.switched(); this.toPanels({ t: 'hello', snapshot: null, computerId: this.computers.active?.id ?? null, resumed: false }); },
       ...(this.o.routeDeps ? { routeDeps: this.o.routeDeps } : {}),
     }, file ?? null, tokens ?? {});
     this.sharing = new Sharing({
@@ -128,7 +128,7 @@ export class App {
   state(): PanelState {
     return {
       settings: this.settings, browserLang: browserLang(), account: this.account, signIn: this.signIn.view, connect: this.connect, cloud: this.cloud,
-      computers: this.computers.views(), conn: this.computers.conn, shared: this.sharing.views(), asks: this.gate.asks, sites: this.gate.sites, x: this.x.views(),
+      computers: this.computers.views(), conn: this.computers.conn, shared: this.sharing.views(), old: this.sharing.old, asks: this.gate.asks, sites: this.gate.sites, x: this.x.views(),
     };
   }
   private push(): void { this.pushing ??= setTimeout(() => { this.pushing = null; if (this.panels.size) this.toPanels({ t: 'state', state: this.state() }); }, 16); }
