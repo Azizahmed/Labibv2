@@ -1,9 +1,11 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { HostdConfig } from './config';
 import { DockerError } from './docker';
 import { HostdError, type Hostd, type Knock } from './hostd';
+import { GRANT_HEADER, type Op } from './transfer';
 
 /** fixed-window rate limit per key (the backend makes few calls; anything else is noise) */
 export class RateLimit {
@@ -35,7 +37,18 @@ const CreateSchema = z.object({
   diskGb: z.number().int().positive().max(10_000).optional(),
   port: z.number().int().min(1).max(65535),
   env: z.record(z.string(), z.string()),
+  // a computer moving here from another host (README, "Moving computers")
+  id: z.string().max(40).optional(),
+  start: z.boolean().optional(),
+  aliases: z.array(z.string().max(253)).max(20).optional(),
 });
+const KeySchema = z.object({ key: z.string().min(1).max(80) });
+const ImportSchema = KeySchema.extend({
+  from: z.string().min(1).max(300), grant: z.string().min(1).max(100), backupId: z.string().min(1).max(60),
+  sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), sha256: z.string().length(64), contentBytes: z.number().int().positive().nullish(),
+});
+const FillSchema = KeySchema.extend({ backupId: z.string().min(1).max(60) });
+const MovedSchema = z.object({ to: z.string().max(300).nullable() });
 const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576), diskGb: z.number().int().positive().max(10_000).optional() });
 const BackupSchema = z.object({ kind: z.enum(['nightly', 'manual']) });
 
@@ -124,6 +137,19 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
     return ctx.json({ error: { code: k, message: a.message } }, a.status);
   });
 
+  // another host fetches the archive of a computer moving there: no token of this host, but a grant good for one download of
+  // that one archive (transfer.ts). It comes in a header, so no log of nginx's has it.
+  const downloads = new RateLimit(30, o.now);
+  app.get('/transfer', async (ctx) => {
+    if (!downloads.hit(ip(ctx))) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);
+    const d = await h.download(ctx.req.header(GRANT_HEADER) ?? '');
+    if (!d) return ctx.json({ error: { code: 'not_found', message: 'Not found.' } }, 404);
+    return new Response(Readable.toWeb(d.stream) as unknown as ReadableStream, {
+      // nginx passes it on as it comes, instead of writing gigabytes to its own disk first
+      headers: { 'content-type': 'application/octet-stream', 'content-length': String(d.sizeBytes), 'cache-control': 'no-store', 'x-accel-buffering': 'no' },
+    });
+  });
+
   app.use('/v1/*', async (ctx, next) => {
     if (!limit.hit(ip(ctx))) return ctx.json({ error: { code: 'rate_limited', message: 'Too many requests.' } }, 429);
     const auth = ctx.req.header('authorization') ?? '';
@@ -157,6 +183,16 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
   app.post('/v1/computers/:id/backups', async (ctx) => ctx.json(await h.createBackup(ctx.req.param('id'), BackupSchema.parse(await ctx.req.json()).kind), 201));
   app.delete('/v1/computers/:id/backups/:bid', async (ctx) => { await h.deleteBackup(ctx.req.param('id'), ctx.req.param('bid')); return ctx.body(null, 204); });
   app.post('/v1/computers/:id/backups/:bid/restore', async (ctx) => { await h.restoreBackup(ctx.req.param('id'), ctx.req.param('bid')); return ctx.body(null, 204); });
+
+  // moving a computer to another host. export, import and fill take minutes: each is asked for with a key and answers at
+  // once how it is going (`{state, result?, error?}`); asking again with the same key never does the work twice
+  const op = (ctx: Context, x: Op | null) => (x ? ctx.json(x, x.state === 'running' ? 202 : 200) : ctx.json({ error: { code: 'unknown_key', message: 'Nothing was asked for with that key, or hostd started again since.' } }, 404));
+  app.post('/v1/computers/:id/export', async (ctx) => op(ctx, await h.exportBackup(ctx.req.param('id'), KeySchema.parse(await ctx.req.json()).key)));
+  app.post('/v1/computers/:id/import', async (ctx) => op(ctx, await h.importBackup(ctx.req.param('id'), ImportSchema.parse(await ctx.req.json()))));
+  app.post('/v1/computers/:id/fill', async (ctx) => { const b = FillSchema.parse(await ctx.req.json()); return op(ctx, await h.fill(ctx.req.param('id'), b.key, b.backupId)); });
+  app.get('/v1/computers/:id/work/:what/:key', async (ctx) => op(ctx, await h.op(ctx.req.param('id'), z.enum(['export', 'import', 'fill']).parse(ctx.req.param('what')), ctx.req.param('key'))));
+  app.post('/v1/computers/:id/backups/:bid/grant', async (ctx) => { ctx.header('cache-control', 'no-store'); return ctx.json(await h.grant(ctx.req.param('id'), ctx.req.param('bid')), 201); });
+  app.post('/v1/computers/:id/moved', async (ctx) => { await h.setMoved(ctx.req.param('id'), MovedSchema.parse(await ctx.req.json()).to); return ctx.body(null, 204); });
 
   app.notFound((ctx) => ctx.json({ error: { code: 'not_found', message: 'Not found.' } }, 404));
   return app;

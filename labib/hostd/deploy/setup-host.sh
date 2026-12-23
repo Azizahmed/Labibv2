@@ -220,7 +220,7 @@ grep -E '^(COMPUTER_DOMAIN|HOSTD_RUNTIME|MAX_|MIN_|DISK_LIMIT)' "$ENV_FILE" | se
 ver=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 old=0; [ "$(printf '%s\n1.25.1\n' "$ver" | sort -V | head -1)" = 1.25.1 ] || old=1
 for f in labib-hostd.conf labib-computers.conf; do
-  sed -e "s/host1\.labib\.bot/$FQDN/g" -e "s/\\\\\.c\\\\\.labib\\\\\.bot/\\\\.${DOMAIN//./\\\\.}/g" "$HERE/nginx/$f" > "/etc/nginx/conf.d/$f"
+  sed -e "s/host1\.labib\.bot/$FQDN/g" "$HERE/nginx/$f" > "/etc/nginx/conf.d/$f"
   [ "$old" = 0 ] || sed -i -e '/^ *http2 on;$/d' -e 's/\(listen .*443 ssl\);/\1 http2;/' "/etc/nginx/conf.d/$f"
   [ -e /proc/net/if_inet6 ] || sed -i '/listen \[::\]/d' "/etc/nginx/conf.d/$f"
 done

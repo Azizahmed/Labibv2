@@ -36,6 +36,22 @@ describe('setup-host.sh', () => {
     expect(read('labib-host-firewall')).toMatch(/169\.254\.0\.0\/16.*DOCKER-USER -d "\$net" -j DROP/);
   });
 
+  it('answers a computer by its names under any host’s domain, and sends one that moved to its new host', () => {
+    const conf = read('nginx/labib-computers.conf');
+    const names = [...conf.matchAll(/server_name "~(\S+)";/g)].map((m) => new RegExp(m[1]!));
+    expect(names).toHaveLength(2);
+    for (const re of names) {
+      for (const n of ['c0123456789a.c.labib.bot', 'c0123456789a.oci1.c.labib.bot', 'c0123456789a.a.oci1.c.labib.bot']) expect(re.test(n)).toBe(true);
+      for (const n of ['oci1.c.labib.bot', 'c0123456789a.labib.bot', 'c0123456789a.xc.labib.bot', 'c0123456789a.c.labib.bot.evil.com', 'c0123.c.labib.bot']) expect(re.test(n)).toBe(false);
+    }
+    // the upstream is one variable, so a moved computer never reaches the copy kept here; a file that isn't there yet is fine
+    expect([...conf.matchAll(/proxy_pass (\S+);/g)].map((m) => m[1])).toEqual(['$labib_upstream', '$labib_upstream', 'http://127.0.0.1:8787/knock/$labib_cid']);
+    expect(conf).toMatch(/include \/etc\/nginx\/labib\/map\/moved\.ma\[p\];/);
+    expect(conf).toMatch(/proxy_ssl_verify on;/);
+    // setup-host.sh gives the sites its host's name only
+    expect(read('setup-host.sh')).toMatch(/s\/host1\\\.labib\\\.bot\/\$FQDN\/g/);
+  });
+
   it('asks for a certificate key acme.sh still makes: it refuses ec-256 without --force', () => {
     for (const f of ['setup-host.sh', 'labib-nginx-sync']) expect([...read(f).matchAll(/--keylength (\S+)/g)].map((m) => m[1])).toEqual(['ec-384']);
   });

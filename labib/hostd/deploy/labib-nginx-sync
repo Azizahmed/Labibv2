@@ -1,8 +1,12 @@
 #!/bin/sh
-# labib-nginx-sync: keeps the host's nginx in step with labib-hostd's map (/etc/nginx/labib/map/computers.map).
+# labib-nginx-sync: keeps the host's nginx in step with labib-hostd's maps (/etc/nginx/labib/map/computers.map, and moved.map
+# for the computers that moved to another host: README, "Moving computers").
 #  - a new computer gets its certificate: the wildcard one linked (WILDCARD_DIR) or its own from Let's Encrypt (acme.sh,
 #    HTTP-01 through /var/lib/labib-acme);
-#  - a deleted computer's certificate is removed;
+#  - a computer that moved here is answered by its old names too ("# also <id>.<old domain>" in the map): their certificates
+#    are asked for once those names' DNS points at this host (looked at every minute; nothing is asked of Let's Encrypt before);
+#  - a computer that moved away keeps its certificate here, for the visitors nginx sends on to its new address;
+#  - a deleted computer's certificates are removed;
 #  - nginx is checked and reloaded (nginx -t && nginx -s reload), never restarted.
 # Runs as root under OpenRC (labib-nginx-sync.initd) or systemd (labib-nginx-sync.service). Settings (optional): /etc/conf.d/labib-nginx-sync, e.g. WILDCARD_DIR=...
 [ -r /etc/conf.d/labib-nginx-sync ] && . /etc/conf.d/labib-nginx-sync
@@ -15,39 +19,67 @@ DOMAIN=${DOMAIN:-c.labib.bot}
 WILDCARD_DIR=${WILDCARD_DIR:-}
 # the group nginx's workers run as: nginx on Alpine, www-data on Ubuntu and Debian
 NGINX_GROUP=${NGINX_GROUP:-nginx}
+MOVED=${MOVED:-$(dirname "$MAP")/moved.map}
 log() { echo "$(date -u +%FT%TZ) $*"; }
 mkdir -p "$CERTS" "$WEBROOT"
-last=""
+
+# does this name's address lead to this very nginx? A file only this run knows is asked for through it
+here() {
+  probe="labib-$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  mkdir -p "$WEBROOT/.well-known/acme-challenge" && echo "$probe" > "$WEBROOT/.well-known/acme-challenge/$probe" || return 1
+  got=$(curl -fsS -m 5 "http://$1/.well-known/acme-challenge/$probe" 2>/dev/null)
+  rm -f "$WEBROOT/.well-known/acme-challenge/$probe"
+  [ "$got" = "$probe" ]
+}
+# get (or link) the certificate of a name; false when it couldn't be
+certificate() {
+  name=$1
+  if [ -n "$WILDCARD_DIR" ] && [ "${name#*.}" = "$DOMAIN" ]; then
+    ln -sf "$WILDCARD_DIR/fullchain.pem" "$CERTS/$name.crt" && ln -sf "$WILDCARD_DIR/key.pem" "$CERTS/$name.key" && log "linked the wildcard certificate for $name (its key must be readable by group $NGINX_GROUP)"
+  elif "$ACME" --home "$ACME_HOME" --issue -d "$name" -w "$WEBROOT" --server letsencrypt --keylength ec-384 >/dev/null 2>&1 || [ $? -eq 2 ]; then
+    # the key is read by nginx's workers at the handshake (the certificate is chosen by name), not by the root master:
+    # nginx's group, 0640, set again by every renewal's reload command
+    key="$CERTS/$name.key"; perms="chgrp $NGINX_GROUP $key && chmod 0640 $key"
+    "$ACME" --home "$ACME_HOME" --install-cert -d "$name" --ecc --fullchain-file "$CERTS/$name.crt" --key-file "$key" \
+      --reloadcmd "$perms && nginx -t -q && nginx -s reload" >/dev/null 2>&1 && chgrp $NGINX_GROUP "$key" && chmod 0640 "$key" \
+      && log "certificate issued for $name" || { log "ERROR installing the certificate for $name"; return 1; }
+  else
+    log "ERROR issuing a certificate for $name (will retry ${2:-when the map changes})"; return 1
+  fi
+}
+has() { [ -s "$CERTS/$1.crt" ] && [ -s "$CERTS/$1.key" ]; }
+
+last=""; round=0; wait=20
 while :; do
-  sum=$(md5sum "$MAP" 2>/dev/null | cut -d' ' -f1)
+  sum=$([ -r "$MAP" ] && cat "$MAP" "$MOVED" 2>/dev/null | md5sum | cut -d' ' -f1)
   if [ -n "$sum" ] && [ "$sum" != "$last" ]; then
-    ids=$(grep -oE '^c[a-z0-9]{11} ' "$MAP" | tr -d ' ')
+    ids=$(cat "$MAP" "$MOVED" 2>/dev/null | grep -oE '^c[a-z0-9]{11} ' | tr -d ' ' | sort -u)
+    also=$(grep -oE '^# also c[a-z0-9]{11}\.[a-z0-9.-]+$' "$MAP" | cut -d' ' -f3)
     for id in $ids; do
-      name="$id.$DOMAIN"
-      [ -s "$CERTS/$name.crt" ] && [ -s "$CERTS/$name.key" ] && continue
-      if [ -n "$WILDCARD_DIR" ]; then
-        ln -sf "$WILDCARD_DIR/fullchain.pem" "$CERTS/$name.crt" && ln -sf "$WILDCARD_DIR/key.pem" "$CERTS/$name.key" && log "linked the wildcard certificate for $name (its key must be readable by group $NGINX_GROUP)"
-      elif "$ACME" --home "$ACME_HOME" --issue -d "$name" -w "$WEBROOT" --server letsencrypt --keylength ec-384 >/dev/null 2>&1 || [ $? -eq 2 ]; then
-        # the key is read by nginx's workers at the handshake (the certificate is chosen by name), not by the root master:
-        # nginx's group, 0640, set again by every renewal's reload command
-        key="$CERTS/$name.key"; perms="chgrp $NGINX_GROUP $key && chmod 0640 $key"
-        "$ACME" --home "$ACME_HOME" --install-cert -d "$name" --ecc --fullchain-file "$CERTS/$name.crt" --key-file "$key" \
-          --reloadcmd "$perms && nginx -t -q && nginx -s reload" >/dev/null 2>&1 && chgrp $NGINX_GROUP "$key" && chmod 0640 "$key" \
-          && log "certificate issued for $name" || log "ERROR installing the certificate for $name"
-      else
-        log "ERROR issuing a certificate for $name (will retry when the map changes)"
-      fi
+      has "$id.$DOMAIN" || certificate "$id.$DOMAIN"
     done
-    for f in "$CERTS"/c*."$DOMAIN".crt; do
+    for f in "$CERTS"/c*.c.labib.bot.crt "$CERTS"/c*."$DOMAIN".crt; do
       [ -e "$f" ] || [ -L "$f" ] || continue
       name=$(basename "$f" .crt); id=${name%%.*}
-      echo "$ids" | grep -qx "$id" && continue
+      if [ "${name#*.}" = "$DOMAIN" ]; then echo "$ids" | grep -qx "$id" && continue; fi
+      echo "$also" | grep -qx "$name" && continue
       rm -f "$CERTS/$name.crt" "$CERTS/$name.key"
       [ -z "$WILDCARD_DIR" ] && "$ACME" --home "$ACME_HOME" --remove -d "$name" --ecc >/dev/null 2>&1
       log "removed the certificate of $name"
     done
     if nginx -t -q 2>/dev/null; then nginx -s reload && log "nginx reloaded ($(echo "$ids" | grep -c . ) computer(s))"; else log "ERROR nginx -t failed; not reloaded"; fi
-    last=$sum
+    last=$sum; round=0; wait=20
+  fi
+  # the old names of computers that moved here, whose DNS may have been pointed here since: every minute, and an hour
+  # after one was refused (Let's Encrypt counts refusals)
+  round=$((round + 1))
+  if [ "$round" -ge "$wait" ]; then
+    round=0; wait=20
+    for name in $also; do
+      has "$name" && continue
+      here "$name" || continue
+      certificate "$name" "in an hour" || wait=1200
+    done
   fi
   sleep 3
 done
