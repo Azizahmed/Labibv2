@@ -514,7 +514,16 @@ export function AdminConsole({ lang }: { lang: Lang }) {
             )}
           </div>
         ) : (
-          <>
+          <div className="admin-layout">
+            <div className="admin-side" role="tablist" aria-orientation="vertical" aria-label={lang === 'ar' ? 'أقسام الإدارة' : 'Admin sections'}>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'servers'} onClick={() => setTab('servers')}>{c.tabServers} ({num(servers.length)})</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{c.tabOverview}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'customers'} onClick={() => setTab('customers')}>{c.tabCustomers}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'teams'} onClick={() => setTab('teams')}>{c.tabTeams}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>{c.tabPayments}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>{c.tabAudit}</button>
+            </div>
+            <div className="admin-main">
             {ov ? (
               <div className="kpi-grid">
                 <div className="kpi">
@@ -539,15 +548,6 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 </div>
               </div>
             ) : null}
-
-            <div className="tabs-bar" role="tablist">
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'servers'} onClick={() => setTab('servers')}>{c.tabServers} ({num(servers.length)})</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{c.tabOverview}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'customers'} onClick={() => setTab('customers')}>{c.tabCustomers}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'teams'} onClick={() => setTab('teams')}>{c.tabTeams}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>{c.tabPayments}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>{c.tabAudit}</button>
-            </div>
 
             {tab === 'servers' ? (
               <div>
@@ -855,7 +855,8 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 </div>
               </div>
             ) : null}
-          </>
+            </div>
+          </div>
         )}
       </main>
       <Footer lang={lang} />
