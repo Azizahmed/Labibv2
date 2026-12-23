@@ -401,6 +401,31 @@ describe('agents on the computer and in the cloud', () => {
     expect(digests()[0]).toEqual(digests()[1]);
   }, 60_000);
 
+  it('keep the cloud computer’s keys, also when Labib is quit in the middle for longer than its own wait for the shelf', async () => {
+    two = await twoCopies(() => nowhere, { met: false, mac: office });
+    const { mac, cloud } = two;
+    const local = agent(mac.core, 'Writer');
+    const theirs = agent(cloud.core, 'Writer');
+    secrets(cloud.core, 'cloud', theirs.bot.id);
+    secrets(mac.core, 'mac', local.bot.id); // the newer
+    // cut short once the two are noted as one, before this computer's gave way; what waits for the shelf goes there now
+    const sync = mac.core.services.sync as unknown as { yieldTo?: () => never };
+    sync.yieldTo = () => { throw new Error('cut'); };
+    expect(await round()).toBeNull();
+    await mac.core.services.shelf!.flush();
+    delete sync.yieldTo;
+    await restartMac();
+    await merge();
+    for (const c of [mac.core, cloud.core]) await c.services.shelf!.flush();
+    await merge();
+    for (const c of [mac.core, cloud.core]) {
+      await c.services.shelf!.pull();
+      expect(c.services.providers.syncedKeys.read()).toEqual([{ id: 'claude-code', fields: { ANTHROPIC_API_KEY: 'ak-cloud' } }]);
+      expect(c.services.passwordManagers.synced.read().map((r) => r.fields.token)).toEqual(['op-cloud']);
+    }
+    expect(digests()[0]).toEqual(digests()[1]);
+  }, 60_000);
+
   it('wait while an agent works here', async () => {
     two = await twoCopies(undefined, { met: false });
     const { mac, cloud } = two;
