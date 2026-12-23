@@ -374,7 +374,7 @@ function ItemDialog({ kind, item, onClose, onSaved }: { kind: VaultKind; item?: 
         ) : null}
         {/* LABIB: in the interface's language (العربية 6) */}
         <Field label={st('vault.f.notes')} hint={st('vault.f.notesHint')}>
-          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} minRows={2} maxLength={1000} dir="auto" />
+          <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} minRows={2} maxLength={1000} dir="auto" placeholder=" " />
         </Field>
         {error ? <p className="selectable text-ui leading-snug text-danger">{error}</p> : null}
         <button type="submit" hidden />

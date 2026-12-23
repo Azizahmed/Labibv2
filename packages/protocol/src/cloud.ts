@@ -24,6 +24,11 @@ export const CLOUD_API_PREFIX = '/v1';
  * their AppuBot computer (bootstrap, `POST /control/locale`), so its routines and clock run on the owner's day.
  */
 export const TIME_ZONE_HEADER = 'x-appubot-time-zone';
+/**
+ * LABIB: the language the app is shown in ("ar", "en"), said when an app starts and when it changes there. The backend keeps
+ * the owner's and tells their cloud computer, so its agents write in it by default.
+ */
+export const LANGUAGE_HEADER = 'x-labib-language';
 /** where the apps' browser sign-in returns to (deep link; §6.5); the phone in Expo Go uses its own `exp://…/--/cloud/signed-in` */
 export const CLOUD_SIGNED_IN_LINK = 'labib://cloud/signed-in';
 /** where Dodo's return page sends the user back to the app (§6.6) */
@@ -202,6 +207,11 @@ export const CloudSubscriptionSchema = z.object({
    * for `monthsLeft` more billing months (absent: for as long as the plan stays as it is). Absent: the plan's own price.
    */
   offer: z.object({ price: z.lazy(() => CloudPriceSchema), regular: z.lazy(() => CloudPriceSchema), monthsLeft: z.number().int().nonnegative().optional() }).optional().catch(undefined),
+  /**
+   * LABIB: given for nothing by Labib's owner: never charged, so there is no price to show and nothing to pay, cancel or
+   * change. With `cancelAtPeriodEnd` it ends on `periodEnd`; without, its months roll on. Absent: a plan that is paid for.
+   */
+  free: z.boolean().optional().catch(undefined),
   /**
    * On its free trial until then: nothing has been charged yet, and the first charge comes that day (= `periodEnd`)
    * unless the plan is cancelled first. Absent once the trial is over, without one, and from a backend from before trials.
@@ -908,6 +918,9 @@ export const CloudHeartbeatResponseSchema = z.object({
   agentsAtOnce: z.number().int().min(1).max(100).optional(),
   /** LABIB: the owner's account has one synced Labib (as `CloudAccount.sync`); never on a team's computer */
   sync: z.boolean().optional().catch(undefined),
+  /** LABIB: the owner's time zone and language, as `/control/locale`: a change made while the computer slept lands. Not on a team's */
+  timeZone: z.string().min(1).max(64).optional().catch(undefined),
+  locale: z.string().min(2).max(35).optional().catch(undefined),
 });
 export type CloudHeartbeatResponse = z.infer<typeof CloudHeartbeatResponseSchema>;
 

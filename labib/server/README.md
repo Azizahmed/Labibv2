@@ -99,8 +99,16 @@ the same tables through the same repository and deploys with it; nothing new hol
 - **Enrol an authenticator**: `pnpm --filter @labib/server panel-enrol <email> [--replace]`, run where the server runs.
   Like the refund there is no HTTP route for it. The secret is printed once and kept sealed under `SERVER_SECRET`, so
   rotating that secret means enrolling again.
-- **What it changes**: one thing, suspending a customer or lifting it (owner role; the operator types the customer's email
-  and a reason). Refunds stay on the `refund` command. Every sign-in, refused code and change is a row in `panel_audit`.
+- **What it changes**: suspending a customer or lifting it (owner role; the operator types the customer's email and a
+  reason). Refunds stay on the `refund` command. Every sign-in, refused code and change is a row in `panel_audit`.
+- **Free computers** (the website's admin console, Customers; owner role): the owner gives anyone a personal plan for
+  nothing, on the server they pick (`POST /v1/admin/free`, `PanelService.giveFree`). No order, payment or card, and no
+  renewal charge: `subscriptions.free` marks it, and it counts in no income figure. An email with no account gets one, with
+  a 30-minute link that sets its password for the owner to pass on. With an end date it ends by itself; without, its months
+  roll on until the owner ends it (`POST /v1/admin/customers/:id/free/end`); either way the files are kept
+  `KEEP_DAYS_AFTER_END` days. `computers.wantHost` keeps the picked server: the computer is made there or fails, never on
+  another. A computer already made stays on its server (there is no move yet), and someone who pays needs a confirmation,
+  since their card is forgotten. Tests: `test/freePlans.test.ts`.
 - **What it never shows**: chats and agent memory are not in this database; tokens, card tokens, computer keys and
   addresses are never put on a page (`panel/service.ts` names every field it returns; `test/panel.test.ts` checks it).
 - Next: hosts in the database and one-command enrolment, `docs/design/panel-hosts.md`.

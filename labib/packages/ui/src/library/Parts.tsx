@@ -41,7 +41,7 @@ export function KnowledgeEditor({ draft, edit }: { draft: Draft; edit: Edit }) {
     <div>
       <label className="lb-label" htmlFor="lb-knowledge">{t('labib.agent.parts.knowledge')}</label>
       <textarea
-        id="lb-knowledge" className="lb-field lb-area" dir="auto" rows={Math.min(8, Math.max(3, draft.knowledge.length + 1))} value={text}
+        id="lb-knowledge" className="lb-field lb-area" dir="auto" placeholder=" " rows={Math.min(8, Math.max(3, draft.knowledge.length + 1))} value={text}
         onChange={(e) => { setText(e.target.value); edit((d) => ({ ...d, knowledge: knowledgeFromText(e.target.value) })); }}
       />
       <p className="lb-hint">{t('labib.agent.parts.knowledgeHint')}</p>
@@ -135,7 +135,7 @@ export function AppsEditor({ draft, edit }: { draft: Draft; edit: Edit }) {
       {draft.apps.length < limits.APPS_MAX ? (
         <div className="lb-add-app">
           <input
-            className="lb-field" dir="ltr" value={typed} placeholder={t('labib.agent.parts.addAppPlaceholder')} aria-label={t('labib.agent.parts.addApp')}
+            className="lb-field" dir={typed ? 'ltr' : 'auto'} value={typed} placeholder={t('labib.agent.parts.addAppPlaceholder')} aria-label={t('labib.agent.parts.addApp')}
             onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }}
           />
           <button type="button" className="lb-btn" disabled={!typed.trim()} onClick={add}>{t('labib.agent.parts.addApp')}</button>

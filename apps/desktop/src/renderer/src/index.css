@@ -107,6 +107,9 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
   :focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; }
   ::selection { background: color-mix(in srgb, var(--ab-accent) 28%, transparent); }
   ::placeholder { color: var(--ab-muted); opacity: .8; }
+  /* LABIB: a box that follows what is typed (dir="auto") has nothing to follow while it is empty, and the browser then
+     reads it left to right: an Arabic hint and the caret sat at the left. Empty, it reads as the page does. */
+  :is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; }
 
 }
 

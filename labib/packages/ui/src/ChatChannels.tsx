@@ -145,7 +145,7 @@ function AllowedUsers({ kit, channel, ui, save }: { kit: ChatChannelsKit; channe
         </div>
       ) : <p className="text-copy text-muted">{t('labib.channels.nobody')}</p>}
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <kit.Input dir="ltr" value={draft} onChange={(e: { target: { value: string } }) => setDraft(e.target.value)} placeholder={t('labib.channels.addUser')} className="max-w-72" spellCheck={false} />
+        <kit.Input dir={draft ? 'ltr' : 'auto'} value={draft} onChange={(e: { target: { value: string } }) => setDraft(e.target.value)} placeholder={t('labib.channels.addUser')} className="max-w-72" spellCheck={false} />
         <kit.Button type="submit" size="sm" variant="secondary" icon={kit.icons.plus} disabled={!draft.trim()}>{t('labib.channels.addUserButton')}</kit.Button>
       </form>
     </div>
@@ -227,7 +227,7 @@ function ChannelCard({ kit, bridge, channel, bots, computerName, open, onToggle,
                 return (
                   <div key={f.key} className="flex flex-col gap-1.5">
                     <label htmlFor={`${bodyId}-${f.key}`} className={kit.rowTitle}>{t(`labib.channels.${ui.platform}.${f.key}`)}</label>
-                    <kit.Input id={`${bodyId}-${f.key}`} dir="ltr" type={f.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false} className="font-mono text-copy"
+                    <kit.Input id={`${bodyId}-${f.key}`} dir={saved && !draft[f.key] ? 'auto' : 'ltr'} type={f.secret ? 'password' : 'text'} autoComplete="off" spellCheck={false} className="font-mono text-copy"
                       value={draft[f.key] ?? ''} onChange={(e: { target: { value: string } }) => setDraft((d) => ({ ...d, [f.key]: e.target.value }))}
                       placeholder={saved ? t('labib.channels.saved') : f.placeholder} />
                     <span className={kit.rowDescription}>{t(`labib.channels.${ui.platform}.${f.key}Hint`)}</span>

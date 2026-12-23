@@ -16,5 +16,6 @@ export function createServices(ctx: Ctx): Services {
   const computers = new ComputerService(ctx);
   const billing = new BillingService(ctx, computers);
   const teams = new TeamService(ctx, computers, billing);
-  return { ctx, auth: new AuthService(ctx), appRequests: new AppRequestService(ctx), computers, billing, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx) };
+  const auth = new AuthService(ctx);
+  return { ctx, auth, appRequests: new AppRequestService(ctx), computers, billing, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx, billing, auth), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx) };
 }

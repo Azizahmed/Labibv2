@@ -1,5 +1,6 @@
 /** `CloudApi.overview`: one request where the backend has `/v1/overview`; the parts, once it said 404, for an older one. */
 import { describe, expect, it } from 'vitest';
+import { LANGUAGE_HEADER } from '@appubot/protocol';
 import { CloudApi } from './cloudApi';
 
 const account = { id: 'acc_1', email: 'you@example.com', createdAt: 1, signupsOpen: true, emailVerified: true, teams: [{ id: 'team_1', name: 'Acme', role: 'admin', members: 1 }] };
@@ -36,6 +37,32 @@ describe('CloudApi.overview', () => {
     b.paths.length = 0;
     await b.api.overview();
     expect(b.paths.sort()).toEqual(['/account', '/computer', '/teams/team_1', '/teams/team_1/computer']);
+  });
+});
+
+// LABIB: the backend tells the cloud computer the language its agents write in
+describe('CloudApi says the app’s language', () => {
+  it('once, again when it changes or another account signs in, and not before it is known or taken', async () => {
+    const heard: (string | null)[] = [];
+    let status = 200;
+    let language: string | undefined;
+    const fetch = (async (_: unknown, init?: RequestInit) => {
+      heard.push(new Headers(init?.headers).get(LANGUAGE_HEADER));
+      return new Response(JSON.stringify(status === 200 ? account : {}), { status });
+    }) as typeof globalThis.fetch;
+    const api = new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch, language: () => language });
+    const ask = async () => { await api.account().catch(() => undefined); return heard.at(-1); };
+    expect(await ask()).toBeNull();
+    language = 'ar'; status = 500;
+    expect(await ask()).toBe('ar');
+    status = 200;
+    expect(await ask()).toBe('ar');
+    expect(await ask()).toBeNull();
+    language = 'en';
+    expect(await ask()).toBe('en');
+    expect(await ask()).toBeNull();
+    api.setToken('cs_y');
+    expect(await ask()).toBe('en');
   });
 });
 

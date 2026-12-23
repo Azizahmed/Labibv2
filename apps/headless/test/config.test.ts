@@ -97,7 +97,8 @@ describe('the owner’s locale', () => {
     l.apply();
     expect(env).toMatchObject({ TZ: 'UTC', LANG: 'en_US.UTF-8' });
     l.set({ timeZone: 'Asia/Riyadh', locale: 'ar-SA' });
-    expect(env).toMatchObject({ TZ: 'Asia/Riyadh', LANG: 'ar_SA.UTF-8', LANGUAGE: 'ar_SA' });
+    // programs stay in English for an Arabic speaker: in ar_SA they print Arabic-Indic digits and dates
+    expect(env).toMatchObject({ TZ: 'Asia/Riyadh', LANG: 'en_US.UTF-8', LANGUAGE: 'en_US' });
     expect(() => l.set({ timeZone: 'Nowhere/Land' })).toThrow(/time zone/);
     expect(env.TZ).toBe('Asia/Riyadh');
     // the next start reads it back

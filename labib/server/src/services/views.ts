@@ -18,6 +18,7 @@ export function subscriptionView(s: SubscriptionRow, offer?: SubscriptionOfferRo
     ...(s.seats ? { seats: s.seats } : {}),
     ...(s.pastDueEndsAt ? { pastDueEndsAt: s.pastDueEndsAt } : {}),
     ...(s.trialEndsAt ? { trialEndsAt: s.trialEndsAt } : {}),
+    ...(s.free ? { free: true } : {}),
     ...(offer ? { offer: { price: priceOf(offer.priceHalalas, 'month'), regular: planPrice(s.plan, s.interval), ...(offer.monthsLeft !== null ? { monthsLeft: offer.monthsLeft } : {}) } } : {}),
   };
 }

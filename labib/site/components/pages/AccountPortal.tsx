@@ -24,6 +24,8 @@ interface OverviewResponse {
       periodEnd?: number;
       cancelAtPeriodEnd?: boolean;
       trialEndsAt?: number;
+      /** given for nothing by Labib's owner: nothing to pay, cancel or change */
+      free?: boolean;
       offer?: { priceHalalas: number; regularHalalas: number; monthsLeft: number | null };
     } | null;
   };
@@ -518,6 +520,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
   };
 
   const sub = overview?.account.subscription;
+  const freeNow = !!sub?.free && sub.status === 'active';
   const comp = overview?.computer;
   const voiceSec = voice?.remainingSeconds ?? ((voice?.freeRemainingSeconds ?? 0) + (voice?.planRemainingSeconds ?? 0) + (voice?.boughtRemainingSeconds ?? 0));
   const voiceMins = Math.max(0, Math.round(voiceSec / 60));
@@ -707,15 +710,16 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                     </div>
                     <div className="spec-list">
                       <div className="spec-item"><small>{c.colPlan}</small><strong>{sub.plan.toUpperCase()} ({sub.interval === 'yearly' ? c.yearly : c.monthly})</strong></div>
-                      <div className="spec-item"><small>{sub.cancelAtPeriodEnd ? c.endsOn : c.renewsOn}</small><strong>{fmtDate(sub.periodEnd, lang)}</strong></div>
+                      {freeNow ? <div className="spec-item"><small>{lang === 'ar' ? 'السعر' : 'Price'}</small><strong>{lang === 'ar' ? 'مجانا' : 'Free'}</strong></div> : null}
+                      {!freeNow || sub.cancelAtPeriodEnd ? <div className="spec-item"><small>{sub.cancelAtPeriodEnd ? c.endsOn : c.renewsOn}</small><strong>{fmtDate(sub.periodEnd, lang)}</strong></div> : null}
                       {sub.offer ? <div className="spec-item"><small>{lang === 'ar' ? 'سعر العرض' : 'Offer price'}</small><strong>{fmtSar(sub.offer.priceHalalas, lang)}</strong></div> : null}
                     </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }}>
+                    {freeNow ? <p className="field-hint" style={{ marginTop: 12 }}>{lang === 'ar' ? 'باقتك مجانية، فلا شيء تدفعه أو تلغيه. راسل الدعم لتغييرها.' : 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.'}</p> : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }}>
                       <button type="button" className={sub.cancelAtPeriodEnd ? 'button button-sm' : 'button button-outline button-sm'} disabled={actionBusy} onClick={() => void handleToggleRenewal(!sub.cancelAtPeriodEnd)}>
                         {sub.cancelAtPeriodEnd ? c.keepPlan : c.cancelRenewal}
                       </button>
                       <span className="field-hint">{c.cancelConfirm}</span>
-                    </div>
+                    </div>}
                   </div>
                 ) : null}
 
@@ -761,7 +765,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                           <div className="plan-cta">
                             {isCur ? (
                               <span className="pill pill-ok">{c.currentTag}</span>
-                            ) : (
+                            ) : freeNow ? null : (
                               <button type="button" className={p.recommended ? 'button button-sm' : 'button button-outline button-sm'} style={{ width: '100%' }} disabled={actionBusy} onClick={() => void handlePlanAction(p.id)}>
                                 {sub ? c.previewBtn : c.subscribeBtn}
                               </button>

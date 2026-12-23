@@ -461,7 +461,7 @@ export class ComputerService {
     // one person's computer: whether it is a copy of their one synced Labib
     const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : undefined;
     const sync = !!owner && (await syncOn(this.ctx, owner));
-    return { ...this.stateFor(c), idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}), ...(sync ? { sync } : {}) };
+    return { ...this.stateFor(c), idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}), ...(sync ? { sync } : {}), ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}) };
   }
 
   /**
@@ -553,12 +553,17 @@ export class ComputerService {
     else if (type === 'sandbox.deleted' && c.state !== 'deleted') await this.log(c.id, 'instance.provider_deleted', 'system', 'deleted at the provider');
   }
 
-  async noteTimeZone(account: AccountRow, tz: string): Promise<void> {
-    if (account.timeZone === tz) return;
-    await this.ctx.repo.accounts.update(account.id, { timeZone: tz });
+  /** the owner's time zone and language, as their apps say them. A computer asleep now hears of it from its next heartbeat */
+  async noteLocale(account: AccountRow, said: { timeZone?: string; locale?: string }): Promise<void> {
+    const changed = {
+      ...(said.timeZone && said.timeZone !== account.timeZone ? { timeZone: said.timeZone } : {}),
+      ...(said.locale && said.locale !== account.locale ? { locale: said.locale } : {}),
+    };
+    if (!Object.keys(changed).length) return;
+    await this.ctx.repo.accounts.update(account.id, changed);
     const c = await computerOf(this.ctx, { kind: 'account', id: account.id });
     if (c?.state === 'running' && c.publicUrl) {
-      void this.ctx.control.locale(this.target(c), { timeZone: tz }).catch((e) => this.ctx.log(`locale push failed: ${errMessage(e)}`));
+      void this.ctx.control.locale(this.target(c), changed).catch((e) => this.ctx.log(`locale push failed: ${errMessage(e)}`));
     }
   }
 
@@ -566,16 +571,17 @@ export class ComputerService {
 
   /**
    * A plan is paid for this owner: make sure a computer is on its way. A new one is created; a stopped one (on hold, plan
-   * ended) comes back, and its deletion is called off; a deleted one is made again.
+   * ended) comes back, and its deletion is called off; a deleted one is made again. `wantHost`: the server a new one must be
+   * made on (a free plan); one already made stays where it is.
    */
-  async ensure(o: Owner, sub: SubscriptionRow, hostName: string): Promise<ComputerRow> {
+  async ensure(o: Owner, sub: SubscriptionRow, hostName: string, wantHost: string | null = null): Promise<ComputerRow> {
     const now = this.ctx.clock();
     const shape = { ...PLANS[sub.plan].shape };
     let c = await computerOf(this.ctx, o);
     if (!c) {
       c = await this.ctx.repo.computers.insert({
         id: newId('cmp'), ownerKind: o.kind, ownerId: o.id, providerId: null, state: 'provisioning', region: sub.region, shape, publicUrl: null, hostName, version: null, noticeSeq: 0, lastHeartbeatAt: null,
-        nextWakeAt: null, lastActiveAt: now, progress: 'Creating your computer', message: null, exportUntil: null, controlKey: null, repair: null, resizing: false, suspended: false, createdAt: now, deletedAt: null,
+        nextWakeAt: null, lastActiveAt: now, progress: 'Creating your computer', message: null, exportUntil: null, controlKey: null, repair: null, resizing: false, suspended: false, createdAt: now, deletedAt: null, wantHost,
       });
       await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
       await this.log(c.id, 'instance.requested', 'system', `plan ${sub.plan}`);
@@ -583,7 +589,7 @@ export class ComputerService {
     }
     await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}` });
     if (c.state === 'deleted' || (c.state === 'failed' && !c.providerId)) {
-      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null, openState: null, openUntil: null, reminded: null }))!;
+      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null, openState: null, openUntil: null, reminded: null, wantHost }))!;
       await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
     } else if (c.state === 'on-hold' || c.state === 'export-only' || c.state === 'stopped') {
       c = (await this.ctx.repo.computers.update(c.id, { state: 'waking', exportUntil: null, message: null, lastActiveAt: now, openState: null, openUntil: null, reminded: null }))!;
@@ -655,7 +661,7 @@ export class ComputerService {
     if (!c.providerId) {
       const box = await this.ctx.compute.create({
         name: `labib-${c.id}`.slice(0, 60), image: this.ctx.config.CRANL_IMAGE, shape: c.shape, port: this.ctx.config.COMPUTER_PORT,
-        labels: { app: 'labib', computer: c.id, owner: c.ownerKind },
+        labels: { app: 'labib', computer: c.id, owner: c.ownerKind }, ...(c.wantHost ? { host: c.wantHost } : {}),
         env: {
           // what apps/headless reads at boot (docs/contracts/backend-api.md, "The computer's side")
           LABIB_CLOUD_CONTROL_TOKEN: controlTokenFor(this.ctx, c.id), LABIB_CLOUD_BACKEND_URL: this.ctx.config.publicUrl, LABIB_CLOUD_BACKEND_TOKEN: backendTokenFor(this.ctx, c.id),
@@ -681,7 +687,9 @@ export class ComputerService {
     if (refused) await this.ctx.repo.computers.update(c.id, { state: 'failed', progress: null, ...CREATE_REFUSED });
     else await this.ctx.repo.computers.update(c.id, { state: 'failed', progress: null, message: 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.' });
     await this.log(c.id, 'instance.failed', 'system', refused ? 'the host doesn’t give a computer this size' : why.slice(0, 200));
-    const paid = (await this.ctx.repo.payments.find({ ownerKind: c.ownerKind, ownerId: c.ownerId, purpose: 'checkout', status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
+    // a free plan was paid for by nobody: a payment from an older plan of theirs didn't buy this computer
+    const free = !!(await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId }))?.free;
+    const paid = free ? undefined : (await this.ctx.repo.payments.find({ ownerKind: c.ownerKind, ownerId: c.ownerId, purpose: 'checkout', status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
     const marked = paid ? await this.markNotApplied([paid.id], { what: 'create', computerId: c.id, why: refused ? 'refused' : 'failed', shape: c.shape }) : [];
     this.alert(`computer ${c.id} was not set up at ${c.shape.cpu} vCPU / ${c.shape.memory} GB / ${c.shape.disk} GB (${refused ? 'the host refused the size' : 'gave up after its tries'})`, marked);
   }

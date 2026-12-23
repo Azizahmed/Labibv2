@@ -5,7 +5,7 @@ import { z } from 'zod';
 import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudHomeRequestSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
-  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, ROOM_ID_RE, TIME_ZONE_HEADER,
+  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
   CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
@@ -105,7 +105,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       c.header('access-control-allow-origin', allowed);
       c.header('vary', 'Origin');
       c.header('access-control-allow-methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-      c.header('access-control-allow-headers', 'Authorization, Content-Type, X-Panel-Token, X-Appubot-Time-Zone');
+      c.header('access-control-allow-headers', 'Authorization, Content-Type, X-Panel-Token, X-Appubot-Time-Zone, X-Labib-Language');
       c.header('access-control-max-age', '86400');
     }
     if (c.req.method === 'OPTIONS') return c.body(null, 204);
@@ -147,7 +147,11 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const gate = accountLimit.hit(account.id);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     const tz = c.req.header(TIME_ZONE_HEADER);
-    if (tz && /^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/.test(tz)) void s.computers.noteTimeZone(account, tz).catch((e) => ctx.log(`time zone: ${errMessage(e)}`));
+    const lang = c.req.header(LANGUAGE_HEADER);
+    void s.computers.noteLocale(account, {
+      ...(tz && /^[A-Za-z][A-Za-z0-9_+\-/]{0,63}$/.test(tz) ? { timeZone: tz } : {}),
+      ...(lang === 'ar' || lang === 'en' ? { locale: lang } : {}),
+    }).catch((e) => ctx.log(`time zone and language: ${errMessage(e)}`));
     return { account, session, token: token! };
   };
   const v1 = new Hono<Env>();
@@ -658,9 +662,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const comp = await computerOf(ctx, sc.owner);
     const offer = await offerOf(ctx, sub);
     return html(c, accountPage(l, c.get('nonce'), {
-      ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
+      ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
-      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired', action: sc.action,
+      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
     }));
   };
   const changeSubscription = async (c: Ctx0) => {

@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { Footer, Header } from '../Chrome';
+import { FreeComputer } from '../FreeComputer';
 import { OtpPasswordReset } from '../OtpPasswordReset';
 import {
   apiFetch, ApiClientError, fmtDateTime, fmtSar, loadAdminSession, saveAdminSession, type AdminSession,
@@ -10,7 +11,7 @@ import { num, type Lang } from '@/lib/strings';
 interface AdminOverview {
   overview: {
     customers: number; newCustomers30: number; suspended: number; payingCustomers: number;
-    trials: number; pastDue: number; teams: number;
+    freePlans?: number; trials: number; pastDue: number; teams: number;
     monthlyHalalas: number; monthlyNetHalalas: number; received30Halalas: number;
     computers: number; computersRunning: number;
   };
@@ -23,12 +24,13 @@ interface ServerItem {
   region: string; provider: string; computerDomain: string;
   reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null;
   memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number;
+  maxCpus?: number | null; maxMemoryMb?: number | null; maxDiskGb?: number | null;
   createdAt?: number; createdBy?: string;
 }
 
 interface CustomerRow {
   id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean;
-  status: string; plan: { plan: string; interval: string; monthlyHalalas: number } | null;
+  status: string; plan: { plan: string; interval: string; status: string; monthlyHalalas: number; free?: { until: number | null } } | null;
 }
 
 interface CustomerDetail {
@@ -512,7 +514,16 @@ export function AdminConsole({ lang }: { lang: Lang }) {
             )}
           </div>
         ) : (
-          <>
+          <div className="admin-layout">
+            <div className="admin-side" role="tablist" aria-orientation="vertical" aria-label={lang === 'ar' ? 'أقسام الإدارة' : 'Admin sections'}>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'servers'} onClick={() => setTab('servers')}>{c.tabServers} ({num(servers.length)})</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{c.tabOverview}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'customers'} onClick={() => setTab('customers')}>{c.tabCustomers}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'teams'} onClick={() => setTab('teams')}>{c.tabTeams}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>{c.tabPayments}</button>
+              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>{c.tabAudit}</button>
+            </div>
+            <div className="admin-main">
             {ov ? (
               <div className="kpi-grid">
                 <div className="kpi">
@@ -537,15 +548,6 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 </div>
               </div>
             ) : null}
-
-            <div className="tabs-bar" role="tablist">
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'servers'} onClick={() => setTab('servers')}>{c.tabServers} ({num(servers.length)})</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{c.tabOverview}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'customers'} onClick={() => setTab('customers')}>{c.tabCustomers}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'teams'} onClick={() => setTab('teams')}>{c.tabTeams}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>{c.tabPayments}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>{c.tabAudit}</button>
-            </div>
 
             {tab === 'servers' ? (
               <div>
@@ -678,6 +680,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 <div className="spec-list">
                   <div className="spec-item"><small>{c.kpiCustomers}</small><strong>{num(ov.overview.customers)}</strong></div>
                   <div className="spec-item"><small>{c.kpiPaying}</small><strong>{num(ov.overview.payingCustomers)}</strong></div>
+                  <div className="spec-item"><small>{lang === 'ar' ? 'باقات مجانية' : 'Free plans'}</small><strong>{num(ov.overview.freePlans ?? 0)}</strong></div>
                   <div className="spec-item"><small>{lang === 'ar' ? 'تجريبي' : 'Trials'}</small><strong>{num(ov.overview.trials)}</strong></div>
                   <div className="spec-item"><small>{lang === 'ar' ? 'متأخر الدفع' : 'Past due'}</small><strong>{num(ov.overview.pastDue)}</strong></div>
                   <div className="spec-item"><small>{lang === 'ar' ? 'الدخل الصافي (بدون ضريبة)' : 'Net MRR (ex-VAT)'}</small><strong>{fmtSar(ov.overview.monthlyNetHalalas, lang)}</strong></div>
@@ -689,6 +692,11 @@ export function AdminConsole({ lang }: { lang: Lang }) {
 
             {tab === 'customers' ? (
               <div>
+                {session.role === 'owner' ? (
+                  <div className="panel-card">
+                    <FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={async (id) => { await loadAll(session); await openCustomer(id); }} />
+                  </div>
+                ) : null}
                 <div className="panel-card">
                   <form onSubmit={(e) => void handleSearchCustomers(e)} style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
                     <input
@@ -715,7 +723,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                           <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openCustomer(u.id)}>
                             <td className="mono"><strong>{u.email}</strong></td>
                             <td>{u.name ?? '—'}</td>
-                            <td>{u.plan ? `${u.plan.plan.toUpperCase()} (${fmtSar(u.plan.monthlyHalalas, lang)})` : '—'}</td>
+                            <td>{u.plan ? `${u.plan.plan.toUpperCase()} (${u.plan.free ? (lang === 'ar' ? 'مجانية' : 'Free') : fmtSar(u.plan.monthlyHalalas, lang)})` : '—'}</td>
                             <td><span className={u.suspended ? 'pill pill-danger' : 'pill pill-ok'}>{u.status}</span></td>
                             <td>{fmtDateTime(u.createdAt, lang)}</td>
                           </tr>
@@ -743,6 +751,16 @@ export function AdminConsole({ lang }: { lang: Lang }) {
 
                     {session.role === 'owner' ? (
                       <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                        <div style={{ paddingTop: 14, borderTop: '1px solid var(--line)' }}>
+                          <FreeComputer
+                            key={selectedCustomer.line.id}
+                            lang={lang}
+                            servers={servers}
+                            person={{ id: selectedCustomer.line.id, email: selectedCustomer.line.email, plan: selectedCustomer.line.plan, computer: selectedCustomer.computer }}
+                            call={(path, body) => callAdmin(session, path, body)}
+                            onDone={async (id) => { await loadAll(session); await openCustomer(id); }}
+                          />
+                        </div>
                         <div>
                           <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => void handleResetLink(selectedCustomer.line.id)}>
                             {c.resetLinkBtn}
@@ -760,7 +778,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                         {!selectedCustomer.isOperator ? (
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--line)' }}>
                             <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} placeholder={c.reasonPlaceholder} value={suspReason} onChange={(e) => setSuspReason(e.target.value)} />
-                            <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} dir="ltr" placeholder={c.confirmPlaceholder} value={suspConfirm} onChange={(e) => setSuspConfirm(e.target.value)} />
+                            <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} dir={suspConfirm ? 'ltr' : 'auto'} placeholder={c.confirmPlaceholder} value={suspConfirm} onChange={(e) => setSuspConfirm(e.target.value)} />
                             <button type="button" className={selectedCustomer.line.suspended ? 'button button-sm' : 'button button-danger button-sm'} disabled={busy} onClick={() => void handleSuspend(selectedCustomer.line.id, !selectedCustomer.line.suspended)}>
                               {selectedCustomer.line.suspended ? c.unsuspendBtn : c.suspendBtn}
                             </button>
@@ -837,7 +855,8 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 </div>
               </div>
             ) : null}
-          </>
+            </div>
+          </div>
         )}
       </main>
       <Footer lang={lang} />

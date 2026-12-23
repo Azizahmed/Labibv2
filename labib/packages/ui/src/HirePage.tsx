@@ -274,7 +274,7 @@ function WhoStep({ page, update, chips }: { page: HireState; update: Update; chi
       </div>
       <div>
         <label className="lb-label" htmlFor="lb-work">{t('labib.agent.who.work')}</label>
-        <textarea id="lb-work" className="lb-field lb-area" dir="auto" rows={5} value={d.work ?? ''} onChange={(e) => update((p) => setWork(p, e.target.value))} />
+        <textarea id="lb-work" className="lb-field lb-area" dir="auto" placeholder=" " rows={5} value={d.work ?? ''} onChange={(e) => update((p) => setWork(p, e.target.value))} />
         <p className="lb-hint">{t('labib.agent.who.workHint')}</p>
       </div>
       <div>

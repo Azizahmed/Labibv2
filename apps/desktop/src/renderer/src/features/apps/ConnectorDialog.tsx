@@ -118,7 +118,7 @@ function Pairs({ label, hint, add, namePlaceholder, valuePlaceholder, pairs, onC
           {/* LABIB: Arabic; a name and its value read left to right */}
           <Input dir="ltr" value={p.name} onChange={(e) => set(p.key, { name: e.target.value })} placeholder={namePlaceholder} spellCheck={false} aria-label={t('labib.ft.cn.pairName', { label })} className="w-[38%] font-mono text-ui" />
           <Input
-            dir="ltr" type="password" autoComplete="off" spellCheck={false} value={p.value} onChange={(e) => set(p.key, { value: e.target.value })}
+            dir={p.saved && !p.value ? 'auto' : 'ltr'} type="password" autoComplete="off" spellCheck={false} value={p.value} onChange={(e) => set(p.key, { value: e.target.value })}
             placeholder={p.saved ? t('labib.ft.cn.savedReplace') : valuePlaceholder} aria-label={t('labib.ft.cn.pairValue', { label: p.name || label })} className="min-w-0 flex-1 font-mono text-ui"
           />
           <Button variant="ghost" size="icon-sm" icon={X} aria-label={t('labib.ft.cn.removeName', { name: p.name || t('labib.ft.cn.thisOne') })} onClick={() => onChange(pairs.filter((x) => x.key !== p.key))} />

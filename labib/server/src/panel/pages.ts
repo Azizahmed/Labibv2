@@ -33,7 +33,7 @@ const P = {
   customers: { ar: 'العملاء', en: 'Customers' },
   newIn30: { ar: 'جدد في آخر 30 يوما: {n}', en: 'New in the last 30 days: {n}' },
   paying: { ar: 'العملاء الدافعون', en: 'Paying customers' },
-  payingNote: { ar: 'في التجربة: {trials} · متأخرو الدفع: {due}', en: 'On trial: {trials} · Payment overdue: {due}' },
+  payingNote: { ar: 'في التجربة: {trials} · متأخرو الدفع: {due} · باقات مجانية: {free}', en: 'On trial: {trials} · Payment overdue: {due} · Free plans: {free}' },
   monthly: { ar: 'الدخل الشهري', en: 'Monthly income' },
   monthlyNote: { ar: 'شامل الضريبة. بدون الضريبة: {net}', en: 'VAT included. Without VAT: {net}' },
   received: { ar: 'المحصَّل في آخر 30 يوما', en: 'Received in the last 30 days' },
@@ -61,6 +61,7 @@ const P = {
   seats: { ar: '{n} مقاعد', en: '{n} seats' },
   renews: { ar: 'تتجدد أو تنتهي في', en: 'Renews or ends on' },
   perMonth: { ar: 'في الشهر', en: 'a month' },
+  freeWord: { ar: 'مجانية من المالك', en: 'free, given by the owner' },
   offerWord: { ar: 'عرض ما قبل الإطلاق', en: 'pre-launch offer' },
   // customer
   customer: { ar: 'العميل', en: 'Customer' },
@@ -167,6 +168,7 @@ const COMPUTER_STATE: Record<ComputerCell['state'], { ar: string; en: string }> 
 const AUDIT_ACTION: Record<string, { ar: string; en: string }> = {
   sign_in: { ar: 'دخول إلى اللوحة', en: 'Signed in to the panel' }, 'sign_in.refused': { ar: 'رمز مصادقة مرفوض', en: 'Authenticator code refused' }, sign_out: { ar: 'خروج من اللوحة', en: 'Left the panel' },
   'customer.suspend': { ar: 'إيقاف حساب', en: 'Suspended an account' }, 'customer.unsuspend': { ar: 'رفع إيقاف حساب', en: 'Lifted a suspension' },
+  'customer.free': { ar: 'إعطاء باقة مجانية', en: 'Gave a free plan' }, 'customer.free_end': { ar: 'إنهاء باقة مجانية', en: 'Ended a free plan' },
   'operator.enrol': { ar: 'تسجيل تطبيق مصادقة', en: 'Enrolled an authenticator' }, 'operator.reenrol': { ar: 'استبدال تطبيق المصادقة', en: 'Replaced an authenticator' },
 };
 const pick = (m: Record<string, { ar: string; en: string }>, k: string, lang: Lang): string => m[k]?.[lang] ?? k;
@@ -240,7 +242,7 @@ export function overviewPage(f: Frame, o: Overview): string {
   const l = f.lang;
   return shell(f, 'overview', pt('navOverview', l), `<div class="cards">
 ${card(pt('customers', l), String(o.customers), pt('newIn30', l, { n: o.newCustomers30 }))}
-${card(pt('paying', l), String(o.payingCustomers), pt('payingNote', l, { trials: o.trials, due: o.pastDue }))}
+${card(pt('paying', l), String(o.payingCustomers), pt('payingNote', l, { trials: o.trials, due: o.pastDue, free: o.freePlans }))}
 ${card(pt('monthly', l), money(o.monthlyHalalas, l), pt('monthlyNote', l, { net: money(o.monthlyNetHalalas, l) }))}
 ${card(pt('received', l), money(o.received30Halalas, l), pt('receivedNote', l))}
 ${card(pt('teams', l), String(o.teams))}
@@ -251,6 +253,7 @@ ${card(pt('suspendedCount', l), String(o.suspended))}</div>`);
 const planName = (p: PlanCell, lang: Lang): string => (lang === 'ar' ? PLANS[p.plan].nameAr : PLANS[p.plan].name);
 function planHtml(p: PlanCell | null, lang: Lang): string {
   if (!p) return `<span class="sub">${esc(pt('noPlan', lang))}</span>`;
+  if (p.free) return `${esc(planName(p, lang))}<span class="sub">${esc(pt('freeWord', lang))}</span>`;
   return `${esc(planName(p, lang))}<span class="sub">${esc(pt(p.interval === 'yearly' ? 'yearlyWord' : 'monthlyWord', lang))}${p.seats ? ` · ${esc(pt('seats', lang, { n: p.seats }))}` : ''} · ${esc(money(p.monthlyHalalas, lang))} ${esc(pt('perMonth', lang))}${p.offer ? ` · ${esc(pt('offerWord', lang))}` : ''}</span>`;
 }
 const pill = (text: string, tone: 'ok' | 'bad' | 'warn' | '' = ''): string => `<span class="pill${tone ? ` ${tone}` : ''}">${esc(text)}</span>`;

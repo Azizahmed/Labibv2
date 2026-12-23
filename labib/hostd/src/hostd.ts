@@ -371,10 +371,12 @@ export class Hostd {
 
   /* -------------------------------------------------------------- the API */
 
-  async info(): Promise<{ computers: number; running: number; maxComputers: number; memAvailableMb: number | null; image: string; imagePresent: boolean }> {
+  /** `maxCpus`, `maxMemoryMb`, `maxDiskGb`: the largest computer this host takes (`limits`, `disk`), so the backend sends a bigger plan to another host */
+  async info(): Promise<{ computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; image: string; imagePresent: boolean }> {
     const all = await this.computers();
     return {
       computers: all.length, running: all.filter((x) => x.State === 'running').length, maxComputers: this.c.MAX_COMPUTERS,
+      maxCpus: this.c.MAX_CPUS, maxMemoryMb: this.c.MAX_MEMORY_MB, maxDiskGb: this.c.DISK_LIMIT === 'none' ? null : this.c.MAX_DISK_GB,
       memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
     };
   }

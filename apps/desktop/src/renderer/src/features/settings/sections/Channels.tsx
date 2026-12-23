@@ -89,8 +89,8 @@ function AllowedUsers({ channel, first }: { channel: Channel; first: boolean }) 
         <p className="text-copy text-muted">{st('tg.nobody') /* LABIB: in the interface's language */}</p>
       )}
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        {/* LABIB: in the interface's language; a username is typed left to right */}
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={st('tg.userPlaceholder')} className="max-w-72" spellCheck={false} dir="ltr" />
+        {/* LABIB: in the interface's language; a username is typed left to right, and the hint reads as the page does */}
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={st('tg.userPlaceholder')} className="max-w-72" spellCheck={false} dir={draft ? 'ltr' : 'auto'} />
         <Button type="submit" size="sm" variant="secondary" icon={Plus} loading={busy} disabled={!draft.trim()}>{st('add')}</Button>
       </form>
     </div>

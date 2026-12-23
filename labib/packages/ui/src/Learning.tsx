@@ -111,7 +111,7 @@ export function Suggestion({ id, skill, lesson, quote, item, call, icon, onDone 
       {quote && draft === null ? <p className="lb-suggest-quote selectable" dir="auto">{t('labib.learn.quote', { quote })}</p> : null}
       {draft !== null ? (
         <textarea
-          className="lb-field lb-suggest-edit" dir="auto" autoFocus rows={skill ? 8 : 2} value={draft} aria-label={t('labib.learn.editLabel')}
+          className="lb-field lb-suggest-edit" dir="auto" placeholder=" " autoFocus rows={skill ? 8 : 2} value={draft} aria-label={t('labib.learn.editLabel')}
           onChange={(e) => setDraft(e.target.value)}
         />
       ) : proposal ? (

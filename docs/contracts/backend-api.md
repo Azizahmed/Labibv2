@@ -35,6 +35,9 @@ Conventions marked **(assumed)** are not settled by the code: they are our decis
   header anyway when signed in, except `auth: false` calls: `/auth/token`).
 - **Time zone header**: every request carries `x-appubot-time-zone: <IANA zone>` when the device can say (`TIME_ZONE_HEADER`, `cloud.ts:26`;
   `cloudApi.ts:75`). The backend keeps the owner's zone and tells their computer (`POST /control/locale`).
+- **Language header**: the Windows app and the web app say `x-labib-language: ar|en` (`LANGUAGE_HEADER`) with their first request and again when
+  the language changes there. The backend keeps the latest (`accounts.locale`) and tells the computer, whose agents write in it by default.
+  Each heartbeat's answer carries `timeZone` and `locale` too, so a computer that was asleep hears of a change. A team's computer gets neither.
 - **Timeouts** (client side, `cloudApi.ts`): 20 s by default; `pair`, `devices` and `devices/remove` wait up to `CLOUD_PAIR_WAIT_MS` = 240 s
   (the backend wakes the computer first); `repair` 40 s. The server waits for a waking computer at most 200 s.
 - **Opening a sleeping computer's address wakes it** (`COMPUTE_PROVIDER=host`, as on Agent37 and CranL): nginx hands a request that
