@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { BASH, shPath } from './sh';
 
 /**
  * The computer image hostd runs (labib/images/computer): what it promises the host about the browser's sandbox, its
@@ -19,9 +20,9 @@ function chromiumFlags(marker: string, withMarker: boolean): string {
   const m = /cat > \/etc\/chromium\.d\/labib <<'CONF'\n([\s\S]*?)\nCONF/.exec(setup);
   expect(m).not.toBeNull();
   const file = join(dir, 'chromium.d');
-  writeFileSync(file, m![1]!.replaceAll('/run/labib/chromium-no-sandbox', marker));
+  writeFileSync(file, m![1]!.replaceAll('/run/labib/chromium-no-sandbox', shPath(marker)));
   if (withMarker) writeFileSync(marker, ''); else rmSync(marker, { force: true });
-  return execFileSync('bash', ['-c', `unset CHROMIUM_FLAGS; . "${file}"; printf %s "$CHROMIUM_FLAGS"`], { encoding: 'utf8' });
+  return execFileSync(BASH, ['-c', `unset CHROMIUM_FLAGS; . "${shPath(file)}"; printf %s "$CHROMIUM_FLAGS"`], { encoding: 'utf8' });
 }
 
 describe('the computer image', () => {
