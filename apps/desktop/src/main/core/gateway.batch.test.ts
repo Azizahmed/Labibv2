@@ -177,8 +177,12 @@ describe('a streaming reply over Labib Connect', () => {
 
     // 1. streaming alone: frames per second, and how long each token took to arrive
     const a = mark();
-    const stood = await stream(2_000);
+    let stood = await stream(2_000);
+    // LABIB: the last window's end, however late this machine's timers are (that wait counts as standing still too)
+    const ended = performance.now();
     await sleep(WINDOW + 60);
+    await batched.until(() => batched.events('message.delta').some((x) => String((x.f.payload as Rec).delta).includes(`t${n - 1};`)));
+    stood = Math.max(stood, performance.now() - ended - WINDOW - 60);
     const b = mark();
     const secs = (b.t - a.t) / 1000;
     const rate = { legacy: (b.legacy - a.legacy) / secs, batched: (b.batched - a.batched) / secs, local: (b.local - a.local) / secs };

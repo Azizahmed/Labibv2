@@ -8,7 +8,10 @@
  * removed, so the id leads to `Labib.lnk` and its logo again (the window keeps following Settings › Appearance's app
  * icon, which a per-window icon would override). Development runs take an id of their own (`devAppId`).
  */
-import { basename } from 'node:path';
+import { win32 } from 'node:path';
+
+/** a Windows path is read by Windows' rules, wherever this runs (the tests run on Linux too) */
+const { basename } = win32;
 
 export interface ShortcutInfo { path: string; target: string; appUserModelId?: string }
 
