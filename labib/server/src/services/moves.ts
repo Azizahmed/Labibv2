@@ -488,9 +488,7 @@ export class MoveService {
       // as its plan says now (it may have been paid again meanwhile, which queued a wake)
       if (isEnded(c.state)) { await this.ctx.compute.stop(m.toProviderId!); await this.release(m, () => ({})); } else {
         const ok = await this.ctx.control.state(this.target(c, m.toUrl!), { state: 'ok' }).then(() => true, (e) => { this.ctx.log(`move ${m.id}: letting it work failed: ${errMessage(e)}`); return false; });
-        // one that slept was only woken to be checked: it sleeps again in five minutes (its programs come back meanwhile), not after a whole idle window
-        const idle = this.ctx.config.IDLE_MINUTES * MINUTE;
-        if (ok) await this.release(m, () => ({ state: 'running', lastActiveAt: this.now() - (m.was === 'asleep' ? Math.max(0, idle - 5 * MINUTE) : 0) }));
+        if (ok) await this.release(m, () => ({ state: 'running', lastActiveAt: this.now() }));
         else if (this.now() - m.stepAt < 2 * MINUTE) return this.now() + 5_000;
         else await this.wake(m); // it stopped answering since the check: the ordinary wake goes on with it
       }

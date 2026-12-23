@@ -87,10 +87,6 @@ describe('moving a computer', () => {
     await w.h.compute.pause(old); await w.h.ctx.repo.computers.update(w.id, { state: 'asleep' });
     await w.start(); await w.until(w.over(), 'the move');
     expect(await w.wellOn('two')).toBeNull();
-    // it sleeps again on its own, sooner than a whole idle window
-    const back = (await w.move()).backAt!;
-    await w.until(async () => { await w.h.services.computers.sweep(); return (await w.row()).state === 'asleep'; }, 'sleeping again');
-    expect(w.h.now() - back).toBeLessThan(8 * MINUTE);
 
     const e = await World.make();
     await e.h.compute.stop((await e.row()).providerId!); await e.h.ctx.repo.computers.update(e.id, { state: 'export-only', exportUntil: e.h.now() + 40 * DAY });

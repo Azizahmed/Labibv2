@@ -153,7 +153,9 @@ async function give(email) {
 const scenes = {
   async plain() {
     say('--- a plain move, a to b, with a large archive');
-    const c = computers()[0]; inner(c.host, ['exec', `lc-${c.cid}`, 'sh', '-c', FILL]);
+    let c = computers()[0];
+    if (c.host !== 'a') { await follow(start(c, 'a')); c = await until('it on reh-a', () => { const x = computer(c.id); return x.host === 'a' && x.state === 'running' ? x : null; }, 240); }
+    inner('a', ['exec', `lc-${c.cid}`, 'sh', '-c', FILL]);
     const was = files(c), w = watch(), id = start(c, 'b');
     const m = await follow(id);
     const seen = await w.stop();
@@ -163,7 +165,7 @@ const scenes = {
     check('its old address leads to it', control(n, c.url).status === 200, c.url);
     check('what a backup leaves out stayed behind', inner('b', ['exec', `lc-${n.cid}`, 'sh', '-c', 'ls /data/home/.cache/rehearsal 2>/dev/null || true']) === '');
     check('the old copy is kept, stopped', inner('a', ['ps', '-a', '--filter', `name=lc-${c.cid}`, '--format', '{{.State}}']) === 'exited');
-    for (const h of ['a', 'b']) say(`INFO labib-hostd on reh-${h} never held more than ${Math.round(Number(inside(`hostd-${h}`, 'cat /sys/fs/cgroup/memory.peak')) / 1048576)} MB (its limit is 192, disk cache counted)`);
+    for (const h of ['a', 'b']) check(`labib-hostd on reh-${h} was never short of its 192 MB`, inside(`hostd-${h}`, 'grep -c "^oom_kill 0" /sys/fs/cgroup/memory.events') === '1', `${Math.round(Number(inside(`hostd-${h}`, "sed -n 's/^anon //p' /sys/fs/cgroup/memory.stat")) / 1048576)} MB of its own now`);
   },
   async alias() {
     say('--- the old name\'s DNS is pointed at the new host, and the old host goes away');
@@ -248,12 +250,13 @@ const scenes = {
     say('--- a sleeping computer: it moves asleep, and its old address wakes it');
     const c = computers()[0], to = c.host === 'a' ? 'b' : 'a', was = files(c);
     // nobody has used it for a day, on the database's clock; the next sweep lets it sleep
-    await until('it to fall asleep', () => { sql(`update computers set last_active_at = 1 where id = '${c.id}' and state = 'running'`); return computer(c.id).state === 'asleep' && !running(c.host).length; }, 200, 3000);
+    const sleeps = (host) => until('it to fall asleep', () => { sql(`update computers set last_active_at = 1 where id = '${c.id}' and state = 'running'`); return computer(c.id).state === 'asleep' && !running(host).includes(`lc-${c.cid}`); }, 200, 3000);
+    await sleeps(c.host);
     const w = watch(), m = await follow(start(c, to)), seen = await w.stop();
     check('the move is done', m.step === 'done', `${m.down} s closed; ${m.error || 'no error'}`);
     check('it never ran on both', !seen.both.length, `${seen.looks} looks`);
-    const n = await until('it to sleep again', () => { const x = computer(c.id); return x.state === 'asleep' && x.host === to && !running(to).includes(`lc-${c.cid}`) ? x : null; }, 480, 3000).catch(() => null);
-    check('it sleeps again by itself soon after', !!n);
+    // it was woken for the check, and is setting its programs up again: it sleeps as any other once that is done
+    await sleeps(to);
     const knock = http('GET', `${c.url}/secure`);
     check('its old address knocks on its new host', knock.status === 503, String(knock.status));
     await well(c.id, to, was);
@@ -340,7 +343,14 @@ if (what === 'build') {
   say(`up: ${c.id} runs on reh-${c.host} as ${c.url}`);
 } else if (what === 'check') {
   await until('an earlier move to end', () => sql('select count(*) from computer_moves where live is not null') === '0', 300);
-  for (const [name, f] of Object.entries(scenes)) if (!ONLY.length || ONLY[0] === name) await f();
+  for (const [name, f] of Object.entries(scenes)) {
+    if (ONLY.length && ONLY[0] !== name) continue;
+    // an emptied server stays closed to computers until it is opened again, and an earlier scene may have left ours asleep
+    for (const h of ['a', 'b']) admin('POST', `/v1/admin/servers/reh-${h}/state`, { state: 'active' });
+    const c = computers()[0];
+    if (c.state === 'asleep') { http('GET', `${c.url}/secure`); await until('it to wake', () => computer(c.id).state === 'running', 200); }
+    await f();
+  }
   say(bad ? `VERDICT: ${bad} check(s) FAILED` : 'VERDICT: all passed');
   process.exitCode = bad ? 1 : 0;
 } else if (what === 'down') {
