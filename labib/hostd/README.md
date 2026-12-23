@@ -268,7 +268,7 @@ node rehearse.mjs down
 ```
 
 On 2026-12-23, on one PC with a fast disk, a person was without their computer for 41 s with 300 MB of files that don't shrink, and for 4.6
-minutes with 3 GB; a crash in the middle added up to half a minute. Between real hosts count on longer: gVisor, their disks and the line decide.
+minutes with 3 GB; a crash in the middle added about half a minute. Between real hosts count on longer: gVisor, their disks and the line decide.
 
 It leaves out gVisor, disk quotas, Let's Encrypt, the network between two providers, the desktop and a processor change. Those need two
 real hosts: give a throwaway computer on the old one, move it, and run the checks of step 1.
