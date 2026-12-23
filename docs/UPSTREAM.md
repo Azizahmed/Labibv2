@@ -526,6 +526,7 @@
 | `apps/desktop/src/main/core/services/backups.test.ts` | اختبار: البديل بلا نموذج محدد يُسأل مرة وينتهي الدور | الحلقة نفسها | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/services/botBundle.transfer.test.ts` | مهارات التصميم الأربع ضمن المتوقع | كل وكيل يحملها | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/app.ts` | رفّ الأسرار لا يُكتب ولا يُقرأ قبل أن يكتمل الدمج الأول (`firstMerge.whole`) | دمج انقطع في منتصفه كان يعيد مفتاح الحاسوب القديم فوق مفتاح السحابة | فحوص GitHub، 2026-12-23 |
+| `apps/desktop/src/renderer/src/features/voice/hearing.test.ts` | الجواب البطيء في الاختبار يأتي بعد السريعة دائمًا، لا بعد مدة ثابتة | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/gateway.channel.test.ts` | مهلة إثبات الدخول في الاختبار أطول، وبقية المدد بنسبتها | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/services/chat.idle.test.ts` | مدة الخمول في الاختبار أطول، وبقية المدد بنسبتها | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/gateway.batch.test.ts` | ينتظر وصول آخر قطعة بدل مدة ثابتة | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
