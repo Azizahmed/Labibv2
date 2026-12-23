@@ -83,6 +83,8 @@ button, input, select, textarea { font-family: inherit; }
 img { max-width: 100%; }
 ::selection { background: var(--moss); color: #faf8f0; }
 :focus-visible { outline: 2px solid var(--moss-deep); outline-offset: 3px; border-radius: 8px; }
+/* a box that follows what is typed reads as the page does while it is empty (the browser's own answer is left to right) */
+:is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; }
 .email { unicode-bidi: isolate; text-decoration: underline; text-underline-offset: 3px; }
 [dir='rtl'] .arrow { transform: scaleX(-1); }
 .center { text-align: center; }

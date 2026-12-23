@@ -15,11 +15,13 @@ import type { CloudDeps } from '../../desktop/src/main/core/context';
 import { writeFileAtomic } from '../../desktop/src/main/core/store';
 import { errMsg, type Logger } from '../../desktop/src/main/core/util';
 import type { HeadlessConfig } from './config';
+import type { LocaleState } from './locale';
 import { pulse } from './pulse';
 
 export interface HeartbeatOptions {
   cfg: HeadlessConfig;
   cloud: CloudDeps;
+  locale: LocaleState;
   log: Logger;
   core: () => Core | null;
   fetch?: typeof fetch;
@@ -154,6 +156,12 @@ export class Heartbeat {
     if (a.agentsAtOnce !== undefined && a.agentsAtOnce !== this.o.cloud.maxLiveSessions) {
       this.o.log.info(`heartbeat: the plan works ${a.agentsAtOnce} agents at the same time (was ${this.o.cloud.maxLiveSessions})`);
       this.o.cloud.maxLiveSessions = a.agentsAtOnce;
+    }
+    // LABIB: the owner's time zone and language: a change made while this computer slept
+    const here = this.o.locale.get();
+    const moved = { ...(a.timeZone && a.timeZone !== here.timeZone ? { timeZone: a.timeZone } : {}), ...(a.locale && a.locale !== here.locale ? { locale: a.locale } : {}) };
+    if (Object.keys(moved).length) {
+      try { this.o.locale.set(moved); } catch (e) { this.o.log.warn('heartbeat: the time zone or language could not be set', errMsg(e)); }
     }
     s.syncSwitch?.said(a.sync); // LABIB: the owner has one synced Labib (sync/switch.ts)
     // LABIB: the members panel: the backend's whole list of who is suspended now

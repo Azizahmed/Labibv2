@@ -18,6 +18,7 @@ import { backendTokenFor } from '../../../labib/server/src/context';
 import type { ComputerRow } from '../../../labib/server/src/db/tables';
 import type { HeadlessConfig } from '../src/config';
 import { Heartbeat } from '../src/heartbeat';
+import { LocaleState } from '../src/locale';
 import { harness, subscribe, type Harness } from '../../../labib/server/test/helpers';
 
 /** a folder copied with its junctions as they are (cpSync makes a real folder of one on Windows) */
@@ -205,7 +206,7 @@ export async function twoCopies(outside?: (copy: 'mac' | 'cloud') => typeof fetc
 
   const beatCloud = async () => {
     const cfg = { systemDir: cloud.dataDir, heartbeatMs: 60_000, revision: 1 } as unknown as HeadlessConfig;
-    await new Heartbeat({ cfg, cloud: cloudDeps, log: silentLogger, core: () => cloud.core, fetch: toServer }).tick();
+    await new Heartbeat({ cfg, cloud: cloudDeps, locale: new LocaleState(cloud.dataDir, {}), log: silentLogger, core: () => cloud.core, fetch: toServer }).tick();
   };
   return {
     h, mac, cloud, net, hook, token, publicUrl,

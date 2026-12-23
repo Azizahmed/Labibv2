@@ -13,7 +13,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Message } from '@appubot/protocol';
-import { compareMessages, conversationTurns, getLocale, isNothingNewRun, transcriptText } from '@appubot/chat-core';
+import { compareMessages, conversationTurns, isNothingNewRun, transcriptText } from '@appubot/chat-core';
+import { windowLanguage } from '@labib/ui/chatWordsCore';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
 import type { Home } from '../sync/home';
@@ -204,7 +205,7 @@ const MOVED = {
   ar: { cloud: 'انتقل لبيب إلى السحابة', computer: 'عاد لبيب إلى جهازك' },
 };
 
-const arabic = (): boolean => getLocale().startsWith('ar');
+const arabic = (): boolean => windowLanguage() === 'ar';
 
 /** why a message isn't taken here: in the cloud, this line; moving, or on another computer, the home says it itself */
 export function homeElsewhere(home: Home): RpcError {

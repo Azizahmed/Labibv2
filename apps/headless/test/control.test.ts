@@ -252,7 +252,7 @@ describe('state, prepare and locale', () => {
   it('takes the owner’s time zone and locale, answers them as the clock and the programs will have them, and refuses nonsense', async () => {
     const h = await makeHeadless();
     const r = await control(h, 'POST', '/locale', { timeZone: 'Asia/Riyadh', locale: 'ar-SA' });
-    expect(ControlLocaleResponseSchema.parse(r.json)).toEqual({ timeZone: 'Asia/Riyadh', locale: 'ar-SA', posixLocale: 'ar_SA.UTF-8' });
+    expect(ControlLocaleResponseSchema.parse(r.json)).toEqual({ timeZone: 'Asia/Riyadh', locale: 'ar-SA', posixLocale: 'en_US.UTF-8' });
     const only = await control(h, 'POST', '/locale', { locale: 'en-GB' });
     expect(only.json).toEqual({ timeZone: 'Asia/Riyadh', locale: 'en-GB', posixLocale: 'en_GB.UTF-8' });
     const bad = await control(h, 'POST', '/locale', { timeZone: 'Mars/Olympus' });

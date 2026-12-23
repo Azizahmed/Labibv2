@@ -12,11 +12,17 @@ let language: WindowLanguage = 'en';
 /** What the window said its language is (`en` until it says). */
 export const windowLanguage = (): WindowLanguage => language;
 
+let said = false;
+
+/** The same, or undefined until the window (or the last run's file) has said it. */
+export const saidWindowLanguage = (): WindowLanguage | undefined => (said ? language : undefined);
+
 const languageWatchers = new Set<(lang: WindowLanguage) => void>();
 
 /** Keep the window's language; anything but Arabic reads as English. Returns whether it changed. */
 export function setWindowLanguage(next: unknown): boolean {
   const lang: WindowLanguage = next === 'ar' ? 'ar' : 'en';
+  said = true;
   if (lang === language) return false;
   language = lang;
   for (const w of languageWatchers) {

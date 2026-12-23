@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { BotShape, UPLOAD_MAX, type CloudCreditSettings, type CloudInfo, type CloudState, type CloudTeamLogins, type SystemInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { systemDirOf } from '../context';
-import { getLocale } from '@appubot/chat-core'; // LABIB
+import { windowLanguage } from '@labib/ui/chatWordsCore'; // LABIB
 import { RpcError, errMsg } from '../util';
 import { writeFileAtomic } from '../store';
 import { lanAdmitted } from './devices';
@@ -90,7 +90,7 @@ export class SystemService {
 
   /** LABIB: why nothing new is taken then. */
   planOver(): string {
-    return getLocale().startsWith('ar')
+    return windowLanguage() === 'ar'
       ? 'انتهت خطتك. يُكمل لبيب هنا ما كان قيد العمل ولا يبدأ جديدا، ويتابع على جهازك.'
       : 'Your plan has ended. Labib is finishing what was under way here and takes nothing new. It goes on on your computer.';
   }

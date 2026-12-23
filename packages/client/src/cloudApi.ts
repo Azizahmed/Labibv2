@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import {
-  CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
+  CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, LANGUAGE_HEADER, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
   ConnectTicketResponseSchema, type ConnectTicketResponse,
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
   type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
@@ -47,6 +47,8 @@ export interface CloudApiOptions {
   timeoutMs?: number;
   /** called when a request answers 401: the session is gone */
   onUnauthorized?: () => void;
+  /** LABIB: the language the app is shown in now ("ar"), or undefined while it isn't known */
+  language?: () => string | undefined;
 }
 
 export class CloudApi {
@@ -55,6 +57,9 @@ export class CloudApi {
   private fetchFn: typeof fetch;
   private timeoutMs: number;
   private onUnauthorized?: () => void;
+  private language?: () => string | undefined;
+  /** the language the backend last took from here: said again only when it changes, so two devices in two languages don't take turns */
+  private toldLanguage: string | undefined;
   /** the backend answered `/overview` with 404 (one from before it): read the parts instead, for this client's life */
   private noOverview = false;
 
@@ -65,10 +70,11 @@ export class CloudApi {
     this.fetchFn = opts.fetch ?? ((input, init) => fetch(input, init));
     this.timeoutMs = opts.timeoutMs ?? 20_000;
     this.onUnauthorized = opts.onUnauthorized;
+    this.language = opts.language;
   }
 
   get signedIn(): boolean { return !!this.token; }
-  setToken(token: string | null): void { this.token = token; }
+  setToken(token: string | null): void { this.token = token; this.toldLanguage = undefined; }
 
   /** This device's IANA time zone ("Asia/Kolkata"), or null where the runtime can't say. */
   static deviceTimeZone(): string | null {
@@ -87,6 +93,8 @@ export class CloudApi {
     // this device's time zone: the backend keeps the owner's and the cloud computer's routines and clock follow it
     const tz = CloudApi.deviceTimeZone();
     if (tz) headers[TIME_ZONE_HEADER] = tz;
+    const language = opts.auth === false ? undefined : this.language?.();
+    if (language && language !== this.toldLanguage) headers[LANGUAGE_HEADER] = language;
     let res: Response;
     try {
       res = await this.fetchFn(`${this.baseUrl}${CLOUD_API_PREFIX}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal });
@@ -102,6 +110,7 @@ export class CloudApi {
       if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
       throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'internal', `Labib’s account service answered ${res.status}`, res.status);
     }
+    if (language) this.toldLanguage = language;
     const parsed = schema.safeParse(json);
     if (!parsed.success) throw new CloudApiError('bad_answer', `Labib’s account service answered in a shape this app doesn’t know (update Labib?): ${parsed.error.issues[0]?.message ?? ''}`, res.status);
     return parsed.data;
@@ -112,7 +121,7 @@ export class CloudApi {
   /** the apps: the browser page's grant code plus the PKCE verifier for a session */
   async redeemGrant(code: string, codeVerifier: string, device: CloudDevice): Promise<CloudAuthTokenResponse> {
     const r = await this.call('POST', '/auth/token', CloudAuthTokenResponseSchema, { code, codeVerifier, device }, { auth: false });
-    this.token = r.token;
+    this.setToken(r.token);
     return r;
   }
   session(): Promise<CloudSession> { return this.call('GET', '/auth/session', CloudSessionSchema); }

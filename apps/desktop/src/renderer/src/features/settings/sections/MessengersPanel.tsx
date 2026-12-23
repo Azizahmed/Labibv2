@@ -108,7 +108,7 @@ function Allowed({ people, placeholder, onChange, toId = (s) => s.trim().replace
         </div>
       ) : null}
       <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); void add(); }}>
-        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-8 max-w-64 text-copy" spellCheck={false} dir="ltr" />
+        <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-8 max-w-64 text-copy" spellCheck={false} dir={draft ? 'ltr' : 'auto'} />
         <Button type="submit" size="sm" variant="secondary" icon={Plus} loading={busy} disabled={!draft.trim()}>{tr('prefs.common.add')}</Button>
       </form>
     </section>

@@ -461,7 +461,7 @@ export class ComputerService {
     // one person's computer: whether it is a copy of their one synced Labib
     const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : undefined;
     const sync = !!owner && (await syncOn(this.ctx, owner));
-    return { ...this.stateFor(c), idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}), ...(sync ? { sync } : {}) };
+    return { ...this.stateFor(c), idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: top, ...(agentsAtOnce ? { agentsAtOnce } : {}), ...(suspendedMembers ? { suspendedMembers } : {}), ...(sync ? { sync } : {}), ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}) };
   }
 
   /**
@@ -553,12 +553,17 @@ export class ComputerService {
     else if (type === 'sandbox.deleted' && c.state !== 'deleted') await this.log(c.id, 'instance.provider_deleted', 'system', 'deleted at the provider');
   }
 
-  async noteTimeZone(account: AccountRow, tz: string): Promise<void> {
-    if (account.timeZone === tz) return;
-    await this.ctx.repo.accounts.update(account.id, { timeZone: tz });
+  /** the owner's time zone and language, as their apps say them. A computer asleep now hears of it from its next heartbeat */
+  async noteLocale(account: AccountRow, said: { timeZone?: string; locale?: string }): Promise<void> {
+    const changed = {
+      ...(said.timeZone && said.timeZone !== account.timeZone ? { timeZone: said.timeZone } : {}),
+      ...(said.locale && said.locale !== account.locale ? { locale: said.locale } : {}),
+    };
+    if (!Object.keys(changed).length) return;
+    await this.ctx.repo.accounts.update(account.id, changed);
     const c = await computerOf(this.ctx, { kind: 'account', id: account.id });
     if (c?.state === 'running' && c.publicUrl) {
-      void this.ctx.control.locale(this.target(c), { timeZone: tz }).catch((e) => this.ctx.log(`locale push failed: ${errMessage(e)}`));
+      void this.ctx.control.locale(this.target(c), changed).catch((e) => this.ctx.log(`locale push failed: ${errMessage(e)}`));
     }
   }
 
