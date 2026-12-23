@@ -235,6 +235,8 @@ export interface AccountPageData {
   /** what the plan is charged each period, in halalas; `offer`: at an offer's price for now, the plan's own (`regular`) struck through beside it */
   price?: { /** given for nothing by Labib's owner */ free?: boolean; amount: number; interval: 'monthly' | 'yearly'; offer?: { regular: number; monthsLeft: number | null } };
   heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean; action: string;
+  /** a link under the plan (deleting the account) */
+  more?: { href: string; label: string; note?: string };
 }
 export function accountPage(lang: Lang, nonce: string, d: AccountPageData): string {
   const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
@@ -250,7 +252,7 @@ export function accountPage(lang: Lang, nonce: string, d: AccountPageData): stri
   const act = d.planName && d.canManage
     ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>`
     : '';
-  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${rows}${act}`, nonce);
+  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${rows}${act}${d.more ? `${d.more.note ? `<p><strong>${esc(d.more.note)}</strong></p>` : ''}<p class="hint"><a href="${esc(d.more.href)}">${esc(d.more.label)}</a></p>` : ''}`, nonce);
 }
 
 /** the test checkout (fake payments only, outside production, listed accounts only): approve or decline an order */

@@ -168,6 +168,7 @@ const COMPUTER_STATE: Record<ComputerCell['state'], { ar: string; en: string }> 
 const AUDIT_ACTION: Record<string, { ar: string; en: string }> = {
   sign_in: { ar: 'دخول إلى اللوحة', en: 'Signed in to the panel' }, 'sign_in.refused': { ar: 'رمز مصادقة مرفوض', en: 'Authenticator code refused' }, sign_out: { ar: 'خروج من اللوحة', en: 'Left the panel' },
   'customer.suspend': { ar: 'إيقاف حساب', en: 'Suspended an account' }, 'customer.unsuspend': { ar: 'رفع إيقاف حساب', en: 'Lifted a suspension' },
+  'customer.delete': { ar: 'طلب حذف حساب', en: 'Asked for an account to be deleted' }, 'customer.delete_undo': { ar: 'إلغاء حذف حساب', en: 'Called off a deletion' },
   'customer.free': { ar: 'إعطاء باقة مجانية', en: 'Gave a free plan' }, 'customer.free_end': { ar: 'إنهاء باقة مجانية', en: 'Ended a free plan' },
   'operator.enrol': { ar: 'تسجيل تطبيق مصادقة', en: 'Enrolled an authenticator' }, 'operator.reenrol': { ar: 'استبدال تطبيق المصادقة', en: 'Replaced an authenticator' },
 };

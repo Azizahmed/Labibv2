@@ -493,4 +493,22 @@ export const alerts: TableDef<AlertRow> = {
 export interface PulseRow { id: string; at: number }
 export const pulses: TableDef<PulseRow> = { name: 'pulses', cols: { id: t(), at: n() } };
 
-export const ALL_TABLES = [alerts, pulses, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;
+/**
+ * An account whose deletion was asked for (services/deletion.ts). `id` is the account's. `asking` lasts one write, `waiting`
+ * until `deleteAt` (it can be called off: `undone`, then the row goes), `running` while it is deleted, `done` stays: that it
+ * was asked for and when it was done, and nothing about the person.
+ */
+export interface AccountDeletionRow {
+  id: string; askedAt: number; deleteAt: number; by: 'person' | 'operator';
+  status: 'asking' | 'waiting' | 'undone' | 'running' | 'done';
+  /** the subscriptions whose renewal this stopped, to start again if it is called off */
+  stopped: string[];
+  startedAt: number | null; doneAt: number | null;
+}
+export const accountDeletions: TableDef<AccountDeletionRow> = {
+  name: 'account_deletions',
+  cols: { id: t(), askedAt: n(), deleteAt: n(), by: t(), status: t(), stopped: j(), startedAt: n(true), doneAt: n(true) },
+  index: [['status', 'deleteAt']],
+};
+
+export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;

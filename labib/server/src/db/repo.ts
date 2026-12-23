@@ -40,12 +40,15 @@ export interface Repo {
   sealed: Table<T.SealedRow>;
   appRequests: Table<T.AppRequestRow>;
   alerts: Table<T.AlertRow>;
+  accountDeletions: Table<T.AccountDeletionRow>;
   pulses: Table<T.PulseRow>;
   /**
    * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
    * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
    */
   changeRunner(fresh: T.RunnerRow, f: (row: T.RunnerRow) => Partial<T.RunnerRow> | null): Promise<T.RunnerRow>;
+  /** the same for an account's asked-for deletion: of calling it off and starting it, one wins */
+  changeDeletion(fresh: T.AccountDeletionRow, f: (row: T.AccountDeletionRow) => Partial<T.AccountDeletionRow> | null): Promise<T.AccountDeletionRow>;
   /** the same for one problem the operators are told about */
   changeAlert(fresh: T.AlertRow, f: (row: T.AlertRow) => Partial<T.AlertRow> | null): Promise<T.AlertRow>;
   /** note that `id` happened `at`, unless it did less than `gapMs` before: true for the one call that noted it (atomic) */
@@ -87,7 +90,7 @@ export function memoryRepo(): Repo {
     runners: new MemoryTable(T.runners),
     sealed: new MemoryTable(T.sealed),
     appRequests: new MemoryTable(T.appRequests),
-    alerts: new MemoryTable(T.alerts), pulses: new MemoryTable(T.pulses),
+    accountDeletions: new MemoryTable(T.accountDeletions), alerts: new MemoryTable(T.alerts), pulses: new MemoryTable(T.pulses),
   };
   return {
     ...tables,
@@ -104,6 +107,10 @@ export function memoryRepo(): Repo {
     async changeRunner(fresh, f) {
       try { await tables.runners.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.runners.mutate(fresh.id, f)) ?? (await tables.runners.get(fresh.id))!;
+    },
+    async changeDeletion(fresh, f) {
+      try { await tables.accountDeletions.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.accountDeletions.mutate(fresh.id, f)) ?? (await tables.accountDeletions.get(fresh.id))!;
     },
     async changeAlert(fresh, f) {
       try { await tables.alerts.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
@@ -176,7 +183,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     runners: new PgTable(pool, T.runners),
     sealed: new PgTable(pool, T.sealed),
     appRequests: new PgTable(pool, T.appRequests),
-    alerts: new PgTable(pool, T.alerts), pulses: new PgTable(pool, T.pulses),
+    accountDeletions: new PgTable(pool, T.accountDeletions), alerts: new PgTable(pool, T.alerts), pulses: new PgTable(pool, T.pulses),
   };
   return {
     ...tables,
@@ -222,6 +229,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     changeRunner: (fresh, f) => changeRow(pool, T.runners, fresh, f),
     changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
     changeAlert: (fresh, f) => changeRow(pool, T.alerts, fresh, f),
+    changeDeletion: (fresh, f) => changeRow(pool, T.accountDeletions, fresh, f),
     async beat(id, at, gapMs) {
       const r = await pool.query(`INSERT INTO ${T.pulses.name} AS p (id, at) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET at = $2 WHERE p.at <= $3`, [id, at, at - gapMs]);
       return (r.rowCount ?? 0) > 0;

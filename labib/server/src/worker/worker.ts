@@ -15,6 +15,7 @@ import { Watch, WORKER_PULSE_MS } from '../services/watch';
  *    `computer.close`), reminds them before it goes (`computer.remind`) and deletes it 60 days later (`computer.delete`),
  *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
  *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`),
+ *  - deletes the accounts whose day has come (`account.delete`), and old rows (`rows.clean`),
  *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
  * Periodic work is queued under a key per time slot, so however many processes tick, a slot runs once.
  */
@@ -37,6 +38,8 @@ const POLICIES: Record<string, Policy> = {
       await s.computers.giveUpResize(String(p.computerId), p.shape, refused, p.orders ?? []);
     },
   },
+  // (given up, it is queued again within the hour: `DeletionService.sweep`)
+  'account.delete': { maxAttempts: 5, backoffMs: expo(MINUTE, 15 * MINUTE) },
   'computer.revoke': { maxAttempts: 500, backoffMs: () => 10 * MINUTE },
 };
 const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE) };
@@ -45,6 +48,7 @@ const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MIN
 const JOB_NAMES: Record<string, string> = {
   'computer.create': 'A cloud computer could not be made', 'computer.wake': 'A cloud computer did not wake', 'computer.backup': 'A nightly copy failed',
   'computer.delete': 'A cloud computer could not be deleted', 'computer.stop': 'A cloud computer could not be stopped', 'billing.renewals': 'Renewals did not run',
+  'account.delete': 'An account could not be deleted yet', 'rows.clean': 'Old rows were not cleaned up',
   'computers.sweep': 'The minute check of the cloud computers did not run', 'team.purge': 'A deleted team could not be cleared', 'provider.credit': 'The compute credit could not be read',
 };
 
@@ -93,6 +97,13 @@ export class Worker {
         break;
       }
       case 'team.purge': await this.s.workspaces.runPurge(String(p.teamId)); break;
+      case 'account.delete': {
+        const at = await this.s.deletion.run(String(p.accountId));
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
+      case 'accounts.deletions': await this.s.deletion.sweep(); break;
+      case 'rows.clean': await this.s.cleanup.run(); break;
       case 'computers.sweep': await cs.sweep(); break;
       case 'billing.renewals': await this.s.billing.runRenewals(); break;
       case 'provider.credit': await this.checkCredit(); break;
@@ -201,6 +212,8 @@ export class Worker {
     await enqueue(this.s.ctx, 'computers.sweep', {}, { key: `sweep:${Math.floor(now / MINUTE)}`, replaceDone: false });
     await enqueue(this.s.ctx, 'billing.renewals', {}, { key: `renewals:${Math.floor(now / (10 * MINUTE))}`, replaceDone: false });
     await enqueue(this.s.ctx, 'provider.credit', {}, { key: `credit:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
+    await enqueue(this.s.ctx, 'accounts.deletions', {}, { key: `deletions:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
+    await enqueue(this.s.ctx, 'rows.clean', {}, { key: `clean:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
   }
 
   /** every `tickMs`: queue the slot's periodic jobs and run what is due */

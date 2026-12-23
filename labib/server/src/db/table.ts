@@ -38,6 +38,8 @@ export function matches<T>(row: T, where: Where<T> | undefined): boolean {
     if (cond === null) { if (v !== null && v !== undefined) return false; continue; }
     if (isOperator(cond)) {
       const num = v as number;
+      // nothing is before or after NULL, as in SQL (in JavaScript null is less than any time)
+      if ((v === null || v === undefined) && ('lt' in cond || 'lte' in cond || 'gt' in cond || 'gte' in cond)) return false;
       if ('lt' in cond && !(num < (cond.lt as number))) return false;
       if ('lte' in cond && !(num <= (cond.lte as number))) return false;
       if ('gt' in cond && !(num > (cond.gt as number))) return false;
