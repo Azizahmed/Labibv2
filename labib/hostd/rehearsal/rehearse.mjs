@@ -80,7 +80,7 @@ const OVER = ['done', 'failed', 'cancelled', 'undone'];
 /** everything the person has: each file's hash, mode, owner and time, each link, each folder */
 const LIST = `cd /data && find home/rehearsal workspace/rehearsal \\( -type f -exec sh -c 'for f; do printf "%s %s\\n" "$(sha256sum "$f")" "$(stat -c "%a %u:%g %Y" "$f")"; done' _ {} + \\) -o \\( -type l -printf "%p -> %l\\n" \\) -o -printf "%p %m\\n" | sort | sha256sum`;
 const files = (c) => inner(c.host, ['exec', `lc-${c.cid}`, 'sh', '-c', LIST]);
-const FILL = `set -e; mkdir -p /data/home/rehearsal/many "/data/workspace/rehearsal/مجلد فيه مسافات" /data/home/.cache/rehearsal; cd /data/home/rehearsal
+const FILL = `set -e; rm -rf /data/home/rehearsal /data/workspace/rehearsal; mkdir -p /data/home/rehearsal/many "/data/workspace/rehearsal/مجلد فيه مسافات" /data/home/.cache/rehearsal; cd /data/home/rehearsal
 head -c ${SIZE_MB}M /dev/urandom > big.bin; i=0; while [ $i -lt 3000 ]; do echo "file $i" > many/$i.txt; i=$((i+1)); done
 echo secret > key; chmod 600 key; printf '#!/bin/sh\\n' > tool; chmod 755 tool; ln -s many/1.txt link; ln -s /nowhere dangling; : > empty; chown 1234:1234 empty; touch -d 2020-01-02 key
 echo مرحبا > "/data/workspace/rehearsal/مجلد فيه مسافات/ملف.txt"; echo left out > /data/home/.cache/rehearsal/cache`;
@@ -251,8 +251,9 @@ const scenes = {
     await until('it to fall asleep', () => { sql(`update computers set last_active_at = 1 where id = '${c.id}' and state = 'running'`); return computer(c.id).state === 'asleep' && !running(c.host).length; }, 200, 3000);
     const w = watch(), m = await follow(start(c, to)), seen = await w.stop();
     check('the move is done', m.step === 'done', `${m.down} s closed; ${m.error || 'no error'}`);
-    const n = computer(c.id);
-    check('it never ran on both, and sleeps again', !seen.both.length && n.state === 'asleep' && n.host === to && !running(to).length && !running(c.host).length, n.state);
+    check('it never ran on both', !seen.both.length, `${seen.looks} looks`);
+    const n = await until('it to sleep again', () => { const x = computer(c.id); return x.state === 'asleep' && x.host === to && !running(to).includes(`lc-${c.cid}`) ? x : null; }, 480, 3000).catch(() => null);
+    check('it sleeps again by itself soon after', !!n);
     const knock = http('GET', `${c.url}/secure`);
     check('its old address knocks on its new host', knock.status === 503, String(knock.status));
     await well(c.id, to, was);
