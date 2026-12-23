@@ -591,7 +591,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const to = await finish(c, account, f);
     // Labib in Chrome waits for its own https address: straight there. The app's own link opens from a button
     if (f.challenge && !to.startsWith('https://')) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('done', l), { href: to, label: tr('openApp', l) }, true));
-    return c.redirect(to, 303);
+    if (f.challenge) return c.redirect(to, 303);
+    // the web session's cookie is SameSite=Strict, and a redirect from here still counts as Google's navigation: the next
+    // page would come without it and ask to sign in again. This page goes there itself
+    return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('signedIn', l), { href: to, label: tr('goOn', l) }, true));
   });
 
   // a forgotten password: the form when a reset email can go (with no email service: where to write instead)

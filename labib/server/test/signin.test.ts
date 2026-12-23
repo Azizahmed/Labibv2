@@ -176,8 +176,12 @@ describe('Sign in with Google', () => {
     const before = await h.ctx.repo.accounts.one({ email: 'person@example.com' });
     g.next = { sub: 'g-p', email: 'person@example.com', emailVerified: true, name: null };
     const r = await (await google(h, g, 'next=%2Faccount'))();
-    expect(r.status).toBe(303);
-    expect(r.headers.get('location')).toBe('/account');
+    // a page of ours that goes on by itself: a redirect would still be Google's navigation, without the Strict cookie
+    expect(r.status).toBe(200);
+    expect(r.headers.get('set-cookie')).toMatch(/__Host-labib_web=cs_[^;]+;.*SameSite=Strict/);
+    const page = await r.text();
+    expect(page).toContain('href="/account"');
+    expect(page).toContain('location.href="/account"');
     expect((await h.ctx.repo.identities.get('google:g-p'))!.accountId).toBe(before!.id);
     expect(await h.ctx.repo.accounts.count({ email: 'person@example.com' })).toBe(1);
   });
