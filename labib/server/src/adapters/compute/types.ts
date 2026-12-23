@@ -23,6 +23,8 @@ export interface SandboxSpec {
   /** the port its gateway listens on: published publicly (the traffic on it is end-to-end encrypted) */
   port: number;
   labels?: Record<string, string>;
+  /** the host it must be on, by name (`host.ts`); absent: the one with the most room */
+  host?: string;
   /** the same key returns the same machine when a retry follows a lost answer */
   idempotencyKey: string;
 }

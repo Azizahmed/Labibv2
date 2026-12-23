@@ -6,7 +6,7 @@ import {
 import { WebhookSignatureError, type PaymentEvent } from '../adapters/payment/types';
 import type { Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
-import type { AccountRow, PaymentRow, SubscriptionRow } from '../db/tables';
+import type { AccountRow, ComputerRow, PaymentRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
 import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
 import { DAY, errMessage, newId, signPayload } from '../util';
@@ -18,6 +18,8 @@ import { activateSpace } from './workspaces';
 
 const RENEWAL_RETRY_MS = 12 * 3_600_000;
 const PORTAL_TTL_MS = DAY;
+/** what the person's own buttons answer on a free plan: there is nothing to pay, stop paying or move between */
+const FREE_PLAN = 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.';
 
 type Plan = { plan: CloudPlanId; interval: CloudInterval; seats?: number };
 /** what a team workspace adds to a Work plan's order (labib/packages/workspaces) */
@@ -183,7 +185,7 @@ export class BillingService {
     const trialEnd = m.trial ? now + this.ctx.config.TRIAL_DAYS * DAY : null;
     const fields = {
       plan: m.plan!, interval: m.interval!, status: 'active' as const, periodStart: now, periodEnd: trialEnd ?? now + periodLengthMs(m.interval!), seats: work ? m.members ?? null : null,
-      cancelAtPeriodEnd: false, scheduledChange: null, trialEndsAt: trialEnd, pastDueEndsAt: null, recurringToken: ev.recurringToken ?? null, region: m.region ?? 'sa' as const, endedAt: null, updatedAt: now,
+      cancelAtPeriodEnd: false, scheduledChange: null, trialEndsAt: trialEnd, pastDueEndsAt: null, recurringToken: ev.recurringToken ?? null, region: m.region ?? 'sa' as const, endedAt: null, updatedAt: now, free: null,
     };
     const had = await subOf(this.ctx, owner);
     const sub = had
@@ -194,9 +196,49 @@ export class BillingService {
     else await clearOffer(this.ctx, sub.id);
     await this.computers.ensure(owner, sub, hostName);
     await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, subscriptionId: sub.id, ownerKind: owner.kind, ownerId: owner.id, updatedAt: this.ctx.clock() });
-    // a computer already there whose shape differs from the new plan's (a returning customer on another plan) is resized
+    await this.fitComputer(owner, sub, pay.id);
+  }
+
+  /** a computer already there whose shape differs from the plan's (a returning customer on another plan) is resized */
+  private async fitComputer(owner: Owner, sub: SubscriptionRow, orderId?: string): Promise<void> {
     const c = await computerOf(this.ctx, owner);
-    if (c && (c.shape.cpu !== PLANS[sub.plan].shape.cpu || c.shape.memory !== PLANS[sub.plan].shape.memory) && c.state !== 'provisioning') await this.computers.resize(owner, PLANS[sub.plan].shape, pay.id);
+    const want = PLANS[sub.plan].shape;
+    if (c && (c.shape.cpu !== want.cpu || c.shape.memory !== want.memory) && c.state !== 'provisioning') await this.computers.resize(owner, want, orderId);
+  }
+
+  /* --------------------------------------------------------------- free plans */
+
+  /**
+   * A personal plan for nothing: the owner's, from the admin website (`PanelService.giveFree` checks who and which server).
+   * No order, no payment, no card kept: a card a paid plan left here is forgotten, so nothing can charge it later. `until`:
+   * its last moment, when it ends as a cancelled plan does (the files are kept KEEP_DAYS_AFTER_END); null: its months roll
+   * on until the owner ends it. Given again it takes the new plan and end date, and the computer already there stays.
+   */
+  async giveFree(accountId: string, o: { plan: CloudPlanId; until: number | null; by: string; host: string | null }): Promise<{ sub: SubscriptionRow; computer: ComputerRow }> {
+    if (planIsWork(o.plan)) throw E.invalid('A free plan is a personal plan.');
+    const owner: Owner = { kind: 'account', id: accountId };
+    const now = this.ctx.clock();
+    const fields = {
+      plan: o.plan, interval: 'monthly' as const, status: 'active' as const, periodStart: now, periodEnd: o.until ?? now + periodLengthMs('monthly'), seats: null,
+      cancelAtPeriodEnd: o.until !== null, scheduledChange: null, trialEndsAt: null, pastDueEndsAt: null, recurringToken: null, endedAt: null, updatedAt: now, free: { by: o.by, at: now, until: o.until },
+    };
+    const had = await subOf(this.ctx, owner);
+    const sub = had
+      ? (await this.ctx.repo.subscriptions.update(had.id, fields))!
+      : await this.ctx.repo.subscriptions.insert({ id: newId('sub'), ownerKind: owner.kind, ownerId: owner.id, region: 'sa', createdAt: now, ...fields });
+    await clearOffer(this.ctx, sub.id);
+    const computer = await this.computers.ensure(owner, sub, 'Labib Cloud', o.host);
+    await this.fitComputer(owner, sub);
+    return { sub, computer };
+  }
+
+  /** the owner ends a free plan now: the computer stops and its files are kept, as when any plan ends */
+  async endFree(accountId: string): Promise<boolean> {
+    const o: Owner = { kind: 'account', id: accountId };
+    const sub = await subOf(this.ctx, o);
+    if (!sub?.free || sub.status !== 'active') return false;
+    await this.end(sub, o);
+    return true;
   }
 
   /* ------------------------------------------------------------------ portal */
@@ -212,6 +254,7 @@ export class BillingService {
   async setCancelAtPeriodEnd(o: Owner, cancel: boolean): Promise<SubscriptionRow> {
     const sub = await subOf(this.ctx, o);
     if (!sub || sub.status === 'expired' || sub.status === 'cancelled') throw E.noSubscription('Nothing to manage yet.');
+    if (sub.free) throw E.conflict(FREE_PLAN);
     return (await this.ctx.repo.subscriptions.update(sub.id, { cancelAtPeriodEnd: cancel, updatedAt: this.ctx.clock() }))!;
   }
 
@@ -222,6 +265,7 @@ export class BillingService {
     if (!sub || ['expired', 'cancelled', 'failed', 'pending'].includes(sub.status)) throw E.noSubscription('There’s no Labib Cloud plan to change on this account.');
     if (sub.status === 'on_hold') throw E.onHold('Settle the last payment first (Manage billing), then change the plan.');
     if (sub.status === 'past_due') throw E.conflict('Settle the last payment first (Manage billing), then change the plan.');
+    if (sub.free) throw E.conflict(FREE_PLAN);
     return sub;
   }
 
@@ -372,6 +416,13 @@ export class BillingService {
     const now = this.ctx.clock();
     const o: Owner = { kind: sub.ownerKind, id: sub.ownerId };
     if (sub.status === 'active' && sub.cancelAtPeriodEnd) { await this.end(sub, o); return; }
+    // a free plan: its next month starts, with nothing charged and nobody asked for a card
+    if (sub.free) {
+      const len = periodLengthMs(sub.interval);
+      const start = sub.periodEnd + Math.floor((now - sub.periodEnd) / len) * len;
+      await this.ctx.repo.subscriptions.update(sub.id, { periodStart: start, periodEnd: start + len, updatedAt: now });
+      return;
+    }
     if (sub.status === 'past_due' && sub.pastDueEndsAt && now >= sub.pastDueEndsAt) { await this.hold(sub, o); return; }
     // the last try was recently: not again yet
     const last = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: 'renewal' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];

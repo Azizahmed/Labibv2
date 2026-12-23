@@ -1,0 +1,13 @@
+# systemd's counterpart of labib-nginx-sync.initd (settings in /etc/conf.d/labib-nginx-sync, which the script reads itself)
+[Unit]
+Description=Keeps nginx in step with labib-hostd's computers (certificates, reloads)
+After=nginx.service docker.service
+Requires=nginx.service
+
+[Service]
+ExecStart=/usr/local/bin/labib-nginx-sync
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

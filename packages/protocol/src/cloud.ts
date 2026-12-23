@@ -203,6 +203,11 @@ export const CloudSubscriptionSchema = z.object({
    */
   offer: z.object({ price: z.lazy(() => CloudPriceSchema), regular: z.lazy(() => CloudPriceSchema), monthsLeft: z.number().int().nonnegative().optional() }).optional().catch(undefined),
   /**
+   * LABIB: given for nothing by Labib's owner: never charged, so there is no price to show and nothing to pay, cancel or
+   * change. With `cancelAtPeriodEnd` it ends on `periodEnd`; without, its months roll on. Absent: a plan that is paid for.
+   */
+  free: z.boolean().optional().catch(undefined),
+  /**
    * On its free trial until then: nothing has been charged yet, and the first charge comes that day (= `periodEnd`)
    * unless the plan is cancelled first. Absent once the trial is over, without one, and from a backend from before trials.
    */

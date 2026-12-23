@@ -388,6 +388,13 @@ img { max-width: 100%; }
 .tab-btn:hover { color: var(--ink); }
 .tab-btn[aria-selected='true'] { background: var(--surface); color: var(--forest); box-shadow: var(--shadow-sm); }
 
+/* the admin console's sections: a panel at the page's start (left in English, right in Arabic) that stays while the content scrolls */
+.admin-layout { display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 22px; align-items: start; }
+.admin-side { position: sticky; top: 92px; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 16px; background: var(--soft); border: 1px solid var(--line); }
+.admin-side .tab-btn { width: 100%; text-align: start; }
+.admin-main { min-width: 0; }
+.admin-main .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); }
+
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-block-end: 24px; }
 .kpi { padding: 20px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
 .kpi-label { font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -496,6 +503,11 @@ mark.todo { background: var(--gold-soft); color: var(--gold-deep); padding: 0 4p
   .legal-nav { position: static; flex-direction: row; flex-wrap: wrap; }
   .footer-in { grid-template-columns: 1fr; }
   .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* no room for a column beside the content on a phone: the sections sit above it, two to a row */
+@media (max-width: 760px) {
+  .admin-layout { grid-template-columns: minmax(0, 1fr); }
+  .admin-side { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
   .nav { top: 10px; padding-inline: 12px; }

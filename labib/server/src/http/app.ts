@@ -658,9 +658,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const comp = await computerOf(ctx, sc.owner);
     const offer = await offerOf(ctx, sub);
     return html(c, accountPage(l, c.get('nonce'), {
-      ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
+      ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
-      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired', action: sc.action,
+      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
     }));
   };
   const changeSubscription = async (c: Ctx0) => {
