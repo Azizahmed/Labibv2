@@ -1,5 +1,6 @@
 import type { Config } from './config';
 import type { Repo } from './db/repo';
+import type { ComputerRow } from './db/tables';
 import { UniqueViolation } from './db/table';
 import type { InviteMailer, KeptMailer, OtpSender, PasswordResetMailer } from './adapters/messaging';
 import type { GoogleOAuth } from './adapters/google';
@@ -38,15 +39,31 @@ export interface Ctx {
   onEnqueue?: (kind: string) => void;
 }
 
-/** the token a cloud computer authenticates to this backend with (heartbeat, relay pass): `bk_<computer id>.<mac>` */
-export function backendTokenFor(ctx: Ctx, computerId: string): string {
-  return `bk_${computerId}.${hmacHex(ctx.config.serverSecret, `backend:${computerId}`).slice(0, 48)}`;
+/**
+ * The token a cloud computer authenticates to this backend with (heartbeat, relay pass): `bk_<computer id>.<mac>`, and after
+ * a move to another host `bk_<computer id>~<generation>.<mac>`. Each move gives the computer it makes the next generation,
+ * and the row says which one counts (`ComputerRow.tokenGen`): the copy a move leaves behind can't speak for it.
+ */
+export function backendTokenFor(ctx: Ctx, computerId: string, gen = 0): string {
+  const who = gen ? `${computerId}~${gen}` : computerId;
+  return `bk_${who}.${hmacHex(ctx.config.serverSecret, `backend:${who}`).slice(0, 48)}`;
 }
-export function computerIdFromBackendToken(ctx: Ctx, token: string): string | null {
-  const m = /^bk_([^.]+)\.([0-9a-f]{48})$/.exec(token);
-  if (!m) return null;
-  return safeEqual(hmacHex(ctx.config.serverSecret, `backend:${m[1]}`).slice(0, 48), m[2]!) ? m[1]! : null;
+export function readBackendToken(ctx: Ctx, token: string | null): { id: string; gen: number } | null {
+  const m = /^bk_(([^.~]+)(?:~([1-9]\d{0,8}))?)\.([0-9a-f]{48})$/.exec(token ?? '');
+  if (!m || !safeEqual(hmacHex(ctx.config.serverSecret, `backend:${m[1]}`).slice(0, 48), m[4]!)) return null;
+  return { id: m[2]!, gen: Number(m[3] ?? 0) };
 }
+/** the computer a backend token speaks for; undefined: none, or a copy that isn't it any more (or yet) */
+export async function computerFromBackendToken(ctx: Ctx, token: string | null): Promise<ComputerRow | undefined> {
+  const t = readBackendToken(ctx, token);
+  const c = t ? await ctx.repo.computers.get(t.id) : undefined;
+  return c && t!.gen === (c.tokenGen ?? 0) ? c : undefined;
+}
+/** what apps/headless reads at boot (docs/contracts/backend-api.md, "The computer's side") */
+export const computerEnv = (ctx: Ctx, computerId: string, gen = 0): Record<string, string> => ({
+  LABIB_CLOUD_CONTROL_TOKEN: controlTokenFor(ctx, computerId), LABIB_CLOUD_BACKEND_URL: ctx.config.publicUrl, LABIB_CLOUD_BACKEND_TOKEN: backendTokenFor(ctx, computerId, gen),
+  LABIB_CLOUD_PORT: String(ctx.config.COMPUTER_PORT),
+});
 /** the token this backend sends a computer's control API */
 export const controlTokenFor = (ctx: Ctx, computerId: string): string => `ctl_${hmacHex(ctx.config.serverSecret, `control:${computerId}`).slice(0, 48)}`;
 

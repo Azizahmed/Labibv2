@@ -498,6 +498,8 @@ export const CloudComputerSchema = z.object({
     resizing: z.boolean().optional(),
     /** the public port's origin, `https://<slug>.agent37.app`: `/secure` and `/telegram/:id` live there */
     publicUrl: z.string().url(),
+    /** LABIB: the addresses it had before it was moved to another server: a device paired at one of them goes to `publicUrl` now */
+    movedFrom: z.array(z.string()).max(20).optional().catch(undefined),
     hostName: z.string(),
     nextWakeAt: Ms.optional(), lastHeartbeatAt: Ms.optional(),
     /** always empty since 2026-11-07 (the wake history went with the meter); kept for older apps' schema */

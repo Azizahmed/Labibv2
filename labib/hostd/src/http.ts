@@ -47,7 +47,7 @@ const ImportSchema = KeySchema.extend({
   from: z.string().min(1).max(300), grant: z.string().min(1).max(100), backupId: z.string().min(1).max(60),
   sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), sha256: z.string().length(64), contentBytes: z.number().int().positive().nullish(),
 });
-const FillSchema = KeySchema.extend({ backupId: z.string().min(1).max(60) });
+const FillSchema = KeySchema.extend({ backupId: z.string().min(1).max(60), arch: z.string().min(1).max(16) });
 const MovedSchema = z.object({ to: z.string().max(300).nullable() });
 const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576), diskGb: z.number().int().positive().max(10_000).optional() });
 const BackupSchema = z.object({ kind: z.enum(['nightly', 'manual']) });
@@ -178,7 +178,7 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
     const b = ResizeSchema.parse(await ctx.req.json());
     return ctx.json(await h.resize(ctx.req.param('id'), b.cpu, b.memoryMb, b.diskGb));
   });
-  app.delete('/v1/computers/:id', async (ctx) => { await h.delete(ctx.req.param('id')); return ctx.body(null, 204); });
+  app.delete('/v1/computers/:id', async (ctx) => { await h.delete(ctx.req.param('id'), { kept: ctx.req.query('kept') === '1' }); return ctx.body(null, 204); });
   app.get('/v1/computers/:id/backups', async (ctx) => ctx.json({ backups: await h.listBackups(ctx.req.param('id')) }));
   app.post('/v1/computers/:id/backups', async (ctx) => ctx.json(await h.createBackup(ctx.req.param('id'), BackupSchema.parse(await ctx.req.json()).kind), 201));
   app.delete('/v1/computers/:id/backups/:bid', async (ctx) => { await h.deleteBackup(ctx.req.param('id'), ctx.req.param('bid')); return ctx.body(null, 204); });
@@ -189,7 +189,7 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
   const op = (ctx: Context, x: Op | null) => (x ? ctx.json(x, x.state === 'running' ? 202 : 200) : ctx.json({ error: { code: 'unknown_key', message: 'Nothing was asked for with that key, or hostd started again since.' } }, 404));
   app.post('/v1/computers/:id/export', async (ctx) => op(ctx, await h.exportBackup(ctx.req.param('id'), KeySchema.parse(await ctx.req.json()).key)));
   app.post('/v1/computers/:id/import', async (ctx) => op(ctx, await h.importBackup(ctx.req.param('id'), ImportSchema.parse(await ctx.req.json()))));
-  app.post('/v1/computers/:id/fill', async (ctx) => { const b = FillSchema.parse(await ctx.req.json()); return op(ctx, await h.fill(ctx.req.param('id'), b.key, b.backupId)); });
+  app.post('/v1/computers/:id/fill', async (ctx) => { const b = FillSchema.parse(await ctx.req.json()); return op(ctx, await h.fill(ctx.req.param('id'), b.key, b.backupId, b.arch)); });
   app.get('/v1/computers/:id/work/:what/:key', async (ctx) => op(ctx, await h.op(ctx.req.param('id'), z.enum(['export', 'import', 'fill']).parse(ctx.req.param('what')), ctx.req.param('key'))));
   app.post('/v1/computers/:id/backups/:bid/grant', async (ctx) => { ctx.header('cache-control', 'no-store'); return ctx.json(await h.grant(ctx.req.param('id'), ctx.req.param('bid')), 201); });
   app.post('/v1/computers/:id/moved', async (ctx) => { await h.setMoved(ctx.req.param('id'), MovedSchema.parse(await ctx.req.json()).to); return ctx.body(null, 204); });

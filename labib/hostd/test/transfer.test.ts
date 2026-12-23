@@ -89,15 +89,15 @@ describe('a computer sent to another host', () => {
     expect(b.map()).toContain(`${id} 127.0.0.1:32100;\n# also ${id}.a.c.labib.bot\n`);
     expect(await imported(x)).toMatchObject({ state: 'done', result: { sha256: x.sha256 } });
     expect(readFileSync(join(b.dir, 'backups', id, `${x.backup.id}.tar.gz`)).equals(a.archive)).toBe(true);
-    expect((await b.req('POST', `/v1/computers/${id}/fill`, { key: 'mov1', backupId: x.backup.id })).status).toBe(202);
+    expect((await b.req('POST', `/v1/computers/${id}/fill`, { key: 'mov1', backupId: x.backup.id, arch: 'arm64' })).status).toBe(202);
     expect(await settle(b, 'fill', 'mov1')).toEqual({ state: 'done', result: null });
-    expect(b.jobs).toEqual([fillScript(x.backup.id)]);
-    expect(fillScript('manual-1')).toMatch(/tar -xzf (\S+) -C \/data && tar -dzf \1 -C \/data && .*hold-until-told$/);
+    expect(b.jobs).toEqual([fillScript(x.backup.id, 'arm64')]);
+    expect(fillScript('manual-1', 'arm64')).toMatch(/tar -xzf (\S+) -C \/data && tar -dzf \1 -C \/data && .*hold-until-told && echo arm64 > \/data\/core\/.labib\/programs-from$/);
     expect((await b.req('POST', `/v1/computers/${id}/start`)).body.status).toBe('running');
     // it lives here now: a fill can't touch it any more
-    expect((await b.req('POST', `/v1/computers/${id}/fill`, { key: 'again', backupId: x.backup.id })).body.error.code).toBe('not_new');
+    expect((await b.req('POST', `/v1/computers/${id}/fill`, { key: 'again', backupId: x.backup.id, arch: 'arm64' })).body.error.code).toBe('not_new');
     await b.req('POST', `/v1/computers/${id}/stop`);
-    expect((await b.req('POST', `/v1/computers/${id}/fill`, { key: 'again', backupId: x.backup.id })).body.error.code).toBe('not_new');
+    expect((await b.req('POST', `/v1/computers/${id}/fill`, { key: 'again', backupId: x.backup.id, arch: 'arm64' })).body.error.code).toBe('not_new');
     // a rebuild keeps its old names
     await b.req('POST', `/v1/computers/${id}/rebuild`);
     expect(b.map()).toContain(`# also ${id}.a.c.labib.bot`);
@@ -224,12 +224,18 @@ describe('a computer sent to another host', () => {
     expect(await a.hostd().knock(id, '/secure')).toBe('not_ready');
     expect(a.fd.containers.get(`lc-${id}`)!.status).toBe('exited');
     // the kept copy goes; the address still leads on
-    await a.req('DELETE', `/v1/computers/${id}`);
+    expect((await a.req('DELETE', `/v1/computers/${id}?kept=1`)).status).toBe(204);
     await a.hostd().writeMap();
     expect(a.map()).not.toContain(id);
     expect(a.map('moved.map')).toContain(id);
     expect((await a.req('POST', `/v1/computers/${id}/moved`, { to: null })).status).toBe(204);
     expect(a.map('moved.map')).not.toContain(id);
+  });
+
+  it('deletes a kept copy only where the computer has moved away', async () => {
+    expect((await a.req('DELETE', `/v1/computers/${id}?kept=1`)).body.error.code).toBe('not_moved');
+    expect(a.fd.containers.has(`lc-${id}`)).toBe(true);
+    expect((await b.req('DELETE', `/v1/computers/${id}?kept=1`)).status).toBe(204); // nothing there: nothing to do
   });
 
   it('says it can move computers, and what room it has', async () => {

@@ -14,6 +14,7 @@ import { MINUTE, errMessage } from '../util';
  *    `computer.close`), reminds them before it goes (`computer.remind`) and deletes it 60 days later (`computer.delete`),
  *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
  *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`),
+ *  - moves computers between servers (`computer.move`, services/moves.ts) and deletes the copies left behind (`computer.move-clean`),
  *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
  * Periodic work is queued under a key per time slot, so however many processes tick, a slot runs once.
  */
@@ -37,6 +38,9 @@ const POLICIES: Record<string, Policy> = {
     },
   },
   'computer.revoke': { maxAttempts: 500, backoffMs: () => 10 * MINUTE },
+  // where a move is lives in its own row, and it ends by itself: only a process that died or a database that was away counts as a try
+  'computer.move': { maxAttempts: 10_000, backoffMs: () => 30_000 },
+  'computer.move-clean': { maxAttempts: 7 * 24, backoffMs: () => 60 * MINUTE, giveUp: (j, s) => s.moves.giveUpClean(String(j.payload.moveId)) },
 };
 const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE) };
 
@@ -51,6 +55,8 @@ export class Worker {
   private async handle(j: JobRow): Promise<'done' | { retryAt: number; waited?: boolean }> {
     const p = j.payload as Record<string, unknown>;
     const cs = this.s.computers;
+    // a computer that is down for its move: whatever else is due on it waits until that is over, one way or the other
+    if (p.computerId && (await this.s.ctx.repo.computers.get(String(p.computerId)))?.moving) return { retryAt: this.s.ctx.clock() + MINUTE / 2, waited: true };
     switch (j.kind) {
       case 'computer.create': await cs.runCreate(String(p.computerId)); break;
       case 'computer.wake': await cs.runWake(String(p.computerId), String(p.reason ?? 'client'), p.fromStopped === true); break;
@@ -74,6 +80,16 @@ export class Worker {
       case 'computer.revoke': {
         const r = await cs.runRevoke({ computerId: String(p.computerId), deviceId: p.deviceId as string | undefined, memberId: p.memberId as string | undefined, role: p.role as 'owner' | 'full' | undefined, suspend: p.suspend === true, person: p.person === true });
         if (r === 'later') return { retryAt: this.s.ctx.clock() + 10 * MINUTE };
+        break;
+      }
+      case 'computer.move': {
+        const at = await this.s.moves.run(String(p.moveId));
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
+      case 'computer.move-clean': {
+        const at = await this.s.moves.clean(String(p.moveId));
+        if (at !== null) return { retryAt: at, waited: true };
         break;
       }
       case 'team.purge': await this.s.workspaces.runPurge(String(p.teamId)); break;

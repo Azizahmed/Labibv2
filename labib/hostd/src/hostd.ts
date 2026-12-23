@@ -165,11 +165,16 @@ export function backupScript(bid: string, o: { fast?: boolean } = {}): string {
  * out of the way yet.
  */
 export const HOLD_FILE = '/data/core/.labib/hold-until-told';
+/**
+ * The processor its programs were built for: on another one, or where backups leave programs out, the core installs them
+ * again by itself (apps/desktop/src/main/core/services/agentSetup.ts, `comeBack`).
+ */
+export const PROGRAMS_FROM_FILE = '/data/core/.labib/programs-from';
 
 /** the script that puts an archive into a new computer's empty volume, then reads both again and compares every file */
-export function fillScript(bid: string): string {
+export function fillScript(bid: string, arch: string): string {
   const a = `/backups/${bid}.tar.gz`;
-  return `find /data -mindepth 1 -delete && tar -xzf ${a} -C /data && tar -dzf ${a} -C /data && rm -f /data/core/.share-group-v1 && mkdir -p ${HOLD_FILE.slice(0, HOLD_FILE.lastIndexOf('/'))} && : > ${HOLD_FILE}`;
+  return `find /data -mindepth 1 -delete && tar -xzf ${a} -C /data && tar -dzf ${a} -C /data && rm -f /data/core/.share-group-v1 && mkdir -p ${HOLD_FILE.slice(0, HOLD_FILE.lastIndexOf('/'))} && : > ${HOLD_FILE} && echo ${arch} > ${PROGRAMS_FROM_FILE}`;
 }
 
 export interface HostdDeps {
@@ -458,14 +463,14 @@ export class Hostd {
   /* -------------------------------------------------------------- the API */
 
   /** `maxCpus`, `maxMemoryMb`, `maxDiskGb`: the largest computer this host takes (`limits`, `disk`), so the backend sends a bigger plan to another host */
-  async info(): Promise<{ transfers: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; image: string; imagePresent: boolean }> {
+  async info(): Promise<{ transfers: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; minAvailableMb: number; image: string; imagePresent: boolean }> {
     const all = await this.computers();
     return {
       // this hostd can send and take a computer (`exportBackup`, `importBackup`): the backend moves none to or from one that can't
       transfers: 1, arch: process.arch, diskFreeMb: await mkdir(this.c.BACKUP_DIR, { recursive: true }).then(() => roomFor(this.c.BACKUP_DIR)).then((b) => Math.floor(b / 1048576), () => null),
       computers: all.length, running: all.filter((x) => x.State === 'running').length, maxComputers: this.c.MAX_COMPUTERS,
       maxCpus: this.c.MAX_CPUS, maxMemoryMb: this.c.MAX_MEMORY_MB, maxDiskGb: this.c.DISK_LIMIT === 'none' ? null : this.c.MAX_DISK_GB,
-      memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
+      memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, minAvailableMb: this.c.MIN_AVAILABLE_MB, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
     };
   }
 
@@ -642,9 +647,14 @@ export class Hostd {
     }
   }
 
-  delete(id: string): Promise<void> {
+  /** `kept`: only the copy left behind by a move, so a mistake about where a computer lives can't delete it */
+  delete(id: string, o: { kept?: boolean } = {}): Promise<void> {
     return this.serial(id, async () => {
       this.check(id);
+      if (o.kept && !(await this.movedTo(id))) {
+        if (!(await this.docker.inspect(this.name(id)))) return;
+        throw new HostdError(409, 'not_moved', 'This computer has not moved: it lives here.');
+      }
       await this.docker.remove(this.name(id));
       await this.docker.removeVolume(this.volume(id));
       await rm(join(this.c.BACKUP_DIR, id), { recursive: true, force: true });
@@ -947,15 +957,16 @@ export class Hostd {
    * Put the archive that arrived into the new computer's volume, and compare them file by file. Only for a computer that has
    * never run: nothing here can be anybody's work yet.
    */
-  async fill(id: string, key: string, backupId: string): Promise<Op> {
+  async fill(id: string, key: string, backupId: string, arch: string): Promise<Op> {
     const k = this.opKey(id, 'fill', key);
     const fresh = (i: ContainerInspect) => { if (i.State.Status !== 'created') throw new HostdError(409, 'not_new', 'This computer has run already; restore its backup instead.'); };
+    if (!/^[a-z0-9_]{1,16}$/.test(arch)) throw new HostdError(400, 'invalid', 'arch must be a processor’s name.');
     fresh(await this.must(id));
     if (!BACKUP_RE.test(backupId) || !(await this.listBackups(id)).some((b) => b.id === backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
     return this.ops.run(k, () => this.serial(id, async () => {
       const i = await this.must(id);
       fresh(i);
-      await this.job(id, fillScript(backupId), false, this.jobCpus(i));
+      await this.job(id, fillScript(backupId, arch), false, this.jobCpus(i));
       this.log(`filled ${id} from ${backupId}, every file compared`);
       return null;
     }));

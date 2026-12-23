@@ -39,6 +39,10 @@ export interface Repo {
   runners: Table<T.RunnerRow>;
   sealed: Table<T.SealedRow>;
   appRequests: Table<T.AppRequestRow>;
+  moves: Table<T.MoveRow>;
+  /** change a computer, or a move, by what its row says now: the row after, or undefined when `f` changed nothing (atomic) */
+  changeComputer(id: string, f: (row: T.ComputerRow) => Partial<T.ComputerRow> | null): Promise<T.ComputerRow | undefined>;
+  changeMove(id: string, f: (row: T.MoveRow) => Partial<T.MoveRow> | null): Promise<T.MoveRow | undefined>;
   /**
    * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
    * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
@@ -81,6 +85,7 @@ export function memoryRepo(): Repo {
     runners: new MemoryTable(T.runners),
     sealed: new MemoryTable(T.sealed),
     appRequests: new MemoryTable(T.appRequests),
+    moves: new MemoryTable(T.moves),
   };
   return {
     ...tables,
@@ -102,6 +107,8 @@ export function memoryRepo(): Repo {
       try { await tables.sealed.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.sealed.mutate(fresh.id, f)) ?? (await tables.sealed.get(fresh.id))!;
     },
+    changeComputer: (id, f) => tables.computers.mutate(id, f),
+    changeMove: (id, f) => tables.moves.mutate(id, f),
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
     consumeOtp: async (id, at) => !!(await tables.otps.mutate(id, (r) => (r.consumedAt === null ? { consumedAt: at } : null))),
@@ -125,17 +132,22 @@ async function changeRow<R extends { id: string }>(pool: pg.Pool, def: T.TableDe
   if (!(await table.get(fresh.id))) {
     try { await table.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
   }
+  return (await changeExisting(pool, def, fresh.id, f)).row!;
+}
+
+/** a row changed by what it holds now: the row after (none: undefined) and whether `f` changed it; atomic */
+async function changeExisting<R extends { id: string }>(pool: pg.Pool, def: T.TableDef<R>, id: string, f: (row: R) => Partial<R> | null): Promise<{ row: R | undefined; changed: boolean }> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     // the row is locked until COMMIT: another copy asking meanwhile waits and then sees this one's change
-    await client.query(`SELECT id FROM ${def.name} WHERE id = $1 FOR UPDATE`, [fresh.id]);
+    await client.query(`SELECT id FROM ${def.name} WHERE id = $1 FOR UPDATE`, [id]);
     const rows = new PgTable<R>(client, def);
-    const cur = (await rows.get(fresh.id))!;
-    const patch = f(cur);
-    const next = patch ? (await rows.update(fresh.id, patch))! : cur;
+    const cur = await rows.get(id);
+    const patch = cur ? f(cur) : null;
+    const row = patch ? (await rows.update(id, patch))! : cur;
     await client.query('COMMIT');
-    return next;
+    return { row, changed: !!patch };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw e;
@@ -159,6 +171,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     runners: new PgTable(pool, T.runners),
     sealed: new PgTable(pool, T.sealed),
     appRequests: new PgTable(pool, T.appRequests),
+    moves: new PgTable(pool, T.moves),
   };
   return {
     ...tables,
@@ -203,6 +216,8 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     },
     changeRunner: (fresh, f) => changeRow(pool, T.runners, fresh, f),
     changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
+    changeComputer: async (id, f) => { const r = await changeExisting(pool, T.computers, id, f); return r.changed ? r.row : undefined; },
+    changeMove: async (id, f) => { const r = await changeExisting(pool, T.moves, id, f); return r.changed ? r.row : undefined; },
     async takeOtpAttempt(id, max) {
       const r = await pool.query(`UPDATE ${T.otps.name} SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id`, [id, max]);
       return r.rows[0] ? tables.otps.get(id) : undefined;

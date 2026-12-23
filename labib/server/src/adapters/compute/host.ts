@@ -1,6 +1,6 @@
 import type { CloudBackup, CloudShape } from '@appubot/protocol';
 import { E } from '../../errors';
-import type { ComputerProvider, Sandbox, SandboxSpec, SandboxStatus } from './types';
+import type { ComputerMover, ComputerProvider, HostRoom, HostWork, MoveArchive, Sandbox, SandboxSpec, SandboxStatus } from './types';
 
 /**
  * The computers as containers on Labib's own hosts, each run by labib-hostd (labib/hostd; docs/DEV-PLAN.md, phase B).
@@ -12,7 +12,7 @@ import type { ComputerProvider, Sandbox, SandboxSpec, SandboxStatus } from './ty
 export interface ComputeHost { name: string; url: string; token: string; state?: 'active' | 'draining' | 'removed' }
 
 interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number; /** an older hostd says nothing */ diskGb?: number | null }
-interface HostInfo { computers: number; running: number; maxComputers: number; /** its caps for one computer; an older hostd says nothing */ maxCpus?: number; maxMemoryMb?: number; maxDiskGb?: number | null; memAvailableMb: number | null; imagePresent: boolean }
+interface HostInfo { computers: number; running: number; maxComputers: number; /** its caps for one computer; an older hostd says nothing */ maxCpus?: number; maxMemoryMb?: number; maxDiskGb?: number | null; memAvailableMb: number | null; imagePresent: boolean; /** one that can move computers */ transfers?: number; arch?: string; diskFreeMb?: number | null; minAvailableMb?: number }
 
 /**
  * A backup of a computer's own data takes seconds to a few minutes (the agents' programs are left out; hostd's archive of a
@@ -53,6 +53,57 @@ export class HostProvider implements ComputerProvider {
     this.f = o.fetch ?? ((i, init) => fetch(i, init));
   }
 
+  /** moving a computer between these hosts (labib/hostd README, "Moving computers") */
+  readonly mover: ComputerMover = {
+    hosts: async () => Promise.all((await this.allHosts()).map(async (h) => {
+      const i = await this.call<HostInfo>(h, 'GET', '/info', undefined, { timeoutMs: 15_000 }).catch(() => null);
+      const room: HostRoom | null = i ? {
+        name: h.name, state: h.state === 'draining' ? 'draining' : 'active', transfers: (i.transfers ?? 0) >= 1, arch: i.arch ?? null, computers: i.computers, maxComputers: i.maxComputers, imagePresent: i.imagePresent,
+        maxCpus: i.maxCpus ?? null, maxMemoryMb: i.maxMemoryMb ?? null, maxDiskGb: i.maxDiskGb ?? null, memAvailableMb: i.memAvailableMb, minAvailableMb: i.minAvailableMb ?? 0, diskFreeMb: i.diskFreeMb ?? null,
+      } : null;
+      return { name: h.name, room };
+    })),
+    hostOf: (providerId) => providerId.slice(0, Math.max(0, providerId.indexOf(':'))),
+    idOn: (host, providerId) => `${host}:${providerId.slice(providerId.indexOf(':') + 1)}`,
+    reserve: async (spec) => {
+      const { host, id } = await this.split(this.mover.idOn(spec.host!, spec.from));
+      const v = (await this.call<HostView>(host, 'POST', '/computers', {
+        idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), diskGb: spec.shape.disk, port: spec.port, env: spec.env, id, start: false, aliases: spec.aliases,
+      }, { timeoutMs: 120_000 }))!;
+      return this.sandbox(host, v);
+    },
+    answers: async (publicUrl) => {
+      try { await (await this.f(`${publicUrl}/api/health`, { redirect: 'manual', signal: AbortSignal.timeout(10_000) })).body?.cancel(); return true; } catch { return false; }
+    },
+    work: async (providerId, what, key) => {
+      const { host, id } = await this.split(providerId);
+      const w = await this.call<{ state: HostWork['state']; result?: (Omit<MoveArchive, 'backupId'> & { backup: { id: string } }) | null; error?: HostWork['error'] }>(
+        host, 'GET', `/computers/${encodeURIComponent(id)}/work/${what}/${encodeURIComponent(key)}`, undefined, { allow404: true, timeoutMs: 30_000 });
+      return w ? { state: w.state, ...(w.error ? { error: w.error } : {}), ...(w.result ? { archive: { backupId: w.result.backup.id, sizeBytes: w.result.sizeBytes, sha256: w.result.sha256, contentBytes: w.result.contentBytes } } : {}) } : null;
+    },
+    export: async (providerId, key) => {
+      const { host, id } = await this.split(providerId);
+      await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/export`, { key }, { timeoutMs: 60_000 });
+    },
+    send: async (from, to, key, a) => {
+      const src = await this.split(from), dst = await this.split(to);
+      const g = (await this.call<{ grant: string }>(src.host, 'POST', `/computers/${encodeURIComponent(src.id)}/backups/${encodeURIComponent(a.backupId)}/grant`, undefined, { timeoutMs: 30_000 }))!;
+      await this.call(dst.host, 'POST', `/computers/${encodeURIComponent(dst.id)}/import`, { key, from: src.host.url, grant: g.grant, ...a }, { timeoutMs: 60_000 });
+    },
+    fill: async (providerId, key, backupId, arch) => {
+      const { host, id } = await this.split(providerId);
+      await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/fill`, { key, backupId, arch }, { timeoutMs: 60_000 });
+    },
+    moved: async (providerId, to) => {
+      const { host, id } = await this.split(providerId);
+      await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/moved`, { to }, { timeoutMs: 60_000 });
+    },
+    deleteKept: async (providerId) => {
+      const { host, id } = await this.split(providerId);
+      await this.call(host, 'DELETE', `/computers/${encodeURIComponent(id)}?kept=1`, undefined, { allow404: true });
+    },
+  };
+
   private async allHosts(): Promise<ComputeHost[]> {
     return (await this.resolveHosts()).filter((h) => h.state !== 'removed');
   }
@@ -80,7 +131,7 @@ export class HostProvider implements ComputerProvider {
       try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; code = j.error?.code ?? ''; msg = `${code}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
       const line = `host ${host.name} ${method} ${path} answered ${res.status} ${msg}`;
       // a size above the host's caps: refused for good (labib/hostd `limits`), so the worker stops at once instead of asking again
-      if (res.status === 409 && code === 'too_big') throw E.providerRefused(line);
+      if ((res.status === 409 && code === 'too_big') || (path.endsWith('/import') && code === 'no_room')) throw E.providerRefused(line);
       throw E.providerError(line);
     }
     try { return (text ? JSON.parse(text) : null) as T; } catch { return null; }
