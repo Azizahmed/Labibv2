@@ -5,7 +5,8 @@
  * `Idempotency-Key`: a message asked for again (its answer never came) is the same message, not a second one. What goes
  * wrong is told without the person's address: errors end up in the log and with the job that failed.
  */
-import type { KeptMailer, KeptMessage } from './index';
+import { randomUUID } from 'node:crypto';
+import type { InviteMailer, KeptMailer, KeptMessage, OtpMessage, OtpSender } from './index';
 
 const TIMEOUT_MS = 20_000;
 
@@ -16,6 +17,14 @@ export class CranlMailer implements KeptMailer {
   constructor(private o: CranlMailOptions) {}
 
   sendKept(m: KeptMessage): Promise<void> { return this.send(m); }
+
+  /** the sign-in code, in both languages: nobody is signed in yet, so the person's own isn't known */
+  sendCode(to: string, code: string, ttlMinutes: number): Promise<void> {
+    return this.send({
+      key: `otp-${randomUUID()}`, to, subject: `${code} · رمز الدخول إلى لبيب · Your Labib sign-in code`,
+      text: `رمز الدخول إلى لبيب: ${code}\nيعمل مدة ${ttlMinutes} دقائق ومرة واحدة. لا تعطه لأحد، ولبيب لا يطلبه منك.\nإن لم تطلبه فتجاهل هذه الرسالة.\n\nYour Labib sign-in code: ${code}\nIt works for ${ttlMinutes} minutes, once. Don't give it to anyone; Labib never asks for it.\nIf you didn't ask for it, ignore this email.\n`,
+    });
+  }
 
   private async send(m: { key: string; to: string; subject: string; text: string }): Promise<void> {
     let res: Response;
@@ -32,4 +41,14 @@ export class CranlMailer implements KeptMailer {
     const code = typeof body?.error?.code === 'string' && /^[\w.-]{1,60}$/.test(body.error.code) ? ` ${body.error.code}` : '';
     throw new Error(`the email was not sent (${res.status}${code})`);
   }
+}
+
+/** `OTP_SENDER=email`: sign-in codes go by email. Team invites have no sender of their own yet, as before. */
+export class EmailMessenger implements OtpSender, InviteMailer {
+  constructor(private mailer: CranlMailer) {}
+  async sendOtp(m: OtpMessage): Promise<void> {
+    if (m.channel !== 'email') throw new Error('codes go by email only (OTP_SENDER=email)');
+    await this.mailer.sendCode(m.to, m.code, m.ttlMinutes);
+  }
+  async sendInvite(): Promise<void> { throw new Error('no invite mailer is configured'); }
 }

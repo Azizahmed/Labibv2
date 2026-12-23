@@ -53,8 +53,31 @@ export interface WebCore {
     threads: { get(id: string): { botId: string } | undefined };
     /** the core's countdown with Undo for outward actions (always there in the app; absent, they run at once) */
     outward?: Pick<OutwardGate, 'holdAs'>;
+    /** the tabs the person shares from their own Chrome (labib/packages/bridge); absent: none can be */
+    bridge?: { tabs: SharedTabsPort };
   };
   bus: { emit(event: 'web.tabs.changed', payload: { botId: string }): void };
+}
+
+/** A tab the person shares from their Chrome (ids `c1`, `c2`…), as @labib/bridge's `SharedTabs` keeps it. */
+export interface SharedTabView { ref: string; url: string; title: string; tools: PageTool[] }
+/**
+ * The person's own tabs, in their own browser. Who may use one is settled there (which chat it is shared with); whether a
+ * site may be read or acted on, and each password, payment, download and sign-in, is asked in the browser itself, by the
+ * extension, which refuses on its own. So this host shows no card of its own for them.
+ */
+export interface SharedTabsPort {
+  has(ref: string): boolean;
+  list(a: CallerContext): SharedTabView[];
+  /** throws, in words the agent may read, when it isn't shared with this chat */
+  get(a: CallerContext, ref: string): SharedTabView;
+  info(ref: string): SharedTabView | undefined;
+  ask(ref: string, op:
+    | { op: 'read'; maxChars: number; maxItems: number }
+    | { op: 'act'; site: string; action: PageAction }
+    | { op: 'call'; site: string; tool: string; input: Record<string, unknown> }
+    | { op: 'go'; url: string }
+    | { op: 'close' }): Promise<unknown>;
 }
 
 /** where the panel's page area is, in CSS px of the main window's page (`getBoundingClientRect()`) */
@@ -240,7 +263,49 @@ function describeDone(kind: PageAct, r: ActOutcome, ref: string | undefined): st
   return r.moved ? 'Scrolled.' : 'Nothing scrolled: the page is already at that end.';
 }
 
-export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHostOptions = {}): WebMcpHostApi {
+const viewOf = (t: SharedTabView): TabInfo => ({ id: t.ref, url: t.url, title: t.title, tools: t.tools });
+
+/** what a browser says of a page, read as untrusted: the shapes the rest of this file relies on */
+function pageReadOf(v: unknown): PageRead {
+  const r = (v && typeof v === 'object' ? v : {}) as Partial<PageRead>;
+  const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+  return {
+    token: String(r.token ?? ''), title: String(r.title ?? ''), text: String(r.text ?? ''), textChars: n(r.textChars), more: n(r.more),
+    items: (Array.isArray(r.items) ? r.items : []).filter((i): i is OutlineItem => !!i && typeof i === 'object' && typeof (i as OutlineItem).role === 'string').map((i) => ({ ...i, name: String(i.name ?? '') })),
+    scrollTop: n(r.scrollTop), scrollHeight: n(r.scrollHeight), viewHeight: n(r.viewHeight),
+  };
+}
+
+/** The computer's browser, with the person's shared tabs beside its own: a tab `c1` is worked on in their Chrome. */
+function withShared(own: WebBrowser, shared: SharedTabsPort | undefined): WebBrowser {
+  if (!shared) return own;
+  return {
+    open: async (url, x) => {
+      if (!x.tabId || !shared.has(x.tabId)) return own.open(url, x);
+      await shared.ask(x.tabId, { op: 'go', url });
+      const t = shared.info(x.tabId);
+      if (!t) throw new Error('The user stopped sharing this tab.');
+      return viewOf(t);
+    },
+    info: (id) => { if (!shared.has(id)) return own.info(id); const t = shared.info(id); return t && viewOf(t); },
+    call: async (id, tool, input, x) => {
+      if (!shared.has(id)) return own.call(id, tool, input, x);
+      const r = (await shared.ask(id, { op: 'call', site: x.site, tool, input })) as Partial<CallOutcome> | null;
+      return { ok: r?.ok === true, text: String(r?.text ?? ''), ...(r?.waitedForUser ? { waitedForUser: true } : {}), ...(typeof r?.navigatedTo === 'string' ? { navigatedTo: r.navigatedTo } : {}) };
+    },
+    close: async (id) => { if (!shared.has(id)) return own.close(id); await shared.ask(id, { op: 'close' }); return true; },
+    dock: (id, place) => (id !== null && shared.has(id) ? false : own.dock(id, place)),
+    nav: (id, action) => (shared.has(id) ? false : own.nav(id, action)),
+    read: async (id, x) => (shared.has(id) ? pageReadOf(await shared.ask(id, { op: 'read', ...x })) : own.read(id, x)),
+    act: async (id, action, x) => (shared.has(id) ? ((await shared.ask(id, { op: 'act', site: x.site, action })) as ActOutcome | null) ?? { ok: false } : own.act(id, action, x)),
+    onChange: (fn) => own.onChange(fn),
+  };
+}
+
+export function createWebMcpHost(core: WebCore, ownBrowser: WebBrowser, o: WebMcpHostOptions = {}): WebMcpHostApi {
+  const shared = core.s.bridge?.tabs;
+  const isShared = (id: string) => shared?.has(id) === true;
+  const browser = withShared(ownBrowser, shared);
   const grants = new SiteGrants();
   /** tab id → the chat that opened it */
   const owners = new Map<string, string>();
@@ -292,6 +357,7 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
   const known = (tabId: string) => owners.has(tabId) && !!browser.info(tabId);
 
   const tabOf = (a: CallerContext, id: string): TabInfo => {
+    if (shared && isShared(id)) return viewOf(shared.get(a, id));
     if (owners.get(id) !== a.threadId) throw new Error(`There is no tab ${id} in this chat. web_tools without tab_id lists yours.`);
     const info = browser.info(id);
     if (!info) {
@@ -337,11 +403,12 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
     const item = ref === undefined ? undefined : last?.refs.get(ref);
     if (ref !== undefined && (!last || !item)) return { text: staleRef(ref), isError: true };
     // a secret field is refused before any card (the page checks again when it types)
-    if (tool === 'web_type' && item?.secret) return { text: secretRefusal(item.secret, labelOf(item)), isError: true };
+    // (in the person's own Chrome the extension asks them for this very field first)
+    if (tool === 'web_type' && item?.secret && !isShared(info.id)) return { text: secretRefusal(item.secret, labelOf(item)), isError: true };
     const kind: PageAct = tool === 'web_click' ? 'click' : tool === 'web_type' ? 'type' : 'scroll';
     const before = grants.has(a.threadId, site);
-    const d = await grants.ensure(a.threadId, site, () => askAct(a, site, stripBidi(info.title).slice(0, 120), kind, item ? (stripBidi(item.name).slice(0, 80) || item.role) : ''));
-    if (d === 'allowed' && !before) tell(a.botId);
+    const d = isShared(info.id) ? 'allowed' : await grants.ensure(a.threadId, site, () => askAct(a, site, stripBidi(info.title).slice(0, 120), kind, item ? (stripBidi(item.name).slice(0, 80) || item.role) : ''));
+    if (d === 'allowed' && !before && !isShared(info.id)) tell(a.botId);
     if (d !== 'allowed') {
       core.log.info(`webmcp: ${a.botId} ${tool} on ${site}: ${d}`);
       return {
@@ -409,8 +476,9 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         const tabId = args.tab_id === undefined ? undefined : String(args.tab_id);
         if (tabId !== undefined) tabOf(a, tabId);
         const info = await browser.open(url, { ...(tabId ? { tabId } : {}), label: botName(a) });
-        owners.set(info.id, a.threadId);
         reads.delete(info.id);
+        if (isShared(info.id)) return { text: [header(info), 'It is open in the user\'s own tab, which they see.', toolsSummary(info)].join('\n') };
+        owners.set(info.id, a.threadId);
         changed(info.id);
         const allowed = grants.has(a.threadId, siteOf(info.url) ?? '');
         const note = refusalNote(info);
@@ -421,8 +489,13 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
       case 'web_tools': {
         if (args.tab_id === undefined) {
           const mine = [...owners.entries()].filter(([, t]) => t === a.threadId).map(([id]) => browser.info(id)).filter((i): i is TabInfo => !!i);
-          if (!mine.length) return { text: 'You have no tabs open in this chat. Open one with web_open.' };
-          return { text: `Your tabs:\n${mine.map((i) => `- ${header(i)} (${i.tools.length} tool${i.tools.length === 1 ? '' : 's'})`).join('\n')}` };
+          const theirs = shared?.list(a).map(viewOf) ?? [];
+          if (!mine.length && !theirs.length) return { text: 'You have no tabs open in this chat. Open one with web_open.' };
+          const line = (i: TabInfo) => `- ${header(i)} (${i.tools.length} tool${i.tools.length === 1 ? '' : 's'})`;
+          return { text: [
+            theirs.length ? `Tabs the user shares with you from their own Chrome (signed in as them; they see what you do and may stop sharing at any time; web_close when you are done, which only ends the sharing):\n${theirs.map(line).join('\n')}` : '',
+            mine.length ? `Your tabs:\n${mine.map(line).join('\n')}` : '',
+          ].filter(Boolean).join('\n') };
         }
         const info = tabOf(a, String(args.tab_id));
         return { text: `${header(info)}\n${toolsDetail(info)}` };
@@ -442,8 +515,8 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         const site = siteOf(info.url);
         if (!site) return { text: `The page in tab ${info.id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
         const before = grants.has(a.threadId, site);
-        const d = await grants.ensure(a.threadId, site, () => ask(a, site, name, info.title));
-        if (d === 'allowed' && !before) tell(a.botId);
+        const d = isShared(info.id) ? 'allowed' : await grants.ensure(a.threadId, site, () => ask(a, site, name, info.title));
+        if (d === 'allowed' && !before && !isShared(info.id)) tell(a.botId);
         if (d !== 'allowed') {
           core.log.info(`webmcp: ${a.botId} ${name} on ${site}: ${d}`);
           return {
@@ -475,6 +548,12 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         return act(a, tool, args);
       case 'web_close': {
         const id = String(args.tab_id);
+        if (isShared(id)) {
+          tabOf(a, id);
+          await browser.close(id);
+          reads.delete(id);
+          return { text: `You are done with tab ${id}: it is no longer shared with you, and stays open for the user.` };
+        }
         if (owners.get(id) !== a.threadId) return { text: `There is no tab ${id} in this chat.`, isError: true };
         const closed = browser.info(id) ? await browser.close(id) : true;
         // the Browser tab hears of it before the tab is forgotten

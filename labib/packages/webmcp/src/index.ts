@@ -15,7 +15,7 @@ export { validate, describeInputs, jsonType, type JsonSchema } from './schema';
 export { readTool, readTools, MAX_TOOLS, TOOL_NAME, type PageTool, type PageToolAnnotations } from './registry';
 export { SiteGrants, siteOf, type Decision } from './permissions';
 export { installWebMcp, preloadSource, type PageApi } from './page';
-export { pageTools, pageToolsCode, PAGE_TOOLS_WORLD, type OutlineItem, type PageRead, type PageOp, type OpAnswer, type SecretKind } from './outline';
+export { pageTools, pageToolsCode, PAGE_TOOLS_WORLD, type OutlineItem, type PageRead, type PageOp, type OpAnswer, type SecretKind, type ElementLook } from './outline';
 export { runAction, type PageDriver, type PageAction, type ActOutcome } from './act';
 export { redactUrl, isSecretName, REDACTED } from './redact';
 export { formatRead, outlineLine, secretRefusal, staleRef, stripBidi, MATERIAL_LINE } from './readout';

@@ -665,6 +665,41 @@ describe('a disk that fills as a file is written', () => {
   });
 });
 
+describe('the kept cloud computer, opened for the copy', () => {
+  const kept = (answers: string[]) => {
+    const { world, view } = core();
+    const asked: string[] = [];
+    const set = (state: string) => { view.computer = { state: 'export-only', noticeSeq: 0, copy: { state }, ...(state === 'closed' && asked.length ? { message: 'It couldn’t be opened.' } : {}) } as never; };
+    set('closed');
+    account.status = async () => { asked.push('look'); set(answers.shift()!); return view; };
+    account.exportStart = async () => { asked.push('open'); set('starting'); };
+    return { world, asked };
+  };
+  const account: { status?: () => Promise<unknown>; exportStart?: () => Promise<unknown> } = {};
+  const core = () => {
+    const view = { signedIn: true, paired: true, readAt: Date.now() } as CloudAccountView;
+    const ctx = { log: silentLogger, startedAt: 0, deps: {}, s: { cloudAccount: { current: () => view, status: () => account.status!(), exportStart: () => account.exportStart!() } } } as unknown as CoreCtx;
+    return { view, world: coreWorld(ctx, syncCopy(1_800_000_000_000).sync) };
+  };
+
+  it('is asked for once and waited for', async () => {
+    const { world, asked } = kept(['starting', 'ready']);
+    expect(await world.openCopy()).toBe(false);
+    expect(await world.openCopy()).toBe(false);
+    expect(await world.openCopy()).toBe(true);
+    expect(asked).toEqual(['open', 'look', 'look']);
+  });
+
+  it('that can’t be opened fails the move, and is asked for again at the next try', async () => {
+    const { world, asked } = kept(['closed', 'ready']);
+    expect(await world.openCopy()).toBe(false);
+    await expect(world.openCopy()).rejects.toThrow('It couldn’t be opened.');
+    expect(await world.openCopy()).toBe(false);
+    expect(await world.openCopy()).toBe(true);
+    expect(asked).toEqual(['open', 'look', 'open', 'look']);
+  });
+});
+
 describe('in a running core', () => {
   it('compares the two after a round, and tells a change on either side', async () => {
     const same = core();

@@ -77,6 +77,7 @@ import { createHelperTransport } from './services/nativeHelper';
 import { traceMark } from './startupTrace';
 // LABIB: a bot's outward actions wait with Undo (labib/packages/outward); always on, so no app can leave it out
 import { createOutwardGate } from '@labib/outward';
+import { createLabibBridge } from '@labib/bridge/host'; // LABIB: Labib in Chrome
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
 import { FirstMerge } from './sync/firstMerge'; // LABIB
@@ -226,6 +227,7 @@ export function createCore(deps: CoreDeps): Core {
     settled: (e) => bus.emit('outward.settled', e),
     newId: () => newId('out'),
   });
+  s.bridge = createLabibBridge(ctx); // LABIB: Labib in Chrome (labib/packages/bridge)
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
   ctx.gateway = { get port() { return gateway.port; }, disconnectDevice: (id) => gateway.disconnectDevice(id), reconnectDevice: (id, reason) => gateway.reconnectDevice(id, reason), onlineDevices: () => gateway.onlineDevices(), inFront: (id) => gateway.inFront(id), atDesk: (member) => gateway.atDesk(member) };
@@ -377,6 +379,7 @@ export function createCore(deps: CoreDeps): Core {
       void s.connect.start('launch');
       // after a sleep its relay socket may look open and be long dead: checked at once
       offWake = deps.onWake?.((why) => { s.connect.nudge(why); void s.channels.afterWake(why); }) ?? null;
+      s.bridge.start({ signin: !deps.quiet }); // LABIB: Labib in Chrome: sign-in requests, and the browser's shared tabs
       if (!deps.cloud) s.cloudAccount.watchPhones(); // LABIB: a phone removed here is removed at the cloud computer too
       if (!deps.quiet) {
         // the user's own computer: their AppuBot Cloud account's notices while the window is hidden (nothing without one)
@@ -445,6 +448,7 @@ export function createCore(deps: CoreDeps): Core {
       await step('shelf', () => shelved);
       await step('connect', () => s.connect.stop('shutdown'));
       s.push.stop();
+      s.bridge.stop(); // LABIB: no sign-in request is asked for any more, and the browser's shared tabs are let go
       s.cloudAccount.shutdown();
       s.deviceLogin.stopAll();
       s.outward.stop(); // LABIB: an outward action still counting down never runs

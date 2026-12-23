@@ -883,7 +883,7 @@ export class Gateway {
       const lastFrame = missed.filter((e) => e.event === 'computer.frame').at(-1);
       const caller = this.callerOfConn(conn);
       for (const e of missed) {
-        if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event) /* LABIB */) continue;
+        if (!seesEvent(this.ctx, e.event, e.payload, caller) || !this.mayHear(conn, e.event, e.payload) /* LABIB: not every device hears every event */) continue;
         if (e.event !== 'computer.frame') this.deliver(conn, JSON.stringify({ type: 'event', event: e.event, payload: this.forConn(conn, e.event, e.payload), seq: e.seq }), e);
         else if (e === lastFrame) this.broadcastFrame(e, conn);
       }
@@ -1034,9 +1034,12 @@ export class Gateway {
   /**
    * LABIB: events that aren't for every device, as the methods that read the same aren't (handlers.ts `checkRole`):
    * `sync.updated` is for the person's own devices (it names a folder on this computer), the account (its email, its
-   * plan) for this computer's own window.
+   * plan) for this computer's own window. Labib in Chrome's (labib/packages/bridge) say themselves: a sign-in request goes
+   * to who may answer it, a request on a shared tab to the browser that shares it.
    */
-  private mayHear(c: Conn, event: string): boolean {
+  private mayHear(c: Conn, event: string, payload?: unknown): boolean {
+    const bridge = this.ctx.s.bridge?.hears(event === 'signin.changed' ? { ...c, platform: this.ctx.store.devices.get().devices.find((d) => d.id === c.deviceId)?.platform } : c, event, payload);
+    if (bridge !== undefined) return bridge;
     if (event === 'sync.updated') return (c.role === 'owner' || c.role === 'full') && !c.member;
     if (event.startsWith('cloudAccount.')) return c.role === 'owner' && !c.isPairedDevice;
     return true;
@@ -1051,7 +1054,7 @@ export class Gateway {
     for (const c of this.conns) {
       if (!c.authed || c.role === 'agent') continue;
       if (!seesEvent(this.ctx, e.event, e.payload, this.callerOfConn(c))) continue;
-      if (!this.mayHear(c, e.event)) continue; // LABIB
+      if (!this.mayHear(c, e.event, e.payload)) continue; // LABIB
       if (c.isPairedDevice && e.event === 'thread.updated') {
         lean ??= JSON.stringify({ type: 'event', event: e.event, payload: leanThread(e.payload as Thread), seq: e.seq });
         this.deliver(c, lean, e);

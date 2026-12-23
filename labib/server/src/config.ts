@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { SITE, SITE_ROOT, APP } from '@labib/brand';
+import { SITE, SITE_ROOT, APP, EXTENSION } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
 import { OFFER_PLAN, PLANS } from './plans';
@@ -31,6 +31,8 @@ const EnvSchema = z.object({
    * add one `exp://<host>:<port>/--/cloud/signed-in` with its exact host; production refuses any `exp://` entry.
    */
   ALLOWED_REDIRECTS: z.string().default('labib://cloud/signed-in'),
+  /** the ids of Labib in Chrome whose sign-in returns to it (`https://<id>.chromiumapp.org/signed-in`), comma separated; empty: none */
+  EXTENSION_IDS: z.string().default(EXTENSION.id),
 
   DATABASE_URL: z.string().optional(),
   /** run without Postgres (an in-memory repository): development and tests only, refused in production */
@@ -86,10 +88,10 @@ const EnvSchema = z.object({
   CRANL_WEBHOOK_SECRET: z.string().optional(),
 
   /**
-   * the one-time sign-in code: development only (`dev` logs the code). People sign in with Google or an email and a
-   * password; the code's routes exist only with `dev`, outside production. Unset: `dev` outside production, `none` in it
+   * the one-time sign-in code. `dev` logs the code (development only); `email` sends it to email addresses with the email
+   * service below (EMAIL_API_KEY); `none`: the code's routes aren't there. Unset: `dev` outside production, `none` in it
    */
-  OTP_SENDER: z.enum(['dev', 'none']).optional(),
+  OTP_SENDER: z.enum(['dev', 'email', 'none']).optional(),
   /**
    * Email through CranL's email service: a key that may only send email (scope `email:send`), and the address it is from,
    * on a domain verified there. Unset: no email is sent (the apps show the dates themselves).
@@ -196,6 +198,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
   if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const otpSender = e.OTP_SENDER ?? (production ? 'none' : 'dev');
+  if (otpSender === 'email' && !e.EMAIL_API_KEY) problems.push('EMAIL_API_KEY is required for OTP_SENDER=email');
   const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);
   for (const r of allowedRedirects) {
     if (/^appubot:/i.test(r)) problems.push(`ALLOWED_REDIRECTS: ${r} is AppuBot's app, not Labib's`);
@@ -203,6 +206,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       if (production) problems.push(`ALLOWED_REDIRECTS: ${r}: exp:// (an Expo dev client) is for development only`);
       else if (!expoHost(r)) problems.push(`ALLOWED_REDIRECTS: ${r}: an exp:// entry needs its exact host and port (exp://192.168.1.5:8081/--/cloud/signed-in)`);
     }
+  }
+  for (const id of e.EXTENSION_IDS.split(',').map((s) => s.trim()).filter(Boolean)) {
+    if (/^[a-p]{32}$/.test(id)) allowedRedirects.push(`https://${id}.chromiumapp.org/signed-in`);
+    else problems.push(`EXTENSION_IDS: "${id.slice(0, 40)}" is not an extension's id (32 letters, a to p)`);
   }
   if (e.PAYMENT_PROVIDER === 'edfapay' && (!e.EDFAPAY_API_KEY || !e.EDFAPAY_WEBHOOK_SECRET)) problems.push('EDFAPAY_API_KEY and EDFAPAY_WEBHOOK_SECRET are required for PAYMENT_PROVIDER=edfapay');
   if (e.COMPUTE_PROVIDER === 'cranl' && !e.CRANL_API_KEY) problems.push('CRANL_API_KEY is required for COMPUTE_PROVIDER=cranl');
@@ -227,8 +234,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     /** the operator panel's allow-list (empty: no panel) */
     panelOperators,
     OTP_SENDER: otpSender,
-    /** the one-time code's sign-in routes are served (development only) */
-    otpSignIn: !production && otpSender === 'dev',
+    /** the one-time code's sign-in routes are served */
+    otpSignIn: otpSender === 'email' || (!production && otpSender === 'dev'),
+    /** codes go by email alone: a phone number is told so, whoever's it is */
+    otpEmailOnly: otpSender === 'email',
     email: e.EMAIL_API_KEY ? { apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),

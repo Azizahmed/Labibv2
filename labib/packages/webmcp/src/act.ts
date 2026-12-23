@@ -27,7 +27,7 @@ export interface PageDriver {
 
 export type PageAction =
   | { kind: 'click'; ref: string; token: string }
-  | { kind: 'type'; ref: string; token: string; text: string; submit?: boolean }
+  | { kind: 'type'; ref: string; token: string; text: string; submit?: boolean; /** the person has just allowed this secret field (labib/extension) */ secret?: boolean }
   | { kind: 'scroll'; direction: 'up' | 'down'; ref?: string; token?: string };
 
 export interface ActOutcome {
@@ -73,7 +73,7 @@ export async function runAction(d: PageDriver, a: PageAction): Promise<ActOutcom
   }
 
   if (a.kind === 'type') {
-    const f = await step({ op: 'focus', ref: a.ref, token: a.token });
+    const f = await step({ op: 'focus', ref: a.ref, token: a.token, ...(a.secret ? { secret: true } : {}) });
     if (!f.ok) return fail(f);
     if (a.text) await d.insertText(a.text);
     else await d.key('Backspace');

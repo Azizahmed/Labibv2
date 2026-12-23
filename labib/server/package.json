@@ -17,6 +17,7 @@
     "@appubot/protocol": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@labib/brand": "workspace:*",
+    "@labib/bridge": "workspace:*",
     "hono": "^4.13.23",
     "pg": "^8.13.0",
     "tsx": "^4.23.16",

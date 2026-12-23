@@ -121,10 +121,28 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 | `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | with no reset mailer (today) the page says to write to `SUPPORT_EMAIL`; with one, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way |
 | `GET /reset-password?t`, `POST /reset-password { t, password }` | P | | page / `{ ok: true }` | sets the password, ends every session, marks the email verified |
 | `POST /v1/auth/password/sign-in`, `/v1/auth/password/sign-up` | P | `{ email, password, name?, device }` | `CloudAuthTokenResponseSchema` | the same rules, for scripts and a phone without a browser |
-| `POST /sign-in/otp/request` | P (development only: `OTP_SENDER=dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address |
+| `POST /sign-in/otp/request` | P (served with `OTP_SENDER=email`, or `dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address. With `email`, a phone number is refused (`invalid_request`), whoever's it is: codes go by email alone |
 | `POST /sign-in/otp/complete` | P | `{ identifier, code (6 digits), challenge, state, redirect }`, or `{ ..., next }` for the website | `{ redirectUrl }`: `<redirect>?code=<grant>&state=<state>` (the page navigates there); with no `challenge` it sets the web session cookie and returns `next` |
-| `POST /v1/auth/otp/request` | P (development only) | same as `/sign-in/otp/request` | same |
-| `POST /v1/auth/otp/verify` | P (development only) | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was) |
+| `POST /v1/auth/otp/request` | P (as above) | same as `/sign-in/otp/request` | same |
+| `POST /v1/auth/otp/verify` | P (as above) | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was). Labib in Chrome's "Use an email code instead" |
+
+**"Send to my Labib apps"** (Labib in Chrome; `src/services/appRequests.ts`). A browser asks, the account's own apps show who asks and a confirmation code, one of them answers, and the browser takes its session. The schemas and the exchange are in `labib/packages/bridge/src/requests.ts`.
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `POST /v1/auth/app/request` | P | `CreateRequestSchema`: `{ identifier, challenge, publicKey, device: { name, platform, browser?, os? } }`; `challenge` = SHA-256 of a verifier the browser keeps, `publicKey` its one-time X25519 key | `{ id, expiresAt, ttlSeconds: 180 }`, the same with and without an account. 429 past 1 per 15 s or 5 per 15 min per address, and per client address |
+| `POST /v1/auth/app/poll` | P (the `id` is the secret) | `{ id, wait: 0-25 }` seconds held open | `{ status: waiting\|approved\|refused\|ended, expiresAt }`. A refused sign-in, and one for an address with no account, both read `waiting` until they run out |
+| `POST /v1/auth/app/redeem` | P | `{ id, verifier }` | `{ token, session, sealed? }`, once, within 2 minutes of the approval. A wrong verifier uses the request up. `sealed`: the approving computer's pairing, encrypted to `publicKey`; the backend carries it and can't read it |
+| `POST /v1/auth/app/cancel` | P | `{ id, verifier }` | `{ ok: true }` whatever there was to cancel |
+| `POST /v1/app-requests/connect` | S | the first row without `identifier` | the same: a browser that signed in another way asks the account's computers for a pairing. Its `redeem` answers `{ sealed }`, and its `poll` says `refused` |
+| `POST /v1/app-requests/list` | S (not a browser's session) | `{ rev?, wait }` | `{ items: [{ id, kind, challenge, publicKey, device, createdAt, expiresAt }], rev }`, held open until `rev` changes |
+| `POST /v1/app-requests/answer` | S (not a browser's session) | `{ id, approve, sealed? }` | `{ ok: true }`; 404 once answered, cancelled or run out |
+| `POST /v1/computer/app-requests/list`, `/answer` | C | as the two above | the person's own cloud computer asks and answers for them (their phone is paired with it); never a team's |
+
+- The confirmation code is worked out from `challenge` and `publicKey` on each side; the backend neither makes nor sends it.
+- A phone has no backend session: it sees and answers requests through its paired computer (`signin.list`, `signin.answer`).
+- The row keeps hashes: of the `id`, and of the address asked for (keyed). It goes after a day.
+- A browser's own sign-in page returns to `https://<extension id>.chromiumapp.org/signed-in` for the ids in `EXTENSION_IDS`.
 
 ### 2.2 Account, overview, computer
 

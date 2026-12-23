@@ -27,7 +27,7 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | `POST /v1/computers` `{idempotencyKey, cpu, memoryMb, port, env}` | create and start one; waits for its health, then (up to `PUBLIC_TIMEOUT_SECONDS`) for its public address. `env` keys must be `LABIB_*` and include `LABIB_CLOUD_CONTROL_TOKEN`; hostd adds `LABIB_CLOUD_PORT` and `LABIB_CLOUD_PUBLIC_URL` |
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
-| `POST /v1/computers/:id/start` \| `pause` \| `stop` \| `rebuild` | as named |
+| `POST /v1/computers/:id/start` \| `pause` \| `stop` \| `rebuild` | as named; `start` takes `{copy: true}` for one opened only to be copied from after its plan ended: it needs 1 GB free, not its whole size |
 | `POST /knock/:id` (`X-Labib-Knock: <KNOCK_TOKEN>`, nginx only; `X-Labib-Path`) | the computer's address got no answer: one in idle sleep (`pause`, or stopped by the watchdog) is started when the path is the apps' channel `/secure`, a Telegram delivery `/telegram/…` or another chat channel's webhook `/hooks/<platform>/<channel>` (WhatsApp, Teams); always `503` (`waking`, `asleep`, `stopped`, `not_ready`) so the client tries again. One stopped by `stop` (on hold, plan ended) never wakes this way. host1.labib.bot answers it `404` |
 | `POST /v1/computers/:id/resize` `{cpu, memoryMb}` | new limits |
 | `DELETE /v1/computers/:id` | the container, its volume, its backups |

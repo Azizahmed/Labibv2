@@ -439,6 +439,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
       return;
     // LABIB: the Browser tab (@labib/ui's BrowserPanel) listens for its own bot's pages and reads `web.tabs` again
     case 'web.tabs.changed':
+    // LABIB: Labib in Chrome: a sign-in to answer is asked about by @labib/ui's SignInRequests; a shared tab's are the browser's
+    case 'signin.changed':
+    case 'tabs.request':
+    case 'tabs.cancel':
     // LABIB: the workspaces changed (labib/packages/workspaces): the switcher keeps them itself (@labib/ui, wave 2)
     case 'workspaces.updated':
       return;

@@ -127,11 +127,11 @@ export class HostProvider implements ComputerProvider {
     const v = await this.call<HostView>(host, 'GET', `/computers/${encodeURIComponent(id)}`, undefined, { allow404: true });
     return v ? this.sandbox(host, v) : null;
   }
-  private async act(providerId: string, action: 'start' | 'pause' | 'stop' | 'rebuild'): Promise<Sandbox> {
+  private async act(providerId: string, action: 'start' | 'pause' | 'stop' | 'rebuild', body?: { copy: true }): Promise<Sandbox> {
     const { host, id } = await this.split(providerId);
-    return this.sandbox(host, (await this.call<HostView>(host, 'POST', `/computers/${encodeURIComponent(id)}/${action}`))!);
+    return this.sandbox(host, (await this.call<HostView>(host, 'POST', `/computers/${encodeURIComponent(id)}/${action}`, body))!);
   }
-  start(id: string): Promise<Sandbox> { return this.act(id, 'start'); }
+  start(id: string, o?: { copy?: boolean }): Promise<Sandbox> { return this.act(id, 'start', o?.copy ? { copy: true } : undefined); }
   pause(id: string): Promise<Sandbox> { return this.act(id, 'pause'); }
   stop(id: string): Promise<Sandbox> { return this.act(id, 'stop'); }
   rebuild(id: string): Promise<Sandbox> { return this.act(id, 'rebuild'); }

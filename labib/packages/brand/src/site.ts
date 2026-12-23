@@ -25,6 +25,17 @@ export const SITE = {
 export const X_ACCOUNT: { readonly handle: string; readonly url: string } = { handle: '', url: '' };
 
 /**
+ * Labib in Chrome (labib/extension). `id` follows from the public key in its manifest, so an unpacked build and the
+ * packed one have the same id and the sign-in's return address stays right. An item in the Chrome Web Store gets the
+ * store's own id unless its key is put in the manifest: then this changes with it.
+ */
+export const EXTENSION = {
+  id: 'dbcjadlfcllgnbbjmegglnbajehilpkf',
+  /** where run.labib.bot returns a sign-in to (`chrome.identity.launchWebAuthFlow`) */
+  redirect: 'https://dbcjadlfcllgnbbjmegglnbajehilpkf.chromiumapp.org/signed-in',
+} as const;
+
+/**
  * The X link to offer, or '' for none: only an https address on x.com or twitter.com counts, so an empty or mistyped
  * setting hides the step instead of showing a Follow button that opens nothing.
  */

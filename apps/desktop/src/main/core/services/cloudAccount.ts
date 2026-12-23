@@ -338,6 +338,18 @@ export class CloudAccountService {
 
   get backendUrl(): string { return (this.fake ? 'https://cloud.fake' : this.ctx.deps.cloudBackendUrl ?? CLOUD_BACKEND_URL).replace(/\/+$/, ''); }
 
+  /**
+   * LABIB: how Labib in Chrome's sign-in requests are asked for (labib/packages/bridge `SignInHost`): with this computer's
+   * session, or as the cloud computer with its backend token. Null signed out, and with the stand-in backend.
+   */
+  bridgeAccess(): { baseUrl: string; token: string; computer: boolean; fetch?: typeof fetch } | null {
+    const { cloud, cloudFetch, fetch: f } = this.ctx.deps;
+    if (cloud) return cloud.backendUrl && cloud.backendToken ? { baseUrl: cloud.backendUrl, token: cloud.backendToken, computer: true, ...(f ? { fetch: f } : {}) } : null;
+    const token = this.fake ? null : this.token();
+    const over = cloudFetch ?? f;
+    return token ? { baseUrl: this.backendUrl, token, computer: false, ...(over ? { fetch: over } : {}) } : null;
+  }
+
   /** what this computer is called on the backend and on the cloud computer */
   private device(): CloudDevice {
     const platform = process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';

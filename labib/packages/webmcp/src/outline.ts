@@ -67,7 +67,10 @@ export type PageOp =
   /** whether the real input reached the element since `point` or `focus` */
   | { op: 'delivered'; token: string }
   /** type, step 1: refuse a secret field, focus the field and select what is in it */
-  | { op: 'focus'; ref: string; token: string }
+  /** (`secret`: the person has just allowed typing into this one, in their own browser: labib/extension) */
+  | { op: 'focus'; ref: string; token: string; secret?: boolean }
+  /** what an action on the element would touch, for a gate that asks the person first (labib/extension) */
+  | { op: 'look'; ref: string; token: string }
   /** type, step 2: the field holds `text`, else it is put in as a script would */
   | { op: 'typed'; ref: string; token: string; text: string }
   /** type, submit's fallback when Enter did not reach the field: the form is sent */
@@ -96,6 +99,26 @@ export interface OpAnswer {
   scrollTop?: number;
   scrollHeight?: number;
   viewHeight?: number;
+  look?: ElementLook;
+}
+
+/** the facts of an element a gate goes by: read from the page now, not from what an agent said of it */
+export interface ElementLook {
+  tag: string;
+  role: string;
+  name: string;
+  /** a field whose value stays with the person */
+  secret?: SecretKind;
+  /** where a link goes */
+  href?: string;
+  /** a link that saves its target (`download`) */
+  download?: boolean;
+  /** a file picker */
+  file?: boolean;
+  /** pressing it (or Enter in it) sends a form */
+  submits?: boolean;
+  /** the secret fields in its form, or, with no form around it, on the page */
+  near?: SecretKind[];
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -409,13 +432,48 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
       return { ok: true, delivered: seen } satisfies OpAnswer;
     }
 
+    case 'look': {
+      const el = find(op.ref, op.token);
+      if (!el) return { ok: false, error: 'stale' } satisfies OpAnswer;
+      const tag = tagOf(el);
+      const role = roleOf(el, tag) || tag;
+      const type = tag === 'input' ? inputType(el) : tag === 'button' ? (attr(el, 'type') || 'submit').toLowerCase() : '';
+      // an element inside a link or a label acts as it does
+      const link = tag === 'a' ? el : typeof el.closest === 'function' ? el.closest('a[href]') : null;
+      const form = el.form || (typeof el.closest === 'function' ? el.closest('form') : null);
+      const near = new Set<string>();
+      const scope = form || doc;
+      const fields = typeof scope.querySelectorAll === 'function' ? Array.from(scope.querySelectorAll('input, textarea')) as any[] : [];
+      for (const f of fields) {
+        const k = secretOf(f, tagOf(f));
+        if (!k) continue;
+        // on the page at large only what the person can see counts; a form's own always do
+        let seen = true;
+        if (!form) try { const r = f.getBoundingClientRect(); seen = r.width > 0 && r.height > 0; } catch { seen = true; }
+        if (seen) near.add(k);
+      }
+      const secret = secretOf(el, tag);
+      const href = link ? String(link.href || attr(link, 'href')) : '';
+      const textField = (tag === 'input' && !NOT_TEXT.has(inputType(el))) || tag === 'textarea';
+      const look: ElementLook = {
+        tag, role, name: nameOf(el, tag, role),
+        ...(secret ? { secret } : {}),
+        ...(href ? { href: squash(href, 2000) } : {}),
+        ...(link && link.hasAttribute('download') ? { download: true } : {}),
+        ...(type === 'file' ? { file: true } : {}),
+        ...((form && (type === 'submit' || type === 'image' || (textField && tag === 'input'))) ? { submits: true } : {}),
+        ...(near.size ? { near: Array.from(near) as any } : {}),
+      };
+      return { ok: true, label: labelOf(el), look } satisfies OpAnswer;
+    }
+
     case 'focus': {
       const el = find(op.ref, op.token);
       if (!el) return { ok: false, error: 'stale' } satisfies OpAnswer;
       const tag = tagOf(el);
       const label = labelOf(el);
       const secret = secretOf(el, tag);
-      if (secret) return { ok: false, error: 'secret', secret, label } satisfies OpAnswer;
+      if (secret && !op.secret) return { ok: false, error: 'secret', secret, label } satisfies OpAnswer;
       const typable = (tag === 'input' && !NOT_TEXT.has(inputType(el))) || tag === 'textarea' || el.isContentEditable === true || editableRoot(el);
       if (!typable) return { ok: false, error: 'not-typable', label } satisfies OpAnswer;
       if (disabledOf(el) || el.readOnly === true) return { ok: false, error: 'disabled', label } satisfies OpAnswer;
@@ -444,9 +502,10 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
       const el = find(op.ref, op.token);
       if (!el) return { ok: false, error: 'stale' } satisfies OpAnswer;
       const tag = tagOf(el);
+      const hidden = !!secretOf(el, tag);
       const isField = tag === 'input' || tag === 'textarea';
       const norm = (s: string) => (isField ? s.replace(/\r\n/g, '\n') : s.replace(/\r\n/g, '\n').trim());
-      if (norm(fieldValue(el, tag)) === norm(op.text)) return { ok: true, how: 'input', value: squash(fieldValue(el, tag), 200), matches: true } satisfies OpAnswer;
+      if (norm(fieldValue(el, tag)) === norm(op.text)) return { ok: true, how: 'input', ...(hidden ? {} : { value: squash(fieldValue(el, tag), 200) }), matches: true } satisfies OpAnswer;
       // the typing did not reach it: the text goes in as a page's script would put it, and the page hears of it
       if (isField) {
         try { el.focus({ preventScroll: true }); } catch { /* not focusable */ }
@@ -457,7 +516,7 @@ export function pageTools(op: PageOp, g: any = globalThis): any {
       el.dispatchEvent(new g.Event('input', { bubbles: true, composed: true }));
       el.dispatchEvent(new g.Event('change', { bubbles: true }));
       const now = fieldValue(el, tag);
-      return { ok: true, how: 'set', value: squash(now, 200), matches: norm(now) === norm(op.text) } satisfies OpAnswer;
+      return { ok: true, how: 'set', ...(hidden ? {} : { value: squash(now, 200) }), matches: norm(now) === norm(op.text) } satisfies OpAnswer;
     }
 
     case 'submitFallback': {
