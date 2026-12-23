@@ -1,6 +1,8 @@
 # Labib's own CI (docs/PLAN.md, phase 1). AppuBot's workflows in this folder are disabled on GitHub (their releases,
 # store uploads and badge jobs are theirs); this one checks every push and pull request on Linux. Mac and Windows
-# runners are added when signing and packaging start (phase 10): on a private repo they cost 10x and 2x the minutes.
+# runners are in labib-platforms.yml: on a private repo they cost far more a minute.
+# The repository is private, so every minute is paid for: two jobs side by side, each on a machine with two processors.
+# The local computer's Rust tests are in labib-vmd.yml, which runs only when that code changes.
 name: Labib CI
 
 on:
@@ -18,13 +20,18 @@ concurrency:
   group: labib-ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+  # test files run at once in a package. vitest takes one here (processors minus one), and most tests wait on timers
+  VITEST_MAX_WORKERS: '3'
+
+# No `--affected` and no kept Turborepo results: tests import other packages' files by path (labib/packages/accounts
+# reads apps/desktop), which Turborepo doesn't see, so it would pass over tests a change broke.
 jobs:
   check:
-    name: Check (linux)
+    name: Types and packages
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -34,18 +41,25 @@ jobs:
       - run: pnpm -C packages/mcp-bridge build
       - run: pnpm -C labib/packages/office-mcp build
       - run: pnpm typecheck
-      # two packages at a time, as the runner has two processors: more at once and tests run out of their time
-      - run: pnpm exec turbo run test --continue --concurrency=2
-      # the crates already built, by their versions (a private repo pays by the minute). The Rust tests run even when one
-      # above failed, so that one run says everything
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      # loose: VITEST_MAX_WORKERS reaches the tests. The tests run even when the types fail, so one run says everything
+      - name: Tests of every package but the desktop app
         if: ${{ !cancelled() }}
-        with:
-          path: |
-            ~/.cargo/registry
-            labib/vmd/target
-          key: labib-vmd-${{ runner.os }}-${{ hashFiles('labib/vmd/Cargo.lock') }}
-      - name: labib-vmd (Rust, the local computer)
+        run: pnpm exec turbo run test --continue --concurrency=2 --env-mode=loose --filter='!@appubot/desktop'
+      - name: Tests of the site (it installs by itself)
         if: ${{ !cancelled() }}
-        working-directory: labib/vmd
-        run: cargo test --locked
+        working-directory: labib/site
+        run: pnpm install --frozen-lockfile && pnpm test
+
+  desktop:
+    name: Desktop app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C packages/mcp-bridge build
+      - run: pnpm -C labib/packages/office-mcp build
+      - run: pnpm -C apps/desktop test
