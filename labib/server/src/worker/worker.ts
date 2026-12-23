@@ -3,6 +3,7 @@ import { enqueue } from '../context';
 import type { Services } from '../services';
 import { isRefusal } from '../errors';
 import { MINUTE, errMessage } from '../util';
+import { Watch, WORKER_PULSE_MS } from '../services/watch';
 
 /**
  * The provisioning worker: a queue in Postgres (`jobs`), claimed with `FOR UPDATE SKIP LOCKED`, so any number of server
@@ -21,15 +22,15 @@ import { MINUTE, errMessage } from '../util';
  * `giveUp` runs once a job has failed its last try, or at once when the provider refused it for good (`refused`: hostd's
  * `409 too_big`, which another try won't change).
  */
-interface Policy { maxAttempts: number; backoffMs: (attempt: number) => number; giveUp?: (j: JobRow, s: Services, refused: boolean) => Promise<void> }
+interface Policy { /** its `giveUp` tells the operators itself (with what was paid for it) */ tells?: boolean; maxAttempts: number; backoffMs: (attempt: number) => number; giveUp?: (j: JobRow, s: Services, refused: boolean) => Promise<void> }
 
 const expo = (base: number, cap: number) => (n: number) => Math.min(cap, base * 2 ** Math.max(0, n - 1));
 const POLICIES: Record<string, Policy> = {
-  'computer.create': { maxAttempts: 8, backoffMs: expo(20_000, 5 * MINUTE), giveUp: (j, s, refused) => s.computers.giveUpCreate(String(j.payload.computerId), j.lastError ?? '', refused) },
+  'computer.create': { tells: true, maxAttempts: 8, backoffMs: expo(20_000, 5 * MINUTE), giveUp: (j, s, refused) => s.computers.giveUpCreate(String(j.payload.computerId), j.lastError ?? '', refused) },
   'computer.wake': { maxAttempts: 5, backoffMs: expo(10_000, 2 * MINUTE), giveUp: (j, s) => s.computers.giveUpWake(String(j.payload.computerId)) },
   'computer.open': { maxAttempts: 4, backoffMs: expo(10_000, MINUTE), giveUp: (j, s) => s.computers.giveUpOpen(String(j.payload.computerId)) },
   'computer.resize': {
-    maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE),
+    tells: true, maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE),
     // the payload as stored now: a plan change made while this one was retrying added its payment to it
     giveUp: async (j, s, refused) => {
       const p = ((await s.ctx.repo.jobs.get(j.id))?.payload ?? j.payload) as { computerId: string; shape: { cpu: number; memory: number; disk: number }; orders?: string[] };
@@ -40,12 +41,27 @@ const POLICIES: Record<string, Policy> = {
 };
 const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MINUTE) };
 
+/** what the operators read of a job that failed for good */
+const JOB_NAMES: Record<string, string> = {
+  'computer.create': 'A cloud computer could not be made', 'computer.wake': 'A cloud computer did not wake', 'computer.backup': 'A nightly copy failed',
+  'computer.delete': 'A cloud computer could not be deleted', 'computer.stop': 'A cloud computer could not be stopped', 'billing.renewals': 'Renewals did not run',
+  'computers.sweep': 'The minute check of the cloud computers did not run', 'team.purge': 'A deleted team could not be cleared', 'provider.credit': 'The compute credit could not be read',
+};
+
+/** a job (or a whole round) longer than this is taken for stuck: the longest call, a create, is given ten minutes */
+const STUCK_MS = 12 * MINUTE;
+
 export class Worker {
+  /** what is looked at every minute (services/watch.ts) */
+  readonly watch: Watch;
+  private pulse: ReturnType<typeof setInterval> | null = null;
+  /** when it last finished something: a job, or a round that found none */
+  private movedAt = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
   private waking = false;
   private wakeAgain = false;
-  constructor(private s: Services) {}
+  constructor(private s: Services) { this.watch = new Watch(s); }
 
   /** `waited`: this run only looked and found it too soon, so it isn't one of the job's tries */
   private async handle(j: JobRow): Promise<'done' | { retryAt: number; waited?: boolean }> {
@@ -92,7 +108,9 @@ export class Worker {
   async checkCredit(): Promise<void> {
     const c = await this.s.ctx.compute.credit?.();
     if (!c) return;
-    if ((c.hoursLeft !== null && c.hoursLeft < 72) || (c.balanceUsd !== null && c.balanceUsd < 10)) {
+    const low = (c.hoursLeft !== null && c.hoursLeft < 72) || (c.balanceUsd !== null && c.balanceUsd < 10);
+    await this.s.ctx.alerts.state('provider.credit', `The ${this.s.ctx.compute.name} credit is low: top it up`, low ? [{ key: 'credit', text: `balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate` }] : []);
+    if (low) {
       this.s.ctx.log(`ALERT: ${this.s.ctx.compute.name} credit is low (balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate). Top it up.`);
       await this.s.computers.operatorNotice('credit_low').catch((e) => this.s.ctx.log(`credit notice failed: ${errMessage(e)}`));
     }
@@ -111,7 +129,10 @@ export class Worker {
       ctx.log(refused ? `worker: ${j.kind} (${j.id}) refused for good, not retried: ${msg}` : `worker: ${j.kind} (${j.id}) attempt ${j.attempts} failed: ${msg}`);
       if (refused || j.attempts >= policy.maxAttempts) {
         await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
-        await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`));
+        let told = !!policy.tells;
+        await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => { told = false; ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`); });
+        const about = String(j.payload.computerId ?? j.payload.teamId ?? j.payload.accountId ?? j.kind);
+        if (!told) void ctx.alerts.event(`job:${j.kind}`, JOB_NAMES[j.kind] ?? `The job ${j.kind} failed`, { key: about, text: `${about}: ${refused ? 'refused for good' : `gave up after ${j.attempts} tries`}: ${msg}` });
       } else {
         await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
       }
@@ -127,6 +148,7 @@ export class Worker {
       if (!j) break;
       n += 1;
       await this.runOne(j);
+      this.movedAt = ctx.clock();
     }
     return n;
   }
@@ -187,11 +209,28 @@ export class Worker {
     const tick = async (): Promise<void> => {
       if (this.running) return;
       this.running = true;
-      try { await this.s.runner.sweep(); await this.schedule(); await this.runDue(); } catch (e) { this.s.ctx.log(`worker tick failed: ${errMessage(e)}`); } finally { this.running = false; }
+      try { await this.s.runner.sweep(); await this.schedule(); await this.runDue(); this.movedAt = this.s.ctx.clock(); } catch (e) { this.s.ctx.log(`worker tick failed: ${errMessage(e)}`); } finally { this.running = false; }
     };
     this.timer = setInterval(() => void tick(), tickMs);
     this.timer.unref?.();
     void tick();
+    this.movedAt = this.s.ctx.clock();
+    this.pulse = setInterval(() => void this.beat(), WORKER_PULSE_MS);
+    this.pulse.unref?.();
+    void this.beat();
+    this.watch.start();
   }
-  stop(): void { if (this.timer) clearInterval(this.timer); this.timer = null; }
+
+  /** "the worker is alive", for the readiness check (`GET /health/ready`); not said by one stuck on a job or failing every round */
+  async beat(): Promise<void> {
+    const now = this.s.ctx.clock();
+    if (now - this.movedAt > STUCK_MS) return;
+    await this.s.ctx.repo.beat('worker', now, 0).catch((e) => this.s.ctx.log(`worker pulse failed: ${errMessage(e)}`));
+  }
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    if (this.pulse) clearInterval(this.pulse);
+    this.timer = this.pulse = null;
+    this.watch.stop();
+  }
 }

@@ -347,7 +347,8 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 |---|---|---|
 | `POST /v1/webhooks/edfapay` | W: `X-EdfaPay-Signature` = hex HMAC-SHA256(webhook secret, raw body) | payment events (section 4). Always `200` for a valid delivery; `401` for a bad signature |
 | `POST /v1/webhooks/cranl` | W: `CranL-Signature: t=<unix>,v1=<hex HMAC-SHA256("<t>.<body>")>`, within 10 minutes | sandbox state (`sandbox.sleeping`, `sandbox.running`, `sandbox.failed`, `sandbox.deleted`) and credit alerts (`credit.low`, `credit.depleted`, `budget.threshold`) |
-| `GET /v1/health`, `GET /health` | P | `{ ok: true }` |
+| `GET /v1/health`, `GET /health` | P | `{ ok: true }`: the process answers |
+| `GET /health/ready` | P | `200 { ok: true, database: 'ok', worker: 'ok' }`, or `503` with `database: 'down'` or `worker: 'late'`: for an outside monitor (labib/server/README.md, "Alerts") |
 
 ---
 

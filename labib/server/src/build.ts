@@ -18,6 +18,7 @@ import type { Ctx } from './context';
 import { memoryRepo, pgRepo, type Repo } from './db/repo';
 import { createApp } from './http/app';
 import { createServices, type Services } from './services';
+import { Alerts } from './services/alerts';
 import { sleep, systemClock } from './util';
 import { Worker } from './worker/worker';
 
@@ -52,7 +53,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   // Seed env hosts immediately on boot when using the host compute provider
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
-  const ctx: Ctx = {
+  const wired: Omit<Ctx, 'alerts'> = {
     config, repo, log, clock: systemClock, sleep,
     payments: config.PAYMENT_PROVIDER === 'edfapay'
       ? new EdfaPayProvider({ apiKey: config.EDFAPAY_API_KEY!, webhookSecret: config.EDFAPAY_WEBHOOK_SECRET!, baseUrl: config.EDFAPAY_BASE_URL })
@@ -79,10 +80,12 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       : config.production ? null : Uint8Array.from(createHash('sha256').update(`ticket:${config.serverSecret}`).digest()),
     ...over,
   };
+  const ctx = wired as Ctx;
+  ctx.alerts = over.alerts ?? new Alerts(ctx);
   const services = createServices(ctx);
   const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);
   const prevOnEnqueue = ctx.onEnqueue;
   ctx.onEnqueue = (kind) => { prevOnEnqueue?.(kind); worker.nudge(kind); };
-  return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
+  return { app, services, worker, ctx, close: async () => { worker.stop(); await ctx.alerts.settled(); await repo.close(); } };
 }

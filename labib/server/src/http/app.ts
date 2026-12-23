@@ -30,6 +30,7 @@ import { mountWebApp, ownForm, webCookie } from './webApp';
 import { RateLimiter } from './ratelimit';
 import { mountPanel } from '../panel/routes';
 import { mountAdminApi } from '../panel/api';
+import { readiness } from '../services/watch';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
 // `webToken`: the cookie's session, on /app/v1 only (webApp.ts). `ownHeaders`: the response set its own policy and caching
@@ -135,6 +136,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     }
     if (err instanceof UniqueViolation) return c.json(E.conflict('That already exists.').body(), 409);
     ctx.log(`500 ${c.req.method} ${c.req.path}: ${errMessage(err)}`);
+    ctx.alerts.serverError(c.req.method, c.req.path);
     return c.json(E.internal().body(), 500);
   });
   app.notFound((c) => c.json(E.notFound().body(), 404));
@@ -486,7 +488,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // the web version at /app: its page, its files, and the same API for its cookie (webApp.ts guards it)
   mountWebApp(app, ctx.config, WEB_COOKIE);
   app.route('/app/v1', v1);
+  // `/health`: this process answers (the platform restarts one that doesn't). `/health/ready`: it can do its work (an outside monitor asks this)
   app.get('/health', (c) => c.json({ ok: true }));
+  const ready = readiness(s);
+  app.get('/health/ready', async (c) => { const r = await ready(); return c.json(r, r.ok ? 200 : 503); });
 
   /* ------------------------------------------------------------ web pages */
 

@@ -67,6 +67,8 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `TRUST_PROXY` | how many proxies in front append to `X-Forwarded-For` (CranL: 1). The client address is read that many entries from the right, as the relay does; default 1 in production, 0 (the socket) elsewhere |
 | `JOIN_URL` | the origin of join and invite links (`/j/<code>`, `/invite`). Default: `PUBLIC_URL`, since this server serves both |
 | `ALERT_ACCOUNTS` | Labib's operator accounts (emails): their own computers get a `credit_low` notice, at most once a day, when the compute provider's prepaid credit runs low. Customers never see it |
+| `ALERT_EMAILS` | who gets an email when something breaks (addresses, comma separated; they need no Labib account). Empty: the addresses in `ALERT_ACCOUNTS`. Neither, or no `EMAIL_API_KEY`: alerts are lines in the log only. See "Alerts" below |
+| `RELAY_HEALTH_URL` | the relay's health address, looked at every minute. Unset: `https://relay.labib.bot/health` with `NODE_ENV=production`, nothing otherwise (so set it on a deploy that runs in development mode); `none`: not looked at |
 | `SYNC_ACCOUNTS` | who has one synced Labib (`docs/SYNC-PLAN.md`). Empty (the default): nobody begins. `since:2027-01-31`: accounts made from that day on (Riyadh). Emails, comma separated, also beside a `since`: those accounts. `all`: everyone. Read by the apps with the account and by a cloud computer with its heartbeat. An account that has begun keeps it when it is no longer named here: its computers hold the same agents by then, and apart each would run everything twice |
 | `STARTER_OFFER`, `STARTER_OFFER_HALALAS`, `STARTER_OFFER_MONTHS`, `STARTER_OFFER_UNTIL` | the pre-launch offer on Starter, paid monthly. `STARTER_OFFER=1` switches it on: the catalog's Starter carries `offer` and a Starter monthly checkout is charged `STARTER_OFFER_HALALAS` (default 4400, SAR 44, VAT included) in place of the plan's SAR 89, for the subscriber's first `STARTER_OFFER_MONTHS` billing months (default 1; 0: for as long as they stay on Starter monthly), then the plan's price. `STARTER_OFFER_UNTIL` (`YYYY-MM-DD`, to the end of that day in Riyadh) closes it to newcomers; empty: until switched off. Off (the default): SAR 89 everywhere, no code change; whoever joined during the offer keeps what they were promised (`subscription_offers`). The price in `plans.ts` never changes |
 | `PANEL_OPERATORS` | who may sign in to the operator panel at `/panel` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Empty (the default): no panel, every `/panel` address answers 404. See "The operator panel" below |
@@ -79,6 +81,53 @@ Things you set up by hand at the providers:
 1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://run.labib.bot/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
 3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
+
+## Alerts
+
+When something breaks, the operators get an email (`ALERT_EMAILS`, through the same CranL key as every other email) and the
+log gets a line starting with `ALERT`. The mail has ids only, never a customer's name or address. `services/alerts.ts` decides
+what is told, `services/watch.ts` looks every minute, beside the job queue so a long backup doesn't hold it up.
+
+| What | Told |
+|---|---|
+| a server (`compute_hosts`, active or draining) doesn't answer `GET /v1/info` | after 2 minutes away |
+| a server has 90% of its computers taken; has under 4896 MB free (one Starter computer and hostd's own reserve); or lacks the computers' image | after 10 minutes |
+| the relay's `/health` isn't 200 | after 2 minutes |
+| a job failed for good (making, waking, resizing, stopping, deleting a computer, a nightly copy, the minute check…); a computer or resize that was paid for and not given, with its order | at once |
+| renewals that end in an error (not a declined card: that is the customer's) | at once |
+| the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
+| 10 answers with a 500 within 5 minutes, in one process | at once |
+| the compute credit is low (hourly), or CranL's webhook says so | at once |
+| an error nobody handles (`unhandledRejection`) | at once |
+
+**Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week), and once when it is
+over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is
+gathered and told together, an hour later at the earliest. The state is the `alerts` table, changed under a row lock, so a
+restart repeats nothing and of several processes one sends. A mail that can't be sent stays in its row and is tried every ten
+minutes. Raising an alert never throws: the work that raised it goes on.
+
+**`ALERT_EMAILS` beside `ALERT_ACCOUNTS`**: the second names Labib accounts, whose own computers show the `credit_low` notice
+in the app. A mail needs only an address, and the right one may have no account (a shared mailbox, another provider), so it
+has a setting of its own and falls back to the accounts.
+
+**Health**: `GET /health` says only that the process answers; the platform restarts by it, so it stays that cheap.
+`GET /health/ready` says whether the backend can work: the database answered within 2 seconds, and a worker (this process's or
+another's) was alive in the last 3 minutes. 200, or 503 with which of the two it is, and nothing else. It is kept for 5
+seconds, so it may be asked often. Don't give it to the platform as the restart check: a restart doesn't cure a database.
+
+**What the backend can't tell** is its own death, the death of its database (that is where the alerts are kept), or of CranL's
+email. For that, set up a monitor outside CranL (any free uptime service):
+
+1. `https://run.labib.bot/health/ready`, every 5 minutes or oftener, expecting status 200, told after 2 failures in a row.
+2. `https://relay.labib.bot/health`, the same.
+3. Told by email to an address that doesn't depend on Labib (not `@labib.bot`), and by the service's phone app if it has one.
+
+**Try it** after setting `ALERT_EMAILS`: the log's first lines say `alerts are emailed to 1 address(es)`. Enrol a server with a
+wrong address in the admin console ("save without live probe"), wait three minutes for the mail, then remove it: the mail
+that says it is over comes about ten minutes later.
+
+An unhandled rejection doesn't end this process, as it doesn't the relay's or hostd's: it is logged and told. An exception
+nobody caught still does, and the platform starts it again.
 
 ## The web version (`/app`)
 

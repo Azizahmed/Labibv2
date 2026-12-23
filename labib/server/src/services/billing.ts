@@ -407,9 +407,12 @@ export class BillingService {
   async runRenewals(): Promise<void> {
     const now = this.ctx.clock();
     const due = await this.ctx.repo.subscriptions.find({ status: { in: ['active', 'past_due'] }, periodEnd: { lte: now } });
+    const failed: { key: string; text: string }[] = [];
     for (const sub of due) {
-      try { await this.renewOne(sub); } catch (e) { this.ctx.log(`renewal of ${sub.id} failed: ${errMessage(e)}`); }
+      try { await this.renewOne(sub); } catch (e) { this.ctx.log(`renewal of ${sub.id} failed: ${errMessage(e)}`); failed.push({ key: sub.id, text: `subscription ${sub.id}: ${errMessage(e)}` }); }
     }
+    // an error, not a card that was declined (that is the customer's to put right, and their app says so)
+    await this.ctx.alerts.state('billing.renewals', 'Renewals end in an error', failed);
   }
 
   private async renewOne(sub: SubscriptionRow): Promise<void> {
