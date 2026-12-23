@@ -130,7 +130,7 @@ describe('the relay', () => {
   it('the brand’s relay in production, none elsewhere, and none when switched off', () => {
     const prod = {
       NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SERVER_SECRET: SECRET, CONNECT_TICKET_SECRET_HEX: 'a'.repeat(64),
-      PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'k', EDFAPAY_WEBHOOK_SECRET: 's', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'k',
+      PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'k', EDFAPAY_WEBHOOK_SECRET: 's', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'k', EMAIL_API_KEY: 'k',
     };
     expect(loadConfig(prod).relayHealthUrl).toMatch(/^https:\/\/relay\..+\/health$/);
     expect(loadConfig({ ...prod, RELAY_HEALTH_URL: 'none' }).relayHealthUrl).toBeNull();
