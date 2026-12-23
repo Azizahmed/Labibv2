@@ -885,6 +885,8 @@ export class ComputerService {
     await this.ctx.repo.notices.deleteWhere({ computerId: c.id });
     if (c.ownerKind === 'account') await this.ctx.repo.sealed.delete(c.ownerId);
     await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null, openState: null, openUntil: null, reminded: null, moving: null, movedFrom: null });
+    // once more: a move that ended meanwhile kept one
+    await this.moves?.dropCopiesOf(c.id);
     await this.log(c.id, 'instance.delete', 'system', 'kept its days after the plan ended, or deleted by its owner');
     return null;
   }

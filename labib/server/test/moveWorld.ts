@@ -16,7 +16,7 @@ export class World {
   /** how many calls went out (to servers, computers and the database), and what to do as the next one starts or ends */
   n = 0;
   names: string[] = [];
-  before: ((n: number, name: string) => void) | null = null;
+  before: ((n: number, name: string) => void | Promise<void>) | null = null;
   after: ((n: number, name: string) => void) | null = null;
   /** the process is dead: nothing it still tries has any effect */
   dead = false;
@@ -53,7 +53,7 @@ export class World {
         if (self.dead) throw new Error('the process is dead');
         const n = (self.n += 1);
         self.names.push(prefix + name);
-        self.before?.(n, prefix + name);
+        await self.before?.(n, prefix + name);
         if (self.dead) throw new Error('the process is dead');
         const r = await (f as (...b: unknown[]) => unknown).apply(x, a);
         self.after?.(n, prefix + name);
@@ -62,6 +62,15 @@ export class World {
       };
     }
   }
+  /** the computer goes at once, whatever is under way: a team at its archive's end, or (`all`) an account's deletion, which leaves no row */
+  gone = false;
+  deleteNow = (all: boolean): Promise<void> => this.apart(async () => {
+    this.gone = true;
+    for (const x of await this.repo.subscriptions.find({})) await this.repo.subscriptions.update(x.id, { status: 'expired' });
+    await this.repo.computers.update(this.id, { state: 'export-only', exportUntil: null });
+    await this.h.services.computers.runDelete(this.id);
+    if (all) await this.repo.computers.delete(this.id);
+  });
   /** what the test itself looks at isn't the server's doing */
   private quiet = false;
   private async apart<T>(f: () => Promise<T>): Promise<T> { const was = this.quiet; this.quiet = true; try { return await f(); } finally { this.quiet = was; } }
@@ -77,6 +86,7 @@ export class World {
     for (const [id, b] of this.h.compute.boxes) {
       if (b.status !== 'running') { this.working.delete(id); continue; }
       const r = await this.apart(() => this.h.call('POST', '/v1/computer/heartbeat', { token: b.spec.env.LABIB_CLOUD_BACKEND_TOKEN, body: { busy: false, nextWakeAt: null, clients: 0, takeover: false, liveSessions: 0, noticeSeq: 0, revision: 3, version: '1.0.0', state: 'ok' } }));
+      if (r.status === 401 && this.gone) { this.working.delete(id); continue; }
       if (r.status !== 200) throw new Error(`heartbeat: ${r.status} ${JSON.stringify(r.json)}`);
       if (r.json.state === 'ok') this.working.add(id); else this.working.delete(id);
     }
@@ -94,7 +104,7 @@ export class World {
       this.h.advance(15_000);
     }
     const m = await this.move();
-    throw new Error(`timed out: ${what} (step ${m?.step}, error ${JSON.stringify(m?.error)}, computer ${(await this.row()).state}; ${this.h.logs.slice(-6).join(' | ')})`);
+    throw new Error(`timed out: ${what} (step ${m?.step}, error ${JSON.stringify(m?.error)}, computer ${(await this.row())?.state}; ${this.h.logs.slice(-6).join(' | ')})`);
   }
   over = (id?: string) => async (): Promise<boolean> => (await this.move(id)).live === null;
   async start(toHost: string | null = 'two'): Promise<MoveRow> { return this.h.services.moves.ask({ computerId: this.id, toHost, by: 'boss@labib.bot' }); }

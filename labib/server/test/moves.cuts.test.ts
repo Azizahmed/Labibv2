@@ -99,3 +99,21 @@ for (const asleep of [false, true]) {
     }, 60_000);
   });
 }
+
+for (const all of [false, true]) {
+  it(`leaves nothing on either server when the computer is deleted at any call${all ? ', its row too' : ''}`, async () => {
+    const { calls } = await map();
+    await each(calls, async ({ n, name }) => {
+      const w = await ready({});
+      await w.start();
+      const from = w.n;
+      w.before = async (k) => { if (k - from === n) await w.deleteNow(all); };
+      await w.until(w.over(), `deleted at ${n} ${name}`);
+      w.h.advance(15_000); await w.h.work();
+      const said = `deleted at call ${n} (${name}), ended ${(await w.move()).step}`;
+      expect([...w.h.compute.boxes.keys()], said).toEqual([]);
+      expect((await w.move()).copy, said).not.toBe('kept');
+      expect(w.hosts.twice, said).toEqual([]);
+    });
+  }, 90_000);
+}

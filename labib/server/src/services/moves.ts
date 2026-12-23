@@ -483,7 +483,8 @@ export class MoveService {
 
   private async open(m: MoveRow): Promise<number | null> {
     const c = await this.ctx.repo.computers.get(m.computerId);
-    if (c?.moving === m.id) {
+    if (!c || c.state === 'deleted') return this.goneWith(m);
+    if (c.moving === m.id) {
       // as its plan says now (it may have been paid again meanwhile, which queued a wake)
       if (isEnded(c.state)) { await this.ctx.compute.stop(m.toProviderId!); await this.release(m, () => ({})); } else {
         const ok = await this.ctx.control.state(this.target(c, m.toUrl!), { state: 'ok' }).then(() => true, (e) => { this.ctx.log(`move ${m.id}: letting it work failed: ${errMessage(e)}`); return false; });
@@ -506,6 +507,8 @@ export class MoveService {
   }
 
   private async retire(m: MoveRow): Promise<number | null> {
+    const c = await this.ctx.repo.computers.get(m.computerId);
+    if (!c || c.state === 'deleted') return this.goneWith(m);
     try {
       await this.ctx.compute.stop(m.fromProviderId);
       await this.mover.moved(m.fromProviderId, m.toUrl);
@@ -517,7 +520,17 @@ export class MoveService {
     const keepUntil = this.now() + KEEP_COPY_MS;
     await this.queueClean(m.id, keepUntil);
     await this.ctx.repo.changeMove(m.id, (r) => (r.step === 'retiring' && r.live ? { live: null, step: 'done', finishedAt: this.now(), copy: 'kept', leftId: m.fromProviderId, keepUntil } : null));
+    // deleted just now: whoever deleted it couldn't see this copy yet
+    const after = await this.ctx.repo.computers.get(m.computerId);
+    if (!after || after.state === 'deleted') await this.dropCopy(m.id);
     this.ctx.log(`move ${m.id}: computer ${m.computerId} moved from ${m.fromHost} to ${m.toHost}`);
+    return null;
+  }
+
+  /** deleted while it moved, by its owner or with its account: nothing of it stays on either server, and no copy is kept */
+  private async goneWith(m: MoveRow): Promise<null> {
+    for (const id of [m.toProviderId!, m.fromProviderId]) await this.ctx.compute.delete(id);
+    await this.ctx.repo.changeMove(m.id, (r) => (r.step === m.step && r.live ? { live: null, step: 'failed', finishedAt: this.now(), copy: 'deleted', leftId: null, keepUntil: null, error: { code: 'changed', message: 'The computer was deleted meanwhile.' } } : null));
     return null;
   }
 
@@ -588,6 +601,7 @@ export class MoveService {
   /** going back didn't work: it stays where it is, and starts there again */
   private async stay(m: MoveRow, e: unknown): Promise<null> {
     const c = await this.ctx.repo.computers.get(m.computerId);
+    if (!c || c.state === 'deleted') return this.goneWith(m);
     if (c?.moving === m.id) {
       await this.briefly(this.mover.moved(m.fromProviderId, m.toUrl)).catch(() => undefined);
       if (isEnded(c.state)) await this.release(m, () => ({}));

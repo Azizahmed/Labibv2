@@ -224,6 +224,9 @@ restart. Nobody copies anything by hand.
 4. Look at `df -h` on both: the old host holds one more archive per computer until its copy is deleted, the new one the
    archive and the files. A move is refused when the target lacks room.
 
+After the first move, don't put the backend back to a version from before moving existed: it wouldn't know the tokens of the computers
+that moved, and would refuse them.
+
 **Then:**
 
 1. Rehearse (below), then move one of your own computers. Open it in the app, on the phone, and send its Telegram bot a message.
@@ -260,7 +263,7 @@ after each compares every file and checks that nothing ran twice.
 cd labib/hostd/rehearsal
 node rehearse.mjs build       # on Windows: SOURCE=<an export with LF line endings, as in Deploy>
 node rehearse.mjs up
-node rehearse.mjs check       # SIZE_MB=3000 for a larger one; ONLY=plain (alias, cuts, lost, cancel, refused, drain, logs) for one part
+node rehearse.mjs check       # SIZE_MB=3000 for a larger one; ONLY=plain (alias, cuts, switched, lost, cancel, asleep, refused, drain, logs) for one part
 node rehearse.mjs down
 ```
 

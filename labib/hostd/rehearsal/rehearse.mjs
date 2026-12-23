@@ -179,7 +179,7 @@ const scenes = {
   },
   async cuts() {
     say('--- moves with a crash in the middle: the backend, each labib-hostd and the network');
-    for (const [at, what] of [['saving', 'backend'], ['saving', 'hostd-from'], ['copying', 'backend'], ['copying', 'hostd-from'], ['copying', 'hostd-to'], ['copying', 'network'], ['filling', 'hostd-to'], ['filling', 'backend'], ['checking', 'backend'], ['opening', 'backend']]) {
+    for (const [at, what] of [['saving', 'backend'], ['saving', 'hostd-from'], ['copying', 'backend'], ['copying', 'hostd-from'], ['copying', 'hostd-to'], ['copying', 'network'], ['filling', 'hostd-to'], ['filling', 'backend'], ['checking', 'backend']]) {
       if (ONLY[1] && ONLY[1] !== at) continue;
       const c = computers()[0], to = c.host === 'a' ? 'b' : 'a', was = files(c), w = watch(), id = start(c, to);
       say(`${what} cut while ${at}, reh-${c.host} to reh-${to}`);
@@ -196,6 +196,27 @@ const scenes = {
       check('it was cut, and the move went on to its end', did && m.step === 'done', `${m.step}, ${m.down} s without the computer; ${m.error || 'no error'}`);
       check('it never ran on both', !seen.both.length, `${seen.looks} looks`);
       await well(c.id, m.step === 'done' ? to : c.host, was, { quick: true });
+    }
+  },
+  async switched() {
+    say('--- the backend stops dead right at the switch, and right after the computer may work');
+    // over in a blink, so the database holds its breath there: the move's own row isn't written yet when the backend dies
+    for (const [step, when] of [['opening', 'the computer\'s row is switched, the move doesn\'t know it yet'], ['retiring', 'it was told it may work, the move doesn\'t know it yet']]) {
+      const c = computers()[0], to = c.host === 'a' ? 'b' : 'a', was = files(c);
+      sql(`create or replace function reh_hold() returns trigger as $$ begin if new.step = '${step}' and old.step <> new.step then perform pg_sleep(20); end if; return new; end $$ language plpgsql; drop trigger if exists reh_hold on computer_moves; create trigger reh_hold before update on computer_moves for each row execute function reh_hold()`);
+      const w = watch(), id = start(c, to);
+      await until('the moment', () => sql("select count(*) from pg_stat_activity where wait_event = 'PgSleep'") !== '0', 300, 300);
+      dc('kill', 'api');
+      const at = [move(id).step, computer(c.id).host];
+      sql("select pg_terminate_backend(pid) from pg_stat_activity where wait_event = 'PgSleep'; drop trigger reh_hold on computer_moves");
+      check(`cut where ${when}`, at[1] === to && at[0] !== step, at.join(', reh-'));
+      await sleep(3000); dc('start', 'api');
+      await until('the backend', () => http('GET', 'http://127.0.0.1:8080/v1/health').status === 200, 90);
+      sql("update jobs set locked_until = 0 where status = 'running'");
+      const m = await follow(id), seen = await w.stop();
+      check('the move went on to its end', m.step === 'done', m.error || 'no error');
+      check('it never ran on both', !seen.both.length, `${seen.looks} looks`);
+      await well(c.id, to, was, { quick: true });
     }
   },
   async lost() {
@@ -222,6 +243,19 @@ const scenes = {
     const m = await follow(id, async (step) => { if (step === 'copying') admin('POST', `/v1/admin/moves/${id}/cancel`, {}); });
     check('it is cancelled', m.step === 'cancelled', `${m.down} s without the computer`);
     await well(c.id, c.host, was);
+  },
+  async asleep() {
+    say('--- a sleeping computer: it moves asleep, and its old address wakes it');
+    const c = computers()[0], to = c.host === 'a' ? 'b' : 'a', was = files(c);
+    // nobody has used it for a day, on the database's clock; the next sweep lets it sleep
+    await until('it to fall asleep', () => { sql(`update computers set last_active_at = 1 where id = '${c.id}' and state = 'running'`); return computer(c.id).state === 'asleep' && !running(c.host).length; }, 200, 3000);
+    const w = watch(), m = await follow(start(c, to)), seen = await w.stop();
+    check('the move is done', m.step === 'done', `${m.down} s closed; ${m.error || 'no error'}`);
+    const n = computer(c.id);
+    check('it never ran on both, and sleeps again', !seen.both.length && n.state === 'asleep' && n.host === to && !running(to).length && !running(c.host).length, n.state);
+    const knock = http('GET', `${c.url}/secure`);
+    check('its old address knocks on its new host', knock.status === 503, String(knock.status));
+    await well(c.id, to, was);
   },
   async refused() {
     say('--- what is refused before anything is touched, and an archive nobody was given');
