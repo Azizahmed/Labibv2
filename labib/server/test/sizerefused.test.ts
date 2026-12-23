@@ -82,13 +82,13 @@ describe('a resize that doesn’t happen', () => {
     expect(pay.meta.notApplied).toMatchObject({ what: 'resize', why: 'refused', computerId: expect.stringMatching(/^cmp_/), shape: { cpu: 4, memory: 16, disk: 40 } });
     expect((await accessLog(h, token))[0]).toMatchObject({ action: 'instance.resize_failed', actor: 'system' });
     // the operator's log line: ids and amounts, no email
-    const alert = h.logs.find((l) => l.startsWith('ALERT: computer'))!;
+    const alert = h.logs.find((l) => l.startsWith('ALERT computer'))!;
     expect(alert).toContain(`order ${pay.id} (upgrade, ${pay.amount} halalas)`);
     expect(alert).toContain(`refund ${pay.id}`);
     expect(h.logs.join('\n')).not.toContain('you@example.com');
     // nothing tries it again later
     await retry(h, 3);
-    expect(h.logs.filter((l) => l.startsWith('ALERT: computer'))).toHaveLength(1);
+    expect(h.logs.filter((l) => l.startsWith('ALERT computer'))).toHaveLength(1);
     expect((await view(h, token)).message).toBe(RESIZE_LINE);
   });
 
@@ -147,7 +147,7 @@ describe('a resize that doesn’t happen', () => {
     const v = await view(h, token);
     expect(v.message).toBe(RESIZE_LINE);
     expect(v.computer!.shape).toMatchObject({ cpu: 4, memory: 8 });
-    expect(h.logs.some((l) => l.startsWith('ALERT: computer') && l.includes(`order ${renewal.id} (renewal, 29900 halalas)`))).toBe(true);
+    expect(h.logs.some((l) => l.startsWith('ALERT computer') && l.includes(`order ${renewal.id} (renewal, 29900 halalas)`))).toBe(true);
   });
 
   it('marks both payments when a second plan change comes while the first resize still waits', async () => {
@@ -178,7 +178,7 @@ describe('a new computer the host refuses', () => {
     expect(await view(h, token)).toMatchObject({ state: 'failed', message: CREATE_LINE });
     const pay = (await h.ctx.repo.payments.get(co.json.sessionId))!;
     expect(pay.meta.notApplied).toMatchObject({ what: 'create', why: 'refused' });
-    const alert = h.logs.find((l) => l.startsWith('ALERT: computer'))!;
+    const alert = h.logs.find((l) => l.startsWith('ALERT computer'))!;
     expect(alert).toContain(`order ${pay.id} (checkout`);
     expect(h.logs.join('\n')).not.toContain('big@example.com');
   });

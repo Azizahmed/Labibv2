@@ -173,6 +173,20 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 | `GET /v1/promo` | P | - | `{ id, open, model }` | No app asks since 2026-12-09 (the launch gift was removed); kept for older desktops. Labib has no free Claude day: answers `{ id: 'none', open: false, model: 'none' }` |
 | `POST /v1/promo/start` | S | `{}` | `{ enabled: false }` | No app asks since 2026-12-09; kept for older desktops. Answers `{ enabled: false }` |
 
+**Deleting the account** (`src/services/deletion.ts`, `src/http/deletion.ts`; labib/server/README.md, "Deleting an account"). No app calls these yet: an app may simply open `url`.
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `GET /v1/account/deletion` | S | - | `{ deletion: { askedAt, deleteAt, started, by: person\|operator } \| null, waitDays: 14, ways: (password\|code\|google)[], blockedBy: [{ id, name }], teamsDeleted: [{ id, name }], teamsUnpaid: [{ id, name }], paidUntil: ms \| null, url }`. Show it before asking. `ways` empty: the person writes to support; only `google`: open `url` (`/account/delete`) |
+| `POST /v1/account/deletion` | S | `{ confirm: the account's email, password }` or `{ confirm, code (6 digits, from /v1/auth/otp/request) }` | the same view, with `deletion`. Asked again: the same day. `invalid` (400) for another email; 401 for a wrong password; `last_admin` (409) while `blockedBy` isn't empty; `rate_limited` |
+| `POST /v1/account/deletion/undo` | S | `{}` | the same view; `conflict` (409) once `started`, or when nothing was asked |
+| `GET /account/delete` | web session | - | the page: proof (password, code or Google), the email typed, and calling it off. Without a session it asks to sign in and comes back |
+| `GET /v1/admin/customers/:id` | operator | - | also `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null` |
+| `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ confirm: the customer's email, reason }` | `{ deletion }`; the same wait and refusals |
+| `POST /v1/admin/customers/:id/delete/undo` | operator (owner role) | `{ reason }` | `{ ok: true }` |
+
+While a deletion waits, checkouts, plan changes and voice hours answer `conflict` (409); everything else works. Once it is done every session answers 401, and the same email makes a new account.
+
 Every computer route (`/computer...`) also exists under `/v1/teams/:id/computer...` for a team's shared computer: any member may use it, only
 admins `backups` and `repair`; a non-member gets 404 `not_found`. `devices` on a team's computer lists and removes only the caller's own devices.
 The pairing role on a team follows the person's role (admin -> `owner`, member -> `full`); the request's `role` is not sent there.

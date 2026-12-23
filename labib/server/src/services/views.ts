@@ -199,8 +199,9 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
     });
   }
   const invites = await ctx.repo.teamInvites.find({ teamId: team.id, status: 'open', expiresAt: { gt: now } }, { orderBy: ['since', 'asc'] });
-  for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, ...(i.invitedBy ? { invitedBy: i.invitedBy } : {}) });
+  for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy });
   const sched = sub?.scheduledChange;
+  for (const p of people) if (p.invitedBy === '') delete p.invitedBy; // their account is deleted
   return {
     ...summary,
     ...(sub ? { subscription: subscriptionView(sub) } : {}),

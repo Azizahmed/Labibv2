@@ -35,9 +35,13 @@ const ERRORS_QUIET_MS = 15 * MINUTE;
 export interface AlertWhat { key: string; text: string }
 type Told = 'open' | 'more' | 'reminder' | 'over';
 
-/** an error's words without what looks like an address or a token */
+/** an error's words without what looks like an address or a token, and without what a customer's own computer answered */
 export const plain = (s: string): string =>
-  s.replace(/[^\s@<>"']+@[^\s@<>"']+/g, '(address)').replace(/\b(bk|ctl|cs|ps|grant|sk|cranl_sk)_[\w.-]{12,}/g, '(token)').replace(/\s+/g, ' ').slice(0, 300);
+  s.replace(/(control API answered \d+ for [^\s:]+):.*/s, '$1')
+    .replace(/[^\s@<>"']+@[^\s@<>"']+/g, '(address)')
+    .replace(/\bBearer\s+\S+/gi, '(token)').replace(/\beyJ[\w.-]{20,}/g, '(token)').replace(/\?[\w%.-]+=[^\s"']+/g, '?(cut)')
+    // our own: `<prefix>_` and 256 bits (an id is much shorter), and any long run without a break
+    .replace(/\b[a-z]+_[\w-]{30,}/g, '(token)').replace(/\b[A-Za-z0-9]{32,}\b/g, '(token)').replace(/\b(bk|ctl|cs|ps|grant|sk|cranl_sk)_[\w.-]{12,}/g, '(token)').replace(/\s+/g, ' ').slice(0, 300);
 
 const when = (at: number): string =>
   `${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Riyadh' }).format(at)} (Riyadh)`;
@@ -59,6 +63,16 @@ export class Alerts {
   /** how it is now: with nothing in `items` the problem is not there (any more). `confirmMs`: told once it has lasted that long */
   state(id: string, title: string, items: AlertWhat[], confirmMs = 0): Promise<void> {
     return this.track(items.length ? this.raise(id, title, items, { quietMs: null, confirmMs }) : this.clear(id));
+  }
+
+  /**
+   * A log line that begins with `ALERT:`: whoever wrote it told nobody else, so it is told from here (build.ts passes every
+   * line by). One of our ids in it says what it is about, so the same trouble logged again and again is one item.
+   */
+  fromLog(line: string): void {
+    if (!line.startsWith('ALERT: ')) return;
+    const text = line.slice(7);
+    void this.event('log', 'The backend’s log has an alert', { key: /\b[a-z]{2,6}_[\w-]{12}\b/.exec(text)?.[0] ?? text.slice(0, 60), text });
   }
 
   /** a request that ended in a 500. `path`: only its first words are kept (the rest may be somebody's id) */

@@ -416,6 +416,53 @@ describe('who may ask', () => {
     expect(foreign.status).toBe(403);
   });
 
+  /** an account made with a password and an address nobody proved */
+  const unproved = async (o: { google?: FakeGoogle } = {}) => {
+    const h = await harness({}, undefined, o.google ? { google: o.google } : {});
+    const a = await h.services.auth.signUpPassword(ALICE, PW);
+    expect(a.emailVerified).toBe(false);
+    return { h, a, token: (await h.services.auth.createSession(a, { name: 'Mac', platform: 'macos' })).token };
+  };
+
+  it('an address never proved: only the password proves it, and what waits for that address stays for its owner', async () => {
+    const { h, a, token } = await unproved();
+    const bob = await team(h, 'bob@x.test', 'Bobs');
+    await h.call('POST', `/v1/teams/${bob.id}/invites`, { token: bob.token, body: { email: ALICE, role: 'member' } });
+    expect((await h.call('GET', '/v1/account/deletion', { token })).json.ways).toEqual(['password']);
+    await h.call('POST', '/v1/auth/otp/request', { body: { identifier: ALICE } });
+    expect((await ask(h, token, { password: undefined, code: h.mail.lastCode(ALICE) })).status).toBe(401);
+    expect((await ask(h, token)).status).toBe(200);
+    // (an invite lives two weeks: it is renewed on the way)
+    h.advance((DELETE_WAIT_DAYS - 1) * DAY);
+    const inv = (await h.ctx.repo.teamInvites.find({ email: ALICE }))[0]!;
+    await h.call('POST', `/v1/teams/${bob.id}/invites/${inv.id}/resend`, { token: await signIn(h, 'bob@x.test') });
+    h.advance(DAY + 1);
+    await hour(h);
+    expect((await h.ctx.repo.accounts.get(a.id))!.email).not.toBe(ALICE);
+    expect(await h.ctx.repo.teamInvites.count({ email: ALICE, status: 'open' })).toBe(1);
+  });
+
+  it('asked for by someone who only claimed the address: void once its owner has the account; confirming one’s own doesn’t void it', async () => {
+    const google = new FakeGoogle();
+    const { h, a, token } = await unproved({ google });
+    expect((await ask(h, token)).status).toBe(200);
+    // the owner arrives, just before the day, and the worker's hour finds it first in either order
+    h.advance(DELETE_WAIT_DAYS * DAY - MINUTE);
+    const owner = await h.services.auth.googleSignIn({ sub: 'g-alice', email: ALICE, emailVerified: true, name: 'Alice' });
+    expect(owner.id).toBe(a.id);
+    h.advance(2 * MINUTE);
+    expect(await h.services.deletion.run(a.id)).toBeNull();
+    expect((await h.ctx.repo.accounts.get(a.id))!.deletedAt).toBeNull();
+    expect(await h.ctx.repo.accountDeletions.count({})).toBe(0);
+
+    const two = await unproved();
+    expect((await ask(two.h, two.token)).status).toBe(200);
+    await two.h.ctx.repo.accounts.update(two.a.id, { emailVerified: true }); // a code confirmed it; the password stays
+    two.h.advance(DELETE_WAIT_DAYS * DAY + MINUTE);
+    await hour(two.h);
+    expect((await two.h.ctx.repo.accountDeletions.get(two.a.id))!.status).toBe('done');
+  });
+
   it('someone who only has Google proves it there; another Google account doesn’t', async () => {
     const google = new FakeGoogle();
     const h = await harness({ OTP_SENDER: 'none' }, undefined, { google });

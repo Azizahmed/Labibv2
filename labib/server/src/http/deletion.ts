@@ -142,7 +142,7 @@ export function mountDeletionPages(app: Hono<any>, s: Services, m: DeletionMount
     return c.redirect('/account', 303);
   }));
   app.post('/account/delete/code', mine(async (c, a) => {
-    if (!ctx.config.otpSignIn) throw E.notFound();
+    if (!(await deletion.ways(a)).includes('code')) throw E.notFound();
     try { await s.auth.requestOtp(a.email); } catch (e) {
       if (!(e instanceof ApiError)) { ctx.log(`deletion code: ${errMessage(e)}`); return page(c, a, { error: 'errOther' }); }
       // one was sent a moment ago: it still works

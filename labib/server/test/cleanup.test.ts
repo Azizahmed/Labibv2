@@ -49,6 +49,34 @@ for (const [name, repo] of [['memory', async () => memoryRepo()], ...(pgUrl ? [[
   });
 }
 
+it('at the very moment it stays, a millisecond later it goes', async () => {
+  const h = await harness();
+  await h.ctx.repo.accessLog.insert({ id: 'l', computerId: 'c', at: h.now() - C.ACCESS_LOG_DAYS * DAY, action: 'x', actor: 'user', reason: null });
+  expect(await h.services.cleanup.run()).toEqual({});
+  h.advance(1);
+  expect(await h.services.cleanup.run()).toEqual({ accessLog: 1 });
+});
+
+it('an alert that is still open, or whose mail still has to go, stays however old', async () => {
+  const h = await harness();
+  const old = h.now() - 10 * C.ALERT_DAYS * DAY;
+  const row = { title: 't', items: [], seen: 1, openedAt: old, lastSeenAt: old, confirmMs: 0, quietMs: null, clearSince: null, lastToldAt: old, mails: 1 };
+  await h.ctx.repo.alerts.insert({ ...row, id: 'open', closedAt: null, outbox: null });
+  await h.ctx.repo.alerts.insert({ ...row, id: 'unsent', closedAt: old, outbox: { key: 'k', subject: 's', text: 't', to: ['o@x.test'], lockedUntil: 0 } });
+  await h.ctx.repo.alerts.insert({ ...row, id: 'over', closedAt: old, outbox: null });
+  expect(await h.services.cleanup.run()).toEqual({ alerts: 1 });
+  expect((await h.ctx.repo.alerts.find()).map((a) => a.id).sort()).toEqual(['open', 'unsent']);
+});
+
+it('someone signed in and in use keeps their session, whatever else is cleaned', async () => {
+  const h = await harness();
+  const token = await h.signIn('alice@x.test');
+  h.advance(80 * DAY);
+  expect((await h.call('GET', '/v1/account', { token })).status).toBe(200);
+  await h.services.cleanup.run();
+  expect((await h.call('GET', '/v1/account', { token })).status).toBe(200);
+});
+
 it('goes in batches, so many at most in a round', async () => {
   const h = await harness();
   for (let i = 0; i < 25; i++) await h.ctx.repo.paymentEvents.insert({ id: `e${i}`, receivedAt: 0 });

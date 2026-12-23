@@ -3,9 +3,9 @@ import { DevKeptMailer, type KeptMessage } from '../src/adapters/messaging';
 import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import { loadConfig } from '../src/config';
 import { sealSecret } from '../src/panel/totp';
-import { ERRORS_MANY, SETTLE_MS } from '../src/services/alerts';
+import { ERRORS_MANY, plain, SETTLE_MS } from '../src/services/alerts';
 import { readiness, WORKER_LATE_MS } from '../src/services/watch';
-import { DAY, MINUTE } from '../src/util';
+import { DAY, MINUTE, newId, newToken } from '../src/util';
 import { harness, pgSchemaUrl, SECRET, subscribe, type Harness } from './helpers';
 
 /** step 7: what breaks is told once, reminded of now and then, and told when it is over (services/alerts.ts, watch.ts) */
@@ -238,6 +238,26 @@ describe('many 500s', () => {
     for (let i = 0; i < ERRORS_MANY; i++) expect((await h.call('GET', '/v1/account', { token })).status).toBe(500);
     await h.ctx.alerts.settled();
     expect(mailer.sent).toHaveLength(1);
+  });
+});
+
+describe('what a mail may hold', () => {
+  it('no address, secret, link’s query or answer of a customer’s computer; our ids stay', () => {
+    const id = newId('cmp');
+    expect(plain(`computer ${id} on host1:labib-${id} is unreachable: connect ECONNREFUSED 10.0.0.1:443`)).toBe(`computer ${id} on host1:labib-${id} is unreachable: connect ECONNREFUSED 10.0.0.1:443`);
+    expect(plain(`the computer's control API answered 500 for /control/bootstrap: {"chat":"my secret plans"}\nand more`)).toBe("the computer's control API answered 500 for /control/bootstrap");
+    for (const t of [newToken('enrol'), newToken('cs'), newToken('bk'), 'a1'.repeat(24), `eyJhbGciOi.${'x'.repeat(30)}.y`]) expect(plain(`failed with ${t} there`)).toBe('failed with (token) there');
+    expect(plain('GET https://h.test/x?sig=abc&e=1 by Someone.Else+1@mail.example.sa, Bearer abc')).toBe('GET https://h.test/x?(cut) by (address) (token)');
+  });
+
+  it('a log line that begins with ALERT: is mailed too, the same trouble once', async () => {
+    const { h, mailer, minutes } = await withMail();
+    const id = newId('mv');
+    h.ctx.log('nothing special');
+    for (let i = 0; i < 5; i++) { h.ctx.log(`ALERT: move ${id} is stuck: try ${i} for alice@x.test`); await minutes(20, 10); }
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]!.text).toContain(id);
+    expect(mailer.sent[0]!.text).not.toContain('alice@');
   });
 });
 

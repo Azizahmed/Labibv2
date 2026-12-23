@@ -12,7 +12,7 @@
  */
 import type { KeptMessage } from '../adapters/messaging';
 import { enqueue, type Ctx } from '../context';
-import type { AccountRow, ComputerRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountDeletionRow, AccountRow, ComputerRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { E } from '../errors';
 import { DAY, MINUTE, errMessage } from '../util';
 import type { AuthService } from './auth';
@@ -77,12 +77,13 @@ export class DeletionService {
 
   /**
    * How this person can prove, now, who they are. A session alone isn't enough, however new: the link the app opens the
-   * account page with makes one too, so whoever holds an unlocked phone has it.
+   * account page with makes one too, so whoever holds an unlocked phone has it. A code only where the email is known to be
+   * theirs: for an address somebody merely typed, its code shows who owns the address, not who made the account.
    */
   async ways(account: AccountRow): Promise<ProofWay[]> {
     return [
       ...((await this.ctx.repo.passwords.get(account.id)) ? ['password' as const] : []),
-      ...(this.ctx.config.otpSignIn ? ['code' as const] : []),
+      ...(this.ctx.config.otpSignIn && account.emailVerified ? ['code' as const] : []),
       ...(this.ctx.google && ((await this.ctx.repo.identities.count({ accountId: account.id })) > 0 || account.emailVerified) ? ['google' as const] : []),
     ];
   }
@@ -94,7 +95,7 @@ export class DeletionService {
       if (pw && (await verifyPassword(p.password, pw.hash))) return;
       throw E.badCredentials();
     }
-    if (p.code && this.ctx.config.otpSignIn) {
+    if (p.code && this.ctx.config.otpSignIn && account.emailVerified) {
       if ((await this.auth.verifyOtp(account.email, p.code)).id === account.id) return;
     }
     throw E.unauthorized('Prove it’s you: your password, or a code sent to your email.');
@@ -122,11 +123,11 @@ export class DeletionService {
     const now = this.ctx.clock();
     let fresh = false;
     const row = await this.ctx.repo.changeDeletion(
-      { id: account.id, askedAt: now, deleteAt: now + DELETE_WAIT_DAYS * DAY, by, status: 'asking', stopped: [], startedAt: null, doneAt: null },
+      { id: account.id, askedAt: now, deleteAt: now + DELETE_WAIT_DAYS * DAY, by, unproved: !account.emailVerified, status: 'asking', stopped: [], startedAt: null, doneAt: null },
       (r) => {
         if (r.status !== 'asking' && r.status !== 'undone') return null;
         fresh = true;
-        return { status: 'waiting', by, askedAt: now, deleteAt: now + DELETE_WAIT_DAYS * DAY };
+        return { status: 'waiting', by, unproved: !account.emailVerified, askedAt: now, deleteAt: now + DELETE_WAIT_DAYS * DAY };
       },
     );
     // (from here nothing is charged: `mayCharge` reads the row)
@@ -153,6 +154,18 @@ export class DeletionService {
     this.ctx.log(`account ${accountId}: its deletion was called off`);
     const account = await this.ctx.repo.accounts.get(accountId);
     if (account) await this.mail(account, 'undone', row.askedAt);
+  }
+
+  /**
+   * Anyone can make an account with an address that isn't theirs, and ask for its deletion. When the address's owner has
+   * come since (Google, a code or a reset link proved the email, and the password of then is gone), the account is theirs
+   * and so is the choice. Someone who confirmed their own email meanwhile kept their password, and their request stands.
+   */
+  private async changedHands(r: AccountDeletionRow): Promise<boolean> {
+    if (!r.unproved || r.by !== 'person' || r.status !== 'waiting') return false;
+    if (!(await this.ctx.repo.accounts.get(r.id))?.emailVerified) return false;
+    const pw = await this.ctx.repo.passwords.get(r.id);
+    return !pw || pw.updatedAt > r.askedAt;
   }
 
   /** the plans that end with this account don't renew: its own, and those of teams nobody else is on. Which ones is kept, for `undo` */
@@ -207,6 +220,9 @@ export class DeletionService {
     const now = this.ctx.clock();
     // called off, and the process stopped in between
     for (const r of await this.ctx.repo.accountDeletions.find({ status: 'undone' })) await this.undo(r.id).catch((e) => this.ctx.log(`calling off the deletion of ${r.id} failed: ${errMessage(e)}`));
+    for (const r of await this.ctx.repo.accountDeletions.find({ status: 'waiting', unproved: true })) {
+      if (await this.changedHands(r)) await this.undo(r.id).catch((e) => this.ctx.log(`calling off the deletion of ${r.id} failed: ${errMessage(e)}`));
+    }
     // asked for, and the process stopped before it was taken down: it wasn't
     await this.ctx.repo.accountDeletions.deleteWhere({ status: 'asking', askedAt: { lt: now - DAY } });
     const due = await this.ctx.repo.accountDeletions.find({ status: { in: ['waiting', 'running'] }, deleteAt: { lte: now } });
@@ -224,6 +240,7 @@ export class DeletionService {
     const now = this.ctx.clock();
     const first = await repo.accountDeletions.get(accountId);
     if (!first) return null;
+    if (await this.changedHands(first)) { await this.undo(accountId); return null; }
     // from here it can't be called off; of an undo at the same moment one wins
     const row = await repo.changeDeletion(first, (r) => (r.status === 'waiting' && r.deleteAt <= now ? { status: 'running', startedAt: now } : null));
     if (row.status !== 'running') return null;
@@ -318,8 +335,10 @@ export class DeletionService {
 
   private async forgetPerson(a: AccountRow): Promise<void> {
     const { repo } = this.ctx;
-    await repo.otps.deleteWhere({ identifier: a.phone ? { in: [a.email, a.phone] } : a.email });
-    await repo.teamInvites.deleteWhere({ email: a.email });
+    // what waits for the address (an invite, a code) is this person's only if the address is known to be
+    const theirs = [...(a.emailVerified ? [a.email] : []), ...(a.phone ? [a.phone] : [])];
+    if (theirs.length) await repo.otps.deleteWhere({ identifier: { in: theirs } });
+    if (a.emailVerified) await repo.teamInvites.deleteWhere({ email: a.email });
     for (const i of await repo.teamInvites.find({ invitedBy: a.email })) await repo.teamInvites.update(i.id, { invitedBy: '' });
     // a team computer's access log names who paired a device by their email: that whole value, never a part of a longer one
     for (const l of await repo.accessLog.find({ reason: a.email })) await repo.accessLog.update(l.id, { reason: GONE_MEMBER });

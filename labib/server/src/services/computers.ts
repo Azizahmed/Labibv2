@@ -540,7 +540,7 @@ export class ComputerService {
    */
   async providerEvent(type: string, data: Record<string, unknown>): Promise<void> {
     if (type.startsWith('credit.') || type === 'budget.threshold') {
-      this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`);
+      this.ctx.log(`ALERT CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`);
       void this.ctx.alerts.event('provider.cranl', 'CranL warns about the credit or the budget', { key: type, text: `${type}: ${JSON.stringify(data).slice(0, 200)}` });
       await this.operatorNotice('credit_low');
       return;
@@ -733,7 +733,7 @@ export class ComputerService {
     const pay = paid.length
       ? paid.map((p) => `order ${p.id} (${p.purpose}, ${p.amount} halalas) paid for it: refund it (pnpm --filter @labib/server refund ${p.id}) or apply it by hand`).join('; ')
       : 'no payment was charged for it';
-    this.ctx.log(`ALERT: ${what}. ${pay}.`);
+    this.ctx.log(`ALERT ${what}. ${pay}.`);
     void this.ctx.alerts.event('computer.not_applied', 'A cloud computer was not set up or resized', { key: `${what}:${paid.map((p) => p.id).join()}`, text: `${what}. ${pay}` });
   }
 

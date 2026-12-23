@@ -53,7 +53,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   // Seed env hosts immediately on boot when using the host compute provider
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
-  const wired: Omit<Ctx, 'alerts'> = {
+  const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,
     payments: config.PAYMENT_PROVIDER === 'edfapay'
       ? new EdfaPayProvider({ apiKey: config.EDFAPAY_API_KEY!, webhookSecret: config.EDFAPAY_WEBHOOK_SECRET!, baseUrl: config.EDFAPAY_BASE_URL })
@@ -78,10 +78,12 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
       // development: a stable key derived from the server secret, so tickets survive a restart
       : config.production ? null : Uint8Array.from(createHash('sha256').update(`ticket:${config.serverSecret}`).digest()),
+    alerts: null as unknown as Alerts, // it needs the rest: set right below
     ...over,
   };
-  const ctx = wired as Ctx;
-  ctx.alerts = over.alerts ?? new Alerts(ctx);
+  ctx.alerts ??= new Alerts(ctx);
+  const write = ctx.log;
+  ctx.log = (l) => { write(l); ctx.alerts.fromLog(l); };
   const services = createServices(ctx);
   const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);

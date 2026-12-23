@@ -122,7 +122,7 @@ export class Worker {
     const low = (c.hoursLeft !== null && c.hoursLeft < 72) || (c.balanceUsd !== null && c.balanceUsd < 10);
     await this.s.ctx.alerts.state('provider.credit', `The ${this.s.ctx.compute.name} credit is low: top it up`, low ? [{ key: 'credit', text: `balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate` }] : []);
     if (low) {
-      this.s.ctx.log(`ALERT: ${this.s.ctx.compute.name} credit is low (balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate). Top it up.`);
+      this.s.ctx.log(`ALERT ${this.s.ctx.compute.name} credit is low (balance ${c.balanceUsd ?? '?'} USD, about ${c.hoursLeft ?? '?'} hours left at the current rate). Top it up.`);
       await this.s.computers.operatorNotice('credit_low').catch((e) => this.s.ctx.log(`credit notice failed: ${errMessage(e)}`));
     }
   }

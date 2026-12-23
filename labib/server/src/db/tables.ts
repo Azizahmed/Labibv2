@@ -500,6 +500,8 @@ export const pulses: TableDef<PulseRow> = { name: 'pulses', cols: { id: t(), at:
  */
 export interface AccountDeletionRow {
   id: string; askedAt: number; deleteAt: number; by: 'person' | 'operator';
+  /** the account's email wasn't proved to be theirs when they asked: if its owner turns up since, this request isn't theirs */
+  unproved: boolean;
   status: 'asking' | 'waiting' | 'undone' | 'running' | 'done';
   /** the subscriptions whose renewal this stopped, to start again if it is called off */
   stopped: string[];
@@ -507,7 +509,7 @@ export interface AccountDeletionRow {
 }
 export const accountDeletions: TableDef<AccountDeletionRow> = {
   name: 'account_deletions',
-  cols: { id: t(), askedAt: n(), deleteAt: n(), by: t(), status: t(), stopped: j(), startedAt: n(true), doneAt: n(true) },
+  cols: { id: t(), askedAt: n(), deleteAt: n(), by: t(), unproved: b(), status: t(), stopped: j(), startedAt: n(true), doneAt: n(true) },
   index: [['status', 'deleteAt']],
 };
 
