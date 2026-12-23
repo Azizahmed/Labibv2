@@ -246,7 +246,7 @@ export class BillingService {
   /** `POST /v1/billing/portal`: a link to our own account page (invoices, cancel at the period's end, keep it) */
   portal(account: AccountRow, team?: string): CloudPortalResponse {
     const expiresAt = this.ctx.clock() + PORTAL_TTL_MS;
-    const token = signPayload(this.ctx.config.serverSecret, { k: 'portal', a: account.id, ...(team ? { t: team } : {}), e: expiresAt });
+    const token = signPayload(this.ctx.config.serverSecret, { k: 'portal', a: account.id, v: account.emailVerified, ...(team ? { t: team } : {}), e: expiresAt });
     return { url: `${this.ctx.config.publicUrl}/portal?t=${encodeURIComponent(token)}`, expiresAt };
   }
 

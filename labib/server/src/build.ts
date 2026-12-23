@@ -52,6 +52,8 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   // Seed env hosts immediately on boot when using the host compute provider
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
+  const mailer = config.email ? new CranlMailer(config.email) : null;
+  const signInCodes = config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger();
   const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,
     payments: config.PAYMENT_PROVIDER === 'edfapay'
@@ -69,9 +71,10 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? new GeminiLiveProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
       : config.SPEECH_PROVIDER === 'fake' ? new FakeLiveProvider() : null,
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
-    messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : config.OTP_SENDER === 'email' && config.email ? new EmailMessenger(new CranlMailer(config.email)) : new UnconfiguredMessenger(),
-    resetMailer: new NoResetMailer(),
-    keptMailer: config.email ? new CranlMailer(config.email) : new NoKeptMailer(),
+    // with the email service set, invites and the codes that confirm an email are real even while sign-in codes are only logged
+    messenger: mailer ? new EmailMessenger(mailer, config.OTP_SENDER === 'email' ? undefined : signInCodes) : signInCodes,
+    resetMailer: mailer ?? new NoResetMailer(),
+    keptMailer: mailer ?? new NoKeptMailer(),
     google: config.google ? new GoogleOidc(config.google) : null,
     connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))

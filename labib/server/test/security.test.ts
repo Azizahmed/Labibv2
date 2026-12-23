@@ -10,7 +10,7 @@ import { harness } from './helpers';
 
 const PROD = {
   NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SERVER_SECRET: 's'.repeat(40), CONNECT_TICKET_SECRET_HEX: 'a'.repeat(64), PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'k',
-  EDFAPAY_WEBHOOK_SECRET: 'w', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c', OTP_SENDER: 'none',
+  EDFAPAY_WEBHOOK_SECRET: 'w', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c', OTP_SENDER: 'none', EMAIL_API_KEY: 'e',
 };
 
 describe('sign-in return addresses', () => {
@@ -136,7 +136,7 @@ describe('personal data in logs', () => {
     const m = new DevMessenger((l) => lines.push(l));
     await m.sendOtp({ channel: 'email', to: 'someone@example.com', code: '123456', ttlMinutes: 10 });
     await m.sendOtp({ channel: 'sms', to: '+966501234567', code: '654321', ttlMinutes: 10 });
-    await m.sendInvite({ to: 'bob@example.com', teamName: 'Acme', invitedBy: 'alice@example.com', link: 'https://x.test/invite?token=t' });
+    await m.sendInvite({ to: 'bob@example.com', teamName: 'Acme', invitedBy: 'alice@example.com', link: 'https://x.test/invite?token=t', ttlDays: 14 });
     expect(lines.join('\n')).not.toMatch(/someone@|501234567|bob@|alice@|Acme/);
     expect(lines[0]).toContain('123456');
     expect(maskAddress('someone@example.com')).toBe('s…@example.com');

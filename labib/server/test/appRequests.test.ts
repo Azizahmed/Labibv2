@@ -243,7 +243,7 @@ describe('codes by email', () => {
   it('work in production with the email service, and are refused without it', () => {
     const prod = { NODE_ENV: 'production', SERVER_SECRET: 'x'.repeat(40), DATABASE_URL: 'postgres://x', CONNECT_TICKET_SECRET_HEX: 'ab'.repeat(32), PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'a', EDFAPAY_WEBHOOK_SECRET: 'b', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c' };
     expect(loadConfig({ ...prod, OTP_SENDER: 'email', EMAIL_API_KEY: 'k' }).otpSignIn).toBe(true);
-    expect(loadConfig(prod).otpSignIn).toBe(false);
+    expect(loadConfig({ ...prod, EMAIL_API_KEY: 'k' }).otpSignIn).toBe(false);
     expect(() => loadConfig({ ...prod, OTP_SENDER: 'email' })).toThrow(/EMAIL_API_KEY/);
     expect(() => loadConfig({ ...prod, OTP_SENDER: 'dev' })).toThrow(/OTP_SENDER=dev/);
   });

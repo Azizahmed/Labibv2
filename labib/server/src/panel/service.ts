@@ -23,7 +23,7 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
 export type PanelAction = 'view' | 'suspend' | 'servers' | 'free';
 
 /** why a free plan can't be given as asked: the website says each in the operator's language by `code`, `message` is the plain English */
-export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
+export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'unverified' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
 export class FreeRefusal extends Error {
   constructor(public code: FreeRefusalCode, message: string, public status: 400 | 403 | 404 | 409 = 409) { super(message); this.name = 'FreeRefusal'; }
 }
@@ -105,9 +105,13 @@ export class PanelService {
   get enabled(): boolean { return this.ctx.config.panelOperators.length > 0; }
   private listed(email: string): PanelOperator | undefined { return this.ctx.config.panelOperators.find((o) => o.email === email.toLowerCase()); }
 
-  /** the operator behind a signed-in account, or null: the allow-list in the environment decides */
+  /**
+   * The operator behind a signed-in account, or null: the allow-list in the environment decides. The list is of emails, so
+   * the account must have proved its own: anyone can register a listed address that has no account yet.
+   */
   operatorOf(account: AccountRow, webSession: SessionRow): Operator | null {
     const o = this.listed(account.email);
+    if (o && !account.emailVerified) { this.ctx.log(`panel: account ${account.id} is listed as an operator but its email isn't confirmed: not let in`); return null; }
     return o && !account.deletedAt && !account.suspended ? { email: o.email, role: o.role, account, webSession } : null;
   }
   /** the value every panel form carries back: bound to the account session, so another site can't post for the operator */
@@ -267,7 +271,7 @@ export class PanelService {
       teams,
       payments: await this.paymentLines(await r.payments.find({ accountId: a.id }, { orderBy: ['createdAt', 'desc'], limit: 50 })),
       history: await r.panelAudit.find({ targetId: a.id }, { orderBy: ['at', 'desc'], limit: 50 }),
-      isOperator: !!this.listed(a.email),
+      isOperator: a.emailVerified && !!this.listed(a.email),
     };
   }
 
@@ -514,7 +518,8 @@ export class PanelService {
    * Give someone a cloud computer for nothing, on the server the owner picks: no checkout, no card, never charged. Someone
    * with no account gets one, with the link that sets its password for the owner to pass on. Everything is checked before
    * anything is written, so a refusal leaves no half-made account. A computer already made stays on its server (there is no
-   * move between servers yet); a person who pays for a plan needs `replacePaid`, since their card stops being charged.
+   * move between servers yet). An email somebody registered but never proved is refused: it may not be the person the owner
+   * means (their customer page still gives it, by account); a person who pays for a plan needs `replacePaid`, since their card stops being charged.
    */
   async giveFree(op: Operator, o: GiveFree): Promise<{ accountId: string; email: string; created: boolean; server: string | null; computerId: string; passwordLink?: { url: string; expiresAt: number } }> {
     if (!can(op.role, 'free')) throw new FreeRefusal('readOnly', 'Your role is view only.', 403);
@@ -527,6 +532,7 @@ export class PanelService {
     const found = o.accountId ? await this.ctx.repo.accounts.get(o.accountId) : await this.auth.findByEmail(o.email ?? '');
     if (o.accountId && !found) throw new FreeRefusal('noCustomer', 'No such customer.', 404);
     if (found?.deletedAt) throw new FreeRefusal('closed', 'That account was closed.');
+    if (found && !o.accountId && !found.emailVerified && (await this.ctx.repo.passwords.get(found.id))) throw new FreeRefusal('unverified', 'Someone made an account with this email but never confirmed it, so it may not be them. Ask them to confirm their email first, or give it from their customer page if you are sure.');
     if (found?.suspended) throw new FreeRefusal('suspended', 'That account is suspended. Lift the suspension first.');
 
     const owner: Owner | null = found ? { kind: 'account', id: found.id } : null;
@@ -587,7 +593,7 @@ export class PanelService {
     const reason = o.reason.trim();
     if (reason.length < 3 || reason.length > 500) throw new PanelRefusal('reasonNeeded');
     if (o.confirm.trim().toLowerCase() !== a.email.toLowerCase()) throw new PanelRefusal('confirmMismatch');
-    if (suspended && this.listed(a.email)) throw new PanelRefusal('isOperator', 409);
+    if (suspended && a.emailVerified && this.listed(a.email)) throw new PanelRefusal('isOperator', 409);
     if (a.suspended === suspended) throw new PanelRefusal(suspended ? 'alreadySuspended' : 'notSuspended', 409);
     await this.ctx.repo.accounts.update(a.id, { suspended });
     await this.audit(op.email, suspended ? 'customer.suspend' : 'customer.unsuspend', { targetKind: 'account', targetId: a.id, detail: { reason }, ip: o.ip });

@@ -64,6 +64,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const passwordGate = (c: Context, email: unknown) => {
     for (const g of [signInLimit.hit(`pw:${clientIp(c)}`), passwordLimit.hit(`pw:${String(email ?? '').trim().toLowerCase()}`)]) if (!g.ok) throw E.rateLimited(g.retryAfter);
   };
+  // whatever sends an email to an address somebody typed: per client address, so one place can't write to many mailboxes
+  // (each address has limits of its own: auth.ts, teams.ts)
+  const mailLimit = new RateLimiter(30, 15 * 60_000, ctx.clock);
+  const mailGate = (c: Context) => { const g = mailLimit.hit(clientIp(c)); if (!g.ok) throw E.rateLimited(g.retryAfter); };
   // the one-time code signs in in development (OTP_SENDER=dev), and by email where that is set up (OTP_SENDER=email)
   const otpOnly = () => { if (!ctx.config.otpSignIn) throw E.notFound(); };
 
@@ -188,6 +192,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     otpOnly();
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    mailGate(c);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
     return c.json(await s.auth.requestOtp(b.identifier));
   });
@@ -283,6 +288,16 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await s.auth.changePassword(account.id, b.currentPassword, b.newPassword);
     return c.json({ ok: true });
   });
+  // confirming the account's email: a code goes to it, and comes back here (with the password, when the account has one)
+  const verifyBody = z.object({ code: z.string().trim().length(6), password: z.string().max(1024).nullish() });
+  const askEmailCode = (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account); };
+  const confirmEmail = async (c: Context, account: AccountRow) => {
+    passwordGate(c, account.email);
+    const b = await body(c, verifyBody);
+    return s.auth.verifyEmail(account, b.code, b.password);
+  };
+  v1.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, A(c).account)));
+  v1.post('/account/verify-email', async (c) => c.json(await accountView(ctx, await confirmEmail(c, A(c).account))));
   v1.get('/overview', async (c) => {
     const { account } = A(c);
     const acc: CloudAccount = await accountView(ctx, account);
@@ -515,7 +530,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const l = lang(c);
     const f = queryFlow(c);
     if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return html(c, signInPage(l, c.get('nonce'), f, { mode, google: !!ctx.google, otp: ctx.config.otpSignIn }));
+    return html(c, signInPage(l, c.get('nonce'), f, { mode, google: !!ctx.google, otp: ctx.config.otpSignIn, otpByMail: ctx.config.otpEmailOnly }));
   };
   app.get('/sign-in', signInPageFor('sign-in'));
   app.get('/sign-up', signInPageFor('sign-up'));
@@ -579,11 +594,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return c.redirect(to, 303);
   });
 
-  // a forgotten password: the form when a reset email can go (none configured yet: where to write instead)
+  // a forgotten password: the form when a reset email can go (with no email service: where to write instead)
   app.get('/forgot-password', (c) => html(c, forgotPage(lang(c), c.get('nonce'), { mailer: ctx.resetMailer.configured, supportEmail: ctx.config.SUPPORT_EMAIL })));
   app.post('/forgot-password', async (c) => {
     const gate = signInLimit.hit(`reset:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    mailGate(c);
     const b = await body(c, z.object({ email: z.string().min(1).max(254) }));
     await s.auth.requestPasswordReset(b.email, ctx.config.publicUrl);
     return c.json({ ok: true });
@@ -609,6 +625,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     otpOnly();
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    mailGate(c);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
     return c.json(await s.auth.requestOtp(b.identifier));
   });
@@ -636,11 +653,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   // the portal link the app opens: a signed, expiring link that becomes a web session
   app.get('/portal', async (c) => {
-    const p = openPayload<{ k: string; a: string; t?: string; e: number }>(ctx.config.serverSecret, c.req.query('t') ?? '');
+    const p = openPayload<{ k: string; a: string; v?: boolean; t?: string; e: number }>(ctx.config.serverSecret, c.req.query('t') ?? '');
     const l = lang(c);
     if (!p || p.k !== 'portal' || p.e < ctx.clock()) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
     const account = await ctx.repo.accounts.get(p.a);
-    if (!account || account.deletedAt) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
+    // `v`: made while the email wasn't proved; its owner may have taken the account over since (AuthService.takeOver)
+    if (!account || account.deletedAt || (p.v === false && account.emailVerified)) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
     setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
     return c.redirect(p.t ? `/account/teams/${encodeURIComponent(p.t)}` : '/account');
@@ -663,6 +681,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const offer = await offerOf(ctx, sub);
     return html(c, accountPage(l, c.get('nonce'), {
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
+      ...(sc.owner.kind === 'account' && !sc.auth.account.emailVerified && ctx.config.verifyByCode ? { verify: { email: sc.auth.account.email, password: !!(await ctx.repo.passwords.get(sc.auth.account.id)) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
     }));
@@ -682,6 +701,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   app.get('/account', renderAccount);
   app.get('/account/teams/:id', renderAccount);
+  const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };
+  app.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, await webAccount(c))));
+  app.post('/account/verify-email', async (c) => { await confirmEmail(c, await webAccount(c)); return c.json({ ok: true }); });
   app.post('/account/subscription', changeSubscription);
   app.post('/account/teams/:id/subscription', changeSubscription);
   app.post('/account/sign-out', async (c) => {
@@ -708,7 +730,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const testOrder = async (order: string) => {
       const pay = /^ord_[A-Za-z0-9_-]{1,80}$/.test(order) ? await ctx.repo.payments.get(order) : undefined;
       const account = pay ? await ctx.repo.accounts.get(pay.accountId) : undefined;
-      return pay && account && ctx.config.testCheckoutEmails.includes(account.email.toLowerCase()) ? { pay, account } : null;
+      return pay && account?.emailVerified && ctx.config.testCheckoutEmails.includes(account.email.toLowerCase()) ? { pay, account } : null;
     };
     app.get('/test-checkout/:order', async (c) => {
       const l = lang(c);

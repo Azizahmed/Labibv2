@@ -78,7 +78,9 @@ export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'memb
   };
 }
 
+/** the invites waiting for this person's email, once it is proved to be theirs: anyone can register an address with a password */
 export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<CloudInviteForMe[]> {
+  if (!account.emailVerified) return [];
   const now = ctx.clock();
   const open = await ctx.repo.teamInvites.find({ email: account.email, status: 'open', expiresAt: { gt: now } });
   const out: CloudInviteForMe[] = [];
@@ -199,7 +201,7 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
     });
   }
   const invites = await ctx.repo.teamInvites.find({ teamId: team.id, status: 'open', expiresAt: { gt: now } }, { orderBy: ['since', 'asc'] });
-  for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy });
+  for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy, ...(canManage && i.mail === 'failed' ? { mailFailed: true } : {}) });
   const sched = sub?.scheduledChange;
   return {
     ...summary,

@@ -104,10 +104,12 @@ export const teamMembers: TableDef<TeamMemberRow> = {
 export interface TeamInviteRow {
   id: string; teamId: string; email: string; role: 'admin' | 'member'; tokenHash: string; invitedBy: string; since: number; expiresAt: number;
   status: 'open' | 'accepted' | 'revoked' | 'declined';
+  /** whether its last email went out; null: an invite from before this was kept */
+  mail?: 'sent' | 'failed' | null;
 }
 export const teamInvites: TableDef<TeamInviteRow> = {
   name: 'team_invites',
-  cols: { id: t(), teamId: t(), email: t(), role: t(), tokenHash: t(), invitedBy: t(), since: n(), expiresAt: n(), status: t() },
+  cols: { id: t(), teamId: t(), email: t(), role: t(), tokenHash: t(), invitedBy: t(), since: n(), expiresAt: n(), status: t(), mail: t(true) },
   index: [['teamId'], ['email']],
 };
 

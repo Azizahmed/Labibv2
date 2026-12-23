@@ -94,14 +94,15 @@ const EnvSchema = z.object({
   OTP_SENDER: z.enum(['dev', 'email', 'none']).optional(),
   /**
    * Email through CranL's email service: a key that may only send email (scope `email:send`), and the address it is from,
-   * on a domain verified there. Unset: no email is sent (the apps show the dates themselves).
+   * on a domain verified there. Team invites, password resets, the code that confirms an email, the reminders before a
+   * kept computer is deleted and (OTP_SENDER=email) sign-in codes go through it. Unset: none is sent; production needs it.
    */
   EMAIL_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default(`Labib <support@${SITE_ROOT}>`),
   /** Sign in with Google (OpenID Connect): both, or neither (then the button isn't shown). The redirect URI to register is {PUBLIC_URL}/auth/google/callback */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
-  /** where people write when they can't reset a password themselves (no reset email is sent yet) */
+  /** where people write when they can't reset a password themselves (no email service: no reset email) */
   SUPPORT_EMAIL: z.string().email().default(`support@${SITE_ROOT}`),
   /**
    * the test checkout page (`/test-checkout/<order>`, a "pay (test)" button): only with PAYMENT_PROVIDER=fake, outside
@@ -193,6 +194,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.PAYMENT_PROVIDER === 'fake') problems.push('PAYMENT_PROVIDER=fake is for development only');
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
+    if (!e.EMAIL_API_KEY) problems.push('EMAIL_API_KEY is required: team invites, password resets and the code that confirms an email go by email');
     if (e.SPEECH_PROVIDER === 'fake') problems.push('SPEECH_PROVIDER=fake is for development only');
   }
   if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
@@ -238,6 +240,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     otpSignIn: otpSender === 'email' || (!production && otpSender === 'dev'),
     /** codes go by email alone: a phone number is told so, whoever's it is */
     otpEmailOnly: otpSender === 'email',
+    /** a code can be sent to confirm an account's email: by the email service, or the development log */
+    verifyByCode: !!e.EMAIL_API_KEY || (!production && otpSender === 'dev'),
     email: e.EMAIL_API_KEY ? { apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),

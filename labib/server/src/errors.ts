@@ -57,5 +57,9 @@ export const E = {
   // sign-in with a password: one answer for a wrong email and a wrong password
   badCredentials: () => why(new ApiError(401, 'unauthorized', 'That email and password don’t match.'), 'credentials'),
   weakPassword: (m: string) => why(new ApiError(400, 'invalid_request', m), 'weak'),
+  /** a one-time code that is wrong, used or too old */
+  badCode: (m: string) => why(new ApiError(400, 'invalid_request', m), 'code'),
+  /** confirming an email from inside an account with a password; not a 401, which signs the apps out */
+  passwordNeeded: () => why(new ApiError(400, 'invalid_request', 'Enter this account’s password with the code.'), 'password'),
   badEmail: () => why(new ApiError(400, 'invalid_request', 'Enter a valid email address.'), 'email'),
 };

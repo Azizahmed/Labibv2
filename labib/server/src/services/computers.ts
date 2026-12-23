@@ -196,7 +196,7 @@ export class ComputerService {
     let told = 0;
     for (const email of this.ctx.config.alertAccounts) {
       const account = await this.ctx.repo.accounts.one({ email });
-      if (!account || account.deletedAt) continue;
+      if (!account?.emailVerified || account.deletedAt) continue;
       const c = await this.ctx.repo.computers.one({ ownerKind: 'account', ownerId: account.id, deletedAt: null });
       if (!c) continue;
       if ((await this.ctx.repo.notices.count({ computerId: c.id, kind, at: { gt: now - DAY } })) > 0) continue;
