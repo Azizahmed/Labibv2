@@ -27,6 +27,8 @@ const until = async (test: () => boolean, ms = 4000) => {
 
 /** LABIB: long enough that a slow machine isn't late for it, where a session must still be there before it has passed */
 const IDLE_MS = 1500;
+/** LABIB: the same where the session is looked at in between: a machine may stand still for a second there */
+const STILL_MS = 3000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Env {
@@ -138,35 +140,35 @@ describe('idle session reaping', () => {
 
   it('resets the idle timer on activity and never reaps a busy session', async () => {
     const { core, runtime, ada } = await makeEnv();
-    core.services.chat.sessionIdleMs = IDLE_MS; // LABIB: and the waits below, in proportion
+    core.services.chat.sessionIdleMs = STILL_MS; // LABIB: and the waits below, in proportion
 
-    // First turn completes; idle timer armed for IDLE_MS
+    // First turn completes; idle timer armed for STILL_MS
     const first = await sendAndWait(core, ada.id, 'ping 1');
     const sid = core.services.threads.require(first.threadId).acpSessionId!;
     expect(runtime.sessions.has(sid)).toBe(true);
 
-    // Send another message before IDLE_MS elapses — resets the timer
-    await sleep(IDLE_MS * 0.55);
+    // Send another message before STILL_MS elapses — resets the timer
+    await sleep(STILL_MS * 0.55);
     expect(runtime.sessions.has(sid)).toBe(true);
     await sendAndWait(core, ada.id, 'ping 2');
 
-    // 0.6 of IDLE_MS after ping 2 (>1.15 since ping 1), session must still be live because ping 2 reset the timer
-    await sleep(IDLE_MS * 0.6);
+    // 0.6 of STILL_MS after ping 2 (>1.15 since ping 1), session must still be live because ping 2 reset the timer
+    await sleep(STILL_MS * 0.6);
     expect(runtime.sessions.has(sid)).toBe(true);
 
     // Start a slow (busy) turn and hold it longer than 2x sessionIdleMs
     const slow = core.services.chat.send({ botId: ada.id, text: 'slow task', attachments: [], images: [] });
     await until(() => core.services.chat.isBusy(slow.userMessage.threadId));
-    await sleep(IDLE_MS * 2.2);
+    await sleep(STILL_MS * 2.2);
     expect(runtime.sessions.has(sid)).toBe(true);
     expect(core.services.chat.isBusy(slow.userMessage.threadId)).toBe(true);
 
     // Finish the slow turn — now it should be reaped after sessionIdleMs
     runtime.finishSlow(sid);
     await until(() => !core.services.chat.isBusy(slow.userMessage.threadId));
-    await until(() => !runtime.sessions.has(sid), IDLE_MS + 4000);
+    await until(() => !runtime.sessions.has(sid), STILL_MS + 4000);
     expect(core.services.chat.liveSessionCount()).toBe(0);
-  });
+  }, 40_000);
 
   it('defers reaping while a voice call is open and reaps once the call ends', async () => {
     const { core, runtime, ada, setVoiceCallOpen } = await makeEnv();
