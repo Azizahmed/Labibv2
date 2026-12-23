@@ -4,9 +4,12 @@
 name: Labib CI
 
 on:
+  # notes under docs/ start nothing (docs/legal does: the site's tests read it)
   pull_request:
+    paths-ignore: ['docs/*.md', 'docs/design/**', 'docs/feedback/**']
   push:
     branches: [main]
+    paths-ignore: ['docs/*.md', 'docs/design/**', 'docs/feedback/**']
 
 permissions:
   contents: read
@@ -19,7 +22,7 @@ jobs:
   check:
     name: Check (linux)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
     steps:
@@ -31,7 +34,18 @@ jobs:
       - run: pnpm -C packages/mcp-bridge build
       - run: pnpm -C labib/packages/office-mcp build
       - run: pnpm typecheck
-      - run: pnpm exec turbo run test --continue
+      # two packages at a time, as the runner has two processors: more at once and tests run out of their time
+      - run: pnpm exec turbo run test --continue --concurrency=2
+      # the crates already built, by their versions (a private repo pays by the minute). The Rust tests run even when one
+      # above failed, so that one run says everything
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        if: ${{ !cancelled() }}
+        with:
+          path: |
+            ~/.cargo/registry
+            labib/vmd/target
+          key: labib-vmd-${{ runner.os }}-${{ hashFiles('labib/vmd/Cargo.lock') }}
       - name: labib-vmd (Rust, the local computer)
+        if: ${{ !cancelled() }}
         working-directory: labib/vmd
         run: cargo test --locked
