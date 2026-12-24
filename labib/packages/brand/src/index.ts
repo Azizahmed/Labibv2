@@ -7,7 +7,7 @@ export {
   type LabibThemeId, type LabibTokens,
 } from './labibTheme';
 export {
-  LABIB_FONT_IDS, DEFAULT_LABIB_FONT, isLabibFontId, LABIB_FONT_PREVIEW,
+  LABIB_FONT_IDS, DEFAULT_LABIB_FONT, WEB_LABIB_FONT_IDS, DEFAULT_WEB_LABIB_FONT, isLabibFontId, LABIB_FONT_PREVIEW,
   type LabibFontId,
 } from './fonts';
 export { markArt, markParts, type MarkEyes, type MarkKind } from './mark';

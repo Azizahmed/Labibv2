@@ -8,7 +8,8 @@ import { LOGO_COLORS } from './logoSvg';
 /**
  * The font of those pages, and the one place to change it. It is IBM Plex Sans Arabic (the Open Font License, its text
  * beside the files), whole and unchanged but for the woff2 wrapping. Thmanyah, the app's own font, needs a written
- * licence before it is served from a website; with one, name its files here.
+ * licence before it is served from a website; with one, name its files here. The web version's
+ * window gets Plex too, in its own stylesheets: webFonts.ts.
  */
 export const WEB_FONT = {
   family: 'Labib Web',

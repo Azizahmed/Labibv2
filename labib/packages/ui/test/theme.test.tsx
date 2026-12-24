@@ -172,6 +172,36 @@ describe('which font (Settings › Appearance › Font)', () => {
     labibFont.set('thmanyah');
   });
 
+  it('draws IBM Plex in place of Thmanyah on the web, offers no Thmanyah there, and leaves a saved choice alone', async () => {
+    vi.stubEnv('VITE_APPUBOT_WEB', '1');
+    vi.resetModules();
+    try {
+      const web = await import('../src/theme');
+      const s = new MemoryStorage();
+      const html = { dataset: {} as Record<string, string | undefined> };
+      g.localStorage = s;
+      g.document = { documentElement: html };
+      expect(web.readFont(s)).toBe('plex');
+      for (const id of ['thmanyah', 'thmanyah-serif']) {
+        s.setItem(FONT_KEY, id);
+        expect(web.applyLabibFont()).toBe('plex');
+        expect(html.dataset.labibFont).toBe('plex');
+        expect(s.getItem(FONT_KEY)).toBe(id);
+        // the desktop reads the same choice as it was
+        expect(readFont(s)).toBe(id);
+        expect(web.readFont(s, `?labib-font=${id}`)).toBe('plex');
+      }
+      const out = renderToStaticMarkup(h(web.FontTiles));
+      expect([...out.matchAll(/data-font="([^"]+)"/g)].map((m) => m[1])).toEqual(['plex', 'naskh', 'system']);
+      expect(out).toMatch(/aria-checked="true"[^>]*data-font="plex"/);
+      s.setItem(FONT_KEY, 'naskh');
+      expect(web.readFont(s)).toBe('naskh');
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it('renders the five font specimen tiles in English and Arabic', async () => {
     labibFont.set('thmanyah');
     const enOut = renderToStaticMarkup(h(FontTiles));
