@@ -8,7 +8,7 @@ import { LABIB_TOKENS, markParts, WEB_FONT, webFontCss, webVars, type MarkEyes, 
 import '@labib/brand/mark.css';
 import './front.css';
 
-const FONTS = import.meta.glob<string>('../../../brand/assets/fonts/IBMPlex*.woff2', { eager: true, query: '?url', import: 'default' });
+const FONTS = import.meta.glob<string>('../../../brand/assets/fonts/IBMPlexSansArabic-{Regular,Bold}.woff2', { eager: true, query: '?url', import: 'default' });
 const fontUrl = (file: string): string => Object.entries(FONTS).find(([path]) => path.endsWith(`/${file}`))?.[1] ?? '';
 const CSS = `${webFontCss(fontUrl)}.wf{${webVars('light')};font-family:${WEB_FONT.stack}}.dark .wf{${webVars('dark')}}.wf-ground{background:${LABIB_TOKENS.light.surface}}.dark .wf-ground{background:${LABIB_TOKENS.dark.surface}}`;
 

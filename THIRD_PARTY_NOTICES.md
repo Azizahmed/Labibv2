@@ -331,7 +331,7 @@ Licence: SIL Open Font License 1.1. Copyright 2022 The Noto Project Authors. Ful
 
 https://github.com/IBM/plex
 
-Ships in: the desktop app (`labib/packages/brand/assets/fonts`), the phone app and the website (`labib/site/assets`): the Labib theme's Latin text, and the website's Arabic typeface.
+Ships in: the desktop app (`labib/packages/brand/assets/fonts`), the phone app, the website and the web version: the Labib theme's Latin text, and every word of the website, the server's pages and the web version (as woff2, otherwise unmodified).
 
 Licence: SIL Open Font License 1.1. Copyright © 2017 IBM Corp. with Reserved Font Name "Plex". Full text: `labib/packages/brand/assets/fonts/IBMPlexSansArabic-OFL.txt`.
 

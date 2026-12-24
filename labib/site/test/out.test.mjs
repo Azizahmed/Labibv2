@@ -111,6 +111,17 @@ test('nothing is loaded from another site, and no cookies or trackers', () => {
   }
 });
 
+test('Thmanyah, which may not be served without a written licence, is in no file; the font is Plex with its licence', () => {
+  for (const f of walk(OUT)) {
+    assert.doesNotMatch(relative(OUT, f), /thmanyah/i);
+    if (/\.(css|js|html|txt)$/.test(f)) assert.doesNotMatch(readFileSync(f, 'utf8'), /thmanyah/i, relative(OUT, f));
+  }
+  const css = walk(OUT).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('');
+  const files = attrs(css, /url\(["']?(\/brand\/[^"')]+)["']?\)/g);
+  assert.ok(files.length >= 4, 'no font files named');
+  for (const file of [...files, '/brand/IBMPlexSansArabic-OFL.txt']) assert.ok(existsSync(join(OUT, file)), `${file} is missing`);
+});
+
 test('nothing left of the earlier site', () => {
   for (const f of walk(OUT).filter((f) => /\.(html|txt)$/.test(f))) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /R2bot|Fluffy|GPUI|Rust \+|Bricolage/i, relative(OUT, f));

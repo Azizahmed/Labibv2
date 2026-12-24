@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { pureProtocol } from './scripts/pureProtocol.mjs';
 import { mockPages } from './scripts/mockPages.mjs';
 import { firstPaint } from '../../labib/packages/ui/src/webFront/firstPaint'; // LABIB
+import { webFonts } from '../../labib/packages/brand/src/webFonts'; // LABIB: no Thmanyah in what a browser gets
 
 const BACKEND = (process.env.LABIB_WEB_BACKEND ?? process.env.APPUBOT_WEB_BACKEND ?? 'https://run.labib.bot').replace(/\/+$/, '');
 const mock = process.env.VITE_APPUBOT_MOCK === '1';
@@ -61,7 +62,7 @@ const toBackend: ProxyOptions = {
 export default defineConfig({
   root: resolve('src/renderer'),
   base: '/app/',
-  plugins: [pageAtApp(), firstPainted(), react(), tailwindcss(), pureProtocol(), mockPages(mock)],
+  plugins: [pageAtApp(), firstPainted(), webFonts(`${PACKAGES}/brand`) /* LABIB */, react(), tailwindcss(), pureProtocol(), mockPages(mock)],
   resolve: { alias: { '@': resolve('src/renderer/src') } },
   define: {
     'import.meta.env.VITE_APPUBOT_WEB': JSON.stringify('1'),

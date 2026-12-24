@@ -52,6 +52,7 @@ const ASKS: Record<string, RegExp> = {
 const TYPES: Record<string, string> = {
   js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', webp: 'image/webp',
   woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', wasm: 'application/wasm', onnx: 'application/octet-stream',
+  txt: 'text/plain; charset=utf-8', // the font's licence, beside it
 };
 
 /**

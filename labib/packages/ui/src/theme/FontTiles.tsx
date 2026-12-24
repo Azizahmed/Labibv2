@@ -1,12 +1,12 @@
 /**
  * Settings › Appearance › Font: selectable system typefaces as live specimen tiles (Thmanyah Sans default, Thmanyah
- * Serif, Noto Naskh, IBM Plex, System). Each tile renders its preview glyph and sample line in its own typeface so the
+ * Serif, Noto Naskh, IBM Plex, System; on the web IBM Plex first and no Thmanyah). Each tile renders its preview glyph and sample line in its own typeface so the
  * user compares Arabic and Latin rendering before picking. Switching is instant and device-local (`fontStore.ts`).
  */
 import { t } from '@appubot/chat-core';
-import { LABIB_FONT_IDS, LABIB_FONT_PREVIEW, type LabibFontId } from '@labib/brand';
+import { LABIB_FONT_PREVIEW, type LabibFontId } from '@labib/brand';
 import { useLang } from '../lang';
-import { labibFont, useLabibFont } from './fontStore';
+import { FONT_IDS, labibFont, useLabibFont } from './fontStore';
 import './theme.css';
 
 const LABEL: Record<LabibFontId, string> = {
@@ -33,7 +33,7 @@ export function FontTiles() {
   const sample = t('labib.font.specimenSample');
   return (
     <div role="radiogroup" aria-label={t('labib.font.title')} className="lb-theme-tiles">
-      {LABIB_FONT_IDS.map((id) => {
+      {FONT_IDS.map((id) => {
         const on = id === value;
         const preview = LABIB_FONT_PREVIEW[id];
         return (

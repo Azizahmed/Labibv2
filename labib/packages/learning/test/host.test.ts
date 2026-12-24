@@ -36,6 +36,8 @@ const memory = () => core.services.bots.getMemory(ada.id).memory;
 const skillNames = () => core.services.skills.list(ada.id).map((s) => s.name);
 
 async function say(threadId: string, text: string): Promise<void> {
+  // nobody writes in the millisecond of the reply before: two messages of one moment are listed the person's first
+  await new Promise((r) => setTimeout(r, 2));
   const done = turnEnds(threadId);
   core.services.chat.send({ threadId, text });
   await done;

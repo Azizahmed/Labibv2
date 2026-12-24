@@ -6,6 +6,9 @@ export type LabibFontId = 'thmanyah' | 'thmanyah-serif' | 'naskh' | 'plex' | 'sy
 
 export const LABIB_FONT_IDS: readonly LabibFontId[] = ['thmanyah', 'thmanyah-serif', 'naskh', 'plex', 'system'];
 export const DEFAULT_LABIB_FONT: LabibFontId = 'thmanyah';
+/** The web version's: Thmanyah may not be served from a website without a written licence (webFonts.ts leaves it out). */
+export const WEB_LABIB_FONT_IDS: readonly LabibFontId[] = ['plex', 'naskh', 'system'];
+export const DEFAULT_WEB_LABIB_FONT: LabibFontId = 'plex';
 
 const SET = new Set<string>(LABIB_FONT_IDS);
 export const isLabibFontId = (v: unknown): v is LabibFontId => typeof v === 'string' && SET.has(v);

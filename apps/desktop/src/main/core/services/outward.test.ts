@@ -5,7 +5,7 @@
  * command that sends (the agent's permission request is answered only after the countdown) and for what a bot sends
  * into a Telegram group. (A web page's tools and buttons: labib/packages/webmcp/test/outward.test.ts.)
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +20,12 @@ import { silentLogger } from '../util';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const DELAY = 600;
+/** the countdown now: a test that presses Undo gives itself time, or a busy machine is later than the countdown */
+let delay = DELAY;
+const TIME_TO_UNDO = 3_000;
+/** well past that countdown: what was undone would have gone by now */
+const pastIt = () => new Promise((res) => setTimeout(res, TIME_TO_UNDO + DELAY));
+afterEach(() => { delay = DELAY; });
 
 let core: Core;
 let runtime: FakeRuntime;
@@ -63,7 +69,7 @@ beforeAll(async () => {
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
     computerBackends: () => [], helperTransport: () => null,
-    undoDelayMs: DELAY,
+    get undoDelayMs() { return delay; },
   });
   await core.start();
   // the bot's apps, as Composio would run them: every tool allowed, each run recorded
@@ -120,6 +126,7 @@ describe('outward actions wait with Undo', () => {
   });
 
   it('never runs it after Undo, and the bot hears why', async () => {
+    delay = TIME_TO_UNDO;
     const bot = core.services.bots.list()[0]!;
     const agent = await agentFor(bot.id);
     try {
@@ -130,7 +137,7 @@ describe('outward actions wait with Undo', () => {
       expect(r.isError).toBe(true);
       expect(r.text).toMatch(/pressed Undo/);
       // well past the countdown: still never ran
-      await new Promise((res) => setTimeout(res, DELAY * 2));
+      await pastIt();
       expect(ran).not.toContain('SLACK_CHAT_POST_MESSAGE');
       expect(settledOf(hold.id)).toMatchObject({ outcome: 'undone', by: 'desktop' });
       expect((await owner.call('outward.list')).items).toEqual([]);
@@ -140,6 +147,7 @@ describe('outward actions wait with Undo', () => {
   });
 
   it('drops it when the person stops the turn', async () => {
+    delay = TIME_TO_UNDO;
     const bot = core.services.bots.list()[0]!;
     const threadId = core.services.threads.chatFor(bot.id).id;
     const agent = await agentFor(bot.id);
@@ -148,7 +156,7 @@ describe('outward actions wait with Undo', () => {
       const hold = await until(() => pendingOf('GOOGLEDRIVE_DELETE_FILE'));
       await owner.call('chat.cancel', { threadId });
       expect((await call).text).toMatch(/turn was stopped/);
-      await new Promise((res) => setTimeout(res, DELAY * 2));
+      await pastIt();
       expect(ran).not.toContain('GOOGLEDRIVE_DELETE_FILE');
       expect(settledOf(hold.id)).toMatchObject({ outcome: 'stopped' });
     } finally { agent.close(); }
@@ -200,6 +208,7 @@ describe('a shell command that sends waits with Undo', () => {
   const idle = (bot: Bot) => vi.waitFor(() => { const th = core.services.threads.chatFor(bot.id); if (th.status === 'error') throw new Error(JSON.stringify(core.services.threads.history(bot.id, { limit: 3 }).messages.map((m) => m.error ?? m.parts.map((p) => p.type)))); expect(th.status).toBe('idle'); }, { timeout: 5000 });
 
   it('answers the agent only after the countdown on Full access, and Reject after Undo', async () => {
+    delay = TIME_TO_UNDO;
     runtime.askKind = 'execute';
     runtime.askCommand = SEND;
     const bot = botOn('bypassPermissions');
@@ -215,6 +224,7 @@ describe('a shell command that sends waits with Undo', () => {
 
     // the same, left to count down: allowed once the time is up
     runtime.lastChoice = undefined;
+    delay = DELAY;
     const at = Date.now();
     const before = events.length;
     core.services.chat.send({ botId: bot.id, text: 'post it again', attachments: [], images: [] });
@@ -229,6 +239,7 @@ describe('a shell command that sends waits with Undo', () => {
   // LABIB: the network hold (apps/headless netHold.ts): a command that waited its countdown makes no second card there
   it('tells the network hold a command went once it was counted down, and not after Undo', async () => {
     const went: [string, string][] = [];
+    delay = TIME_TO_UNDO;
     core.services.netHold = { commandWent: (threadId, command) => { went.push([threadId, command]); }, stop: async () => undefined };
     try {
       runtime.askKind = 'execute';
@@ -238,7 +249,8 @@ describe('a shell command that sends waits with Undo', () => {
       let before = events.length;
       core.services.chat.send({ botId: bot.id, text: 'post it', attachments: [], images: [] });
       const undone = await until(() => events.slice(before).find((e) => e.event === 'outward.pending')?.payload as EventPayload<'outward.pending'> | undefined);
-      await owner.call('outward.undo', { id: undone.id });
+      expect(await owner.call('outward.undo', { id: undone.id })).toEqual({ undone: true });
+      delay = DELAY;
       await idle(bot);
       expect(went).toEqual([]);
       before = events.length;
@@ -306,15 +318,17 @@ describe('what a bot sends into a Telegram group waits with Undo', () => {
   const reply = (text: string) => ({ status: 'complete', message: { id: 'm', parts: [{ type: 'text', text }] } });
 
   it('holds the reply to a group, sends nothing after Undo, and sends it once counted down', async () => {
+    delay = TIME_TO_UNDO;
     const t = { runnerId: channelId, chatId: '-1001', threadId, room: 'Sales team' };
     const undone = runner().onCompleted(t, reply('Quarter closed at 1.2M'));
     const hold = await until(() => pendingOf('telegram:send_message'));
     expect(hold).toMatchObject({ kind: 'send', threadId, labels: ['Telegram · send message (Sales team)'] });
     expect(sent).toEqual([]);
-    await owner.call('outward.undo', { id: hold.id });
+    expect(await owner.call('outward.undo', { id: hold.id })).toEqual({ undone: true });
     await undone;
-    await new Promise((r) => setTimeout(r, DELAY * 2));
+    await pastIt();
     expect(sent).toEqual([]);
+    delay = DELAY;
 
     const before = events.length;
     const at = Date.now();
@@ -326,13 +340,14 @@ describe('what a bot sends into a Telegram group waits with Undo', () => {
   });
 
   it('holds a message the bot sends mid-turn too, and drops it when the turn is stopped', async () => {
+    delay = TIME_TO_UNDO;
     core.services.channels.trackTurn('msg_room', { runnerId: channelId, chatId: '-1002', threadId, room: '' });
     const before = events.length;
     core.services.channels.said('msg_room', 'Heads up, all');
     const hold = await until(() => events.slice(before).find((e) => e.event === 'outward.pending')?.payload as EventPayload<'outward.pending'> | undefined);
     expect(hold.labels).toEqual(['Telegram · send message']);
     await owner.call('chat.cancel', { threadId });
-    await new Promise((r) => setTimeout(r, DELAY * 2));
+    await pastIt();
     expect(sent).toEqual([]);
     expect(settledOf(hold.id)).toMatchObject({ outcome: 'stopped' });
   });
