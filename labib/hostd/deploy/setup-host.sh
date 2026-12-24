@@ -1,6 +1,6 @@
 #!/bin/bash
-# Prepares a compute host for labib-hostd: the same steps on ARM64 (Oracle Cloud A1.Flex) and x86_64 (an OVH dedicated
-# server), on Ubuntu 24.04+ or Debian 13+ with systemd. README.md, "Deploy: Ubuntu or Debian", says what to have ready.
+# Prepares a compute host for labib-hostd: the same steps on x86_64 (Oracle Cloud E5.Flex, an OVH dedicated
+# server) and ARM64, on Ubuntu 24.04+ or Debian 13+ with systemd. README.md, "Deploy: Ubuntu or Debian", says what to have ready.
 # (host1, Hostinger, is Alpine and was set up by hand: README.md, "Deploy".)
 #
 # Run it as root on the host, from an export of the repository (no .git and no node_modules needed):
@@ -220,7 +220,7 @@ grep -E '^(COMPUTER_DOMAIN|HOSTD_RUNTIME|MAX_|MIN_|DISK_LIMIT)' "$ENV_FILE" | se
 ver=$(nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 old=0; [ "$(printf '%s\n1.25.1\n' "$ver" | sort -V | head -1)" = 1.25.1 ] || old=1
 for f in labib-hostd.conf labib-computers.conf; do
-  sed -e "s/host1\.labib\.bot/$FQDN/g" -e "s/\\\\\.c\\\\\.labib\\\\\.bot/\\\\.${DOMAIN//./\\\\.}/g" "$HERE/nginx/$f" > "/etc/nginx/conf.d/$f"
+  sed -e "s/host1\.labib\.bot/$FQDN/g" "$HERE/nginx/$f" > "/etc/nginx/conf.d/$f"
   [ "$old" = 0 ] || sed -i -e '/^ *http2 on;$/d' -e 's/\(listen .*443 ssl\);/\1 http2;/' "/etc/nginx/conf.d/$f"
   [ -e /proc/net/if_inet6 ] || sed -i '/listen \[::\]/d' "/etc/nginx/conf.d/$f"
 done

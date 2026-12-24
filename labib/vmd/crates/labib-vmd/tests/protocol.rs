@@ -460,6 +460,8 @@ fn shutdown_stops_the_machine_and_asks_the_program_to_end() {
     assert_eq!(c.call("status", json!({}))["status"], "off");
 }
 
+// (KVM is Linux: a Mac has its own hypervisor, which labib-vm tests)
+#[cfg(target_os = "linux")]
 #[test]
 fn without_kvm_the_computer_says_so_cleanly() {
     if Path::new("/dev/kvm").exists() {

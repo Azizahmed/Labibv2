@@ -131,6 +131,14 @@ describe('the cloud account', () => {
     expect((await acc.status()).paired).toBe(true);
     // the token never rides an event
     expect(JSON.stringify(events)).not.toContain(conn!.token);
+    // LABIB: moved to another server since: the window goes to the new address, with the same key; one that says nothing of this address changes nothing
+    const view = (acc as unknown as { view: { computer: { computer: Record<string, unknown> } } }).view;
+    const was = { ...view.computer.computer };
+    view.computer.computer = { ...was, publicUrl: 'https://c1.new.test', movedFrom: ['https://c1.other.test'] };
+    expect(acc.connection()!.publicUrl).toBe(conn!.publicUrl);
+    view.computer.computer = { ...was, publicUrl: 'https://c1.new.test', movedFrom: ['https://c1.other.test', conn!.publicUrl] };
+    expect(acc.connection()).toEqual({ ...conn, publicUrl: 'https://c1.new.test' });
+    view.computer.computer = was;
   });
 
   it('LABIB: makes a link for a phone to pair with the cloud computer itself, over the channel, as its owner', async () => {

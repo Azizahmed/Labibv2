@@ -904,6 +904,27 @@ export class ProvidersService {
     return job;
   }
 
+  /** LABIB: the agents here installed by their makers' own installers: programs for one processor (`AgentSetupService.comeBack`; Claude Code and OpenCode see to themselves) */
+  madeForOneProcessor(): string[] {
+    return this.ctx.runtime.getProviders()
+      .filter((s) => this.isBuiltinAgent(s.id) && s.id === providerBase(s.id) && s.id !== 'claude-code' && !isFreeAgent(s.id) && this.statuses.get(s.id)?.installed !== false && this.installRouteOf(s).kind === 'installer')
+      .map((s) => s.id);
+  }
+  /** LABIB: which of these are installed, looked at now */
+  async installedOf(ids: readonly string[]): Promise<string[]> {
+    await this.refresh([...ids]);
+    return ids.filter((id) => this.statuses.get(id)?.installed);
+  }
+  /** LABIB: install such an agent anew. npm keeps a package it finds, with the other processor's program in it: it goes first. */
+  async reinstall(id: string): Promise<void> {
+    const spec = this.ctx.runtime.getProviders().find((s) => s.id === id);
+    if (!spec) return;
+    const pkg = /^npm (?:i|install) -g ((?:@[\w.-]+\/)?[\w.-]+)/.exec(spec.installHint?.trim() ?? '')?.[1];
+    if (pkg) await ({ ...defaultUpdateIo, ...this.ctx.deps.updateIo }).run('bash', ['-lc', `rm -rf "$HOME/.local/lib/node_modules/${pkg}"`]);
+    const r = await this.install(id, { quiet: true });
+    if (!r.ok) throw new Error(r.output.slice(-300));
+  }
+
   /**
    * Remove the program AppuBot downloaded for a built-in agent (Codex, Copilot: `nativeDir`) and its link, then look
    * for the agent again (one installed some other way is still found). Settings › Storage.

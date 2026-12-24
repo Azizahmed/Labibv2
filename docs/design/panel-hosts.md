@@ -45,10 +45,11 @@ The enrolment route is the only one a host calls unauthenticated-by-session; it 
 
 ## Drain, remove, placement
 
-- **Drain**: `state = draining`. Placement skips it. Its computers move one at a time when asleep or stopped: back up
-  on the old host (hostd already keeps backups), restore on the new one, switch `providerId` and the address, delete the
-  old. A running computer is moved only when its owner is not connected, or when the operator forces it.
-- **Remove**: allowed only at zero computers; `state = removed` (the row stays for the audit trail).
+- **Drain**: `state = draining`. Placement skips it. Moving its computers off is built: one computer, or everything on a
+  server, from the console (Servers, "Move computers between servers"), one at a time, a running one too: it waits up to 30
+  minutes for an agent at work, then its person waits some minutes. How, what fails how, and the runbook:
+  `labib/hostd/README.md`, "Moving computers"; the code: `labib/server/src/services/moves.ts`.
+- **Remove**: allowed only at zero computers, and no kept copy of a moved one while the host still answers; `state = removed` (the row stays for the audit trail).
 - **Placement**: today's rule in `HostProvider` (the host with the most room), over `active` hosts only, from the cached
   `/v1/info`: room is `maxComputers - computers` and enough `memAvailableMb` for the plan's shape, same region first.
   No host with room: the job waits and the owner is alerted (`ALERT_ACCOUNTS`), as low credit is today.

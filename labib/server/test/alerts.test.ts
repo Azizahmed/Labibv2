@@ -254,7 +254,7 @@ describe('what a mail may hold', () => {
 
   it('a log line that begins with ALERT: is mailed too, the same trouble once', async () => {
     const { h, mailer, minutes } = await withMail();
-    const id = newId('mv');
+    const id = 'mv_abcdefghijk-'; // an id may end in a hyphen
     h.ctx.log('nothing special');
     for (let i = 0; i < 5; i++) { h.ctx.log(`ALERT: move ${id} is stuck: try ${i} for alice@x.test`); await minutes(20, 10); }
     expect(mailer.sent).toHaveLength(1);

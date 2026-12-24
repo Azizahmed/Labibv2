@@ -1,0 +1,88 @@
+# Two throwaway hosts, a backend and its database on this machine, on a network with no way out (README, "Moving
+# computers", rehearsal). rehearse.mjs starts it, uses it and removes it; its settings come from there.
+name: labib-move-reh
+x-docker: &docker
+  image: docker:29-dind
+  privileged: true
+  command: [dockerd, --host=unix:///var/run/docker.sock, --host=tcp://127.0.0.1:2375, --tls=false]
+  environment: { DOCKER_TLS_CERTDIR: '' }
+  dns: [10.213.7.2]
+  depends_on: [dns]
+  mem_limit: 6g
+  cpus: 3
+x-hostd: &hostd
+  image: labib-move-reh-hostd
+  mem_limit: 192m
+  cpus: 0.5
+  pids_limit: 128
+  restart: unless-stopped
+x-hostd-env: &hostd-env
+  NODE_EXTRA_CA_CERTS: /pki/ca.crt
+  HOSTD_RUNTIME: runc
+  DISK_LIMIT: none
+  IMAGE: labib-move-reh-computer:latest
+  MAX_COMPUTERS: 3
+  MIN_AVAILABLE_MB: 500
+  RATE_LIMIT_PER_MIN: 600
+  KNOCK_TOKEN: ${KNOCK_TOKEN}
+x-nginx: &nginx
+  image: labib-move-reh-host
+  restart: unless-stopped
+
+services:
+  dns:
+    image: labib-move-reh-host
+    command: [dnsmasq, -k, --no-resolv, --no-hosts, --conf-dir=/names]
+    volumes: ['names:/names']
+    networks: { net: { ipv4_address: 10.213.7.2 } }
+  db:
+    image: postgres:17
+    environment: { POSTGRES_PASSWORD: '${DB_PASSWORD}' }
+    networks: { net: { ipv4_address: 10.213.7.3 } }
+  api:
+    image: labib-move-reh-repo
+    working_dir: /repo
+    command: [labib/server/node_modules/.bin/tsx, labib/server/src/main.ts]
+    environment:
+      NODE_EXTRA_CA_CERTS: /pki/ca.crt
+      PUBLIC_URL: http://api.reh.labib.bot:8080
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@10.213.7.3:5432/postgres
+      SERVER_SECRET: ${SERVER_SECRET}
+      COMPUTE_PROVIDER: host
+      COMPUTE_HOSTS: '[{"name":"reh-a","url":"https://reh-a.labib.bot","token":"${TOKEN_A}"},{"name":"reh-b","url":"https://reh-b.labib.bot","token":"${TOKEN_B}"}]'
+      PANEL_OPERATORS: boss@example.com
+      OTP_SENDER: none
+    volumes: ['pki:/pki:ro']
+    dns: [10.213.7.2]
+    depends_on: [db, dns]
+    mem_limit: 1g
+    networks: { net: { ipv4_address: 10.213.7.4 } }
+
+  docker-a: { <<: *docker, volumes: ['docker-a:/var/lib/docker', 'backups-a:/srv/labib/backups'], networks: { net: { ipv4_address: 10.213.7.10 } } }
+  docker-b: { <<: *docker, volumes: ['docker-b:/var/lib/docker', 'backups-b:/srv/labib/backups'], networks: { net: { ipv4_address: 10.213.7.20 } } }
+  nginx-a:
+    <<: *nginx
+    network_mode: service:docker-a
+    environment: { NAME: reh-a, DNS_IP: 10.213.7.2, KNOCK_TOKEN: '${KNOCK_TOKEN}' }
+    volumes: ['pki:/pki:ro', 'map-a:/etc/nginx/labib/map', 'backups-a:/srv/labib/backups']
+  nginx-b:
+    <<: *nginx
+    network_mode: service:docker-b
+    environment: { NAME: reh-b, DNS_IP: 10.213.7.2, KNOCK_TOKEN: '${KNOCK_TOKEN}' }
+    volumes: ['pki:/pki:ro', 'map-b:/etc/nginx/labib/map', 'backups-b:/srv/labib/backups']
+  hostd-a:
+    <<: *hostd
+    network_mode: service:docker-a
+    environment: { <<: *hostd-env, HOSTD_TOKEN: '${TOKEN_A}', COMPUTER_DOMAIN: reh-a.c.labib.bot }
+    volumes: ['pki:/pki:ro', 'map-a:/nginx', 'backups-a:/srv/labib/backups']
+    depends_on: [nginx-a]
+  hostd-b:
+    <<: *hostd
+    network_mode: service:docker-b
+    environment: { <<: *hostd-env, HOSTD_TOKEN: '${TOKEN_B}', COMPUTER_DOMAIN: reh-b.c.labib.bot }
+    volumes: ['pki:/pki:ro', 'map-b:/nginx', 'backups-b:/srv/labib/backups']
+    depends_on: [nginx-b]
+
+networks:
+  net: { internal: true, ipam: { config: [{ subnet: 10.213.7.0/24 }] } }
+volumes: { pki: {}, names: {}, docker-a: {}, docker-b: {}, backups-a: {}, backups-b: {}, map-a: {}, map-b: {} }

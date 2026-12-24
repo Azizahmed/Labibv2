@@ -16,6 +16,7 @@
 
 import Darwin
 import Foundation
+import LabibVZCore
 import Virtualization
 
 // MARK: Unix sockets (Darwin)
