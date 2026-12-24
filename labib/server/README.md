@@ -15,7 +15,7 @@ src/
   adapters/
     payment/           PaymentProvider: edfapay.ts (real), fake.ts
     compute/           ComputerProvider: cranl.ts (real), fake.ts;  ComputerControl: control.ts (HTTP to the computer), fake.ts
-    messaging/         codes, invites, reset links, reminders: cranl.ts (email, real), a dev one that logs, one that refuses
+    messaging/         codes, invites, reset links, reminders: sndr.ts and cranl.ts (email, real), template.ts (how every email looks), a dev one that logs, one that refuses
   services/            auth, billing (the subscription engine), computers, teams, views (what the apps read)
   worker/worker.ts     the provisioning worker (a job queue in Postgres)
   http/                app.ts (routes), pages.ts (sign-in, account, return pages), ratelimit.ts
@@ -97,6 +97,19 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/overview), a
 `https://run.labib.bot/app` is the desktop window built for a browser (`apps/desktop/vite.web.config.ts`, the design in [HOME-DESIGN.md](../../docs/HOME-DESIGN.md), "The web"). `Dockerfile.server` builds it in a stage of its own and copies only its output into the image. From source: `pnpm --filter @appubot/desktop build:web`, then start the server; `WEB_APP_DIR` names another folder. With nothing built, `/app` answers a short page saying so (503).
 
 For work on the window, `pnpm --filter @appubot/desktop dev:web` serves it at `http://localhost:5199/app` against `LABIB_WEB_BACKEND` (default `https://run.labib.bot`).
+
+## Emails
+
+Every email goes as HTML and as plain text, both made from one `MailDoc` by `adapters/messaging/template.ts`: the mark over a card,
+a heading, short text, one button or a large code, a footer that says why it came. Colours come from `@labib/brand`. The mark is
+`https://labib.bot/brand/email-mark.png` (`WEB_URL`), served by the website, so a picture changed there needs the website put
+out first. Mail programs are not browsers: keep to tables and inline styles, no SVG, no web font, no script, nothing that
+counts who opened or clicked.
+
+- See them all: `docs/design/emails/index.html`. After changing one: `pnpm --filter @labib/server email-preview`.
+- A new email: write its `MailDoc`, add it to `test/emailExamples.ts`; the preview and `test/emails.test.ts` take it from there.
+- What a customer chose (a team's name, an address) goes in through `named` or `namedAddress` and nothing else: they keep it
+  from being a link, a phone number, a new line, an end to the quotation marks, or one of SNDR's `{{placeholders}}`.
 
 ## Alerts
 
