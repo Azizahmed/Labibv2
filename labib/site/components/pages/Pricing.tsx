@@ -30,6 +30,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
   const example = WORK[0]!;
   const people = 5;
   const email = <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>;
+  const [hostBefore, hostAfter] = t(lang, 'hosting.business', { email: '\u0000' }).split('\u0000');
   const [biggerBefore, biggerAfter] = t(lang, 'price.bigger', { count: MAX_TEAM, email: '\u0000' }).split('\u0000');
   return (
     <>
@@ -105,6 +106,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
               })}
             </p>
             <p className="example">{biggerBefore}{email}{biggerAfter}</p>
+            <p className="example">{t(lang, 'hosting.where')} {hostBefore}{email}{hostAfter}</p>
           </section>
 
           <section className="notes" aria-label={t(lang, 'pricing.kicker')}>

@@ -22,7 +22,7 @@ import { Switch } from '../../../components/ui/Switch';
 /** Where AppuBot lives outside the app (the same as the website's); a row may carry more than one link. */
 const LINKS: { title: string; description: string; links: { label: string; url: string }[] }[] = [
   // LABIB: each description said in the interface's language when drawn
-  { title: 'Website', get description() { return st('about.websiteDesc'); }, links: [{ label: 'labib.azoz.cloud', url: 'https://labib.azoz.cloud' }] },
+  { title: 'Website', get description() { return st('about.websiteDesc'); }, links: [{ label: 'labib.bot', url: 'https://labib.bot' }] },
   // LABIB: the X row only once Labib has an account (lib/links.ts), and no line about AppuBot's maker
   ...(X_URL ? [{ title: 'On X', get description() { return st('about.xDesc'); }, links: [{ label: X_HANDLE, url: X_URL }, ...(FOUNDER_X_URL ? [{ label: FOUNDER_X_HANDLE, url: FOUNDER_X_URL }] : [])] }] : []),
   ...(TELEGRAM_GROUP_URL ? [{ title: 'Telegram group', get description() { return st('about.telegramDesc'); }, links: [{ label: TELEGRAM_GROUP_HANDLE, url: TELEGRAM_GROUP_URL }] }] : []),

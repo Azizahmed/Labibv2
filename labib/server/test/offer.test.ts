@@ -38,7 +38,7 @@ describe('the offer in the catalog', () => {
   });
 
   it('may be read by the website’s pricing page from a browser: the catalog is public', async () => {
-    const r = await (await harness(ON)).call('GET', '/v1/billing/catalog?v=2', { headers: { origin: 'https://labib.azoz.cloud' } });
+    const r = await (await harness(ON)).call('GET', '/v1/billing/catalog?v=2', { headers: { origin: 'https://labib.bot' } });
     expect(r.res.headers.get('access-control-allow-origin')).toBe('*');
   });
 

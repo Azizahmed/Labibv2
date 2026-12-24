@@ -5,19 +5,22 @@
 import { SITE } from '@labib/brand';
 import type { Lang } from './strings';
 
-/** the site's public origin (canonical links, Open Graph): @labib/brand's, the trial domain for now */
+/** the site's public origin (canonical links, Open Graph): @labib/brand's */
 export const ORIGIN = SITE.web;
 
 export const SUPPORT_EMAIL = 'support@labib.bot';
 
+/** Labib in the browser, for people with a cloud computer (labib/server, http/webApp.ts) */
+export const WEB_APP = { url: `${SITE.api}/app`, label: `${new URL(SITE.api).host}/app` } as const;
+
 /**
- * The public release repository's latest assets. The release must carry files with exactly these names; Windows and
- * Mac are left out on purpose until their builds are signed and tested (review row #65).
+ * The public release repository's latest assets. The release must carry files with exactly these names. Only what the
+ * latest release has is here: no Linux or Mac build is published now (checked 2026-12-23).
  */
 const RELEASES = 'https://github.com/Azizahmed/labib-releases/releases/latest/download';
 export const DOWNLOADS = {
-  linux: { url: `${RELEASES}/Labib-x86_64.AppImage`, file: 'Labib-x86_64.AppImage' },
-  android: { url: `${RELEASES}/Labib-arm64-v8a.apk`, file: 'Labib-arm64-v8a.apk' },
+  windows: { url: `${RELEASES}/Labib-Setup-x64.exe` },
+  android: { url: `${RELEASES}/Labib-arm64-v8a.apk` },
 } as const;
 
 export const LEGAL_DOCS = ['terms', 'privacy', 'refunds', 'acceptable-use'] as const;

@@ -8,7 +8,7 @@ import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 import { STOPPED_MESSAGE } from '@appubot/chat-core'; // LABIB: the stop's own line, said in Arabic
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
-const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
+const DOWNLOAD_PAGE = 'https://labib.bot/download';
 
 /**
  * This version was stopped (the version policy in the releases repo): AppuBot refuses everything but updating, so the

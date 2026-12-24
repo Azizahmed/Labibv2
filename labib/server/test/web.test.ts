@@ -111,7 +111,7 @@ describe('configuration', () => {
   it('takes the domain from labib/packages/brand and the secrets from the environment', () => {
     const c = loadConfig({ MEMORY_DB: '1' });
     expect(c.publicUrl).toBe('https://run.labib.bot');
-    expect(c.webUrl).toBe('https://labib.azoz.cloud');
+    expect(c.webUrl).toBe('https://labib.bot');
     expect(c.APP_SCHEME).toBe('labib');
     expect(c.allowedRedirects).toEqual(['labib://cloud/signed-in', EXTENSION.redirect]);
     expect(c.joinUrl).toBe('https://run.labib.bot');

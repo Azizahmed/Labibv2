@@ -59,7 +59,7 @@ function englishLeft(src: string): { line: number; text: string }[] {
 
 /** what stays as it is in any language: names of things, commands, examples of what to type */
 const KEEP = new Set([
-  'Connect', 'Labib Connect', 'tailscale up', 'Tailscale', 'labib.azoz.cloud', 'Enter', '123456789:AA...', '@BotFather', '/pair', 'Telegram',
+  'Connect', 'Labib Connect', 'tailscale up', 'Tailscale', 'labib.bot', 'Enter', '123456789:AA...', '@BotFather', '/pair', 'Telegram',
   'Synara', 'OpenCode', 'GitHub', 'OpenAI', 'github.com', 'MM/YY', 'CVC', 'OPENAI_API_KEY', 'sk-…', 'Open ASR Leaderboard',
 ]);
 
