@@ -21,7 +21,7 @@ const FEMALE_NAMES = new Set([
   'رتاج', 'ملاك', 'آلاء', 'الاء', 'وئام', 'سلاف', 'نوف', 'عزيزة', 'بيان', 'جوري', 'لولوة', 'مزنة', 'العنود', 'عنود',
   'مشاعل', 'أثير', 'اثير', 'شوق', 'مرام', 'سمر', 'حنان', 'خلود', 'تهاني', 'أماني', 'اماني', 'أحلام', 'احلام', 'أنوار', 'انوار',
   'أفراح', 'افراح', 'ابتسام', 'انتصار', 'أم', 'ام', 'بشاير', 'جواهر', 'سماهر', 'مضاوي', 'بدور', 'زهور', 'نرمين',
-  'ada', 'sara', 'sarah', 'maria', 'mia', 'emma', 'olivia', 'sophia', 'sofia', 'lina', 'layla', 'leila', 'nora', 'noura',
+  'ada', 'sara', 'sarah', 'maria', 'mia', 'emma', 'olivia', 'sophia', 'sofia', 'lina', 'deema', 'dima', 'layla', 'leila', 'nora', 'noura',
   'maya', 'lily', 'grace', 'alice', 'eve', 'luna', 'zoe', 'chloe', 'ella', 'anna', 'hannah', 'amira', 'yasmin', 'jasmine',
   'dana', 'reem', 'rania', 'huda', 'hind', 'salma', 'mona', 'lama', 'rana', 'ruba', 'dina', 'leen', 'lujain', 'jood',
   'rahaf', 'ghada', 'fatima', 'aisha', 'mariam', 'maryam', 'zainab', 'nour', 'noor', 'shahad', 'haya', 'ghala', 'joury',

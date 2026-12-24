@@ -93,3 +93,9 @@ skills/ndmo-policy-draft.md
 skills/ndi-gap-report.md
 skills/ropa-register.md
 teams/ndi-team.md
+skills/invoice-box.md
+skills/saudi-legal-drafting.md
+skills/first-hire-kit.md
+skills/startup-money-plan.md
+skills/idea-validation.md
+teams/founding-team.md
