@@ -19,6 +19,8 @@ const FILES = {
   'icons/touch-180.png': 'apple-touch-icon.png',
   'icons/icon-512.png': 'icon-512.png',
   'logo/labib-mark.svg': 'mark.svg',
+  // the emails' (labib/server/src/adapters/messaging/template.ts): its address stays, or emails already sent lose their picture
+  'logo/email-mark.png': 'email-mark.png',
   'labib-logo-transparent.png': 'logo-light.png',
   'fonts/IBMPlexSansArabic-Regular.ttf': 'IBMPlexSansArabic-Regular.ttf',
   'fonts/IBMPlexSansArabic-SemiBold.ttf': 'IBMPlexSansArabic-SemiBold.ttf',
