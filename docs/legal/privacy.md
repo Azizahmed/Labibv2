@@ -8,7 +8,7 @@
 -->
 # سياسة الخصوصية
 
-*آخر تحديث: 23 ديسمبر 2026. وفق نظام حماية البيانات الشخصية ولائحته التنفيذية.*
+*آخر تحديث: 24 ديسمبر 2026. وفق نظام حماية البيانات الشخصية ولائحته التنفيذية.*
 
 ## 1. من نحن
 جهة التحكم في بياناتك هي Code92، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني]. للتواصل في كل ما يخص بياناتك: support@labib.bot.
@@ -52,7 +52,8 @@
 - **لبيب في المتصفح وصفحات الدخول** على run.labib.bot تضع كوكي جلسة واحدا ضروريا اسمه `__Host-labib_web` يُبقيك مسجّلا لمدة 30 يوما. لا يُقرأ بالبرمجيات في الصفحة، ولا يُستخدم للتتبع، ويُحذف عند تسجيل الخروج.
 
 ## 7. الجهات الأخرى التي تعالج بياناتك
-- **CranL**: استضافة خوادمنا ووسيط الاتصال وهذا الموقع، في الرياض، وإرسال رسائل حسابك بالبريد.
+- **CranL**: استضافة خوادمنا ووسيط الاتصال وهذا الموقع، في الرياض.
+- **SNDR**: إرسال رسائل حسابك بالبريد، مثل رمز التأكيد ودعوات الفرق. يصل إليه بريدك الإلكتروني ونص الرسالة. وقد يعالجها في السعودية أو الاتحاد الأوروبي أو الولايات المتحدة، وبحسب سياسته يحذف نص الرسالة بعد 30 يوما وسجل إرسالها بعد 90 يوما.
 - **Hostinger**: استضافة الكمبيوترات السحابية ونسخها الليلية. قد تكون مراكز بياناتها خارج المملكة.
 - **Oracle**: استضافة بعض الكمبيوترات السحابية ونسخها الليلية، في السعودية.
 - **EdfaPay**: معالجة المدفوعات، وإصدار الفواتير الضريبية والإيصالات.
@@ -69,7 +70,7 @@
 - **GitHub**: منه تنزّل لبيب، ومنه يعرف التطبيق أن هناك تحديثا، فيرى عنوان IP الخاص بك.
 
 ## 8. نقل البيانات خارج المملكة
-بيانات حسابك في خوادمنا في الرياض. أما الكمبيوترات السحابية فتعمل على استضافة عالمية، وقد يكون كمبيوترك خارج المملكة. ولباقات الأعمال نوفّر استضافته داخل السعودية عند الطلب وبسعر مختلف؛ راسلنا على support@labib.bot. وقد يعالج مزوّدو الذكاء الاصطناعي وOpenCode وGoogle والتطبيقات التي تربطها وComposio وTelegram وGitHub ومضيفو نماذج الصوت البيانات خارج المملكة. لا ننقل بياناتك خارجها إلا وفق ما يسمح به النظام ولائحة نقل البيانات خارج المملكة، وأنت من يختار مزوّدي الذكاء الاصطناعي والتطبيقات التي تربطها.
+بيانات حسابك في خوادمنا في الرياض. أما الكمبيوترات السحابية فتعمل على استضافة عالمية، وقد يكون كمبيوترك خارج المملكة. ولباقات الأعمال نوفّر استضافته داخل السعودية عند الطلب وبسعر مختلف؛ راسلنا على support@labib.bot. وقد يعالج SNDR ومزوّدو الذكاء الاصطناعي وOpenCode وGoogle والتطبيقات التي تربطها وComposio وTelegram وGitHub ومضيفو نماذج الصوت البيانات خارج المملكة. لا ننقل بياناتك خارجها إلا وفق ما يسمح به النظام ولائحة نقل البيانات خارج المملكة، وأنت من يختار مزوّدي الذكاء الاصطناعي والتطبيقات التي تربطها.
 
 ## 9. مدة الحفظ
 - **بيانات الحساب** وسجل الوصول إلى الكمبيوتر السحابي وحساب استخدام الصوت: ما دام الحساب قائما. وإذا طلبت حذف حسابك، نحذفها خلال 30 يوما، عدا ما يلزمنا النظام بحفظه مثل سجلات المدفوعات.
@@ -99,7 +100,7 @@ support@labib.bot
 
 # Privacy Policy (English)
 
-*Last updated: 23 December 2026. Under the Saudi Personal Data Protection Law (PDPL) and its regulations. The Arabic text prevails if the two differ.*
+*Last updated: 24 December 2026. Under the Saudi Personal Data Protection Law (PDPL) and its regulations. The Arabic text prevails if the two differ.*
 
 ## 1. Who we are
 The controller of your data is Code92, CR number [CR number], VAT number [VAT number], at [address]. For anything about your data: support@labib.bot.
@@ -143,7 +144,8 @@ We also use your IP address to protect the service from abuse (rate limiting).
 - **Labib in the browser and the sign-in pages** on run.labib.bot set one strictly necessary session cookie, `__Host-labib_web`, that keeps you signed in for 30 days. Scripts on the page cannot read it, it is never used for tracking, and it is removed when you sign out.
 
 ## 7. Others who process your data
-- **CranL**: hosts our servers, the relay and this website, in Riyadh, and sends the emails about your account.
+- **CranL**: hosts our servers, the relay and this website, in Riyadh.
+- **SNDR**: sends the emails about your account, such as the verification code and team invites. It receives your email address and the text of the message. It may process them in Saudi Arabia, the European Union or the United States, and its policy says it deletes the text after 30 days and the sending record after 90.
 - **Hostinger**: hosts cloud computers and their nightly copies. Its data centres may be outside the Kingdom.
 - **Oracle**: hosts some of the cloud computers and their nightly copies, in Saudi Arabia.
 - **EdfaPay**: processes payments and issues VAT invoices and receipts.
@@ -160,7 +162,7 @@ We also use your IP address to protect the service from abuse (rate limiting).
 - **GitHub**: you download Labib from it, and the app learns there that an update is out, so it sees your IP address.
 
 ## 8. Transfers outside the Kingdom
-Your account data is on our servers in Riyadh. Cloud computers run on global hosting, so yours may be outside the Kingdom. For business plans we can host it in Saudi Arabia on request, at a different price: write to support@labib.bot. AI providers, OpenCode, Google, the apps you connect, Composio, Telegram, GitHub and the voice-model hosts may process data outside the Kingdom. We transfer your data abroad only as the PDPL and its regulation on transfers allow, and you choose the AI providers and apps you connect.
+Your account data is on our servers in Riyadh. Cloud computers run on global hosting, so yours may be outside the Kingdom. For business plans we can host it in Saudi Arabia on request, at a different price: write to support@labib.bot. SNDR, AI providers, OpenCode, Google, the apps you connect, Composio, Telegram, GitHub and the voice-model hosts may process data outside the Kingdom. We transfer your data abroad only as the PDPL and its regulation on transfers allow, and you choose the AI providers and apps you connect.
 
 ## 9. How long we keep data
 - **Account data**, the cloud computer's access log and the count of your voice use: as long as the account exists. If you ask us to delete your account, we delete them within 30 days, except what the law requires us to keep, such as payment records.
