@@ -150,6 +150,12 @@ function WhoOption({ on, onPick, icon, title, hint, locked }: { on: boolean; onP
   );
 }
 
+/** beside a refusal for an unconfirmed email: the app's own way to confirm it, over this dialog, which keeps what was typed */
+function VerifyEmail({ kit, bridge }: { kit: WorkspacesKit; bridge: WorkspacesBridge }) {
+  const ask = useWorkspacesUi((s) => s.emailAsk);
+  return ask ? <kit.Button variant="accent" size="xs" className="lb-ws-verify" onClick={() => bridge.confirmEmail?.open()}>{t('labib.acct.email.title')}</kit.Button> : null;
+}
+
 export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKit; bridge: WorkspacesBridge; onClose: () => void }) {
   const items = useWorkspacesUi((s) => s.items);
   const on = bridge.useOnScreen();
@@ -179,7 +185,7 @@ export function NewWorkspaceDialog({ kit, bridge, onClose }: { kit: WorkspacesKi
       description={t('labib.workspaces.new.lead')}
       footer={(
         <>
-          {error ? <p role="alert" className="lb-ws-footer-error">{error}</p> : null}
+          {error ? <p role="alert" className="lb-ws-footer-error">{error} <VerifyEmail kit={kit} bridge={bridge} /></p> : null}
           {/* no Cancel: the dialog's ✕ and Esc close it (one close button) */}
           <kit.Button variant="primary" disabled={!!problem} loading={busy} onClick={() => void create()}>{t('labib.workspaces.create')}</kit.Button>
         </>
@@ -271,6 +277,7 @@ export function JoinDialog({ kit, bridge, onClose }: { kit: WorkspacesKit; bridg
             className={raw ? 'lb-ws-code' : undefined}
           />
           {error ? <p role="alert" className="lb-ws-error">{error}</p> : null}
+          {error ? <VerifyEmail kit={kit} bridge={bridge} /> : null}
           <p className="lb-ws-p" style={{ fontSize: 12 }}>{t('labib.workspaces.join.beside', { current: iso(shown ? workspaceName(shown) : t('labib.workspaces.personal')) })}</p>
         </form>
       )}

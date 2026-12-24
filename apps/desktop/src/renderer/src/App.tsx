@@ -24,6 +24,7 @@ import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { watchSync } from './features/cloud/oneLabib'; // LABIB: one Labib on the person's computers
 import { OneLabibNotice } from './features/cloud/OneLabibNotice'; // LABIB
 import { HomeNotices } from './features/cloud/HomeNotices'; // LABIB: the home (docs/HOME-DESIGN.md)
+import { EmailNotice } from './features/cloud/ConfirmEmail'; // LABIB: the account's email, not confirmed yet
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
@@ -99,6 +100,7 @@ export default function App() {
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
       {hydrated && onboarded && !isVoiceBarView() ? <OneLabibNotice /> : null}
+      {hydrated && (onboarded || IS_WEB) && !isVoiceBarView() ? <EmailNotice /> : null} {/* LABIB */}
       {hydrated && !isVoiceBarView() && !IS_WEB ? <HomeNotices /> : null} {/* LABIB: it outlives a switch of computers */}
       {hydrated && !isVoiceBarView() && !IS_WEB ? <SignInAsk /> : null} {/* LABIB: a browser asking to sign in (Labib in Chrome) */}
       <Toaster />

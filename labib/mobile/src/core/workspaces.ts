@@ -212,7 +212,7 @@ export function newProblem(name: string, mark: Pick<Mark, 'colour' | 'pattern'>,
 }
 
 /** the refusals the sheet has its own words for (`ws.error.<code>`); anything else keeps the computer's words */
-export const KNOWN_REFUSALS = ['mark_taken', 'plan_required', 'invalid', 'archived', 'offline', 'invalid_code', 'expired', 'already_member', 'unavailable', 'forbidden'] as const;
+export const KNOWN_REFUSALS = ['mark_taken', 'plan_required', 'invalid', 'archived', 'offline', 'invalid_code', 'expired', 'already_member', 'unavailable', 'forbidden', 'email_unverified'] as const;
 export type KnownRefusal = (typeof KNOWN_REFUSALS)[number];
 export const knownRefusal = (code: unknown): code is KnownRefusal => typeof code === 'string' && (KNOWN_REFUSALS as readonly string[]).includes(code);
 

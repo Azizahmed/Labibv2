@@ -24,6 +24,7 @@ import {
   type CloudAccountView, type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudTeamView, type CloudCheckoutRequest, type CloudComputer, type CloudConnection, type CloudDevice, type CloudNotice, type CloudPairedDevice, type CloudPairedDevices, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type PairResponse,
 } from '@appubot/protocol';
 import type { CloudPhonePairing, CloudTakeout as CloudTakeoutState } from '@appubot/protocol'; // LABIB
+import type { CloudEmailCode, CloudEmailConfirm, CloudEmailConfirmRequest } from '@appubot/protocol'; // LABIB: confirming the account's email
 import type { CloudHomeRequest, CloudHomeResponse } from '@appubot/protocol'; // LABIB: where Labib works
 import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB: the runner lease, the sealed shelf
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
@@ -657,7 +658,7 @@ export class CloudAccountService {
     this.api.setToken(r.token);
     const sealed = this.seal(r.token);
     this.save({ token: sealed.value, sealed: sealed.sealed, email: r.session.account.email, signedInAt: Date.now(), deviceId: this.pairId(), noticeSeq: 0 });
-    this.ctx.log.info(`cloud: signed in as ${r.session.account.email}`);
+    this.ctx.log.info('cloud: signed in'); // LABIB: never the address
     this.publish({ account: r.session.account, error: undefined });
     this.ctx.s.home?.accountChanged(); // LABIB
     this.startPolling();
@@ -717,6 +718,21 @@ export class CloudAccountService {
   signedInNow(): boolean { return !this.ctx.deps.cloud && !!this.account && this.api.signedIn; }
   /** `fn` with the account's own client; fails as the server's code (`signed_out` with no account) */
   asAccount<T>(fn: (api: CloudApi) => Promise<T>): Promise<T> { return this.call(() => fn(this.api)); }
+
+  /** LABIB: a code to the account's own email, that confirms it (`confirmEmail`) */
+  async emailCode(): Promise<CloudEmailCode> {
+    const r = await this.call(() => this.api.emailCode());
+    // the view hears of the code (`codeUntil`), or that the email was confirmed meanwhile, on the web page or another device
+    if (r.state === 'verified' || r.state === 'sent') void this.refresh();
+    return r;
+  }
+
+  /** LABIB: the code back; the view says the email is confirmed at once, then what waited for it (invites) is read */
+  async confirmEmail(p: CloudEmailConfirmRequest): Promise<CloudEmailConfirm> {
+    const { account, ...r } = await this.call(() => this.api.confirmEmail(p.code, p.password));
+    if (account) { this.publish({ account }); void this.refresh(); }
+    return r;
+  }
 
   /** A hosted checkout for a plan at an interval, opened in the browser (the fake's isn't: there is no page). */
   async checkout(req: CloudCheckoutRequest): Promise<{ checkoutUrl: string; sessionId: string }> {

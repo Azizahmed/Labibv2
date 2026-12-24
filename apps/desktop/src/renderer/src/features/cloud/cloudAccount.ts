@@ -16,6 +16,7 @@ import { teamComputerLong } from './names';
 // LABIB: every notice here in the interface's language (labib.cloud.*): a failed action's title, invites, joining
 import { t as tr } from '@appubot/chat-core'; // as `tr`: these functions keep a team in a `t`
 import { iso } from '@labib/ui/accountPages';
+import { emailActions } from './emailAsk'; // LABIB
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
 
 export type CloudMethod = keyof typeof CloudGatewayMethods;
@@ -104,7 +105,7 @@ async function act<T>(key: string, errorTitle: string, fn: () => Promise<T>): Pr
   try {
     return await fn();
   } catch (e) {
-    pushToast({ title: errorTitle, body: errorMessage(e), level: 'error' });
+    pushToast({ title: errorTitle, body: errorMessage(e), level: 'error', ...emailActions(e) }); // LABIB: an unconfirmed email: the way to confirm it
     return undefined;
   } finally {
     setBusy(key, false);

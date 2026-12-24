@@ -204,6 +204,24 @@ describe('switching, making and joining', () => {
     expect(await joinWorkspace(g.bridge, 'K7QF-M2XR')).toEqual({ error: 'You’re already in that workspace.' });
   });
 
+  it('refused for an unconfirmed email: its own words, and the way to confirm it only where the app has one', async () => {
+    const refuse = () => { throw new Refusal('email_unverified', 'x'); };
+    const f = fakeBridge({ 'workspaces.join': refuse, 'workspaces.team': refuse }, { paid: true });
+    const did: string[] = [];
+    const able = { ...f.bridge, confirmEmail: { can: () => true, open: () => { did.push('confirm'); } } };
+    expect(await joinWorkspace(able, 'K7QF-M2XR')).toEqual({ error: expect.stringMatching(/^Verify your email first, from Settings › Account/) });
+    expect(workspacesUi().emailAsk).toBe(true);
+    // another try starts clean
+    await joinWorkspace(fakeBridge({ 'workspaces.join': () => ({ status: 'pending' }) }).bridge, 'K7QF-M2XR');
+    expect(workspacesUi().emailAsk).toBe(false);
+    expect(await createWorkspace(able, { name: 'New team', who: 'team', mark: { colour: 1, pattern: 3 } }, { cloud: false })).toMatch(/^Verify your email first/);
+    expect(workspacesUi().emailAsk).toBe(true);
+    for (const b of [f.bridge, { ...f.bridge, confirmEmail: { can: () => false, open: () => {} } }]) {
+      expect(await joinWorkspace(b, 'K7QF-M2XR')).toHaveProperty('error');
+      expect(workspacesUi().emailAsk).toBe(false);
+    }
+  });
+
   it('checks the New workspace form: a name, a free mark, a paid plan for a team', () => {
     expect(newFormProblem({ name: ' ', who: 'me', mark: { colour: 1, pattern: 1 } }, ITEMS, false)).toBe('name');
     expect(newFormProblem({ name: 'X', who: 'me', mark: studio.mark }, ITEMS, false)).toBe('mark');
