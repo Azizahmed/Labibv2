@@ -146,7 +146,7 @@ describe('the browser round trip (PKCE)', () => {
     expect(ok.res.headers.get('content-type')).toMatch(/text\/html/);
     expect(ok.res.headers.get('content-security-policy')).toContain("default-src 'none'");
     expect(ok.json).toContain('dir="rtl"');
-    expect(ok.json).toContain('تسجيل الدخول إلى لبيب');
+    expect(ok.json).toContain('سجّل دخولك إلى لبيب');
     const en = await h.call('GET', p.url);
     expect(en.json).toContain('Sign in to Labib');
     const evil = await page(h, 'https://evil.example/steal');

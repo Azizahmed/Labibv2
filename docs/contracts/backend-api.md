@@ -116,34 +116,33 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `GET /sign-up?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | HTML page: name (optional), email, password | the sign-in page's "Create an account" link |
-| `POST /sign-in/password` | P | `{ email, password, challenge, state, redirect }` or `{ email, password, next }` | `{ redirectUrl }`, as `/sign-in/otp/complete` | a wrong email and a wrong password answer the same 401 (`reason: 'credentials'`); 30 a minute per address, 10 per 10 minutes per account (`rate_limited`) |
-| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified, and its code goes there at once, within the code's limits; an email that doesn't go out never fails the sign-up ("Whose email it is", below) |
+| `GET /sign-up?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | the same HTML page as `/sign-in`: Google (when set), then an email and its code. A new email makes an account, a known one signs in; the page never says which |
 | `GET /auth/google/start?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | 302 to Google (OpenID Connect, code + PKCE, `state`, `nonce`); the flow waits in a signed cookie for 10 minutes | 404 without `GOOGLE_CLIENT_ID`/`_SECRET` |
 | `GET /auth/google/callback?code&state` | P | Google's answer | the app: a page that opens `<redirect>?code=<grant>&state=<state>`; the web: a page that goes on to `next` by itself (after a redirect the browser would hold back the `SameSite=Strict` session cookie) | the email must be verified by Google. Google's account id finds its account; else the same email's account is linked (one never verified is taken over: "Whose email it is"); else a new one |
-| `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | without the email service the page says to write to `SUPPORT_EMAIL`; with it, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way, also when the email fails. 3 an hour per address, with an account or not (`rate_limited`) |
-| `GET /reset-password?t`, `POST /reset-password { t, password }` | P | | page / `{ ok: true }` | sets the password, ends every session, marks the email verified |
-| `POST /v1/auth/password/sign-in`, `/v1/auth/password/sign-up` | P | `{ email, password, name?, device }` | `CloudAuthTokenResponseSchema` | the same rules, for scripts and a phone without a browser |
-| `POST /sign-in/otp/request` | P (served with `OTP_SENDER=email`, or `dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s, 5 per 15 min or 20 a day per address, and past 30 emails in 15 minutes per client address (codes and reset links together). `provider_error` when the code couldn't be sent. A wrong or old code is `invalid_request` with `reason: 'code'`. With `email`, a phone number is refused (`invalid_request`), whoever's it is: codes go by email alone |
+| `GET /forgot-password`, `GET /reset-password` | P | | 302 to `/sign-in?lang=..` | customers have no password to reset: old links and bookmarks lead to sign-in. The `POST`s behind these pages, and `POST /sign-in/password` and `/sign-up/password`, are gone (404) |
+| `POST /v1/auth/password/sign-in`, `/v1/auth/password/sign-up` | P | `{ email, password, name?, device }` | `CloudAuthTokenResponseSchema` | **kept only for the website as published before the one-step sign-in**; no app calls it. To be closed once the new website is out. A wrong email and a wrong password answer the same 401 (`reason: 'credentials'`); 30 a minute per client address, 10 per 10 minutes per account (`rate_limited`). Sign-up: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed; the email is unverified and its code goes there at once |
+| `GET /fonts/<hash>-<file>.woff2` | P | - | the pages' font, from `labib/packages/brand/assets/fonts`; kept a year (`immutable`), the name changes with the file |
+| `POST /sign-in/otp/request` | P (served with `OTP_SENDER=email`, or `dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s, 5 per 15 min or 20 a day per address, and past 30 emails in 15 minutes per client address (codes and an administrator's reset together). `provider_error` when the code couldn't be sent. A wrong or old code is `invalid_request` with `reason: 'code'`. With `email`, a phone number is refused (`invalid_request`), whoever's it is: codes go by email alone |
 | `POST /sign-in/otp/complete` | P | `{ identifier, code (6 digits), challenge, state, redirect }`, or `{ ..., next }` for the website | `{ redirectUrl }`: `<redirect>?code=<grant>&state=<state>` (the page navigates there); with no `challenge` it sets the web session cookie and returns `next` |
 | `POST /v1/auth/otp/request` | P (as above) | same as `/sign-in/otp/request` | same |
 | `POST /v1/auth/otp/verify` | P (as above) | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was). Labib in Chrome's "Use an email code instead" |
 
-**Whose email it is.** `CloudAccount.emailVerified` is true once someone proved the address: Google, a code sent there, or a
-reset link. A sign-up with a password proves nothing, so until then the account is its password's holder's and nothing meant for
+**Whose email it is.** `CloudAccount.emailVerified` is true once someone proved the address: Google or a code sent there.
+A sign-up with a password (the older website) proves nothing, so until then the account is its password's holder's and nothing meant for
 the address reaches it: `CloudAccount.invites` is empty, `email_unverified` answers the requests listed in 1.1, "Send to my
 Labib apps" finds no account, the operator panel doesn't know it, and the owner can't give it a free plan by email. Everything
 else works as before: signing in, its own computer, a team it is already on. Two ways to prove it:
 
-- **From inside the account**, which keeps its password and sessions:
+- **From inside the account**, which keeps its sessions (the password too, when it was given):
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `POST /v1/account/verify-email/request` | S (also under `/app/v1`) | `{}` | `{ sent, ttlSeconds: 600, waitSeconds: 30, emailVerified, password }`: a code to the account's own email (the one-time code's limits; `waitSeconds` until another may be asked for). `password: true`: ask for the account's password with the code. Verified already: `sent: false, emailVerified: true`. `invalid_request` with `reason: 'undeliverable'`: mail to this address came back before; only ever said here, to the person signed in (the signed-out code and the reset keep their one answer). 404 where no code can be sent |
+| `POST /v1/account/verify-email/request` | S (also under `/app/v1`) | `{}` | `{ sent, ttlSeconds: 600, waitSeconds: 30, emailVerified, password }`: a code to the account's own email (the one-time code's limits; `waitSeconds` until another may be asked for). `password: true`: ask for the account's password with the code. Verified already: `sent: false, emailVerified: true`. `invalid_request` with `reason: 'undeliverable'`: mail to this address came back before; only ever said here, to the person signed in (the signed-out code keeps its one answer). 404 where no code can be sent |
 | `POST /v1/account/verify-email` | S (also under `/app/v1`) | `{ code, password? }` | `CloudAccountSchema`, with the invites that were waiting. `invalid_request` with `reason: 'password'` (missing or wrong; the code isn't used up), `'code'` (wrong) or `'expired'` (too old, used, or tried too often: a new one is the only way on) |
 
-  The account page (`/account`) offers the same, with `POST /account/verify-email/request` and `POST /account/verify-email` for its
-  cookie. **What the apps go by** is `CloudAccount.confirmEmail`: `{ password, codeUntil? }`, there only while the email isn't
+  The account page (`/account`) asks for the code alone, with `POST /account/verify-email/request` and `POST /account/verify-email`
+  for its cookie. When the account has a password, that is a sign-in by code: the account is taken over as below, and the page
+  gets a fresh session. The website does the same with `/v1/auth/otp/verify`. **What the apps go by** is `CloudAccount.confirmEmail`: `{ password, codeUntil? }`, there only while the email isn't
   verified and this server can send a code. `codeUntil`: a code is on its way already (a sign-up sends one), so the app starts at the
   code. Without it an app shows nothing about an unverified email, which keeps an app right on an older server and on one without an
   email service. The desktop app and the web version show it in Settings › Account, in a notice that closes for the session, and from
@@ -152,7 +151,9 @@ else works as before: signing in, its own computer, a team it is already on. Two
   because someone could register another person's email and get them signed in to that account; their code alone would then confirm
   an account whose password a stranger holds.
 - **By signing in** with Google or an emailed code: the account is **taken over**. Its password, sessions, unused sign-in grants and
-  account-page links stop working, since whoever chose that password never proved the address. A new password can be set after.
+  account-page links stop working, and "Send to my Labib apps" requests made for it are dropped, since whoever chose that password
+  never proved the address. Its data, plan and teams stay. A **verified** account that signs in with a code keeps everything,
+  its stored password included.
 
 **"Send to my Labib apps"** (Labib in Chrome; `src/services/appRequests.ts`). A browser asks, the account's own apps show who asks and a confirmation code, one of them answers, and the browser takes its session. The schemas and the exchange are in `labib/packages/bridge/src/requests.ts`.
 
@@ -202,10 +203,10 @@ else works as before: signing in, its own computer, a team it is already on. Two
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `GET /v1/account/deletion` | S | - | `{ deletion: { askedAt, deleteAt, started, by: person\|operator } \| null, waitDays: 14, ways: (password\|code\|google)[], blockedBy: [{ id, name }], teamsDeleted: [{ id, name }], teamsUnpaid: [{ id, name }], paidUntil: ms \| null, url }`. Show it before asking. `ways` empty: the person writes to support; only `google`: open `url` (`/account/delete`) |
-| `POST /v1/account/deletion` | S | `{ confirm: the account's email, password }` or `{ confirm, code (6 digits, from /v1/auth/otp/request) }` | the same view, with `deletion`. Asked again: the same day. `invalid` (400) for another email; 401 for a wrong password; `last_admin` (409) while `blockedBy` isn't empty; `rate_limited` |
+| `GET /v1/account/deletion` | S | - | `{ deletion: { askedAt, deleteAt, started, by: person\|operator } \| null, waitDays: 14, ways: (code\|google)[], blockedBy: [{ id, name }], teamsDeleted: [{ id, name }], teamsUnpaid: [{ id, name }], paidUntil: ms \| null, url }`. Show it before asking. `ways` empty: the person writes to support; only `google`: open `url` (`/account/delete`) |
+| `POST /v1/account/deletion` | S | `{ confirm: the account's email, code (6 digits, from /v1/auth/otp/request) }` | the same view, with `deletion`. Asked again: the same day. `invalid` (400) for another email; `invalid_request` with `reason: 'code'` for a wrong code; `email_unverified` (403) while the email isn't confirmed; `last_admin` (409) while `blockedBy` isn't empty; `rate_limited` |
 | `POST /v1/account/deletion/undo` | S | `{}` | the same view; `conflict` (409) once `started`, or when nothing was asked |
-| `GET /account/delete` | web session | - | the page: proof (password, code or Google), the email typed, and calling it off. Without a session it asks to sign in and comes back |
+| `GET /account/delete` | web session | - | the page: proof (a code or Google), the email typed, and calling it off. Without a session it asks to sign in and comes back |
 | `GET /v1/admin/customers/:id` | operator | - | also `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null` |
 | `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ confirm: the customer's email, reason }` | `{ deletion }`; the same wait and refusals |
 | `POST /v1/admin/customers/:id/delete/undo` | operator (owner role) | `{ reason }` | `{ ok: true }` |
@@ -422,8 +423,7 @@ app (CloudAccountService.startSignIn)                 browser                   
   state = 16 random bytes (base64url)
   open  GET <base>/sign-in?challenge=..&state=..&redirect=labib://cloud/signed-in  ----->  page (ar/en)
                                                        Continue with Google ------------>  GET /auth/google/start -> Google -> /auth/google/callback
-                                                       or email + password ------------->  POST /sign-in/password (or /sign-up/password)
-                                                       (development: email + 6-digit code -> POST /sign-in/otp/request, /sign-in/otp/complete)
+                                                       or email, then a 6-digit code -->  POST /sign-in/otp/request, /sign-in/otp/complete
                                                        <-- { redirectUrl: appubot://cloud/signed-in?code=<grant>&state=<state> }
                                                        navigates to the deep link
   electron/cloudLinks.ts parses it (`parseSignedInLink`, cloudApi.ts:245) -> finishSignIn({ code, state })

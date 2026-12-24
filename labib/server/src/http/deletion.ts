@@ -11,7 +11,8 @@ import { ApiError, E } from '../errors';
 import type { Services } from '../services';
 import type { DeletionInfo } from '../services/deletion';
 import { MINUTE, errMessage, openPayload, signPayload } from '../util';
-import { esc, layout, messagePage, type Lang } from './pages';
+import { CODE_JS, GOOGLE_G, codeField, errorBox, esc, fill, layout, linkButton, mailLink, okBox, type Lang, type Shown } from './look';
+import { messagePage } from './pages';
 
 const PROOF_COOKIE = 'labib_proof';
 const PROOF_MS = 10 * MINUTE;
@@ -28,7 +29,11 @@ const T = {
   teamsUnpaid: { ar: 'هذه الفرق مدفوعة ببطاقتك، ولن نخصم منها بعد الآن. على مدير آخر أن يدفع ببطاقته: {teams}', en: 'These teams are paid with your card, which won’t be charged again. Another admin has to pay with theirs: {teams}' },
   blocked: { ar: 'أنت المدير الوحيد لهذه الفرق وفيها أشخاص آخرون: {teams}. عيّن مديرا آخر أو احذف الفريق من لبيب، ثم عد إلى هنا.', en: 'You are the only admin of these teams, and other people are on them: {teams}. Make someone else an admin, or delete the team in Labib, then come back here.' },
   prove: { ar: 'أثبت أنك صاحب الحساب', en: 'Prove it’s you' },
-  password: { ar: 'كلمة المرور', en: 'Password' },
+  confirmFirst: { ar: 'أكّد بريد حسابك أولا، ثم ارجع إلى هنا لحذفه. أو اكتب إلى {support} من بريد حسابك.', en: 'Confirm your account’s email first, then come back here to delete it. Or write to {support} from your account’s email.' },
+  toConfirm: { ar: 'أكّد بريدي', en: 'Confirm my email' },
+  codeSent: { ar: 'أرسلنا رمزا إلى بريدك، ويعمل لمدة 10 دقائق.', en: 'We sent a code to your email. It works for 10 minutes.' },
+  codeRecent: { ar: 'إذا طلبت رمزا قبل لحظات فهو ما زال يعمل. اكتبه هنا.', en: 'If you asked for a code a moment ago, it still works. Type it here.' },
+  sendAgain: { ar: 'أرسل رمزا جديدا', en: 'Send a new code' },
   code: { ar: 'الرمز المرسل إلى بريدك', en: 'The code sent to your email' },
   sendCode: { ar: 'أرسل رمزا إلى بريدي', en: 'Send a code to my email' },
   google: { ar: 'أثبت عبر Google', en: 'Prove it with Google' },
@@ -38,8 +43,10 @@ const T = {
   go: { ar: 'احذف حسابي', en: 'Delete my account' },
   waiting: { ar: 'سيُحذف حسابك يوم {date}.', en: 'Your account will be deleted on {date}.' },
   undo: { ar: 'ألغِ الحذف', en: 'Keep my account' },
-  back: { ar: 'العودة إلى حسابك', en: 'Back to your account' },
-  errProof: { ar: 'كلمة المرور أو الرمز غير صحيح.', en: 'The password or the code isn’t right.' },
+  back: { ar: 'ارجع إلى حسابك', en: 'Back to your account' },
+  goOn: { ar: 'متابعة', en: 'Continue' },
+  errProof: { ar: 'الرمز غير صحيح أو انتهى وقته. راجعه، أو اطلب رمزا جديدا.', en: 'That code isn’t right or has expired. Check it, or ask for a new one.' },
+  errSend: { ar: 'لم نستطع إرسال الرمز. جرّب بعد نصف دقيقة، أو اكتب إلى {support}.', en: 'We couldn’t send the code. Try again in half a minute, or write to {support}.' },
   errConfirm: { ar: 'هذا ليس بريد حسابك.', en: 'That isn’t your account’s email.' },
   errRate: { ar: 'محاولات كثيرة. انتظر قليلا ثم أعد المحاولة.', en: 'Too many tries. Wait a little and try again.' },
   errOther: { ar: 'لم ينجح ذلك. أعد المحاولة، أو اكتب إلى {support}.', en: 'That didn’t work. Try again, or write to {support}.' },
@@ -49,49 +56,52 @@ type Key = keyof typeof T;
 const tx = (k: Key, l: Lang, v: Record<string, string> = {}): string => T[k][l].replace(/\{(\w+)\}/g, (m, n: string) => v[n] ?? m);
 export const deleteLinkText = (l: Lang): string => tx('title', l);
 
-function deletePage(l: Lang, nonce: string, d: { info: DeletionInfo; email: string; support: string; proved: boolean; codeSent: boolean; error?: Key }): string {
+function deletePage(at: Shown, d: { info: DeletionInfo; email: string; proved: boolean; codeSent: boolean; unconfirmed: boolean; error?: Key; note?: Key }): string {
+  const l = at.lang;
   const day = (ms: number) => new Intl.DateTimeFormat(l === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
-  const v = { support: d.support, email: d.email, days: String(d.info.waitDays) };
-  const p = (k: Key, more: Record<string, string> = {}) => `<p>${esc(tx(k, l, { ...v, ...more }))}</p>`;
   const names = (ts: { name: string }[]) => ts.map((t) => t.name).join(l === 'ar' ? '، ' : ', ');
-  const button = (action: string, k: Key, cls = '') => `<form method="post" action="${action}"><button type="submit"${cls ? ` class="${cls}"` : ''}>${esc(tx(k, l))}</button></form>`;
+  const words = (k: Key, more: Record<string, string> = {}) => fill(tx(k, l, { days: String(d.info.waitDays), ...more }), { support: mailLink(at.support), email: `<bdi dir="ltr">${esc(d.email)}</bdi>` });
+  const p = (k: Key, more: Record<string, string> = {}) => `<p>${words(k, more)}</p>`;
+  const button = (action: string, k: Key, cls: string) => `<form method="post" action="${action}"><button type="submit" class="${cls}">${esc(tx(k, l))}</button></form>`;
   const back = `<p><a href="/account">${esc(tx('back', l))}</a></p>`;
-  const err = d.error ? `<p role="alert"><strong>${esc(tx(d.error, l, v))}</strong></p>` : '';
-  const h = `<h1>${esc(tx('title', l))}</h1>`;
+  const err = d.error ? errorBox(tx(d.error, l, { support: at.support })) : '';
+  const h = (first = '') => `<div class="head"><h1>${esc(tx('title', l))}</h1>${first}</div>${err}`;
+  const show = (body: string, eyes: 'closed' | 'end' | 'down', script = '') => layout(at, { title: tx('title', l), body, eyes, ...(script ? { script } : {}) });
   const { info } = d;
-  if (info.deletion) return layout(l, tx('title', l), `${h}${err}${p('waiting', { date: day(info.deletion.deleteAt) })}${p('what')}${info.deletion.started ? '' : button('/account/delete/undo', 'undo')}${back}`, nonce);
-  const facts = `${p('what')}${p('wait')}${info.paidUntil ? p('paid', { date: day(info.paidUntil) }) : ''}${info.teamsDeleted.length ? p('teamsDeleted', { teams: names(info.teamsDeleted) }) : ''}${info.teamsUnpaid.length ? p('teamsUnpaid', { teams: names(info.teamsUnpaid) }) : ''}`;
-  if (info.blockedBy.length) return layout(l, tx('title', l), `${h}${p('blocked', { teams: names(info.blockedBy) })}${facts}${back}`, nonce);
-  if (!info.ways.length) return layout(l, tx('title', l), `${h}${facts}${p('noWay')}${back}`, nonce);
-  const field = (name: string, k: Key, attrs: string) => `<label for="${name}">${esc(tx(k, l, v))}</label><input id="${name}" name="${name}" ${attrs}>`;
-  const withPassword = info.ways.includes('password') && !d.codeSent;
-  const typed = d.proved ? p('proved') : withPassword ? field('password', 'password', 'type="password" autocomplete="current-password" required') : d.codeSent ? field('code', 'code', 'inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" required') : '';
-  const others = d.proved ? '' : `${info.ways.includes('code') && !d.codeSent ? button('/account/delete/code', 'sendCode', 'secondary') : ''}${info.ways.includes('google') ? `<p><a class="btn google" href="/account/delete/google?lang=${l}">${esc(tx('google', l))}</a></p>` : ''}`;
-  const form = typed ? `<form method="post" action="/account/delete">${typed}${field('confirm', 'confirm', 'type="email" autocomplete="off" dir="ltr" required')}<button type="submit">${esc(tx('go', l))}</button></form>` : '';
-  return layout(l, tx('title', l), `${h}${err}${facts}${d.proved ? '' : `<h2>${esc(tx('prove', l))}</h2>`}${form}${others}${back}`, nonce);
+  if (info.deletion) return show(`${h(p('waiting', { date: day(info.deletion.deleteAt) }))}${p('what')}${info.deletion.started ? '' : button('/account/delete/undo', 'undo', 'btn main')}${back}`, 'closed');
+  const facts = `${p('wait')}${info.paidUntil ? p('paid', { date: day(info.paidUntil) }) : ''}${info.teamsDeleted.length ? p('teamsDeleted', { teams: names(info.teamsDeleted) }) : ''}${info.teamsUnpaid.length ? p('teamsUnpaid', { teams: names(info.teamsUnpaid) }) : ''}`;
+  if (info.blockedBy.length) return show(`${h(p('blocked', { teams: names(info.blockedBy) }))}${p('what')}${facts}${back}`, 'end');
+  // an address nobody proved is confirmed first (the account page does it): its code would show who owns the address, not who made the account
+  if (d.unconfirmed && !info.ways.length) return show(`${h(p('what'))}${facts}${p('confirmFirst')}${linkButton('/account#verify', tx('toConfirm', l))}`, 'end');
+  if (!info.ways.length) return show(`${h(p('what'))}${facts}${p('noWay')}${back}`, 'end');
+  const typed = d.proved ? okBox(tx('proved', l)) : d.codeSent ? `${okBox(tx(d.note ?? 'codeSent', l))}${codeField(tx('code', l))}` : '';
+  const confirm = `<div class="field"><label for="confirm">${words('confirm')}</label><input id="confirm" name="confirm" type="email" autocomplete="off" autocapitalize="none" dir="ltr" required></div>`;
+  const form = typed ? `<form method="post" action="/account/delete">${typed}${confirm}<button type="submit" class="btn no">${esc(tx('go', l))}</button></form>` : '';
+  const ways = d.proved ? '' : `${info.ways.includes('google') && !d.codeSent ? `<a class="btn google" href="/account/delete/google?lang=${l}">${GOOGLE_G}<span>${esc(tx('google', l))}</span></a>` : ''}${info.ways.includes('code') ? button('/account/delete/code', d.codeSent ? 'sendAgain' : 'sendCode', d.codeSent ? 'quiet' : info.ways.includes('google') ? 'btn' : 'btn main') : ''}`;
+  return show(`${h(p('what'))}${facts}<section class="apart">${d.proved ? '' : `<h2>${esc(tx('prove', l))}</h2>`}${form}${ways}</section>${back}`, d.codeSent ? 'down' : 'end', d.codeSent ? CODE_JS : '');
 }
 
 export interface DeletionMount {
   webAuth(c: Context<any>): Promise<{ account: AccountRow } | null>;
-  passwordGate(c: Context, email: unknown): void;
-  lang(c: Context): Lang;
+  codeGate(c: Context, email: string): void;
+  shown(c: Context<any>): Shown;
   /** begin Google's round trip; the signed cookie carries `more` to its callback */
   startGoogle(c: Context<any>, l: Lang, more: { prove: string }): Response;
 }
 
 /** the apps' routes, beside the other `/v1/account` ones; `account`: whose bearer token it is */
-export function mountDeletionApi(v1: Hono<any>, s: Services, m: { account(c: Context<any>): AccountRow; passwordGate(c: Context, email: unknown): void }): void {
+export function mountDeletionApi(v1: Hono<any>, s: Services, m: { account(c: Context<any>): AccountRow; codeGate(c: Context, email: string): void }): void {
   const { ctx, deletion } = s;
   const view = async (a: AccountRow) => ({ ...(await deletion.info(a)), url: `${ctx.config.publicUrl}/account/delete` });
   v1.get('/account/deletion', async (c) => c.json(await view(m.account(c))));
   v1.post('/account/deletion', async (c) => {
     const a = m.account(c);
-    const r = z.object({ confirm: z.string().min(1).max(254), password: z.string().min(1).max(1024).optional(), code: z.string().trim().length(6).optional() }).safeParse(await c.req.json().catch(() => null));
-    if (!r.success) throw E.invalid('Send `confirm` (the account’s email) and `password` or `code`.');
+    const r = z.object({ confirm: z.string().min(1).max(254), code: z.string().trim().length(6) }).safeParse(await c.req.json().catch(() => null));
+    if (!r.success) throw E.invalid('Send `confirm` (the account’s email) and `code` (from a code sent to it).');
     // before the proof: a mistyped email mustn't use up the code
     if (!sameEmail(r.data.confirm, a)) throw E.invalid('That isn’t this account’s email.');
-    m.passwordGate(c, a.email);
-    await deletion.prove(a, r.data);
+    m.codeGate(c, a.email);
+    await deletion.prove(a, r.data.code);
     await deletion.ask(a.id, r.data.confirm);
     return c.json(await view(a));
   });
@@ -107,8 +117,8 @@ export function mountDeletionPages(app: Hono<any>, s: Services, m: DeletionMount
   const { ctx, deletion } = s;
 
   // `/account/*` posts are this origin's own only (app.ts)
-  const page = async (c: Context<any>, a: AccountRow, o: { codeSent?: boolean; error?: Key } = {}) =>
-    c.html(deletePage(m.lang(c), c.get('nonce'), { info: await deletion.info(a), email: a.email, support: ctx.config.SUPPORT_EMAIL, proved: hasProof(c, a.id), codeSent: !!o.codeSent, ...(o.error ? { error: o.error } : {}) }), o.error ? 400 : 200);
+  const page = async (c: Context<any>, a: AccountRow, o: { codeSent?: boolean; error?: Key; note?: Key } = {}) =>
+    c.html(deletePage(m.shown(c), { info: await deletion.info(a), email: a.email, proved: hasProof(c, a.id), codeSent: !!o.codeSent, unconfirmed: !a.emailVerified && ctx.config.verifyByCode, ...(o.error ? { error: o.error } : {}), ...(o.note ? { note: o.note } : {}) }), o.error ? 400 : 200);
   const hasProof = (c: Context, accountId: string): boolean => {
     const p = openPayload<{ k: string; a: string; e: number }>(ctx.config.serverSecret, getCookie(c, PROOF_COOKIE) ?? '');
     return p?.k === 'prove' && p.a === accountId && p.e > ctx.clock();
@@ -116,7 +126,7 @@ export function mountDeletionPages(app: Hono<any>, s: Services, m: DeletionMount
   const clearProof = (c: Context) => setCookie(c, PROOF_COOKIE, '', { path: '/account/delete', maxAge: 0, httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict' });
   const mine = (f: (c: Context<any>, a: AccountRow) => Promise<Response>) => async (c: Context<any>) => {
     const auth = await m.webAuth(c);
-    if (!auth) return c.redirect(`/sign-in?next=${encodeURIComponent('/account/delete')}&lang=${m.lang(c)}`, 303);
+    if (!auth) return c.redirect(`/sign-in?next=${encodeURIComponent('/account/delete')}&lang=${m.shown(c).lang}`, 303);
     return f(c, auth.account);
   };
   const errorKey = (e: unknown): Key => {
@@ -131,7 +141,7 @@ export function mountDeletionPages(app: Hono<any>, s: Services, m: DeletionMount
     try {
       // the email first: a mistyped one mustn't use up the code
       if (!sameEmail(text('confirm'), a)) return page(c, a, { error: 'errConfirm', codeSent: !!text('code') });
-      if (!hasProof(c, a.id)) { m.passwordGate(c, a.email); await deletion.prove(a, { password: text('password') || undefined, code: text('code').trim() || undefined }); }
+      if (!hasProof(c, a.id)) { m.codeGate(c, a.email); await deletion.prove(a, text('code').trim()); }
       await deletion.ask(a.id, text('confirm'));
     } catch (e) { return page(c, a, { error: errorKey(e), codeSent: !!text('code') }); }
     clearProof(c);
@@ -145,25 +155,27 @@ export function mountDeletionPages(app: Hono<any>, s: Services, m: DeletionMount
     if (!(await deletion.ways(a)).includes('code')) throw E.notFound();
     try { await s.auth.requestOtp(a.email); } catch (e) {
       if (!(e instanceof ApiError)) { ctx.log(`deletion code: ${errMessage(e)}`); return page(c, a, { error: 'errOther' }); }
+      if (e.code === 'provider_error') return page(c, a, { error: 'errSend' });
       // one was sent a moment ago: it still works
-      if (e.status !== 429) return page(c, a, { error: errorKey(e) });
+      return page(c, a, e.status === 429 && (e.retryAfter ?? 0) <= 30 ? { codeSent: true, note: 'codeRecent' } : { error: errorKey(e) });
     }
     return page(c, a, { codeSent: true });
   }));
   // a link, not a form: the pages' policy lets a form end on this origin only
   app.get('/account/delete/google', mine(async (c, a) => {
     if (!ctx.google) throw E.notFound();
-    return m.startGoogle(c, m.lang(c), { prove: a.id });
+    return m.startGoogle(c, m.shown(c).lang, { prove: a.id });
   }));
 
   return {
     /** Google's callback for a proof: a short-lived mark for this account's deletion page, and nobody is signed in by it */
     async provedByGoogle(c, accountId, claims, l) {
-      const link = { href: '/account/delete', label: tx('title', l) };
-      if (!(await deletion.provedByGoogle(accountId, claims))) return c.html(messagePage(l, c.get('nonce'), tx('title', l), tx('googleNo', l), link), 400);
+      const at = { ...m.shown(c), lang: l };
+      const link = { href: `/account/delete?lang=${l}`, label: tx('goOn', l) };
+      if (!(await deletion.provedByGoogle(accountId, claims))) return c.html(messagePage(at, { title: tx('title', l), text: tx('googleNo', l), eyes: 'closed', link }), 400);
       setCookie(c, PROOF_COOKIE, signPayload(ctx.config.serverSecret, { k: 'prove', a: accountId, e: ctx.clock() + PROOF_MS }), { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/account/delete', maxAge: PROOF_MS / 1000 });
       // from our own page, so the session's cookie (Strict) comes along
-      return c.html(messagePage(l, c.get('nonce'), tx('title', l), tx('proved', l), link, true));
+      return c.html(messagePage(at, { title: tx('title', l), text: tx('proved', l), eyes: 'happy', link, auto: true }));
     },
   };
 }

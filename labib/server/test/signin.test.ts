@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { CloudAuthTokenResponseSchema } from '@appubot/protocol';
 import { FakeGoogle, checkIdToken } from '../src/adapters/google';
-import { DevResetMailer } from '../src/adapters/messaging';
 import { createApp } from '../src/http/app';
 import { hashPassword, passwordProblem, verifyPassword } from '../src/services/passwords';
 import { harness, type Harness } from './helpers';
@@ -100,47 +99,6 @@ describe('email and password', () => {
     expect(perIp.slice(0, 30).every((s) => s === 401)).toBe(true);
     expect(perIp.slice(30)).toEqual([429, 429]);
   });
-
-  it('the web page signs up and back into the app with a grant, or into the account page', async () => {
-    const h = await harness();
-    const r = await h.call('POST', '/sign-up/password', { body: { email: 'web@example.com', password: PW, challenge, state: 'state-state-1', redirect: 'labib://cloud/signed-in' } });
-    const back = new URL(r.json.redirectUrl);
-    expect(`${back.protocol}//${back.host}${back.pathname}`).toBe('labib://cloud/signed-in');
-    const t = await h.call('POST', '/v1/auth/token', { body: { code: back.searchParams.get('code'), codeVerifier: verifier, device: DEVICE } });
-    expect(t.status).toBe(200);
-    const web = await h.call('POST', '/sign-in/password', { body: { email: 'web@example.com', password: PW, next: '/\\evil.com' } });
-    expect(web.json.redirectUrl).toBe('/account');
-    expect(web.res.headers.get('set-cookie')).toMatch(/__Host-labib_web=cs_/);
-    // a return address that isn't Labib's app: refused before anything else
-    expect((await h.call('POST', '/sign-in/password', { body: { email: 'web@example.com', password: PW, challenge, state: 'state-state-2', redirect: 'exp://evil/' } })).status).toBe(400);
-  });
-});
-
-describe('the pages', () => {
-  it('sign in and sign up in English and Arabic, with Google only when it is configured', async () => {
-    const h = await harness();
-    const en = await h.call('GET', '/sign-in?lang=en');
-    expect(en.json).toContain('Sign in to Labib');
-    expect(en.json).toContain('autocomplete="current-password"');
-    expect(en.json).not.toContain('Continue with Google');
-    const ar = await h.call('GET', '/sign-up?lang=ar');
-    expect(ar.json).toContain('dir="rtl"');
-    expect(ar.json).toContain('أنشئ حسابك في لبيب');
-    expect(ar.json).toContain('autocomplete="new-password"');
-    const g = await harness({}, undefined, { google: new FakeGoogle() });
-    const withG = await g.call('GET', `/sign-in?challenge=${challenge}&state=state-s1&redirect=${encodeURIComponent('labib://cloud/signed-in')}&lang=ar`);
-    expect(withG.json).toContain('المتابعة باستخدام Google');
-    expect(withG.json).toContain('/auth/google/start?challenge=');
-  });
-
-  it('the one-time code is for development only: in production its routes are gone and the page has no code form', async () => {
-    const h = await harness({ OTP_SENDER: 'none' });
-    expect((await h.call('POST', '/v1/auth/otp/request', { body: { identifier: 'a@example.com' } })).status).toBe(404);
-    expect((await h.call('POST', '/sign-in/otp/request', { body: { identifier: 'a@example.com' } })).status).toBe(404);
-    expect((await h.call('GET', '/sign-in?lang=en')).json).not.toContain('one-time code');
-    const dev = await harness();
-    expect((await dev.call('GET', '/sign-in?lang=en')).json).toContain('one-time code (development only)');
-  });
 });
 
 describe('Sign in with Google', () => {
@@ -226,32 +184,5 @@ describe('Sign in with Google', () => {
     for (const bad of [{ iss: 'https://evil' }, { aud: 'other' }, { exp: 1 }, { nonce: 'm' }]) {
       expect(() => checkIdToken(tok({ ...good, ...bad }), { clientId: 'cid', nonce: 'n', now: 1e12 })).toThrow();
     }
-  });
-});
-
-describe('a forgotten password', () => {
-  it('without a reset email, the page says to write to support', async () => {
-    const h = await harness();
-    const en = await h.call('GET', '/forgot-password?lang=en');
-    expect(en.json).toContain('mailto:support@labib.bot');
-    expect((await h.call('GET', '/forgot-password?lang=ar')).json).toContain('لإعادة تعيين كلمة المرور');
-  });
-
-  it('with one, a link goes only to an account, works once, and ends every session', async () => {
-    const mail = new DevResetMailer();
-    const h = await harness({}, undefined, { resetMailer: mail });
-    const s1 = await up(h, 'me@example.com');
-    expect((await h.call('POST', '/forgot-password', { body: { email: 'nobody@example.com' } })).json).toEqual({ ok: true });
-    expect(mail.sent).toHaveLength(0);
-    expect((await h.call('POST', '/forgot-password', { body: { email: 'me@example.com' } })).json).toEqual({ ok: true });
-    const t = new URL(mail.sent[0]!.link).searchParams.get('t')!;
-    expect((await h.call('POST', '/reset-password', { body: { t, password: 'short' } })).json.error.reason).toBe('weak');
-    expect((await h.call('POST', '/reset-password', { body: { t, password: 'a brand new long password' } })).status).toBe(200);
-    expect((await h.call('GET', '/v1/account', { token: s1.json.token })).status).toBe(401);
-    expect((await signIn(h, 'me@example.com', 'a brand new long password')).status).toBe(200);
-    // used once
-    const again = await h.call('POST', '/reset-password', { body: { t, password: 'yet another long password' } });
-    expect(again.status).toBe(401);
-    expect(again.json.error.reason).toBe('reset');
   });
 });

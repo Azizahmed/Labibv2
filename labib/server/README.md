@@ -31,7 +31,7 @@ cp labib/server/.env.example labib/server/.env # then fill it (see below)
 pnpm --filter @labib/server dev                # API + worker, on :8080, with the fakes if you left them on
 ```
 
-With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign up with an email and a password, or use the one-time code printed in the log,
+With `MEMORY_DB=1`, `PAYMENT_PROVIDER=fake`, `COMPUTE_PROVIDER=fake` and `OTP_SENDER=dev` it runs with no outside service: sign in with any email and the code printed in the log,
 and there is no way to pay (the fake gateway has no page; the tests play the webhook). Point a desktop build at it with `cloudBackendUrl`.
 
 ```sh
@@ -57,10 +57,10 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `SPEECH_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL`, `GEMINI_VOICE` | spoken replies (contract 2.5.1): Google Gemini Live reads them here, so the key never reaches an app. `GEMINI_LIVE_MODEL` defaults to `gemini-4-live`, `GEMINI_VOICE` to `Sulafat`. `SPEECH_PROVIDER=none` (the default): replies arrive as text. `fake` is for tests and refused in production. **Never run against the live API** |
 | `VOICE_FREE_SECONDS`, `VOICE_HOUR_HALALAS` | the free spoken minutes every account gets once (default 900), and the price of one more hour in halalas (default 1000, SAR 10). Hours per paid plan are `voiceHoursMonthly` in `src/plans.ts` (2, 5, 10, 20 by price; a team's computer spends its team's hours, then its owner's minutes) |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
-| `SNDR_API_KEY`, `EMAIL_API_KEY`, `EMAIL_FROM` | Email, through one of two services: SNDR (`SNDR_API_KEY`, a key with the scope `send` alone), or CranL (`EMAIL_API_KEY`, the scope `email:send` alone), used only when there is no SNDR key. `EMAIL_FROM` is the sender (`Labib <support@labib.bot>`), on a domain verified with the service used. SNDR's free plan sends 3,000 emails a month; past it nothing goes out and the log says `ALERT: SNDR's emails for this month are used up`. With either key, team invites, password resets, the code that confirms an email and the reminders before a kept computer is deleted are sent, whatever `OTP_SENDER` is. Without it none is: an invite is marked `mailFailed` for the admins, and the reset page points to `SUPPORT_EMAIL` |
+| `SNDR_API_KEY`, `EMAIL_API_KEY`, `EMAIL_FROM` | Email, through one of two services: SNDR (`SNDR_API_KEY`, a key with the scope `send` alone), or CranL (`EMAIL_API_KEY`, the scope `email:send` alone), used only when there is no SNDR key. `EMAIL_FROM` is the sender (`Labib <support@labib.bot>`), on a domain verified with the service used. SNDR's free plan sends 3,000 emails a month; past it nothing goes out and the log says `ALERT: SNDR's emails for this month are used up`. With either key, team invites, an administrator's password reset, the code that confirms an email and the reminders before a kept computer is deleted are sent, whatever `OTP_SENDER` is. Without it none is: an invite is marked `mailFailed` for the admins |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown. Steps: "Sign in with Google, set up" below |
-| `SUPPORT_EMAIL` | default `support@labib.bot`: the forgot-password page says to write there when no reset email can be sent (neither email key) |
-| `OTP_SENDER` | the one-time sign-in code. `dev` (the default outside production, refused in it) logs codes; `email` sends them with the email key above, to email addresses only; `none` (the default in production) removes the sign-in code's routes (confirming an email from inside an account still works with an email key). Labib in Chrome's "Use an email code instead" needs `email` in production; without it people sign in with Google, a password or from their Labib apps |
+| `SUPPORT_EMAIL` | default `support@labib.bot`: where the pages say to write, for example when a sign-in code can't be sent |
+| `OTP_SENDER` | the one-time sign-in code, which with Google is how customers sign in. `dev` (the default outside production, refused in it) logs codes; `email` (the default in production) sends them with the email key above, to email addresses only; `none` removes the sign-in code's routes: without Google keys **nobody can sign in** then, and the server says so in its log as it starts |
 
 | `ALLOWED_REDIRECTS` | where a browser sign-in may return to. Default and the only value production takes: `labib://cloud/signed-in`. Outside production an Expo dev client can be added with its exact host: `exp://192.168.1.5:8081/--/cloud/signed-in` |
 | `EXTENSION_IDS` | the ids of Labib in Chrome a browser sign-in may return to, comma separated. Default: the build in `labib/extension` (`EXTENSION.id` in `@labib/brand`). The Chrome Web Store gives its own id unless the same key is uploaded: add it here. Empty: none |
@@ -154,8 +154,8 @@ point to), or through `/v1/account/deletion` in the apps. An operator does it fo
 (`POST /v1/admin/customers/:id/delete`, owner role, the customer's email typed and a reason, in `panel_audit`).
 `services/deletion.ts`, `services/leaving.ts`, `http/deletion.ts`.
 
-1. **Asking** needs a proof made now (being signed in isn't one): the password, a code to the account's email
-   (`OTP_SENDER=email`, and only an email that was confirmed), or Google; and the account's email, typed. The page says
+1. **Asking** needs a proof made now (being signed in isn't one): a code to the account's email
+   (`OTP_SENDER=email`, and only an email that was confirmed; the page sends the person to confirm it first), or Google; and the account's email, typed. The page says
    what goes, until when the plan is paid, and which teams go or lose their card. The only admin of a team other people are
    on is refused until there is another admin or the team is deleted. Someone with no way to prove it writes to support.
 2. **At once** nothing is charged any more: the renewal stops, a payment that failed isn't tried again, a team's plan isn't
@@ -209,9 +209,13 @@ customers, monthly income), customers and teams (plan, status, members), payment
 (hostd `GET /v1/info`), and an audit log. Arabic and English. It is in this server, not an app beside it, because it reads
 the same tables through the same repository and deploys with it; nothing new holds the database's address.
 
-- **Who gets in**: three checks on every request, each made here against ids. An account session (the usual sign-in), that
+- **Who gets in**: three checks on every request, each made here against ids. An account session (`/panel/sign-in`, below), that
   account's email in `PANEL_OPERATORS` (and confirmed), and a panel session opened with an authenticator code (TOTP). Anyone else gets the
   same 404 as an address that doesn't exist. The panel session lasts 12 hours, 30 minutes idle.
+- **Signing in** has its own page, `/panel/sign-in`, apart from the customers': the operator's email and password, then the
+  authenticator as before. A wrong password, an account that isn't an operator's and an unknown email get one answer. The
+  website's admin console (`/admin`) signs in the same way through `POST /v1/admin/login`, and resets a forgotten password
+  with a code (`/v1/auth/otp/reset-password`).
 - **Enrol an authenticator**: `pnpm --filter @labib/server panel-enrol <email> [--replace]`, run where the server runs.
   Like the refund there is no HTTP route for it. The secret is printed once and kept sealed under `SERVER_SECRET`, so
   rotating that secret means enrolling again.
@@ -220,7 +224,7 @@ the same tables through the same repository and deploys with it; nothing new hol
 - **Free computers** (the website's admin console, Customers; owner role): the owner gives anyone a personal plan for
   nothing, on the server they pick (`POST /v1/admin/free`, `PanelService.giveFree`). No order, payment or card, and no
   renewal charge: `subscriptions.free` marks it, and it counts in no income figure. An email with no account gets one, with
-  a 30-minute link that sets its password for the owner to pass on. With an end date it ends by itself; without, its months
+  the sign-in page's link for the owner to pass on: its person gets in with a code to that email. With an end date it ends by itself; without, its months
   roll on until the owner ends it (`POST /v1/admin/customers/:id/free/end`); either way the files are kept
   `KEEP_DAYS_AFTER_END` days. `computers.wantHost` keeps the picked server: the computer is made there or fails, never on
   another. A computer already made stays on its server (there is no move yet), and someone who pays needs a confirmation,
@@ -252,9 +256,9 @@ On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20
 
 ## How it works, briefly
 
-- **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page offers Google, an email and a password, or a one-time code, as configured; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
-- **Whose email it is**: a sign-up with a password proves nothing about its email (`accounts.emailVerified` is false). Whatever is meant for an address (invites, join requests, the operator list, a free plan given by email) asks for `emailVerified` before it trusts `account.email`; so must anything new. It is proved by Google, a code or a reset link (`services/auth.ts`, contract 2.1; `test/verifiedEmail.test.ts`).
-- **Emails people cause** are limited per address, per sender and per client address (`auth.ts`, `teams.ts`, `http/app.ts`; the invite and reset limits are in memory, per process), and logs never hold an address.
+- **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page offers Google (when its keys are set), then an email and its code; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
+- **Whose email it is**: a sign-up with a password proves nothing about its email (`accounts.emailVerified` is false). Whatever is meant for an address (invites, join requests, the operator list, a free plan given by email) asks for `emailVerified` before it trusts `account.email`; so must anything new. It is proved by Google or a code (`services/auth.ts`, contract 2.1; `test/verifiedEmail.test.ts`).
+- **Emails people cause** are limited per address, per sender and per client address (`auth.ts`, `teams.ts`, `http/app.ts`; the invite limits are in memory, per process), and logs never hold an address.
 - **Billing engine**: EdfaPay has hosted checkout, webhooks and a saved-card token, but no subscriptions, so `services/billing.ts` is the engine: periods, trial, renewal by charging the card token, a 3-day grace then on hold, upgrades with proration, scheduled downgrades, cancel at the period's end, one-day keep after the plan ends, refunds.
 - **Computers**: a paid plan queues `computer.create`; the worker creates the sandbox, publishes its port, and bootstraps the computer through its control API. Idle computers are paused; a request wakes them; an ended plan stops the computer and deletes it a day later.
 - **Worker**: `jobs` table, claimed with `FOR UPDATE SKIP LOCKED`; retries with backoff; periodic work is queued once per time slot, so several processes can run it. Run the API and worker together (default) or `RUN_WORKER=0` on API-only instances plus a separate worker process.

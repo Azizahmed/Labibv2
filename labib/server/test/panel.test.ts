@@ -104,7 +104,7 @@ describe('who gets in', () => {
     const { h, visitor } = await start();
     const anon = await h.app.request('/panel/customers');
     expect(anon.status).toBe(302);
-    expect(anon.headers.get('location')).toBe('/sign-in?next=%2Fpanel&lang=en');
+    expect(anon.headers.get('location')).toBe('/panel/sign-in?lang=en');
     const customer = await visitor('someone@example.com');
     for (const p of ['/panel', '/panel/customers', '/panel/payments', '/panel/servers']) expect((await customer.get(p)).status).toBe(404);
     expect((await customer.post('/panel/verify', { code: '000000', csrf: 'x' })).status).toBe(404);

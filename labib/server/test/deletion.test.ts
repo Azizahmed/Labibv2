@@ -19,8 +19,10 @@ const idOf = async (h: Harness, email: string) => (await h.ctx.repo.accounts.one
 /** (codes are limited, so time passes between sign-ins) */
 const signIn = async (h: Harness, email: string, device?: { name: string; platform: string }) => { h.advance(4 * MINUTE); return h.signIn(email, device); };
 const subscribed = async (h: Harness, email: string) => { h.advance(4 * MINUTE); return subscribe(h, email); };
-/** ask as the app does, with the password */
-const ask = (h: Harness, token: string, o: object = {}) => h.call('POST', '/v1/account/deletion', { token, body: { confirm: ALICE, password: PW, ...o } });
+/** a code to an address, half a minute after the last one */
+const codeFor = async (h: Harness, email: string): Promise<string> => { h.advance(31_000); expect((await h.call('POST', '/v1/auth/otp/request', { body: { identifier: email } })).status).toBe(200); return h.mail.lastCode(email)!; };
+/** ask as the app does, with a code sent to the email */
+const ask = async (h: Harness, token: string, o: { confirm?: string; code?: string; password?: string } = {}) => h.call('POST', '/v1/account/deletion', { token, body: { confirm: ALICE, ...(o.code || o.password ? {} : { code: await codeFor(h, ALICE) }), ...o } });
 /** the hour's jobs, and what they queue */
 async function hour(h: Harness) {
   await h.services.deletion.sweep();
@@ -130,7 +132,7 @@ for (const [name, repo] of [['memory', async () => memoryRepo()], ...(pgUrl ? [[
       const h = await harness({}, await repo(), { keptMailer: mailer });
       const w = await world(h);
       expect((await h.call('GET', '/v1/account/deletion', { token: w.alice })).json).toMatchObject({
-        deletion: null, waitDays: DELETE_WAIT_DAYS, ways: ['password', 'code'], blockedBy: [], teamsDeleted: [{ id: w.own.id, name: 'Alices' }], teamsUnpaid: [], paidUntil: expect.any(Number),
+        deletion: null, waitDays: DELETE_WAIT_DAYS, ways: ['code'], blockedBy: [], teamsDeleted: [{ id: w.own.id, name: 'Alices' }], teamsUnpaid: [], paidUntil: expect.any(Number),
       });
       const r = await ask(h, w.alice);
       expect(r.status, JSON.stringify(r.json)).toBe(200);
@@ -364,22 +366,22 @@ describe('teams', () => {
 });
 
 describe('who may ask', () => {
-  it('a session alone isn’t enough, nor a wrong password, code or email', async () => {
+  it('a session alone isn’t enough, nor the password of an account that still has one, a wrong code or email', async () => {
     const h = await harness();
     const t = await signIn(h, ALICE);
     await setPassword(h, ALICE);
     const token = t;
-    expect((await h.call('POST', '/v1/account/deletion', { body: { confirm: ALICE, password: PW } })).status).toBe(401);
-    expect((await ask(h, token, { password: undefined })).status).toBe(401);
-    expect((await ask(h, token, { password: 'wrong' })).status).toBe(401);
-    expect((await ask(h, token, { confirm: 'bob@x.test' })).status).toBe(400);
-    expect((await ask(h, token, { password: undefined, code: '000000' })).status).toBe(400);
+    expect((await h.call('POST', '/v1/account/deletion', { body: { confirm: ALICE, code: '000000' } })).status).toBe(401);
+    expect((await h.call('POST', '/v1/account/deletion', { token, body: { confirm: ALICE } })).status).toBe(400);
+    expect((await ask(h, token, { password: PW })).status).toBe(400);
+    expect((await ask(h, token, { confirm: 'bob@x.test', code: '000000' })).status).toBe(400);
+    expect((await ask(h, token, { code: '000000' })).status).toBe(400);
     expect(await h.ctx.repo.accountDeletions.count({})).toBe(0);
     h.advance(MINUTE);
     await h.call('POST', '/v1/auth/otp/request', { body: { identifier: ALICE } });
-    expect((await ask(h, token, { password: undefined, code: h.mail.lastCode(ALICE) })).status).toBe(200);
-    for (let i = 0; i < 12; i++) await ask(h, token, { password: 'wrong' });
-    expect((await ask(h, token, { password: 'wrong' })).status).toBe(429);
+    expect((await ask(h, token, { code: h.mail.lastCode(ALICE)! })).status).toBe(200);
+    for (let i = 0; i < 12; i++) await ask(h, token, { code: '000000' });
+    expect((await ask(h, token, { code: '000000' })).status).toBe(429);
   });
 
   /** a browser with its cookies */
@@ -396,23 +398,32 @@ describe('who may ask', () => {
     return { go, jar };
   };
 
-  it('on the account page: linked, asked for with the password, and called off', async () => {
+  it('on the account page: linked, asked for with a code (Arabic digits too), and called off', async () => {
     const h = await harness();
     await subscribed(h, ALICE); await setPassword(h, ALICE);
     const b = browser(h);
     expect((await b.go('GET', '/account/delete')).to).toMatch(/^\/sign-in\?next=%2Faccount%2Fdelete/);
     b.jar.set('__Host-labib_web', (await h.services.auth.createSession((await h.ctx.repo.accounts.one({ email: ALICE }))!, { name: 'Web', platform: 'web' })).token);
     expect((await b.go('GET', '/account')).html).toContain('href="/account/delete"');
-    expect((await b.go('GET', '/account/delete')).html).toContain('name="password"');
-    expect((await b.go('POST', '/account/delete', { password: 'no', confirm: ALICE })).status).toBe(400);
-    expect((await b.go('POST', '/account/delete', { password: PW, confirm: 'x' })).status).toBe(400);
-    expect((await b.go('POST', '/account/delete', { password: PW, confirm: ALICE })).to).toBe('/account/delete');
+    const first = (await b.go('GET', '/account/delete')).html;
+    expect(first).toContain('action="/account/delete/code"');
+    expect(first).not.toMatch(/type="password"|name="confirm"/);
+    h.advance(31_000);
+    expect((await b.go('POST', '/account/delete/code', {})).html).toMatch(/name="code"[\s\S]*name="confirm"/);
+    const code = h.mail.lastCode(ALICE)!;
+    // the button again at once: the code that went still works, and the page says so
+    expect((await b.go('POST', '/account/delete/code', {})).html).toContain('it still works');
+    expect((await b.go('POST', '/account/delete', { password: PW, confirm: ALICE })).status).toBe(400);
+    expect((await b.go('POST', '/account/delete', { code: code === '000000' ? '111111' : '000000', confirm: ALICE })).status).toBe(400);
+    expect((await b.go('POST', '/account/delete', { code, confirm: 'x' })).status).toBe(400);
+    const arabic = code.replace(/\d/g, (d) => String.fromCharCode(0x660 + Number(d)));
+    expect((await b.go('POST', '/account/delete', { code: arabic, confirm: ALICE })).to).toBe('/account/delete');
     expect((await b.go('GET', '/account/delete')).html).toMatch(/will be deleted on .*Keep my account/s);
     expect((await b.go('GET', '/account/delete?lang=ar')).html).toContain('ألغِ الحذف');
     expect((await b.go('POST', '/account/delete/undo', {})).to).toBe('/account');
     expect(await h.ctx.repo.accountDeletions.count({})).toBe(0);
     // a form from elsewhere does nothing
-    const foreign = await h.app.request('/account/delete', { method: 'POST', headers: { cookie: `__Host-labib_web=${b.jar.get('__Host-labib_web')}`, origin: 'https://evil.test', 'content-type': 'application/x-www-form-urlencoded' }, body: `password=${encodeURIComponent(PW)}&confirm=${ALICE}` });
+    const foreign = await h.app.request('/account/delete', { method: 'POST', headers: { cookie: `__Host-labib_web=${b.jar.get('__Host-labib_web')}`, origin: 'https://evil.test', 'content-type': 'application/x-www-form-urlencoded' }, body: `code=123456&confirm=${ALICE}` });
     expect(foreign.status).toBe(403);
   });
 
@@ -424,14 +435,20 @@ describe('who may ask', () => {
     return { h, a, token: (await h.services.auth.createSession(a, { name: 'Mac', platform: 'macos' })).token };
   };
 
-  it('an address never proved: only the password proves it, and what waits for that address stays for its owner', async () => {
+  it('an address never proved is confirmed first; and what waits for that address stays for its owner', async () => {
     const { h, a, token } = await unproved();
     const bob = await team(h, 'bob@x.test', 'Bobs');
     await h.call('POST', `/v1/teams/${bob.id}/invites`, { token: bob.token, body: { email: ALICE, role: 'member' } });
-    expect((await h.call('GET', '/v1/account/deletion', { token })).json.ways).toEqual(['password']);
-    await h.call('POST', '/v1/auth/otp/request', { body: { identifier: ALICE } });
-    expect((await ask(h, token, { password: undefined, code: h.mail.lastCode(ALICE) })).status).toBe(401);
-    expect((await ask(h, token)).status).toBe(200);
+    expect((await h.call('GET', '/v1/account/deletion', { token })).json.ways).toEqual([]);
+    expect((await ask(h, token)).json.error.code).toBe('email_unverified');
+    expect((await ask(h, token, { password: PW })).status).toBe(400);
+    const b = browser(h);
+    b.jar.set('__Host-labib_web', token);
+    const page = (await b.go('GET', '/account/delete')).html;
+    expect(page).toContain('href="/account#verify"');
+    expect(page).not.toMatch(/<form/);
+    // (asked for all the same, by an older app, say)
+    await h.services.deletion.ask(a.id, ALICE);
     // (an invite lives two weeks: it is renewed on the way)
     h.advance((DELETE_WAIT_DAYS - 1) * DAY);
     const inv = (await h.ctx.repo.teamInvites.find({ email: ALICE }))[0]!;
@@ -444,8 +461,8 @@ describe('who may ask', () => {
 
   it('asked for by someone who only claimed the address: void once its owner has the account; confirming one’s own doesn’t void it', async () => {
     const google = new FakeGoogle();
-    const { h, a, token } = await unproved({ google });
-    expect((await ask(h, token)).status).toBe(200);
+    const { h, a } = await unproved({ google });
+    await h.services.deletion.ask(a.id, ALICE);
     // the owner arrives, just before the day, and the worker's hour finds it first in either order
     h.advance(DELETE_WAIT_DAYS * DAY - MINUTE);
     const owner = await h.services.auth.googleSignIn({ sub: 'g-alice', email: ALICE, emailVerified: true, name: 'Alice' });
@@ -456,7 +473,7 @@ describe('who may ask', () => {
     expect(await h.ctx.repo.accountDeletions.count({})).toBe(0);
 
     const two = await unproved();
-    expect((await ask(two.h, two.token)).status).toBe(200);
+    await two.h.services.deletion.ask(two.a.id, ALICE);
     await two.h.ctx.repo.accounts.update(two.a.id, { emailVerified: true }); // a code confirmed it; the password stays
     two.h.advance(DELETE_WAIT_DAYS * DAY + MINUTE);
     await hour(two.h);

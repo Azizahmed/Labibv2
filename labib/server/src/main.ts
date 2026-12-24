@@ -17,6 +17,7 @@ async function main(): Promise<void> {
     void b.ctx.alerts.event('process:unhandled', 'The backend has an error nobody handles', { key: errMessage(e).slice(0, 80), text: errMessage(e) });
   });
   b.ctx.log(config.alertEmails.length && b.ctx.keptMailer.configured ? `alerts are emailed to ${config.alertEmails.length} address(es)` : `alerts are in the log only: set ${b.ctx.keptMailer.configured ? 'ALERT_EMAILS' : 'EMAIL_API_KEY'}`);
+  if (!config.otpSignIn && !config.google) b.ctx.log('NOBODY CAN SIGN IN: OTP_SENDER is none and Google isn’t set up. Set OTP_SENDER=email (or leave it out)');
   if (config.RUN_WORKER) b.worker.start();
   const server = serve({ fetch: b.app.fetch, port: config.PORT, hostname: config.HOST }, (i) => b.ctx.log(`labib-server listening on ${i.address}:${i.port} (payments: ${b.ctx.payments.name}, computers: ${b.ctx.compute.name}, worker: ${config.RUN_WORKER})`));
   // live calls: the WebSocket upgrades of /v1/voice/live (http/live.ts)

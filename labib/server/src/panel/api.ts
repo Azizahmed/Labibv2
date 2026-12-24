@@ -166,9 +166,11 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   app.post('/v1/admin/customers/:id/reset-link', wrapRefusal(async (c, { op }) => {
     if (!can(op.role, 'suspend')) throw new PanelRefusal('readOnly', 403);
     const id = c.req.param('id') ?? '';
-    const r = await s.auth.createResetLink(id, ctx.config.publicUrl);
+    const account = await ctx.repo.accounts.get(id);
+    if (!account || account.deletedAt) throw E.notFound('Account not found.');
     await panel.audit(op.email, 'customer.reset_link', { targetKind: 'account', targetId: id, ip: m.clientIp(c) });
-    return r;
+    // customers have no password to reset: they sign in with a code sent to their email, and this is where
+    return { url: `${ctx.config.publicUrl}/sign-in` };
   }));
 
   /** a free computer: for a customer (`accountId`) or an email that may have no account yet; `until` null: no end date */

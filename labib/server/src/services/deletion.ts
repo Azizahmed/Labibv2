@@ -19,7 +19,6 @@ import type { AuthService } from './auth';
 import type { ComputerService } from './computers';
 import { cardOwner } from './leaving';
 import { clearOffer } from './offer';
-import { verifyPassword } from './passwords';
 import type { TeamService } from './teams';
 import { computerOf, subOf } from './views';
 
@@ -32,7 +31,7 @@ const BUSY_MS = 2 * MINUTE;
 /** what a team's access log says in place of the member's email */
 export const GONE_MEMBER = 'deleted account';
 
-export type ProofWay = 'password' | 'code' | 'google';
+export type ProofWay = 'code' | 'google';
 export interface DeletionView { askedAt: number; deleteAt: number; /** it began: it can't be called off */ started: boolean; by: 'person' | 'operator' }
 export interface DeletionInfo {
   deletion: DeletionView | null;
@@ -78,27 +77,20 @@ export class DeletionService {
   /**
    * How this person can prove, now, who they are. A session alone isn't enough, however new: the link the app opens the
    * account page with makes one too, so whoever holds an unlocked phone has it. A code only where the email is known to be
-   * theirs: for an address somebody merely typed, its code shows who owns the address, not who made the account.
+   * theirs: for an address somebody merely typed, its code shows who owns the address, not who made the account (it is
+   * confirmed first, on the account page). A password an old account still has is not a proof.
    */
   async ways(account: AccountRow): Promise<ProofWay[]> {
     return [
-      ...((await this.ctx.repo.passwords.get(account.id)) ? ['password' as const] : []),
       ...(this.ctx.config.otpSignIn && account.emailVerified ? ['code' as const] : []),
       ...(this.ctx.google && ((await this.ctx.repo.identities.count({ accountId: account.id })) > 0 || account.emailVerified) ? ['google' as const] : []),
     ];
   }
 
-  /** the password or the emailed code is this account's (the caller counts the tries) */
-  async prove(account: AccountRow, p: { password?: string; code?: string }): Promise<void> {
-    if (p.password) {
-      const pw = await this.ctx.repo.passwords.get(account.id);
-      if (pw && (await verifyPassword(p.password, pw.hash))) return;
-      throw E.badCredentials();
-    }
-    if (p.code && this.ctx.config.otpSignIn && account.emailVerified) {
-      if ((await this.auth.verifyOtp(account.email, p.code)).id === account.id) return;
-    }
-    throw E.unauthorized('Prove it’s you: your password, or a code sent to your email.');
+  /** the emailed code is this account's (the caller counts the tries) */
+  async prove(account: AccountRow, code: string): Promise<void> {
+    if (!account.emailVerified) throw E.emailUnverified();
+    if (!this.ctx.config.otpSignIn || (await this.auth.verifyOtp(account.email, code)).id !== account.id) throw E.unauthorized('Prove it’s you, with a code sent to your email.');
   }
 
   /** Google said who this is (the account page's round trip): is it this account? */

@@ -90,7 +90,8 @@ const EnvSchema = z.object({
 
   /**
    * the one-time sign-in code. `dev` logs the code (development only); `email` sends it to email addresses with the email
-   * service below (SNDR_API_KEY or EMAIL_API_KEY); `none`: the code's routes aren't there. Unset: `dev` outside production, `none` in it
+   * service below (SNDR_API_KEY or EMAIL_API_KEY); `none`: the code's routes aren't there, and without Google nobody can
+   * sign in. Unset: `dev` outside production, `email` in it
    */
   OTP_SENDER: z.enum(['dev', 'email', 'none']).optional(),
   /**
@@ -205,13 +206,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.PAYMENT_PROVIDER === 'fake') problems.push('PAYMENT_PROVIDER=fake is for development only');
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
-    if (!canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required: team invites, password resets and the code that confirms an email go by email');
+    if (!canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required: sign-in codes and team invites go by email');
     if (e.SPEECH_PROVIDER === 'fake') problems.push('SPEECH_PROVIDER=fake is for development only');
   }
   if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
   if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
-  const otpSender = e.OTP_SENDER ?? (production ? 'none' : 'dev');
-  if (otpSender === 'email' && !canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required for OTP_SENDER=email');
+  // customers have no password: without codes (and without Google) nobody could sign in, so production sends them unless told not to
+  const otpSender = e.OTP_SENDER ?? (production ? 'email' : 'dev');
+  if (e.OTP_SENDER === 'email' && !canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required for OTP_SENDER=email');
   const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);
   for (const r of allowedRedirects) {
     if (/^appubot:/i.test(r)) problems.push(`ALLOWED_REDIRECTS: ${r} is AppuBot's app, not Labib's`);

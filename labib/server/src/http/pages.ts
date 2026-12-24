@@ -1,14 +1,14 @@
 import type { CloudAccount, CloudAccountStatus } from '@appubot/protocol';
-import { SITE_ROOT, markSvg } from '@labib/brand';
+import type { MarkEyes } from '@labib/brand';
+import { CODE_JS, GOOGLE_G, codeField, errorBox, esc, fill, js, layout, linkButton, mailLink, okBox, type Lang, type Shown } from './look';
 
 /**
- * The few pages a browser sees: sign-in and sign-up (Google, or an email and a password; the one-time code where it is served), the account page the billing portal link
- * opens, where checkout returns to, and the invite link. Arabic first when the browser asks for it, English otherwise
- * (docs/PLAN.md: two languages). Small on purpose: no framework, no external script or font, every value escaped.
+ * The pages a browser sees, in words: sign-in (Google, or a code sent to an email; there is no password and no separate
+ * sign-up), the account page the billing portal link opens, where checkout returns to, the invite and join links, and what
+ * went wrong. Arabic first when the browser asks for it, English otherwise (docs/PLAN.md: two languages). How they look
+ * is look.ts; every value is escaped.
  */
-export type Lang = 'ar' | 'en';
-
-export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+export { esc, layout, type Lang, type Shown } from './look';
 
 export function pickLang(acceptLanguage: string | null | undefined, q?: string | null): Lang {
   if (q === 'ar' || q === 'en') return q;
@@ -17,28 +17,47 @@ export function pickLang(acceptLanguage: string | null | undefined, q?: string |
 
 const T = {
   title: { ar: 'لبيب', en: 'Labib' },
-  webMissing: { ar: 'نسخة الويب من لبيب غير متاحة على هذا الخادم. لبيب يعمل على جهازك.', en: 'Labib’s web version isn’t available on this server. Labib works on your computer.' },
+  webMissingTitle: { ar: 'نسخة الويب غير متاحة هنا', en: 'The web version isn’t available here' },
+  webMissing: { ar: 'لبيب يعمل على كمبيوترك. حمّله وأكمل منه.', en: 'Labib works on your computer. Download it and carry on there.' },
   webDownload: { ar: 'حمّل لبيب', en: 'Download Labib' },
-  signInTitle: { ar: 'تسجيل الدخول إلى لبيب', en: 'Sign in to Labib' },
-  idLabel: { ar: 'البريد الإلكتروني أو رقم الجوال', en: 'Email or mobile number' },
-  idHint: { ar: 'للدخول بالجوال يلزم أن يكون رقمك مسجلا في حسابك. في أول مرة استخدم بريدك.', en: 'To sign in by mobile your number must already be on your account. The first time, use your email.' },
-  sendCode: { ar: 'أرسل الرمز', en: 'Send code' },
-  codeLabel: { ar: 'رمز التحقق (6 أرقام)', en: 'Verification code (6 digits)' },
-  verify: { ar: 'دخول', en: 'Sign in' },
-  sent: { ar: 'أرسلنا الرمز إلى', en: 'We sent a code to' },
-  valid: { ar: 'صلاحيته 10 دقائق.', en: 'It is good for 10 minutes.' },
+  // sign-in
+  signInTitle: { ar: 'سجّل دخولك إلى لبيب', en: 'Sign in to Labib' },
+  leadMail: { ar: 'اكتب بريدك ونرسل إليه رمز الدخول. لا تحتاج إلى كلمة مرور.', en: 'Type your email and we send it a code. You don’t need a password.' },
+  leadGoogle: { ar: 'ادخل بحساب Google، أو برمز نرسله إلى بريدك. لا تحتاج إلى كلمة مرور.', en: 'Use your Google account, or a code we send to your email. You don’t need a password.' },
+  leadGoogleOnly: { ar: 'ادخل بحساب Google. لا تحتاج إلى كلمة مرور.', en: 'Use your Google account. You don’t need a password.' },
+  firstTime: { ar: 'أول مرة؟ الخطوة نفسها تنشئ حسابك.', en: 'First time? The same step makes your account.' },
+  google: { ar: 'المتابعة باستخدام Google', en: 'Continue with Google' },
+  or: { ar: 'أو', en: 'or' },
+  emailLabel: { ar: 'البريد الإلكتروني', en: 'Email' },
+  sendCode: { ar: 'أرسل لي رمز الدخول', en: 'Email me a code' },
+  sending: { ar: 'نرسل الرمز…', en: 'Sending the code…' },
+  slow: { ar: 'يأخذ الإرسال وقتا أطول من المعتاد. أبق الصفحة مفتوحة.', en: 'This is taking longer than usual. Keep this page open.' },
+  codeTitle: { ar: 'اكتب الرمز', en: 'Enter the code' },
+  codeSent: { ar: 'أرسلناه إلى {email}، ويعمل لمدة 10 دقائق.', en: 'We sent it to {email}. It works for 10 minutes.' },
+  codeLabel: { ar: 'الرمز من 6 أرقام', en: 'The 6-digit code' },
+  verify: { ar: 'ادخل', en: 'Sign in' },
+  checking: { ar: 'نتحقق من الرمز…', en: 'Checking the code…' },
+  noCode: { ar: 'لم يصلك؟ انظر في البريد غير المرغوب، وتأكد أن العنوان صحيح. إذا تكرر فراسلنا: {support}', en: 'Nothing yet? Look in your spam folder and check that the address is right. If it keeps happening, write to us: {support}' },
   resend: { ar: 'أرسل رمزا جديدا', en: 'Send a new code' },
-  resent: { ar: 'أرسلنا رمزا جديدا.', en: 'We sent a new code.' },
-  changeId: { ar: 'استخدم عنوانا آخر', en: 'Use another address' },
-  back: { ar: 'العودة إلى التطبيق', en: 'Back to the app' },
+  waitSeconds: { ar: '{what} بعد {n} ث', en: '{what} in {n} s' },
+  waitMinutes: { ar: '{what} بعد {n} د', en: '{what} in {n} min' },
+  resent: { ar: 'أرسلنا رمزا جديدا. استخدم الأخير فقط.', en: 'We sent a new code. Use only the latest one.' },
+  recent: { ar: 'إذا طلبت رمزا قبل لحظات فهو ما زال يعمل. اكتبه هنا.', en: 'If you asked for a code a moment ago, it still works. Type it here.' },
+  changeId: { ar: 'استخدم بريدا آخر', en: 'Use another email' },
+  done: { ar: 'أهلا بك، دخلت إلى لبيب', en: 'You’re signed in' },
+  doneApp: { ar: 'نرجعك الآن إلى تطبيق لبيب. إذا فتح، أغلق هذه الصفحة.', en: 'Taking you back to the Labib app. Once it opens, you can close this page.' },
+  doneWeb: { ar: 'نفتح لك الصفحة الآن.', en: 'Opening your page now.' },
   openApp: { ar: 'افتح لبيب', en: 'Open Labib' },
-  done: { ar: 'تم تسجيل الدخول. يمكنك إغلاق هذه الصفحة.', en: 'You are signed in. You can close this page.' },
-  signedIn: { ar: 'تم تسجيل الدخول.', en: 'You are signed in.' },
   goOn: { ar: 'متابعة', en: 'Continue' },
-  badLink: { ar: 'هذا الرابط غير صالح. ابدأ تسجيل الدخول من التطبيق.', en: 'This link isn’t valid. Start signing in from the app.' },
+  stoppedTitle: { ar: 'هذا الحساب موقوف', en: 'This account is suspended' },
+  stopped: { ar: 'راسلنا من بريد الحساب ونراجعه معك: {support}', en: 'Write to us from the account’s email and we’ll look at it with you: {support}' },
+  noWay: { ar: 'الدخول متوقف الآن. راسلنا ونساعدك: {support}', en: 'Signing in is off right now. Write to us and we’ll help: {support}' },
+  noScript: { ar: 'هذه الصفحة تحتاج إلى JavaScript. فعّله في متصفحك ثم حدّث الصفحة.', en: 'This page needs JavaScript. Turn it on in your browser, then reload.' },
+  badLinkTitle: { ar: 'هذا الرابط لا يعمل', en: 'This link doesn’t work' },
+  badLink: { ar: 'قد يكون ناقصا أو انتهى وقته. ارجع إلى لبيب وابدأ من جديد.', en: 'It may be incomplete or out of date. Go back to Labib and start again.' },
+  // the account
   account: { ar: 'حسابك', en: 'Your account' },
   plan: { ar: 'الباقة', en: 'Plan' },
-  status: { ar: 'الحالة', en: 'Status' },
   price: { ar: 'السعر', en: 'Price' },
   priceFree: { ar: 'مجانا', en: 'Free' },
   priceMonth: { ar: '{amount} ر.س شهريا', en: 'SAR {amount} a month' },
@@ -46,20 +65,44 @@ const T = {
   offer: { ar: 'عرض ما قبل الإطلاق', en: 'Pre-launch offer' },
   offerLeft: { ar: 'يبقى هذا السعر {months}، ثم {regular}.', en: 'This price holds for {months}, then {regular}.' },
   offerKept: { ar: 'يبقى هذا السعر ما دمت على هذه الباقة.', en: 'This price holds for as long as you stay on this plan.' },
-  renews: { ar: 'تجدد في', en: 'Renews on' },
+  renews: { ar: 'تتجدد في', en: 'Renews on' },
   ends: { ar: 'تنتهي في', en: 'Ends on' },
-  none: { ar: 'لا توجد باقة بعد. اشترك من التطبيق.', en: 'No plan yet. Subscribe from the app.' },
+  none: { ar: 'أنت على لبيب المجاني، ويعمل على كمبيوترك. اشترك إذا أردت أن يكمل فريقك وكمبيوترك مغلق.', en: 'You’re on free Labib, and it runs on your computer. Subscribe if you want your team to carry on while it’s off.' },
+  noneTeam: { ar: 'لا توجد باقة لهذا الفريق الآن.', en: 'This team has no plan right now.' },
+  seePlans: { ar: 'اطلع على الباقات', en: 'See the plans' },
   cancel: { ar: 'إلغاء التجديد', en: 'Cancel renewal' },
-  keep: { ar: 'إبقاء الباقة', en: 'Keep my plan' },
-  cancelNote: { ar: 'تبقى الباقة والجهاز حتى نهاية الفترة المدفوعة.', en: 'Your plan and computer stay until the end of the period you paid for.' },
-  paymentOk: { ar: 'تم الدفع. نجهّز جهازك السحابي الآن.', en: 'Payment received. We are setting up your cloud computer.' },
-  paymentFail: { ar: 'لم تكتمل عملية الدفع. لم يُخصم شيء.', en: 'The payment didn’t go through. Nothing was charged.' },
-  inviteTitle: { ar: 'دعوة للانضمام إلى فريق', en: 'You are invited to a team' },
-  inviteHelp: { ar: 'افتح لبيب لقبول الدعوة. سجّل الدخول بالبريد الذي وصلته عليه.', en: 'Open Labib to accept. Sign in with the email this was sent to.' },
-  signOut: { ar: 'خروج', en: 'Sign out' },
+  keep: { ar: 'أبق الباقة', en: 'Keep my plan' },
+  askTitle: { ar: 'تلغي التجديد؟', en: 'Cancel renewal?' },
+  askNote: { ar: 'تبقى الباقة والكمبيوتر السحابي حتى {date}، ولا نسحب منك شيئا بعدها.', en: 'You keep the plan and the cloud computer until {date}. You won’t be charged after that.' },
+  askYes: { ar: 'نعم، ألغ التجديد', en: 'Yes, cancel renewal' },
+  cancelled: { ar: 'ألغينا التجديد. كل شيء يعمل حتى نهاية المدة.', en: 'Renewal is cancelled. Everything works until the end of the period.' },
+  signOut: { ar: 'تسجيل الخروج', en: 'Sign out' },
+  emailRow: { ar: 'البريد', en: 'Email' },
+  emailYes: { ar: 'مؤكَّد', en: 'Verified' },
+  emailNo: { ar: 'غير مؤكَّد', en: 'Not verified' },
+  verifyTitle: { ar: 'أكّد بريدك', en: 'Confirm your email' },
+  verifyWhy: { ar: 'نرسل رمزا إلى {email}. بعد تأكيده تصلك دعوات الفرق ويمكنك الاشتراك.', en: 'We’ll send a code to {email}. Once it’s confirmed you get team invites and can subscribe.' },
+  verifySent: { ar: 'أرسلنا رمزا إلى {email}. اكتبه هنا. بعد تأكيده تصلك دعوات الفرق ويمكنك الاشتراك.', en: 'We emailed a code to {email}. Type it here. Once it’s confirmed you get team invites and can subscribe.' },
+  verifyOthers: { ar: 'التأكيد يسجّل خروج الأجهزة الأخرى من هذا الحساب، ويلغي كلمة المرور القديمة. ادخل منها بعد ذلك برمز.', en: 'Confirming signs your other devices out of this account and removes its old password. Sign in on them again with a code.' },
+  verifySend: { ar: 'أرسل الرمز', en: 'Send the code' },
+  verifyGo: { ar: 'أكّد البريد', en: 'Confirm email' },
+  // after paying
+  paidTitle: { ar: 'وصلت الدفعة', en: 'Payment received' },
+  paymentOk: { ar: 'نجهّز كمبيوترك السحابي الآن، ويأخذ دقائق قليلة. نرجعك إلى لبيب.', en: 'We’re setting up your cloud computer. It takes a few minutes. Taking you back to Labib.' },
+  unpaidTitle: { ar: 'لم تكتمل الدفعة', en: 'The payment didn’t go through' },
+  paymentFail: { ar: 'لم يُخصم منك شيء. ارجع إلى لبيب وجرّب مرة أخرى، أو استخدم بطاقة ثانية.', en: 'Nothing was charged. Go back to Labib and try again, or use another card.' },
+  back: { ar: 'ارجع إلى لبيب', en: 'Back to Labib' },
+  // invites
+  inviteTitle: { ar: 'دعوة للانضمام إلى فريق', en: 'You’re invited to a team' },
+  inviteWhat: { ar: 'ستشارك أعضاءه الوكلاء والملفات في مساحة عمل واحدة.', en: 'You’ll share agents and files with its members in one workspace.' },
+  inviteHelp: { ar: 'اقبلها في لبيب بالبريد الذي وصلتك عليه.', en: 'Accept it in Labib with the email it was sent to.' },
+  inviteOpen: { ar: 'افتح لبيب واقبل', en: 'Open Labib and accept' },
+  noApp: { ar: 'ليس عندك لبيب؟ {download}، ثم ارجع إلى هذا الرابط.', en: 'Don’t have Labib? {download}, then come back to this link.' },
+  noAppLink: { ar: 'حمّله أولا', en: 'Download it first' },
   joinTitle: { ar: 'انضم إلى مساحة عمل', en: 'Join a workspace' },
-  joinOpen: { ar: 'افتح لبيب على كمبيوترك من هذا الزر، وسيُكتب الرمز لك.', en: 'Open Labib on your computer with this button, and the code is filled in for you.' },
+  joinOpen: { ar: 'افتح لبيب على كمبيوترك من هذا الزر، ويُكتب الرمز لك.', en: 'Open Labib on your computer with this button, and the code is filled in for you.' },
   joinType: { ar: 'أو اختر «انضم إلى مساحة عمل» في لبيب واكتب هذا الرمز:', en: 'Or choose Join a workspace in Labib and type this code:' },
+  // the test checkout
   testPayTitle: { ar: 'دفع تجريبي', en: 'Test payment' },
   testPayNote: { ar: 'صفحة للتجربة فقط: لا يُخصم أي مبلغ ولا توجد بطاقة. تعمل خارج الإنتاج ولحسابات محددة فقط.', en: 'For testing only: nothing is charged and there is no card. It works outside production, for listed accounts only.' },
   testPayAmount: { ar: 'المبلغ', en: 'Amount' },
@@ -68,58 +111,59 @@ const T = {
   testPayDecline: { ar: 'ارفض الدفع (تجربة)', en: 'Decline (test)' },
   testPayNotAllowed: { ar: 'هذا الطلب غير متاح للدفع التجريبي.', en: 'This order can’t be paid on the test page.' },
   testPayDone: { ar: 'هذا الطلب لم يعد بانتظار الدفع.', en: 'This order is no longer waiting for payment.' },
-  // email and password, Google (#31)
-  emailLabel: { ar: 'البريد الإلكتروني', en: 'Email' },
-  passwordLabel: { ar: 'كلمة المرور', en: 'Password' },
-  nameLabel: { ar: 'اسمك (اختياري)', en: 'Your name (optional)' },
-  passwordHint: { ar: 'عشرة أحرف على الأقل. العبارة الطويلة أسهل في التذكّر.', en: 'At least 10 characters. A long phrase is easiest to remember.' },
-  google: { ar: 'المتابعة باستخدام Google', en: 'Continue with Google' },
-  or: { ar: 'أو', en: 'or' },
-  signUpTitle: { ar: 'أنشئ حسابك في لبيب', en: 'Create your Labib account' },
-  createAccount: { ar: 'أنشئ الحساب', en: 'Create account' },
-  toSignUp: { ar: 'جديد على لبيب؟ أنشئ حسابا', en: 'New to Labib? Create an account' },
-  toSignIn: { ar: 'لديك حساب؟ سجّل الدخول', en: 'Already have an account? Sign in' },
-  forgot: { ar: 'نسيت كلمة المرور؟', en: 'Forgot your password?' },
-  forgotTitle: { ar: 'إعادة تعيين كلمة المرور', en: 'Reset your password' },
-  forgotContact: { ar: 'لإعادة تعيين كلمة المرور، راسلنا على {email} من البريد المسجّل في حسابك.', en: 'To reset your password, write to {email} from the email on your account.' },
-  forgotSend: { ar: 'أرسل رابط إعادة التعيين', en: 'Send reset link' },
-  forgotSent: { ar: 'إن كان لهذا البريد حساب، فرابط إعادة التعيين في طريقه إليه. صلاحيته 30 دقيقة.', en: 'If that email has an account, a reset link is on its way. It is good for 30 minutes.' },
-  newPassword: { ar: 'كلمة المرور الجديدة', en: 'New password' },
-  savePassword: { ar: 'احفظ كلمة المرور', en: 'Save password' },
-  passwordSaved: { ar: 'حُفظت كلمة المرور. سجّل الدخول بها في لبيب.', en: 'Your password is saved. Sign in with it in Labib.' },
-  codeSection: { ar: 'الدخول برمز لمرة واحدة (للتطوير فقط)', en: 'Sign in with a one-time code (development only)' },
-  codeSectionMail: { ar: 'الدخول برمز يصل إلى بريدك', en: 'Sign in with a code sent to your email' },
-  verifyTitle: { ar: 'أكّد بريدك الإلكتروني', en: 'Confirm your email' },
-  verifyWhy: { ar: 'سنرسل رمزا إلى {email}. بعد تأكيده تصلك دعوات الفرق ويمكنك الاشتراك.', en: 'We’ll send a code to {email}. Once it is confirmed you get team invites and can subscribe.' },
-  verifySent: { ar: 'أرسلنا رمزا إلى {email}. اكتبه هنا. بعد تأكيده تصلك دعوات الفرق ويمكنك الاشتراك.', en: 'We emailed a code to {email}. Type it here. Once it is confirmed you get team invites and can subscribe.' },
-  emailRow: { ar: 'البريد الإلكتروني', en: 'Email' },
-  emailYes: { ar: 'مؤكَّد', en: 'Verified' },
-  emailNo: { ar: 'غير مؤكَّد', en: 'Not verified' },
-  verifyPassword: { ar: 'كلمة مرور حسابك', en: 'Your account’s password' },
-  verifyGo: { ar: 'أكّد البريد', en: 'Confirm email' },
-  googleFailed: { ar: 'لم يكتمل الدخول عبر Google. حاول مرة أخرى.', en: 'Signing in with Google didn’t finish. Try again.' },
+  // what went wrong
+  googleFailed: { ar: 'لم يكتمل الدخول بحساب Google. جرّب مرة أخرى.', en: 'Signing in with Google didn’t finish. Try again.' },
+  googleFailedMail: { ar: 'لم يكتمل الدخول بحساب Google. جرّب مرة أخرى، أو استخدم بريدك.', en: 'Signing in with Google didn’t finish. Try again, or use your email.' },
   googleUnverified: { ar: 'بريد حسابك في Google غير موثّق، فلا يمكن الدخول به.', en: 'Your Google account’s email isn’t verified, so it can’t sign in.' },
-  errCredentials: { ar: 'البريد وكلمة المرور غير متطابقين.', en: 'That email and password don’t match.' },
-  errWeak: { ar: 'اختر كلمة مرور من عشرة أحرف على الأقل وغير شائعة.', en: 'Choose a password of at least 10 characters that isn’t a common one.' },
-  errEmail: { ar: 'أدخل بريدا إلكترونيا صحيحا.', en: 'Enter a valid email address.' },
-  errRate: { ar: 'محاولات كثيرة. انتظر قليلا ثم حاول مرة أخرى.', en: 'Too many tries. Wait a little and try again.' },
-  errClosed: { ar: 'التسجيل الجديد مغلق حاليا.', en: 'New sign-ups are closed for now.' },
-  errSuspended: { ar: 'هذا الحساب موقوف. تواصل مع الدعم.', en: 'This account is suspended. Contact support.' },
-  errCode: { ar: 'الرمز غير صحيح أو انتهت صلاحيته. تأكد منه أو اطلب رمزا جديدا.', en: 'That code isn’t right or has expired. Check it, or ask for a new one.' },
-  errExpired: { ar: 'انتهت صلاحية هذا الرمز. اطلب رمزا جديدا.', en: 'That code has expired. Ask for a new one.' },
-  errUndeliverable: { ar: 'لا يمكن إيصال رسائلنا إلى هذا البريد. تأكد من صحته، أو راسل الدعم: {email}', en: 'Our email can’t be delivered to this address. Check that it’s right, or write to support: {email}' },
-  errPassword: { ar: 'كلمة المرور غير صحيحة.', en: 'That password isn’t right.' },
-  errResetLink: { ar: 'انتهت صلاحية رابط إعادة التعيين أو استُخدم. اطلب رابطا جديدا.', en: 'This reset link has expired or was used. Ask for a new one.' },
-  errGeneric: { ar: 'حدث خطأ. حاول مرة أخرى.', en: 'Something went wrong. Try again.' },
+  errEmail: { ar: 'هذا البريد غير مكتمل. مثال: name@example.com', en: 'That email looks incomplete. Example: name@example.com' },
+  errRate: { ar: 'محاولات كثيرة. انتظر قليلا ثم جرّب.', en: 'Too many tries. Wait a little, then try again.' },
+  errClosed: { ar: 'التسجيل الجديد مغلق الآن. إذا كان لك حساب، ادخل بالبريد المسجّل فيه.', en: 'New accounts are closed for now. If you have one already, use the email on it.' },
+  errDigits: { ar: 'اكتب الأرقام الستة كلها.', en: 'Type all six digits.' },
+  errCode: { ar: 'الرمز غير صحيح. راجع الأرقام، أو اطلب رمزا جديدا.', en: 'That code isn’t right. Check the numbers, or ask for a new one.' },
+  errExpired: { ar: 'انتهى وقت هذا الرمز. اطلب رمزا جديدا.', en: 'That code has expired. Ask for a new one.' },
+  errSend: { ar: 'لم نستطع إرسال الرمز. جرّب بعد نصف دقيقة. إذا تكرر فراسلنا: {support}', en: 'We couldn’t send the code. Try again in half a minute. If it keeps happening, write to us: {support}' },
+  errOffline: { ar: 'لا يوجد اتصال. تأكد من الإنترنت ثم جرّب.', en: 'There’s no connection. Check your internet, then try again.' },
+  errUndeliverable: { ar: 'لا تصل رسائلنا إلى هذا البريد. تأكد من صحته، أو راسلنا: {support}', en: 'Our email can’t be delivered to this address. Check that it’s right, or write to us: {support}' },
+  errGeneric: { ar: 'لم ينجح ذلك. جرّب مرة أخرى. إذا تكرر فراسلنا: {support}', en: 'That didn’t work. Try again. If it keeps happening, write to us: {support}' },
+  // a page of its own for an address or a form that failed
+  e404Title: { ar: 'هذه الصفحة غير موجودة', en: 'This page isn’t here' },
+  e404: { ar: 'ربما تغيّر الرابط أو كُتب خطأ.', en: 'The link may have changed, or it was typed wrong.' },
+  e403Title: { ar: 'لا يمكن فتح هذا من هنا', en: 'You can’t open this from here' },
+  e403: { ar: 'افتح صفحة حسابك وجرّب منها. إذا كان الأمر يخص فريقا، فاطلبه من مديره.', en: 'Open your account page and try from there. If it’s about a team, ask its admin.' },
+  e429Title: { ar: 'محاولات كثيرة', en: 'Too many tries' },
+  e429: { ar: 'انتظر دقيقة ثم جرّب.', en: 'Wait a minute, then try again.' },
+  e500Title: { ar: 'حدث خطأ عندنا', en: 'Something went wrong on our side' },
+  e500: { ar: 'جرّب بعد قليل. إذا تكرر فراسلنا: {support}', en: 'Try again in a little while. If it keeps happening, write to us: {support}' },
+  e400Title: { ar: 'لم ينجح ذلك', en: 'That didn’t work' },
+  toAccount: { ar: 'اذهب إلى حسابك', en: 'Go to your account' },
+  toSignIn: { ar: 'تسجيل الدخول', en: 'Sign in' },
 } as const;
-export const tr = (k: keyof typeof T, lang: Lang, v: Record<string, string> = {}): string => T[k][lang].replace(/\{(\w+)\}/g, (m, n: string) => v[n] ?? m);
+export type PageText = keyof typeof T;
+export const tr = (k: PageText, lang: Lang, v: Record<string, string> = {}): string => T[k][lang].replace(/\{(\w+)\}/g, (m, n: string) => v[n] ?? m);
 
-/** what the sign-in pages' script says for a refusal, in the page's language (the server's `reason`, else the status) */
-const errorTexts = (lang: Lang): string => JSON.stringify({
-  credentials: tr('errCredentials', lang), weak: tr('errWeak', lang), email: tr('errEmail', lang), rate: tr('errRate', lang), closed: tr('errClosed', lang),
-  suspended: tr('errSuspended', lang), code: tr('errCode', lang), expired: tr('errExpired', lang), password: tr('errPassword', lang), undeliverable: tr('errUndeliverable', lang, { email: `support@${SITE_ROOT}` }), reset: tr('errResetLink', lang), generic: tr('errGeneric', lang),
-}).replace(/</g, '\\u003c');
-const POST_JS = `async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=j.error||{};const k=e.reason||(r.status===429?'rate':e.code==='signups_closed'?'closed':e.code==='suspended'?'suspended':r.status===401?'credentials':'generic');throw new Error(ERR[k]||ERR.generic)}return j}`;
+/** what the pages' script says for a refusal, in the page's language (the server's `reason`, else its code or status) */
+const errorTexts = (at: Shown): string => {
+  const v = { support: at.support };
+  const t = (k: PageText) => tr(k, at.lang, v);
+  return js({
+    email: t('errEmail'), rate: t('errRate'), closed: t('errClosed'), digits: t('errDigits'), code: t('errCode'), expired: t('errExpired'),
+    send: t('errSend'), offline: t('errOffline'), undeliverable: t('errUndeliverable'), generic: t('errGeneric'),
+  });
+};
+/**
+ * What the pages' scripts share. `post`: a refusal is thrown as `{ key, wait }` (ERR's key; the seconds to wait, when the
+ * server says). `say`: a box's words, or none. `hold`: a button that says how long until it works again.
+ */
+const PAGE_JS = (at: Shown): string => `const ERR=${errorTexts(at)},$=i=>document.getElementById(i),face=e=>{$('face').dataset.eyes=e};
+const post=async(u,b)=>{let r;try{r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)})}catch{throw{key:'offline'}}const j=await r.json().catch(()=>({}));if(r.ok)return j;const e=j.error||{};throw{key:e.reason||(r.status===429?'rate':e.code==='signups_closed'?'closed':e.code==='suspended'?'stopped':e.code==='provider_error'?'send':e.code==='invalid_request'?'invalid':'generic'),wait:e.retryAfter}};
+const say=(i,m)=>{const x=$(i);x.lastElementChild.textContent=m||'';x.hidden=!m};
+const free=b=>{clearInterval(b.t);b.disabled=false;b.textContent=b.dataset.label};
+const hold=(b,s)=>{clearInterval(b.t);const end=Date.now()+s*1000,go=()=>{const n=Math.ceil((end-Date.now())/1000);if(n<=0)return free(b);b.disabled=true;b.textContent=(n>90?${js(tr('waitMinutes', at.lang))}:${js(tr('waitSeconds', at.lang))}).replace('{what}',b.dataset.label).replace('{n}',n>90?Math.ceil(n/60):n)};go();b.t=setInterval(go,500)};
+const busy=(b,m)=>{clearInterval(b.t);b.disabled=true;b.textContent=m};
+const code=()=>$('code').value,clear=()=>{$('code').value='';$('code').dispatchEvent(new Event('input'))};
+const bad=()=>{const n=$('code');n.setAttribute('aria-invalid','true');n.closest('.slots').classList.add('bad');n.focus()};
+${CODE_JS}`;
+const button = (id: string, label: string, cls: string, type = 'button'): string => `<button type="${type}" class="${cls}" id="${id}" data-label="${esc(label)}">${esc(label)}</button>`;
 
 const STATUS_TEXT: Record<CloudAccountStatus | 'none', { ar: string; en: string }> = {
   active: { ar: 'فعّالة', en: 'Active' }, past_due: { ar: 'متأخرة الدفع', en: 'Payment overdue' }, on_hold: { ar: 'معلّقة', en: 'On hold' },
@@ -128,30 +172,6 @@ const STATUS_TEXT: Record<CloudAccountStatus | 'none', { ar: string; en: string 
 };
 export const statusText = (s: CloudAccountStatus | undefined, lang: Lang): string => STATUS_TEXT[s ?? 'none'][lang];
 
-const CSS = `
-:root{--navy:#192732;--fg:#D9DCD9;--amber:#C88840;--gold:#E8B868;--rust:#B06030}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--navy);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
-main{width:min(92vw,26rem);padding:2rem;border-radius:1rem;background:#22333f;box-shadow:0 8px 30px #0006}
-h1{margin:0 0 1rem;font-size:1.35rem;color:var(--gold)}label{display:block;margin:1rem 0 .3rem}
-input{width:100%;padding:.7rem .8rem;border-radius:.5rem;border:1px solid #4a5b66;background:#16212a;color:var(--fg);font-size:1rem}
-button,a.btn{display:inline-block;margin-top:1rem;padding:.7rem 1.2rem;border:0;border-radius:.5rem;background:var(--amber);color:#1a1209;font-size:1rem;font-weight:600;text-decoration:none;cursor:pointer}
-.after{margin-top:1.5rem}.code{margin:.4rem 0 0;font:600 1.5rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.08em;color:var(--gold)}
-button.secondary{background:transparent;color:var(--fg);border:1px solid #4a5b66}a{color:var(--gold)}a.btn.google{display:block;text-align:center;background:#fff;color:#1f1f1f}.or{text-align:center;margin:.6rem 0 0}summary{cursor:pointer}.hint{font-size:.85rem;opacity:.75}.err{color:#ff9d8a;min-height:1.4em}
-dl{display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem}dt{opacity:.7}dd{margin:0}[hidden]{display:none!important}
-.mark{display:block;width:3rem;height:auto;margin-block-end:1.25rem}`;
-
-/**
- * Labib's mark (the app icon, @labib/brand) at the top of every page: the sign-in is the first of Labib a person meets,
- * before any look is picked in the app, and the icon is the mark for everyone. Inline, so the page still loads nothing;
- * decorative (each page's heading says what it is), so screen readers skip it. The tab's icon is the same vector.
- */
-const MARK = markSvg.replace(/<title>.*?<\/title>/, '').replace(/ role="img" aria-label="[^"]*"/, ' class="mark" aria-hidden="true" focusable="false"');
-const FAVICON = `data:image/svg+xml,${encodeURIComponent(markSvg)}`;
-
-export function layout(lang: Lang, title: string, body: string, nonce: string, script = ''): string {
-  return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>${esc(title)}</title><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style nonce="${nonce}">${CSS}</style></head><body><main>${MARK}${body}</main>${script ? `<script nonce="${nonce}">${script}</script>` : ''}</body></html>`;
-}
 
 /** what the app (PKCE) or the web page (`next`) started: carried through every step unchanged */
 export interface SignInFlow { challenge?: string; state?: string; redirect?: string; next?: string }
@@ -161,82 +181,91 @@ const flowQuery = (f: SignInFlow, lang: Lang): string => {
   q.set('lang', lang);
   return q.toString();
 };
+/** where a person starts again after a step that failed */
+export const signInHref = (f: SignInFlow, lang: Lang): string => `/sign-in?${flowQuery(f, lang)}`;
 
 /**
- * Sign in or sign up: Google (when configured), or an email and a password; where it is served, also the one-time code. The
- * app's PKCE values (or the web page's `next`) ride along unchanged, and every way ends at the same place.
+ * The one step in, for someone with an account and someone new: Google first (when it is configured), or an email and then
+ * the code sent to it. The app's PKCE values (or the web page's `next`) ride along unchanged, and both ways end at the same
+ * place. The page never learns whether an address has an account, so it can't say. `error`: how the last try went (Google's
+ * callback shows this page again).
  */
-export function signInPage(lang: Lang, nonce: string, ctx: SignInFlow, o: { mode?: 'sign-in' | 'sign-up'; google?: boolean; otp?: boolean; /** codes go to emails alone, for real (OTP_SENDER=email) */ otpByMail?: boolean } = {}): string {
-  const up = o.mode === 'sign-up';
-  const q = esc(flowQuery(ctx, lang));
-  const google = o.google ? `<a class="btn google" id="google" href="/auth/google/start?${q}">${esc(tr('google', lang))}</a><p class="hint or">${esc(tr('or', lang))}</p>` : '';
-  const pw = `<form id="pw">${up ? `<label for="name">${esc(tr('nameLabel', lang))}</label><input id="name" name="name" autocomplete="name" maxlength="120">` : ''}
-<label for="email">${esc(tr('emailLabel', lang))}</label><input id="email" name="email" type="email" autocomplete="${up ? 'email' : 'username'}" required dir="ltr">
-<label for="password">${esc(tr('passwordLabel', lang))}</label><input id="password" name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" ${up ? 'minlength="10" ' : ''}maxlength="256" required dir="ltr">
-${up ? `<p class="hint">${esc(tr('passwordHint', lang))}</p>` : ''}<button type="submit">${esc(tr(up ? 'createAccount' : 'verify', lang))}</button></form>
-<p class="hint">${up ? `<a href="/sign-in?${q}">${esc(tr('toSignIn', lang))}</a>` : `<a href="/sign-up?${q}">${esc(tr('toSignUp', lang))}</a> · <a href="/forgot-password?lang=${lang}">${esc(tr('forgot', lang))}</a>`}</p>`;
-  const otp = o.otp && !up ? `<details class="after"><summary class="hint">${esc(tr(o.otpByMail ? 'codeSectionMail' : 'codeSection', lang))}</summary>
-<form id="f1"><label for="id">${esc(tr(o.otpByMail ? 'emailLabel' : 'idLabel', lang))}</label><input id="id" name="id" autocomplete="username" inputmode="email" required dir="ltr">
-${o.otpByMail ? '' : `<p class="hint">${esc(tr('idHint', lang))}</p>`}<button type="submit">${esc(tr('sendCode', lang))}</button></form>
-<form id="f2" hidden><p class="hint">${esc(tr('sent', lang))} <bdi id="to" dir="ltr"></bdi>. ${esc(tr('valid', lang))}</p><label for="code">${esc(tr('codeLabel', lang))}</label>
-<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required dir="ltr"><button type="submit">${esc(tr('verify', lang))}</button>
-<p><button type="button" class="secondary" id="resend">${esc(tr('resend', lang))}</button> <button type="button" class="secondary" id="change">${esc(tr('changeId', lang))}</button></p></form></details>` : '';
-  const body = `<h1>${esc(tr(up ? 'signUpTitle' : 'signInTitle', lang))}</h1>${google}${pw}${otp}
-<p class="hint" id="note" role="status"></p>
-<p class="err" id="err" role="alert"></p>
-<p id="ok" hidden>${esc(tr('done', lang))} <a class="btn" id="open" href="#">${esc(tr('openApp', lang))}</a></p>`;
-  const cfg = JSON.stringify({ challenge: ctx.challenge ?? null, state: ctx.state ?? null, redirect: ctx.redirect ?? null, next: ctx.next ?? null }).replace(/</g, '\\u003c');
-  const script = `const C=${cfg};const ERR=${errorTexts(lang)};const $=i=>document.getElementById(i);const err=m=>{$('err').textContent=m||''};
-${POST_JS}
-const note=m=>{$('note').textContent=m||''};
-const done=j=>{$('ok').hidden=false;$('open').href=j.redirectUrl;location.href=j.redirectUrl};
-$('pw').addEventListener('submit',async e=>{e.preventDefault();err('');try{const b={email:$('email').value,password:$('password').value,challenge:C.challenge,state:C.state,redirect:C.redirect,next:C.next};${up ? "b.name=$('name').value;" : ''}done(await post('${up ? '/sign-up/password' : '/sign-in/password'}',b))}catch(x){err(x.message)}});
-${otp ? `$('f1').addEventListener('submit',async e=>{e.preventDefault();err('');note('');try{await post('/sign-in/otp/request',{identifier:$('id').value});$('to').textContent=$('id').value.trim();$('f1').hidden=true;$('f2').hidden=false;$('code').focus()}catch(x){err(x.message)}});
-$('resend').addEventListener('click',async()=>{err('');note('');try{await post('/sign-in/otp/request',{identifier:$('id').value});$('code').value='';note(${JSON.stringify(tr('resent', lang))});$('code').focus()}catch(x){err(x.message)}});
-$('change').addEventListener('click',()=>{err('');note('');$('code').value='';$('f2').hidden=true;$('f1').hidden=false;$('id').focus()});
-$('f2').addEventListener('submit',async e=>{e.preventDefault();err('');try{done(await post('/sign-in/otp/complete',{identifier:$('id').value,code:$('code').value,challenge:C.challenge,state:C.state,redirect:C.redirect,next:C.next}))}catch(x){err(x.message)}});` : ''}`;
-  return layout(lang, tr(up ? 'signUpTitle' : 'signInTitle', lang), body, nonce, script);
+export function signInPage(at: Shown, flow: SignInFlow, o: { google: boolean; code: boolean; error?: PageText }): string {
+  const { lang } = at;
+  const t = (k: PageText) => tr(k, lang);
+  const support = { support: mailLink(at.support) };
+  const lead = o.google ? (o.code ? 'leadGoogle' : 'leadGoogleOnly') : 'leadMail';
+  if (!o.google && !o.code) return layout(at, { title: t('signInTitle'), eyes: 'closed', body: `<h1>${esc(t('signInTitle'))}</h1><p>${fill(t('noWay'), support)}</p>` });
+  const google = o.google ? `<a class="btn google" id="google" href="/auth/google/start?${esc(flowQuery(flow, lang))}">${GOOGLE_G}<span>${esc(t('google'))}</span></a>` : '';
+  const mail = `<form id="mail" novalidate><div class="field"><label for="email">${esc(t('emailLabel'))}</label><input id="email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="254" required dir="ltr" placeholder="name@example.com" aria-describedby="e1"></div>
+${errorBox('', 'e1')}<p class="hint" id="slow" role="status"></p>${button('send', t('sendCode'), o.google ? 'btn' : 'btn main', 'submit')}</form>`;
+  const start = `<section id="start"><div class="head"><h1>${esc(t('signInTitle'))}</h1><p>${esc(t(lead))}</p></div>${o.error ? errorBox(t(o.error)) : ''}
+${google}${o.google && o.code ? `<div class="or">${esc(t('or'))}</div>` : ''}${o.code ? mail : ''}<p class="hint">${esc(t('firstTime'))}</p>${o.code ? `<noscript>${errorBox(t('noScript'))}</noscript>` : ''}</section>`;
+  if (!o.code) return layout(at, { title: t('signInTitle'), eyes: o.error ? 'end' : 'open', body: start });
+  const app = !!flow.challenge && !flow.redirect!.startsWith('https://');
+  const body = `${start}
+<section id="step2" hidden><div class="head"><h1 tabindex="-1">${esc(t('codeTitle'))}</h1><p>${fill(t('codeSent'), { email: '<bdi id="to" dir="ltr"></bdi>' })}</p></div>${okBox('', 'note')}
+<form id="give" novalidate>${codeField(t('codeLabel'), 'e2')}${errorBox('', 'e2')}${button('go', t('verify'), 'btn main', 'submit')}</form>
+<p class="hint">${fill(t('noCode'), support)}</p><div class="row">${button('again', t('resend'), 'quiet')}${button('change', t('changeId'), 'quiet')}</div></section>
+<section id="in" hidden><div class="head"><h1 tabindex="-1">${esc(t('done'))}</h1><p>${esc(t(app ? 'doneApp' : 'doneWeb'))}</p></div>${linkButton('#', t(app ? 'openApp' : 'goOn'), 'main', 'open')}</section>
+<section id="stopped" hidden><div class="head"><h1 tabindex="-1">${esc(t('stoppedTitle'))}</h1><p>${fill(t('stopped'), support)}</p></div></section>`;
+  const cfg = js({ challenge: flow.challenge ?? null, state: flow.state ?? null, redirect: flow.redirect ?? null, next: flow.next ?? null });
+  // `sent`: the address a code was asked for, as typed. After a failed send the address's own limit still counts it for
+  // half a minute, so the button waits that long
+  const script = `const C=${cfg};
+${PAGE_JS(at)}
+let sent='';
+const show=(i,e)=>{for(const s of ['start','step2','in','stopped'])$(s).hidden=s!==i;face(e);const h=$(i).querySelector('h1');if(i!=='step2'&&i!=='start')h.focus()};
+const step2=(note,wait)=>{$('to').textContent=sent;clear();say('e2');say('note',note);show('step2','down');hold($('again'),wait);$('code').focus()};
+const ask=async(b,box,first)=>{say(box);say('note');busy(b,${js(t('sending'))});face('end');const slow=setTimeout(()=>{if(first)$('slow').textContent=${js(t('slow'))};else say('note',${js(t('slow'))})},8000);
+try{await post('/sign-in/otp/request',{identifier:sent});free($('send'));step2(first?'':${js(t('resent'))},30)}
+catch(x){if(first&&x.key==='rate'&&x.wait<=30){free(b);step2(${js(t('recent'))},x.wait)}else{const w=x.wait||(x.key==='send'?30:0);w?hold(b,w):free(b);if(x.key==='invalid'&&first)x.key='email';say(box,ERR[x.key]||ERR.generic);say('note');face(x.key==='email'?'down':'closed');if(first&&x.key==='email'){$('email').setAttribute('aria-invalid','true');$('email').focus()}}}
+finally{clearTimeout(slow);$('slow').textContent=''}};
+$('email').addEventListener('input',()=>{$('email').removeAttribute('aria-invalid');say('e1');if($('send').disabled&&$('email').value.trim()!==sent)free($('send'))});
+$('mail').addEventListener('submit',e=>{e.preventDefault();if($('send').disabled)return;const v=$('email').value.trim();if(!v||!$('email').checkValidity()){say('e1',ERR.email);$('email').setAttribute('aria-invalid','true');$('email').focus();return}sent=v;ask($('send'),'e1',true)});
+$('again').addEventListener('click',()=>ask($('again'),'e2',false));
+$('change').addEventListener('click',()=>{say('e1');free($('send'));show('start','open');$('email').focus();$('email').select()});
+$('give').addEventListener('submit',async e=>{e.preventDefault();const b=$('go');if(b.disabled)return;say('e2');say('note');if(code().length<6){say('e2',ERR.digits);bad();return}busy(b,${js(t('checking'))});face('end');
+try{const j=await post('/sign-in/otp/complete',{identifier:sent,code:code(),challenge:C.challenge,state:C.state,redirect:C.redirect,next:C.next});$('open').href=j.redirectUrl;show('in','happy');location.href=j.redirectUrl}
+catch(x){free(b);if(x.key==='stopped')return show('stopped','closed');if(x.key==='expired'){clear();free($('again'))}say('e2',ERR[x.key]||ERR.generic);face(x.key==='code'?'down':'closed');bad()}});
+document.addEventListener('focusin',e=>{if(e.target.matches('input'))face('down')});document.addEventListener('focusout',e=>{if(e.target.matches('input')&&$('face').dataset.eyes==='down')face('open')});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()});`;
+  return layout(at, { title: t('signInTitle'), eyes: o.error ? 'end' : 'open', body, script });
 }
 
-/** forgot the password: the form when a reset email can be sent, otherwise where to write */
-export function forgotPage(lang: Lang, nonce: string, o: { mailer: boolean; supportEmail: string }): string {
-  if (!o.mailer) {
-    const [before, after] = tr('forgotContact', lang).split('{email}');
-    const body = `<h1>${esc(tr('forgotTitle', lang))}</h1><p>${esc(before)}<a href="mailto:${esc(o.supportEmail)}" dir="ltr">${esc(o.supportEmail)}</a>${esc(after)}</p>`;
-    return layout(lang, tr('forgotTitle', lang), body, nonce);
-  }
-  const body = `<h1>${esc(tr('forgotTitle', lang))}</h1><form id="f"><label for="email">${esc(tr('emailLabel', lang))}</label><input id="email" type="email" autocomplete="email" required dir="ltr">
-<button type="submit">${esc(tr('forgotSend', lang))}</button></form><p class="hint" id="note" role="status"></p><p class="err" id="err" role="alert"></p>`;
-  const script = `const ERR=${errorTexts(lang)};const $=i=>document.getElementById(i);${POST_JS}
-$('f').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='';try{await post('/forgot-password',{email:$('email').value});$('f').hidden=true;$('note').textContent=${JSON.stringify(tr('forgotSent', lang))}}catch(x){$('err').textContent=x.message}});`;
-  return layout(lang, tr('forgotTitle', lang), body, nonce, script);
+export interface MessageParts { title: string; text: string; /** a second, quiet line; markup */ more?: string; eyes?: MarkEyes; link?: { href: string; label: string }; /** go there by itself */ auto?: boolean }
+/** one thing said, and at most one thing to do. `{support}` in the text becomes the address to write to */
+export function messagePage(at: Shown, m: MessageParts): string {
+  const body = `<div class="head"><h1>${esc(m.title)}</h1><p>${fill(m.text, { support: mailLink(at.support) })}</p></div>${m.link ? linkButton(m.link.href, m.link.label, 'main', 'open') : ''}${m.more ? `<p class="hint">${m.more}</p>` : ''}`;
+  return layout(at, { title: m.title, body, ...(m.eyes ? { eyes: m.eyes } : {}), ...(m.auto && m.link ? { script: `setTimeout(function(){location.href=${js(m.link.href)}},300)` } : {}) });
+}
+export const badLinkPage = (at: Shown): string => messagePage(at, { title: tr('badLinkTitle', at.lang), text: tr('badLink', at.lang), eyes: 'closed' });
+
+/** an address that isn't there, or a form that was refused, for a browser. By its status alone: what was refused isn't told */
+export function errorPage(at: Shown, status: number, retry?: string): string {
+  const k = status === 404 ? 'e404' : status === 401 || status === 403 ? 'e403' : status === 429 ? 'e429' : status >= 500 ? 'e500' : null;
+  const again = status === 429 || status >= 500;
+  return messagePage(at, {
+    title: tr(k ? `${k}Title` : 'e400Title', at.lang), text: tr(k ?? 'errGeneric', at.lang), eyes: 'closed',
+    link: again && retry ? { href: retry, label: at.lang === 'ar' ? 'أعد المحاولة' : 'Try again' } : { href: '/account', label: tr('toAccount', at.lang) },
+  });
 }
 
-/** a reset link's page: a new password */
-export function resetPage(lang: Lang, nonce: string, token: string): string {
-  const body = `<h1>${esc(tr('forgotTitle', lang))}</h1><form id="f"><label for="password">${esc(tr('newPassword', lang))}</label><input id="password" type="password" autocomplete="new-password" minlength="10" maxlength="256" required dir="ltr">
-<p class="hint">${esc(tr('passwordHint', lang))}</p><button type="submit">${esc(tr('savePassword', lang))}</button></form><p class="hint" id="note" role="status"></p><p class="err" id="err" role="alert"></p>`;
-  const script = `const T=${JSON.stringify(token).replace(/</g, '\\u003c')};const ERR=${errorTexts(lang)};const $=i=>document.getElementById(i);${POST_JS}
-$('f').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='';try{await post('/reset-password',{t:T,password:$('password').value});$('f').hidden=true;$('note').textContent=${JSON.stringify(tr('passwordSaved', lang))}}catch(x){$('err').textContent=x.message}});`;
-  return layout(lang, tr('forgotTitle', lang), body, nonce, script);
-}
-
-export function messagePage(lang: Lang, nonce: string, title: string, message: string, link?: { href: string; label: string }, auto = false): string {
-  const body = `<h1>${esc(title)}</h1><p>${esc(message)}</p>${link ? `<a class="btn" id="open" href="${esc(link.href)}">${esc(link.label)}</a>` : ''}`;
-  const script = auto && link ? `setTimeout(function(){location.href=${JSON.stringify(link.href).replace(/</g, '\\u003c')}},300)` : '';
-  return layout(lang, title, body, nonce, script);
-}
+const noApp = (at: Shown): string => fill(tr('noApp', at.lang), { download: `<a href="${esc(`${at.webUrl}${at.lang === 'ar' ? '' : '/en'}/download`)}">${esc(tr('noAppLink', at.lang))}</a>` });
+/** a team invite's link: it is accepted in the app, by whoever has the address it was sent to */
+export const invitePage = (at: Shown, appLink: string): string => messagePage(at, {
+  title: tr('inviteTitle', at.lang), text: `${tr('inviteWhat', at.lang)} ${tr('inviteHelp', at.lang)}`, link: { href: appLink, label: tr('inviteOpen', at.lang) }, more: noApp(at),
+});
 
 /**
  * A workspace's join link (`/j/<code>`): a button that opens Labib with the code filled in (`labib://cloud/join`), and
  * the code itself to type in Join a workspace, for a computer where the button does nothing (no Labib there yet, or a
  * browser that won't open apps).
  */
-export function joinPage(lang: Lang, nonce: string, code: string, appLink: string): string {
-  const body = `<h1>${esc(tr('joinTitle', lang))}</h1><p>${esc(tr('joinOpen', lang))}</p>
-<a class="btn" id="open" href="${esc(appLink)}">${esc(tr('openApp', lang))}</a>
-<p class="hint after">${esc(tr('joinType', lang))}</p><p class="code" dir="ltr"><bdi>${esc(code)}</bdi></p>`;
-  return layout(lang, tr('joinTitle', lang), body, nonce);
+export function joinPage(at: Shown, code: string, appLink: string): string {
+  const t = (k: PageText) => esc(tr(k, at.lang));
+  return layout(at, { title: tr('joinTitle', at.lang), eyes: 'down', body: `<div class="head"><h1>${t('joinTitle')}</h1><p>${t('joinOpen')}</p></div>${linkButton(appLink, tr('openApp', at.lang), 'main', 'open')}
+<p>${t('joinType')}</p><p class="big" dir="ltr"><bdi>${esc(code)}</bdi></p><p class="hint">${noApp(at)}</p>` });
 }
 
 /** "3 more months" as a person reads it («لـ3 أشهر أخرى», the count agreeing) */
@@ -251,56 +280,71 @@ export interface AccountPageData {
   more?: { href: string; label: string };
   /** what the plan is charged each period, in halalas; `offer`: at an offer's price for now, the plan's own (`regular`) struck through beside it */
   price?: { /** given for nothing by Labib's owner */ free?: boolean; amount: number; interval: 'monthly' | 'yearly'; offer?: { regular: number; monthsLeft: number | null } };
-  heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean; action: string;
+  heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean;
+  /** where the renewal's form goes, and this page's own address */
+  action: string; self: string;
+  /** asked to cancel the renewal: the page asks once more */
+  asked?: boolean;
+  /** a team's page, not the person's own */
+  team?: boolean;
   /** the person's own account's; `confirm`: it isn't confirmed and a code can be sent to it (`confirmEmailOf`) */
   email?: { address: string; verified: boolean; confirm: CloudAccount['confirmEmail'] };
 }
-/** confirm the account's email: send a code (a new account's went by itself), then give it back */
-function verifySection(lang: Lang, email: string, v: NonNullable<CloudAccount['confirmEmail']>): { body: string; script: string } {
-  const line = (key: 'verifyWhy' | 'verifySent') => { const [before, after] = tr(key, lang).split('{email}'); return `${esc(before)}<bdi dir="ltr">${esc(email)}</bdi>${esc(after)}`; };
+/**
+ * Confirm the account's email: send a code (a new account's went by itself), then give it back. An account from before
+ * passwords went still has one: there the code makes the account the address's owner's (app.ts), and the others go.
+ */
+function verifySection(at: Shown, email: string, v: NonNullable<CloudAccount['confirmEmail']>): { body: string; script: string } {
+  const { lang } = at;
+  const line = (key: 'verifyWhy' | 'verifySent') => fill(tr(key, lang), { email: `<bdi dir="ltr">${esc(email)}</bdi>` });
   const sent = !!v.codeUntil;
   return {
-    body: `<section class="after"><h1>${esc(tr('verifyTitle', lang))}</h1><p id="ask"${sent ? ' hidden' : ''}>${line('verifyWhy')}</p><p id="went"${sent ? '' : ' hidden'}>${line('verifySent')}</p>
-<form id="v1"${sent ? ' hidden' : ''}><button type="submit">${esc(tr('sendCode', lang))}</button></form>
-<form id="v2"${sent ? '' : ' hidden'}><label for="code">${esc(tr('codeLabel', lang))}</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required dir="ltr">
-${v.password ? `<label for="password">${esc(tr('verifyPassword', lang))}</label><input id="password" type="password" autocomplete="current-password" maxlength="256" required dir="ltr">` : ''}<button type="submit">${esc(tr('verifyGo', lang))}</button>
-<p><button type="button" class="secondary" id="resend">${esc(tr('resend', lang))}</button></p></form><p class="hint" id="note" role="status"></p><p class="err" id="err" role="alert"></p></section>`,
-    script: `const ERR=${errorTexts(lang)};const $=i=>document.getElementById(i);${POST_JS}
-const say=(n,e)=>{$('note').textContent=n||'';$('err').textContent=e||''};
-const send=async()=>{say();try{await post('/account/verify-email/request',{});$('v1').hidden=$('ask').hidden=true;$('v2').hidden=$('went').hidden=false;$('code').value='';say(${JSON.stringify(tr('resent', lang))});$('code').focus()}catch(x){say('',x.message)}};
-$('v1').addEventListener('submit',e=>{e.preventDefault();send()});$('resend').addEventListener('click',send);
-$('v2').addEventListener('submit',async e=>{e.preventDefault();say();try{await post('/account/verify-email',{code:$('code').value${v.password ? ",password:$('password').value" : ''}});location.reload()}catch(x){say('',x.message)}});`,
+    body: `<section class="apart" id="verify"><div class="head"><h2>${esc(tr('verifyTitle', lang))}</h2><p id="ask"${sent ? ' hidden' : ''}>${line('verifyWhy')}</p><p id="went"${sent ? '' : ' hidden'}>${line('verifySent')}</p>${v.password ? `<p class="hint">${esc(tr('verifyOthers', lang))}</p>` : ''}</div>
+${errorBox('', 'e2')}${okBox('', 'note')}<form id="v1"${sent ? ' hidden' : ''}>${button('send', tr('verifySend', lang), 'btn main', 'submit')}</form>
+<form id="v2" novalidate${sent ? '' : ' hidden'}>${codeField(tr('codeLabel', lang), 'e2')}${button('go', tr('verifyGo', lang), 'btn main', 'submit')}${button('again', tr('resend', lang), 'quiet')}</form></section>`,
+    script: `${PAGE_JS(at)}
+const ask=async b=>{say('e2');say('note');busy(b,${js(tr('sending', lang))});try{const j=await post('/account/verify-email/request',{});if(j.emailVerified)return location.reload();free(b);$('v1').hidden=$('ask').hidden=true;$('v2').hidden=$('went').hidden=false;clear();say('note',${js(tr('resent', lang))});hold($('again'),30);$('code').focus()}catch(x){const w=x.wait||(x.key==='send'?30:0);w?hold(b,w):free(b);say('e2',ERR[x.key]||ERR.generic)}};
+$('v1').addEventListener('submit',e=>{e.preventDefault();ask($('send'))});$('again').addEventListener('click',()=>ask($('again')));
+$('v2').addEventListener('submit',async e=>{e.preventDefault();const b=$('go');if(b.disabled)return;say('e2');say('note');if(code().length<6){say('e2',ERR.digits);bad();return}busy(b,${js(tr('checking', lang))});try{await post('/account/verify-email',{code:code()});location.reload()}catch(x){free(b);if(x.key==='expired'){clear();free($('again'))}say('e2',ERR[x.key]||ERR.generic);bad()}});`,
   };
 }
-export function accountPage(lang: Lang, nonce: string, d: AccountPageData): string {
-  const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
+export function accountPage(at: Shown, d: AccountPageData): string {
+  const { lang } = at;
+  const t = (k: PageText) => esc(tr(k, lang));
+  const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
+  const form = (what: 'cancel' | 'keep', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
+  const manage = !!d.planName && d.canManage;
+  if (d.asked && manage && !d.cancelling) {
+    return layout(at, { title: tr('askTitle', lang), eyes: 'end', body: `<div class="head"><h1>${t('askTitle')}</h1>${d.periodEnd ? `<p>${esc(tr('askNote', lang, { date: date(d.periodEnd) }))}</p>` : ''}</div>${linkButton(d.self, tr('keep', lang))}${form('cancel', 'askYes', 'no')}` });
+  }
   const per = (halalas: number): string => tr(d.price?.interval === 'yearly' ? 'priceYear' : 'priceMonth', lang, { amount: sarText(halalas) });
   const o = d.price?.offer;
   // under an offer: the plan's own price struck through beside what is charged, and for how long, so the later price is known
-  const price = !d.price ? '' : `<dt>${esc(tr('price', lang))}</dt><dd>${o
-    ? `<s>${esc(per(o.regular))}</s> <strong>${esc(per(d.price.amount))}</strong><br><span class="hint">${esc(tr('offer', lang))}: ${esc(o.monthsLeft === null ? tr('offerKept', lang) : tr('offerLeft', lang, { months: monthsMore(o.monthsLeft, lang), regular: per(o.regular) }))}</span>`
+  const price = !d.price ? '' : `<dt>${t('price')}</dt><dd>${o
+    ? `<s>${esc(per(o.regular))}</s> <strong>${esc(per(d.price.amount))}</strong><small>${t('offer')}: ${esc(o.monthsLeft === null ? tr('offerKept', lang) : tr('offerLeft', lang, { months: monthsMore(o.monthsLeft, lang), regular: per(o.regular) }))}</small>`
     : esc(d.price.free ? tr('priceFree', lang) : per(d.price.amount))}</dd>`;
-  const rows = d.planName
-    ? `<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd>${price}<dt>${esc(tr('status', lang))}</dt><dd>${esc(statusText(d.status, lang))}</dd>${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${esc(d.cancelling ? tr('ends', lang) : tr('renews', lang))}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}</dl>`
-    : `<p>${esc(tr('none', lang))}</p>`;
   // nothing is said of an unconfirmed email where it can't be confirmed
   const email = d.email && (d.email.verified || d.email.confirm)
-    ? `<dl><dt>${esc(tr('emailRow', lang))}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><br><span class="hint">${esc(tr(d.email.verified ? 'emailYes' : 'emailNo', lang))}</span></dd></dl>`
+    ? `<dt>${t('emailRow')}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><small>${t(d.email.verified ? 'emailYes' : 'emailNo')}</small></dd>`
     : '';
-  const more = d.more ? `<p class="hint"><a href="${esc(d.more.href)}">${esc(d.more.label)}</a></p>` : '';
-  const act = !(d.planName && d.canManage) ? more : d.planName
-    ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>${more}`
+  const plan = d.planName
+    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : 'renews')}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}`
     : '';
-  const verify = d.email?.confirm ? verifySection(lang, d.email.address, d.email.confirm) : null;
-  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${email}${rows}${act}${verify?.body ?? ''}`, nonce, verify?.script ?? '');
+  const none = d.planName ? '' : `<p>${t(d.team ? 'noneTeam' : 'none')}</p>${d.team ? '' : linkButton(`${at.webUrl}${lang === 'ar' ? '' : '/en'}/pricing`, tr('seePlans', lang), d.email?.confirm ? '' : 'main')}`;
+  const act = !manage ? '' : d.cancelling ? form('keep', 'keep', 'main') : linkButton(`${d.self}?ask=cancel`, tr('cancel', lang), '');
+  const verify = d.email?.confirm ? verifySection(at, d.email.address, d.email.confirm) : null;
+  const foot = `<div class="row apart"><form method="post" action="/account/sign-out"><button type="submit" class="quiet">${t('signOut')}</button></form>${d.more ? `<a class="quiet" href="${esc(d.more.href)}">${esc(d.more.label)}</a>` : ''}</div>`;
+  return layout(at, {
+    title: d.heading, ...(verify ? { script: verify.script } : {}),
+    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr('cancelled', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${none}${act}${verify?.body ?? ''}${foot}`,
+  });
 }
 
 /** the test checkout (fake payments only, outside production, listed accounts only): approve or decline an order */
-export function testCheckoutPage(lang: Lang, nonce: string, d: { action: string; token: string; planName: string; amountHalalas: number; email: string }): string {
-  const sar = (d.amountHalalas / 100).toFixed(2);
-  const form = (result: 'approve' | 'decline', label: string, cls = '') => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="token" value="${esc(d.token)}"><input type="hidden" name="result" value="${result}"><button type="submit"${cls ? ` class="${cls}"` : ''}>${esc(label)}</button></form>`;
-  const body = `<h1>${esc(tr('testPayTitle', lang))}</h1><p class="hint">${esc(tr('testPayNote', lang))}</p>
-<dl><dt>${esc(tr('plan', lang))}</dt><dd>${esc(d.planName)}</dd><dt>${esc(tr('testPayAmount', lang))}</dt><dd dir="ltr">${esc(sar)} SAR</dd><dt>${esc(tr('testPayAccount', lang))}</dt><dd dir="ltr">${esc(d.email)}</dd></dl>
-${form('approve', tr('testPayApprove', lang))}${form('decline', tr('testPayDecline', lang), 'secondary')}`;
-  return layout(lang, tr('testPayTitle', lang), body, nonce);
+export function testCheckoutPage(at: Shown, d: { action: string; token: string; planName: string; amountHalalas: number; email: string }): string {
+  const t = (k: PageText) => esc(tr(k, at.lang));
+  const form = (result: 'approve' | 'decline', label: PageText, cls = '') => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="token" value="${esc(d.token)}"><input type="hidden" name="result" value="${result}"><button type="submit" class="btn${cls}">${t(label)}</button></form>`;
+  return layout(at, { title: tr('testPayTitle', at.lang), body: `<div class="head"><h1>${t('testPayTitle')}</h1><p class="hint">${t('testPayNote')}</p></div>
+<dl><dt>${t('plan')}</dt><dd>${esc(d.planName)}</dd><dt>${t('testPayAmount')}</dt><dd><bdi dir="ltr">${esc((d.amountHalalas / 100).toFixed(2))} SAR</bdi></dd><dt>${t('testPayAccount')}</dt><dd><bdi dir="ltr">${esc(d.email)}</bdi></dd></dl>
+${form('approve', 'testPayApprove', ' main')}${form('decline', 'testPayDecline')}` });
 }

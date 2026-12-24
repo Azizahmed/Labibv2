@@ -114,6 +114,8 @@ export class PanelService {
     if (o && !account.emailVerified) { this.ctx.log(`panel: account ${account.id} is listed as an operator but its email isn't confirmed: not let in`); return null; }
     return o && !account.deletedAt && !account.suspended ? { email: o.email, role: o.role, account, webSession } : null;
   }
+  /** may this account sign in to the panel (its password was right; the authenticator comes next)? */
+  mayEnter(account: AccountRow): boolean { return !!this.listed(account.email) && account.emailVerified && !account.deletedAt && !account.suspended; }
   /** the value every panel form carries back: bound to the account session, so another site can't post for the operator */
   csrf(op: Operator): string { return hmacHex(this.ctx.config.serverSecret, `panel-csrf:${op.webSession.id}`).slice(0, 40); }
 
@@ -521,7 +523,7 @@ export class PanelService {
    * move between servers yet). An email somebody registered but never proved is refused: it may not be the person the owner
    * means (their customer page still gives it, by account); a person who pays for a plan needs `replacePaid`, since their card stops being charged.
    */
-  async giveFree(op: Operator, o: GiveFree): Promise<{ accountId: string; email: string; created: boolean; server: string | null; computerId: string; passwordLink?: { url: string; expiresAt: number } }> {
+  async giveFree(op: Operator, o: GiveFree): Promise<{ accountId: string; email: string; created: boolean; server: string | null; computerId: string; passwordLink?: { url: string } }> {
     if (!can(op.role, 'free')) throw new FreeRefusal('readOnly', 'Your role is view only.', 403);
     const plan = PERSONAL_ORDER.find((p): p is CloudPlanId => p === o.plan);
     if (!plan) throw new FreeRefusal('badPlan', `Pick one of the personal plans: ${PERSONAL_ORDER.join(', ')}.`, 400);
@@ -566,7 +568,7 @@ export class PanelService {
     const r = await this.billing.giveFree(account.id, { plan, until, by: op.email, host: server });
     await this.audit(op.email, 'customer.free', { targetKind: 'account', targetId: account.id, detail: { plan, server, until, ...(found ? {} : { newAccount: true }), ...(pays ? { replacedPaid: had!.plan } : {}) }, ip: o.ip ?? null });
     this.ctx.log(`panel: ${op.email} gave ${account.id} a free ${plan} plan on ${server ?? 'its own server'}`);
-    return { accountId: account.id, email: account.email, created: !found, server, computerId: r.computer.id, ...(found ? {} : { passwordLink: await this.auth.createResetLink(account.id, this.ctx.config.publicUrl) }) };
+    return { accountId: account.id, email: account.email, created: !found, server, computerId: r.computer.id, /* where its person signs in, with a code sent to that email */ ...(found ? {} : { passwordLink: { url: `${this.ctx.config.publicUrl}/sign-in` } }) };
   }
 
   /** end a free plan now: the computer stops, its files are kept as after any plan's end, and giving it again brings it back */
