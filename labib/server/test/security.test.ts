@@ -1,7 +1,7 @@
 import { EXTENSION } from '@labib/brand';
 import { describe, expect, it, vi } from 'vitest';
 import { loadConfig, redirectMatches } from '../src/config';
-import { backendTokenFor, computerIdFromBackendToken } from '../src/context';
+import { backendTokenFor, readBackendToken } from '../src/context';
 import { DevMessenger, maskAddress } from '../src/adapters/messaging';
 import { createApp } from '../src/http/app';
 import { clientAddress } from '../src/http/clientip';
@@ -65,9 +65,15 @@ describe('the server secret', () => {
   it('a backend token checks out only with its own mac', async () => {
     const h = await harness();
     const t = backendTokenFor(h.ctx, 'cmp_1');
-    expect(computerIdFromBackendToken(h.ctx, t)).toBe('cmp_1');
-    expect(computerIdFromBackendToken(h.ctx, t.replace(/.$/, (c) => (c === '0' ? '1' : '0')))).toBeNull();
-    expect(computerIdFromBackendToken(h.ctx, t.replace('cmp_1', 'cmp_2'))).toBeNull();
+    expect(readBackendToken(h.ctx, t)).toEqual({ id: 'cmp_1', gen: 0 });
+    expect(readBackendToken(h.ctx, t.replace(/.$/, (c) => (c === '0' ? '1' : '0')))).toBeNull();
+    expect(readBackendToken(h.ctx, t.replace('cmp_1', 'cmp_2'))).toBeNull();
+    // the one a move gives says which move, and can't be made from another's
+    const moved = backendTokenFor(h.ctx, 'cmp_1', 2);
+    expect(readBackendToken(h.ctx, moved)).toEqual({ id: 'cmp_1', gen: 2 });
+    expect(readBackendToken(h.ctx, moved.replace('~2', '~3'))).toBeNull();
+    expect(readBackendToken(h.ctx, moved.replace('~2', ''))).toBeNull();
+    expect(readBackendToken(h.ctx, t.replace('cmp_1', 'cmp_1~1'))).toBeNull();
   });
 });
 

@@ -1,0 +1,14 @@
+# The rehearsal's stand-in for the computer image (README, "Moving computers", rehearsal): the real headless core on plain
+# Debian, without the desktop, Chromium and the agents' programs. Its first stage (the whole repository, installed) also
+# runs the backend. Build context: the repository's root.
+FROM node:22-trixie-slim AS repo
+ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 CI=1
+RUN corepack enable
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile --network-concurrency 8 --child-concurrency 2 && node apps/headless/scripts/pack.mjs --out /out --install
+
+FROM node:22-trixie-slim
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates >/dev/null
+COPY --from=repo /out /opt/labib/headless
+CMD ["sh","-c","mkdir -p /data/core/.labib /data/home/.labib /data/workspace && exec /opt/labib/headless/bin/labib-headless --data /data/core/.labib --agents /data/home/.labib --bots /data/workspace"]

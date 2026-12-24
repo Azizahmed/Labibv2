@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Footer, Header } from '../Chrome';
 import { FreeComputer } from '../FreeComputer';
+import { MoveComputers } from '../MoveComputers';
 import { OtpPasswordReset } from '../OtpPasswordReset';
 import {
   apiFetch, ApiClientError, fmtDateTime, fmtSar, loadAdminSession, saveAdminSession, type AdminSession,
@@ -227,6 +228,11 @@ export function AdminConsole({ lang }: { lang: Lang }) {
       throw e;
     }
   }, []);
+
+  const callMoves = useCallback(async <T,>(path: string, body?: unknown, method?: string): Promise<T> => {
+    if (!session) throw new Error('signed out');
+    return callAdmin<T>(session, path, body, method);
+  }, [session, callAdmin]);
 
   const loadAll = useCallback(async (s: AdminSession) => {
     setBusy(true);
@@ -599,6 +605,8 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                     </div>
                   ))}
                 </div>
+
+                <MoveComputers lang={lang} call={callMoves} isOwner={session.role === 'owner'} />
 
                 {session.role === 'owner' ? (
                   <div className="panel-card">

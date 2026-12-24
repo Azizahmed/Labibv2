@@ -213,6 +213,12 @@ export interface ComputerRow {
   agentBusy?: boolean | null;
   /** the server the owner picked for it, by name (a free plan): it is made there or nowhere. Null: the one with the most room */
   wantHost?: string | null;
+  /** the move under way (services/moves.ts) while the computer is down for it: nothing else touches its machine then */
+  moving?: string | null;
+  /** which backend token is its own (context.ts `backendTokenFor`): each move gives the next; null: the first */
+  tokenGen?: number | null;
+  /** the addresses it had on the hosts it was moved from: a device paired there knows it by them (`computer.movedFrom`) */
+  movedFrom?: string[] | null;
 }
 export const computers: TableDef<ComputerRow> = {
   name: 'computers',
@@ -220,10 +226,51 @@ export const computers: TableDef<ComputerRow> = {
     id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
     lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
     resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
-    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true), wantHost: t(true),
+    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true), wantHost: t(true), moving: t(true), tokenGen: i(true), movedFrom: j(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['state']],
+};
+
+/**
+ * One computer's move from a host of ours to another (services/moves.ts). `step` is where it is; what each step needs to be
+ * run again is in the row, so any process can take it up after a crash. The row stays afterwards: what was moved, by whom,
+ * and until when the old copy is kept.
+ */
+export type MoveStep = 'queued' | 'reserving' | 'waiting' | 'closing' | 'saving' | 'copying' | 'filling' | 'checking' | 'switching' | 'opening' | 'retiring' | 'returning' | 'done' | 'failed' | 'cancelled' | /** going back to the old copy, and gone back */ 'backing' | 'undone';
+export interface MoveRow {
+  id: string; computerId: string;
+  /** the computer's id while the move is under way (one at a time per computer), null after */
+  live: string | null;
+  fromHost: string; /** null: the one with the most room, picked when its turn comes */ toHost: string | null;
+  fromProviderId: string; fromUrl: string; toProviderId: string | null; toUrl: string | null;
+  step: MoveStep; /** its state before it was closed, to go back to */ was: ComputerState | null;
+  askedBy: string; /** the same for every computer of one drain */ batch: string | null;
+  /** why it failed or was refused: the console says `code` in the owner's language */
+  error: { code: string; message: string } | null; /** the owner asked to stop it */ cancel: boolean;
+  /** going back to the old copy although the new computer can't be stopped (its server is gone) */ force: boolean;
+  /** the backend token's generation of the computer it makes, and of the one it leaves */
+  gen: number; fromGen: number;
+  archive: { backupId: string; sizeBytes: number; sha256: string; contentBytes: number | null } | null; fromArch: string | null;
+  /** a hash of the devices paired with it, to compare after */
+  print: string | null;
+  /** when the new computer first called this server with its own token */
+  seenAt: number | null;
+  tries: number; /** a server or the computer hasn't answered since then */ quietAt: number | null; createdAt: number; /** when this step began */ stepAt: number; startedAt: number | null; /** when it was closed, and when it was back */ closedAt: number | null; backAt: number | null; finishedAt: number | null;
+  /** the copy on the old host: kept until then; `deleted`: gone; `lost`: its host couldn't be reached to delete it */
+  copy: 'kept' | 'deleted' | 'lost' | null; keepUntil: number | null;
+  /** which of the two is the copy left behind (the new one, once somebody went back to the old copy) */
+  leftId: string | null;
+}
+export const moves: TableDef<MoveRow> = {
+  name: 'computer_moves',
+  cols: {
+    id: t(), computerId: t(), live: t(true), fromHost: t(), toHost: t(true), fromProviderId: t(), fromUrl: t(), toProviderId: t(true), toUrl: t(true), step: t(), was: t(true), askedBy: t(), batch: t(true),
+    error: j(true), cancel: b(), force: b(), gen: i(), fromGen: i(), archive: j(true), fromArch: t(true), print: t(true), seenAt: n(true), tries: i(), quietAt: n(true), createdAt: n(), stepAt: n(), startedAt: n(true), closedAt: n(true),
+    backAt: n(true), finishedAt: n(true), copy: t(true), keepUntil: n(true), leftId: t(true),
+  },
+  unique: [['live']],
+  index: [['computerId'], ['batch']],
 };
 
 export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: 'done' | 'failed' | 'needs-you' | 'credit_low'; threadId: string | null }
@@ -356,7 +403,7 @@ export const panelSessions: TableDef<PanelSessionRow> = {
 export interface PanelAuditRow {
   id: string; at: number;
   /** the operator's email, or `cli` for the commands run on the server */
-  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | null; targetId: string | null;
+  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | 'computer' | null; targetId: string | null;
   detail: Record<string, unknown> | null; ip: string | null;
 }
 export const panelAudit: TableDef<PanelAuditRow> = {
@@ -518,4 +565,4 @@ export const accountDeletions: TableDef<AccountDeletionRow> = {
   index: [['status', 'deleteAt']],
 };
 
-export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;
+export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves] as const;

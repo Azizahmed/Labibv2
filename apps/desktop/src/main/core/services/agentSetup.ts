@@ -13,6 +13,8 @@
  * (`RETRY_DELAYS_MS`); after the last one it says `failed`, and the next turn on Claude, a later timer
  * (`LATER_MS`) or a restart try again. Other agents stay on demand. A Mac has none of this (`deps.cloud` absent).
  */
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { APPUBOT_AI_PROVIDER_ID, providerBase, type CloudAgentSetup } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
@@ -20,6 +22,8 @@ import { errMsg } from '../util';
 /** the agent every plan's computer gets at its first start */
 export const SETUP_PROVIDER_ID = 'claude-code';
 const SETUP_NAME = 'Claude Code';
+/** LABIB: written into the core's data by hostd when a computer moved: the processor its programs were built for (labib/hostd/src/hostd.ts) */
+export const PROGRAMS_FROM = 'programs-from';
 /** waits between tries within one setup (three tries in all), then `failed` */
 export const RETRY_DELAYS_MS = [15_000, 60_000];
 /** after giving up: tried again this much later in the background (a turn on Claude tries at once) */
@@ -75,7 +79,64 @@ export class AgentSetupService {
       if (p.id === SETUP_PROVIDER_ID && p.installed) { this.done = true; this.set(undefined); }
     });
     void this.ensure('start');
+    this.comeBack();
   }
+
+  /**
+   * LABIB: the other agents' programs after a restore or a move to another host. Backups leave the registry agents'
+   * programs out (labib/hostd `BACKUP_EXCLUDES`), and a move between ARM64 and x86_64 brings the makers' own (Codex, Copilot,
+   * Cursor, Grok) built for the wrong processor: `programs-from`, which hostd writes beside the core's data, names the one
+   * they were built for. What the person had is installed again by itself, one after another; a turn on one of them waits
+   * for it (`ready`). What can't be installed now stays as Settings › Agents shows it, and the next start tries again.
+   */
+  private comeBack(): void {
+    const s = this.ctx.s;
+    const file = join(this.ctx.paths.dataDir, PROGRAMS_FROM);
+    let from = '', left: string[] | undefined;
+    // "arm64", and after it the ones still to do, once they are known
+    try { const [arch = '', ...ids] = readFileSync(file, 'utf8').trim().split(/\s+/); from = arch; if (ids.length) left = ids; } catch { /* not moved */ }
+    const jobs: { id: string; run: () => Promise<unknown> }[] = [];
+    const keep = () => { try { writeFileSync(file, [from, ...left!].join(' ')); } catch (e) { this.ctx.log.warn('cloud setup: what is left to install could not be kept', errMsg(e)); } };
+    for (const p of this.ctx.store.providers.get()) {
+      const r = p.registry;
+      if (r && isAbsolute(p.command) && !existsSync(p.command)) jobs.push({ id: p.id, run: () => s.acpRegistry.add(r.id) });
+    }
+    const other = !!from && from !== process.arch;
+    const built = other ? left ?? s.providers.madeForOneProcessor() : [];
+    let known: Promise<void> | undefined;
+    for (const id of built) {
+      jobs.push({ id, run: async () => {
+        await (known ??= left ? Promise.resolve() : s.providers.installedOf(built).then((ids) => { left = ids; keep(); }));
+        if (!left!.includes(id)) return; // the person never had it
+        await s.providers.reinstall(id);
+        left = left!.filter((x) => x !== id); keep();
+      } });
+    }
+    if (!jobs.length) { if (from) rmSync(file, { force: true }); return; }
+    this.ctx.log.info(`cloud setup: installing again ${jobs.map((j) => j.id).join(', ')}${other ? ` (this computer was ${from}, it is ${process.arch} now)` : ''}`);
+    let before: Promise<unknown> = Promise.resolve();
+    let failed = false;
+    for (const j of jobs) {
+      const one = before.then(async () => {
+        for (let attempt = 0; this.applies(); attempt++) {
+          try { await j.run(); return true; } catch (e) {
+            this.ctx.log.warn(`cloud setup: installing ${j.id} again failed`, errMsg(e));
+            const delay = this.delays[attempt];
+            if (delay === undefined) break;
+            await new Promise<void>((r) => { setTimeout(r, delay).unref?.(); });
+          }
+        }
+        failed = true;
+        return false;
+      }).finally(() => { this.coming.delete(j.id); });
+      this.coming.set(j.id, one);
+      before = one;
+    }
+    this.back = before.then(() => { if (from && !failed) rmSync(file, { force: true }); });
+  }
+  /** the programs being installed again, by agent; and all of them (tests) */
+  private coming = new Map<string, Promise<boolean>>();
+  back: Promise<void> = Promise.resolve();
 
   stop(): void {
     this.stopped = true;
@@ -94,6 +155,8 @@ export class AgentSetupService {
    * False when it couldn't be set up: the session then fails as it would have.
    */
   async ready(providerId: string | undefined): Promise<boolean> {
+    const coming = providerId ? this.coming.get(providerId) ?? this.coming.get(providerBase(providerId)) : undefined;
+    if (coming) return coming;
     if (!this.covers(providerId) || this.done || !this.applies()) return true;
     if (this.job) return this.job;
     if (this.installed() === true) { this.done = true; return true; }

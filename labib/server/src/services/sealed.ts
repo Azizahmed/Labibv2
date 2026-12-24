@@ -9,7 +9,7 @@
  */
 import type { CloudSealed, CloudSealedRequestSchema } from '@appubot/protocol';
 import type { z } from 'zod';
-import { computerIdFromBackendToken, type Ctx } from '../context';
+import { computerFromBackendToken, type Ctx } from '../context';
 import { E } from '../errors';
 
 type Ask = z.output<typeof CloudSealedRequestSchema>;
@@ -30,8 +30,7 @@ export class SealedService {
 
   /** the account's cloud computer, by its own token (a team's isn't one person's: it has none) */
   async cloud(bearer: string | null, ask: Ask): Promise<CloudSealed> {
-    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    const c = await computerFromBackendToken(this.ctx, bearer);
     if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
     if (c.ownerKind !== 'account') throw E.notFound('A team’s computer keeps no sealed secrets.');
     return this.computer(c.ownerId, ask);

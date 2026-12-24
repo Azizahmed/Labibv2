@@ -11,7 +11,7 @@
 import {
   REDEEM_TTL_MS, REQUEST_TTL_MS, type CreatedRequest, type PendingList, type PendingRequest, type RequestDevice,
 } from '@labib/bridge';
-import { computerIdFromBackendToken, type Ctx } from '../context';
+import { computerFromBackendToken, type Ctx } from '../context';
 import type { AccountRow, AppRequestRow } from '../db/tables';
 import { E } from '../errors';
 import { DAY, MINUTE, hmacHex, newToken, safeEqual, sha256b64url, sha256hex } from '../util';
@@ -109,8 +109,7 @@ export class AppRequestService {
 
   /** a person's own cloud computer answers for them (their phone is paired with it): never a team's, never one that is over */
   async accountOfComputer(bearer: string | null): Promise<string> {
-    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    const c = await computerFromBackendToken(this.ctx, bearer);
     if (!c || c.state === 'deleted' || c.state === 'suspended') throw E.unauthorized('Unknown computer.');
     if (c.ownerKind !== 'account') throw E.notFound();
     return c.ownerId;

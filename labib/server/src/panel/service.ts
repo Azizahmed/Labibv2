@@ -439,6 +439,11 @@ export class PanelService {
       const computers = await this.ctx.repo.computers.find({ deletedAt: null });
       const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === id).length;
       if (placed > 0) throw new Error(`Cannot remove "${id}" while ${placed} cloud computer(s) are still on it. Drain it first.`);
+      // a move under way there needs it, and so does a copy that is still kept; one that no longer answers may go all the same
+      const moves = await this.ctx.repo.moves.find({});
+      if (moves.some((m) => m.live && (m.fromHost === id || m.toHost === id))) throw new Error(`Cannot remove "${id}" while computers are being moved from or to it.`);
+      const kept = moves.filter((m) => m.copy === 'kept' && hostOf(m.leftId) === id).length;
+      if (kept > 0 && (await this.testServer(id).catch(() => null))?.reachable) throw new Error(`Cannot remove "${id}" yet: it keeps ${kept} old copy(ies) of moved computers. Delete them under Moves, or wait until their day.`);
     }
     await this.ctx.repo.computeHosts.update(id, { state });
     await this.audit(op.email, `server.${state}`, { targetKind: 'operator', targetId: id, detail: { from: row.state, to: state }, ip: ip ?? null });
@@ -517,8 +522,8 @@ export class PanelService {
   /**
    * Give someone a cloud computer for nothing, on the server the owner picks: no checkout, no card, never charged. Someone
    * with no account gets one, with the link that sets its password for the owner to pass on. Everything is checked before
-   * anything is written, so a refusal leaves no half-made account. A computer already made stays on its server (there is no
-   * move between servers yet). An email somebody registered but never proved is refused: it may not be the person the owner
+   * anything is written, so a refusal leaves no half-made account. A computer already made stays on its server (moving it is
+   * its own act: services/moves.ts). An email somebody registered but never proved is refused: it may not be the person the owner
    * means (their customer page still gives it, by account); a person who pays for a plan needs `replacePaid`, since their card stops being charged.
    */
   async giveFree(op: Operator, o: GiveFree): Promise<{ accountId: string; email: string; created: boolean; server: string | null; computerId: string; passwordLink?: { url: string; expiresAt: number } }> {
@@ -550,7 +555,7 @@ export class PanelService {
       if (kept.state === 'provisioning') throw new FreeRefusal('settingUp', 'Their computer is being set up right now. Try again in a few minutes.');
       if (kept.state === 'failed') throw new FreeRefusal('setupFailed', 'Setting up their computer didn’t finish, and part of it is still on its server. That needs fixing first.');
       server = hostOf(kept.providerId);
-      if (want && want !== server) throw new FreeRefusal('elsewhere', `Their computer is on ${server ?? 'another provider'}, and it can’t be moved to another server yet.`);
+      if (want && want !== server) throw new FreeRefusal('elsewhere', `Their computer is on ${server ?? 'another provider'}, and a plan doesn’t move it. Move it under Servers first, or pick that server.`);
       const h = hosts.find((x) => x.name === server);
       if (h && !fitsServer(h, shape)) throw tooBig(h.name, shape);
     } else {

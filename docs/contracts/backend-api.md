@@ -324,7 +324,11 @@ and English.
 | `POST /v1/computer/sealed` | C | `CloudSealedRequestSchema` | `CloudSealedSchema`, the cloud computer's side of `POST /v1/sealed`; 404 for a team's computer |
 | `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
 
-The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
+The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). Labib: a computer that moved to
+another host has `bk_<computerId>~<n>.<mac>`, `n` one higher each time; only the one its row names counts. A valid token of another `n`
+(the old copy, or a new one that isn't switched to yet) gets `state: on-hold` from `heartbeat` and `standing`, and 401 elsewhere.
+While it moves, the computer view is `waking` with a `progress` line, and afterwards `computer.movedFrom` lists its earlier addresses, so
+an app that paired by one of them knows it (labib/hostd README, "Moving computers"). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
 a computer unseen for `IDLE_MINUTES`); `nextWakeAt` is when a routine is due (the server wakes it then); `notices` are stored (<= 50 kept); `revision` is the image revision (`Fix your computer`).
 
 ### 2.5.1 Spoken replies (2026-12-09, logged items 76 and 77)
