@@ -230,7 +230,7 @@ export const STRINGS = {
   'cloud.own.on': { en: 'It’s on, and the agents on it are working.', ar: 'مفتوح، والوكلاء عليه يعملون.' },
   'cloud.own.off': { en: 'It’s off. The agents on it wait until you open it.', ar: 'مغلق، والوكلاء عليه ينتظرون حتى تفتحه.' },
   'cloud.theirs': { en: 'Your cloud computer', ar: 'كمبيوترك السحابي' },
-  'cloud.theirs.line': { en: 'Works at any hour, and rests when there’s nothing to do. This is what you subscribe to.', ar: 'يعمل في أي ساعة، ويرتاح إذا لم يكن عنده عمل. وهو ما تشترك فيه.' },
+  'cloud.theirs.line': { en: 'Works at any hour, and rests when there’s nothing to do. This is what a subscription gives you.', ar: 'يعمل في أي ساعة، ويرتاح إذا لم يكن عنده عمل. وهذا ما يمنحك إياه الاشتراك.' },
   'cloud.close': { en: 'Close your computer', ar: 'أغلق كمبيوترك' },
   'cloud.open': { en: 'Open your computer', ar: 'افتح كمبيوترك' },
   'cloud.get.computer': { en: 'A cloud computer of your own', ar: 'كمبيوتر في السحابة لك وحدك' },
@@ -279,7 +279,7 @@ export const STRINGS = {
   'devices.chats': { en: 'Chats', ar: 'المحادثات' },
 
   // who hosts what, and where (the owner's decision, 2026-12-23): no price is set for hosting in Saudi Arabia
-  'hosting.title': { en: 'Does your business need a computer inside Saudi Arabia?', ar: 'هل تحتاج منشأتك إلى كمبيوتر سحابي داخل السعودية؟' },
+  'hosting.title': { en: 'Does your business need a cloud computer inside Saudi Arabia?', ar: 'هل تحتاج منشأتك إلى كمبيوتر سحابي داخل السعودية؟' },
   'hosting.business': {
     en: 'We offer one for team plans on request, at a different price. Your account data is kept in Saudi Arabia on every plan. The other cloud computers run in different countries.',
     ar: 'نوفّره لباقات الفرق عند الطلب، وبسعر مختلف. وبيانات حسابك محفوظة في السعودية في كل الباقات، أما الكمبيوترات السحابية الأخرى فموزّعة في دول مختلفة.',
