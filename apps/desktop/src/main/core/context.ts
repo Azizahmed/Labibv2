@@ -113,6 +113,8 @@ export interface NotifyResult { shown: boolean; error?: string }
 export interface CloudDeps {
   /** `https://<slug>.agent37.app`: the public port the phones, the desktop and Telegram reach this computer at */
   publicUrl: string;
+  /** LABIB: the addresses it had on the hosts it was moved from: a Telegram webhook still set to one is its own */
+  formerUrls?: string[];
   /** what the backend must send the control API (`Authorization: Bearer`), from the instance's env */
   controlToken: string;
   /** the AppuBot Cloud backend (`https://account.appubot.com`) and what this computer sends it */

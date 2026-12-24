@@ -22,6 +22,14 @@ const P = {
   otherLang: { ar: 'English', en: 'العربية' },
   roleOwner: { ar: 'المالك', en: 'Owner' },
   roleViewer: { ar: 'اطّلاع فقط', en: 'View only' },
+  // the first step: customers sign in without a password (http/pages.ts), an operator with one
+  signInTitle: { ar: 'دخول لوحة لبيب', en: 'Sign in to the Labib panel' },
+  signInEmail: { ar: 'البريد الإلكتروني', en: 'Email' },
+  signInPassword: { ar: 'كلمة المرور', en: 'Password' },
+  signInGo: { ar: 'التالي', en: 'Next' },
+  signInWrong: { ar: 'البريد أو كلمة المرور غير صحيحة.', en: 'That email or password isn’t right.' },
+  signInRate: { ar: 'محاولات كثيرة. انتظر قليلا ثم جرّب.', en: 'Too many tries. Wait a little, then try again.' },
+  signInForgot: { ar: 'نسيت كلمة المرور؟ عيّن واحدة جديدة من لوحة الإدارة في الموقع: {url}', en: 'Forgot the password? Set a new one from the admin page on the website: {url}' },
   // the second step
   codeTitle: { ar: 'الخطوة الثانية', en: 'Second step' },
   codeLead: { ar: 'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.', en: 'Enter the 6-digit code from your authenticator app.' },
@@ -168,6 +176,7 @@ const COMPUTER_STATE: Record<ComputerCell['state'], { ar: string; en: string }> 
 const AUDIT_ACTION: Record<string, { ar: string; en: string }> = {
   sign_in: { ar: 'دخول إلى اللوحة', en: 'Signed in to the panel' }, 'sign_in.refused': { ar: 'رمز مصادقة مرفوض', en: 'Authenticator code refused' }, sign_out: { ar: 'خروج من اللوحة', en: 'Left the panel' },
   'customer.suspend': { ar: 'إيقاف حساب', en: 'Suspended an account' }, 'customer.unsuspend': { ar: 'رفع إيقاف حساب', en: 'Lifted a suspension' },
+  'customer.delete': { ar: 'طلب حذف حساب', en: 'Asked for an account to be deleted' }, 'customer.delete_undo': { ar: 'إلغاء حذف حساب', en: 'Called off a deletion' },
   'customer.free': { ar: 'إعطاء باقة مجانية', en: 'Gave a free plan' }, 'customer.free_end': { ar: 'إنهاء باقة مجانية', en: 'Ended a free plan' },
   'operator.enrol': { ar: 'تسجيل تطبيق مصادقة', en: 'Enrolled an authenticator' }, 'operator.reenrol': { ar: 'استبدال تطبيق المصادقة', en: 'Replaced an authenticator' },
 };
@@ -220,6 +229,17 @@ function shell(f: Frame, at: Section, heading: string, body: string): string {
 <div class="me"><bdi class="ltr">${esc(f.email)}</bdi><span class="pill">${esc(pt(f.role === 'owner' ? 'roleOwner' : 'roleViewer', f.lang))}</span><a href="?lang=${other}" lang="${other}">${esc(pt('otherLang', f.lang))}</a>
 <form method="post" action="/panel/sign-out"><input type="hidden" name="csrf" value="${esc(f.csrf)}"><button class="plain" type="submit">${esc(pt('signOut', f.lang))}</button></form></div></header>
 <main><h1>${esc(heading)}</h1>${body}<p class="foot">${esc(pt('privacy', f.lang))}</p></main>`);
+}
+
+/** the first step, for operators alone. A wrong password and an address that isn't an operator's get the same answer */
+export function signInPage(lang: Lang, nonce: string, o: { adminUrl: string; error?: 'signInWrong' | 'signInRate' }): string {
+  const other = lang === 'ar' ? 'en' : 'ar';
+  return doc(lang, nonce, pt('signInTitle', lang), `<main class="narrow">${MARK}<h1>${esc(pt('signInTitle', lang))}</h1>
+<form method="post" action="/panel/sign-in"><label for="email">${esc(pt('signInEmail', lang))}</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required dir="ltr">
+<label for="password">${esc(pt('signInPassword', lang))}</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required dir="ltr">
+${o.error ? `<p class="err" role="alert">${esc(pt(o.error, lang))}</p>` : ''}<p><button type="submit">${esc(pt('signInGo', lang))}</button></p></form>
+<p class="hint">${esc(pt('signInForgot', lang, { url: o.adminUrl }))}</p>
+<p class="hint"><a href="?lang=${other}" lang="${other}">${esc(pt('otherLang', lang))}</a></p></main>`);
 }
 
 /** the second step: one field, no hint of what else is behind it */

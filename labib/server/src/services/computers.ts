@@ -5,15 +5,16 @@ import {
 } from '@appubot/protocol';
 import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdForPublicKey, CONNECT_TICKET_TTL_MS } from '@appubot/protocol';
 import type { ControlTarget } from '../adapters/compute/types';
-import { backendTokenFor, computerIdFromBackendToken, controlTokenFor, enqueue, type Ctx } from '../context';
+import { computerEnv, computerFromBackendToken, controlTokenFor, enqueue, readBackendToken, type Ctx } from '../context';
 import type { AccountRow, ComputerRow, PairingRow, PaymentRow, SubscriptionRow, TeamRow } from '../db/tables';
-import { E } from '../errors';
+import { E, isRefusal } from '../errors';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage, newId } from '../util';
 
 /** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
 const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
 const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
+import { MOVING_LINE, type MoveService } from './moves';
 import { syncOn } from './oneLabib';
 import { computerRuns } from './runner';
 import { FIRST, dueReminder, keptMail } from './keptMail';
@@ -24,6 +25,8 @@ const WAKE_WAIT_MS = 200_000;
 const MAX_NOTICES = CLOUD_NOTICES_KEPT;
 /** a computer opened for a copy closes after this long, however busy, unless its owner asks again */
 const OPEN_MS = 6 * 60 * MINUTE;
+/** a reminder's email that was refused for good is asked for again after this long */
+const REMIND_AGAIN_MS = 6 * 60 * MINUTE;
 /** a plan that ends while an agent works: its stop waits this long at most for it to finish */
 const STOP_WAIT_MS = 30 * MINUTE;
 /**
@@ -60,6 +63,8 @@ const isPending = (d: PairingRow): boolean => d.lastSeenAt <= d.pairedAt;
 interface Revoke { deviceId?: string; /** the person removed it, nobody made room */ person?: boolean; memberId?: string; role?: 'owner' | 'full'; suspend?: boolean }
 
 export class ComputerService {
+  /** moves between servers (services/moves.ts); set by `createServices` */
+  moves?: MoveService;
   constructor(private ctx: Ctx) {}
 
   /* --------------------------------------------------------------- helpers */
@@ -90,7 +95,9 @@ export class ComputerService {
       case 'on-hold': throw E.onHold();
       case 'export-only': throw E.exportOnly();
       case 'suspended': throw E.suspended();
-      default: return { c, sub };
+      default:
+        if (c.moving) throw E.notReady(MOVING_LINE);
+        return { c, sub };
     }
   }
 
@@ -100,7 +107,7 @@ export class ComputerService {
 
   /** mark a sleeping computer as waking and queue the wake (once) */
   async wake(c: ComputerRow, reason: string): Promise<ComputerRow> {
-    if (c.state !== 'asleep' && c.state !== 'stopped') return c;
+    if ((c.state !== 'asleep' && c.state !== 'stopped') || c.moving) return c;
     const next = (await this.ctx.repo.computers.update(c.id, { state: 'waking', lastActiveAt: this.ctx.clock() }))!;
     await enqueue(this.ctx, 'computer.wake', { computerId: c.id, reason }, { key: `wake:${c.id}` });
     return next;
@@ -112,6 +119,7 @@ export class ComputerService {
     c = await this.wake(c, reason);
     const t0 = this.ctx.clock();
     while (c.state === 'waking') {
+      if (c.moving) throw E.notReady(MOVING_LINE);
       if (this.ctx.clock() - t0 > timeoutMs) throw E.notReady('Your cloud computer is taking a while to wake up. Try again in a moment.');
       await this.ctx.sleep(250);
       c = (await this.ctx.repo.computers.get(c.id)) ?? c;
@@ -137,6 +145,7 @@ export class ComputerService {
   async exportStart(t: Target): Promise<CloudComputer> {
     const o = t.owner;
     const kept = await computerOf(this.ctx, o);
+    if (kept?.moving) throw E.notReady(MOVING_LINE);
     if (kept && canOpen(kept, this.ctx.clock()) && t.role !== 'member') return this.open(kept, o);
     const { c } = await this.usable(o);
     if (c.state === 'asleep' || c.state === 'stopped') await this.wake(c, 'export');
@@ -196,7 +205,7 @@ export class ComputerService {
     let told = 0;
     for (const email of this.ctx.config.alertAccounts) {
       const account = await this.ctx.repo.accounts.one({ email });
-      if (!account || account.deletedAt) continue;
+      if (!account?.emailVerified || account.deletedAt) continue;
       const c = await this.ctx.repo.computers.one({ ownerKind: 'account', ownerId: account.id, deletedAt: null });
       if (!c) continue;
       if ((await this.ctx.repo.notices.count({ computerId: c.id, kind, at: { gt: now - DAY } })) > 0) continue;
@@ -415,23 +424,34 @@ export class ComputerService {
 
   /** `GET /v1/computer/standing`: a computer that is starting asks before it starts anything (it may have been asleep when its plan ended) */
   async standing(bearer: string | null): Promise<{ state: 'ok' | 'on-hold' | 'export-only'; resetsAt?: number }> {
-    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
-    if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
-    return this.stateFor(c);
+    const { c, own } = await this.caller(bearer);
+    return own ? this.stateFor(c) : { state: 'on-hold' };
+  }
+  /**
+   * The computer behind a backend token. `own` false: a copy of it that isn't the one the row names, either the one a move
+   * is making (it says so to the move) or the one a move left behind. Such a copy is always told `on-hold`, so it never
+   * works, even if its host starts it by mistake.
+   */
+  private async caller(bearer: string | null): Promise<{ c: ComputerRow; own: boolean }> {
+    const t = readBackendToken(this.ctx, bearer);
+    const c = t ? await this.ctx.repo.computers.get(t.id) : undefined;
+    if (!t || !c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
+    const own = t.gen === (c.tokenGen ?? 0);
+    if (!own) await this.moves?.heard(c.id, t.gen);
+    return { c, own };
   }
 
   /** the computer's own call: it is alive (and busy or not); the answer says what state to show and when we'd sleep it */
   async heartbeat(bearer: string | null, hb: CloudHeartbeat): Promise<CloudHeartbeatResponse> {
-    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
-    if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
+    const { c, own } = await this.caller(bearer);
     const now = this.ctx.clock();
+    if (!own) return { state: 'on-hold', idleSleepSeconds: this.ctx.config.IDLE_MINUTES * 60, noticeSeq: c.noticeSeq };
     const inUse = hb.busy || hb.clients > 0 || hb.takeover || (hb.viewers ?? 0) > 0;
     // the computer says it is awake, so a "waking"/"asleep" row is brought right (it was woken by something other than us:
     // a knock of the apps or Telegram on its address). Woken, it gets a whole idle window: its first heartbeat can come
     // before the app that knocked has connected, and the old lastActiveAt would have the next sweep pause it again at once.
-    const woke = c.state === 'asleep' || c.state === 'waking';
+    // while it is being moved its state is the move's: one last heartbeat changes nothing about it
+    const woke = !c.moving && (c.state === 'asleep' || c.state === 'waking');
     const state = woke ? 'running' : c.state;
     await this.ctx.repo.computers.update(c.id, {
       lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}), agentBusy: agentWorks(hb),
@@ -500,8 +520,7 @@ export class ComputerService {
   }
 
   async ticketForComputer(bearer: string, publicKey: string): Promise<{ ticket: string; expiresAt: number }> {
-    const id = computerIdFromBackendToken(this.ctx, bearer);
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    const c = await computerFromBackendToken(this.ctx, bearer);
     if (!c || ['deleted', 'suspended'].includes(c.state) || (isEnded(c) && !c.openState)) throw E.unauthorized('Unknown computer.');
     const ticket = this.makeTicket(publicKey, c.ownerId);
     // the one moment this server learns which room is this computer's: kept, so the relay can ask to wake it (`wakeForRoom`)
@@ -540,7 +559,8 @@ export class ComputerService {
    */
   async providerEvent(type: string, data: Record<string, unknown>): Promise<void> {
     if (type.startsWith('credit.') || type === 'budget.threshold') {
-      this.ctx.log(`ALERT: CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`);
+      this.ctx.log(`ALERT CranL says ${type}: ${JSON.stringify(data).slice(0, 200)}`);
+      void this.ctx.alerts.event('provider.cranl', 'CranL warns about the credit or the budget', { key: type, text: `${type}: ${JSON.stringify(data).slice(0, 200)}` });
       await this.operatorNotice('credit_low');
       return;
     }
@@ -589,7 +609,7 @@ export class ComputerService {
     }
     await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}` });
     if (c.state === 'deleted' || (c.state === 'failed' && !c.providerId)) {
-      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null, openState: null, openUntil: null, reminded: null, wantHost }))!;
+      c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null, openState: null, openUntil: null, reminded: null, wantHost, moving: null, movedFrom: null }))!;
       await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
     } else if (c.state === 'on-hold' || c.state === 'export-only' || c.state === 'stopped') {
       c = (await this.ctx.repo.computers.update(c.id, { state: 'waking', exportUntil: null, message: null, lastActiveAt: now, openState: null, openUntil: null, reminded: null }))!;
@@ -634,13 +654,17 @@ export class ComputerService {
 
   /* ---------------------------------------------------------- job bodies */
 
-  private async bootstrap(c: ComputerRow): Promise<void> {
+  /** what a computer is told as it starts for the first time, somewhere new or rebuilt: its address, its owner's zone and language */
+  async bootstrapRequest(c: ComputerRow, publicUrl: string): Promise<Parameters<Ctx['control']['bootstrap']>[1]> {
     const owner = c.ownerKind === 'account' ? await this.ctx.repo.accounts.get(c.ownerId) : null;
     const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : null;
-    const res = await this.ctx.control.bootstrap(this.target(c), {
-      publicUrl: c.publicUrl!, backendUrl: this.ctx.config.publicUrl, hostName: c.hostName,
+    return {
+      publicUrl, backendUrl: this.ctx.config.publicUrl, hostName: c.hostName,
       ...(owner?.timeZone ? { timeZone: owner.timeZone } : {}), ...(owner?.locale ? { locale: owner.locale } : {}), ...(team ? { logins: teamLogins(team) } : {}),
-    });
+    };
+  }
+  private async bootstrap(c: ComputerRow): Promise<void> {
+    const res = await this.ctx.control.bootstrap(this.target(c), await this.bootstrapRequest(c, c.publicUrl!));
     await this.ctx.repo.computers.update(c.id, { controlKey: res.key, ...(res.revision !== undefined ? { version: res.revision } : {}) });
     await this.ctx.control.state(this.target(c), { state: 'ok' }).catch((e) => this.ctx.log(`state push failed: ${errMessage(e)}`));
   }
@@ -662,11 +686,7 @@ export class ComputerService {
       const box = await this.ctx.compute.create({
         name: `labib-${c.id}`.slice(0, 60), image: this.ctx.config.CRANL_IMAGE, shape: c.shape, port: this.ctx.config.COMPUTER_PORT,
         labels: { app: 'labib', computer: c.id, owner: c.ownerKind }, ...(c.wantHost ? { host: c.wantHost } : {}),
-        env: {
-          // what apps/headless reads at boot (docs/contracts/backend-api.md, "The computer's side")
-          LABIB_CLOUD_CONTROL_TOKEN: controlTokenFor(this.ctx, c.id), LABIB_CLOUD_BACKEND_URL: this.ctx.config.publicUrl, LABIB_CLOUD_BACKEND_TOKEN: backendTokenFor(this.ctx, c.id),
-          LABIB_CLOUD_PORT: String(this.ctx.config.COMPUTER_PORT),
-        },
+        env: computerEnv(this.ctx, c.id, c.tokenGen ?? 0),
         idempotencyKey: `create-${c.id}-${c.createdAt}-${c.deletedAt ?? 0}`,
       });
       c = (await this.ctx.repo.computers.update(c.id, { providerId: box.id, publicUrl: box.publicUrl, progress: 'Starting Labib', ...this.sizeOf(c, box) }))!;
@@ -732,7 +752,8 @@ export class ComputerService {
     const pay = paid.length
       ? paid.map((p) => `order ${p.id} (${p.purpose}, ${p.amount} halalas) paid for it: refund it (pnpm --filter @labib/server refund ${p.id}) or apply it by hand`).join('; ')
       : 'no payment was charged for it';
-    this.ctx.log(`ALERT: ${what}. ${pay}.`);
+    this.ctx.log(`ALERT ${what}. ${pay}.`);
+    void this.ctx.alerts.event('computer.not_applied', 'A cloud computer was not set up or resized', { key: `${what}:${paid.map((p) => p.id).join()}`, text: `${what}. ${pay}` });
   }
 
   async runWake(computerId: string, reason: string, fromStopped: boolean): Promise<void> {
@@ -828,25 +849,35 @@ export class ComputerService {
     return isEnded(c) && c.openState === 'ready' && ((c.openUntil ?? 0) <= now || c.lastActiveAt < now - this.ctx.config.IDLE_MINUTES * MINUTE);
   }
 
-  /** the email due now about a computer that will be deleted (keptMail.ts): marked once it is sent */
-  async runRemind(computerId: string): Promise<void> {
+  /**
+   * The email due now about a computer that will be deleted (keptMail.ts): marked once it is sent. One the email service
+   * refuses for good (the month's emails used up, an address that bounced) answers when to look again: hours later, not
+   * with every sweep.
+   */
+  async runRemind(computerId: string): Promise<number | null> {
     const c = await this.ctx.repo.computers.get(computerId);
     const now = this.ctx.clock();
-    if (!c || !this.toRemind(c, now)) return;
+    if (!c || !this.toRemind(c, now)) return null;
     const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : undefined;
     // a workspace its owner deleted: they were told then, and it isn't a plan that ended
-    if (team && (await this.ctx.repo.teamSpaces.get(team.id))?.archivedAt) return;
+    if (team && (await this.ctx.repo.teamSpaces.get(team.id))?.archivedAt) return null;
     const who = c.ownerKind === 'account' ? c.ownerId : await teamOwnerId(this.ctx, c.ownerId);
     const account = who ? await this.ctx.repo.accounts.get(who) : undefined;
-    if (!account?.email || account.deletedAt) return;
+    if (!account?.email || account.deletedAt) return null;
     const reminder = dueReminder(c.exportUntil! - now);
     // everything is back on their computer: what is deleted is only the cloud's copy, and a warning would frighten for nothing
     const home = team ? undefined : (await this.ctx.repo.runners.get(c.ownerId))?.home;
-    if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return; }
+    if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return null; }
     const movesBack = !team && c.ownerKind === 'account' && (await syncOn(this.ctx, account));
     const locale = account.locale?.startsWith('ar') ? 'ar' : account.locale?.startsWith('en') ? 'en' : null;
-    await this.ctx.keptMailer.sendKept(keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), ...(movesBack ? { movesBack } : {}), link: `${this.ctx.config.publicUrl}/account` }));
+    const mail = keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), ...(movesBack ? { movesBack } : {}), link: `${this.ctx.config.publicUrl}/account` });
+    try { await this.ctx.keptMailer.sendKept(mail); } catch (e) {
+      if (!isRefusal(e)) throw e;
+      this.ctx.log(`computer ${c.id}: its reminder waits: ${errMessage(e)}`);
+      return now + REMIND_AGAIN_MS;
+    }
     await this.ctx.repo.computers.update(c.id, { reminded: reminder });
+    return null;
   }
   private toRemind(c: ComputerRow, now: number): boolean {
     return this.ctx.keptMailer.configured && isEnded(c) && (c.exportUntil ?? 0) > now && dueReminder(c.exportUntil! - now) < (c.reminded ?? FIRST + 1);
@@ -861,11 +892,15 @@ export class ComputerService {
     if (sub && sub.status === 'active') return null;
     if (c.exportUntil && c.exportUntil > this.ctx.clock()) return c.exportUntil;
     if (c.providerId) await this.ctx.compute.delete(c.providerId);
+    // and the copy a move may have left on the server it was on before
+    await this.moves?.dropCopiesOf(c.id);
     await this.ctx.repo.pairings.deleteWhere({ computerId: c.id });
     // what this server kept of it goes too: its agents' notices, and the sealed secrets its owner's copies shared
     await this.ctx.repo.notices.deleteWhere({ computerId: c.id });
     if (c.ownerKind === 'account') await this.ctx.repo.sealed.delete(c.ownerId);
-    await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null, openState: null, openUntil: null, reminded: null });
+    await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null, openState: null, openUntil: null, reminded: null, moving: null, movedFrom: null });
+    // once more: a move that ended meanwhile kept one
+    await this.moves?.dropCopiesOf(c.id);
     await this.log(c.id, 'instance.delete', 'system', 'kept its days after the plan ended, or deleted by its owner');
     return null;
   }

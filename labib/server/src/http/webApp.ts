@@ -12,7 +12,8 @@ import { getCookie } from 'hono/cookie';
 import { COMPUTERS_ROOT, CRANL_SANDBOX_ROOT, markSvg } from '@labib/brand';
 import type { Config } from '../config';
 import { ApiError, E } from '../errors';
-import { messagePage, pickLang, tr } from './pages';
+import type { Shown } from './look';
+import { messagePage, tr } from './pages';
 
 /** the header the app's own requests carry (web/webCore.ts): a form or a link from elsewhere can't send it */
 export const APP_HEADER = 'x-labib-web';
@@ -45,7 +46,7 @@ export function ownForm(c: Context, own: string): boolean {
 const T = '(?:/teams/[^/]+)?';
 const ASKS: Record<string, RegExp> = {
   GET: new RegExp(`^(/overview|/account|/billing/catalog|/teams/[^/]+|${T}/computer(/(devices|notices|access-log|backups))?)$`),
-  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline))$`),
+  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?)$`),
 };
 
 const TYPES: Record<string, string> = {
@@ -79,7 +80,7 @@ function policy(config: Config): string {
 }
 
 /** `cookie`: the name of the web session's */
-export function mountWebApp(app: Hono<any>, config: Config, cookie: string): void {
+export function mountWebApp(app: Hono<any>, config: Config, cookie: string, shown: (c: Context<any>) => Shown): void {
   const dir = config.webAppDir;
   const own = new URL(config.publicUrl).origin;
   const csp = policy(config);
@@ -87,8 +88,8 @@ export function mountWebApp(app: Hono<any>, config: Config, cookie: string): voi
   const page = async (c: Context) => {
     const html = await readFile(join(dir, 'web.html'), 'utf8').catch(() => null);
     if (html === null) {
-      const l = pickLang(c.req.header('accept-language'), c.req.query('lang'));
-      return c.html(messagePage(l, c.get('nonce') as string, tr('title', l), tr('webMissing', l), { href: `${config.webUrl}/download`, label: tr('webDownload', l) }), 503);
+      const at = shown(c), l = at.lang;
+      return c.html(messagePage(at, { title: tr('webMissingTitle', l), text: tr('webMissing', l), eyes: 'closed', link: { href: `${config.webUrl}${l === 'ar' ? '' : '/en'}/download`, label: tr('webDownload', l) } }), 503);
     }
     c.set('ownHeaders', true);
     return c.html(html, 200, { 'content-security-policy': csp, 'cache-control': 'no-cache' });

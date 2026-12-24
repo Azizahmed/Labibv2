@@ -39,6 +39,8 @@ export interface WorkspacesBridge {
   confirm(o: { title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }): void;
   /** the real computer restarts its core and the window reloads after a switch; the preview only moves the tick */
   reloadsOnSwitch: boolean;
+  /** opens the app's own "Verify your email"; absent, or false when this account can't be asked now: only the words show */
+  confirmEmail?: { can(): boolean; open(): void };
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the app's own components, whose prop types live there */
@@ -67,9 +69,11 @@ export interface WorkspacesUi {
   dialog: 'new' | 'join' | null;
   /** the code Join a workspace opens with (a join link, `labib://cloud/join?code=…`) */
   joinCode: string | null;
+  /** New workspace or Join was refused because the account's email isn't confirmed: the dialog offers the way to */
+  emailAsk: boolean;
 }
 
-let state: WorkspacesUi = { items: [], loaded: false, switching: null, busy: null, dialog: null, joinCode: null };
+let state: WorkspacesUi = { items: [], loaded: false, switching: null, busy: null, dialog: null, joinCode: null, emailAsk: false };
 const listeners = new Set<() => void>();
 export function setWorkspacesUi(patch: Partial<WorkspacesUi>): void {
   state = { ...state, ...patch };
@@ -102,6 +106,6 @@ export function resetWorkspacesUi(items: Workspace[] = []): void {
   watching?.();
   watching = null;
   loading = null;
-  state = { items, loaded: items.length > 0, switching: null, busy: null, dialog: null, joinCode: null };
+  state = { items, loaded: items.length > 0, switching: null, busy: null, dialog: null, joinCode: null, emailAsk: false };
   for (const l of listeners) l();
 }

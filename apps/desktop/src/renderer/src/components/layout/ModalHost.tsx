@@ -11,6 +11,8 @@ import { FileViewer } from '../../features/files/FileViewer';
 import { getLocale } from '@appubot/chat-core';
 import { t as say, tn as sayN, machineParams } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
+import { ConfirmEmailDialog } from '../../features/cloud/ConfirmEmail'; // LABIB
+
 /*
  * The dialogs a launch rarely needs are chunks of their own (~160 KB the window no longer parses before it can draw):
  * each loads the first time it opens, then stays mounted like the rest, so it animates out. `preloadDialogs` fetches
@@ -111,6 +113,7 @@ export function ModalHost() {
       <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'cloud-devices'}><CloudDevicesDialog modal={modal?.kind === 'cloud-devices' ? modal : null} /></OnceOpened>
+      <ConfirmEmailDialog open={modal?.kind === 'confirm-email'} onClose={close} /> {/* LABIB */}
       <WhatsNewDialog />
       <ImageGallery />
       <FileViewer />

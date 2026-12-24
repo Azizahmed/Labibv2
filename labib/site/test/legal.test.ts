@@ -43,7 +43,14 @@ for (const name of NAMES) {
 
 test('privacy names where data lives and who processes it', () => {
   const source = readFileSync(join(DOCS, 'privacy.md'), 'utf8');
-  for (const word of ['Hostinger', 'CranL', 'EdfaPay', 'Google', 'Telegram', 'Hugging Face', 'labib_web', 'six months', 'ستة أشهر']) assert.ok(source.includes(word), `privacy lacks ${word}`);
+  for (const word of ['Hostinger', 'CranL', 'SNDR', 'EdfaPay', 'Google', 'Telegram', 'Hugging Face', 'labib_web', 'six months', 'ستة أشهر']) assert.ok(source.includes(word), `privacy lacks ${word}`);
+  // what labib/server does (services/deletion.ts, cleanup.ts)
+  const { ar, en } = split(source);
+  assert.match(en, /14 days after you ask[^\n]*within 30 days/);
+  assert.match(ar, /بعد 14 يوما من طلبك[^\n]*خلال 30 يوما/);
+  assert.match(en, /access log\*\*: 12 months at most/);
+  assert.match(ar, /سجل الوصول إلى الكمبيوتر السحابي\*\*: 12 شهرا على الأكثر/);
+  assert.doesNotMatch(ar, /[\u064B-\u064D]/, 'tanween marks');
   assert.doesNotMatch(source, /access log[^\n]*90|سجل الوصول[^\n]*90|SMS/, 'an access-log period the server does not enforce, or SMS codes');
 });
 

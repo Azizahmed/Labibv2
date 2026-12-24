@@ -9,7 +9,7 @@ describe('the web pages', () => {
     const ok = await h.call('GET', '/checkout/return?order=ord_1&status=success', { headers: { 'accept-language': 'ar' } });
     expect(ok.status).toBe(200);
     expect(ok.json).toContain('labib://cloud/checkout-done?status=success&amp;order=ord_1');
-    expect(ok.json).toContain('تم الدفع');
+    expect(ok.json).toContain('وصلت الدفعة');
     const no = await h.call('GET', '/checkout/return?order=ord_1&status=failure&lang=en');
     expect(no.json).toContain('labib://cloud/checkout-done?status=failure');
     expect(no.json).toContain('Nothing was charged');
@@ -33,7 +33,7 @@ describe('the web pages', () => {
     expect(en.json).toContain('href="labib://cloud/join?code=K7QF-M2XR"');
     expect(en.json).toContain('Open Labib on your computer with this button, and the code is filled in for you.');
     expect(en.json).toContain('Or choose Join a workspace in Labib and type this code:');
-    expect(en.json).toContain('<p class="code" dir="ltr"><bdi>K7QF-M2XR</bdi></p>');
+    expect(en.json).toContain('<p class="big" dir="ltr"><bdi>K7QF-M2XR</bdi></p>');
     const ar = await h.call('GET', '/j/K7QF-M2XR', { headers: { 'accept-language': 'ar' } });
     expect(ar.json).toContain('dir="rtl"');
     expect(ar.json).toContain('أو اختر «انضم إلى مساحة عمل» في لبيب واكتب هذا الرمز:');
@@ -47,13 +47,13 @@ describe('the web pages', () => {
       const r = await h.call('GET', `/sign-in?lang=${lang}`);
       expect(r.status).toBe(200);
       const page = r.json as string;
-      // the mark (the owner's new logo, 2026-12-15: its picture inside an SVG), decorative (the heading names Labib)
-      expect(page).toMatch(/<main><svg [^>]*class="mark" aria-hidden="true"[^>]*>/);
-      expect(page).toContain(/<image [^>]*\/>/.exec(markSvg)![0]);
-      expect(page).toMatch(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,%3Csvg[^"]+%3Cimage[^"]*">/);
-      expect(page).toContain(lang === 'ar' ? 'تسجيل الدخول إلى لبيب' : 'Sign in to Labib');
+      // the mark drawn as shapes, so its eyes move; decorative (the heading names Labib)
+      expect(page).toMatch(/<main><div class="top"><svg class="mark" id="face"[^>]* data-eyes="open" aria-hidden="true"[^>]*>/);
+      // the tab's icon is the owner's picture itself
+      expect(page).toContain(`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(markSvg)}">`);
+      expect(page).toContain(lang === 'ar' ? 'سجّل دخولك إلى لبيب' : 'Sign in to Labib');
       // the icon loads nothing: only data: pictures are allowed
-      expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'; img-src data:;");
+      expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'; img-src data:; font-src 'self';");
     }
   });
 
@@ -102,6 +102,7 @@ describe('configuration', () => {
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/SERVER_SECRET is required/);
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/PAYMENT_PROVIDER=fake/);
     expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1', OTP_SENDER: 'dev' })).toThrow(/OTP_SENDER=dev/);
+    expect(() => loadConfig({ NODE_ENV: 'production', MEMORY_DB: '1' })).toThrow(/EMAIL_API_KEY is required/);
     expect(() => loadConfig({ PAYMENT_PROVIDER: 'edfapay', MEMORY_DB: '1' })).toThrow(/EDFAPAY_API_KEY/);
     expect(() => loadConfig({ COMPUTE_PROVIDER: 'cranl', MEMORY_DB: '1' })).toThrow(/CRANL_API_KEY/);
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
@@ -110,13 +111,13 @@ describe('configuration', () => {
   it('takes the domain from labib/packages/brand and the secrets from the environment', () => {
     const c = loadConfig({ MEMORY_DB: '1' });
     expect(c.publicUrl).toBe('https://run.labib.bot');
-    expect(c.webUrl).toBe('https://labib.azoz.cloud');
+    expect(c.webUrl).toBe('https://labib.bot');
     expect(c.APP_SCHEME).toBe('labib');
     expect(c.allowedRedirects).toEqual(['labib://cloud/signed-in', EXTENSION.redirect]);
     expect(c.joinUrl).toBe('https://run.labib.bot');
     const p = loadConfig({
       NODE_ENV: 'production', DATABASE_URL: 'postgres://x', SERVER_SECRET: 's'.repeat(40), CONNECT_TICKET_SECRET_HEX: 'a'.repeat(64), PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'k',
-      EDFAPAY_WEBHOOK_SECRET: 'w', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c', OTP_SENDER: 'none',
+      EDFAPAY_WEBHOOK_SECRET: 'w', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c', OTP_SENDER: 'none', EMAIL_API_KEY: 'e',
     });
     expect(p.production).toBe(true);
     expect(p.EDFAPAY_BASE_URL).toBe('https://app-api.edfapay.com');

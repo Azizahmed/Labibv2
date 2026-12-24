@@ -138,6 +138,8 @@ export class TelegramRunner {
         info.url = '';
         this.ctx.log.info(`telegram ${this.id}: taken over from the cloud computer`);
       }
+      // LABIB: set before this cloud computer was moved to another host (one moved asleep never took it off): its own
+      if (info.url && cloud?.publicUrl && cloud.formerUrls?.some((u) => info.url === this.webhookUrl(u))) info.url = '';
       if (info.url && !(cloud && cloud.publicUrl && info.url.startsWith(this.webhookUrl(cloud.publicUrl)))) {
         this.ctx.log.warn(`telegram ${this.id}: the token has a webhook elsewhere (${info.url.replace(/\/telegram\/.*$/, '/…')})`);
         this.tg = null;

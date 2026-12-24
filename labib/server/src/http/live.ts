@@ -54,6 +54,8 @@ export function attachVoiceLive(server: Server, s: Services, o: LiveRelayOptions
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME_BYTES, perMessageDeflate: false });
   const calls = new Set<() => Promise<void>>();
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    // node leaves an upgraded socket with nobody to hear its errors: one refused here that breaks off would end the server
+    socket.on('error', () => undefined);
     let path = '';
     let queryToken: string | null = null;
     try { const u = new URL(req.url ?? '/', 'http://x'); path = u.pathname; queryToken = u.searchParams.get('token'); } catch { /* not an address */ }

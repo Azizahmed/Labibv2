@@ -10,10 +10,10 @@ import type { Core } from '../../desktop/src/main/core/app';
 import { DAY } from '../../../labib/server/src/util';
 import {
   agent, asked, backendHome, computerRow, endPlan, everyKind, finishCloud, folderFile, hasAll, later, look, lookUntil,
-  memoryLine, movedBack, movedUp, onceRoutine, oneAtMost, runsOn, say, seen, sha, sleep, telegram, texts, until, write, type Thing,
+  memoryLine, movedBack, movedUp, onceRoutine, oneAtMost, runsOn, say, seen, sha, telegram, texts, until, write, type Thing,
 } from './cuts';
 import { atPeer, stopTwo, two, use, watchAsks } from './moves';
-import { twoCopies, type Copy, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type Copy, type TwoCopies } from './twoCopies';
 
 afterEach(stopTwo);
 
@@ -224,12 +224,15 @@ describe('a backend from before homes (404 for /v1/home)', () => {
 });
 
 describe('the backend out of reach for days, as the move was asked', () => {
-  it('runs what comes due once, and finishes when the backend is back', async () => {
+  /** `slow`: the turn of what comes due on the computer meanwhile is still beginning when the backend is back */
+  const away = async (slow = false) => {
     const things = await subscribed();
     let due = 0;
     atPeer((m) => m === 'digest', async () => { two.net.backend = false; due = onceRoutine(two.mac.core, 'Call the bank today', 1500); return false; });
     for (let i = 0; i < 4 && !due; i++) await look(two);
     expect(due).toBeGreaterThan(0);
+    let begin = () => undefined as void;
+    if (slow) two.mac.runtime.gate = new Promise((r) => { begin = r; });
     // (nothing reaches the backend: the cloud computer is given the lease as the computer's runs out)
     await two.lapse();
     two.h.advance(3 * DAY);
@@ -245,12 +248,23 @@ describe('the backend out of reach for days, as the move was asked', () => {
 
     two.net.backend = true;
     await two.mac.core.services.cloudSync!.round('back');
+    if (slow) {
+      // it waits for that agent however often it looks, and this computer goes on being where Labib works
+      for (let i = 0; i < 20; i++) await look(two);
+      expect(two.mac.core.services.chat.busyThreads()).toBe(1);
+      expect(two.mac.core.services.home!.status()).toEqual({ move: { to: 'cloud', step: 'waiting' } });
+      expect(two.mac.core.services.home!.latched).toBeNull();
+      expect(await backendHome(two)).toBeNull();
+      begin();
+    }
     await lookUntil(two, movedUp(two), 'moved up once the backend is back');
     await two.cloud.core.services.runner!.tick();
-    await sleep(200);
+    await settled(two, 200);
     for (const c of [two.mac.core, two.cloud.core]) hasAll(c, things);
     expect(asked(two, 'Call the bank today')).toBe(1);
-  }, 60_000);
+  };
+  it('runs what comes due once, and finishes when the backend is back', () => away(), 60_000);
+  it('waits for the agent still at work on it, and finishes once it has', () => away(true), 60_000);
 });
 
 describe('a copy whose clock is hours off', () => {

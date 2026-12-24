@@ -245,7 +245,7 @@ export class WebCore implements GatewayLike {
       if (after) void this.refresh();
       return r;
     } catch (e) {
-      if (e instanceof CloudApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : 'cloud_error', e.message);
+      if (e instanceof CloudApiError) throw new GatewayError(e.code === 'unauthorized' ? 'signed_out' : e.code === 'email_unverified' ? e.code : 'cloud_error', e.message);
       throw e;
     }
   }
@@ -286,7 +286,10 @@ export class WebCore implements GatewayLike {
   private connection(team?: string): CloudConnection | null {
     const c = this.pairings[this.slotKey(team)];
     if (!c) return null;
-    return { publicUrl: c.publicUrl, key: c.key, token: c.token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(team ? { team } : {}) };
+    // LABIB: moved to another server since it was paired: the same computer (its key is pinned) at its new address
+    const now = (team ? this.view.teams?.find((t) => t.team.id === team)?.computer : this.view.computer)?.computer;
+    const publicUrl = now?.movedFrom?.includes(c.publicUrl) ? now.publicUrl : c.publicUrl;
+    return { publicUrl, key: c.key, token: c.token, deviceId: c.deviceId, hostName: c.hostName, role: c.role, pairedAt: c.pairedAt, ...(team ? { team } : {}) };
   }
 
   private async forgetPairing(team?: string): Promise<void> {
@@ -326,6 +329,13 @@ export class WebCore implements GatewayLike {
     'cloudAccount.signOut': () => this.signOut(),
     'cloudAccount.checkout': (p) => this.act(() => this.api.checkout(p)),
     'cloudAccount.portal': (p) => ({ url: this.accountUrl(p.team), expiresAt: Date.now() + 60_000 }), // LABIB: the account page, signed in by the same cookie
+    'cloudAccount.emailCode': async () => { const r = await this.act(() => this.api.emailCode()); if (r.state === 'verified' || r.state === 'sent') void this.refresh(); return r; }, // LABIB
+    'cloudAccount.confirmEmail': async (p) => {
+      const { account, ...r } = await this.act(() => this.api.confirmEmail(p.code, p.password));
+      // a read under way began before the code: one more after it
+      if (account) { this.publish({ account }); void Promise.resolve(this.reading).then(() => this.refresh()); }
+      return r;
+    },
     'cloudAccount.accountPage': (p) => ({ url: this.accountUrl(p.team) }),
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },
     'cloudAccount.changePlan': (p) => { const { team, ...b } = p; return this.act(() => this.api.changePlan(b, team), true); },

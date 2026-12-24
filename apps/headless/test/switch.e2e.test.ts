@@ -9,13 +9,13 @@ import type { CoreDeps } from '../../desktop/src/main/core/context';
 import { SyncSwitch } from '../../desktop/src/main/core/sync/switch';
 import { syncStatus } from '../../desktop/src/main/core/sync/status';
 import { createOfficeHost } from '../../../labib/packages/office-mcp/src/host';
-import { twoCopies, type Copy, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type Copy, type TwoCopies } from './twoCopies';
 
 let two: TwoCopies;
 afterEach(() => two?.stop());
 
 const office: Partial<CoreDeps> = { office: (ctx) => createOfficeHost(ctx as never) as never };
-const settle = () => new Promise((r) => setTimeout(r, 400));
+const settle = () => settled(two);
 const until = async (ok: () => boolean) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > 10_000) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 20)); } };
 const noted = (c: Copy) => existsSync(join(c.dataDir, 'sync', 'on.json'));
 const routine = (c: Copy, name: string) => {

@@ -61,8 +61,48 @@ export interface ComputerProvider {
   restoreBackup(id: string, backupId: string): Promise<void>;
   /** recreate the machine from its image (the latest) keeping its disk's files where the provider can */
   rebuild(id: string): Promise<Sandbox>;
+  /** moving a computer to another host (`services/moves.ts`); a provider that can't has none */
+  readonly mover?: ComputerMover;
   /** the account's credit, to warn before it runs out (null when the provider can't say) */
   credit?(): Promise<{ balanceUsd: number | null; hoursLeft: number | null } | null>;
+}
+
+/** what a host says of itself, for a move */
+export interface HostRoom {
+  name: string; state: 'active' | 'draining'; /** its hostd can send and take computers */ transfers: boolean; arch: string | null;
+  computers: number; maxComputers: number; imagePresent: boolean; maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null;
+  memAvailableMb: number | null; /** the free memory under which it starts nothing more */ minAvailableMb: number; diskFreeMb: number | null;
+}
+/** an archive made for a move, as the sending host measured it */
+export interface MoveArchive { backupId: string; sizeBytes: number; sha256: string; contentBytes: number | null }
+/** a long piece of work on a host, asked for once and then asked about (labib/hostd `Ops`) */
+export interface HostWork { state: 'running' | 'done' | 'failed'; archive?: MoveArchive; error?: { code: string; message: string } }
+
+/**
+ * The steps of a move that only hosts of ours can do. The bytes go from host to host (labib/hostd/src/transfer.ts); this
+ * server only hands over a grant for one download. `key`: the same key never does the work twice.
+ */
+export interface ComputerMover {
+  /** the hosts in use, each asked now; null: it doesn't answer */
+  hosts(): Promise<{ name: string; room: HostRoom | null }[]>;
+  hostOf(providerId: string): string;
+  /** the id a computer will have on `host`: it keeps its own */
+  idOn(host: string, providerId: string): string;
+  /** make the computer on `spec.host`, empty and not started, under the id it has now */
+  reserve(spec: SandboxSpec & { from: string; aliases: string[] }): Promise<Sandbox>;
+  /** its public address answers, whatever it says: DNS, the certificate and nginx are ready */
+  answers(publicUrl: string): Promise<boolean>;
+  /** how work asked for before is going; null: that host knows nothing of it (never asked, or it restarted) */
+  work(providerId: string, what: 'export' | 'import' | 'fill', key: string): Promise<HostWork | null>;
+  export(providerId: string, key: string): Promise<void>;
+  /** the target fetches the archive from the source, with a grant good for one download */
+  send(from: string, to: string, key: string, a: MoveArchive): Promise<void>;
+  /** put it in the new computer and compare every file; `arch`: the processor it comes from */
+  fill(providerId: string, key: string, backupId: string, arch: string): Promise<void>;
+  /** it lives at `to` now: this host never starts its copy, and sends visitors on. Null: it lives here (again) */
+  moved(providerId: string, to: string | null): Promise<void>;
+  /** delete the copy kept after a move; refused where the computer lives */
+  deleteKept(providerId: string): Promise<void>;
 }
 
 /**

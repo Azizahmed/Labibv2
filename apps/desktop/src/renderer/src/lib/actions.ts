@@ -11,6 +11,7 @@ import {
 } from './store';
 import { absorbSent, enqueueSend, isLocalId, localCopies, newLocalId, rethreadSends, setOutboxChat, useOutbox, whenCloudReady, type QueuedSend } from './outbox';
 import { optimistic, settleChange, showChanges } from './optimistic';
+import { emailActions } from '../features/cloud/emailAsk'; // LABIB
 import { drafts } from '../features/chat/attachments';
 import { t } from './i18n'; // LABIB: an answer that didn't go, in the interface's language
 import { t as lo } from './i18n'; // LABIB: in the interface's language (labib.lo.*)
@@ -53,7 +54,7 @@ export function toastCallError(e: unknown, title?: string, on: ComputerId = acti
   if (e instanceof GatewayError && e.code === 'not_connected' && activeComputer() === 'cloud') return;
   // a call to the computer you've since switched away from (or onto, mid-switch): nothing to tell about it any more
   if (e instanceof GatewayError && e.code === 'not_connected' && (on === 'cloud' || on !== activeComputer())) return;
-  pushToast({ title: title ?? 'Something went wrong', body: errorMessage(e), level: 'error' });
+  pushToast({ title: title ?? 'Something went wrong', body: errorMessage(e), level: 'error', ...emailActions(e) }); // LABIB: an unconfirmed email: the way to confirm it
 }
 
 /** The connection failed under a call (closed, dropped, not up yet), not the computer: retrying later is the fix. */

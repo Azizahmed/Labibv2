@@ -121,7 +121,7 @@ export class DiscordClient implements MessengerTransport {
         this.beat = setInterval(beat, every);
         this.beat.unref?.();
         if (this.session) this.send(ws, 6, { token: this.token, session_id: this.session.id, seq: this.seq });
-        else this.send(ws, 2, { token: this.token, intents: DISCORD_INTENTS, properties: { os: process.platform, browser: 'AppuBot', device: 'AppuBot' } });
+        else this.send(ws, 2, { token: this.token, intents: DISCORD_INTENTS, properties: { os: process.platform, browser: 'Labib', device: 'Labib' } }); // LABIB: the product's name
         return;
       }
       case 11: this.acked = true; return;

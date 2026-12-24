@@ -73,7 +73,7 @@ export function joinInput(raw: string): string | null {
 }
 
 /** the error codes the workspaces' methods refuse with, each with its own line */
-const KNOWN = new Set(['mark_taken', 'plan_required', 'invalid', 'archived', 'offline', 'invalid_code', 'expired', 'already_member', 'not_admin', 'forbidden', 'unavailable', 'desktop_only']);
+const KNOWN = new Set(['mark_taken', 'plan_required', 'invalid', 'archived', 'offline', 'invalid_code', 'expired', 'already_member', 'not_admin', 'forbidden', 'unavailable', 'desktop_only', 'email_unverified']);
 
 /** a refusal as a sentence for the person; anything unknown keeps the computer's own words */
 export function refusal(e: unknown, name?: string): string {

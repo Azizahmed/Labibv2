@@ -57,7 +57,8 @@ describe('web customer portal & technical admin API', () => {
     expect(((await pays.json()) as { items: unknown[] }).items).toEqual([]);
 
     // 3. Technical admin login & server management
-    await b.services.auth.signUpPassword('admin@labib.bot', 'AdminStrongPass#2026', 'Admin');
+    const adminAccount = await b.services.auth.signUpPassword('admin@labib.bot', 'AdminStrongPass#2026', 'Admin');
+    await b.ctx.repo.accounts.update(adminAccount.id, { emailVerified: true });
     const login = await req('/v1/admin/login', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'admin@labib.bot', password: 'AdminStrongPass#2026' }),
@@ -104,11 +105,11 @@ describe('web customer portal & technical admin API', () => {
     const rem = await req('/v1/admin/servers/host3/state', { method: 'POST', headers: adminHeaders, body: JSON.stringify({ state: 'removed' }) });
     expect(rem.status).toBe(200);
 
-    // Reset password link generation for customer
+    // The link an operator passes on to a customer: where they sign in, with a code
     const cust = await b.ctx.repo.accounts.one({ email: 'user@example.com' });
     const resetLink = await req(`/v1/admin/customers/${cust!.id}/reset-link`, { method: 'POST', headers: adminHeaders });
     expect(resetLink.status).toBe(200);
-    expect(((await resetLink.json()) as { url: string }).url).toContain('/reset-password?t=');
+    expect(((await resetLink.json()) as { url: string }).url).toMatch(/\/sign-in$/);
     expect(probed.some((u) => u.includes('host2.test/v1/info'))).toBe(true);
 
     await b.close();

@@ -242,6 +242,12 @@ export const CloudAccountSchema = z.object({
    */
   emailVerified: z.boolean().optional(),
   /**
+   * LABIB: the email isn't confirmed and this server can send a code that confirms it (`cloudAccount.emailCode`).
+   * `password`: the account has one, asked for with the code; `codeUntil`: a code is there already (a sign-up sends
+   * one), and works until then. Absent: confirmed, no way to send, or a server from before it: the apps say nothing.
+   */
+  confirmEmail: z.object({ password: z.boolean(), codeUntil: Ms.optional() }).optional().catch(undefined),
+  /**
    * The days of free trial this person's first plan would start with (their own, or a team they buy): 0 once they have
    * had a plan. Absent from a backend from before trials (no trial). Signed out, the catalog's `trialDays` says it.
    */
@@ -498,6 +504,8 @@ export const CloudComputerSchema = z.object({
     resizing: z.boolean().optional(),
     /** the public port's origin, `https://<slug>.agent37.app`: `/secure` and `/telegram/:id` live there */
     publicUrl: z.string().url(),
+    /** LABIB: the addresses it had before it was moved to another server: a device paired at one of them goes to `publicUrl` now */
+    movedFrom: z.array(z.string()).max(20).optional().catch(undefined),
     hostName: z.string(),
     nextWakeAt: Ms.optional(), lastHeartbeatAt: Ms.optional(),
     /** always empty since 2026-11-07 (the wake history went with the meter); kept for older apps' schema */
@@ -686,6 +694,8 @@ export const CloudTeamMemberSchema = z.object({
   expiresAt: Ms.optional(),
   /** an invite: who sent it */
   invitedBy: z.string().optional(),
+  /** LABIB: an invite whose email didn't go out (told to admins): it stands, and resending tries again */
+  mailFailed: z.boolean().optional().catch(undefined),
   /** this row is the person asking */
   you: z.boolean().optional(),
   /** LABIB: this row is the team's owner (its first admin, who pays): never suspended. Told to admins only. */
@@ -1182,6 +1192,15 @@ const PageId = z.string().regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$/);
 const KeptPageSchema = z.object({ path: z.string(), savedAt: Ms, checkedAt: Ms, hash: z.string() });
 const ok = z.object({ ok: z.literal(true) });
 
+/** LABIB: a code asked for (`cloudAccount.emailCode`): `sent` (another after `wait` seconds), too soon or too many (`wait`), mail to this address comes back (`undeliverable`), or the email is confirmed already */
+export const CloudEmailCodeSchema = z.object({ state: z.enum(['sent', 'wait', 'undeliverable', 'verified']), wait: z.number().int().nonnegative().optional() });
+export type CloudEmailCode = z.infer<typeof CloudEmailCodeSchema>;
+export const CloudEmailConfirmRequestSchema = z.object({ code: z.string().regex(/^\d{6}$/), password: z.string().min(1).max(1024).optional() });
+export type CloudEmailConfirmRequest = z.infer<typeof CloudEmailConfirmRequestSchema>;
+/** LABIB: what became of it: confirmed, a wrong code, one that ran out, a wrong or missing password, or too many tries (`wait` seconds) */
+export const CloudEmailConfirmSchema = z.object({ state: z.enum(['verified', 'code', 'expired', 'password', 'wait']), wait: z.number().int().nonnegative().optional() });
+export type CloudEmailConfirm = z.infer<typeof CloudEmailConfirmSchema>;
+
 export const CloudGatewayMethods = {
   /** the view as last read (and a fresh read when `refresh`) */
   'cloudAccount.status': { params: z.object({ refresh: z.boolean().optional() }), result: CloudAccountViewSchema },
@@ -1194,6 +1213,9 @@ export const CloudGatewayMethods = {
   'cloudAccount.checkout': { params: CloudCheckoutRequestSchema, result: CloudCheckoutResponseSchema },
   /** a Dodo customer-portal link (a team's: admins only) */
   'cloudAccount.portal': { params: z.object(Target), result: CloudPortalResponseSchema },
+  /** LABIB: a code to the account's own email (`CloudEmailCodeSchema`), and that code back (`CloudEmailConfirmSchema`); the view follows */
+  'cloudAccount.emailCode': { params: z.object({}), result: CloudEmailCodeSchema },
+  'cloudAccount.confirmEmail': { params: CloudEmailConfirmRequestSchema, result: CloudEmailConfirmSchema },
   /** the web account page (`account.appubot.com/account`, or a team's page), opened in the browser */
   'cloudAccount.accountPage': { params: z.object(Target), result: z.object({ url: z.string().url() }) },
   /** what a plan change would do (charge now, when it applies, the shape; a team's seats too) */
@@ -1476,7 +1498,7 @@ export const CloudErrorCode = z.enum([
   'voice_allowance_ended', 'voice_unavailable',
 ]);
 export type CloudErrorCode = z.infer<typeof CloudErrorCode>;
-export const CloudErrorSchema = z.object({ error: z.object({ code: CloudErrorCode, message: z.string(), retryAfter: z.number().optional() }) });
+export const CloudErrorSchema = z.object({ error: z.object({ code: CloudErrorCode, message: z.string(), retryAfter: z.number().optional(), /** LABIB: which refusal of a `code` that has several (`password`, `expired`…) */ reason: z.string().optional().catch(undefined) }) });
 export type CloudError = z.infer<typeof CloudErrorSchema>;
 
 /** seconds as hours for the awake line: two decimals at most */

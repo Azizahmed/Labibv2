@@ -6,7 +6,7 @@
   "main": "./out/main/index.js",
   "desktopName": "labib.desktop",
   "author": "Labib",
-  "homepage": "https://labib.azoz.cloud",
+  "homepage": "https://labib.bot",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "electron-vite dev",
@@ -81,6 +81,7 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "happy-dom": "^20.14.6",
     "mermaid": "^12.4.1",
     "motion": "^14.14.0",
     "onnxruntime-web": "1.31.1",

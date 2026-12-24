@@ -20,10 +20,10 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
  * states. It never returns a row whole, so a token, a card token (`recurringToken`), a computer's key (`controlKey`) or
  * its address can't ride along; chats and agent memory aren't in this database at all.
  */
-export type PanelAction = 'view' | 'suspend' | 'servers' | 'free';
+export type PanelAction = 'view' | 'suspend' | 'servers' | 'free' | 'delete';
 
 /** why a free plan can't be given as asked: the website says each in the operator's language by `code`, `message` is the plain English */
-export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
+export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'unverified' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
 export class FreeRefusal extends Error {
   constructor(public code: FreeRefusalCode, message: string, public status: 400 | 403 | 404 | 409 = 409) { super(message); this.name = 'FreeRefusal'; }
 }
@@ -37,7 +37,7 @@ export type RefusalKey = 'tooManyCodes' | 'badCode' | 'readOnly' | 'noCustomer' 
 export class PanelRefusal extends Error {
   constructor(public key: RefusalKey, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400) { super(key); this.name = 'PanelRefusal'; }
 }
-const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers', 'free'], viewer: ['view'] };
+const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers', 'free', 'delete'], viewer: ['view'] };
 export const can = (role: PanelRole, action: PanelAction): boolean => CAN[role].includes(action);
 
 export const PANEL_SESSION_MS = 12 * 60 * MINUTE;
@@ -52,7 +52,7 @@ export interface Operator { email: string; role: PanelRole; account: AccountRow;
 
 export interface PlanCell { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats: number | null; status: SubscriptionRow['status']; periodEnd: number; cancelling: boolean; trial: boolean; /** what it is charged a month (a yearly plan: a twelfth), at its offer's price while one holds */ monthlyHalalas: number; /** charged an offer's price for now */ offer: boolean; /** given for nothing by the owner, and until when (null: no end date); absent: paid for */ free?: { until: number | null } }
 export interface ComputerCell { id: string; state: ComputerRow['state']; cpu: number; memoryGb: number; diskGb: number; region: string; host: string | null; lastActiveAt: number; createdAt: number }
-export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended' }
+export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; emailVerified: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended' }
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
 export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; notApplied: boolean; plan: string | null }
 export interface HostLine { name: string; reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number }
@@ -105,11 +105,17 @@ export class PanelService {
   get enabled(): boolean { return this.ctx.config.panelOperators.length > 0; }
   private listed(email: string): PanelOperator | undefined { return this.ctx.config.panelOperators.find((o) => o.email === email.toLowerCase()); }
 
-  /** the operator behind a signed-in account, or null: the allow-list in the environment decides */
+  /**
+   * The operator behind a signed-in account, or null: the allow-list in the environment decides. The list is of emails, so
+   * the account must have proved its own: anyone can register a listed address that has no account yet.
+   */
   operatorOf(account: AccountRow, webSession: SessionRow): Operator | null {
     const o = this.listed(account.email);
+    if (o && !account.emailVerified) { this.ctx.log(`panel: account ${account.id} is listed as an operator but its email isn't confirmed: not let in`); return null; }
     return o && !account.deletedAt && !account.suspended ? { email: o.email, role: o.role, account, webSession } : null;
   }
+  /** may this account sign in to the panel (its password was right; the authenticator comes next)? */
+  mayEnter(account: AccountRow): boolean { return !!this.listed(account.email) && account.emailVerified && !account.deletedAt && !account.suspended; }
   /** the value every panel form carries back: bound to the account session, so another site can't post for the operator */
   csrf(op: Operator): string { return hmacHex(this.ctx.config.serverSecret, `panel-csrf:${op.webSession.id}`).slice(0, 40); }
 
@@ -240,7 +246,7 @@ export class PanelService {
       more: all.length > LIST_LIMIT,
       rows: page.map((a) => {
         const s = subs.get(a.id);
-        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
+        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
       }),
     };
   }
@@ -260,14 +266,14 @@ export class PanelService {
       if (t && !t.deletedAt) teams.push({ id: t.id, name: t.name, role: m.role });
     }
     return {
-      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now, await this.offersFor([s])), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
+      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, await this.offersFor([s])), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
       phone: a.phone, locale: a.locale, timeZone: a.timeZone, emailVerified: a.emailVerified,
       devices: await r.sessions.count({ accountId: a.id, revokedAt: null, expiresAt: { gt: now } }),
       computer: computerCell(await r.computers.one({ ownerKind: 'account', ownerId: a.id })),
       teams,
       payments: await this.paymentLines(await r.payments.find({ accountId: a.id }, { orderBy: ['createdAt', 'desc'], limit: 50 })),
       history: await r.panelAudit.find({ targetId: a.id }, { orderBy: ['at', 'desc'], limit: 50 }),
-      isOperator: !!this.listed(a.email),
+      isOperator: a.emailVerified && !!this.listed(a.email),
     };
   }
 
@@ -435,6 +441,11 @@ export class PanelService {
       const computers = await this.ctx.repo.computers.find({ deletedAt: null });
       const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === id).length;
       if (placed > 0) throw new Error(`Cannot remove "${id}" while ${placed} cloud computer(s) are still on it. Drain it first.`);
+      // a move under way there needs it, and so does a copy that is still kept; one that no longer answers may go all the same
+      const moves = await this.ctx.repo.moves.find({});
+      if (moves.some((m) => m.live && (m.fromHost === id || m.toHost === id))) throw new Error(`Cannot remove "${id}" while computers are being moved from or to it.`);
+      const kept = moves.filter((m) => m.copy === 'kept' && hostOf(m.leftId) === id).length;
+      if (kept > 0 && (await this.testServer(id).catch(() => null))?.reachable) throw new Error(`Cannot remove "${id}" yet: it keeps ${kept} old copy(ies) of moved computers. Delete them under Moves, or wait until their day.`);
     }
     await this.ctx.repo.computeHosts.update(id, { state });
     await this.audit(op.email, `server.${state}`, { targetKind: 'operator', targetId: id, detail: { from: row.state, to: state }, ip: ip ?? null });
@@ -513,10 +524,11 @@ export class PanelService {
   /**
    * Give someone a cloud computer for nothing, on the server the owner picks: no checkout, no card, never charged. Someone
    * with no account gets one, with the link that sets its password for the owner to pass on. Everything is checked before
-   * anything is written, so a refusal leaves no half-made account. A computer already made stays on its server (there is no
-   * move between servers yet); a person who pays for a plan needs `replacePaid`, since their card stops being charged.
+   * anything is written, so a refusal leaves no half-made account. A computer already made stays on its server (moving it is
+   * its own act: services/moves.ts). An email somebody registered but never proved is refused: it may not be the person the owner
+   * means (their customer page still gives it, by account); a person who pays for a plan needs `replacePaid`, since their card stops being charged.
    */
-  async giveFree(op: Operator, o: GiveFree): Promise<{ accountId: string; email: string; created: boolean; server: string | null; computerId: string; passwordLink?: { url: string; expiresAt: number } }> {
+  async giveFree(op: Operator, o: GiveFree): Promise<{ accountId: string; email: string; created: boolean; server: string | null; computerId: string; passwordLink?: { url: string } }> {
     if (!can(op.role, 'free')) throw new FreeRefusal('readOnly', 'Your role is view only.', 403);
     const plan = PERSONAL_ORDER.find((p): p is CloudPlanId => p === o.plan);
     if (!plan) throw new FreeRefusal('badPlan', `Pick one of the personal plans: ${PERSONAL_ORDER.join(', ')}.`, 400);
@@ -527,6 +539,7 @@ export class PanelService {
     const found = o.accountId ? await this.ctx.repo.accounts.get(o.accountId) : await this.auth.findByEmail(o.email ?? '');
     if (o.accountId && !found) throw new FreeRefusal('noCustomer', 'No such customer.', 404);
     if (found?.deletedAt) throw new FreeRefusal('closed', 'That account was closed.');
+    if (found && !o.accountId && !found.emailVerified && (await this.ctx.repo.passwords.get(found.id))) throw new FreeRefusal('unverified', 'Someone made an account with this email but never confirmed it, so it may not be them. Ask them to confirm their email first, or give it from their customer page if you are sure.');
     if (found?.suspended) throw new FreeRefusal('suspended', 'That account is suspended. Lift the suspension first.');
 
     const owner: Owner | null = found ? { kind: 'account', id: found.id } : null;
@@ -544,7 +557,7 @@ export class PanelService {
       if (kept.state === 'provisioning') throw new FreeRefusal('settingUp', 'Their computer is being set up right now. Try again in a few minutes.');
       if (kept.state === 'failed') throw new FreeRefusal('setupFailed', 'Setting up their computer didn’t finish, and part of it is still on its server. That needs fixing first.');
       server = hostOf(kept.providerId);
-      if (want && want !== server) throw new FreeRefusal('elsewhere', `Their computer is on ${server ?? 'another provider'}, and it can’t be moved to another server yet.`);
+      if (want && want !== server) throw new FreeRefusal('elsewhere', `Their computer is on ${server ?? 'another provider'}, and a plan doesn’t move it. Move it under Servers first, or pick that server.`);
       const h = hosts.find((x) => x.name === server);
       if (h && !fitsServer(h, shape)) throw tooBig(h.name, shape);
     } else {
@@ -560,7 +573,7 @@ export class PanelService {
     const r = await this.billing.giveFree(account.id, { plan, until, by: op.email, host: server });
     await this.audit(op.email, 'customer.free', { targetKind: 'account', targetId: account.id, detail: { plan, server, until, ...(found ? {} : { newAccount: true }), ...(pays ? { replacedPaid: had!.plan } : {}) }, ip: o.ip ?? null });
     this.ctx.log(`panel: ${op.email} gave ${account.id} a free ${plan} plan on ${server ?? 'its own server'}`);
-    return { accountId: account.id, email: account.email, created: !found, server, computerId: r.computer.id, ...(found ? {} : { passwordLink: await this.auth.createResetLink(account.id, this.ctx.config.publicUrl) }) };
+    return { accountId: account.id, email: account.email, created: !found, server, computerId: r.computer.id, /* where its person signs in, with a code sent to that email */ ...(found ? {} : { passwordLink: { url: `${this.ctx.config.publicUrl}/sign-in` } }) };
   }
 
   /** end a free plan now: the computer stops, its files are kept as after any plan's end, and giving it again brings it back */
@@ -587,7 +600,7 @@ export class PanelService {
     const reason = o.reason.trim();
     if (reason.length < 3 || reason.length > 500) throw new PanelRefusal('reasonNeeded');
     if (o.confirm.trim().toLowerCase() !== a.email.toLowerCase()) throw new PanelRefusal('confirmMismatch');
-    if (suspended && this.listed(a.email)) throw new PanelRefusal('isOperator', 409);
+    if (suspended && a.emailVerified && this.listed(a.email)) throw new PanelRefusal('isOperator', 409);
     if (a.suspended === suspended) throw new PanelRefusal(suspended ? 'alreadySuspended' : 'notSuspended', 409);
     await this.ctx.repo.accounts.update(a.id, { suspended });
     await this.audit(op.email, suspended ? 'customer.suspend' : 'customer.unsuspend', { targetKind: 'account', targetId: a.id, detail: { reason }, ip: o.ip });

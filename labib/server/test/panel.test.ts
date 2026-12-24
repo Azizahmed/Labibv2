@@ -104,7 +104,7 @@ describe('who gets in', () => {
     const { h, visitor } = await start();
     const anon = await h.app.request('/panel/customers');
     expect(anon.status).toBe(302);
-    expect(anon.headers.get('location')).toBe('/sign-in?next=%2Fpanel&lang=en');
+    expect(anon.headers.get('location')).toBe('/panel/sign-in?lang=en');
     const customer = await visitor('someone@example.com');
     for (const p of ['/panel', '/panel/customers', '/panel/payments', '/panel/servers']) expect((await customer.get(p)).status).toBe(404);
     expect((await customer.post('/panel/verify', { code: '000000', csrf: 'x' })).status).toBe(404);
@@ -269,6 +269,25 @@ describe('what the panel shows', () => {
       expect(r.html).not.toMatch(/<script|src="http|href="http/);
       expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'");
     }
+  });
+});
+
+describe('the website’s console', () => {
+  it('names every field of a customer, whether their email is confirmed among them, and nothing else of the row', async () => {
+    const { h } = await start();
+    const PW = 'correct horse battery';
+    const signUp = (email: string) => h.call('POST', '/v1/auth/password/sign-up', { body: { email, password: PW, device: { name: 'Mac', platform: 'macos' } } });
+    await signUp(OWNER);
+    await h.ctx.repo.accounts.update((await h.ctx.repo.accounts.one({ email: OWNER }))!.id, { emailVerified: true });
+    await signUp('typed@example.com');
+    const panel = h.services.panel;
+    const LINE = ['createdAt', 'deleted', 'email', 'emailVerified', 'id', 'name', 'plan', 'status', 'suspended'];
+    const { rows } = await panel.customers();
+    for (const r of rows) expect(Object.keys(r).filter((k) => r[k as keyof typeof r] !== undefined || k === 'status').sort()).toEqual(LINE);
+    expect(Object.fromEntries(rows.map((r) => [r.email, r.emailVerified]))).toMatchObject({ [OWNER]: true, 'typed@example.com': false });
+    const d = (await panel.customer(rows.find((r) => r.email === 'typed@example.com')!.id))!;
+    expect([d.emailVerified, d.line.emailVerified]).toEqual([false, false]);
+    expect(Object.keys(d).sort()).toEqual(['computer', 'devices', 'emailVerified', 'history', 'isOperator', 'line', 'locale', 'payments', 'phone', 'teams', 'timeZone']);
   });
 });
 

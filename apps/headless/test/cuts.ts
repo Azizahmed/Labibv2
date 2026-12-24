@@ -208,9 +208,14 @@ export async function look(two: TwoCopies, on: Copy = two.mac): Promise<void> {
   await sleep(30);
 }
 
+/**
+ * Looks until it is done. A move waits while an agent works on the computer, so the looks are for a computer at rest: on
+ * a slow machine a turn takes longer than all of them together.
+ */
 export async function lookUntil(two: TwoCopies, done: () => Promise<boolean> | boolean, what: string, times = 12, on: Copy = two.mac): Promise<void> {
   for (let i = 0; i < times; i++) {
     if (await done()) return;
+    await seen(() => on.core.services.chat.busyThreads() === 0, `${what}: the agents on the computer finished`);
     await look(two, on);
   }
   expect(await done(), `${what}: ${JSON.stringify(on.core.services.home?.status())}`).toBe(true);

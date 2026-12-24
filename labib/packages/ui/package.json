@@ -64,7 +64,8 @@
     "./agentHealth": "./src/agentHealth/index.ts",
     "./notices": "./src/notices/index.ts",
     "./signIn": "./src/signIn/index.ts",
-    "./accountPages": "./src/accountPages/index.ts"
+    "./accountPages": "./src/accountPages/index.ts",
+    "./webFront": "./src/webFront/index.ts"
   },
   "sideEffects": [
     "*.css",

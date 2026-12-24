@@ -970,6 +970,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.signOut': () => s.cloudAccount.signOut(),
     'cloudAccount.checkout': (p) => s.cloudAccount.checkout(p),
     'cloudAccount.portal': (p) => s.cloudAccount.portal(p.team),
+    'cloudAccount.emailCode': () => s.cloudAccount.emailCode(), // LABIB
+    'cloudAccount.confirmEmail': (p) => s.cloudAccount.confirmEmail(p), // LABIB
     'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team),
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),

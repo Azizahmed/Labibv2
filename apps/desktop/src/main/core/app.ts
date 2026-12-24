@@ -241,9 +241,9 @@ export function createCore(deps: CoreDeps): Core {
     if (!s.sync || s.shelf) return;
     const sync = s.sync;
     try {
-      // (Phase 5: until this computer is one of the copies, the shelf isn't its own to read or write)
+      // (Phase 5: until this computer is one of the copies, the merge done to its end, the shelf isn't its own to read or write)
       if (!deps.cloud) s.firstMerge = new FirstMerge(ctx, sync);
-      const merged = () => deps.cloud || !!s.firstMerge?.done;
+      const merged = () => deps.cloud || !!s.firstMerge?.whole;
       s.shelf = new SecretShelf({ ask: async (req) => (merged() ? s.cloudAccount.sealed(req) : null), sync, log });
       sync.onSecrets = () => s.shelf?.push();
       sync.onKeys = () => { void s.shelf?.keysMet(); };

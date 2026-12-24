@@ -138,7 +138,9 @@ describe('Sign in with run.labib.bot', () => {
 describe('Use an email code instead', () => {
   it('signs in with the six digits, Arabic ones too', async () => {
     const { panel } = await start();
+    await panel.call('settings.set', { patch: { lang: 'ar' } });
     await panel.call('signIn.code', { identifier: 'code@example.com' });
+    expect(h.mail.otps.at(-1)).toMatchObject({ to: 'code@example.com', locale: 'ar' });
     const v = await panel.until((s) => s.signIn.step === 'code' && s.signIn);
     expect(v.resendAt - Date.now()).toBeGreaterThan(25_000);
     await panel.call('signIn.verify', { code: h.mail.lastCode('code@example.com')!.replace(/\d/g, (d: string) => String.fromCharCode(0x660 + Number(d))) });

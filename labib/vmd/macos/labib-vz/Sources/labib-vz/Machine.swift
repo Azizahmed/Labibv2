@@ -220,7 +220,13 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         }
     }
 
+    /// The state's name in the protocol. Labib neither saves nor restores a machine's memory, but both are states of the
+    /// framework (macOS 14): the person is told which one keeps the machine from being paused or resumed.
     private func stateName(_ state: VZVirtualMachine.State) -> String {
+        if #available(macOS 14.0, *) {
+            if state == .saving { return "saving" }
+            if state == .restoring { return "restoring" }
+        }
         switch state {
         case .stopped: return "stopped"
         case .running: return "running"
@@ -230,7 +236,8 @@ final class Machine: NSObject, VZVirtualMachineDelegate {
         case .pausing: return "pausing"
         case .resuming: return "resuming"
         case .stopping: return "stopping"
-        @unknown default: return "unknown"
+        // (not `@unknown`: the two above can't be named in here, as the package starts at macOS 12)
+        default: return "unknown"
         }
     }
 }

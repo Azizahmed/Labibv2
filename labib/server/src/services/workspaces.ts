@@ -111,11 +111,13 @@ export class TeamWorkspaceService {
   /**
    * `POST /v1/join`: ask to join by a code or its link. An invite to this person's email already waiting for the team
    * lets them straight in (`joined`, with the team); otherwise the request waits for an admin (`pending`, with nothing
-   * about the team); asking again while one waits is the same request.
+   * about the team); asking again while one waits is the same request. The admin decides by the email they are shown, so
+   * it has to be proved first.
    */
   async join(account: AccountRow, input: string): Promise<CloudJoinResponse> {
     const code = parseJoinCode(input);
     if (!code) throw E.invalidCode();
+    if (!account.emailVerified) throw E.emailUnverified();
     const row = await this.ctx.repo.joinCodes.one({ code });
     if (!row) throw E.invalidCode();
     const now = this.ctx.clock();
@@ -142,7 +144,8 @@ export class TeamWorkspaceService {
     const requests: CloudJoinRequests['requests'] = [];
     for (const r of rows) {
       const a = await this.ctx.repo.accounts.get(r.accountId);
-      if (!a || a.deletedAt) continue;
+      // one made before an email had to be proved waits until it is
+      if (!a || a.deletedAt || !a.emailVerified) continue;
       requests.push({ id: r.id, email: a.email, ...(a.name ? { name: a.name } : {}), at: r.at, expiresAt: r.expiresAt });
     }
     return { requests };
@@ -163,6 +166,7 @@ export class TeamWorkspaceService {
     if (!approve) { await this.ctx.repo.joinRequests.update(req.id, { status: 'declined', ...done }); return; }
     const person = await this.ctx.repo.accounts.get(req.accountId);
     if (!person || person.deletedAt) { await this.ctx.repo.joinRequests.update(req.id, { status: 'declined', ...done }); throw E.notFound('That person’s account is gone.'); }
+    if (!person.emailVerified) throw E.conflict('This person hasn’t confirmed their email yet, so it may not be them.');
     if (!(await this.ctx.repo.teamMembers.get(`${team.id}:${person.id}`))) {
       await this.seatFor(account, team.id);
       try {

@@ -11,7 +11,7 @@
 import {
   REDEEM_TTL_MS, REQUEST_TTL_MS, type CreatedRequest, type PendingList, type PendingRequest, type RequestDevice,
 } from '@labib/bridge';
-import { computerIdFromBackendToken, type Ctx } from '../context';
+import { computerFromBackendToken, type Ctx } from '../context';
 import type { AccountRow, AppRequestRow } from '../db/tables';
 import { E } from '../errors';
 import { DAY, MINUTE, hmacHex, newToken, safeEqual, sha256b64url, sha256hex } from '../util';
@@ -37,8 +37,9 @@ export class AppRequestService {
     const subject = this.subject(who.value);
     await this.limit(subject, now);
     const known = who.kind === 'email' ? await this.ctx.repo.accounts.one({ email: who.value }) : await this.ctx.repo.accounts.one({ phone: who.value });
-    // an unverified email may not be its account holder's: they approve on their own apps, so it is theirs to answer all the same
-    const account = known && !known.deletedAt && !known.suspended ? known.id : null;
+    // an email nobody proved may be another person's: the apps of whoever registered it could approve, and its owner's
+    // browser would be signed in to a stranger's account. Such an account signs in with its password until it is proved
+    const account = known && !known.deletedAt && !known.suspended && (who.kind === 'phone' || known.emailVerified) ? known.id : null;
     return this.insert('sign-in', subject, account, b, now);
   }
 
@@ -108,8 +109,7 @@ export class AppRequestService {
 
   /** a person's own cloud computer answers for them (their phone is paired with it): never a team's, never one that is over */
   async accountOfComputer(bearer: string | null): Promise<string> {
-    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    const c = await computerFromBackendToken(this.ctx, bearer);
     if (!c || c.state === 'deleted' || c.state === 'suspended') throw E.unauthorized('Unknown computer.');
     if (c.ownerKind !== 'account') throw E.notFound();
     return c.ownerId;

@@ -86,7 +86,7 @@ Read the matching skill before starting work in its area:
 From `docs/PLAN.md` §1 and `docs/DEV-PLAN.md`. If a request conflicts with one, raise it before writing code:
 
 - **Independent codebase:** Labib has detached from AppuBot upstream sync and owns the whole monorepo freely (`upstream-guard.mjs` retired). User-facing surfaces stay strictly Labib-branded; legacy internal identifiers (`@appubot/*`, `APPUBOT_*`) may be kept or renamed as needed.
-- **No AppuBot services:** None of `account.appubot.com`, Dodo, their Firebase, "AppuBot AI", or `connect.appubot.com`. Labib's own are `run.labib.bot` (backend), `relay.labib.bot` (relay), `<id>.c.labib.bot` (cloud computers), and `labib.azoz.cloud` (trial site; configured in `labib/packages/brand`).
+- **No AppuBot services:** None of `account.appubot.com`, Dodo, their Firebase, "AppuBot AI", or `connect.appubot.com`. Labib's own are `run.labib.bot` (backend), `relay.labib.bot` (relay), `<id>.c.labib.bot` (cloud computers), and `labib.bot` (the site; configured in `labib/packages/brand`).
 - **The computer holds the data:** Each computer (user's machine or cloud computer) owns its bots, chats, memory and routines. Desktop and phone are screens onto it. Backend keeps accounts, billing, computers and teams only, never chats.
 - **One cloud computer per customer,** never shared.
 - **Arabic and English only.** Full RTL for AppuBot's own screens is postponed until after launch. Screens Labib builds are bilingual and logical-direction from the start.

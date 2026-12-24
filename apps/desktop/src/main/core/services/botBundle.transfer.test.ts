@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newId, type Message } from '@appubot/protocol';
+import { DESIGN_SKILLS } from '@labib/doc-output/design-skills'; // LABIB
 import { createCore, type Core } from '../app';
 import { checkRole, type CallCtx } from '../handlers';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -143,7 +144,8 @@ describe('a picked transfer', () => {
     expect(r.bot).toMatchObject({ name: 'Ada', job: 'Books', instructions: 'Be brief.', color: '#123456' });
     expect(r.counts).toEqual({ threads: 0, messages: 0, routines: 0, skills: 2, files: 0 });
     expect(readFileSync(join(r.bot.workspace, 'MEMORY.md'), 'utf8')).toContain('likes short answers');
-    expect(cloud.services.skills.list(r.bot.id).map((k) => k.name).sort()).toEqual(['file-invoice', 'tidy-desk']);
+    // LABIB: and Labib's own design skills, which every bot has
+    expect(cloud.services.skills.list(r.bot.id).map((k) => k.name).sort()).toEqual(['file-invoice', 'tidy-desk', ...DESIGN_SKILLS.map((d) => d.name)].sort());
     expect(existsSync(join(r.bot.workspace, '.claude', 'skills', 'tidy-desk', 'tidy.sh'))).toBe(true);
     expect(existsSync(join(r.bot.workspace, 'outbox', 'report.txt'))).toBe(false);
     expect(cloud.services.threads.list({ limit: 100 }).filter((t) => t.botId === r.bot.id).every((t) => cloud.services.threads.messages(t.id).length === 0)).toBe(true);

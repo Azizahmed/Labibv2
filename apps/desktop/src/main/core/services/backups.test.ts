@@ -190,6 +190,18 @@ describe('backup models', () => {
     expect(notes(reply).every((n) => n.level === 'error')).toBe(true);
   });
 
+  // LABIB: the chat takes the name of the model the agent's default turned out to be
+  it('asks a backup named without a model once, and ends when it is out too', async () => {
+    const { c, bot, asked, send } = await setUp(() => {
+      if (asked.length > 10) throw new Error('asked without end');
+      throw new Error(LIMIT);
+    });
+    c.services.bots.update(bot.id, { backups: [{ providerId: 'codex' }] });
+    const reply = await send('hello');
+    expect(reply.status).toBe('error');
+    expect(asked).toEqual(['claude-code', 'codex']);
+  });
+
   it('leaves a failure a backup can’t help with as it is', async () => {
     const { c, thread, asked, send } = await setUp(() => { throw new Error('prompt is too long'); });
     const reply = await send('hello');

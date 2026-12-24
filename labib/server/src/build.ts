@@ -6,7 +6,9 @@ import { HostProvider, type ComputeHost } from './adapters/compute/host';
 import { openSecret, sealSecret } from './panel/totp';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, NoKeptMailer, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
-import { CranlMailer, EmailMessenger } from './adapters/messaging/cranl';
+import { CranlMailer } from './adapters/messaging/cranl';
+import { EmailMessenger } from './adapters/messaging/mailer';
+import { SndrMailer } from './adapters/messaging/sndr';
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
@@ -18,6 +20,7 @@ import type { Ctx } from './context';
 import { memoryRepo, pgRepo, type Repo } from './db/repo';
 import { createApp } from './http/app';
 import { createServices, type Services } from './services';
+import { Alerts } from './services/alerts';
 import { sleep, systemClock } from './util';
 import { Worker } from './worker/worker';
 
@@ -52,6 +55,9 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   // Seed env hosts immediately on boot when using the host compute provider
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
+  const mail = config.email && { ...config.email, site: config.webUrl, support: config.SUPPORT_EMAIL };
+  const mailer = !mail ? null : mail.service === 'sndr' ? new SndrMailer(mail) : new CranlMailer(mail);
+  const signInCodes = config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger();
   const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,
     payments: config.PAYMENT_PROVIDER === 'edfapay'
@@ -69,20 +75,25 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? new GeminiLiveProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
       : config.SPEECH_PROVIDER === 'fake' ? new FakeLiveProvider() : null,
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
-    messenger: config.OTP_SENDER === 'dev' ? new DevMessenger(log) : config.OTP_SENDER === 'email' && config.email ? new EmailMessenger(new CranlMailer(config.email)) : new UnconfiguredMessenger(),
-    resetMailer: new NoResetMailer(),
-    keptMailer: config.email ? new CranlMailer(config.email) : new NoKeptMailer(),
+    // with the email service set, invites and the codes that confirm an email are real even while sign-in codes are only logged
+    messenger: mailer ? new EmailMessenger(mailer, config.OTP_SENDER === 'email' ? undefined : signInCodes) : signInCodes,
+    resetMailer: mailer ?? new NoResetMailer(),
+    keptMailer: mailer ?? new NoKeptMailer(),
     google: config.google ? new GoogleOidc(config.google) : null,
     connectTicketSecret: config.CONNECT_TICKET_SECRET_HEX
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
       // development: a stable key derived from the server secret, so tickets survive a restart
       : config.production ? null : Uint8Array.from(createHash('sha256').update(`ticket:${config.serverSecret}`).digest()),
+    alerts: null as unknown as Alerts, // it needs the rest: set right below
     ...over,
   };
+  ctx.alerts ??= new Alerts(ctx);
+  const write = ctx.log;
+  ctx.log = (l) => { write(l); ctx.alerts.fromLog(l); };
   const services = createServices(ctx);
   const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);
   const prevOnEnqueue = ctx.onEnqueue;
   ctx.onEnqueue = (kind) => { prevOnEnqueue?.(kind); worker.nudge(kind); };
-  return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
+  return { app, services, worker, ctx, close: async () => { worker.stop(); await ctx.alerts.settled(); await repo.close(); } };
 }

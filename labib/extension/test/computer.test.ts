@@ -97,6 +97,7 @@ describe('with a computer connected', () => {
     await w.panel.call('ask.answer', { id: ask.id, answer: 'always' });
     const page = (await reading).text;
     expect(page).toContain('Tea shop');
+    // the panel hears of it a moment later (`App.push` gathers changes for 16 ms), which the answer can outrun
     await w.panel.until((s) => s.shared[0]?.working); expect(w.c.groups.get(tab.groupId)?.title).toBe('Labib');
 
     const refOf = (name: string) => new RegExp(`\\[?(e\\d+)\\]?[^\\n]*${name}`).exec(page)![1]!;

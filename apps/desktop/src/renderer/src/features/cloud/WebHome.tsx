@@ -3,22 +3,26 @@
  * person sees while there is none to open: the plans, a plan that stopped, Labib on their computer (webRules.ts).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { create } from 'zustand';
 import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS } from '@appubot/chat-core';
 import { dateWords, keepDaysWords } from '@labib/ui/accountPages';
 import { iso } from '@labib/ui/appWords';
 import { setChatsPanelOpen } from '@labib/ui/rail';
+import { FrontButton, FrontGround, WebFront } from '@labib/ui/webFront';
 import { PAIRED_DEVICES_MAX, type CloudAccountView, type CloudInterval, type CloudPlanId } from '@appubot/protocol';
-import { Button, Logo, Spinner } from '../../components/ui';
+import { Button, Logo } from '../../components/ui';
 import { t } from '../../lib/i18n';
 import { native } from '../../lib/native';
 import { pushToast, useStore } from '../../lib/store';
+import { useHeldFor } from '../../lib/connectionQuiet';
 import { emailSupport } from '../support/support';
 import { buyCloud, forgetCloudLink, loadCloud, signOutOfCloud, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
+import { cloudPhase, teamAsView, type CloudPhase } from './cloudView';
 import { PlanCards, usePlanChoice } from './Paywall';
-import { webScreen, type WebScreen } from './webRules';
+import { comingUp, webScreen, type WebScreen } from './webRules';
 
-const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
+const DOWNLOAD_PAGE = 'https://labib.bot/download';
 const download = (): void => { void native().openExternal(DOWNLOAD_PAGE); };
 
 /** what the payment page sent the browser back with, read once; the address is then cleaned */
@@ -78,27 +82,69 @@ export function WebHome({ children }: { children: ReactNode }) {
     void open(target);
   }, [target, onApp]);
 
-  if (screen.kind === 'app') return <>{children}<NarrowWindow /><Disconnected team={team} /></>;
+  // the window opens once the computer answers: until then (a sleeping one takes a minute or two) it is this page's to say
+  const waiting = useComingUp(team);
+  if (screen.kind === 'app') {
+    if (!waiting) return <>{children}<NarrowWindow /><Disconnected team={team} /></>;
+    return waiting === 'failed'
+      ? <WebFront head={<Head view={view} />} pair="failed" title={t('labib.web.notOpened')} line={t('labib.web.notOpenedLine')} actions={<><Again onClick={() => location.reload()} /><Support /><FrontButton onClick={() => useSeen.setState({ look: true })}>{t('labib.web.moreFixes')}</FrontButton></>} />
+      : <Opening view={view} waking={waiting === 'waking'} />;
+  }
+  return <Screen screen={screen} view={view} opening={repairing || (target !== null && (switching || done !== target))} onRetry={() => { if (target !== null) void open(target); }} />;
+}
+
+/** before the window has started at all: the page's own first paint, with words (App.tsx) */
+export function WebSplash({ error }: { error?: string }) {
+  return error
+    ? <WebFront eyes="closed" title={t('labib.web.cantStart')} line={t('labib.app.c.gatewayFailed', { error })} actions={<FrontButton main onClick={() => native().relaunch()}>{t('labib.web.tryAgain')}</FrontButton>} />
+    : <WebFront live title={t('labib.web.starting')} />;
+}
+
+/** `up`: the computer answered in this tab, so its own drops are the window's to say; `look`: the person asked for the other fixes (CloudPane) */
+const useSeen = create<{ up?: string; look: boolean }>()(() => ({ look: false }));
+const ASLEEP: ReadonlySet<CloudPhase> = new Set(['asleep', 'waking', 'stopped']);
+/** a sleeping computer is given this long before the page says it didn't open */
+const WAKE_MS = 150_000;
+
+function asleep(view: CloudAccountView | null, team?: string): boolean {
+  if (!view) return false;
+  const own = team ? view.teams?.find((x) => x.team.id === team) : undefined;
+  return ASLEEP.has(cloudPhase(own ? teamAsView(view, own) : view));
+}
+
+/** what the page says while the cloud computer on screen hasn't answered yet; null: the window itself */
+function useComingUp(team?: string): ReturnType<typeof comingUp> {
+  const link = useCloudLink();
+  const view = useCloud((s) => s.view);
+  const seen = useSeen();
+  const key = `cloud:${team ?? ''}`;
+  const on = link.computer === 'cloud';
+  const there = on && (link.ready || link.cached);
+  const slept = useRef(false);
+  if (asleep(view, team)) slept.current = true;
+  const late = useHeldFor(on && !there), veryLate = useHeldFor(on && !there, WAKE_MS);
+  useEffect(() => { if (there) useSeen.setState({ up: key, look: false }); }, [there, key]);
+  return comingUp({ on, there: there || seen.up === key || seen.look, conn: link.conn, asleep: slept.current, late, veryLate });
+}
+
+function Head({ view }: { view: CloudAccountView | null }) {
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col px-4 py-4">
-        <header className="flex items-center justify-between gap-3">
-          <Logo size={28} />
-          {view?.account ? (
-            <div className="flex min-w-0 items-center gap-1">
-              <span dir="ltr" className="min-w-0 truncate text-ui text-muted max-sm:hidden">{view.account.email}</span>
-              <Button size="sm" variant="ghost" onClick={() => window.open('/account', '_blank', 'noopener')}>{t('labib.web.account')}</Button>
-              <Button size="sm" variant="ghost" onClick={() => void signOutOfCloud()}>{t('labib.web.signOut')}</Button>
-            </div>
-          ) : null}
-        </header>
-        <main className="flex flex-1 flex-col items-center justify-center gap-5 py-8 text-center">
-          <Screen screen={screen} view={view} opening={repairing || (target !== null && (switching || done !== target))} onRetry={() => { if (target !== null) void open(target); }} />
-        </main>
-      </div>
-    </div>
+    <>
+      <Logo size={28} />
+      {view?.account ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <span dir="ltr" className="min-w-0 truncate text-ui text-muted max-sm:hidden">{view.account.email}</span>
+          <Button size="sm" variant="ghost" onClick={() => window.open('/account', '_blank', 'noopener')}>{t('labib.web.account')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => void signOutOfCloud()}>{t('labib.web.signOut')}</Button>
+        </div>
+      ) : null}
+    </>
   );
 }
+
+const Opening = ({ view, waking }: { view: CloudAccountView | null; waking?: boolean }) => (
+  <WebFront live head={<Head view={view} />} pair={waking ? 'waking' : 'opening'} title={t(waking ? 'labib.web.waking' : 'labib.web.opening')} line={t(waking ? 'labib.web.wakingLine' : 'labib.web.openingLine')} />
+);
 
 /** a phone's browser: the list of agents beside the chat would leave the chat no room */
 const NARROW = '(max-width: 720px)';
@@ -123,61 +169,41 @@ function NarrowWindow() {
 
 const Title = ({ children }: { children: ReactNode }) => <h1 className="font-display text-[24px] font-medium tracking-display text-fg">{children}</h1>;
 const Line = ({ children }: { children: ReactNode }) => <p className="max-w-[460px] text-copy leading-relaxed text-muted">{children}</p>;
-const Waiting = ({ title, line }: { title?: string; line?: string }) => (
-  <div role="status" className="flex flex-col items-center gap-3">
-    <Spinner size={18} className="text-muted" />
-    {title ? <Title>{title}</Title> : null}
-    {line ? <Line>{line}</Line> : null}
-  </div>
-);
-const Actions = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap items-center justify-center gap-2">{children}</div>;
-const Support = () => <Button variant="ghost" onClick={emailSupport}>{t('labib.web.support')}</Button>;
+const Support = () => <FrontButton onClick={emailSupport}>{t('labib.web.support')}</FrontButton>;
+const Again = ({ onClick = () => void loadCloud(true) }: { onClick?: () => void }) => <FrontButton main onClick={onClick}>{t('labib.web.tryAgain')}</FrontButton>;
 
 function Screen({ screen, view, opening, onRetry }: { screen: Exclude<WebScreen, { kind: 'app' }>; view: CloudAccountView | null; opening: boolean; onRetry: () => void }) {
+  const head = <Head view={view} />;
   switch (screen.kind) {
-    case 'wait': return <Waiting />;
-    case 'error': return (
-      <>
-        <Title>{t('labib.web.cantRead')}</Title>
-        <Line>{view?.error}</Line>
-        <Button variant="primary" onClick={() => void loadCloud(true)}>{t('labib.web.tryAgain')}</Button>
-      </>
-    );
-    case 'open': return opening ? <Waiting title={t('labib.web.opening')} /> : (
-      <>
-        <Title>{t('labib.web.notOpened')}</Title>
-        <Actions><Button variant="primary" onClick={onRetry}>{t('labib.web.tryAgain')}</Button><Support /></Actions>
-      </>
-    );
-    case 'setting-up': return <Waiting title={t('labib.web.settingUp')} line={t('labib.web.settingUpLine')} />;
+    case 'wait': return <WebFront live head={head} title={t('labib.web.starting')} />;
+    case 'error': return <WebFront head={head} eyes="closed" title={t('labib.web.cantRead')} line={view?.error} actions={<><Again /><Support /></>} />;
+    case 'open': return opening ? <Opening view={view} waking={asleep(view, screen.team)} /> : <WebFront head={head} pair="failed" title={t('labib.web.notOpened')} line={t('labib.web.notOpenedLine')} actions={<><Again onClick={onRetry} /><Support /></>} />;
+    case 'setting-up': return <WebFront live head={head} pair="setting-up" title={t('labib.web.settingUp')} line={t('labib.web.settingUpLine')} />;
     case 'on-computer': return (
-      <>
-        <Title>{screen.name ? t('labib.web.onNamed', { name: iso(screen.name) }) : t('labib.web.onComputer')}</Title>
-        <Line>{t('labib.web.onComputerLine')}</Line>
-        <Button variant="secondary" onClick={download}>{t('labib.web.download')}</Button>
-      </>
+      <WebFront head={head} title={screen.name ? t('labib.web.onNamed', { name: iso(screen.name) }) : t('labib.web.onComputer')} line={t('labib.web.onComputerLine')}
+        actions={<FrontButton onClick={download}>{t('labib.web.download')}</FrontButton>} />
     );
-    case 'suspended': return (<><Title>{t('labib.web.suspended')}</Title><Actions><Support /></Actions></>);
-    case 'failed': return (
-      <>
-        <Title>{t('labib.web.failed')}</Title>
-        <Actions><Button variant="primary" onClick={() => void loadCloud(true)}>{t('labib.web.tryAgain')}</Button><Support /></Actions>
-      </>
-    );
+    case 'suspended': return <WebFront head={head} pair="paused" title={t('labib.web.suspended')} line={t('labib.web.suspendedLine')} actions={<Support />} />;
+    case 'failed': return <WebFront head={head} pair="failed" title={t('labib.web.failed')} line={t('labib.web.notOpenedLine')} actions={<><Again /><Support /></>} />;
     case 'stopped': return <Stopped screen={screen} view={view!} />;
     case 'plans': return (
-      <>
-        <div className="flex flex-col items-center gap-2">
-          <Title>{t('labib.web.plans')}</Title>
-          <Line>{t(screen.onComputer ? 'labib.web.plansMoves' : 'labib.web.plansLine')}</Line>
+      <FrontGround>
+        <div className="mx-auto flex min-h-full w-full max-w-[1100px] flex-col px-4 py-4">
+          <header className="flex items-center justify-between gap-3">{head}</header>
+          <main className="flex flex-1 flex-col items-center justify-center gap-5 py-8 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <Title>{t('labib.web.plans')}</Title>
+              <Line>{t(screen.onComputer ? 'labib.web.plansMoves' : 'labib.web.plansLine')}</Line>
+            </div>
+            <Plans view={view!} soldOut={screen.soldOut} />
+            {screen.onComputer ? null : (
+              <p className="text-copy text-muted">
+                {t('labib.web.free')} <a className="text-fg underline underline-offset-4" href={DOWNLOAD_PAGE} target="_blank" rel="noopener noreferrer">{t('labib.web.download')}</a>
+              </p>
+            )}
+          </main>
         </div>
-        <Plans view={view!} soldOut={screen.soldOut} />
-        {screen.onComputer ? null : (
-          <p className="text-copy text-muted">
-            {t('labib.web.free')} <a className="text-fg underline underline-offset-4" href={DOWNLOAD_PAGE} target="_blank" rel="noopener noreferrer">{t('labib.web.download')}</a>
-          </p>
-        )}
-      </>
+      </FrontGround>
     );
   }
 }
@@ -191,17 +217,15 @@ function Stopped({ screen, view }: { screen: Extract<WebScreen, { kind: 'stopped
     : t('labib.web.keptFor', { days: keepDaysWords(hold ? CLOUD_KEEP_DAYS : CLOUD_ENDED_KEEP_DAYS) });
   // moved back already, moving back when their computer's Labib opens, coming to the first one they install it on, or taken from there by hand
   const where = screen.home === 'computer' ? 'labib.web.movedBack' : screen.home === 'cloud' ? 'labib.web.movesBack' : screen.comes ? 'labib.web.comesDown' : 'labib.web.takeIt';
+  const plans = useRef<HTMLDivElement>(null);
+  const rest = `${kept} ${t(where)}`;
   return (
-    <>
-      <div className="flex flex-col items-center gap-2">
-        <Title>{title}</Title>
-        {hold ? <Line>{t('labib.web.holdLine')}</Line> : null}
-        <Line>{kept} {t(where)}</Line>
-      </div>
+    <FrontGround>
+      <WebFront short head={<Head view={view} />} pair="paused" title={title} line={hold ? t('labib.web.holdLine') : rest} hint={hold ? rest : undefined}
+        actions={<><FrontButton main onClick={() => plans.current?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{t('labib.web.seePlans')}</FrontButton><FrontButton onClick={download}>{t('labib.web.download')}</FrontButton></>} />
       {/* a held plan has no card to change: paying again through a checkout takes a new one and wakes the computer */}
-      <Plans view={view} />
-      <Button variant="ghost" onClick={download}>{t('labib.web.download')}</Button>
-    </>
+      <div ref={plans} className="mx-auto flex w-full max-w-[1100px] flex-col items-center px-4 py-8"><Plans view={view} /></div>
+    </FrontGround>
   );
 }
 
@@ -237,12 +261,8 @@ function Disconnected({ team }: { team?: string }) {
     location.reload();
   };
   return (
-    <div role="alertdialog" aria-modal="true" className="fixed inset-0 z-[80] flex items-center justify-center bg-[var(--ab-coat)] p-6 backdrop-blur-2xl">
-      <div className="flex max-w-[420px] flex-col items-center gap-3 text-center">
-        <Title>{t('labib.web.disconnected')}</Title>
-        <Line>{t('labib.web.disconnectedLine', { count: PAIRED_DEVICES_MAX })}</Line>
-        <Button variant="primary" onClick={() => void again()}>{t('labib.web.connect')}</Button>
-      </div>
+    <div role="alertdialog" aria-modal="true" aria-label={t('labib.web.disconnected')} className="fixed inset-0 z-[80] overflow-y-auto">
+      <WebFront pair="cut" title={t('labib.web.disconnected')} line={t('labib.web.disconnectedLine', { count: PAIRED_DEVICES_MAX })} actions={<FrontButton main onClick={() => void again()}>{t('labib.web.connect')}</FrontButton>} />
     </div>
   );
 }

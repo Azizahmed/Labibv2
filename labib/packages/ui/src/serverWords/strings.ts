@@ -10,6 +10,7 @@ export const SERVER_WORDS_EN: Table = {
   // a cloud computer being made (`computer.progress`)
   'labib.server.progress.creating': 'Creating your computer',
   'labib.server.progress.starting': 'Starting Labib',
+  'labib.server.progress.moving': 'Your computer is being moved to another server. It comes back by itself in a few minutes, with everything on it.',
   // why a cloud computer can't be used (`computer.message`)
   'labib.server.message.setupFailed': 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.',
   'labib.server.message.wakeFailed': 'Waking your computer didn’t work this time. Try again in a moment.',
@@ -43,7 +44,7 @@ export const SERVER_WORDS_EN: Table = {
   'labib.server.error.member_suspended': 'An admin has suspended you on this team. Ask an admin to let you back in.',
   'labib.server.error.plan_feature': 'This team’s plan doesn’t include that. Pick a bigger plan.',
   'labib.server.error.repair_running': 'A fix is already running on your cloud computer. Wait for it to finish, then try again.',
-  'labib.server.error.email_unverified': 'Verify your email first.',
+  'labib.server.error.email_unverified': 'Verify your email first, from Settings › Account in the Labib app or from your account page on the web.',
   'labib.server.error.invalid_code': 'That code isn’t a Labib workspace’s. Check it and try again.',
   'labib.server.error.expired': 'That code has run out. Ask the workspace’s admin for a new one.',
   'labib.server.error.already_member': 'You’re in that workspace already.',
@@ -97,6 +98,7 @@ export const SERVER_WORDS_EN: Table = {
 export const SERVER_WORDS_AR: Table = {
   'labib.server.progress.creating': 'يجري إنشاء كمبيوترك',
   'labib.server.progress.starting': 'يجري تشغيل لبيب عليه',
+  'labib.server.progress.moving': 'يجري نقل كمبيوترك إلى خادم آخر. سيعود وحده بعد دقائق بكل ما فيه.',
   'labib.server.message.setupFailed': 'لم يكتمل الإعداد. نحن نتابع الأمر، وراسل الدعم إن تأخر أكثر من يوم.',
   'labib.server.message.wakeFailed': 'لم ينجح إيقاظ كمبيوترك هذه المرة. حاول مجددا بعد لحظة.',
   'labib.server.message.openFailed': 'لم ينجح فتح كمبيوترك السحابي هذه المرة. لم يضِع شيء؛ حاول مجددا بعد لحظة.',
@@ -125,7 +127,7 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.error.member_suspended': 'أوقفك أحد المشرفين مؤقتا في هذا الفريق. اطلب من أحد المشرفين إعادة تفعيلك.',
   'labib.server.error.plan_feature': 'خطة هذا الفريق لا تشمل ذلك. اختر خطة أكبر.',
   'labib.server.error.repair_running': 'يجري إصلاح على كمبيوترك السحابي الآن. انتظر حتى ينتهي ثم حاول مجددا.',
-  'labib.server.error.email_unverified': 'أكّد بريدك الإلكتروني أولا.',
+  'labib.server.error.email_unverified': 'أكّد بريدك الإلكتروني أولا، من الإعدادات › الحساب في تطبيق لبيب أو من صفحة حسابك على الويب.',
   'labib.server.error.invalid_code': 'هذا الرمز ليس لمساحة عمل في لبيب. تحقّق منه وحاول مجددا.',
   'labib.server.error.expired': 'انتهت صلاحية هذا الرمز. اطلب رمزا جديدا من مشرف مساحة العمل.',
   'labib.server.error.already_member': 'أنت في مساحة العمل هذه بالفعل.',

@@ -6,6 +6,7 @@ import type { Ctx } from '../context';
 import type { AccountRow, ComputerRow, RunnerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
 import { dueAmount, offerOf } from './offer';
+import { OTP_MAX_ATTEMPTS } from './auth';
 import { syncOn } from './oneLabib';
 
 export interface Owner { kind: 'account' | 'team'; id: string }
@@ -78,14 +79,16 @@ export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'memb
   };
 }
 
+/** the invites waiting for this person's email, once it is proved to be theirs: anyone can register an address with a password */
 export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<CloudInviteForMe[]> {
+  if (!account.emailVerified) return [];
   const now = ctx.clock();
   const open = await ctx.repo.teamInvites.find({ email: account.email, status: 'open', expiresAt: { gt: now } });
   const out: CloudInviteForMe[] = [];
   for (const i of open) {
     const team = await ctx.repo.teams.get(i.teamId);
     if (!team || team.deletedAt) continue;
-    out.push({ id: i.id, teamId: team.id, teamName: team.name, role: i.role, invitedBy: i.invitedBy, expiresAt: i.expiresAt });
+    out.push({ id: i.id, teamId: team.id, teamName: team.name, role: i.role, ...(i.invitedBy ? { invitedBy: i.invitedBy } : {}), expiresAt: i.expiresAt });
   }
   return out;
 }
@@ -94,6 +97,16 @@ export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<Cloud
 export function homeOf(r: RunnerRow | undefined): CloudHome | undefined {
   if (!r?.home) return undefined;
   return { where: r.home, since: r.homeSince ?? r.updatedAt, ...(r.homeCopy ? { copy: r.homeCopy } : {}), ...(r.homeName ? { name: r.homeName } : {}) };
+}
+
+/**
+ * How the signed-in person can confirm the account's email from an app: nothing when it is confirmed, or when no code can
+ * be sent from here (the apps then show nothing). `codeUntil`: a code is on its way there already.
+ */
+export async function confirmEmailOf(ctx: Ctx, account: AccountRow): Promise<CloudAccount['confirmEmail']> {
+  if (account.emailVerified || !ctx.config.verifyByCode) return undefined;
+  const [code] = await ctx.repo.otps.find({ identifier: account.email, consumedAt: null, expiresAt: { gt: ctx.clock() } }, { orderBy: ['createdAt', 'desc'], limit: 1 });
+  return { password: !!(await ctx.repo.passwords.get(account.id)), ...(code && code.attempts < OTP_MAX_ATTEMPTS ? { codeUntil: code.expiresAt } : {}) };
 }
 
 export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudAccount> {
@@ -105,6 +118,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
   const ended = status === 'ended' || status === 'on_hold';
   const trial = ctx.config.TRIAL_DAYS;
   const home = homeOf(await ctx.repo.runners.get(account.id));
+  const confirmEmail = await confirmEmailOf(ctx, account);
   return {
     id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN, emailVerified: account.emailVerified,
     ...(account.name ? { name: account.name } : {}),
@@ -116,6 +130,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
     teams, invites,
     ...((await syncOn(ctx, account)) ? { sync: true } : {}),
     ...(home ? { home } : {}),
+    ...(confirmEmail ? { confirmEmail } : {}),
   };
 }
 
@@ -132,7 +147,7 @@ export function wholeGb<S extends { memory: number }>(shape: S): S {
 }
 
 /** on hold or after the plan ended, and still kept: its owner may have it opened for copying */
-export const canOpen = (c: ComputerRow, now: number): boolean => (c.state === 'export-only' || c.state === 'on-hold') && !!c.providerId && (c.exportUntil ?? 0) > now;
+export const canOpen = (c: ComputerRow, now: number): boolean => (c.state === 'export-only' || c.state === 'on-hold') && !!c.providerId && !c.moving && (c.exportUntil ?? 0) > now;
 
 export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   const c = await computerOf(ctx, o);
@@ -158,6 +173,7 @@ export async function computerView(ctx: Ctx, o: Owner): Promise<CloudComputer> {
   if (c.publicUrl && !['provisioning', 'failed', 'deleted'].includes(c.state)) {
     out.computer = {
       id: c.id, region: c.region, shape: wholeGb(c.shape), publicUrl: c.publicUrl, hostName: c.hostName, recentWakes: [],
+      ...(c.movedFrom?.length ? { movedFrom: c.movedFrom } : {}),
       ...(c.version !== null ? { version: c.version } : {}),
       ...(c.resizing ? { resizing: true } : {}),
       ...(c.nextWakeAt && c.state === 'asleep' ? { nextWakeAt: c.nextWakeAt } : {}),
@@ -199,8 +215,9 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
     });
   }
   const invites = await ctx.repo.teamInvites.find({ teamId: team.id, status: 'open', expiresAt: { gt: now } }, { orderBy: ['since', 'asc'] });
-  for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy });
+  for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy, ...(canManage && i.mail === 'failed' ? { mailFailed: true } : {}) });
   const sched = sub?.scheduledChange;
+  for (const p of people) if (p.invitedBy === '') delete p.invitedBy; // their account is deleted
   return {
     ...summary,
     ...(sub ? { subscription: subscriptionView(sub) } : {}),

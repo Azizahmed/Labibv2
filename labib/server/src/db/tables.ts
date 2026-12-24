@@ -104,10 +104,12 @@ export const teamMembers: TableDef<TeamMemberRow> = {
 export interface TeamInviteRow {
   id: string; teamId: string; email: string; role: 'admin' | 'member'; tokenHash: string; invitedBy: string; since: number; expiresAt: number;
   status: 'open' | 'accepted' | 'revoked' | 'declined';
+  /** whether its last email went out; null: an invite from before this was kept */
+  mail?: 'sent' | 'failed' | null;
 }
 export const teamInvites: TableDef<TeamInviteRow> = {
   name: 'team_invites',
-  cols: { id: t(), teamId: t(), email: t(), role: t(), tokenHash: t(), invitedBy: t(), since: n(), expiresAt: n(), status: t() },
+  cols: { id: t(), teamId: t(), email: t(), role: t(), tokenHash: t(), invitedBy: t(), since: n(), expiresAt: n(), status: t(), mail: t(true) },
   index: [['teamId'], ['email']],
 };
 
@@ -211,6 +213,12 @@ export interface ComputerRow {
   agentBusy?: boolean | null;
   /** the server the owner picked for it, by name (a free plan): it is made there or nowhere. Null: the one with the most room */
   wantHost?: string | null;
+  /** the move under way (services/moves.ts) while the computer is down for it: nothing else touches its machine then */
+  moving?: string | null;
+  /** which backend token is its own (context.ts `backendTokenFor`): each move gives the next; null: the first */
+  tokenGen?: number | null;
+  /** the addresses it had on the hosts it was moved from: a device paired there knows it by them (`computer.movedFrom`) */
+  movedFrom?: string[] | null;
 }
 export const computers: TableDef<ComputerRow> = {
   name: 'computers',
@@ -218,10 +226,51 @@ export const computers: TableDef<ComputerRow> = {
     id: t(), ownerKind: t(), ownerId: t(), providerId: t(true), state: t(), region: t(), shape: j(), publicUrl: t(true), hostName: t(), version: i(true), noticeSeq: i(),
     lastHeartbeatAt: n(true), nextWakeAt: n(true), lastActiveAt: n(), progress: t(true), message: t(true), exportUntil: n(true), controlKey: t(true), repair: j(true),
     resizing: b(), suspended: b(), createdAt: n(), deletedAt: n(true),
-    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true), wantHost: t(true),
+    openState: t(true), openUntil: n(true), reminded: i(true), agentBusy: b(true), wantHost: t(true), moving: t(true), tokenGen: i(true), movedFrom: j(true),
   },
   unique: [['ownerKind', 'ownerId']],
   index: [['state']],
+};
+
+/**
+ * One computer's move from a host of ours to another (services/moves.ts). `step` is where it is; what each step needs to be
+ * run again is in the row, so any process can take it up after a crash. The row stays afterwards: what was moved, by whom,
+ * and until when the old copy is kept.
+ */
+export type MoveStep = 'queued' | 'reserving' | 'waiting' | 'closing' | 'saving' | 'copying' | 'filling' | 'checking' | 'switching' | 'opening' | 'retiring' | 'returning' | 'done' | 'failed' | 'cancelled' | /** going back to the old copy, and gone back */ 'backing' | 'undone';
+export interface MoveRow {
+  id: string; computerId: string;
+  /** the computer's id while the move is under way (one at a time per computer), null after */
+  live: string | null;
+  fromHost: string; /** null: the one with the most room, picked when its turn comes */ toHost: string | null;
+  fromProviderId: string; fromUrl: string; toProviderId: string | null; toUrl: string | null;
+  step: MoveStep; /** its state before it was closed, to go back to */ was: ComputerState | null;
+  askedBy: string; /** the same for every computer of one drain */ batch: string | null;
+  /** why it failed or was refused: the console says `code` in the owner's language */
+  error: { code: string; message: string } | null; /** the owner asked to stop it */ cancel: boolean;
+  /** going back to the old copy although the new computer can't be stopped (its server is gone) */ force: boolean;
+  /** the backend token's generation of the computer it makes, and of the one it leaves */
+  gen: number; fromGen: number;
+  archive: { backupId: string; sizeBytes: number; sha256: string; contentBytes: number | null } | null; fromArch: string | null;
+  /** a hash of the devices paired with it, to compare after */
+  print: string | null;
+  /** when the new computer first called this server with its own token */
+  seenAt: number | null;
+  tries: number; /** a server or the computer hasn't answered since then */ quietAt: number | null; createdAt: number; /** when this step began */ stepAt: number; startedAt: number | null; /** when it was closed, and when it was back */ closedAt: number | null; backAt: number | null; finishedAt: number | null;
+  /** the copy on the old host: kept until then; `deleted`: gone; `lost`: its host couldn't be reached to delete it */
+  copy: 'kept' | 'deleted' | 'lost' | null; keepUntil: number | null;
+  /** which of the two is the copy left behind (the new one, once somebody went back to the old copy) */
+  leftId: string | null;
+}
+export const moves: TableDef<MoveRow> = {
+  name: 'computer_moves',
+  cols: {
+    id: t(), computerId: t(), live: t(true), fromHost: t(), toHost: t(true), fromProviderId: t(), fromUrl: t(), toProviderId: t(true), toUrl: t(true), step: t(), was: t(true), askedBy: t(), batch: t(true),
+    error: j(true), cancel: b(), force: b(), gen: i(), fromGen: i(), archive: j(true), fromArch: t(true), print: t(true), seenAt: n(true), tries: i(), quietAt: n(true), createdAt: n(), stepAt: n(), startedAt: n(true), closedAt: n(true),
+    backAt: n(true), finishedAt: n(true), copy: t(true), keepUntil: n(true), leftId: t(true),
+  },
+  unique: [['live']],
+  index: [['computerId'], ['batch']],
 };
 
 export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: 'done' | 'failed' | 'needs-you' | 'credit_low'; threadId: string | null }
@@ -354,7 +403,7 @@ export const panelSessions: TableDef<PanelSessionRow> = {
 export interface PanelAuditRow {
   id: string; at: number;
   /** the operator's email, or `cli` for the commands run on the server */
-  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | null; targetId: string | null;
+  operator: string; action: string; targetKind: 'account' | 'team' | 'operator' | 'computer' | null; targetId: string | null;
   detail: Record<string, unknown> | null; ip: string | null;
 }
 export const panelAudit: TableDef<PanelAuditRow> = {
@@ -458,4 +507,62 @@ export const sealed: TableDef<SealedRow> = {
   cols: { id: t(), rev: i(), data: t(), updatedAt: n() },
 };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;
+/**
+ * What is wrong now, for the operators (services/alerts.ts): one row per problem, so a restart doesn't tell it again and of
+ * several processes one sends the mail. No names and no emails of customers: ids only.
+ */
+export interface AlertItem { key: string; text: string; at: number; /** it has been told */ told: boolean }
+export interface AlertRow {
+  /** the problem: `host:<name>:down`, `job:computer.create`… */
+  id: string; title: string;
+  /** what it happened to: the newest, `MAX_ITEMS` at most */
+  items: AlertItem[];
+  /** how many times it was seen since it opened */
+  seen: number;
+  openedAt: number; lastSeenAt: number;
+  /** nothing is told until it has been there this long (a server that restarts isn't a problem) */
+  confirmMs: number;
+  /** over once it hasn't been seen for this long; null: over some minutes after it was said to be (`clearSince`) */
+  quietMs: number | null; clearSince: number | null;
+  closedAt: number | null;
+  /** when it was last told, in the log or by mail, and how many mails about it went out since it opened */
+  lastToldAt: number | null; mails: number;
+  /** the mail being sent, kept until it is: a process that dies in between leaves it for the next */
+  outbox: {
+    key: string; subject: string; text: string; /** who hasn't got it */ to: string[]; lockedUntil: number;
+    /** it has its places among the day's emails */ counted?: boolean; /** the day had none left: it goes with the next digest */ later?: boolean;
+  } | null;
+}
+export const alerts: TableDef<AlertRow> = {
+  name: 'alerts',
+  cols: {
+    id: t(), title: t(), items: j(), seen: i(), openedAt: n(), lastSeenAt: n(), confirmMs: n(), quietMs: n(true), clearSince: n(true), closedAt: n(true),
+    lastToldAt: n(true), mails: i(), outbox: j(true),
+  },
+};
+
+/** when something last happened, for whoever asks: `worker` (it is alive), `watch`, `backup:<computer>` (services/watch.ts) */
+export interface PulseRow { id: string; at: number }
+export const pulses: TableDef<PulseRow> = { name: 'pulses', cols: { id: t(), at: n() } };
+
+/**
+ * An account whose deletion was asked for (services/deletion.ts). `id` is the account's. `asking` lasts one write, `waiting`
+ * until `deleteAt` (it can be called off: `undone`, then the row goes), `running` while it is deleted, `done` stays: that it
+ * was asked for and when it was done, and nothing about the person.
+ */
+export interface AccountDeletionRow {
+  id: string; askedAt: number; deleteAt: number; by: 'person' | 'operator';
+  /** the account's email wasn't proved to be theirs when they asked: if its owner turns up since, this request isn't theirs */
+  unproved: boolean;
+  status: 'asking' | 'waiting' | 'undone' | 'running' | 'done';
+  /** the subscriptions whose renewal this stopped, to start again if it is called off */
+  stopped: string[];
+  startedAt: number | null; doneAt: number | null;
+}
+export const accountDeletions: TableDef<AccountDeletionRow> = {
+  name: 'account_deletions',
+  cols: { id: t(), askedAt: n(), deleteAt: n(), by: t(), unproved: b(), status: t(), stopped: j(), startedAt: n(true), doneAt: n(true) },
+  index: [['status', 'deleteAt']],
+};
+
+export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves] as const;

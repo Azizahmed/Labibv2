@@ -45,7 +45,7 @@ export class PhotonOAuth {
   async register(redirectUri: string): Promise<string> {
     const res = await this.fetcher(`${this.origins.oauth}/oauth2/register`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ client_name: 'AppuBot', client_uri: 'https://appu.bot', redirect_uris: [redirectUri] }),
+      body: JSON.stringify({ client_name: 'Labib', client_uri: 'https://labib.bot', redirect_uris: [redirectUri] }), // LABIB: Labib signs in as itself
     });
     if (!res.ok) throw await problem(res);
     const out = await res.json() as { client_id?: string };

@@ -19,11 +19,12 @@ import { rpc } from './lib/gateway';
 import { native } from './lib/native';
 import { reopenLastComputer, useCloudLink } from './features/cloud/cloudClient';
 import { IS_WEB } from './lib/platform'; // LABIB
-import { WebHome } from './features/cloud/WebHome'; // LABIB: the web version's front (docs/HOME-DESIGN.md, "The web")
+import { WebHome, WebSplash } from './features/cloud/WebHome'; // LABIB: the web version's front (docs/HOME-DESIGN.md, "The web")
 import { watchMacCloudOnly } from './features/cloud/cloudOnly';
 import { watchSync } from './features/cloud/oneLabib'; // LABIB: one Labib on the person's computers
 import { OneLabibNotice } from './features/cloud/OneLabibNotice'; // LABIB
 import { HomeNotices } from './features/cloud/HomeNotices'; // LABIB: the home (docs/HOME-DESIGN.md)
+import { EmailNotice } from './features/cloud/ConfirmEmail'; // LABIB: the account's email, not confirmed yet
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
@@ -94,11 +95,12 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {!hydrated || placing ? <Splash error={error} /> : IS_WEB ? <WebHome><MainLayout /></WebHome> : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /></Suspense>}
+      {IS_WEB && !hydrated ? <WebSplash error={error} /> /* LABIB */ : !hydrated || placing ? <Splash error={error} /> : IS_WEB ? <WebHome><MainLayout /></WebHome> : onboarded || onCloud ? <MainLayout /> : <Suspense fallback={<Splash error={error} />}><Onboarding /></Suspense>}
       {hydrated ? <ModalHost /> : null}
       {/* a stopped version: over everything but the connection screen */}
       {hydrated ? <UpdateRequired /> : null}
       {hydrated && onboarded && !isVoiceBarView() ? <OneLabibNotice /> : null}
+      {hydrated && (onboarded || IS_WEB) && !isVoiceBarView() ? <EmailNotice /> : null} {/* LABIB */}
       {hydrated && !isVoiceBarView() && !IS_WEB ? <HomeNotices /> : null} {/* LABIB: it outlives a switch of computers */}
       {hydrated && !isVoiceBarView() && !IS_WEB ? <SignInAsk /> : null} {/* LABIB: a browser asking to sign in (Labib in Chrome) */}
       <Toaster />

@@ -23,7 +23,7 @@ describe('address classes', () => {
     expect(hostKind('100.91.133.6')).toBe('tailscale');
     expect(hostKind('my-mac.tail1234.ts.net')).toBe('magicdns');
     expect(hostKind('192.168.1.20')).toBe('lan');
-    expect(hostKind('labib.azoz.cloud')).toBe('lan');
+    expect(hostKind('labib.bot')).toBe('lan');
     expect(hostKind('Sarthaks-Mac.local')).toBe('lan');
     expect(hostKind('127.0.0.1')).toBe('loopback');
     expect(hostRoute('my-mac.tail1234.ts.net')).toBe('tailscale');

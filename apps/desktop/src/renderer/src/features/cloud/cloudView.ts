@@ -48,7 +48,7 @@ export function phaseWords(p: CloudPhase, v?: CloudAccountView | null, now = Dat
     case 'asleep': return c?.message
       ? { label: t('labib.acct.phase.asleep'), tone: 'warning', line: serverLineWords(c.message, t('labib.acct.phase.asleep.line')) }
       : { label: t('labib.acct.phase.asleep'), tone: 'neutral', line: t('labib.acct.phase.asleep.line') };
-    case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: t('labib.acct.phase.waking.line') };
+    case 'waking': return { label: t('labib.acct.phase.waking'), tone: 'accent', line: c?.progress ? serverLineWords(c.progress, t('labib.acct.phase.waking.line')) : t('labib.acct.phase.waking.line') }; // LABIB: being moved to another server says so
     case 'stopped': return { label: t('labib.acct.phase.stopped'), tone: 'neutral', line: t('labib.acct.phase.stopped.line') };
     case 'past-due': return {
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
@@ -253,7 +253,7 @@ export function memberRows(team: CloudTeam, now = Date.now()): MemberRow[] {
       // LABIB: in the interface's language, the inviter's email set apart
       id: m.id, email: m.email, role: t(m.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'), invited, you: !!m.you, expired,
       suspended: !invited && !!m.suspendedAt, owner: !!m.owner, lastActive: !invited && m.lastActiveAt ? agoWords(m.lastActiveAt, now) : '',
-      line: invited
+      line: invited && m.mailFailed && !expired ? t('labib.acct.member.mailFailed') : invited // LABIB: its email didn't go out
         ? (m.expiresAt ? (m.expiresAt < now ? t('labib.acct.member.expired') : t('labib.acct.member.expires', { date: dateWords(m.expiresAt, now) })) : t('labib.acct.member.invited'))
           + (m.invitedBy ? t('labib.acct.member.by', { email: iso(m.invitedBy) }) : '')
         : t('labib.acct.member.joined', { date: dateWords(m.since, now) }),

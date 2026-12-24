@@ -61,7 +61,7 @@ export class App {
     this.api = o.api ?? API;
     const f = o.fetch ? { fetch: o.fetch } : {};
     const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => { setTimeout(r, ms); }));
-    this.signIn = new SignIn({ api: this.api, ...f, device: describeBrowser, onView: (v) => { this.awake.need('sign-in', v.step === 'waiting' && !v.ended); this.push(); }, onSignedIn: (s) => this.signedIn(s), sleep });
+    this.signIn = new SignIn({ api: this.api, ...f, device: describeBrowser, lang: () => this.lang, onView: (v) => { this.awake.need('sign-in', v.step === 'waiting' && !v.ended); this.push(); }, onSignedIn: (s) => this.signedIn(s), sleep });
     this.appRequest = new AppRequest({ api: this.api, ...f, token: () => this.token, device: describeBrowser, now: Date.now, sleep });
   }
 

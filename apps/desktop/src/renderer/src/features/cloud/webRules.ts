@@ -56,6 +56,17 @@ export function webScreen(view: CloudAccountView | null, on: { computer: Compute
 }
 
 /**
+ * What the page says while the cloud computer it is on hasn't answered in this tab (`there`: it has, or its saved copy is
+ * on screen, or the person asked for the window). null: the window itself, which also says a refusal (unpaired, too old).
+ * A computer that was asleep is given longer (`veryLate`) than one that was running (`late`) before it is called failed.
+ */
+export function comingUp(o: { on: boolean; there: boolean; conn: string; asleep: boolean; late: boolean; veryLate: boolean }): 'opening' | 'waking' | 'failed' | null {
+  if (!o.on || o.there || o.conn === 'unauthorized' || o.conn === 'incompatible') return null;
+  if (o.veryLate || (o.late && !o.asleep)) return 'failed';
+  return o.asleep ? 'waking' : 'opening';
+}
+
+/**
  * A file's type as the web version hands it to the browser. A blob: page has this site's own origin (the account pages,
  * the operators' panel), so what a browser would open as a document, agent-made as it may be, is only ever text there.
  */

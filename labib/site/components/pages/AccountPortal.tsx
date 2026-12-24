@@ -1,18 +1,19 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Footer, Header } from '../Chrome';
-import { OtpPasswordReset } from '../OtpPasswordReset';
+import { SignIn } from '../SignIn';
+import { EmailStatus, VerifyEmail } from '../VerifyEmail';
+import { EMAIL_WORDS, type AccountEmail } from '@/lib/verifyEmail';
 import { PERSONAL, yearly } from '@/lib/plans';
 import {
   apiFetch, ApiClientError, fmtDate, fmtDateTime, fmtSar, loadCustomerToken, saveCustomerToken,
 } from '@/lib/api';
-import { href, SUPPORT_EMAIL } from '@/lib/site';
+import { href } from '@/lib/site';
 import { num, type Lang } from '@/lib/strings';
 
 interface OverviewResponse {
-  account: {
+  account: AccountEmail & {
     id: string;
-    email: string;
     name?: string | null;
     phone?: string | null;
     plan?: string | null;
@@ -83,22 +84,15 @@ const COPY = {
   ar: {
     kicker: 'بوابة المشتركين',
     title: 'حسابك في لبيب',
-    subtitle: 'أدر اشتراكك، وكمبيوتراتك السحابية، وترقية الباقة، وسجل الفواتير، وأمان حسابك من مكان واحد.',
-    signIn: 'تسجيل الدخول',
-    signUp: 'إنشاء حساب جديد',
+    subtitle: 'أدر اشتراكك، وكمبيوتراتك السحابية، وترقية الباقة، وسجل الفواتير، وبياناتك من مكان واحد.',
     name: 'الاسم الكامل',
     email: 'البريد الإلكتروني',
     phone: 'رقم الجوال (اختياري)',
-    password: 'كلمة المرور',
-    passwordHint: '10 أحرف على الأقل، غير شائعة.',
-    signInBtn: 'دخول إلى حسابي',
-    signUpBtn: 'إنشاء الحساب والدخول',
-    forgotNote: 'نسيت كلمة المرور؟ تواصل معنا على',
     signOut: 'تسجيل الخروج',
     tabOverview: 'الكمبيوترات والملخص',
     tabPlan: 'الباقة والترقية',
     tabBilling: 'سجل الفواتير',
-    tabSecurity: 'الملف والأمان',
+    tabSecurity: 'بياناتك',
     kpiPlan: 'الباقة الحالية',
     kpiComputer: 'الكمبيوتر السحابي',
     kpiVoice: 'رصيد الصوت المتبقي',
@@ -144,13 +138,6 @@ const COPY = {
     profileTitle: 'المعلومات الشخصية',
     saveProfile: 'حفظ التغييرات',
     profileSaved: 'تم تحديث بيانات ملفك الشخصي بنجاح.',
-    passwordTitle: 'تغيير كلمة المرور',
-    currentPassword: 'كلمة المرور الحالية',
-    newPassword: 'كلمة المرور الجديدة',
-    confirmPassword: 'تأكيد كلمة المرور الجديدة',
-    changePasswordBtn: 'تحديث كلمة المرور',
-    passwordMismatch: 'كلمة المرور الجديدة وتأكيدها غير متطابقين.',
-    passwordChanged: 'تم تحديث كلمة المرور بنجاح.',
     refresh: 'تحديث',
     states: {
       running: 'يعمل الآن',
@@ -174,22 +161,15 @@ const COPY = {
   en: {
     kicker: 'Subscriber Portal',
     title: 'Your Labib Account',
-    subtitle: 'Manage your subscription, cloud computers, plan upgrades, billing history, and account security in one place.',
-    signIn: 'Sign in',
-    signUp: 'Create account',
+    subtitle: 'Manage your subscription, cloud computers, plan upgrades, billing history, and your details in one place.',
     name: 'Full name',
     email: 'Email address',
     phone: 'Mobile number (optional)',
-    password: 'Password',
-    passwordHint: 'At least 10 characters, not a common password.',
-    signInBtn: 'Sign in to my account',
-    signUpBtn: 'Create account & sign in',
-    forgotNote: 'Forgot your password? Email us at',
     signOut: 'Sign out',
     tabOverview: 'Overview & Computers',
     tabPlan: 'Plan & Upgrades',
     tabBilling: 'Billing History',
-    tabSecurity: 'Profile & Security',
+    tabSecurity: 'Your details',
     kpiPlan: 'Current plan',
     kpiComputer: 'Cloud computer',
     kpiVoice: 'Voice remaining',
@@ -235,13 +215,6 @@ const COPY = {
     profileTitle: 'Personal Information',
     saveProfile: 'Save changes',
     profileSaved: 'Your profile has been updated.',
-    passwordTitle: 'Change Password',
-    currentPassword: 'Current password',
-    newPassword: 'New password',
-    confirmPassword: 'Confirm new password',
-    changePasswordBtn: 'Update password',
-    passwordMismatch: 'New password and confirmation do not match.',
-    passwordChanged: 'Password updated successfully.',
     refresh: 'Refresh',
     states: {
       running: 'Running',
@@ -276,13 +249,6 @@ export function AccountPortal({ lang }: { lang: Lang }) {
   const c = COPY[lang];
   const [token, setToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
-  const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-in');
-  const [resetMode, setResetMode] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [nameInput, setNameInput] = useState('');
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState('');
 
   const [tab, setTab] = useState<'overview' | 'plan' | 'billing' | 'security'>('overview');
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
@@ -297,12 +263,14 @@ export function AccountPortal({ lang }: { lang: Lang }) {
   const [preview, setPreview] = useState<{ plan: string; interval: 'monthly' | 'yearly'; data: PlanPreview } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
-  // Profile & password state
+  // Profile state
   const [profName, setProfName] = useState('');
   const [profPhone, setProfPhone] = useState('');
-  const [curPw, setCurPw] = useState('');
-  const [newPw, setNewPw] = useState('');
-  const [confirmPw, setConfirmPw] = useState('');
+
+  // the page changed under a person who just typed a code: say where they are
+  const heading = useRef<HTMLHeadingElement>(null);
+  const entered = useRef(false);
+  useEffect(() => { if (overview && entered.current) { entered.current = false; heading.current?.focus(); } }, [overview]);
 
   const labelState = (s?: string) => (s ? c.states[s] ?? s : '—');
 
@@ -343,29 +311,14 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     }
   }, [refresh]);
 
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthBusy(true);
-    try {
-      const path = authMode === 'sign-up' ? '/v1/auth/password/sign-up' : '/v1/auth/password/sign-in';
-      const r = await apiFetch<{ token: string }>(path, {
-        body: {
-          email: email.trim(),
-          password,
-          ...(authMode === 'sign-up' && nameInput.trim() ? { name: nameInput.trim() } : {}),
-          device: { name: 'Labib Web Portal', platform: 'web' },
-        },
-      });
-      saveCustomerToken(r.token);
-      setToken(r.token);
-      setPassword('');
-      await refresh(r.token);
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setAuthBusy(false);
-    }
+  /** signed in here, or signed in again after the email was confirmed */
+  const enter = (t: string) => {
+    entered.current = true;
+    setLoading(true);
+    saveCustomerToken(t);
+    setToken(t);
+    setBanner(null);
+    void refresh(t);
   };
 
   const handleSignOut = async () => {
@@ -440,7 +393,8 @@ export function AccountPortal({ lang }: { lang: Lang }) {
         setPreview({ plan: planId, interval, data });
       }
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      const unverified = e instanceof ApiClientError && e.code === 'email_unverified' && !!overview?.account.confirmEmail;
+      setBanner({ kind: 'err', text: unverified ? EMAIL_WORDS[lang].said.needed : e instanceof Error ? e.message : String(e) });
     } finally {
       setActionBusy(false);
     }
@@ -495,30 +449,6 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token) return;
-    if (newPw !== confirmPw) {
-      setBanner({ kind: 'err', text: c.passwordMismatch });
-      return;
-    }
-    setActionBusy(true);
-    setBanner(null);
-    try {
-      await apiFetch('/v1/account/password', {
-        method: 'POST', token, body: { currentPassword: curPw || undefined, newPassword: newPw },
-      });
-      setCurPw('');
-      setNewPw('');
-      setConfirmPw('');
-      setBanner({ kind: 'ok', text: c.passwordChanged });
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
   const sub = overview?.account.subscription;
   const freeNow = !!sub?.free && sub.status === 'active';
   const comp = overview?.computer;
@@ -529,11 +459,11 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     <>
       <Header lang={lang} path="/account/" />
       <main id="main" className="portal-shell">
-        <div className="portal-hero">
+        {booting || token ? <div className="portal-hero">
           <div>
             <p className="kicker">{c.kicker}</p>
-            <h1>{overview ? (overview.account.name || overview.account.email) : c.title}</h1>
-            <p>{overview ? overview.account.email : c.subtitle}</p>
+            <h1 ref={heading} tabIndex={-1}>{overview ? (overview.account.name || overview.account.email) : c.title}</h1>
+            <p>{overview ? <><bdi dir="ltr">{overview.account.email}</bdi> <EmailStatus lang={lang} account={overview.account} /></> : c.subtitle}</p>
           </div>
           {token ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -541,66 +471,24 @@ export function AccountPortal({ lang }: { lang: Lang }) {
               <button type="button" className="button button-outline button-sm" onClick={() => void handleSignOut()}>{c.signOut}</button>
             </div>
           ) : null}
-        </div>
+        </div> : null}
 
         {banner ? <div className={`alert ${banner.kind === 'ok' ? 'alert-ok' : 'alert-err'}`} role="status">{banner.text}</div> : null}
 
-        {booting ? (
+        {booting || (token && !overview && loading) ? (
           <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جار تحميل حسابك…' : 'Loading your account…'}</p></div>
-        ) : !token || !overview ? (
-          <div className="auth-wrap">
-            {resetMode ? (
-              <OtpPasswordReset
-                lang={lang}
-                defaultEmail={email}
-                onCancel={() => setResetMode(false)}
-                onDone={(em) => {
-                  setEmail(em);
-                  setResetMode(false);
-                  setAuthMode('sign-in');
-                  setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تعيين كلمة المرور الجديدة بنجاح. سجّل الدخول الآن.' : 'New password saved. You can sign in now.' });
-                }}
-              />
-            ) : (
-              <>
-                <div className="auth-tabs" role="tablist">
-                  <button type="button" role="tab" className="auth-tab" aria-selected={authMode === 'sign-in'} onClick={() => { setAuthMode('sign-in'); setAuthError(''); }}>{c.signIn}</button>
-                  <button type="button" role="tab" className="auth-tab" aria-selected={authMode === 'sign-up'} onClick={() => { setAuthMode('sign-up'); setAuthError(''); }}>{c.signUp}</button>
-                </div>
-                {authError ? <div className="alert alert-err" role="alert">{authError}</div> : null}
-                <form onSubmit={(e) => void handleAuth(e)}>
-                  {authMode === 'sign-up' ? (
-                    <div className="field">
-                      <label htmlFor="acc-name">{c.name}</label>
-                      <input id="acc-name" value={nameInput} onChange={(e) => setNameInput(e.target.value)} autoComplete="name" maxLength={120} />
-                    </div>
-                  ) : null}
-                  <div className="field">
-                    <label htmlFor="acc-email">{c.email}</label>
-                    <input id="acc-email" type="email" dir="ltr" required autoComplete={authMode === 'sign-up' ? 'email' : 'username'} value={email} onChange={(e) => setEmail(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="acc-pw">{c.password}</label>
-                    <input id="acc-pw" type="password" dir="ltr" required minLength={authMode === 'sign-up' ? 10 : 1} autoComplete={authMode === 'sign-up' ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-                    {authMode === 'sign-up' ? <span className="field-hint">{c.passwordHint}</span> : null}
-                  </div>
-                  <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={authBusy}>
-                    {authMode === 'sign-up' ? c.signUpBtn : c.signInBtn}
-                  </button>
-                </form>
-                <div style={{ marginTop: 16, textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <button type="button" className="button button-outline button-sm" onClick={() => setResetMode(true)}>
-                    {lang === 'ar' ? 'نسيت كلمة المرور؟ إعادة تعيين برمز التحقق' : 'Forgot password? Reset with 6-digit code'}
-                  </button>
-                  <p className="field-hint">
-                    {c.forgotNote} <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-        ) : (
+        ) : !token ? (
+          <SignIn lang={lang} onToken={enter} />
+        ) : !overview ? null : (
           <>
+            <VerifyEmail
+              key={overview.account.id}
+              lang={lang}
+              token={token}
+              account={overview.account}
+              onVerified={(fresh) => { enter(fresh ?? token); setBanner({ kind: 'ok', text: EMAIL_WORDS[lang].said.verified }); }}
+              onEnded={() => void refresh(token)}
+            />
             <div className="kpi-grid">
               <div className="kpi">
                 <span className="kpi-label">{c.kpiPlan}</span>
@@ -838,24 +726,6 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                     <input id="prof-phone" dir="ltr" placeholder="05xxxxxxxx" value={profPhone} onChange={(e) => setProfPhone(e.target.value)} maxLength={40} />
                   </div>
                   <button type="submit" className="button button-sm" disabled={actionBusy}>{c.saveProfile}</button>
-                </form>
-
-                <form className="panel-card" onSubmit={(e) => void handleChangePassword(e)}>
-                  <div className="panel-card-head"><h2>{c.passwordTitle}</h2></div>
-                  <div className="field">
-                    <label htmlFor="pw-cur">{c.currentPassword}</label>
-                    <input id="pw-cur" type="password" dir="ltr" autoComplete="current-password" value={curPw} onChange={(e) => setCurPw(e.target.value)} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="pw-new">{c.newPassword}</label>
-                    <input id="pw-new" type="password" dir="ltr" required minLength={10} autoComplete="new-password" value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-                    <span className="field-hint">{c.passwordHint}</span>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="pw-conf">{c.confirmPassword}</label>
-                    <input id="pw-conf" type="password" dir="ltr" required minLength={10} autoComplete="new-password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
-                  </div>
-                  <button type="submit" className="button button-sm" disabled={actionBusy}>{c.changePasswordBtn}</button>
                 </form>
               </div>
             ) : null}

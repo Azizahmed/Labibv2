@@ -4,18 +4,23 @@ import { AuthService } from './auth';
 import { BillingService } from './billing';
 import { ComputerService } from './computers';
 import { TeamService } from './teams';
+import { MoveService } from './moves';
+import { CleanupService } from './cleanup';
+import { DeletionService } from './deletion';
 import { RunnerService } from './runner';
 import { SealedService } from './sealed';
 import { VoiceService } from './voice';
 import { TeamWorkspaceService } from './workspaces';
 import { PanelService } from '../panel/service';
 
-export interface Services { ctx: Ctx; auth: AuthService; /** sign-in requests sent to the person's Labib apps */ appRequests: AppRequestService; computers: ComputerService; billing: BillingService; teams: TeamService; workspaces: TeamWorkspaceService; /** the operator panel (src/panel) */ panel: PanelService; voice: VoiceService; /** which copy runs (docs/SYNC-PLAN.md, Phase 3) */ runner: RunnerService; /** the copies' sealed secrets (Phase 4) */ sealed: SealedService }
+export interface Services { ctx: Ctx; auth: AuthService; /** sign-in requests sent to the person's Labib apps */ appRequests: AppRequestService; computers: ComputerService; /** moving computers between servers */ moves: MoveService; billing: BillingService; teams: TeamService; workspaces: TeamWorkspaceService; /** the operator panel (src/panel) */ panel: PanelService; voice: VoiceService; /** which copy runs (docs/SYNC-PLAN.md, Phase 3) */ runner: RunnerService; /** the copies' sealed secrets (Phase 4) */ sealed: SealedService; /** deleting an account */ deletion: DeletionService; /** old rows */ cleanup: CleanupService }
 
 export function createServices(ctx: Ctx): Services {
   const computers = new ComputerService(ctx);
+  const moves = new MoveService(ctx, computers);
+  computers.moves = moves;
   const billing = new BillingService(ctx, computers);
   const teams = new TeamService(ctx, computers, billing);
   const auth = new AuthService(ctx);
-  return { ctx, auth, appRequests: new AppRequestService(ctx), computers, billing, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx, billing, auth), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx) };
+  return { ctx, auth, appRequests: new AppRequestService(ctx), computers, moves, billing, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx, billing, auth), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx), deletion: new DeletionService(ctx, auth, computers, teams), cleanup: new CleanupService(ctx) };
 }

@@ -31,6 +31,7 @@ import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/u
 
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
+  | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' // LABIB
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.phonesChanged' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
@@ -218,6 +219,9 @@ export function mockCloudView(state: MockCloudState): CloudAccountView {
   return { ...base, account: { ...base.account!, ...(invites.length ? { invites } : {}), teams: teams.map((t) => summary(t.team)) }, ...(teams.length ? { teams } : {}) };
 }
 
+/** LABIB: the email's state (`&email=`); absent: a server from before it. 123456 is the code, 000000 one that ran out */
+let emailKnob = q().get('email') as 'yes' | 'no' | 'password' | null;
+
 function personalView(s: PersonalState): CloudAccountView {
   // the plans are public: a signed-out app shows them too
   if (s === 'signed-out') return { signedIn: false, paired: false, catalog: catalog() };
@@ -243,6 +247,8 @@ function personalView(s: PersonalState): CloudAccountView {
       ...(q().get('photo') ? { name: 'Sarthak Gupta' } : {}),
       ...(q().get('photo') === '1' ? { photoUrl: MOCK_PHOTO } : {}),
       signupsOpen: s !== 'sold-out',
+      // LABIB: `&email=yes|no|password`: confirmed, not confirmed, the same with the account's password asked for; `&code=1`: a code is there already
+      ...(emailKnob ? { emailVerified: emailKnob === 'yes', ...(emailKnob === 'yes' ? {} : { confirmEmail: { password: emailKnob === 'password', ...(q().get('code') === '1' ? { codeUntil: now + 9 * 60_000 } : {}) } }) } : {}),
       trialDays: subscribed ? 0 : mockTrialDays(),
       ...(subscribed ? {
         status, plan: currentPlan, interval: currentInterval, region: 'us' as const,
@@ -465,6 +471,15 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       currentPlan = p.plan; currentInterval = p.interval; scheduledTo = null;
       move('provisioning', 1500); move('asleep', 9000);
       return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock' };
+    },
+    // LABIB
+    'cloudAccount.emailCode': () => ({ state: 'sent' as const, wait: 30 }),
+    'cloudAccount.confirmEmail': (p) => {
+      if (emailKnob === 'password' && (!p.password || p.password === 'wrong')) return { state: 'password' as const };
+      if (p.code !== '123456') return { state: p.code === '000000' ? 'expired' as const : 'code' as const };
+      emailKnob = 'yes';
+      g.later(refresh, 0);
+      return { state: 'verified' as const };
     },
     'cloudAccount.portal': (p) => { if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
     'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://run.labib.bot/account/teams/${p.team}` : 'https://run.labib.bot/account' }; },

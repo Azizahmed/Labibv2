@@ -59,7 +59,8 @@ async function start(names = ['host1', 'oci1']) {
   h = await harness({ PANEL_OPERATORS: `${OWNER},${VIEWER}=viewer`, COMPUTE_HOSTS: JSON.stringify(d.list) }, undefined, { hostFetch: d.fetchHost, compute: new HostProvider(hosts, { fetch: d.fetchHost }) as never });
   open.push(h);
   const admin = async (email: string) => {
-    await h.services.auth.signUpPassword(email, PASSWORD);
+    const me = await h.services.auth.signUpPassword(email, PASSWORD);
+    await h.ctx.repo.accounts.update(me.id, { emailVerified: true });
     const signIn = async () => {
       const r = await h.call('POST', '/v1/admin/login', { body: { email, password: PASSWORD } });
       expect(r.status).toBe(200);
@@ -102,21 +103,30 @@ describe('a free computer from the admin website', () => {
     expect(CloudComputerSchema.parse(comp.json).plan!.price!.amount).toBe(0);
   });
 
-  it('makes an account for someone who has none, with a link that sets their password', async () => {
+  it('makes an account for someone who has none, with a link to where they sign in', async () => {
     const { h, d, owner } = await start();
     const r = await owner('POST', '/v1/admin/free', { email: 'new@example.com', name: 'Sara', plan: 'pro', server: 'oci1' });
     expect(r.status).toBe(200);
     expect(r.json.created).toBe(true);
-    const url = new URL(r.json.passwordLink.url as string);
-    expect(url.pathname).toBe('/reset-password');
+    expect(r.json.passwordLink).toEqual({ url: 'https://api.test/sign-in' });
     await h.work();
     expect(d.boxes).toHaveLength(1);
-    // nobody gets in before the link is used, whatever password they try
+    // nobody gets in with a password they try: only a code sent to that address
     const signUp = (password: string) => h.call('POST', '/v1/auth/password/sign-up', { body: { email: 'new@example.com', password, device: { name: 'Web', platform: 'web' } } });
     expect((await signUp('Guessed-Pass#2026')).status).toBe(401);
-    await h.services.auth.resetPassword(url.searchParams.get('t')!, 'Chosen-Pass#2026');
-    const inn = await h.services.auth.signInPassword('new@example.com', 'Chosen-Pass#2026');
-    expect(inn).toMatchObject({ name: 'Sara', emailVerified: true });
+    const inn = await h.call('GET', '/v1/account', { token: await h.signIn('new@example.com') });
+    expect(inn.json).toMatchObject({ name: 'Sara', emailVerified: true, subscription: { free: true } });
+  });
+
+  it('by an email somebody registered but never confirmed is refused; by that account, it is the owner’s call', async () => {
+    const { h, d, owner } = await start();
+    const squat = await h.services.auth.signUpPassword('friend@example.com', PASSWORD);
+    const r = await owner('POST', '/v1/admin/free', { email: 'friend@example.com', plan: 'starter', server: 'oci1' });
+    expect([r.status, r.json.error.code]).toEqual([409, 'unverified']);
+    expect(await h.ctx.repo.subscriptions.count({})).toBe(0);
+    expect((await owner('POST', '/v1/admin/free', { accountId: squat.id, plan: 'starter', server: 'oci1' })).status).toBe(200);
+    await h.work();
+    expect(d.boxes).toHaveLength(1);
   });
 
   it('is never charged: its months roll on, even after a long gap', async () => {

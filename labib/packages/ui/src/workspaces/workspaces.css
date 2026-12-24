@@ -98,3 +98,6 @@
 .lb-ws-name-field { width: 100%; }
 @media (min-width: 640px) { .lb-ws-name-field { width: 300px; } }
 [dir='rtl'] .lb-ws-flip { transform: scaleX(-1); }
+
+/* the way to confirm the email, under or beside a refusal */
+.lb-ws-verify { align-self: flex-start; }

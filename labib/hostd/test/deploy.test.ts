@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
+import { BASH } from './sh';
 
 /** The host setup (deploy/setup-host.sh): the limits it gives hostd, from the machine it runs on, on either processor. */
 const DEPLOY = join(__dirname, '../deploy');
 const read = (f: string) => readFileSync(join(DEPLOY, f), 'utf8').replace(/\r\n/g, '\n');
 /** bash reads the script on its input (a Windows checkout may have CRLF line endings) */
 const limits = (...a: number[]) => {
-  const [computers, cpus, memoryMb, diskGb, minAvailableMb] = execFileSync('bash', ['-s', '--', 'limits', ...a.map(String)], { input: read('setup-host.sh'), encoding: 'utf8' }).trim().split(' ').map(Number);
+  const [computers, cpus, memoryMb, diskGb, minAvailableMb] = execFileSync(BASH, ['-s', '--', 'limits', ...a.map(String)], { input: read('setup-host.sh'), encoding: 'utf8' }).trim().split(' ').map(Number);
   return { computers, cpus, memoryMb, diskGb, minAvailableMb };
 };
 
@@ -34,6 +35,26 @@ describe('setup-host.sh', () => {
     expect(read('setup-host.sh')).toMatch(/FLAGS="--platform=systrap --oci-seccomp=false --overlay2=root:dir=\$SCRATCH"/);
     expect(read('setup-host.sh').match(/runsc install .*\$FLAGS/g)).toHaveLength(2);
     expect(read('labib-host-firewall')).toMatch(/169\.254\.0\.0\/16.*DOCKER-USER -d "\$net" -j DROP/);
+  });
+
+  it('answers a computer by its names under any host’s domain, and sends one that moved to its new host', () => {
+    const conf = read('nginx/labib-computers.conf');
+    const names = [...conf.matchAll(/server_name "~(\S+)";/g)].map((m) => new RegExp(m[1]!));
+    expect(names).toHaveLength(2);
+    for (const re of names) {
+      for (const n of ['c0123456789a.c.labib.bot', 'c0123456789a.oci1.c.labib.bot', 'c0123456789a.a.oci1.c.labib.bot']) expect(re.test(n)).toBe(true);
+      for (const n of ['oci1.c.labib.bot', 'c0123456789a.labib.bot', 'c0123456789a.xc.labib.bot', 'c0123456789a.c.labib.bot.evil.com', 'c0123.c.labib.bot']) expect(re.test(n)).toBe(false);
+    }
+    // the upstream is one variable, so a moved computer never reaches the copy kept here; a file that isn't there yet is fine
+    expect([...conf.matchAll(/proxy_pass (\S+);/g)].map((m) => m[1])).toEqual(['$labib_upstream', '$labib_upstream', 'http://127.0.0.1:8787/knock/$labib_cid']);
+    expect(conf).toMatch(/include \/etc\/nginx\/labib\/map\/moved\.ma\[p\];/);
+    expect(conf).toMatch(/proxy_ssl_verify on;/);
+    // setup-host.sh gives the sites its host's name only
+    expect(read('setup-host.sh')).toMatch(/s\/host1\\\.labib\\\.bot\/\$FQDN\/g/);
+  });
+
+  it('asks each nginx `if` about one variable: nginx refuses two joined, and the whole configuration with it', () => {
+    for (const f of ['nginx/labib-computers.conf', 'nginx/labib-hostd.conf']) for (const [, about] of read(f).matchAll(/\bif \((\S+) /g)) expect(about, f).toMatch(/^\$\w+$/);
   });
 
   it('asks for a certificate key acme.sh still makes: it refuses ec-256 without --force', () => {

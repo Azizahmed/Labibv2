@@ -1,8 +1,8 @@
 /** The cases of docs/HOME-PLAN.md, "Every case", that aren't a move cut at a step (those: homeCuts.*.e2e.test.ts). */
 import { afterEach, describe, expect, it } from 'vitest';
-import { agent, asked, backendHome, computerRow, endPlan, everyKind, finishCloud, hasAll, lookUntil, movedBack, onceRoutine, oneAtMost, runsOn, seen, sleep, telegram, until } from './cuts';
+import { agent, asked, backendHome, computerRow, endPlan, everyKind, finishCloud, hasAll, lookUntil, movedBack, onceRoutine, oneAtMost, runsOn, seen, telegram, until } from './cuts';
 import { atPeer, CUTS, stopTwo, two, use, watchAsks, type Cut } from './moves';
-import { twoCopies } from './twoCopies';
+import { settled, twoCopies } from './twoCopies';
 
 afterEach(stopTwo);
 
@@ -45,7 +45,7 @@ describe('a subscriber who never opened Labib on a computer, after the plan ende
     await until(due + 300);
     await lookUntil(two, movedBack(two), 'moved to the computer');
     await two.mac.core.services.runner!.tick();
-    await sleep(150);
+    await settled(two, 150);
 
     expect(differed, 'the two were the same as the move was asked').toEqual([]);
     expect(await backendHome(two)).toBe('computer');

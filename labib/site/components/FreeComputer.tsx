@@ -19,14 +19,14 @@ const COPY = {
     untilDate: 'وتنتهي في {date}',
     untilNone: 'بلا تاريخ انتهاء',
     email: 'بريد الشخص',
-    emailHint: 'إن لم يكن له حساب، سننشئ له حسابا ونعطيك رابطا ترسله إليه ليختار كلمة مروره.',
+    emailHint: 'إن لم يكن له حساب، سننشئ له حسابا ونعطيك رابط الدخول لترسله إليه.',
     name: 'الاسم (اختياري)',
     plan: 'الباقة',
     size: '{cpu} أنوية، {memory} غ.ب ذاكرة، {disk} غ.ب تخزين',
     server: 'الخادم',
     pick: 'اختر الخادم',
     room: '{n} من {max} مشغول، {gb} غ.ب ذاكرة متاحة',
-    stays: 'كمبيوتره على {server} وسيبقى عليه. النقل بين الخوادم غير متاح بعد.',
+    stays: 'كمبيوتره على {server} وسيبقى عليه. لنقله، افتح قسم الخوادم.',
     otherServer: 'مزوّد آخر',
     until: 'ينتهي في (اختياري)',
     untilHint: 'اتركه فارغا ليبقى حتى تنهيه بنفسك. بعد الانتهاء تبقى ملفاته 60 يوما.',
@@ -35,7 +35,7 @@ const COPY = {
     change: 'احفظ التغيير',
     done: 'تم. كمبيوتر {email} قيد التجهيز على {server}.',
     doneKept: 'تم. باقة {email} مجانية الآن، وكمبيوتره على {server}.',
-    link: 'أنشأنا حسابا لـ {email}. أرسل إليه هذا الرابط ليختار كلمة مروره. يعمل 30 دقيقة، ويمكنك توليد رابط جديد من صفحة العميل.',
+    link: 'أنشأنا حسابا لـ {email}. أرسل إليه رابط الدخول هذا. يكتب فيه بريده نفسه ويصله رمز، بلا كلمة مرور.',
     copy: 'نسخ', copied: 'تم النسخ',
     end: 'إنهاء الباقة المجانية',
     endAsk: 'سيتوقف كمبيوتره الآن وتبقى ملفاته 60 يوما. إن أعطيته الباقة مرة أخرى قبل ذلك عاد كما كان.',
@@ -51,14 +51,14 @@ const COPY = {
     untilDate: 'until {date}',
     untilNone: 'with no end date',
     email: 'Their email',
-    emailHint: 'If they have no account, we make one and give you a link to send them, so they can choose a password.',
+    emailHint: 'If they have no account, we make one and give you the sign-in link to send them.',
     name: 'Name (optional)',
     plan: 'Plan',
     size: '{cpu} CPU, {memory} GB memory, {disk} GB disk',
     server: 'Server',
     pick: 'Pick a server',
     room: '{n} of {max} used, {gb} GB memory free',
-    stays: 'Their computer is on {server} and stays there. Moving between servers isn’t available yet.',
+    stays: 'Their computer is on {server} and stays there. To move it, open Servers.',
     otherServer: 'another provider',
     until: 'Ends on (optional)',
     untilHint: 'Leave it empty to keep it until you end it yourself. Their files are kept for 60 days after it ends.',
@@ -67,7 +67,7 @@ const COPY = {
     change: 'Save the change',
     done: 'Done. {email}’s computer is being set up on {server}.',
     doneKept: 'Done. {email}’s plan is free now, and their computer is on {server}.',
-    link: 'We made an account for {email}. Send them this link to choose a password. It works for 30 minutes, and you can make a new one from their customer page.',
+    link: 'We made an account for {email}. Send them this sign-in link. They type that same email there and get a code; no password.',
     copy: 'Copy', copied: 'Copied',
     end: 'End the free plan',
     endAsk: 'Their computer stops now and their files are kept for 60 days. Give the plan again before then and it comes back as it was.',
@@ -83,7 +83,7 @@ export interface FreeFor {
   plan: { plan: string; status: string; free?: { until: number | null } } | null;
   computer: { state: string; host: string | null } | null;
 }
-interface Given { accountId: string; email: string; created: boolean; server: string | null; passwordLink?: { url: string; expiresAt: number } }
+interface Given { accountId: string; email: string; created: boolean; server: string | null; passwordLink?: { url: string } }
 
 /**
  * The owner gives someone a cloud computer for nothing (`POST /v1/admin/free`): with `person`, that customer; without, an
