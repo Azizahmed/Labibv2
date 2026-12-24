@@ -2,6 +2,8 @@
 # (Virtualization.framework) builds and its tests pass on macOS, and labib-vmd (the Hypervisor trait with its
 # macOS and Hyper-V implementations) builds and passes its tests on each OS. Booting a VM needs nested
 # virtualization, which hosted runners don't offer: that part is the owner's checklist (labib/vmd/README.md).
+# Only what runs on the person's computer is built here: labib-vm-guest's service, labib-egress and labib-sleeper are Linux
+# programs (signals, vsock, iptables), tested by labib-vmd.yml.
 name: Labib platforms
 
 on:
@@ -33,7 +35,7 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: labib-vmd (cargo test)
         working-directory: labib/vmd
-        run: cargo test --locked
+        run: cargo test --locked --no-fail-fast -p labib-vm -p labib-vmd -p labib-netrules
   windows:
     name: Windows (labib-vmd, Hyper-V)
     runs-on: windows-latest
@@ -44,4 +46,4 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: labib-vmd (cargo test)
         working-directory: labib/vmd
-        run: cargo test --locked
+        run: cargo test --locked --no-fail-fast -p labib-vm -p labib-vmd -p labib-netrules

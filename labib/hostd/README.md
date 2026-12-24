@@ -23,7 +23,7 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | Route | Does |
 |---|---|
 | `GET /health` | `{ok:true}` (no token) |
-| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, the image and whether it is present |
+| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, `minAvailableMb` and `diskFreeMb`, its processor (`arch`), `transfers: 1` when it can move computers, the image and whether it is present |
 | `POST /v1/computers` `{idempotencyKey, cpu, memoryMb, port, env}` | create and start one; waits for its health, then (up to `PUBLIC_TIMEOUT_SECONDS`) for its public address. `env` keys must be `LABIB_*` and include `LABIB_CLOUD_CONTROL_TOKEN`; hostd adds `LABIB_CLOUD_PORT` and `LABIB_CLOUD_PUBLIC_URL` |
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
@@ -32,6 +32,14 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | `POST /v1/computers/:id/resize` `{cpu, memoryMb}` | new limits |
 | `DELETE /v1/computers/:id` | the container, its volume, its backups |
 | `GET/POST /v1/computers/:id/backups`, `DELETE …/backups/:bid`, `POST …/backups/:bid/restore` | backups |
+| `POST /v1/computers/:id/export` `{key}` | moving: a fresh backup and its SHA-256. This, `import` and `fill` take minutes: each answers at once how it is going, and asking again with the same key never does the work twice |
+| `POST /v1/computers/:id/backups/:bid/grant` | moving: one download of that archive, within 2 minutes |
+| `GET /transfer` (header `x-labib-grant`, no token) | moving: the archive, to the host holding the grant |
+| `POST /v1/computers/:id/import` `{key, from, grant, …}` | moving: fetch an archive from another host, check its size and SHA-256; checks the disk first |
+| `POST /v1/computers/:id/fill` `{key, backupId, arch}` | moving: put it in a computer that was never started, compare every file, and make it wait at its start until the backend says it may work |
+| `GET /v1/computers/:id/work/:what/:key` | how an `export`, `import` or `fill` is going |
+| `POST /v1/computers/:id/moved` `{to}` | it lives at `to` now: never started here again, its visitors sent on; `null` takes that back |
+| `DELETE /v1/computers/:id?kept=1` | delete the copy a move left behind; refused (`409 not_moved`) for a computer that didn't move away |
 
 Each computer gets exactly the size the backend asks for, its plan's (`labib/server/src/plans.ts`: Starter 2 vCPU /
 4 GB / 12 GB up to Ultra and Scale 4 / 32 / 80), as AppuBot's computers did. `MAX_CPUS`, `MAX_MEMORY_MB` and `MAX_DISK_GB`
@@ -62,7 +70,7 @@ watchdog stops every running computer when the host falls under it.
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
 | `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |
 
-## Deploy: Ubuntu or Debian (a new host: Oracle Cloud ARM64, OVH x86_64)
+## Deploy: Ubuntu or Debian (a new host: Oracle Cloud, OVH; x86_64 or ARM64)
 
 `deploy/setup-host.sh` does everything on the host, the same way on both processors: XFS with project quotas, Docker, gVisor
 (checked by its sha512), the firewall, nginx and certificates, `hostd.env` with limits worked out from the machine, both images
@@ -72,7 +80,7 @@ built there (so for its own processor), and hostd. It can be run again: tokens, 
 
 | | Oracle Cloud, `oci1` | OVH SYS-GAME-2, `ovh1` |
 |---|---|---|
-| Machine | `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64 (4 KB pages; not Oracle Linux) | Ubuntu 24.04 x86_64, the two disks in RAID-1, one partition left empty |
+| Machine | `VM.Standard.E5.Flex` (AMD, x86_64): 8 threads, 31 GB, Ubuntu 24.04 (not Oracle Linux) | Ubuntu 24.04 x86_64, the two disks in RAID-1, one partition left empty |
 | `LABIB_DISK` | a 150 GB block volume, attached paravirtualized: `/dev/sdb` | the empty partition: `/dev/md3` |
 | Provider's firewall | the subnet's security list: TCP 80 and 443 in, from anywhere | none by default |
 | DNS (A records) | `oci1`, `*.oci1.c` → its public IP | `ovh1`, `*.ovh1.c` → its public IP |
@@ -93,8 +101,9 @@ The limits it writes (`setup-host.sh limits <memory MB> <processors> <disk GB>` 
 
 | Machine | `MAX_COMPUTERS` | `MAX_CPUS` | `MAX_MEMORY_MB` | `MAX_DISK_GB` | `MIN_AVAILABLE_MB` | Largest plan |
 |---|---|---|---|---|---|---|
-| A1.Flex 2 OCPU / 12 GB / 150 GB volume | 9 | 2 | 4096 | 12 | 1190 | Starter |
-| A1.Flex 4 OCPU / 24 GB / 150 GB volume | 10 | 4 | 8192 | 20 | 2390 | Pro |
+| `oci1`: E5.Flex, 8 threads / 31 GB / 150 GB volume | 10 | 4 | 8192 | 20 | about 3100 | Pro |
+| Oracle's free ARM64 A1.Flex, 2 OCPU / 12 GB / 150 GB volume (not used) | 9 | 2 | 4096 | 12 | 1190 | Starter |
+| A1.Flex, 4 OCPU / 24 GB / 150 GB volume (not used) | 10 | 4 | 8192 | 20 | 2390 | Pro |
 | SYS-GAME-2, 64 GB / about 890 GB | 55 | 4 | 16384 | 40 | 6400 | Max (`LABIB_MAX_MEMORY_MB=32768` and `MAX_DISK_GB=80` for Ultra) |
 
 `MAX_COMPUTERS` counts every computer kept, asleep or awake, each with its whole 12 GB of disk set aside. Quotas are ceilings,
@@ -168,6 +177,107 @@ On the backend (CranL, `labib-api`): `COMPUTE_PROVIDER=host` and
 
 **On a host that runs other services:** keep the hard limits, keep the watchdog on, and never restart Docker; nginx is only
 ever reloaded after `nginx -t`.
+
+## Moving computers
+
+The owner moves one computer, or everything on a server, from the admin console (Servers, "Move computers between servers").
+The backend does it (`labib/server/src/services/moves.ts`), one computer at a time per host, and goes on by itself after a
+restart. Nobody copies anything by hand. **The first time on real servers: [FIRST-MOVE.md](FIRST-MOVE.md).**
+
+| Step | What happens | The person |
+|---|---|---|
+| `queued` | its turn; the target must be active, updated, with the image, a place, and the plan's CPU, memory and disk | works |
+| `reserving` | an empty computer is made on the target, with the same id, until its new address answers | works |
+| `waiting` | an agent at work finishes, 30 minutes at most | works |
+| `closing` | the computer finishes what it runs and is stopped | **waits** |
+| `saving` | a fresh backup with its SHA-256 | waits |
+| `copying` | the target fetches it straight from the old host | waits |
+| `filling` | it is unpacked, and every file compared with the archive | waits |
+| `checking` | it starts, not allowed to work yet, and must have the same key and paired devices, and reach the backend | waits |
+| `switching`, `opening` | one database write: the new one is the computer. It may work | **works again** |
+| `retiring`, `done` | the old host is told. The old copy stays 7 days, stopped, then is deleted | works |
+
+- **Before the switch, whatever fails takes the computer back to the old host**, as it was, and the console says why: a refusal
+  at once, a server that doesn't answer after 10 minutes. **After it, the move only goes on.** While everything on a server
+  moves, one failure after `closing` stops the rest.
+- **It never works in both places.** The old one is stopped before the new one gets its files; the new one waits to be told; and
+  only the token the backend's row names is ever answered `ok`, so a copy started by mistake runs no routine, channel or agent.
+- **The archive** goes host to host over https, never through the backend or a link: the target shows a grant good for one download of
+  that one archive, made for it with the old host's token, sent in a header, kept hashed and in memory only.
+- **What a backup leaves out** (`BACKUP_EXCLUDES`: the agents' programs, caches) comes back by itself on the target, also when its
+  processor is another one. Files, chats, sign-ins and settings move as they are. What a person built for one processor
+  themselves (`node_modules` with native parts, compiled programs) has to be built again; the console says so before such a move.
+- **Its address changes** (`<id>.<host>.c.labib.bot`). Apps learn the new one from the backend; until then, and for phones paired by
+  the old name, the old host sends visitors on. That ends with the old host, unless its names are pointed at the new one (step 6 below).
+
+### Everyone off a host
+
+**Once, before the first move**, on *both* hosts (the console shows "needs a newer hostd" until then):
+
+1. Deploy the backend. It makes its table and columns itself. Nothing moves until a host can.
+2. On the new host: `setup-host.sh` from this version, then `check-computer.sh`, then register it. On a host that runs already
+   (Deploy: build both images; `setup-host.sh` again on Ubuntu, by hand on `host1`): the new `labib-hostd` image, the new
+   `labib-computers.conf` and `labib-nginx-sync` (restart the service), `nginx -t && nginx -s reload`. nginx checks the new host's
+   certificate with `/etc/ssl/certs/ca-certificates.crt` (package `ca-certificates`). Restarting hostd doesn't stop computers.
+3. The new host's computer image must be built from this version too: it is what makes a moved computer wait until it is told to
+   work, and fetch its programs again. It must not be older than the computers' own. The old host's computers can stay as they are; build the
+   image there as well if anything may move back.
+4. Look at `df -h` on both: the old host holds one more archive per computer until its copy is deleted, the new one the
+   archive and the files. A move is refused when the target lacks room.
+
+**After the first move, never put the backend back to a version from before moving existed**: it wouldn't know the tokens of the
+computers that moved, and would refuse them.
+
+**Then:**
+
+1. Rehearse (below), then move one of your own computers. Open it in the app, on the phone, and send its Telegram bot a message.
+2. Console, Servers, Move computers: **Everything on a server**, pick the old and the new one, type the old one's name. It takes
+   no new computers from then on, and its computers go one after another. The page shows each one's step, how long it was
+   down, and what failed. It can be left; the moves go on. **Cancel** works until the switch.
+3. **Check**: every line says done; the new host's count is right; `docker ps` on the old host shows no `lc-*` container.
+   Whatever needs a person comes by email (labib/server README, "Alerts"): a move that failed or is stuck, a copy that can't be deleted.
+4. A failed one is simply moved again, once its reason is gone.
+5. Keep the old host on for the 7 days: it holds the old copies and sends visitors on.
+6. **Before the old host goes away**, point its computers' names at the new host (`*.oci1.c` → the new host's IP, or one record per
+   computer when they went to several hosts). `labib-nginx-sync` there gets the old names' certificates within minutes and phones
+   paired by the old name go on. Leave that record in place. Let's Encrypt gives 50 new certificates a week for all of `labib.bot`, and a moved
+   computer takes two, one for each name: with more than about 20 computers, spread them over the weeks.
+7. Then remove the host in the console. It refuses while a computer or a kept copy is still there.
+
+For `oci1`, whose credit ends 2027-01-20: start by 2027-01-06, so that the 7 days pass before the names are pointed over.
+
+**An account that is deleted**: while its deletion only waits for its day, its computer moves as any other. Once the deletion runs, no move
+begins, and one that hasn't switched yet ends without starting the old computer again. The deletion waits for the move, then deletes the
+computer and the copy kept on the old host, and is done only when both are gone. An old host that never answers again is given up after a week,
+and the operators are told.
+
+### Undoing
+
+- **Move it back**, like any move: nothing is lost. This is the way as long as the new host works.
+- **Go back to the old copy** (in the list, for 7 days): when the new computer is broken. What changed since the move is lost. If the new host is
+  gone, tick that it is: the old copy starts although the new one can't be stopped (it gets no `ok` any more, so it can't work).
+- **Delete the old copy now**: only when sure. After that there is no going back.
+
+### Rehearsal
+
+`rehearsal/rehearse.mjs` needs only Docker (about 15 GB of disk, 8 GB of memory) and Node: two throwaway hosts with their own Docker, the
+real hostd, nginx, `labib-nginx-sync`, backend and Postgres, on a network with no way out. It moves a computer full of files,
+kills the backend, either hostd and the network at each step, loses a host, cancels, empties a server and goes back, and
+after each compares every file and checks that nothing ran twice.
+
+```sh
+cd labib/hostd/rehearsal
+node rehearse.mjs build       # on Windows: SOURCE=<an export with LF line endings, as in Deploy>
+node rehearse.mjs up
+node rehearse.mjs check       # SIZE_MB=3000 for a larger one; ONLY=plain (alias, cuts, switched, lost, cancel, asleep, refused, drain, logs) for one part
+node rehearse.mjs down
+```
+
+On 2026-12-23, on one PC with a fast disk, a person was without their computer for 41 s with 300 MB of files that don't shrink, and for 4.6
+minutes with 3 GB; a crash in the middle added about half a minute. Between real hosts count on longer: gVisor, their disks and the line decide.
+
+It leaves out gVisor, disk quotas, Let's Encrypt, the network between two providers, the desktop and a processor change. Those need two
+real hosts: give a throwaway computer on the old one, move it, and run the checks of step 1.
 
 ## Isolation
 

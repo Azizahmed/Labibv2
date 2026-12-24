@@ -33,6 +33,11 @@ describe('the backend’s own words in Arabic', () => {
       expect(ar, `Arabic for "${line}"`).not.toBe('fallback');
       expect(arabic(ar), ar).toBe(true);
     }
+    // what a computer says while it is moved to another server, as its state and as the refusal of anything asked of it
+    const moving = /MOVING_LINE = '([^']+)'/.exec(readFileSync(join(SERVER, 'services/moves.ts'), 'utf8'))![1]!;
+    expect(arabic(serverLineWords(moving, 'fallback', 'ar'))).toBe(true);
+    expect(errorWords('not_ready', moving, 'ar')).toBe(serverLineWords(moving, 'fallback', 'ar'));
+    expect(errorWords('not_ready', moving, 'en')).toBe(moving);
     // with the ellipsis the window adds, and one it doesn't know yet: the phase's own Arabic line, never English
     expect(serverLineWords('Starting Labib…', 'x', 'ar')).toBe('يجري تشغيل لبيب عليه');
     expect(serverLineWords('Copying your files', 'يجري الإعداد', 'ar')).toBe('يجري الإعداد');

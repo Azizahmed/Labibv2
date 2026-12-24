@@ -1,9 +1,12 @@
 import { isIP } from 'node:net';
 import { randomBytes, createHash } from 'node:crypto';
-import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { createReadStream, type ReadStream } from 'node:fs';
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type { HostdConfig } from './config';
 import { DockerError, type ContainerInspect, type ContainerSpec, type Docker } from './docker';
+import { HostdError } from './errors';
+import { Grants, Ops, ROOM_LEFT_BYTES, SHA_RE, hashFile, pull, roomFor, sourceUrl, type Op } from './transfer';
 
 /**
  * The computers on this host. Docker is the only state: each computer is a container `lc-<id>` labelled with its id, its
@@ -15,16 +18,28 @@ export type Status = 'creating' | 'running' | 'paused' | 'stopped' | 'failed';
 /** `diskGb`: the disk quota its volume was made with (null: no limit, DISK_LIMIT=none or a computer made before) */
 export interface ComputerView { id: string; status: Status; publicUrl: string; cpu: number; memoryMb: number; diskGb: number | null }
 export interface Backup { id: string; kind: 'nightly' | 'manual'; createdAt: number; sizeBytes: number }
-export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; /** the plan's disk (GB); omitted by an older backend: MAX_DISK_GB */ diskGb?: number; port: number; env: Record<string, string> }
-
-export class HostdError extends Error {
-  constructor(readonly status: 400 | 404 | 409 | 422 | 500 | 503, readonly code: string, message: string) { super(message); this.name = 'HostdError'; }
+export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: number; /** the plan's disk (GB); omitted by an older backend: MAX_DISK_GB */ diskGb?: number; port: number; env: Record<string, string>;
+  /** a computer moving here keeps the id it has on its old host, so that its old address differs by its domain only */
+  id?: string;
+  /** false: made but never started, for a computer moving here (an empty one must not run: it would tell the backend it has no devices) */
+  start?: boolean;
+  /** the full names it had on other hosts (`<id>.<their domain>`), answered here once their DNS points here */
+  aliases?: string[];
 }
+/** an archive made for a move: what the receiving host is told to expect; `contentBytes`: what it takes unpacked */
+export interface Export { backup: Backup; sizeBytes: number; sha256: string; contentBytes: number | null }
 
-const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job', disk: 'labib.disk' } as const;
+export { HostdError };
+
+const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job', disk: 'labib.disk', aliases: 'labib.aliases' } as const;
 const ID_RE = /^[a-z][a-z0-9]{11}$/;
 const BACKUP_RE = /^(nightly|manual)-(\d{8}T\d{6})(\d{3})?$/;
 const ENV_KEY_RE = /^LABIB_[A-Z0-9_]{1,60}$/;
+const OP_KEY_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+/** a computer's full name: its id under a domain (nginx and the certificates are given it as it is) */
+const NAME_RE = /^[a-z][a-z0-9]{11}(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?){2,8}$/;
+/** most old names one computer keeps (it moved that many times); the oldest go */
+const ALIASES_MAX = 10;
 
 /**
  * The only Linux capabilities a computer keeps (every other one is dropped): what `labib-computer start` needs as root to
@@ -137,14 +152,34 @@ export const BACKUP_EXCLUDES: readonly string[] = [
  * The script a backup job runs. tar's exit code 1 means "some file changed while it was read": normal on a computer that is
  * running, so the archive counts; anything higher (killed, disk full) removes the half-written `.part` and fails.
  */
-export function backupScript(bid: string): string {
+export function backupScript(bid: string, o: { fast?: boolean } = {}): string {
   const part = `/backups/${bid}.tar.gz.part`;
   const quote = (s: string) => (/[\s'"]/.test(s) ? `'${s.replace(/'/g, "'\\''")}'` : s);
   const excludes = BACKUP_EXCLUDES.map((e) => `--exclude=${quote(e)}`).join(' ');
-  return `tar -czf ${part} --anchored ${excludes} -C /data . ; rc=$?; if [ "$rc" -le 1 ]; then mv ${part} /backups/${bid}.tar.gz; else rm -f ${part}; exit "$rc"; fi`;
+  return `${o.fast ? `tar -I 'gzip -1' --totals -cf ${part}` : `tar -czf ${part}`} --anchored ${excludes} -C /data . ${o.fast ? `2> /backups/${bid}.totals.part ` : ''}; rc=$?; if [ "$rc" -le 1 ]; then mv ${part} /backups/${bid}.tar.gz; else rm -f ${part}; exit "$rc"; fi`;
+}
+
+/**
+ * A computer that moved here holds still until the backend has told it what it may do: the core reads this file at its start
+ * (apps/headless/src/start.ts) and, when it can't ask, keeps its agents, routines and channels off. Its old copy may not be
+ * out of the way yet.
+ */
+export const HOLD_FILE = '/data/core/.labib/hold-until-told';
+/**
+ * The processor its programs were built for: on another one, or where backups leave programs out, the core installs them
+ * again by itself (apps/desktop/src/main/core/services/agentSetup.ts, `comeBack`).
+ */
+export const PROGRAMS_FROM_FILE = '/data/core/.labib/programs-from';
+
+/** the script that puts an archive into a new computer's empty volume, then reads both again and compares every file */
+export function fillScript(bid: string, arch: string): string {
+  const a = `/backups/${bid}.tar.gz`;
+  return `find /data -mindepth 1 -delete && tar -xzf ${a} -C /data && tar -dzf ${a} -C /data && rm -f /data/core/.share-group-v1 && mkdir -p ${HOLD_FILE.slice(0, HOLD_FILE.lastIndexOf('/'))} && : > ${HOLD_FILE} && echo ${arch} > ${PROGRAMS_FROM_FILE}`;
 }
 
 export interface HostdDeps {
+  /** the download of another host's archive (tests) */
+  fetch?: typeof fetch;
   docker: Docker;
   /** does the computer's gateway answer (inside the Docker network)? */
   probe?: (url: string) => Promise<boolean>;
@@ -178,6 +213,9 @@ export class Hostd {
   /** the wake a knock started, per computer (later knocks join it), and when the last one failed */
   private wakes = new Map<string, Promise<void>>();
   private wakeFailedAt = new Map<string, number>();
+  /** a move's long pieces of work (export, import, fill), and the downloads allowed */
+  readonly ops: Ops;
+  private grants: Grants;
 
   constructor(private c: HostdConfig, private d: HostdDeps) {
     this.docker = d.docker;
@@ -186,6 +224,8 @@ export class Hostd {
     this.now = d.now ?? Date.now;
     this.log = d.log ?? ((l) => console.log(`${new Date().toISOString()} ${l}`));
     this.dns = d.dns ?? computerDns(c.HOSTD_DNS).servers;
+    this.ops = new Ops(this.now);
+    this.grants = new Grants(this.now);
   }
 
   private serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -217,6 +257,43 @@ export class Hostd {
   async isAsleep(id: string): Promise<boolean> {
     if (!ID_RE.test(id)) return false;
     try { await stat(this.asleepFile(id)); return true; } catch { return false; }
+  }
+
+  /**
+   * A computer that moved to another host has a file `BACKUP_DIR/.moved/<id>` with its new address: this host never starts
+   * the copy it keeps, and nginx passes what still comes to the old address on to the new one (`moved.map`). It outlives
+   * the copy itself, and ends only when the backend says so (the move is undone).
+   */
+  private movedFile(id: string): string { return join(this.c.BACKUP_DIR, '.moved', id); }
+  async movedTo(id: string): Promise<string | null> {
+    if (!ID_RE.test(id)) return null;
+    try { return (await readFile(this.movedFile(id), 'utf8')).trim() || null; } catch (e) {
+      // unreadable is not "no": a copy that may live elsewhere must not start
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw e;
+    }
+  }
+  private async notMoved(id: string): Promise<void> {
+    if (await this.movedTo(id)) throw new HostdError(409, 'moved', 'This computer moved to another host; the copy here is only kept.');
+  }
+  setMoved(id: string, to: string | null): Promise<void> {
+    return this.serial(id, async () => {
+      this.check(id);
+      if (to === null) await rm(this.movedFile(id), { force: true });
+      else {
+        const name = to.startsWith('https://') ? to.slice(8) : '';
+        if (!NAME_RE.test(name) || !name.startsWith(`${id}.`) || to === this.publicUrl(id)) throw new HostdError(400, 'invalid', 'to must be this computer’s https address on another host.');
+        const i = await this.docker.inspect(this.name(id));
+        if (i?.State.Running) throw new HostdError(409, 'running', 'The computer is running here: stop it first.');
+        await mkdir(join(this.c.BACKUP_DIR, '.moved'), { recursive: true });
+        const tmp = `${this.movedFile(id)}.tmp`;
+        await writeFile(tmp, `${to}\n`);
+        await rename(tmp, this.movedFile(id));
+        await this.markAsleep(id, false);
+      }
+      await this.writeMap();
+      this.log(to ? `${id} moved: its address here goes on to ${to}` : `${id}: no longer marked as moved`);
+    });
   }
 
   private check(id: string): void { if (!ID_RE.test(id)) throw new HostdError(404, 'not_found', 'No such computer.'); }
@@ -301,20 +378,34 @@ export class Hostd {
     return false;
   }
 
-  /** rewrite the nginx map from Docker (every computer, running or not): `<id> 127.0.0.1:<port>;` */
+  /**
+   * Rewrite the nginx maps: `computers.map` from Docker (every computer, running or not: `<id> 127.0.0.1:<port>;`, with
+   * the names it had on other hosts as comments, which labib-nginx-sync gets certificates for), and `moved.map` beside it
+   * (`<id> <its name on its new host>;`).
+   */
   async writeMap(): Promise<void> {
-    const lines = (await this.computers())
+    const all = await this.computers();
+    const names = all.flatMap((x) => (x.Labels[LABEL.aliases] ?? '').split(',').filter((n) => NAME_RE.test(n) && n.startsWith(`${x.Labels[LABEL.computer]}.`))).sort();
+    const lines = all
       .map((x) => ({ id: x.Labels[LABEL.computer]!, port: Number(x.Labels[LABEL.port]) }))
       .filter((x) => Number.isInteger(x.port) && x.port >= this.c.PORT_FIRST && x.port <= this.c.PORT_LAST)
       .sort((a, b) => a.id.localeCompare(b.id))
       .map((x) => `${x.id} 127.0.0.1:${x.port};`);
-    const body = `# written by labib-hostd: the computers on this host (do not edit)\n${lines.join('\n')}${lines.length ? '\n' : ''}`;
-    const tmp = `${this.c.MAP_FILE}.tmp`;
+    const body = `# written by labib-hostd: the computers on this host (do not edit)\n${[...lines, ...names.map((n) => `# also ${n}`)].map((l) => `${l}\n`).join('')}`;
+    let ids: string[] = [];
+    try { ids = (await readdir(join(this.c.BACKUP_DIR, '.moved'))).filter((f) => ID_RE.test(f)).sort(); } catch { /* none moved */ }
+    const moved: string[] = [];
+    for (const id of ids) { const to = (await this.movedTo(id))?.slice(8); if (to && NAME_RE.test(to)) moved.push(`${id} ${to};\n`); }
+    await this.put(join(dirname(this.c.MAP_FILE), 'moved.map'), `# written by labib-hostd: computers that moved to another host (do not edit)\n${moved.join('')}`);
+    await this.put(this.c.MAP_FILE, body);
+  }
+  private async put(file: string, body: string): Promise<void> {
+    const tmp = `${file}.${randomBytes(3).toString('hex')}.tmp`;
     await writeFile(tmp, body, { mode: 0o644 });
-    await rename(tmp, this.c.MAP_FILE);
+    await rename(tmp, file);
   }
 
-  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number, diskGb: number | null): ContainerSpec {
+  private spec(id: string, port: number, gateway: number, env: Record<string, string>, idem: string, cpu: number, memoryMb: number, diskGb: number | null, aliases: readonly string[] = []): ContainerSpec {
     const memory = memoryMb * 1048576;
     const gvisor = isGvisor(this.c.HOSTD_RUNTIME);
     return {
@@ -325,7 +416,7 @@ export class Hostd {
         // under gVisor, the resolvers the start writes into resolv.conf: Docker's own (127.0.0.11) is out of gVisor's reach
         ...(gvisor && this.dns.length ? { LABIB_DNS: this.dns.join(' ') } : {}),
       }).map(([k, v]) => `${k}=${v}`),
-      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) },
+      Labels: { [LABEL.computer]: id, [LABEL.port]: String(port), [LABEL.gateway]: String(gateway), [LABEL.idem]: idem, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}), ...(aliases.length ? { [LABEL.aliases]: aliases.join(',') } : {}) },
       ExposedPorts: { [`${gateway}/tcp`]: {} },
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data' }],
@@ -372,12 +463,14 @@ export class Hostd {
   /* -------------------------------------------------------------- the API */
 
   /** `maxCpus`, `maxMemoryMb`, `maxDiskGb`: the largest computer this host takes (`limits`, `disk`), so the backend sends a bigger plan to another host */
-  async info(): Promise<{ computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; image: string; imagePresent: boolean }> {
+  async info(): Promise<{ transfers: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; minAvailableMb: number; image: string; imagePresent: boolean }> {
     const all = await this.computers();
     return {
+      // this hostd can send and take a computer (`exportBackup`, `importBackup`): the backend moves none to or from one that can't
+      transfers: 1, arch: process.arch, diskFreeMb: await mkdir(this.c.BACKUP_DIR, { recursive: true }).then(() => roomFor(this.c.BACKUP_DIR)).then((b) => Math.floor(b / 1048576), () => null),
       computers: all.length, running: all.filter((x) => x.State === 'running').length, maxComputers: this.c.MAX_COMPUTERS,
       maxCpus: this.c.MAX_CPUS, maxMemoryMb: this.c.MAX_MEMORY_MB, maxDiskGb: this.c.DISK_LIMIT === 'none' ? null : this.c.MAX_DISK_GB,
-      memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
+      memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, minAvailableMb: this.c.MIN_AVAILABLE_MB, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
     };
   }
 
@@ -400,6 +493,9 @@ export class Hostd {
         env[k] = v;
       }
       if (!env.LABIB_CLOUD_CONTROL_TOKEN || env.LABIB_CLOUD_CONTROL_TOKEN.length < 16) throw new HostdError(400, 'invalid', 'LABIB_CLOUD_CONTROL_TOKEN (16+ characters) is required.');
+      if (req.id !== undefined && !ID_RE.test(req.id)) throw new HostdError(400, 'invalid', 'id is not a computer’s id.');
+      const aliases = [...new Set(req.aliases ?? [])].slice(-ALIASES_MAX);
+      if (aliases.length && (!req.id || aliases.some((n) => !NAME_RE.test(n) || !n.startsWith(`${req.id}.`)))) throw new HostdError(400, 'invalid', 'aliases must be this computer’s names on other hosts.');
       const idem = this.idem(req.idempotencyKey);
       const all = await this.computers();
       const same = all.find((x) => x.Labels[LABEL.idem] === idem);
@@ -407,6 +503,7 @@ export class Hostd {
         const id = same.Labels[LABEL.computer]!;
         return this.view(id, await this.must(id));
       }
+      if (req.id && (all.some((x) => x.Labels[LABEL.computer] === req.id) || await this.docker.inspect(this.name(req.id)))) throw new HostdError(409, 'exists', 'This host already has a computer with that id.');
       if (all.length >= this.c.MAX_COMPUTERS) throw new HostdError(409, 'host_full', `This host keeps at most ${this.c.MAX_COMPUTERS} computer(s).`);
       if (!(await this.docker.imageExists(this.c.IMAGE))) throw new HostdError(503, 'no_image', `The computer image ${this.c.IMAGE} is not on this host.`);
       const used = new Set(all.map((x) => Number(x.Labels[LABEL.port])));
@@ -416,16 +513,18 @@ export class Hostd {
       const { cpu, memoryMb } = this.limits(req.cpu, req.memoryMb);
       const diskGb = this.disk(req.diskGb);
       await this.ready();
-      const id = `c${randomBytes(8).toString('hex').slice(0, 11)}`;
+      const id = req.id ?? `c${randomBytes(8).toString('hex').slice(0, 11)}`;
       return this.serial(id, async () => {
         try {
           // the disk: an XFS project quota on the computer's volume (Docker's local driver, `size`)
           await this.docker.createVolume(this.volume(id), { [LABEL.computer]: id, ...(diskGb ? { [LABEL.disk]: String(diskGb) } : {}) }, diskGb ? { size: `${diskGb}G` } : {});
         } catch (e) { throw this.quotaError(e); }
         try {
-          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb, diskGb)).catch((e) => { throw this.runtimeError(e); });
-          await this.docker.start(this.name(id));
-          await this.waitReady(id, port);
+          await this.docker.create(this.name(id), this.spec(id, port, req.port, env, idem, cpu, memoryMb, diskGb, aliases)).catch((e) => { throw this.runtimeError(e); });
+          if (req.start !== false) {
+            await this.docker.start(this.name(id));
+            await this.waitReady(id, port);
+          }
         } catch (e) {
           this.log(`create ${id}: ${(e as Error).message}; removing it`);
           await this.docker.remove(this.name(id)).catch(() => undefined);
@@ -433,6 +532,10 @@ export class Hostd {
           throw e;
         }
         await this.writeMap();
+        if (req.start === false) {
+          this.log(`made ${id} for a computer moving here, not started (port ${port}, ${cpu} CPU, ${memoryMb} MB, ${diskGb ? `${diskGb} GB disk` : 'no disk limit'})`);
+          return this.view(id, await this.must(id));
+        }
         const reachable = this.c.PUBLIC_TIMEOUT_SECONDS > 0 ? await this.waitPublic(id) : true;
         this.log(`created ${id} (port ${port}, ${cpu} CPU, ${memoryMb} MB, ${diskGb ? `${diskGb} GB disk` : 'no disk limit'})${reachable ? '' : '; its public address did not answer yet'}`);
         return this.view(id, await this.must(id));
@@ -451,6 +554,7 @@ export class Hostd {
   start(id: string, o: { copy?: boolean } = {}): Promise<ComputerView> {
     return this.serial(id, async () => {
       const i = await this.must(id);
+      await this.notMoved(id);
       if (!i.State.Running) {
         await this.reattach(id, i);
         const avail = await this.d.memAvailableMb?.();
@@ -501,6 +605,8 @@ export class Hostd {
     if (!ID_RE.test(id)) return 'unknown';
     if (this.wakes.has(id)) return 'waking';
     const i = await this.docker.inspect(this.name(id));
+    // it lives on another host now, which nginx couldn't reach just now: the app tries again
+    if (await this.movedTo(id)) return 'not_ready';
     if (!i || i.Config.Labels?.[LABEL.computer] !== id) return 'unknown';
     if (i.State.Running || i.State.Status === 'restarting') return 'not_ready';
     if (!(await this.isAsleep(id))) return 'stopped';
@@ -541,9 +647,14 @@ export class Hostd {
     }
   }
 
-  delete(id: string): Promise<void> {
+  /** `kept`: only the copy left behind by a move, so a mistake about where a computer lives can't delete it */
+  delete(id: string, o: { kept?: boolean } = {}): Promise<void> {
     return this.serial(id, async () => {
       this.check(id);
+      if (o.kept && !(await this.movedTo(id))) {
+        if (!(await this.docker.inspect(this.name(id)))) return;
+        throw new HostdError(409, 'not_moved', 'This computer has not moved: it lives here.');
+      }
       await this.docker.remove(this.name(id));
       await this.docker.removeVolume(this.volume(id));
       await rm(join(this.c.BACKUP_DIR, id), { recursive: true, force: true });
@@ -574,6 +685,7 @@ export class Hostd {
   rebuild(id: string): Promise<ComputerView> {
     return this.serial(id, async () => {
       const i = await this.must(id);
+      await this.notMoved(id);
       const labels = i.Config.Labels ?? {};
       const env = Object.fromEntries((i.Config.Env ?? []).map((kv) => [kv.slice(0, kv.indexOf('=')), kv.slice(kv.indexOf('=') + 1)]).filter(([k]) => ENV_KEY_RE.test(k!)));
       const port = Number(labels[LABEL.port]);
@@ -584,7 +696,7 @@ export class Hostd {
       await this.ready();
       await this.docker.remove(this.name(id));
       const disk = Number(labels[LABEL.disk] ?? 0);
-      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb, disk > 0 ? disk : null)).catch((e) => { throw this.runtimeError(e); });
+      await this.docker.create(this.name(id), this.spec(id, port, gateway, env, labels[LABEL.idem] ?? '', cpu, memoryMb, disk > 0 ? disk : null, (labels[LABEL.aliases] ?? '').split(',').filter(Boolean))).catch((e) => { throw this.runtimeError(e); });
       await this.docker.start(this.name(id));
       await this.waitReady(id, port);
       await this.markAsleep(id, false);
@@ -598,14 +710,14 @@ export class Hostd {
   private backupDir(id: string): string { return join(this.c.BACKUP_DIR, id); }
 
   /** a short-lived container of the computer image with the volume at /data and this computer's backup folder at /backups */
-  private async job(id: string, script: string, readOnly: boolean): Promise<void> {
+  private async job(id: string, script: string, readOnly: boolean, cpus = 0.5): Promise<void> {
     await mkdir(this.backupDir(id), { recursive: true });
     const name = `lc-${id}-job-${randomBytes(3).toString('hex')}`;
     await this.docker.create(name, {
       Image: this.c.IMAGE, Entrypoint: ['/bin/sh', '-c'], Cmd: [script], User: 'root', Labels: { [LABEL.job]: id },
       HostConfig: {
         Mounts: [{ Type: 'volume', Source: this.volume(id), Target: '/data', ReadOnly: readOnly }, { Type: 'bind', Source: this.backupDir(id), Target: '/backups' }],
-        NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: 5e8, SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [],
+        NetworkMode: 'none', Memory: 512 * 1048576, MemorySwap: 512 * 1048576, NanoCpus: Math.round(cpus * 1e9), SecurityOpt: this.c.NO_NEW_PRIVILEGES === '1' ? ['no-new-privileges:true'] : [],
         Runtime: this.jobRuntime(), CapDrop: ['ALL'], CapAdd: [...JOB_CAPS],
       },
     });
@@ -647,20 +759,25 @@ export class Hostd {
     return p;
   }
 
-  private async runBackup(id: string, kind: 'nightly' | 'manual'): Promise<Backup> {
-    await this.must(id);
+  private async removeArchive(id: string, bid: string): Promise<void> {
+    for (const end of ['.tar.gz', '.json']) await rm(join(this.backupDir(id), `${bid}${end}`), { force: true });
+  }
+
+  /** `move`: an archive made of a computer that is stopped and will be waited for: quick to pack, with the processors the computer itself isn't using */
+  private async runBackup(id: string, kind: 'nightly' | 'manual', move = false): Promise<Backup> {
+    const i = await this.must(id);
     const iso = new Date(this.now()).toISOString(); // 2026-11-27T10:15:00.123Z
     const bid = `${kind}-${iso.slice(0, 10).replace(/-/g, '')}T${iso.slice(11, 19).replace(/:/g, '')}${iso.slice(20, 23)}`;
     await this.removePartials(id); // nothing else runs for this computer now: any `.part` is a dead one
     try {
-      await this.job(id, backupScript(bid), true);
+      await this.job(id, backupScript(bid, { fast: move }), true, move ? this.jobCpus(i) : undefined);
     } catch (e) {
       this.log(`backup ${id}/${bid} failed: ${(e as Error).message}`);
       await this.removePartials(id);
       throw e;
     }
     const list = await this.listBackups(id);
-    for (const old of list.filter((b) => b.kind === kind).slice(this.c.BACKUPS_KEPT)) await rm(join(this.backupDir(id), `${old.id}.tar.gz`), { force: true });
+    for (const old of list.filter((b) => b.kind === kind).slice(this.c.BACKUPS_KEPT)) await this.removeArchive(id, old.id);
     const made = list.find((b) => b.id === bid);
     if (!made) throw new HostdError(500, 'job_failed', 'The backup was not written.');
     this.log(`backup ${id}/${bid} (${made.sizeBytes} bytes)`);
@@ -733,14 +850,133 @@ export class Hostd {
     return this.serial(id, async () => {
       await this.must(id);
       if (!BACKUP_RE.test(backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
-      await rm(join(this.backupDir(id), `${backupId}.tar.gz`), { force: true });
+      await this.removeArchive(id, backupId);
     });
+  }
+
+  /* ---------------------------------------------------------- moving hosts */
+
+  private jobCpus(i: ContainerInspect): number { return Math.min(2, Math.max(0.5, (i.HostConfig.NanoCpus ?? 0) / 1e9)); }
+
+  /** `<bid>.json` beside an archive: which piece of work made it, so a hostd that restarted knows it is done */
+  private async sidecar(id: string, key: string): Promise<(Export & { key: string }) | null> {
+    for (const b of await this.listBackups(id)) {
+      try {
+        const x = JSON.parse(await readFile(join(this.backupDir(id), `${b.id}.json`), 'utf8')) as { key?: string; sha256?: string; sizeBytes?: number; contentBytes?: number | null };
+        if (x.key === key && SHA_RE.test(x.sha256 ?? '') && x.sizeBytes === b.sizeBytes) return { key, backup: b, sizeBytes: b.sizeBytes, sha256: x.sha256!, contentBytes: x.contentBytes ?? null };
+      } catch { /* none, or half written: not this one */ }
+    }
+    return null;
+  }
+
+  private opKey(id: string, what: string, key: string): string {
+    if (!OP_KEY_RE.test(key)) throw new HostdError(400, 'invalid', 'key must be 1 to 80 letters, digits, - or _.');
+    return `${id}/${what}/${key}`;
+  }
+
+  /** how a piece of work asked for before is going; null when this hostd knows nothing of it (it restarted: ask again) */
+  async op(id: string, what: 'export' | 'import' | 'fill', key: string): Promise<Op | null> {
+    await this.must(id);
+    const o = this.ops.get(this.opKey(id, what, key));
+    if (o || what === 'fill') return o;
+    const had = await this.sidecar(id, key);
+    return had ? { state: 'done', result: this.exported(had) } : null;
+  }
+  private exported(x: Export): Export { return { backup: x.backup, sizeBytes: x.sizeBytes, sha256: x.sha256, contentBytes: x.contentBytes }; }
+
+  /**
+   * A fresh archive of a computer that is stopped (so it is the last word on its data), with its SHA-256. It counts as one
+   * of the manual backups the app lists.
+   */
+  async exportBackup(id: string, key: string): Promise<Op> {
+    const k = this.opKey(id, 'export', key);
+    const had = await this.op(id, 'export', key);
+    if (had && had.state !== 'failed') return had;
+    if ((await this.must(id)).State.Running) throw new HostdError(409, 'running', 'The computer is running: stop it first.');
+    return this.ops.run(k, () => this.serial(id, async () => {
+      if ((await this.must(id)).State.Running) throw new HostdError(409, 'running', 'The computer is running: stop it first.');
+      const backup = await this.runBackup(id, 'manual', true);
+      const file = join(this.backupDir(id), backup.id);
+      const { sha256, sizeBytes } = await hashFile(`${file}.tar.gz`);
+      // tar's own count ("Total bytes written: 1234 (…)"): what the files take unpacked, near enough
+      const said = await readFile(`${file}.totals.part`, 'utf8').catch(() => '');
+      await rm(`${file}.totals.part`, { force: true });
+      const contentBytes = Number(/Total bytes written: (\d+)/.exec(said)?.[1] ?? 0) || null;
+      const x: Export = { backup, sizeBytes, sha256, contentBytes };
+      await this.put(`${file}.json`, JSON.stringify({ key, sha256, sizeBytes, contentBytes }));
+      return x;
+    }));
+  }
+
+  /** leave for one download of one archive, within two minutes (transfer.ts) */
+  async grant(id: string, backupId: string): Promise<{ grant: string; expiresAt: number }> {
+    if (!BACKUP_RE.test(backupId) || !(await this.listBackups(id)).some((b) => b.id === backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
+    return this.grants.give({ id, backupId });
+  }
+  /** the archive a grant opens, or null; the grant is used up */
+  async download(grant: string): Promise<{ stream: ReadStream; sizeBytes: number } | null> {
+    const g = this.grants.take(grant);
+    if (!g) return null;
+    const file = join(this.backupDir(g.id), `${g.backupId}.tar.gz`);
+    try {
+      const { size } = await stat(file);
+      this.log(`sending ${g.id}/${g.backupId} (${size} bytes)`);
+      return { stream: createReadStream(file, { highWaterMark: 1 << 18 }), sizeBytes: size };
+    } catch { return null; }
+  }
+
+  /** fetch the archive of a computer moving here from its old host, into the backups of the one made for it */
+  async importBackup(id: string, r: { key: string; from: string; grant: string; backupId: string; sizeBytes: number; sha256: string; contentBytes?: number | null }): Promise<Op> {
+    const k = this.opKey(id, 'import', r.key);
+    if (!BACKUP_RE.test(r.backupId)) throw new HostdError(400, 'invalid', 'backupId is not a backup’s id.');
+    if (!SHA_RE.test(r.sha256)) throw new HostdError(400, 'invalid', 'sha256 must be 64 hexadecimal digits.');
+    sourceUrl(r.from);
+    const had = await this.op(id, 'import', r.key);
+    if (had && had.state !== 'failed') return had;
+    // gzip can make what doesn't pack a little longer
+    const most = this.c.MAX_DISK_GB * 1.05 * 1024 ** 3;
+    if (r.sizeBytes > most || (r.contentBytes ?? 0) > most) throw new HostdError(409, 'too_big', `This host takes at most ${this.c.MAX_DISK_GB} GB from one computer (MAX_DISK_GB).`);
+    await mkdir(this.backupDir(id), { recursive: true });
+    const need = r.sizeBytes + (r.contentBytes ?? r.sizeBytes) + ROOM_LEFT_BYTES;
+    const free = await roomFor(this.backupDir(id));
+    if (free < need) throw new HostdError(503, 'no_room', `The disk has ${Math.floor(free / 1048576)} MB free; this computer needs ${Math.ceil(need / 1048576)} MB.`);
+    return this.ops.run(k, () => this.serial(id, async () => {
+      await this.must(id);
+      await this.removePartials(id);
+      const file = join(this.backupDir(id), r.backupId);
+      await pull({
+        from: r.from, grant: r.grant, dest: `${file}.tar.gz`, sizeBytes: r.sizeBytes, sha256: r.sha256, fetch: this.d.fetch,
+        sidecar: { path: `${file}.json`, body: JSON.stringify({ key: r.key, sha256: r.sha256, sizeBytes: r.sizeBytes, contentBytes: r.contentBytes ?? null }) },
+      }).catch((e) => { this.log(`receiving ${id}/${r.backupId} failed: ${(e as Error).message}`); throw e; });
+      this.log(`received ${id}/${r.backupId} (${r.sizeBytes} bytes, SHA-256 as sent)`);
+      return this.exported((await this.sidecar(id, r.key))!);
+    }));
+  }
+
+  /**
+   * Put the archive that arrived into the new computer's volume, and compare them file by file. Only for a computer that has
+   * never run: nothing here can be anybody's work yet.
+   */
+  async fill(id: string, key: string, backupId: string, arch: string): Promise<Op> {
+    const k = this.opKey(id, 'fill', key);
+    const fresh = (i: ContainerInspect) => { if (i.State.Status !== 'created') throw new HostdError(409, 'not_new', 'This computer has run already; restore its backup instead.'); };
+    if (!/^[a-z0-9_]{1,16}$/.test(arch)) throw new HostdError(400, 'invalid', 'arch must be a processor’s name.');
+    fresh(await this.must(id));
+    if (!BACKUP_RE.test(backupId) || !(await this.listBackups(id)).some((b) => b.id === backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
+    return this.ops.run(k, () => this.serial(id, async () => {
+      const i = await this.must(id);
+      fresh(i);
+      await this.job(id, fillScript(backupId, arch), false, this.jobCpus(i));
+      this.log(`filled ${id} from ${backupId}, every file compared`);
+      return null;
+    }));
   }
 
   restoreBackup(id: string, backupId: string): Promise<void> {
     return this.serial(id, async () => {
       const i = await this.must(id);
       if (!BACKUP_RE.test(backupId) || !(await this.listBackups(id)).some((b) => b.id === backupId)) throw new HostdError(404, 'not_found', 'No such backup.');
+      await this.notMoved(id);
       const wasRunning = i.State.Running;
       await this.docker.stop(this.name(id));
       await this.job(id, `find /data -mindepth 1 -delete && tar -xzf /backups/${backupId}.tar.gz -C /data && rm -f /data/core/.share-group-v1`, false);

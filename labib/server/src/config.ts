@@ -146,8 +146,8 @@ const EnvSchema = z.object({
    */
   ALERT_ACCOUNTS: z.string().default(''),
   /**
-   * who gets an email when something breaks (services/alerts.ts): addresses, comma separated; they need no Labib account.
-   * Empty: the addresses of ALERT_ACCOUNTS. Neither, or no email key: alerts are lines in the log only.
+   * who gets an email when something breaks (services/alerts.ts): addresses, comma separated, 5 at most;
+   * they need no Labib account. Empty: the addresses of ALERT_ACCOUNTS. Neither, or no email key: alerts are lines in the log only.
    */
   ALERT_EMAILS: z.string().default(''),
   /** the relay's health address, looked at every minute. Unset: the brand's relay in production, none elsewhere; `none`: not looked at */
@@ -165,6 +165,7 @@ const EnvSchema = z.object({
 });
 
 export type PanelRole = 'owner' | 'viewer';
+export const ALERT_EMAILS_MAX = 5;
 export interface PanelOperator { email: string; role: PanelRole }
 /** parse PANEL_OPERATORS: `a@x.com,b@x.com=viewer` */
 export function parsePanelOperators(raw: string): PanelOperator[] {
@@ -236,7 +237,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   try { syncAccounts = parseSyncAccounts(e.SYNC_ACCOUNTS); } catch (err) { problems.push((err as Error).message); }
   if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
   const list = (raw: string) => raw.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
-  const alertEmails = list(e.ALERT_EMAILS).length ? list(e.ALERT_EMAILS) : list(e.ALERT_ACCOUNTS);
+  // each address is an email of its own, of an allowance shared with sign-in codes: a few at most
+  const alertEmails = [...new Set(list(e.ALERT_EMAILS).length ? list(e.ALERT_EMAILS) : list(e.ALERT_ACCOUNTS))].slice(0, ALERT_EMAILS_MAX);
+  if (new Set(list(e.ALERT_EMAILS)).size > ALERT_EMAILS_MAX) problems.push(`ALERT_EMAILS: ${ALERT_EMAILS_MAX} addresses at most`);
   for (const a of list(e.ALERT_EMAILS)) if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(a)) problems.push(`ALERT_EMAILS: "${a.slice(0, 60)}" is not an email`);
   const relayHealth = e.RELAY_HEALTH_URL?.trim() || (production ? `${SITE.relay.replace(/^ws/, 'http').replace(/\/+$/, '')}/health` : 'none');
   if (relayHealth !== 'none' && !/^https?:\/\/[^\s/]+/.test(relayHealth)) problems.push('RELAY_HEALTH_URL is an http(s) address, or none');

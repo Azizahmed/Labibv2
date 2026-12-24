@@ -20,7 +20,7 @@ import {
   RUNNER_TTL_MS, type CloudHomeRequestSchema, type CloudHomeResponse, type CloudRunner, type CloudRunnerRequestSchema,
 } from '@appubot/protocol';
 import type { z } from 'zod';
-import { computerIdFromBackendToken, type Ctx } from '../context';
+import { computerFromBackendToken, type Ctx } from '../context';
 import type { ComputerRow, RunnerRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
 import { MINUTE, errMessage } from '../util';
@@ -162,8 +162,7 @@ export class RunnerService {
 
   /** the account's cloud computer (a team's isn't one person's: it runs its own, as ever) */
   async cloud(bearer: string | null, ask: Ask): Promise<CloudRunner> {
-    const id = bearer ? computerIdFromBackendToken(this.ctx, bearer) : null;
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    const c = await computerFromBackendToken(this.ctx, bearer);
     if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
     const now = this.ctx.clock();
     // on hold or after the plan ended: it is up for a copy only, and runs nothing

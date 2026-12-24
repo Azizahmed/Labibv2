@@ -3,7 +3,8 @@
   Fields in [square brackets] are the owner's to fill: the company's legal name, CR number, VAT number and address.
   The retention periods below are the ones labib/server and labib/hostd enforce (sessions 90 and 30 days, the cloud
   computer deleted 60 days after its plan ends, an archived team after six months, the latest seven nightly copies).
-  The access log has no expiry in code, so it says "while the account exists". The site renders the Arabic part at
+  A deleted account goes 14 days after it is asked for, the access log after 365 days, an ended session's record after 7
+  (labib/server README, "Deleting an account" and "How long rows are kept"). The site renders the Arabic part at
   /legal/privacy/ and the English part at /en/legal/privacy/ (labib/site).
 -->
 # سياسة الخصوصية
@@ -73,8 +74,9 @@
 بيانات حسابك في خوادمنا في الرياض. أما الكمبيوترات السحابية فتعمل على استضافة عالمية، وقد يكون كمبيوترك خارج المملكة. ولباقات الأعمال نوفّر استضافته داخل السعودية عند الطلب وبسعر مختلف؛ راسلنا على support@labib.bot. وقد يعالج SNDR ومزوّدو الذكاء الاصطناعي وOpenCode وGoogle والتطبيقات التي تربطها وComposio وTelegram وGitHub ومضيفو نماذج الصوت البيانات خارج المملكة. لا ننقل بياناتك خارجها إلا وفق ما يسمح به النظام ولائحة نقل البيانات خارج المملكة، وأنت من يختار مزوّدي الذكاء الاصطناعي والتطبيقات التي تربطها.
 
 ## 9. مدة الحفظ
-- **بيانات الحساب** وسجل الوصول إلى الكمبيوتر السحابي وحساب استخدام الصوت: ما دام الحساب قائما. وإذا طلبت حذف حسابك، نحذفها خلال 30 يوما، عدا ما يلزمنا النظام بحفظه مثل سجلات المدفوعات.
-- **جلسات الدخول**: 90 يوما في التطبيقات، و30 يوما على الويب، أو حتى تسجّل الخروج.
+- **بيانات الحساب** وحساب استخدام الصوت: ما دام الحساب قائما. وتستطيع حذف حسابك من صفحة حسابك أو بمراسلتنا. نحذفه بعد 14 يوما من طلبك، ويمكنك إلغاء الحذف قبلها، ويكتمل خلال 30 يوما، عدا ما يلزمنا النظام بحفظه مثل سجلات المدفوعات، وتبقى دون اسمك أو بريدك.
+- **سجل الوصول إلى الكمبيوتر السحابي**: 12 شهرا على الأكثر، ويُحذف مع حسابك إن حذفته قبلها.
+- **جلسات الدخول**: 90 يوما في التطبيقات، و30 يوما على الويب، أو حتى تسجّل الخروج. ويُحذف سجل الجلسة المنتهية بعد 7 أيام.
 - **الكمبيوتر السحابي ونسخه**: يُحفظ متوقفا 60 يوما بعد انتهاء الاشتراك لتنزّل ما عليه أو تعود إليه، ثم يُحذف. وتستطيع حذفه قبل ذلك من التطبيق. نحتفظ بآخر سبع نسخ ليلية فقط ما دام الاشتراك قائما.
 - **مساحة الفريق** التي يحذفها صاحبها: تُؤرشف ستة أشهر ثم تُحذف، إلا إذا اشتُركت من جديد قبل ذلك.
 - **سجلات خادم الموقع** (عنوان IP والصفحة والوقت): لمدة قصيرة لأغراض الأمان وتتبع الأعطال.
@@ -165,8 +167,9 @@ We also use your IP address to protect the service from abuse (rate limiting).
 Your account data is on our servers in Riyadh. Cloud computers run on global hosting, so yours may be outside the Kingdom. For business plans we can host it in Saudi Arabia on request, at a different price: write to support@labib.bot. SNDR, AI providers, OpenCode, Google, the apps you connect, Composio, Telegram, GitHub and the voice-model hosts may process data outside the Kingdom. We transfer your data abroad only as the PDPL and its regulation on transfers allow, and you choose the AI providers and apps you connect.
 
 ## 9. How long we keep data
-- **Account data**, the cloud computer's access log and the count of your voice use: as long as the account exists. If you ask us to delete your account, we delete them within 30 days, except what the law requires us to keep, such as payment records.
-- **Sign-in sessions**: 90 days in the apps and 30 days on the web, or until you sign out.
+- **Account data** and the count of your voice use: as long as the account exists. You can delete your account from your account page or by writing to us. We delete it 14 days after you ask, and you can call it off until then; it is all gone within 30 days, except what the law requires us to keep, such as payment records, which stay without your name or email.
+- **The cloud computer's access log**: 12 months at most, and it goes with your account if you delete it sooner.
+- **Sign-in sessions**: 90 days in the apps and 30 days on the web, or until you sign out. The record of a session that ended goes after 7 days.
 - **The cloud computer and its copies**: kept, stopped, for 60 days after the plan ends so you can download what is on it or come back, then deleted. You can delete it sooner in the app. While the plan runs we keep only the latest seven nightly copies.
 - **A team workspace its owner deletes**: archived for six months, then deleted, unless the plan is bought again before then.
 - **The website's server logs** (IP address, page, time): for a short time, for security and fixing faults.

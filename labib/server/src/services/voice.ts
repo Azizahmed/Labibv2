@@ -1,6 +1,6 @@
 import type { CloudVoiceAllowance, CloudVoiceCheckoutResponse, CloudVoiceSpeakRequest, CloudVoiceSpeakResponse, CloudVoiceStreamDone, CloudVoiceWarmRequest } from '@appubot/protocol';
 import { SpeechError, pcmMs, speechMs, type LiveEvents, type LiveSession, type LiveSetup, type SpeechOptions, type SpeechResult } from '../adapters/speech/types';
-import { computerIdFromBackendToken, type Ctx } from '../context';
+import { computerFromBackendToken, type Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
 import { E } from '../errors';
@@ -99,8 +99,7 @@ export class VoiceService {
    * account, or for a team's computer the team and the account of the team's owner.
    */
   async payerOfComputer(bearer: string): Promise<VoicePayer> {
-    const id = computerIdFromBackendToken(this.ctx, bearer);
-    const c = id ? await this.ctx.repo.computers.get(id) : undefined;
+    const c = await computerFromBackendToken(this.ctx, bearer);
     if (!c || c.state === 'deleted') throw E.unauthorized('Unknown computer.');
     let accountId = c.ownerId;
     if (c.ownerKind === 'team') {

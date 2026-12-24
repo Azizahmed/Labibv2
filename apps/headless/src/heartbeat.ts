@@ -26,6 +26,8 @@ export interface HeartbeatOptions {
   core: () => Core | null;
   fetch?: typeof fetch;
   now?: () => number;
+  /** the backend answered one, and says this (LABIB: `ok` ends what holds a computer that was just moved) */
+  onAnswer?: (state: string) => void;
 }
 
 export class Heartbeat {
@@ -125,6 +127,7 @@ export class Heartbeat {
       if (this.failing) this.o.log.info('heartbeat: the backend answers again');
       this.failing = false;
       this.apply(core, answer);
+      this.o.onAnswer?.(answer.state);
     } catch (e) {
       // said once per outage, not every minute
       if (!this.failing) this.o.log.warn('heartbeat failed', errMsg(e));

@@ -146,6 +146,12 @@ describe('Telegram webhooks on the cloud', () => {
     webhookUrl = `https://ab12cd34ef.agent37.app/telegram/${c2.id}`;
     await cloud.services.channels.configure({ id: c2.id, enabled: true });
     expect(cloud.services.channels.list().find((c) => c.id === c2.id)).toMatchObject({ status: 'running' });
+    // LABIB: moved to another host while it slept, its webhook still at the old address: its own, and set to the new one
+    webhookUrl = `https://ab12cd34ef.old-host.test/telegram/${c2.id}`;
+    cloud.ctx.deps.cloud!.formerUrls = ['https://ab12cd34ef.old-host.test'];
+    await cloud.services.channels.configure({ id: c2.id, enabled: true });
+    expect(cloud.services.channels.list().find((c) => c.id === c2.id)).toMatchObject({ status: 'running' });
+    expect(webhookUrl).toBe(`https://ab12cd34ef.agent37.app/telegram/${c2.id}`);
     // no public address yet: the bot waits for it
     webhookUrl = '';
     const unknown = makeCore({ cloud: { publicUrl: '', controlToken: 'ctl', backendUrl: 'https://cloud.test', backendToken: 'bk', maxLiveSessions: 3 } });

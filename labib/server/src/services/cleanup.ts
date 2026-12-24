@@ -1,6 +1,9 @@
 /**
  * Rows nobody needs any more, removed every hour in small batches (README "How long rows are kept"). Each time is a
  * constant below; docs/legal/privacy.md must say the same.
+ *
+ * Not here: a computer's moves between servers (`computer_moves`). They say where a copy is still kept and which tokens were
+ * given out, so they stay as long as the computer's own row and go with it (services/deletion.ts).
  */
 import type { Ctx } from '../context';
 import type { Table, Where } from '../db/table';

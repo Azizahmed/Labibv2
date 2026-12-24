@@ -218,7 +218,7 @@ let sent='';
 const show=(i,e)=>{for(const s of ['start','step2','in','stopped'])$(s).hidden=s!==i;face(e);const h=$(i).querySelector('h1');if(i!=='step2'&&i!=='start')h.focus()};
 const step2=(note,wait)=>{$('to').textContent=sent;clear();say('e2');say('note',note);show('step2','down');hold($('again'),wait);$('code').focus()};
 const ask=async(b,box,first)=>{say(box);say('note');busy(b,${js(t('sending'))});face('end');const slow=setTimeout(()=>{if(first)$('slow').textContent=${js(t('slow'))};else say('note',${js(t('slow'))})},8000);
-try{await post('/sign-in/otp/request',{identifier:sent});free($('send'));step2(first?'':${js(t('resent'))},30)}
+try{await post('/sign-in/otp/request',{identifier:sent,locale:${js(lang)}});free($('send'));step2(first?'':${js(t('resent'))},30)}
 catch(x){if(first&&x.key==='rate'&&x.wait<=30){free(b);step2(${js(t('recent'))},x.wait)}else{const w=x.wait||(x.key==='send'?30:0);w?hold(b,w):free(b);if(x.key==='invalid'&&first)x.key='email';say(box,ERR[x.key]||ERR.generic);say('note');face(x.key==='email'?'down':'closed');if(first&&x.key==='email'){$('email').setAttribute('aria-invalid','true');$('email').focus()}}}
 finally{clearTimeout(slow);$('slow').textContent=''}};
 $('email').addEventListener('input',()=>{$('email').removeAttribute('aria-invalid');say('e1');if($('send').disabled&&$('email').value.trim()!==sent)free($('send'))});
@@ -303,7 +303,7 @@ function verifySection(at: Shown, email: string, v: NonNullable<CloudAccount['co
 ${errorBox('', 'e2')}${okBox('', 'note')}<form id="v1"${sent ? ' hidden' : ''}>${button('send', tr('verifySend', lang), 'btn main', 'submit')}</form>
 <form id="v2" novalidate${sent ? '' : ' hidden'}>${codeField(tr('codeLabel', lang), 'e2')}${button('go', tr('verifyGo', lang), 'btn main', 'submit')}${button('again', tr('resend', lang), 'quiet')}</form></section>`,
     script: `${PAGE_JS(at)}
-const ask=async b=>{say('e2');say('note');busy(b,${js(tr('sending', lang))});try{const j=await post('/account/verify-email/request',{});if(j.emailVerified)return location.reload();free(b);$('v1').hidden=$('ask').hidden=true;$('v2').hidden=$('went').hidden=false;clear();say('note',${js(tr('resent', lang))});hold($('again'),30);$('code').focus()}catch(x){const w=x.wait||(x.key==='send'?30:0);w?hold(b,w):free(b);say('e2',ERR[x.key]||ERR.generic)}};
+const ask=async b=>{say('e2');say('note');busy(b,${js(tr('sending', lang))});try{const j=await post('/account/verify-email/request',{locale:${js(lang)}});if(j.emailVerified)return location.reload();free(b);$('v1').hidden=$('ask').hidden=true;$('v2').hidden=$('went').hidden=false;clear();say('note',${js(tr('resent', lang))});hold($('again'),30);$('code').focus()}catch(x){const w=x.wait||(x.key==='send'?30:0);w?hold(b,w):free(b);say('e2',ERR[x.key]||ERR.generic)}};
 $('v1').addEventListener('submit',e=>{e.preventDefault();ask($('send'))});$('again').addEventListener('click',()=>ask($('again')));
 $('v2').addEventListener('submit',async e=>{e.preventDefault();const b=$('go');if(b.disabled)return;say('e2');say('note');if(code().length<6){say('e2',ERR.digits);bad();return}busy(b,${js(tr('checking', lang))});try{await post('/account/verify-email',{code:code()});location.reload()}catch(x){free(b);if(x.key==='expired'){clear();free($('again'))}say('e2',ERR[x.key]||ERR.generic);bad()}});`,
   };
