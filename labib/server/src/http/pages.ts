@@ -288,11 +288,11 @@ export function accountPage(lang: Lang, nonce: string, d: AccountPageData): stri
     ? `<dl><dt>${esc(tr('emailRow', lang))}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><br><span class="hint">${esc(tr(d.email.verified ? 'emailYes' : 'emailNo', lang))}</span></dd></dl>`
     : '';
   const more = d.more ? `<p class="hint"><a href="${esc(d.more.href)}">${esc(d.more.label)}</a></p>` : '';
-  const act = !(d.planName && d.canManage) ? more : d.planName
-    ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>${more}`
+  const act = d.planName && d.canManage
+    ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>`
     : '';
   const verify = d.email?.confirm ? verifySection(lang, d.email.address, d.email.confirm) : null;
-  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${email}${rows}${act}${verify?.body ?? ''}`, nonce, verify?.script ?? '');
+  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${email}${rows}${act}${verify?.body ?? ''}${more}`, nonce, verify?.script ?? '');
 }
 
 /** the test checkout (fake payments only, outside production, listed accounts only): approve or decline an order */

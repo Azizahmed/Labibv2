@@ -29,6 +29,8 @@ export const DELETE_WAIT_DAYS = 14;
 const LATE_MS = 2 * DAY;
 /** another job is working on the computer: look again then */
 const BUSY_MS = 2 * MINUTE;
+/** emails about asking and calling off, for one account in 24 hours: doing both in turn mustn't use up the month's emails */
+const MAILS_A_DAY = 4;
 /** what a team's access log says in place of the member's email */
 export const GONE_MEMBER = 'deleted account';
 
@@ -117,7 +119,7 @@ export class DeletionService {
     const account = await this.ctx.repo.accounts.get(accountId);
     if (!account || account.deletedAt) throw E.notFound('No such account.');
     if (confirm.trim().toLowerCase() !== account.email.toLowerCase()) throw E.invalid('That isn’t this account’s email.');
-    if (this.ctx.config.panelOperators.some((o) => o.email === account.email.toLowerCase())) throw E.conflict('This account runs Labib’s admin panel. Take it out of PANEL_OPERATORS first.');
+    if (account.emailVerified && this.ctx.config.panelOperators.some((o) => o.email === account.email.toLowerCase())) throw E.conflict('This account runs Labib’s admin panel. Take it out of PANEL_OPERATORS first.');
     const { blocked } = await this.places(account.id);
     if (blocked.length) throw E.lastAdmin(`You are the only admin of ${blocked.map((t) => t.name).join(', ')}. Make someone else an admin, or delete the team, then ask again.`);
     const now = this.ctx.clock();
@@ -335,9 +337,10 @@ export class DeletionService {
 
   private async forgetPerson(a: AccountRow): Promise<void> {
     const { repo } = this.ctx;
-    // what waits for the address (an invite, a code) is this person's only if the address is known to be
-    const theirs = [...(a.emailVerified ? [a.email] : []), ...(a.phone ? [a.phone] : [])];
-    if (theirs.length) await repo.otps.deleteWhere({ identifier: { in: theirs } });
+    // codes go whoever asked for them: a sign-up sends one to its address by itself, proved or not (at worst its owner,
+    // signing in at this very minute, asks for another)
+    await repo.otps.deleteWhere({ identifier: a.phone ? { in: [a.email, a.phone] } : a.email });
+    // an invite is this person's only if the address is known to be
     if (a.emailVerified) await repo.teamInvites.deleteWhere({ email: a.email });
     for (const i of await repo.teamInvites.find({ invitedBy: a.email })) await repo.teamInvites.update(i.id, { invitedBy: '' });
     // a team computer's access log names who paired a device by their email: that whole value, never a part of a longer one
@@ -395,6 +398,12 @@ export class DeletionService {
   /** to the person; one that can't be sent stops nothing */
   private async mail(a: AccountRow, what: 'asked' | 'undone' | 'deleted', at: number): Promise<void> {
     if (!this.ctx.keptMailer.configured) return;
+    if (what !== 'deleted') {
+      const now = this.ctx.clock();
+      let place = false;
+      for (let i = 0; i < MAILS_A_DAY && !place; i++) place = await this.ctx.repo.beat(`deletion-mail:${a.id}:${i}`, now, DAY);
+      if (!place) { this.ctx.log(`the ${what} email of deletion ${a.id} was left out: ${MAILS_A_DAY} went today`); return; }
+    }
     const link = `${this.ctx.config.publicUrl}/account/delete`;
     const support = this.ctx.config.SUPPORT_EMAIL;
     const say = {

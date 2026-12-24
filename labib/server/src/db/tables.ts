@@ -528,7 +528,10 @@ export interface AlertRow {
   /** when it was last told, in the log or by mail, and how many mails about it went out since it opened */
   lastToldAt: number | null; mails: number;
   /** the mail being sent, kept until it is: a process that dies in between leaves it for the next */
-  outbox: { key: string; subject: string; text: string; /** who hasn't got it */ to: string[]; lockedUntil: number } | null;
+  outbox: {
+    key: string; subject: string; text: string; /** who hasn't got it */ to: string[]; lockedUntil: number;
+    /** it has its places among the day's emails */ counted?: boolean; /** the day had none left: it goes with the next digest */ later?: boolean;
+  } | null;
 }
 export const alerts: TableDef<AlertRow> = {
   name: 'alerts',

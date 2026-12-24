@@ -11,6 +11,7 @@ import { DAY, MINUTE } from '../src/util';
 import { harness, pgSchemaUrl, subscribe, type Harness } from './helpers';
 
 /** step 14: an account is deleted, wholly and only it (services/deletion.ts, leaving.ts) */
+const HOUR = 60 * MINUTE;
 const ALICE = 'alice@x.test';
 const PW = 'a long enough password 9';
 const DEVICE = { name: 'Alice’s Mac', platform: 'macos' };
@@ -442,6 +443,73 @@ describe('who may ask', () => {
     expect(await h.ctx.repo.teamInvites.count({ email: ALICE, status: 'open' })).toBe(1);
   });
 
+  it('nothing of what a sign-up and its email leave behind stays: codes, invites it sent, sessions', async () => {
+    const mailer = new DevKeptMailer();
+    const h = await harness({}, undefined, { keptMailer: mailer });
+    const r = h.ctx.repo;
+    // the sign-up sends a code by itself; it confirms the email; then a team, an invite whose email failed, one more code
+    const up = await h.call('POST', '/v1/auth/password/sign-up', { body: { email: ALICE, password: PW, name: 'Alice', device: DEVICE } });
+    const token = up.json.token as string;
+    expect(await r.otps.count({ identifier: ALICE })).toBe(1);
+    expect((await h.call('POST', '/v1/account/verify-email', { token, body: { code: h.mail.lastCode(ALICE), password: PW } })).json.emailVerified).toBe(true);
+    const id = up.json.session.account.id as string;
+    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'team', interval: 'monthly', members: 3, teamName: 'Alices' } });
+    await h.pay(co.json.sessionId); await h.work();
+    const bob = await team(h, 'bob@x.test', 'Bobs');
+    const aliceInBobs = await join(h, bob.token, bob.id, ALICE, 'admin');
+    h.mail.sendInvite = async () => { throw new Error('422'); };
+    await h.call('POST', `/v1/teams/${bob.id}/invites`, { token: aliceInBobs, body: { email: 'eve@x.test', role: 'member' } });
+    expect((await r.teamInvites.one({ email: 'eve@x.test' }))!).toMatchObject({ invitedBy: ALICE, mail: 'failed' });
+    expect((await ask(h, aliceInBobs)).status).toBe(200);
+    h.advance(DELETE_WAIT_DAYS * DAY - MINUTE);
+    await h.call('POST', '/v1/auth/otp/request', { body: { identifier: ALICE } });
+    h.advance(2 * MINUTE);
+    await hour(h);
+    expect((await r.accountDeletions.get(id))!.status).toBe('done');
+    // every table, whole: no email, no name
+    for (const t of T.ALL_TABLES) {
+      const key = (Object.keys(r) as (keyof Repo)[]).find((k) => (T as unknown as Record<string, unknown>)[k as string] === t);
+      expect(key, t.name).toBeTruthy();
+      const rows = JSON.stringify(await (r[key!] as { find(): Promise<unknown[]> }).find());
+      expect(rows, t.name).not.toContain(ALICE);
+      expect(rows, t.name).not.toContain('"Alice"');
+    }
+    // the invite she sent stands, without her
+    expect((await r.teamInvites.one({ email: 'eve@x.test' }))!.invitedBy).toBe('');
+    // and the address starts over: a new account, with a code of its own
+    const again = await h.call('POST', '/v1/auth/password/sign-up', { body: { email: ALICE, password: PW, device: DEVICE } });
+    expect(again.json.session.account.id).not.toBe(id);
+    expect(again.json.session.account.emailVerified).toBe(false);
+    expect(await r.otps.count({ identifier: ALICE })).toBe(1);
+  });
+
+  it('a sign-up never confirmed leaves no code either; an operator’s address somebody else typed doesn’t protect the account', async () => {
+    const h = await harness({ PANEL_OPERATORS: ALICE });
+    const a = await h.services.auth.signUpPassword(ALICE, PW);
+    const token = (await h.services.auth.createSession(a, { name: 'Mac', platform: 'macos' })).token;
+    expect((await ask(h, token)).status).toBe(200);
+    h.advance(DELETE_WAIT_DAYS * DAY);
+    await h.call('POST', '/v1/account/verify-email/request', { token });
+    expect(await h.ctx.repo.otps.count({ identifier: ALICE })).toBeGreaterThan(0);
+    h.advance(1);
+    await hour(h);
+    expect((await h.ctx.repo.accountDeletions.get(a.id))!.status).toBe('done');
+    expect(await h.ctx.repo.otps.count({ identifier: ALICE })).toBe(0);
+  });
+
+  it('asking and calling off in turn sends four emails a day, no more; the last one always goes', async () => {
+    const mailer = new DevKeptMailer();
+    const h = await harness({}, undefined, { keptMailer: mailer });
+    await signIn(h, ALICE);
+    const id = await idOf(h, ALICE);
+    for (let i = 0; i < 5; i++) { await h.services.deletion.ask(id, ALICE); await h.services.deletion.undo(id); }
+    expect(mailer.sent).toHaveLength(4);
+    await h.services.deletion.ask(id, ALICE);
+    h.advance(DELETE_WAIT_DAYS * DAY + 1);
+    await hour(h);
+    expect(mailer.sent).toHaveLength(5);
+  });
+
   it('asked for by someone who only claimed the address: void once its owner has the account; confirming one’s own doesn’t void it', async () => {
     const google = new FakeGoogle();
     const { h, a, token } = await unproved({ google });
@@ -457,10 +525,24 @@ describe('who may ask', () => {
 
     const two = await unproved();
     expect((await ask(two.h, two.token)).status).toBe(200);
-    await two.h.ctx.repo.accounts.update(two.a.id, { emailVerified: true }); // a code confirmed it; the password stays
+    // the code the sign-up sent has run out: another confirms it, with the password, which stays
+    two.h.advance(HOUR);
+    await two.h.call('POST', '/v1/account/verify-email/request', { token: two.token });
+    expect((await two.h.call('POST', '/v1/account/verify-email', { token: two.token, body: { code: two.h.mail.lastCode(ALICE), password: PW } })).json.emailVerified).toBe(true);
     two.h.advance(DELETE_WAIT_DAYS * DAY + MINUTE);
     await hour(two.h);
     expect((await two.h.ctx.repo.accountDeletions.get(two.a.id))!.status).toBe('done');
+
+    // the owner may also come by a code at sign-in, or by a reset link
+    for (const by of ['code', 'link'] as const) {
+      const x = await unproved();
+      expect((await ask(x.h, x.token)).status).toBe(200);
+      x.h.advance(HOUR);
+      if (by === 'code') await x.h.signIn(ALICE);
+      else await x.h.services.auth.resetPassword(new URL((await x.h.services.auth.createResetLink(x.a.id, 'https://x.test')).url).searchParams.get('t')!, 'another long password 7');
+      await x.h.services.deletion.sweep();
+      expect(await x.h.ctx.repo.accountDeletions.count({}), by).toBe(0);
+    }
   });
 
   it('someone who only has Google proves it there; another Google account doesn’t', async () => {

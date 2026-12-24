@@ -3,7 +3,9 @@ import { DevKeptMailer, type KeptMessage } from '../src/adapters/messaging';
 import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import { loadConfig } from '../src/config';
 import { sealSecret } from '../src/panel/totp';
-import { ERRORS_MANY, plain, SETTLE_MS } from '../src/services/alerts';
+import { MailError } from '../src/adapters/messaging/mailer';
+import { SndrMailer } from '../src/adapters/messaging/sndr';
+import { DIGEST_MS, ERRORS_MANY, MAILS_A_DAY, plain, SETTLE_MS } from '../src/services/alerts';
 import { readiness, WORKER_LATE_MS } from '../src/services/watch';
 import { DAY, MINUTE, newId, newToken } from '../src/util';
 import { harness, pgSchemaUrl, SECRET, subscribe, type Harness } from './helpers';
@@ -303,6 +305,98 @@ describe('sending', () => {
   });
 });
 
+describe('several addresses, and the month’s emails', () => {
+  const TWO = 'one@labib.test, two@labib.test';
+  const event = async (h: Harness, id: string, key = 'k') => { await h.ctx.alerts.event(id, `Broke: ${id}`, { key, text: `it: ${key}` }); await h.ctx.alerts.settled(); };
+
+  it('through SNDR each address gets an email of its own', async () => {
+    const posts: { to: string[]; key: string; auth: string }[] = [];
+    const fetcher = (async (u: string, o: RequestInit) => {
+      expect(String(u)).toBe('https://api.sndr.sh/v1/send');
+      const head = o.headers as Record<string, string>;
+      posts.push({ to: JSON.parse(String(o.body)).to, key: head['idempotency-key']!, auth: head.authorization! });
+      return Response.json({ id: 'x' }, { status: 202 });
+    }) as typeof fetch;
+    // the service is the one the settings name, and the alerts use it with no key of CranL's
+    const config = loadConfig({ MEMORY_DB: '1', SNDR_API_KEY: 'k1', ALERT_EMAILS: TWO });
+    expect(config.email?.service).toBe('sndr');
+    const { h } = await withMail({ SNDR_API_KEY: 'k1', ALERT_EMAILS: TWO }, undefined, { keptMailer: new SndrMailer({ ...config.email!, fetch: fetcher }) });
+    await event(h, 'x:y');
+    expect(posts.map((p) => p.to)).toEqual([['one@labib.test'], ['two@labib.test']]);
+    expect(new Set(posts.map((p) => p.key)).size).toBe(2);
+    for (const p of posts) expect(p.key).not.toContain('@');
+  });
+
+  it('an address whose mail bounced is left out; one that fails for a while neither stops the others nor what comes next', async () => {
+    const { h, mailer, minutes } = await withMail({ ALERT_EMAILS: TWO });
+    const send = mailer.sendKept.bind(mailer);
+    let no: Error = new MailError('the email was not sent (400 suppressed)', true, true);
+    mailer.sendKept = async (m) => { if (m.to.startsWith('one@')) { mailer.tries.push(m); throw no; } return send(m); };
+    await event(h, 'x:bounced');
+    await minutes(60, 10);
+    expect(mailer.tries.filter((m) => m.to.startsWith('one@'))).toHaveLength(1);
+    expect(mailer.sent.map((m) => m.to)).toEqual(['two@labib.test']);
+    expect(h.logs.join('\n')).toMatch(/address 1 of ALERT_EMAILS takes no mail/);
+    expect(h.logs.join('\n')).not.toContain('one@');
+
+    no = new MailError('the email service did not answer');
+    await event(h, 'x:slow', 'first');
+    await event(h, 'x:slow', 'second');
+    await minutes(70, 10);
+    expect(mailer.sent.filter((m) => m.text.includes('it: second'))).toHaveLength(1); // held up by nobody
+    mailer.sendKept = send;
+    await minutes(20, 10);
+    // and it hears all of it at last, in one mail
+    const late = mailer.sent.filter((m) => m.to.startsWith('one@'));
+    expect(late).toHaveLength(1);
+    expect(late[0]!.text).toMatch(/it: first[\s\S]*it: second/);
+  });
+
+  it('a storm: so many emails a day, then all of the rest together every four hours, and nothing is lost', async () => {
+    const { h, mailer, minutes } = await withMail({ ALERT_EMAILS: TWO });
+    const each = Math.floor(MAILS_A_DAY / 2);
+    for (let i = 0; i < 60; i++) await event(h, `storm:${i}`, `thing-${i}`);
+    expect(mailer.sent).toHaveLength(each * 2);
+    await minutes(1);
+    expect(mailer.sent).toHaveLength(each * 2 + 2);
+    expect(mailer.subjects.at(-1)).toBe(`[Labib] ${60 - each} alerts`);
+    for (const to of ['one@', 'two@']) {
+      const all = mailer.sent.filter((m) => m.to.startsWith(to)).map((m) => m.text).join('\n');
+      for (let i = 0; i < 60; i++) expect(all).toMatch(new RegExp(`it: thing-${i}\\b`));
+    }
+    // it goes on for two days, everything breaking again every hour
+    const from = mailer.sent.length;
+    for (let i = 0; i < 48; i++) { for (let j = 0; j < 8; j++) void h.ctx.alerts.event(`storm:${j}`, 'Broke', { key: `${i}-${j}`, text: `again-${i}-${j}` }); await minutes(60, 60); }
+    expect(mailer.sent.length - from).toBeLessThanOrEqual(2 * (MAILS_A_DAY + (2 * DAY) / DIGEST_MS));
+    await minutes(DIGEST_MS / MINUTE, 60);
+    const all = mailer.sent.map((m) => m.text).join('\n');
+    expect(all).toContain('again-47-7');
+  });
+
+  it('the month is used up: said in the log once, asked for again hours later, and mailed when it can be', async () => {
+    const { h, mailer, minutes } = await withMail();
+    const send = mailer.sendKept.bind(mailer);
+    let tries = 0;
+    mailer.sendKept = async () => { tries++; throw new MailError("ALERT: SNDR's emails for this month are used up (402 quota_exceeded)", true); };
+    for (let i = 0; i < 20; i++) h.ctx.log("one-time code not sent: ALERT: SNDR's emails for this month are used up (402 quota_exceeded)");
+    await h.ctx.alerts.settled();
+    await minutes(5 * 60, 10);
+    expect(tries).toBe(1);
+    expect(h.logs.filter((l) => l.startsWith('ALERT [log] open'))).toHaveLength(1);
+    mailer.sendKept = send;
+    await minutes(2 * 60, 10);
+    expect(mailer.sent).toHaveLength(1);
+    expect(mailer.sent[0]!.text).toContain('used up');
+  });
+
+  it('five addresses at most, each once', () => {
+    const many = Array.from({ length: 6 }, (_, i) => `a${i}@x.test`).join();
+    expect(() => loadConfig({ MEMORY_DB: '1', ALERT_EMAILS: many })).toThrow(/5 addresses at most/);
+    expect(loadConfig({ MEMORY_DB: '1', ALERT_EMAILS: 'a@x.test,A@x.test' }).alertEmails).toEqual(['a@x.test']);
+    expect(loadConfig({ MEMORY_DB: '1', ALERT_ACCOUNTS: many }).alertEmails).toHaveLength(5);
+  });
+});
+
 describe('ready', () => {
   it('needs the database and a worker that was alive lately, and says nothing else', async () => {
     const { h } = await withMail();
@@ -382,6 +476,25 @@ for (const [name, two] of [
       at += 4 * MINUTE;
       await b.h.ctx.alerts.flushAll();
       expect(b.mailer.subjects).toEqual(['[Labib] Problem: A job failed']);
+    });
+
+    it('a storm in both shares one day’s emails', async () => {
+      const [r1, r2] = await two();
+      let at = Date.now() + 200 * DAY;
+      const clock = () => at;
+      const a = await withMail({}, r1, { clock });
+      const b = await withMail({}, r2, { clock });
+      const sent = () => a.mailer.sent.length + b.mailer.sent.length;
+      const all = async (f: (h: Harness) => unknown) => { await Promise.all([f(a.h), f(b.h)]); await Promise.all([a.h.ctx.alerts.settled(), b.h.ctx.alerts.settled()]); };
+      for (let i = 0; i < 30; i++) await all((h) => h.ctx.alerts.event(`both:${i}`, 'Broke', { key: '1', text: `thing-${i}` }));
+      expect(sent()).toBeLessThanOrEqual(MAILS_A_DAY);
+      expect(sent()).toBeGreaterThan(MAILS_A_DAY / 2);
+      at += MINUTE;
+      const before = sent();
+      await all((h) => h.ctx.alerts.flushAll());
+      expect(sent()).toBe(before + 1);
+      const text = [...a.mailer.sent, ...b.mailer.sent].map((m) => m.text).join('\n');
+      for (let i = 0; i < 30; i++) expect(text).toMatch(new RegExp(`thing-${i}\\b`));
     });
 
     it('a beat is noted once per gap', async () => {
