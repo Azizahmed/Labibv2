@@ -18,23 +18,12 @@ const FILES = {
   'icons/icon.ico': 'favicon.ico',
   'icons/touch-180.png': 'apple-touch-icon.png',
   'icons/icon-512.png': 'icon-512.png',
-  'logo/labib-mark.svg': 'mark.svg',
   // the emails' (labib/server/src/adapters/messaging/template.ts): its address stays, or emails already sent lose their picture
   'logo/email-mark.png': 'email-mark.png',
-  'labib-logo-transparent.png': 'logo-light.png',
-  'fonts/IBMPlexSansArabic-Regular.ttf': 'IBMPlexSansArabic-Regular.ttf',
-  'fonts/IBMPlexSansArabic-SemiBold.ttf': 'IBMPlexSansArabic-SemiBold.ttf',
-  'fonts/IBMPlexSansArabic-Bold.ttf': 'IBMPlexSansArabic-Bold.ttf',
   'fonts/IBMPlexSansArabic-OFL.txt': 'IBMPlexSansArabic-OFL.txt',
-  'fonts/thmanyahsans-Regular.woff2': 'thmanyahsans-Regular.woff2',
-  'fonts/thmanyahsans-Medium.woff2': 'thmanyahsans-Medium.woff2',
-  'fonts/thmanyahsans-Bold.woff2': 'thmanyahsans-Bold.woff2',
-  'fonts/thmanyahserifdisplay-Medium.woff2': 'thmanyahserifdisplay-Medium.woff2',
-  'fonts/thmanyahserifdisplay-Bold.woff2': 'thmanyahserifdisplay-Bold.woff2',
-  'fonts/thmanyahserifdisplay-Black.woff2': 'thmanyahserifdisplay-Black.woff2',
 };
 
-// the sign-in's font, as named in the one place that says it (packages/brand/src/webLook.ts)
+// the site's font, as named in the one place that says it (packages/brand/src/webLook.ts)
 for (const [, f] of readFileSync(join(brand, '..', 'src', 'webLook.ts'), 'utf8').matchAll(/file: '([^']+\.woff2)'/g)) FILES[`fonts/${f}`] = f;
 
 mkdirSync(out, { recursive: true });

@@ -12,7 +12,8 @@ const DATA = path.join(process.cwd(), '..', 'packages', 'catalogue', 'data');
 
 /** `id`: the name of its face's picture (app/faces) */
 export interface TeamAgent { id: string; face: AvatarStyle; name: Record<Lang, string>; role: Record<Lang, string> }
-export interface Team { id: string; title: Record<Lang, string>; agents: TeamAgent[] }
+/** `about`: what the team does, in a sentence or two */
+export interface Team { id: string; title: Record<Lang, string>; about: Record<Lang, string>; agents: TeamAgent[] }
 
 /** `@@@ <name>` sections with their `key: value` lines */
 function sections(text: string): Map<string, Record<string, string>> {
@@ -56,6 +57,7 @@ export function readTeam(id: string): Team {
   return {
     id,
     title: { en: need('en', 'title'), ar: need('ar', 'title') },
+    about: { en: need('en', 'description'), ar: need('ar', 'description') },
     agents,
   };
 }

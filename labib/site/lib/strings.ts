@@ -112,10 +112,20 @@ export const STRINGS = {
   'work.day': { en: 'Plan my day every morning: meetings, tasks, and what to prepare for.', ar: 'رتّب لي يومي كل صباح: الاجتماعات والمهام وما أستعد له.' },
   'quote.of': { en: '“{text}”', ar: '«{text}»' },
   'work.teams': { en: 'Hire a whole team at once', ar: 'وظّف فريقا كاملا دفعة واحدة' },
+  // the team shown first, for someone starting a business; its name, sentence and agents come from the catalogue
+  'work.founding': { en: 'Starting a business in Saudi Arabia', ar: 'تبدأ منشأة جديدة في السعودية' },
+  'work.founding.0': { en: 'Leads the team', ar: 'يقود الفريق' },
+  'work.founding.1': { en: 'Books, zakat and VAT', ar: 'الدفاتر والزكاة والضريبة' },
+  'work.founding.2': { en: 'Contracts', ar: 'العقود' },
+  'work.founding.3': { en: 'Hiring and wages', ar: 'التوظيف والأجور' },
+  'work.founding.4': { en: 'Cash and funding', ar: 'النقد والتمويل' },
+  'work.founding.5': { en: 'The product', ar: 'المنتج' },
+  'work.founding.6': { en: 'Name and marketing', ar: 'العلامة والتسويق' },
+  'work.founding.7': { en: 'First customers', ar: 'أول العملاء' },
   // the counts come from the catalogue itself (lib/catalogue.ts `counts`)
   'work.counts': {
-    en: 'These are all {teams} ready teams. There are also {starters} agents that work on their own and {skills} skills to add, or you can make your own agent.',
-    ar: 'هذه كل الفرق الجاهزة، وعددها {teams}. ومعها {starters} وكيلا يعمل كل منهم وحده، و{skills} مهارة تضيفها لمن تشاء. ويمكنك أيضا أن تصنع وكيلك بنفسك.',
+    en: 'Labib comes with {teams} ready teams, {starters} agents that work on their own, and {skills} skills to add. You can also make your own agent.',
+    ar: 'مع لبيب {teams} فريقا جاهزا، و{starters} وكيلا يعمل كل منهم وحده، و{skills} مهارة تضيفها لمن تشاء. ويمكنك أيضا أن تصنع وكيلك بنفسك.',
   },
   'work.cta': { en: 'Get Labib and hire a team', ar: 'نزّل لبيب ووظّف فريقا' },
 

@@ -58,6 +58,16 @@ function Hero({ lang, sales }: { lang: Lang; sales: Team }) {
   );
 }
 
+/** the team for this site's main reader: someone starting a business in Saudi Arabia */
+function Founding({ lang, team }: { lang: Lang; team: Team }) {
+  return (
+    <div className="found">
+      <div className="words"><p className="small">{t(lang, 'work.founding')}</p><h4>{team.title[lang]}</h4><p>{team.about[lang]}</p></div>
+      <ul>{team.agents.map((a, i) => <li key={a.id}><FaceImg agent={a} size={58} /><span><b>{a.name[lang]}</b><small>{t(lang, `work.founding.${i}` as Key)}</small></span></li>)}</ul>
+    </div>
+  );
+}
+
 function Work({ lang, teams, sales }: { lang: Lang; teams: Team[]; sales: Team }) {
   const job = (agent: TeamAgent, ask: Key) => (
     <li className="job"><FaceImg agent={agent} size={62} /><div><p>{t(lang, 'quote.of', { text: t(lang, ask) })}</p><small>{agent.name[lang]}{lang === 'ar' ? '، ' : ', '}{agent.role[lang]}</small></div></li>
@@ -72,7 +82,8 @@ function Work({ lang, teams, sales }: { lang: Lang; teams: Team[]; sales: Team }
           <div><h3>{t(lang, 'work.office')}</h3><ul>{job(readStarter('meeting-notes'), 'work.minutes')}{job(readStarter('sheet-checker'), 'work.sheet')}{job(readStarter('day-planner'), 'work.day')}</ul></div>
         </div>
         <h3 className="teams-head" id="teams">{t(lang, 'work.teams')}</h3>
-        <ul className="teams">{teams.map((x) => <li key={x.id}><b>{x.title[lang]}</b><span className="row">{x.agents.map((a) => <FaceImg key={a.id} agent={a} size={40} />)}</span></li>)}</ul>
+        <Founding lang={lang} team={teams.find((x) => x.id === 'founding-team')!} />
+        <ul className="teams">{teams.filter((x) => x.id !== 'founding-team').map((x) => <li key={x.id}><b>{x.title[lang]}</b><span className="row">{x.agents.map((a) => <FaceImg key={a.id} agent={a} size={40} />)}</span></li>)}</ul>
         <div className="teams-note"><p className="lead">{t(lang, 'work.counts', { ...counts() })}</p><a className="btn" href={href(lang, '/download/')}>{t(lang, 'work.cta')}</a></div>
       </div>
     </section>
