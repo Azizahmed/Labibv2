@@ -6,12 +6,12 @@ import { searchTeams, styleOfFace, teamCards } from '../src/teams';
 describe('the bundled catalogue', () => {
   it('is the whole catalogue, read from text embedded by the bundler (no Node files)', () => {
     const files = bundledFiles();
-    expect(Object.keys(files)).toHaveLength(90); // the index and 89 entries
+    expect(Object.keys(files)).toHaveLength(96); // the index and 95 entries
     expect(files['index.md']).toContain('labib-catalogue-index');
     const c = bundledCatalogue();
-    expect(c.teams).toHaveLength(14);
+    expect(c.teams).toHaveLength(15);
     expect(c.starters).toHaveLength(24);
-    expect(c.skills).toHaveLength(51);
+    expect(c.skills).toHaveLength(56);
     expect(bundledCatalogue()).toBe(c); // read once
   });
 });
@@ -19,10 +19,10 @@ describe('the bundled catalogue', () => {
 describe('the gallery\'s cards', () => {
   const c = bundledCatalogue();
 
-  it('are the fourteen teams, in the interface\'s language', () => {
+  it('are the fifteen teams, in the interface\'s language', () => {
     const en = teamCards(c, 'en');
     const ar = teamCards(c, 'ar');
-    expect(en).toHaveLength(14);
+    expect(en).toHaveLength(15);
     expect(ar.map((t) => t.id)).toEqual(en.map((t) => t.id));
     const ops = ar.find((t) => t.id === 'operations-office')!;
     expect(ops.title).toBe('مكتب العمليات');
@@ -52,8 +52,8 @@ describe('searching the teams', () => {
   const cards = teamCards(bundledCatalogue(), 'en');
 
   it('lets everything through for an empty search', () => {
-    expect(searchTeams(cards, '')).toHaveLength(14);
-    expect(searchTeams(cards, '   ')).toHaveLength(14);
+    expect(searchTeams(cards, '')).toHaveLength(15);
+    expect(searchTeams(cards, '   ')).toHaveLength(15);
   });
 
   it('finds a team by its title, in either language', () => {
