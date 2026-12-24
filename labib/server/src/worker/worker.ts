@@ -67,7 +67,11 @@ export class Worker {
       }
       case 'computer.open': await cs.runOpen(String(p.computerId)); break;
       case 'computer.close': await cs.runClose(String(p.computerId)); break;
-      case 'computer.remind': await cs.runRemind(String(p.computerId)); break;
+      case 'computer.remind': {
+        const at = await cs.runRemind(String(p.computerId));
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
       case 'computer.resize': await cs.runResize(String(p.computerId), p.shape as { cpu: number; memory: number; disk: number }); break;
       case 'computer.repair': await cs.runRepair(String(p.computerId), String(p.repairId)); break;
       case 'computer.backup': await cs.runBackup(String(p.computerId)); break;

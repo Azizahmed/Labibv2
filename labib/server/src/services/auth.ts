@@ -6,12 +6,13 @@ import { UniqueViolation } from '../db/table';
 import type { AccountRow, SessionRow } from '../db/tables';
 import { E } from '../errors';
 import type { GoogleClaims } from '../adapters/google';
+import { MailError } from '../adapters/messaging/mailer';
 import { DAY, MINUTE, errMessage, hmacHex, newId, newOtpCode, newToken, openPayload, safeEqual, sha256b64url, sha256hex, signPayload } from '../util';
 import { dummyHash, hashPassword, passwordProblem, PASSWORD_MIN, verifyPassword } from './passwords';
 
 export const SESSION_TTL_MS = 90 * DAY;
 export const OTP_TTL_MS = 10 * MINUTE;
-const OTP_MAX_ATTEMPTS = 5;
+export const OTP_MAX_ATTEMPTS = 5;
 /** at most this many codes to one address in a window, and one every RESEND_MS */
 const OTP_PER_WINDOW = 5;
 const OTP_WINDOW_MS = 15 * MINUTE;
@@ -64,7 +65,8 @@ export class AuthService {
    */
   requestOtp(raw: string): Promise<{ sent: true; ttlSeconds: number }> { return this.sendCode(raw); }
 
-  private async sendCode(raw: string, purpose?: 'verify'): Promise<{ sent: true; ttlSeconds: number }> {
+  /** `later`: the answer doesn't wait for the email (nor fail with it) */
+  private async sendCode(raw: string, purpose?: 'verify', later = false): Promise<{ sent: true; ttlSeconds: number }> {
     const id = parseIdentifier(raw);
     if (!id) throw E.invalid('Enter an email address or a mobile number with its country code.');
     if (id.kind === 'phone' && this.ctx.config.otpEmailOnly) throw E.invalid('Codes go by email only. Enter your email address.');
@@ -76,15 +78,25 @@ export class AuthService {
     if (day.length >= OTP_PER_DAY) throw E.rateLimited(Math.ceil((day[OTP_PER_DAY - 1]!.createdAt + DAY - now) / 1000), 'Too many codes asked for today. Try again tomorrow.');
     const known = id.kind === 'email' ? await this.ctx.repo.accounts.one({ email: id.value }) : await this.ctx.repo.accounts.one({ phone: id.value });
     const code = newOtpCode();
+    const otpId = newId('otp');
     await this.ctx.repo.otps.insert({
-      id: newId('otp'), identifier: id.value, channel: id.kind === 'email' ? 'email' : 'sms', codeHash: this.codeHash(id.value, code), createdAt: now, expiresAt: now + OTP_TTL_MS, attempts: 0, consumedAt: null,
+      id: otpId, identifier: id.value, channel: id.kind === 'email' ? 'email' : 'sms', codeHash: this.codeHash(id.value, code), createdAt: now, expiresAt: now + OTP_TTL_MS, attempts: 0, consumedAt: null,
     });
     // a phone nobody has gets a challenge row (so the timing and the limits are the same) but no message
     if (known || id.kind === 'email') {
-      await this.ctx.messenger.sendOtp({ channel: id.kind === 'email' ? 'email' : 'sms', to: id.value, code, ttlMinutes: OTP_TTL_MS / MINUTE, ...(purpose ? { purpose } : {}) }).catch((e) => {
+      const going = this.ctx.messenger.sendOtp({ channel: id.kind === 'email' ? 'email' : 'sms', to: id.value, code, ttlMinutes: OTP_TTL_MS / MINUTE, ...(purpose ? { purpose } : {}) }).catch(async (e) => {
         this.ctx.log(`one-time code not sent: ${errMessage(e)}`);
+        // the apps say a code is waiting while one is (`confirmEmailOf`): not this one. It still counts for the limits
+        if (purpose === 'verify') await this.ctx.repo.consumeOtp(otpId, this.ctx.clock());
+        if (e instanceof MailError && e.suppressed) {
+          // the address's mail came back before. Said to the person signed in with it; asked from outside, nothing is: that
+          // Labib has written there already would tell a stranger about it
+          if (purpose === 'verify') throw E.undeliverable(this.ctx.config.SUPPORT_EMAIL);
+          return;
+        }
         throw E.providerError('The code couldn’t be sent. Try again in a minute.');
       });
+      if (later) void going.catch(() => undefined); else await going;
     }
     return { sent: true, ttlSeconds: OTP_TTL_MS / 1000 };
   }
@@ -92,16 +104,16 @@ export class AuthService {
   /** the right code for an address, used up; anything else is refused */
   private async takeCode(raw: string, code: string): Promise<Identifier> {
     const id = parseIdentifier(raw);
-    if (!id || !/^\d{6}$/.test(code.trim())) throw E.badCode('That code isn’t right.');
+    if (!id || !/^\d{6}$/.test(code.trim())) throw E.badCode();
     const now = this.ctx.clock();
     const open = (await this.ctx.repo.otps.find({ identifier: id.value, consumedAt: null, expiresAt: { gt: now } }, { orderBy: ['createdAt', 'desc'] }))[0];
     // the attempt is counted before the code is compared, in one step in the database: parallel guesses can't share a count
     const taken = open ? await this.ctx.repo.takeOtpAttempt(open.id, OTP_MAX_ATTEMPTS) : undefined;
-    if (!open || !taken) throw E.badCode('That code has expired. Ask for a new one.');
+    if (!open || !taken) throw E.oldCode();
     const ok = safeEqual(open.codeHash, this.codeHash(id.value, code.trim()));
-    if (!ok) throw E.badCode('That code isn’t right.');
+    if (!ok) throw E.badCode();
     // used once: of two right guesses at the same moment only one signs in
-    if (!(await this.ctx.repo.consumeOtp(open.id, now))) throw E.badCode('That code has expired. Ask for a new one.');
+    if (!(await this.ctx.repo.consumeOtp(open.id, now))) throw E.oldCode();
     return id;
   }
 
@@ -111,9 +123,10 @@ export class AuthService {
    */
   async verifyOtp(raw: string, code: string): Promise<AccountRow> {
     const id = await this.takeCode(raw, code);
-    const now = this.ctx.clock();    let account = id.kind === 'email' ? await this.ctx.repo.accounts.one({ email: id.value }) : await this.ctx.repo.accounts.one({ phone: id.value });
+    const now = this.ctx.clock();
+    let account = id.kind === 'email' ? await this.ctx.repo.accounts.one({ email: id.value }) : await this.ctx.repo.accounts.one({ phone: id.value });
     if (!account) {
-      if (id.kind !== 'email') throw E.badCode('That code isn’t right.');
+      if (id.kind !== 'email') throw E.badCode();
       if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
       const row: AccountRow = { id: newId('acc'), email: id.value, phone: null, name: null, createdAt: now, emailVerified: true, timeZone: null, locale: null, suspended: false, deletedAt: null };
       try { account = await this.ctx.repo.accounts.insert(row); } catch (e) {
@@ -147,11 +160,11 @@ export class AuthService {
   }
 
   /** `POST /v1/account/verify-email/request`: a code to the signed-in account's own email; `password`: confirming asks for it too */
-  async requestEmailCode(account: AccountRow): Promise<{ sent: boolean; emailVerified: boolean; ttlSeconds: number; password: boolean }> {
-    if (account.emailVerified) return { sent: false, emailVerified: true, ttlSeconds: 0, password: false };
+  async requestEmailCode(account: AccountRow): Promise<{ sent: boolean; emailVerified: boolean; ttlSeconds: number; waitSeconds: number; password: boolean }> {
+    if (account.emailVerified) return { sent: false, emailVerified: true, ttlSeconds: 0, waitSeconds: 0, password: false };
     if (!this.ctx.config.verifyByCode) throw E.notFound('This server can’t send a code. Sign in with Google to confirm your email.');
     const r = await this.sendCode(account.email, 'verify');
-    return { ...r, emailVerified: false, password: !!(await this.ctx.repo.passwords.get(account.id)) };
+    return { ...r, emailVerified: false, waitSeconds: RESEND_MS / 1000, password: !!(await this.ctx.repo.passwords.get(account.id)) };
   }
 
   /**
@@ -200,9 +213,10 @@ export class AuthService {
    * A new account with an email and a password. Its email is only a claim until it is proved: `verifyEmail` confirms it,
    * and its owner arriving by Google or an emailed code takes the account over (`takeOver`). Until then nothing meant for
    * that address reaches the account. An email that has an account already is a sign-in: the right password signs in,
-   * any other gets the sign-in's answer.
+   * any other gets the sign-in's answer. A new account's address gets its code at once, unless `mayMail` says no; an
+   * email that doesn't go out never fails the sign-up.
    */
-  async signUpPassword(rawEmail: string, password: string, name?: string | null): Promise<AccountRow> {
+  async signUpPassword(rawEmail: string, password: string, name?: string | null, mayMail: () => boolean = () => true): Promise<AccountRow> {
     const email = this.email(rawEmail);
     if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
     const weak = passwordProblem(password, email);
@@ -216,6 +230,7 @@ export class AuthService {
       throw e;
     }
     await this.ctx.repo.passwords.insert({ id: row.id, hash, updatedAt: now });
+    if (this.ctx.config.verifyByCode && mayMail()) await this.sendCode(email, 'verify', true).catch((e) => this.ctx.log(`account ${row.id}: no code at sign-up: ${errMessage(e)}`));
     return row;
   }
 

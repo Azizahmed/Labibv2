@@ -1,7 +1,7 @@
 /**
  * Messages the server sends people: the one-time code (to sign in, or to confirm an email), a team invite, a link that
- * sets a new password, and what happens to a kept computer. Email goes through CranL (cranl.ts) when EMAIL_API_KEY is
- * set; no SMS sender is chosen yet, and production refuses to start on the dev one (config.ts).
+ * sets a new password, and what happens to a kept computer. Email (mailer.ts) goes through SNDR (sndr.ts) with
+ * SNDR_API_KEY, else through CranL (cranl.ts) with EMAIL_API_KEY; no SMS sender is chosen yet, and production refuses to start on the dev one (config.ts).
  */
 export interface OtpMessage { channel: 'email' | 'sms'; to: string; code: string; /** minutes the code lives */ ttlMinutes: number; /** what it is for; absent: to sign in */ purpose?: 'verify' }
 export interface OtpSender { sendOtp(m: OtpMessage): Promise<void> }

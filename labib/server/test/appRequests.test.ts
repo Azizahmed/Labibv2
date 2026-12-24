@@ -6,7 +6,8 @@ import { CloudApi, startPkce } from '@appubot/client';
 import { harness, pgSchemaUrl, subscribe, type Harness } from './helpers';
 import { pgRepo } from '../src/db/repo';
 import { loadConfig } from '../src/config';
-import { CranlMailer, EmailMessenger } from '../src/adapters/messaging/cranl';
+import { CranlMailer } from '../src/adapters/messaging/cranl';
+import { EmailMessenger } from '../src/adapters/messaging/mailer';
 import { backendTokenFor } from '../src/context';
 
 const device = { name: 'Chrome on Windows', platform: 'web', browser: 'Chrome 146' };

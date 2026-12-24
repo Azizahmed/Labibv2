@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DevMessenger } from '../src/adapters/messaging';
-import { CranlMailer, EmailMessenger, mailName } from '../src/adapters/messaging/cranl';
+import { CranlMailer } from '../src/adapters/messaging/cranl';
+import { EmailMessenger, mailName } from '../src/adapters/messaging/mailer';
+import { SndrMailer } from '../src/adapters/messaging/sndr';
 import { build } from '../src/build';
 import { loadConfig } from '../src/config';
+import { isRefusal } from '../src/errors';
 
 const MSG = { key: 'kept:cmp_1:1800:30', to: 'sara@example.com', locale: 'ar' as const, subject: 'وكلاؤك وملفاتك', text: 'نحفظ كل شيء' };
 
@@ -46,11 +49,69 @@ describe('email through CranL', () => {
   });
 });
 
+describe('email through SNDR', () => {
+  const sndr = (answer: () => Response | Promise<Response>) => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const m = new SndrMailer({
+      apiKey: 'sndr_test', from: 'Labib <support@labib.bot>', baseUrl: 'https://sndr.test/v1/',
+      fetch: (async (url: string, init: RequestInit) => { calls.push({ url, init }); return answer(); }) as unknown as typeof fetch,
+    });
+    return { m, calls };
+  };
+  const queued = () => Response.json({ id: 'eml_1', status: 'queued', to: [MSG.to] }, { status: 202 });
+  const refused = (status: number, code: string) => async () => {
+    const { m } = sndr(() => Response.json({ error: { code, message: `${MSG.to} can't get it`, request_id: 'req_1' } }, { status }));
+    return (await m.sendKept(MSG).then(() => null, (x: Error) => x))!;
+  };
+
+  it('sends one message to one person, as a list, and takes 202 for a yes', async () => {
+    const { m, calls } = sndr(queued);
+    await m.sendKept(MSG);
+    expect(calls.map((c) => c.url)).toEqual(['https://sndr.test/v1/send']);
+    const headers = new Headers(calls[0]!.init.headers);
+    expect([headers.get('authorization'), headers.get('idempotency-key')]).toEqual(['Bearer sndr_test', MSG.key]);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: [MSG.to], subject: MSG.subject, text: MSG.text });
+  });
+
+  it('any other yes isn’t one, and no answer is worth another try', async () => {
+    await expect(sndr(() => Response.json({ sent: true })).m.sendKept(MSG)).rejects.toThrow('the email was not sent (200)');
+    const e = await sndr(() => { throw new TypeError(`fetch failed for ${MSG.to}`); }).m.sendKept(MSG).then(() => null, (x: Error) => x);
+    expect([e?.message, isRefusal(e)]).toEqual(['the email service did not answer', false]);
+  });
+
+  it.each([[429, 'rate_limited'], [429, 'send_velocity'], [500, 'server_error'], [503, 'sends_frozen']])('%i %s is tried again', async (status, code) => {
+    const e = await refused(status, code)();
+    expect([e.message, isRefusal(e)]).toEqual([`the email was not sent (${status} ${code})`, false]);
+  });
+
+  it.each([[400, 'invalid_request'], [400, 'suppressed'], [401, 'unauthenticated'], [403, 'domain_not_verified'], [422, 'validation_failed']])('%i %s is not, and the log names nobody', async (status, code) => {
+    const e = await refused(status, code)();
+    expect([e.message, isRefusal(e), (e as { suppressed?: boolean }).suppressed]).toEqual([`the email was not sent (${status} ${code})`, true, code === 'suppressed']);
+  });
+
+  it('the month’s emails used up is an alert in the log', async () => {
+    const e = await refused(402, 'quota_exceeded')();
+    expect(e.message).toMatch(/^ALERT: SNDR's emails for this month are used up.*\(402 quota_exceeded\)$/);
+    expect(isRefusal(e)).toBe(true);
+  });
+});
+
 describe('the settings', () => {
   const env = { MEMORY_DB: '1' };
   it('no key: nothing is sent', () => { expect(loadConfig(env).email).toBeNull(); });
   it('a key: from support, by Labib’s name', () => {
-    expect(loadConfig({ ...env, EMAIL_API_KEY: 'cranl_sk_x' }).email).toEqual({ apiKey: 'cranl_sk_x', from: 'Labib <support@labib.bot>', baseUrl: 'https://app.cranl.com/api/v1' });
+    expect(loadConfig({ ...env, EMAIL_API_KEY: 'cranl_sk_x' }).email).toEqual({ service: 'cranl', apiKey: 'cranl_sk_x', from: 'Labib <support@labib.bot>', baseUrl: 'https://app.cranl.com/api/v1' });
+  });
+  it('SNDR’s key: all email goes there, also beside CranL’s', () => {
+    const sndr = { service: 'sndr', apiKey: 's', from: 'Labib <support@labib.bot>', baseUrl: 'https://api.sndr.sh/v1' };
+    expect(loadConfig({ ...env, SNDR_API_KEY: 's' }).email).toEqual(sndr);
+    expect(loadConfig({ ...env, SNDR_API_KEY: 's', EMAIL_API_KEY: 'c' }).email).toEqual(sndr);
+    expect(loadConfig({ ...env, SNDR_API_KEY: 's', OTP_SENDER: 'email' })).toMatchObject({ otpSignIn: true, verifyByCode: true });
+    expect(() => loadConfig({ ...env, OTP_SENDER: 'email' })).toThrow(/SNDR_API_KEY or EMAIL_API_KEY/);
+  });
+  it('a code to confirm an email is offered only where it can arrive: not by the log of a hosted test server', () => {
+    const can = (PUBLIC_URL: string, more = {}) => loadConfig({ ...env, PUBLIC_URL, ...more }).verifyByCode;
+    expect([can('http://localhost:8080'), can('https://api.test'), can('https://run.labib.bot'), can('https://run.labib.bot', { SNDR_API_KEY: 's' })]).toEqual([true, true, false, true]);
   });
 });
 
@@ -92,6 +153,9 @@ describe('invites, password resets and codes', () => {
     expect(sent(calls, 0)).toMatchObject({ subject: 'إعادة تعيين كلمة المرور في لبيب · Reset your Labib password' });
     expect(sent(calls, 0).text.split('https://run.labib.bot/reset-password?t=abc')).toHaveLength(3);
     expect(sent(calls, 1).subject).toBe('123456 · رمز تأكيد بريدك في لبيب · Confirm your email for Labib');
+    // where to type it: the apps take it too
+    expect(sent(calls, 1).text).toContain('اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب');
+    expect(sent(calls, 1).text).toContain('Type it in the Labib app (Settings › Account) or on your account page on the web');
   });
 
   it('with the key set, invites and confirming codes are real while sign-in codes stay in the development log', async () => {
@@ -105,11 +169,15 @@ describe('invites, password resets and codes', () => {
     expect([dev.otps.length, dev.invites.length, calls.length]).toEqual([1, 0, 2]);
   });
 
-  it('the server wires them by EMAIL_API_KEY alone', async () => {
+  it('the server wires them by an email key alone, SNDR’s first', async () => {
     const wire = async (env: Record<string, string>) => { const b = await build(loadConfig({ MEMORY_DB: '1', SERVER_SECRET: 's'.repeat(40), ...env }), { log: () => undefined }); await b.close(); return b.ctx; };
     const off = await wire({});
     expect([off.resetMailer.configured, off.keptMailer.configured, off.messenger instanceof DevMessenger]).toEqual([false, false, true]);
     const on = await wire({ EMAIL_API_KEY: 'k' });
     expect([on.resetMailer.configured, on.keptMailer.configured, on.messenger instanceof EmailMessenger, on.config.verifyByCode]).toEqual([true, true, true, true]);
+    expect(on.keptMailer).toBeInstanceOf(CranlMailer);
+    const both = await wire({ SNDR_API_KEY: 's', EMAIL_API_KEY: 'k' });
+    expect(both.keptMailer).toBeInstanceOf(SndrMailer);
+    expect(both.messenger).toBeInstanceOf(EmailMessenger);
   });
 });

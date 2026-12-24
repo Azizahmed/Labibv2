@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { SITE, SITE_ROOT, APP, EXTENSION } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
+import { SNDR_BASE_URL } from './adapters/messaging/sndr';
 import { OFFER_PLAN, PLANS } from './plans';
 import { parseSyncAccounts, type SyncAccounts } from './services/oneLabib';
 
@@ -89,14 +90,16 @@ const EnvSchema = z.object({
 
   /**
    * the one-time sign-in code. `dev` logs the code (development only); `email` sends it to email addresses with the email
-   * service below (EMAIL_API_KEY); `none`: the code's routes aren't there. Unset: `dev` outside production, `none` in it
+   * service below (SNDR_API_KEY or EMAIL_API_KEY); `none`: the code's routes aren't there. Unset: `dev` outside production, `none` in it
    */
   OTP_SENDER: z.enum(['dev', 'email', 'none']).optional(),
   /**
-   * Email through CranL's email service: a key that may only send email (scope `email:send`), and the address it is from,
-   * on a domain verified there. Team invites, password resets, the code that confirms an email, the reminders before a
-   * kept computer is deleted and (OTP_SENDER=email) sign-in codes go through it. Unset: none is sent; production needs it.
+   * Email: a key that may only send, and the address it is from, on a domain verified with the service. SNDR_API_KEY is
+   * SNDR's (scope `send`); EMAIL_API_KEY is CranL's (scope `email:send`), used when there is no SNDR key. Team invites,
+   * password resets, the code that confirms an email, the reminders before a kept computer is deleted and
+   * (OTP_SENDER=email) sign-in codes go through it. Neither set: none is sent; production needs one.
    */
+  SNDR_API_KEY: z.string().optional(),
   EMAIL_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default(`Labib <support@${SITE_ROOT}>`),
   /** Sign in with Google (OpenID Connect): both, or neither (then the button isn't shown). The redirect URI to register is {PUBLIC_URL}/auth/google/callback */
@@ -185,6 +188,7 @@ export type Config = ReturnType<typeof loadConfig>;
 export function loadConfig(env: Record<string, string | undefined> = process.env) {
   const e = EnvSchema.parse(env);
   const production = e.NODE_ENV === 'production';
+  const canEmail = !!(e.SNDR_API_KEY || e.EMAIL_API_KEY);
   const problems: string[] = [];
   if (production) {
     if (!e.SERVER_SECRET) problems.push('SERVER_SECRET is required');
@@ -194,13 +198,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.PAYMENT_PROVIDER === 'fake') problems.push('PAYMENT_PROVIDER=fake is for development only');
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
-    if (!e.EMAIL_API_KEY) problems.push('EMAIL_API_KEY is required: team invites, password resets and the code that confirms an email go by email');
+    if (!canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required: team invites, password resets and the code that confirms an email go by email');
     if (e.SPEECH_PROVIDER === 'fake') problems.push('SPEECH_PROVIDER=fake is for development only');
   }
   if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
   if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const otpSender = e.OTP_SENDER ?? (production ? 'none' : 'dev');
-  if (otpSender === 'email' && !e.EMAIL_API_KEY) problems.push('EMAIL_API_KEY is required for OTP_SENDER=email');
+  if (otpSender === 'email' && !canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required for OTP_SENDER=email');
   const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);
   for (const r of allowedRedirects) {
     if (/^appubot:/i.test(r)) problems.push(`ALLOWED_REDIRECTS: ${r} is AppuBot's app, not Labib's`);
@@ -240,9 +244,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     otpSignIn: otpSender === 'email' || (!production && otpSender === 'dev'),
     /** codes go by email alone: a phone number is told so, whoever's it is */
     otpEmailOnly: otpSender === 'email',
-    /** a code can be sent to confirm an account's email: by the email service, or the development log */
-    verifyByCode: !!e.EMAIL_API_KEY || (!production && otpSender === 'dev'),
-    email: e.EMAIL_API_KEY ? { apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
+    /**
+     * a code can be sent to confirm an account's email: by the email service, or in the log of a server on the developer's
+     * own computer (a hosted test server's log is out of its people's reach: nothing is offered there without email)
+     */
+    verifyByCode: canEmail || (!production && otpSender === 'dev' && /^http:\/\/|^https:\/\/[^/:]+\.test(?:[/:]|$)/.test(e.PUBLIC_URL)),
+    email: e.SNDR_API_KEY ? { service: 'sndr' as const, apiKey: e.SNDR_API_KEY, from: e.EMAIL_FROM, baseUrl: SNDR_BASE_URL }
+      : e.EMAIL_API_KEY ? { service: 'cranl' as const, apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */

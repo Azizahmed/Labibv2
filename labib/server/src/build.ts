@@ -6,7 +6,9 @@ import { HostProvider, type ComputeHost } from './adapters/compute/host';
 import { openSecret, sealSecret } from './panel/totp';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, NoKeptMailer, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
-import { CranlMailer, EmailMessenger } from './adapters/messaging/cranl';
+import { CranlMailer } from './adapters/messaging/cranl';
+import { EmailMessenger } from './adapters/messaging/mailer';
+import { SndrMailer } from './adapters/messaging/sndr';
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
@@ -52,7 +54,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   // Seed env hosts immediately on boot when using the host compute provider
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
-  const mailer = config.email ? new CranlMailer(config.email) : null;
+  const mailer = !config.email ? null : config.email.service === 'sndr' ? new SndrMailer(config.email) : new CranlMailer(config.email);
   const signInCodes = config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger();
   const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,

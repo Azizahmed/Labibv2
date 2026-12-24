@@ -18,7 +18,7 @@ import { dueAmount, offerOf } from '../services/offer';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import type { VoicePayer } from '../services/voice';
-import { accountStatus, accountView, computerOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
+import { accountStatus, accountView, computerOf, confirmEmailOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { accountPage, forgotPage, joinPage, messagePage, pickLang, resetPage, signInPage, testCheckoutPage, tr, type SignInFlow } from './pages';
@@ -68,6 +68,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // (each address has limits of its own: auth.ts, teams.ts)
   const mailLimit = new RateLimiter(30, 15 * 60_000, ctx.clock);
   const mailGate = (c: Context) => { const g = mailLimit.hit(clientIp(c)); if (!g.ok) throw E.rateLimited(g.retryAfter); };
+  /** the same count for the code a sign-up sends by itself: over it, the account is made and no email goes */
+  const mayMail = (c: Context) => () => mailLimit.hit(clientIp(c)).ok;
   // the one-time code signs in in development (OTP_SENDER=dev), and by email where that is set up (OTP_SENDER=email)
   const otpOnly = () => { if (!ctx.config.otpSignIn) throw E.notFound(); };
 
@@ -263,7 +265,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.post('/auth/password/sign-up', async (c) => {
     const b = await body(c, pwBody);
     passwordGate(c, b.email);
-    const account = await s.auth.signUpPassword(b.email, b.password, b.name);
+    const account = await s.auth.signUpPassword(b.email, b.password, b.name, mayMail(c));
     const r = await s.auth.createSession(account, b.device);
     return c.json({ token: r.token, session: { account: await accountView(ctx, account), device: b.device, expiresAt: r.session.expiresAt } });
   });
@@ -553,7 +555,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const b = await body(c, pageBody);
     passwordGate(c, b.email);
     const f = pageFlow(b);
-    return c.json({ redirectUrl: await finish(c, await s.auth.signUpPassword(b.email, b.password, b.name), f) });
+    return c.json({ redirectUrl: await finish(c, await s.auth.signUpPassword(b.email, b.password, b.name, mayMail(c)), f) });
   });
 
   // Sign in with Google: the flow (Google's state, nonce and PKCE verifier, and the app's or page's own values) waits in a
@@ -684,7 +686,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const offer = await offerOf(ctx, sub);
     return html(c, accountPage(l, c.get('nonce'), {
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
-      ...(sc.owner.kind === 'account' && !sc.auth.account.emailVerified && ctx.config.verifyByCode ? { verify: { email: sc.auth.account.email, password: !!(await ctx.repo.passwords.get(sc.auth.account.id)) } } : {}),
+      ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
     }));

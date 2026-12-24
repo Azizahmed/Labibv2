@@ -52,7 +52,7 @@ export interface Operator { email: string; role: PanelRole; account: AccountRow;
 
 export interface PlanCell { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats: number | null; status: SubscriptionRow['status']; periodEnd: number; cancelling: boolean; trial: boolean; /** what it is charged a month (a yearly plan: a twelfth), at its offer's price while one holds */ monthlyHalalas: number; /** charged an offer's price for now */ offer: boolean; /** given for nothing by the owner, and until when (null: no end date); absent: paid for */ free?: { until: number | null } }
 export interface ComputerCell { id: string; state: ComputerRow['state']; cpu: number; memoryGb: number; diskGb: number; region: string; host: string | null; lastActiveAt: number; createdAt: number }
-export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended' }
+export interface CustomerLine { id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean; emailVerified: boolean; plan: PlanCell | null; status: ReturnType<typeof accountStatus> | 'suspended' }
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
 export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; notApplied: boolean; plan: string | null }
 export interface HostLine { name: string; reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number }
@@ -244,7 +244,7 @@ export class PanelService {
       more: all.length > LIST_LIMIT,
       rows: page.map((a) => {
         const s = subs.get(a.id);
-        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
+        return { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, offers), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) };
       }),
     };
   }
@@ -264,7 +264,7 @@ export class PanelService {
       if (t && !t.deletedAt) teams.push({ id: t.id, name: t.name, role: m.role });
     }
     return {
-      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, plan: planCell(s, now, await this.offersFor([s])), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
+      line: { id: a.id, email: a.email, name: a.name, createdAt: a.createdAt, suspended: a.suspended, deleted: !!a.deletedAt, emailVerified: a.emailVerified, plan: planCell(s, now, await this.offersFor([s])), status: a.suspended ? 'suspended' : accountStatus(s, undefined, a) },
       phone: a.phone, locale: a.locale, timeZone: a.timeZone, emailVerified: a.emailVerified,
       devices: await r.sessions.count({ accountId: a.id, revokedAt: null, expiresAt: { gt: now } }),
       computer: computerCell(await r.computers.one({ ownerKind: 'account', ownerId: a.id })),

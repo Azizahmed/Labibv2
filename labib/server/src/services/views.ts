@@ -6,6 +6,7 @@ import type { Ctx } from '../context';
 import type { AccountRow, ComputerRow, RunnerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
 import { dueAmount, offerOf } from './offer';
+import { OTP_MAX_ATTEMPTS } from './auth';
 import { syncOn } from './oneLabib';
 
 export interface Owner { kind: 'account' | 'team'; id: string }
@@ -98,6 +99,16 @@ export function homeOf(r: RunnerRow | undefined): CloudHome | undefined {
   return { where: r.home, since: r.homeSince ?? r.updatedAt, ...(r.homeCopy ? { copy: r.homeCopy } : {}), ...(r.homeName ? { name: r.homeName } : {}) };
 }
 
+/**
+ * How the signed-in person can confirm the account's email from an app: nothing when it is confirmed, or when no code can
+ * be sent from here (the apps then show nothing). `codeUntil`: a code is on its way there already.
+ */
+export async function confirmEmailOf(ctx: Ctx, account: AccountRow): Promise<CloudAccount['confirmEmail']> {
+  if (account.emailVerified || !ctx.config.verifyByCode) return undefined;
+  const [code] = await ctx.repo.otps.find({ identifier: account.email, consumedAt: null, expiresAt: { gt: ctx.clock() } }, { orderBy: ['createdAt', 'desc'], limit: 1 });
+  return { password: !!(await ctx.repo.passwords.get(account.id)), ...(code && code.attempts < OTP_MAX_ATTEMPTS ? { codeUntil: code.expiresAt } : {}) };
+}
+
 export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudAccount> {
   const sub = await subOf(ctx, { kind: 'account', id: account.id });
   const comp = await computerOf(ctx, { kind: 'account', id: account.id });
@@ -107,6 +118,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
   const ended = status === 'ended' || status === 'on_hold';
   const trial = ctx.config.TRIAL_DAYS;
   const home = homeOf(await ctx.repo.runners.get(account.id));
+  const confirmEmail = await confirmEmailOf(ctx, account);
   return {
     id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN, emailVerified: account.emailVerified,
     ...(account.name ? { name: account.name } : {}),
@@ -118,6 +130,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
     teams, invites,
     ...((await syncOn(ctx, account)) ? { sync: true } : {}),
     ...(home ? { home } : {}),
+    ...(confirmEmail ? { confirmEmail } : {}),
   };
 }
 

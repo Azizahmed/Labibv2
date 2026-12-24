@@ -118,7 +118,7 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 |---|---|---|---|
 | `GET /sign-up?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | HTML page: name (optional), email, password | the sign-in page's "Create an account" link |
 | `POST /sign-in/password` | P | `{ email, password, challenge, state, redirect }` or `{ email, password, next }` | `{ redirectUrl }`, as `/sign-in/otp/complete` | a wrong email and a wrong password answer the same 401 (`reason: 'credentials'`); 30 a minute per address, 10 per 10 minutes per account (`rate_limited`) |
-| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified ("Whose email it is", below) |
+| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified, and its code goes there at once, within the code's limits; an email that doesn't go out never fails the sign-up ("Whose email it is", below) |
 | `GET /auth/google/start?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | 302 to Google (OpenID Connect, code + PKCE, `state`, `nonce`); the flow waits in a signed cookie for 10 minutes | 404 without `GOOGLE_CLIENT_ID`/`_SECRET` |
 | `GET /auth/google/callback?code&state` | P | Google's answer | the app: a page that opens `<redirect>?code=<grant>&state=<state>`; the web: a page that goes on to `next` by itself (after a redirect the browser would hold back the `SameSite=Strict` session cookie) | the email must be verified by Google. Google's account id finds its account; else the same email's account is linked (one never verified is taken over: "Whose email it is"); else a new one |
 | `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | without the email service the page says to write to `SUPPORT_EMAIL`; with it, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way, also when the email fails. 3 an hour per address, with an account or not (`rate_limited`) |
@@ -139,11 +139,16 @@ else works as before: signing in, its own computer, a team it is already on. Two
 
 | Method path | Auth | Request | Answer |
 |---|---|---|---|
-| `POST /v1/account/verify-email/request` | S (also under `/app/v1`) | `{}` | `{ sent, ttlSeconds: 600, emailVerified, password }`: a code to the account's own email (the one-time code's limits). `password: true`: ask for the account's password with the code. Verified already: `sent: false, emailVerified: true`. 404 where no code can be sent |
-| `POST /v1/account/verify-email` | S (also under `/app/v1`) | `{ code, password? }` | `CloudAccountSchema`, with the invites that were waiting. `invalid_request` with `reason: 'password'` (missing or wrong; the code isn't used up) or `'code'` |
+| `POST /v1/account/verify-email/request` | S (also under `/app/v1`) | `{}` | `{ sent, ttlSeconds: 600, waitSeconds: 30, emailVerified, password }`: a code to the account's own email (the one-time code's limits; `waitSeconds` until another may be asked for). `password: true`: ask for the account's password with the code. Verified already: `sent: false, emailVerified: true`. `invalid_request` with `reason: 'undeliverable'`: mail to this address came back before; only ever said here, to the person signed in (the signed-out code and the reset keep their one answer). 404 where no code can be sent |
+| `POST /v1/account/verify-email` | S (also under `/app/v1`) | `{ code, password? }` | `CloudAccountSchema`, with the invites that were waiting. `invalid_request` with `reason: 'password'` (missing or wrong; the code isn't used up), `'code'` (wrong) or `'expired'` (too old, used, or tried too often: a new one is the only way on) |
 
   The account page (`/account`) offers the same, with `POST /account/verify-email/request` and `POST /account/verify-email` for its
-  cookie. An app offers it when `emailVerified` is `false`, or opens the account page (`billing/portal`). The password is asked for
+  cookie. **What the apps go by** is `CloudAccount.confirmEmail`: `{ password, codeUntil? }`, there only while the email isn't
+  verified and this server can send a code. `codeUntil`: a code is on its way already (a sign-up sends one), so the app starts at the
+  code. Without it an app shows nothing about an unverified email, which keeps an app right on an older server and on one without an
+  email service. The desktop app and the web version show it in Settings › Account, in a notice that closes for the session, and from
+  any `email_unverified` refusal; the website on its account page. The phone app has no account screen: its refusals say where to go.
+  The password is asked for
   because someone could register another person's email and get them signed in to that account; their code alone would then confirm
   an account whose password a stranger holds.
 - **By signing in** with Google or an emailed code: the account is **taken over**. Its password, sessions, unused sign-in grants and
