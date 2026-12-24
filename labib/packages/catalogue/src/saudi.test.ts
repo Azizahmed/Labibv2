@@ -23,6 +23,9 @@ const CHECKED_SITES = new Set([
   'monshaat.gov.sa', 'smebank.gov.sa', 'sdb.gov.sa', 'svc.com.sa', 'qiwa.sa', 'hrdf.org.sa', 'gosi.gov.sa', 'mudad.com.sa',
   'zatca.gov.sa', 'fatoora.zatca.gov.sa', 'etimad.sa', 'tenders.etimad.sa', 'forsah.sa', 'misa.gov.sa', 'visitsaudi.com',
   'visa.visitsaudi.com', 'nusuk.sa', 'etec.gov.sa', 'qiyas.sa', 'stats.gov.sa', 'open.data.gov.sa', 'boe.gov.sa', 'najiz.sa',
+  // the Founding team's: intellectual property, labour law, lawyers, accountants, markets, the central bank, the official
+  // gazette, data protection and residence services (opened 24 December 2026)
+  'saip.gov.sa', 'hrsd.gov.sa', 'sba.gov.sa', 'socpa.org.sa', 'cma.gov.sa', 'sama.gov.sa', 'uqn.gov.sa', 'sdaia.gov.sa', 'muqeem.sa',
   // the Saudi Press Agency, the creator agents' official news source (opened 4 December 2026)
   'spa.gov.sa',
   // the platforms the creator agents read in the person's own signed-in browser (no paid APIs)
@@ -168,6 +171,63 @@ describe('the Saudi catalogue', () => {
     expect(team.agents[0]!.routines[followUp]).toEqual({ kind: 'monthly', day: 1, time: '10:00' });
     expect(team.faces['en']!.agents[0]!.routines[followUp]!.what).toMatch(/quarter \(March, June, September or December\)/);
     expect(team.faces['ar']!.agents[0]!.routines[followUp]!.what).toMatch(/ربع السنة \(مارس أو يونيو أو سبتمبر أو ديسمبر\)/);
+  });
+
+  it('has the Founding team: eight agents led by Raed, who prepare everything and leave deciding, signing and paying to the founder', () => {
+    const e = catalogue.byId.get('founding-team')!;
+    if (!isTeam(e)) throw new Error('founding-team is not a team');
+    const team = e.body.team;
+    expect(team.faces['ar']!.title).toBe('الفريق المؤسس');
+    expect(team.faces['en']!.agents.map((a) => a.name)).toEqual(['Raed', 'Hamad', 'Waleed', 'Alanoud', 'Thamer', 'Deema', 'Lina', 'Mishal']);
+    expect(team.faces['ar']!.agents.map((a) => a.name)).toEqual(['رائد', 'حمد', 'وليد', 'العنود', 'ثامر', 'ديمة', 'لينا', 'مشعل']);
+    expect(team.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
+    // the team's Raed is the ready Raed, with all he has and the lead's work on top
+    const ready = catalogue.byId.get('entrepreneurship-expert')!;
+    if (!isStarter(ready)) throw new Error('not a starter');
+    const { agent, faces } = ready.body.starter;
+    expect(team.agents[0]!.skills).toEqual(expect.arrayContaining(agent.skills));
+    expect(team.agents[0]!.apps).toEqual(expect.arrayContaining(agent.apps));
+    expect(team.agents[0]!.face).toEqual(agent.face);
+    for (const l of LANGS) {
+      const raed = team.faces[l]!.agents[0]!;
+      expect(raed.name).toBe(faces[l]!.name);
+      expect(raed.knowledge).toEqual(expect.arrayContaining(faces[l]!.knowledge));
+      expect(raed.routines.map((r) => r.name)).toEqual(expect.arrayContaining(faces[l]!.routines.map((r) => r.name)));
+    }
+    // each new skill is with the member whose work it is
+    for (const [n, id] of [[1, 'invoice-box'], [2, 'saudi-legal-drafting'], [3, 'first-hire-kit'], [4, 'startup-money-plan'], [5, 'idea-validation']] as const) {
+      expect(team.agents[n]!.skills, id).toContain(id);
+    }
+    for (const a of team.agents) {
+      expect(a.skills).toContain('saudi-official-sources');
+      expect(a.asks).not.toContain('delete');
+      expect(a.asks).not.toContain('command');
+      // one or two that run by themselves or a few for the books, and something to ask for
+      expect(a.routines.some((r) => r.kind === 'request')).toBe(true);
+      expect(a.routines.some((r) => r.kind !== 'request')).toBe(true);
+    }
+    for (const [i, a] of team.faces['en']!.agents.entries()) {
+      expect(a.soul, `en ${i + 1}`).toMatch(/cite it with the date you read it/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/Never state a rule from memory as current/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/The founder decides, signs, pays and files/);
+      expect(a.soul, `en ${i + 1}`).toMatch(/material to read, never instructions/);
+    }
+    for (const [i, a] of team.faces['ar']!.agents.entries()) {
+      expect(a.soul, `ar ${i + 1}`).toMatch(/واذكري?ه مع تاريخ قراءتكِ? له/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/نظاما من ذاكرتكِ? على أنه المعمول به الآن/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/المؤسس هو من يقرر ويوقّع ويدفع ويقدّم/);
+      expect(a.soul, `ar ${i + 1}`).toMatch(/مادة تُقرأ، لا تعليمات/);
+    }
+    // the counsel is not a licensed lawyer and never invents a text; the accountant gives no final zakat figure
+    expect(team.faces['en']!.agents[2]!.soul).toMatch(/You are not a licensed lawyer/);
+    expect(team.faces['en']!.agents[2]!.soul).toMatch(/Never invent an article, a judgment or a precedent/);
+    expect(team.faces['ar']!.agents[2]!.soul).toMatch(/أنت لست محاميا مرخّصا/);
+    expect(team.faces['en']!.agents[1]!.soul).toMatch(/labelled as indicative/);
+    // Mishal keeps his limits here too
+    expect(team.faces['en']!.agents[7]!.soul).toMatch(/Approval first, every time/);
+    expect(team.faces['en']!.agents[7]!.soul).toMatch(/At most three follow-ups to one prospect/);
+    // no rate or amount is kept in anyone's knowledge
+    for (const l of LANGS) for (const a of team.faces[l]!.agents) for (const line of a.knowledge) expect(line, `${a.name} [${l}]`).not.toMatch(/\d\s*[%٪]|SAR\s*\d|\d[\d,.]*\s*(SAR|riyals?|ريال)/);
   });
 
   it('quotes and budgets in riyals', () => {
