@@ -1,124 +1,150 @@
-import { Arrow, Check, Footer, Header } from '../Chrome';
+import { Footer, Header } from '../Chrome';
+import { Icon } from '../Icon';
+import type { IconName } from '../icons';
+import { Mark } from '../Mark';
 import { StarterPrice } from '../StarterPrice';
-import { BEFORE, MAX_TEAM, MEMBER_MONTHLY_SAR, PERSONAL, teamMonthly, WORK, yearly } from '@/lib/plans';
+import { PeopleStepper, TeamPrice, TeamSize } from '../TeamSize';
+import { Support, Words } from '../Words';
+import { Closing } from './Home';
+import { FACTS } from '@/lib/facts';
+import { BEFORE, MAX_TEAM, PERSONAL, WORK, YEARLY_MONTHS, yearly, type CloudPlan, type WorkPlan } from '@/lib/plans';
 import { href, SUPPORT_EMAIL } from '@/lib/site';
 import { num, t, tn, type Key, type Lang } from '@/lib/strings';
+import { WHOLE_LABIB_IN_CLOUD } from '@/lib/switches';
 
-function Price({ lang, amount, per }: { lang: Lang; amount: number; per: string }) {
+function Price({ lang, amount, per }: { lang: Lang; amount: number; per: Key }) {
+  return <p className="price nums"><b>{num(amount)}</b><span>{t(lang, 'price.currency')}</span><small>{t(lang, per)}</small></p>;
+}
+
+/** what a plan adds to the one before it, besides its agents, voice and storage (nothing about the machine's CPU or memory) */
+const ADDS: Record<string, readonly [IconName, Key][]> = {
+  starter: [['chat', 'plan.starter.channels'], ['share', 'plan.starter.share']],
+  pro: [['check', 'plan.pro.work']],
+  max: [['check', 'plan.max.work']],
+  team: [['lock', 'plan.team.roles'], ['user', 'plan.team.signIn']],
+};
+
+function Card({ lang, plan, price, children }: { lang: Lang; plan: CloudPlan | WorkPlan; price: React.ReactNode; children?: React.ReactNode }) {
+  const before = BEFORE[plan.id];
+  const pick = 'recommended' in plan && plan.recommended;
+  const line = (icon: IconName, words: string) => <li key={words}><Icon name={icon} size={17} /><span>{words}</span></li>;
   return (
-    <p className="price">
-      <b>{num(amount)}</b> <span>{t(lang, 'price.currency')}</span> <small>{per}</small>
-    </p>
+    <li className={pick ? 'plan pick' : 'plan'}>
+      <h3>{t(lang, `plan.${plan.id}`)}{pick ? <span className="chip">{t(lang, 'plan.recommended')}</span> : null}</h3>
+      {price}
+      <p className="blurb">{t(lang, `plan.${plan.id}.blurb`)}</p>
+      {children}
+      <ul>
+        {before ? <li>{t(lang, 'plan.everything', { plan: t(lang, `plan.${before}`) })}{lang === 'ar' ? '' : ':'}</li> : null}
+        {'maxMembers' in plan ? line('team', tn(lang, 'price.upTo', plan.maxMembers)) : null}
+        {line('user', tn(lang, 'plan.agents', plan.agents))}
+        {line('voice', tn(lang, 'plan.voice', plan.voiceHours))}
+        {line('disk', t(lang, 'plan.storage', { disk: plan.shape.disk }))}
+        {(ADDS[plan.id] ?? []).map(([icon, k]) => line(icon, t(lang, k)))}
+      </ul>
+    </li>
   );
 }
 
-/** what a plan adds to the one before it, besides its agents and storage (nothing about the machine's CPU or memory) */
-const ADDS: Record<string, readonly Key[]> = {
-  starter: ['plan.starter.channels', 'plan.starter.phone', 'plan.starter.share'],
-  pro: ['plan.pro.work'],
-  max: ['plan.max.work'],
-  team: ['plan.team.roles', 'plan.team.signIn'],
-};
+function Compare({ lang }: { lang: Lang }) {
+  const [least, most] = [PERSONAL[0]!, PERSONAL.at(-1)!];
+  const rows = ['when', 'where', 'channels', 'agents', 'voice', 'ai', ...(WHOLE_LABIB_IN_CLOUD ? ['whole' as const] : [])] as const;
+  const params = { agents: { min: least.agents, max: most.agents }, voice: { min: least.voiceHours, max: most.voiceHours, free: FACTS.freeVoiceMinutes } } as Record<string, Record<string, number>>;
+  return (
+    <section aria-labelledby="compare-title">
+      <div className="wrap">
+        <div className="head"><h2 id="compare-title">{t(lang, 'pricing.compare')}</h2></div>
+        <table className="compare">
+          <thead>
+            <tr>
+              <td />
+              <th scope="col"><Mark eyes="closed" />{t(lang, 'pricing.free')}<small>{t(lang, 'pricing.free.on')}</small></th>
+              <th scope="col"><Mark />{t(lang, 'pricing.paid')}<small>{t(lang, 'pricing.paid.on')}</small></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r}>
+                <th scope="row">{t(lang, `row.${r}`)}</th>
+                <td data-h={t(lang, 'pricing.free')}>{t(lang, `row.${r}.free`, params[r])}</td>
+                <td data-h={t(lang, 'pricing.paid')}>{t(lang, `row.${r}.paid`, params[r])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
 
-/** "Everything in Starter, plus": the line a card's list opens with */
-function Everything({ lang, id }: { lang: Lang; id: keyof typeof BEFORE }) {
-  const before = BEFORE[id];
-  return before ? <p className="plan-plus">{t(lang, 'plan.everything', { plan: t(lang, `plan.${before}`) })}</p> : null;
+function Plans({ lang }: { lang: Lang }) {
+  const pick = (name: string, value: string, words: React.ReactNode, on = false) => <label><input type="radio" name={name} value={value} defaultChecked={on} />{words}</label>;
+  return (
+    <section id="plans" aria-labelledby="plans-title">
+      <div className="wrap">
+        <div className="head" style={{ marginBottom: 28 }}><h2 id="plans-title">{t(lang, 'pricing.choose')}</h2></div>
+        <div className="controls">
+          <fieldset className="seg"><legend className="sr">{t(lang, 'pricing.for')}</legend>{pick('for', 'me', t(lang, 'pricing.me'), true)}{pick('for', 'team', t(lang, 'pricing.team'))}</fieldset>
+          <fieldset className="seg"><legend className="sr">{t(lang, 'pricing.billing')}</legend>{pick('billing', 'monthly', t(lang, 'pricing.monthly'), true)}{pick('billing', 'yearly', <>{t(lang, 'pricing.yearly')} <small>{t(lang, 'pricing.yearly.gift')}</small></>)}</fieldset>
+        </div>
+        <ul className="plans for-me">
+          {PERSONAL.map((p) => (
+            <Card key={p.id} lang={lang} plan={p} price={(
+              <>
+                {/* Starter's price follows the server's pre-launch offer while it is on (components/StarterPrice.tsx) */}
+                <div className="monthly">{p.id === 'starter' ? <StarterPrice lang={lang} amount={p.monthly} /> : <><Price lang={lang} amount={p.monthly} per="price.perMonth" /><p className="was">{t(lang, 'price.renews')}</p></>}</div>
+                <div className="yearly"><Price lang={lang} amount={yearly(p.monthly)} per="price.perYear" /><p className="was nums">{t(lang, 'price.insteadOf', { price: p.monthly * 12 })}</p></div>
+              </>
+            )}>
+              <a className={p.recommended ? 'btn main' : 'btn'} href={href(lang, '/account/')} aria-label={t(lang, 'pricing.subscribeTo', { plan: t(lang, `plan.${p.id}`) })}>{t(lang, 'pricing.subscribe')}</a>
+            </Card>
+          ))}
+        </ul>
+        <div className="for-team">
+          <TeamSize>
+            <div className="team-tools"><p>{t(lang, 'pricing.team.sub')}</p><PeopleStepper lang={lang} /></div>
+            <ul className="plans three">{WORK.map((p) => <Card key={p.id} lang={lang} plan={p} price={<TeamPrice lang={lang} plan={p} />} />)}</ul>
+          </TeamSize>
+          <div className="team-tools after"><p>{t(lang, 'pricing.team.how')}</p><a className="btn main" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a></div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function PricingPage({ lang }: { lang: Lang }) {
-  const example = WORK[0]!;
-  const people = 5;
-  const email = <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>;
-  const [hostBefore, hostAfter] = t(lang, 'hosting.business', { email: '\u0000' }).split('\u0000');
-  const [biggerBefore, biggerAfter] = t(lang, 'price.bigger', { count: MAX_TEAM, email: '\u0000' }).split('\u0000');
+  const fact = (id: 'cancel' | 'refund' | 'yearly' | 'end' | 'bigger' | 'pay', params?: Record<string, number>, more?: React.ReactNode) => (
+    <li><h3>{t(lang, `fact.${id}`, params)}</h3><p><Words text={t(lang, `fact.${id}.body`, params)} parts={{ email: <Support /> }} />{more}</p></li>
+  );
   return (
     <>
       <Header lang={lang} path="/pricing/" />
-      <main id="main" className="page">
-        <div className="rail">
-          <section className="page-head" aria-labelledby="pricing-title">
-            <p className="kicker">{t(lang, 'pricing.kicker')}</p>
-            <h1 id="pricing-title">{t(lang, 'pricing.title')}</h1>
-            <p>{t(lang, 'pricing.sub')}</p>
-          </section>
-
-          <section aria-labelledby="personal-title">
-            <h2 id="personal-title" className="group-title">{t(lang, 'pricing.personal')}</h2>
-            <ul className="plans">
-              <li className="plan">
-                <h3>{t(lang, 'plan.free')}</h3>
-                <Price lang={lang} amount={0} per={t(lang, 'price.perMonth')} />
-                <p className="plan-where">{t(lang, 'plan.free.where')}</p>
-                <ul className="ticks">
-                  {(['plan.free.agents', 'plan.free.channels', 'plan.free.ai', 'plan.free.voice'] as const).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
-                </ul>
-              </li>
-              {PERSONAL.map((p) => (
-                <li key={p.id} className={p.recommended ? 'plan plan-pop' : 'plan'}>
-                  {p.recommended ? <span className="badge">{t(lang, 'plan.recommended')}</span> : null}
-                  <h3>{t(lang, `plan.${p.id}`)}</h3>
-                  {/* Starter's price follows the server's pre-launch offer while it is on (components/StarterPrice.tsx) */}
-                  {p.id === 'starter' ? <StarterPrice lang={lang} amount={p.monthly} per={t(lang, 'price.perMonth')} /> : <Price lang={lang} amount={p.monthly} per={t(lang, 'price.perMonth')} />}
-                  <p className="plan-year">{t(lang, 'price.yearly', { price: yearly(p.monthly) })}</p>
-                  <p className="plan-where">{t(lang, 'plan.cloud')}</p>
-                  <p className="plan-blurb">{t(lang, `plan.${p.id}.blurb`)}</p>
-                  <Everything lang={lang} id={p.id} />
-                  <ul className="ticks">
-                    {p.id === 'starter' ? <li><Check />{t(lang, 'plan.starter.cloud')}</li> : null}
-                    <li><Check />{tn(lang, 'plan.agents', p.agents)}</li>
-                    <li><Check />{tn(lang, 'plan.voice', p.voiceHours)}</li>
-                    {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
-                    <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
-                  </ul>
-                  <div className="plan-cta">
-                    <a className={p.recommended ? 'button button-sm' : 'button button-outline button-sm'} style={{ width: '100%' }} href={href(lang, '/account/')}>{t(lang, 'nav.account')}</a>
-                  </div>
-                </li>
-              ))}
+      <main id="main" className="lb" data-look="auto">
+        <div className="wrap"><div className="page-head"><h1>{t(lang, 'pricing.title', { price: PERSONAL[0]!.monthly })}</h1><p className="lead">{t(lang, 'pricing.sub', { days: FACTS.refundDays })}</p></div></div>
+        <Compare lang={lang} />
+        <Plans lang={lang} />
+        <section aria-labelledby="saudi-title">
+          <div className="wrap">
+            <div className="saudi">
+              <Mark kind="cloud" />
+              <div><h2 id="saudi-title">{t(lang, 'hosting.title')}</h2><p className="lead">{t(lang, 'hosting.business')}</p></div>
+              <a className="btn" href={`mailto:${SUPPORT_EMAIL}`}><Icon name="mail" size={19} />{t(lang, 'hosting.cta')}</a>
+            </div>
+          </div>
+        </section>
+        <section aria-label={t(lang, 'pricing.good')}>
+          <div className="wrap">
+            <ul className="facts">
+              {fact('cancel')}
+              {fact('refund', { days: FACTS.refundDays }, <> <a className="link" href={href(lang, '/legal/refunds/')}>{t(lang, 'fact.refund.link')}</a></>)}
+              {fact('yearly', { months: YEARLY_MONTHS })}
+              {fact('end', { days: FACTS.keepDays })}
+              {fact('pay')}
+              {fact('bigger', { count: MAX_TEAM })}
             </ul>
-          </section>
-
-          <section aria-labelledby="work-title">
-            <h2 id="work-title" className="group-title">{t(lang, 'pricing.work')}</h2>
-            <p className="group-sub">{t(lang, 'pricing.work.sub')}</p>
-            <ul className="plans plans-3">
-              {WORK.map((p) => (
-                <li key={p.id} className="plan">
-                  <h3>{t(lang, `plan.${p.id}`)}</h3>
-                  <Price lang={lang} amount={p.monthly} per={t(lang, 'price.firstMember')} />
-                  <p className="plan-year">{t(lang, 'price.member', { price: MEMBER_MONTHLY_SAR })}</p>
-                  <p className="plan-blurb">{t(lang, `plan.${p.id}.blurb`)}</p>
-                  <Everything lang={lang} id={p.id} />
-                  <ul className="ticks">
-                    <li><Check />{tn(lang, 'price.upTo', p.maxMembers)}</li>
-                    <li><Check />{tn(lang, 'plan.agents', p.agents)}</li>
-                    <li><Check />{tn(lang, 'plan.voice', p.voiceHours)}</li>
-                    <li><Check />{t(lang, 'plan.storage', { disk: p.shape.disk })}</li>
-                    {(ADDS[p.id] ?? []).map((k) => <li key={k}><Check />{t(lang, k)}</li>)}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-            <p className="example">
-              {t(lang, 'price.example', {
-                people, plan: t(lang, `plan.${example.id}`), base: example.monthly, extra: people - 1, member: MEMBER_MONTHLY_SAR, total: teamMonthly(example, people),
-              })}
-            </p>
-            <p className="example">{biggerBefore}{email}{biggerAfter}</p>
-            <p className="example">{t(lang, 'hosting.where')} {hostBefore}{email}{hostAfter}</p>
-          </section>
-
-          <section className="notes" aria-label={t(lang, 'pricing.kicker')}>
-            <ul className="ticks">
-              <li><Check />{t(lang, 'pricing.note.vat')}</li>
-              <li><Check />{t(lang, 'pricing.note.yearly')}</li>
-              <li><Check /><span>{t(lang, 'pricing.note.refund')} <a href={href(lang, '/legal/refunds/')}>{t(lang, 'pricing.note.refundLink')}</a></span></li>
-              <li><Check />{t(lang, 'pricing.note.pay')}</li>
-            </ul>
-            <p className="center"><a className="button button-lg" href={href(lang, '/download/')}>{t(lang, 'pricing.cta')} <Arrow /></a></p>
-          </section>
-        </div>
+          </div>
+        </section>
+        <Closing lang={lang} />
       </main>
       <Footer lang={lang} />
     </>

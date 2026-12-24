@@ -365,6 +365,9 @@ export const STRINGS = {
   'pricing.yearly': { en: 'Yearly', ar: 'سنوي' },
   'pricing.yearly.gift': { en: '2 months free', ar: 'شهران مجانا' },
   'pricing.team.sub': { en: 'Everyone on the team shares the agents, routines and apps on one cloud computer.', ar: 'يتشارك أعضاء الفريق الوكلاء والروتينات والتطبيقات على كمبيوتر سحابي واحد.' },
+  // team plans are bought in the app (labib/packages/ui accountPages, "Start a team"); the account page sells personal ones only
+  'pricing.team.how': { en: 'You start your team inside Labib, from the plan settings, and invite the others from there.', ar: 'تنشئ فريقك من داخل لبيب، من إعدادات الباقة، ومنها تدعو بقية الأعضاء.' },
+  'pricing.good': { en: 'Paying, cancelling and refunds', ar: 'الدفع والإلغاء والاسترجاع' },
   'pricing.subscribe': { en: 'Subscribe', ar: 'اشترك' },
   'pricing.subscribeTo': { en: 'Subscribe to {plan}', ar: 'اشترك في باقة «{plan}»' },
   'people.label': { en: 'People on your team', ar: 'عدد أعضاء فريقك' },

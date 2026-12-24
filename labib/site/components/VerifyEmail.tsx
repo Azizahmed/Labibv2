@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/strings';
-import { CodeField, Look, useHold, Words } from './Look';
+import { CodeField, useHold } from './Look';
+import { Words } from './Words';
 import { askCode, confirmCode, EMAIL_WORDS, emailStatus, type AccountEmail, type EmailSaid } from '@/lib/verifyEmail';
 
 /** "Verified" / "Not verified" beside the address; nothing where the server doesn't say */
@@ -53,7 +54,6 @@ export function VerifyEmail({ lang, token, account, onVerified, onEnded }: {
   const problem = said && said !== 'sent' && said !== 'verified';
   return (
     <section className="enter enter-card" aria-labelledby="verify-title">
-      <Look />
       <h2 id="verify-title">{w.title}</h2>
       <p>{sent ? w.said.sent : w.why}</p>
       {confirm.password ? <p className="enter-hint">{w.others}</p> : null}

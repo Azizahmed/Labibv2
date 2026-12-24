@@ -10,7 +10,8 @@ import type { Lang } from './strings';
 
 const DATA = path.join(process.cwd(), '..', 'packages', 'catalogue', 'data');
 
-export interface TeamAgent { face: AvatarStyle; name: Record<Lang, string>; role: Record<Lang, string> }
+/** `id`: the name of its face's picture (app/faces) */
+export interface TeamAgent { id: string; face: AvatarStyle; name: Record<Lang, string>; role: Record<Lang, string> }
 export interface Team { id: string; title: Record<Lang, string>; agents: TeamAgent[] }
 
 /** `@@@ <name>` sections with their `key: value` lines */
@@ -47,6 +48,7 @@ export function readTeam(id: string): Team {
   for (let n = 1; s.has(`agent ${n}`); n++) {
     agents.push({
       face: faceOf(s.get(`agent ${n}`)?.face),
+      id: `${id}-${agents.length}`,
       name: { en: need(`en agent ${n}`, 'name'), ar: need(`ar agent ${n}`, 'name') },
       role: { en: need(`en agent ${n}`, 'role'), ar: need(`ar agent ${n}`, 'role') },
     });
@@ -66,13 +68,19 @@ export function readStarter(id: string): TeamAgent {
     if (!v) throw new Error(`catalogue agent ${id}: no "${key}" in @@@ ${name}`);
     return v;
   };
-  return { face: faceOf(s.get('agent')?.face), name: { en: need('en', 'name'), ar: need('ar', 'name') }, role: { en: need('en', 'role line'), ar: need('ar', 'role line') } };
+  return { id, face: faceOf(s.get('agent')?.face), name: { en: need('en', 'name'), ar: need('ar', 'name') }, role: { en: need('en', 'role line'), ar: need('ar', 'role line') } };
 }
 
 /** every team, in the order the catalogue lists them */
 export function readTeams(): Team[] {
   const index = readFileSync(path.join(DATA, 'index.md'), 'utf8');
   return [...index.matchAll(/^teams\/([a-z0-9-]+)\.md\r?$/gm)].map((m) => readTeam(m[1]!));
+}
+
+/** every ready agent's face, by its picture's name: the teams' and the ones that work alone */
+export function readFaces(): Map<string, AvatarStyle> {
+  const alone = readdirSync(path.join(DATA, 'starters')).filter((f) => f.endsWith('.md')).map((f) => readStarter(f.slice(0, -3)));
+  return new Map([...readTeams().flatMap((t) => t.agents), ...alone].map((a) => [a.id, a.face]));
 }
 
 /** how many ready teams, agents and skills Labib comes with: counted, so the page can't say an old number */
