@@ -148,11 +148,11 @@ export const STRINGS = {
   // the countdown (labib/packages/outward): what it holds, and what it doesn't
   'undo.body': {
     en: 'Before an agent sends, posts, pays or deletes in an app you connected, it waits {seconds} seconds with Undo in front of you, on your computer and your phone. You can make that anything from {min} to {max} seconds.',
-    ar: 'وقبل أن يرسل الوكيل أو ينشر أو يدفع أو يحذف في تطبيق ربطته، ينتظر {seconds} ثوان وزر التراجع أمامك على الكمبيوتر والجوال. ويمكنك ضبط المدة من {min} إلى {max} ثانية.',
+    ar: 'قبل أن يرسل الوكيل أو ينشر أو يدفع أو يحذف في تطبيق ربطته، ينتظر {seconds} ثوان وزر التراجع أمامك على الكمبيوتر والجوال. ويمكنك ضبط المدة من {min} إلى {max} ثانية.',
   },
   'undo.limit': {
     en: 'With “{full}”, some commands an agent runs on the computer itself go ahead without this wait.',
-    ar: 'ومع «{full}»، قد ينفّذ الوكيل بعض الأوامر على الكمبيوتر نفسه بلا انتظار.',
+    ar: 'مع «{full}»، قد ينفّذ الوكيل بعض الأوامر على الكمبيوتر نفسه بلا انتظار.',
   },
   'undo.left': { en: '{seconds}s', ar: '{seconds} ث' },
 
