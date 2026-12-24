@@ -3,7 +3,7 @@
  * the rest of Labib are stand-ins here, with the backend's rules; apps/headless/test/home.e2e.test.ts has the real ones.
  * The rule every move is held to: never two places that may run at once.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import type { CloudAccountView, CloudHome, CloudHomeRequest, CloudHomeResponse, 
 import type { CoreCtx } from '../context';
 import { Store } from '../store';
 import { silentLogger } from '../util';
-import { Home, HOME_GRACE_MS, NoRoom, coreWorld, type CloudStanding, type HomeWorld } from './home';
+import { Home, HOME_GRACE_MS, HOME_TICK_MS, NoRoom, coreWorld, type CloudStanding, type HomeWorld } from './home';
 import { localPeer, syncWith, type SyncPeer } from './peer';
 import { SYNC_DIR, SyncOps } from './syncOps';
 
@@ -180,6 +180,32 @@ describe('the move up', () => {
     expect(mac.status.move).toEqual({ to: 'cloud', step: 'waiting' });
     expect(mac.log).not.toContain('hold');
     expect(backend.asks).toHaveLength(0);
+  });
+
+  it('waits days for an agent, the backend out of reach for part of them, and moves by itself at the next look', async () => {
+    const { backend, mac } = setup();
+    vi.useFakeTimers();
+    try {
+      mac.busy = true;
+      mac.home.start();
+      await vi.advanceTimersByTimeAsync(24 * HOUR);
+      expect(mac.status.move).toEqual({ to: 'cloud', step: 'waiting' });
+      // it can't be told how the cloud stands, and the agent ends meanwhile
+      mac.cloud = 'unknown';
+      await vi.advanceTimersByTimeAsync(24 * HOUR);
+      mac.busy = false;
+      await vi.advanceTimersByTimeAsync(24 * HOUR);
+      expect(backend.asks).toHaveLength(0);
+      expect(mac.runs).toBe(true);
+      mac.cloud = 'by-plan';
+      // (its waits after a failure are by `mac.now`, which has stood still: there is none to sit out)
+      await vi.advanceTimersByTimeAsync(HOME_TICK_MS);
+      expect(backend.home?.where).toBe('cloud');
+      expect(mac.status).toEqual({ home: { where: 'cloud', here: false } });
+    } finally {
+      mac.home.stop();
+      vi.useRealTimers();
+    }
   });
 
   it('waits calmly while somebody works before the first merge', async () => {
