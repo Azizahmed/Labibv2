@@ -4,17 +4,18 @@
  * and delivers it afterwards, so a yes here means "on its way".
  *
  * A 429, a 5xx and no answer are worth another try; any other refusal is not. The free plan is 3,000 emails a month and
- * one recipient each, which is all Labib sends.
+ * one recipient each, which is all Labib sends. Its documentation has no open or click tracking to turn off; `{{ … }}` in
+ * a subject or body is SNDR's to fill, so none of ours has any (template.ts `inert`).
  */
 import { MAIL_TIMEOUT_MS, MailError, Mailer, errorCode, postMail, type Mail, type MailOptions } from './mailer';
 
 export const SNDR_BASE_URL = 'https://api.sndr.sh/v1';
 
 export class SndrMailer extends Mailer {
-  constructor(private o: MailOptions) { super(); }
+  constructor(private o: MailOptions) { super(o); }
 
   protected async send(m: Mail, timeoutMs = MAIL_TIMEOUT_MS): Promise<void> {
-    const r = await postMail(this.o, '/send', m.key, { from: this.o.from, to: [m.to], subject: m.subject, text: m.text }, timeoutMs);
+    const r = await postMail(this.o, '/send', m.key, { from: this.o.from, to: [m.to], subject: m.subject, text: m.text, html: m.html }, timeoutMs);
     if (r.status === 202) return;
     const code = errorCode(r.body);
     const what = `the email was not sent (${[r.status, code].filter(Boolean).join(' ')})`;

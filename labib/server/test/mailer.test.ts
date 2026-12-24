@@ -28,7 +28,7 @@ describe('email through CranL', () => {
     const headers = new Headers(calls[0]!.init.headers);
     expect(headers.get('authorization')).toBe('Bearer cranl_sk_test');
     expect(headers.get('idempotency-key')).toBe(MSG.key);
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: MSG.to, subject: MSG.subject, text: MSG.text });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: MSG.to, subject: MSG.subject, text: expect.stringMatching(/^نحفظ كل شيء\n/), html: expect.stringMatching(/^<!doctype html>.*نحفظ كل شيء/s) });
   });
 
   it('a refusal is an error, so the message is tried again; it names neither the person nor the key', async () => {
@@ -70,7 +70,7 @@ describe('email through SNDR', () => {
     expect(calls.map((c) => c.url)).toEqual(['https://sndr.test/v1/send']);
     const headers = new Headers(calls[0]!.init.headers);
     expect([headers.get('authorization'), headers.get('idempotency-key')]).toEqual(['Bearer sndr_test', MSG.key]);
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: [MSG.to], subject: MSG.subject, text: MSG.text });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: [MSG.to], subject: MSG.subject, text: expect.stringMatching(/^نحفظ كل شيء\n/), html: expect.stringMatching(/^<!doctype html>.*نحفظ كل شيء/s) });
   });
 
   it('any other yes isn’t one, and no answer is worth another try', async () => {
