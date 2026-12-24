@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pureProtocol } from './scripts/pureProtocol.mjs';
 import { mockPages } from './scripts/mockPages.mjs';
+import { firstPaint } from '../../labib/packages/ui/src/webFront/firstPaint'; // LABIB
 
 const BACKEND = (process.env.LABIB_WEB_BACKEND ?? process.env.APPUBOT_WEB_BACKEND ?? 'https://run.labib.bot').replace(/\/+$/, '');
 const mock = process.env.VITE_APPUBOT_MOCK === '1';
@@ -34,6 +35,10 @@ const pageAtApp = (): Plugin => ({
   },
 });
 
+/** LABIB: the page before its script (labib/packages/ui/src/webFront): Labib's face over an empty card, not a blank window */
+const PACKAGES = resolve('../../labib/packages');
+const firstPainted = (): Plugin => ({ name: 'labib-first-paint', transformIndexHtml: (html) => html.replace('<!--first-paint-->', () => firstPaint(`${PACKAGES}/brand`, `${PACKAGES}/ui`)) });
+
 /** the dev server talks to the backend as its own host: Origin rewritten, cookies kept on localhost (Path /app) */
 const toBackend: ProxyOptions = {
   target: BACKEND,
@@ -56,7 +61,7 @@ const toBackend: ProxyOptions = {
 export default defineConfig({
   root: resolve('src/renderer'),
   base: '/app/',
-  plugins: [pageAtApp(), react(), tailwindcss(), pureProtocol(), mockPages(mock)],
+  plugins: [pageAtApp(), firstPainted(), react(), tailwindcss(), pureProtocol(), mockPages(mock)],
   resolve: { alias: { '@': resolve('src/renderer/src') } },
   define: {
     'import.meta.env.VITE_APPUBOT_WEB': JSON.stringify('1'),

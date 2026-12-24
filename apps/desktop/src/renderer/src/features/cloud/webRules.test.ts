@@ -1,7 +1,7 @@
 /** LABIB: which screen the web version shows a signed-in person (docs/HOME-DESIGN.md, "The web"). */
 import { describe, expect, it } from 'vitest';
 import type { CloudAccountView, CloudTeamView } from '@appubot/protocol';
-import { inertType, webHref, webScreen } from './webRules';
+import { inertType, webHref, webScreen, comingUp } from './webRules';
 
 const DAY = 86_400_000;
 const now = Date.now();
@@ -97,5 +97,19 @@ describe('what agents made, in the web version', () => {
   it('links out, never to a path on this site', () => {
     for (const h of ['https://example.com/a', 'mailto:a@b.co', '#top']) expect(webHref(h)).toBe(h);
     for (const h of ['/panel', '/account', 'account/sign-out', '//evil.example', 'javascript:alert(1)', 'data:text/html,x', '', undefined]) expect(webHref(h)).toBeUndefined();
+  });
+});
+
+describe('while the cloud computer hasn’t answered', () => {
+  const o = { on: true, there: false, conn: 'connecting', asleep: false, late: false, veryLate: false };
+  it('says opening, or waking for one that was asleep, and gives that one longer before it failed', () => {
+    expect(comingUp(o)).toBe('opening');
+    expect(comingUp({ ...o, late: true })).toBe('failed');
+    expect(comingUp({ ...o, asleep: true })).toBe('waking');
+    expect(comingUp({ ...o, asleep: true, late: true })).toBe('waking');
+    expect(comingUp({ ...o, asleep: true, late: true, veryLate: true })).toBe('failed');
+  });
+  it('leaves the window alone once it answered, off the cloud, and for a refusal the window explains', () => {
+    for (const x of [{ there: true }, { on: false }, { conn: 'unauthorized' }, { conn: 'incompatible' }]) expect(comingUp({ ...o, late: true, ...x })).toBeNull();
   });
 });
