@@ -28,9 +28,9 @@ export function TeamPrice({ lang, plan }: { lang: Lang; plan: WorkPlan }) {
   if (n > plan.maxMembers) return <p className="was too-many">{t(lang, 'people.tooMany')}</p>;
   const price = (v: number, per: 'price.perMonth' | 'price.perYear') => <p className="price nums"><b>{num(v)}</b><span>{t(lang, 'price.currency')}</span><small>{t(lang, per)}</small></p>;
   return (
-    <>
+    <div>
       <div className="monthly">{price(month, 'price.perMonth')}<p className="was nums">{t(lang, 'price.member', { price: MEMBER_MONTHLY_SAR })}</p></div>
       <div className="yearly">{price(yearly(month), 'price.perYear')}<p className="was nums">{t(lang, 'price.memberYear', { price: yearly(MEMBER_MONTHLY_SAR) })}</p></div>
-    </>
+    </div>
   );
 }

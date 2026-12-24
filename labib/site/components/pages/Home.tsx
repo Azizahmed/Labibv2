@@ -16,6 +16,14 @@ import { WHOLE_LABIB_IN_CLOUD } from '@/lib/switches';
 
 const HOURS = { min: PERSONAL[0]!.voiceHours, max: PERSONAL.at(-1)!.voiceHours };
 
+/** the way in: Windows' installer on a computer, and on a phone, which can't run it, the page with every download */
+const GetLabib = ({ lang }: { lang: Lang }) => (
+  <>
+    <a className="btn main on-computer" href={DOWNLOADS.windows.url}><Icon name="download" size={19} />{t(lang, 'hero.cta')}</a>
+    <a className="btn main on-phone" href={href(lang, '/download/')}><Icon name="download" size={19} />{t(lang, 'nav.cta')}</a>
+  </>
+);
+
 /** the last thing on every page about Labib: its face, and the way in */
 export function Closing({ lang }: { lang: Lang }) {
   return (
@@ -24,7 +32,7 @@ export function Closing({ lang }: { lang: Lang }) {
         <span className="eye-tall" aria-hidden="true" />
         <div className="mid">
           <h2 id="closing-title">{t(lang, 'closing.title')}</h2>
-          <a className="btn main" href={DOWNLOADS.windows.url}><Icon name="download" size={19} />{t(lang, 'hero.cta')}</a>
+          <GetLabib lang={lang} />
           <p>{t(lang, 'closing.free')}</p>
         </div>
         <span className="eye-tall" aria-hidden="true" />
@@ -42,7 +50,7 @@ function Hero({ lang, sales }: { lang: Lang; sales: Team }) {
           <div className="side">
             <p className="lead">{t(lang, 'hero.sub')}</p>
             <div className="acts">
-              <a className="btn main" href={DOWNLOADS.windows.url}><Icon name="download" size={19} />{t(lang, 'hero.cta')}</a>
+              <GetLabib lang={lang} />
               <a className="link" href={href(lang, '/pricing/')}>{t(lang, 'hero.plans')}</a>
             </div>
             <p className="small">{t(lang, 'hero.free')}</p>
@@ -123,7 +131,7 @@ function Kit({ lang, sales }: { lang: Lang; sales: Team }) {
     learn: <div className="talk"><p className="me">{t(lang, 'kit.learn.me')}</p><Say lang={lang} agent={quoter}>{t(lang, 'kit.learn.says')}</Say><ul className="rows"><li><Icon name="brain" size={20} /><span>{t(lang, 'kit.learn.line')}</span><Fake>{t(lang, 'demo.undo')}</Fake></li></ul></div>,
     tasks: (
       <ul className="rows">
-        <li><i className="ring" /><span>{t(lang, 'kit.tasks.one')}<br /><small>{t(lang, 'kit.tasks.from', { name: minutes.name[lang] })}</small></span><Fake>{t(lang, 'kit.tasks.keep')}</Fake><Fake>{t(lang, 'kit.tasks.dismiss')}</Fake></li>
+        <li><i className="ring" /><span>{t(lang, 'kit.tasks.one')}<br /><small>{t(lang, 'kit.tasks.from', { name: minutes.name[lang] })}</small></span><span className="pair"><Fake>{t(lang, 'kit.tasks.keep')}</Fake><Fake>{t(lang, 'kit.tasks.dismiss')}</Fake></span></li>
         <li><i className="ring" /><span>{t(lang, 'kit.tasks.two')}</span><span className="chip warn">{t(lang, 'kit.tasks.today')}</span></li>
         <li><i className="ring" /><span>{t(lang, 'kit.tasks.three')}</span><small>{t(lang, 'kit.tasks.thursday')}</small></li>
         <li><i className="ring done"><Icon name="check" size={13} /></i><span><s>{t(lang, 'kit.tasks.done')}</s></span></li>

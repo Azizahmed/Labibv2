@@ -35,7 +35,7 @@ function Card({ lang, plan, price, children }: { lang: Lang; plan: CloudPlan | W
       <p className="blurb">{t(lang, `plan.${plan.id}.blurb`)}</p>
       {children}
       <ul>
-        {before ? <li>{t(lang, 'plan.everything', { plan: t(lang, `plan.${before}`) })}{lang === 'ar' ? '' : ':'}</li> : null}
+        {before ? <li>{before === 'free' ? t(lang, 'plan.everythingFree') : t(lang, 'plan.everything', { plan: t(lang, `plan.${before}`) })}{lang === 'ar' ? '' : ':'}</li> : null}
         {'maxMembers' in plan ? line('team', tn(lang, 'price.upTo', plan.maxMembers)) : null}
         {line('user', tn(lang, 'plan.agents', plan.agents))}
         {line('voice', tn(lang, 'plan.voice', plan.voiceHours))}
@@ -90,11 +90,11 @@ function Plans({ lang }: { lang: Lang }) {
         <ul className="plans for-me">
           {PERSONAL.map((p) => (
             <Card key={p.id} lang={lang} plan={p} price={(
-              <>
+              <div>
                 {/* Starter's price follows the server's pre-launch offer while it is on (components/StarterPrice.tsx) */}
                 <div className="monthly">{p.id === 'starter' ? <StarterPrice lang={lang} amount={p.monthly} /> : <><Price lang={lang} amount={p.monthly} per="price.perMonth" /><p className="was">{t(lang, 'price.renews')}</p></>}</div>
                 <div className="yearly"><Price lang={lang} amount={yearly(p.monthly)} per="price.perYear" /><p className="was nums">{t(lang, 'price.insteadOf', { price: p.monthly * 12 })}</p></div>
-              </>
+              </div>
             )}>
               <a className={p.recommended ? 'btn main' : 'btn'} href={href(lang, '/account/')} aria-label={t(lang, 'pricing.subscribeTo', { plan: t(lang, `plan.${p.id}`) })}>{t(lang, 'pricing.subscribe')}</a>
             </Card>

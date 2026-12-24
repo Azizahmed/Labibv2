@@ -25,6 +25,11 @@
   .link { color: var(--deep); font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
   .head { display: grid; gap: 16px; max-width: 860px; margin-bottom: clamp(32px, 4.4vw, 56px); }
   .anchor { display: block; position: relative; height: 0; scroll-margin-top: 100px; }
+  .on-phone { display: none; }
+  @media (max-width: 860px) and (hover: none) {
+    .on-phone { display: inline-flex; }
+    .on-computer { display: none; }
+  }
   .chip { padding: 3px 10px; border-radius: 6px; background: var(--soft); color: var(--deep); font-size: 13.5px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
   .chip.warn { background: var(--warn-soft); color: var(--warn); }
   .ff-img { display: block; flex: none; }
@@ -129,9 +134,10 @@
   .pane > p { max-width: 58ch; margin: 8px 0 24px; color: var(--ink-2); }
   .pane .talk { margin: 0; padding: 0; }
   .rows > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; padding: 13px 0; border-top: 1px solid var(--line); }
-  .rows > li > span:nth-child(2) { flex: 1 1 180px; min-width: 0; line-height: 1.5; }
+  .rows > li > span:nth-child(2) { flex: 1 1 120px; min-width: 0; line-height: 1.5; }
   .rows small { color: var(--muted); font-size: 14.5px; }
   .rows .fake { min-height: 34px; }
+  .rows .pair { display: flex; gap: 6px; }
   .ring { flex: none; width: 18px; height: 18px; border: 2px dashed var(--line-2); border-radius: 50%; }
   .ring.done { display: grid; place-items: center; border: 0; background: var(--moss); color: var(--on-moss); }
   .status { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 14.5px; }
@@ -238,7 +244,9 @@
   .stepper output { min-width: 104px; font-weight: 700; text-align: center; }
   .plans { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 16px; background: var(--raised); box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
   .plans.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .plan { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 26px 24px 28px; border-inline-start: 1px solid var(--line); }
+  /* the cards share their rows, so prices, buttons and lists line up whatever each one says */
+  .plan { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 14px; align-content: start; min-width: 0; padding: 26px 24px 28px; border-inline-start: 1px solid var(--line); }
+  .three .plan { grid-row: span 4; }
   .plan:first-child { border-inline-start: 0; }
   .plan.pick { background: var(--soft); box-shadow: inset 0 4px var(--moss); }
   .plan h3 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; min-height: 32px; }
@@ -248,10 +256,10 @@
   .price s { color: var(--muted); font-size: 24px; font-weight: 400; }
   .price span { font-size: 21px; }
   .price small { color: var(--ink-2); font-size: 15.5px; font-weight: 400; }
-  .was { min-height: 3.3em; color: var(--ink-2); font-size: 15px; line-height: 1.6; }
+  .was { margin-top: 10px; color: var(--ink-2); font-size: 15px; line-height: 1.6; }
   .was strong { display: block; color: var(--ink); }
-  .plan .blurb { min-height: 5.1em; font-size: 16px; }
-  .plan ul { display: grid; gap: 10px; padding-top: 16px; border-top: 1px dashed var(--line-2); font-size: 15.5px; line-height: 1.55; }
+  .plan .blurb { font-size: 16px; }
+  .plan ul { display: grid; gap: 10px; align-content: start; padding-top: 16px; border-top: 1px dashed var(--line-2); font-size: 15.5px; line-height: 1.55; }
   .plan li { display: flex; gap: 9px; }
   .plan li .ic { margin-top: 4px; color: var(--deep); }
   .plan .btn { width: 100%; }
@@ -323,7 +331,6 @@
     .plans.three { grid-template-columns: minmax(0, 1fr); }
     .plans.three .plan { border-inline-start: 0; }
     .plans.three .plan + .plan { border-top: 1px solid var(--line); }
-    .plans.three :is(.was, .blurb) { min-height: 0; }
     .next { grid-template-columns: minmax(0, 1fr); }
     .saudi { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   }
@@ -346,7 +353,6 @@
     .plans { grid-template-columns: minmax(0, 1fr); }
     .plans .plan { border-inline-start: 0; }
     .plans .plan + .plan { border-top: 1px solid var(--line); }
-    .plan :is(.was, .blurb), .was { min-height: 0; }
     .found ul { grid-template-columns: 1fr 1fr; }
     .found li { grid-template-columns: 46px minmax(0, 1fr); justify-items: start; align-items: center; text-align: start; }
     .found .ff-img { width: 46px; height: 46px; }
@@ -374,8 +380,8 @@
   .lb .kit:has([value='office']:checked) .pane.office, .lb .kit:has([value='learn']:checked) .pane.learn,
   .lb .kit:has([value='tasks']:checked) .pane.tasks, .lb .kit:has([value='routines']:checked) .pane.routines,
   .lb .kit:has([value='flows']:checked) .pane.flows, .lb .kit:has([value='notes']:checked) .pane.notes,
-  .lb .kit:has([value='pages']:checked) .pane.pages { display: block; min-height: 430px; }
+  .lb .kit:has([value='pages']:checked) .pane.pages { display: block; }
+  @media (min-width: 861px) { .lb .kit { min-height: 560px; } }
   .lb #plans:has([value='me']:checked) .for-team, .lb #plans:has([value='team']:checked) .for-me,
   .lb #plans:has([value='monthly']:checked) .yearly, .lb #plans:has([value='yearly']:checked) .monthly { display: none; }
-  @media (max-width: 860px) { .lb .kit .pane.pane { min-height: 0; } }
 }

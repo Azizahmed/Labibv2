@@ -399,6 +399,7 @@ export const STRINGS = {
   'plan.scale': { en: 'Scale', ar: 'شركة' },
   'plan.free': { en: 'Free', ar: 'مجاني' },
   // each paid card opens its list with the plan it builds on
+  'plan.everythingFree': { en: 'Everything in Free, plus', ar: 'كل ما في المجاني، ومعه' },
   'plan.everything': { en: 'Everything in {plan}, plus', ar: 'كل ما في «{plan}»، ومعه' },
   'plan.agents_zero': { en: 'Up to {count} agents at the same time', ar: 'حتى {count} وكيل في الوقت نفسه' },
   'plan.agents_one': { en: 'One agent at a time', ar: 'وكيل واحد في كل مرة' },
@@ -498,7 +499,7 @@ export const STRINGS = {
   'download.mini.says': { en: 'It’s ready, and waiting for your OK to send.', ar: 'جاهز، وينتظر موافقتك على الإرسال.' },
   'download.others': { en: 'Mac and Linux', ar: 'Mac وLinux' },
   'download.others.body': { en: 'There’s no version for either right now. With a subscription you can use Labib on them in a browser.', ar: 'لا توجد نسخة لأي منهما الآن. ومع الاشتراك تستخدم لبيب عليهما من المتصفح.' },
-  'download.next': { en: 'Your first ten minutes', ar: 'خطواتك الأولى' },
+  'download.next': { en: 'Your first steps', ar: 'خطواتك الأولى' },
   'download.next.1': { en: 'Open Labib and hire a ready team, or make one agent.', ar: 'افتح لبيب ووظّف فريقا جاهزا، أو اصنع وكيلا واحدا.' },
   'download.next.2': { en: 'Choose a free AI model, or connect your account with a provider.', ar: 'اختر نموذجا مجانيا، أو اربط حسابك لدى مزوّد ذكاء اصطناعي.' },
   'download.next.3': { en: 'Give the team a real job, such as a quotation you owe someone today.', ar: 'سلّم الفريق عملا حقيقيا، مثل عرض سعر مطلوب منك اليوم.' },
