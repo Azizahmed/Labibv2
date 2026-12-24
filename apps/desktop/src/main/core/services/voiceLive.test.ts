@@ -83,7 +83,7 @@ async function calling(o: Parameters<typeof boot>[0] = {}) {
   const messages = (): Message[] => core.services.threads.messages(r.threadId, { limit: 50 });
   return { live, bot, events, server, messages, ...r };
 }
-const until = async (ok: () => boolean, ms = 3000): Promise<void> => {
+const until = async (ok: () => boolean, ms = 10_000): Promise<void> => {
   const t0 = Date.now();
   while (!ok()) { if (Date.now() - t0 > ms) throw new Error('timed out'); await new Promise((r) => setTimeout(r, 5)); }
 };

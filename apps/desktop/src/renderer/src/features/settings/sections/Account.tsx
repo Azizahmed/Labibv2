@@ -20,6 +20,8 @@ import { homeAccountLine } from '../../cloud/homeView'; // LABIB: the home (docs
 import { useAgentsComeBack, useHomeInCloud } from '../../cloud/home';
 import { TooBigFiles } from '../../cloud/TooBigFiles';
 import { askHome } from '../../cloud/HomeStrip';
+import { ConfirmEmailForm } from '../../cloud/ConfirmEmail'; // LABIB
+import { emailStatus } from '../../cloud/emailAsk'; // LABIB
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InvitesGroup, PersonAvatar } from '../../cloud/CloudTeams';
 import { CloudTile, MacTile, RowIcon } from '../../cloud/PlanParts';
@@ -294,6 +296,9 @@ function YouGroup({ view }: { view: CloudAccountView }) {
   const busy = useCloud((s) => !!s.busy.signOut);
   const email = view.account?.email;
   const name = view.account?.name;
+  // LABIB: whether the address is confirmed, and confirming it here
+  const status = emailStatus(view.account);
+  const badge = status ? <Badge tone={status === 'verified' ? 'success' : 'warning'}>{t(status === 'verified' ? 'labib.acct.email.yes' : 'labib.acct.email.no')}</Badge> : null;
   return (
     <section id={settingAnchorId(ACCOUNT_YOU_TITLE)} className="scroll-mt-24">
       <div className="overflow-hidden rounded-card border border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] bg-[color-mix(in_srgb,var(--ab-fg)_1.5%,transparent)]">
@@ -302,14 +307,22 @@ function YouGroup({ view }: { view: CloudAccountView }) {
             {email ? <PersonAvatar email={email} name={name} size={40} photoUrl={view.account?.photoUrl} /> : null}
             <div className="min-w-0 flex-1">
               {/* LABIB: the name or email set apart, the lines in the interface's language */}
-              <h3 className={cn(SETTINGS_ROW_TITLE, 'selectable truncate')}><bdi>{name ?? email ?? t('labib.acct.signedIn')}</bdi></h3>
-              {name && email ? <p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}><bdi dir="ltr">{email}</bdi></p> : null}
+              <div className="flex min-w-0 items-center gap-2"><h3 className={cn(SETTINGS_ROW_TITLE, 'selectable truncate')}><bdi>{name ?? email ?? t('labib.acct.signedIn')}</bdi></h3>{name ? null : badge}</div>
+              {name && email ? <div className="flex min-w-0 items-center gap-2"><p className={cn('selectable truncate', SETTINGS_ROW_DESCRIPTION)}><bdi dir="ltr">{email}</bdi></p>{badge}</div> : null}
               <p className={cn('mt-0.5', SETTINGS_ROW_DESCRIPTION)}>{t('labib.acct.sameAccount', machineParams())}</p>
             </div>
             {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
             <Button size="sm" variant="outline" icon={LogOut} loading={busy} onClick={async () => { forgetCloud(); await signOutOfCloud(); }}>{t('labib.acct.signOut')}</Button>
           </div>
         ) : <CloudSignIn />}
+        {/* LABIB: said calmly under the person, with the code entered right here */}
+        {view.signedIn && status === 'unverified' ? (
+          <div className={cn(SETTINGS_ROW, 'border-t border-[color-mix(in_srgb,var(--ab-fg)_6%,transparent)] py-4')}>
+            <h3 className={SETTINGS_ROW_TITLE}>{t('labib.acct.email.title')}</h3>
+            <p className={cn('mt-0.5 mb-3', SETTINGS_ROW_DESCRIPTION)}>{t('labib.acct.email.why')}</p>
+            <ConfirmEmailForm />
+          </div>
+        ) : null}
       </div>
     </section>
   );

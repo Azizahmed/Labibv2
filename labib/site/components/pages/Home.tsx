@@ -1,9 +1,10 @@
 import { Face } from '../Face';
 import { Halftone } from '../Halftone';
 import { Arrow, Check, Footer, Header } from '../Chrome';
+import { StarterTag } from '../StarterPrice';
 import { readTeam, readTeams, type Team } from '@/lib/catalogue';
 import { PERSONAL } from '@/lib/plans';
-import { DOWNLOADS, href, SUPPORT_EMAIL } from '@/lib/site';
+import { DOWNLOADS, href, SUPPORT_EMAIL, WEB_APP } from '@/lib/site';
 import { t, tn, type Key, type Lang } from '@/lib/strings';
 import { DEFAULT_FACE } from '@labib/avatar/core';
 
@@ -129,6 +130,8 @@ export function HomePage({ lang }: { lang: Lang }) {
   const featureFaces = readTeam('creative-agency').agents;
   const email = <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="email">{SUPPORT_EMAIL}</a>;
   const [faqBefore, faqAfter] = t(lang, 'faq.sub', { email: '\u0000' }).split('\u0000');
+  const [hostBefore, hostAfter] = t(lang, 'hosting.business', { email: '\u0000' }).split('\u0000');
+  const [webBefore, webAfter] = t(lang, 'where.web', { link: '\u0000' }).split('\u0000');
   return (
     <>
       <Header lang={lang} path="/" />
@@ -138,7 +141,7 @@ export function HomePage({ lang }: { lang: Lang }) {
             <Halftone className="hero-dust" colors={['#1d2a1e', '#263727']} cell={5} dot="round" seed={4} scale={26} shape="corners" bias={-0.1} />
             <Halftone className="hero-rise" colors={['#273928', '#446145', '#7ea07e', '#dfb35c']} cell={6} dot="round" seed={9} shape="rise" scale={18} bias={-0.14} />
             <div className="hero-copy reveal">
-              <p className="offer"><span><i />{t(lang, 'hero.kicker')}</span><span className="offer-tag">{t(lang, 'hero.trial')}</span></p>
+              <p className="offer"><span><i />{t(lang, 'hero.kicker')}</span><StarterTag lang={lang} amount={PERSONAL[0]!.monthly} /></p>
               <h1>
                 <span>{t(lang, 'hero.title1')}</span>
                 <span className="grad">{t(lang, 'hero.title2')}</span>
@@ -262,6 +265,10 @@ export function HomePage({ lang }: { lang: Lang }) {
                 <p>{t(lang, 'where.cloud.body')}</p>
               </div>
             </div>
+            <div className="where-notes">
+              <p>{t(lang, 'hosting.where')} {hostBefore}{email}{hostAfter}</p>
+              <p>{webBefore}<a href={WEB_APP.url} dir="ltr" className="email">{WEB_APP.label}</a>{webAfter}</p>
+            </div>
             <p className="center"><a className="arrow-link" href={href(lang, '/pricing/')}>{t(lang, 'where.compare')} <Arrow /></a></p>
           </section>
 
@@ -271,7 +278,7 @@ export function HomePage({ lang }: { lang: Lang }) {
               <p>{faqBefore}{email}{faqAfter}</p>
             </div>
             <div className="faq">
-              {(['free', 'ai', 'data', 'os', 'phone', 'arabic', 'cancel'] as const).map((k) => (
+              {(['free', 'ai', 'data', 'hosting', 'os', 'phone', 'arabic', 'cancel'] as const).map((k) => (
                 <details key={k}>
                   <summary>{t(lang, `faq.${k}.q`)}</summary>
                   <p>{t(lang, `faq.${k}.a`)}</p>

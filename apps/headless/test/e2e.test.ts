@@ -218,7 +218,8 @@ describe('a person buys a Labib computer and uses it from the app', () => {
     expect(fromBase64Url(info.key)).toHaveLength(32);
     expect((await acc.devices()).devices).toHaveLength(1);
     link = await connect(info);
-    const sys = await link.client.call('system.info');
+    // the test before put it on hold for a moment: a heartbeat in that moment told the computer so, and its next one tells it otherwise
+    const sys = await until(() => link.client.call('system.info'), (i) => i.cloud?.state === 'ok', 10_000);
     expect(sys.cloud).toMatchObject({ state: 'ok', publicUrl: info.publicUrl });
     expect(link.client.role).toBe('owner');
   });

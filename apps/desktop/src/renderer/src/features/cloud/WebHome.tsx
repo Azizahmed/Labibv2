@@ -18,7 +18,7 @@ import { switchComputer, useCloudLink } from './cloudClient';
 import { PlanCards, usePlanChoice } from './Paywall';
 import { webScreen, type WebScreen } from './webRules';
 
-const DOWNLOAD_PAGE = 'https://labib.azoz.cloud/download';
+const DOWNLOAD_PAGE = 'https://labib.bot/download';
 const download = (): void => { void native().openExternal(DOWNLOAD_PAGE); };
 
 /** what the payment page sent the browser back with, read once; the address is then cleaned */

@@ -33,11 +33,15 @@ export function remember(key: string, value: unknown, from = activeComputer()): 
 }
 
 /**
- * The screen's data: the remembered answer at once (with when it was read), a fresh one asked for on mount and when
- * `key` changes, and `reload` for a Read again button. `loading` is true while an ask runs.
+ * The screen's data: the remembered answer at once (with when it was read), a fresh one asked for on mount, when `key`
+ * changes and when the connection comes (back) up, and `reload` for a Read again button. `loading` is true while an
+ * ask runs; `failed` once one came back without an answer while connected (one the connection cut off is asked again
+ * when it is back, and says nothing).
+ * LABIB: the connection's part is AppuBot's #105, which the workflow board's tests are written for.
  */
 export function useRemembered<T>(key: string, load: () => Promise<T | undefined>): { data: T | null; at: number | null; loading: boolean; failed: boolean; reload: () => Promise<void> } {
   const kept = useStore((s) => s.remembered[key]);
+  const connected = useStore((s) => s.conn === 'connected'); // LABIB: AppuBot's #105
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const loadRef = useRef(load);
@@ -53,14 +57,14 @@ export function useRemembered<T>(key: string, load: () => Promise<T | undefined>
       const v = await loadRef.current();
       if (n === seq.current) {
         if (v !== undefined) remember(key, v, from);
-        else setFailed(true);
+        else setFailed(getState().conn === 'connected'); // LABIB: AppuBot's #105
       }
     } catch {
-      if (n === seq.current) setFailed(true);
+      if (n === seq.current) setFailed(getState().conn === 'connected'); // LABIB: the same for an ask that throws
     } finally {
       if (n === seq.current) setLoading(false);
     }
   }, [key]);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { if (connected) void reload(); }, [reload, connected]); // LABIB: AppuBot's #105
   return { data: (kept?.value as T | undefined) ?? null, at: kept?.at ?? null, loading, failed, reload };
 }

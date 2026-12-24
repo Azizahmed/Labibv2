@@ -23,7 +23,7 @@ beforeAll(async () => {
     entryPoints: [join(__dirname, '..', 'src', 'main.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node22', outfile: bundle, logLevel: 'silent',
     banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
   });
-  o = await startOffice();
+  o = await startOffice({}, { olderInstall: true });
 }, 60_000);
 afterAll(async () => { await o.stop(); rmSync(dir, { recursive: true, force: true }); });
 

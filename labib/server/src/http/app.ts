@@ -18,7 +18,7 @@ import { dueAmount, offerOf } from '../services/offer';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import type { VoicePayer } from '../services/voice';
-import { accountStatus, accountView, computerOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
+import { accountStatus, accountView, computerOf, confirmEmailOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { accountPage, forgotPage, joinPage, messagePage, pickLang, resetPage, signInPage, testCheckoutPage, tr, type SignInFlow } from './pages';
@@ -28,8 +28,10 @@ import { clientAddress } from './clientip';
 import { safeNext } from './next';
 import { mountWebApp, ownForm, webCookie } from './webApp';
 import { RateLimiter } from './ratelimit';
+import { deleteLinkText, mountDeletionApi, mountDeletionPages } from './deletion';
 import { mountPanel } from '../panel/routes';
 import { mountAdminApi } from '../panel/api';
+import { readiness } from '../services/watch';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
 // `webToken`: the cookie's session, on /app/v1 only (webApp.ts). `ownHeaders`: the response set its own policy and caching
@@ -64,6 +66,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const passwordGate = (c: Context, email: unknown) => {
     for (const g of [signInLimit.hit(`pw:${clientIp(c)}`), passwordLimit.hit(`pw:${String(email ?? '').trim().toLowerCase()}`)]) if (!g.ok) throw E.rateLimited(g.retryAfter);
   };
+  // whatever sends an email to an address somebody typed: per client address, so one place can't write to many mailboxes
+  // (each address has limits of its own: auth.ts, teams.ts)
+  const mailLimit = new RateLimiter(30, 15 * 60_000, ctx.clock);
+  const mailGate = (c: Context) => { const g = mailLimit.hit(clientIp(c)); if (!g.ok) throw E.rateLimited(g.retryAfter); };
+  /** the same count for the code a sign-up sends by itself: over it, the account is made and no email goes */
+  const mayMail = (c: Context) => () => mailLimit.hit(clientIp(c)).ok;
   // the one-time code signs in in development (OTP_SENDER=dev), and by email where that is set up (OTP_SENDER=email)
   const otpOnly = () => { if (!ctx.config.otpSignIn) throw E.notFound(); };
 
@@ -135,6 +143,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     }
     if (err instanceof UniqueViolation) return c.json(E.conflict('That already exists.').body(), 409);
     ctx.log(`500 ${c.req.method} ${c.req.path}: ${errMessage(err)}`);
+    ctx.alerts.serverError(c.req.method, c.req.path);
     return c.json(E.internal().body(), 500);
   });
   app.notFound((c) => c.json(E.notFound().body(), 404));
@@ -188,6 +197,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     otpOnly();
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    mailGate(c);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
     return c.json(await s.auth.requestOtp(b.identifier));
   });
@@ -258,7 +268,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.post('/auth/password/sign-up', async (c) => {
     const b = await body(c, pwBody);
     passwordGate(c, b.email);
-    const account = await s.auth.signUpPassword(b.email, b.password, b.name);
+    const account = await s.auth.signUpPassword(b.email, b.password, b.name, mayMail(c));
     const r = await s.auth.createSession(account, b.device);
     return c.json({ token: r.token, session: { account: await accountView(ctx, account), device: b.device, expiresAt: r.session.expiresAt } });
   });
@@ -271,6 +281,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   /* --------------------------------------------------- account and overview */
 
   v1.get('/account', async (c) => c.json(await accountView(ctx, A(c).account)));
+  mountDeletionApi(v1, s, { account: (c) => A(c as Ctx0).account, passwordGate });
   v1.patch('/account/profile', async (c) => {
     const b = await body(c, z.object({ name: z.string().max(120).nullish(), phone: z.string().max(40).nullish() }));
     const updated = await s.auth.updateProfile(A(c).account.id, b);
@@ -283,6 +294,16 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await s.auth.changePassword(account.id, b.currentPassword, b.newPassword);
     return c.json({ ok: true });
   });
+  // confirming the account's email: a code goes to it, and comes back here (with the password, when the account has one)
+  const verifyBody = z.object({ code: z.string().trim().length(6), password: z.string().max(1024).nullish() });
+  const askEmailCode = (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account); };
+  const confirmEmail = async (c: Context, account: AccountRow) => {
+    passwordGate(c, account.email);
+    const b = await body(c, verifyBody);
+    return s.auth.verifyEmail(account, b.code, b.password);
+  };
+  v1.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, A(c).account)));
+  v1.post('/account/verify-email', async (c) => c.json(await accountView(ctx, await confirmEmail(c, A(c).account))));
   v1.get('/overview', async (c) => {
     const { account } = A(c);
     const acc: CloudAccount = await accountView(ctx, account);
@@ -486,7 +507,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // the web version at /app: its page, its files, and the same API for its cookie (webApp.ts guards it)
   mountWebApp(app, ctx.config, WEB_COOKIE);
   app.route('/app/v1', v1);
+  // `/health`: this process answers (the platform restarts one that doesn't). `/health/ready`: it can do its work (an outside monitor asks this)
   app.get('/health', (c) => c.json({ ok: true }));
+  const ready = readiness(s);
+  app.get('/health/ready', async (c) => { const r = await ready(); return c.json(r, r.ok ? 200 : 503); });
 
   /* ------------------------------------------------------------ web pages */
 
@@ -515,7 +539,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const l = lang(c);
     const f = queryFlow(c);
     if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return html(c, signInPage(l, c.get('nonce'), f, { mode, google: !!ctx.google, otp: ctx.config.otpSignIn }));
+    return html(c, signInPage(l, c.get('nonce'), f, { mode, google: !!ctx.google, otp: ctx.config.otpSignIn, otpByMail: ctx.config.otpEmailOnly }));
   };
   app.get('/sign-in', signInPageFor('sign-in'));
   app.get('/sign-up', signInPageFor('sign-up'));
@@ -538,7 +562,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const b = await body(c, pageBody);
     passwordGate(c, b.email);
     const f = pageFlow(b);
-    return c.json({ redirectUrl: await finish(c, await s.auth.signUpPassword(b.email, b.password, b.name), f) });
+    return c.json({ redirectUrl: await finish(c, await s.auth.signUpPassword(b.email, b.password, b.name, mayMail(c)), f) });
   });
 
   // Sign in with Google: the flow (Google's state, nonce and PKCE verifier, and the app's or page's own values) waits in a
@@ -550,19 +574,26 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const f = queryFlow(c);
     if (!ctx.google) return c.html(messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 404);
     if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    const st = rnd(24).toString('base64url'), nonce = rnd(24).toString('base64url'), verifier = rnd(48).toString('base64url');
-    const cookie = signPayload(ctx.config.serverSecret, { k: 'google', s: st, n: nonce, v: verifier, f, l, e: ctx.clock() + 10 * 60_000 });
-    setCookie(c, GOOGLE_COOKIE, cookie, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/auth/google', maxAge: 600 });
-    return c.redirect(ctx.google.authorizeUrl({ state: st, nonce, codeChallenge: sha256b64url(verifier), redirectUri: googleRedirect() }));
+    return startGoogle(c, l, { f });
   });
+  /** `f`: a sign-in's own values; `prove`: the account someone proves is theirs, to delete it (http/deletion.ts) */
+  const startGoogle = (c: Ctx0, l: 'ar' | 'en', what: { f: SignInFlow } | { prove: string }): Response => {
+    const st = rnd(24).toString('base64url'), nonce = rnd(24).toString('base64url'), verifier = rnd(48).toString('base64url');
+    const cookie = signPayload(ctx.config.serverSecret, { k: 'google', s: st, n: nonce, v: verifier, ...what, l, e: ctx.clock() + 10 * 60_000 });
+    setCookie(c, GOOGLE_COOKIE, cookie, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/auth/google', maxAge: 600 });
+    return c.redirect(ctx.google!.authorizeUrl({ state: st, nonce, codeChallenge: sha256b64url(verifier), redirectUri: googleRedirect() }));
+  };
   app.get('/auth/google/callback', async (c) => {
-    const p = openPayload<{ k: string; s: string; n: string; v: string; f: SignInFlow; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
+    const p = openPayload<{ k: string; s: string; n: string; v: string; f?: SignInFlow; prove?: string; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
     deleteCookie(c, GOOGLE_COOKIE, { path: '/auth/google' });
     const l = p?.l ?? lang(c);
     const fail = (key: 'googleFailed' | 'googleUnverified' | 'badLink' | 'errClosed' = 'googleFailed') => html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(key, l)), 400);
     const code = c.req.query('code');
     if (!ctx.google || !p || p.k !== 'google' || p.e < ctx.clock() || !code || !safeEqual(c.req.query('state') ?? '', p.s)) return fail();
-    const f = flowOf(p.f);
+    if (p.prove) {
+      try { return await deletionPages.provedByGoogle(c, p.prove, await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n }), l); } catch (e) { ctx.log(`google proof: ${errMessage(e)}`); return fail(); }
+    }
+    const f = p.f ? flowOf(p.f) : null;
     if (!f) return fail('badLink');
     let account: AccountRow;
     try {
@@ -576,14 +607,18 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const to = await finish(c, account, f);
     // Labib in Chrome waits for its own https address: straight there. The app's own link opens from a button
     if (f.challenge && !to.startsWith('https://')) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('done', l), { href: to, label: tr('openApp', l) }, true));
-    return c.redirect(to, 303);
+    if (f.challenge) return c.redirect(to, 303);
+    // the web session's cookie is SameSite=Strict, and a redirect from here still counts as Google's navigation: the next
+    // page would come without it and ask to sign in again. This page goes there itself
+    return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('signedIn', l), { href: to, label: tr('goOn', l) }, true));
   });
 
-  // a forgotten password: the form when a reset email can go (none configured yet: where to write instead)
+  // a forgotten password: the form when a reset email can go (with no email service: where to write instead)
   app.get('/forgot-password', (c) => html(c, forgotPage(lang(c), c.get('nonce'), { mailer: ctx.resetMailer.configured, supportEmail: ctx.config.SUPPORT_EMAIL })));
   app.post('/forgot-password', async (c) => {
     const gate = signInLimit.hit(`reset:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    mailGate(c);
     const b = await body(c, z.object({ email: z.string().min(1).max(254) }));
     await s.auth.requestPasswordReset(b.email, ctx.config.publicUrl);
     return c.json({ ok: true });
@@ -609,6 +644,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     otpOnly();
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    mailGate(c);
     const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
     return c.json(await s.auth.requestOtp(b.identifier));
   });
@@ -636,11 +672,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   // the portal link the app opens: a signed, expiring link that becomes a web session
   app.get('/portal', async (c) => {
-    const p = openPayload<{ k: string; a: string; t?: string; e: number }>(ctx.config.serverSecret, c.req.query('t') ?? '');
+    const p = openPayload<{ k: string; a: string; v?: boolean; t?: string; e: number }>(ctx.config.serverSecret, c.req.query('t') ?? '');
     const l = lang(c);
     if (!p || p.k !== 'portal' || p.e < ctx.clock()) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
     const account = await ctx.repo.accounts.get(p.a);
-    if (!account || account.deletedAt) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
+    // `v`: made while the email wasn't proved; its owner may have taken the account over since (AuthService.takeOver)
+    if (!account || account.deletedAt || (p.v === false && account.emailVerified)) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
     setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
     return c.redirect(p.t ? `/account/teams/${encodeURIComponent(p.t)}` : '/account');
@@ -663,8 +700,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const offer = await offerOf(ctx, sub);
     return html(c, accountPage(l, c.get('nonce'), {
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
+      ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
+      ...(sc.owner.kind === 'account' ? { more: { href: '/account/delete', label: deleteLinkText(l) } } : {}),
     }));
   };
   const changeSubscription = async (c: Ctx0) => {
@@ -680,8 +719,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (c.req.method === 'POST' && !ownForm(c, new URL(ctx.config.publicUrl).origin)) throw new ApiError(403, 'invalid_request', 'This request isn’t from Labib’s own page.');
     await next();
   });
+  // (after the check above, which its forms need too)
+  const deletionPages = mountDeletionPages(app, s, { webAuth, passwordGate, lang, startGoogle });
   app.get('/account', renderAccount);
   app.get('/account/teams/:id', renderAccount);
+  const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };
+  app.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, await webAccount(c))));
+  app.post('/account/verify-email', async (c) => { await confirmEmail(c, await webAccount(c)); return c.json({ ok: true }); });
   app.post('/account/subscription', changeSubscription);
   app.post('/account/teams/:id/subscription', changeSubscription);
   app.post('/account/sign-out', async (c) => {
@@ -708,7 +752,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const testOrder = async (order: string) => {
       const pay = /^ord_[A-Za-z0-9_-]{1,80}$/.test(order) ? await ctx.repo.payments.get(order) : undefined;
       const account = pay ? await ctx.repo.accounts.get(pay.accountId) : undefined;
-      return pay && account && ctx.config.testCheckoutEmails.includes(account.email.toLowerCase()) ? { pay, account } : null;
+      return pay && account?.emailVerified && ctx.config.testCheckoutEmails.includes(account.email.toLowerCase()) ? { pay, account } : null;
     };
     app.get('/test-checkout/:order', async (c) => {
       const l = lang(c);

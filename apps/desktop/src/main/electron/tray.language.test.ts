@@ -56,7 +56,7 @@ describe('the tray menu', () => {
     createTray(core as never, () => undefined);
     expect(last()).toEqual(expect.arrayContaining([
       'Labib: 2 bots working', 'Talk to:', 'Echo', 'Open Labib', 'Settings…', 'About Labib', 'Feedback & Support',
-      'Email support@labib.bot', "What's New", 'labib.azoz.cloud', 'Restart to Update to 2026.1210.1', 'Quit Labib',
+      'Email support@labib.bot', "What's New", 'labib.bot', 'Restart to Update to 2026.1210.1', 'Quit Labib',
     ]));
     expect(h.tooltips.at(-1)).toBe('Labib');
   });
@@ -71,10 +71,10 @@ describe('the tray menu', () => {
     const ar = last();
     expect(ar).toEqual(expect.arrayContaining([
       '⁨Labib⁩: وكيلان يعملان', 'تحدّث إلى:', 'Echo', 'افتح لبيب', 'الإعدادات…', 'حول لبيب', 'الملاحظات والدعم',
-      'راسل ⁨support@labib.bot⁩', 'ما الجديد', 'labib.azoz.cloud', 'أعد التشغيل للتحديث إلى ⁨2026.1210.1⁩', 'أغلق لبيب',
+      'راسل ⁨support@labib.bot⁩', 'ما الجديد', 'labib.bot', 'أعد التشغيل للتحديث إلى ⁨2026.1210.1⁩', 'أغلق لبيب',
     ]));
     // nothing of the English menu is left but names
-    expect(ar.filter((l) => !/[؀-ۿ]/.test(l))).toEqual(['Echo', 'labib.azoz.cloud']);
+    expect(ar.filter((l) => !/[؀-ۿ]/.test(l))).toEqual(['Echo', 'labib.bot']);
     expect(h.tooltips.at(-1)).toBe('لبيب');
     setWindowLanguage('en');
     expect(last()).toContain('Quit Labib');

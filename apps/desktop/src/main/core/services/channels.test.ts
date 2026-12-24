@@ -186,7 +186,8 @@ describe('telegram messages', () => {
     const c = core.services.channels.stored('telegram')!;
     core.services.channels.save('telegram', { allowedUsers: [...c.allowedUsers, '77'] });
     vi.stubGlobal('fetch', async () => new Response(new Uint8Array([1, 2, 3])));
-    const spy = vi.spyOn(core.services.chat, 'send');
+    // LABIB: no turn starts: the agent's question would reach `sent` in the middle of a later test
+    const spy = vi.spyOn(core.services.chat, 'send').mockImplementation(() => ({ userMessage: {} as never, agentMessageId: 'msg_song' }));
     try {
       await live().onMessage({
         from: { id: 77 }, chat: { id: 5 }, reply: async () => undefined,

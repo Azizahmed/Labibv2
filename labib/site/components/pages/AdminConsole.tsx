@@ -31,6 +31,8 @@ interface ServerItem {
 
 interface CustomerRow {
   id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean;
+  /** absent from a server from before it: no mark */
+  emailVerified?: boolean;
   status: string; plan: { plan: string; interval: string; status: string; monthlyHalalas: number; free?: { until: number | null } } | null;
 }
 
@@ -95,6 +97,10 @@ const COPY = {
     unreachable: 'غير متصل',
     active: 'نشط',
     draining: 'تصريف (لا يستقبل جدد)',
+    emailVerified: 'البريد مؤكَّد',
+    yes: 'نعم',
+    no: 'لا',
+    notVerified: 'بريد غير مؤكَّد',
     searchPlaceholder: 'ابحث بالبريد الإلكتروني أو الاسم…',
     searchBtn: 'بحث',
     resetLinkBtn: 'توليد رابط إعادة تعيين كلمة المرور',
@@ -152,6 +158,10 @@ const COPY = {
     unreachable: 'Unreachable',
     active: 'Active',
     draining: 'Draining',
+    emailVerified: 'Email verified',
+    yes: 'Yes',
+    no: 'No',
+    notVerified: 'Email not verified',
     searchPlaceholder: 'Search by email or name…',
     searchBtn: 'Search',
     resetLinkBtn: 'Generate Password Reset Link',
@@ -729,7 +739,10 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                       <tbody>
                         {customers.map((u) => (
                           <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openCustomer(u.id)}>
-                            <td className="mono"><strong>{u.email}</strong></td>
+                            <td>
+                              <strong className="mono">{u.email}</strong>
+                              {u.emailVerified === false && !u.deleted ? <> <span className="pill pill-neutral">{c.notVerified}</span></> : null}
+                            </td>
                             <td>{u.name ?? '—'}</td>
                             <td>{u.plan ? `${u.plan.plan.toUpperCase()} (${u.plan.free ? (lang === 'ar' ? 'مجانية' : 'Free') : fmtSar(u.plan.monthlyHalalas, lang)})` : '—'}</td>
                             <td><span className={u.suspended ? 'pill pill-danger' : 'pill pill-ok'}>{u.status}</span></td>
@@ -751,6 +764,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                       <button type="button" className="button button-outline button-sm" onClick={() => setSelectedCustomer(null)}>×</button>
                     </div>
                     <div className="spec-list">
+                      <div className="spec-item"><small>{c.emailVerified}</small><strong>{selectedCustomer.emailVerified ? c.yes : c.no}</strong></div>
                       <div className="spec-item"><small>{lang === 'ar' ? 'الجلسات النشطة' : 'Active sessions'}</small><strong>{num(selectedCustomer.devices)}</strong></div>
                       <div className="spec-item"><small>{lang === 'ar' ? 'الكمبيوتر السحابي' : 'Cloud computer'}</small><strong>{selectedCustomer.computer ? `${selectedCustomer.computer.state} (${selectedCustomer.computer.host ?? '—'})` : '—'}</strong></div>
                       <div className="spec-item"><small>{lang === 'ar' ? 'الموارد' : 'Specs'}</small><strong>{selectedCustomer.computer ? `${selectedCustomer.computer.cpu}C / ${selectedCustomer.computer.memoryGb}G / ${selectedCustomer.computer.diskGb}G` : '—'}</strong></div>

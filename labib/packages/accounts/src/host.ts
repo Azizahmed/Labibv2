@@ -458,6 +458,8 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
       clearCompact(thread0.id);
       // never on an account that isn't the bot's member's own, whatever the bot or the chat was set to
       const thread = this.ownThread(thread0, bot);
+      // on a backup model (another account of the agent can be one): the chat service put it there, and takes it back
+      if (thread.fallback) return thread;
       const base = providerBase(bot.providerId);
       // only a bot on the agent itself is pooled: one pinned to an account (a profile) stays on it
       if (!isPoolAgent(base) || bot.providerId !== base || providerBase(thread.providerId) !== base) return thread;

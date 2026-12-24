@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
+import { BASH } from './sh';
 
 /** The host setup (deploy/setup-host.sh): the limits it gives hostd, from the machine it runs on, on either processor. */
 const DEPLOY = join(__dirname, '../deploy');
 const read = (f: string) => readFileSync(join(DEPLOY, f), 'utf8').replace(/\r\n/g, '\n');
 /** bash reads the script on its input (a Windows checkout may have CRLF line endings) */
 const limits = (...a: number[]) => {
-  const [computers, cpus, memoryMb, diskGb, minAvailableMb] = execFileSync('bash', ['-s', '--', 'limits', ...a.map(String)], { input: read('setup-host.sh'), encoding: 'utf8' }).trim().split(' ').map(Number);
+  const [computers, cpus, memoryMb, diskGb, minAvailableMb] = execFileSync(BASH, ['-s', '--', 'limits', ...a.map(String)], { input: read('setup-host.sh'), encoding: 'utf8' }).trim().split(' ').map(Number);
   return { computers, cpus, memoryMb, diskGb, minAvailableMb };
 };
 

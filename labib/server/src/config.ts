@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { SITE, SITE_ROOT, APP, EXTENSION } from '@labib/brand';
 import { z } from 'zod';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
+import { SNDR_BASE_URL } from './adapters/messaging/sndr';
 import { OFFER_PLAN, PLANS } from './plans';
 import { parseSyncAccounts, type SyncAccounts } from './services/oneLabib';
 
@@ -89,19 +90,22 @@ const EnvSchema = z.object({
 
   /**
    * the one-time sign-in code. `dev` logs the code (development only); `email` sends it to email addresses with the email
-   * service below (EMAIL_API_KEY); `none`: the code's routes aren't there. Unset: `dev` outside production, `none` in it
+   * service below (SNDR_API_KEY or EMAIL_API_KEY); `none`: the code's routes aren't there. Unset: `dev` outside production, `none` in it
    */
   OTP_SENDER: z.enum(['dev', 'email', 'none']).optional(),
   /**
-   * Email through CranL's email service: a key that may only send email (scope `email:send`), and the address it is from,
-   * on a domain verified there. Unset: no email is sent (the apps show the dates themselves).
+   * Email: a key that may only send, and the address it is from, on a domain verified with the service. SNDR_API_KEY is
+   * SNDR's (scope `send`); EMAIL_API_KEY is CranL's (scope `email:send`), used when there is no SNDR key. Team invites,
+   * password resets, the code that confirms an email, the reminders before a kept computer is deleted and
+   * (OTP_SENDER=email) sign-in codes go through it. Neither set: none is sent; production needs one.
    */
+  SNDR_API_KEY: z.string().optional(),
   EMAIL_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default(`Labib <support@${SITE_ROOT}>`),
   /** Sign in with Google (OpenID Connect): both, or neither (then the button isn't shown). The redirect URI to register is {PUBLIC_URL}/auth/google/callback */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
-  /** where people write when they can't reset a password themselves (no reset email is sent yet) */
+  /** where people write when they can't reset a password themselves (no email service: no reset email) */
   SUPPORT_EMAIL: z.string().email().default(`support@${SITE_ROOT}`),
   /**
    * the test checkout page (`/test-checkout/<order>`, a "pay (test)" button): only with PAYMENT_PROVIDER=fake, outside
@@ -140,6 +144,13 @@ const EnvSchema = z.object({
    * compute provider's prepaid credit runs low (docs/PLAN.md, 5.5). Customers never see it. Empty: the log line only.
    */
   ALERT_ACCOUNTS: z.string().default(''),
+  /**
+   * who gets an email when something breaks (services/alerts.ts): addresses, comma separated; they need no Labib account.
+   * Empty: the addresses of ALERT_ACCOUNTS. Neither, or no email key: alerts are lines in the log only.
+   */
+  ALERT_EMAILS: z.string().default(''),
+  /** the relay's health address, looked at every minute. Unset: the brand's relay in production, none elsewhere; `none`: not looked at */
+  RELAY_HEALTH_URL: z.string().optional(),
   /** who has one synced Labib (services/oneLabib.ts): `all`, or `since:2027-01-31` (accounts made from that day) and emails, comma separated; empty: nobody begins */
   SYNC_ACCOUNTS: z.string().default(''),
   /**
@@ -184,6 +195,7 @@ export type Config = ReturnType<typeof loadConfig>;
 export function loadConfig(env: Record<string, string | undefined> = process.env) {
   const e = EnvSchema.parse(env);
   const production = e.NODE_ENV === 'production';
+  const canEmail = !!(e.SNDR_API_KEY || e.EMAIL_API_KEY);
   const problems: string[] = [];
   if (production) {
     if (!e.SERVER_SECRET) problems.push('SERVER_SECRET is required');
@@ -193,12 +205,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.PAYMENT_PROVIDER === 'fake') problems.push('PAYMENT_PROVIDER=fake is for development only');
     if (e.COMPUTE_PROVIDER === 'fake') problems.push('COMPUTE_PROVIDER=fake is for development only');
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
+    if (!canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required: team invites, password resets and the code that confirms an email go by email');
     if (e.SPEECH_PROVIDER === 'fake') problems.push('SPEECH_PROVIDER=fake is for development only');
   }
   if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
   if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   const otpSender = e.OTP_SENDER ?? (production ? 'none' : 'dev');
-  if (otpSender === 'email' && !e.EMAIL_API_KEY) problems.push('EMAIL_API_KEY is required for OTP_SENDER=email');
+  if (otpSender === 'email' && !canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required for OTP_SENDER=email');
   const allowedRedirects = e.ALLOWED_REDIRECTS.split(',').map((s) => s.trim()).filter(Boolean);
   for (const r of allowedRedirects) {
     if (/^appubot:/i.test(r)) problems.push(`ALLOWED_REDIRECTS: ${r} is AppuBot's app, not Labib's`);
@@ -220,6 +233,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   let syncAccounts: SyncAccounts = { all: false, since: null, emails: [] };
   try { syncAccounts = parseSyncAccounts(e.SYNC_ACCOUNTS); } catch (err) { problems.push((err as Error).message); }
   if (e.COMPUTE_PROVIDER === 'host' && !computeHosts.length) problems.push('COMPUTE_HOSTS is required for COMPUTE_PROVIDER=host');
+  const list = (raw: string) => raw.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const alertEmails = list(e.ALERT_EMAILS).length ? list(e.ALERT_EMAILS) : list(e.ALERT_ACCOUNTS);
+  for (const a of list(e.ALERT_EMAILS)) if (!/^[^\s@,]+@[^\s@,]+\.[^\s@,]+$/.test(a)) problems.push(`ALERT_EMAILS: "${a.slice(0, 60)}" is not an email`);
+  const relayHealth = e.RELAY_HEALTH_URL?.trim() || (production ? `${SITE.relay.replace(/^ws/, 'http').replace(/\/+$/, '')}/health` : 'none');
+  if (relayHealth !== 'none' && !/^https?:\/\/[^\s/]+/.test(relayHealth)) problems.push('RELAY_HEALTH_URL is an http(s) address, or none');
   const offerEndsAt = e.STARTER_OFFER_UNTIL ? offerEnd(e.STARTER_OFFER_UNTIL) : null;
   if (offerEndsAt !== null && Number.isNaN(offerEndsAt)) problems.push('STARTER_OFFER_UNTIL is a date like 2027-01-31 (or a full ISO time)');
   if (e.STARTER_OFFER && (e.STARTER_OFFER_HALALAS <= 0 || e.STARTER_OFFER_HALALAS >= PLANS[OFFER_PLAN].monthly)) problems.push(`STARTER_OFFER_HALALAS is more than 0 and less than Starter's price (${PLANS[OFFER_PLAN].monthly})`);
@@ -238,7 +256,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     otpSignIn: otpSender === 'email' || (!production && otpSender === 'dev'),
     /** codes go by email alone: a phone number is told so, whoever's it is */
     otpEmailOnly: otpSender === 'email',
-    email: e.EMAIL_API_KEY ? { apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
+    /**
+     * a code can be sent to confirm an account's email: by the email service, or in the log of a server on the developer's
+     * own computer (a hosted test server's log is out of its people's reach: nothing is offered there without email)
+     */
+    verifyByCode: canEmail || (!production && otpSender === 'dev' && /^http:\/\/|^https:\/\/[^/:]+\.test(?:[/:]|$)/.test(e.PUBLIC_URL)),
+    email: e.SNDR_API_KEY ? { service: 'sndr' as const, apiKey: e.SNDR_API_KEY, from: e.EMAIL_FROM, baseUrl: SNDR_BASE_URL }
+      : e.EMAIL_API_KEY ? { service: 'cranl' as const, apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */
@@ -255,6 +279,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     allowedRedirects,
     corsOrigins: e.CORS_ORIGINS.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
     alertAccounts: e.ALERT_ACCOUNTS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
+    /** who an alert is emailed to (empty: nobody) */
+    alertEmails: [...new Set(alertEmails)],
+    /** null: the relay isn't looked at */
+    relayHealthUrl: relayHealth === 'none' ? null : relayHealth,
     syncAccounts,
     serverSecret: e.SERVER_SECRET ?? devServerSecret(),
   };

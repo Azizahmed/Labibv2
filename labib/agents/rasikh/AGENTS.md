@@ -93,7 +93,7 @@ These come from `docs/PLAN.md` §1 and `docs/DEV-PLAN.md`, and the owner made th
 - **No AppuBot services:**
   - None of `account.appubot.com`, Dodo, their Firebase, "AppuBot AI" or `connect.appubot.com`.
   - Labib's own are `run.labib.bot` (backend), `relay.labib.bot` (relay) and `<id>.c.labib.bot` (cloud computers).
-  - `labib.azoz.cloud` is the site during the trial; the domain lives in `labib/packages/brand` as one setting.
+  - `labib.bot` is the site; the domain lives in `labib/packages/brand` as one setting.
 - **The computer holds the data:** each computer (the person's own machine or their cloud computer) owns its bots, chats, memory and routines. The desktop app and the phone are screens onto it. The backend keeps accounts, billing, computers and teams only, never chats.
 - **One cloud computer per customer,** never shared.
 - **Arabic and English only.** Full RTL for AppuBot's own screens is a later phase. Screens Labib builds are bilingual and logical-direction from the start.

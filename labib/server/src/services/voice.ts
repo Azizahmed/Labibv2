@@ -4,6 +4,7 @@ import { computerFromBackendToken, type Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
 import { E } from '../errors';
+import { refuseLeaving } from './leaving';
 import { PLANS, priceOf } from '../plans';
 import { DAY, newId } from '../util';
 import { subOf, teamOwnerId } from './views';
@@ -351,6 +352,7 @@ export class VoiceService {
   /** `POST /v1/voice/checkout`: a hosted checkout for one more hour (the same gateway and return page as a plan's) */
   async checkout(account: AccountRow): Promise<CloudVoiceCheckoutResponse> {
     if (!account.emailVerified) throw E.emailUnverified();
+    await refuseLeaving(this.ctx, account.id);
     const now = this.ctx.clock();
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: 'account', ownerId: account.id, accountId: account.id, purpose: 'voice_hour', amount: this.ctx.config.VOICE_HOUR_HALALAS, currency: 'SAR',

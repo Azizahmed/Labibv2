@@ -240,7 +240,7 @@ describe('Workflow tabs', () => {
     await act(async () => { setState({ remembered: { [WORKFLOWS_KEY]: { at: 5, value: [wf('wfl_x', 'Xray', 1), wf('wfl_y', 'Yankee', 2)] } } } as never); });
     await settle();
     expect(names()).toEqual(['Yankee']);
-    expect(document.querySelector<HTMLButtonElement>('[aria-label="Back"]')!.disabled).toBe(true);
+    expect(document.querySelector('[aria-label="Back"]')).toBeNull(); // LABIB: one tab has no arrows at all (2026-12-14)
     expect(localStorage.getItem(tabsKey('mac'))).toBe('wfl_a');
     computer.now = 'mac';
     await act(async () => { setState({ remembered: { [WORKFLOWS_KEY]: { at: 6, value: [wf('wfl_a', 'Alpha', 1), wf('wfl_b', 'Beta', 2), wf('wfl_c', 'Gamma', 3)] } } } as never); });

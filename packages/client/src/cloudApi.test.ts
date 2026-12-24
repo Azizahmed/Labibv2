@@ -111,3 +111,51 @@ describe('CloudApi.voiceSpeakStream', () => {
     expect(await code(serving(200, [`${JSON.stringify({ audio: b64([1]), sampleRate: 24_000 })}\n`]).api.voiceSpeakStream({ text: 'x' }, none))).toBe('network');
   });
 });
+
+// LABIB: confirming the account's email (docs/contracts/backend-api.md, "Whose email it is")
+describe('CloudApi confirms the account’s email', () => {
+  const answering = (status: number, body: unknown) => {
+    const asked: { path: string; body: unknown }[] = [];
+    let out = 0;
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      asked.push({ path: new URL(String(input)).pathname, body: JSON.parse(String(init?.body)) });
+      return new Response(JSON.stringify(body), { status });
+    }) as typeof globalThis.fetch;
+    return { asked, signedOut: () => out, api: new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch, onUnauthorized: () => { out += 1; } }) };
+  };
+  const refusal = (reason?: string, more: object = {}) => ({ error: { code: 'invalid_request', message: 'No.', ...(reason ? { reason } : {}), ...more } });
+
+  it('asks for a code: sent with its wait, confirmed already, too soon, an address mail can’t reach', async () => {
+    const sent = answering(200, { sent: true, emailVerified: false, ttlSeconds: 600, waitSeconds: 45, password: false });
+    expect(await sent.api.emailCode()).toEqual({ state: 'sent', wait: 45 });
+    expect(sent.asked).toEqual([{ path: '/v1/account/verify-email/request', body: {} }]);
+    // a server from before it said how long
+    expect(await answering(200, { sent: true, emailVerified: false, ttlSeconds: 600 }).api.emailCode()).toEqual({ state: 'sent', wait: 30 });
+    expect(await answering(200, { sent: false, emailVerified: true, ttlSeconds: 0 }).api.emailCode()).toEqual({ state: 'verified' });
+    expect(await answering(429, { error: { code: 'rate_limited', message: 'Wait.', retryAfter: 11.2 } }).api.emailCode()).toEqual({ state: 'wait', wait: 12 });
+    expect(await answering(400, refusal('undeliverable')).api.emailCode()).toEqual({ state: 'undeliverable' });
+    await expect(answering(404, { error: { code: 'not_found', message: 'No such route.' } }).api.emailCode()).rejects.toMatchObject({ code: 'not_found' });
+    await expect(answering(502, { error: { code: 'provider_error', message: 'Down.' } }).api.emailCode()).rejects.toMatchObject({ code: 'provider_error' });
+  });
+
+  it('gives the code back, with the password only where there is one, and tells the refusals apart', async () => {
+    const ok = answering(200, account);
+    expect(await ok.api.confirmEmail('123456')).toMatchObject({ state: 'verified', account: { emailVerified: true } });
+    await ok.api.confirmEmail('123456', 'a password');
+    expect(ok.asked.map((a) => a.body)).toEqual([{ code: '123456' }, { code: '123456', password: 'a password' }]);
+    for (const reason of ['code', 'expired', 'password']) {
+      const b = answering(400, refusal(reason));
+      expect(await b.api.confirmEmail('123456')).toEqual({ state: reason });
+      expect(b.signedOut()).toBe(0);
+    }
+    expect(await answering(429, { error: { code: 'rate_limited', message: 'Wait.', retryAfter: 60 } }).api.confirmEmail('123456')).toEqual({ state: 'wait', wait: 60 });
+    await expect(answering(400, refusal()).api.confirmEmail('123456')).rejects.toMatchObject({ code: 'invalid_request' });
+  });
+
+  it('reads an account that says nothing of it, or says it in a way this app doesn’t know', async () => {
+    const read = async (more: object) => { const { emailVerified: _, ...old } = account; return new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch: (async () => new Response(JSON.stringify({ ...old, ...more }))) as unknown as typeof globalThis.fetch }).account(); };
+    expect(await read({})).not.toHaveProperty('confirmEmail');
+    expect((await read({ emailVerified: false, confirmEmail: { password: true, codeUntil: 5 } })).confirmEmail).toEqual({ password: true, codeUntil: 5 });
+    expect((await read({ emailVerified: false, confirmEmail: 'later' })).confirmEmail).toBeUndefined();
+  });
+});

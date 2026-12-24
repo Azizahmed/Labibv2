@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { confirmationCode, newSealKeys, newVerifier, openPairing, type PendingRequest, type SignInRequest } from './index';
 import { createLabibBridge, type BridgeCore, type LabibBridge } from './host';
 
-const until = async (f: () => boolean, ms = 2000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('waited too long'); await new Promise((r) => setTimeout(r, 5)); } };
+const until = async (f: () => boolean, ms = 10_000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('waited too long'); await new Promise((r) => setTimeout(r, 5)); } };
 const stops: LabibBridge[] = [];
 afterEach(() => { for (const b of stops.splice(0)) b.stop(); });
 

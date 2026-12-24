@@ -122,11 +122,11 @@ describe('the bot’s contact card', () => {
     expect(photon.sent.at(-1)!.body).toEqual({ spaceId: 'pho_spc_1', senderId: 'pho_usr_agent', content: { type: 'attachment', attachmentId: card!.id } });
   });
 
-  it('is a vCard 3.0 with the bot’s name, AppuBot, its number and its picture', () => {
+  it('is a vCard 3.0 with the bot’s name, Labib, its number and its picture', () => {
     const p = parse(cards()[0]!.data.toString('utf8'));
     expect(p.FN).toBe(bot.name);
     expect(p.N).toBe(`;${bot.name};;;`);
-    expect(p.ORG).toBe('AppuBot');
+    expect(p.ORG).toBe('Labib'); // LABIB: the product's name
     expect(p['TEL;TYPE=CELL']).toBe(LINE);
     expect(Buffer.from(p['PHOTO;ENCODING=b;TYPE=JPEG']!, 'base64')).toEqual(JPEG);
     // the bot's avatar, drawn small and square
@@ -219,7 +219,7 @@ describe('the card file', () => {
     expect(p['EMAIL;TYPE=INTERNET']).toBe('bot@icloud.com');
     expect(p['TEL;TYPE=CELL']).toBeUndefined();
     expect(cardFileName('Ops/Bot: 2')).toBe('Ops_Bot_ 2.vcf');
-    expect(cardFileName('   ')).toBe('AppuBot.vcf');
+    expect(cardFileName('   ')).toBe('Labib.vcf'); // LABIB: the product's name
     // a long name with letters of more than one byte folds between characters
     const long = vcard({ name: 'Ünïcödé '.repeat(20), tel: LINE });
     for (const line of long.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);

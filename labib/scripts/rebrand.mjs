@@ -31,7 +31,7 @@ const require = createRequire(join(ROOT, 'package.json'));
 const babelParser = require('@babel/parser');
 
 const BRAND = 'labib/packages/brand/assets';
-const SITE = 'labib.azoz.cloud';
+const SITE = 'labib.bot';
 // the backend and the relay live on Labib's own domain, on CranL (labib/packages/brand SITE.api, SITE.relay)
 const API_HOST = 'run.labib.bot';
 const RELAY_HOST = 'relay.labib.bot';

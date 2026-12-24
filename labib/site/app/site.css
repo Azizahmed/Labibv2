@@ -297,7 +297,8 @@ img { max-width: 100%; }
 /* where it runs */
 .where { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding-inline: 40px; }
 .where .card h3 { margin-top: 0; font-size: 20px; }
-.where + .center { margin-top: 26px; }
+.where-notes { display: grid; gap: 8px; padding: 18px 40px 0; color: var(--muted); }
+.where-notes + .center { margin-top: 26px; }
 
 /* questions */
 .faq-wrap { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 12px; }
@@ -358,7 +359,6 @@ img { max-width: 100%; }
 .dl-what { color: var(--muted); font-size: 15px; }
 .dl .button { margin-top: 8px; }
 .dl-how { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
-.dl pre { width: 100%; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--forest); color: var(--mist); font-size: 13px; overflow-x: auto; text-align: left; }
 .dl-soon { background: transparent; box-shadow: none; border-style: dashed; }
 .dl-soon svg { color: var(--muted); }
 .dl-soon .soon { margin-top: 8px; }
@@ -524,7 +524,7 @@ mark.todo { background: var(--gold-soft); color: var(--gold-deep); padding: 0 4p
   .row-head { padding-top: 56px; }
   .cards, .teams, .where, .plans, .plans-3, .dls, .kpi-grid, .panel-grid-2, .server-grid { grid-template-columns: 1fr; padding-inline: 16px; }
   .saudi-spotlight { margin-inline: 16px; padding: 20px; }
-  .saudi, .teams-foot, .group-title, .group-sub, .example, .notes .ticks { padding-inline: 16px; }
+  .saudi, .teams-foot, .group-title, .group-sub, .example, .where-notes, .notes .ticks { padding-inline: 16px; }
   .teams-foot { grid-template-columns: 1fr; }
   .team p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .team { padding: 16px; }

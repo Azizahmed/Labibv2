@@ -58,7 +58,7 @@ describe('the account menu', async () => {
     const rows = labels(account('running'));
     expect(rows).not.toContain('Pro');
     expect(rows.join(' ')).not.toMatch(/% used|Starter|Free\b/);
-    expect(rows[0]).toBe('Upgrade plan');
+    expect(rows[0]).toBe('Manage plan'); // LABIB: its name since 2026-12-14 (`labib.accountMenu.upgrade`)
     expect(rows).toContain('Get Labib for mobile');
   });
 
@@ -91,6 +91,6 @@ describe('the account menu', async () => {
     expect(PHONE_IN_STORES).toBe(false);
     expect(html).not.toContain('aria-label="Download on the App Store"');
     expect(html).not.toContain('aria-label="Get it on Google Play"');
-    expect(PHONE_DOWNLOAD_URL).toBe('https://labib.azoz.cloud');
+    expect(PHONE_DOWNLOAD_URL).toBe('https://labib.bot');
   });
 });

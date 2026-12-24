@@ -21,12 +21,21 @@ const feed = (h: Hearing, pcm: Int16Array) => { for (let i = 0; i < pcm.length; 
 function fakeHear(o: { slow?: number[]; fail?: number[] } = {}) {
   const asked: number[] = [];
   let n = 0;
+  let waiting = 0; // LABIB: the quick ones not answered yet: a slow one is after them on a slow machine too
   const hear = (pcm: Int16Array) => {
     const k = n++;
     asked.push(pcm.length);
     if (o.fail?.includes(k)) return Promise.reject(new Error('host exited'));
-    const wait = o.slow?.includes(k) ? 30 : 1;
-    return new Promise<string>((r) => setTimeout(() => r(pcm.length > RATE * 3 ? 'All of it.' : `Part ${k + 1}.`), wait));
+    const slow = !!o.slow?.includes(k);
+    if (!slow) waiting++;
+    return new Promise<string>((r) => {
+      const answer = () => {
+        if (slow && waiting) { setTimeout(answer, 1); return; }
+        if (!slow) waiting--;
+        r(pcm.length > RATE * 3 ? 'All of it.' : `Part ${k + 1}.`);
+      };
+      setTimeout(answer, slow ? 30 : 1);
+    });
   };
   return { hear, asked };
 }

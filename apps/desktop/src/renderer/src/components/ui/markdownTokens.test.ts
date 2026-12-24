@@ -7,7 +7,7 @@ describe('markdownTokens', () => {
   it('always adds up to the line it was given', () => {
     for (const line of [
       '# Memory - Labib', '', '   ', '- [2026-10-13] Sarthak lives in Jammu, India (wrote it as "jmu"). Timezone IST.',
-      '  * nested **bold** and `code` and https://labib.azoz.cloud/x.', '1. first', '> a quote', '<!-- note -->', 'plain words', '“curly” and "straight"',
+      '  * nested **bold** and `code` and https://labib.bot/x.', '1. first', '> a quote', '<!-- note -->', 'plain words', '“curly” and "straight"',
       '- unclosed `tick and "quote', '**', '[2026-1-1] not a date',
     ]) expect(markdownTokens(line).map((t) => t.text).join('')).toBe(line);
   });

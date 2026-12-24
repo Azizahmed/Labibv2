@@ -62,9 +62,9 @@ export default function VoiceSettings() {
     void (async () => {
       setBuying(true);
       try {
-        const url = await voiceHourCheckout();
-        if (url) await Linking.openURL(url);
-        else Alert.alert(t('speech.buy.failed'));
+        const r = await voiceHourCheckout();
+        if ('url' in r) await Linking.openURL(r.url);
+        else Alert.alert(t('speech.buy.failed'), r.failed === 'email' ? t('speech.buy.email') : undefined);
       } catch { Alert.alert(t('speech.buy.failed')); } finally { setBuying(false); }
     })();
   };

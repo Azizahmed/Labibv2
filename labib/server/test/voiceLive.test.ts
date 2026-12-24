@@ -1,7 +1,7 @@
 // A live call (item 83): `/v1/voice/live` as a WebSocket, against the fake voice. Who may call, what it costs, the
 // frames both ways, the server's own count of the voice and its cut at the allowance's end, a tool called and answered,
 // and nothing secret or said in the log.
-import type { AddressInfo } from 'node:net';
+import { connect as netConnect, type AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import { serve } from '@hono/node-server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -74,7 +74,36 @@ async function started(url: string, token: string, start: Partial<Extract<CloudV
   return c;
 }
 
+/** what nothing caught while `run` went on: each of these would end the app */
+async function uncaughtDuring(run: () => Promise<void>): Promise<string[]> {
+  const caught: string[] = [];
+  const before = process.listeners('uncaughtException');
+  process.removeAllListeners('uncaughtException');
+  process.on('uncaughtException', (e) => { caught.push(e.message); });
+  try { await run(); } finally {
+    process.removeAllListeners('uncaughtException');
+    for (const l of before) process.on('uncaughtException', l);
+  }
+  return caught;
+}
+
+/** asks for a WebSocket at `path` and, once refused, breaks the connection off (a reset, not a goodbye) */
+const refusedThenGone = (port: number, path: string) => new Promise<string>((resolve, reject) => {
+  const s = netConnect({ port, host: '127.0.0.1', allowHalfOpen: true }, () => s.write(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n`));
+  s.on('error', reject);
+  s.once('data', (d) => { s.resetAndDestroy(); setTimeout(() => resolve(d.toString().split('\r\n')[0]!), 100); });
+});
+
 describe('a live call: who may call', () => {
+  it('outlives a refused socket that breaks off instead of saying goodbye', async () => {
+    const { url } = await calling();
+    const port = Number(new URL(url).port);
+    const caught = await uncaughtDuring(async () => {
+      for (let i = 0; i < 10; i++) expect(await refusedThenGone(port, '/nope')).toMatch(/ 404 /);
+    });
+    expect(caught).toEqual([]);
+  });
+
   it('refuses a call without a session, with one frame and a close code of its own', async () => {
     const { url, live } = await calling();
     for (const c of [dial(url), dial(url, 'lbs_not-a-session-0000')]) {

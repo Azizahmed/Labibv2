@@ -14,6 +14,7 @@ import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { paywallStart, useCloud } from '../cloud/cloudAccount';
+import { canConfirmEmail, openConfirmEmail } from '../cloud/emailAsk';
 import { hasPersonalPlan } from '../cloud/cloudView';
 import { accountPlan } from '../../components/layout/accountMenu';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
@@ -56,6 +57,7 @@ export const workspacesBridge: WorkspacesBridge = {
   toast: (title, level = 'info', body) => { pushToast({ title, level, ...(body ? { body } : {}) }); },
   confirm,
   reloadsOnSwitch: !PREVIEW,
+  confirmEmail: { can: canConfirmEmail, open: openConfirmEmail },
 };
 
 const SETTINGS_KIT: WorkspacesKit = { Menu, Dialog, Button, Input, Switch, Tooltip, Spinner, SettingsGroup, SettingRow };

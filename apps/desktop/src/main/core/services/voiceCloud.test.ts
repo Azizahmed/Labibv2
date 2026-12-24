@@ -59,7 +59,7 @@ const log: Logger = {
   error: (m, x) => { logged.push(`${m} ${JSON.stringify(x ?? '')}`); },
 } as Logger;
 
-async function boot(o: { models?: VoiceModelId[]; lang?: string } = {}) {
+async function boot(o: { models?: VoiceModelId[]; lang?: string; timeoutMs?: number } = {}) {
   const dataDir = join(root, 'data');
   for (const id of o.models ?? ['supertonic-3', 'parakeet-unified-en']) placeModel(dataDir, id);
   engine = new FakeEngine();
@@ -83,7 +83,8 @@ async function boot(o: { models?: VoiceModelId[]; lang?: string } = {}) {
     ...(o.lang ? { systemLanguage: () => o.lang } : {}),
   });
   await core.start();
-  core.services.voice.cloud.timeoutMs = 300;
+  // only a test of a provider that never answers waits less than the app does: a slow machine can take longer than that to answer
+  if (o.timeoutMs) core.services.voice.cloud.timeoutMs = o.timeoutMs;
   return core.services.voice;
 }
 
@@ -249,7 +250,7 @@ describe('cloud voice: falling back to this computer', () => {
 
   for (const [what, how, words] of failures) {
     it(`reads and hears here after ${what}, and says so`, async () => {
-      const voice = await boot();
+      const voice = await boot(how === 'timeout' ? { timeoutMs: 300 } : {});
       if (how === 'timeout') reply = () => { /* never answers */ };
       else if (typeof how === 'function') reply = how;
       addProvider('elevenlabs', { voice: 'v', ...(how === 'network' ? { baseUrl: 'http://127.0.0.1:9' } : {}) });

@@ -18,6 +18,7 @@ export const FREE_REFUSALS = {
   readOnly: { ar: 'دورك للاطّلاع فقط، فلا يمكنك إعطاء كمبيوتر مجاني.', en: 'Your role is view only, so you can’t give a free computer.' },
   noCustomer: { ar: 'لم يعد هذا العميل موجودا.', en: 'That customer is no longer there.' },
   closed: { ar: 'هذا الحساب مغلق.', en: 'That account was closed.' },
+  unverified: { ar: 'سجّل أحدهم حسابا بهذا البريد ولم يؤكّده، فقد لا يكون الشخص المقصود. اطلب منه تأكيد بريده أولا، أو أعطه الكمبيوتر من صفحة العميل إن كنت متأكدا.', en: 'Someone made an account with this email but never confirmed it, so it may not be them. Ask them to confirm their email first, or give it from their customer page if you are sure.' },
   suspended: { ar: 'هذا الحساب موقوف. ارفع الإيقاف أولا.', en: 'That account is suspended. Lift the suspension first.' },
   badPlan: { ar: 'اختر باقة من القائمة.', en: 'Pick a plan from the list.' },
   badDate: { ar: 'اختر تاريخا بعد اليوم، خلال ثلاث سنوات.', en: 'Pick a date after today, within three years.' },

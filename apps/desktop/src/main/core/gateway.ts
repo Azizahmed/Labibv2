@@ -649,7 +649,9 @@ export class Gateway {
       // LABIB: the headless computer's own routes (`/control/*`, the desktop's screen socket) come first (`CoreDeps.edge`)
       const edge = this.ctx.deps.edge;
       const server = createServer((req, res) => { if (edge?.request?.(req, res)) return; void listener(req, res); });
-      server.on('upgrade', (req, socket, head) => { if (edge?.upgrade?.(req, socket, head)) return; void this.onUpgrade(req, socket, head); });
+      // LABIB: node leaves an upgraded socket with nobody to hear its errors: one refused here (or still being looked at) that
+      // breaks off would end the whole app
+      server.on('upgrade', (req, socket, head) => { socket.on('error', () => undefined); if (edge?.upgrade?.(req, socket, head)) return; void this.onUpgrade(req, socket, head); });
       try {
         const bound = await this.tryListen(server, port, opts.host);
         this.server = server;

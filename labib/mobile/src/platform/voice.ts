@@ -308,10 +308,13 @@ export function canSpeakNow(): boolean {
   return !!a?.signedIn && !!a.allowance?.available && a.allowance.remainingSeconds > 0;
 }
 
-/** The payment page for one more hour of spoken replies (the computer asks Labib's server for it); null when it can't. */
-export async function voiceHourCheckout(): Promise<string | null> {
-  const res = await callComputer('voice.allowance.buy', {}, { timeoutMs: 20_000 }).catch(() => null);
-  return res?.checkoutUrl ?? null;
+/** The payment page for one more hour of spoken replies (the computer asks Labib's server for it); `email`: refused until the account's email is confirmed. */
+export async function voiceHourCheckout(): Promise<{ url: string } | { failed: 'email' | 'other' }> {
+  try {
+    return { url: (await callComputer('voice.allowance.buy', {}, { timeoutMs: 20_000 })).checkoutUrl };
+  } catch (e) {
+    return { failed: (e as { code?: unknown } | null)?.code === 'email_unverified' ? 'email' : 'other' };
+  }
 }
 
 /** The paired computer's voice setup: `settings.get`'s `voice` and the models `voice.status` has ready. */
