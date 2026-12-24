@@ -124,7 +124,7 @@ export function agentRows(c: Catalogue, lang: Lang): AgentRow[] {
 
 /**
  * Teams and solo agents that directly serve the Saudi business and government market, in showcase order:
- * NDI team (National Data Index / NDMO), Raed (Saudi entrepreneurship & gov portals), Hamad (ZATCA VAT & Fatoora),
+ * NDI team (National Data Index / NDMO), Founding team (a new Saudi business from zero), Raed (Saudi entrepreneurship & gov portals), Hamad (ZATCA VAT & Fatoora),
  * Mishal (Saudi B2B sales & Etimad tenders), Sales floor (Saudi tenders & SAR+VAT quotes),
  * Operations office (Saudi Sun–Thu ops, Hijri/Gregorian & SAR), Creative agency (Saudi client briefs),
  * Marketing room (Saudi social channels), Customer care (Saudi Arabic/English support),
@@ -132,6 +132,7 @@ export function agentRows(c: Catalogue, lang: Lang): AgentRow[] {
  */
 export const SAUDI_BUSINESS_IDS: readonly string[] = [
   'ndi-team',
+  'founding-team',
   'entrepreneurship-expert',
   'zatca-books',
   'saudi-sales',

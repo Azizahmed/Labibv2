@@ -22,9 +22,9 @@ function dataFiles(): string[] {
 const entryHead = (kind: string, extra = '') => `@@@ labib-catalogue-entry 1\nkind: ${kind}\nid: x\nversion: 1\n${extra}languages: en\n\n`;
 
 describe('the data', () => {
-  it('has 89 entry files, all listed by the index, and every one parses', () => {
+  it('has 95 entry files, all listed by the index, and every one parses', () => {
     const files = dataFiles();
-    expect(files).toHaveLength(89);
+    expect(files).toHaveLength(95);
     const index = parseIndex(readFileSync(join(BUILTIN_DIR, 'index.md'), 'utf8'));
     expect([...index.entries].sort()).toEqual(files);
     for (const f of files) {
@@ -32,9 +32,9 @@ describe('the data', () => {
     }
   });
 
-  it('is 51 skills, 24 starters and 14 teams', () => {
-    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([51, 24, 14]);
-    expect(catalogue.entries).toHaveLength(89);
+  it('is 56 skills, 24 starters and 15 teams', () => {
+    expect([catalogue.skills.length, catalogue.starters.length, catalogue.teams.length]).toEqual([56, 24, 15]);
+    expect(catalogue.entries).toHaveLength(95);
   });
 
   it('has unique ids, and a file is named after its id', () => {
@@ -117,7 +117,7 @@ describe('the data', () => {
         }
       }
     }
-    expect(seen).toBe(2 * 86);
+    expect(seen).toBe(2 * 94);
   });
 
   it('reads the same from folder contents as from the loader', () => {
