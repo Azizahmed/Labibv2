@@ -1,0 +1,34 @@
+/*
+ * The web version's first screens (WebFront.tsx; the page's own first paint, apps/desktop/vite.web.config.ts): Labib's
+ * face, or the browser and the cloud computer finding each other, on the edge of one card. The colours are
+ * @labib/brand's webVars, on `.wf` alone; mark.css beside them moves the eyes.
+ */
+.wf { box-sizing: border-box; position: relative; min-height: 100%; background: var(--page); color: var(--ink); font-size: 17px; line-height: 1.65; }
+.wf *, .wf *::before { box-sizing: border-box; }
+/* a fixed distance from the top, so the faces stay where they are while the words under them change */
+.wf-stage { display: grid; grid-template-columns: minmax(0, 440px); justify-content: center; padding: max(72px, calc(50vh - 220px)) 16px 32px; }
+.wf.short { min-height: 0; }
+.wf.short .wf-stage { padding-top: 72px; }
+.wf-top { display: flex; justify-content: center; align-items: flex-end; height: 138px; overflow: hidden; margin-bottom: -1px; }
+.wf-top > .mark { margin-bottom: -34px; }
+.wf-stage > .mark-scene { margin-bottom: -1px; padding-inline: 16px; }
+.wf-ground { height: 100%; overflow-y: auto; }
+.wf-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; min-height: 158px; padding: clamp(24px, 5vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--raised); text-align: start; }
+.wf h1 { margin: 0; font: inherit; font-weight: 700; font-size: clamp(24px, 5vw, 30px); line-height: 1.3; text-wrap: balance; }
+.wf p { margin: 8px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.wf p.hint { margin: 0; font-size: 14.5px; color: var(--muted); }
+.wf-acts { display: grid; gap: 12px; }
+.wf-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 10px 20px; border: 1px solid var(--line-2); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-weight: 700; font-size: 16px; line-height: 1.4; cursor: pointer; transition: transform 80ms, box-shadow 80ms, background-color .15s; }
+.wf-btn:hover { background: var(--sunken); }
+.wf-btn.main { border-color: transparent; background: var(--moss); color: var(--on-moss); box-shadow: 4px 4px 0 var(--block); }
+.wf-btn.main:hover { filter: brightness(.96); }
+.wf-btn.main:active { transform: translate(4px, 4px); box-shadow: none; }
+.wf-btn:focus-visible { outline: 2px solid var(--deep); outline-offset: 3px; }
+.wf-head { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 40px); }
+@media (max-width: 480px) {
+  .wf-stage { padding-top: max(72px, calc(42vh - 200px)); }
+  .wf-top { height: 118px; }
+  .wf-top > .mark { width: 124px; margin-bottom: -30px; }
+  .wf-card { padding: 24px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .wf * { transition: none !important; } }

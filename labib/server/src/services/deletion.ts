@@ -10,16 +10,16 @@
  * What stays: payments (the law), with nothing but the account's id to say whose; the operators' audit; and the account's
  * row, emptied, so those ids point at something. Its email is free again: signing up with it makes a new account.
  */
-import type { KeptMessage } from '../adapters/messaging';
+import { mailDate } from '../adapters/messaging/template';
 import { enqueue, type Ctx } from '../context';
 import type { AccountDeletionRow, AccountRow, ComputerRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { E } from '../errors';
 import { DAY, MINUTE, errMessage } from '../util';
 import type { AuthService } from './auth';
 import type { ComputerService } from './computers';
+import { deletionMail, type DeletionStep } from './deletionMail';
 import { cardOwner } from './leaving';
 import { clearOffer } from './offer';
-import { verifyPassword } from './passwords';
 import type { TeamService } from './teams';
 import { computerOf, subOf } from './views';
 
@@ -34,7 +34,7 @@ const MAILS_A_DAY = 4;
 /** what a team's access log says in place of the member's email */
 export const GONE_MEMBER = 'deleted account';
 
-export type ProofWay = 'password' | 'code' | 'google';
+export type ProofWay = 'code' | 'google';
 export interface DeletionView { askedAt: number; deleteAt: number; /** it began: it can't be called off */ started: boolean; by: 'person' | 'operator' }
 export interface DeletionInfo {
   deletion: DeletionView | null;
@@ -52,7 +52,6 @@ export interface DeletionInfo {
 }
 
 const tombstone = (id: string): string => `deleted+${id.toLowerCase()}@deleted.invalid`;
-const date = (at: number, l: 'ar' | 'en'): string => new Intl.DateTimeFormat(l === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Riyadh' }).format(at);
 
 export class DeletionService {
   constructor(private ctx: Ctx, private auth: AuthService, private computers: ComputerService, private teams: TeamService) {}
@@ -80,27 +79,20 @@ export class DeletionService {
   /**
    * How this person can prove, now, who they are. A session alone isn't enough, however new: the link the app opens the
    * account page with makes one too, so whoever holds an unlocked phone has it. A code only where the email is known to be
-   * theirs: for an address somebody merely typed, its code shows who owns the address, not who made the account.
+   * theirs: for an address somebody merely typed, its code shows who owns the address, not who made the account (it is
+   * confirmed first, on the account page). A password an old account still has is not a proof.
    */
   async ways(account: AccountRow): Promise<ProofWay[]> {
     return [
-      ...((await this.ctx.repo.passwords.get(account.id)) ? ['password' as const] : []),
       ...(this.ctx.config.otpSignIn && account.emailVerified ? ['code' as const] : []),
       ...(this.ctx.google && ((await this.ctx.repo.identities.count({ accountId: account.id })) > 0 || account.emailVerified) ? ['google' as const] : []),
     ];
   }
 
-  /** the password or the emailed code is this account's (the caller counts the tries) */
-  async prove(account: AccountRow, p: { password?: string; code?: string }): Promise<void> {
-    if (p.password) {
-      const pw = await this.ctx.repo.passwords.get(account.id);
-      if (pw && (await verifyPassword(p.password, pw.hash))) return;
-      throw E.badCredentials();
-    }
-    if (p.code && this.ctx.config.otpSignIn && account.emailVerified) {
-      if ((await this.auth.verifyOtp(account.email, p.code)).id === account.id) return;
-    }
-    throw E.unauthorized('Prove it’s you: your password, or a code sent to your email.');
+  /** the emailed code is this account's (the caller counts the tries) */
+  async prove(account: AccountRow, code: string): Promise<void> {
+    if (!account.emailVerified) throw E.emailUnverified();
+    if (!this.ctx.config.otpSignIn || (await this.auth.verifyOtp(account.email, code)).id !== account.id) throw E.unauthorized('Prove it’s you, with a code sent to your email.');
   }
 
   /** Google said who this is (the account page's round trip): is it this account? */
@@ -230,7 +222,7 @@ export class DeletionService {
     const due = await this.ctx.repo.accountDeletions.find({ status: { in: ['waiting', 'running'] }, deleteAt: { lte: now } });
     for (const r of due) await enqueue(this.ctx, 'account.delete', { accountId: r.id }, { key: `account.delete:${r.id}` });
     await this.ctx.alerts.state('deletion:late', 'An account that should be deleted isn’t yet', due.filter((r) => r.deleteAt < now - LATE_MS)
-      .map((r) => ({ key: r.id, text: `account ${r.id}, asked for on ${date(r.askedAt, 'en')}. Promised within 30 days of that; the job account.delete says why in the log` })));
+      .map((r) => ({ key: r.id, text: `account ${r.id}, asked for on ${mailDate(r.askedAt, 'en')}. Promised within 30 days of that; the job account.delete says why in the log` })));
   }
 
   /**
@@ -396,7 +388,7 @@ export class DeletionService {
   /* ------------------------------------------------------------------- mails */
 
   /** to the person; one that can't be sent stops nothing */
-  private async mail(a: AccountRow, what: 'asked' | 'undone' | 'deleted', at: number): Promise<void> {
+  private async mail(a: AccountRow, what: DeletionStep, at: number): Promise<void> {
     if (!this.ctx.keptMailer.configured) return;
     if (what !== 'deleted') {
       const now = this.ctx.clock();
@@ -404,27 +396,7 @@ export class DeletionService {
       for (let i = 0; i < MAILS_A_DAY && !place; i++) place = await this.ctx.repo.beat(`deletion-mail:${a.id}:${i}`, now, DAY);
       if (!place) { this.ctx.log(`the ${what} email of deletion ${a.id} was left out: ${MAILS_A_DAY} went today`); return; }
     }
-    const link = `${this.ctx.config.publicUrl}/account/delete`;
-    const support = this.ctx.config.SUPPORT_EMAIL;
-    const say = {
-      asked: {
-        en: { subject: `Your Labib account will be deleted on ${date(at, 'en')}`, text: `You asked for your Labib account to be deleted. On ${date(at, 'en')} we delete it with its cloud computer, the files and agents on it, and their copies. It can't be brought back after that.\n\nUntil then everything works as before, and your plan won't renew. What is on your own computer stays there.\n\nChanged your mind, or wasn't it you? Call it off here:\n${link}\n\nIf you can't sign in, write to ${support}.` },
-        ar: { subject: `سيُحذف حسابك في لبيب يوم ${date(at, 'ar')}`, text: `طلبت حذف حسابك في لبيب. في ${date(at, 'ar')} نحذفه مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها، ولا يمكن استرجاعه بعد ذلك.\n\nحتى ذلك اليوم يعمل كل شيء كما كان، ولن تتجدد باقتك. ويبقى ما على كمبيوترك كما هو.\n\nغيّرت رأيك، أو لم تطلب ذلك؟ ألغِ الحذف من هنا:\n${link}\n\nإن لم تستطع تسجيل الدخول فاكتب إلى ${support}.` },
-      },
-      undone: {
-        en: { subject: 'Your Labib account stays', text: 'The deletion of your Labib account was called off. Everything stays as it was, and your plan renews as before.' },
-        ar: { subject: 'لم يُحذف حسابك في لبيب', text: 'أُلغي حذف حسابك في لبيب. يبقى كل شيء كما كان، وتتجدد باقتك كالمعتاد.' },
-      },
-      deleted: {
-        en: { subject: 'Your Labib account is deleted', text: `Your Labib account is closed and your data is being deleted. We keep only the records of payments, as the law requires, without your name or email.\n\nThis is the last email about it. Questions: ${support}` },
-        ar: { subject: 'حُذف حسابك في لبيب', text: `أُغلق حسابك في لبيب، ونحذف بياناتك الآن. نحتفظ بسجلات المدفوعات وحدها كما يلزمنا النظام، دون اسمك أو بريدك.\n\nهذه آخر رسالة بشأنه. للأسئلة: ${support}` },
-      },
-    }[what];
-    const l = a.locale === 'ar' || a.locale === 'en' ? a.locale : null;
-    const m: KeptMessage = {
-      key: `deletion:${a.id}:${what}:${at}`, to: a.email, locale: l,
-      ...(l ? say[l] : { subject: `${say.ar.subject} | ${say.en.subject}`, text: `${say.ar.text}\n\n---\n\n${say.en.text}` }),
-    };
+    const m = deletionMail({ accountId: a.id, to: a.email, locale: a.locale, what, at, link: `${this.ctx.config.publicUrl}/account/delete`, support: this.ctx.config.SUPPORT_EMAIL });
     await this.ctx.keptMailer.sendKept(m).catch((e) => this.ctx.log(`the ${what} email of deletion ${a.id} was not sent: ${errMessage(e)}`));
   }
 }

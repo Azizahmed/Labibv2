@@ -6,7 +6,7 @@
 -->
 # شروط استخدام لبيب
 
-*آخر تحديث: 23 ديسمبر 2026.*
+*آخر تحديث: 24 ديسمبر 2026.*
 
 ## 1. من نحن
 لبيب خدمة تقدمها Code92، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني] ("لبيب" أو "نحن"). للتواصل: support@labib.bot.
@@ -22,7 +22,7 @@
 
 ## 3. حسابك
 - يلزم أن يكون عمرك 18 سنة فأكثر.
-- تسجّل الدخول بحساب Google أو ببريدك الإلكتروني وكلمة مرور. أبقِ وسيلة الدخول سرية، فأنت مسؤول عن كل ما يتم من خلال حسابك.
+- تسجّل الدخول برمز نرسله إلى بريدك الإلكتروني، أو بحساب Google حيث يكون متاحا. لا تعطِ الرمز لأحد، وحافظ على بريدك وحسابك في Google، فأنت مسؤول عن كل ما يتم من خلال حسابك.
 - الحساب لشخص واحد، وبياناته يجب أن تكون صحيحة.
 
 ## 4. الوكلاء والموافقات
@@ -86,7 +86,7 @@ support@labib.bot
 
 # Labib Terms of Use (English)
 
-*Last updated: 23 December 2026. The Arabic text prevails if the two differ.*
+*Last updated: 24 December 2026. The Arabic text prevails if the two differ.*
 
 ## 1. Who we are
 Labib is provided by Code92, CR number [CR number], VAT number [VAT number], at [address] ("Labib" or "we"). Contact: support@labib.bot.
@@ -102,7 +102,7 @@ By using the Labib app, the phone app, a cloud computer or this website, you agr
 
 ## 3. Your account
 - You must be 18 or older.
-- You sign in with a Google account or with your email and a password. Keep your sign-in secret: you are responsible for everything done through your account.
+- You sign in with a code we send to your email, or with a Google account where that is available. Do not give the code to anyone, and keep your email and Google accounts secure: you are responsible for everything done through your account.
 - An account is for one person, and its details must be accurate.
 
 ## 4. Agents and approvals

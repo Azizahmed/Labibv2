@@ -28,7 +28,7 @@ describe('email through CranL', () => {
     const headers = new Headers(calls[0]!.init.headers);
     expect(headers.get('authorization')).toBe('Bearer cranl_sk_test');
     expect(headers.get('idempotency-key')).toBe(MSG.key);
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: MSG.to, subject: MSG.subject, text: MSG.text });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: MSG.to, subject: MSG.subject, text: expect.stringMatching(/^نحفظ كل شيء\n/), html: expect.stringMatching(/^<!doctype html>.*نحفظ كل شيء/s) });
   });
 
   it('a refusal is an error, so the message is tried again; it names neither the person nor the key', async () => {
@@ -70,7 +70,7 @@ describe('email through SNDR', () => {
     expect(calls.map((c) => c.url)).toEqual(['https://sndr.test/v1/send']);
     const headers = new Headers(calls[0]!.init.headers);
     expect([headers.get('authorization'), headers.get('idempotency-key')]).toEqual(['Bearer sndr_test', MSG.key]);
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: [MSG.to], subject: MSG.subject, text: MSG.text });
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ from: 'Labib <support@labib.bot>', to: [MSG.to], subject: MSG.subject, text: expect.stringMatching(/^نحفظ كل شيء\n/), html: expect.stringMatching(/^<!doctype html>.*نحفظ كل شيء/s) });
   });
 
   it('any other yes isn’t one, and no answer is worth another try', async () => {
@@ -156,6 +156,16 @@ describe('invites, password resets and codes', () => {
     // where to type it: the apps take it too
     expect(sent(calls, 1).text).toContain('اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب');
     expect(sent(calls, 1).text).toContain('Type it in the Labib app (Settings › Account) or on your account page on the web');
+  });
+
+  it('a code goes in the language of the page that asked for it, and only in that one', async () => {
+    const { m, calls } = mailer(ok);
+    const otp = new EmailMessenger(m);
+    await otp.sendOtp({ channel: 'email', to: 'bob@acme.test', code: '123456', ttlMinutes: 10, locale: 'ar' });
+    await otp.sendOtp({ channel: 'email', to: 'bob@acme.test', code: '123456', ttlMinutes: 10, purpose: 'verify', locale: 'en' });
+    expect([sent(calls, 0).subject, sent(calls, 1).subject]).toEqual(['123456 · رمز الدخول إلى لبيب', '123456 · Confirm your email for Labib']);
+    expect(sent(calls, 0).text).not.toContain('sign-in code');
+    expect(sent(calls, 1).text).not.toMatch(/[\u0600-\u06ff]/);
   });
 
   it('with the key set, invites and confirming codes are real while sign-in codes stay in the development log', async () => {

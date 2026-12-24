@@ -67,7 +67,7 @@ describe('the web app: its page and files', () => {
     const h = await harness({ WEB_APP_DIR: join(dir, 'nothing-here') });
     const en = await h.call('GET', '/app', { headers: { 'accept-language': 'en' } });
     expect(en.status).toBe(503);
-    expect(en.json).toContain('isn’t available on this server');
+    expect(en.json).toContain('The web version isn’t available here');
     const ar = await h.call('GET', '/app/', { headers: { 'accept-language': 'ar' } });
     expect(ar.json).toContain('dir="rtl"');
     expect(ar.json).toContain('نسخة الويب');

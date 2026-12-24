@@ -27,7 +27,7 @@ export function OtpPasswordReset({
     setErr('');
     setBusy(true);
     try {
-      await apiFetch('/v1/auth/otp/request', { body: { identifier: email.trim() } });
+      await apiFetch('/v1/auth/otp/request', { body: { identifier: email.trim(), locale: lang } });
       setStep('verify');
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));

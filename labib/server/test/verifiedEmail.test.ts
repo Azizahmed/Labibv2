@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CloudTeamSchema } from '@appubot/protocol';
-import { DevResetMailer } from '../src/adapters/messaging';
 import { MailError } from '../src/adapters/messaging/mailer';
 import { harness, type Harness } from './helpers';
 
@@ -113,25 +112,58 @@ describe('confirming an email', () => {
     expect((await h.call('GET', link.pathname + link.search)).status).toBe(400);
   });
 
+  /** a browser signed in to an account; its cookie follows what the server sets */
+  const browser = async (h: Harness, email: string) => {
+    const web = await h.services.auth.createSession((await h.ctx.repo.accounts.one({ email }))!, { name: 'Web', platform: 'web' });
+    const b = {
+      cookie: `__Host-labib_web=${web.token}`,
+      page: async (lang: string) => (await h.call('GET', `/account?lang=${lang}`, { headers: { cookie: b.cookie } })).json as string,
+      async post(path: string, body: object, site = 'same-origin') {
+        const r = await h.call('POST', path, { headers: { cookie: b.cookie, 'sec-fetch-site': site }, body });
+        const set = /__Host-labib_web=[^;]*/.exec(r.res.headers.get('set-cookie') ?? '');
+        if (set) b.cookie = set[0];
+        return r;
+      },
+    };
+    return b;
+  };
+
   it('is offered on the account page, from its own page only', async () => {
     const h = await harness();
-    const r = await h.call('POST', '/sign-up/password', { body: { email: 'bob@acme.test', password: PW, next: '/account' } });
-    const cookie = (r.res.headers.get('set-cookie') ?? '').split(';')[0]!;
-    const page = await h.call('GET', '/account?lang=ar', { headers: { cookie } });
-    expect(page.json).toContain('أكّد بريدك الإلكتروني');
+    await signUp(h, 'bob@acme.test');
+    const b = await browser(h, 'bob@acme.test');
+    const page = await b.page('ar');
+    expect(page).toContain('أكّد بريدك');
     // the sign-up sent a code: the field for it is there at once, and the status is said both ways
-    expect(page.json).toContain('غير مؤكَّد');
-    expect(page.json).toMatch(/<form id="v1" hidden>.*<form id="v2">/s);
+    expect(page).toContain('غير مؤكَّد');
+    expect(page).toMatch(/<form id="v1" hidden>.*<form id="v2" novalidate>/s);
+    expect(page).not.toMatch(/type="password"/);
     h.advance(31_000);
-    expect((await h.call('POST', '/account/verify-email/request', { headers: { cookie, 'sec-fetch-site': 'same-site' }, body: {} })).status).toBe(403);
-    const own = { cookie, 'sec-fetch-site': 'same-origin' };
-    expect((await h.call('POST', '/account/verify-email/request', { headers: own, body: {} })).status).toBe(200);
-    expect((await h.call('POST', '/account/verify-email', { headers: own, body: { code: h.mail.lastCode('bob@acme.test'), password: PW } })).json).toEqual({ ok: true });
-    const after = (await h.call('GET', '/account?lang=ar', { headers: { cookie } })).json as string;
-    expect(after).not.toContain('أكّد بريدك الإلكتروني');
-    expect(after).toMatch(/bob@acme\.test<\/bdi><br><span class="hint">مؤكَّد/);
-    expect((await h.call('GET', '/account?lang=en', { headers: { cookie } })).json).toContain('>Verified<');
+    expect((await b.post('/account/verify-email/request', {}, 'same-site')).status).toBe(403);
+    expect((await b.post('/account/verify-email/request', {})).status).toBe(200);
+    expect((await b.post('/account/verify-email', { code: h.mail.lastCode('bob@acme.test') })).json).toEqual({ ok: true });
+    const after = await b.page('ar');
+    expect(after).not.toContain('أكّد بريدك');
+    expect(after).toMatch(/bob@acme\.test<\/bdi><small>مؤكَّد/);
+    expect(await b.page('en')).toContain('>Verified<');
     expect((await h.call('POST', '/account/verify-email', { headers: { 'sec-fetch-site': 'same-origin' }, body: { code: '123456' } })).status).toBe(401);
+  });
+
+  it('there, a code alone makes an old account with a password the address’s owner’s: whoever chose the password is out', async () => {
+    const h = await harness();
+    // Mallory registered Bob's address and got Bob's browser signed in to that account
+    const mallory = await signUp(h, 'bob@acme.test');
+    const b = await browser(h, 'bob@acme.test');
+    expect(await b.page('en')).toContain('other devices are signed out of this account');
+    const before = b.cookie;
+    const wrong = h.mail.lastCode('bob@acme.test') === '000000' ? '111111' : '000000';
+    expect((await b.post('/account/verify-email', { code: wrong })).json.error.reason).toBe('code');
+    expect((await h.call('GET', '/v1/account', { token: mallory })).status).toBe(200);
+    expect((await b.post('/account/verify-email', { code: h.mail.lastCode('bob@acme.test') })).status).toBe(200);
+    expect(b.cookie).not.toBe(before);
+    expect(await b.page('en')).toContain('>Verified<');
+    expect((await h.call('GET', '/v1/account', { token: mallory })).status).toBe(401);
+    expect((await h.call('POST', '/v1/auth/password/sign-in', { body: { email: 'bob@acme.test', password: PW, device: DEVICE } })).status).toBe(401);
   });
 
   it('is not offered where no code can be sent, and the account works as before', async () => {
@@ -139,8 +171,7 @@ describe('confirming an email', () => {
     const bob = await signUp(h, 'bob@acme.test');
     expect(h.mail.otps).toHaveLength(0);
     expect(await account(h, bob)).not.toHaveProperty('confirmEmail');
-    const r = await h.call('POST', '/sign-in/password', { body: { email: 'bob@acme.test', password: PW, next: '/account' } });
-    const page = (await h.call('GET', '/account?lang=en', { headers: { cookie: (r.res.headers.get('set-cookie') ?? '').split(';')[0]! } })).json as string;
+    const page = await (await browser(h, 'bob@acme.test')).page('en');
     expect(page).not.toMatch(/Not verified|verify-email/);
     expect((await ask(h, bob)).status).toBe(404);
     expect((await h.call('GET', '/v1/overview', { token: bob })).status).toBe(200);
@@ -148,21 +179,16 @@ describe('confirming an email', () => {
 });
 
 describe('the code a sign-up sends by itself', () => {
-  const PAGE = { email: 'bob@acme.test', password: PW, next: '/account' };
-
-  it('goes to a new account’s address, from the apps and from the page, and the apps know it is there', async () => {
+  it('goes to a new account’s address, and the apps know it is there', async () => {
     const h = await harness();
     const bob = await signUp(h, 'bob@acme.test');
     expect(h.mail.otps).toMatchObject([{ to: 'bob@acme.test', purpose: 'verify' }]);
     expect((await account(h, bob)).confirmEmail).toEqual({ password: true, codeUntil: expect.any(Number) });
     const ok = await h.call('POST', '/v1/account/verify-email', { token: bob, body: { code: h.mail.lastCode('bob@acme.test'), password: PW } });
     expect(ok.json.emailVerified).toBe(true);
-    const web = await harness();
-    expect((await web.call('POST', '/sign-up/password', { body: PAGE })).status).toBe(200);
-    expect(web.mail.otps).toHaveLength(1);
     // an address that has an account is a sign-in: nothing more goes out
-    expect((await web.call('POST', '/sign-up/password', { body: PAGE })).status).toBe(200);
-    expect(web.mail.otps).toHaveLength(1);
+    await signUp(h, 'bob@acme.test');
+    expect(h.mail.otps).toHaveLength(1);
   });
 
   it('keeps the limits: another one waits its 30 seconds, and one place can’t send to many mailboxes', async () => {
@@ -267,24 +293,6 @@ describe('email that people cause', () => {
     expect(h.mail.invites).toHaveLength(5);
     h.advance(61 * 60_000);
     expect((await h.call('POST', `/v1/teams/${id}/invites`, { token: alice, body: { email: 'bob@acme.test' } })).status).toBe(200);
-  });
-
-  it('reset links: three an hour to an address, the same answer with and without an account, also when sending fails', async () => {
-    const mail = new DevResetMailer();
-    const h = await harness({}, undefined, { resetMailer: mail });
-    await signUp(h, 'bob@acme.test');
-    const forgot = (email: string) => h.call('POST', '/forgot-password', { body: { email } });
-    for (const email of ['bob@acme.test', 'nobody@acme.test']) {
-      for (let i = 0; i < 3; i++) expect((await forgot(email)).json).toEqual({ ok: true });
-      expect((await forgot(email)).status).toBe(429);
-    }
-    expect(mail.sent).toHaveLength(3);
-    h.advance(61 * 60_000);
-    mail.sendReset = async () => { throw new Error('the email service did not answer'); };
-    expect((await forgot('bob@acme.test')).json).toEqual({ ok: true });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(h.logs.join('\n')).toContain('reset mail failed');
-    expect(h.logs.join('\n')).not.toContain('bob@');
   });
 
   it('codes: twenty a day to an address, thirty in fifteen minutes from one place', async () => {

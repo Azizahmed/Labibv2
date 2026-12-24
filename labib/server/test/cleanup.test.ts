@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import * as C from '../src/services/cleanup';
 import { DAY } from '../src/util';
@@ -50,11 +50,15 @@ for (const [name, repo] of [['memory', async () => memoryRepo()], ...(pgUrl ? [[
 }
 
 it('at the very moment it stays, a millisecond later it goes', async () => {
-  const h = await harness();
-  await h.ctx.repo.accessLog.insert({ id: 'l', computerId: 'c', at: h.now() - C.ACCESS_LOG_DAYS * DAY, action: 'x', actor: 'user', reason: null });
-  expect(await h.services.cleanup.run()).toEqual({});
-  h.advance(1);
-  expect(await h.services.cleanup.run()).toEqual({ accessLog: 1 });
+  // the clock here runs on: a millisecond passing between two lines would delete the row early
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const h = await harness();
+    await h.ctx.repo.accessLog.insert({ id: 'l', computerId: 'c', at: h.now() - C.ACCESS_LOG_DAYS * DAY, action: 'x', actor: 'user', reason: null });
+    expect(await h.services.cleanup.run()).toEqual({});
+    h.advance(1);
+    expect(await h.services.cleanup.run()).toEqual({ accessLog: 1 });
+  } finally { vi.useRealTimers(); }
 });
 
 it('an alert that is still open, or whose mail still has to go, stays however old', async () => {

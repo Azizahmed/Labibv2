@@ -17,7 +17,9 @@ import type { Ctx } from '../context';
 import type { AlertItem, AlertRow } from '../db/tables';
 import { isRefusal } from '../errors';
 import { MailError } from '../adapters/messaging/mailer';
+import { ALERT_BREAK, alertDoc } from '../adapters/messaging/template';
 import { DAY, MINUTE, errMessage, sha256hex } from '../util';
+import { whatToDo } from './alertAdvice';
 
 export const REMIND_MS = DAY;
 /** a server without room is no emergency while nobody new comes */
@@ -169,14 +171,14 @@ export class Alerts {
   }
 
   /** `all`: also what was told before (that mail never arrived) */
-  private write(r: AlertRow, kind: Told, all = false): { subject: string; text: string } {
+  write(r: AlertRow, kind: Told, all = false): { subject: string; text: string } {
     const head = { open: 'Problem', more: 'More of it', reminder: 'Still a problem', over: 'Over' }[kind];
     const items = kind === 'more' && !all ? r.items.filter((i) => !i.told) : r.items;
     const list = items.map((i) => `- ${i.text}`).join('\n');
     const rest = r.quietMs === null ? '' : ' If something was left to do by hand, it still is.';
     const text = kind === 'over'
       ? [`Over: ${r.title}.`, r.quietMs === null ? `It began ${when(r.openedAt)} and is put right.` : `It began ${when(r.openedAt)} and last happened ${when(r.lastSeenAt)}.${rest}`, `What it was:\n${list}`]
-      : [`${r.title}.`, `Since ${when(r.openedAt)}.`, list, r.quietMs === null
+      : [`${r.title}.`, `Since ${when(r.openedAt)}.`, list, `What to do:\n${whatToDo(r.id)}`, r.quietMs === null
         ? 'You will hear again once a day at most while it goes on, and once when it is over.'
         : 'If it goes on you will hear again, once an hour at most, and once when it has stopped.'];
     return { subject: `[Labib] ${head}: ${r.title}`.slice(0, 200), text: `${text.join('\n\n')}\n` };
@@ -248,7 +250,7 @@ export class Alerts {
     for (const to of new Set(mine.flatMap((m) => m.mail.to))) {
       const its = mine.filter((m) => m.mail.to.includes(to)).map((m) => m.mail);
       const one = its.length === 1;
-      const text = one ? its[0]!.text : `Many alerts today, so these come together, every ${DIGEST_MS / (60 * MINUTE)} hours at most.\n\n${its.map((m) => `${m.subject}\n${m.text}`).join('\n----\n\n')}`;
+      const text = one ? its[0]!.text : `Many alerts today, so these come together, every ${DIGEST_MS / (60 * MINUTE)} hours at most.\n\n${its.map((m) => `${m.subject}\n${m.text}`).join(ALERT_BREAK)}`;
       const r = await this.sendTo(to, `alerts:digest:${now}`, one ? its[0]!.subject : `[Labib] ${its.length} alerts`, text.slice(0, DIGEST_CHARS), 'digest');
       if (r) { failed.add(to); wait = Math.max(wait, r.wait); }
     }
@@ -271,7 +273,7 @@ export class Alerts {
 
   /** one address, one email. Null: it went, or never can (mail there bounced); else how long to wait, and whether the service answered */
   private async sendTo(to: string, key: string, subject: string, text: string, about: string): Promise<{ wait: number; said: boolean } | null> {
-    try { await this.ctx.keptMailer.sendKept({ key: `alert-${sha256hex(`${key}\n${to}`).slice(0, 40)}`, to, locale: 'en', subject, text }); return null; } catch (e) {
+    try { await this.ctx.keptMailer.sendKept({ key: `alert-${sha256hex(`${key}\n${to}`).slice(0, 40)}`, to, locale: 'en', subject, text, doc: alertDoc(subject, text) }); return null; } catch (e) {
       const why = plain(errMessage(e));
       const which = `address ${this.ctx.config.alertEmails.indexOf(to) + 1} of ALERT_EMAILS`;
       if (e instanceof MailError && e.suppressed) { this.ctx.log(`alert ${about}: ${which} takes no mail (${why}): fix it, or take it off the email service's suppression list`); return null; }

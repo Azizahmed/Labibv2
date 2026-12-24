@@ -21,7 +21,8 @@ import type { VoicePayer } from '../services/voice';
 import { accountStatus, accountView, computerOf, confirmEmailOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
-import { accountPage, forgotPage, joinPage, messagePage, pickLang, resetPage, signInPage, testCheckoutPage, tr, type SignInFlow } from './pages';
+import { mountFonts, type Shown } from './look';
+import { accountPage, badLinkPage, errorPage, invitePage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
 import { randomBytes as rnd } from 'node:crypto';
 import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
@@ -38,6 +39,7 @@ interface Auth { account: AccountRow; session: SessionRow; token: string }
 type Env = { Variables: { auth: Auth; nonce: string; webToken?: string; ownHeaders?: boolean } };
 type Ctx0 = Context<Env>;
 
+const LANG_COOKIE = 'labib_lang';
 const WEB_SESSION_MS = 30 * 86_400_000;
 const bearer = (c: Context): string | null => {
   const h = c.req.header('authorization');
@@ -61,7 +63,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const joinLimit = new RateLimiter(10, 60_000, ctx.clock);
   // wrong relay secrets only: the relay's own calls are bounded by its wake cooldown and the address limit above
   const relayDenied = new RateLimiter(30, 60_000, ctx.clock);
-  // a password tried against one account: ten in ten minutes, wherever the tries come from (the address limit is signInLimit)
+  // a password (or a code, from inside an account) tried against one account: ten in ten minutes, wherever the tries come from
+  // (the address limit is signInLimit). Customers have no password any more: the admin console and older clients still send one
   const passwordLimit = new RateLimiter(10, 10 * 60_000, ctx.clock);
   const passwordGate = (c: Context, email: unknown) => {
     for (const g of [signInLimit.hit(`pw:${clientIp(c)}`), passwordLimit.hit(`pw:${String(email ?? '').trim().toLowerCase()}`)]) if (!g.ok) throw E.rateLimited(g.retryAfter);
@@ -86,6 +89,31 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const r = schema.safeParse(raw);
     if (!r.success) throw E.invalid(`${r.error.issues[0]?.path.join('.') || 'body'}: ${r.error.issues[0]?.message ?? 'invalid'}`);
     return r.data;
+  };
+
+  /** the language of the page or app that asks for a code, for the email's words. Optional, and never a reason to refuse: older apps don't send it */
+  const codeLocale = z.object({ locale: z.enum(['ar', 'en']).optional().catch(undefined) });
+  const codeAsked = codeLocale.extend({ identifier: z.string().min(3).max(254) });
+  const toldLocale = (c: Context): 'ar' | 'en' | undefined => { const l = c.req.header(LANGUAGE_HEADER); return l === 'ar' || l === 'en' ? l : undefined; };
+
+  /** the page a request gets: its language (asked for, or as last chosen here, or the browser's), and itself in the other one */
+  const shown = (c: Ctx0): Shown => {
+    const q = c.req.query('lang');
+    const lang = pickLang(c.req.header('accept-language'), q === 'ar' || q === 'en' ? q : getCookie(c, LANG_COOKIE));
+    const u = new URL(c.req.url);
+    u.searchParams.set('lang', lang === 'ar' ? 'en' : 'ar');
+    return {
+      lang, nonce: c.get('nonce'), webUrl: ctx.config.webUrl, support: ctx.config.SUPPORT_EMAIL,
+      // Google's answer is good once: its address can't be opened again
+      ...(c.req.method === 'GET' && c.req.path !== '/auth/google/callback' ? { other: `${u.pathname}${u.search}` } : {}),
+    };
+  };
+  /** a person's browser is asking for a page (an app, a script or a page's own fetch gets the API's JSON) */
+  const wantsPage = (c: Context): boolean => !/^\/(app\/)?v1\//.test(c.req.path) && !!c.req.header('accept')?.includes('text/html');
+  const refusal = (c: Ctx0, e: ApiError): Response => {
+    const h: Record<string, string> = e.retryAfter !== undefined ? { 'retry-after': String(e.retryAfter) } : {};
+    if (wantsPage(c)) return c.html(errorPage(shown(c), e.status, c.req.method === 'GET' ? `${new URL(c.req.url).pathname}${new URL(c.req.url).search}` : undefined), e.status as 400, h);
+    return c.json(e.body(), e.status as 400, h);
   };
 
   /* ------------------------------------------------------------ middleware */
@@ -124,29 +152,26 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const nonce = randomBytes(12).toString('base64url');
     c.set('nonce', nonce);
     const gate = ipLimit.hit(clientIp(c));
-    if (!gate.ok) return c.json(E.rateLimited(gate.retryAfter).body(), 429, { 'retry-after': String(gate.retryAfter) });
-    await next();
+    if (gate.ok) await next(); else c.res = refusal(c, E.rateLimited(gate.retryAfter));
     c.header('x-content-type-options', 'nosniff');
     c.header('referrer-policy', 'no-referrer');
     if (c.get('ownHeaders')) return;
     if (!c.req.path.startsWith('/v1/') && !c.req.path.startsWith('/app/v1/')) {
-      // img-src data: only: the tab's icon is Labib's mark inlined as a data URL (pages.ts layout); nothing is fetched
-      c.header('content-security-policy', `default-src 'none'; img-src data:; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
+      // img-src data: only: the tab's icon is Labib's mark inlined as a data URL (look.ts). The font is the one thing a page
+      // fetches, from this server (look.ts mountFonts)
+      c.header('content-security-policy', `default-src 'none'; img-src data:; font-src 'self'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`);
       c.header('cache-control', 'no-store');
     } else c.header('cache-control', 'no-store');
   });
 
   app.onError((err, c) => {
-    if (err instanceof ApiError) {
-      const h: Record<string, string> = err.retryAfter !== undefined ? { 'retry-after': String(err.retryAfter) } : {};
-      return c.json(err.body(), err.status as 400, h);
-    }
-    if (err instanceof UniqueViolation) return c.json(E.conflict('That already exists.').body(), 409);
+    if (err instanceof ApiError) return refusal(c, err);
+    if (err instanceof UniqueViolation) return refusal(c, E.conflict('That already exists.'));
     ctx.log(`500 ${c.req.method} ${c.req.path}: ${errMessage(err)}`);
     ctx.alerts.serverError(c.req.method, c.req.path);
-    return c.json(E.internal().body(), 500);
+    return refusal(c, E.internal());
   });
-  app.notFound((c) => c.json(E.notFound().body(), 404));
+  app.notFound((c) => refusal(c, E.notFound()));
 
   /** the session a request carries: a bearer token, or on /app/v1 the web app's cookie */
   const sessionToken = (c: Ctx0): string | null => c.get('webToken') ?? bearer(c);
@@ -198,8 +223,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     mailGate(c);
-    const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
-    return c.json(await s.auth.requestOtp(b.identifier));
+    const b = await body(c, codeAsked);
+    return c.json(await s.auth.requestOtp(b.identifier, b.locale ?? toldLocale(c)));
   });
   v1.post('/auth/otp/verify', async (c) => {
     otpOnly();
@@ -281,7 +306,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   /* --------------------------------------------------- account and overview */
 
   v1.get('/account', async (c) => c.json(await accountView(ctx, A(c).account)));
-  mountDeletionApi(v1, s, { account: (c) => A(c as Ctx0).account, passwordGate });
+  mountDeletionApi(v1, s, { account: (c) => A(c as Ctx0).account, codeGate: passwordGate });
   v1.patch('/account/profile', async (c) => {
     const b = await body(c, z.object({ name: z.string().max(120).nullish(), phone: z.string().max(40).nullish() }));
     const updated = await s.auth.updateProfile(A(c).account.id, b);
@@ -296,7 +321,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   // confirming the account's email: a code goes to it, and comes back here (with the password, when the account has one)
   const verifyBody = z.object({ code: z.string().trim().length(6), password: z.string().max(1024).nullish() });
-  const askEmailCode = (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account); };
+  const askEmailCode = async (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account, (await body(c, codeLocale)).locale ?? toldLocale(c)); };
   const confirmEmail = async (c: Context, account: AccountRow) => {
     passwordGate(c, account.email);
     const b = await body(c, verifyBody);
@@ -505,7 +530,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   mountAdminApi(app, s, { clientIp, passwordGate, signInLimit: (k) => signInLimit.hit(k) });
   app.route('/v1', v1);
   // the web version at /app: its page, its files, and the same API for its cookie (webApp.ts guards it)
-  mountWebApp(app, ctx.config, WEB_COOKIE);
+  mountWebApp(app, ctx.config, WEB_COOKIE, shown);
   app.route('/app/v1', v1);
   // `/health`: this process answers (the platform restarts one that doesn't). `/health/ready`: it can do its work (an outside monitor asks this)
   app.get('/health', (c) => c.json({ ok: true }));
@@ -514,7 +539,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   /* ------------------------------------------------------------ web pages */
 
-  const lang = (c: Context) => pickLang(c.req.header('accept-language'), c.req.query('lang'));
+  mountFonts(app);
+  // the language chosen on a page (its link, or the app that opened it) holds for the next ones
+  app.use('*', async (c, next) => {
+    const q = c.req.query('lang');
+    if ((q === 'ar' || q === 'en') && wantsPage(c)) setCookie(c, LANG_COOKIE, q, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/', maxAge: 365 * 86_400 });
+    await next();
+  });
   const html = (c: Ctx0, page: string, status: 200 | 400 | 403 = 200) => c.html(page, status);
 
   /** the app's PKCE values (checked) or the web page's `next`; null: a bad link */
@@ -535,46 +566,33 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
     return safeNext(f.next);
   };
-  const signInPageFor = (mode: 'sign-in' | 'sign-up') => (c: Ctx0) => {
-    const l = lang(c);
-    const f = queryFlow(c);
-    if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return html(c, signInPage(l, c.get('nonce'), f, { mode, google: !!ctx.google, otp: ctx.config.otpSignIn, otpByMail: ctx.config.otpEmailOnly }));
+  /** the sign-in page, first or again (`error`: how the last try went) */
+  const signIn = (c: Ctx0, f: SignInFlow, error?: PageText, l?: 'ar' | 'en') => {
+    const at = shown(c);
+    if (l) at.lang = l;
+    // its address in the other language carries the checked values, not what the query happened to say
+    at.other = signInHref(f, at.lang === 'ar' ? 'en' : 'ar');
+    return html(c, signInPage(at, f, { google: !!ctx.google, code: ctx.config.otpSignIn, ...(error ? { error } : {}) }), error ? 400 : 200);
   };
-  app.get('/sign-in', signInPageFor('sign-in'));
-  app.get('/sign-up', signInPageFor('sign-up'));
-  const pageBody = z.object({
-    email: z.string().min(1).max(254), password: z.string().min(1).max(1024), name: z.string().max(120).nullish(),
-    challenge: z.string().nullish(), state: z.string().nullish(), redirect: z.string().nullish(), next: z.string().nullish(),
-  });
+  // one step for a person with an account and a new one: `/sign-up` is where older links and pages point
+  for (const path of ['/sign-in', '/sign-up']) app.get(path, (c) => { const f = queryFlow(c); return f ? signIn(c, f) : html(c, badLinkPage(shown(c)), 400); });
+  // customers had a password once: its links (in old emails, on old pages) lead to where they sign in now
+  for (const path of ['/forgot-password', '/reset-password']) app.get(path, (c) => c.redirect(signInHref({}, shown(c).lang), 302));
   const pageFlow = (b: { challenge?: string | null; state?: string | null; redirect?: string | null; next?: string | null }) => {
     const f = flowOf(b);
     if (!f) throw E.invalid('This sign-in link isn’t valid. Start again from the app.');
     return f;
   };
-  app.post('/sign-in/password', async (c) => {
-    const b = await body(c, pageBody);
-    passwordGate(c, b.email);
-    const f = pageFlow(b);
-    return c.json({ redirectUrl: await finish(c, await s.auth.signInPassword(b.email, b.password), f) });
-  });
-  app.post('/sign-up/password', async (c) => {
-    const b = await body(c, pageBody);
-    passwordGate(c, b.email);
-    const f = pageFlow(b);
-    return c.json({ redirectUrl: await finish(c, await s.auth.signUpPassword(b.email, b.password, b.name, mayMail(c)), f) });
-  });
 
   // Sign in with Google: the flow (Google's state, nonce and PKCE verifier, and the app's or page's own values) waits in a
   // signed cookie for the callback, ten minutes at most
   const GOOGLE_COOKIE = 'labib_google';
   const googleRedirect = () => `${ctx.config.publicUrl}/auth/google/callback`;
   app.get('/auth/google/start', (c) => {
-    const l = lang(c);
     const f = queryFlow(c);
-    if (!ctx.google) return c.html(messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 404);
-    if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return startGoogle(c, l, { f });
+    if (!ctx.google) return c.html(badLinkPage(shown(c)), 404);
+    if (!f) return html(c, badLinkPage(shown(c)), 400);
+    return startGoogle(c, shown(c).lang, { f });
   });
   /** `f`: a sign-in's own values; `prove`: the account someone proves is theirs, to delete it (http/deletion.ts) */
   const startGoogle = (c: Ctx0, l: 'ar' | 'en', what: { f: SignInFlow } | { prove: string }): Response => {
@@ -586,15 +604,20 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   app.get('/auth/google/callback', async (c) => {
     const p = openPayload<{ k: string; s: string; n: string; v: string; f?: SignInFlow; prove?: string; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
     deleteCookie(c, GOOGLE_COOKIE, { path: '/auth/google' });
-    const l = p?.l ?? lang(c);
-    const fail = (key: 'googleFailed' | 'googleUnverified' | 'badLink' | 'errClosed' = 'googleFailed') => html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(key, l)), 400);
+    const l = p?.l ?? shown(c).lang;
+    const at = { ...shown(c), lang: l };
+    // back to the sign-in page, with what the app or the page asked for still in it, when this was its own round trip
+    const known = p?.k === 'google' && !p.prove && p.f ? flowOf(p.f) : null;
+    const fail = (key: 'googleFailed' | 'googleUnverified' | 'errClosed' = 'googleFailed') => (known
+      ? signIn(c, known, key === 'googleFailed' && ctx.config.otpSignIn ? 'googleFailedMail' : key, l)
+      : html(c, messagePage(at, { title: tr('e400Title', l), text: tr(key, l), eyes: 'closed', link: p?.prove ? { href: '/account/delete', label: tr('goOn', l) } : { href: signInHref({}, l), label: tr('toSignIn', l) } }), 400));
     const code = c.req.query('code');
     if (!ctx.google || !p || p.k !== 'google' || p.e < ctx.clock() || !code || !safeEqual(c.req.query('state') ?? '', p.s)) return fail();
     if (p.prove) {
       try { return await deletionPages.provedByGoogle(c, p.prove, await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n }), l); } catch (e) { ctx.log(`google proof: ${errMessage(e)}`); return fail(); }
     }
-    const f = p.f ? flowOf(p.f) : null;
-    if (!f) return fail('badLink');
+    const f = known;
+    if (!f) return html(c, badLinkPage(at), 400);
     let account: AccountRow;
     try {
       const claims = await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n });
@@ -602,42 +625,16 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     } catch (e) {
       ctx.log(`google sign-in: ${errMessage(e)}`);
       if (e instanceof ApiError && e.code === 'signups_closed') return fail('errClosed');
+      if (e instanceof ApiError && e.code === 'suspended') return html(c, messagePage(at, { title: tr('stoppedTitle', l), text: tr('stopped', l), eyes: 'closed' }), 400);
       return fail(e instanceof ApiError && /verified/.test(e.message) ? 'googleUnverified' : 'googleFailed');
     }
     const to = await finish(c, account, f);
     // Labib in Chrome waits for its own https address: straight there. The app's own link opens from a button
-    if (f.challenge && !to.startsWith('https://')) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('done', l), { href: to, label: tr('openApp', l) }, true));
+    if (f.challenge && !to.startsWith('https://')) return html(c, messagePage(at, { title: tr('done', l), text: tr('doneApp', l), eyes: 'happy', link: { href: to, label: tr('openApp', l) }, auto: true }));
     if (f.challenge) return c.redirect(to, 303);
     // the web session's cookie is SameSite=Strict, and a redirect from here still counts as Google's navigation: the next
     // page would come without it and ask to sign in again. This page goes there itself
-    return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('signedIn', l), { href: to, label: tr('goOn', l) }, true));
-  });
-
-  // a forgotten password: the form when a reset email can go (with no email service: where to write instead)
-  app.get('/forgot-password', (c) => html(c, forgotPage(lang(c), c.get('nonce'), { mailer: ctx.resetMailer.configured, supportEmail: ctx.config.SUPPORT_EMAIL })));
-  app.post('/forgot-password', async (c) => {
-    const gate = signInLimit.hit(`reset:${clientIp(c)}`);
-    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
-    mailGate(c);
-    const b = await body(c, z.object({ email: z.string().min(1).max(254) }));
-    await s.auth.requestPasswordReset(b.email, ctx.config.publicUrl);
-    return c.json({ ok: true });
-  });
-  app.get('/reset-password', (c) => {
-    const l = lang(c);
-    const t = c.req.query('t') ?? '';
-    if (t.length < 20 || t.length > 1000) return html(c, messagePage(l, c.get('nonce'), tr('forgotTitle', l), tr('errResetLink', l)), 400);
-    return html(c, resetPage(l, c.get('nonce'), t));
-  });
-  app.post('/reset-password', async (c) => {
-    const gate = signInLimit.hit(`reset:${clientIp(c)}`);
-    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
-    const b = await body(c, z.object({ t: z.string().min(20).max(1000), password: z.string().min(1).max(1024) }));
-    try { await s.auth.resetPassword(b.t, b.password); } catch (e) {
-      if (e instanceof ApiError && e.status === 401) e.reason = 'reset';
-      throw e;
-    }
-    return c.json({ ok: true });
+    return html(c, messagePage(at, { title: tr('done', l), text: tr('doneWeb', l), eyes: 'happy', link: { href: to, label: tr('goOn', l) }, auto: true }));
   });
 
   app.post('/sign-in/otp/request', async (c) => {
@@ -645,8 +642,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     mailGate(c);
-    const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
-    return c.json(await s.auth.requestOtp(b.identifier));
+    const b = await body(c, codeAsked);
+    return c.json(await s.auth.requestOtp(b.identifier, b.locale ?? toldLocale(c)));
   });
   app.post('/sign-in/otp/complete', async (c) => {
     otpOnly();
@@ -668,41 +665,43 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   };
 
   // Labib's own operator panel (src/panel): `/panel/*`, a 404 for everyone but the operators in PANEL_OPERATORS
-  mountPanel(app, s, { webAuth, clientIp });
+  mountPanel(app, s, { webAuth, clientIp, passwordGate, startWeb: (c, account) => finish(c, account, { next: '/panel' }) });
 
   // the portal link the app opens: a signed, expiring link that becomes a web session
   app.get('/portal', async (c) => {
     const p = openPayload<{ k: string; a: string; v?: boolean; t?: string; e: number }>(ctx.config.serverSecret, c.req.query('t') ?? '');
-    const l = lang(c);
-    if (!p || p.k !== 'portal' || p.e < ctx.clock()) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
+    if (!p || p.k !== 'portal' || p.e < ctx.clock()) return html(c, badLinkPage(shown(c)), 400);
     const account = await ctx.repo.accounts.get(p.a);
     // `v`: made while the email wasn't proved; its owner may have taken the account over since (AuthService.takeOver)
-    if (!account || account.deletedAt || (p.v === false && account.emailVerified)) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
+    if (!account || account.deletedAt || (p.v === false && account.emailVerified)) return html(c, badLinkPage(shown(c)), 400);
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
     setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
     return c.redirect(p.t ? `/account/teams/${encodeURIComponent(p.t)}` : '/account');
   });
 
-  const accountScope = async (c: Ctx0): Promise<{ auth: Auth; owner: Owner; heading: string; canManage: boolean; action: string } | null> => {
+  const accountScope = async (c: Ctx0): Promise<{ auth: Auth; owner: Owner; heading: string; canManage: boolean; action: string; self: string } | null> => {
     const auth = await webAuth(c);
     if (!auth) return null;
     const id = c.req.param('id');
-    if (!id) return { auth, owner: { kind: 'account', id: auth.account.id }, heading: tr('account', lang(c)), canManage: true, action: '/account/subscription' };
+    if (!id) return { auth, owner: { kind: 'account', id: auth.account.id }, heading: tr('account', shown(c).lang), canManage: true, action: '/account/subscription', self: '/account' };
     const { team, me } = await s.teams.member(auth.account, id);
-    return { auth, owner: { kind: 'team', id: team.id }, heading: team.name, canManage: me.role === 'admin' && !(await s.teams.isSuspended(team.id, auth.account.id)), action: `/account/teams/${encodeURIComponent(team.id)}/subscription` };
+    return { auth, owner: { kind: 'team', id: team.id }, heading: team.name, canManage: me.role === 'admin' && !(await s.teams.isSuspended(team.id, auth.account.id)), action: `/account/teams/${encodeURIComponent(team.id)}/subscription`, self: `/account/teams/${encodeURIComponent(team.id)}` };
   };
   const renderAccount = async (c: Ctx0) => {
-    const l = lang(c);
-    const sc = await accountScope(c).catch(() => null);
+    const at = shown(c), l = at.lang;
+    const sc = await accountScope(c).catch((e) => { if (e instanceof ApiError) return 'not theirs' as const; throw e; });
+    // signed in, and not on this team: signing in again wouldn't change that
+    if (sc === 'not theirs') throw E.notFound();
     if (!sc) return c.redirect(`/sign-in?next=${encodeURIComponent(c.req.path)}&lang=${l}`);
     const sub = await subOf(ctx, sc.owner);
     const comp = await computerOf(ctx, sc.owner);
     const offer = await offerOf(ctx, sub);
-    return html(c, accountPage(l, c.get('nonce'), {
+    return html(c, accountPage(at, {
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
-      heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
-      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
+      heading: sc.heading, planName: sub ? (l === 'ar' ? PLANS[sub.plan].nameAr : PLANS[sub.plan].name) : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
+      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action, self: sc.self,
+      asked: c.req.query('ask') === 'cancel', team: sc.owner.kind === 'team',
       ...(sc.owner.kind === 'account' ? { more: { href: '/account/delete', label: deleteLinkText(l) } } : {}),
     }));
   };
@@ -720,12 +719,20 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await next();
   });
   // (after the check above, which its forms need too)
-  const deletionPages = mountDeletionPages(app, s, { webAuth, passwordGate, lang, startGoogle });
+  const deletionPages = mountDeletionPages(app, s, { webAuth, codeGate: passwordGate, shown, startGoogle });
   app.get('/account', renderAccount);
   app.get('/account/teams/:id', renderAccount);
   const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };
   app.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, await webAccount(c))));
-  app.post('/account/verify-email', async (c) => { await confirmEmail(c, await webAccount(c)); return c.json({ ok: true }); });
+  app.post('/account/verify-email', async (c) => {
+    const account = await webAccount(c);
+    passwordGate(c, account.email);
+    const b = await body(c, z.object({ code: z.string().trim().length(6) }));
+    const r = await s.auth.confirmByCode(account, b.code);
+    // this browser's session went with the others: the person who proved the address gets a new one
+    if (r.ended) await finish(c, r.account, {});
+    return c.json({ ok: true });
+  });
   app.post('/account/subscription', changeSubscription);
   app.post('/account/teams/:id/subscription', changeSubscription);
   app.post('/account/sign-out', async (c) => {
@@ -737,13 +744,14 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   // where EdfaPay sends the customer after paying: a page that hands back to the app (`<scheme>://cloud/checkout-done`)
   app.get('/checkout/return', async (c) => {
-    const l = lang(c);
+    const at = shown(c), l = at.lang;
     const status = c.req.query('status') === 'success' ? 'success' : 'failure';
     // paid from the web version: back into it, which reads the account again
     if (c.req.query('to') === 'web') return c.redirect(`/app?checkout=${status}`, 303);
     const order = c.req.query('order') ?? '';
     const link = `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=${status}&order=${encodeURIComponent(order)}`;
-    return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(status === 'success' ? 'paymentOk' : 'paymentFail', l), { href: link, label: tr('back', l) }, true));
+    const ok = status === 'success';
+    return html(c, messagePage(at, { title: tr(ok ? 'paidTitle' : 'unpaidTitle', l), text: tr(ok ? 'paymentOk' : 'paymentFail', l), eyes: ok ? 'happy' : 'end', link: { href: link, label: tr('back', l) }, auto: true }));
   });
   // the test checkout (docs/DEV-PLAN.md, phase B.3): the fake gateway sends the browser here instead of a payment page
   if (ctx.config.testCheckout && ctx.payments instanceof FakePaymentProvider) {
@@ -755,21 +763,22 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       return pay && account?.emailVerified && ctx.config.testCheckoutEmails.includes(account.email.toLowerCase()) ? { pay, account } : null;
     };
     app.get('/test-checkout/:order', async (c) => {
-      const l = lang(c);
+      const at = shown(c), l = at.lang;
       const order = c.req.param('order');
       const t = await testOrder(order);
-      if (!t) return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayNotAllowed', l)), 403);
-      if (t.pay.status !== 'pending') return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayDone', l)), 400);
-      const planName = PLANS[t.pay.meta.plan as keyof typeof PLANS]?.name ?? String(t.pay.meta.plan ?? '');
-      return html(c, testCheckoutPage(l, c.get('nonce'), { action: `/test-checkout/${encodeURIComponent(order)}`, token: testToken(order), planName, amountHalalas: t.pay.amount, email: t.account.email }));
+      if (!t) return html(c, messagePage(at, { title: tr('testPayTitle', l), text: tr('testPayNotAllowed', l), eyes: 'closed' }), 403);
+      if (t.pay.status !== 'pending') return html(c, messagePage(at, { title: tr('testPayTitle', l), text: tr('testPayDone', l), eyes: 'closed' }), 400);
+      const plan = PLANS[t.pay.meta.plan as keyof typeof PLANS] as (typeof PLANS)[keyof typeof PLANS] | undefined;
+      const planName = (l === 'ar' ? plan?.nameAr : plan?.name) ?? String(t.pay.meta.plan ?? '');
+      return html(c, testCheckoutPage(at, { action: `/test-checkout/${encodeURIComponent(order)}`, token: testToken(order), planName, amountHalalas: t.pay.amount, email: t.account.email }));
     });
     app.post('/test-checkout/:order', async (c) => {
-      const l = lang(c);
+      const at = shown(c), l = at.lang;
       const order = c.req.param('order');
       const form = await c.req.parseBody();
       const t = await testOrder(order);
-      if (!t || typeof form.token !== 'string' || !safeEqual(form.token, testToken(order))) return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayNotAllowed', l)), 403);
-      if (t.pay.status !== 'pending') return html(c, messagePage(l, c.get('nonce'), tr('testPayTitle', l), tr('testPayDone', l)), 400);
+      if (!t || typeof form.token !== 'string' || !safeEqual(form.token, testToken(order))) return html(c, messagePage(at, { title: tr('testPayTitle', l), text: tr('testPayNotAllowed', l), eyes: 'closed' }), 403);
+      if (t.pay.status !== 'pending') return html(c, messagePage(at, { title: tr('testPayTitle', l), text: tr('testPayDone', l), eyes: 'closed' }), 400);
       const approve = form.result === 'approve';
       const w = fake.webhookForOrder({ orderId: order, amountHalalas: t.pay.amount, saveCard: true }, { status: approve ? 'Approved' : 'Declined' });
       await s.billing.handleWebhook(w.body, new Headers(w.headers));
@@ -781,17 +790,15 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // a workspace's join link (`<WEB_URL>/j/<code>`; the site sends `/j/*` here): a button into Labib with the code filled
   // in (`labib://cloud/join?code=…`), and the code to type in Join a workspace where the button can't open the app
   app.get('/j/:code', (c) => {
-    const l = lang(c);
     const code = parseJoinCode(c.req.param('code'));
-    if (!code) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return html(c, joinPage(l, c.get('nonce'), code, `${ctx.config.APP_SCHEME}://cloud/join?code=${encodeURIComponent(code)}`));
+    if (!code) return html(c, badLinkPage(shown(c)), 400);
+    return html(c, joinPage(shown(c), code, `${ctx.config.APP_SCHEME}://cloud/join?code=${encodeURIComponent(code)}`));
   });
 
   app.get('/invite', (c) => {
-    const l = lang(c);
     const token = c.req.query('token') ?? '';
-    if (token.length < 16 || token.length > 200) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    return html(c, messagePage(l, c.get('nonce'), tr('inviteTitle', l), tr('inviteHelp', l), { href: `${ctx.config.APP_SCHEME}://cloud/invite?token=${encodeURIComponent(token)}`, label: tr('openApp', l) }));
+    if (token.length < 16 || token.length > 200) return html(c, badLinkPage(shown(c)), 400);
+    return html(c, invitePage(shown(c), `${ctx.config.APP_SCHEME}://cloud/invite?token=${encodeURIComponent(token)}`));
   });
 
   return app;

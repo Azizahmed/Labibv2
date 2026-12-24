@@ -10,3 +10,5 @@ export {
   LABIB_FONT_IDS, DEFAULT_LABIB_FONT, isLabibFontId, LABIB_FONT_PREVIEW,
   type LabibFontId,
 } from './fonts';
+export { markArt, markParts, type MarkEyes, type MarkKind } from './mark';
+export { WEB_FONT, webFontCss, webVars } from './webLook';

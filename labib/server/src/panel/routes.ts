@@ -1,11 +1,12 @@
 import type { Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AccountRow, PanelSessionRow, SessionRow } from '../db/tables';
-import { E } from '../errors';
+import { ApiError, E } from '../errors';
 import { pickLang, type Lang } from '../http/pages';
+import { ownForm } from '../http/webApp';
 import type { Services } from '../services';
 import { safeEqual } from '../util';
-import { auditPage, codePage, customerPage, customersPage, overviewPage, paymentsPage, refusalPage, serversPage, teamPage, teamsPage, type Frame } from './pages';
+import { auditPage, codePage, customerPage, customersPage, overviewPage, paymentsPage, refusalPage, serversPage, signInPage, teamPage, teamsPage, type Frame } from './pages';
 import { can, PANEL_SESSION_MS, PanelRefusal, type Operator } from './service';
 
 const PANEL_COOKIE = 'labib_panel';
@@ -15,11 +16,15 @@ export interface PanelMount {
   /** the signed-in web visitor (the account session's cookie), or null */
   webAuth(c: Context): Promise<{ account: AccountRow; session: SessionRow } | null>;
   clientIp(c: Context): string;
+  /** counts a password's try; past the limits it throws `rate_limited` */
+  passwordGate(c: Context, email: unknown): void;
+  /** signs the browser in to this account (the web session's cookie) */
+  startWeb(c: Context, account: AccountRow): Promise<unknown>;
 }
 
 /**
  * The operator panel's addresses, all under `/panel`. Three checks stand in front of every one of them, in this order,
- * each made here on the server against ids: an account session (the usual sign-in), that account's email in
+ * each made here on the server against ids: an account session (`/panel/sign-in`, an email and a password), that account's email in
  * PANEL_OPERATORS, and a panel session opened with an authenticator code. Anyone who isn't an operator gets the same 404
  * as an address that doesn't exist; with PANEL_OPERATORS empty that is everyone.
  */
@@ -40,7 +45,7 @@ export function mountPanel(app: Hono<any>, s: Services, m: PanelMount): void {
     const auth = await m.webAuth(c);
     if (!auth) {
       if (c.req.method !== 'GET') throw E.unauthorized();
-      return c.redirect(`/sign-in?next=${encodeURIComponent('/panel')}&lang=${langOf(c)}`);
+      return c.redirect(`/panel/sign-in?lang=${langOf(c)}`);
     }
     const op = panel.operatorOf(auth.account, auth.session);
     if (!op) throw E.notFound();
@@ -72,6 +77,29 @@ export function mountPanel(app: Hono<any>, s: Services, m: PanelMount): void {
       return c.html(refusalPage(f, e.key, c.req.method === 'POST' ? c.req.path.replace(/\/[^/]+$/, '') : '/panel'), e.status);
     }
   };
+
+  // customers sign in without a password; an operator's stays, on a page of its own
+  const firstStep = (c: Context, error?: 'signInWrong' | 'signInRate', status: 200 | 401 | 429 = 200) => {
+    const lang = langOf(c);
+    return c.html(signInPage(lang, c.get('nonce') as string, { adminUrl: `${ctx.config.webUrl}${lang === 'ar' ? '' : '/en'}/admin`, ...(error ? { error } : {}) }), status);
+  };
+  app.get('/panel/sign-in', (c) => { if (!panel.enabled) throw E.notFound(); return firstStep(c); });
+  app.post('/panel/sign-in', async (c) => {
+    if (!panel.enabled) throw E.notFound();
+    if (!ownForm(c, new URL(ctx.config.publicUrl).origin)) throw new ApiError(403, 'invalid_request', 'This request isn’t from Labib’s own page.');
+    const b = await c.req.parseBody();
+    const text = (k: string, max: number): string => (typeof b[k] === 'string' ? (b[k] as string).slice(0, max) : '');
+    try {
+      m.passwordGate(c, text('email', 254));
+      const account = await s.auth.signInPassword(text('email', 254), text('password', 1024));
+      if (!panel.mayEnter(account)) return firstStep(c, 'signInWrong', 401);
+      await m.startWeb(c, account);
+      return c.redirect('/panel', 303);
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      return e.status === 429 ? firstStep(c, 'signInRate', 429) : firstStep(c, 'signInWrong', 401);
+    }
+  });
 
   app.post('/panel/verify', async (c) => {
     const op = await operator(c);

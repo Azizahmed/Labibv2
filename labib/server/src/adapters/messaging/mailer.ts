@@ -1,21 +1,25 @@
 /**
- * The emails Labib sends, whichever service carries them (sndr.ts, cranl.ts): their words, one recipient each, and what a
- * service's refusal means. What goes wrong is told without the person's address: errors end up in the log and with the
- * job that failed, and a service's own message can hold the address, so only its code is kept.
+ * The emails Labib sends, whichever service carries them (sndr.ts, cranl.ts): their words, one recipient each, as HTML and
+ * plain text in one look (template.ts), and what a service's refusal means. What goes wrong is told without the person's
+ * address: errors end up in the log and with the job that failed, and a service's own message can hold the address, so only
+ * its code is kept.
  *
  * `key` is the email's `Idempotency-Key`: a message asked for again (its answer never came) is the same message, not a
  * second one.
  */
 import { randomUUID } from 'node:crypto';
 import { sha256hex } from '../../util';
+import { bodyText, mailBodies, mailName, named, namedAddress, subjectLine, textDoc, type MailBlock, type MailDoc, type MailLang, type MailLook } from './template';
 import type { InviteMailer, InviteMessage, KeptMailer, KeptMessage, OtpMessage, OtpSender, PasswordResetMailer, ResetMessage } from './index';
+
+export { mailName } from './template';
 
 export const MAIL_TIMEOUT_MS = 20_000;
 /** a message somebody is waiting for: the apps give up on a request after 20 s, and this must answer before that */
 const WAITED_MS = 12_000;
 
-export interface MailOptions { apiKey: string; /** "Labib <support@labib.bot>" */ from: string; baseUrl: string; fetch?: typeof fetch }
-export interface Mail { key: string; to: string; subject: string; text: string }
+export interface MailOptions extends MailLook { apiKey: string; /** "Labib <support@labib.bot>" */ from: string; baseUrl: string; fetch?: typeof fetch }
+export interface Mail { key: string; to: string; subject: string; text: string; html: string }
 
 /** An email that didn't go. `refused`: another try won't change it (errors.ts `isRefusal`: a job gives up at once) */
 export class MailError extends Error {
@@ -43,55 +47,111 @@ export async function postMail(o: MailOptions, path: string, key: string, body: 
   return { status: res.status, ok: res.ok, body: await res.json().catch(() => null) };
 }
 
-/**
- * A name somebody chose (a team's), as it may stand in an email to a stranger: one line, no longer than a name, nothing
- * that reorders the text around it, and nothing a mail app turns into a link (a zero-width space after the dot or colon
- * breaks "evil.com" and "https://…" without changing how they look). The emails are plain text, so there is no markup.
- */
-export function mailName(name: string): string {
-  const one = name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, ' ').trim();
-  return Array.from(one).slice(0, 60).join('').replace(/([.:@])(?=\S)/g, '$1\u200b');
-}
-
 /** the same message asked for again has the same key; what it is made from (a link) can't be read out of it */
 const keyOf = (kind: string, ...parts: string[]): string => `${kind}-${sha256hex(parts.join('\n')).slice(0, 40)}`;
 
-/** Every email here is in both languages, Arabic first, but the kept computer's (its person's language is known). */
+/** a code's email in the language of the page that asked for it, or in both, Arabic first, when that isn't known (an older app) */
+const inLocale = (locale: 'ar' | 'en' | undefined, doc: Omit<MailDoc, 'preview'> & { preview: Record<MailLang, string> }): MailDoc => ({
+  ...doc,
+  parts: locale ? doc.parts.filter((p) => p.lang === locale) : doc.parts,
+  preview: locale ? doc.preview[locale] : `${doc.preview.ar} · ${doc.preview.en}`,
+});
+const codeSubject = (code: string, locale: 'ar' | 'en' | undefined, s: Record<MailLang, string>): string => `${code} · ${locale ? s[locale] : `${s.ar} · ${s.en}`}`;
+
+/** Every email here is in both languages, Arabic first, but a code's (above) and the kept computer's (its person's language is known). */
 export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteMailer {
   readonly configured = true;
+  constructor(private look: MailLook = {}) {}
   /** hand one email to the service; anything but its yes throws a `MailError` */
   protected abstract send(m: Mail, timeoutMs?: number): Promise<void>;
 
-  sendKept(m: KeptMessage): Promise<void> { return this.send(m); }
+  private go(key: string, to: string, subject: string, doc: MailDoc, timeoutMs?: number, text = bodyText(doc)): Promise<void> {
+    const line = subjectLine(subject);
+    return this.send({ key, to, subject: line, ...mailBodies(doc, line, this.look, text) }, timeoutMs);
+  }
 
-  /** the sign-in code, in both languages: nobody is signed in yet, so the person's own isn't known */
-  sendCode(to: string, code: string, ttlMinutes: number): Promise<void> {
-    return this.send({
-      key: `otp-${randomUUID()}`, to, subject: `${code} · رمز الدخول إلى لبيب · Your Labib sign-in code`,
-      text: `رمز الدخول إلى لبيب: ${code}\nيعمل مدة ${ttlMinutes} دقائق ومرة واحدة. لا تعطه لأحد، ولبيب لا يطلبه منك.\nإن لم تطلبه فتجاهل هذه الرسالة.\n\nYour Labib sign-in code: ${code}\nIt works for ${ttlMinutes} minutes, once. Don't give it to anyone; Labib never asks for it.\nIf you didn't ask for it, ignore this email.\n`,
-    }, WAITED_MS);
+  async sendKept(m: KeptMessage): Promise<void> {
+    await this.go(m.key, m.to, m.subject, m.doc ?? textDoc(m.subject, m.text, m.locale ?? 'ar'), undefined, m.text);
+  }
+
+  /** the sign-in code. Nobody is signed in yet: the language is the page's that asked */
+  async sendCode(to: string, code: string, ttlMinutes: number, locale?: 'ar' | 'en'): Promise<void> {
+    await this.go(`otp-${randomUUID()}`, to, codeSubject(code, locale, { ar: 'رمز الدخول إلى لبيب', en: 'Your Labib sign-in code' }), inLocale(locale, {
+      code, preview: { ar: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق`, en: `Works once, for ${ttlMinutes} minutes` },
+      parts: [
+        { lang: 'ar', heading: 'رمز الدخول إلى لبيب', blocks: [
+          { p: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد، فلبيب لن يطلبه منك.` },
+          { note: 'إن لم تطلبه فتجاهل هذه الرسالة.' },
+        ] },
+        { lang: 'en', heading: 'Your Labib sign-in code', blocks: [
+          { p: `It works once, for ${ttlMinutes} minutes. Don’t give it to anyone. Labib will never ask you for it.` },
+          { note: 'If you didn’t ask for it, ignore this email.' },
+        ] },
+      ],
+      why: { ar: 'وصلتك هذه الرسالة لأن أحدا طلب رمز دخول بهذا البريد.', en: 'You got this because someone asked for a sign-in code with this email.' },
+    }), WAITED_MS);
   }
 
   /** the code that confirms the email of an account somebody is signed in to */
-  sendVerifyCode(to: string, code: string, ttlMinutes: number): Promise<void> {
-    return this.send({
-      key: `verify-${randomUUID()}`, to, subject: `${code} · رمز تأكيد بريدك في لبيب · Confirm your email for Labib`,
-      text: `رمز تأكيد بريدك في لبيب: ${code}\nاكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب. يعمل مدة ${ttlMinutes} دقائق ومرة واحدة. لا تعطه لأحد.\nإن لم تنشئ حسابا في لبيب بهذا البريد فتجاهل هذه الرسالة.\n\nThe code to confirm your email for Labib: ${code}\nType it in the Labib app (Settings › Account) or on your account page on the web. It works for ${ttlMinutes} minutes, once. Don't give it to anyone.\nIf you didn't make a Labib account with this email, ignore this message.\n`,
+  async sendVerifyCode(to: string, code: string, ttlMinutes: number, locale?: 'ar' | 'en'): Promise<void> {
+    await this.go(`verify-${randomUUID()}`, to, codeSubject(code, locale, { ar: 'رمز تأكيد بريدك في لبيب', en: 'Confirm your email for Labib' }), inLocale(locale, {
+      code, preview: { ar: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق`, en: `Works once, for ${ttlMinutes} minutes` },
+      parts: [
+        { lang: 'ar', heading: 'رمز تأكيد بريدك في لبيب', blocks: [
+          { p: `اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب. يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد.` },
+          { note: 'إن لم تنشئ حسابا في لبيب بهذا البريد فتجاهل هذه الرسالة.' },
+        ] },
+        { lang: 'en', heading: 'The code to confirm your email for Labib', blocks: [
+          { p: `Type it in the Labib app (Settings › Account) or on your account page on the web. It works once, for ${ttlMinutes} minutes. Don’t give it to anyone.` },
+          { note: 'If you didn’t make a Labib account with this email, ignore this message.' },
+        ] },
+      ],
+      why: { ar: 'وصلتك هذه الرسالة لأن حسابا في لبيب يستخدم هذا البريد.', en: 'You got this because a Labib account uses this email.' },
+    }), WAITED_MS);
+  }
+
+  async sendInvite(m: InviteMessage): Promise<void> {
+    const plain = mailName(m.teamName);
+    const [team, by] = [named(m.teamName), namedAddress(m.invitedBy)];
+    await this.go(keyOf('invite', m.to, m.link), m.to, `دعوة إلى فريق «${plain}» في لبيب · Invitation to the team “${plain}” on Labib`, {
+      preview: `دعاك ${by} · ${by} invited you`,
+      parts: [
+        { lang: 'ar', heading: 'دعوة إلى فريق في لبيب', blocks: [
+          { p: `دعاك ${by} إلى الانضمام إلى فريق «${team}» في لبيب.` },
+          { p: 'للانضمام، افتح الدعوة وسجّل الدخول بهذا البريد نفسه.' },
+          { link: { label: 'افتح الدعوة', href: m.link } },
+          { note: `تعمل الدعوة مدة ${m.ttlDays} يوما. إن كنت لا تعرف من دعاك فتجاهل هذه الرسالة.` },
+        ] },
+        { lang: 'en', heading: 'Invitation to a team on Labib', blocks: [
+          { p: `${by} invited you to join the team “${team}” on Labib.` },
+          { p: 'To join, open the invitation and sign in with this same email.' },
+          { link: { label: 'Open the invitation', href: m.link } },
+          { note: `The invitation works for ${m.ttlDays} days. If you don’t know who invited you, ignore this email.` },
+        ] },
+      ],
+      why: { ar: 'وصلتك هذه الرسالة لأن مشرفا على فريق في لبيب دعا هذا البريد.', en: 'You got this because a team’s admin on Labib invited this email.' },
     }, WAITED_MS);
   }
 
-  sendInvite(m: InviteMessage): Promise<void> {
-    const team = mailName(m.teamName);
-    return this.send({
-      key: keyOf('invite', m.to, m.link), to: m.to, subject: `دعوة إلى فريق «${team}» في لبيب · Invitation to the team “${team}” on Labib`,
-      text: `دعاك ${m.invitedBy} إلى الانضمام إلى فريق «${team}» في لبيب.\nللانضمام، افتح هذا الرابط وسجّل الدخول بهذا البريد نفسه:\n${m.link}\nتعمل الدعوة مدة ${m.ttlDays} يوما. إن كنت لا تعرف من دعاك فتجاهل هذه الرسالة.\n\n${m.invitedBy} invited you to join the team “${team}” on Labib.\nTo join, open this link and sign in with this same email:\n${m.link}\nThe invitation works for ${m.ttlDays} days. If you don't know who invited you, ignore this email.\n`,
-    }, WAITED_MS);
-  }
-
-  sendReset(m: ResetMessage): Promise<void> {
-    return this.send({
-      key: keyOf('reset', m.to, m.link), to: m.to, subject: 'إعادة تعيين كلمة المرور في لبيب · Reset your Labib password',
-      text: `طلب أحد تعيين كلمة مرور جديدة لحسابك في لبيب. لاختيارها، افتح هذا الرابط:\n${m.link}\nيعمل مدة ${m.ttlMinutes} دقيقة ومرة واحدة. لا تعطه لأحد.\nإن لم تطلبه فتجاهل هذه الرسالة، وتبقى كلمة مرورك كما هي.\n\nSomeone asked for a new password for your Labib account. To choose one, open this link:\n${m.link}\nIt works for ${m.ttlMinutes} minutes, once. Don't give it to anyone.\nIf it wasn't you, ignore this email and your password stays as it is.\n`,
+  async sendReset(m: ResetMessage): Promise<void> {
+    const link = (label: string): MailBlock => ({ link: { label, href: m.link } });
+    await this.go(keyOf('reset', m.to, m.link), m.to, 'إعادة تعيين كلمة المرور في لبيب · Reset your Labib password', {
+      preview: `يعمل الرابط مرة واحدة خلال ${m.ttlMinutes} دقيقة · The link works once, for ${m.ttlMinutes} minutes`,
+      parts: [
+        { lang: 'ar', heading: 'كلمة مرور جديدة', blocks: [
+          { p: 'طلب أحد تعيين كلمة مرور جديدة لحسابك في لبيب.' },
+          link('اختر كلمة مرور جديدة'),
+          { p: `يعمل الرابط مرة واحدة خلال ${m.ttlMinutes} دقيقة. لا تعطه لأحد.` },
+          { note: 'إن لم تطلبه فتجاهل هذه الرسالة، وتبقى كلمة مرورك كما هي.' },
+        ] },
+        { lang: 'en', heading: 'A new password', blocks: [
+          { p: 'Someone asked for a new password for your Labib account.' },
+          link('Choose a new password'),
+          { p: `The link works once, for ${m.ttlMinutes} minutes. Don’t give it to anyone.` },
+          { note: 'If it wasn’t you, ignore this email and your password stays as it is.' },
+        ] },
+      ],
+      why: { ar: 'وصلتك هذه الرسالة لأن أحدا طلب كلمة مرور جديدة لحساب بهذا البريد.', en: 'You got this because someone asked for a new password for an account with this email.' },
     }, WAITED_MS);
   }
 }
@@ -105,7 +165,7 @@ export class EmailMessenger implements OtpSender, InviteMailer {
   async sendOtp(m: OtpMessage): Promise<void> {
     if (m.purpose !== 'verify' && this.signIn) return this.signIn.sendOtp(m);
     if (m.channel !== 'email') throw new Error('codes go by email only (OTP_SENDER=email)');
-    await (m.purpose === 'verify' ? this.mailer.sendVerifyCode(m.to, m.code, m.ttlMinutes) : this.mailer.sendCode(m.to, m.code, m.ttlMinutes));
+    await (m.purpose === 'verify' ? this.mailer.sendVerifyCode(m.to, m.code, m.ttlMinutes, m.locale) : this.mailer.sendCode(m.to, m.code, m.ttlMinutes, m.locale));
   }
   sendInvite(m: InviteMessage): Promise<void> { return this.mailer.sendInvite(m); }
 }
