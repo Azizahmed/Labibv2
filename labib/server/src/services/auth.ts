@@ -61,10 +61,10 @@ export class AuthService {
    * a phone number that no account has simply gets nothing: an account is born from an email. With sign-ups closed a
    * new email still gets its code, and only the person who proves it with that code is told sign-ups are closed.
    */
-  requestOtp(raw: string): Promise<{ sent: true; ttlSeconds: number }> { return this.sendCode(raw); }
+  requestOtp(raw: string, locale?: 'ar' | 'en'): Promise<{ sent: true; ttlSeconds: number }> { return this.sendCode(raw, { ...(locale ? { locale } : {}) }); }
 
-  /** `later`: the answer doesn't wait for the email (nor fail with it) */
-  private async sendCode(raw: string, purpose?: 'verify', later = false): Promise<{ sent: true; ttlSeconds: number }> {
+  /** `later`: the answer doesn't wait for the email (nor fail with it); `locale`: the asking page's, for the email's words */
+  private async sendCode(raw: string, { purpose, later, locale }: { purpose?: 'verify'; later?: boolean; locale?: 'ar' | 'en' } = {}): Promise<{ sent: true; ttlSeconds: number }> {
     const id = parseIdentifier(raw);
     if (!id) throw E.invalid('Enter an email address or a mobile number with its country code.');
     if (id.kind === 'phone' && this.ctx.config.otpEmailOnly) throw E.invalid('Codes go by email only. Enter your email address.');
@@ -82,7 +82,7 @@ export class AuthService {
     });
     // a phone nobody has gets a challenge row (so the timing and the limits are the same) but no message
     if (known || id.kind === 'email') {
-      const going = this.ctx.messenger.sendOtp({ channel: id.kind === 'email' ? 'email' : 'sms', to: id.value, code, ttlMinutes: OTP_TTL_MS / MINUTE, ...(purpose ? { purpose } : {}) }).catch(async (e) => {
+      const going = this.ctx.messenger.sendOtp({ channel: id.kind === 'email' ? 'email' : 'sms', to: id.value, code, ttlMinutes: OTP_TTL_MS / MINUTE, ...(purpose ? { purpose } : {}), ...(locale ? { locale } : {}) }).catch(async (e) => {
         this.ctx.log(`one-time code not sent: ${errMessage(e)}`);
         // the apps say a code is waiting while one is (`confirmEmailOf`): not this one. It still counts for the limits
         if (purpose === 'verify') await this.ctx.repo.consumeOtp(otpId, this.ctx.clock());
@@ -161,10 +161,10 @@ export class AuthService {
   }
 
   /** `POST /v1/account/verify-email/request`: a code to the signed-in account's own email; `password`: confirming asks for it too */
-  async requestEmailCode(account: AccountRow): Promise<{ sent: boolean; emailVerified: boolean; ttlSeconds: number; waitSeconds: number; password: boolean }> {
+  async requestEmailCode(account: AccountRow, locale?: 'ar' | 'en'): Promise<{ sent: boolean; emailVerified: boolean; ttlSeconds: number; waitSeconds: number; password: boolean }> {
     if (account.emailVerified) return { sent: false, emailVerified: true, ttlSeconds: 0, waitSeconds: 0, password: false };
     if (!this.ctx.config.verifyByCode) throw E.notFound('This server can’t send a code. Sign in with Google to confirm your email.');
-    const r = await this.sendCode(account.email, 'verify');
+    const r = await this.sendCode(account.email, { purpose: 'verify', ...(locale ? { locale } : {}) });
     return { ...r, emailVerified: false, waitSeconds: RESEND_MS / 1000, password: !!(await this.ctx.repo.passwords.get(account.id)) };
   }
 
@@ -242,7 +242,7 @@ export class AuthService {
       throw e;
     }
     await this.ctx.repo.passwords.insert({ id: row.id, hash, updatedAt: now });
-    if (this.ctx.config.verifyByCode && mayMail()) await this.sendCode(email, 'verify', true).catch((e) => this.ctx.log(`account ${row.id}: no code at sign-up: ${errMessage(e)}`));
+    if (this.ctx.config.verifyByCode && mayMail()) await this.sendCode(email, { purpose: 'verify', later: true }).catch((e) => this.ctx.log(`account ${row.id}: no code at sign-up: ${errMessage(e)}`));
     return row;
   }
 

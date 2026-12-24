@@ -27,7 +27,7 @@ export function SignIn({ lang, onToken }: { lang: Lang; onToken: (token: string)
   const ask = async (address: string, first: boolean) => {
     setErr(null); setNote(''); setBusy('send');
     const t = setTimeout(() => setSlow(true), 8000);
-    const r = await askSignInCode(address);
+    const r = await askSignInCode(address, lang);
     clearTimeout(t);
     setSlow(false); setBusy(null); setTo(address);
     if (r.sent || (first && r.said === 'recent')) {

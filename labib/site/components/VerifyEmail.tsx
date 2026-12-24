@@ -44,7 +44,7 @@ export function VerifyEmail({ lang, token, account, onVerified, onEnded }: {
   };
   const ask = () => run(async () => {
     asked.current = true;
-    const r = await askCode(token);
+    const r = await askCode(token, lang);
     if (r.wait) hold(Math.ceil(r.wait));
     if (r.said === 'sent' || r.said === 'wait') setSent(true);
     return r.said;

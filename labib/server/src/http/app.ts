@@ -91,6 +91,11 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return r.data;
   };
 
+  /** the language of the page or app that asks for a code, for the email's words. Optional, and never a reason to refuse: older apps don't send it */
+  const codeLocale = z.object({ locale: z.enum(['ar', 'en']).optional().catch(undefined) });
+  const codeAsked = codeLocale.extend({ identifier: z.string().min(3).max(254) });
+  const toldLocale = (c: Context): 'ar' | 'en' | undefined => { const l = c.req.header(LANGUAGE_HEADER); return l === 'ar' || l === 'en' ? l : undefined; };
+
   /** the page a request gets: its language (asked for, or as last chosen here, or the browser's), and itself in the other one */
   const shown = (c: Ctx0): Shown => {
     const q = c.req.query('lang');
@@ -218,8 +223,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     mailGate(c);
-    const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
-    return c.json(await s.auth.requestOtp(b.identifier));
+    const b = await body(c, codeAsked);
+    return c.json(await s.auth.requestOtp(b.identifier, b.locale ?? toldLocale(c)));
   });
   v1.post('/auth/otp/verify', async (c) => {
     otpOnly();
@@ -316,7 +321,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   // confirming the account's email: a code goes to it, and comes back here (with the password, when the account has one)
   const verifyBody = z.object({ code: z.string().trim().length(6), password: z.string().max(1024).nullish() });
-  const askEmailCode = (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account); };
+  const askEmailCode = async (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account, (await body(c, codeLocale)).locale ?? toldLocale(c)); };
   const confirmEmail = async (c: Context, account: AccountRow) => {
     passwordGate(c, account.email);
     const b = await body(c, verifyBody);
@@ -637,8 +642,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const gate = signInLimit.hit(`otp:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     mailGate(c);
-    const b = await body(c, z.object({ identifier: z.string().min(3).max(254) }));
-    return c.json(await s.auth.requestOtp(b.identifier));
+    const b = await body(c, codeAsked);
+    return c.json(await s.auth.requestOtp(b.identifier, b.locale ?? toldLocale(c)));
   });
   app.post('/sign-in/otp/complete', async (c) => {
     otpOnly();

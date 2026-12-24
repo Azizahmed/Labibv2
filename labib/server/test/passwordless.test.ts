@@ -296,3 +296,26 @@ describe('the pages’ font', () => {
     for (const bad of ['/fonts/..%2Fpages.ts', '/fonts/Thmanyah-LICENSE.pdf', '/fonts/IBMPlexSansArabic-Regular.woff2']) expect((await h.app.request(bad)).status, bad).toBe(404);
   });
 });
+
+describe('the language of a code’s email', () => {
+  it('is the asking page’s; an app that doesn’t say, or says something else, still gets its code', async () => {
+    const h = await harness();
+    const ask = async (path: string, body: object, headers: Record<string, string> = {}, token?: string) => {
+      h.advance(60_000);
+      const r = await h.call('POST', path, { body, headers, ...(token ? { token } : {}) });
+      expect(r.status).toBe(200);
+      return h.mail.otps.at(-1)!.locale;
+    };
+    expect(await ask('/sign-in/otp/request', { identifier: 'a@x.test', locale: 'ar' })).toBe('ar');
+    expect(await ask('/v1/auth/otp/request', { identifier: 'a@x.test', locale: 'en' })).toBe('en');
+    expect(await ask('/v1/auth/otp/request', { identifier: 'a@x.test' }, { 'x-labib-language': 'ar' })).toBe('ar');
+    expect(await ask('/v1/auth/otp/request', { identifier: 'a@x.test' })).toBeUndefined();
+    expect(await ask('/v1/auth/otp/request', { identifier: 'a@x.test', locale: 'fr' })).toBeUndefined();
+    const a = await h.services.auth.signUpPassword('b@x.test', 'correct horse battery');
+    const { token } = await h.services.auth.createSession(a, { name: 'Mac', platform: 'macos' });
+    expect(await ask('/v1/account/verify-email/request', { locale: 'ar' }, {}, token)).toBe('ar');
+    expect(await ask('/v1/account/verify-email/request', {}, {}, token)).toBeUndefined();
+    expect((await h.app.request('/sign-in?lang=ar')).status).toBe(200);
+    expect(await (await h.app.request('/sign-in?lang=ar')).text()).toContain('locale:"ar"');
+  });
+});

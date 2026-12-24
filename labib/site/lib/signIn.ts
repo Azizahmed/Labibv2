@@ -75,10 +75,10 @@ function refused(e: unknown): { said: SignInSaid; wait?: number } {
   return { said: 'failed' };
 }
 
-/** a code to this address. Never says whether it has an account */
-export async function askSignInCode(email: string): Promise<{ sent: true } | { sent: false; said: SignInSaid; wait?: number }> {
+/** a code to this address, its email in the page's language (`locale`). Never says whether it has an account */
+export async function askSignInCode(email: string, locale: Lang): Promise<{ sent: true } | { sent: false; said: SignInSaid; wait?: number }> {
   try {
-    await apiFetch('/v1/auth/otp/request', { body: { identifier: email } });
+    await apiFetch('/v1/auth/otp/request', { body: { identifier: email, locale } });
     return { sent: true };
   } catch (e) {
     const r = refused(e);

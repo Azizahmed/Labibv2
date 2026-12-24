@@ -153,7 +153,7 @@ export function mountDeletionPages(app: Hono<any>, s: Services, m: DeletionMount
   }));
   app.post('/account/delete/code', mine(async (c, a) => {
     if (!(await deletion.ways(a)).includes('code')) throw E.notFound();
-    try { await s.auth.requestOtp(a.email); } catch (e) {
+    try { await s.auth.requestOtp(a.email, m.shown(c).lang); } catch (e) {
       if (!(e instanceof ApiError)) { ctx.log(`deletion code: ${errMessage(e)}`); return page(c, a, { error: 'errOther' }); }
       if (e.code === 'provider_error') return page(c, a, { error: 'errSend' });
       // one was sent a moment ago: it still works

@@ -60,9 +60,9 @@ export const EMAIL_WORDS = {
 const ENDED = 401;
 
 /** a code to the account's own email; `wait`: seconds until another may be asked for */
-export async function askCode(token: string): Promise<{ said: EmailSaid; wait?: number }> {
+export async function askCode(token: string, locale: Lang): Promise<{ said: EmailSaid; wait?: number }> {
   try {
-    const r = await apiFetch<{ emailVerified?: boolean; waitSeconds?: number }>('/v1/account/verify-email/request', { token, body: {} });
+    const r = await apiFetch<{ emailVerified?: boolean; waitSeconds?: number }>('/v1/account/verify-email/request', { token, body: { locale } });
     return r.emailVerified ? { said: 'verified' } : { said: 'sent', wait: r.waitSeconds ?? 30 };
   } catch (e) {
     if (!(e instanceof ApiClientError)) return { said: 'failed' };

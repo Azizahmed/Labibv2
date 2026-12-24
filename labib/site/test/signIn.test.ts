@@ -11,19 +11,19 @@ afterEach(() => { vi.unstubAllGlobals(); calls.length = 0; });
 describe('signing in on the website', () => {
   it('asks for a code, and says what went wrong and how long to wait', async () => {
     answer(200, { sent: true, ttlSeconds: 600 });
-    expect(await askSignInCode('sara@example.com')).toEqual({ sent: true });
-    expect(calls[0]).toMatchObject({ body: { identifier: 'sara@example.com' } });
+    expect(await askSignInCode('sara@example.com', 'ar')).toEqual({ sent: true });
+    expect(calls[0]).toMatchObject({ body: { identifier: 'sara@example.com', locale: 'ar' } });
     expect(calls[0]!.url).toMatch(/\/v1\/auth\/otp\/request$/);
     refuse(429, 'rate_limited', { retryAfter: 12 });
-    expect(await askSignInCode('a@b.co')).toEqual({ sent: false, said: 'recent', wait: 12 });
+    expect(await askSignInCode('a@b.co', 'ar')).toEqual({ sent: false, said: 'recent', wait: 12 });
     refuse(429, 'rate_limited', { retryAfter: 600 });
-    expect(await askSignInCode('a@b.co')).toEqual({ sent: false, said: 'rate', wait: 600 });
+    expect(await askSignInCode('a@b.co', 'ar')).toEqual({ sent: false, said: 'rate', wait: 600 });
     refuse(502, 'provider_error');
-    expect(await askSignInCode('a@b.co')).toEqual({ sent: false, said: 'send', wait: 30 });
+    expect(await askSignInCode('a@b.co', 'ar')).toEqual({ sent: false, said: 'send', wait: 30 });
     refuse(400, 'invalid_request');
-    expect(await askSignInCode('a@b')).toEqual({ sent: false, said: 'email' });
+    expect(await askSignInCode('a@b', 'ar')).toEqual({ sent: false, said: 'email' });
     vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
-    expect(await askSignInCode('a@b.co')).toEqual({ sent: false, said: 'offline' });
+    expect(await askSignInCode('a@b.co', 'ar')).toEqual({ sent: false, said: 'offline' });
   });
 
   it('takes the code for a session, and tells a wrong code, an old one, a closed door and a suspended account apart', async () => {

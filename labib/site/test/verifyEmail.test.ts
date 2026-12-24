@@ -20,17 +20,17 @@ describe('the email on the account page', () => {
 
   it('asks for a code as the signed-in person, and says when another may be asked for', async () => {
     answer(200, { sent: true, emailVerified: false, ttlSeconds: 600, waitSeconds: 30, password: true });
-    expect(await askCode('tok')).toEqual({ said: 'sent', wait: 30 });
+    expect(await askCode('tok', 'ar')).toEqual({ said: 'sent', wait: 30 });
     expect(calls[0]!.url).toMatch(/\/v1\/account\/verify-email\/request$/);
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer tok');
     answer(200, { sent: false, emailVerified: true });
-    expect(await askCode('tok')).toEqual({ said: 'verified' });
+    expect(await askCode('tok', 'ar')).toEqual({ said: 'verified' });
     refuse(429, undefined, 12);
-    expect(await askCode('tok')).toEqual({ said: 'wait', wait: 12 });
+    expect(await askCode('tok', 'ar')).toEqual({ said: 'wait', wait: 12 });
     refuse(400, 'undeliverable');
-    expect(await askCode('tok')).toEqual({ said: 'undeliverable' });
+    expect(await askCode('tok', 'ar')).toEqual({ said: 'undeliverable' });
     refuse(502);
-    expect(await askCode('tok')).toEqual({ said: 'failed' });
+    expect(await askCode('tok', 'ar')).toEqual({ said: 'failed' });
   });
 
   it('confirms with the code alone, and tells a wrong code from an old one', async () => {

@@ -3,7 +3,7 @@
  * sets a new password, and what happens to a kept computer. Email (mailer.ts) goes through SNDR (sndr.ts) with
  * SNDR_API_KEY, else through CranL (cranl.ts) with EMAIL_API_KEY; no SMS sender is chosen yet, and production refuses to start on the dev one (config.ts).
  */
-export interface OtpMessage { channel: 'email' | 'sms'; to: string; code: string; /** minutes the code lives */ ttlMinutes: number; /** what it is for; absent: to sign in */ purpose?: 'verify' }
+export interface OtpMessage { channel: 'email' | 'sms'; to: string; code: string; /** minutes the code lives */ ttlMinutes: number; /** what it is for; absent: to sign in */ purpose?: 'verify'; /** the language of the page or app that asked; absent: it didn't say (an older app) */ locale?: 'ar' | 'en' }
 export interface OtpSender { sendOtp(m: OtpMessage): Promise<void> }
 export interface InviteMessage { to: string; teamName: string; invitedBy: string; link: string; /** days the link works */ ttlDays: number }
 export interface InviteMailer { sendInvite(m: InviteMessage): Promise<void> }
