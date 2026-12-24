@@ -538,3 +538,54 @@ mark.todo { background: var(--gold-soft); color: var(--gold-deep); padding: 0 4p
   .portal-shell { padding: 92px 14px 56px; }
   .auth-wrap { padding: 22px; }
 }
+
+/* the sign-in and the email's confirmation (components/SignIn.tsx, VerifyEmail.tsx): the backend pages' look. `.enter`
+   sets the kit's colours and font over the site's own (components/Look.tsx), for what is inside it alone */
+.enter { max-width: 440px; margin: 12px auto 0; font-size: 17px; line-height: 1.65; color: var(--ink); }
+.enter h1, .enter h2 { font-family: inherit; font-weight: 700; line-height: 1.3; }
+.enter h1 { font-size: clamp(25px, 5vw, 31px); margin-block-end: 8px; }
+.enter h1:focus, .portal-hero h1:focus { outline: 0; }
+.enter h2 { font-size: 21px; }
+.enter p { overflow-wrap: anywhere; text-wrap: pretty; }
+.enter a { color: var(--deep); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; }
+.enter :focus-visible { outline: 2px solid var(--deep); outline-offset: 3px; }
+.enter-top { display: flex; justify-content: center; align-items: flex-end; height: 118px; overflow: hidden; margin-block-end: -1px; }
+.enter-top .mark { margin-block-end: -34px; }
+.enter-sheet, .enter-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: clamp(24px, 5vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.enter-card { max-width: none; margin: 0 0 18px; padding: 24px; gap: 12px; }
+.enter form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.enter-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.enter-card .enter-field { max-width: 360px; }
+.enter-field label { font-weight: 700; font-size: 15.5px; }
+.enter-field input { width: 100%; min-height: 50px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--page); color: inherit; font: inherit; }
+.enter-field input::placeholder { color: var(--muted); opacity: 1; }
+.enter-field input:focus { outline: 2px solid var(--deep); outline-offset: 1px; }
+.enter-field input[aria-invalid='true'] { border-color: var(--danger); }
+.enter-hint { font-size: 14.5px; color: var(--muted); }
+.enter-hint:empty { display: none; }
+.enter .alert { margin: 0; padding: 11px 14px; border: 0; border-radius: 8px; font-size: 15.5px; line-height: 1.55; }
+.enter .alert-err { background: var(--danger-soft); color: var(--danger); }
+.enter .alert a { color: inherit; }
+.enter .enter-note { background: var(--soft); }
+.enter-go { display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 10px 24px; border: 0; border-radius: 8px; background: var(--moss); color: var(--on-moss); box-shadow: 4px 4px 0 var(--block); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; transition: transform 80ms, box-shadow 80ms; }
+.enter-go:hover { filter: brightness(0.96); }
+.enter-go:active { transform: translate(4px, 4px); box-shadow: none; }
+.enter-go:disabled { opacity: 0.7; cursor: default; transform: none; }
+.enter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; }
+.enter-card .enter-row { gap: 12px 22px; }
+.enter-quiet { padding: 9px 0; border: 0; background: none; color: var(--deep); font: inherit; font-weight: 700; font-size: 15px; text-align: start; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.25em; cursor: pointer; }
+.enter-quiet:disabled { color: var(--muted); font-weight: 400; text-decoration: none; cursor: default; }
+.enter .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.slots { position: relative; direction: ltr; }
+.slots > span { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.slots i { display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 8px; background: var(--page); font-style: normal; font-weight: 700; font-size: 26px; line-height: 1; }
+.slots input, .slots input:focus { position: relative; height: 60px; padding: 0; border-color: transparent !important; outline: 0; background: none; color: transparent; caret-color: transparent; }
+.slots input::selection { background: none; }
+.slots:focus-within i.at { outline: 2px solid var(--deep); outline-offset: 1px; }
+.slots.bad i { border-color: var(--danger); }
+@media (max-width: 480px) {
+  .enter-top { height: 98px; }
+  .enter-top .mark { width: 124px; margin-block-end: -30px; }
+  .enter-sheet { padding: 24px 20px; }
+  .slots > span { gap: 7px; }
+}

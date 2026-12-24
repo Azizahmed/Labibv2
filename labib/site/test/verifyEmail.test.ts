@@ -1,6 +1,7 @@
 /** The subscriber's page confirms the account's email: what shows for each server, and each answer to a code. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askCode, codeDigits, confirmCode, EMAIL_WORDS, emailStatus } from '../lib/verifyEmail';
+import { codeDigits } from '../lib/signIn';
+import { askCode, confirmCode, EMAIL_WORDS, emailStatus } from '../lib/verifyEmail';
 
 const calls: { url: string; init: RequestInit }[] = [];
 const answer = (status: number, body: unknown) => {
@@ -32,22 +33,33 @@ describe('the email on the account page', () => {
     expect(await askCode('tok')).toEqual({ said: 'failed' });
   });
 
-  it('confirms with the code and the password, and tells a wrong code, an old one and a wrong password apart', async () => {
+  it('confirms with the code alone, and tells a wrong code from an old one', async () => {
+    const plain = { email: 'a@b.co', confirmEmail: { password: false } };
     answer(200, { id: 'acc_1' });
-    expect(await confirmCode('tok', '123456', 'pw')).toBe('verified');
-    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ code: '123456', password: 'pw' });
-    for (const r of ['code', 'expired', 'password'] as const) { refuse(400, r); expect(await confirmCode('tok', '123456')).toBe(r); }
+    expect(await confirmCode('tok', plain, '123456')).toBe('verified');
+    expect(calls[0]!.url).toMatch(/\/v1\/account\/verify-email$/);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ code: '123456' });
+    for (const r of ['code', 'expired'] as const) { refuse(400, r); expect(await confirmCode('tok', plain, '123456')).toBe(r); }
     refuse(429, undefined, 60);
-    expect(await confirmCode('tok', '123456')).toBe('tooMany');
+    expect(await confirmCode('tok', plain, '123456')).toBe('tooMany');
     refuse(401);
-    await expect(confirmCode('tok', '123456')).rejects.toMatchObject({ status: 401 });
+    await expect(confirmCode('tok', plain, '123456')).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('signs in by the code where the account has a password, so whoever set it is out, and never asks for it', async () => {
+    const claimed = { email: 'a@b.co', confirmEmail: { password: true } };
+    answer(200, { token: 'fresh' });
+    expect(await confirmCode('tok', claimed, '123456')).toEqual({ token: 'fresh' });
+    expect(calls[0]!.url).toMatch(/\/v1\/auth\/otp\/verify$/);
+    expect(JSON.parse(String(calls[0]!.init.body))).toMatchObject({ identifier: 'a@b.co', code: '123456' });
+    for (const r of ['code', 'expired'] as const) { refuse(400, r); expect(await confirmCode('tok', claimed, '123456')).toBe(r); }
   });
 
   it('takes a code in Arabic digits, and says everything in both languages', () => {
     expect(codeDigits('١٢٣ ٤٥٦')).toBe('123456');
     expect(codeDigits('12-34-567')).toBe('123456');
     expect(Object.keys(EMAIL_WORDS.ar.said)).toEqual(Object.keys(EMAIL_WORDS.en.said));
-    for (const line of [...Object.values(EMAIL_WORDS.ar.said), EMAIL_WORDS.ar.why, EMAIL_WORDS.ar.title]) { expect(line).toMatch(/[؀-ۿ]/); expect(line).not.toMatch(/[ً-ٍ]/); }
+    for (const line of [...Object.values(EMAIL_WORDS.ar.said), EMAIL_WORDS.ar.why, EMAIL_WORDS.ar.others, EMAIL_WORDS.ar.title]) { expect(line).toMatch(/[؀-ۿ]/); expect(line).not.toMatch(/[ً-ٍ]/); }
     expect(EMAIL_WORDS.en.in(12)).toBe('Another code in 12 s');
     expect(EMAIL_WORDS.en.in(600)).toBe('Another code in 10 min');
   });
