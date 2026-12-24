@@ -3,7 +3,8 @@
  * system's own agent; the core's first bot, which was Labib too, is the Assistant («المساعد»), so only one is Labib. An
  * install from before: a manager still called by its role becomes Labib, one the person renamed keeps their name; the
  * first bot still called Labib becomes the Assistant, once per workspace. Labib's name is fixed: the core refuses a new
- * one from the window, from an agent and from its own tool. Its authority is its id, never its name.
+ * one from the window, from an agent and from its own tool. Its authority is its id, never its name. Since 2026-12-14 a
+ * new install has Labib alone; the first bot is there on older installs (`olderInstall`).
  */
 import { describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -16,8 +17,17 @@ const firstBot = (o: Awaited<ReturnType<typeof startOffice>>) =>
   o.core.services.bots.list().filter((b) => b.id !== o.managerId).sort((a, b) => a.createdAt - b.createdAt)[0]!;
 
 describe('Labib, the system\'s own agent', () => {
-  it('a new install: the Office manager is Labib in its own folder, the first bot is the Assistant, and only one is Labib', async () => {
+  it('a new install: Labib alone, in its own folder', async () => {
     const o = await startOffice();
+    try {
+      const bots = o.core.services.bots.list();
+      expect(bots.map((b) => [b.id, b.name])).toEqual([[o.managerId, 'Labib']]);
+      expect(bots[0]!.workspace).toMatch(/office-manager$/);
+    } finally { await o.stop(); }
+  });
+
+  it('an install with the core\'s first bot: the Office manager is Labib in its own folder, the first bot is the Assistant, and only one is Labib', async () => {
+    const o = await startOffice({}, { olderInstall: true });
     try {
       const labib = o.core.services.bots.require(o.managerId);
       expect(labib.name).toBe('Labib');
@@ -32,7 +42,7 @@ describe('Labib, the system\'s own agent', () => {
   });
 
   it('an Arabic system: لبيب and المساعد', async () => {
-    const o = await startOffice({}, { systemLanguage: 'ar-SA' });
+    const o = await startOffice({}, { olderInstall: true, systemLanguage: 'ar-SA' });
     try {
       expect(o.core.services.bots.require(o.managerId).name).toBe('لبيب');
       expect(firstBot(o).name).toBe('المساعد');
@@ -43,7 +53,7 @@ describe('Labib, the system\'s own agent', () => {
   });
 
   it('an English system keeps the core\'s English job', async () => {
-    const o = await startOffice();
+    const o = await startOffice({}, { olderInstall: true });
     try {
       expect(firstBot(o).job).toMatch(/^General assistant on this (Mac|PC|computer)$/);
     } finally { await o.stop(); }
@@ -52,7 +62,7 @@ describe('Labib, the system\'s own agent', () => {
   it('an install the core already named «المساعد» with its English job says the job in Arabic at the next start; a job the person wrote stays', async () => {
     const root = mkdtempSync(join(tmpdir(), 'labib-office-job-'));
     try {
-      const before = await startOffice({}, { root, keep: true, systemLanguage: 'ar-SA' });
+      const before = await startOffice({}, { root, keep: true, olderInstall: true, systemLanguage: 'ar-SA' });
       // as 2026.1206.1 left it: named «المساعد», the note written, the job still the core's English
       before.core.services.bots.update(firstBot(before).id, { job: 'General assistant on this computer' });
       const other = before.core.services.bots.create({ name: 'المساعد', job: 'يقرأ فواتيري' });
@@ -69,7 +79,7 @@ describe('Labib, the system\'s own agent', () => {
     for (const [role, labib, core, assistant] of [[MANAGER_ROLE.en, 'Labib', 'Labib', 'Assistant'], [MANAGER_ROLE.ar, 'لبيب', 'لبيب', 'المساعد']] as const) {
       const root = mkdtempSync(join(tmpdir(), 'labib-office-upgrade-'));
       try {
-        const before = await startOffice({}, { root, keep: true });
+        const before = await startOffice({}, { root, keep: true, olderInstall: true });
         // as it was before item 49: the manager by its role, the core's first bot as Labib, no note yet
         before.core.services.bots.update(before.managerId, { name: role });
         before.core.services.bots.update(firstBot(before).id, { name: core });
@@ -87,7 +97,7 @@ describe('Labib, the system\'s own agent', () => {
   it('an install from before: a manager and a first bot the person renamed keep their names', async () => {
     const root = mkdtempSync(join(tmpdir(), 'labib-office-renamed-'));
     try {
-      const before = await startOffice({}, { root, keep: true });
+      const before = await startOffice({}, { root, keep: true, olderInstall: true });
       before.core.services.bots.update(before.managerId, { name: 'Hannah' });
       before.core.services.bots.update(firstBot(before).id, { name: 'Ledger' });
       rmSync(join(root, 'data', NAMES_FILE));
@@ -102,7 +112,7 @@ describe('Labib, the system\'s own agent', () => {
   it('once a workspace\'s first bot was looked at, a bot the person names Labib stays Labib', async () => {
     const root = mkdtempSync(join(tmpdir(), 'labib-office-once-'));
     try {
-      const first = await startOffice({}, { root, keep: true });
+      const first = await startOffice({}, { root, keep: true, olderInstall: true });
       first.core.services.bots.update(firstBot(first).id, { name: 'Labib' });
       await first.stop();
       const second = await startOffice({}, { root, keep: true });
@@ -114,7 +124,7 @@ describe('Labib, the system\'s own agent', () => {
 
 describe('Labib\'s name is fixed', () => {
   it('the window (and the phone, the same method) can\'t rename it; its other fields, and other bots\' names, still change', async () => {
-    const o = await startOffice();
+    const o = await startOffice({}, { olderInstall: true });
     try {
       const owner = await o.asOwner();
       await expect(owner.call('bots.update', { id: o.managerId, patch: { name: 'Hannah' } }))
@@ -129,7 +139,7 @@ describe('Labib\'s name is fixed', () => {
   });
 
   it('a manager the person renamed before keeps that name fixed too: it is known by its id', async () => {
-    const o = await startOffice();
+    const o = await startOffice({}, { olderInstall: true });
     try {
       o.core.services.bots.update(o.managerId, { name: 'Hannah' }); // as an install from before item 49 left it
       const owner = await o.asOwner();
@@ -143,7 +153,7 @@ describe('Labib\'s name is fixed', () => {
   });
 
   it('an agent can\'t rename it, itself included, and its own office tool refuses too', async () => {
-    const o = await startOffice();
+    const o = await startOffice({}, { olderInstall: true });
     try {
       const mgr = await o.asAgent(o.manager);
       const locked = { code: 'forbidden', message: 'This is Labib’s own agent: its name can’t be changed.' };

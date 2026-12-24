@@ -92,7 +92,8 @@ describe('Import', () => {
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Import Brief');
     expect(dialog.textContent).toContain('The copy starts paused.');
-    expect(dialog.querySelector('[data-slot="select"][aria-label="ada"]')?.textContent).toBe('Ada');
+    // LABIB: Labib's picker is the system's own select: what it has chosen
+    expect(dialog.querySelector<HTMLSelectElement>('select[data-slot="select"][aria-label="ada"]')?.selectedOptions[0]?.textContent).toBe('Ada');
     await act(async () => { [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Import')!.click(); });
     await settle(20);
     const made = call.mock.calls.find(([m]) => m === 'workflows.create')![1] as { name: string; enabled: boolean; nodes: { botId?: string }[] };

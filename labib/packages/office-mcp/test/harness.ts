@@ -34,21 +34,31 @@ export interface Office {
   stop(): Promise<void>;
 }
 
-export async function startOffice(o: OfficeHostOptions = {}, extra: { root?: string; keep?: boolean; systemLanguage?: string } = {}): Promise<Office> {
+/**
+ * `olderInstall`: the data folder was started once before the Office manager came with the app, as installs from then
+ * were, so the core's own first bot (the Assistant) is there. A new install has Labib alone (app.ts, 2026-12-14).
+ */
+export async function startOffice(o: OfficeHostOptions = {}, extra: { root?: string; keep?: boolean; systemLanguage?: string; olderInstall?: boolean } = {}): Promise<Office> {
   const root = extra.root ?? mkdtempSync(join(tmpdir(), 'labib-office-'));
   const dataDir = join(root, 'data');
   let runtime!: FakeRuntime;
-  const core = createCore({
+  const make = (office: boolean): Core => createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
     runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
     computerBackends: () => [], helperTransport: () => null,
-    office: (ctx) => createOfficeHost(ctx, o),
+    ...(office ? { office: (ctx) => createOfficeHost(ctx, o) } : {}),
     // My tasks, as the app plugs them in (office_tasks, office_task_capture)
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     ...(extra.systemLanguage ? { systemLanguage: () => extra.systemLanguage } : {}),
   });
+  if (extra.olderInstall) {
+    const older = make(false);
+    await older.start();
+    await older.stop();
+  }
+  const core = make(true);
   await core.start();
   await core.services.providers.refresh();
   const managerId = ensureManager(core.ctx);

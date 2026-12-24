@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
+import { connect as netConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -64,6 +65,26 @@ function raw(path: string, headers: Record<string, string>, method = 'GET'): Pro
     req.end();
   });
 }
+
+/** what nothing caught while `run` went on: each of these would end the app */
+async function uncaughtDuring(run: () => Promise<void>): Promise<string[]> {
+  const caught: string[] = [];
+  const before = process.listeners('uncaughtException');
+  process.removeAllListeners('uncaughtException');
+  process.on('uncaughtException', (e) => { caught.push(e.message); });
+  try { await run(); } finally {
+    process.removeAllListeners('uncaughtException');
+    for (const l of before) process.on('uncaughtException', l);
+  }
+  return caught;
+}
+
+/** asks for a WebSocket at `path` and, once refused, breaks the connection off (a reset, not a goodbye) */
+const refusedThenGone = (port: number, path: string) => new Promise<string>((resolve, reject) => {
+  const s = netConnect({ port, host: '127.0.0.1', allowHalfOpen: true }, () => s.write(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: AAAAAAAAAAAAAAAAAAAAAA==\r\n\r\n`));
+  s.on('error', reject);
+  s.once('data', (d) => { s.resetAndDestroy(); setTimeout(() => resolve(d.toString().split('\r\n')[0]!), 100); });
+});
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'appubot-gw-robust-'));
@@ -202,6 +223,14 @@ describe('what a web page can reach', () => {
     });
     expect(frames.find((f) => f.type === 'res')).toMatchObject({ ok: true });
     ws.close();
+  });
+
+  it('outlives a refused socket that breaks off instead of saying goodbye', async () => {
+    const caught = await uncaughtDuring(async () => {
+      for (let i = 0; i < 10; i++) expect(await refusedThenGone(core.gateway.port, '/nope')).toMatch(/ 404 /);
+    });
+    expect(caught).toEqual([]);
+    expect((await fetch(`${base}/api/health`)).status).toBe(200);
   });
 
   it('closes a socket that never says who it is', async () => {

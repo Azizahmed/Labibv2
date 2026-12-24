@@ -33,7 +33,7 @@ const call = async (tool: string, args: Record<string, unknown> = {}) => {
 };
 
 beforeAll(async () => {
-  o = await startOffice();
+  o = await startOffice({}, { olderInstall: true });
   const providerId = o.core.services.settings.get().defaultProviderId;
   ada = o.core.services.bots.create({ name: 'Ada', job: 'Keeps the books', providerId, computerUse: false });
   secretThread = o.core.services.threads.chatFor(ada.id).id;

@@ -80,6 +80,12 @@ export class FirstMerge {
   /** this computer is one of the copies of the signed-in account's one Labib */
   get done(): boolean { return !!this.rec && !this.rec.joining && !this.otherAccount(); }
 
+  /**
+   * One of the copies, and nothing of the merge is left to do. Before that this computer's log may not have given way yet:
+   * its secrets on the shelf would come back later as the newest, over the cloud computer's.
+   */
+  get whole(): boolean { return this.done && !this.rec?.tidy; }
+
   /** the cloud computer's copy this computer is one Labib with */
   get cloud(): string | undefined { return this.done ? this.rec?.cloud : undefined; }
 

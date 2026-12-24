@@ -169,6 +169,8 @@ interface ThreadRun {
   carry?: string;
   /** index of the model-switch system note in the current agent message */
   modelNote?: number;
+  /** LABIB: the backup this turn was moved to, as the bot names it (without a model: its agent's default) */
+  picked?: BackupModel;
   /** force a fresh session on the next turn (e.g. after deleting a message) */
   fresh?: boolean;
 }
@@ -952,6 +954,7 @@ export class ChatService {
     run.notes = undefined;
     run.carry = undefined;
     run.modelNote = undefined;
+    run.picked = undefined; // LABIB
     const threads = this.ctx.s.threads;
     // strictly after the prompt it answers, so ordering by time never puts a reply above its question
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1, (job.after ?? 0) + 1);
@@ -971,8 +974,10 @@ export class ChatService {
       for (;;) {
         const bot = this.ctx.s.bots.require(threads.require(run.threadId).botId);
         // LABIB: the account pool (`AccountsHost.beforeTurn`) may run this turn on another account of the bot's agent: the
-        // thread's provider changes, so `ensureSession` starts a fresh session and the turn opens with the conversation
-        const thread = this.ctx.s.accounts?.beforeTurn(threads.require(run.threadId), bot) ?? threads.require(run.threadId);
+        // thread's provider changes, so `ensureSession` starts a fresh session and the turn opens with the conversation.
+        // It is asked once a turn: after that a backup (`failOver`) says where, each model tried once, so the turn ends
+        const at = threads.require(run.threadId);
+        const thread = (tried.length ? this.ctx.s.accounts?.ownThread(at, bot) : this.ctx.s.accounts?.beforeTurn(at, bot)) ?? at;
         try {
           const sid = await this.ensureSession(run, thread, bot);
           if (run.cancelled) { this.finish(run, 'cancelled', 'cancelled'); return; }
@@ -1074,6 +1079,7 @@ export class ChatService {
     const own = ownModel(thread);
     const blocked = this.backups.blocked(scope, own, now);
     if (blocked?.reason !== 'limit') return undefined;
+    if (this.backups.rotates(scope, bot, own)) return undefined; // LABIB: another account answers
     if (this.backups.pick({ backups: backupsOf(bot, this.ctx.s.settings.get()) }, own, scope, [], now)) return undefined;
     return blocked.until ? { until: blocked.until } : {};
   }
@@ -1086,6 +1092,7 @@ export class ChatService {
     if (thread.fallback && !this.backups.blocked(scope, ownModel(thread))) return undefined;
     const by = this.backups.blocked(scope, thread);
     if (by?.reason !== 'limit') return undefined;
+    if (this.backups.rotates(scope, bot, ownModel(thread))) return undefined; // LABIB: another account answers
     return this.backups.pool(scope, ownModel(thread)).some((c) => !this.backups.blocked(scope, c)) ? undefined : by;
   }
 
@@ -1213,11 +1220,14 @@ export class ChatService {
     const list = { backups: backupsOf(bot, this.ctx.s.settings.get()) };
     const scope = this.ctx.s.logins.scopeOfBot(bot);
     const own = ownModel(thread);
+    // LABIB: the agent's next account comes before a backup model: back to the agent, and the pool picks the account
+    if (this.backups.rotates(scope, bot, own)) { if (thread.fallback) await this.moveModel(run, own, undefined); return; }
     if (!thread.fallback && !list.backups.length && !this.backups.pool(scope, own).length) return;
     if (asksFirst(bot, list.backups) && thread.fallback && this.backups.blocked(scope, own) && !this.backups.blocked(scope, thread)) return;
     const want = this.backups.pick(list, own, scope);
     if (!want || sameModel(want, thread)) return;
     if (sameModel(want, own)) return this.moveModel(run, want, undefined);
+    run.picked = want; // LABIB
     const reason = thread.fallback?.reason ?? this.backups.blocked(scope, own)?.reason ?? 'down';
     await this.moveModel(run, want, thread.fallback ?? this.fallbackOf(thread, reason));
   }
@@ -1231,6 +1241,9 @@ export class ChatService {
     const failed = { providerId: thread.providerId, modelId: thread.modelId };
     this.backups.strike(scope, failed, reason, error);
     tried.push({ ...failed, reason });
+    // LABIB: a backup named without a model runs on its agent's default, and the chat then says which: both names are tried,
+    // or that backup would be asked again without end
+    if (run.picked?.providerId === failed.providerId && !sameModel(run.picked, failed)) tried.push({ providerId: failed.providerId, modelId: run.picked.modelId, reason });
     if (reason === 'limit') void this.ctx.s.limits.request(scope, [thread.providerId], 'force').catch(() => undefined);
     const list = { backups: backupsOf(bot, this.ctx.s.settings.get()) };
     const own = ownModel(thread);
@@ -1245,6 +1258,7 @@ export class ChatService {
       return { error: t('main.backup.none', { list: why.join('; ') }) };
     }
     this.ctx.log.info(`thread ${thread.id}: ${this.backups.label(scope, failed)} couldn't answer (${reason}); ${this.backups.label(scope, next)} takes over`);
+    run.picked = next; // LABIB
     await this.moveModel(run, next, sameModel(next, own) ? undefined : thread.fallback ?? this.fallbackOf(thread, reason));
     const msg = run.agentMsg;
     const done = msg ? transcriptText({ ...msg, parts: msg.parts.filter((p) => p.type !== 'system') }) : '';

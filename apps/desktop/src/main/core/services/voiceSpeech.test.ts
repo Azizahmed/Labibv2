@@ -240,33 +240,34 @@ describe('speaking in a call: the reading is heard while it is made', () => {
   it('hands the first audio on long before the reading is over, on a voice as slow as a real one', async () => {
     const voice = await boot();
     // a session takes 150 ms to open, the first audio comes 100 ms after the words, audio is made at twice real time
+    // (six seconds of it: a machine that stands still for a second doesn't make the first piece look late)
     fake.tune({ voiceSlow: { openMs: 150, firstMs: 100, pace: 2 } });
-    fake.voice.seconds = 2;
+    fake.voice.seconds = 6;
     const { r, pieces, ms } = await streamed(voice, 'عاصمة فرنسا هي باريس.');
     expect(pieces.map((p) => p.seq)).toEqual(pieces.map((_, i) => i));
-    expect(pieces.reduce((n, p) => n + p.samples, 0)).toBe(48_000);
-    expect(r).toMatchObject({ durationMs: 2000, language: 'ar', timing: { server: { warm: false } } });
+    expect(pieces.reduce((n, p) => n + p.samples, 0)).toBe(144_000);
+    expect(r).toMatchObject({ durationMs: 6000, language: 'ar', timing: { server: { warm: false } } });
     expect(r.cut).toBeUndefined();
-    // the whole reading took over a second to make; its first piece was here in about a quarter of one
-    expect(ms).toBeGreaterThan(1150);
-    expect(pieces[0]!.at).toBeLessThan(600);
-    expect(r.timing.firstMs).toBeLessThan(600);
+    // the whole reading took over three seconds to make; its first piece was here in about a quarter of one
+    expect(ms).toBeGreaterThan(3150);
+    expect(pieces[0]!.at).toBeLessThan(1600);
+    expect(r.timing.firstMs).toBeLessThan(1600);
     expect(fake.requests.filter((x) => x.path === '/voice/speak/stream').map((x) => x.body)).toEqual([{ text: 'عاصمة فرنسا هي باريس.', language: 'ar' }]);
     // the minutes are counted there and told here
-    expect((await voice.speech.allowance()).allowance!.remainingSeconds).toBe(898);
+    expect((await voice.speech.allowance()).allowance!.remainingSeconds).toBe(894);
   });
 
   it('asks the server to get its voice ready while a call is on, so the next sentence waits for no session', async () => {
     const voice = await boot({ deps: { systemLanguage: () => 'ar-SA' } });
-    fake.tune({ voiceSlow: { openMs: 300, firstMs: 20, pace: 50 } });
+    fake.tune({ voiceSlow: { openMs: 1500, firstMs: 20, pace: 50 } });
     fake.voice.seconds = 0.5;
     // voice mode's own call, every 20 s while it is open
     await voice.warm('voice');
-    await new Promise((res) => setTimeout(res, 350));
+    await new Promise((res) => setTimeout(res, 1750));
     expect(fake.requests.filter((x) => x.path === '/voice/warm').map((x) => x.body)).toEqual([{ language: 'ar' }]);
     const first = await streamed(voice, 'أهلًا بك.');
     expect(first.r.timing.server).toMatchObject({ warm: true });
-    expect(first.pieces[0]!.at).toBeLessThan(250);
+    expect(first.pieces[0]!.at).toBeLessThan(1250); // less than a session takes to open
     // asked again at once, the server is not: once every while is enough
     await voice.warm('voice');
     expect(fake.requests.filter((x) => x.path === '/voice/warm').length).toBe(1);
@@ -274,7 +275,7 @@ describe('speaking in a call: the reading is heard while it is made', () => {
 
   it('stops the server’s voice when the reading is stopped, and only what was made is counted', async () => {
     const voice = await boot();
-    fake.tune({ voiceSlow: { openMs: 0, firstMs: 0, pace: 5 } });
+    fake.tune({ voiceSlow: { openMs: 0, firstMs: 0, pace: 1 } });
     fake.voice.seconds = 30;
     const { r, pieces } = await streamed(voice, 'جواب طويل جدًا.', { stopAfter: 3 });
     expect(r.cut).toBe(true);

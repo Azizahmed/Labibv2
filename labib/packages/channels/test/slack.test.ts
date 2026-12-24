@@ -11,7 +11,9 @@ import { STORE_FILE } from '../src';
 import { channelThreads, fakeFetch, fakeSockets, startRig, until, type Hit, type Rig } from './harness';
 
 const sockets = fakeSockets();
-sockets.onOpen((s) => s.push({ type: 'hello', num_connections: 1 }));
+/** the sockets Slack has greeted: before its hello a connection isn't in use, and nothing else said on it counts */
+const greeted = new Set<unknown>();
+sockets.onOpen((s) => { s.push({ type: 'hello', num_connections: 1 }); greeted.add(s); });
 const slack = fakeFetch((h: Hit) => {
   if (h.url.host === 'files.slack.test') return new Response('OK', { status: 200 });
   const method = h.url.pathname.replace('/api/', '');
@@ -131,7 +133,7 @@ describe('Slack', () => {
   it('reconnects after a dropped socket and after Slack asks for a refresh', async () => {
     const before = sockets.all.length;
     sockets.all.at(-1)!.drop(1006);
-    await until(() => sockets.all.length === before + 1);
+    await until(() => sockets.all.length === before + 1 && greeted.has(sockets.all[before]));
     sockets.all.at(-1)!.push({ type: 'disconnect', reason: 'refresh_requested' });
     await until(() => sockets.all.length === before + 2 && sockets.all[before]!.closed);
     expect(rig.host.list().channels[0]!.status).toBe('running');

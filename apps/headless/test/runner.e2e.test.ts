@@ -5,12 +5,12 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Core } from '../../desktop/src/main/core/app';
-import { twoCopies, type Copy, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type Copy, type TwoCopies } from './twoCopies';
 
 let two: TwoCopies;
 let mac: Copy;
 let cloud: Copy;
-const settle = () => new Promise((r) => setTimeout(r, 400));
+const settle = () => settled(two);
 
 beforeAll(async () => {
   two = await twoCopies();

@@ -10,10 +10,10 @@ import type { Core } from '../../desktop/src/main/core/app';
 import { DAY } from '../../../labib/server/src/util';
 import {
   agent, asked, backendHome, computerRow, endPlan, everyKind, finishCloud, folderFile, hasAll, later, look, lookUntil,
-  memoryLine, movedBack, movedUp, onceRoutine, oneAtMost, runsOn, say, seen, sha, sleep, telegram, texts, until, write, type Thing,
+  memoryLine, movedBack, movedUp, onceRoutine, oneAtMost, runsOn, say, seen, sha, telegram, texts, until, write, type Thing,
 } from './cuts';
 import { atPeer, stopTwo, two, use, watchAsks } from './moves';
-import { twoCopies, type Copy, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type Copy, type TwoCopies } from './twoCopies';
 
 afterEach(stopTwo);
 
@@ -247,7 +247,7 @@ describe('the backend out of reach for days, as the move was asked', () => {
     await two.mac.core.services.cloudSync!.round('back');
     await lookUntil(two, movedUp(two), 'moved up once the backend is back');
     await two.cloud.core.services.runner!.tick();
-    await sleep(200);
+    await settled(two, 200);
     for (const c of [two.mac.core, two.cloud.core]) hasAll(c, things);
     expect(asked(two, 'Call the bank today')).toBe(1);
   }, 60_000);

@@ -8,12 +8,12 @@ import { CloudApiError } from '@appubot/client';
 import type { Core } from '../../desktop/src/main/core/app';
 import { backendTokenFor } from '../../../labib/server/src/context';
 import { DAY, MINUTE } from '../../../labib/server/src/util';
-import { twoCopies, type Copy, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type Copy, type TwoCopies } from './twoCopies';
 
 let two: TwoCopies;
 let mac: Copy;
 let cloud: Copy;
-const settle = () => new Promise((r) => setTimeout(r, 400));
+const settle = () => settled(two);
 
 beforeAll(async () => {
   two = await twoCopies();
