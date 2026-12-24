@@ -365,6 +365,7 @@ export class DeletionService {
     // the copy a move left on the server before goes with it: not done until it has (or its server was given up after a week, and the operators told)
     await this.computers.moves?.dropCopiesOf(c.id);
     if (await repo.moves.one({ computerId: c.id, copy: 'kept' })) return false;
+    for (const m of await repo.moves.find({ computerId: c.id })) await repo.jobs.deleteWhere({ key: { in: [`move:${m.id}`, `move-clean:${m.id}`] }, status: 'queued' });
     await repo.moves.deleteWhere({ computerId: c.id });
     await repo.pairings.deleteWhere({ computerId: c.id });
     await repo.notices.deleteWhere({ computerId: c.id });

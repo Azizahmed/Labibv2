@@ -72,7 +72,7 @@ export class Alerts {
   fromLog(line: string): void {
     if (!line.startsWith('ALERT: ')) return;
     const text = line.slice(7);
-    void this.event('log', 'The backend’s log has an alert', { key: /\b[a-z]{2,6}_[\w-]{12}\b/.exec(text)?.[0] ?? text.slice(0, 60), text });
+    void this.event('log', 'The backend’s log has an alert', { key: /\b[a-z]{2,6}_[\w-]{12}(?![\w-])/.exec(text)?.[0] ?? text.slice(0, 60), text });
   }
 
   /** a request that ended in a 500. `path`: only its first words are kept (the rest may be somebody's id) */

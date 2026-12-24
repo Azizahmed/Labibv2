@@ -24,9 +24,9 @@ export class World {
   readonly twice: string[] = [];
   private repo!: Repo;
 
-  static async make(o: { servers?: string[]; plan?: Record<string, unknown> } = {}): Promise<World> {
+  static async make(o: { servers?: string[]; plan?: Record<string, unknown>; repo?: Repo } = {}): Promise<World> {
     const w = new World();
-    w.repo = memoryRepo();
+    w.repo = o.repo ?? memoryRepo();
     w.h = await harness({ PANEL_OPERATORS: 'boss@labib.bot,look@labib.bot=viewer' }, w.repo);
     w.hosts = new FakeHosts(w.h.compute, o.servers ?? ['one', 'two']);
     const { token } = await subscribe(w.h, 'you@example.com', o.plan);
@@ -36,7 +36,8 @@ export class World {
     w.h.compute.boxes.get(c.providerId!)!.data = 'my agents and files';
     await w.beat();
     for (const x of [w.h.compute, w.hosts.mover, w.h.control]) w.watch(x as unknown as Record<string, unknown>);
-    w.watch(w.repo.moves as never, 'moves.'); w.watch(w.repo.computers as never, 'computers.'); w.watch(w.repo.jobs as never, 'jobs.');
+    const calls = ['insert', 'get', 'one', 'find', 'count', 'update', 'delete', 'deleteWhere'];
+    w.watch(w.repo.moves as never, 'moves.', calls); w.watch(w.repo.computers as never, 'computers.', calls); w.watch(w.repo.jobs as never, 'jobs.', calls);
     w.watch(w.repo as never, 'repo.', ['changeMove', 'changeComputer', 'claimJob']);
     return w;
   }

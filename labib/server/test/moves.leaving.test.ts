@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DELETE_WAIT_DAYS } from '../src/services/deletion';
 import { DAY, MINUTE } from '../src/util';
+import { pgRepo } from '../src/db/repo';
+import { pgSchemaUrl } from './helpers';
 import { World } from './moveWorld';
 
 /**
@@ -89,6 +91,15 @@ describe('an account deleted while its computer moves', () => {
     expect(await w.h.ctx.repo.moves.count({})).toBe(0);
   });
 
+  it('in the middle of its second move: the first one leaves nothing behind either', async () => {
+    const w = await World.make(), who = await account(w);
+    await w.start(); await w.until(w.over(), 'the first move');
+    await w.start('one');
+    w.before = async (_, name) => { if (name === 'send') { w.before = null; w.gone = true; await w.apart(() => due(w, 'running')); } };
+    await w.until(deleted(w, who), 'the deletion');
+    await nothingLeft(w, 'after two moves');
+  });
+
   it('a move isn’t begun for one whose deletion runs; one that only waits for its day moves as any other', async () => {
     const w = await World.make(), who = await account(w);
     await w.h.ctx.repo.accountDeletions.insert({ id: who, askedAt: w.h.now(), deleteAt: w.h.now() + 14 * DAY, by: 'person', unproved: false, status: 'waiting', stopped: [], startedAt: null, doneAt: null });
@@ -148,6 +159,24 @@ describe('what the operators hear of a move', () => {
     w.hosts.down.delete('one');
     await w.until(w.over(), 'the end');
     expect((await w.move(m.id)).step).toBe('done');
+  });
+});
+
+/** the same on Postgres: skipped without DATABASE_URL */
+const url = await pgSchemaUrl();
+describe.skipIf(!url)('on Postgres', () => {
+  it('moves, and is deleted in the middle of the next move, with the old copy', async () => {
+    const w = await World.make({ repo: await pgRepo(url!) }), who = await account(w);
+    const m = await w.start(); await w.until(w.over(), 'the move');
+    expect((await w.move(m.id)).step).toBe('done');
+    expect(await w.wellOn('two')).toBeNull();
+    const back = await w.start('one');
+    w.before = async (_, name) => { if (name === 'send') { w.before = null; w.gone = true; await w.apart(() => due(w, 'running')); } };
+    await w.until(deleted(w, who), 'the deletion');
+    expect(back.id).not.toBe(m.id);
+    await nothingLeft(w, 'on Postgres');
+    expect(await alerts(w)).toEqual([]);
+    await w.h.close();
   });
 });
 
