@@ -54,8 +54,8 @@ describe('the starter cards', () => {
     });
   }
 
-  it('offers the catalogue’s 51 skills as chips', () => {
-    expect(skillChips(catalogue, 'ar')).toHaveLength(51);
+  it('offers the catalogue’s 56 skills as chips', () => {
+    expect(skillChips(catalogue, 'ar')).toHaveLength(56);
     expect(skillChips(catalogue, 'en').find((c) => c.id === 'day-ahead')!.title).toBe('The day ahead');
   });
 });

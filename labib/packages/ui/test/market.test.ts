@@ -24,15 +24,15 @@ describe('the Marketplace\'s shelves', () => {
   it('list the rows shelf by shelf, in the shelves\' order, leaving empty shelves out', () => {
     const shelves = onShelves(skillRows(c, 'en'));
     expect(shelves.map((s) => s.shelf)).toEqual(SHELVES.filter((s) => shelves.some((x) => x.shelf === s)));
-    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(51);
+    expect(shelves.reduce((n, s) => n + s.rows.length, 0)).toBe(56);
   });
 });
 
 describe('the Agents section', () => {
-  it('lists the fourteen teams, then the twenty-four single agents, in the interface\'s language', () => {
+  it('lists the fifteen teams, then the twenty-four single agents, in the interface\'s language', () => {
     const ar = agentRows(c, 'ar');
-    expect(ar).toHaveLength(38);
-    expect(ar.slice(0, 14).every((r) => r.kind === 'team')).toBe(true);
+    expect(ar).toHaveLength(39);
+    expect(ar.slice(0, 15).every((r) => r.kind === 'team')).toBe(true);
     const ops = ar.find((r) => r.id === 'operations-office')!;
     expect(ops.name).toBe('مكتب العمليات');
     expect(ops.members).toEqual(['لمياء', 'مراد', 'أسماء', 'حمزة', 'ندى']);
@@ -49,17 +49,17 @@ describe('the Agents section', () => {
     // words built outside the catalogue (the person's own skills) are folded too
     expect(search([{ id: 'x', hay: 'مُسَوَّدة' }], 'مسودة')).toHaveLength(1);
     expect(search(rows, 'operations').map((r) => r.id)).toContain('operations-office');
-    expect(search(rows, '  ')).toHaveLength(38);
+    expect(search(rows, '  ')).toHaveLength(39);
     expect(search(rows, 'zzzz')).toEqual([]);
   });
 
-  it('features Saudi Business Agents first (NDI team, Raed, and every team or solo agent serving the Saudi business market)', () => {
+  it('features Saudi Business Agents first (NDI team, the Founding team, Raed, and every team or solo agent serving the Saudi business market)', () => {
     const rows = agentRows(c, 'en');
     const saudi = saudiBusinessAgents(rows);
     expect(saudi.map((r) => r.id)).toEqual([...SAUDI_BUSINESS_IDS]);
-    expect(saudi.slice(0, 4).map((r) => r.id)).toEqual(['ndi-team', 'entrepreneurship-expert', 'zatca-books', 'saudi-sales']);
+    expect(saudi.slice(0, 4).map((r) => r.id)).toEqual(['ndi-team', 'founding-team', 'entrepreneurship-expert', 'zatca-books']);
     expect(featured(rows).map((r) => r.id)).toEqual([...SAUDI_BUSINESS_IDS]);
-    expect(featured(rows, 3).map((r) => r.id)).toEqual(['ndi-team', 'entrepreneurship-expert', 'zatca-books']);
+    expect(featured(rows, 3).map((r) => r.id)).toEqual(['ndi-team', 'founding-team', 'entrepreneurship-expert']);
   });
 
   it('knows the catalogue agents\' names in both languages', () => {

@@ -138,8 +138,8 @@ export const STRINGS = {
   'teams.kicker': { en: 'Hire a team', ar: 'وظّف فريقا' },
   'teams.title': { en: 'Hire a whole team in one click.', ar: 'وظّف فريقا كاملا بضغطة واحدة.' },
   'teams.sub': {
-    en: '14 ready teams in Arabic and English. Hiring one creates its agents, with their names, faces and skills, and a room with a lead, all at once.',
-    ar: '14 فريقا جاهزا بالعربية والإنجليزية. توظيف فريق ينشئ وكلاءه بأسمائهم ووجوههم ومهاراتهم، وغرفة يقودها أحدهم، دفعة واحدة.',
+    en: '15 ready teams in Arabic and English. Hiring one creates its agents, with their names, faces and skills, and a room with a lead, all at once.',
+    ar: '15 فريقا جاهزا بالعربية والإنجليزية. توظيف فريق ينشئ وكلاءه بأسمائهم ووجوههم ومهاراتهم، وغرفة يقودها أحدهم، دفعة واحدة.',
   },
   'teams.example': {
     en: 'Hire the {team} and you get its agents and their room. Your first message goes to {lead}, {role}, who hands out the work.',
