@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { DevKeptMailer, type KeptMessage } from '../src/adapters/messaging';
+import type { KeptMessage } from '../src/adapters/messaging';
 import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import { loadConfig } from '../src/config';
 import { sealSecret } from '../src/panel/totp';
@@ -8,13 +8,13 @@ import { SndrMailer } from '../src/adapters/messaging/sndr';
 import { DIGEST_MS, ERRORS_MANY, MAILS_A_DAY, plain, SETTLE_MS } from '../src/services/alerts';
 import { readiness, WORKER_LATE_MS } from '../src/services/watch';
 import { DAY, MINUTE, newId, newToken } from '../src/util';
-import { harness, pgSchemaUrl, SECRET, subscribe, type Harness } from './helpers';
+import { harness, OtherMailer, pgSchemaUrl, SECRET, subscribe, type Harness } from './helpers';
 
 /** step 7: what breaks is told once, reminded of now and then, and told when it is over (services/alerts.ts, watch.ts) */
 const HOUR = 60 * MINUTE;
 const OPS = 'ops@labib.test';
 
-class Mailer extends DevKeptMailer {
+class Mailer extends OtherMailer {
   fail: string | null = null;
   tries: KeptMessage[] = [];
   override async sendKept(m: KeptMessage): Promise<void> {

@@ -12,6 +12,8 @@ import type { AlertRow } from '../src/db/tables';
 import { Alerts } from '../src/services/alerts';
 import { deletionMail, type DeletionStep } from '../src/services/deletionMail';
 import { FIRST, keptMail, type KeptMailFacts } from '../src/services/keptMail';
+import { planMail, type PlanMailFacts, type PlanMailWhat } from '../src/services/planMail';
+import { periodAmount } from '../src/plans';
 import { DAY, MINUTE } from '../src/util';
 
 export type ExampleMail = Pick<Mail, 'to' | 'subject' | 'text' | 'html'>;
@@ -69,6 +71,32 @@ export async function examples(): Promise<Example[]> {
     await add(`deletion-asked-${s}`, 'Account deletion asked for', s, (m) => m.sendKept(gone(l, 'asked')));
     await add(`deletion-undone-${s}`, 'Account deletion called off', s, (m) => m.sendKept(gone(l, 'undone')));
     await add(`deletion-done-${s}`, 'Account deleted', s, (m) => m.sendKept(gone(l, 'deleted')));
+  }
+
+  const TEAM = { ar: 'فريق المبيعات', en: 'Najd Trading' };
+  const plan = (l: 'ar' | 'en' | null, what: PlanMailWhat, team = false): PlanMailFacts => ({
+    key: 'example', to: TO, locale: l, what, ...(team ? { team: TEAM[l ?? 'ar'] } : {}), account: `${RUN}/account${team ? '/teams/team_example' : ''}`, app: `${RUN}/app`, support: 'support@labib.bot',
+  });
+  const [starter, pro, seats] = [periodAmount('starter', 'monthly'), periodAmount('pro', 'yearly'), periodAmount('team', 'monthly', 3)];
+  const month = NOW + 30 * DAY;
+  for (const l of ['ar', 'en', null] as const) {
+    const s = l ?? 'both';
+    const mail = (id: string, name: string, what: PlanMailWhat, team = false) => add(`plan-${id}-${s}`, name, s, (m) => m.sendKept(planMail(plan(l, what, team))));
+    await mail('failed', 'Renewal not paid', { kind: 'failed', plan: 'starter', dueAt: NOW, amount: starter, retryHours: 12, stopsAt: NOW + 3 * DAY, keepDays: 60 });
+    await mail('failed-team', 'Renewal not paid, a team’s', { kind: 'failed', plan: 'team', dueAt: NOW, amount: seats, retryHours: 12, stopsAt: NOW + 3 * DAY, keepDays: 60 }, true);
+    await mail('failed-no-card', 'Renewal not paid, no saved card', { kind: 'failed', plan: 'starter', dueAt: NOW, amount: starter, retryHours: null, stopsAt: NOW + 3 * DAY, keepDays: 60 });
+    await mail('offer', 'The pre-launch price ends', { kind: 'offer', plan: 'starter', from: 4_400, to: starter, at: NOW + 7 * DAY });
+    await mail('started', 'Plan paid for, at the pre-launch price', { kind: 'started', plan: 'starter', interval: 'monthly', amount: 4_400, next: { at: month, amount: starter }, offer: 'thisMonth' });
+    await mail('started-year', 'Plan paid for, a year', { kind: 'started', plan: 'pro', interval: 'yearly', amount: pro, next: { at: NOW + 365 * DAY, amount: pro } });
+    await mail('started-team', 'Plan paid for, a team’s', { kind: 'started', plan: 'team', interval: 'monthly', amount: seats, seats: 3, next: { at: month, amount: seats } }, true);
+    await mail('started-trial', 'Trial begun (off today)', { kind: 'started', plan: 'starter', interval: 'monthly', amount: 100, trialEndsAt: NOW + 7 * DAY, next: { at: NOW + 7 * DAY, amount: 4_400 }, offer: { regular: starter, from: NOW + 37 * DAY } });
+    await mail('cancelled', 'Renewal cancelled', { kind: 'cancelled', plan: 'starter', endsAt: month, keepDays: 60 });
+    await mail('cancelled-team', 'Renewal cancelled, a team’s', { kind: 'cancelled', plan: 'team', endsAt: month, keepDays: 60 }, true);
+    await mail('refund', 'Refund', { kind: 'refund', amount: starter, paid: starter, paidAt: NOW - 3 * DAY, of: 'checkout', plan: 'starter', next: { at: month, amount: starter } });
+    await mail('refund-part', 'Refund of part, a team’s', { kind: 'refund', amount: 10_050, paid: seats, paidAt: NOW - 3 * DAY, of: 'renewal' }, true);
+    await mail('refund-voice', 'Refund of extra voice time', { kind: 'refund', amount: 1_900, paid: 1_900, paidAt: NOW - 3 * DAY, of: 'voice_hour' });
+    await mail('free', 'Free plan, no end', { kind: 'free', plan: 'starter', until: null, keepDays: 60, replacedPaid: false });
+    await mail('free-until', 'Free plan with an end, in place of a paid one', { kind: 'free', plan: 'pro', until: NOW + 90 * DAY, keepDays: 60, replacedPaid: true });
   }
 
   const down = alertRow({ id: 'host:host1:down', title: 'The server host1 doesn’t answer', texts: ['host1: connect ECONNREFUSED. Its computers can’t be reached, made or woken'] });

@@ -4,11 +4,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CloudComputerSchema, CloudHeartbeatResponseSchema } from '@appubot/protocol';
-import { DevKeptMailer } from '../src/adapters/messaging';
 import { MailError } from '../src/adapters/messaging/mailer';
 import { backendTokenFor } from '../src/context';
 import { DAY, MINUTE } from '../src/util';
-import { harness, subscribe, type Harness } from './helpers';
+import { harness, OtherMailer, subscribe, type Harness } from './helpers';
 
 const computer = async (h: Harness, token: string) => CloudComputerSchema.parse((await h.call('GET', '/v1/computer', { token })).json);
 const tick = async (h: Harness) => { await h.worker.schedule(); await h.work(); };
@@ -211,7 +210,7 @@ describe('delete it now', () => {
 
 describe('reminders before it is deleted', () => {
   it('writes at the end, and 30, 7 and 1 days before, once each', async () => {
-    const keptMailer = new DevKeptMailer();
+    const keptMailer = new OtherMailer();
     const h = await harness({}, undefined, { keptMailer });
     await ended(h);
     const at: [number, string][] = [];
@@ -228,7 +227,7 @@ describe('reminders before it is deleted', () => {
   });
 
   it('writes in Arabic to someone who uses Labib in Arabic', async () => {
-    const keptMailer = new DevKeptMailer();
+    const keptMailer = new OtherMailer();
     const h = await harness({}, undefined, { keptMailer });
     await subscribe(h);
     const acc = (await h.ctx.repo.accounts.find({}))[0]!;
@@ -241,7 +240,7 @@ describe('reminders before it is deleted', () => {
   });
 
   it('sends nothing while no email service is set up, and only what is due once one is', async () => {
-    const keptMailer = new DevKeptMailer();
+    const keptMailer = new OtherMailer();
     (keptMailer as { configured: boolean }).configured = false;
     const h = await harness({}, undefined, { keptMailer });
     await ended(h);
@@ -253,10 +252,10 @@ describe('reminders before it is deleted', () => {
   });
 
   it('an email service that refuses is asked again hours later, not every minute, and the reminder still goes', async () => {
-    const keptMailer = new DevKeptMailer();
+    const keptMailer = new OtherMailer();
     const send = keptMailer.sendKept.bind(keptMailer);
     let asked = 0;
-    keptMailer.sendKept = async () => { asked += 1; throw new MailError('ALERT: used up (402 quota_exceeded)', true); };
+    keptMailer.sendKept = async (m) => { if (m.key.startsWith('plan-')) return; asked += 1; throw new MailError('ALERT: used up (402 quota_exceeded)', true); };
     const h = await harness({}, undefined, { keptMailer });
     await ended(h);
     for (let i = 0; i < 10; i++) { h.advance(MINUTE); await tick(h); }
@@ -268,7 +267,7 @@ describe('reminders before it is deleted', () => {
   });
 
   it('says that everything moves back by itself where it does, and nothing once it is back', async () => {
-    const keptMailer = new DevKeptMailer();
+    const keptMailer = new OtherMailer();
     const h = await harness({ SYNC_ACCOUNTS: 'all' }, undefined, { keptMailer });
     await ended(h);
     h.advance(MINUTE); await tick(h);
@@ -286,7 +285,7 @@ describe('reminders before it is deleted', () => {
   });
 
   it('stops when the plan is bought again', async () => {
-    const keptMailer = new DevKeptMailer();
+    const keptMailer = new OtherMailer();
     const h = await harness({}, undefined, { keptMailer });
     const { token } = await ended(h);
     h.advance(MINUTE); await tick(h);

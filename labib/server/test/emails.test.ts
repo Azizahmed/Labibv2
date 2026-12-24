@@ -4,6 +4,7 @@ import { LABIB_TOKENS } from '@labib/brand';
 import { alertDoc, ALERT_BREAK, mailAddress, mailBodies, mailName, MAX_HTML_BYTES, type MailDoc } from '../src/adapters/messaging/template';
 import { whatToDo } from '../src/services/alertAdvice';
 import { keptMail } from '../src/services/keptMail';
+import { planMail } from '../src/services/planMail';
 import { DAY } from '../src/util';
 import { caught, examples, RUN, type Example } from './emailExamples';
 
@@ -45,7 +46,7 @@ describe('every email', () => {
   }));
 
   it('links only to our own addresses, as they are: nothing counts who opened or clicked', () => each(({ mail }) => {
-    for (const h of hrefs(mail.html)) expect(h).toMatch(/^(https:\/\/run\.labib\.bot\/(invite\?token=invtok_example|reset-password\?t=example|account|account\/delete)|https:\/\/labib\.bot\/brand\/email-mark\.png|mailto:support@labib\.bot)$/);
+    for (const h of hrefs(mail.html)) expect(h).toMatch(/^(https:\/\/run\.labib\.bot\/(invite\?token=invtok_example|reset-password\?t=example|account|account\/delete|account\/teams\/team_example|app)|https:\/\/labib\.bot\/brand\/email-mark\.png|mailto:support@labib\.bot)$/);
   }));
 
   it('says why it came, in short plain words: no exclamation mark, no tanween, one word for each thing', () => each(({ mail, langs, alert }) => {
@@ -129,6 +130,10 @@ describe('what somebody else wrote', () => {
     expect(m.subject + m.text + m.html).not.toMatch(/evil\.example|\{\{/);
     expect(m.html).not.toMatch(/<b>/);
     expect(m.subject).not.toContain('\n');
+    const p = await caught((x) => x.sendKept(planMail({ key: 'k', to: 'sara@example.com', locale: null, team: '<b>evil.example</b>\n{{x}}', account: `${RUN}/account`, app: `${RUN}/app`, support: 'support@labib.bot', what: { kind: 'cancelled', plan: 'team', endsAt: 7 * DAY, keepDays: 60 } })));
+    expect(p.subject + p.text + p.html).not.toMatch(/evil\.example|\{\{/);
+    expect(p.html).not.toMatch(/<b>/);
+    expect(p.subject).not.toContain('\n');
   });
 
   it('a button goes to a web address or nowhere', () => {
@@ -148,7 +153,7 @@ describe('alerts', () => {
   });
 
   it('there is something to do for every kind, and for one nobody thought of', () => {
-    for (const id of ['host:a:down', 'host:a:full', 'host:a:memory', 'host:a:image', 'relay:down', 'backups:late', 'billing.renewals', 'provider.credit', 'provider.cranl', 'computer.not_applied', 'payment:leaving', 'deletion:late', 'deletion:team', 'job:computer.wake', 'job:account.delete', 'log']) expect(whatToDo(id)).not.toBe(whatToDo('new:thing'));
+    for (const id of ['host:a:down', 'host:a:full', 'host:a:memory', 'host:a:image', 'relay:down', 'backups:late', 'billing.renewals', 'provider.credit', 'provider.cranl', 'computer.not_applied', 'payment:leaving', 'deletion:late', 'deletion:team', 'job:computer.wake', 'job:account.delete', 'job:mail.plan', 'log']) expect(whatToDo(id)).not.toBe(whatToDo('new:thing'));
     expect(whatToDo('new:thing')).toMatch(/log/);
   });
 

@@ -1,6 +1,5 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { FakeGoogle } from '../src/adapters/google';
-import { DevKeptMailer } from '../src/adapters/messaging';
 import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import * as T from '../src/db/tables';
 import { DELETE_WAIT_DAYS, GONE_MEMBER } from '../src/services/deletion';
@@ -8,7 +7,7 @@ import { hashPassword } from '../src/services/passwords';
 import { totpAt, TOTP_STEP_MS } from '../src/panel/totp';
 import { panelEnrolCommand } from '../src/admin/panelEnrol';
 import { DAY, MINUTE } from '../src/util';
-import { harness, pgSchemaUrl, subscribe, type Harness } from './helpers';
+import { harness, OtherMailer, pgSchemaUrl, subscribe, type Harness } from './helpers';
 
 /** step 14: an account is deleted, wholly and only it (services/deletion.ts, leaving.ts) */
 const HOUR = 60 * MINUTE;
@@ -129,7 +128,7 @@ afterAll(async () => { for (const r of repos) await r.close(); });
 for (const [name, repo] of [['memory', async () => memoryRepo()], ...(pgUrl ? [['postgres', async () => { const r = await pgRepo(pgUrl); repos.push(r); return r; }] as const] : [])] as [string, () => Promise<Repo>][]) {
   describe(`deleting an account (${name})`, () => {
     it('waits, then takes everything of the person and nothing of anybody else', async () => {
-      const mailer = new DevKeptMailer();
+      const mailer = new OtherMailer();
       const h = await harness({}, await repo(), { keptMailer: mailer });
       const w = await world(h);
       expect((await h.call('GET', '/v1/account/deletion', { token: w.alice })).json).toMatchObject({
@@ -461,7 +460,7 @@ describe('who may ask', () => {
   });
 
   it('nothing of what a sign-up and its email leave behind stays: codes, invites it sent, sessions', async () => {
-    const mailer = new DevKeptMailer();
+    const mailer = new OtherMailer();
     const h = await harness({}, undefined, { keptMailer: mailer });
     const r = h.ctx.repo;
     // the sign-up sends a code by itself; it confirms the email; then a team, an invite whose email failed, one more code
@@ -515,7 +514,7 @@ describe('who may ask', () => {
   });
 
   it('asking and calling off in turn sends four emails a day, no more; the last one always goes', async () => {
-    const mailer = new DevKeptMailer();
+    const mailer = new OtherMailer();
     const h = await harness({}, undefined, { keptMailer: mailer });
     await signIn(h, ALICE);
     const id = await idOf(h, ALICE);
