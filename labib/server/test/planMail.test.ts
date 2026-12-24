@@ -91,7 +91,7 @@ describe('a plan paid for', () => {
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe('alice@acme.test');
     expect(mail.sent[0]!.subject).toContain('Acme’s Team plan is active');
-    expect(mail.sent[0]!.text).toMatch(/SAR 349, VAT included, for the month with 3 members/);
+    expect(mail.sent[0]!.text).toMatch(/SAR 349, VAT included, for a month with 3 members/);
     expect(mail.sent[0]!.text).toContain(`https://api.test/account/teams/${s.ownerId}`);
   });
 
@@ -128,7 +128,7 @@ describe('a renewal that wasn’t paid', () => {
     expect(s.status).toBe('past_due');
     const [m] = about(mail, 'failed');
     expect(m).toMatchObject({ to: 'you@example.com', locale: 'en', subject: 'The payment for your Starter plan didn’t go through' });
-    expect(m!.text).toContain(`due to renew on ${en(s.periodEnd)} for SAR 89`);
+    expect(m!.text).toContain(`due to renew on ${en(s.periodEnd)}, and we couldn’t charge the saved card SAR 89 for it.`);
     expect(m!.text).toContain('try the saved card again every 12 hours');
     expect(m!.text).toContain(`your cloud computer stops on ${en(s.pastDueEndsAt!)}. We keep your agents and files for 60 days after that`);
     expect(m!.text).toContain('https://api.test/app');

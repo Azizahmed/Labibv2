@@ -46,11 +46,11 @@ export interface PlanMailFacts {
   what: PlanMailWhat;
 }
 
-/** money as the account page writes it */
+/** money as the account page writes it, never cut in two at a line's end */
 const sar = (halalas: number, l: MailLang): string => {
   const v = halalas / 100;
   const n = Number.isInteger(v) ? String(v) : v.toFixed(2);
-  return l === 'ar' ? `${n} ر.س` : `SAR ${n}`;
+  return l === 'ar' ? `${n}\u00a0ر.س` : `SAR\u00a0${n}`;
 };
 /** «60 يوما»، «7 أيام» */
 const daysAr = (n: number): string => (n === 1 ? 'يوما واحدا' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوما`);
@@ -72,7 +72,7 @@ function english(f: PlanMailFacts): Words {
     case 'failed': return {
       heading: `The payment for ${plan(w.plan)} didn’t go through`,
       blocks: [
-        { p: `The plan was due to renew on ${d(w.dueAt)} for ${m(w.amount)}. ${w.retryHours ? 'The payment didn’t go through.' : 'It couldn’t be paid, because there is no saved card we can charge for it.'}` },
+        { p: `The plan was due to renew on ${d(w.dueAt)}, and ${w.retryHours ? `we couldn’t charge the saved card ${m(w.amount)} for it` : `there is no saved card we can charge ${m(w.amount)} for it`}.` },
         { p: `${w.retryHours ? `We’ll try the saved card again every ${w.retryHours} hours. If the payment still doesn’t go through` : 'If it isn’t paid'}, ${its} cloud computer stops on ${d(w.stopsAt)}. We keep ${its} agents and files for ${daysEn(w.keepDays)} after that, then delete them.` },
         { p: `${w.retryHours ? 'Check that the card has enough balance and hasn’t expired. ' : ''}${team ? `To pay with ${w.retryHours ? 'another' : 'a'} card, write to ${f.support}.` : `To pay with ${w.retryHours ? 'another' : 'a'} card, open Labib, go to Settings › Billing and choose Update card.`}` },
         team ? account : link('Open Labib', f.app),
@@ -93,7 +93,7 @@ function english(f: PlanMailFacts): Words {
         blocks: [
           { p: w.trialEndsAt
             ? `We received ${m(w.amount)} to save your card. The plan’s trial runs until ${d(w.trialEndsAt)}.`
-            : `We received your payment of ${m(w.amount)}, VAT included, for ${team ? 'the' : 'a'} ${every}${w.seats ? ` with ${w.seats} members` : ''}.` },
+            : `We received your payment of ${m(w.amount)}, VAT included, for a ${every}${w.seats ? ` with ${w.seats} members` : ''}.` },
           ...(w.next ? [{ p: [
             w.trialEndsAt ? `If you don’t cancel before then, we charge ${m(w.next.amount)} on that day, and the plan renews every ${every}.` : `The plan renews on ${d(w.next.at)} for ${m(w.next.amount)}, and every ${every} after that until you cancel.`,
             ...(w.offer === 'thisMonth' ? ['The pre-launch price is for your first month only.'] : w.offer ? [`From ${d(w.offer.from)} the price is ${m(w.offer.regular)} a month.`] : []),
@@ -114,7 +114,7 @@ function english(f: PlanMailFacts): Words {
     };
     case 'refund': {
       const whose = team ? `${team}’s plan` : 'your plan';
-      const what = w.of === 'voice_hour' ? 'extra time for spoken replies' : w.of === 'renewal' ? `renewing ${whose}` : w.of === 'upgrade' ? `changing ${whose}` : w.plan ? plan(w.plan) : whose;
+      const what = w.of === 'voice_hour' ? 'extra voice time' : w.of === 'renewal' ? `renewing ${whose}` : w.of === 'upgrade' ? `changing ${whose}` : w.plan ? plan(w.plan) : whose;
       return {
         heading: `We refunded ${m(w.amount)}`,
         blocks: [
@@ -153,9 +153,9 @@ function arabic(f: PlanMailFacts): Words {
     case 'failed': return {
       heading: `لم تنجح دفعة ${plan(w.plan)}`,
       blocks: [
-        { p: `كان موعد تجديد الباقة ${d(w.dueAt)} بمبلغ ${m(w.amount)}، ${w.retryHours ? 'ولم تنجح عملية الدفع.' : 'ولم نستطع الخصم لأنه لا توجد بطاقة محفوظة لها.'}` },
+        { p: `كان موعد تجديد الباقة ${d(w.dueAt)}، ${w.retryHours ? `ولم نستطع خصم ${m(w.amount)} من البطاقة المحفوظة` : `ولا توجد بطاقة محفوظة نخصم منها ${m(w.amount)}`}.` },
         { p: `${w.retryHours ? `سنعيد المحاولة على البطاقة المحفوظة كل ${w.retryHours} ساعة. إذا لم تنجح` : 'إذا لم تُدفع'} فسيتوقف ${computer} في ${d(w.stopsAt)}. نحفظ ${things} بعد ذلك ${daysAr(w.keepDays)} ثم نحذفها.` },
-        { p: `${w.retryHours ? 'تأكد أن رصيد البطاقة يكفي وأنها لم تنته. ' : ''}${team ? `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} راسلنا على ${f.support}.` : `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} افتح لبيب واذهب إلى الإعدادات › الفوترة واختر «حدّث البطاقة».`}` },
+        { p: `${w.retryHours ? 'تأكد أن رصيد البطاقة يكفي وأن صلاحيتها لم تنته. ' : ''}${team ? `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} راسلنا على ${f.support}.` : `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} افتح لبيب واذهب إلى الإعدادات › الفوترة واختر «حدّث البطاقة».`}` },
         team ? account : link('افتح لبيب', f.app),
       ],
     };
@@ -232,5 +232,6 @@ export function planMail(f: PlanMailFacts): KeptMessage {
   if (f.locale !== 'ar') parts.push({ lang: 'en', ...english(f) });
   const doc: MailDoc = { parts, preview: (parts[0]!.blocks[0] as { p: string }).p, why: why(f) };
   // (the key goes to the email service: our order ids, which the payment service knows, can't be read out of it)
-  return { key: `plan-${f.what.kind}-${sha256hex(f.key).slice(0, 40)}`, to: f.to, locale: f.locale, subject: subjectLine(parts.map((p) => p.heading).join(' | ')), text: bodyText(doc), doc };
+  const plain = (s: string): string => s.replaceAll('\u00a0', ' ');
+  return { key: `plan-${f.what.kind}-${sha256hex(f.key).slice(0, 40)}`, to: f.to, locale: f.locale, subject: subjectLine(plain(parts.map((p) => p.heading).join(' | '))), text: plain(bodyText(doc)), doc };
 }
