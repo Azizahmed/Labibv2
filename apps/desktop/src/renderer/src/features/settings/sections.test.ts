@@ -28,11 +28,11 @@ describe('the four groups', () => {
     const label = (id: string) => SETTINGS_PAGES.find((p) => p.id === id)!.label;
     const named = (g: string) => SETTINGS_GROUPS.find((x) => x.id === g)!.pages.map(label);
     // About moved to the foot, What's new into About (wave 5 #7, #11)
-    expect(named('general')).toEqual(['General', 'Appearance']);
+    expect(named('general')).toEqual(['General', 'Appearance', 'Keyboard']);
     expect(named('account')).toEqual(['Account', 'Billing', 'Usage', 'Permissions', 'Workspace', 'Team']);
     expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use', 'Folders']); // LABIB: Folders, the folders agents may use
     // LABIB: Telegram's page is Connectivity (wave 2, #12); Shared pages after Import, then any other page
-    expect(named('integrations')).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Import', 'Shared pages', 'Transfer']);
+    expect(named('integrations')).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import', 'Shared pages', 'Transfer']);
   });
 
   it('take every search result to a page in a group', () => {

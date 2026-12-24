@@ -1,0 +1,27 @@
+# The local computer's Rust tests (labib/vmd), on Linux. Only when that code changes, or what it reads from elsewhere:
+# the outward rules and their cases (labib/packages/outward), built into labib-netrules with `include_str!`.
+name: Labib vmd
+
+on:
+  pull_request:
+    paths: ['labib/vmd/**', 'labib/packages/outward/net-rules.json', 'labib/packages/outward/test/net-cases.json', '.github/workflows/labib-vmd.yml']
+  push:
+    branches: [main]
+    paths: ['labib/vmd/**', 'labib/packages/outward/net-rules.json', 'labib/packages/outward/test/net-cases.json', '.github/workflows/labib-vmd.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labib-vmd-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust (linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - working-directory: labib/vmd
+        run: cargo test --locked

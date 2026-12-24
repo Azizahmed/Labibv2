@@ -1,4 +1,5 @@
 import type { CloudErrorCode } from '@appubot/protocol';
+import { MailError } from './adapters/messaging/mailer';
 
 /**
  * Every refusal the apps see is `{ error: { code, message, retryAfter? } }` (protocol `CloudErrorSchema`); `code` is one of
@@ -17,8 +18,8 @@ export class ApiError extends Error {
     return { error: { code: this.code, message: this.message, ...(this.retryAfter !== undefined ? { retryAfter: this.retryAfter } : {}), ...(this.reason ? { reason: this.reason } : {}) } };
   }
 }
-/** a refusal another try won't change (`E.providerRefused`) */
-export const isRefusal = (e: unknown): boolean => e instanceof ApiError && e.refused === true;
+/** a refusal another try won't change (`E.providerRefused`, an email service's no) */
+export const isRefusal = (e: unknown): boolean => (e instanceof ApiError || e instanceof MailError) && e.refused === true;
 const why = (e: ApiError, reason: string): ApiError => { e.reason = reason; return e; };
 
 export const E = {
@@ -46,7 +47,7 @@ export const E = {
   planFeature: (m = 'This team’s plan doesn’t include that. Pick a bigger plan.') => new ApiError(409, 'plan_feature', m),
   inviteInvalid: (m = 'This invite is gone or has expired. Ask an admin to send a new one.') => new ApiError(409, 'invite_invalid', m),
   repairRunning: (m = 'A fix is already running on your cloud computer. Wait for it to finish, then try again.') => new ApiError(409, 'repair_running', m),
-  emailUnverified: (m = 'Verify your email first.') => new ApiError(403, 'email_unverified', m),
+  emailUnverified: (m = 'Verify your email first, from Settings › Account in the Labib app or from your account page on the web.') => new ApiError(403, 'email_unverified', m),
   // team workspaces: a join code
   invalidCode: (m = 'That code isn’t a Labib workspace’s. Check it and try again.') => new ApiError(404, 'invalid_code', m),
   expired: (m = 'That code has run out. Ask the workspace’s admin for a new one.') => new ApiError(410, 'expired', m),
@@ -57,5 +58,13 @@ export const E = {
   // sign-in with a password: one answer for a wrong email and a wrong password
   badCredentials: () => why(new ApiError(401, 'unauthorized', 'That email and password don’t match.'), 'credentials'),
   weakPassword: (m: string) => why(new ApiError(400, 'invalid_request', m), 'weak'),
+  /** a one-time code that is wrong, used or too old */
+  badCode: (m = 'That code isn’t right.') => why(new ApiError(400, 'invalid_request', m), 'code'),
+  /** the same, when no code can be right any more: a new one is the only way on */
+  oldCode: () => why(new ApiError(400, 'invalid_request', 'That code has expired. Ask for a new one.'), 'expired'),
+  /** confirming an email from inside an account with a password; not a 401, which signs the apps out */
+  passwordNeeded: () => why(new ApiError(400, 'invalid_request', 'Enter this account’s password with the code.'), 'password'),
+  /** mail to the signed-in account's own address came back before (only ever said to the person signed in to it) */
+  undeliverable: (support: string) => why(new ApiError(400, 'invalid_request', `Our email can’t be delivered to this address. Check that it’s right, or write to ${support}.`), 'undeliverable'),
   badEmail: () => why(new ApiError(400, 'invalid_request', 'Enter a valid email address.'), 'email'),
 };

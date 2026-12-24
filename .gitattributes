@@ -1,0 +1,4 @@
+# LABIB: every checkout has LF line endings, on Windows too (git's autocrlf there makes CRLF): the scripts run in Linux
+# images, and many tests compare source files word for word. The files are already LF in git, so this changes none.
+* text=auto eol=lf
+*.cmd text eol=crlf

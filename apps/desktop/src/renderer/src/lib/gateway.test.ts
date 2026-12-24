@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('./native', () => ({
   native: () => ({ version: '1', getGateway: async () => ({ url: 'http://127.0.0.1:7890', token: 'owner-token', deviceId: 'desktop' }) }),
 }));
-vi.mock('./platform', () => ({ MACHINE: 'Mac' }));
+vi.mock('./platform', () => ({ MACHINE: 'Mac', IS_WEB: false })); // LABIB: gateway.ts asks for IS_WEB too
 
 describe('the owner token on links', () => {
   it('goes only on the gateway’s own paths, inside the app; a tool’s link never hands it to the browser', async () => {

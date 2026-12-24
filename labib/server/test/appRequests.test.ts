@@ -6,7 +6,8 @@ import { CloudApi, startPkce } from '@appubot/client';
 import { harness, pgSchemaUrl, subscribe, type Harness } from './helpers';
 import { pgRepo } from '../src/db/repo';
 import { loadConfig } from '../src/config';
-import { CranlMailer, EmailMessenger } from '../src/adapters/messaging/cranl';
+import { CranlMailer } from '../src/adapters/messaging/cranl';
+import { EmailMessenger } from '../src/adapters/messaging/mailer';
 import { backendTokenFor } from '../src/context';
 
 const device = { name: 'Chrome on Windows', platform: 'web', browser: 'Chrome 146' };
@@ -243,7 +244,7 @@ describe('codes by email', () => {
   it('work in production with the email service, and are refused without it', () => {
     const prod = { NODE_ENV: 'production', SERVER_SECRET: 'x'.repeat(40), DATABASE_URL: 'postgres://x', CONNECT_TICKET_SECRET_HEX: 'ab'.repeat(32), PAYMENT_PROVIDER: 'edfapay', EDFAPAY_API_KEY: 'a', EDFAPAY_WEBHOOK_SECRET: 'b', COMPUTE_PROVIDER: 'cranl', CRANL_API_KEY: 'c' };
     expect(loadConfig({ ...prod, OTP_SENDER: 'email', EMAIL_API_KEY: 'k' }).otpSignIn).toBe(true);
-    expect(loadConfig(prod).otpSignIn).toBe(false);
+    expect(loadConfig({ ...prod, EMAIL_API_KEY: 'k' }).otpSignIn).toBe(false);
     expect(() => loadConfig({ ...prod, OTP_SENDER: 'email' })).toThrow(/EMAIL_API_KEY/);
     expect(() => loadConfig({ ...prod, OTP_SENDER: 'dev' })).toThrow(/OTP_SENDER=dev/);
   });

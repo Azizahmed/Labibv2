@@ -1,24 +1,16 @@
 'use client';
 /**
- * Starter's price on the pricing page. Built showing the plan's own price; once the page is open it asks Labib's server
- * for the public catalog, and while the pre-launch offer is on there it shows the plan's price struck through beside
- * the offer's, with the label and the price that comes after (lib/offer.ts). The one request the site makes: to
- * Labib's own server, with no cookie. If it fails, the plan's own price stays.
+ * Starter's price, on the pricing page and in the home page's tag. Both are built showing the plan's own price; once
+ * the page is open they follow the pre-launch offer in the server's catalog (lib/useStarterOffer.ts): the pricing page
+ * shows the plan's price struck through beside the offer's, with the label and the price that comes after, and the
+ * home page's tag says the offer's price, how long it lasts and what comes after.
  */
-import { useEffect, useState } from 'react';
-import { CATALOG_URL, offerWords, starterOffer, type StarterOffer } from '@/lib/offer';
+import { offerWords } from '@/lib/offer';
 import { num, t, type Lang } from '@/lib/strings';
+import { useStarterOffer } from '@/lib/useStarterOffer';
 
 export function StarterPrice({ lang, amount, per }: { lang: Lang; amount: number; per: string }) {
-  const [offer, setOffer] = useState<StarterOffer | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch(CATALOG_URL, { credentials: 'omit' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => { if (live) setOffer(starterOffer(json, amount, Date.now())); })
-      .catch(() => undefined);
-    return () => { live = false; };
-  }, [amount]);
+  const offer = useStarterOffer(amount);
   const words = offer ? offerWords(lang, offer, amount) : null;
   return (
     <>
@@ -34,4 +26,10 @@ export function StarterPrice({ lang, amount, per }: { lang: Lang; amount: number
       ) : null}
     </>
   );
+}
+
+/** the home page's tag: what the cheapest cloud plan costs now */
+export function StarterTag({ lang, amount }: { lang: Lang; amount: number }) {
+  const offer = useStarterOffer(amount);
+  return <span className="offer-tag">{offer ? t(lang, 'hero.offer', { line: offerWords(lang, offer, amount).line }) : t(lang, 'hero.trial', { price: amount })}</span>;
 }

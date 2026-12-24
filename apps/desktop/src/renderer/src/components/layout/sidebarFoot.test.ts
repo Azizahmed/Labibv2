@@ -43,10 +43,10 @@ describe('sidebar foot', async () => {
   });
 
   // LABIB: the icon rail (the owner's reference, 2026-12-01; slimmer in the owner's mock, 2026-12-04): Labib's mark, then
-  // the panel toggle, Chats (#76) and My tasks at its top (findings #72, #73); the computer picker, the Marketplace and the
-  // avatar last at its foot, under a short line. Search, New agent and Hire a team left the rail for the + menu beside the
+  // Chats (#76), My tasks and the Marketplace, the pages and the computer picker (2026-12-14); Usage, Settings and the
+  // avatar last at its foot, under a short line. The panel toggle is in the conversation's bar (ChatHeader, 2026-12-14). Search, New agent and Hire a team left the rail for the + menu beside the
   // workspace button at the list's top (no workspace button here: no workspaces in this test)
-  it('puts Labib\'s mark, the panel toggle, Chats, My tasks, Routines, the computer and the Marketplace at the rail\'s top, Usage, Settings and the avatar at its foot, and the + at the list\'s top', () => {
+  it('puts Labib\'s mark, Chats, My tasks, the Marketplace, the pages and the computer at the rail\'s top, Usage, Settings and the avatar at its foot, and the + at the list\'s top', () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     // LABIB: the sidebar's buttons moved to the icon rail
     const html = render();
@@ -54,8 +54,8 @@ describe('sidebar foot', async () => {
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
     expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the theme's markSvg), not the workspace's
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
-    // LABIB: wave 3 change 5: chat, Tasks, Routines, the computer, apps; usage, Settings and the avatar at the foot
-    expect(order).toEqual(['Hide chats', 'Chats', expect.stringMatching(/^My tasks/), 'Routines', expect.stringMatching(/^Computer: /), 'Marketplace']); // LABIB: My tasks («مهامي»), its badge's count in its name
+    // LABIB: the order since 2026-12-14 (Planning took Routines' place; Pages since 2026-12-19); usage, Settings and the avatar at the foot
+    expect(order).toEqual(['Chats', expect.stringMatching(/^My tasks/), 'Marketplace', 'Dashboard', 'Library', 'Pages', 'Planning', 'Workflows', expect.stringMatching(/^Computer: /)]); // LABIB: My tasks («مهامي»), its badge's count in its name
     expect(top).not.toMatch(/aria-label="(Search|New bot|New agent|Hire a team)"/);
     expect(foot).toContain('lb-rail-line');
     const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
@@ -105,7 +105,8 @@ describe('sidebar foot', async () => {
     const was = { bots: first.bots, threads: first.threads, groups: first.groups };
     const now = Date.now();
     const bot = (id: string, name: string, extra: object) => BotSchema.parse({ id, slug: id, name, workspace: `/w/${id}`, providerId: 'claude-code', createdAt: now, updatedAt: now, ...extra });
-    const sara = bot('bot_sara', 'Sara', { role: 'SEO writer', job: 'Writes the blog' });
+    // the list goes by when each was made (chat-core `byPlace`): Sara first
+    const sara = bot('bot_sara', 'Sara', { role: 'SEO writer', job: 'Writes the blog', createdAt: now - 1 });
     const omar = bot('bot_omar', 'Omar', { job: 'Collects the NDI documents for every domain and checks them' });
     const thread = (id: string, botId: string) => ThreadSchema.parse({ id, botId, title: 'Chat', providerId: 'claude-code', cwd: '/w', status: 'idle', source: 'desktop', lastMessagePreview: 'The last thing it said', createdAt: now, updatedAt: now });
     const team = GroupSchema.parse({ id: 'grp_c', name: 'Customer care', role: 'Answers customers', botIds: [sara.id, omar.id], lastMessagePreview: 'Samira: the last room message', createdAt: now, updatedAt: now });
@@ -120,8 +121,9 @@ describe('sidebar foot', async () => {
     }
   });
 
-  // LABIB: the chats icon closes the chats panel (finding #73): the rail alone, the chat takes the rest of the window
-  it('closes the chats panel from the rail, leaving the rail alone, and opens it again', async () => {
+  // LABIB: closing the chats panel (finding #73) leaves the rail alone, the chat takes the rest of the window. Its button
+  // («Hide chats», «Show chats»: @labib/ui rail.test.tsx) is in the conversation's bar since 2026-12-14
+  it('leaves the rail alone while the chats panel is closed, its button in the conversation\'s bar, and shows it again', async () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     const { setChatsPanelOpen } = await import('@labib/ui/rail');
     setChatsPanelOpen(false);
@@ -131,12 +133,17 @@ describe('sidebar foot', async () => {
       expect(html).not.toContain('id="lb-chats-panel"');
       expect(html).not.toContain('aria-label="Bots"');
       expect(html).not.toContain('role="separator"'); // no resize handle
-      expect(html).toContain('aria-label="Show chats"');
+      expect(html).not.toContain('aria-label="Show chats"');
     } finally {
       setChatsPanelOpen(true);
     }
     const html = render();
     expect(html).toContain('id="lb-chats-panel"');
-    expect(html).toContain('aria-label="Hide chats"');
+    expect(html).not.toContain('aria-label="Hide chats"');
+    // an agent's conversation and a team's room both have it, naming this panel
+    const { readFileSync } = await import('node:fs');
+    for (const bar of ['../../features/chat/ChatHeader.tsx', '../../features/groups/GroupView.tsx']) {
+      expect(readFileSync(new URL(bar, import.meta.url), 'utf8'), bar).toMatch(/<PanelToggleButton [^>]*controls="lb-chats-panel"/);
+    }
   });
 });

@@ -88,7 +88,8 @@ mod tests {
         let sock = socket_path(tmp.path());
         let server = UnixListener::bind(&sock).unwrap();
         let t = std::thread::spawn(move || {
-            for answer in ["OK 1073741824\n", "ERR no\n"] {
+            // each answer in one write: the client hangs up at a refusal, and a second write could come after that
+            for answer in ["OK 1073741824\nafter", "ERR no\nafter"] {
                 let (mut conn, _) = server.accept().unwrap();
                 let mut line = String::new();
                 std::io::BufReader::new(conn.try_clone().unwrap())
@@ -96,7 +97,6 @@ mod tests {
                     .unwrap();
                 assert_eq!(line, "CONNECT 5100\n");
                 conn.write_all(answer.as_bytes()).unwrap();
-                conn.write_all(b"after").unwrap();
             }
         });
         let mut s = connect(&sock, 5100, Duration::from_secs(5)).unwrap();

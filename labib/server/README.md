@@ -15,7 +15,7 @@ src/
   adapters/
     payment/           PaymentProvider: edfapay.ts (real), fake.ts
     compute/           ComputerProvider: cranl.ts (real), fake.ts;  ComputerControl: control.ts (HTTP to the computer), fake.ts
-    messaging/         OtpSender and InviteMailer: a dev one that logs, and one that refuses (production until configured)
+    messaging/         codes, invites, reset links, reminders: cranl.ts (email, real), a dev one that logs, one that refuses
   services/            auth, billing (the subscription engine), computers, teams, views (what the apps read)
   worker/worker.ts     the provisioning worker (a job queue in Postgres)
   http/                app.ts (routes), pages.ts (sign-in, account, return pages), ratelimit.ts
@@ -57,10 +57,10 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `SPEECH_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL`, `GEMINI_VOICE` | spoken replies (contract 2.5.1): Google Gemini Live reads them here, so the key never reaches an app. `GEMINI_LIVE_MODEL` defaults to `gemini-4-live`, `GEMINI_VOICE` to `Sulafat`. `SPEECH_PROVIDER=none` (the default): replies arrive as text. `fake` is for tests and refused in production. **Never run against the live API** |
 | `VOICE_FREE_SECONDS`, `VOICE_HOUR_HALALAS` | the free spoken minutes every account gets once (default 900), and the price of one more hour in halalas (default 1000, SAR 10). Hours per paid plan are `voiceHoursMonthly` in `src/plans.ts` (2, 5, 10, 20 by price; a team's computer spends its team's hours, then its owner's minutes) |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
-| `EMAIL_API_KEY`, `EMAIL_FROM` | Email through CranL: a key with the scope `email:send` alone, and the sender (`Labib <support@labib.bot>`), on a domain verified there. Without the key no email is sent |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown |
-| `SUPPORT_EMAIL` | default `support@labib.bot`: the forgot-password page says to write there while no reset email can be sent (`PasswordResetMailer` in `adapters/messaging` is where a real one plugs in) |
-| `OTP_SENDER` | the one-time sign-in code. `dev` (the default outside production, refused in it) logs codes; `email` sends them with `EMAIL_API_KEY`, to email addresses only; `none` (the default in production) removes the code routes. Labib in Chrome's "Use an email code instead" needs `email` in production; without it people sign in with Google, a password or from their Labib apps |
+| `SNDR_API_KEY`, `EMAIL_API_KEY`, `EMAIL_FROM` | Email, through one of two services: SNDR (`SNDR_API_KEY`, a key with the scope `send` alone), or CranL (`EMAIL_API_KEY`, the scope `email:send` alone), used only when there is no SNDR key. `EMAIL_FROM` is the sender (`Labib <support@labib.bot>`), on a domain verified with the service used. SNDR's free plan sends 3,000 emails a month; past it nothing goes out and the log says `ALERT: SNDR's emails for this month are used up`. With either key, team invites, password resets, the code that confirms an email and the reminders before a kept computer is deleted are sent, whatever `OTP_SENDER` is. Without it none is: an invite is marked `mailFailed` for the admins, and the reset page points to `SUPPORT_EMAIL` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown. Steps: "Sign in with Google, set up" below |
+| `SUPPORT_EMAIL` | default `support@labib.bot`: the forgot-password page says to write there when no reset email can be sent (neither email key) |
+| `OTP_SENDER` | the one-time sign-in code. `dev` (the default outside production, refused in it) logs codes; `email` sends them with the email key above, to email addresses only; `none` (the default in production) removes the sign-in code's routes (confirming an email from inside an account still works with an email key). Labib in Chrome's "Use an email code instead" needs `email` in production; without it people sign in with Google, a password or from their Labib apps |
 
 | `ALLOWED_REDIRECTS` | where a browser sign-in may return to. Default and the only value production takes: `labib://cloud/signed-in`. Outside production an Expo dev client can be added with its exact host: `exp://192.168.1.5:8081/--/cloud/signed-in` |
 | `EXTENSION_IDS` | the ids of Labib in Chrome a browser sign-in may return to, comma separated. Default: the build in `labib/extension` (`EXTENSION.id` in `@labib/brand`). The Chrome Web Store gives its own id unless the same key is uploaded: add it here. Empty: none |
@@ -81,6 +81,16 @@ Things you set up by hand at the providers:
 1. **EdfaPay dashboard** -> Configuration -> Webhook: URL `https://run.labib.bot/v1/webhooks/edfapay`, a secret (that is `EDFAPAY_WEBHOOK_SECRET`), events for transactions. Ask EdfaPay support to enable recurring (card token) payments for the merchant.
 2. **CranL**: a project in `riyadh-1`; an API key with a spend cap; (optionally) an account webhook `POST /api/v1/sandboxes/webhooks` to `.../v1/webhooks/cranl` for `sandbox.*` and `credit.*`; prepaid credit (the worker logs `ALERT` when it runs low).
 3. **DNS**: `run.labib.bot` to this app on CranL (PLAN.md, section 7, question 12).
+
+### Sign in with Google, set up
+
+In the [Google Cloud console](https://console.cloud.google.com/auth/overview), a project for Labib, then **Google Auth Platform**:
+
+1. **Branding**: app name `Labib`; user support email; home page (the website); privacy policy (`<website>/legal/privacy/`); terms (`<website>/legal/terms/`); authorized domain `labib.bot` (and the website's own while it is elsewhere); developer contact email. The home page and the policy have to open for anyone.
+2. **Audience**: `External`, then **Publish app** (`In production`). In `Testing` only the listed test users (100 at most) can sign in.
+3. **Data Access**: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, nothing else. These aren't sensitive, so the app needs no review; showing the name and a logo on Google's page needs brand verification.
+4. **Clients** -> Create client -> **Web application**: authorized redirect URI `https://run.labib.bot/auth/google/callback` (`{PUBLIC_URL}/auth/google/callback`, exactly). No JavaScript origin is needed. Copy the secret then: it is shown once.
+5. The two values go in this app's environment as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The button shows after a restart.
 
 ## The web version (`/app`)
 
@@ -200,7 +210,7 @@ customers, monthly income), customers and teams (plan, status, members), payment
 the same tables through the same repository and deploys with it; nothing new holds the database's address.
 
 - **Who gets in**: three checks on every request, each made here against ids. An account session (the usual sign-in), that
-  account's email in `PANEL_OPERATORS`, and a panel session opened with an authenticator code (TOTP). Anyone else gets the
+  account's email in `PANEL_OPERATORS` (and confirmed), and a panel session opened with an authenticator code (TOTP). Anyone else gets the
   same 404 as an address that doesn't exist. The panel session lasts 12 hours, 30 minutes idle.
 - **Enrol an authenticator**: `pnpm --filter @labib/server panel-enrol <email> [--replace]`, run where the server runs.
   Like the refund there is no HTTP route for it. The secret is printed once and kept sealed under `SERVER_SECRET`, so
@@ -242,7 +252,9 @@ On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20
 
 ## How it works, briefly
 
-- **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page asks for an email (or a mobile already on the account) and a 6-digit code; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
+- **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page offers Google, an email and a password, or a one-time code, as configured; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
+- **Whose email it is**: a sign-up with a password proves nothing about its email (`accounts.emailVerified` is false). Whatever is meant for an address (invites, join requests, the operator list, a free plan given by email) asks for `emailVerified` before it trusts `account.email`; so must anything new. It is proved by Google, a code or a reset link (`services/auth.ts`, contract 2.1; `test/verifiedEmail.test.ts`).
+- **Emails people cause** are limited per address, per sender and per client address (`auth.ts`, `teams.ts`, `http/app.ts`; the invite and reset limits are in memory, per process), and logs never hold an address.
 - **Billing engine**: EdfaPay has hosted checkout, webhooks and a saved-card token, but no subscriptions, so `services/billing.ts` is the engine: periods, trial, renewal by charging the card token, a 3-day grace then on hold, upgrades with proration, scheduled downgrades, cancel at the period's end, one-day keep after the plan ends, refunds.
 - **Computers**: a paid plan queues `computer.create`; the worker creates the sandbox, publishes its port, and bootstraps the computer through its control API. Idle computers are paused; a request wakes them; an ended plan stops the computer and deletes it a day later.
 - **Worker**: `jobs` table, claimed with `FOR UPDATE SKIP LOCKED`; retries with backoff; periodic work is queued once per time slot, so several processes can run it. Run the API and worker together (default) or `RUN_WORKER=0` on API-only instances plus a separate worker process.
@@ -252,5 +264,5 @@ On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20
 
 Real: every route of the contract except the ones below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
 
-Not done: a reset-password email sender (the page points to support); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); an admin panel (refunds and suspensions are service methods).
+Not done: SMS; an email service run against the live CranL (written from its public API document); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); an admin panel (refunds and suspensions are service methods).
 Transactions: each repository call is atomic, a flow across several is not (a webhook that fails halfway forgets its delivery so the gateway's retry redoes it; the steps are written to be repeatable).

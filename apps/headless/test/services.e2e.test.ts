@@ -15,7 +15,7 @@ import { createNotesHost } from '../../../labib/packages/notes/src/host';
 import { createLearningHost } from '../../../labib/packages/learning/src/host';
 import { createKnowledgeHost } from '../../../labib/packages/knowledge/src/host';
 import { digestOf } from '../../desktop/src/main/core/sync/digest';
-import { twoCopies, type TwoCopies } from './twoCopies';
+import { settled, twoCopies, type TwoCopies } from './twoCopies';
 
 let two: TwoCopies;
 afterEach(() => two?.stop());
@@ -35,9 +35,11 @@ const hosts = (copy: 'mac' | 'cloud'): Partial<CoreDeps> => ({
     }),
   }) as never,
   notes: (ctx) => createNotesHost(ctx as never, { fail }) as never,
-  learning: (ctx) => createLearningHost(ctx as never, { fail }) as never,
+  learning: (ctx) => createLearningHost(ctx as never, { fail, now: () => clock ?? Date.now() }) as never,
   knowledge: (ctx) => createKnowledgeHost(ctx as never, { fail, extractor: copy === 'mac' ? 'desktop' : 'cloud' }) as never,
 });
+/** the moment learning takes for now, while a test holds it */
+let clock: number | null = null;
 const start = async (met = true) => { calendar = []; two = await twoCopies(undefined, { met, both: hosts }); return { mac: two.mac.core.services, cloud: two.cloud.core.services }; };
 const round = async () => { const r = await two.mac.core.services.cloudSync!.round('test'); await new Promise((x) => setTimeout(x, 30)); return r; };
 const until = async (ok: () => boolean, what = '') => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > 10_000) throw new Error(`timed out ${what}`); await new Promise((r) => setTimeout(r, 20)); } };
@@ -71,7 +73,9 @@ describe('what the services keep', () => {
     expect(cloud.notes!.get({ id: note.id }, me)).toMatchObject({ title: 'Plan', body: 'first words', tags: ['work'] });
     expect(cloud.characters.list()).toEqual([face]);
     expect(cloud.dashboard.get().cards).toMatchObject([{ id: 'stars', title: 'Stars', data: { value: 7 } }]);
+    clock = Date.now(); // its weeks are counted back from now: both are asked at the same moment
     expect(cloud.learning!.get({ botId: bot.id })).toEqual(mac.learning!.get({ botId: bot.id }));
+    clock = null;
     expect(cloud.groups.history(group.id).messages.map((m) => m.text)).toContain('nobody asked');
     expect(cloud.workflows.list()).toMatchObject([{ id: w.id, name: 'Brief', nodes: w.nodes, edges: w.edges }]);
     expect(cloud.workflows.folders()).toEqual(mac.workflows.folders());
@@ -184,7 +188,7 @@ describe('a workflow’s runs', () => {
     const w = mac.workflows.create({ name: 'Brief', enabled: true, ...chain(t, agent(bot.id, 'News')) } as never);
     await lease();
     await round();
-    const due = async () => { const now = Date.now(); mac.workflows.due(w.id, t.id, now); cloud.workflows.due(w.id, t.id, now); await new Promise((r) => setTimeout(r, 400)); };
+    const due = async () => { const now = Date.now(); mac.workflows.due(w.id, t.id, now); cloud.workflows.due(w.id, t.id, now); await settled(two); };
     await due();
     expect([two.mac.runtime.prompts.length, two.cloud.runtime.prompts.length]).toEqual([1, 0]);
     expect([mac.workflows.runs(w.id).length, cloud.workflows.runs(w.id).length]).toEqual([1, 0]);

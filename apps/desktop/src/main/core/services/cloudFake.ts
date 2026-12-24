@@ -58,6 +58,10 @@ export interface FakeCloudFile {
   notice?: number;
   /** the signed-in account's address (default you@example.com) */
   email?: string;
+  /** LABIB: false: the email isn't confirmed, and `FAKE_EMAIL_CODE` confirms it; `emailPassword`: the account has a password, any is right but "wrong"; `emailCodes: false`: a server that can't send one */
+  emailVerified?: boolean;
+  emailPassword?: boolean;
+  emailCodes?: boolean;
   /**
    * LABIB: spoken replies as slow as a real voice, to measure a call with: a session takes `openMs` to open unless
    * one was made ready ahead (`/voice/warm`, and after each reading), the first audio comes `firstMs` after the words,
@@ -129,6 +133,9 @@ interface FakeTeam {
   joinRequests?: { id: string; email: string; name?: string; at: number; expiresAt: number }[];
 }
 const ME = 'acc_fake';
+/** LABIB: the one code the fake takes; every other is wrong */
+export const FAKE_EMAIL_CODE = '123456';
+const FAKE_EMAIL_CODE_MS = 10 * 60_000;
 
 export class CloudFakeBackend {
   state: FakeCloudState = 'signed-out';
@@ -142,6 +149,8 @@ export class CloudFakeBackend {
   private cycleStart: number;
   /** the plan the account is on, and a downgrade waiting for the period's end */
   private plan: { plan: CloudPlanId; interval: CloudInterval } | null = null;
+  /** LABIB: until when the last code to the account's email works */
+  private codeUntil = 0;
   /** LABIB: where the account's Labib works, once it has moved */
   private homed: CloudHome | null = null;
   private scheduled: { plan: CloudPlanId; interval: CloudInterval } | null = null;
@@ -288,7 +297,8 @@ export class CloudFakeBackend {
   account(): CloudAccount {
     const now = this.now();
     const base: CloudAccount = {
-      id: ME, email: this.file.email ?? 'you@example.com', createdAt: now - 40 * DAY, signupsOpen: this.state !== 'sold-out', emailVerified: true,
+      id: ME, email: this.file.email ?? 'you@example.com', createdAt: now - 40 * DAY, signupsOpen: this.state !== 'sold-out', emailVerified: this.file.emailVerified !== false,
+      ...(this.file.emailVerified === false && this.file.emailCodes !== false ? { confirmEmail: { password: !!this.file.emailPassword, ...(this.codeUntil > now ? { codeUntil: this.codeUntil } : {}) } } : {}), // LABIB
       teams: this.teams.map((t) => this.teamSummary(t)),
       invites: this.invitesForMe.filter((i) => i.expiresAt > now).map(({ team: _t, ...i }) => i),
       ...(this.homed ? { home: this.homed } : {}), // LABIB
@@ -434,7 +444,28 @@ export class CloudFakeBackend {
   private json(status: number, body: unknown): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
   }
-  private error(status: number, code: string, message: string): Response { return this.json(status, { error: { code, message } }); }
+  private error(status: number, code: string, message: string, more: { reason?: string; retryAfter?: number } = {}): Response { return this.json(status, { error: { code, message, ...more } }); }
+
+  /** LABIB: a code to the account's email, and that code back, as labib/server answers them */
+  private emailRoute(path: string, b: { code?: string; password?: string } | undefined): Response {
+    const verified = this.file.emailVerified !== false;
+    if (path.endsWith('/request')) {
+      if (verified) return this.json(200, { sent: false, emailVerified: true, ttlSeconds: 0, waitSeconds: 0, password: false });
+      if (this.file.emailCodes === false) return this.error(404, 'not_found', 'This server can’t send a code. Sign in with Google to confirm your email.');
+      const wait = Math.ceil((this.codeUntil - FAKE_EMAIL_CODE_MS + 30_000 - this.now()) / 1000);
+      if (wait > 0) return this.error(429, 'rate_limited', 'Wait a moment before asking for another code.', { retryAfter: wait });
+      this.codeUntil = this.now() + FAKE_EMAIL_CODE_MS;
+      this.o.log?.(`cloud fake: the code is ${FAKE_EMAIL_CODE}`);
+      return this.json(200, { sent: true, emailVerified: false, ttlSeconds: FAKE_EMAIL_CODE_MS / 1000, waitSeconds: 30, password: !!this.file.emailPassword });
+    }
+    if (!verified) {
+      if (this.file.emailPassword && (!b?.password || b.password === 'wrong')) return this.error(400, 'invalid_request', 'Enter this account’s password with the code.', { reason: 'password' });
+      if (this.codeUntil <= this.now()) return this.error(400, 'invalid_request', 'That code has expired. Ask for a new one.', { reason: 'expired' });
+      if (b?.code !== FAKE_EMAIL_CODE) return this.error(400, 'invalid_request', 'That code isn’t right.', { reason: 'code' });
+      this.file = { ...this.file, emailVerified: true };
+    }
+    return this.json(200, this.account());
+  }
 
   private async handle(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -463,6 +494,7 @@ export class CloudFakeBackend {
     if (path === '/auth/session') return this.json(200, session());
     if (path === '/auth/signout' && method === 'POST') { this.token = null; return this.json(200, { ok: true }); }
     if (path === '/account') return this.json(200, this.account());
+    if (path.startsWith('/account/verify-email') && method === 'POST') return this.emailRoute(path, body as { code?: string; password?: string } | undefined); // LABIB
     // LABIB: spoken replies: a quiet tone as long as the words would take, counted as the real server counts
     if (path === '/voice/allowance' && method === 'GET') return this.json(200, this.voiceAllowance());
     if (path === '/voice/speak' && method === 'POST') {

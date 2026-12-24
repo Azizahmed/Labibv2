@@ -16,7 +16,7 @@ export interface AdminSession {
 }
 
 export class ApiClientError extends Error {
-  constructor(public status: number, public code: string, message: string) {
+  constructor(public status: number, public code: string, message: string, public retryAfter?: number, public reason?: string) {
     super(message);
     this.name = 'ApiClientError';
   }
@@ -41,8 +41,8 @@ export async function apiFetch<T>(path: string, opts: {
   let json: Record<string, unknown> = {};
   try { json = text ? (JSON.parse(text) as Record<string, unknown>) : {}; } catch { /* plain text */ }
   if (!res.ok) {
-    const err = (json.error ?? {}) as { code?: string; message?: string };
-    throw new ApiClientError(res.status, err.code ?? `http_${res.status}`, err.message ?? text.slice(0, 200) ?? `HTTP ${res.status}`);
+    const err = (json.error ?? {}) as { code?: string; message?: string; retryAfter?: number; reason?: string };
+    throw new ApiClientError(res.status, err.code ?? `http_${res.status}`, err.message ?? text.slice(0, 200) ?? `HTTP ${res.status}`, err.retryAfter, err.reason);
   }
   return json as T;
 }

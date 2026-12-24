@@ -7,10 +7,10 @@ export { X_HANDLE, X_URL } from '@labib/ui/onboarding';
 
 /** the phone apps themselves (the same links as the website's): drawn as codes by `PhoneAppCodes`. The App Store link names no country, so it opens each person's own store. */
 // LABIB: Labib's phone apps are not in the stores yet: the codes open Labib's website (labib/mobile, phase 9)
-export const IOS_APP_URL = 'https://labib.azoz.cloud';
-export const ANDROID_APP_URL = 'https://labib.azoz.cloud';
+export const IOS_APP_URL = 'https://labib.bot';
+export const ANDROID_APP_URL = 'https://labib.bot';
 /** LABIB: the phone downloads (the account menu's code): Labib's site, as the codes above */
-export const PHONE_DOWNLOAD_URL = 'https://labib.azoz.cloud';
+export const PHONE_DOWNLOAD_URL = 'https://labib.bot';
 /** LABIB: Labib's phone app is in neither store yet: the phone window shows only its code (Labib's site), no store badges */
 export const PHONE_IN_STORES = false;
 

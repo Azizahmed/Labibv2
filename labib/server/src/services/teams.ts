@@ -2,16 +2,26 @@ import { CLOUD_INVITE_TTL_DAYS, CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel, typ
 import { controlTokenFor, type Ctx } from '../context';
 import type { AccountRow, TeamInviteRow, TeamMemberRow, TeamRow } from '../db/tables';
 import { E } from '../errors';
-import { DAY, newId, newToken, sha256hex } from '../util';
+import { RateLimiter } from '../http/ratelimit';
+import { DAY, MINUTE, errMessage, newId, newToken, sha256hex } from '../util';
 import type { BillingService } from './billing';
 import type { ComputerService, Target } from './computers';
 import { subOf, teamOwnerId, teamView } from './views';
 
 export const INVITE_TTL_MS = CLOUD_INVITE_TTL_DAYS * DAY;
+/** invite emails, so an invite and "resend" can't fill a stranger's mailbox: to one address from any team, and by one person */
+const MAILS_PER_ADDRESS = 5;
+const MAILS_PER_SENDER = 60;
+const MAIL_WINDOW_MS = 60 * MINUTE;
 
 /** Teams (Work plans): one cloud computer a team shares; the buyer is its first admin (protocol `cloud.ts`, "Teams"). */
 export class TeamService {
-  constructor(private ctx: Ctx, private computers: ComputerService, private billing: BillingService) {}
+  private toLimit: RateLimiter;
+  private byLimit: RateLimiter;
+  constructor(private ctx: Ctx, private computers: ComputerService, private billing: BillingService) {
+    this.toLimit = new RateLimiter(MAILS_PER_ADDRESS, MAIL_WINDOW_MS, ctx.clock);
+    this.byLimit = new RateLimiter(MAILS_PER_SENDER, MAIL_WINDOW_MS, ctx.clock);
+  }
 
   /** the team and this person's place on it, or 404 (a team a person isn't on doesn't exist for them) */
   async member(account: AccountRow, teamId: string): Promise<{ team: TeamRow; me: TeamMemberRow }> {
@@ -77,6 +87,27 @@ export class TeamService {
 
   /* ---------------------------------------------------------------- invites */
 
+  /** may this person send an invite email now? Before anything is changed; it names them, so their own address is proved first */
+  private mayMail(account: AccountRow, to: string): void {
+    if (!account.emailVerified) throw E.emailUnverified();
+    for (const g of [this.byLimit.hit(account.id), this.toLimit.hit(to)]) if (!g.ok) throw E.rateLimited(g.retryAfter, 'Too many invites sent. Try again later.');
+  }
+
+  /**
+   * The invite's email. One that doesn't go out undoes nothing: the invite stands (its person sees it once signed in with
+   * a proved email), the admins see `mailFailed` on its row, and "resend" tries again.
+   */
+  private async mailInvite(account: AccountRow, team: TeamRow, inv: { id: string; email: string }, token: string): Promise<void> {
+    let mail: TeamInviteRow['mail'] = 'sent';
+    try {
+      await this.ctx.messenger.sendInvite({ to: inv.email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.joinUrl}/invite?token=${encodeURIComponent(token)}`, ttlDays: CLOUD_INVITE_TTL_DAYS });
+    } catch (e) {
+      mail = 'failed';
+      this.ctx.log(`invite mail failed for ${inv.id}: ${errMessage(e)}`);
+    }
+    await this.ctx.repo.teamInvites.update(inv.id, { mail });
+  }
+
   async invite(account: AccountRow, teamId: string, emailRaw: string, role: CloudTeamRole = 'member'): Promise<CloudTeam> {
     const { team } = await this.admin(account, teamId);
     const email = emailRaw.trim().toLowerCase();
@@ -88,10 +119,11 @@ export class TeamService {
     const sub = await subOf(this.ctx, { kind: 'team', id: teamId });
     const seats = Math.min(sub?.seats ?? 0, sub?.scheduledChange?.seats ?? sub?.seats ?? 0);
     if (await this.used(teamId) >= seats) throw E.seatLimit(`All ${seats} seats are taken. Add a seat first.`);
+    this.mayMail(account, email);
     const token = newToken('invtok');
-    const row: TeamInviteRow = { id: newId('inv'), teamId, email, role, tokenHash: sha256hex(token), invitedBy: account.email, since: now, expiresAt: now + INVITE_TTL_MS, status: 'open' };
+    const row: TeamInviteRow = { id: newId('inv'), teamId, email, role, tokenHash: sha256hex(token), invitedBy: account.email, since: now, expiresAt: now + INVITE_TTL_MS, status: 'open', mail: null };
     await this.ctx.repo.teamInvites.insert(row);
-    await this.ctx.messenger.sendInvite({ to: email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.joinUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
+    await this.mailInvite(account, team, row, token);
     return this.fresh(account, teamId);
   }
 
@@ -99,10 +131,11 @@ export class TeamService {
     const { team } = await this.admin(account, teamId);
     const inv = await this.ctx.repo.teamInvites.get(inviteId);
     if (!inv || inv.teamId !== teamId || inv.status !== 'open') throw E.notFound('No such invite.');
+    this.mayMail(account, inv.email);
     const now = this.ctx.clock();
     const token = newToken('invtok');
     await this.ctx.repo.teamInvites.update(inv.id, { tokenHash: sha256hex(token), since: now, expiresAt: now + INVITE_TTL_MS });
-    await this.ctx.messenger.sendInvite({ to: inv.email, teamName: team.name, invitedBy: account.email, link: `${this.ctx.config.joinUrl}/invite?token=${encodeURIComponent(token)}` }).catch((e) => this.ctx.log(`invite mail failed: ${String(e)}`));
+    await this.mailInvite(account, team, inv, token);
     return this.fresh(account, teamId);
   }
 
@@ -210,7 +243,13 @@ export class TeamService {
 
   /* ---------------------------------------------------------- invites for me */
 
+  /**
+   * By its id (from the account's own list) for a proved email only. By the secret in the emailed link, an account that
+   * hasn't proved it yet gets in too: that is what the link is for, and only its email had it. The link doesn't prove the
+   * email for good, though: people pass invites on, and a proved email opens more than this team.
+   */
   async acceptInvite(account: AccountRow, by: { inviteId?: string; token?: string }): Promise<CloudTeam> {
+    if (by.inviteId && !account.emailVerified) throw E.emailUnverified();
     const now = this.ctx.clock();
     const inv = by.inviteId ? await this.ctx.repo.teamInvites.get(by.inviteId) : by.token ? await this.ctx.repo.teamInvites.one({ tokenHash: sha256hex(by.token) }) : undefined;
     // for another email, gone or lapsed: all one answer
@@ -225,6 +264,7 @@ export class TeamService {
   }
 
   async declineInvite(account: AccountRow, inviteId: string): Promise<void> {
+    if (!account.emailVerified) throw E.emailUnverified();
     const inv = await this.ctx.repo.teamInvites.get(inviteId);
     if (!inv || inv.status !== 'open' || inv.email !== account.email) throw E.inviteInvalid('This invite is gone.');
     await this.ctx.repo.teamInvites.update(inv.id, { status: 'declined' });

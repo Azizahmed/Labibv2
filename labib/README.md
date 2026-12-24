@@ -6,7 +6,7 @@ files is listed in docs/UPSTREAM.md and checked by `node labib/scripts/upstream-
 
 | Folder | What |
 |---|---|
-| `packages/brand` | the logo, colours, the app's identity and the one site root (`labib.azoz.cloud` during the trial) |
+| `packages/brand` | the logo, colours, the app's identity and the one site root (`labib.bot`) |
 | `packages/avatar` | the agents' faces: a TypeScript port of the Rust `labib-avatar` (catalogue, derive, SVG, live state, pick, line, studio), `LabibAvatar` for React and `avatarForBot`; held to the Rust output by fixtures (MIT AND Apache-2.0, see its NOTICE) |
 | `packages/catalogue` | the "Hire a team" catalogue (51 skills, 24 starters, 14 teams, made for Saudi Arabia, first copied from Labib (Rust)), its `@@@` reader (ready agents carry knowledge, routines and apps), the mapping to AppuBot's gateway, the new-agent page's state and the agent builder's draft reader |
 | `packages/genui` | `@labib/genui`: the cards a bot shows in the chat (`show_component`, `update_component`, `read_component`): tasks, tables, charts, stats, option cards, timelines, invoices and declarative A2UI v1.0 layouts; their loading and error states, the user's clicks and edits (`chat.ui`, a shared state the bot reads and hears about), the host in the core (`CoreDeps.genui`) and the card in words for Telegram and phones. Drawn by `@labib/ui/genui` |

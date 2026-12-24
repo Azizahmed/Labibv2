@@ -8,7 +8,7 @@
  * a backup instead of failing again, and the chat's own model is tried again once none of that holds.
  */
 import { agentDisplayName, failureKind, limitResetFromText, limitsForModel, poolOf } from '@appubot/chat-core';
-import type { BackupModel, BackupReason, Bot, Thread } from '@appubot/protocol';
+import { isPoolAgent, providerBase, type BackupModel, type BackupReason, type Bot, type Thread } from '@appubot/protocol'; // LABIB: isPoolAgent, providerBase
 import type { CoreCtx } from '../context';
 import type { LoginScope } from './logins';
 
@@ -98,9 +98,25 @@ export class Backups {
   /**
    * The same model on the other plan accounts of its agent a turn carries on with at a usage limit (Settings › Agents
    * › Switch accounts), in the person's order; none when switched off.
+   * LABIB: none for the agents of Labib's own account pool (labib/packages/accounts): that one alone picks their account,
+   * before each turn, by the person's "Pool accounts" switch. With both at it, one put the chat back on the account
+   * the other had just left, and a turn at its limit was asked again without end.
    */
   pool(scope: LoginScope, own: BackupModel): BackupModel[] {
+    if (this.ctx.s.accounts && isPoolAgent(providerBase(own.providerId))) return []; // LABIB
     return poolOf(own, this.ctx.s.providers.list(scope), this.ctx.s.settings.get());
+  }
+
+  /**
+   * LABIB: whether Labib's account pool will answer for the chat's own model at its usage limit: the switch is on, the
+   * bot is on the agent itself (one set to an account stays there), and another account of the agent can run now.
+   */
+  rotates(scope: LoginScope, bot: Pick<Bot, 'providerId'>, own: BackupModel): boolean {
+    const base = providerBase(own.providerId);
+    const accounts = this.ctx.s.accounts;
+    if (!accounts || !isPoolAgent(base) || bot.providerId !== base) return false;
+    if (this.blocked(scope, own)?.reason !== 'limit' || !accounts.list(base, { scope, emails: false }).pool) return false;
+    return poolOf(own, this.ctx.s.providers.list(scope), null).some((c) => !this.blocked(scope, c));
   }
 
   /** the chat's own model, the same model on its agent's other accounts (`pool`), then the bot's backups, each once */

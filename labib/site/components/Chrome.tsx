@@ -79,7 +79,7 @@ export function Footer({ lang }: { lang: Lang }) {
             <h2>{t(lang, 'footer.get')}</h2>
             <a href={href(lang, '/pricing/')}>{t(lang, 'nav.pricing')}</a>
             <a href={href(lang, '/download/')}>{t(lang, 'nav.download')}</a>
-            <a href={DOWNLOADS.linux.url}>Linux</a>
+            <a href={DOWNLOADS.windows.url}>Windows</a>
             <a href={DOWNLOADS.android.url}>Android</a>
           </div>
           <div>

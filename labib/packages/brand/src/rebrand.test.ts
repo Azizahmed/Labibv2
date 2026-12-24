@@ -23,7 +23,7 @@ describe('rebrand', () => {
     const { rebrandFile } = await load();
     const src = '{ "AppuBot": "How AppuBot talks", "used": "Showing your AppuBot computer\\"s screen", "url": "https://appubot.com" }';
     const out = rebrandFile('packages/chat-core/src/credits.json', Buffer.from(src))!.toString();
-    expect(JSON.parse(out)).toEqual({ AppuBot: 'How Labib talks', used: 'Showing your Labib computer"s screen', url: 'https://labib.azoz.cloud' });
+    expect(JSON.parse(out)).toEqual({ AppuBot: 'How Labib talks', used: 'Showing your Labib computer"s screen', url: 'https://labib.bot' });
     // a package.json is not data: only apps/desktop's, by its own exact rules
     expect(rebrandFile('packages/x/package.json', Buffer.from('{"description": "AppuBot"}'))).toBeNull();
   });

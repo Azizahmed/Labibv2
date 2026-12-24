@@ -60,11 +60,11 @@ export function OtpPasswordReset({
       <p className="field-hint" style={{ marginBottom: 16 }}>
         {step === 'email'
           ? (ar
-            ? 'أدخل بريدك الإلكتروني لإرسال رمز تحقق من 6 أرقام (في وضع التطوير يظهر الرمز فورا في CranL › labib-api › Logs).'
-            : 'Enter your email to request a 6-digit code (in dev mode, the code appears immediately in CranL › labib-api › Logs).')
+            ? 'أدخل بريدك الإلكتروني لنرسل إليه رمز تحقق من 6 أرقام.'
+            : 'Enter your email and we’ll send a 6-digit code to it.')
           : (ar
-            ? 'افتح CranL › Labib › labib-api › Logs وانسخ رمز التحقق المكوّن من 6 أرقام ثم اختر كلمة مرور جديدة (10 أحرف على الأقل).'
-            : 'Open CranL › Labib › labib-api › Logs, copy the 6-digit code, and set a new password (10+ characters).')}
+            ? 'إن كان لهذا البريد حساب فسيصله رمز من 6 أرقام. أدخله واختر كلمة مرور جديدة (10 أحرف على الأقل).'
+            : 'If this address has an account, a 6-digit code is on its way to it. Enter it and set a new password (10+ characters).')}
       </p>
       {err ? <div className="alert alert-err" role="alert">{err}</div> : null}
 

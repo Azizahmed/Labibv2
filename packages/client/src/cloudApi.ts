@@ -16,6 +16,7 @@ import {
   CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema, CloudVoiceStreamLineSchema, type CloudVoiceStreamDone,
   type CloudVoiceAllowance, type CloudVoiceCheckoutResponse, type CloudVoiceSpeakRequest, type CloudVoiceSpeakResponse,
 } from '@appubot/protocol';
+import type { CloudEmailCode, CloudEmailConfirm } from '@appubot/protocol'; // LABIB: confirming the account's email
 import { CloudHomeResponseSchema, type CloudHomeRequest, type CloudHomeResponse } from '@appubot/protocol'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
@@ -25,11 +26,15 @@ import {
 } from '@appubot/protocol';
 import { openVoiceLive, type VoiceLiveLine, type VoiceLiveOptions } from './voiceLive';
 
+/** LABIB: a code to the account's email: how long until another may be asked for, when the backend doesn't say */
+const EMAIL_CODE_WAIT_S = 30;
+const emailCodeSchema = z.object({ emailVerified: z.boolean().optional(), waitSeconds: z.number().optional() });
+
 /** how long `pair` may take: the backend wakes the computer and waits for its gateway before it asks for the code */
 export const CLOUD_PAIR_WAIT_MS = 240_000;
 
 export class CloudApiError extends Error {
-  constructor(public code: CloudErrorCode | 'network' | 'bad_answer', message: string, public status: number, public retryAfter?: number) {
+  constructor(public code: CloudErrorCode | 'network' | 'bad_answer', message: string, public status: number, public retryAfter?: number, /** LABIB: which refusal of a code that has several (`password`, `expired`…) */ public reason?: string) {
     super(message);
     this.name = 'CloudApiError';
   }
@@ -107,7 +112,7 @@ export class CloudApi {
     if (!res.ok) {
       const err = CloudErrorSchema.safeParse(json);
       if (res.status === 401) this.onUnauthorized?.();
-      if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
+      if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter, err.data.error.reason);
       throw new CloudApiError(res.status === 401 ? 'unauthorized' : 'internal', `Labib’s account service answered ${res.status}`, res.status);
     }
     if (language) this.toldLanguage = language;
@@ -126,6 +131,31 @@ export class CloudApi {
   }
   session(): Promise<CloudSession> { return this.call('GET', '/auth/session', CloudSessionSchema); }
   async signOut(): Promise<void> { try { await this.call('POST', '/auth/signout', okSchema, {}); } finally { this.token = null; } }
+
+  // --- LABIB: confirming the account's email (docs/contracts/backend-api.md, "Whose email it is") ---
+  /** a code to the account's own email; only where the account says `confirmEmail` */
+  async emailCode(): Promise<CloudEmailCode> {
+    try {
+      const r = await this.call('POST', '/account/verify-email/request', emailCodeSchema, {});
+      return r.emailVerified ? { state: 'verified' } : { state: 'sent', wait: r.waitSeconds ?? EMAIL_CODE_WAIT_S };
+    } catch (e) {
+      if (!(e instanceof CloudApiError)) throw e;
+      if (e.status === 429) return { state: 'wait', wait: Math.ceil(e.retryAfter ?? EMAIL_CODE_WAIT_S) };
+      if (e.reason === 'undeliverable') return { state: 'undeliverable' };
+      throw e;
+    }
+  }
+  /** that code, and the account's password where it has one; `account`: as it is once confirmed */
+  async confirmEmail(code: string, password?: string): Promise<CloudEmailConfirm & { account?: CloudAccount }> {
+    try {
+      return { state: 'verified', account: await this.call('POST', '/account/verify-email', CloudAccountSchema, { code, ...(password ? { password } : {}) }) };
+    } catch (e) {
+      if (!(e instanceof CloudApiError)) throw e;
+      if (e.status === 429) return { state: 'wait', wait: Math.ceil(e.retryAfter ?? EMAIL_CODE_WAIT_S) };
+      if (e.reason === 'code' || e.reason === 'expired' || e.reason === 'password') return { state: e.reason };
+      throw e;
+    }
+  }
 
   // --- LABIB: the runner lease (docs/SYNC-PLAN.md, Phase 3): which copy runs the routines and goals ---
   runner(req: CloudRunnerRequest, timeoutMs = 10_000): Promise<CloudRunner> { return this.call('POST', '/runner', CloudRunnerSchema, req, { timeoutMs }); }
@@ -166,7 +196,7 @@ export class CloudApi {
         try { json = text ? JSON.parse(text) : null; } catch { json = null; }
         const err = CloudErrorSchema.safeParse(json);
         if (res.status === 401) this.onUnauthorized?.();
-        if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter);
+        if (err.success) throw new CloudApiError(err.data.error.code, err.data.error.message, res.status, err.data.error.retryAfter, err.data.error.reason);
         throw new CloudApiError(res.status === 401 ? 'unauthorized' : res.status === 404 ? 'not_found' : 'internal', `Labib’s account service answered ${res.status}`, res.status);
       }
       if (!res.body) throw new CloudApiError('bad_answer', 'Labib’s account service answered without the audio.', res.status);

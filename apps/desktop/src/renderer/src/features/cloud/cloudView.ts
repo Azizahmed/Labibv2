@@ -253,7 +253,7 @@ export function memberRows(team: CloudTeam, now = Date.now()): MemberRow[] {
       // LABIB: in the interface's language, the inviter's email set apart
       id: m.id, email: m.email, role: t(m.role === 'admin' ? 'labib.acct.role.admin' : 'labib.acct.role.member'), invited, you: !!m.you, expired,
       suspended: !invited && !!m.suspendedAt, owner: !!m.owner, lastActive: !invited && m.lastActiveAt ? agoWords(m.lastActiveAt, now) : '',
-      line: invited
+      line: invited && m.mailFailed && !expired ? t('labib.acct.member.mailFailed') : invited // LABIB: its email didn't go out
         ? (m.expiresAt ? (m.expiresAt < now ? t('labib.acct.member.expired') : t('labib.acct.member.expires', { date: dateWords(m.expiresAt, now) })) : t('labib.acct.member.invited'))
           + (m.invitedBy ? t('labib.acct.member.by', { email: iso(m.invitedBy) }) : '')
         : t('labib.acct.member.joined', { date: dateWords(m.since, now) }),

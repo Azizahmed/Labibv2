@@ -79,9 +79,12 @@ const uploadForm = async (bytes: Uint8Array<ArrayBuffer>) => {
   return { body: new Uint8Array(await req.arrayBuffer()), type: req.headers.get('content-type')! };
 };
 
+/** LABIB: the time to prove itself: long enough that a small, busy machine answers the honest requests before it */
+const PROVE_MS = 1500;
+
 describe('a channel stream proves itself, or is let go', () => {
   it('one that never signs in is dropped soon after READY; one whose WebSocket signs in stays', async () => {
-    const core = makeCore({ signInMs: 300, idleMs: 60_000, bodyMs: 60_000 });
+    const core = makeCore({ signInMs: PROVE_MS, idleMs: 60_000, bodyMs: 60_000 });
     await core.start();
     // a stranger on the Wi-Fi (or one who knows the room): the hello is free to make, the health check needs nothing
     const stranger = await directPhone(core);
@@ -91,8 +94,8 @@ describe('a channel stream proves itself, or is let go', () => {
     expect(await wrong.openGateway(1, 'not-a-token', 'x')).toContain('"ok":false');
     const phone = await directPhone(core);
     expect(await phone.openGateway(1, core.ownerToken, 'owner')).toContain('"ok":true');
-    await until(() => stranger.closed && wrong.closed, 3000);
-    await sleep(400);
+    await until(() => stranger.closed && wrong.closed, PROVE_MS + 3000);
+    await sleep(PROVE_MS + 100);
     expect(phone.closed).toBe(false);
     phone.sendText(1, JSON.stringify({ type: 'req', id: 'p', method: 'system.ping', params: {} }));
     expect(await phone.nextRes(1, 'p')).toMatchObject({ ok: true });
@@ -100,17 +103,17 @@ describe('a channel stream proves itself, or is let go', () => {
   });
 
   it('a request with its token that succeeds counts too; an idle stream is let go after a while', async () => {
-    const core = makeCore({ signInMs: 300, idleMs: 900, bodyMs: 60_000 });
+    const core = makeCore({ signInMs: PROVE_MS, idleMs: PROVE_MS * 3, bodyMs: 60_000 });
     await core.start();
     const phone = await directPhone(core);
     const form = await uploadForm(new Uint8Array([1, 2, 3]));
     // refused uploads (no token) don't count
     expect((await phone.requestRaw('POST', '/api/files', form.body, { 'content-type': form.type })).status).toBe(401);
     expect((await phone.requestRaw('POST', '/api/files', form.body, { 'content-type': form.type, authorization: `Bearer ${core.ownerToken}` })).status).toBe(200);
-    await sleep(500);
+    await sleep(PROVE_MS + 200);
     expect(phone.closed).toBe(false);
     // nothing open and nothing said: let go
-    await until(() => phone.closed, 3000);
+    await until(() => phone.closed, PROVE_MS * 3 + 3000);
     expect(core.services.connect.direct.size).toBe(0);
     expect(core.services.connect.held).toBe(0);
   });

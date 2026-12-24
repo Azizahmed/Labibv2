@@ -6,7 +6,7 @@
  * usage-limit error passing an account over; who may read, change and see emails; Claude Code's settings reaching its
  * sessions; and compacting before the cache expires.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -219,6 +219,87 @@ describe('the pool', () => {
     host.setPool('claude-code', false, owner);
     expect(await say(bot, 'fifth question')).toBe('complete');
     expect(core.services.threads.chatFor(bot.id).providerId).toBe('claude-code');
+  });
+});
+
+describe('a usage limit with more than one account', () => {
+  const LIMIT = 'Claude AI usage limit reached. Your limit will reset at 5pm.';
+  /** the accounts out of use now, and every account a message was sent to, in order */
+  let out: string[] = [];
+  let asked: string[] = [];
+  let prev: typeof runtime.reply;
+  const make = (name: string, patch: Partial<Bot> = {}): Bot => {
+    const bot = core.services.bots.create({ name, providerId: 'claude-code' } as Parameters<typeof core.services.bots.create>[0]);
+    return Object.keys(patch).length ? core.services.bots.update(bot.id, patch) : bot;
+  };
+  const on = (bot: Bot) => core.services.threads.chatFor(bot.id).providerId;
+
+  beforeAll(() => {
+    prev = runtime.reply;
+    runtime.reply = (_text, sid) => {
+      const id = runtime.sessions.get(sid)!.providerId;
+      asked.push(id);
+      if (asked.length > 20) throw new Error('asked without end');
+      if (out.includes(id)) throw new Error(LIMIT);
+      return 'Done.';
+    };
+  });
+  beforeEach(() => {
+    out = []; asked = [];
+    snapshots = [];
+    for (const p of core.services.providers.list('')) core.services.chat.backups.clear('', { providerId: p.id });
+    host.setPool('claude-code', false, owner);
+  });
+  afterAll(() => {
+    runtime.reply = prev;
+    for (const p of core.services.providers.list('')) core.services.chat.backups.clear('', { providerId: p.id });
+  });
+
+  it('takes the pool’s next account before a backup model once the pool is on', async () => {
+    host.setPool('claude-code', true, owner);
+    out = ['claude-code'];
+    const bot = make('Pooled', { backups: [{ providerId: 'codex' }] });
+    // the message the limit cut off is answered by the backup
+    expect(await say(bot, 'one')).toBe('complete');
+    expect(asked).toEqual(['claude-code', 'codex']);
+    // the next goes to the same agent's other account
+    snapshots = [snap('claude-code', 100, 1), snap('claude-code@work', 0, 2), snap('claude-code@team-signs-in', 0, 3)];
+    expect(await say(bot, 'two')).toBe('complete');
+    expect(asked.at(-1)).toBe('claude-code@work');
+  });
+
+  it('asks the account once and says so while the pool is off: the other accounts are left alone', async () => {
+    out = ['claude-code'];
+    const bot = make('Off');
+    expect(await say(bot, 'hello')).toBe('error');
+    expect(asked).toEqual(['claude-code']);
+    expect(on(bot)).toBe('claude-code');
+  });
+
+  it('answers on an account the person set as the backup, and stays there while the first is out', async () => {
+    out = ['claude-code'];
+    const bot = make('Backed up', { backups: [{ providerId: 'claude-code@work' }] });
+    expect(await say(bot, 'one')).toBe('complete');
+    expect(asked).toEqual(['claude-code', 'claude-code@work']);
+    expect(await say(bot, 'two')).toBe('complete');
+    expect(asked).toEqual(['claude-code', 'claude-code@work', 'claude-code@work']);
+    expect(on(bot)).toBe('claude-code@work');
+  });
+
+  it('ends when every one of them is out', async () => {
+    out = ['claude-code', 'claude-code@work', 'codex'];
+    const bot = make('All out', { backups: [{ providerId: 'claude-code@work' }, { providerId: 'codex' }] });
+    expect(await say(bot, 'hello')).toBe('error');
+    expect(asked).toEqual(['claude-code', 'claude-code@work', 'codex']);
+  });
+
+  it('moves a chat whose account is used up instead of holding its message, once the pool is on', async () => {
+    host.setPool('claude-code', true, owner);
+    snapshots = [snap('claude-code', 100, 1), snap('claude-code@work', 0, 2), snap('claude-code@team-signs-in', 0, 3)];
+    const bot = make('Used up');
+    expect(await say(bot, 'hello')).toBe('complete');
+    expect(asked).toEqual(['claude-code@work']);
+    expect(core.services.threads.chatFor(bot.id).held).toBeUndefined();
   });
 });
 

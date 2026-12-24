@@ -8,6 +8,7 @@ import { Docker } from '../src/docker';
 import { BACKUP_EXCLUDES, DEFAULT_DNS, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, loggedPath, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
+import { SH, shPath } from './sh';
 
 const TOKEN = 'h'.repeat(40);
 const KNOCK = 'k'.repeat(40);
@@ -618,7 +619,7 @@ describe('labib-hostd isolation', () => {
   });
 
   it('hostd\'s compose project never owns the computers\' network, so its `compose down` can\'t remove it', () => {
-    const compose = readFileSync(join(dirname(new URL(import.meta.url).pathname), '..', 'deploy', 'compose.yml'), 'utf8');
+    const compose = readFileSync(join(__dirname, '..', 'deploy', 'compose.yml'), 'utf8');
     const code = compose.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
     expect(code).not.toMatch(/labib-computers/);
     // only the proxy's own network is declared
@@ -676,10 +677,10 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
 
   /** run the job's script with /data and /backups moved into a temp folder; `tarDir` puts a stand-in tar first on PATH */
   function runScript(root: string, bid: string, tarDir?: string): { code: number; out: string[] } {
-    const sh = backupScript(bid).replaceAll('/backups/', `${root}/backups/`).replaceAll('-C /data', `-C ${root}/data`);
-    const env = { ...process.env, ...(tarDir ? { PATH: `${tarDir}:${process.env.PATH}` } : {}) };
+    const at = shPath(root);
+    const sh = backupScript(bid).replaceAll('/backups/', `${at}/backups/`).replaceAll('-C /data', `-C ${at}/data`);
     let code = 0;
-    try { execFileSync('sh', ['-c', sh], { env, stdio: 'pipe' }); } catch (e) { code = (e as { status: number }).status; }
+    try { execFileSync(SH, ['-c', `${tarDir ? `PATH="${shPath(tarDir)}:$PATH"; ` : ''}${sh}`], { stdio: 'pipe' }); } catch (e) { code = (e as { status: number }).status; }
     return { code, out: readdirSync(join(root, 'backups')).sort() };
   }
 
@@ -697,7 +698,7 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
     for (const [f, c] of Object.entries(files)) { mkdirSync(dirname(join(root, 'data', f)), { recursive: true }); writeFileSync(join(root, 'data', f), c); }
     mkdirSync(join(root, 'backups'));
     expect(runScript(root, 'nightly-20261128T020000000')).toEqual({ code: 0, out: ['nightly-20261128T020000000.tar.gz'] });
-    const listed = execFileSync('tar', ['-tzf', join(root, 'backups', 'nightly-20261128T020000000.tar.gz')]).toString().split('\n');
+    const listed = execFileSync(SH, ['-c', `tar -tzf "${shPath(root)}/backups/nightly-20261128T020000000.tar.gz"`]).toString().split('\n');
     for (const keep of ['home/.local/share/opencode/auth.json', 'home/.claude/.credentials.json', 'home/.claude.json', 'home/.codex/auth.json', 'home/.config/chromium/Default/Cookies', 'home/.labib/profiles/claude-code/ai/token', 'workspace/bot/file.txt', 'core/.labib/chats.json', 'core/.labib/files/file_1/doc.pdf', 'core/.labib-system/devices.json']) {
       expect(listed, keep).toContain(`./${keep}`);
     }

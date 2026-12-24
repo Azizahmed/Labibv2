@@ -179,7 +179,7 @@ describe("the chat's tabs (wave 4)", async () => {
     const shape = (h: string) => h.replace(/lb-_R_[A-Za-z0-9]+_/g, 'lb-id');
     expect(shape(face(html))).toContain(shape(listFace));
     html = tabsHtml({ ...bot, avatarStyle: { kind: 'shape' } } as unknown as Bot);
-    expect(html.match(/lb-bot/g)).toHaveLength(1);
+    expect(html.match(/class="lb-bot"/g)).toHaveLength(1);
     expect(html).not.toMatch(/data-fixed="true"[^]*?aria-label="Close/);
   });
 

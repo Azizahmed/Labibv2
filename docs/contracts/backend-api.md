@@ -72,7 +72,7 @@ Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudAp
 | `on_hold` | 409 | payment on hold |
 | `export_only` | 409 | plan ended, computer stopped, kept until `exportUntil` |
 | `suspended` | 409 | stopped by the operator |
-| `email_unverified` | 403 | checkout refused until the address is verified (Labib: addresses are verified by the sign-in code, so never sent in practice) |
+| `email_unverified` | 403 | the account's email isn't proved to be its person's (made with a password; section 2.1, "Whose email it is"): checkout, buying spoken hours, sending invites, answering an invite by its id and asking to join a workspace are refused until it is |
 | `conflict` | 409 | already subscribed, same plan, no change waiting, card declined on a change... |
 | `not_admin` | 403 | team: only an admin may |
 | `seat_limit` | 409 | team: no free seat to invite; seats below the people on the team; a seat that can't be dropped |
@@ -118,16 +118,41 @@ Auth: **P** public, **S** session token, **C** a cloud computer's backend token 
 |---|---|---|---|
 | `GET /sign-up?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | HTML page: name (optional), email, password | the sign-in page's "Create an account" link |
 | `POST /sign-in/password` | P | `{ email, password, challenge, state, redirect }` or `{ email, password, next }` | `{ redirectUrl }`, as `/sign-in/otp/complete` | a wrong email and a wrong password answer the same 401 (`reason: 'credentials'`); 30 a minute per address, 10 per 10 minutes per account (`rate_limited`) |
-| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified |
+| `POST /sign-up/password` | P | `{ name?, email, password, ... }` | `{ redirectUrl }` | password: 10+ characters, not a common one or the email (`invalid_request`, `reason: 'weak'`); a taken email is a sign-in; `signups_closed` when closed. The account's email is unverified, and its code goes there at once, within the code's limits; an email that doesn't go out never fails the sign-up ("Whose email it is", below) |
 | `GET /auth/google/start?challenge&state&redirect` (or `?next`) | P | as `/sign-in` | 302 to Google (OpenID Connect, code + PKCE, `state`, `nonce`); the flow waits in a signed cookie for 10 minutes | 404 without `GOOGLE_CLIENT_ID`/`_SECRET` |
-| `GET /auth/google/callback?code&state` | P | Google's answer | the app: a page that opens `<redirect>?code=<grant>&state=<state>`; the web: 303 to `next` | the email must be verified by Google. Google's account id finds its account; else the same email's account is linked (one made with a password, never verified, loses that password and its sessions); else a new one |
-| `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | with no reset mailer (today) the page says to write to `SUPPORT_EMAIL`; with one, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way |
+| `GET /auth/google/callback?code&state` | P | Google's answer | the app: a page that opens `<redirect>?code=<grant>&state=<state>`; the web: a page that goes on to `next` by itself (after a redirect the browser would hold back the `SameSite=Strict` session cookie) | the email must be verified by Google. Google's account id finds its account; else the same email's account is linked (one never verified is taken over: "Whose email it is"); else a new one |
+| `GET /forgot-password`, `POST /forgot-password { email }` | P | | page / `{ ok: true }` | without the email service the page says to write to `SUPPORT_EMAIL`; with it, a link (signed, 30 minutes, once) goes to an email that has an account, and the answer is the same either way, also when the email fails. 3 an hour per address, with an account or not (`rate_limited`) |
 | `GET /reset-password?t`, `POST /reset-password { t, password }` | P | | page / `{ ok: true }` | sets the password, ends every session, marks the email verified |
 | `POST /v1/auth/password/sign-in`, `/v1/auth/password/sign-up` | P | `{ email, password, name?, device }` | `CloudAuthTokenResponseSchema` | the same rules, for scripts and a phone without a browser |
-| `POST /sign-in/otp/request` | P (served with `OTP_SENDER=email`, or `dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s or 5 per 15 min per address. With `email`, a phone number is refused (`invalid_request`), whoever's it is: codes go by email alone |
+| `POST /sign-in/otp/request` | P (served with `OTP_SENDER=email`, or `dev` outside production; 404 otherwise) | `{ identifier }` (email, or mobile with country code) | `{ sent: true, ttlSeconds: 600 }`. Never says whether the address has an account. 429 `rate_limited` past 1 per 30 s, 5 per 15 min or 20 a day per address, and past 30 emails in 15 minutes per client address (codes and reset links together). `provider_error` when the code couldn't be sent. A wrong or old code is `invalid_request` with `reason: 'code'`. With `email`, a phone number is refused (`invalid_request`), whoever's it is: codes go by email alone |
 | `POST /sign-in/otp/complete` | P | `{ identifier, code (6 digits), challenge, state, redirect }`, or `{ ..., next }` for the website | `{ redirectUrl }`: `<redirect>?code=<grant>&state=<state>` (the page navigates there); with no `challenge` it sets the web session cookie and returns `next` |
 | `POST /v1/auth/otp/request` | P (as above) | same as `/sign-in/otp/request` | same |
 | `POST /v1/auth/otp/verify` | P (as above) | `{ identifier, code, device }` | `CloudAuthTokenResponseSchema`: the code straight for a session (what `/auth/firebase` was). Labib in Chrome's "Use an email code instead" |
+
+**Whose email it is.** `CloudAccount.emailVerified` is true once someone proved the address: Google, a code sent there, or a
+reset link. A sign-up with a password proves nothing, so until then the account is its password's holder's and nothing meant for
+the address reaches it: `CloudAccount.invites` is empty, `email_unverified` answers the requests listed in 1.1, "Send to my
+Labib apps" finds no account, the operator panel doesn't know it, and the owner can't give it a free plan by email. Everything
+else works as before: signing in, its own computer, a team it is already on. Two ways to prove it:
+
+- **From inside the account**, which keeps its password and sessions:
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `POST /v1/account/verify-email/request` | S (also under `/app/v1`) | `{}` | `{ sent, ttlSeconds: 600, waitSeconds: 30, emailVerified, password }`: a code to the account's own email (the one-time code's limits; `waitSeconds` until another may be asked for). `password: true`: ask for the account's password with the code. Verified already: `sent: false, emailVerified: true`. `invalid_request` with `reason: 'undeliverable'`: mail to this address came back before; only ever said here, to the person signed in (the signed-out code and the reset keep their one answer). 404 where no code can be sent |
+| `POST /v1/account/verify-email` | S (also under `/app/v1`) | `{ code, password? }` | `CloudAccountSchema`, with the invites that were waiting. `invalid_request` with `reason: 'password'` (missing or wrong; the code isn't used up), `'code'` (wrong) or `'expired'` (too old, used, or tried too often: a new one is the only way on) |
+
+  The account page (`/account`) offers the same, with `POST /account/verify-email/request` and `POST /account/verify-email` for its
+  cookie. **What the apps go by** is `CloudAccount.confirmEmail`: `{ password, codeUntil? }`, there only while the email isn't
+  verified and this server can send a code. `codeUntil`: a code is on its way already (a sign-up sends one), so the app starts at the
+  code. Without it an app shows nothing about an unverified email, which keeps an app right on an older server and on one without an
+  email service. The desktop app and the web version show it in Settings › Account, in a notice that closes for the session, and from
+  any `email_unverified` refusal; the website on its account page. The phone app has no account screen: its refusals say where to go.
+  The password is asked for
+  because someone could register another person's email and get them signed in to that account; their code alone would then confirm
+  an account whose password a stranger holds.
+- **By signing in** with Google or an emailed code: the account is **taken over**. Its password, sessions, unused sign-in grants and
+  account-page links stop working, since whoever chose that password never proved the address. A new password can be set after.
 
 **"Send to my Labib apps"** (Labib in Chrome; `src/services/appRequests.ts`). A browser asks, the account's own apps show who asks and a confirmation code, one of them answers, and the browser takes its session. The schemas and the exchange are in `labib/packages/bridge/src/requests.ts`.
 
@@ -235,17 +260,20 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
 | `GET /v1/teams/:id` | S (member) | - | `CloudTeam` | 404 for a non-member |
 | `POST /v1/teams/:id/rename` | admin | `{ name }` 1-60 | `CloudTeam` | |
 | `POST /v1/teams/:id/logins` | admin | `{ logins: 'own' }` | `CloudTeam` | `shared` is refused (`invalid_request`): shared logins are retired (2026-12-01). Every team reads as `own`, a row saved as `shared` included, and so does the computer (`/control/state`, `bootstrap`) |
-| `POST /v1/teams/:id/invites` | admin | `{ email, role?: admin\|member }` | `CloudTeam` | needs a free seat (`seat_limit`); `conflict` if on the team or invited; the invitee gets an email link `<web>/invite?token=` (which opens `<scheme>://cloud/invite?token=`); 14 days |
-| `POST /v1/teams/:id/invites/:inviteId/resend` | admin | `{}` | `CloudTeam` | new token, new 14 days |
+| `POST /v1/teams/:id/invites` | admin | `{ email, role?: admin\|member }` | `CloudTeam` | needs a free seat (`seat_limit`); `email_unverified` while the admin's own email isn't proved (the invite names them); `conflict` if on the team or invited; 5 invite emails an hour to one address from any team, 60 by one admin (`rate_limited`, nothing changes); the invitee gets an email with a link `<web>/invite?token=` (which opens `<scheme>://cloud/invite?token=`); 14 days |
+| `POST /v1/teams/:id/invites/:inviteId/resend` | admin | `{}` | `CloudTeam` | new token, new 14 days; the same limits as an invite |
 | `POST /v1/teams/:id/invites/:inviteId/revoke` | admin | `{ dropSeat? }` | `CloudTeam` | same answer if already gone; `dropSeat` schedules one seat less at the renewal |
 | `POST /v1/teams/:id/members/:memberId/role` | admin | `{ role }` | `CloudTeam` | `last_admin` |
 | `POST /v1/teams/:id/members/:memberId/suspend` | admin | `{ suspended }` | `CloudTeam` | the members panel (item 80): suspending needs a Business or Scale plan (`plan_feature`), letting back in never does; never oneself or the owner; the member keeps place, role and seat, their devices lose the computer at once (`/control/members/suspend`, and every heartbeat's `suspendedMembers`) and they get `member_suspended` (403) on the team's computer routes; state in `team_member_states` |
 | `POST /v1/teams/:id/members/:memberId/remove` | admin | `{ dropSeat? }` | `CloudTeam` | their devices lose the computer at once; same answer if already gone; `last_admin` |
 | `POST /v1/teams/:id/leave` | member | `{}` | `{ ok: true }` | `last_admin` |
-| `POST /v1/invites/accept` | S | `{ inviteId }` or `{ token }` (`cloud.ts:735`) | `CloudTeam` | `invite_invalid` for another email, used or lapsed |
-| `POST /v1/invites/decline` | S | `{ inviteId }` | `{ ok: true }` | |
+| `POST /v1/invites/accept` | S | `{ inviteId }` or `{ token }` (`cloud.ts:735`) | `CloudTeam` | `invite_invalid` for another email, used or lapsed. By `inviteId`: a proved email only (`email_unverified`). By `token`, the secret in the emailed link, an account with that email that hasn't proved it gets in too; it stays unverified, since invites get passed on |
+| `POST /v1/invites/decline` | S | `{ inviteId }` | `{ ok: true }` | `email_unverified` as above |
 
-`CloudAccount.invites` lists the open invites for the signed-in email; `CloudAccount.teams` the teams (role, plan, seats, members).
+When an invite's email didn't go out the answer is still 200: the invite stands (its person sees it in Labib), and its row in
+`people` carries `mailFailed: true` for the admins, until a resend goes out. Apps from before the field read the invite as sent.
+
+`CloudAccount.invites` lists the open invites for the signed-in email once it is proved; `CloudAccount.teams` the teams (role, plan, seats, members).
 
 **Whose AI logins a team's bots use (the owner's decision, 2026-12-01, review row #59).**
 - Each member's bots use only that member's own AI logins: Claude, ChatGPT/Codex and the other agents. One member's subscription is never used by another member's bots.
@@ -267,8 +295,8 @@ A team is a workspace: the desktop's registry lists each team in `CloudAccount.t
 |---|---|---|---|---|
 | `POST /v1/workspaces/team` | S | `{ name, mark, plan?, interval?, members?, region? }` (`CloudTeamWorkspaceRequestSchema`) | `{ status: 'checkout', checkoutUrl, sessionId }` or `{ status: 'created', team }` | the Work plan's checkout (default Team, monthly, 2 seats; the same validation as `/billing/checkout`); the team, with the buyer as admin and owner and the mark kept, is made when paid; `created` at once when nothing is due (a trial with `TRIAL_PRICE_HALALAS=0`) |
 | `POST /v1/teams/:id/join-code` | admin | `{ rotate? }` | `{ code, link, expiresAt }` | `XXXX-XXXX` from `JOIN_CODE_ALPHABET` (no `0 O 1 I L`); one active code per team, the same one until it runs out (7 days) or `rotate`; `link` is `<JOIN_URL>/j/<code>` (`JOIN_URL` defaults to this server's `PUBLIC_URL`); `conflict` for an archived team |
-| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'joined', team: { id, name } }` or `{ status: 'pending' }` (nothing about the team until an admin accepts) | `invalid_code`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
-| `GET /v1/teams/:id/join-requests` | admin | - | `{ requests: [{ id, email, name?, at, expiresAt }] }` | waiting ones only, oldest first; a request lapses 7 days after it was made |
+| `POST /v1/join` | S | `{ code }` (the code in any case, with or without the dash, or the link) | `{ status: 'joined', team: { id, name } }` or `{ status: 'pending' }` (nothing about the team until an admin accepts) | `invalid_code`, `email_unverified`, `expired`, `already_member`; an open email invite to this person for the team accepts it (`joined`); asking again while a request waits is the same request; 10 a minute per account (`rate_limited`) |
+| `GET /v1/teams/:id/join-requests` | admin | - | `{ requests: [{ id, email, name?, at, expiresAt }] }` | waiting ones only, oldest first, of people whose email is proved; a request lapses 7 days after it was made |
 | `POST /v1/teams/:id/join-requests/:requestId` | admin | `{ approve }` | `{ ok: true }` | accept: a member on a free seat (members plus open invites, below the seats and any scheduled seat drop); with none free, one seat more through `/billing/change-plan`'s rules (75 SAR a month, the time left charged now on the card on file; `plan_limit`, `conflict` on a declined card, and nothing changes); `seat_limit` when only a scheduled seat drop is in the way. Decline: nothing is sent. `not_found` once answered or lapsed |
 | `POST /v1/teams/:id/archive` | owner | `{}` | `{ archivedAt, purgeAt }` | the owner deletes the team workspace: its subscription ends now (`cancelled`, no renewal, no refund), its computer stops (`export-only`) and is kept until `purgeAt` (six calendar months), its join code and open invites end; repeated: the same answer. `not_admin` for anyone else |
 | `POST /v1/teams/:id/restore` | owner | `{}` | as `/workspaces/team` | before the purge: the team's plan (its last Work plan and interval, at least its people's seats) bought again through the usual checkout; once paid the archive and its purge are called off and the computer wakes as it was |
@@ -378,7 +406,7 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 **What `/app/v1` takes.** The cookie (`__Host-labib_web`, the one the sign-in pages set) counts only with the header `x-labib-web: 1` **and** an `Origin` equal to the server's own, or, for a GET that names no origin, `Sec-Fetch-Site: same-origin`. Missing either: 403. No cookie: 401. A route outside the list: 404. There is no CORS on `/app`, and `/v1` never reads the cookie. Rate limits, session expiry and sign-out (`POST /account/sign-out`) are the website's and the API's own.
 
 - GET: `overview`, `account`, `billing/catalog`, `teams/:id`, `computer`, `computer/devices`, `computer/notices`, `computer/access-log`, `computer/backups` (the `computer` ones also under `teams/:id/`).
-- POST: `computer/start`, `pair`, `devices/remove`, `desktop`, `export-start`, `repair` and `billing/change-plan`, `.../preview`, `.../cancel` (these also under `teams/:id/`), `computer/delete`, `billing/checkout`, `teams/:id/rename`, `logins`, `leave`, `invites`, `invites/:id/resend`, `invites/:id/revoke`, `members/:id/role`, `members/:id/remove`, `invites/accept`, `invites/decline`.
+- POST: `computer/start`, `pair`, `devices/remove`, `desktop`, `export-start`, `repair` and `billing/change-plan`, `.../preview`, `.../cancel` (these also under `teams/:id/`), `computer/delete`, `billing/checkout`, `teams/:id/rename`, `logins`, `leave`, `invites`, `invites/:id/resend`, `invites/:id/revoke`, `members/:id/role`, `members/:id/remove`, `invites/accept`, `invites/decline`, `account/verify-email`, `account/verify-email/request`.
 - So a computer's own calls, sync, voice, webhooks, `/v1/admin`, hosts' enrolment and the sign-in routes are not reachable there.
 
 There is no presence socket: the window reads `/overview` about every two minutes and when its tab comes back. It talks to the cloud computer directly (`wss://<id>.c.labib.bot/secure`, paired as any device).

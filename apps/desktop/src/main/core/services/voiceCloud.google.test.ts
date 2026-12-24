@@ -70,7 +70,7 @@ const log: Logger = {
   error: (m, x) => { logged.push(`${m} ${JSON.stringify(x ?? '')}`); },
 } as Logger;
 
-async function boot(o: { lang?: string } = {}) {
+async function boot(o: { lang?: string; timeoutMs?: number } = {}) {
   const dataDir = join(root, 'data');
   for (const id of ['supertonic-3', 'parakeet-unified-en'] as VoiceModelId[]) placeModel(dataDir, id);
   engine = new FakeEngine();
@@ -94,7 +94,8 @@ async function boot(o: { lang?: string } = {}) {
     ...(o.lang ? { systemLanguage: () => o.lang } : {}),
   });
   await core.start();
-  core.services.voice.cloud.timeoutMs = 400;
+  // only a test of a session that never answers waits less than the app does: a slow machine can take longer than that to answer
+  if (o.timeoutMs) core.services.voice.cloud.timeoutMs = o.timeoutMs;
   return core.services.voice;
 }
 
@@ -301,7 +302,8 @@ describe('Google Live: failures fall back to this computer and say why', () => {
 
   for (const [what, how, words, arabic] of cases) {
     it(`after ${what}: this computer reads and hears, and says so in English and Arabic`, async () => {
-      const voice = await boot();
+      const quick = how === 'silent' ? { timeoutMs: 400 } : {};
+      const voice = await boot(quick);
       if (how === 'silent') script = () => { /* never answers, not even the setup */ };
       else if (typeof how === 'object' && 'close' in how) script = (s, msg) => { if (msg.setup) s.ws.close(how.close[0], how.close[1]); };
       else if (typeof how === 'object' && 'refuse' in how) refuse = { status: how.refuse[0], body: how.refuse[1] };
@@ -327,7 +329,7 @@ describe('Google Live: failures fall back to this computer and say why', () => {
 
       // on an Arabic computer the same line is in Arabic
       await core.stop();
-      const ar = await boot({ lang: 'ar-SA' });
+      const ar = await boot({ lang: 'ar-SA', ...quick });
       core.services.voice.cloud.use({ stt: 'g1', tts: 'g1' });
       const r2 = await ar.speak({ text: 'مرحبا', format: 'wav' });
       expect(r2.notice).toBe(`تعذّر على Google Live قراءة هذا (${arabic})، فقرأه صوت هذا الكمبيوتر.`);

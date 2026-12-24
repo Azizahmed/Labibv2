@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Footer, Header } from '../Chrome';
 import { OtpPasswordReset } from '../OtpPasswordReset';
+import { EmailStatus, VerifyEmail } from '../VerifyEmail';
+import { EMAIL_WORDS, type AccountEmail } from '@/lib/verifyEmail';
 import { PERSONAL, yearly } from '@/lib/plans';
 import {
   apiFetch, ApiClientError, fmtDate, fmtDateTime, fmtSar, loadCustomerToken, saveCustomerToken,
@@ -10,9 +12,8 @@ import { href, SUPPORT_EMAIL } from '@/lib/site';
 import { num, type Lang } from '@/lib/strings';
 
 interface OverviewResponse {
-  account: {
+  account: AccountEmail & {
     id: string;
-    email: string;
     name?: string | null;
     phone?: string | null;
     plan?: string | null;
@@ -440,7 +441,8 @@ export function AccountPortal({ lang }: { lang: Lang }) {
         setPreview({ plan: planId, interval, data });
       }
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      const unverified = e instanceof ApiClientError && e.code === 'email_unverified' && !!overview?.account.confirmEmail;
+      setBanner({ kind: 'err', text: unverified ? EMAIL_WORDS[lang].said.needed : e instanceof Error ? e.message : String(e) });
     } finally {
       setActionBusy(false);
     }
@@ -533,7 +535,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
           <div>
             <p className="kicker">{c.kicker}</p>
             <h1>{overview ? (overview.account.name || overview.account.email) : c.title}</h1>
-            <p>{overview ? overview.account.email : c.subtitle}</p>
+            <p>{overview ? <><bdi dir="ltr">{overview.account.email}</bdi> <EmailStatus lang={lang} account={overview.account} /></> : c.subtitle}</p>
           </div>
           {token ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -601,6 +603,14 @@ export function AccountPortal({ lang }: { lang: Lang }) {
           </div>
         ) : (
           <>
+            <VerifyEmail
+              key={overview.account.id}
+              lang={lang}
+              token={token}
+              account={overview.account}
+              onVerified={() => { setBanner({ kind: 'ok', text: EMAIL_WORDS[lang].said.verified }); void refresh(token); }}
+              onEnded={() => void refresh(token)}
+            />
             <div className="kpi-grid">
               <div className="kpi">
                 <span className="kpi-label">{c.kpiPlan}</span>

@@ -1,6 +1,6 @@
 // Checks the built site in out/ (run `pnpm build` first, then `pnpm check`): every page in both languages with the
 // right lang/dir, a title, a description and its alternates; every internal link and #anchor resolves; nothing is
-// loaded from another site; downloads are the AppImage and the APK only; Latin digits; nothing left of the old site.
+// loaded from another site; downloads are the Windows installer and the APK only; Latin digits; nothing left of the old site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -10,8 +10,9 @@ const OUT = join(import.meta.dirname, '..', 'out');
 const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/'];
 const ALL = [...PAGES.map((p) => ({ lang: 'ar', path: p })), ...PAGES.map((p) => ({ lang: 'en', path: p === '/' ? '/en/' : `/en${p}` }))];
 const ALLOWED_EXTERNAL = [
-  'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-x86_64.AppImage',
+  'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-Setup-x64.exe',
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-arm64-v8a.apk',
+  'https://run.labib.bot/app',
   'mailto:support@labib.bot',
 ];
 
@@ -38,7 +39,7 @@ for (const { lang, path } of ALL) {
     assert.ok(title.length > 5, 'no title');
     assert.match(doc, /<meta name="description" content="[^"]{20,}"/);
     assert.match(doc, /<meta name="viewport" content="width=device-width, initial-scale=1"/);
-    assert.match(doc, /<link rel="canonical" href="https:\/\/labib\.azoz\.cloud\//);
+    assert.match(doc, /<link rel="canonical" href="https:\/\/labib\.bot\//);
     assert.match(doc, /<link rel="alternate" hrefLang="ar"/);
     assert.match(doc, /<link rel="alternate" hrefLang="en"/);
     assert.equal((doc.match(/<h1[ >]/g) ?? []).length, 1, 'one h1');
@@ -76,14 +77,14 @@ test('the legal pages are linked from every page footer, in the page language', 
   }
 });
 
-test('the download page offers the AppImage and the APK, and Windows and Mac only as coming soon', () => {
+test('the download page offers the Windows installer and the APK, and names Mac and Linux with nothing to download', () => {
   for (const path of ['/download/', '/en/download/']) {
     const doc = html(path);
     assert.ok(doc.includes(ALLOWED_EXTERNAL[0]) && doc.includes(ALLOWED_EXTERNAL[1]));
-    assert.match(doc, /Windows/);
     assert.match(doc, /Mac/);
+    assert.match(doc, /Linux/);
   }
-  for (const f of walk(OUT).filter((f) => f.endsWith('.html'))) assert.doesNotMatch(readFileSync(f, 'utf8'), /\.exe|\.dmg|\.msi/i, relative(OUT, f));
+  for (const f of walk(OUT).filter((f) => f.endsWith('.html'))) assert.doesNotMatch(readFileSync(f, 'utf8'), /\.AppImage|\.dmg|\.msi/i, relative(OUT, f));
 });
 
 test('legal pages: the owner fields are marked, the rest is filled', () => {
@@ -101,7 +102,7 @@ test('nothing is loaded from another site, and no cookies or trackers', () => {
     const name = relative(OUT, f);
     if (f.endsWith('.html')) {
       for (const src of attrs(s, /\s(?:src|href)="(https?:[^"]+)"/g)) {
-        const ok = ALLOWED_EXTERNAL.includes(src) || src.startsWith('https://labib.azoz.cloud/');
+        const ok = ALLOWED_EXTERNAL.includes(src) || src.startsWith('https://labib.bot/');
         assert.ok(ok, `${name} loads ${src}`);
       }
     }
@@ -114,6 +115,10 @@ test('nothing left of the earlier site', () => {
   for (const f of walk(OUT).filter((f) => /\.(html|txt)$/.test(f))) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /R2bot|Fluffy|GPUI|Rust \+|Bricolage/i, relative(OUT, f));
   }
+});
+
+test('the old trial address is nowhere: canonical links, the sitemap and the pages say labib.bot', () => {
+  for (const f of walk(OUT).filter((f) => /\.(html|txt|xml|js)$/.test(f))) assert.doesNotMatch(readFileSync(f, 'utf8'), /labib\.azoz\.cloud/, relative(OUT, f));
 });
 
 test('one 404 page', () => {

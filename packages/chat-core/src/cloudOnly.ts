@@ -71,7 +71,7 @@ export function teamAsView(v: CloudAccountView, t: CloudTeamView): CloudAccountV
   return {
     signedIn: true, paired: t.paired,
     account: {
-      id: team.id, email: v.account?.email ?? 'team@labib.azoz.cloud', createdAt: 0, signupsOpen: true,
+      id: team.id, email: v.account?.email ?? 'team@labib.bot', createdAt: 0, signupsOpen: true,
       ...(team.status ? { status: team.status } : {}), ...(team.plan ? { plan: team.plan } : {}), ...(team.interval ? { interval: team.interval } : {}),
       ...(team.subscription ? { subscription: team.subscription } : {}),
     },
