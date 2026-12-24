@@ -69,6 +69,22 @@ export interface TwoCopies {
 }
 
 /**
+ * What was begun on either copy has had its time: no agent is at work, and none was asked anything new for `ms`. Counted
+ * in many small waits, not one: on a slow machine one wait is over before what was begun has had its turn at all.
+ */
+export async function settled(two: TwoCopies, ms = 400): Promise<void> {
+  const steps = 40;
+  const cores = () => [two.mac, two.cloud];
+  const asked = () => cores().map((c) => c.runtime.prompts.length).join();
+  const end = Date.now() + 15_000;
+  let was = asked();
+  for (let still = 0; still < steps && Date.now() < end; still++) {
+    await new Promise((r) => setTimeout(r, ms / steps));
+    if (asked() !== was || cores().some((c) => c.core.services.chat.busyThreads() > 0)) { was = asked(); still = -1; }
+  }
+}
+
+/**
  * `outside`: what either copy reaches on the internet beside the backend (Telegram); `met: false`: the two haven't
  * become one Labib yet (their first round does that); `both`: more parts for each core; `off`: the account has no
  * synced Labib yet (sync/switch.ts), until `switchOn`

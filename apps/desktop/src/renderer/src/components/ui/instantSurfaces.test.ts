@@ -22,7 +22,7 @@ function linesWith(...patterns: RegExp[]): string[] {
 describe('instant surfaces', () => {
   it('changes a colour under the pointer in the frame it arrives, with no fade', () => {
     expect(linesWith(/hover:/, /\btransition-colors\b/)).toEqual([]);
-    expect(readFileSync(join(SRC, 'index.css'), 'utf8')).toMatch(/\.ab-press \{ transition: transform 150ms var\(--ease-t3\); \}/);
+    expect(readFileSync(join(SRC, 'index.css'), 'utf8')).toMatch(/\.ab-press \{ transition: transform 150ms var\(--ease-out-quint\); \}/); // LABIB: AppuBot's #545, in index.css since 2026-12-19
   });
 
   it('opens dialogs, Settings, the palette, popovers, menus and tooltips with no fade, scale or blur', () => {
