@@ -1,0 +1,4 @@
+.mockbar{position:fixed;inset-inline:12px;bottom:12px;z-index:99;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;width:fit-content;max-width:calc(100% - 24px);margin-inline:auto;padding:7px 9px;border-radius:12px;background:#111;color:#eee;font:500 13px/1.4 "Thmanyah Sans",system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.mockbar a,.mockbar button,.mockbar select{padding:5px 10px;border:0;border-radius:7px;background:#2a2a2a;color:#eee;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}.mockbar a:hover,.mockbar button:hover{background:#3d3d3d}.mockbar button[aria-pressed=true]{background:#e9e4cf;color:#111}.mockbar select{max-width:210px}
+.mockbar :focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media (max-width:620px){.mockbar{font-size:12px;padding:6px;inset-inline:6px;bottom:6px;gap:4px}.mockbar a,.mockbar button,.mockbar select{padding:4px 7px}.mockbar select{max-width:130px}}
