@@ -22,7 +22,7 @@ export const EMAIL_WORDS = {
   ar: {
     yes: 'مؤكَّد', no: 'غير مؤكَّد', title: 'أكّد بريدك الإلكتروني',
     why: 'قبل تأكيده لا يمكنك الاشتراك في باقة ولا الانضمام إلى فريق ولا دعوة أحد.',
-    others: 'التأكيد يسجّل خروج الأجهزة الأخرى من هذا الحساب، ويلغي كلمة المرور القديمة. ادخل منها بعد ذلك برمز.',
+    others: 'عند التأكيد تخرج الأجهزة الأخرى من هذا الحساب وتتوقف كلمة المرور القديمة. يمكنك الدخول منها من جديد برمز.',
     ask: 'أرسل لي رمزا', again: 'أرسل رمزا آخر', code: 'الرمز من 6 أرقام', confirm: 'تأكيد',
     in: (s: number) => (s > 90 ? `رمز آخر بعد ${Math.ceil(s / 60)} د` : `رمز آخر بعد ${s} ث`),
     said: {
@@ -40,7 +40,7 @@ export const EMAIL_WORDS = {
   en: {
     yes: 'Verified', no: 'Not verified', title: 'Verify your email',
     why: 'Until it’s verified, you can’t buy a plan, join a team or invite anyone.',
-    others: 'Confirming signs your other devices out of this account and removes its old password. Sign in on them again with a code.',
+    others: 'When you verify, other devices are signed out of this account and its old password stops working. You can sign in on them again with a code.',
     ask: 'Send me a code', again: 'Send another code', code: '6-digit code', confirm: 'Verify',
     in: (s: number) => (s > 90 ? `Another code in ${Math.ceil(s / 60)} min` : `Another code in ${s} s`),
     said: {

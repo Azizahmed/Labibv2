@@ -154,7 +154,7 @@ describe('confirming an email', () => {
     // Mallory registered Bob's address and got Bob's browser signed in to that account
     const mallory = await signUp(h, 'bob@acme.test');
     const b = await browser(h, 'bob@acme.test');
-    expect(await b.page('en')).toContain('signs your other devices out');
+    expect(await b.page('en')).toContain('other devices are signed out of this account');
     const before = b.cookie;
     const wrong = h.mail.lastCode('bob@acme.test') === '000000' ? '111111' : '000000';
     expect((await b.post('/account/verify-email', { code: wrong })).json.error.reason).toBe('code');

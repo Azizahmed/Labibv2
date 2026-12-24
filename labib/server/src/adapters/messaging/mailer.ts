@@ -77,14 +77,14 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
   /** the sign-in code. Nobody is signed in yet: the language is the page's that asked */
   async sendCode(to: string, code: string, ttlMinutes: number, locale?: 'ar' | 'en'): Promise<void> {
     await this.go(`otp-${randomUUID()}`, to, codeSubject(code, locale, { ar: 'رمز الدخول إلى لبيب', en: 'Your Labib sign-in code' }), inLocale(locale, {
-      code, preview: { ar: `يعمل مدة ${ttlMinutes} دقائق ومرة واحدة`, en: `Works for ${ttlMinutes} minutes, once` },
+      code, preview: { ar: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق`, en: `Works once, for ${ttlMinutes} minutes` },
       parts: [
         { lang: 'ar', heading: 'رمز الدخول إلى لبيب', blocks: [
-          { p: `يعمل مدة ${ttlMinutes} دقائق ومرة واحدة. لا تعطه لأحد، ولبيب لا يطلبه منك.` },
+          { p: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد، فلبيب لن يطلبه منك.` },
           { note: 'إن لم تطلبه فتجاهل هذه الرسالة.' },
         ] },
         { lang: 'en', heading: 'Your Labib sign-in code', blocks: [
-          { p: `It works for ${ttlMinutes} minutes, once. Don’t give it to anyone; Labib never asks for it.` },
+          { p: `It works once, for ${ttlMinutes} minutes. Don’t give it to anyone. Labib will never ask you for it.` },
           { note: 'If you didn’t ask for it, ignore this email.' },
         ] },
       ],
@@ -95,14 +95,14 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
   /** the code that confirms the email of an account somebody is signed in to */
   async sendVerifyCode(to: string, code: string, ttlMinutes: number, locale?: 'ar' | 'en'): Promise<void> {
     await this.go(`verify-${randomUUID()}`, to, codeSubject(code, locale, { ar: 'رمز تأكيد بريدك في لبيب', en: 'Confirm your email for Labib' }), inLocale(locale, {
-      code, preview: { ar: `يعمل مدة ${ttlMinutes} دقائق ومرة واحدة`, en: `Works for ${ttlMinutes} minutes, once` },
+      code, preview: { ar: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق`, en: `Works once, for ${ttlMinutes} minutes` },
       parts: [
         { lang: 'ar', heading: 'رمز تأكيد بريدك في لبيب', blocks: [
-          { p: `اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب. يعمل مدة ${ttlMinutes} دقائق ومرة واحدة. لا تعطه لأحد.` },
+          { p: `اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب. يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد.` },
           { note: 'إن لم تنشئ حسابا في لبيب بهذا البريد فتجاهل هذه الرسالة.' },
         ] },
         { lang: 'en', heading: 'The code to confirm your email for Labib', blocks: [
-          { p: `Type it in the Labib app (Settings › Account) or on your account page on the web. It works for ${ttlMinutes} minutes, once. Don’t give it to anyone.` },
+          { p: `Type it in the Labib app (Settings › Account) or on your account page on the web. It works once, for ${ttlMinutes} minutes. Don’t give it to anyone.` },
           { note: 'If you didn’t make a Labib account with this email, ignore this message.' },
         ] },
       ],
@@ -136,18 +136,18 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
   async sendReset(m: ResetMessage): Promise<void> {
     const link = (label: string): MailBlock => ({ link: { label, href: m.link } });
     await this.go(keyOf('reset', m.to, m.link), m.to, 'إعادة تعيين كلمة المرور في لبيب · Reset your Labib password', {
-      preview: `يعمل الرابط مدة ${m.ttlMinutes} دقيقة ومرة واحدة · The link works for ${m.ttlMinutes} minutes, once`,
+      preview: `يعمل الرابط مرة واحدة خلال ${m.ttlMinutes} دقيقة · The link works once, for ${m.ttlMinutes} minutes`,
       parts: [
         { lang: 'ar', heading: 'كلمة مرور جديدة', blocks: [
           { p: 'طلب أحد تعيين كلمة مرور جديدة لحسابك في لبيب.' },
           link('اختر كلمة مرور جديدة'),
-          { p: `يعمل الرابط مدة ${m.ttlMinutes} دقيقة ومرة واحدة. لا تعطه لأحد.` },
+          { p: `يعمل الرابط مرة واحدة خلال ${m.ttlMinutes} دقيقة. لا تعطه لأحد.` },
           { note: 'إن لم تطلبه فتجاهل هذه الرسالة، وتبقى كلمة مرورك كما هي.' },
         ] },
         { lang: 'en', heading: 'A new password', blocks: [
           { p: 'Someone asked for a new password for your Labib account.' },
           link('Choose a new password'),
-          { p: `The link works for ${m.ttlMinutes} minutes, once. Don’t give it to anyone.` },
+          { p: `The link works once, for ${m.ttlMinutes} minutes. Don’t give it to anyone.` },
           { note: 'If it wasn’t you, ignore this email and your password stays as it is.' },
         ] },
       ],

@@ -273,8 +273,8 @@ describe('reminders before it is deleted', () => {
     await ended(h);
     h.advance(MINUTE); await tick(h);
     expect(keptMailer.sent).toHaveLength(1);
-    expect(keptMailer.sent[0]!.text).toContain('everything moves back to it by itself');
-    expect(keptMailer.sent[0]!.text).toContain('يعود إليه كل شيء من تلقاء نفسه');
+    expect(keptMailer.sent[0]!.text).toContain('Everything moves back to it automatically');
+    expect(keptMailer.sent[0]!.text).toContain('يعود إليه كل شيء تلقائيا');
     expect(keptMailer.sent[0]!.text).not.toContain('download');
     // their computer has it all: only the cloud's copy is deleted, and no email says otherwise
     const id = (await h.ctx.repo.accounts.find({}))[0]!.id;

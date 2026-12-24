@@ -11,10 +11,10 @@ export type SignInSaid = 'email' | 'recent' | 'rate' | 'closed' | 'send' | 'offl
 /** `{support}` in a line is the address to write to */
 export const SIGN_IN_WORDS = {
   ar: {
-    title: 'سجّل دخولك إلى لبيب', lead: 'اكتب بريدك ونرسل إليه رمز الدخول. لا تحتاج إلى كلمة مرور.', firstTime: 'أول مرة؟ الخطوة نفسها تنشئ حسابك.',
+    title: 'سجّل دخولك إلى لبيب', lead: 'اكتب بريدك ونرسل إليه رمز الدخول. لا تحتاج إلى كلمة مرور.', firstTime: 'جديد على لبيب؟ ننشئ حسابك عند أول دخول.',
     email: 'البريد الإلكتروني', send: 'أرسل لي رمز الدخول', sending: 'نرسل الرمز…', slow: 'يأخذ الإرسال وقتا أطول من المعتاد. أبق الصفحة مفتوحة.',
     codeTitle: 'اكتب الرمز', codeSent: 'أرسلناه إلى {email}، ويعمل لمدة 10 دقائق.', code: 'الرمز من 6 أرقام', go: 'ادخل', checking: 'نتحقق من الرمز…',
-    noCode: 'لم يصلك؟ انظر في البريد غير المرغوب، وتأكد أن العنوان صحيح. إذا تكرر فراسلنا: {support}',
+    noCode: 'إن لم يصلك فابحث في البريد غير المرغوب، وتأكد أن العنوان صحيح. وإذا تكرر ذلك فراسلنا: {support}',
     again: 'أرسل رمزا جديدا', resent: 'أرسلنا رمزا جديدا. استخدم الأخير فقط.', change: 'استخدم بريدا آخر',
     stoppedTitle: 'هذا الحساب موقوف',
     in: (what: string, s: number) => (s > 90 ? `${what} بعد ${Math.ceil(s / 60)} د` : `${what} بعد ${s} ث`),
@@ -34,10 +34,10 @@ export const SIGN_IN_WORDS = {
     } satisfies Record<SignInSaid, string>,
   },
   en: {
-    title: 'Sign in to Labib', lead: 'Type your email and we send it a code. You don’t need a password.', firstTime: 'First time? The same step makes your account.',
+    title: 'Sign in to Labib', lead: 'Type your email and we’ll send you a code. You don’t need a password.', firstTime: 'New here? We create your account the first time you sign in.',
     email: 'Email', send: 'Email me a code', sending: 'Sending the code…', slow: 'This is taking longer than usual. Keep this page open.',
     codeTitle: 'Enter the code', codeSent: 'We sent it to {email}. It works for 10 minutes.', code: 'The 6-digit code', go: 'Sign in', checking: 'Checking the code…',
-    noCode: 'Nothing yet? Look in your spam folder and check that the address is right. If it keeps happening, write to us: {support}',
+    noCode: 'If it hasn’t arrived, look in your spam folder and check that the address is right. If it still doesn’t come, write to us: {support}',
     again: 'Send a new code', resent: 'We sent a new code. Use only the latest one.', change: 'Use another email',
     stoppedTitle: 'This account is suspended',
     in: (what: string, s: number) => (s > 90 ? `${what} in ${Math.ceil(s / 60)} min` : `${what} in ${s} s`),

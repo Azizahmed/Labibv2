@@ -18,23 +18,23 @@ export interface DeletionMailFacts {
 const SAY: Record<DeletionStep, (f: DeletionMailFacts) => [MailPart, MailPart]> = {
   asked: (f) => [
     { lang: 'ar', heading: `سيُحذف حسابك في لبيب يوم ${date(f.at, 'ar')}`, blocks: [
-      { p: `طلبت حذف حسابك في لبيب. في ${date(f.at, 'ar')} نحذفه مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها، ولا يمكن استرجاعه بعد ذلك.` },
+      { p: `طلبت حذف حسابك في لبيب. في ${date(f.at, 'ar')} نحذفه مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها الاحتياطية، ولا يمكن استرجاعه بعد ذلك.` },
       { p: 'حتى ذلك اليوم يعمل كل شيء كما كان، ولن تتجدد باقتك. ويبقى ما على كمبيوترك كما هو.' },
-      { p: 'غيّرت رأيك، أو لم تطلب ذلك؟' },
+      { p: 'إن غيّرت رأيك أو لم تطلب ذلك، فألغِ الحذف من هنا:' },
       { link: { label: 'ألغِ الحذف', href: f.link } },
       { note: `إن لم تستطع تسجيل الدخول فاكتب إلى ${f.support}.` },
     ] },
     { lang: 'en', heading: `Your Labib account will be deleted on ${date(f.at, 'en')}`, blocks: [
-      { p: `You asked for your Labib account to be deleted. On ${date(f.at, 'en')} we delete it with its cloud computer, the files and agents on it, and their copies. It can’t be brought back after that.` },
+      { p: `You asked for your Labib account to be deleted. On ${date(f.at, 'en')} we’ll delete it along with its cloud computer, files, agents and backups. After that it can’t be recovered.` },
       { p: 'Until then everything works as before, and your plan won’t renew. What is on your own computer stays there.' },
-      { p: 'Changed your mind, or wasn’t it you?' },
-      { link: { label: 'Call off the deletion', href: f.link } },
+      { p: 'If you’ve changed your mind, or you didn’t ask for this, cancel it here:' },
+      { link: { label: 'Cancel the deletion', href: f.link } },
       { note: `If you can’t sign in, write to ${f.support}.` },
     ] },
   ],
   undone: () => [
-    { lang: 'ar', heading: 'لم يُحذف حسابك في لبيب', blocks: [{ p: 'أُلغي حذف حسابك في لبيب. يبقى كل شيء كما كان، وتتجدد باقتك كالمعتاد.' }] },
-    { lang: 'en', heading: 'Your Labib account stays', blocks: [{ p: 'The deletion of your Labib account was called off. Everything stays as it was, and your plan renews as before.' }] },
+    { lang: 'ar', heading: 'لن يُحذف حسابك في لبيب', blocks: [{ p: 'أُلغي حذف حسابك في لبيب. يبقى كل شيء كما كان، وتتجدد باقتك كالمعتاد.' }] },
+    { lang: 'en', heading: 'Your Labib account won’t be deleted', blocks: [{ p: 'The deletion of your Labib account was cancelled. Everything stays as it was, and your plan renews as before.' }] },
   ],
   deleted: (f) => [
     { lang: 'ar', heading: 'حُذف حسابك في لبيب', blocks: [

@@ -31,7 +31,7 @@
 ## 4. ما نجمعه في خوادمنا
 | البيانات | الغرض | الأساس النظامي |
 |---|---|---|
-| الاسم والبريد الإلكتروني، ومعرّف حساب Google إن سجّلت الدخول به، ورقم جوالك إن أضفته، وكلمة المرور مخزنة بتجزئة لا تُعكس | تسجيل الدخول والتواصل بشأن حسابك | تنفيذ العقد |
+| الاسم والبريد الإلكتروني، ومعرّف حساب Google إن سجّلت الدخول به، ورقم جوالك إن أضفته، وكلمة المرور السابقة إن كانت لحسابك واحدة، مخزنة بتجزئة لا تُعكس | تسجيل الدخول والتواصل بشأن حسابك | تنفيذ العقد |
 | جلسات الدخول، وطلبات الدخول من متصفح التي توافق عليها من تطبيقك: اسم الجهاز ونوعه والأوقات | إبقاؤك مسجّلا، وعرض أجهزتك لتلغي ما لا تعرفه | تنفيذ العقد |
 | الاشتراك والمدفوعات: الباقة والمبلغ والحالة ومرجع العملية لدى EdfaPay | الفوترة، والالتزامات النظامية | تنفيذ العقد، والالتزام النظامي |
 | الأجهزة المربوطة بكمبيوترك السحابي: الاسم والنوع وتاريخ الربط | ربط أجهزتك بكمبيوترك | تنفيذ العقد |
@@ -85,7 +85,7 @@
 وفق نظام حماية البيانات الشخصية لك: حق العلم، والوصول إلى بياناتك، والحصول على نسخة منها بصيغة مقروءة، وطلب تصحيحها، وطلب إتلافها، والرجوع عن موافقتك. وتستطيع تنزيل كل ما على كمبيوترك السحابي في أي وقت (الإعدادات › الحساب). أرسل طلبك إلى support@labib.bot ونرد عليه خلال 30 يوما. ويحق لك تقديم شكوى إلى الهيئة السعودية للبيانات والذكاء الاصطناعي (سدايا).
 
 ## 11. الأمان
-تشفير الاتصال (TLS)، والتشفير من طرف إلى طرف بين أجهزتك وكمبيوترك، وعزل كمبيوتر كل عميل عن غيره، وتخزين كلمات المرور بتجزئة لا تُعكس، وصلاحيات محدودة لمفاتيح الأنظمة. وإذا وقع تسرب يمس بياناتك، نبلغك ونبلغ الجهة المختصة وفق النظام.
+تشفير الاتصال (TLS)، والتشفير من طرف إلى طرف بين أجهزتك وكمبيوترك، وعزل كمبيوتر كل عميل عن غيره، وتخزين رموز الدخول وأي كلمة مرور سابقة بتجزئة لا تُعكس، وصلاحيات محدودة لمفاتيح الأنظمة. وإذا وقع تسرب يمس بياناتك، نبلغك ونبلغ الجهة المختصة وفق النظام.
 
 ## 12. الأطفال
 لبيب ليس لمن هم دون 18 سنة، ولا نجمع بياناتهم عن علم.
@@ -124,7 +124,7 @@ Labib is built so that your chats, your agents' memory and your files stay on th
 ## 4. What we keep on our servers
 | Data | Purpose | Legal basis |
 |---|---|---|
-| Name and email; your Google account ID if you sign in with Google; your mobile number if you add it; your password, stored only as a one-way hash | Signing in and contacting you about your account | Contract |
+| Name and email; your Google account ID if you sign in with Google; your mobile number if you add it; the earlier password, if your account has one, stored only as a one-way hash | Signing in and contacting you about your account | Contract |
 | Sign-in sessions, and a browser's requests to sign in that you approve in your app: device name and type, times | Keeping you signed in, and listing your devices so you can remove one you don't know | Contract |
 | Plan and payments: plan, amount, status and EdfaPay's reference | Billing and legal obligations | Contract, legal obligation |
 | Devices paired with your cloud computer: name, type, date paired | Connecting your devices to your computer | Contract |
@@ -178,7 +178,7 @@ Your account data is on our servers in Riyadh. Cloud computers run on global hos
 Under the PDPL you have the right to be informed, to access your data, to get a copy in a readable format, to ask for corrections, to ask for it to be destroyed, and to withdraw your consent. You can download everything on your cloud computer at any time (Settings › Account). Send requests to support@labib.bot; we answer within 30 days. You may complain to the Saudi Data & AI Authority (SDAIA).
 
 ## 11. Security
-Encrypted connections (TLS), end-to-end encryption between your devices and your computer, each customer's computer isolated from the others, passwords stored as one-way hashes, and narrowly scoped system keys. If a breach affects your data, we tell you and the competent authority as the law requires.
+Encrypted connections (TLS), end-to-end encryption between your devices and your computer, each customer's computer isolated from the others, sign-in codes and any earlier passwords stored as one-way hashes, and narrowly scoped system keys. If a breach affects your data, we tell you and the competent authority as the law requires.
 
 ## 12. Children
 Labib is not for people under 18, and we do not knowingly collect their data.

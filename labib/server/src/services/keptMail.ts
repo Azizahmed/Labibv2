@@ -40,8 +40,8 @@ function english(f: KeptMailFacts, days: number): MailPart {
       { p: f.onHold ? 'The payment for your plan didn’t go through, so its cloud computer is stopped.' : 'Your plan has ended, so its cloud computer is stopped.' },
       { p: `${what} are kept until ${date(f.deleteAt, 'en')}, and nothing is deleted before then.` },
       { p: f.movesBack
-        ? 'To keep them, open Labib on your computer and sign in: everything moves back to it by itself, and your agents work there for free. Or start your plan again and everything carries on where it was.'
-        : 'To keep them, open Labib on your computer, then Settings › Billing: you can download them there, or start your plan again and everything carries on where it was.' },
+        ? 'To keep them, open Labib on your computer and sign in. Everything moves back to it automatically, and your agents work there for free. You can also start your plan again, and everything carries on where it was.'
+        : 'To keep them, open Labib on your computer and go to Settings › Billing. You can download them there, or start your plan again so that everything carries on where it was.' },
       { link: { label: 'Open your account', href: f.link } },
     ],
   };
@@ -52,13 +52,13 @@ function arabic(f: KeptMailFacts, days: number): MailPart {
   const left = f.reminder === 1 ? 'غدا' : days <= 10 ? `بعد ${days} أيام` : `بعد ${days} يوما`;
   return {
     lang: 'ar',
-    heading: f.reminder === FIRST ? `${what}: محفوظة حتى ${date(f.deleteAt, 'ar')}` : `${what}: تُحذف ${left}`,
+    heading: f.reminder === FIRST ? `${what} محفوظة حتى ${date(f.deleteAt, 'ar')}` : `${what} ستُحذف ${left}`,
     blocks: [
       { p: f.onHold ? 'لم تنجح عملية الدفع لباقتك، لذلك توقف كمبيوترها السحابي.' : 'انتهت باقتك، لذلك توقف كمبيوترها السحابي.' },
       { p: `نحفظ كل شيء حتى ${date(f.deleteAt, 'ar')}، ولا نحذف شيئا قبل ذلك.` },
       { p: f.movesBack
-        ? 'للاحتفاظ بها، افتح لبيب على كمبيوترك وسجّل الدخول: يعود إليه كل شيء من تلقاء نفسه، ويعمل وكلاؤك عليه مجانا. أو شغّل باقتك من جديد ليكمل كل شيء من حيث توقف.'
-        : 'للاحتفاظ بها، افتح لبيب على كمبيوترك ثم الإعدادات › الفوترة: يمكنك تنزيلها من هناك، أو تشغيل باقتك من جديد ليكمل كل شيء من حيث توقف.' },
+        ? 'للاحتفاظ بها، افتح لبيب على كمبيوترك وسجّل الدخول، فيعود إليه كل شيء تلقائيا ويعمل وكلاؤك عليه مجانا. ويمكنك أيضا تشغيل باقتك من جديد ليكمل كل شيء من حيث توقف.'
+        : 'للاحتفاظ بها، افتح لبيب على كمبيوترك واذهب إلى الإعدادات › الفوترة. يمكنك تنزيلها من هناك، أو تشغيل باقتك من جديد ليكمل كل شيء من حيث توقف.' },
       { link: { label: 'افتح حسابك', href: f.link } },
     ],
   };
