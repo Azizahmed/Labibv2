@@ -137,7 +137,8 @@ mod tests {
     fn a_layer_is_written_read_and_grown() {
         let tmp = tempfile::tempdir().unwrap();
         let disk = tmp.path().join("disk.qcow2");
-        let base = Path::new("/somewhere/debian.qcow2");
+        // (absolute on Windows too, where "/somewhere" isn't; it needn't be there)
+        let base = &tmp.path().join("debian.qcow2");
         create_overlay(&disk, base, 12 << 30).unwrap();
         assert_eq!(std::fs::metadata(&disk).unwrap().len(), 4 * CLUSTER);
         assert_eq!(read_overlay(&disk).unwrap(), (12 << 30, base.to_path_buf()));
