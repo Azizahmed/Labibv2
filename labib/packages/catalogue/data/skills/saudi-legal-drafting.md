@@ -20,7 +20,7 @@ The draft must be good enough that a licensed lawyer edits it instead of startin
 ## Before writing
 
 1. **The facts:** who the parties are and in what capacity each signs, what each one gives and gets, the money, the dates, and what has already been agreed in messages or practice.
-2. **What could go wrong:** ask the founder what worries them most. The contract is written for that day.
+2. **What could go wrong:** ask the founder what worries them most, and write the contract to cover it.
 3. **The rule:** find which laws govern this text and read them in this session, following `saudi-official-sources`. Laws are published by the Bureau of Experts (boe.gov.sa) and the official gazette (uqn.gov.sa). Common ones:
 
 | Subject | Law | Also read |
@@ -58,7 +58,7 @@ Between partners, add: what each puts in, shares and when they are earned, roles
 3. Decisions the founder must take, each with your suggestion and why.
 4. For the lawyer: the articles relied on, what is unconfirmed, and what is unusual.
 
-## A licensed lawyer is needed, not optional
+## When a licensed lawyer is needed
 
 Say so plainly, and prepare the file for them, when the matter involves: a lawsuit, a court or arbitration deadline; a criminal or regulatory accusation; an investment or share transfer; the company's articles where partners differ; dismissing an employee; a foreign partner or foreign law; or a sum the business cannot afford to lose. Lawyers' licences can be checked with the Saudi Bar Association (sba.gov.sa). When a deadline is running, put the date first in your answer.
 
@@ -147,7 +147,7 @@ description: يصوغ العقود والمذكرات القانونية وال�
 ## قبل الكتابة
 
 1. **الوقائع:** من الأطراف وبأي صفة يوقّع كل منهم، وما الذي يعطيه كل طرف ويأخذه، والمبالغ، والمواعيد، وما اتُّفق عليه من قبل في الرسائل أو في التعامل.
-2. **ما قد يسوء:** اسأل المؤسس عن أكثر ما يقلقه، فالعقد يُكتب لذلك اليوم.
+2. **ما قد يسوء:** اسأل المؤسس عن أكثر ما يقلقه، واكتب العقد بحيث يعالجه.
 3. **الحكم النظامي:** حدد الأنظمة التي تحكم هذا النص واقرأها في هذه الجلسة، وفق مهارة `saudi-official-sources`. والأنظمة تنشرها هيئة الخبراء بمجلس الوزراء (boe.gov.sa) والجريدة الرسمية أم القرى (uqn.gov.sa). ومن أكثرها استعمالا:
 
 | الموضوع | النظام | واقرأ أيضا |
@@ -164,7 +164,7 @@ description: يصوغ العقود والمذكرات القانونية وال�
 
 ## الصياغة
 
-- العربية أولا، تُكتب أصلا لا ترجمة. وإن وُجدت نسخة إنجليزية فانصّ على أن النص العربي هو المعتمد عند الاختلاف.
+- العربية أولا، تُكتب أصلا لا ترجمة. وإن وُجدت نسخة إنجليزية فاذكر فيها أن النص العربي هو المعتمد عند الاختلاف.
 - التزام واحد في كل بند، بطرف مسمى وفعل واضح وموعد: "يلتزم الطرف الثاني بتسليم ... خلال ...".
 - عرّف المصطلح مرة واحدة ثم استعمل اللفظ نفسه في كل موضع، ولا تنوّع الألفاظ طلبا لجمال الأسلوب.
 - لغة رصينة دقيقة: بلا تهديد ولا مديح ولا مبالغة ولا حشو. وقدّم الألفاظ التي تستعملها الأنظمة نفسها.

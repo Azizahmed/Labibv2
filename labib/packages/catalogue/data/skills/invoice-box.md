@@ -15,7 +15,7 @@ description: Takes every invoice and receipt a Saudi business has, in any shape,
 
 The founder has invoices, receipts, screenshots, bank statements or a folder of PDFs, and wants to hand them over and get an answer. They should not have to sort, rename or explain anything first.
 
-The promise: they give you the pile, you give back one page they can read in a minute, and a short list of questions only they can answer.
+Give back one page they can read in a minute, and a short list of questions only they can answer.
 
 ## Take everything in
 
@@ -90,7 +90,7 @@ description: يستلم كل فواتير المنشأة وإيصالاتها ب
 
 لدى المؤسس فواتير أو إيصالات أو صور شاشة أو كشوف بنك أو مجلد ملفات، ويريد أن يسلّمها ويستلم الجواب. ولا يُطلب منه أن يرتّب شيئا أو يعيد تسميته أو يشرحه أولا.
 
-والوعد هو: يعطيك الكومة، فتعيد إليه صفحة واحدة يقرؤها في دقيقة، وقائمة قصيرة بأسئلة لا يجيب عنها غيره.
+أعد إليه صفحة واحدة يقرؤها في دقيقة، وقائمة قصيرة بالأسئلة التي لا يجيب عنها غيره.
 
 ## استلم كل شيء
 

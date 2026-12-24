@@ -13,14 +13,14 @@ description: Tests a business idea before money is spent on it: the riskiest ass
 @@@ en instructions
 ## When to use
 
-A founder has an idea, or a product that is not selling, and is about to spend on a shop, an app, stock or staff. The question is whether people with this problem will pay for this answer. The result is a decision, not a report.
+A founder has an idea, or a product that is not selling, and is about to spend on a shop, an app, stock or staff. The question is whether people with this problem will pay for this answer. Finish with a decision: go, change or stop.
 
 ## Steps
 
 1. **Write the bet in one sentence:** "[These people] have [this problem], today they [cope this way], and they will pay [this much] for [this]." If the sentence does not come out clearly, that is the first finding.
 2. **Find the riskiest assumption:** what, if false, ends the idea? It is usually "they will pay" or "we can reach them", rarely "we can build it". Test that one first.
 3. **Set the bar before the test:** "At least 3 of 10 pay a deposit by [date]". A bar chosen after the results proves nothing.
-4. **Talk to 8 to 12 people who have the problem,** not friends or family. Use `templates/customer-talks.md`. Ask about the last time it happened, what they did, what it cost them and what they tried. Do not pitch, and do not ask "would you buy it?": people are kind, and kindness is not a sale.
+4. **Talk to 8 to 12 people who have the problem,** not friends or family. Use `templates/customer-talks.md`. Ask about the last time it happened, what they did, what it cost them and what they tried. Do not pitch, and do not ask "would you buy it?": people often say yes to be kind.
 5. **Look at who already serves them:** direct competitors, and the unglamorous substitutes (WhatsApp, a relative, a spreadsheet, doing nothing). Give prices with the source and the date seen.
 6. **Run the smallest test that asks for something real:** a pre-order, a deposit, a booked time, one service delivered by hand. Describe honestly what exists today. Taking money, or selling some products, may need a registration or licence first: ask whoever handles the setup, and keep refunds simple.
 7. **Decide:** go, change one thing and test again, or stop. State the evidence for and against, and what would change your mind.
@@ -29,7 +29,7 @@ A founder has an idea, or a product that is not selling, and is about to spend o
 
 From strongest to weakest: paid; paid a deposit; gave time or introduced someone; described the problem unprompted; said they liked it. Count each kind apart. Quote people's own words, since they make the best marketing later. Ten conversations show a pattern, not a percentage of the market.
 
-If the evidence is weak, say it in the first line. Telling a founder early is the most useful thing this skill does.
+If the evidence is weak, say it in the first line, before the founder spends more on the idea.
 
 ## Guardrails
 
@@ -73,14 +73,14 @@ description: يختبر فكرة المشروع قبل صرف المال علي�
 @@@ ar instructions
 ## متى تُستعمل
 
-لدى المؤسس فكرة، أو منتج لا يُباع، وهو على وشك أن يصرف على محل أو تطبيق أو بضاعة أو موظفين. والسؤال: هل يدفع أصحاب هذه المشكلة مقابل هذا الحل؟ والنتيجة قرار لا تقرير.
+لدى المؤسس فكرة، أو منتج لا يُباع، وهو على وشك أن يصرف على محل أو تطبيق أو بضاعة أو موظفين. والسؤال: هل يدفع أصحاب هذه المشكلة مقابل هذا الحل؟ واختم بقرار: امضِ أو عدّل أو توقف.
 
 ## الخطوات
 
 1. **اكتب الرهان في جملة:** "[هؤلاء الناس] عندهم [هذه المشكلة]، ويتدبرونها اليوم [بهذه الطريقة]، وسيدفعون [هذا المبلغ] مقابل [هذا]." وإن لم تخرج الجملة واضحة فهذه أول نتيجة.
 2. **حدد أخطر افتراض:** ما الذي إن كان خاطئا انتهت الفكرة؟ وهو في الغالب "سيدفعون" أو "نستطيع الوصول إليهم"، ونادرا ما يكون "نستطيع بناءه". فاختبره أولا.
 3. **ضع المعيار قبل التجربة:** "يدفع العربون 3 من كل 10 على الأقل قبل [التاريخ]". فالمعيار الذي يوضع بعد النتائج لا يثبت شيئا.
-4. **تحدث مع 8 إلى 12 شخصا عندهم المشكلة،** لا مع الأصدقاء والأهل. واستعمل `قوالب/محادثات-العملاء.md`. واسأل عن آخر مرة حدثت فيها المشكلة، وماذا فعلوا، وكم كلّفتهم، وماذا جرّبوا. ولا تعرض المنتج، ولا تسأل "هل ستشتريه؟"، فالناس يجاملون، والمجاملة ليست بيعا.
+4. **تحدث مع 8 إلى 12 شخصا عندهم المشكلة،** لا مع الأصدقاء والأهل. واستعمل `قوالب/محادثات-العملاء.md`. واسأل عن آخر مرة حدثت فيها المشكلة، وماذا فعلوا، وكم كلّفتهم، وماذا جرّبوا. ولا تعرض المنتج، ولا تسأل "هل ستشتريه؟"، فكثير من الناس يقولون نعم مجاملة.
 5. **انظر من يخدمهم اليوم:** المنافسون المباشرون، والبدائل البسيطة (الواتساب، أو قريب، أو جدول، أو ترك الأمر كما هو). واذكر الأسعار مع مصدرها وتاريخ رؤيتها.
 6. **نفّذ أصغر تجربة تطلب شيئا حقيقيا:** طلبا مسبقا، أو عربونا، أو موعدا محجوزا، أو خدمة واحدة تُنفذ يدويا. وصِف بصدق ما هو موجود اليوم. وقد يلزم سجل أو ترخيص قبل استلام المال أو بيع بعض المنتجات، فاسأل المسؤول عن التأسيس، واجعل الاسترداد سهلا.
 7. **قرر:** امضِ، أو عدّل شيئا واحدا وأعد الاختبار، أو توقف. واذكر الدليل مع الفكرة وضدها، وما الذي يغيّر رأيك.
@@ -89,7 +89,7 @@ description: يختبر فكرة المشروع قبل صرف المال علي�
 
 من الأقوى إلى الأضعف: دفع كاملا؛ دفع عربونا؛ أعطى من وقته أو عرّفك بغيره؛ وصف المشكلة دون أن تسأله؛ قال إن الفكرة أعجبته. فاحسب كل نوع وحده. وانقل كلام الناس بألفاظهم، فهو أفضل مادة للتسويق لاحقا. وعشر محادثات تكشف نمطا، ولا تعطي نسبة من السوق.
 
-وإن كان الدليل ضعيفا فقل ذلك في أول سطر. فأنفع ما تقدمه هذه المهارة أن يعرف المؤسس ذلك مبكرا.
+وإن كان الدليل ضعيفا فقل ذلك في أول سطر، قبل أن يصرف المؤسس على الفكرة أكثر.
 
 ## الضوابط
 

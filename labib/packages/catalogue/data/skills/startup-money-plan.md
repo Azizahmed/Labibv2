@@ -26,7 +26,7 @@ What has been spent and what is in the bank; one-off costs still to come; fixed 
 3. **Break-even:** monthly fixed costs divided by what one sale leaves. Give it as sales a day, so the founder can feel whether it is possible.
 4. **Cash month by month for 12 months:** when money really arrives and leaves, not when it is invoiced. VAT collected is held for ZATCA, not spent. Put zakat, renewals and insurance in the month they fall due.
 5. **Three scenarios:** expected; slow (half the sales, collected a month later); and stop (no new sales). For each, the lowest balance and the month cash runs out.
-6. **The trigger:** the balance or month at which the founder must act, and what they would cut first. Set it now, while calm.
+6. **The trigger:** the balance or month at which the founder must act, and what they would cut first. Agree on it before money gets tight.
 
 Work in a sheet with the assumptions together at the top and formulas below, then check it with `sheet-check`. Summarise it with `templates/money-plan.md`.
 
@@ -96,7 +96,7 @@ description: يبني الخطة المالية للمنشأة الجديدة ب
 3. **نقطة التعادل:** التكاليف الثابتة الشهرية مقسومة على ما يبقى من عملية البيع. واعرضها بعدد عمليات البيع في اليوم، ليدرك المؤسس هل هي ممكنة.
 4. **النقد شهرا بشهر لسنة:** متى يصل المال ومتى يخرج فعلا، لا متى صدرت الفاتورة. وضريبة القيمة المضافة المحصلة محفوظة للهيئة ولا تُصرف. وضع الزكاة والتجديدات والتأمين في الشهر الذي تستحق فيه.
 5. **ثلاثة سيناريوهات:** المتوقع، والبطيء (نصف المبيعات، وتُحصّل بعد شهر)، والتوقف (لا مبيعات جديدة). ولكل منها أدنى رصيد والشهر الذي ينفد فيه النقد.
-6. **نقطة التحرك:** الرصيد أو الشهر الذي يجب عنده أن يتحرك المؤسس، وما الذي يخفضه أولا. ويُتفق عليها الآن بهدوء، لا وقت الضيق.
+6. **نقطة التحرك:** الرصيد أو الشهر الذي يجب عنده أن يتحرك المؤسس، وما الذي يخفضه أولا. واتفقا عليها قبل أن يضيق المال.
 
 اعمل في جدول تجتمع الافتراضات في أعلاه والمعادلات تحتها، ثم افحصه بمهارة `sheet-check`. ولخّصه في `قوالب/الخطة-المالية.md`.
 
