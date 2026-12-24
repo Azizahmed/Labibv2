@@ -1,0 +1,36 @@
+/*
+ * The mark's eyes (mark.ts) and the line between two faces. The colours come from `--mark-*`, which the page sets beside
+ * its own (webLook.ts has them, light and dark). Read by the backend's pages, the website and the web version.
+ */
+.mark { display: block; height: auto; flex: none; overflow: visible; }
+.mark .tile { fill: var(--mark-tile); transition: fill .3s; }
+.mark .eye, .mark .lid { fill: var(--mark-eye); }
+.mark .eyes, .mark .smile, .mark .shut { transition: transform .32s cubic-bezier(.22, 1, .36, 1); }
+.mark .smile, .mark .shut { opacity: 0; }
+.mark .smile path { fill: none; stroke: var(--mark-eye); stroke-width: 7; stroke-linecap: round; }
+.mark .eye { transform-box: fill-box; transform-origin: 50% 60%; transition: transform .32s cubic-bezier(.22, 1, .36, 1); }
+.mark[data-eyes=closed] .eyes, .mark[data-eyes=happy] .eyes { opacity: 0; }
+.mark[data-eyes=closed] .shut, .mark[data-eyes=happy] .smile { opacity: 1; }
+.mark[data-eyes=closed] .tile { fill: var(--mark-asleep); }
+.mark[data-eyes=down] .eyes { transform: translateY(7px); }
+.mark[data-eyes=down] .eye { transform: scaleY(.72); }
+.mark[data-eyes=end] .eyes, [dir=rtl] .mark[data-eyes=start] .eyes { transform: translateX(5px); }
+.mark[data-eyes=start] .eyes, [dir=rtl] .mark[data-eyes=end] .eyes { transform: translateX(-5px); }
+
+/* two faces on one edge, and what is between them: looking (`find`), joined (`on`), broken (`off`) */
+.mark-scene { display: flex; align-items: flex-end; justify-content: center; gap: 12px; height: 138px; }
+.mark-scene .mark { max-width: 38%; }
+.mark-wire { flex: 0 1 112px; height: 8px; margin-bottom: 44px; border-radius: 4px; background: radial-gradient(circle at 4px 4px, var(--mark-wire) 3.4px, transparent 3.9px) 0 0 / 14px 8px repeat-x; }
+.mark-scene[data-link=on] .mark-wire { background: var(--mark-tile); height: 6px; }
+.mark-scene[data-link=off] .mark-wire { -webkit-mask: linear-gradient(90deg, #000 34%, transparent 34% 66%, #000 66%); mask: linear-gradient(90deg, #000 34%, transparent 34% 66%, #000 66%); }
+@media (max-width: 480px) { .mark-scene { height: 118px; } }
+
+@keyframes mark-blink { 0%, 94%, 100% { scale: 1 1; } 97% { scale: 1 .1; } }
+@keyframes mark-go { to { background-position-x: 28px; } }
+@keyframes mark-back { to { background-position-x: -28px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mark[data-eyes=open] .eye { animation: mark-blink 5.2s ease-in-out infinite; }
+  .mark-scene[data-link=find] .mark-wire { animation: mark-go .8s linear infinite; }
+  [dir=rtl] .mark-scene[data-link=find] .mark-wire { animation-name: mark-back; }
+}
+@media (prefers-reduced-motion: reduce) { .mark * { transition: none !important; } }
