@@ -1,0 +1,236 @@
+/**
+ * The words of the emails about a plan and its money (planNews.ts decides when, to whom, and that each goes once): a
+ * renewal that wasn't paid, the pre-launch price ending, a plan paid for, a renewal cancelled, a refund, a free plan.
+ * Someone whose language isn't known gets both, Arabic first. Never in them: a card's number, a token, or an id the
+ * payment service knows.
+ */
+import type { CloudInterval, CloudPlanId } from '@appubot/protocol';
+import type { KeptMessage } from '../adapters/messaging';
+import { bodyText, mailDate as date, named, subjectLine, type MailBlock, type MailDoc, type MailLang, type MailPart } from '../adapters/messaging/template';
+import { PLANS } from '../plans';
+import { sha256hex } from '../util';
+
+export type PlanMailWhat =
+  /** a renewal wasn't paid. `retryHours`: the saved card is tried again that often; null: there is no card to try */
+  | { kind: 'failed'; plan: CloudPlanId; dueAt: number; amount: number; retryHours: number | null; stopsAt: number; keepDays: number }
+  /** the pre-launch price ends with this month */
+  | { kind: 'offer'; plan: CloudPlanId; from: number; to: number; at: number }
+  /** a plan was paid for at checkout */
+  | {
+    kind: 'started'; plan: CloudPlanId; interval: CloudInterval; amount: number; seats?: number;
+    /** the amount only put the card on file: the plan's trial runs until then */
+    trialEndsAt?: number;
+    next?: { at: number; amount: number };
+    /** the pre-launch price: for this month alone, or until the plan's own price begins */
+    offer?: 'thisMonth' | { regular: number; from: number };
+  }
+  | { kind: 'cancelled'; plan: CloudPlanId; endsAt: number; keepDays: number }
+  | {
+    kind: 'refund'; amount: number; paid: number; paidAt: number; of: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; plan?: CloudPlanId;
+    /** the plan goes on, and is charged then: a refund alone doesn't end it */
+    next?: { at: number; amount: number };
+  }
+  | { kind: 'free'; plan: CloudPlanId; until: number | null; keepDays: number; /** it took the place of a plan they paid for */ replacedPaid: boolean };
+
+export interface PlanMailFacts {
+  /** the same for the same news, however often it is asked for */
+  key: string;
+  to: string; locale: 'ar' | 'en' | null;
+  /** a team's plan: its name */
+  team?: string;
+  /** the account page (a team's: the team's), where a renewal is cancelled and kept */
+  account: string;
+  /** Labib in the browser, where another card is paid with */
+  app: string;
+  support: string;
+  what: PlanMailWhat;
+}
+
+/** money as the account page writes it */
+const sar = (halalas: number, l: MailLang): string => {
+  const v = halalas / 100;
+  const n = Number.isInteger(v) ? String(v) : v.toFixed(2);
+  return l === 'ar' ? `${n} ر.س` : `SAR ${n}`;
+};
+/** «60 يوما»، «7 أيام» */
+const daysAr = (n: number): string => (n === 1 ? 'يوما واحدا' : n === 2 ? 'يومين' : n <= 10 ? `${n} أيام` : `${n} يوما`);
+const daysEn = (n: number): string => `${n} day${n === 1 ? '' : 's'}`;
+const link = (label: string, href: string): MailBlock => ({ link: { label, href } });
+type Words = Omit<MailPart, 'lang'>;
+
+function english(f: PlanMailFacts): Words {
+  const w = f.what;
+  const d = (at: number) => date(at, 'en');
+  const m = (h: number) => sar(h, 'en');
+  const team = f.team ? named(f.team) : null;
+  const its = team ? 'the team’s' : 'your';
+  const plan = (id: CloudPlanId) => (team ? `${team}’s ${PLANS[id].name} plan` : `your ${PLANS[id].name} plan`);
+  const cap = (s: string) => s.replace(/^y/, 'Y');
+  const account = link(team ? 'Open the team’s page' : 'Open your account', f.account);
+  const page = team ? 'the team’s page' : 'your account page';
+  switch (w.kind) {
+    case 'failed': return {
+      heading: `The payment for ${plan(w.plan)} didn’t go through`,
+      blocks: [
+        { p: `The plan was due to renew on ${d(w.dueAt)} for ${m(w.amount)}. ${w.retryHours ? 'The payment didn’t go through.' : 'It couldn’t be paid, because there is no saved card we can charge for it.'}` },
+        { p: `${w.retryHours ? `We’ll try the saved card again every ${w.retryHours} hours. If the payment still doesn’t go through` : 'If it isn’t paid'}, ${its} cloud computer stops on ${d(w.stopsAt)}. We keep ${its} agents and files for ${daysEn(w.keepDays)} after that, then delete them.` },
+        { p: `${w.retryHours ? 'Check that the card has enough balance and hasn’t expired. ' : ''}${team ? `To pay with ${w.retryHours ? 'another' : 'a'} card, write to ${f.support}.` : `To pay with ${w.retryHours ? 'another' : 'a'} card, open Labib, go to Settings › Billing and choose Update card.`}` },
+        team ? account : link('Open Labib', f.app),
+      ],
+    };
+    case 'offer': return {
+      heading: `From ${d(w.at)}, ${plan(w.plan)} costs ${m(w.to)} a month`,
+      blocks: [
+        { p: `You pay ${m(w.from)} a month now, the pre-launch price. That price ends with your current month. On ${d(w.at)} the plan renews at ${m(w.to)} a month, VAT included.` },
+        { p: `To keep the plan, you don’t need to do anything. If you don’t want it to renew, cancel the renewal from ${page} before that day. Your cloud computer then works until ${d(w.at)}.` },
+        account,
+      ],
+    };
+    case 'started': {
+      const every = w.interval === 'yearly' ? 'year' : 'month';
+      return {
+        heading: `${cap(plan(w.plan))} is active`,
+        blocks: [
+          { p: w.trialEndsAt
+            ? `We received ${m(w.amount)} to save your card. The plan’s trial runs until ${d(w.trialEndsAt)}.`
+            : `We received your payment of ${m(w.amount)}, VAT included, for ${team ? 'the' : 'a'} ${every}${w.seats ? ` with ${w.seats} members` : ''}.` },
+          ...(w.next ? [{ p: [
+            w.trialEndsAt ? `If you don’t cancel before then, we charge ${m(w.next.amount)} on that day, and the plan renews every ${every}.` : `The plan renews on ${d(w.next.at)} for ${m(w.next.amount)}, and every ${every} after that until you cancel.`,
+            ...(w.offer === 'thisMonth' ? ['The pre-launch price is for your first month only.'] : w.offer ? [`From ${d(w.offer.from)} the price is ${m(w.offer.regular)} a month.`] : []),
+          ].join(' ') }] : []),
+          { p: `You can cancel the renewal at any time from ${page}. The plan then works until the end of the period you’ve paid for.` },
+          account,
+        ],
+      };
+    }
+    case 'cancelled': return {
+      heading: `${cap(plan(w.plan))} won’t renew`,
+      blocks: [
+        { p: `The renewal is cancelled, and we won’t charge for this plan again. Everything works as it does now until ${d(w.endsAt)}.` },
+        { p: `On that day ${its} cloud computer stops. We keep ${its} agents and files for ${daysEn(w.keepDays)} after that, then delete them. Until they are deleted, you can download them with Labib on your computer${team ? '' : ', or start the plan again'}.` },
+        { p: `If you change your mind, choose Keep my plan on ${page} before ${d(w.endsAt)}.` },
+        account,
+      ],
+    };
+    case 'refund': {
+      const whose = team ? `${team}’s plan` : 'your plan';
+      const what = w.of === 'voice_hour' ? 'extra time for spoken replies' : w.of === 'renewal' ? `renewing ${whose}` : w.of === 'upgrade' ? `changing ${whose}` : w.plan ? plan(w.plan) : whose;
+      return {
+        heading: `We refunded ${m(w.amount)}`,
+        blocks: [
+          { p: w.amount === w.paid ? `This is the full payment you made on ${d(w.paidAt)} for ${what}.` : `This is part of the ${m(w.paid)} you paid on ${d(w.paidAt)} for ${what}.` },
+          { p: 'The money goes back to the payment method you used. How long it takes to appear depends on your bank.' },
+          ...(w.next ? [{ p: `${cap(whose)} is still active and renews on ${d(w.next.at)} for ${m(w.next.amount)}. To stop that, cancel the renewal from ${page}.` }, account] : []),
+        ],
+      };
+    }
+    case 'free': return {
+      heading: `You have a free ${PLANS[w.plan].name} plan`,
+      blocks: [
+        { p: `We gave you Labib’s ${PLANS[w.plan].name} plan for free, with a cloud computer of your own. There is nothing to pay, and you don’t need to add a card.` },
+        ...(w.replacedPaid ? [{ p: 'It replaces the plan you were paying for, and we won’t charge your card for that plan again.' }] : []),
+        { p: w.until === null ? 'We haven’t set an end date.' : `It runs until ${d(w.until)} and doesn’t renew. The cloud computer then stops. We keep your agents and files for ${daysEn(w.keepDays)} after that, then delete them.` },
+        { p: 'To use it, sign in to Labib with this email.' },
+        account,
+      ],
+    };
+  }
+}
+
+function arabic(f: PlanMailFacts): Words {
+  const w = f.what;
+  const d = (at: number) => date(at, 'ar');
+  const m = (h: number) => sar(h, 'ar');
+  const team = f.team ? `«${named(f.team)}»` : null;
+  const name = (id: CloudPlanId) => `«${PLANS[id].nameAr}»`;
+  /** whose plan it is: by its own name for a person's, by the team's for a team's */
+  const plan = (id: CloudPlanId) => (team ? `باقة ${team}` : `باقتك ${name(id)}`);
+  const computer = team ? 'كمبيوتر الفريق السحابي' : 'كمبيوترك السحابي';
+  const things = team ? 'وكلاء الفريق وملفاته' : 'وكلاءك وملفاتك';
+  const account = link(team ? 'افتح صفحة الفريق' : 'افتح حسابك', f.account);
+  const page = team ? 'صفحة الفريق' : 'صفحة حسابك';
+  switch (w.kind) {
+    case 'failed': return {
+      heading: `لم تنجح دفعة ${plan(w.plan)}`,
+      blocks: [
+        { p: `كان موعد تجديد الباقة ${d(w.dueAt)} بمبلغ ${m(w.amount)}، ${w.retryHours ? 'ولم تنجح عملية الدفع.' : 'ولم نستطع الخصم لأنه لا توجد بطاقة محفوظة لها.'}` },
+        { p: `${w.retryHours ? `سنعيد المحاولة على البطاقة المحفوظة كل ${w.retryHours} ساعة. إذا لم تنجح` : 'إذا لم تُدفع'} فسيتوقف ${computer} في ${d(w.stopsAt)}. نحفظ ${things} بعد ذلك ${daysAr(w.keepDays)} ثم نحذفها.` },
+        { p: `${w.retryHours ? 'تأكد أن رصيد البطاقة يكفي وأنها لم تنته. ' : ''}${team ? `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} راسلنا على ${f.support}.` : `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} افتح لبيب واذهب إلى الإعدادات › الفوترة واختر «حدّث البطاقة».`}` },
+        team ? account : link('افتح لبيب', f.app),
+      ],
+    };
+    case 'offer': return {
+      heading: `يصبح سعر ${plan(w.plan)} ${m(w.to)} شهريا من ${d(w.at)}`,
+      blocks: [
+        { p: `تدفع الآن ${m(w.from)} شهريا، وهو سعر ما قبل الإطلاق. ينتهي هذا السعر بنهاية شهرك الحالي، وتتجدد باقتك في ${d(w.at)} بسعر ${m(w.to)} شهريا شاملا ضريبة القيمة المضافة.` },
+        { p: `إذا أردت الاستمرار فلا يلزمك فعل شيء. وإذا لم ترد التجديد فألغه من ${page} قبل ذلك اليوم، ويعمل ${computer} حتى ${d(w.at)}.` },
+        account,
+      ],
+    };
+    case 'started': {
+      const yearly = w.interval === 'yearly';
+      return {
+        heading: team ? `باقة ${team} فعّالة الآن` : `باقتك ${name(w.plan)} فعّالة الآن`,
+        blocks: [
+          { p: w.trialEndsAt
+            ? `وصلنا مبلغ ${m(w.amount)} لحفظ بطاقتك. تستمر الفترة التجريبية للباقة حتى ${d(w.trialEndsAt)}.`
+            : `وصلتنا دفعتك بمبلغ ${m(w.amount)} شاملا ضريبة القيمة المضافة، مقابل ${yearly ? 'سنة' : 'شهر'} من باقة ${name(w.plan)}${w.seats ? `، وعدد الأعضاء ${w.seats}` : ''}.` },
+          ...(w.next ? [{ p: [
+            w.trialEndsAt ? `إذا لم تلغ التجديد قبل ذلك اليوم فسنخصم فيه ${m(w.next.amount)}، ثم تتجدد الباقة كل ${yearly ? 'سنة' : 'شهر'}.` : `تتجدد الباقة في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}، ثم كل ${yearly ? 'سنة' : 'شهر'} حتى تلغي التجديد.`,
+            ...(w.offer === 'thisMonth' ? ['سعر ما قبل الإطلاق لشهرك الأول فقط.'] : w.offer ? [`ومن ${d(w.offer.from)} يصبح السعر ${m(w.offer.regular)} شهريا.`] : []),
+          ].join(' ') }] : []),
+          { p: `يمكنك إلغاء التجديد متى شئت من ${page}، وتعمل الباقة بعدها حتى نهاية المدة التي دفعتها.` },
+          account,
+        ],
+      };
+    }
+    case 'cancelled': return {
+      heading: `لن تتجدد ${plan(w.plan)}`,
+      blocks: [
+        { p: `أُلغي التجديد، ولن نخصم شيئا لهذه الباقة بعد الآن. يعمل كل شيء كما هو حتى ${d(w.endsAt)}.` },
+        { p: `في ذلك اليوم يتوقف ${computer}. نحفظ ${things} بعده ${daysAr(w.keepDays)} ثم نحذفها، ويمكنك قبل حذفها أن تنزّلها من لبيب على كمبيوترك${team ? '' : '، أو تشغّل الباقة من جديد'}.` },
+        { p: `إذا غيّرت رأيك فاختر «أبق الباقة» في ${page} قبل ${d(w.endsAt)}.` },
+        account,
+      ],
+    };
+    case 'refund': {
+      const whose = team ? `باقة ${team}` : 'باقتك';
+      const what = w.of === 'voice_hour' ? 'وقت إضافي للمحادثة الصوتية' : w.of === 'renewal' ? `تجديد ${whose}` : w.of === 'upgrade' ? `تغيير ${whose}` : w.plan ? plan(w.plan) : whose;
+      return {
+        heading: `أعدنا إليك ${m(w.amount)}`,
+        blocks: [
+          { p: w.amount === w.paid ? `هذا كامل المبلغ الذي دفعته في ${d(w.paidAt)} مقابل ${what}.` : `هذا جزء من ${m(w.paid)} دفعتها في ${d(w.paidAt)} مقابل ${what}.` },
+          { p: 'يعود المبلغ إلى وسيلة الدفع نفسها، ومدة ظهوره في حسابك تعتمد على بنكك.' },
+          ...(w.next ? [{ p: `ما زالت ${whose} فعّالة، وتتجدد في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}. لإيقاف ذلك ألغ التجديد من ${page}.` }, account] : []),
+        ],
+      };
+    }
+    case 'free': return {
+      heading: `لك باقة ${name(w.plan)} مجانا`,
+      blocks: [
+        { p: `أعطيناك باقة ${name(w.plan)} في لبيب مجانا، ومعها كمبيوتر سحابي خاص بك. لن تدفع شيئا ولا تحتاج إلى إضافة بطاقة.` },
+        ...(w.replacedPaid ? [{ p: 'تحل هذه الباقة محل الباقة التي كنت تدفع لها، ولن نخصم من بطاقتك لتلك الباقة بعد الآن.' }] : []),
+        { p: w.until === null ? 'لم نحدد لها تاريخ انتهاء.' : `تستمر حتى ${d(w.until)} ولا تتجدد، ثم يتوقف الكمبيوتر السحابي. نحفظ وكلاءك وملفاتك بعد ذلك ${daysAr(w.keepDays)} ثم نحذفها.` },
+        { p: 'لاستخدامها سجّل الدخول إلى لبيب بهذا البريد.' },
+        account,
+      ],
+    };
+  }
+}
+
+function why(f: PlanMailFacts): Record<MailLang, string> {
+  if (f.what.kind === 'free') return { ar: 'وصلتك هذه الرسالة لأن هذا البريد حصل على باقة مجانية من لبيب.', en: 'You got this because this email was given a free Labib plan.' };
+  if (f.what.kind === 'refund') return { ar: 'وصلتك هذه الرسالة لأنك دفعت للبيب من قبل.', en: 'You got this because you made a payment to Labib.' };
+  return f.team
+    ? { ar: 'وصلتك هذه الرسالة لأنك تدفع لباقة فريق في لبيب أو تشرف عليه.', en: 'You got this because you pay for a team’s plan on Labib or manage the team.' }
+    : { ar: 'وصلتك هذه الرسالة لأن لحسابك باقة في لبيب.', en: 'You got this because your Labib account has a plan.' };
+}
+
+export function planMail(f: PlanMailFacts): KeptMessage {
+  const parts: MailPart[] = [];
+  if (f.locale !== 'en') parts.push({ lang: 'ar', ...arabic(f) });
+  if (f.locale !== 'ar') parts.push({ lang: 'en', ...english(f) });
+  const doc: MailDoc = { parts, preview: (parts[0]!.blocks[0] as { p: string }).p, why: why(f) };
+  // (the key goes to the email service: our order ids, which the payment service knows, can't be read out of it)
+  return { key: `plan-${f.what.kind}-${sha256hex(f.key).slice(0, 40)}`, to: f.to, locale: f.locale, subject: subjectLine(parts.map((p) => p.heading).join(' | ')), text: bodyText(doc), doc };
+}

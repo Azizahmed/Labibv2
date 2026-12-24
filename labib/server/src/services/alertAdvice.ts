@@ -13,6 +13,7 @@ const ADVICE: [RegExp, string][] = [
   [/^payment:leaving$/, 'See in the payment service that the money went back. If it didn’t, use the command above.'],
   [/^deletion:team$/, 'Nothing, unless the team writes to support.'],
   [/^deletion:late$|^job:account\.delete$/, 'Read the log for the account’s id and put right what stops it. It is tried again by itself.'],
+  [/^job:mail\./, 'See whether the email service answers and read the log for this id. The payment and the plan are not affected.'],
   [/^job:computer\./, 'Look the computer up in the admin console and read the log for its id.'],
   [/^log$/, 'Do what the line says, or read the log around it.'],
 ];
