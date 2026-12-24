@@ -430,7 +430,7 @@ export const STRINGS = {
     en: 'Labib is based on AppuBot (Apache-2.0); it is not made or endorsed by AppuBot’s maker.',
     ar: 'لبيب مبني على AppuBot (رخصة Apache 2.0)، وليس من صنع صانعه ولا يمثله.',
   },
-  'footer.font': { en: 'Set in Thmanyah & IBM Plex Sans Arabic.', ar: 'الخطوط: عائلة ثمانية وIBM Plex Sans Arabic.' },
+  'footer.font': { en: 'Set in IBM Plex Sans Arabic.', ar: 'الخط: IBM Plex Sans Arabic.' },
   'footer.copyright': { en: '© {year} Labib', ar: '© {year} لبيب' },
 
   // ---------- not found ----------

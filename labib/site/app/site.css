@@ -1,18 +1,13 @@
 /*
  * Labib's official web identity: warm parchment cream, deep obsidian-forest hero & technical surfaces,
  * Labib Moss & Sage greens (@labib/brand LABIB_TOKENS), subtle desert gold accents, and self-hosted
- * Thmanyah Arabic display/sans typography with IBM Plex Sans Arabic fallback.
+ * IBM Plex Sans Arabic (the Open Font License) for every word.
  * Logical CSS properties only so Arabic (RTL) and English (LTR) share every rule.
  */
-@font-face { font-family: 'Thmanyah Sans'; font-weight: 400; font-display: swap; src: url('/brand/thmanyahsans-Regular.woff2') format('woff2'); }
-@font-face { font-family: 'Thmanyah Sans'; font-weight: 500; font-display: swap; src: url('/brand/thmanyahsans-Medium.woff2') format('woff2'); }
-@font-face { font-family: 'Thmanyah Sans'; font-weight: 700; font-display: swap; src: url('/brand/thmanyahsans-Bold.woff2') format('woff2'); }
-@font-face { font-family: 'Thmanyah Display'; font-weight: 500; font-display: swap; src: url('/brand/thmanyahserifdisplay-Medium.woff2') format('woff2'); }
-@font-face { font-family: 'Thmanyah Display'; font-weight: 700; font-display: swap; src: url('/brand/thmanyahserifdisplay-Bold.woff2') format('woff2'); }
-@font-face { font-family: 'Thmanyah Display'; font-weight: 900; font-display: swap; src: url('/brand/thmanyahserifdisplay-Black.woff2') format('woff2'); }
-@font-face { font-family: 'Plex Arabic'; font-weight: 400; font-display: swap; src: url('/brand/IBMPlexSansArabic-Regular.ttf') format('truetype'); }
-@font-face { font-family: 'Plex Arabic'; font-weight: 600; font-display: swap; src: url('/brand/IBMPlexSansArabic-SemiBold.ttf') format('truetype'); }
-@font-face { font-family: 'Plex Arabic'; font-weight: 700; font-display: swap; src: url('/brand/IBMPlexSansArabic-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 400; font-display: swap; src: url('/brand/IBMPlexSansArabic-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 500; font-display: swap; src: url('/brand/IBMPlexSansArabic-Medium.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 600; font-display: swap; src: url('/brand/IBMPlexSansArabic-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Arabic'; font-weight: 700; font-display: swap; src: url('/brand/IBMPlexSansArabic-Bold.woff2') format('woff2'); }
 
 :root {
   /* Deep obsidian-forest & Labib greens */
@@ -46,8 +41,8 @@
   --danger: #a3402b;
   --danger-soft: #f5ded5;
   /* Typography & rhythm */
-  --font-display: 'Thmanyah Display', 'Thmanyah Sans', 'Plex Arabic', system-ui, sans-serif;
-  --font-sans: 'Thmanyah Sans', 'Plex Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Plex Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Plex Arabic', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, monospace;
   --grad: linear-gradient(95deg, #d7e8d3 0%, #a6c8a5 42%, #dfb35c 100%);
   --grad-dark: linear-gradient(95deg, #3d523e, #546953);
@@ -76,7 +71,7 @@ body {
   overflow-x: clip;
 }
 h1, h2, h3, p, ul, ol, figure, blockquote { margin: 0; }
-h1, h2 { font-family: var(--font-display); }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; }
 ul, ol { padding: 0; list-style: none; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font-family: inherit; }

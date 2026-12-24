@@ -8,7 +8,7 @@ import '@/app/site.css';
 import type { Lang } from '@/lib/strings';
 
 export function Root({ lang, children }: { lang: Lang; children: React.ReactNode }) {
-  preload('/brand/IBMPlexSansArabic-Regular.ttf', { as: 'font', type: 'font/ttf', crossOrigin: 'anonymous' });
+  for (const weight of ['Regular', 'Bold']) preload(`/brand/IBMPlexSansArabic-${weight}.woff2`, { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <html lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
       <body>{children}</body>
