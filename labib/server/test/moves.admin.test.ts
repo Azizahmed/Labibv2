@@ -8,7 +8,8 @@ async function world() {
   const w = await World.make();
   for (const name of ['one', 'two']) await w.h.ctx.repo.computeHosts.insert({ id: name, url: `https://${name}.test`, token: sealSecret(w.h.ctx.config.serverSecret, 't'.repeat(40)), state: 'active', region: 'r', provider: 'p', computerDomain: `${name}.fake.test`, createdAt: 1, createdBy: 'test' });
   const signIn = async (email: string) => {
-    await w.h.services.auth.signUpPassword(email, PASSWORD);
+    const a = await w.h.services.auth.signUpPassword(email, PASSWORD);
+    await w.h.ctx.repo.accounts.update(a.id, { emailVerified: true });
     const s = (await w.h.call('POST', '/v1/admin/login', { body: { email, password: PASSWORD } })).json as { token: string; panelToken: string };
     return (method: string, path: string, body?: unknown) => w.h.call(method, path, { token: s.token, headers: { 'x-panel-token': s.panelToken }, body });
   };

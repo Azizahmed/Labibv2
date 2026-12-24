@@ -70,7 +70,7 @@ watchdog stops every running computer when the host falls under it.
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
 | `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |
 
-## Deploy: Ubuntu or Debian (a new host: Oracle Cloud ARM64, OVH x86_64)
+## Deploy: Ubuntu or Debian (a new host: Oracle Cloud, OVH; x86_64 or ARM64)
 
 `deploy/setup-host.sh` does everything on the host, the same way on both processors: XFS with project quotas, Docker, gVisor
 (checked by its sha512), the firewall, nginx and certificates, `hostd.env` with limits worked out from the machine, both images
@@ -80,7 +80,7 @@ built there (so for its own processor), and hostd. It can be run again: tokens, 
 
 | | Oracle Cloud, `oci1` | OVH SYS-GAME-2, `ovh1` |
 |---|---|---|
-| Machine | `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64 (4 KB pages; not Oracle Linux) | Ubuntu 24.04 x86_64, the two disks in RAID-1, one partition left empty |
+| Machine | `VM.Standard.E5.Flex` (AMD, x86_64): 8 threads, 31 GB, Ubuntu 24.04 (not Oracle Linux) | Ubuntu 24.04 x86_64, the two disks in RAID-1, one partition left empty |
 | `LABIB_DISK` | a 150 GB block volume, attached paravirtualized: `/dev/sdb` | the empty partition: `/dev/md3` |
 | Provider's firewall | the subnet's security list: TCP 80 and 443 in, from anywhere | none by default |
 | DNS (A records) | `oci1`, `*.oci1.c` → its public IP | `ovh1`, `*.ovh1.c` → its public IP |
@@ -101,8 +101,9 @@ The limits it writes (`setup-host.sh limits <memory MB> <processors> <disk GB>` 
 
 | Machine | `MAX_COMPUTERS` | `MAX_CPUS` | `MAX_MEMORY_MB` | `MAX_DISK_GB` | `MIN_AVAILABLE_MB` | Largest plan |
 |---|---|---|---|---|---|---|
-| A1.Flex 2 OCPU / 12 GB / 150 GB volume | 9 | 2 | 4096 | 12 | 1190 | Starter |
-| A1.Flex 4 OCPU / 24 GB / 150 GB volume | 10 | 4 | 8192 | 20 | 2390 | Pro |
+| `oci1`: E5.Flex, 8 threads / 31 GB / 150 GB volume | 10 | 4 | 8192 | 20 | about 3100 | Pro |
+| Oracle's free ARM64 A1.Flex, 2 OCPU / 12 GB / 150 GB volume (not used) | 9 | 2 | 4096 | 12 | 1190 | Starter |
+| A1.Flex, 4 OCPU / 24 GB / 150 GB volume (not used) | 10 | 4 | 8192 | 20 | 2390 | Pro |
 | SYS-GAME-2, 64 GB / about 890 GB | 55 | 4 | 16384 | 40 | 6400 | Max (`LABIB_MAX_MEMORY_MB=32768` and `MAX_DISK_GB=80` for Ultra) |
 
 `MAX_COMPUTERS` counts every computer kept, asleep or awake, each with its whole 12 GB of disk set aside. Quotas are ceilings,
@@ -181,7 +182,7 @@ ever reloaded after `nginx -t`.
 
 The owner moves one computer, or everything on a server, from the admin console (Servers, "Move computers between servers").
 The backend does it (`labib/server/src/services/moves.ts`), one computer at a time per host, and goes on by itself after a
-restart. Nobody copies anything by hand.
+restart. Nobody copies anything by hand. **The first time on real servers: [FIRST-MOVE.md](FIRST-MOVE.md).**
 
 | Step | What happens | The person |
 |---|---|---|
@@ -224,8 +225,8 @@ restart. Nobody copies anything by hand.
 4. Look at `df -h` on both: the old host holds one more archive per computer until its copy is deleted, the new one the
    archive and the files. A move is refused when the target lacks room.
 
-After the first move, don't put the backend back to a version from before moving existed: it wouldn't know the tokens of the computers
-that moved, and would refuse them.
+**After the first move, never put the backend back to a version from before moving existed**: it wouldn't know the tokens of the
+computers that moved, and would refuse them.
 
 **Then:**
 
@@ -234,7 +235,7 @@ that moved, and would refuse them.
    no new computers from then on, and its computers go one after another. The page shows each one's step, how long it was
    down, and what failed. It can be left; the moves go on. **Cancel** works until the switch.
 3. **Check**: every line says done; the new host's count is right; `docker ps` on the old host shows no `lc-*` container.
-   The backend's log has an `ALERT: move` line for whatever needs a person.
+   Whatever needs a person comes by email (labib/server README, "Alerts"): a move that failed or is stuck, a copy that can't be deleted.
 4. A failed one is simply moved again, once its reason is gone.
 5. Keep the old host on for the 7 days: it holds the old copies and sends visitors on.
 6. **Before the old host goes away**, point its computers' names at the new host (`*.oci1.c` → the new host's IP, or one record per
@@ -244,6 +245,11 @@ that moved, and would refuse them.
 7. Then remove the host in the console. It refuses while a computer or a kept copy is still there.
 
 For `oci1`, whose credit ends 2027-01-20: start by 2027-01-06, so that the 7 days pass before the names are pointed over.
+
+**An account that is deleted**: while its deletion only waits for its day, its computer moves as any other. Once the deletion runs, no move
+begins, and one that hasn't switched yet ends without starting the old computer again. The deletion waits for the move, then deletes the
+computer and the copy kept on the old host, and is done only when both are gone. An old host that never answers again is given up after a week,
+and the operators are told.
 
 ### Undoing
 

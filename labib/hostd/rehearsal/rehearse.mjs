@@ -59,6 +59,7 @@ let op;
 function admin(method, path, body) {
   if (!op) {
     http('POST', 'http://127.0.0.1:8080/v1/auth/password/sign-up', { body: { email: 'boss@example.com', password: state.PASSWORD, device: { name: 'rehearsal', platform: 'web' } } });
+    sql("update accounts set email_verified = true where email = 'boss@example.com'");
     const r = http('POST', 'http://127.0.0.1:8080/v1/admin/login', { body: { email: 'boss@example.com', password: state.PASSWORD } });
     if (!r.json?.panelToken) throw new Error(`signing in to the console: ${r.status} ${r.text.slice(0, 300)}`);
     op = { authorization: `Bearer ${r.json.token}`, 'x-panel-token': r.json.panelToken };

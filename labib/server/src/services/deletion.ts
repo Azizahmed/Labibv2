@@ -348,6 +348,8 @@ export class DeletionService {
   /** its machine, volume and copies, and what this server kept of it. False: another job is at work on it, try again */
   private async deleteComputer(c: ComputerRow, now: number): Promise<boolean> {
     const { repo } = this.ctx;
+    // on its way to another server: the move sees this deletion, ends or finishes first, and is over soon
+    if (c.moving || (await repo.moves.one({ live: c.id }))) return false;
     // what waits for this computer has nothing to do any more; what runs (making it, a copy) is let finish, or the machine it makes would be nobody's
     for (const j of await repo.jobs.find({ status: { in: ['queued', 'running'] } })) {
       if (j.payload.computerId !== c.id) continue;
@@ -360,6 +362,10 @@ export class DeletionService {
       await repo.computers.update(c.id, { state: 'export-only', exportUntil: null });
       await this.computers.runDelete(c.id);
     }
+    // the copy a move left on the server before goes with it: not done until it has (or its server was given up after a week, and the operators told)
+    await this.computers.moves?.dropCopiesOf(c.id);
+    if (await repo.moves.one({ computerId: c.id, copy: 'kept' })) return false;
+    await repo.moves.deleteWhere({ computerId: c.id });
     await repo.pairings.deleteWhere({ computerId: c.id });
     await repo.notices.deleteWhere({ computerId: c.id });
     await repo.relayRooms.deleteWhere({ computerId: c.id });

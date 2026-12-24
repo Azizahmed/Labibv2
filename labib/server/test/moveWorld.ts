@@ -73,7 +73,7 @@ export class World {
   });
   /** what the test itself looks at isn't the server's doing */
   private quiet = false;
-  private async apart<T>(f: () => Promise<T>): Promise<T> { const was = this.quiet; this.quiet = true; try { return await f(); } finally { this.quiet = was; } }
+  async apart<T>(f: () => Promise<T>): Promise<T> { const was = this.quiet; this.quiet = true; try { return await f(); } finally { this.quiet = was; } }
 
   row = () => this.apart(async () => (await this.repo.computers.get(this.id))!);
   move = (id?: string) => this.apart(async () => (id ? (await this.repo.moves.get(id))! : (await this.repo.moves.find({}, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0]!));

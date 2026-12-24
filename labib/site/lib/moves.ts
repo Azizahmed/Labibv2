@@ -62,6 +62,7 @@ export const MOVE_ERRORS: Record<string, Record<Lang, string>> = {
   oldImage: { ar: 'صورة الكمبيوتر على الخادم الجديد أقدم. حدّثها أولا.', en: 'The new server’s computer image is older. Update it first.' },
   sourceRan: { ar: 'شُغّل الكمبيوتر على الخادم القديم أثناء النقل.', en: 'The computer was started on the old server during the move.' },
   cancelled: { ar: 'أُلغي النقل.', en: 'The move was cancelled.' },
+  leaving: { ar: 'حساب صاحبه يُحذف الآن، والكمبيوتر معه.', en: 'Its account is being deleted, and the computer with it.' },
   batchStopped: { ar: 'لم يبدأ، لأن النقل الذي قبله لم ينجح.', en: 'Not started, because the move before it failed.' },
   noMove: { ar: 'لا يوجد نقل بهذا المعرّف.', en: 'There is no such move.' },
   tooLate: { ar: 'فات وقت الإلغاء.', en: 'It is too late to cancel.' },

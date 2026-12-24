@@ -1,6 +1,6 @@
 #!/bin/bash
-# Prepares a compute host for labib-hostd: the same steps on ARM64 (Oracle Cloud A1.Flex) and x86_64 (an OVH dedicated
-# server), on Ubuntu 24.04+ or Debian 13+ with systemd. README.md, "Deploy: Ubuntu or Debian", says what to have ready.
+# Prepares a compute host for labib-hostd: the same steps on x86_64 (Oracle Cloud E5.Flex, an OVH dedicated
+# server) and ARM64, on Ubuntu 24.04+ or Debian 13+ with systemd. README.md, "Deploy: Ubuntu or Debian", says what to have ready.
 # (host1, Hostinger, is Alpine and was set up by hand: README.md, "Deploy".)
 #
 # Run it as root on the host, from an export of the repository (no .git and no node_modules needed):

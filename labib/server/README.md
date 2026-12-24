@@ -111,6 +111,7 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | a server has 90% of its computers taken; has under 4896 MB free (one Starter computer and hostd's own reserve); or lacks the computers' image | after 10 minutes |
 | the relay's `/health` isn't 200 | after 2 minutes |
 | a job failed for good (making, waking, resizing, stopping, deleting a computer, a nightly copy, the minute check…); a computer or resize that was paid for and not given, with its order | at once |
+| moving a computer to another server failed (it went back to the old one), has been stuck for over 30 minutes after the switch, or left a copy that can't be deleted; not one that was cancelled | at once |
 | renewals that end in an error (not a declined card: that is the customer's) | at once |
 | the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
 | 10 answers with a 500 within 5 minutes, in one process | at once |
@@ -167,7 +168,8 @@ point to), or through `/v1/account/deletion` in the apps. An operator does it fo
 4. **Then the worker** (`accounts.deletions` hourly, `account.delete` per account) closes the account; ends its plan and
    forgets its card; removes sessions, grants, password and Google identity; takes it off its teams; writes the last email;
    blanks its email, name and number everywhere; removes voice use, sealed secrets, own computers and join requests; and
-   last deletes the cloud computer with its volume and copies. Each step can be done again, so a crash is taken up where it
+   last deletes the cloud computer with its volume and copies, the one a move left on another server too. A move under way
+   is let end first (labib/hostd README, "Moving computers"). Each step can be done again, so a crash is taken up where it
    stopped. Two days late, the operators get an alert.
 
 **Teams**: one nobody else is on goes with the account. If the person became the only admin while it waited, the member who
@@ -200,7 +202,9 @@ Hourly (`rows.clean`, `services/cleanup.ts`), 500 at a time and 10,000 of a kind
 | an alert that is over; the watch's times | 90 days |
 | a browser's request to sign in through the app | 1 day |
 
-Never by age: accounts, teams, subscriptions, payments, `panel_audit`, and anything open, queued or unsent.
+Never by age: accounts, teams, subscriptions, payments, `panel_audit`, and anything open, queued or unsent. Nor a computer's
+moves (`computer_moves`): they say where a copy is still kept and which tokens were given out, and go with their computer when its
+account is deleted.
 
 ## The operator panel (`/panel`)
 

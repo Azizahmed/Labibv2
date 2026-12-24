@@ -57,7 +57,7 @@ const isEnded = (s: ComputerRow['state'] | null): boolean => s === 'on-hold' || 
 
 export type MoveErrorCode =
   | 'cantMove' | 'noComputer' | 'notMovable' | 'already' | 'sameServer' | 'noServer' | 'draining' | 'serverDown' | 'oldServer' | 'noImage' | 'full' | 'tooBig' | 'noMemory' | 'noDisk' | 'sameAddress' | 'idTaken'
-  | 'noAnswer' | 'busy' | 'changed' | 'stopFailed' | 'saveFailed' | 'copyFailed' | 'fillFailed' | 'unhealthy' | 'notSame' | 'oldImage' | 'sourceRan' | 'cancelled' | 'batchStopped' | 'noMove' | 'tooLate' | 'noCopy' | 'newDown' | 'failed';
+  | 'leaving' | 'noAnswer' | 'busy' | 'changed' | 'stopFailed' | 'saveFailed' | 'copyFailed' | 'fillFailed' | 'unhealthy' | 'notSame' | 'oldImage' | 'sourceRan' | 'cancelled' | 'batchStopped' | 'noMove' | 'tooLate' | 'noCopy' | 'newDown' | 'failed';
 export class MoveRefusal extends Error {
   constructor(public code: MoveErrorCode, message: string) { super(message); this.name = 'MoveRefusal'; }
 }
@@ -77,6 +77,11 @@ export function targetRefusal(r: HostRoom, c: Pick<ComputerRow, 'shape' | 'state
   if (r.diskFreeMb !== null && r.diskFreeMb < 1024 + copyMb * 4) return no('noDisk', `${r.name} has ${r.diskFreeMb} MB of disk free, too little for this computer.`);
   return null;
 }
+
+const TOLD = { failed: 'Moving a cloud computer to another server failed', stuck: 'Moving a cloud computer to another server is stuck', copy: 'A copy a moved cloud computer left behind needs a look' };
+const GOING = 'Its account is being deleted, and the computer with it.';
+/** an end nobody has to hear of: it was asked for, or the computer goes anyway */
+const QUIET: readonly string[] = ['cancelled', 'batchStopped', 'leaving'] satisfies MoveErrorCode[];
 
 export class MoveService {
   constructor(private ctx: Ctx, private computers: ComputerService) {}
@@ -106,6 +111,7 @@ export class MoveService {
       const bad = targetRefusal(h.room, c, 0);
       if (bad) throw bad;
     }
+    if (await this.leaving(c)) throw no('leaving', GOING);
     const now = this.now();
     const before = await this.ctx.repo.moves.find({ computerId: c.id });
     const row: MoveRow = {
@@ -156,6 +162,7 @@ export class MoveService {
     const c = await this.ctx.repo.computers.get(m.computerId);
     if (m.step !== 'done' || m.copy !== 'kept' || m.leftId !== m.fromProviderId || !c || c.providerId !== m.toProviderId) throw no('noCopy', 'The old copy is gone, or the computer has moved again since.');
     if (!MOVABLE.includes(c.state) && c.state !== 'waking') throw no('notMovable', `This computer can't be moved while it is ${c.state}.`);
+    if (await this.leaving(c)) throw no('leaving', GOING);
     let next: MoveRow | undefined;
     try { next = await this.ctx.repo.changeMove(id, (r) => (r.step === 'done' && !r.live ? { live: r.computerId, step: 'backing', stepAt: this.now(), was: null, force, error: null, tries: 0 } : null)); } catch (e) {
       if (!(e instanceof UniqueViolation)) throw e;
@@ -173,7 +180,11 @@ export class MoveService {
   }
   /** a computer that is deleted leaves no copy behind (`ComputerService.runDelete`) */
   async dropCopiesOf(computerId: string): Promise<void> {
-    for (const m of await this.ctx.repo.moves.find({ computerId, copy: 'kept' })) await this.dropCopy(m.id).catch((e) => this.ctx.log(`move ${m.id}: ${errMessage(e)}`));
+    for (const m of await this.ctx.repo.moves.find({ computerId, copy: 'kept' })) {
+      // being deleted already: asked again and again, its job would never get to give up on a server that is gone
+      if ((m.keepUntil ?? 0) <= this.now() && (await this.ctx.repo.jobs.find({ key: `move-clean:${m.id}`, status: { in: ['queued', 'running'] } })).some((j) => j.status === 'running' || j.runAt <= this.now() + 60 * MINUTE)) continue;
+      await this.dropCopy(m.id).catch((e) => this.ctx.log(`move ${m.id}: ${errMessage(e)}`));
+    }
   }
 
   /** the new computer of a move called this server (`standing`, `heartbeat`): it is up, and holds the token made for it */
@@ -209,8 +220,13 @@ export class MoveService {
     return this.now() + 5_000;
   }
 
-  private step(m: MoveRow): Promise<number | null> {
-    if (m.cancel && BEFORE.includes(m.step)) return this.fail(m, no('cancelled', 'Cancelled.'));
+  private async step(m: MoveRow): Promise<number | null> {
+    if (BEFORE.includes(m.step)) {
+      if (m.cancel) return this.fail(m, no('cancelled', 'Cancelled.'));
+      // the deletion waits for the move to be over (services/deletion.ts), so it ends here and nothing more is copied
+      const c = await this.ctx.repo.computers.get(m.computerId);
+      if (c && c.providerId === m.fromProviderId && (await this.leaving(c))) return this.fail(m, no('leaving', GOING));
+    }
     switch (m.step) {
       case 'queued': return this.begin(m);
       case 'reserving': return this.reserve(m);
@@ -229,6 +245,22 @@ export class MoveService {
     }
   }
 
+  /**
+   * The deletion of its account has begun, and can't be called off any more (while one only waits for its day, the computer
+   * works and moves as any other). A team's: of someone still on it; whoever leaves a team that stays is off it first.
+   */
+  private async leaving(c: ComputerRow): Promise<boolean> {
+    const people = c.ownerKind === 'account' ? [c.ownerId] : (await this.ctx.repo.teamMembers.find({ teamId: c.ownerId })).map((x) => x.accountId);
+    return people.length > 0 && !!(await this.ctx.repo.accountDeletions.one({ id: { in: people }, status: 'running' }));
+  }
+
+  /** in the log, and to the operators (services/alerts.ts): once per move and trouble (its first words), over when nothing of it happened for `quietMs` */
+  private tell(kind: 'failed' | 'stuck' | 'copy', m: MoveRow, text: string, quietMs?: number): void {
+    const line = `move ${m.id} of computer ${m.computerId}: ${text}`;
+    this.ctx.log(`ALERT ${line}`);
+    void this.ctx.alerts.event(`move:${kind}`, TOLD[kind], { key: `${m.id} ${text.slice(0, 24)}`, text: line }, quietMs);
+  }
+
   /** something didn't answer: again in a moment, until the step has taken its longest; a plain no ends it at once */
   private async trouble(m: MoveRow, e: unknown): Promise<number | null> {
     const late = this.over(m) || (!!m.quietAt && this.now() - m.quietAt >= QUIET_MS);
@@ -241,7 +273,7 @@ export class MoveService {
     if (m.step === 'backing' && (e instanceof MoveRefusal || late)) return this.stay(m, e);
     if (m.step === 'returning' && late) return this.end(m, { copy: 'kept', leftId: m.toProviderId, keepUntil: this.now() + 60 * MINUTE });
     // after the switch it only goes on; the operator hears of it once it has gone on for a while
-    if (late || this.now() - m.stepAt > 30 * MINUTE) this.ctx.log(`ALERT: move ${m.id} of computer ${m.computerId} is stuck at ${m.step}: ${errMessage(e).slice(0, 200)}. It keeps trying.`);
+    if (late || this.now() - m.stepAt > 30 * MINUTE) this.tell('stuck', m, `stuck at ${m.step}, from ${m.fromHost} to ${m.toHost}: ${errMessage(e).slice(0, 160)}. It keeps trying`, 60 * MINUTE);
     return this.now() + (this.now() - m.stepAt > 30 * MINUTE ? 10 * MINUTE : 30_000);
   }
   private over(m: MoveRow): boolean { return this.now() - m.stepAt >= (LIMIT[m.step] ?? Infinity); }
@@ -263,16 +295,19 @@ export class MoveService {
     return this.go(m, 'returning', { error });
   }
   private async end(m: MoveRow, patch: Partial<MoveRow> = {}): Promise<null> {
-    const cancelled = m.error?.code === 'cancelled' || m.error?.code === 'batchStopped';
-    await this.ctx.repo.changeMove(m.id, (r) => (r.live ? { ...patch, live: null, step: cancelled ? 'cancelled' : 'failed', finishedAt: this.now() } : null));
+    const c = await this.ctx.repo.computers.get(m.computerId);
+    const gone = !c || c.state === 'deleted', quiet = QUIET.includes(m.error?.code ?? '');
+    await this.ctx.repo.changeMove(m.id, (r) => (r.live ? { ...patch, live: null, step: quiet ? 'cancelled' : 'failed', finishedAt: this.now() } : null));
     if (patch.copy === 'kept') {
-      this.ctx.log(`ALERT: move ${m.id}: what was made on ${m.toHost} for computer ${m.computerId} couldn't be deleted yet; it is tried again later.`);
+      this.tell('copy', m, `what was made on ${m.toHost} couldn't be deleted yet; it is tried again every hour`);
       await this.queueClean(m.id, patch.keepUntil!);
     }
     await this.computers.log(m.computerId, 'instance.move_failed', 'system', m.error?.code ?? 'failed');
-    this.ctx.log(`${cancelled ? '' : 'ALERT: '}move ${m.id} of computer ${m.computerId} from ${m.fromHost} to ${m.toHost ?? 'another server'} ended (${m.error?.code}: ${m.error?.message}). It is still on ${m.fromHost}.`);
+    const why = `from ${m.fromHost} to ${m.toHost ?? 'another server'} ended (${m.error?.code}: ${m.error?.message})`;
+    if (gone || quiet) this.ctx.log(`move ${m.id} of computer ${m.computerId} ${why}`);
+    else this.tell('failed', m, `${why}. It is still on ${m.fromHost}`);
     // of a server being emptied: one that failed after its computer was closed would take the next ones down for nothing too
-    if (m.batch && m.closedAt && !cancelled) {
+    if (m.batch && m.closedAt && !quiet && !gone) {
       for (const x of await this.ctx.repo.moves.find({ batch: m.batch, step: 'queued', live: { ne: null } })) {
         await this.ctx.repo.changeMove(x.id, (r) => (r.step === 'queued' && r.live ? { live: null, step: 'cancelled', finishedAt: this.now(), error: { code: 'batchStopped', message: 'Not started, because the move before it failed.' } } : null));
       }
@@ -515,7 +550,7 @@ export class MoveService {
     } catch (e) {
       // a server that is gone for good can't be told; its copy has a token that no longer counts
       if (this.now() - m.stepAt < DAY) throw e;
-      this.ctx.log(`ALERT: move ${m.id}: ${m.fromHost} was never told that computer ${m.computerId} moved: ${errMessage(e)}`);
+      this.tell('copy', m, `${m.fromHost} was never told that it moved: ${errMessage(e).slice(0, 160)}`);
     }
     const keepUntil = this.now() + KEEP_COPY_MS;
     await this.queueClean(m.id, keepUntil);
@@ -541,6 +576,8 @@ export class MoveService {
       // stopped before the old one starts; if its server doesn't answer, it is held all the same (its token never counted)
       await this.briefly(this.ctx.compute.stop(m.toProviderId!)).catch((e) => this.ctx.log(`move ${m.id}: stopping the new computer failed: ${errMessage(e)}`));
       if (isEnded(c.state)) await this.release(m, () => ({}));
+      // its account closed: it isn't started again, the deletion takes it from here
+      else if (m.error?.code === 'leaving') await this.release(m, () => ({ state: 'stopped' }));
       else if (m.was === 'running' || isEnded(m.was)) await this.wake(m);
       else {
         await this.briefly(this.ctx.compute.pause(m.fromProviderId)).catch((e) => this.ctx.log(`move ${m.id}: letting it sleep again failed: ${errMessage(e)}`));
@@ -592,7 +629,7 @@ export class MoveService {
       else await this.wake(m);
       await this.computers.log(c.id, 'instance.move_undone', 'system', `back to the copy on ${m.fromHost}`);
     }
-    await this.briefly(this.mover.moved(m.toProviderId!, m.fromUrl)).catch((e) => this.ctx.log(`ALERT: move ${m.id}: ${m.toHost} couldn't be told that computer ${m.computerId} went back: ${errMessage(e)}`));
+    await this.briefly(this.mover.moved(m.toProviderId!, m.fromUrl)).catch((e) => this.tell('copy', m, `${m.toHost} couldn't be told that it went back: ${errMessage(e).slice(0, 160)}`));
     const keepUntil = this.now() + KEEP_COPY_MS;
     await this.queueClean(m.id, keepUntil);
     await this.ctx.repo.changeMove(m.id, (r) => (r.step === 'backing' && r.live ? { live: null, step: 'undone', finishedAt: this.now(), copy: 'kept', leftId: m.toProviderId, keepUntil } : null));
@@ -622,14 +659,14 @@ export class MoveService {
     if ((m.keepUntil ?? 0) > now) return m.keepUntil!;
     if (await this.ctx.repo.moves.one({ live: m.computerId })) return now + 60 * MINUTE;
     if (await this.ctx.repo.computers.one({ providerId: m.leftId })) {
-      this.ctx.log(`ALERT: move ${m.id}: the copy to delete (${m.leftId}) is where computer ${m.computerId} lives; left alone.`);
+      this.tell('copy', m, `the copy to delete (${m.leftId}) is where the computer lives; left alone`);
       await this.ctx.repo.moves.update(m.id, { copy: null });
       return null;
     }
     const c = await this.ctx.repo.computers.get(m.computerId);
     // the one that took over has never been heard of since: the old copy may be all there is
     if (c && c.state !== 'deleted' && !isEnded(c.state) && m.step !== 'failed' && m.step !== 'cancelled' && (c.lastHeartbeatAt ?? 0) < (m.backAt ?? m.finishedAt ?? 0)) {
-      this.ctx.log(`ALERT: move ${m.id}: computer ${m.computerId} hasn't been heard from since it moved; its old copy is kept another day.`);
+      this.tell('copy', m, `the computer hasn't been heard from since it moved to ${m.toHost}; its old copy is kept another day`);
       await this.ctx.repo.moves.update(m.id, { keepUntil: now + DAY });
       return now + DAY;
     }
@@ -649,7 +686,7 @@ export class MoveService {
   /** its server hasn't answered for days */
   async giveUpClean(id: string): Promise<void> {
     const m = await this.ctx.repo.changeMove(id, (r) => (r.copy === 'kept' ? { copy: 'lost' } : null));
-    if (m) this.ctx.log(`ALERT: move ${m.id}: the old copy of computer ${m.computerId} (${m.leftId}) couldn't be deleted; if that server still exists, delete it there.`);
+    if (m) this.tell('copy', m, `the copy ${m.leftId} couldn't be deleted for a week. If that server still exists, delete it there by hand`);
   }
 }
 
