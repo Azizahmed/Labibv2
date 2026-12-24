@@ -88,7 +88,7 @@ export async function invitesForMe(ctx: Ctx, account: AccountRow): Promise<Cloud
   for (const i of open) {
     const team = await ctx.repo.teams.get(i.teamId);
     if (!team || team.deletedAt) continue;
-    out.push({ id: i.id, teamId: team.id, teamName: team.name, role: i.role, invitedBy: i.invitedBy, expiresAt: i.expiresAt });
+    out.push({ id: i.id, teamId: team.id, teamName: team.name, role: i.role, ...(i.invitedBy ? { invitedBy: i.invitedBy } : {}), expiresAt: i.expiresAt });
   }
   return out;
 }
@@ -216,6 +216,7 @@ export async function teamView(ctx: Ctx, team: TeamRow, viewerId: string): Promi
   const invites = await ctx.repo.teamInvites.find({ teamId: team.id, status: 'open', expiresAt: { gt: now } }, { orderBy: ['since', 'asc'] });
   for (const i of invites) people.push({ id: i.id, email: i.email, role: i.role, status: 'invited', since: i.since, expiresAt: i.expiresAt, invitedBy: i.invitedBy, ...(canManage && i.mail === 'failed' ? { mailFailed: true } : {}) });
   const sched = sub?.scheduledChange;
+  for (const p of people) if (p.invitedBy === '') delete p.invitedBy; // their account is deleted
   return {
     ...summary,
     ...(sub ? { subscription: subscriptionView(sub) } : {}),

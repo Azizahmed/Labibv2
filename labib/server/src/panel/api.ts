@@ -125,7 +125,8 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   app.get('/v1/admin/customers/:id', wrapRefusal(async (c, { op }) => {
     const d = await panel.customer(c.req.param('id') ?? '');
     if (!d) throw new PanelRefusal('noCustomer', 404);
-    return { ...d, canSuspend: can(op.role, 'suspend') };
+    const del = await ctx.repo.accountDeletions.get(c.req.param('id') ?? '');
+    return { ...d, canSuspend: can(op.role, 'suspend'), canDelete: can(op.role, 'delete'), deletion: del && (del.status === 'waiting' || del.status === 'running') ? { askedAt: del.askedAt, deleteAt: del.deleteAt, by: del.by, started: del.status === 'running' } : null };
   }));
 
   app.post('/v1/admin/customers/:id/suspend', wrapRefusal(async (c, { op }) => {
@@ -137,6 +138,28 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   app.post('/v1/admin/customers/:id/unsuspend', wrapRefusal(async (c, { op }) => {
     const b = await parseJson(c, z.object({ reason: z.string().min(3).max(500), confirm: z.string().min(1).max(254) }));
     await panel.setSuspended(op, c.req.param('id') ?? '', false, { reason: b.reason, confirm: b.confirm, ip: m.clientIp(c) });
+    return { ok: true };
+  }));
+
+  /**
+   * Delete an account for someone who wrote to support (services/deletion.ts): the same wait and the same rules as their
+   * own request. The operator types the customer's email and says in `reason` how they made sure it is them.
+   */
+  const deletionBody = z.object({ reason: z.string().trim().min(3).max(500), confirm: z.string().min(1).max(254) });
+  app.post('/v1/admin/customers/:id/delete', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'delete')) throw new PanelRefusal('readOnly', 403);
+    const id = c.req.param('id') ?? '';
+    const b = await parseJson(c, deletionBody);
+    const deletion = await s.deletion.ask(id, b.confirm, 'operator');
+    await panel.audit(op.email, 'customer.delete', { targetKind: 'account', targetId: id, detail: { reason: b.reason, deleteAt: deletion.deleteAt }, ip: m.clientIp(c) });
+    return { deletion };
+  }));
+  app.post('/v1/admin/customers/:id/delete/undo', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'delete')) throw new PanelRefusal('readOnly', 403);
+    const id = c.req.param('id') ?? '';
+    const b = await parseJson(c, deletionBody.omit({ confirm: true }));
+    await s.deletion.undo(id);
+    await panel.audit(op.email, 'customer.delete_undo', { targetKind: 'account', targetId: id, detail: { reason: b.reason }, ip: m.clientIp(c) });
     return { ok: true };
   }));
 

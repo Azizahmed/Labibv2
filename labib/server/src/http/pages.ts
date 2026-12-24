@@ -247,6 +247,8 @@ export function monthsMore(n: number, lang: Lang): string {
 const sarText = (halalas: number): string => { const v = halalas / 100; return Number.isInteger(v) ? String(v) : v.toFixed(2); };
 
 export interface AccountPageData {
+  /** a link at the foot of the page (deleting the account) */
+  more?: { href: string; label: string };
   /** what the plan is charged each period, in halalas; `offer`: at an offer's price for now, the plan's own (`regular`) struck through beside it */
   price?: { /** given for nothing by Labib's owner */ free?: boolean; amount: number; interval: 'monthly' | 'yearly'; offer?: { regular: number; monthsLeft: number | null } };
   heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean; action: string;
@@ -285,11 +287,12 @@ export function accountPage(lang: Lang, nonce: string, d: AccountPageData): stri
   const email = d.email && (d.email.verified || d.email.confirm)
     ? `<dl><dt>${esc(tr('emailRow', lang))}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><br><span class="hint">${esc(tr(d.email.verified ? 'emailYes' : 'emailNo', lang))}</span></dd></dl>`
     : '';
+  const more = d.more ? `<p class="hint"><a href="${esc(d.more.href)}">${esc(d.more.label)}</a></p>` : '';
   const act = d.planName && d.canManage
     ? `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${d.cancelling ? 'keep' : 'cancel'}"><button type="submit" class="${d.cancelling ? '' : 'secondary'}">${esc(d.cancelling ? tr('keep', lang) : tr('cancel', lang))}</button></form><p class="hint">${esc(tr('cancelNote', lang))}</p>`
     : '';
   const verify = d.email?.confirm ? verifySection(lang, d.email.address, d.email.confirm) : null;
-  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${email}${rows}${act}${verify?.body ?? ''}`, nonce, verify?.script ?? '');
+  return layout(lang, d.heading, `<h1>${esc(d.heading)}</h1>${email}${rows}${act}${verify?.body ?? ''}${more}`, nonce, verify?.script ?? '');
 }
 
 /** the test checkout (fake payments only, outside production, listed accounts only): approve or decline an order */

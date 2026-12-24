@@ -460,4 +460,62 @@ export const sealed: TableDef<SealedRow> = {
   cols: { id: t(), rev: i(), data: t(), updatedAt: n() },
 };
 
-export const ALL_TABLES = [subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;
+/**
+ * What is wrong now, for the operators (services/alerts.ts): one row per problem, so a restart doesn't tell it again and of
+ * several processes one sends the mail. No names and no emails of customers: ids only.
+ */
+export interface AlertItem { key: string; text: string; at: number; /** it has been told */ told: boolean }
+export interface AlertRow {
+  /** the problem: `host:<name>:down`, `job:computer.create`… */
+  id: string; title: string;
+  /** what it happened to: the newest, `MAX_ITEMS` at most */
+  items: AlertItem[];
+  /** how many times it was seen since it opened */
+  seen: number;
+  openedAt: number; lastSeenAt: number;
+  /** nothing is told until it has been there this long (a server that restarts isn't a problem) */
+  confirmMs: number;
+  /** over once it hasn't been seen for this long; null: over some minutes after it was said to be (`clearSince`) */
+  quietMs: number | null; clearSince: number | null;
+  closedAt: number | null;
+  /** when it was last told, in the log or by mail, and how many mails about it went out since it opened */
+  lastToldAt: number | null; mails: number;
+  /** the mail being sent, kept until it is: a process that dies in between leaves it for the next */
+  outbox: {
+    key: string; subject: string; text: string; /** who hasn't got it */ to: string[]; lockedUntil: number;
+    /** it has its places among the day's emails */ counted?: boolean; /** the day had none left: it goes with the next digest */ later?: boolean;
+  } | null;
+}
+export const alerts: TableDef<AlertRow> = {
+  name: 'alerts',
+  cols: {
+    id: t(), title: t(), items: j(), seen: i(), openedAt: n(), lastSeenAt: n(), confirmMs: n(), quietMs: n(true), clearSince: n(true), closedAt: n(true),
+    lastToldAt: n(true), mails: i(), outbox: j(true),
+  },
+};
+
+/** when something last happened, for whoever asks: `worker` (it is alive), `watch`, `backup:<computer>` (services/watch.ts) */
+export interface PulseRow { id: string; at: number }
+export const pulses: TableDef<PulseRow> = { name: 'pulses', cols: { id: t(), at: n() } };
+
+/**
+ * An account whose deletion was asked for (services/deletion.ts). `id` is the account's. `asking` lasts one write, `waiting`
+ * until `deleteAt` (it can be called off: `undone`, then the row goes), `running` while it is deleted, `done` stays: that it
+ * was asked for and when it was done, and nothing about the person.
+ */
+export interface AccountDeletionRow {
+  id: string; askedAt: number; deleteAt: number; by: 'person' | 'operator';
+  /** the account's email wasn't proved to be theirs when they asked: if its owner turns up since, this request isn't theirs */
+  unproved: boolean;
+  status: 'asking' | 'waiting' | 'undone' | 'running' | 'done';
+  /** the subscriptions whose renewal this stopped, to start again if it is called off */
+  stopped: string[];
+  startedAt: number | null; doneAt: number | null;
+}
+export const accountDeletions: TableDef<AccountDeletionRow> = {
+  name: 'account_deletions',
+  cols: { id: t(), askedAt: n(), deleteAt: n(), by: t(), unproved: b(), status: t(), stopped: j(), startedAt: n(true), doneAt: n(true) },
+  index: [['status', 'deleteAt']],
+};
+
+export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests] as const;

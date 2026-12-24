@@ -1,6 +1,7 @@
 import type { Config } from './config';
 import type { Repo } from './db/repo';
 import { UniqueViolation } from './db/table';
+import type { Alerts } from './services/alerts';
 import type { InviteMailer, KeptMailer, OtpSender, PasswordResetMailer } from './adapters/messaging';
 import type { GoogleOAuth } from './adapters/google';
 import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
@@ -28,6 +29,8 @@ export interface Ctx {
   google: GoogleOAuth | null;
   clock: Clock;
   log: (line: string) => void;
+  /** tells the operators that something is broken; never throws (services/alerts.ts) */
+  alerts: Alerts;
   /** the Ed25519 secret relay passes are signed with (null: relay passes are refused as `not_ready`) */
   connectTicketSecret: Uint8Array | null;
   /** how a wait sleeps (tests make it instant) */
