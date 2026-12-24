@@ -3,7 +3,7 @@
  * Copies what the site shows of Labib's brand from labib/packages/brand into public/brand/ (git-ignored), so the
  * mark, the icons, the logo and the IBM Plex Sans Arabic font have one home: @labib/brand. Runs before `next dev` and `next build`.
  */
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,8 @@ const FILES = {
 // the site's font, as named in the one place that says it (packages/brand/src/webLook.ts)
 for (const [, f] of readFileSync(join(brand, '..', 'src', 'webLook.ts'), 'utf8').matchAll(/file: '([^']+\.woff2)'/g)) FILES[`fonts/${f}`] = f;
 
+// made afresh, so a file this list no longer names (Thmanyah's, which may not be served) is not published from an earlier build
+rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (const [from, to] of Object.entries(FILES)) copyFileSync(join(brand, from), join(out, to));
 // at the root too: browsers and feed readers ask for /favicon.ico whatever the page says (git-ignored as well)

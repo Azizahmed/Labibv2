@@ -20,6 +20,9 @@ import { silentLogger } from '../util';
 
 const WS = WebSocket as unknown as typeof globalThis.WebSocket;
 const DELAY = 600;
+/** the countdown now: a test that presses Undo gives itself time, or a busy machine is later than the countdown */
+let delay = DELAY;
+const TIME_TO_UNDO = 30_000;
 
 let core: Core;
 let runtime: FakeRuntime;
@@ -63,7 +66,7 @@ beforeAll(async () => {
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, host: '127.0.0.1', quiet: true,
     computerBackends: () => [], helperTransport: () => null,
-    undoDelayMs: DELAY,
+    get undoDelayMs() { return delay; },
   });
   await core.start();
   // the bot's apps, as Composio would run them: every tool allowed, each run recorded
@@ -229,6 +232,7 @@ describe('a shell command that sends waits with Undo', () => {
   // LABIB: the network hold (apps/headless netHold.ts): a command that waited its countdown makes no second card there
   it('tells the network hold a command went once it was counted down, and not after Undo', async () => {
     const went: [string, string][] = [];
+    delay = TIME_TO_UNDO;
     core.services.netHold = { commandWent: (threadId, command) => { went.push([threadId, command]); }, stop: async () => undefined };
     try {
       runtime.askKind = 'execute';
@@ -238,7 +242,8 @@ describe('a shell command that sends waits with Undo', () => {
       let before = events.length;
       core.services.chat.send({ botId: bot.id, text: 'post it', attachments: [], images: [] });
       const undone = await until(() => events.slice(before).find((e) => e.event === 'outward.pending')?.payload as EventPayload<'outward.pending'> | undefined);
-      await owner.call('outward.undo', { id: undone.id });
+      expect(await owner.call('outward.undo', { id: undone.id })).toEqual({ undone: true });
+      delay = DELAY;
       await idle(bot);
       expect(went).toEqual([]);
       before = events.length;
@@ -249,6 +254,7 @@ describe('a shell command that sends waits with Undo', () => {
       expect(went).toEqual([[threadId, SEND]]);
     } finally {
       core.services.netHold = undefined;
+      delay = DELAY;
     }
   });
 

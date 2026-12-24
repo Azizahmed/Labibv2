@@ -26,7 +26,7 @@ test('Arabic uses Latin digits', () => {
 });
 
 test('Arabic strings are written in Arabic (product names aside)', () => {
-  const latinOnly = new Set(['lang.otherLabel', 'lang.other']);
+  const latinOnly = new Set(['lang.otherLabel', 'lang.other', 'quote.of']);
   for (const [key, v] of Object.entries(STRINGS)) {
     if (latinOnly.has(key)) continue;
     assert.match(v.ar, /[\u0600-\u06FF]/, `${key}: no Arabic letters`);

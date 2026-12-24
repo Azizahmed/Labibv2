@@ -3,25 +3,32 @@
  * Thmanyah Serif, Noto Naskh, IBM Plex and the OS system font selectable beside it. Stored device-locally in
  * localStorage (`labib:font`) and painted as `html[data-labib-font]` so switching is instant, requires no reload,
  * and stays in sync across windows via the `storage` event.
+ * The web version has no Thmanyah: a saved Thmanyah choice is drawn in IBM Plex there, and stays saved as it is.
  */
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_LABIB_FONT, isLabibFontId, type LabibFontId } from '@labib/brand';
+import { DEFAULT_LABIB_FONT, DEFAULT_WEB_LABIB_FONT, LABIB_FONT_IDS, WEB_LABIB_FONT_IDS, isLabibFontId, type LabibFontId } from '@labib/brand';
 
 export const FONT_KEY = 'labib:font';
 const URL_SWITCH = 'labib-font';
+
+const WEB = import.meta.env.VITE_APPUBOT_WEB === '1';
+/** The fonts this window can draw, in the order they are offered. */
+export const FONT_IDS: readonly LabibFontId[] = WEB ? WEB_LABIB_FONT_IDS : LABIB_FONT_IDS;
+const DEFAULT_FONT: LabibFontId = WEB ? DEFAULT_WEB_LABIB_FONT : DEFAULT_LABIB_FONT;
+const canDraw = (v: unknown): v is LabibFontId => isLabibFontId(v) && FONT_IDS.includes(v);
 
 export interface FontStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 }
 
-/** The font to draw: the page's query override, else the saved one, else Thmanyah Sans (the default). */
+/** The font to draw: the page's query override, else the saved one, else the default (Thmanyah Sans, or IBM Plex on the web). */
 export function readFont(storage: Pick<FontStorage, 'getItem'> | null, search = ''): LabibFontId {
   const asked = new URLSearchParams(search).get(URL_SWITCH);
-  if (isLabibFontId(asked)) return asked;
+  if (canDraw(asked)) return asked;
   let saved: string | null = null;
   try { saved = storage?.getItem(FONT_KEY) ?? null; } catch { /* storage unavailable */ }
-  return isLabibFontId(saved) ? saved : DEFAULT_LABIB_FONT;
+  return canDraw(saved) ? saved : DEFAULT_FONT;
 }
 
 /** Marks the page with its font; `@labib/brand/fonts.css` applies the CSS custom properties. */
@@ -33,7 +40,7 @@ const storage = (): FontStorage | null => { try { return globalThis.localStorage
 const search = (): string => (typeof location === 'undefined' ? '' : location.search);
 const html = (): HTMLElement | null => (typeof document === 'undefined' ? null : document.documentElement);
 
-let current: LabibFontId = DEFAULT_LABIB_FONT;
+let current: LabibFontId = DEFAULT_FONT;
 const listeners = new Set<() => void>();
 const notify = () => { for (const l of listeners) l(); };
 
