@@ -18,7 +18,7 @@ export function addWebTools(server: McpServer, call: WebCall, o: { cloud?: boole
     server.registerTool(name, { description, inputSchema: spec.input.shape, ...meta }, async (args: Record<string, unknown>) => {
       try {
         const r = await call(name, args);
-        return { content: [{ type: 'text' as const, text: r.text }], ...(r.isError ? { isError: true } : {}) };
+        return { content: [{ type: 'text' as const, text: r.text }, ...(r.image ? [{ type: 'image' as const, data: r.image.data, mimeType: r.image.mimeType }] : [])], ...(r.isError ? { isError: true } : {}) };
       } catch (e) {
         return { content: [{ type: 'text' as const, text: `Error: ${e instanceof Error ? e.message : String(e)}` }], isError: true };
       }

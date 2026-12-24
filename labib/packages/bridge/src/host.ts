@@ -40,7 +40,7 @@ export interface BridgeHostOptions { waitS?: number; idleMs?: number; retryMs?: 
 const PAIR_TTL_S = 300;
 const WORDS = {
   en: { title: 'Sign in to Labib?', body: (d: string, c: string) => `${d} wants to sign in. Code ${c}` },
-  ar: { title: 'تسجيل دخول إلى لبيب؟', body: (d: string, c: string) => `يطلب ${d} تسجيل الدخول. الرمز ${c}` },
+  ar: { title: 'هل تسجّل الدخول إلى لبيب؟', body: (d: string, c: string) => `${d} يريد الدخول إلى حسابك. الرمز ${c}` },
 };
 
 export class BridgeAnswerError extends Error { constructor(public code: 'not_found' | 'unavailable' | 'unsupported', message: string) { super(message); } }

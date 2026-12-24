@@ -32,7 +32,7 @@ describe('a browser asking to sign in, on the window', () => {
     addTranslations(TRANSLATIONS);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(html()).toContain('يطلب Chrome on Windows تسجيل الدخول');
+    expect(html()).toContain('Chrome on Windows يريد الدخول إلى حسابك');
     expect(Object.keys(SIGN_IN_AR).sort()).toEqual(Object.keys(SIGN_IN_EN).sort());
   });
   it('counts down', () => { expect([timeLeft(125_000, 0), timeLeft(1, 0), timeLeft(0, 1)]).toEqual(['2:05', '0:01', '']); });

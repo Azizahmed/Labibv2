@@ -23,6 +23,17 @@ const SHOP = `<!doctype html><title>Tea shop</title><body style="font:16px sans-
 <form onsubmit="event.preventDefault();document.title='In'"><label>Password <input id="pw" type="password"></label><button>Continue</button></form>
 <a id="dl" href="/price.csv" download>Price list</a>
 `;
+/** what scripted input doesn't reach: a canvas that takes only a trusted press, an editor that hears only real keys, a menu that opens under the pointer */
+const BOARD = `<!doctype html><title>Board</title><style>body{margin:0;font:16px sans-serif}#c{display:block;background:#dce5d3}#more:hover+#menu,#menu:hover{display:block}#menu{display:none}</style>
+<canvas id="c" width="600" height="300"></canvas>
+<div id="ed" tabindex="0" style="height:60px;border:1px solid">Editor</div><button id="more">More</button><div id="menu"><button onclick="document.title='Archived'">Archive</button></div>
+<label>Size <select id="size"><option value="s">Small</option><option value="l">Large</option></select></label>
+<input name="cardnumber" id="card" value="4111 1111 1111 1111"><button id="ask" onclick="document.title=String(confirm('Leave the board?'))">Leave</button>
+<script>
+const c=document.querySelector('#c'),g=c.getContext('2d');g.fillStyle='#a3402b';g.fillRect(400,200,100,60);window.at=[];window.typed='';
+c.addEventListener('mousedown',(e)=>{if(e.isTrusted)at.push([Math.round(e.offsetX),Math.round(e.offsetY),e.detail])});
+document.querySelector('#ed').addEventListener('keydown',(e)=>{if(!e.isTrusted)return;e.preventDefault();typed+=e.key==='Enter'?(e.shiftKey?'|':'¶'):e.ctrlKey?'<'+e.key+'>':e.key.length===1?e.key:'<'+e.key+'>'});
+</script>`;
 const TWEET = (who: string, id: number, text: string) => `<article data-testid="tweet"><div data-testid="User-Name">${who}</div><a href="/${who}/status/${id}">1h</a><div data-testid="tweetText">${text}</div></article>`;
 const X = `<!doctype html><title>X</title><div data-testid="primaryColumn">${TWEET('sam', 2, 'Ten teas to try')}<div><div data-testid="tweetTextarea_0" contenteditable style="min-height:40px;border:1px solid"></div><button data-testid="tweetButtonInline" onclick="document.querySelector('[contenteditable]').textContent=''">Reply</button></div></div>`;
 
@@ -37,7 +48,7 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     base = await new Promise((r) => { api = serve({ fetch: (q: Request) => app!.fetch(q), port: 0, hostname: '127.0.0.1' }, (i) => r(`http://127.0.0.1:${i.port}`)); });
     h = await harness({ PUBLIC_URL: base });
     app = h.app as never;
-    shop = createServer((q, r) => { if (q.url === '/price.csv') { r.setHeader('content-type', 'text/csv'); r.end('tea,24\n'); } else { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(SHOP); } });
+    shop = createServer((q, r) => { if (q.url === '/price.csv') { r.setHeader('content-type', 'text/csv'); r.end('tea,24\n'); } else { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(q.url === '/board' ? BOARD : SHOP); } });
     site = await listen(shop);
     pc = await computer({ api: base, token: await h.signIn('nora@example.com', { name: 'Nora’s PC', platform: 'windows' }) });
     out = mkdtempSync(join(tmpdir(), 'labib-built-'));
@@ -48,6 +59,10 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await b.load(out);
     panel = await b.open(`chrome-extension://${b.id}/panel.html`);
     await panel.size(380, 760);
+    // the real panel is beside the page; here it is a tab, which draws nothing while another is in front of it
+    await panel.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await panel.send('Page.startScreencast', { format: 'jpeg', quality: 1, maxWidth: 10, maxHeight: 10 });
+    b.on((m) => { if (m.method === 'Page.screencastFrame' && m.sessionId === panel.sessionId) void panel.send('Page.screencastFrameAck', { sessionId: m.params.sessionId }).catch(() => undefined); });
   });
   afterAll(async () => { await b?.close(); await pc?.stop(); api?.close(); shop?.close(); if (out) rmSync(out, { recursive: true, force: true }); });
 
@@ -155,6 +170,109 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     expect(await tea.eval('document.querySelector("#pw").value')).toBe('');
   });
 
+  let board: Page, ref = '';
+  const holding: (() => void)[] = [];
+  it('the page in front goes with a message: the agent sees it, and works in it with a real mouse and keyboard', async () => {
+    board = await b.open(`${site}/board`);
+    pc.runtime.reply = () => new Promise((r) => { holding.push(() => r('Done with the board.')); });
+    await until(() => panel.eval('document.querySelector(".pagechip")?.innerText.trim() === "Board"'), 'the page beside the message');
+    await panel.type('document.querySelector(".composer textarea")', 'What is on this page?');
+    await panel.shot('page-chip');
+    await panel.button('Send');
+    const prompt = await until(() => { const p = JSON.stringify(pc.runtime.prompts.at(-1)); return p.includes('What is on this page?') ? p : null; }, 'the message at the agent');
+    ref = /looking at the tab (c\d+)/.exec(prompt)![1]!;
+    // its words are the page's own until the person says yes
+    expect(prompt).not.toContain('Board');
+    const reading = web('web_read', { tab_id: ref });
+    await panel.see('Allow once');
+    await new Promise((r) => { setTimeout(r, 300); });
+    await panel.shot('ask-page');
+    await panel.button('Allow once');
+    let page = (await reading).text;
+    expect(page).toContain('Editor');
+
+    expect((await web('web_type', { tab_id: ref, ref: refOf(page, 'Size'), text: 'large' })).text).toContain('Typed into');
+    expect(await board.eval('document.querySelector("#size").value')).toBe('l');
+    const no = await web('web_type', { tab_id: ref, ref: refOf((await web('web_read', { tab_id: ref })).text, 'Size'), text: 'huge' });
+    expect(no).toMatchObject({ isError: true }); expect(no.text).toContain('Small');
+
+    const shot = (await web('web_screenshot', { tab_id: ref })) as { text: string; image?: { data: string; mimeType: string } };
+    expect(shot.image?.mimeType).toBe('image/jpeg');
+    if (process.env.LABIB_SHOTS) writeFileSync(join(process.env.LABIB_SHOTS, 'agent-sees.jpg'), Buffer.from(shot.image!.data, 'base64'));
+    const [, w] = /(\d+) × (\d+) pixels/.exec(shot.text)!.map(Number) as [number, number, number];
+    const k = w / (await board.eval<number>('innerWidth'));
+    const click = await web('web_click', { tab_id: ref, x: 450 * k, y: 230 * k, how: 'double' });
+    expect(click.isError).toBeFalsy();
+    expect(await board.eval('at')).toEqual([[450, 230, 1], [450, 230, 2]]);
+
+    // at another zoom the same point is still the same point
+    await panel.eval(`chrome.tabs.query({ url: '${site}/board' }).then(([t]) => chrome.tabs.setZoom(t.id, 1.5))`);
+    await new Promise((r) => { setTimeout(r, 400); });
+    page = (await web('web_read', { tab_id: ref })).text;
+    await web('web_click', { tab_id: ref, ref: refOf(page, 'More'), how: 'hover' });
+    page = (await web('web_read', { tab_id: ref })).text;
+    await panel.eval(`chrome.tabs.query({ url: '${site}/board' }).then(([t]) => chrome.tabs.setZoom(t.id, 1))`);
+    expect(page).toContain('Archive');
+    await web('web_click', { tab_id: ref, ref: refOf(page, 'Archive') });
+    expect(await board.eval('document.title')).toBe('Archived');
+
+    // an editor that draws its own text: the cursor put there, then typing where it is
+    const at = await board.eval<[number, number]>('(() => { const r = document.querySelector("#ed").getBoundingClientRect(); return [r.x + 40, r.y + 20]; })()');
+    const again = (await web('web_screenshot', { tab_id: ref })).text;
+    const k2 = Number(/(\d+) × /.exec(again)![1]) / (await board.eval<number>('innerWidth'));
+    await web('web_click', { tab_id: ref, x: at[0] * k2, y: at[1] * k2 });
+    await web('web_type', { tab_id: ref, text: 'Hi, نورة\nBye' });
+    await web('web_key', { tab_id: ref, key: 'Enter' });
+    await web('web_key', { tab_id: ref, key: 'Ctrl+B' });
+    await web('web_key', { tab_id: ref, key: 'ArrowDown', times: 2 });
+    expect(await board.eval('typed')).toBe('Hi, نورة|Bye¶<b><ArrowDown><ArrowDown>');
+    expect((await web('web_key', { tab_id: ref, key: 'Ctrl+V' })).isError).toBe(true);
+    // what the person typed of a card is dots in a picture, and as it was after it
+    expect(await board.eval('document.querySelector("#card").style.cssText')).toBe('');
+  }, 60_000);
+
+  it('a dialog of the page’s is the person’s to answer, and the agent hears of it at once', async () => {
+    const page = (await web('web_read', { tab_id: ref })).text;
+    const r = await web('web_click', { tab_id: ref, ref: refOf(page, 'Leave') });
+    expect(r).toMatchObject({ isError: true, text: expect.stringContaining('Leave the board?') });
+    await board.send('Page.handleJavaScriptDialog', { accept: false });
+    await until(async () => (await web('web_read', { tab_id: ref })).text.includes('Editor'), 'the page to answer again');
+  });
+
+  it('it opens a page beside theirs, goes back in it, and closes it; the turn’s end takes the mouse away', async () => {
+    const open = web('web_open', { url: `${site}/` });
+    const text = (await open).text;
+    // allowed in this chat already: not asked again
+    expect(text).toContain('Tea shop'); expect(text).toContain('new tab of the user\'s own Chrome');
+    const mine = /Tab (c\d+):/.exec(text)![1]!;
+    expect(mine).not.toBe(ref);
+    // it isn't in front, and is seen and used all the same
+    const front = () => panel.eval(`chrome.tabs.query({ active: true }).then((t) => t.map((x) => x.title))`);
+    expect(await front()).not.toContain('Tea shop');
+    expect(((await web('web_screenshot', { tab_id: mine })) as { image?: unknown }).image).toBeTruthy();
+    const page = (await web('web_read', { tab_id: mine })).text;
+    expect((await web('web_click', { tab_id: mine, ref: refOf(page, 'Like') })).text).toContain('Liked true');
+    await web('web_open', { url: `${site}/board`, tab_id: mine });
+    expect((await web('web_nav', { tab_id: mine, action: 'back' })).text).toContain('Tea shop');
+    await web('web_nav', { tab_id: mine, action: 'show' });
+    expect(await front()).toContain('Tea shop');
+    await web('web_nav', { tab_id: ref, action: 'show' });
+    expect((await web('web_close', { tab_id: mine })).text).toContain('is closed');
+    await until(() => panel.eval(`chrome.tabs.query({ title: 'Tea shop' }).then((t) => t.length === 1)`), 'the tab to go');
+    expect(await panel.eval('chrome.debugger.getTargets().then((t) => t.filter((x) => x.attached && x.url.endsWith("/board")).length)')).toBeGreaterThan(0);
+    await panel.shot('page-working');
+    for (const go of holding) go();
+    // (a hidden tab draws no answer: the real panel is beside the page, never behind it)
+    await panel.send('Page.bringToFront');
+    await panel.see('Done with the board.');
+    await panel.see('One page is shared');
+    await panel.shot('page-resting');
+    expect(await web('web_open', { url: `${site}/`, where: 'chrome' })).toMatchObject({ isError: true });
+    await panel.button('Stop sharing');
+    await until(async () => (await panel.eval('document.querySelectorAll(".sharedbar").length')) === 0, 'the panel to forget it');
+    pc.runtime.reply = () => 'Done.';
+  }, 60_000);
+
   it('dictation goes to the computer and comes back as words', async () => {
     let heard = 0;
     pc.core.services.voice.transcribe = (async (o: { audio: Uint8Array; format: string }) => { heard = o.audio.byteLength; expect(o.format).toBe('pcm16'); return { text: 'من فضلك', language: 'ar', durationMs: 900 }; }) as never;
@@ -173,7 +291,7 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.button('Settings');
     await panel.type('document.querySelector(".at input")', 'labib');
     await panel.eval(`(() => { const s = [...document.querySelectorAll('select')].at(-1); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(a.botId)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await panel.press('[...document.querySelectorAll(".switch")].find((x) => x.textContent.includes("Pass my replies on"))');
+    await panel.press('[...document.querySelectorAll(".switch")].find((x) => x.textContent.includes("Send my replies to the agent"))');
     await until(() => panel.eval('chrome.scripting.getRegisteredContentScripts().then((s) => s.length === 1)'), 'the script for X');
     const x = await b.open('https://x.com/sam/status/2', async (p) => {
       b.on((m) => { if (m.method === 'Fetch.requestPaused' && m.sessionId === p.sessionId) void p.send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from(X).toString('base64') }); });
@@ -189,7 +307,66 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.see('Sent'); await panel.shot('settings');
   });
 
+  const lists = () => panel.eval<string[]>('[...document.querySelectorAll(".scrollbox")].map((e) => e.innerText)');
+  const said = 'document.querySelector(".composer textarea")';
+  it('what an agent does on the way is never shown: one plain line while it works, its words after', async () => {
+    await panel.button('Back');
+    await panel.see('Dana');
+    await panel.press('[...document.querySelectorAll(".rowbtn")].find((x) => x.innerText.includes("Dana"))');
+    await panel.type(said, 'a long job');
+    await panel.button('Send');
+    // all of it, though the next step began while it was still being written out
+    await panel.see('I’ll pull the three reports and compare them.');
+    await panel.see('Thinking');
+    const session = pc.runtime.prompts.at(-1)!.sessionId;
+    expect((await lists())[0]).not.toMatch(/Read reports|step/i);
+    await panel.shot('chat-working');
+    (pc.runtime as unknown as { ends: Map<string, () => void> }).ends.get(session)!();
+    await until(async () => !(await panel.text()).includes('Thinking'), 'the turn to end');
+    expect((await lists())[0]).not.toMatch(/Read reports|step/i);
+  });
+
+  it('a new chat is empty, however often one is started, and so is the way back to an old one', async () => {
+    for (let i = 0; i < 3; i++) {
+      await panel.button('New chat');
+      await until(async () => { const l = await lists(); return l.length === 1 && !l[0]!.includes('three reports'); }, 'one empty chat');
+      expect(await panel.eval('document.querySelectorAll(".composer").length')).toBe(1);
+      // a chat nobody wrote in is the new chat itself: a word makes the next one another
+      await panel.type(said, `Hello ${i}`); await panel.button('Send');
+      await until(async () => (await lists())[0]!.includes(`Hello ${i}`) && !(await lists())[0]!.includes(`Hello ${i - 1}`), 'its own words alone');
+    }
+    await panel.shot('chat-new');
+    await panel.button('Chats');
+    await panel.press('[...document.querySelectorAll("dialog .menu button")].at(-1)');
+    await until(async () => { const l = await lists(); return l.length === 1 && l[0]!.includes('Order some tea') && !l[0]!.includes('Hello'); }, 'the first chat alone');
+    const g = await pc.owner.call('groups.create', { name: 'Tea room', botIds: [a.botId] });
+    await pc.owner.call('groups.update', { id: g.id, patch: { pinned: true } });
+    await panel.button('Back');
+    await panel.see('Tea room');
+    await panel.press('[...document.querySelectorAll(".tile")].find((x) => x.innerText.includes("Tea room"))');
+    for (let i = 0; i < 2; i++) {
+      await panel.type(said, `Room ${i}`); await panel.button('Send');
+      await until(async () => (await lists())[0]!.includes(`Room ${i}`), 'the words in the room');
+      await panel.button('New chat');
+      await until(async () => { const l = await lists(); return l.length === 1 && !l[0]!.includes('Room'); }, 'one empty room');
+    }
+    await panel.button('Back');
+  }, 60_000);
+
+  it('the pinned ones are tiles in the middle; the rest are rows without dates, each name beside its avatar', async () => {
+    await pc.owner.call("bots.create", { name: "سند", providerId: pc.core.services.bots.list()[0]!.providerId } as never);
+    await panel.see('سند');
+    const at = (sel: string) => panel.eval<{ x: number; r: number; w: number }[]>(`[...document.querySelectorAll(${JSON.stringify(sel)})].map((e) => { const b = e.getBoundingClientRect(); return { x: b.x, r: b.right, w: b.width }; })`);
+    const tiles = await at('.tile');
+    expect(tiles.length).toBeGreaterThan(0); expect(tiles.length).toBeLessThan(3);
+    const middle = (tiles[0]!.x + tiles.at(-1)!.r) / 2, body = (await at('.body'))[0]!;
+    expect(Math.abs(middle - (body.x + body.r) / 2)).toBeLessThan(8);
+    expect(await panel.eval('document.querySelectorAll(".body time").length')).toBe(0);
+    await panel.shot('home');
+  });
+
   it('is Arabic from right to left when asked, and light and dark', async () => {
+    await panel.button('Settings');
     await panel.button('العربية');
     await until(() => panel.eval('document.documentElement.dir === "rtl"'), 'the turn');
     await panel.shot('settings-ar');
@@ -198,6 +375,8 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.button('رجوع');
     await panel.see('Dana');
     await panel.shot('home-ar-light');
+    // a name in either script starts at the avatar's side
+    expect(await panel.eval(`[...document.querySelectorAll('.rowbtn')].every((r) => { const n = document.createRange(); n.selectNodeContents(r.querySelector('b')); return r.querySelector('.face').getBoundingClientRect().left - n.getBoundingClientRect().right < 20; })`)).toBe(true);
     expect(await panel.eval('getComputedStyle(document.body).backgroundColor')).toBe('rgb(242, 239, 225)');
     // nothing runs off the side
     expect(await panel.eval('[document.documentElement, ...document.querySelectorAll(".body, .scroll")].every((e) => e.scrollWidth <= e.clientWidth)')).toBe(true);

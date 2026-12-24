@@ -13,7 +13,7 @@ import {
 } from '@labib/bridge';
 import { z } from 'zod';
 import { CodedError, failureOf } from '../shared/failure';
-import type { Account, SignInView } from '../shared/types';
+import type { Account, Lang, SignInView } from '../shared/types';
 
 /** how long the server makes a person wait between two requests or two codes */
 export const RESEND_MS = 30_000;
@@ -28,6 +28,8 @@ export interface SignInDeps {
   api: string;
   fetch?: typeof fetch;
   device(): Promise<RequestDevice>;
+  /** the panel's language, for the words of the code's email */
+  lang?(): Lang;
   onView(v: SignInView): void;
   onSignedIn(s: SignedIn): Promise<void>;
   now?: () => number;
@@ -194,7 +196,7 @@ export class SignIn {
     const turn = await this.drop();
     this.show(again ? { ...again, busy: 'resend', error: undefined } : { step: 'start', busy: 'code' });
     try {
-      const r = await callApi({ baseUrl: this.o.api, ...(this.o.fetch ? { fetch: this.o.fetch } : {}) }, 'POST', '/v1/auth/otp/request', SentSchema, { identifier: who });
+      const r = await callApi({ baseUrl: this.o.api, ...(this.o.fetch ? { fetch: this.o.fetch } : {}) }, 'POST', '/v1/auth/otp/request', SentSchema, { identifier: who, ...(this.o.lang ? { locale: this.o.lang() } : {}) });
       if (turn !== this.turn) return;
       this.show({ step: 'code', identifier: who, expiresAt: this.now() + r.ttlSeconds * 1000, resendAt: this.now() + RESEND_MS });
     } catch (e) {

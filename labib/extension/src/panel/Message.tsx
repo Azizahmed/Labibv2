@@ -1,4 +1,4 @@
-/** One message of a chat: its words as they come, what the agent did on the way, files, and what it asks. */
+/** One message of a chat: its words as they come, files, and what the agent asks. */
 import { memo, useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
@@ -98,36 +98,22 @@ function Question({ part, live }: { part: Extract<Part, { type: 'question' }>; l
   );
 }
 
-/** What the agent did, folded into one line that opens. */
-function Steps({ parts, live }: { parts: Part[]; live: boolean }) {
-  const t = useT();
-  const done = parts.filter((p) => p.type === 'tool_call');
-  const last = done[done.length - 1];
-  const n = done.length;
-  if (!n && !live) return null;
-  const words = live ? (last?.type === 'tool_call' ? last.title : t('chat.thinking')) : n === 1 ? t('chat.step') : t(n > 10 ? 'chat.steps.many' : 'chat.steps', { n });
-  if (!n) return <p className="steps live"><Spinner /> {words}</p>;
-  return <details className={`steps ${live ? 'live' : ''}`}><summary>{live ? <Spinner /> : null}<span dir="auto">{words}</span></summary><ol>{done.map((p) => (p.type === 'tool_call' ? <li key={p.toolCallId} className={p.status} dir="auto">{p.title}</li> : null))}</ol></details>;
-}
+const STEPS: ReadonlySet<Part['type']> = new Set(['tool_call', 'thought', 'plan'] as const);
 
 export const MessageView = memo(function MessageView({ m, failed, onRetry }: { m: Msg; failed?: boolean; onRetry?: () => void }) {
   const t = useT();
   const live = m.status === 'streaming';
   const mine = m.role === 'user';
   if (!mine && m.status === 'cancelled' && !m.parts.length) return m.stopReason?.startsWith('unread:') ? null : <p className="note">{t('chat.stopped')}</p>;
-  // runs of steps between what the person reads
-  const runs: ({ steps: Part[] } | { part: Part; i: number })[] = [];
-  m.parts.forEach((part, i) => {
-    if (part.type === 'tool_call' || part.type === 'thought' || part.type === 'plan') { const end = runs[runs.length - 1]; if (end && 'steps' in end) end.steps.push(part); else runs.push({ steps: [part] }); } else runs.push({ part, i });
-  });
-  const end = runs[runs.length - 1];
+  // what it did on the way (tools, thoughts, plans) is never shown, nor how much of it there was
+  const shown = m.parts.filter((p) => !STEPS.has(p.type));
+  const last = m.parts[m.parts.length - 1];
+  if (!mine && !live && m.status !== 'error' && m.status !== 'cancelled' && !shown.length && !failed) return null;
   return (
     <article className={`msg ${mine ? 'mine' : 'theirs'} ${isLocalId(m.id) ? 'local' : ''}`}>
-      {runs.map((r, k) => {
-        if ('steps' in r) return <Steps key={k} parts={r.steps} live={live && r === end} />;
-        const p = r.part;
+      {shown.map((p, k) => {
         switch (p.type) {
-          case 'text': return p.text.trim() ? (mine ? <div key={k} className="words" dir={dirOf(p.text)}>{p.text}</div> : <Live key={k} text={p.text} live={live && r === end} />) : null;
+          case 'text': return p.text.trim() ? (mine ? <div key={k} className="words" dir={dirOf(p.text)}>{p.text}</div> : <Live key={k} text={p.text} live={live && p === last} />) : null;
           case 'image': return <Picture key={k} part={p} />;
           case 'file': return <FileLine key={k} part={p} />;
           case 'question': return <Question key={p.questionId} part={p} live={live} />;
@@ -138,7 +124,7 @@ export const MessageView = memo(function MessageView({ m, failed, onRetry }: { m
           default: return null;
         }
       })}
-      {live && (!end || ('part' in end && end.part.type !== 'question' && end.part.type !== 'text')) ? <p className="steps live"><Spinner /> {t('chat.thinking')}</p> : null}
+      {live && (!last || !['question', 'text'].includes(last.type)) ? <p className="working"><Spinner /> {t('chat.thinking')}</p> : null}
       {m.status === 'cancelled' && m.parts.length ? <p className="note">{t('chat.stopped')}</p> : null}
       {m.status === 'error' ? <p className="note error" dir="auto">{m.error || t('e.failed')}</p> : null}
       {failed ? <p className="note error">{t('chat.failed')} <button type="button" className="link inline" onClick={onRetry}>{t('retry')}</button></p> : null}

@@ -12,15 +12,18 @@
 import { avatarForBot, safeId, styleSvg } from '@labib/avatar/core';
 import type { SharedTab, TabOp, TabRequest } from '@labib/bridge/wire';
 import type { Bot, Thread } from '@appubot/protocol';
-import { readTools, runAction, siteOf, type ActOutcome, type CallOutcome, type OpAnswer, type PageAction, type PageDriver, type PageRead, type PageTool } from '@labib/webmcp/page-tools';
+import { parseKey, readTools, runAction, siteOf, type ActOutcome, type CallOutcome, type OpAnswer, type PageAction, type PageDriver, type PageRead, type PageTool } from '@labib/webmcp/page-tools';
 import { MAX_SHARED_TABS } from '../shared/config';
+import { isWebPage } from '../shared/hosts';
 import { CodedError } from '../shared/failure';
 import { say } from '../shared/strings';
 import type { Lang, OverlayState, SharedView, ToTab } from '../shared/types';
 import { pageOf, settled, tabDriver, type TabPage } from './driver';
 import { hostPattern, type Gate } from './gate';
 import { sensitiveAct, sensitiveCall, sensitiveGo, type Sensitive } from './sensitive';
-import type { SharedRecord } from './storage';
+import type { ChatRecord, SharedRecord } from './storage';
+import type { Debug } from './debug';
+import { ForAgent } from './forAgent';
 
 /** what the agent reads when a step didn't happen */
 const NO = {
@@ -33,11 +36,15 @@ const NO = {
   left: 'The page went away before this ran, so nothing happened. Read the tab again.',
   tool: (n: string) => `The page has no tool “${n}” now. web_tools with this tab_id lists what it has.`,
   time: 'The user did not answer in time, so nothing happened.',
+  open: 'The user is no longer writing to you from their Chrome (or pressed Stop), so nothing opened there.',
+  full: 'Too many tabs are shared now. Close one of yours with web_close first.',
+  history: 'There is no page to go to that way in this tab.',
+  picture: 'Their Chrome does not let Labib picture this tab now (another tool may be holding it). Read it with web_read.',
+  noPicture: 'x and y are points of a web_screenshot of the page as it is now: take one first.',
+  frame: (s: string) => `A frame of another site (${s}) is there, and Labib does not work inside those. Ask the user to do that step themselves.`,
+  unknown: 'This version of Labib in Chrome can’t do that. The user can update it.',
 };
 const WHAT: Record<Sensitive['what'], string> = { password: 'entering a password', code: 'entering a one-time code', payment: 'a payment', download: 'a download', upload: 'choosing a file to hand over', 'sign-in': 'signing in' };
-
-/** an error whose words are for the agent */
-class ForAgent extends Error {}
 
 export interface SharingDeps {
   gate: Gate;
@@ -48,7 +55,9 @@ export interface SharingDeps {
   thread(id: string): Thread | undefined;
   lang(): Lang;
   keepDefault(): boolean;
-  save(records: SharedRecord[]): void;
+  save(records: SharedRecord[], chats: ChatRecord[]): void;
+  /** the browser's own mouse, keyboard and camera; without it, scripted input and no pictures */
+  debug?: Debug;
   onChange(): void;
   pause?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -66,6 +75,8 @@ interface Live {
   /** when the agent last did something in it, and a download the person already said yes to */
   actedAt: number;
   downloadOk: number;
+  /** the last picture the agent has of it: of which document, and how many of the page's pixels one of its is */
+  shot?: { documentId: string; scale: number };
 }
 const live = (tab?: chrome.tabs.Tab): Live => ({
   url: tab?.url ?? '', title: tab?.title ?? '', ...(tab?.favIconUrl ? { icon: tab.favIconUrl } : {}), working: false, stop: new AbortController(), ops: new Map(), queue: Promise.resolve(), tools: [], calls: new Map(), actedAt: 0, downloadOk: 0,
@@ -83,7 +94,11 @@ export class Sharing {
   private syncing: ReturnType<typeof setTimeout> | null = null;
   private fresh = true;
   private now: () => number;
-  constructor(private o: SharingDeps, public records: SharedRecord[] = []) { this.now = o.now ?? Date.now; }
+  /** what the computer in use can do with this browser, as it last answered: all of it, shared tabs alone (Labib before 0.2), or nothing */
+  private can: 'unknown' | 'all' | 'tabs' | 'nothing' = 'unknown';
+  /** tabs an agent asked to open, while the person is asked */
+  private opens = new Map<string, { chat: ChatRecord; own: AbortController }>();
+  constructor(private o: SharingDeps, public records: SharedRecord[] = [], public chats: ChatRecord[] = []) { this.now = o.now ?? Date.now; }
 
   /** After a start of the service worker: the tabs that are still there. */
   async restore(): Promise<void> {
@@ -96,14 +111,20 @@ export class Sharing {
 
   private rec(tabId: number): SharedRecord | undefined { return this.records.find((r) => r.tabId === tabId); }
   private at(tabId: number): Live { let l = this.lives.get(tabId); if (!l) { l = live(); this.lives.set(tabId, l); } return l; }
-  private changed(): void { this.o.save(this.records); this.o.onChange(); }
+  private changed(): void { this.o.save(this.records, this.chats); this.o.onChange(); }
+  private chatOf(r: { botId: string; threadId?: string | undefined }): ChatRecord | undefined { return this.chats.find((c) => c.botId === r.botId && c.threadId === r.threadId); }
 
   views(): SharedView[] {
     return this.records.map((r) => {
       const l = this.at(r.tabId);
-      return { tabId: r.tabId, botId: r.botId, botName: this.o.bot(r.botId)?.name ?? '', ...(r.threadId ? { threadId: r.threadId } : {}), title: l.title, url: l.url, ...(l.icon ? { icon: l.icon } : {}), working: l.working, keep: r.keep };
+      return { tabId: r.tabId, botId: r.botId, botName: this.o.bot(r.botId)?.name ?? '', ...(r.threadId ? { threadId: r.threadId } : {}), title: l.title, url: l.url, ...(l.icon ? { icon: l.icon } : {}), working: l.working, keep: r.keep, auto: r.auto === true };
     });
   }
+
+  /** The computer's Labib is from before the page in front could go with a message: the panel says so, and none is taken along. */
+  get old(): boolean { return this.can === 'tabs' || this.can === 'nothing'; }
+  /** Another computer is in use: what the last one could do says nothing about it. */
+  switched(): void { this.can = 'unknown'; void this.stop(); }
 
   /* ---------- sharing and stopping ---------- */
 
@@ -123,12 +144,69 @@ export class Sharing {
     }
     this.changed();
     await this.syncNow();
+    if (this.can === 'nothing') { await this.release(this.records.filter((r) => tabIds.includes(r.tabId))); throw new CodedError('old_computer'); }
+  }
+
+  /**
+   * The person writes to an agent from this browser: the page in front of them goes with the message, and until the turn
+   * ends its agent may open pages here. That a page is shared says only which site it is on; reading it is asked about
+   * like in any other tab.
+   */
+  async attach(botId: string, threadId: string, windowId?: number): Promise<void> {
+    if (!this.o.bot(botId) || this.old) return;
+    const [tab] = await chrome.tabs.query({ active: true, ...(windowId === undefined ? { lastFocusedWindow: true } : { windowId }) });
+    const running = ['running', 'waiting'].includes(this.o.thread(threadId)?.status ?? '');
+    // a no was the answer to the message before; this one may be asked about again
+    const chat: ChatRecord = { botId, threadId, on: true, ran: running, denied: [] };
+    this.chats = [...this.chats.filter((c) => c !== this.chatOf(chat)), chat].slice(-20);
+    for (const r of this.records) if (r.botId === botId && r.threadId === threadId) r.denied = [];
+    if (tab?.id !== undefined && isWebPage(tab.url)) {
+      const old = this.rec(tab.id);
+      if (old && old.botId === botId && (!old.threadId || old.threadId === threadId)) { old.threadId = threadId; chat.front = tab.id; }
+      // shared by hand with another agent, or one works in it now: it stays theirs
+      else if (!old || (old.auto && !this.at(tab.id).working)) {
+        if (old) await this.release([old]);
+        if (await this.room()) {
+          this.lives.set(tab.id, live(tab));
+          this.records = [...this.records, { tabId: tab.id, botId, threadId, keep: true, once: [], denied: [], lent: [], grouped: false, ran: running, auto: true }];
+          chat.front = tab.id;
+        }
+      }
+    }
+    // the pages of earlier messages that nobody looked into
+    await this.release(this.records.filter((r) => r.auto && !r.used && r.botId === botId && r.threadId === threadId && r.tabId !== chat.front && !this.at(r.tabId).ops.size));
+    this.changed();
+    await this.syncNow();
+    // it answered only now, and can't: nothing is said to be shared that no agent hears of
+    if (this.old) await this.leave();
+  }
+  /** The person no longer wants that: what was shared by itself is given back. */
+  async leave(): Promise<void> { this.endChats(() => true); await this.release(this.records.filter((r) => r.auto)); this.changed(); await this.syncNow(); }
+
+  /** Room for one more tab: the oldest that rests makes it. */
+  private async room(): Promise<boolean> {
+    if (this.records.length < MAX_SHARED_TABS) return true;
+    const old = this.records.find((r) => r.auto && !this.at(r.tabId).working && !this.at(r.tabId).ops.size && !this.chats.some((c) => c.front === r.tabId));
+    if (old) await this.release([old]);
+    return !!old;
+  }
+  private endChats(which: (c: ChatRecord) => boolean): void {
+    const gone = this.chats.filter(which);
+    this.chats = this.chats.filter((c) => !gone.includes(c));
+    for (const x of this.opens.values()) if (gone.includes(x.chat)) x.own.abort(new ForAgent(NO.open));
   }
 
   keep(tabId: number, keep: boolean): void { const r = this.rec(tabId); if (r) { r.keep = keep; this.changed(); } }
 
+  /** The person's Stop. It ends more than the tab: that agent opens nothing here either, until they write to it again. */
   async stop(tabId?: number): Promise<void> {
     const gone = this.records.filter((r) => tabId === undefined || r.tabId === tabId);
+    this.endChats((c) => tabId === undefined || gone.some((r) => r.botId === c.botId && r.threadId === c.threadId));
+    if (tabId === undefined && !gone.length) { this.changed(); await this.syncNow(); return; }
+    await this.release(gone);
+  }
+
+  private async release(gone: SharedRecord[]): Promise<void> {
     if (!gone.length) return;
     this.records = this.records.filter((r) => !gone.includes(r));
     const lives = gone.map((r) => this.at(r.tabId));
@@ -142,6 +220,7 @@ export class Sharing {
 
   /** The glow, the pill, the group and lent access go. */
   private async undress(r: SharedRecord): Promise<void> {
+    await this.o.debug?.detach(r.tabId);
     await this.tell(r.tabId, { labib: 'overlay', state: this.overlay(r, false) });
     await this.ungroup(r);
     const origins = r.lent.filter((h) => {
@@ -156,14 +235,20 @@ export class Sharing {
 
   /** The chat's turn ended: what was shared for it is given back, or (kept) rests until the next one. */
   onThread(t: Pick<Thread, 'id' | 'status'>): void {
+    const busy = t.status === 'running' || t.status === 'waiting';
+    for (const c of this.chats.filter((x) => x.threadId === t.id && x.on)) {
+      if (busy) { if (!c.ran) { c.ran = true; this.changed(); } } else if (c.ran) { c.on = false; delete c.front; this.changed(); this.syncSoon(); }
+    }
     for (const r of this.records.filter((x) => x.threadId === t.id)) {
-      if (t.status === 'running' || t.status === 'waiting') { if (!r.ran) { r.ran = true; this.changed(); } continue; }
+      if (busy) { if (!r.ran) { r.ran = true; this.changed(); } continue; }
       if (!r.ran) continue;
-      if (!r.keep) { void this.stop(r.tabId); continue; }
+      if (!r.keep) { void this.release([r]); continue; }
+      void this.o.debug?.detach(r.tabId);
       r.ran = false;
       this.at(r.tabId).working = false;
       this.changed();
-      void this.ungroup(r);
+      // the tabs it opened stay together, where the person finds them
+      if (!r.opened) void this.ungroup(r);
       void this.tell(r.tabId, { labib: 'overlay', state: this.overlay(r, true) });
     }
   }
@@ -175,7 +260,7 @@ export class Sharing {
   /** A tab as the computer hears of it: until its site is allowed, the site's name and nothing else. */
   private wire(r: SharedRecord): SharedTab {
     const l = this.at(r.tabId);
-    const base = { tabId: r.tabId, botId: r.botId, ...(r.threadId ? { threadId: r.threadId } : {}) };
+    const base = { tabId: r.tabId, botId: r.botId, ...(r.threadId ? { threadId: r.threadId } : {}), ...(this.chatOf(r)?.front === r.tabId ? { front: true } : {}) };
     return this.visible(r, l.url)
       ? { ...base, url: l.url.slice(0, 4096), title: l.title.slice(0, 500), tools: l.tools.map((t) => ({ name: t.name, description: t.description ?? '', ...(t.title ? { title: t.title.slice(0, 200) } : {}), ...(t.inputSchema ? { inputSchema: t.inputSchema as Record<string, unknown> } : {}), ...(t.annotations ? { annotations: t.annotations } : {}) })).slice(0, 100) }
       : { ...base, url: siteOf(l.url) ?? 'about:blank', title: '', tools: [] };
@@ -186,12 +271,18 @@ export class Sharing {
     if (this.syncing) { clearTimeout(this.syncing); this.syncing = null; }
     if (!this.o.connected()) return;
     const fresh = this.fresh;
-    try { await this.o.call('tabs.sync', { tabs: this.records.map((r) => this.wire(r)), ...(fresh ? { fresh: true } : {}) }); this.fresh = false; } catch { /* said again on the next hello */ }
+    const was = this.can;
+    try {
+      const r = (await this.o.call('tabs.sync', { tabs: this.records.map((r) => this.wire(r)), browsers: this.chats.filter((c) => c.on).map(({ botId, threadId }) => ({ botId, threadId })), ...(fresh ? { fresh: true } : {}) })) as { opens?: boolean } | undefined;
+      this.fresh = false;
+      this.can = r?.opens ? 'all' : 'tabs';
+    } catch (e) { if ((e as { code?: string }).code === 'unknown_method') this.can = 'nothing'; /* anything else is said again on the next hello */ }
+    if (was !== this.can) this.o.onChange();
   }
 
-  /** The computer is connected (again): what is shared, then the answers it missed. */
+  /** The computer is connected (again), updated meanwhile perhaps: what is shared, which also asks what it can do, then the answers it missed. */
   async onHello(threads: readonly Pick<Thread, 'id' | 'status'>[]): Promise<void> {
-    if (this.records.length || this.fresh) await this.syncNow();
+    await this.syncNow();
     const missed = this.results.splice(0);
     for (const r of missed) await this.result(r);
     for (const t of threads) this.onThread(t);
@@ -208,6 +299,7 @@ export class Sharing {
     if (this.seen.has(req.id)) return;
     this.seen.add(req.id);
     if (this.seen.size > 500) this.seen = new Set([...this.seen].slice(-200));
+    if (req.request.op === 'open') { await this.open(req, req.request); return; }
     const r = this.records.find((x) => x.tabId === req.tabId && x.botId === req.botId && (!x.threadId || x.threadId === req.threadId));
     if (!r) { await this.result({ id: req.id, ok: false, error: NO.gone }); return; }
     if (!r.threadId || !r.ran) { r.threadId = req.threadId; r.ran = true; this.changed(); }
@@ -220,12 +312,14 @@ export class Sharing {
     const mine = l.queue.then(async () => {
       try {
         signal.throwIfAborted();
-        const value = await this.run(r, l, req.request, signal);
+        let value = await this.run(r, l, req.request, signal);
         signal.throwIfAborted();
         await this.look(r.tabId);
+        // a tab it opened goes, unless the person is on it
+        if (req.request.op === 'close' && r.opened && !(await chrome.tabs.get(r.tabId)).active) value = { closed: true };
         await this.syncNow();
         await this.result({ id: req.id, ok: true, ...(value === undefined ? {} : { value }), tab: (({ url, title }) => ({ url, title }))(this.wire(r)) });
-        if (req.request.op === 'close') await this.stop(r.tabId);
+        if (req.request.op === 'close') { await this.release([r]); if (value) await chrome.tabs.remove(r.tabId).catch(() => undefined); }
       } catch (e) {
         const why = signal.aborted ? signal.reason : e;
         const words = why instanceof ForAgent ? why.message : this.rec(r.tabId) ? NO.left : NO.gone;
@@ -236,7 +330,53 @@ export class Sharing {
     await mine;
   }
 
-  cancel(id: string): void { for (const l of this.lives.values()) l.ops.get(id)?.abort(new ForAgent(NO.gone)); }
+  /** A new tab for the chat the person writes in: its site is asked about before there is one. */
+  private async open(req: TabRequest, op: Extract<TabOp, { op: 'open' }>): Promise<void> {
+    const chat = this.chatOf(req);
+    const own = new AbortController();
+    const r: SharedRecord = { tabId: -1, botId: req.botId, threadId: req.threadId, keep: true, once: [], denied: [], lent: [], grouped: false, ran: true, auto: true, opened: true, used: true };
+    const timer = setTimeout(() => own.abort(new ForAgent(NO.time)), REQUEST_TIMEOUT_MS);
+    try {
+      if (!chat?.on) throw new ForAgent(NO.open);
+      this.opens.set(req.id, { chat, own });
+      const site = siteOf(op.url);
+      if (!site) throw new ForAgent(NO.page);
+      await this.site(r, site, own.signal);
+      const s = sensitiveGo(op.url);
+      if (s) await this.step(r, null, site, s, own.signal);
+      if (!(await this.room())) throw new ForAgent(NO.full);
+      const near = chat.front === undefined ? null : await chrome.tabs.get(chat.front).catch(() => null);
+      own.signal.throwIfAborted();
+      const tab = await chrome.tabs.create({ url: op.url, active: op.show === true, ...(near ? { windowId: near.windowId, index: near.index + 1 } : {}) });
+      r.tabId = tab.id!;
+      const l = live(tab);
+      l.actedAt = this.now();
+      if (s?.what === 'download') l.downloadOk = l.actedAt;
+      this.lives.set(r.tabId, l);
+      this.records = [...this.records, r];
+      this.changed();
+      const signal = AbortSignal.any([own.signal, l.stop.signal]);
+      l.ops.set(req.id, own);
+      try {
+        await settled(r.tabId, signal, this.o.pause);
+        await this.look(r.tabId);
+        await this.work(r, l);
+        signal.throwIfAborted();
+      } finally { l.ops.delete(req.id); }
+      await this.syncNow();
+      await this.result({ id: req.id, ok: true, value: { tabId: r.tabId } });
+    } catch (e) {
+      const why = own.signal.aborted ? own.signal.reason : e;
+      // the access that was lent for a tab that never came
+      if (!this.records.includes(r) && r.tabId === -1) await this.undress(r);
+      await this.result({ id: req.id, ok: false, error: why instanceof ForAgent ? why.message : NO.left });
+    } finally { clearTimeout(timer); this.opens.delete(req.id); }
+  }
+
+  cancel(id: string): void {
+    this.opens.get(id)?.own.abort(new ForAgent(NO.gone));
+    for (const l of this.lives.values()) l.ops.get(id)?.abort(new ForAgent(NO.gone));
+  }
 
   private async run(r: SharedRecord, l: Live, op: TabOp, signal: AbortSignal): Promise<unknown> {
     if (op.op === 'close') return undefined;
@@ -257,20 +397,66 @@ export class Sharing {
       return undefined;
     }
 
+    if (op.op === 'nav' && op.action === 'show') { await this.show(r.tabId); return undefined; }
+
     const site = siteOf(await this.look(r.tabId));
     if (!site) throw new ForAgent(NO.page);
-    if (op.op !== 'read' && op.site !== site) throw new ForAgent(NO.moved);
+    if ('site' in op && op.site !== site) throw new ForAgent(NO.moved);
     await this.site(r, site, signal);
     await this.work(r, l);
+    if (op.op === 'nav') {
+      l.actedAt = this.now();
+      try { await (op.action === 'back' ? chrome.tabs.goBack(r.tabId) : op.action === 'forward' ? chrome.tabs.goForward(r.tabId) : chrome.tabs.reload(r.tabId)); } catch { throw new ForAgent(NO.history); }
+      await settled(r.tabId, signal, this.o.pause);
+      return undefined;
+    }
+    // the browser's own input goes on before anything is measured: its bar moves the page
+    const debug = this.o.debug;
+    const real = debug && (op.op === 'shot' || op.op === 'find' || (op.op === 'act' && op.action.kind !== 'scroll')) && (await debug.attach(r.tabId)) ? debug : undefined;
+    signal.throwIfAborted();
     const page = await this.page(r.tabId, site);
-    const driver = tabDriver(r.tabId, page, { signal, ...(this.o.pause ? { pause: this.o.pause } : {}) });
+    const pause = this.o.pause ? { pause: this.o.pause } : {};
+    const driver = tabDriver(r.tabId, page, { signal, real, debug, ...pause });
+    if (op.op === 'shot') {
+      if (!real) throw new ForAgent(NO.picture);
+      // a card or a code that is typed in shows as dots in the picture, as a password does by itself
+      await driver.run({ op: 'veil', on: true });
+      try {
+        const p = await real.picture(r.tabId);
+        const width = await this.widthOf(r.tabId, page);
+        l.shot = { documentId: page.documentId, scale: width / p.width };
+        return p;
+      } finally { await tabDriver(r.tabId, page, { signal: new AbortController().signal, ...pause }).run({ op: 'veil', on: false }); }
+    }
+    const point = (at: { x: number; y: number }) => {
+      if (l.shot?.documentId !== page.documentId) throw new ForAgent(NO.noPicture);
+      return { x: at.x * l.shot.scale, y: at.y * l.shot.scale };
+    };
+    if (op.op === 'find') {
+      const f = (await driver.run({ op: 'find', ...(op.at ? point(op.at) : {}) })) as OpAnswer;
+      if (f.error === 'frame') throw new ForAgent(NO.frame(f.site ?? ''));
+      if (!f.ok) throw new ForAgent(NO.left);
+      return f;
+    }
     if (op.op === 'read') {
       const read = (await driver.run({ op: 'read', maxChars: op.maxChars, maxItems: op.maxItems })) as PageRead & { error?: string };
       if (!read || read.error || !Array.isArray(read.items)) throw new ForAgent(NO.left);
       return read;
     }
-    if (op.op === 'act') return this.act(r, l, site, driver, op.action, signal);
+    if (op.op === 'act') {
+      const a = op.action;
+      if (a.kind === 'key') { const k = parseKey(a.key); if ('error' in k) throw new ForAgent(k.error); }
+      return this.act(r, l, site, driver, a.kind === 'click' && a.at ? { ...a, at: point(a.at) } : a, signal);
+    }
+    if (op.op !== 'call') throw new ForAgent(NO.unknown);
     return this.call(r, l, site, page, op.tool, op.input, signal);
+  }
+
+  /** how wide the page's view is, in its own pixels */
+  private async widthOf(tabId: number, page: TabPage): Promise<number> {
+    const [w] = await chrome.scripting.executeScript({ target: { tabId, documentIds: [page.documentId] }, func: () => window.innerWidth }).catch(() => []);
+    if (typeof w?.result !== 'number') throw new ForAgent(NO.left);
+    return w.result;
   }
 
   /** The document in the tab now, on the site that was allowed. */
@@ -282,12 +468,15 @@ export class Sharing {
   }
 
   private async site(r: SharedRecord, site: string, signal: AbortSignal): Promise<void> {
-    if (r.denied.includes(site)) throw new ForAgent(NO.site(site));
+    const chat = this.chatOf(r);
+    if (r.denied.includes(site) || chat?.denied.includes(site)) throw new ForAgent(NO.site(site));
     const open = await chrome.permissions.contains({ origins: [hostPattern(site)] });
     if (open && (this.o.gate.always(site) || r.once.includes(site))) return;
+    // allowed in another tab of this chat already
+    if (open && r.threadId && this.records.some((x) => x !== r && x.botId === r.botId && x.threadId === r.threadId && x.once.includes(site))) { r.once.push(site); this.changed(); return; }
     const answer = await this.o.gate.ask({ kind: 'site', tabId: r.tabId, botId: r.botId, botName: this.o.bot(r.botId)?.name ?? '', site }, signal);
     signal.throwIfAborted();
-    if (answer === 'deny') { r.denied.push(site); this.changed(); throw new ForAgent(NO.site(site)); }
+    if (answer === 'deny') { r.denied.push(site); chat?.denied.push(site); this.changed(); throw new ForAgent(NO.site(site)); }
     if (answer === 'once') {
       if (!r.once.includes(site)) r.once.push(site);
       const host = hostPattern(site);
@@ -297,11 +486,11 @@ export class Sharing {
   }
 
   /** A step the person decides each time. */
-  private async step(r: SharedRecord, l: Live, site: string, s: Sensitive, signal: AbortSignal): Promise<void> {
+  private async step(r: SharedRecord, l: Live | null, site: string, s: Sensitive, signal: AbortSignal): Promise<void> {
     const answer = await this.o.gate.ask({ kind: 'sensitive', what: s.what, label: s.label.slice(0, 160), tabId: r.tabId, botId: r.botId, botName: this.o.bot(r.botId)?.name ?? '', site }, signal);
     signal.throwIfAborted();
     if (answer !== 'once') throw new ForAgent(NO.step(WHAT[s.what]));
-    if (s.what === 'download') l.downloadOk = this.now();
+    if (s.what === 'download' && l) l.downloadOk = this.now();
   }
 
   private async act(r: SharedRecord, l: Live, site: string, driver: PageDriver, action: PageAction, signal: AbortSignal): Promise<ActOutcome> {
@@ -309,7 +498,7 @@ export class Sharing {
     if (action.kind !== 'scroll') {
       const look = async () => (await driver.run({ op: 'look', ref: action.ref, token: action.token })) as OpAnswer;
       const first = await look();
-      if (!first.ok || !first.look) return { ok: false, error: first.error ?? 'stale' };
+      if (!first.ok || !first.look) return { ok: false, error: first.error === 'disabled' ? 'disabled' : 'stale' };
       const s = sensitiveAct(first.look, action);
       if (s) {
         await this.step(r, l, site, s, signal);
@@ -318,6 +507,7 @@ export class Sharing {
         if (!again.ok || JSON.stringify(again.look) !== JSON.stringify(first.look)) throw new ForAgent(NO.changed);
       }
       if (action.kind === 'type' && first.look.secret) go = { ...action, secret: true };
+      if (action.kind === 'key' && (action.times ?? 1) > 1 && s) go = { ...action, times: 1 };
     }
     l.actedAt = this.now();
     return runAction(driver, go);
@@ -422,6 +612,8 @@ export class Sharing {
     const lang = this.o.lang();
     const bot = this.o.bot(r.botId);
     const working = on && this.lives.get(r.tabId)?.working === true;
+    // the page of a message shows nothing until the agent is in it: the panel says it is shared
+    if (r.auto && !working) on = false;
     const name = bot?.name ?? 'Labib';
     return {
       on, working, name, label: say(lang, working ? 'pill.working' : 'pill.shared', { name }), stop: say(lang, 'share.stop'), rtl: lang === 'ar',
@@ -448,6 +640,7 @@ export class Sharing {
   private async work(r: SharedRecord, l: Live): Promise<void> {
     if (l.working) return;
     l.working = true;
+    r.used = true;
     this.o.onChange();
     await this.group(r);
     const known = new Promise<void>((done) => { l.toolsKnown = done; });

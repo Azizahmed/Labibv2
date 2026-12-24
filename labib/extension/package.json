@@ -1,6 +1,6 @@
 {
   "name": "@labib/extension",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Labib in Chrome (Manifest V3): the side panel to the person's own computer, the tabs they share with an agent, and their replies on X.",
@@ -19,6 +19,7 @@
     "@labib/brand": "workspace:*",
     "@labib/bridge": "workspace:*",
     "@labib/mobile": "workspace:*",
+    "@labib/ui": "workspace:*",
     "@labib/webmcp": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1688,7 +1688,7 @@ export const Methods = {
   // method for its four tools (`web_open`, `web_tools`, `web_call`, `web_close`), answered by `CoreDeps.web` (handlers.ts).
   'agent.web': {
     params: z.object({ tool: z.string().min(1).max(64), args: z.record(z.string(), z.unknown()).default({}) }),
-    result: z.object({ text: z.string(), isError: z.boolean().optional() }),
+    result: z.object({ text: z.string(), isError: z.boolean().optional(), image: z.object({ data: z.string(), mimeType: z.string() }).optional() }),
   },
   // LABIB: the Browser tab of a bot's panel (labib/packages/webmcp), for the computer's own window only (handlers.ts
   // `checkRole`): the bot's pages from all its chats and the sites they may use (`web.tabs`); a page laid live over the

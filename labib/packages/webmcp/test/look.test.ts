@@ -37,3 +37,25 @@ describe('what an action would touch', () => {
     expect(JSON.stringify(pageToolsFromText({ op: 'read', maxChars: 1000, maxItems: 100 }, p.dom))).not.toContain('pw-1');
   });
 });
+
+describe('the element at a point, or in focus', () => {
+  const step = (dom: ReturnType<typeof parseHtml>, op: object) => pageToolsFromText(op as never, dom) as OpAnswer;
+  it('gets a ref that an action takes, and one that no longer has the keyboard is refused', async () => {
+    const p = page('<input aria-label="One"><input aria-label="Two">');
+    const [one, two] = (p.dom.document as any).querySelectorAll('input');
+    one.focus();
+    const f = step(p.dom, { op: 'find' });
+    expect(f).toMatchObject({ ok: true, label: 'textbox "One"', field: true, ref: p.ref('One'), token: p.read.token });
+    const type = { kind: 'type' as const, ref: f.ref!, token: f.token!, text: 'hi', here: true };
+    expect(await runAction(domDriver(p.dom), type)).toMatchObject({ ok: true }); expect(one.value).toBe('hi');
+    two.focus();
+    expect(await runAction(domDriver(p.dom), type)).toEqual({ ok: false, error: 'stale' }); expect(two.value).toBe('');
+    expect(await runAction(domDriver(p.dom), { kind: 'key', ref: f.ref!, token: f.token!, key: 'a' })).toEqual({ ok: false, error: 'no-keyboard' });
+  });
+  it('a secret field in focus takes nothing the person did not allow', async () => {
+    const p = page('<input type="password" aria-label="Password">'); (p.dom.document as any).querySelectorAll('input')[0].focus();
+    const f = step(p.dom, { op: 'find' }); expect(f.secret).toBe('password');
+    expect(await runAction(domDriver(p.dom), { kind: 'type', ref: f.ref!, token: f.token!, text: 'x', here: true })).toMatchObject({ ok: false, error: 'secret' });
+  });
+  it('says which button Enter presses', () => { expect(page('<form><input aria-label="Quantity"><button type="button">Help</button><button>Buy now</button></form>').look('Quantity')).toMatchObject({ submits: true, sends: 'Buy now' }); });
+});

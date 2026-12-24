@@ -4,7 +4,7 @@
  * (`ElementLook`), never from what the agent said it would do.
  */
 import type { ElementLook, PageAction, PageTool } from '@labib/webmcp/page-tools';
-import { isSecretName } from '@labib/webmcp/page-tools';
+import { isSecretName, parseKey } from '@labib/webmcp/page-tools';
 import type { SensitiveKind } from '../shared/types';
 
 export interface Sensitive { what: SensitiveKind; label: string }
@@ -49,7 +49,18 @@ export function signsIn(url: string): boolean {
 /** What an action on this element is, when it is one the person decides each time. */
 export function sensitiveAct(look: ElementLook, action: PageAction): Sensitive | null {
   if (action.kind === 'scroll') return null;
+  // the pointer over something does nothing yet
+  if (action.kind === 'click' && action.how === 'hover') return null;
   const label = look.name || look.role;
+  if (action.kind === 'key') {
+    const k = parseKey(action.key);
+    if ('error' in k) return null;
+    const field = /^(textbox|searchbox|combobox|password)$/.test(look.role);
+    const at = { ref: action.ref, token: action.token };
+    if (k.key === 'Enter') return field ? sensitiveAct(look, { kind: 'type', ...at, text: '', submit: true }) : sensitiveAct(look, { kind: 'click', ...at });
+    if (look.secret && k.text) return sensitiveAct(look, { kind: 'type', ...at, text: k.text });
+    return k.key === ' ' && !field ? sensitiveAct(look, { kind: 'click', ...at }) : null;
+  }
   const secretKind = (s: ElementLook['secret']): SensitiveKind | null => (s === 'password' ? 'password' : s === 'card' ? 'payment' : s === 'code' ? 'code' : null);
   const near = look.near ?? [];
 
@@ -60,6 +71,8 @@ export function sensitiveAct(look: ElementLook, action: PageAction): Sensitive |
     // Enter in the email field of a sign-in form sends it like its button does
     if (action.submit && (near.includes('password') || near.includes('code'))) return { what: 'sign-in', label };
     if (action.submit && near.includes('card')) return { what: 'payment', label };
+    if (action.submit && look.sends && PAY.test(norm(look.sends))) return { what: 'payment', label: look.sends };
+    if (action.submit && look.sends && SIGN_IN.test(norm(look.sends))) return { what: 'sign-in', label: look.sends };
     return null;
   }
 

@@ -148,6 +148,10 @@ describe('the words and the look', () => {
       expect(b.sort(), k).toEqual(a.sort());
     }
   });
+  it('Arabic has no tanween, in the panel, the store’s words and the sign-in card', () => {
+    const files = ['../src/shared/strings.ts', '../static/_locales/ar/messages.json', '../../packages/ui/src/signIn/strings.ts'];
+    for (const f of files) expect(readFileSync(new URL(f, import.meta.url), 'utf8').match(/\S*[\u064b-\u064d]\S*/g), f).toBeNull();
+  });
   it('the colours are the brand kit’s, light and dark', () => {
     const css = readFileSync(new URL('../src/panel/panel.css', import.meta.url), 'utf8');
     const of = (block: string) => Object.fromEntries([...block.matchAll(/--lb-([a-z-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1]!.replace(/-(.)/g, (_, x: string) => x.toUpperCase()), m[2]]));
@@ -160,12 +164,22 @@ describe('the words and the look', () => {
 
 describe('the manifest', () => {
   const m = JSON.parse(readFileSync(new URL('../static/manifest.json', import.meta.url), 'utf8'));
-  it('asks for no site up front but the account server’s, and never for the debugger', () => {
+  it('asks for no site up front but the account server’s; the debugger, for the real mouse and keyboard, can’t be asked for later', () => {
     expect(m.manifest_version).toBe(3);
     expect(m.host_permissions).toEqual(['__API__/*']);
     expect(m.content_scripts).toBeUndefined(); expect(m.web_accessible_resources).toBeUndefined(); expect(m.externally_connectable).toBeUndefined();
-    expect(m.permissions).not.toContain('debugger'); expect(m.permissions).not.toContain('cookies'); expect(m.permissions).not.toContain('webRequest');
+    expect(m.permissions).toContain('debugger'); expect(m.permissions).not.toContain('cookies'); expect(m.permissions).not.toContain('webRequest');
     expect(m.content_security_policy.extension_pages).not.toMatch(/unsafe-eval|script-src[^;]*https?:/);
   });
   it('Chrome’s own pages are not offered', () => { expect(isWebPage('https://a.example/')).toBe(true); for (const u of ['chrome://settings', 'file:///c:/a', 'https://chromewebstore.google.com/x', undefined]) expect(isWebPage(u)).toBe(false); });
+});
+
+describe('keys', () => {
+  const act = (look: Partial<ElementLook>, key: string) => sensitiveAct({ tag: 'div', role: 'div', name: '', ...look } as ElementLook, { kind: 'key', ref: 'e1', token: 't', key })?.what ?? null;
+  it('are decided by what they would press', () => {
+    expect(act({ role: 'button', name: 'Pay now' }, 'Enter')).toBe('payment'); expect(act({ role: 'button', name: 'Pay now' }, 'Space')).toBe('payment');
+    expect(act({ role: 'button', name: 'Pay now' }, 'ArrowDown')).toBeNull(); expect(act({ role: 'textbox', name: 'Search' }, 'Enter')).toBeNull();
+    expect(act({ tag: 'input', role: 'textbox', name: 'Quantity', submits: true, sends: 'Buy now' }, 'Enter')).toBe('payment');
+    expect(act({ tag: 'input', role: 'textbox', name: 'Code', secret: 'code' }, '4')).toBe('code'); expect(act({ role: 'textbox', name: 'Pay now' }, 'Space')).toBeNull();
+  });
 });

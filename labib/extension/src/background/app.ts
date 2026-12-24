@@ -13,6 +13,8 @@ import type { Account, BackgroundApi, BackgroundCall, ConnectView, FromTab, Lang
 import { Awake } from './awake';
 import { Computers, type Pairing } from './computers';
 import { describeBrowser } from './device';
+import { ALL_ORIGINS } from '../shared/hosts';
+import { Debug } from './debug';
 import { Gate, hostPattern } from './gate';
 import { Sharing } from './sharing';
 import { AppRequest, SignIn, type PendingRequest, type SignedIn } from './signIn';
@@ -24,7 +26,7 @@ const X_ALARM = 'x';
 const REVIVE_ALARM = 'revive';
 const LINGER_MS = 15_000;
 const MAX_FILE = 20 * 1024 * 1024;
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', keepShared: false, x: { on: false, handle: '' } };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', keepShared: false, page: true, allSites: false, x: { on: false, handle: '' } };
 
 export interface AppOptions { api?: string; fetch?: typeof fetch; routeDeps?: RouteDeps; pause?: (ms: number) => Promise<void>; sleep?: (ms: number) => Promise<void> }
 
@@ -49,6 +51,7 @@ export class App {
   gate!: Gate;
   computers!: Computers;
   sharing!: Sharing;
+  debug = new Debug({ cancelled: (tabId) => { void this.sharing.stop(tabId); } });
   x!: XQueue;
   private awake = new Awake((needed) => this.onNeed(needed));
   private appRequest: AppRequest;
@@ -58,14 +61,14 @@ export class App {
     this.api = o.api ?? API;
     const f = o.fetch ? { fetch: o.fetch } : {};
     const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => { setTimeout(r, ms); }));
-    this.signIn = new SignIn({ api: this.api, ...f, device: describeBrowser, onView: (v) => { this.awake.need('sign-in', v.step === 'waiting' && !v.ended); this.push(); }, onSignedIn: (s) => this.signedIn(s), sleep });
+    this.signIn = new SignIn({ api: this.api, ...f, device: describeBrowser, lang: () => this.lang, onView: (v) => { this.awake.need('sign-in', v.step === 'waiting' && !v.ended); this.push(); }, onSignedIn: (s) => this.signedIn(s), sleep });
     this.appRequest = new AppRequest({ api: this.api, ...f, token: () => this.token, device: describeBrowser, now: Date.now, sleep });
   }
 
   /** Reads what was kept. Every event waits for this. */
   async start(): Promise<void> {
-    const [token, account, deviceId, file, tokens, settings, sites, x, shared] = await Promise.all([
-      local.get('token'), local.get('account'), local.get('deviceId'), local.get('computers'), local.get('computerTokens'), local.get('settings'), local.get('sites'), local.get('x'), session.get('shared'),
+    const [token, account, deviceId, file, tokens, settings, sites, x, shared, chats] = await Promise.all([
+      local.get('token'), local.get('account'), local.get('deviceId'), local.get('computers'), local.get('computerTokens'), local.get('settings'), local.get('sites'), local.get('x'), session.get('shared'), session.get('chats'),
     ]);
     this.token = token ?? null;
     this.account = this.token ? account ?? null : null;
@@ -77,6 +80,7 @@ export class App {
       onChange: () => { void this.badge(); this.push(); },
       save: (s) => { void local.set('sites', s); },
       reachable: (site) => chrome.permissions.contains({ origins: [hostPattern(site)] }),
+      all: () => this.settings.allSites,
     }, sites ?? []);
     this.computers = new Computers({
       device: () => this.identity(),
@@ -89,7 +93,7 @@ export class App {
         void this.sharing.onHello(snapshot.threads);
         void this.x.flush(true);
       },
-      onSwitch: () => { void this.sharing.stop(); this.toPanels({ t: 'hello', snapshot: null, computerId: this.computers.active?.id ?? null, resumed: false }); },
+      onSwitch: () => { this.sharing.switched(); this.toPanels({ t: 'hello', snapshot: null, computerId: this.computers.active?.id ?? null, resumed: false }); },
       ...(this.o.routeDeps ? { routeDeps: this.o.routeDeps } : {}),
     }, file ?? null, tokens ?? {});
     this.sharing = new Sharing({
@@ -99,10 +103,11 @@ export class App {
       bot: (id) => this.computers.data.bots.find((b) => b.id === id),
       thread: (id) => this.computers.data.threads.find((t) => t.id === id),
       lang: () => this.lang, keepDefault: () => this.settings.keepShared,
-      save: (r) => { void session.set('shared', r); this.awake.need('shared', r.length > 0); void this.revive(r.length > 0); },
+      debug: this.debug,
+      save: (r, c) => { void session.set('shared', r); void session.set('chats', c); this.awake.need('shared', r.length > 0); void this.revive(r.length > 0); },
       onChange: () => this.push(),
       ...(this.o.pause ? { pause: this.o.pause } : {}),
-    }, shared ?? []);
+    }, shared ?? [], chats ?? []);
     this.x = new XQueue({
       send: (i) => this.sendX(i),
       save: (items) => { void local.set('x', items); },
@@ -123,7 +128,7 @@ export class App {
   state(): PanelState {
     return {
       settings: this.settings, browserLang: browserLang(), account: this.account, signIn: this.signIn.view, connect: this.connect, cloud: this.cloud,
-      computers: this.computers.views(), conn: this.computers.conn, shared: this.sharing.views(), asks: this.gate.asks, sites: this.gate.sites, x: this.x.views(),
+      computers: this.computers.views(), conn: this.computers.conn, shared: this.sharing.views(), old: this.sharing.old, asks: this.gate.asks, sites: this.gate.sites, x: this.x.views(),
     };
   }
   private push(): void { this.pushing ??= setTimeout(() => { this.pushing = null; if (this.panels.size) this.toPanels({ t: 'state', state: this.state() }); }, 16); }
@@ -171,6 +176,7 @@ export class App {
     'computers.use': ({ id }) => this.computers.use(id),
     'computers.remove': ({ id }) => this.computers.remove(id),
     'computers.retry': () => this.computers.retry(),
+    'page.attach': ({ botId, threadId, windowId }) => (this.settings.page ? this.sharing.attach(botId, threadId, windowId) : undefined),
     'share.start': ({ tabIds, botId, threadId }) => this.sharing.share(tabIds, botId, threadId),
     'share.stop': ({ tabId }) => this.sharing.stop(tabId),
     'share.keep': ({ tabId, keep }) => this.sharing.keep(tabId, keep),
@@ -228,7 +234,7 @@ export class App {
     this.cloud = { loading: false, items: [] };
     for (const i of [...this.x.items]) this.x.cancel(i.id);
     for (const s of [...this.gate.sites]) await this.forgetSite(s.site);
-    await this.setSettings({ x: { on: false, handle: this.settings.x.handle } });
+    await this.setSettings({ allSites: false, x: { on: false, handle: this.settings.x.handle } });
     await local.remove('token', 'account', 'computers', 'computerTokens');
     this.push();
     await api.signOut().catch(() => undefined);
@@ -335,11 +341,15 @@ export class App {
     const next = SettingsSchema.parse({ ...this.settings, ...patch, x: { ...(patch.x ?? this.settings.x), handle: cleanHandle((patch.x ?? this.settings.x).handle) } });
     if (next.x.on && (!next.x.handle || !next.x.botId || !next.x.computerId)) throw new CodedError('x_incomplete');
     if (next.x.on && !(await chrome.permissions.contains({ origins: X_ORIGINS }))) throw new CodedError('site_blocked');
+    if (next.allSites && !this.settings.allSites && !(await chrome.permissions.contains({ origins: ALL_ORIGINS }))) throw new CodedError('site_blocked');
+    const closed = this.settings.allSites && !next.allSites, hidden = this.settings.page && !next.page;
     const relabel = next.lang !== this.settings.lang;
     this.settings = next;
     await local.set('settings', next);
     await registerX(next.x.on);
     if (!next.x.on) await chrome.permissions.remove({ origins: X_ORIGINS.filter((h) => !this.gate.sites.some((s) => hostPattern(s.site) === h)) }).catch(() => false);
+    if (closed) { await chrome.permissions.remove({ origins: ALL_ORIGINS }).catch(() => false); await this.sharing.syncNow(); }
+    if (hidden) await this.sharing.leave();
     if (relabel) this.sharing.relabel();
     this.push();
   }
@@ -355,6 +365,7 @@ export class App {
 
   /** The person took access back in the browser's own settings. */
   async onAccessRemoved(origins: string[]): Promise<void> {
+    if (this.settings.allSites && ALL_ORIGINS.some((o) => origins.includes(o))) await this.setSettings({ allSites: false });
     for (const s of this.gate.sites.filter((x) => origins.includes(hostPattern(x.site)))) await this.forgetSite(s.site);
     if (this.settings.x.on && X_ORIGINS.some((h) => origins.includes(h))) await this.setSettings({ x: { ...this.settings.x, on: false } });
   }

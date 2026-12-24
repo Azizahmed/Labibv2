@@ -12,6 +12,8 @@ export const SettingsSchema = z.object({
   lang: z.enum(['en', 'ar']).optional().catch(undefined),
   theme: z.enum(['system', 'light', 'dark']).catch('system'),
   keepShared: z.boolean().catch(false),
+  page: z.boolean().catch(true),
+  allSites: z.boolean().catch(false),
   x: z.object({ on: z.boolean(), handle: z.string(), computerId: z.string().optional(), botId: z.string().optional() }).catch({ on: false, handle: '' }),
 });
 
@@ -31,8 +33,24 @@ export const SharedSchema = z.object({
   grouped: z.boolean(), groupBefore: z.number().optional(),
   /** its chat has had a turn since it was shared */
   ran: z.boolean(),
+  /** shared by itself: the page the person was on when they wrote, or one the agent opened (`opened`) */
+  auto: z.boolean().optional(), opened: z.boolean().optional(),
+  /** the agent did something in it */
+  used: z.boolean().optional(),
 });
 export type SharedRecord = z.infer<typeof SharedSchema>;
+
+/** a chat the person writes in from this browser */
+export const ChatSchema = z.object({
+  botId: z.string(), threadId: z.string(),
+  /** from their message until its turn ends: its agent may open tabs; `ran`: the turn began */
+  on: z.boolean(), ran: z.boolean(),
+  /** the tab they were looking at */
+  front: z.number().optional(),
+  /** the sites they refused since their last message */
+  denied: z.array(Site),
+});
+export type ChatRecord = z.infer<typeof ChatSchema>;
 
 const LOCAL = {
   token: z.string().nullable(),
@@ -48,6 +66,7 @@ const LOCAL = {
 };
 const SESSION = {
   shared: z.array(SharedSchema),
+  chats: z.array(ChatSchema),
 };
 type LocalKey = keyof typeof LOCAL;
 type SessionKey = keyof typeof SESSION;

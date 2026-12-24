@@ -14,6 +14,8 @@ export interface GateDeps {
   /** whether the browser lets the extension into the site; asked for by the panel, in the person's own click */
   reachable(site: string): Promise<boolean>;
   now?: () => number;
+  /** the person switched "all sites" on (settings): no site is asked about, each sensitive step still is */
+  all?: () => boolean;
 }
 type NewAsk = { tabId: number; botId: string; botName: string; site: string } & ({ kind: 'site' } | { kind: 'sensitive'; what: SensitiveKind; label: string });
 
@@ -23,7 +25,7 @@ export class Gate {
   private n = 0;
   constructor(private o: GateDeps, public sites: AllowedSite[] = []) {}
 
-  always(site: string): boolean { return this.sites.some((s) => s.site === site); }
+  always(site: string): boolean { return this.o.all?.() === true || this.sites.some((s) => s.site === site); }
 
   forget(site: string): void {
     this.sites = this.sites.filter((s) => s.site !== site);

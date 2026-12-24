@@ -1,7 +1,7 @@
 /** Sharing tabs with an agent, seeing what is shared, and answering what it asks. */
 import { useEffect, useState } from 'react';
 import type { Ask, AskAnswer, SharedView } from '../shared/types';
-import { hostPattern, isWebPage } from '../shared/hosts';
+import { ALL_ORIGINS, hostPattern, isWebPage } from '../shared/hosts';
 import type { Key } from '../shared/strings';
 import { client, useModel, useT } from './client';
 import { Button, Face, Icon, Sheet, Switch } from './ui';
@@ -25,7 +25,7 @@ export function ShareSheet({ botId, threadId, name, onClose }: { botId: string; 
     chrome.tabs.onUpdated.addListener(read); chrome.tabs.onRemoved.addListener(read);
     return () => { chrome.tabs.onUpdated.removeListener(read); chrome.tabs.onRemoved.removeListener(read); };
   }, []);
-  const mine = new Set(state!.shared.filter((s) => s.botId === botId).map((s) => s.tabId));
+  const mine = new Set(state!.shared.filter((s) => s.botId === botId && !s.auto).map((s) => s.tabId));
   const row = (x: OpenTab) => <li key={x.id}><label className="tabrow"><input type="checkbox" checked={mine.has(x.id) || picked.has(x.id)} disabled={mine.has(x.id)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(x.id); else n.delete(x.id); return n; })} />{x.icon ? <img src={x.icon} alt="" /> : <Icon name="tab" size={16} />}<span className="grow"><b dir="auto">{x.title || x.host}</b><small dir="ltr">{x.host}</small></span></label></li>;
   const chosen = [...picked].filter((id) => !mine.has(id) && tabs?.some((x) => x.id === id));
   const share = async () => { const ok = await client.try(async () => { await client.call('share.start', { tabIds: chosen, botId, ...(threadId ? { threadId } : {}) }); return true; }); if (ok) onClose(); };
@@ -62,7 +62,9 @@ export function SharedBar() {
   const { state } = useModel();
   const all = state?.shared ?? [];
   if (!all.length) return null;
-  return <section className="sharedbar" aria-label={t('share.stop')}><ul>{all.map((s) => <SharedRow key={s.tabId} s={s} />)}</ul>{all.length > 1 ? <button type="button" className="link danger" onClick={() => void client.try(() => client.call('share.stop', {}))}>{t('share.stop.all')}</button> : null}</section>;
+  // the pages that went with a message rest in one line; one an agent works in has its own
+  const shown = all.filter((s) => !s.auto || s.working), resting = all.length - shown.length;
+  return <section className="sharedbar" aria-label={t('share.stop')}>{resting ? <div className="resting"><span className="grow">{t(resting === 1 ? 'share.resting.one' : 'share.resting', { n: resting })}</span>{shown.length ? null : <button type="button" className="link danger" onClick={() => void client.try(() => client.call('share.stop', {}))}>{t('share.stop')}</button>}</div> : null}<ul>{shown.map((s) => <SharedRow key={s.tabId} s={s} />)}</ul>{all.length > 1 && shown.length ? <button type="button" className="link danger" onClick={() => void client.try(() => client.call('share.stop', {}))}>{t('share.stop.all')}</button> : null}</section>;
 }
 
 function AskCard({ a, more }: { a: Ask; more: number }) {
@@ -81,14 +83,23 @@ function AskCard({ a, more }: { a: Ask; more: number }) {
       await client.call('ask.answer', { id: a.id, answer: x });
     } catch (e) { if ((e as { code?: string }).code !== 'ask_gone') client.say(e); } finally { setBusy(null); }
   };
+  const everywhere = async () => {
+    setBusy('always');
+    try {
+      const ok = await chrome.permissions.request({ origins: ALL_ORIGINS }).catch(() => false);
+      if (!ok) { client.toast(t('ask.blocked')); return; }
+      await client.call('settings.set', { patch: { allSites: true } });
+      await client.call('ask.answer', { id: a.id, answer: 'once' });
+    } catch (e) { if ((e as { code?: string }).code !== 'ask_gone') client.say(e); } finally { setBusy(null); }
+  };
   const words: Key = a.kind === 'site' ? 'ask.site' : `ask.${a.what}`;
   return (
     <section className="askcard" role="alertdialog" aria-labelledby={`${a.id}-t`} aria-describedby={`${a.id}-d`}>
       <header><Face bot={data.bots.find((b) => b.id === a.botId)} size={34} waiting /><div className="grow"><h2 id={`${a.id}-t`}>{t(words, { name: a.botName })}</h2><p dir={a.kind === 'site' ? 'ltr' : undefined} className={a.kind === 'site' ? 'site' : 'where'}>{a.kind === 'site' ? <><Icon name={a.site.startsWith('https:') ? 'lock' : 'tab'} size={14} />{host}</> : t('ask.where', { label: a.label, site: host })}</p></div>{more ? <small className="count">+{more}</small> : null}</header>
       <p id={`${a.id}-d`} className="hint">{t(a.kind === 'site' ? 'ask.site.sub' : 'ask.always.asks')}</p>
-      {a.kind === 'site' ? <div className="stack"><Button kind="main" busy={busy === 'once'} disabled={!!busy} onClick={() => void answer('once')}>{t('ask.once')} <small>{t('ask.once.sub')}</small></Button><Button busy={busy === 'always'} disabled={!!busy} onClick={() => void answer('always')}>{t('ask.always')}</Button><Button kind="quiet" disabled={!!busy} onClick={() => void answer('deny')}>{t('ask.deny')}</Button></div>
+      {a.kind === 'site' ? <div className="stack"><Button kind="main" busy={busy === 'once'} disabled={!!busy} onClick={() => void answer('once')}>{t('ask.once')} <small>{t('ask.once.sub')}</small></Button><Button busy={busy === 'always'} disabled={!!busy} onClick={() => void answer('always')}>{t('ask.always')}</Button><Button kind="quiet" disabled={!!busy} onClick={() => void answer('deny')}>{t('ask.deny')}</Button><button type="button" className="link" disabled={!!busy} onClick={() => void everywhere()}>{t('ask.all')}</button></div>
         : <div className="row"><Button kind="main" busy={busy === 'once'} disabled={!!busy} onClick={() => void answer('once')}>{t('ask.yes')}</Button><Button kind="quiet" disabled={!!busy} onClick={() => void answer('deny')}>{t('ask.deny')}</Button></div>}
-      <button type="button" className="link danger" onClick={() => void client.try(() => client.call('share.stop', { tabId: a.tabId }))}>{t('share.stop')}</button>
+      {a.tabId < 0 ? null : <button type="button" className="link danger" onClick={() => void client.try(() => client.call('share.stop', { tabId: a.tabId }))}>{t('share.stop')}</button>}
     </section>
   );
 }

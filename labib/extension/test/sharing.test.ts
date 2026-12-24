@@ -5,6 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Bot } from '@appubot/protocol';
 import { holdDownload } from '../src/background/downloads';
+import { Debug } from '../src/background/debug';
 import { Gate, hostPattern } from '../src/background/gate';
 import { Sharing } from '../src/background/sharing';
 import type { SharedRecord } from '../src/background/storage';
@@ -13,18 +14,19 @@ import { tick, useChrome, type FakeChrome, type FakeTab } from './fakeChrome';
 
 const SHOP = 'https://shop.example';
 const bot = { id: 'b1', name: 'Dana', job: '', avatar: {} } as unknown as Bot;
-let c: FakeChrome, gate: Gate, sharing: Sharing, saved: SharedRecord[], synced: any[], results: any[], clock: number, lang: 'en' | 'ar', keep: boolean, online: boolean;
+let c: FakeChrome, gate: Gate, sharing: Sharing, saved: SharedRecord[], synced: any[], results: any[], clock: number, lang: 'en' | 'ar', keep: boolean, online: boolean, everywhere: boolean, debug: Debug, browsers: any[], computer: 'new' | 'before' | 'unaware';
 let n = 0;
 
 function make(records: SharedRecord[] = [], sites: { site: string; at: number }[] = []) {
-  gate = new Gate({ onChange: () => undefined, save: () => undefined, reachable: (s) => chrome.permissions.contains({ origins: [hostPattern(s)] }) }, sites);
+  gate = new Gate({ onChange: () => undefined, save: () => undefined, reachable: (s) => chrome.permissions.contains({ origins: [hostPattern(s)] }), all: () => everywhere }, sites);
+  debug = new Debug({ cancelled: (id) => { void sharing.stop(id); }, pause: () => tick() });
   sharing = new Sharing({
-    gate, connected: () => online, bot: (id) => (id === 'b1' ? bot : undefined), thread: () => undefined, lang: () => lang, keepDefault: () => keep, save: (r) => { saved = structuredClone(r); }, onChange: () => undefined, pause: () => tick(), now: () => clock,
-    call: async (m, p: any) => { if (m === 'tabs.sync') synced.push(structuredClone(p)); else results.push(structuredClone(p)); },
+    gate, debug, connected: () => online, bot: (id) => (id === 'b1' ? bot : undefined), thread: () => undefined, lang: () => lang, keepDefault: () => keep, save: (r) => { saved = structuredClone(r); }, onChange: () => undefined, pause: () => tick(), now: () => clock,
+    call: async (m, p: any) => { if (computer === 'unaware') throw Object.assign(new Error(`Unknown method ${m}`), { code: 'unknown_method' }); if (m === 'tabs.sync') { const { browsers: b, ...rest } = structuredClone(p); browsers = b; synced.push(rest); return computer === 'new' ? { opens: true, tabs: [] } : { tabs: [] }; } results.push(structuredClone(p)); return { ok: true }; },
   }, records);
   c.heard = { updated: (...a) => sharing.onUpdated(...a), removed: (id) => sharing.onRemoved(id) };
 }
-beforeEach(() => { c = useChrome(); synced = []; results = []; saved = []; clock = 1_000_000; lang = 'en'; keep = false; online = true; make(); });
+beforeEach(() => { c = useChrome(); synced = []; results = []; saved = []; clock = 1_000_000; lang = 'en'; keep = false; online = true; everywhere = false; browsers = []; computer = 'new'; make(); });
 
 /** the agent asks for something; the answer the computer gets */
 function ask(tab: FakeTab, request: any, o: { botId?: string; threadId?: string } = {}) {
@@ -183,7 +185,8 @@ describe('what the person sees', () => {
   it('in Arabic, لبيب', async () => { lang = 'ar'; const tab = await shared(); await opened(tab); expect(c.groups.get(tab.groupId)?.title).toBe('لبيب'); expect(c.overlay(tab).rtl).toBe(true); });
   it('two shared tabs are in one group, and one leaving keeps it', async () => {
     const a = await shared(), b = await shared(`${SHOP}/b`);
-    await opened(a); const r = ask(b, read); await answer('once'); await r.done;
+    // the yes was for the site in this chat: the second tab on it asks nothing
+    await opened(a); expect((await ask(b, read).done).ok).toBe(true); await quiet();
     expect(a.groupId).toBe(b.groupId); await sharing.stop(a.id); expect(a.groupId).toBe(-1); expect(c.groups.get(b.groupId)?.title).toBe('Labib');
     // the site's access was lent for both: the one left still has it
     expect(c.granted.size).toBe(1); await sharing.stop(b.id); expect(c.granted.size).toBe(0);
@@ -243,5 +246,152 @@ describe('a download that begins while an agent acts', () => {
     expect(await holdDownload(item, sharing, gate)).toBe('not-ours');
     await ask(tab, act(page, 'Add')).done; const held = holdDownload(item, sharing, gate); await answer('once'); expect(await held).toBe('allowed'); expect(c.downloadLog).toEqual(['pause 5', 'resume 5']);
     clock += 60_000; expect(await holdDownload(item, sharing, gate)).toBe('not-ours');
+  });
+});
+
+describe('the page in front, with each message', () => {
+  const page = (url = `${SHOP}/tea`, o: Partial<FakeTab> = {}) => c.open(url, '<h1>Tea</h1><button>Add to basket</button>', o);
+  const write = (threadId = 't1') => sharing.attach('b1', threadId, 1);
+  const turn = async (status: string, id = 't1') => { sharing.onThread({ id, status } as never); await tick(150); };
+  const open = (url: string, o: any = {}) => ask({ id: -1 } as FakeTab, { op: 'open', url, ...o });
+
+  it('goes to that agent and chat alone, as the name of its site; reading it is still asked about', async () => {
+    const tab = page(`${SHOP}/tea?session=secret`, { title: 'My private basket' });
+    await write();
+    expect(synced.at(-1).tabs).toEqual([{ tabId: tab.id, botId: 'b1', threadId: 't1', front: true, url: SHOP, title: '', tools: [] }]);
+    expect(browsers).toEqual([{ botId: 'b1', threadId: 't1' }]);
+    expect(tab.files).toEqual([]); expect(tab.groupId).toBe(-1);
+    expect((await ask(tab, read, { threadId: 't2' }).done).ok).toBe(false);
+    const r = ask(tab, read); expect((await answer('once')).kind).toBe('site'); expect((await r.done).value.text).toContain('Tea');
+  });
+  it('a no holds until the person writes again', async () => {
+    const tab = page(); await write();
+    const r = ask(tab, read); await answer('deny'); await r.done;
+    // not through another tab either
+    expect((await open(`${SHOP}/other`).done)).toMatchObject({ ok: false, error: expect.stringContaining('did not allow') });
+    await quiet(); expect(c.opened).toEqual([]);
+    await write();
+    const again = ask(tab, read); await answer('once'); expect((await again.done).ok).toBe(true);
+  });
+  it('one nobody looked into is given back with the next message; one that was used rests between turns, unmarked', async () => {
+    const a = page(); await write();
+    a.active = false; const b = page('https://news.example/'); await write();
+    expect(sharing.records.map((r) => r.tabId)).toEqual([b.id]);
+    const r = ask(b, read); await answer('once'); await r.done; await turn('running'); await turn('idle');
+    expect(sharing.records).toHaveLength(1); expect(b.groupId).toBe(-1); expect(c.overlay(b).on).toBe(false);
+    expect(browsers).toEqual([]); expect(synced.at(-1).tabs[0].front).toBeUndefined();
+    b.active = false; a.active = true; await write();
+    expect(sharing.records.map((x) => x.tabId)).toEqual([b.id, a.id]);
+  });
+  it('a tab the person shared by hand with another chat, or one an agent works in, stays there', async () => {
+    const tab = page(); await sharing.share([tab.id], 'b1', 't2'); await write();
+    expect(sharing.records).toMatchObject([{ tabId: tab.id, threadId: 't2' }]);
+    await sharing.stop();
+    await write('t2'); const r = ask(tab, read, { threadId: 't2' }); await answer('once'); await r.done;
+    await write(); expect(sharing.records).toMatchObject([{ threadId: 't2' }]);
+    await turn('idle', 't2'); await write(); expect(sharing.records).toMatchObject([{ threadId: 't1', once: [] }]);
+  });
+  it('Chrome’s own pages go with no message, and the agent may open one', async () => {
+    c.open('chrome://newtab/', ''); await write();
+    expect(sharing.records).toEqual([]);
+    const r = open('https://maps.example/'); const q = await answer('once');
+    expect(q).toMatchObject({ kind: 'site', site: 'https://maps.example', tabId: -1 });
+    const v = await r.done; expect(v.ok).toBe(true);
+    const tab = c.tabsById.get(v.value.tabId)!;
+    expect(tab).toMatchObject({ url: 'https://maps.example/', active: false }); expect(c.groups.get(tab.groupId)?.title).toBe('Labib');
+    expect((await ask(tab, read).done).value.text).toContain('Opened'); await quiet();
+    // it closes what it opened, and gives the access back
+    expect((await ask(tab, { op: 'close' }).done).value).toEqual({ closed: true });
+    expect(c.tabsById.has(tab.id)).toBe(false); await tick(5); expect(c.granted.size).toBe(0);
+  });
+  it('a tab it opened that the person is on now is left to them, and so is one of theirs', async () => {
+    const mine = page(); await write(); const r0 = ask(mine, read); await answer('once'); await r0.done;
+    const v = await open(`${SHOP}/b`, { show: true }).done; const tab = c.tabsById.get(v.value.tabId)!; expect(tab.active).toBe(true);
+    for (const t of [tab, mine]) { expect((await ask(t, { op: 'close' }).done).value).toBeUndefined(); expect(c.tabsById.has(t.id)).toBe(true); }
+  });
+  it('no page opens after the turn, after Stop, on a no, or where nobody wrote from', async () => {
+    const tab = page(); await write();
+    expect((await ask({ id: -1 } as FakeTab, { op: 'open', url: SHOP }, { threadId: 't9' }).done).ok).toBe(false);
+    const no = open('https://a.example/'); await answer('deny'); expect((await no.done).error).toContain('did not allow');
+    const file = open('https://b.example/setup.exe'); await answer('once'); expect(await answer('deny')).toMatchObject({ what: 'download' }); expect((await file.done).ok).toBe(false);
+    expect(c.granted.has('https://b.example/*')).toBe(false);
+    const waiting = open('https://c.example/'); await tick(10); await sharing.stop(tab.id);
+    expect(await waiting.done).toMatchObject({ ok: false, error: expect.stringContaining('pressed Stop') }); expect(gate.asks).toEqual([]);
+    expect((await open(`${SHOP}/x`).done).ok).toBe(false);
+    await write(); await turn('running'); await turn('idle'); expect((await open(`${SHOP}/x`).done).ok).toBe(false);
+    expect(c.opened).toEqual([]);
+  });
+  it('a computer whose Labib is from before this gets no page, and the panel knows; updated, it does', async () => {
+    for (const old of ['before', 'unaware'] as const) {
+      computer = old; make();
+      page(); await write();
+      // it answered only as the page was on its way: nothing is left looking shared
+      expect(sharing.old).toBe(true); expect(sharing.records).toEqual([]); expect(sharing.chats).toEqual([]);
+      await write(); expect(sharing.records).toEqual([]);
+      computer = 'new'; await sharing.onHello([]);
+      expect(sharing.old).toBe(false);
+      await write(); expect(sharing.records).toHaveLength(1);
+    }
+  });
+  it('a tab shared by hand says so when the computer can’t have it, and another computer is asked afresh', async () => {
+    computer = 'unaware';
+    const tab = page();
+    await expect(sharing.share([tab.id], 'b1', 't1')).rejects.toMatchObject({ code: 'old_computer' });
+    expect(sharing.records).toEqual([]);
+    sharing.switched(); expect(sharing.old).toBe(false);
+  });
+  it('a line that drops says nothing about the computer', async () => {
+    await sharing.onHello([]); online = false; await sharing.syncNow(); expect(sharing.old).toBe(false);
+  });
+  it('switched off, everything that came that way is given back', async () => {
+    const tab = page(); await write(); const r = ask(tab, read); await answer('once'); await r.done;
+    const hand = c.open('https://z.example/', '', { active: false }); await sharing.share([hand.id], 'b1', 't1');
+    await sharing.leave(); expect(sharing.records.map((x) => x.tabId)).toEqual([hand.id]); expect(browsers).toEqual([]); expect(c.granted.size).toBe(0);
+  });
+  it('on all sites, no site is asked about, and each sensitive step still is', async () => {
+    everywhere = true; c.granted.add('https://*/*');
+    const tab = c.open(`${SHOP}/in`, '<form><label>Password <input type="password"></label><button>Continue</button></form>'); await write();
+    const v = (await ask(tab, read).done).value; await quiet();
+    const ref = v.items.find((i: any) => i.role === 'password').ref;
+    const typing = ask(tab, { op: 'act', site: SHOP, action: { kind: 'type', ref, token: v.token, text: 'x' } });
+    expect(await answer('deny')).toMatchObject({ what: 'password' }); expect((await typing.done).ok).toBe(false);
+    // the key that would send it, too
+    const f = (await ask(tab, { op: 'find', site: SHOP }).done).value;
+    expect(f.ref).toBeTruthy();
+  });
+});
+
+describe('the browser’s own mouse and keyboard', () => {
+  it('go on for a step, never for reading, and off when the turn ends', async () => {
+    const tab = await shared(); keep = true; sharing.keep(tab.id, true); const p = await opened(tab);
+    expect(c.held.size).toBe(0);
+    expect((await ask(tab, act(p, 'Add')).done).value).toMatchObject({ ok: true, how: 'input' });
+    expect(c.held.has(tab.id)).toBe(true); expect(c.input.map(([m, x]) => x.type ?? m)).toEqual(expect.arrayContaining(['mouseMoved', 'mousePressed', 'mouseReleased']));
+    sharing.onThread({ id: 't1', status: 'running' }); sharing.onThread({ id: 't1', status: 'idle' }); await tick(5); expect(c.held.size).toBe(0);
+  });
+  it('where Chrome refuses them, a click still works, and a key or a picture says why not', async () => {
+    c.noDebugger = true; const tab = await shared(); const p = await opened(tab);
+    expect((await ask(tab, act(p, 'Add')).done).value).toMatchObject({ ok: true });
+    const f = (await ask(tab, { op: 'find', site: SHOP }).done).value;
+    expect((await ask(tab, { op: 'act', site: SHOP, action: { kind: 'key', ref: f.ref, token: f.token, key: 'Escape' } }).done).value).toEqual({ ok: false, error: 'no-keyboard' });
+    expect((await ask(tab, { op: 'shot' }).done)).toMatchObject({ ok: false, error: expect.stringContaining('picture') });
+    expect(c.held.size).toBe(0);
+  });
+  it('Cancel on Chrome’s bar is Stop', async () => {
+    const tab = await shared(); const p = await opened(tab); await ask(tab, act(p, 'Add')).done;
+    debug.onDetach(tab.id, 'canceled_by_user'); await tick(5); expect(sharing.records).toEqual([]); expect((await ask(tab, read).done).ok).toBe(false);
+  });
+  it('a key that sends a sign-in, and one typed into a password, wait for the person; pasting never happens', async () => {
+    const tab = await shared(undefined, '<form><label>Email <input></label><label>Password <input type="password"></label><button>Go</button></form>'); await opened(tab);
+    const el = (i: number) => (tab.dom.document as any).querySelectorAll('input')[i];
+    const press = async (key: string) => { const f = (await ask(tab, { op: 'find', site: SHOP }).done).value; return ask(tab, { op: 'act', site: SHOP, action: { kind: 'key', ref: f.ref, token: f.token, key } }); };
+    el(0).focus(); const enter = await press('Enter'); expect(await answer('deny')).toMatchObject({ what: 'sign-in' }); expect((await enter.done).ok).toBe(false);
+    el(1).focus(); const letter = await press('x'); expect(await answer('deny')).toMatchObject({ what: 'password' }); expect((await letter.done).ok).toBe(false); expect(el(1).value).toBe('');
+    expect((await (await press('Ctrl+V')).done)).toMatchObject({ ok: false, error: expect.stringContaining('Pasting') });
+    expect(c.input.filter(([m]) => m === 'Input.dispatchKeyEvent')).toEqual([]);
+  });
+  it('a point counts only in a picture of the page as it is, and never inside another site’s frame', async () => {
+    const tab = await shared(); await opened(tab);
+    expect((await ask(tab, { op: 'find', site: SHOP, at: { x: 5, y: 5 } }).done)).toMatchObject({ ok: false, error: expect.stringContaining('web_screenshot') });
   });
 });

@@ -113,6 +113,32 @@ describe('with a computer connected', () => {
     expect((await agent.call('agent.web', { tool: 'web_read', args: { tab_id: ref } })).isError).toBe(true);
   }, 60_000);
 
+  it('the page in front goes with a message once it is asked to, and all sites are open only with the browser’s own yes', async () => {
+    const w = await world();
+    await signedIn(w);
+    const a = chat(w.pc);
+    const tab = w.c.open('https://shop.example/tea', '<h1>Tea shop</h1>', { title: 'Tea' });
+    await w.panel.call('page.attach', { ...a, windowId: 1 });
+    expect(await w.panel.until((s) => s.shared[0])).toMatchObject({ tabId: tab.id, auto: true });
+    expect(w.panel.state.old).toBe(false);
+    expect(w.pc.core.services.bridge.tabs.note(a)).toContain('(shop.example)');
+    await expect(w.panel.call('settings.set', { patch: { allSites: true } })).rejects.toMatchObject({ code: 'site_blocked' });
+    for (const o of ['https://*/*', 'http://*/*']) w.c.granted.add(o);
+    await w.panel.call('settings.set', { patch: { allSites: true } });
+    const agent = await w.pc.agentOf(a);
+    const ref = /tab (c\d+)/.exec(w.pc.core.services.bridge.tabs.note(a)!)![1]!;
+    expect((await agent.call('agent.web', { tool: 'web_read', args: { tab_id: ref } })).text).toContain('Tea shop');
+    expect(w.panel.state.asks).toEqual([]);
+    // taken back in the browser's own settings: asked about again
+    w.c.granted.clear(); await w.app.onAccessRemoved(['https://*/*', 'http://*/*']);
+    await w.panel.until((s) => !s.settings.allSites);
+    // switched off: given back, and the next message takes no page along
+    await w.panel.call('settings.set', { patch: { page: false } });
+    await w.panel.until((s) => !s.shared.length);
+    await w.panel.call('page.attach', { ...a, windowId: 1 });
+    expect(w.pc.core.services.bridge.tabs.note(a)).toBeUndefined();
+  }, 60_000);
+
   it('a reply on X waits while the computer is off and arrives when it is back, once', async () => {
     const w = await world();
     await signedIn(w);
