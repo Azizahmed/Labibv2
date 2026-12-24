@@ -2,6 +2,8 @@ import type { Context, Hono } from 'hono';
 import { z } from 'zod';
 import { E } from '../errors';
 import type { Services } from '../services';
+import { MoveRefusal } from '../services/moves';
+import { PanelMoves } from './moves';
 import { can, FreeRefusal, PanelRefusal, type Operator } from './service';
 
 const bearer = (c: Context): string | null => {
@@ -59,6 +61,7 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
       return c.json(await fn(c, a));
     } catch (e) {
       if (e instanceof PanelRefusal) return c.json({ error: { code: e.key, message: e.key } }, e.status);
+      if (e instanceof MoveRefusal) return c.json({ error: { code: e.code, message: e.message } }, 409);
       if (e instanceof FreeRefusal) return c.json({ error: { code: e.code, message: e.message } }, e.status);
       if (e instanceof Error && !('status' in e)) return c.json({ error: { code: 'bad_request', message: e.message } }, 400);
       throw e;
@@ -125,7 +128,8 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   app.get('/v1/admin/customers/:id', wrapRefusal(async (c, { op }) => {
     const d = await panel.customer(c.req.param('id') ?? '');
     if (!d) throw new PanelRefusal('noCustomer', 404);
-    return { ...d, canSuspend: can(op.role, 'suspend') };
+    const del = await ctx.repo.accountDeletions.get(c.req.param('id') ?? '');
+    return { ...d, canSuspend: can(op.role, 'suspend'), canDelete: can(op.role, 'delete'), deletion: del && (del.status === 'waiting' || del.status === 'running') ? { askedAt: del.askedAt, deleteAt: del.deleteAt, by: del.by, started: del.status === 'running' } : null };
   }));
 
   app.post('/v1/admin/customers/:id/suspend', wrapRefusal(async (c, { op }) => {
@@ -137,6 +141,28 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   app.post('/v1/admin/customers/:id/unsuspend', wrapRefusal(async (c, { op }) => {
     const b = await parseJson(c, z.object({ reason: z.string().min(3).max(500), confirm: z.string().min(1).max(254) }));
     await panel.setSuspended(op, c.req.param('id') ?? '', false, { reason: b.reason, confirm: b.confirm, ip: m.clientIp(c) });
+    return { ok: true };
+  }));
+
+  /**
+   * Delete an account for someone who wrote to support (services/deletion.ts): the same wait and the same rules as their
+   * own request. The operator types the customer's email and says in `reason` how they made sure it is them.
+   */
+  const deletionBody = z.object({ reason: z.string().trim().min(3).max(500), confirm: z.string().min(1).max(254) });
+  app.post('/v1/admin/customers/:id/delete', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'delete')) throw new PanelRefusal('readOnly', 403);
+    const id = c.req.param('id') ?? '';
+    const b = await parseJson(c, deletionBody);
+    const deletion = await s.deletion.ask(id, b.confirm, 'operator');
+    await panel.audit(op.email, 'customer.delete', { targetKind: 'account', targetId: id, detail: { reason: b.reason, deleteAt: deletion.deleteAt }, ip: m.clientIp(c) });
+    return { deletion };
+  }));
+  app.post('/v1/admin/customers/:id/delete/undo', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'delete')) throw new PanelRefusal('readOnly', 403);
+    const id = c.req.param('id') ?? '';
+    const b = await parseJson(c, deletionBody.omit({ confirm: true }));
+    await s.deletion.undo(id);
+    await panel.audit(op.email, 'customer.delete_undo', { targetKind: 'account', targetId: id, detail: { reason: b.reason }, ip: m.clientIp(c) });
     return { ok: true };
   }));
 
@@ -200,6 +226,27 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
   app.post('/v1/admin/servers/:name/state', wrapRefusal(async (c, { op }) => {
     const b = await parseJson(c, z.object({ state: z.enum(['active', 'draining', 'removed']) }));
     await panel.setServerState(op, c.req.param('name') ?? '', b.state, m.clientIp(c));
+    return { ok: true };
+  }));
+
+  /* ------------------------------------------ moving computers between servers */
+
+  const moves = new PanelMoves(s);
+  const Host = z.string().trim().toLowerCase().regex(/^[a-z0-9-]{1,30}$/);
+  app.get('/v1/admin/moves', wrapRefusal(async () => moves.page()));
+  app.post('/v1/admin/moves', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({ computerId: z.string().min(1).max(80), to: Host.nullish(), confirm: z.string().max(254) }));
+    return moves.start(op, { computerId: b.computerId, to: b.to ?? null, confirm: b.confirm, ip: m.clientIp(c) });
+  }));
+  app.post('/v1/admin/servers/:name/move-all', wrapRefusal(async (c, { op }) => {
+    const b = await parseJson(c, z.object({ to: Host.nullish(), confirm: z.string().max(30) }));
+    return moves.drain(op, { from: Host.parse(c.req.param('name') ?? ''), to: b.to ?? null, confirm: b.confirm, ip: m.clientIp(c) });
+  }));
+  app.post('/v1/admin/moves/:id/:what', wrapRefusal(async (c, { op }) => {
+    const what = z.enum(['cancel', 'back', 'forget']).safeParse(c.req.param('what'));
+    if (!what.success) throw E.notFound();
+    const b = await parseJson(c, z.object({ confirm: z.string().max(254).optional(), force: z.boolean().optional() }));
+    await moves.act(op, c.req.param('id') ?? '', { what: what.data, ...b, ip: m.clientIp(c) });
     return { ok: true };
   }));
 

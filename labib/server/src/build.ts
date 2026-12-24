@@ -20,6 +20,7 @@ import type { Ctx } from './context';
 import { memoryRepo, pgRepo, type Repo } from './db/repo';
 import { createApp } from './http/app';
 import { createServices, type Services } from './services';
+import { Alerts } from './services/alerts';
 import { sleep, systemClock } from './util';
 import { Worker } from './worker/worker';
 
@@ -82,12 +83,16 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
       // development: a stable key derived from the server secret, so tickets survive a restart
       : config.production ? null : Uint8Array.from(createHash('sha256').update(`ticket:${config.serverSecret}`).digest()),
+    alerts: null as unknown as Alerts, // it needs the rest: set right below
     ...over,
   };
+  ctx.alerts ??= new Alerts(ctx);
+  const write = ctx.log;
+  ctx.log = (l) => { write(l); ctx.alerts.fromLog(l); };
   const services = createServices(ctx);
   const app = createApp(services, { trustProxy: over.trustProxy ?? config.trustProxy });
   const worker = new Worker(services);
   const prevOnEnqueue = ctx.onEnqueue;
   ctx.onEnqueue = (kind) => { prevOnEnqueue?.(kind); worker.nudge(kind); };
-  return { app, services, worker, ctx, close: async () => { worker.stop(); await repo.close(); } };
+  return { app, services, worker, ctx, close: async () => { worker.stop(); await ctx.alerts.settled(); await repo.close(); } };
 }

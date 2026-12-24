@@ -3,7 +3,8 @@
  * backend on that same port, the heartbeat to the backend, and the services AppuBot's core runs on a cloud computer
  * (routines, Telegram webhooks, agents installed on demand). What it needs from outside: the config (`config.ts`).
  */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { createCore, type Core } from '../../desktop/src/main/core/app';
 import type { CloudDeps, CoreDeps, GatewayEdge } from '../../desktop/src/main/core/context';
 import type { ShareHostApi } from '@labib/share/host';
@@ -18,6 +19,8 @@ import { LocaleState } from './locale';
 
 /** how long a start waits for the backend's word (`standing`) once the core is built */
 const STANDING_WAIT_MS = 3_000;
+/** LABIB: in the data folder of a computer that was just moved to another host; gone once the backend has said it may work */
+export const HOLD_FILE = 'hold-until-told';
 
 export interface StartOptions {
   log?: Logger;
@@ -99,9 +102,19 @@ export async function startHeadless(cfg: HeadlessConfig, o: StartOptions = {}): 
   const now = await said;
   clearTimeout(late);
   const system = core.ctx.s.system;
-  if (now && now.state !== system.cloudState()) system.setCloudState(now);
+  // LABIB: it was just moved here from another host (labib/hostd `HOLD_FILE`): its old copy may not be out of the way yet,
+  // so without the backend's word it starts nothing by itself, whatever it was told before the move
+  const holdFile = join(cfg.dataDir, HOLD_FILE);
+  const told = (state: string) => { if (state !== 'ok') return; try { rmSync(holdFile, { force: true }); } catch (e) { log.warn('the hold after a move could not be cleared', errMsg(e)); } };
+  if (now) {
+    if (now.state !== system.cloudState()) system.setCloudState(now);
+    told(now.state);
+  } else if (existsSync(holdFile)) {
+    log.warn('just moved here: held until the backend answers');
+    system.setCloudState({ state: 'on-hold' });
+  }
   await core.start();
-  const heartbeat = new Heartbeat({ cfg, cloud, locale, log, core: () => core, ...(o.fetch ? { fetch: o.fetch } : {}) });
+  const heartbeat = new Heartbeat({ cfg, cloud, locale, log, core: () => core, onAnswer: told, ...(o.fetch ? { fetch: o.fetch } : {}) });
   heartbeat.start();
   log.info(`labib-headless: gateway on port ${core.gateway.port}, ${cloud.publicUrl ? `public address ${cloud.publicUrl}` : 'waiting for the backend to bootstrap it'}`);
   const running = core;

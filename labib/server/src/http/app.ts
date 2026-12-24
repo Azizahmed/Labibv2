@@ -28,8 +28,10 @@ import { clientAddress } from './clientip';
 import { safeNext } from './next';
 import { mountWebApp, ownForm, webCookie } from './webApp';
 import { RateLimiter } from './ratelimit';
+import { deleteLinkText, mountDeletionApi, mountDeletionPages } from './deletion';
 import { mountPanel } from '../panel/routes';
 import { mountAdminApi } from '../panel/api';
+import { readiness } from '../services/watch';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
 // `webToken`: the cookie's session, on /app/v1 only (webApp.ts). `ownHeaders`: the response set its own policy and caching
@@ -141,6 +143,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     }
     if (err instanceof UniqueViolation) return c.json(E.conflict('That already exists.').body(), 409);
     ctx.log(`500 ${c.req.method} ${c.req.path}: ${errMessage(err)}`);
+    ctx.alerts.serverError(c.req.method, c.req.path);
     return c.json(E.internal().body(), 500);
   });
   app.notFound((c) => c.json(E.notFound().body(), 404));
@@ -278,6 +281,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   /* --------------------------------------------------- account and overview */
 
   v1.get('/account', async (c) => c.json(await accountView(ctx, A(c).account)));
+  mountDeletionApi(v1, s, { account: (c) => A(c as Ctx0).account, passwordGate });
   v1.patch('/account/profile', async (c) => {
     const b = await body(c, z.object({ name: z.string().max(120).nullish(), phone: z.string().max(40).nullish() }));
     const updated = await s.auth.updateProfile(A(c).account.id, b);
@@ -503,7 +507,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // the web version at /app: its page, its files, and the same API for its cookie (webApp.ts guards it)
   mountWebApp(app, ctx.config, WEB_COOKIE);
   app.route('/app/v1', v1);
+  // `/health`: this process answers (the platform restarts one that doesn't). `/health/ready`: it can do its work (an outside monitor asks this)
   app.get('/health', (c) => c.json({ ok: true }));
+  const ready = readiness(s);
+  app.get('/health/ready', async (c) => { const r = await ready(); return c.json(r, r.ok ? 200 : 503); });
 
   /* ------------------------------------------------------------ web pages */
 
@@ -567,19 +574,26 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const f = queryFlow(c);
     if (!ctx.google) return c.html(messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 404);
     if (!f) return html(c, messagePage(l, c.get('nonce'), tr('title', l), tr('badLink', l)), 400);
-    const st = rnd(24).toString('base64url'), nonce = rnd(24).toString('base64url'), verifier = rnd(48).toString('base64url');
-    const cookie = signPayload(ctx.config.serverSecret, { k: 'google', s: st, n: nonce, v: verifier, f, l, e: ctx.clock() + 10 * 60_000 });
-    setCookie(c, GOOGLE_COOKIE, cookie, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/auth/google', maxAge: 600 });
-    return c.redirect(ctx.google.authorizeUrl({ state: st, nonce, codeChallenge: sha256b64url(verifier), redirectUri: googleRedirect() }));
+    return startGoogle(c, l, { f });
   });
+  /** `f`: a sign-in's own values; `prove`: the account someone proves is theirs, to delete it (http/deletion.ts) */
+  const startGoogle = (c: Ctx0, l: 'ar' | 'en', what: { f: SignInFlow } | { prove: string }): Response => {
+    const st = rnd(24).toString('base64url'), nonce = rnd(24).toString('base64url'), verifier = rnd(48).toString('base64url');
+    const cookie = signPayload(ctx.config.serverSecret, { k: 'google', s: st, n: nonce, v: verifier, ...what, l, e: ctx.clock() + 10 * 60_000 });
+    setCookie(c, GOOGLE_COOKIE, cookie, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/auth/google', maxAge: 600 });
+    return c.redirect(ctx.google!.authorizeUrl({ state: st, nonce, codeChallenge: sha256b64url(verifier), redirectUri: googleRedirect() }));
+  };
   app.get('/auth/google/callback', async (c) => {
-    const p = openPayload<{ k: string; s: string; n: string; v: string; f: SignInFlow; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
+    const p = openPayload<{ k: string; s: string; n: string; v: string; f?: SignInFlow; prove?: string; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
     deleteCookie(c, GOOGLE_COOKIE, { path: '/auth/google' });
     const l = p?.l ?? lang(c);
     const fail = (key: 'googleFailed' | 'googleUnverified' | 'badLink' | 'errClosed' = 'googleFailed') => html(c, messagePage(l, c.get('nonce'), tr('title', l), tr(key, l)), 400);
     const code = c.req.query('code');
     if (!ctx.google || !p || p.k !== 'google' || p.e < ctx.clock() || !code || !safeEqual(c.req.query('state') ?? '', p.s)) return fail();
-    const f = flowOf(p.f);
+    if (p.prove) {
+      try { return await deletionPages.provedByGoogle(c, p.prove, await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n }), l); } catch (e) { ctx.log(`google proof: ${errMessage(e)}`); return fail(); }
+    }
+    const f = p.f ? flowOf(p.f) : null;
     if (!f) return fail('badLink');
     let account: AccountRow;
     try {
@@ -689,6 +703,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? PLANS[sub.plan].name : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action,
+      ...(sc.owner.kind === 'account' ? { more: { href: '/account/delete', label: deleteLinkText(l) } } : {}),
     }));
   };
   const changeSubscription = async (c: Ctx0) => {
@@ -704,6 +719,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (c.req.method === 'POST' && !ownForm(c, new URL(ctx.config.publicUrl).origin)) throw new ApiError(403, 'invalid_request', 'This request isn’t from Labib’s own page.');
     await next();
   });
+  // (after the check above, which its forms need too)
+  const deletionPages = mountDeletionPages(app, s, { webAuth, passwordGate, lang, startGoogle });
   app.get('/account', renderAccount);
   app.get('/account/teams/:id', renderAccount);
   const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };

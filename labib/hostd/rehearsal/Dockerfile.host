@@ -1,0 +1,9 @@
+# The rehearsal's host tools: nginx with this folder's real configuration and labib-nginx-sync, a certificate authority of
+# its own in place of Let's Encrypt, and the names' DNS. Build context: labib/hostd.
+FROM alpine:latest
+RUN apk add --no-cache nginx dnsmasq openssl curl
+COPY deploy/nginx/labib-computers.conf deploy/nginx/labib-hostd.conf /reh/
+COPY deploy/labib-nginx-sync rehearsal/host.sh rehearsal/acme.sh /reh/
+# a Windows checkout may have made the line endings CRLF
+RUN sed -i 's/\r$//' /reh/* && chmod +x /reh/labib-nginx-sync /reh/*.sh
+CMD ["/reh/host.sh"]

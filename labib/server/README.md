@@ -67,6 +67,8 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `TRUST_PROXY` | how many proxies in front append to `X-Forwarded-For` (CranL: 1). The client address is read that many entries from the right, as the relay does; default 1 in production, 0 (the socket) elsewhere |
 | `JOIN_URL` | the origin of join and invite links (`/j/<code>`, `/invite`). Default: `PUBLIC_URL`, since this server serves both |
 | `ALERT_ACCOUNTS` | Labib's operator accounts (emails): their own computers get a `credit_low` notice, at most once a day, when the compute provider's prepaid credit runs low. Customers never see it |
+| `ALERT_EMAILS` | who gets an email when something breaks (5 addresses at most, comma separated; they need no Labib account). Empty: the addresses in `ALERT_ACCOUNTS`. Neither, or no email service (`SNDR_API_KEY` or `EMAIL_API_KEY`): alerts are lines in the log only. See "Alerts" below |
+| `RELAY_HEALTH_URL` | the relay's health address, looked at every minute. Unset: `https://relay.labib.bot/health` with `NODE_ENV=production`, nothing otherwise (so set it on a deploy that runs in development mode); `none`: not looked at |
 | `SYNC_ACCOUNTS` | who has one synced Labib (`docs/SYNC-PLAN.md`). Empty (the default): nobody begins. `since:2027-01-31`: accounts made from that day on (Riyadh). Emails, comma separated, also beside a `since`: those accounts. `all`: everyone. Read by the apps with the account and by a cloud computer with its heartbeat. An account that has begun keeps it when it is no longer named here: its computers hold the same agents by then, and apart each would run everything twice |
 | `STARTER_OFFER`, `STARTER_OFFER_HALALAS`, `STARTER_OFFER_MONTHS`, `STARTER_OFFER_UNTIL` | the pre-launch offer on Starter, paid monthly. `STARTER_OFFER=1` switches it on: the catalog's Starter carries `offer` and a Starter monthly checkout is charged `STARTER_OFFER_HALALAS` (default 4400, SAR 44, VAT included) in place of the plan's SAR 89, for the subscriber's first `STARTER_OFFER_MONTHS` billing months (default 1; 0: for as long as they stay on Starter monthly), then the plan's price. `STARTER_OFFER_UNTIL` (`YYYY-MM-DD`, to the end of that day in Riyadh) closes it to newcomers; empty: until switched off. Off (the default): SAR 89 everywhere, no code change; whoever joined during the offer keeps what they were promised (`subscription_offers`). The price in `plans.ts` never changes |
 | `PANEL_OPERATORS` | who may sign in to the operator panel at `/panel` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Empty (the default): no panel, every `/panel` address answers 404. See "The operator panel" below |
@@ -96,6 +98,122 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/overview), a
 
 For work on the window, `pnpm --filter @appubot/desktop dev:web` serves it at `http://localhost:5199/app` against `LABIB_WEB_BACKEND` (default `https://run.labib.bot`).
 
+## Alerts
+
+When something breaks, the operators get an email (`ALERT_EMAILS`, through the same service as every other email: SNDR with `SNDR_API_KEY`, else CranL) and the
+log gets a line starting with `ALERT`. The mail has ids only, never a customer's name or address: addresses, tokens and
+what a customer's computer answered are cut from an error's words (`plain`). `services/alerts.ts` decides
+what is told, `services/watch.ts` looks every minute, beside the job queue so a long backup doesn't hold it up.
+
+| What | Told |
+|---|---|
+| a server (`compute_hosts`, active or draining) doesn't answer `GET /v1/info` | after 2 minutes away |
+| a server has 90% of its computers taken; has under 4896 MB free (one Starter computer and hostd's own reserve); or lacks the computers' image | after 10 minutes |
+| the relay's `/health` isn't 200 | after 2 minutes |
+| a job failed for good (making, waking, resizing, stopping, deleting a computer, a nightly copy, the minute check…); a computer or resize that was paid for and not given, with its order | at once |
+| moving a computer to another server failed (it went back to the old one), has been stuck for over 30 minutes after the switch, or left a copy that can't be deleted; not one that was cancelled | at once |
+| renewals that end in an error (not a declined card: that is the customer's) | at once |
+| the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
+| 10 answers with a 500 within 5 minutes, in one process | at once |
+| the compute credit is low (hourly), or CranL's webhook says so | at once |
+| an error nobody handles (`unhandledRejection`) | at once |
+| any other log line with `ALERT:` at its beginning, or at the beginning of the error it ends with (so new code has only to log one; SNDR's month being used up is one) | at once |
+
+**Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week), and once when it is
+over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is
+gathered and told together, an hour later at the earliest. The state is the `alerts` table, changed under a row lock, so a
+restart repeats nothing and of several processes one sends. Raising an alert never throws: the work that raised it goes on.
+
+**The month's emails** (SNDR's free plan: 3,000, one address each) are shared with the codes people sign up with, so alerts
+have a share they can't pass: `MAILS_A_DAY` (15) emails in 24 hours go out by themselves, each address counted; what comes
+after waits and goes together, one mail to each address every 4 hours. Nothing is left out. If something broke every hour all
+month, that is about 630 emails with one address, 990 with three, 1,350 with five; an ordinary problem is two or three.
+
+**A mail that doesn't go** is tried again after ten minutes, or after six hours when the service refuses it (the month is used
+up). An address whose mail bounced is left out and the log says which (by its place in `ALERT_EMAILS`). One address that
+fails holds up neither the others nor the next news. After three days a mail is let go.
+
+**`ALERT_EMAILS` beside `ALERT_ACCOUNTS`**: the second names Labib accounts, whose own computers show the `credit_low` notice
+in the app. A mail needs only an address, and the right one may have no account (a shared mailbox, another provider), so it
+has a setting of its own and falls back to the accounts.
+
+**Health**: `GET /health` says only that the process answers; the platform restarts by it, so it stays that cheap.
+`GET /health/ready` says whether the backend can work: the database answered within 2 seconds, and a worker (this process's or
+another's) was alive in the last 3 minutes. 200, or 503 with which of the two it is, and nothing else. It is kept for 5
+seconds, so it may be asked often. Don't give it to the platform as the restart check: a restart doesn't cure a database.
+
+**What the backend can't tell** is its own death, the death of its database (that is where the alerts are kept), or of the
+email service. For that, set up a monitor outside CranL (any free uptime service):
+
+1. `https://run.labib.bot/health/ready`, every 5 minutes or oftener, expecting status 200, told after 2 failures in a row.
+2. `https://relay.labib.bot/health`, the same.
+3. Told by email to an address that doesn't depend on Labib (not `@labib.bot`), and by the service's phone app if it has one.
+
+**Try it** after setting `ALERT_EMAILS`: the log's first lines say `alerts are emailed to 1 address(es)`. Enrol a server with a
+wrong address in the admin console ("save without live probe"), wait three minutes for the mail, then remove it: the mail
+that says it is over comes about ten minutes later.
+
+An unhandled rejection doesn't end this process, as it doesn't the relay's or hostd's: it is logged and told. An exception
+nobody caught still does, and the platform starts it again.
+
+## Deleting an account
+
+A person deletes their own account at `/account/delete` (linked on the account page, and what the app stores' listings can
+point to), or through `/v1/account/deletion` in the apps. An operator does it for someone who wrote to support
+(`POST /v1/admin/customers/:id/delete`, owner role, the customer's email typed and a reason, in `panel_audit`).
+`services/deletion.ts`, `services/leaving.ts`, `http/deletion.ts`.
+
+1. **Asking** needs a proof made now (being signed in isn't one): the password, a code to the account's email
+   (`OTP_SENDER=email`, and only an email that was confirmed), or Google; and the account's email, typed. The page says
+   what goes, until when the plan is paid, and which teams go or lose their card. The only admin of a team other people are
+   on is refused until there is another admin or the team is deleted. Someone with no way to prove it writes to support.
+2. **At once** nothing is charged any more: the renewal stops, a payment that failed isn't tried again, a team's plan isn't
+   charged to this person's card, nothing can be bought, and a payment page paid too late is refunded by itself. An email
+   says the day and where to call it off (asking and calling off in turn sends 4 emails a day at most).
+3. **`DELETE_WAIT_DAYS` (14) days** everything works as before, and it can be called off: the plan then renews as it did.
+   The privacy page promises 30 days, so 16 are left for a server that is down. A request made from an account whose email
+   was never confirmed is void once the email's owner has taken the account over.
+4. **Then the worker** (`accounts.deletions` hourly, `account.delete` per account) closes the account; ends its plan and
+   forgets its card; removes sessions, grants, password and Google identity; takes it off its teams; writes the last email;
+   blanks its email, name and number everywhere; removes voice use, sealed secrets, own computers and join requests; and
+   last deletes the cloud computer with its volume and copies, the one a move left on another server too. A move under way
+   is let end first (labib/hostd README, "Moving computers"). Each step can be done again, so a crash is taken up where it
+   stopped. Two days late, the operators get an alert.
+
+**Teams**: one nobody else is on goes with the account. If the person became the only admin while it waited, the member who
+has been there longest becomes one, and the operators are told. A team its owner had already archived, and that no other
+admin could restore, goes too.
+
+**What stays**: `payments` (the law), with the account's id and no name, email or team name; `panel_audit`; the emptied
+`accounts` row (`deleted+<id>@deleted.invalid`) and its `account_deletions` row, so those ids point at something. The email
+is free at once: signing up with it is a new account. EdfaPay keeps its own records and card token (its API as used here has
+no call to remove one; nothing here can charge it any more), and CranL's database backups hold the old rows until they roll
+over. Paid time that is left isn't refunded by itself: `docs/legal/refunds.md` applies.
+
+An account in `PANEL_OPERATORS` can't be deleted until it is taken out of there.
+
+## How long rows are kept
+
+Hourly (`rows.clean`, `services/cleanup.ts`), 500 at a time and 10,000 of a kind at most in a round. The constants and
+`docs/legal/privacy.md` must say the same.
+
+| Rows | Go |
+|---|---|
+| sessions | 7 days after they ran out or were signed out |
+| one-time codes, sign-in grants | 1 day after they ran out |
+| the operators' panel sessions | 30 days after they ended (the audit stays) |
+| a server's enrol token | 7 days after it ran out |
+| team join codes, requests to join, invites | 30 days after they ran out; an answered request 30 days after its answer |
+| jobs | done: 3 days; failed for good: 30 days |
+| webhook ids (`payment_events`) | 90 days |
+| a cloud computer's access log | 365 days |
+| an alert that is over; the watch's times | 90 days |
+| a browser's request to sign in through the app | 1 day |
+
+Never by age: accounts, teams, subscriptions, payments, `panel_audit`, and anything open, queued or unsent. Nor a computer's
+moves (`computer_moves`): they say where a copy is still kept and which tokens were given out, and go with their computer when its
+account is deleted.
+
 ## The operator panel (`/panel`)
 
 Labib's own panel for running the business, served by this server (`src/panel`): an overview (customers, paying
@@ -119,6 +237,8 @@ the same tables through the same repository and deploys with it; nothing new hol
   `KEEP_DAYS_AFTER_END` days. `computers.wantHost` keeps the picked server: the computer is made there or fails, never on
   another. A computer already made stays on its server (there is no move yet), and someone who pays needs a confirmation,
   since their card is forgotten. Tests: `test/freePlans.test.ts`.
+- **Deleting a customer's account** they asked support for (owner role): "Deleting an account" above. Called off with
+  `POST /v1/admin/customers/:id/delete/undo`. The website's admin console has no button for either yet.
 - **What it never shows**: chats and agent memory are not in this database; tokens, card tokens, computer keys and
   addresses are never put on a page (`panel/service.ts` names every field it returns; `test/panel.test.ts` checks it).
 - Next: hosts in the database and one-command enrolment, `docs/design/panel-hosts.md`.
@@ -156,5 +276,5 @@ On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20
 
 Real: every route of the contract except the ones below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
 
-Not done: SMS; an email service run against the live CranL (written from its public API document); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); account deletion; an admin panel (refunds and suspensions are service methods).
+Not done: SMS; an email service run against the live CranL (written from its public API document); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); an admin panel (refunds and suspensions are service methods).
 Transactions: each repository call is atomic, a flow across several is not (a webhook that fails halfway forgets its delivery so the gateway's retry redoes it; the steps are written to be repeatable).

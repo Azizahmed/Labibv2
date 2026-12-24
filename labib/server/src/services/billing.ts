@@ -11,6 +11,7 @@ import { E } from '../errors';
 import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
 import { DAY, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
+import { giveBack, isLeaving, mayCharge, refuseLeaving } from './leaving';
 import { clearOffer, dueAmount, grantOffer, offerOf, spendOfferMonth } from './offer';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
 import { creditVoiceHour } from './voice';
@@ -72,6 +73,7 @@ export class BillingService {
   private async newOrder(account: AccountRow, req: CloudCheckoutRequest, extra: CheckoutExtra): Promise<PaymentRow> {
     if (!this.ctx.config.SIGNUPS_OPEN) throw E.signupsClosed();
     if (!account.emailVerified) throw E.emailUnverified();
+    await refuseLeaving(this.ctx, account.id);
     const work = isWorkPlan(req.plan);
     if (!work && (extra.mark || extra.teamId)) throw E.invalid('A team workspace is on a Work plan.');
     if (work) {
@@ -154,6 +156,8 @@ export class BillingService {
       this.ctx.log(`payment ${pay.id}: the gateway says ${ev.amountHalalas} halalas, the order was ${pay.amount}; not applied`);
       return 'ignored';
     }
+    // its buyer asked for their account to be deleted meanwhile: nothing starts, the money goes back
+    if ((pay.purpose === 'checkout' || pay.purpose === 'voice_hour') && (await isLeaving(this.ctx, pay.accountId))) { await giveBack(this.ctx, pay, ev, (id) => this.refund(id)); return 'ok'; }
     // activation first, the order is marked paid last: a failure halfway leaves it pending, and the gateway's retry redoes the
     // (repeatable) steps instead of finding an approved order and skipping the work the customer paid for
     if (pay.purpose === 'checkout') await this.activate(pay, ev);
@@ -217,6 +221,7 @@ export class BillingService {
   async giveFree(accountId: string, o: { plan: CloudPlanId; until: number | null; by: string; host: string | null }): Promise<{ sub: SubscriptionRow; computer: ComputerRow }> {
     if (planIsWork(o.plan)) throw E.invalid('A free plan is a personal plan.');
     const owner: Owner = { kind: 'account', id: accountId };
+    await refuseLeaving(this.ctx, accountId);
     const now = this.ctx.clock();
     const fields = {
       plan: o.plan, interval: 'monthly' as const, status: 'active' as const, periodStart: now, periodEnd: o.until ?? now + periodLengthMs('monthly'), seats: null,
@@ -255,6 +260,7 @@ export class BillingService {
     const sub = await subOf(this.ctx, o);
     if (!sub || sub.status === 'expired' || sub.status === 'cancelled') throw E.noSubscription('Nothing to manage yet.');
     if (sub.free) throw E.conflict(FREE_PLAN);
+    if (!cancel && o.kind === 'account') await refuseLeaving(this.ctx, o.id);
     return (await this.ctx.repo.subscriptions.update(sub.id, { cancelAtPeriodEnd: cancel, updatedAt: this.ctx.clock() }))!;
   }
 
@@ -326,6 +332,7 @@ export class BillingService {
 
   async changePlan(account: AccountRow, o: Owner, req: CloudPlanChangeRequest): Promise<CloudPlanChangeResponse> {
     const sub = await this.liveSub(o);
+    await refuseLeaving(this.ctx, account.id);
     const to = await this.validateChange(o, sub, req);
     const { newCycle, ...preview } = await this.compute(o, sub, to);
     const now = this.ctx.clock();
@@ -373,6 +380,12 @@ export class BillingService {
     const order = await this.ctx.repo.payments.insert({
       id: newId('ord'), subscriptionId: sub.id, ownerKind: sub.ownerKind, ownerId: sub.ownerId, accountId, purpose, amount, currency: 'SAR', status: 'pending', providerTxnId: null, meta, createdAt: now, updatedAt: now,
     });
+    // the card of someone who is leaving is never charged: the last look, right before the gateway is asked
+    if (!(await mayCharge(this.ctx, sub, accountId))) {
+      await this.ctx.repo.payments.update(order.id, { status: 'declined', updatedAt: this.ctx.clock() });
+      this.ctx.log(`${order.id} was not charged: the card is of an account that is being deleted`);
+      return { status: 'declined', orderId: order.id };
+    }
     let result;
     try { result = await this.ctx.payments.chargeRecurring({ orderId: order.id, recurringToken: sub.recurringToken!, amountHalalas: amount, currency: 'SAR', description }); } catch (e) {
       this.ctx.log(`charging ${order.id} failed: ${errMessage(e)}`);
@@ -407,9 +420,12 @@ export class BillingService {
   async runRenewals(): Promise<void> {
     const now = this.ctx.clock();
     const due = await this.ctx.repo.subscriptions.find({ status: { in: ['active', 'past_due'] }, periodEnd: { lte: now } });
+    const failed: { key: string; text: string }[] = [];
     for (const sub of due) {
-      try { await this.renewOne(sub); } catch (e) { this.ctx.log(`renewal of ${sub.id} failed: ${errMessage(e)}`); }
+      try { await this.renewOne(sub); } catch (e) { this.ctx.log(`renewal of ${sub.id} failed: ${errMessage(e)}`); failed.push({ key: sub.id, text: `subscription ${sub.id}: ${errMessage(e)}` }); }
     }
+    // an error, not a card that was declined (that is the customer's to put right, and their app says so)
+    await this.ctx.alerts.state('billing.renewals', 'Renewals end in an error', failed);
   }
 
   private async renewOne(sub: SubscriptionRow): Promise<void> {

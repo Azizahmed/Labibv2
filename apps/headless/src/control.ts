@@ -51,7 +51,9 @@ const DESKTOP_SOCKETS_MAX = 3;
 export const DESKTOP_PATH = '/websockify';
 
 /** what the bootstrap told, kept so a restart (a stopped computer starting again) knows its own address without being told twice */
-interface BootstrapFile { publicUrl: string; backendUrl?: string; hostName?: string }
+interface BootstrapFile { publicUrl: string; backendUrl?: string; hostName?: string; /** LABIB: `CloudDeps.formerUrls` */ formerUrls?: string[] }
+/** how many addresses a computer that moved more than once remembers */
+const FORMER_URLS_MAX = 8;
 
 const DesktopRequestSchema = z.object({ ttlSec: z.number().int().min(5).max(600).optional() });
 /** `person`: the person removed it (absent: the backend made room for another device) */
@@ -88,6 +90,7 @@ export class ControlApi {
         const b = JSON.parse(readFileSync(file, 'utf8')) as Partial<BootstrapFile>;
         if (b.publicUrl) o.cloud.publicUrl = b.publicUrl;
         if (b.backendUrl) o.cloud.backendUrl = b.backendUrl;
+        if (Array.isArray(b.formerUrls)) o.cloud.formerUrls = b.formerUrls.filter((u) => typeof u === 'string').slice(0, FORMER_URLS_MAX);
       }
     } catch { /* told again at the next bootstrap */ }
     if (!o.cloud.publicUrl && o.cfg.publicUrl) o.cloud.publicUrl = o.cfg.publicUrl;
@@ -173,11 +176,14 @@ export class ControlApi {
   private async bootstrap(core: Core, body: unknown): Promise<Reply> {
     const req = ControlBootstrapRequestSchema.parse(body);
     const { cloud, cfg } = this.o;
+    const before = cloud.publicUrl;
     cloud.publicUrl = req.publicUrl.replace(/\/+$/, '');
+    // LABIB: moved to another host: what still points at the old address (a Telegram webhook) is this computer's
+    if (before && before !== cloud.publicUrl) cloud.formerUrls = [before, ...(cloud.formerUrls ?? [])].filter((u, i, all) => u !== cloud.publicUrl && all.indexOf(u) === i).slice(0, FORMER_URLS_MAX);
     cloud.backendUrl = req.backendUrl.replace(/\/+$/, '');
     core.ctx.deps.hostName = req.hostName;
     try {
-      writeFileAtomic(join(cfg.systemDir, 'cloud-bootstrap.json'), JSON.stringify({ publicUrl: cloud.publicUrl, backendUrl: cloud.backendUrl, hostName: req.hostName } satisfies BootstrapFile), 0o600);
+      writeFileAtomic(join(cfg.systemDir, 'cloud-bootstrap.json'), JSON.stringify({ publicUrl: cloud.publicUrl, backendUrl: cloud.backendUrl, hostName: req.hostName, ...(cloud.formerUrls?.length ? { formerUrls: cloud.formerUrls } : {}) } satisfies BootstrapFile), 0o600);
     } catch (e) { this.o.log.warn('saving the bootstrap failed', errMsg(e)); }
     if (req.timeZone !== undefined || req.locale !== undefined) this.o.locale.set({ ...(req.timeZone ? { timeZone: req.timeZone } : {}), ...(req.locale ? { locale: req.locale } : {}) });
     const s = core.ctx.s;

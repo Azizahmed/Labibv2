@@ -198,6 +198,20 @@ else works as before: signing in, its own computer, a team it is already on. Two
 | `GET /v1/promo` | P | - | `{ id, open, model }` | No app asks since 2026-12-09 (the launch gift was removed); kept for older desktops. Labib has no free Claude day: answers `{ id: 'none', open: false, model: 'none' }` |
 | `POST /v1/promo/start` | S | `{}` | `{ enabled: false }` | No app asks since 2026-12-09; kept for older desktops. Answers `{ enabled: false }` |
 
+**Deleting the account** (`src/services/deletion.ts`, `src/http/deletion.ts`; labib/server/README.md, "Deleting an account"). No app calls these yet: an app may simply open `url`.
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `GET /v1/account/deletion` | S | - | `{ deletion: { askedAt, deleteAt, started, by: person\|operator } \| null, waitDays: 14, ways: (password\|code\|google)[], blockedBy: [{ id, name }], teamsDeleted: [{ id, name }], teamsUnpaid: [{ id, name }], paidUntil: ms \| null, url }`. Show it before asking. `ways` empty: the person writes to support; only `google`: open `url` (`/account/delete`) |
+| `POST /v1/account/deletion` | S | `{ confirm: the account's email, password }` or `{ confirm, code (6 digits, from /v1/auth/otp/request) }` | the same view, with `deletion`. Asked again: the same day. `invalid` (400) for another email; 401 for a wrong password; `last_admin` (409) while `blockedBy` isn't empty; `rate_limited` |
+| `POST /v1/account/deletion/undo` | S | `{}` | the same view; `conflict` (409) once `started`, or when nothing was asked |
+| `GET /account/delete` | web session | - | the page: proof (password, code or Google), the email typed, and calling it off. Without a session it asks to sign in and comes back |
+| `GET /v1/admin/customers/:id` | operator | - | also `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null` |
+| `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ confirm: the customer's email, reason }` | `{ deletion }`; the same wait and refusals |
+| `POST /v1/admin/customers/:id/delete/undo` | operator (owner role) | `{ reason }` | `{ ok: true }` |
+
+While a deletion waits, checkouts, plan changes and voice hours answer `conflict` (409); everything else works. Once it is done every session answers 401, and the same email makes a new account.
+
 Every computer route (`/computer...`) also exists under `/v1/teams/:id/computer...` for a team's shared computer: any member may use it, only
 admins `backups` and `repair`; a non-member gets 404 `not_found`. `devices` on a team's computer lists and removes only the caller's own devices.
 The pairing role on a team follows the person's role (admin -> `owner`, member -> `full`); the request's `role` is not sent there.
@@ -310,7 +324,11 @@ and English.
 | `POST /v1/computer/sealed` | C | `CloudSealedRequestSchema` | `CloudSealedSchema`, the cloud computer's side of `POST /v1/sealed`; 404 for a team's computer |
 | `POST /v1/connect/ticket` | C | as above | as above (account = the owner) |
 
-The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
+The backend token is `bk_<computerId>.<mac>`, given to the computer at creation (env, section 5). Labib: a computer that moved to
+another host has `bk_<computerId>~<n>.<mac>`, `n` one higher each time; only the one its row names counts. A valid token of another `n`
+(the old copy, or a new one that isn't switched to yet) gets `state: on-hold` from `heartbeat` and `standing`, and 401 elsewhere.
+While it moves, the computer view is `waking` with a `progress` line, and afterwards `computer.movedFrom` lists its earlier addresses, so
+an app that paired by one of them knows it (labib/hostd README, "Moving computers"). The heartbeat's `busy`, `clients`, `viewers` keep the computer awake (the idle sweep pauses
 a computer unseen for `IDLE_MINUTES`); `nextWakeAt` is when a routine is due (the server wakes it then); `notices` are stored (<= 50 kept); `revision` is the image revision (`Fix your computer`).
 
 ### 2.5.1 Spoken replies (2026-12-09, logged items 76 and 77)
@@ -375,7 +393,8 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 |---|---|---|
 | `POST /v1/webhooks/edfapay` | W: `X-EdfaPay-Signature` = hex HMAC-SHA256(webhook secret, raw body) | payment events (section 4). Always `200` for a valid delivery; `401` for a bad signature |
 | `POST /v1/webhooks/cranl` | W: `CranL-Signature: t=<unix>,v1=<hex HMAC-SHA256("<t>.<body>")>`, within 10 minutes | sandbox state (`sandbox.sleeping`, `sandbox.running`, `sandbox.failed`, `sandbox.deleted`) and credit alerts (`credit.low`, `credit.depleted`, `budget.threshold`) |
-| `GET /v1/health`, `GET /health` | P | `{ ok: true }` |
+| `GET /v1/health`, `GET /health` | P | `{ ok: true }`: the process answers |
+| `GET /health/ready` | P | `200 { ok: true, database: 'ok', worker: 'ok' }`, or `503` with `database: 'down'` or `worker: 'late'`: for an outside monitor (labib/server/README.md, "Alerts") |
 
 ---
 

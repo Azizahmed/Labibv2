@@ -39,11 +39,24 @@ export interface Repo {
   runners: Table<T.RunnerRow>;
   sealed: Table<T.SealedRow>;
   appRequests: Table<T.AppRequestRow>;
+  moves: Table<T.MoveRow>;
+  /** change a computer, or a move, by what its row says now: the row after, or undefined when `f` changed nothing (atomic) */
+  changeComputer(id: string, f: (row: T.ComputerRow) => Partial<T.ComputerRow> | null): Promise<T.ComputerRow | undefined>;
+  changeMove(id: string, f: (row: T.MoveRow) => Partial<T.MoveRow> | null): Promise<T.MoveRow | undefined>;
+  alerts: Table<T.AlertRow>;
+  accountDeletions: Table<T.AccountDeletionRow>;
+  pulses: Table<T.PulseRow>;
   /**
    * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
    * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
    */
   changeRunner(fresh: T.RunnerRow, f: (row: T.RunnerRow) => Partial<T.RunnerRow> | null): Promise<T.RunnerRow>;
+  /** the same for an account's asked-for deletion: of calling it off and starting it, one wins */
+  changeDeletion(fresh: T.AccountDeletionRow, f: (row: T.AccountDeletionRow) => Partial<T.AccountDeletionRow> | null): Promise<T.AccountDeletionRow>;
+  /** the same for one problem the operators are told about */
+  changeAlert(fresh: T.AlertRow, f: (row: T.AlertRow) => Partial<T.AlertRow> | null): Promise<T.AlertRow>;
+  /** note that `id` happened `at`, unless it did less than `gapMs` before: true for the one call that noted it (atomic) */
+  beat(id: string, at: number, gapMs: number): Promise<boolean>;
   /** the same for an account's sealed shelf */
   changeSealed(fresh: T.SealedRow, f: (row: T.SealedRow) => Partial<T.SealedRow> | null): Promise<T.SealedRow>;
   /**
@@ -81,6 +94,8 @@ export function memoryRepo(): Repo {
     runners: new MemoryTable(T.runners),
     sealed: new MemoryTable(T.sealed),
     appRequests: new MemoryTable(T.appRequests),
+    moves: new MemoryTable(T.moves),
+    accountDeletions: new MemoryTable(T.accountDeletions), alerts: new MemoryTable(T.alerts), pulses: new MemoryTable(T.pulses),
   };
   return {
     ...tables,
@@ -98,10 +113,24 @@ export function memoryRepo(): Repo {
       try { await tables.runners.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.runners.mutate(fresh.id, f)) ?? (await tables.runners.get(fresh.id))!;
     },
+    async changeDeletion(fresh, f) {
+      try { await tables.accountDeletions.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.accountDeletions.mutate(fresh.id, f)) ?? (await tables.accountDeletions.get(fresh.id))!;
+    },
+    async changeAlert(fresh, f) {
+      try { await tables.alerts.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.alerts.mutate(fresh.id, f)) ?? (await tables.alerts.get(fresh.id))!;
+    },
+    async beat(id, at, gapMs) {
+      try { await tables.pulses.insert({ id, at }); return true; } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return !!(await tables.pulses.mutate(id, (r) => (r.at <= at - gapMs ? { at } : null)));
+    },
     async changeSealed(fresh, f) {
       try { await tables.sealed.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.sealed.mutate(fresh.id, f)) ?? (await tables.sealed.get(fresh.id))!;
     },
+    changeComputer: (id, f) => tables.computers.mutate(id, f),
+    changeMove: (id, f) => tables.moves.mutate(id, f),
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
     consumeOtp: async (id, at) => !!(await tables.otps.mutate(id, (r) => (r.consumedAt === null ? { consumedAt: at } : null))),
@@ -125,17 +154,22 @@ async function changeRow<R extends { id: string }>(pool: pg.Pool, def: T.TableDe
   if (!(await table.get(fresh.id))) {
     try { await table.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
   }
+  return (await changeExisting(pool, def, fresh.id, f)).row!;
+}
+
+/** a row changed by what it holds now: the row after (none: undefined) and whether `f` changed it; atomic */
+async function changeExisting<R extends { id: string }>(pool: pg.Pool, def: T.TableDef<R>, id: string, f: (row: R) => Partial<R> | null): Promise<{ row: R | undefined; changed: boolean }> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     // the row is locked until COMMIT: another copy asking meanwhile waits and then sees this one's change
-    await client.query(`SELECT id FROM ${def.name} WHERE id = $1 FOR UPDATE`, [fresh.id]);
+    await client.query(`SELECT id FROM ${def.name} WHERE id = $1 FOR UPDATE`, [id]);
     const rows = new PgTable<R>(client, def);
-    const cur = (await rows.get(fresh.id))!;
-    const patch = f(cur);
-    const next = patch ? (await rows.update(fresh.id, patch))! : cur;
+    const cur = await rows.get(id);
+    const patch = cur ? f(cur) : null;
+    const row = patch ? (await rows.update(id, patch))! : cur;
     await client.query('COMMIT');
-    return next;
+    return { row, changed: !!patch };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw e;
@@ -144,6 +178,8 @@ async function changeRow<R extends { id: string }>(pool: pg.Pool, def: T.TableDe
 
 export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
   const pool = new pg.Pool({ connectionString: url, max: 10 });
+  // the database went away under an idle connection: the pool makes a new one. With nobody listening this event ends the process
+  pool.on('error', (e) => console.error(`${new Date().toISOString()} a database connection was lost: ${e.message}`));
   await migrate(pool);
   const tables = {
     accounts: new PgTable(pool, T.accounts), sessions: new PgTable(pool, T.sessions), otps: new PgTable(pool, T.otps), grants: new PgTable(pool, T.grants),
@@ -159,6 +195,8 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     runners: new PgTable(pool, T.runners),
     sealed: new PgTable(pool, T.sealed),
     appRequests: new PgTable(pool, T.appRequests),
+    moves: new PgTable(pool, T.moves),
+    accountDeletions: new PgTable(pool, T.accountDeletions), alerts: new PgTable(pool, T.alerts), pulses: new PgTable(pool, T.pulses),
   };
   return {
     ...tables,
@@ -203,6 +241,14 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     },
     changeRunner: (fresh, f) => changeRow(pool, T.runners, fresh, f),
     changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
+    changeComputer: async (id, f) => { const r = await changeExisting(pool, T.computers, id, f); return r.changed ? r.row : undefined; },
+    changeMove: async (id, f) => { const r = await changeExisting(pool, T.moves, id, f); return r.changed ? r.row : undefined; },
+    changeAlert: (fresh, f) => changeRow(pool, T.alerts, fresh, f),
+    changeDeletion: (fresh, f) => changeRow(pool, T.accountDeletions, fresh, f),
+    async beat(id, at, gapMs) {
+      const r = await pool.query(`INSERT INTO ${T.pulses.name} AS p (id, at) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET at = $2 WHERE p.at <= $3`, [id, at, at - gapMs]);
+      return (r.rowCount ?? 0) > 0;
+    },
     async takeOtpAttempt(id, max) {
       const r = await pool.query(`UPDATE ${T.otps.name} SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2 AND consumed_at IS NULL RETURNING id`, [id, max]);
       return r.rows[0] ? tables.otps.get(id) : undefined;
