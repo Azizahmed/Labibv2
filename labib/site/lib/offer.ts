@@ -1,8 +1,8 @@
 /**
- * The pre-launch offer on Starter, as the pricing page shows it. The offer is not in this site's files: the owner
+ * The pre-launch offer on Starter, as the pricing and home pages show it. The offer is not in this site's files: the owner
  * switches it on the server (labib/server `STARTER_OFFER*`), and the server's public catalog carries it on the Starter
- * plan while it is on. The page is built with the plan's own price (lib/plans.ts) and asks the catalog once it is open
- * (components/StarterPrice.tsx); with the offer off, or the server out of reach, it keeps showing the plan's own price.
+ * plan while it is on. The pages are built with the plan's own price (lib/plans.ts) and ask the catalog once open
+ * (lib/useStarterOffer.ts, components/StarterPrice.tsx); with the offer off, or the server out of reach, it keeps showing the plan's own price.
  */
 import { SITE } from '@labib/brand';
 import { num, t, tn, type Lang } from './strings';

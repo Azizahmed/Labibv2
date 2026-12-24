@@ -50,7 +50,7 @@ function go(to: { to: 'settings' | 'bot'; id?: string }): void {
 const REBUILD_ON = new Set<EventName>(['computer.status', 'thread.updated', 'thread.deleted', 'settings.updated', 'system.updated', 'bot.updated', 'bot.deleted', 'cloudAccount.updated', /* LABIB: where Labib works */ 'sync.updated']);
 
 const SUPPORT_EMAIL = 'support@labib.bot';
-const SITE = 'labib.azoz.cloud';
+const SITE = 'labib.bot';
 
 export function createTray(core: Core, quit: () => void): Tray {
   const tray = new Tray(trayIcon());

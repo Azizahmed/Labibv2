@@ -58,6 +58,7 @@ export async function pickWorkspace(bridge: WorkspacesBridge, target: Workspace,
 export async function createWorkspace(bridge: WorkspacesBridge, f: { name: string; who: 'me' | 'team'; mark: Mark }, on: OnScreen): Promise<string | null> {
   const name = f.name.trim();
   const mark = { colour: f.mark.colour, pattern: f.mark.pattern };
+  setWorkspacesUi({ emailAsk: false });
   try {
     if (f.who === 'team') {
       const r = await bridge.call('workspaces.team', { name, mark });
@@ -76,12 +77,17 @@ export async function createWorkspace(bridge: WorkspacesBridge, f: { name: strin
     await pickWorkspace(bridge, made, on);
     return null;
   } catch (e) {
+    setWorkspacesUi({ emailAsk: needsEmail(bridge, e) });
     return refusal(e, name);
   }
 }
 
+/** refused for an unconfirmed email, on an account the app can confirm here */
+const needsEmail = (bridge: WorkspacesBridge, e: unknown): boolean => (e as { code?: unknown } | null)?.code === 'email_unverified' && !!bridge.confirmEmail?.can();
+
 /** Ask to join with a code or a link: `pending` (an admin accepts) or `joined` (its computer opens). */
 export async function joinWorkspace(bridge: WorkspacesBridge, code: string): Promise<{ status: 'pending' | 'joined'; name?: string } | { error: string }> {
+  setWorkspacesUi({ emailAsk: false });
   try {
     const r = await bridge.call('workspaces.join', { code });
     if (r.status === 'joined') {
@@ -92,6 +98,7 @@ export async function joinWorkspace(bridge: WorkspacesBridge, code: string): Pro
     }
     return { status: 'pending' };
   } catch (e) {
+    setWorkspacesUi({ emailAsk: needsEmail(bridge, e) });
     return { error: refusal(e) };
   }
 }

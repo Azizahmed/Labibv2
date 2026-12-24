@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CATALOG_URL, offerWords, starterOffer } from '../lib/offer';
 import { PERSONAL } from '../lib/plans';
+import { STRINGS, t } from '../lib/strings';
 
 const NOW = Date.UTC(2026, 11, 10);
 const sar = (amount: number) => ({ amount, currency: 'SAR', display: `SAR ${amount / 100}`, interval: 'month', taxInclusive: true });
@@ -15,7 +16,7 @@ const starter = PERSONAL[0]!.monthly;
 test('the page is built with Starter’s own price, and asks Labib’s own server for the catalog', () => {
   assert.equal(starter, 89);
   assert.equal(CATALOG_URL, 'https://run.labib.bot/v1/billing/catalog?v=2');
-  const page = readFileSync(join(import.meta.dirname, '..', 'components', 'StarterPrice.tsx'), 'utf8');
+  const page = readFileSync(join(import.meta.dirname, '..', 'lib', 'useStarterOffer.ts'), 'utf8');
   assert.match(page, /credentials: 'omit'/);
 });
 
@@ -32,6 +33,14 @@ test('no offer: the catalog has none, it is over, it is not lower, it is not in 
   assert.equal(starterOffer(catalog({ monthly: { ...sar(4_400), currency: 'USD' } }), starter, NOW), null);
   assert.equal(starterOffer(catalog({ monthly: { amount: '4400', currency: 'SAR' } }), starter, NOW), null);
   for (const junk of [null, undefined, 'error', 5, {}, { plans: 'x' }, { plans: [null] }]) assert.equal(starterOffer(junk, starter, NOW), null);
+});
+
+test('the home page writes no offer of its own: its tag has the plan’s price, or the catalog’s offer with what comes after', () => {
+  const offer = starterOffer(catalog({ monthly: sar(4_400), months: 3 }), starter, NOW)!;
+  assert.equal(t('en', 'hero.trial', { price: starter }), 'Cloud plans from 89 SAR a month');
+  assert.equal(t('en', 'hero.offer', { line: offerWords('en', offer, starter).line }), 'Cloud: 44 SAR a month for your first 3 months, then 89 SAR');
+  assert.equal(t('ar', 'hero.offer', { line: offerWords('ar', offer, starter).line }), 'الباقة السحابية: 44 ر.س شهريا لأول 3 أشهر، ثم 89 ر.س');
+  for (const [key, v] of Object.entries(STRINGS)) assert.doesNotMatch(`${v.en} ${v.ar}`, /\b44\b/, `${key} writes the offer’s price`);
 });
 
 test('the card names the offer and says the later price, in both languages', () => {

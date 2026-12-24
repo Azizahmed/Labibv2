@@ -57,7 +57,8 @@ describe('web customer portal & technical admin API', () => {
     expect(((await pays.json()) as { items: unknown[] }).items).toEqual([]);
 
     // 3. Technical admin login & server management
-    await b.services.auth.signUpPassword('admin@labib.bot', 'AdminStrongPass#2026', 'Admin');
+    const adminAccount = await b.services.auth.signUpPassword('admin@labib.bot', 'AdminStrongPass#2026', 'Admin');
+    await b.ctx.repo.accounts.update(adminAccount.id, { emailVerified: true });
     const login = await req('/v1/admin/login', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'admin@labib.bot', password: 'AdminStrongPass#2026' }),

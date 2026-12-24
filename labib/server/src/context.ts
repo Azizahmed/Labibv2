@@ -20,9 +20,9 @@ export interface Ctx {
   /** who a live call talks with, speech to speech (the same SPEECH_PROVIDER); null or unset: no live calls */
   live?: LiveProvider | null;
   messenger: OtpSender & InviteMailer;
-  /** the password-reset email (none configured yet: the reset page points to support) */
+  /** the password-reset email (with no email service, the reset page points to support) */
   resetMailer: PasswordResetMailer;
-  /** the emails before a kept computer is deleted (none configured yet: nothing is sent) */
+  /** the emails before a kept computer is deleted (with no email service, nothing is sent) */
   keptMailer: KeptMailer;
   /** Sign in with Google, when GOOGLE_CLIENT_ID and _SECRET are set */
   google: GoogleOAuth | null;

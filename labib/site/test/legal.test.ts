@@ -43,7 +43,7 @@ for (const name of NAMES) {
 
 test('privacy names where data lives and who processes it', () => {
   const source = readFileSync(join(DOCS, 'privacy.md'), 'utf8');
-  for (const word of ['Hostinger', 'CranL', 'EdfaPay', 'Google', 'Telegram', 'Hugging Face', 'labib_web', 'six months', 'ستة أشهر']) assert.ok(source.includes(word), `privacy lacks ${word}`);
+  for (const word of ['Hostinger', 'CranL', 'SNDR', 'EdfaPay', 'Google', 'Telegram', 'Hugging Face', 'labib_web', 'six months', 'ستة أشهر']) assert.ok(source.includes(word), `privacy lacks ${word}`);
   assert.doesNotMatch(source, /access log[^\n]*90|سجل الوصول[^\n]*90|SMS/, 'an access-log period the server does not enforce, or SMS codes');
 });
 

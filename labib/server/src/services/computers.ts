@@ -7,7 +7,7 @@ import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdFo
 import type { ControlTarget } from '../adapters/compute/types';
 import { backendTokenFor, computerIdFromBackendToken, controlTokenFor, enqueue, type Ctx } from '../context';
 import type { AccountRow, ComputerRow, PairingRow, PaymentRow, SubscriptionRow, TeamRow } from '../db/tables';
-import { E } from '../errors';
+import { E, isRefusal } from '../errors';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage, newId } from '../util';
 
@@ -24,6 +24,8 @@ const WAKE_WAIT_MS = 200_000;
 const MAX_NOTICES = CLOUD_NOTICES_KEPT;
 /** a computer opened for a copy closes after this long, however busy, unless its owner asks again */
 const OPEN_MS = 6 * 60 * MINUTE;
+/** a reminder's email that was refused for good is asked for again after this long */
+const REMIND_AGAIN_MS = 6 * 60 * MINUTE;
 /** a plan that ends while an agent works: its stop waits this long at most for it to finish */
 const STOP_WAIT_MS = 30 * MINUTE;
 /**
@@ -196,7 +198,7 @@ export class ComputerService {
     let told = 0;
     for (const email of this.ctx.config.alertAccounts) {
       const account = await this.ctx.repo.accounts.one({ email });
-      if (!account || account.deletedAt) continue;
+      if (!account?.emailVerified || account.deletedAt) continue;
       const c = await this.ctx.repo.computers.one({ ownerKind: 'account', ownerId: account.id, deletedAt: null });
       if (!c) continue;
       if ((await this.ctx.repo.notices.count({ computerId: c.id, kind, at: { gt: now - DAY } })) > 0) continue;
@@ -828,25 +830,35 @@ export class ComputerService {
     return isEnded(c) && c.openState === 'ready' && ((c.openUntil ?? 0) <= now || c.lastActiveAt < now - this.ctx.config.IDLE_MINUTES * MINUTE);
   }
 
-  /** the email due now about a computer that will be deleted (keptMail.ts): marked once it is sent */
-  async runRemind(computerId: string): Promise<void> {
+  /**
+   * The email due now about a computer that will be deleted (keptMail.ts): marked once it is sent. One the email service
+   * refuses for good (the month's emails used up, an address that bounced) answers when to look again: hours later, not
+   * with every sweep.
+   */
+  async runRemind(computerId: string): Promise<number | null> {
     const c = await this.ctx.repo.computers.get(computerId);
     const now = this.ctx.clock();
-    if (!c || !this.toRemind(c, now)) return;
+    if (!c || !this.toRemind(c, now)) return null;
     const team = c.ownerKind === 'team' ? await this.ctx.repo.teams.get(c.ownerId) : undefined;
     // a workspace its owner deleted: they were told then, and it isn't a plan that ended
-    if (team && (await this.ctx.repo.teamSpaces.get(team.id))?.archivedAt) return;
+    if (team && (await this.ctx.repo.teamSpaces.get(team.id))?.archivedAt) return null;
     const who = c.ownerKind === 'account' ? c.ownerId : await teamOwnerId(this.ctx, c.ownerId);
     const account = who ? await this.ctx.repo.accounts.get(who) : undefined;
-    if (!account?.email || account.deletedAt) return;
+    if (!account?.email || account.deletedAt) return null;
     const reminder = dueReminder(c.exportUntil! - now);
     // everything is back on their computer: what is deleted is only the cloud's copy, and a warning would frighten for nothing
     const home = team ? undefined : (await this.ctx.repo.runners.get(c.ownerId))?.home;
-    if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return; }
+    if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return null; }
     const movesBack = !team && c.ownerKind === 'account' && (await syncOn(this.ctx, account));
     const locale = account.locale?.startsWith('ar') ? 'ar' : account.locale?.startsWith('en') ? 'en' : null;
-    await this.ctx.keptMailer.sendKept(keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), ...(movesBack ? { movesBack } : {}), link: `${this.ctx.config.publicUrl}/account` }));
+    const mail = keptMail({ computerId: c.id, to: account.email, locale, reminder, deleteAt: c.exportUntil!, now, onHold: c.state === 'on-hold', ...(team ? { team: team.name } : {}), ...(movesBack ? { movesBack } : {}), link: `${this.ctx.config.publicUrl}/account` });
+    try { await this.ctx.keptMailer.sendKept(mail); } catch (e) {
+      if (!isRefusal(e)) throw e;
+      this.ctx.log(`computer ${c.id}: its reminder waits: ${errMessage(e)}`);
+      return now + REMIND_AGAIN_MS;
+    }
     await this.ctx.repo.computers.update(c.id, { reminded: reminder });
+    return null;
   }
   private toRemind(c: ComputerRow, now: number): boolean {
     return this.ctx.keptMailer.configured && isEnded(c) && (c.exportUntil ?? 0) > now && dueReminder(c.exportUntil! - now) < (c.reminded ?? FIRST + 1);

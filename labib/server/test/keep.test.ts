@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { CloudComputerSchema, CloudHeartbeatResponseSchema } from '@appubot/protocol';
 import { DevKeptMailer } from '../src/adapters/messaging';
+import { MailError } from '../src/adapters/messaging/mailer';
 import { backendTokenFor } from '../src/context';
 import { DAY, MINUTE } from '../src/util';
 import { harness, subscribe, type Harness } from './helpers';
@@ -248,6 +249,21 @@ describe('reminders before it is deleted', () => {
     expect(keptMailer.sent).toHaveLength(0);
     (keptMailer as { configured: boolean }).configured = true;
     h.advance(MINUTE); await tick(h); await tick(h);
+    expect(keptMailer.sent).toHaveLength(1);
+  });
+
+  it('an email service that refuses is asked again hours later, not every minute, and the reminder still goes', async () => {
+    const keptMailer = new DevKeptMailer();
+    const send = keptMailer.sendKept.bind(keptMailer);
+    let asked = 0;
+    keptMailer.sendKept = async () => { asked += 1; throw new MailError('ALERT: used up (402 quota_exceeded)', true); };
+    const h = await harness({}, undefined, { keptMailer });
+    await ended(h);
+    for (let i = 0; i < 10; i++) { h.advance(MINUTE); await tick(h); }
+    expect(asked).toBe(1);
+    expect(h.logs.join('\n')).toContain('402 quota_exceeded');
+    keptMailer.sendKept = send;
+    h.advance(6 * 60 * MINUTE); await tick(h);
     expect(keptMailer.sent).toHaveLength(1);
   });
 

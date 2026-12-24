@@ -91,6 +91,6 @@ describe('the account menu', async () => {
     expect(PHONE_IN_STORES).toBe(false);
     expect(html).not.toContain('aria-label="Download on the App Store"');
     expect(html).not.toContain('aria-label="Get it on Google Play"');
-    expect(PHONE_DOWNLOAD_URL).toBe('https://labib.azoz.cloud');
+    expect(PHONE_DOWNLOAD_URL).toBe('https://labib.bot');
   });
 });
