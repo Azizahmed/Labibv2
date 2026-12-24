@@ -100,8 +100,8 @@ describe('the logo', () => {
     }
     const files = readdirSync(join(pkg, 'assets/logo')).filter((f) => f.endsWith('.svg'));
     expect(files.sort()).toEqual(['labib-logo.svg', 'labib-mark.svg', 'labib-wordmark.svg']);
-    // the owner's picture (2026-12-16), its master (transparent) and the same square on its cream: make-mark.py
-    expect(readdirSync(join(pkg, 'assets/logo')).filter((f) => !f.endsWith('.svg')).sort()).toEqual(['labib-logo-source.png', 'labib-mark-cream.jpg', 'labib-mark.png']);
+    // the owner's picture (2026-12-16), its master (transparent) and the same square on its cream: make-mark.py; the face at the top of every email: make-email-mark.py
+    expect(readdirSync(join(pkg, 'assets/logo')).filter((f) => !f.endsWith('.svg')).sort()).toEqual(['email-mark.png', 'labib-logo-source.png', 'labib-mark-cream.jpg', 'labib-mark.png']);
     for (const f of files) expect(readFileSync(join(pkg, 'assets/logo', f), 'utf8').trim()).toBe({ 'labib-logo.svg': logoSvg, 'labib-mark.svg': markSvg, 'labib-wordmark.svg': wordmarkSvg }[f]);
   });
 
