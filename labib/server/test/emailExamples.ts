@@ -1,0 +1,85 @@
+/**
+ * Every email the server can send, with example data, as the service gets it: written by the server's own code, handed to
+ * a service that isn't there. For the tests (emails.test.ts) and the preview (scripts/email-preview.ts). A new email is
+ * added here.
+ */
+import type { Mail } from '../src/adapters/messaging/mailer';
+import { ALERT_BREAK, alertDoc } from '../src/adapters/messaging/template';
+import { SndrMailer } from '../src/adapters/messaging/sndr';
+import type { KeptMessage } from '../src/adapters/messaging';
+import type { Ctx } from '../src/context';
+import type { AlertRow } from '../src/db/tables';
+import { Alerts } from '../src/services/alerts';
+import { deletionMail, type DeletionStep } from '../src/services/deletionMail';
+import { FIRST, keptMail, type KeptMailFacts } from '../src/services/keptMail';
+import { DAY, MINUTE } from '../src/util';
+
+export type ExampleMail = Pick<Mail, 'to' | 'subject' | 'text' | 'html'>;
+export interface Example { id: string; name: string; langs: 'ar' | 'en' | 'both'; alert?: boolean; mail: ExampleMail }
+
+export const RUN = 'https://run.labib.bot';
+const TO = 'sara@example.com';
+const NOW = Date.parse('2027-02-01T09:00:00Z');
+
+/** what one call of a mailer hands to the service */
+export async function caught(f: (m: SndrMailer) => Promise<void>): Promise<ExampleMail> {
+  let body: (Omit<ExampleMail, 'to'> & { to: string[] }) | null = null;
+  await f(new SndrMailer({
+    apiKey: 'none', from: 'Labib <support@labib.bot>', baseUrl: 'https://none.test',
+    fetch: (async (_: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return Response.json({}, { status: 202 }); }) as unknown as typeof fetch,
+  }));
+  return { ...body!, to: body!.to[0]! };
+}
+
+const alertRow = (o: Partial<AlertRow> & { id: string; title: string; texts: string[] }): AlertRow => ({
+  seen: 1, openedAt: NOW - 3 * 60 * MINUTE, lastSeenAt: NOW, confirmMs: 0, quietMs: null, clearSince: null, closedAt: null, lastToldAt: null, mails: 0, outbox: null,
+  ...o, items: o.texts.map((text, i) => ({ key: String(i), text, at: NOW, told: false })),
+});
+const alerts = new Alerts(null as unknown as Ctx);
+const alertMail = (subject: string, text: string): KeptMessage => ({ key: 'alert', to: 'ops@example.com', locale: 'en', subject, text, doc: alertDoc(subject, text) });
+
+export async function examples(): Promise<Example[]> {
+  const out: Example[] = [];
+  const add = async (id: string, name: string, langs: Example['langs'], f: (m: SndrMailer) => Promise<void>, alert = false) => { out.push({ id, name, langs, mail: await caught(f), ...(alert ? { alert } : {}) }); };
+
+  await add('sign-in-code', 'Sign-in code', 'both', (m) => m.sendCode(TO, '481502', 10));
+  await add('verify-code', 'Confirm your email', 'both', (m) => m.sendVerifyCode(TO, '730916', 10));
+  // from a page that says its language, which is every page of ours; both only for older apps
+  for (const l of ['ar', 'en'] as const) {
+    await add(`sign-in-code-${l}`, `Sign-in code (${l})`, l, (m) => m.sendCode(TO, '481502', 10, l));
+    await add(`verify-code-${l}`, `Confirm your email (${l})`, l, (m) => m.sendVerifyCode(TO, '730916', 10, l));
+  }
+  await add('invite', 'Team invite', 'both', (m) => m.sendInvite({ to: TO, teamName: 'فريق المبيعات', invitedBy: 'khalid@example.com', link: `${RUN}/invite?token=invtok_example`, ttlDays: 14 }));
+  await add('invite-latin', 'Team invite, a Latin name', 'both', (m) => m.sendInvite({ to: TO, teamName: 'Najd Trading (2027)', invitedBy: 'khalid@example.com', link: `${RUN}/invite?token=invtok_example`, ttlDays: 14 }));
+  await add('reset', 'Password reset', 'both', (m) => m.sendReset({ to: TO, link: `${RUN}/reset-password?t=example`, ttlMinutes: 30 }));
+
+  const kept = (locale: KeptMailFacts['locale'], reminder: number, o: Partial<KeptMailFacts> = {}) => keptMail({
+    computerId: 'cmp_example', to: TO, locale, reminder, now: NOW, deleteAt: NOW + (reminder === FIRST ? 60 : reminder) * DAY, onHold: false, link: `${RUN}/account`, ...o,
+  });
+  for (const l of ['ar', 'en', null] as const) {
+    const s = l ?? 'both';
+    await add(`kept-first-${s}`, 'Plan ended, everything is kept', s, (m) => m.sendKept(kept(l, FIRST)));
+    await add(`kept-30-${s}`, 'Deleted in 30 days', s, (m) => m.sendKept(kept(l, 30, { movesBack: true })));
+    await add(`kept-7-${s}`, 'Deleted in 7 days, a payment that failed', s, (m) => m.sendKept(kept(l, 7, { onHold: true })));
+    await add(`kept-1-${s}`, 'Deleted tomorrow, a team’s', s, (m) => m.sendKept(kept(l, 1, { team: l === 'en' ? 'Najd Trading' : 'فريق المبيعات' })));
+  }
+  const gone = (l: 'ar' | 'en' | null, what: DeletionStep) => deletionMail({ accountId: 'acc_example', to: TO, locale: l, what, at: NOW + 14 * DAY, link: `${RUN}/account/delete`, support: 'support@labib.bot' });
+  for (const l of ['ar', 'en', null] as const) {
+    const s = l ?? 'both';
+    await add(`deletion-asked-${s}`, 'Account deletion asked for', s, (m) => m.sendKept(gone(l, 'asked')));
+    await add(`deletion-undone-${s}`, 'Account deletion called off', s, (m) => m.sendKept(gone(l, 'undone')));
+    await add(`deletion-done-${s}`, 'Account deleted', s, (m) => m.sendKept(gone(l, 'deleted')));
+  }
+
+  const down = alertRow({ id: 'host:host1:down', title: 'The server host1 doesn’t answer', texts: ['host1: connect ECONNREFUSED. Its computers can’t be reached, made or woken'] });
+  const paid = alertRow({ id: 'computer.not_applied', title: 'A cloud computer was not set up or resized', quietMs: DAY, texts: [
+    'computer cmp_Example0001: could not be made. order ord_Example0001 (checkout, 4400 halalas) paid for it: refund it (pnpm --filter @labib/server refund ord_Example0001) or apply it by hand',
+    'computer cmp_Example0002: could not be resized. no payment was charged for it',
+  ] });
+  const written = [alerts.write(down, 'open'), alerts.write(paid, 'more'), alerts.write(down, 'reminder'), alerts.write(down, 'over')];
+  const names = ['Alert: a problem', 'Alert: more of it', 'Alert: still a problem', 'Alert: over'];
+  for (const [i, id] of ['open', 'more', 'reminder', 'over'].entries()) await add(`alert-${id}`, names[i]!, 'en', (m) => m.sendKept(alertMail(written[i]!.subject, written[i]!.text)), true);
+  const digest = `Many alerts today, so these come together, every 4 hours at most.\n\n${[written[1]!, written[3]!].map((w) => `${w.subject}\n${w.text}`).join(ALERT_BREAK)}`;
+  await add('alert-digest', 'Alerts: many together', 'en', (m) => m.sendKept(alertMail('[Labib] 2 alerts', digest)), true);
+  return out;
+}

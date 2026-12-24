@@ -55,7 +55,8 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   // Seed env hosts immediately on boot when using the host compute provider
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
-  const mailer = !config.email ? null : config.email.service === 'sndr' ? new SndrMailer(config.email) : new CranlMailer(config.email);
+  const mail = config.email && { ...config.email, site: config.webUrl, support: config.SUPPORT_EMAIL };
+  const mailer = !mail ? null : mail.service === 'sndr' ? new SndrMailer(mail) : new CranlMailer(mail);
   const signInCodes = config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger();
   const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,
