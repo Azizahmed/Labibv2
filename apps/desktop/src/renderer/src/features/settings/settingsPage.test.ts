@@ -58,17 +58,17 @@ describe('Settings, a page in the main area', () => {
   it('lists every page directly under its group’s heading, in the owner’s order', () => {
     expect(listed(draw('general'))).toEqual([
       // About sits alone under the groups, and What's new is a part of it (wave 5 #7, #11: aboutPage.test.ts)
-      ['General settings & info', ['General', 'Appearance']],
-      ['Account & administration', ['Account', 'Billing', 'Usage', 'Permissions']],
+      ['General settings & info', ['General', 'Appearance', 'Keyboard']],
       ['Agent capabilities', ['Agents', 'Instructions', 'Voice', ...(SHOW_COMPUTER_SETTINGS ? ['Computer use'] : []), 'Folders']],
-      ['Integrations & data', ['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Import']],
+      ['Integrations & data', ['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import']],
+      ['Account & administration', ['Account', 'Billing', 'Usage', 'Permissions']],
     ]);
   });
 
   it('gives each page its icon, and marks the open one', () => {
     const nav = column(draw('voice'));
     const rows = [...nav.matchAll(/<button type="button"[^>]*data-settings-page="([a-z-]+)"[^>]*>(.*?)<\/button>/gs)];
-    expect(rows.length).toBe(SHOW_COMPUTER_SETTINGS ? 18 : 17);
+    expect(rows.length).toBe(SHOW_COMPUTER_SETTINGS ? 21 : 20);
     for (const [, id, inner] of rows) expect(inner, id).toMatch(/^<svg/);
     expect(nav).toMatch(/aria-current="page" data-settings-page="voice"/);
     expect(nav.match(/aria-current="page"/g)).toHaveLength(1);
@@ -106,8 +106,8 @@ describe('Settings, a page in the main area', () => {
     expect(column(html)).toMatch(/<h1[^>]*>الإعدادات<\/h1>/);
     expect(column(html)).toContain('placeholder="ابحث في الإعدادات"');
     const groups = listed(html);
-    expect(groups.map(([g]) => g)).toEqual(['الإعدادات العامة والمعلومات', 'الحساب والإدارة', 'قدرات الوكلاء', 'التكامل والبيانات']);
-    expect(groups[3]![1]).toContain('التواصل');
+    expect(groups.map(([g]) => g)).toEqual(['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة']);
+    expect(groups[2]![1]).toContain('التواصل');
     expect(html.slice(html.indexOf('</nav>'))).toMatch(/<h1[^>]*>التواصل<\/h1>/);
   });
 });

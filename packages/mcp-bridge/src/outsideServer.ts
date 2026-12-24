@@ -32,7 +32,7 @@ export function replyText(r: Reply): string {
     case 'complete': return r.reply ? r.reply : `${who} finished without a reply (${ids}).`;
     case 'cancelled': return `${who}'s turn was stopped (${ids}).${r.reply ? `\n\nSo far:\n${r.reply}` : ''}`;
     case 'error': return `${who} couldn't finish: ${r.error ?? 'an error'} (${ids}).`;
-    case 'waiting': return `${who} is waiting for the person to answer in the AppuBot app (${ids}). Call wait_for_reply later.`;
+    case 'waiting': return `${who} is waiting for the person to answer in the Labib app (${ids}). Call wait_for_reply later.`; // LABIB: the product's name
     default: return `${who} is still working (${ids}). Call wait_for_reply with this chat and message.${r.reply ? `\n\nSo far:\n${r.reply}` : ''}`;
   }
 }
@@ -49,10 +49,11 @@ export function createOutsideServer(access: () => OutsideAccess, fetchImpl: type
         headers: { authorization: `Bearer ${a.key}`, ...(init.body ? { 'content-type': 'application/json' } : {}) },
         ...(init.body ? { body: JSON.stringify(init.body) } : {}),
       });
-    } catch { throw new Error('AppuBot isn\'t running. Open it, then try again.'); }
+    // LABIB: the product's name in these answers
+    } catch { throw new Error('Labib isn\'t running. Open it, then try again.'); }
     const out = await res.json().catch(() => ({})) as T & { error?: string };
-    if (res.status === 401) throw new Error('AppuBot refused the key. Turn MCP on in AppuBot › Settings › API.');
-    if (!res.ok) throw new Error(out.error ?? `AppuBot answered ${res.status}.`);
+    if (res.status === 401) throw new Error('Labib refused the key. Turn MCP on in Labib › Settings › API.');
+    if (!res.ok) throw new Error(out.error ?? `Labib answered ${res.status}.`);
     return out;
   };
   const q = (o: Record<string, string | number | undefined>): string => {
@@ -76,7 +77,7 @@ export function createOutsideServer(access: () => OutsideAccess, fetchImpl: type
   const WAIT = z.number().int().min(0).max(TOOL_WAIT_MAX_S).optional();
 
   server.registerTool('list_bots', {
-    description: 'List the AppuBot bots on this computer: id, name, job, model, and whether each is working now.',
+    description: 'List the Labib bots on this computer: id, name, job, model, and whether each is working now.', // LABIB: the product's name
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, async () => {

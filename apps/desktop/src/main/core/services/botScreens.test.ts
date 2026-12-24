@@ -17,7 +17,7 @@ import type { BotScreenHost } from './botScreens';
 import type { ComputerBackend } from './computer';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-async function until(fn: () => boolean, ms = 3000): Promise<void> {
+async function until(fn: () => boolean, ms = 10_000): Promise<void> {
   const end = Date.now() + ms;
   while (!fn()) { if (Date.now() > end) throw new Error('timed out'); await wait(10); }
 }

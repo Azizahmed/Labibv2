@@ -10,7 +10,7 @@ import { MANAGER_FILE, OFFICE_TOOL_NAMES, OFFICE_TOOLS } from '../src';
 import { startOffice, type Office } from './harness';
 
 let o: Office;
-beforeAll(async () => { o = await startOffice(); });
+beforeAll(async () => { o = await startOffice({}, { olderInstall: true }); });
 afterAll(async () => { await o.stop(); });
 
 describe('the built-in bot', () => {

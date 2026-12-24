@@ -53,7 +53,7 @@ export class OutsideApiService {
   private get accessPath(): string { return join(this.ctx.paths.dataDir, MCP_ACCESS_FILE); }
   private get url(): string { return `http://127.0.0.1:${this.ctx.gateway.port}`; }
   private assertHere(): void {
-    if (this.ctx.deps.cloud) throw new RpcError('unavailable', 'Not on an AppuBot computer.');
+    if (this.ctx.deps.cloud) throw new RpcError('unavailable', 'Not on a Labib computer.'); // LABIB: the product's name
   }
 
   /** At launch, once the gateway listens: keys of bots gone are dropped, and the MCP access names this run's port. */

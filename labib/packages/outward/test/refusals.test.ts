@@ -5,6 +5,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { en as MAIN_EN } from '../../../../packages/chat-core/src/i18n/upstream/main.en';
 import { CORE_ERRORS, NET_GID_POOL, REFUSALS, refusalText, refusalWords } from '../src';
 
 const ROOT = join(__dirname, '../../../..');
@@ -75,7 +76,10 @@ describe('refusalWords', () => {
       }
     };
     walk(join(ROOT, 'apps/desktop/src/main/core'));
-    const core = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+    const source = files.map((f) => readFileSync(f, 'utf8')).join('\n');
+    // a line the core says with `t('main.…')` is written in chat-core's English, by its key
+    const said = [...source.matchAll(/\bt\('(main\.[\w.]+)'/g)].map((m) => MAIN_EN[m[1] as keyof typeof MAIN_EN] ?? '');
+    const core = [source, ...said].join('\n');
     for (const [key, { en }] of Object.entries(CORE_ERRORS)) {
       // a line with something put in: its words before the {param} are the core's
       const fixed = en.split(/\{\w+\}/)[0]!;

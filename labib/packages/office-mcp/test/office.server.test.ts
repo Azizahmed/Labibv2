@@ -14,7 +14,7 @@ import { createOfficeServer } from '../src/server';
 import { startOffice, type Office } from './harness';
 
 let o: Office;
-beforeAll(async () => { o = await startOffice(); });
+beforeAll(async () => { o = await startOffice({}, { olderInstall: true }); });
 afterAll(async () => { await o.stop(); });
 
 async function mcpFor(gw: GatewayClient): Promise<Client> {

@@ -15,13 +15,14 @@ const log = (...a: unknown[]) => process.stderr.write(`[appubot-mcp] ${a.map(Str
 function access(): OutsideAccess {
   let raw: Partial<OutsideAccess>;
   try { raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<OutsideAccess>; }
-  catch { throw new Error('MCP is off in AppuBot. Turn it on in AppuBot › Settings › API.'); }
-  if (typeof raw.url !== 'string' || typeof raw.key !== 'string') throw new Error('MCP is off in AppuBot. Turn it on in AppuBot › Settings › API.');
+  // LABIB: the product's name in what a person reads here
+  catch { throw new Error('MCP is off in Labib. Turn it on in Labib › Settings › API.'); }
+  if (typeof raw.url !== 'string' || typeof raw.key !== 'string') throw new Error('MCP is off in Labib. Turn it on in Labib › Settings › API.');
   return { url: raw.url, key: raw.key };
 }
 
 async function main(): Promise<void> {
-  if (!file) log('APPUBOT_MCP_ACCESS is not set: copy the config from AppuBot › Settings › API');
+  if (!file) log('APPUBOT_MCP_ACCESS is not set: copy the config from Labib › Settings › API'); // LABIB: the same
   const server = createOutsideServer(access);
   await server.connect(new StdioServerTransport());
   log('ready');

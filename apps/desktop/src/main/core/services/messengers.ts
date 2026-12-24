@@ -298,7 +298,8 @@ export class MessengersService {
   async finishSignIn(q: MethodParams<'messengers.finishSignIn'>): Promise<{ ok: boolean; messenger?: Messenger }> {
     const r = await this.imessage.finish(q, (id) => {
       const bot = this.ctx.s.bots.get(this.stored(id)?.botId ?? '');
-      return `AppuBot · ${bot?.name ?? t('telegram.pair.yourBot')}`;
+      // LABIB: the product's name
+      return `Labib · ${bot?.name ?? t('telegram.pair.yourBot')}`;
     });
     if (!r.id || !this.stored(r.id)) return { ok: r.ok };
     if (r.ok) {
