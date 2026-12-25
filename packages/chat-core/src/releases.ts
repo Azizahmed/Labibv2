@@ -5,10 +5,45 @@ import type { ReleaseNotes } from './whatsNew';
  * Settings › About's What's new part. LABIB: one entry for every day Labib was worked on (wave 5 #10), from the day it
  * began, each said as what a person can now see or do, in English and Arabic (`ar`), under that day's first release
  * (year.MMDD.1, as labib/scripts/build-appimage.sh stamps it: an installed version shows the newest notes at or below
- * it, so a day's later builds show them too). Days of internal work only (checks, tests, restructuring) have no entry.
+ * it, so a day's later builds show them too; a second release the same day with news of its own has its own entry). Days of internal work only (checks, tests, restructuring) have no entry.
  * Plain words for people: no internal names, hosts or ids. The first feature is the one the card shows.
  */
 export const RELEASES: readonly ReleaseNotes[] = [
+  {
+    version: '2026.1225.2',
+    features: [
+      {
+        id: 'team-plan-again',
+        title: 'Start a team’s ended plan again',
+        description: 'When a team’s plan has ended, its admins can start it again from Settings › Billing. The same team comes back, with its cloud computer and files while they are still kept.',
+        ar: { title: 'شغّل باقة الفريق المنتهية من جديد', description: 'إذا انتهت باقة الفريق، يستطيع مشرفوه تشغيلها من جديد من الإعدادات › الفوترة. يعود الفريق نفسه، ومعه كمبيوتره السحابي وملفاته ما دامت محفوظة.' },
+      },
+      {
+        id: 'cloud-memory-notice',
+        title: 'Know why your cloud computer restarted',
+        description: 'If your cloud computer runs out of memory and restarts, Labib sends you a notice. Work that was running is cut off, and your files stay.',
+        ar: { title: 'اعرف لماذا أُعيد تشغيل كمبيوترك السحابي', description: 'إذا نفدت ذاكرة كمبيوترك السحابي وأُعيد تشغيله، يرسل لك لبيب إشعارا. يتوقف العمل الجاري عليه وتبقى ملفاتك.' },
+      },
+      {
+        id: 'recover-files',
+        title: 'What Recover does with your files',
+        description: 'Before you recover a cloud computer, Labib tells you what happens to your files if the server has no room for a fresh copy: they stay as they are.',
+        ar: { title: 'ماذا تفعل «استعادة» بملفاتك', description: 'قبل أن تستعيد كمبيوترك السحابي، يوضح لك لبيب ما يحدث لملفاتك إن لم تكن على الخادم مساحة لنسخة جديدة: تبقى كما هي.' },
+      },
+      {
+        id: 'one-payment-page',
+        title: 'Payment pages open once',
+        description: 'Choosing a plan or opening Manage billing used to open the page in two browser tabs. Now it opens in one.',
+        ar: { title: 'صفحة الدفع تُفتح مرة واحدة', description: 'كان اختيار باقة أو فتح «إدارة الفوترة» يفتح الصفحة في تبويبين في المتصفح. صارت تُفتح في تبويب واحد.' },
+      },
+      {
+        id: 'arabic-plan-word',
+        title: 'One Arabic word for your plan',
+        description: 'In Arabic, Labib now calls every plan you pay for باقة, in the app and on your account page.',
+        ar: { title: 'كلمة واحدة لما تشترك فيه', description: 'صار لبيب يسمي كل ما تدفع اشتراكه «باقة»، في التطبيق وفي صفحة حسابك.' },
+      },
+    ],
+  },
   {
     version: '2026.1225.1',
     features: [

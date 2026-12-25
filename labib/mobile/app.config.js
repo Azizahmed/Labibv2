@@ -28,7 +28,7 @@ module.exports = {
   name: 'Labib',
   slug: 'labib',
   scheme: 'labib',
-  version: '0.1.0',
+  version: '0.2.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   // light and dark like the desktop, following the phone (Settings > Appearance overrides it inside the app)
@@ -51,6 +51,8 @@ module.exports = {
   },
   android: {
     package: 'sa.labib.app',
+    // one higher for every APK that is given out: Android refuses one with a lower number than the installed app's
+    versionCode: 2,
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       // the icons are made by scripts/make-assets.py from the brand's master picture of the mark

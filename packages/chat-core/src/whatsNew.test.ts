@@ -93,17 +93,23 @@ describe('whatsNew', () => {
 
   // LABIB: one entry for every day Labib was worked on, newest first, in English and Arabic (wave 5 #10)
   describe('Labib’s notes', () => {
-    it('are one entry a day, newest first, each the day’s first release (year.MMDD.1)', () => {
+    it('are newest first, each a day’s first release (year.MMDD.1); a day with a second release may have a second entry', () => {
       const days = RELEASES.map((r) => {
-        expect(r.version, r.version).toMatch(/^2026\.(1[0-2])(0[1-9]|[12]\d|3[01])\.1$/);
+        expect(r.version, r.version).toMatch(/^2026\.(1[0-2])(0[1-9]|[12]\d|3[01])\.\d+$/);
         const d = versionDay(r.version)!;
         return Date.UTC(d.year, d.month - 1, d.day);
       });
-      for (let i = 1; i < days.length; i++) expect(days[i - 1]!, RELEASES[i]!.version).toBeGreaterThan(days[i]!);
-      expect(new Set(days).size).toBe(days.length);
+      for (let i = 1; i < days.length; i++) expect(days[i - 1]!, RELEASES[i]!.version).toBeGreaterThanOrEqual(days[i]!);
+      // the only day so far whose second release had news of its own
+      expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2026.1225.2']);
       // from the day Labib began to the newest day of work
       expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
-      expect(RELEASES[0]!.version).toBe('2026.1225.1');
+      expect(RELEASES[0]!.version).toBe('2026.1225.2');
+    });
+
+    it('tell someone on the day’s first release what its second one brought', () => {
+      expect(whatsNewToShow(RELEASES, '2026.1225.2', '2026.1225.1')?.version).toBe('2026.1225.2');
+      expect(whatsNewToShow(RELEASES, '2026.1225.2', '2026.1225.2')).toBeUndefined();
     });
 
     it('say every note in English and in Arabic, a few short lines a day', () => {
