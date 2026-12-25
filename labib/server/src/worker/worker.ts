@@ -15,6 +15,7 @@ import { Watch, WORKER_PULSE_MS } from '../services/watch';
  *    `computer.close`), reminds them before it goes (`computer.remind`) and deletes it 60 days later (`computer.delete`),
  *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
  *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`),
+ *  - writes to people about their plan and its money (`mail.plan`; `mail.due` looks for what a date brings: services/planNews.ts),
  *  - moves computers between servers (`computer.move`, services/moves.ts) and deletes the copies left behind (`computer.move-clean`),
  *  - deletes the accounts whose day has come (`account.delete`), and old rows (`rows.clean`),
  *  - purges a team workspace its owner deleted, six months on, unless it was bought again (`team.purge`).
@@ -41,6 +42,8 @@ const POLICIES: Record<string, Policy> = {
   },
   // (given up, it is queued again within the hour: `DeletionService.sweep`)
   'account.delete': { maxAttempts: 5, backoffMs: expo(MINUTE, 15 * MINUTE) },
+  // it lets go by itself after a week (services/planNews.ts)
+  'mail.plan': { maxAttempts: 200, backoffMs: expo(5 * MINUTE, 60 * MINUTE) },
   'computer.revoke': { maxAttempts: 500, backoffMs: () => 10 * MINUTE },
   // where a move is lives in its own row, and it ends by itself: only a process that died or a database that was away counts as a try
   'computer.move': { maxAttempts: 10_000, backoffMs: () => 30_000 },
@@ -54,6 +57,7 @@ const JOB_NAMES: Record<string, string> = {
   'computer.delete': 'A cloud computer could not be deleted', 'computer.stop': 'A cloud computer could not be stopped', 'billing.renewals': 'Renewals did not run',
   'computer.move': 'Moving a cloud computer to another server stopped', 'computer.move-clean': 'A copy a moved cloud computer left behind could not be deleted',
   'account.delete': 'An account could not be deleted yet', 'rows.clean': 'Old rows were not cleaned up',
+  'mail.plan': 'An email about a plan could not be sent', 'mail.due': 'The emails that are due about plans were not looked for',
   'computers.sweep': 'The minute check of the cloud computers did not run', 'team.purge': 'A deleted team could not be cleared', 'provider.credit': 'The compute credit could not be read',
 };
 
@@ -123,6 +127,12 @@ export class Worker {
         if (at !== null) return { retryAt: at, waited: true };
         break;
       }
+      case 'mail.plan': {
+        const at = await this.s.planNews.run(p, j.createdAt);
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
+      case 'mail.due': await this.s.planNews.sweep(); break;
       case 'accounts.deletions': await this.s.deletion.sweep(); break;
       case 'rows.clean': await this.s.cleanup.run(); break;
       case 'computers.sweep': await cs.sweep(); break;
@@ -163,7 +173,7 @@ export class Worker {
         await ctx.repo.jobs.update(j.id, { status: 'failed', lastError: msg, lockedUntil: null });
         let told = !!policy.tells;
         await policy.giveUp?.({ ...j, lastError: msg }, this.s, refused).catch((x) => { told = false; ctx.log(`worker: giving up on ${j.kind} failed: ${errMessage(x)}`); });
-        const about = String(j.payload.computerId ?? j.payload.teamId ?? j.payload.accountId ?? j.payload.moveId ?? j.kind);
+        const about = String(j.payload.computerId ?? j.payload.teamId ?? j.payload.accountId ?? j.payload.moveId ?? j.payload.subscriptionId ?? j.payload.orderId ?? j.kind);
         if (!told) void ctx.alerts.event(`job:${j.kind}`, JOB_NAMES[j.kind] ?? `The job ${j.kind} failed`, { key: about, text: `${about}: ${refused ? 'refused for good' : `gave up after ${j.attempts} tries`}: ${msg}` });
       } else {
         await ctx.repo.jobs.update(j.id, { status: 'queued', runAt: ctx.clock() + policy.backoffMs(j.attempts), lastError: msg, lockedUntil: null });
@@ -234,6 +244,7 @@ export class Worker {
     await enqueue(this.s.ctx, 'billing.renewals', {}, { key: `renewals:${Math.floor(now / (10 * MINUTE))}`, replaceDone: false });
     await enqueue(this.s.ctx, 'provider.credit', {}, { key: `credit:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
     await enqueue(this.s.ctx, 'accounts.deletions', {}, { key: `deletions:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
+    await enqueue(this.s.ctx, 'mail.due', {}, { key: `mail.due:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
     await enqueue(this.s.ctx, 'rows.clean', {}, { key: `clean:${Math.floor(now / (60 * MINUTE))}`, replaceDone: false });
   }
 

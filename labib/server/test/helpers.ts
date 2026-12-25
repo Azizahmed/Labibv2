@@ -1,7 +1,7 @@
 import { loadConfig } from '../src/config';
 import { build, type Built } from '../src/build';
 import { FakeComputerProvider, FakeControl } from '../src/adapters/compute/fake';
-import { DevMessenger } from '../src/adapters/messaging';
+import { DevKeptMailer, DevMessenger, type KeptMessage } from '../src/adapters/messaging';
 import { FakePaymentProvider } from '../src/adapters/payment/fake';
 import type { Repo } from '../src/db/repo';
 import type { Ctx } from '../src/context';
@@ -74,6 +74,11 @@ export async function harness(env: Record<string, string> = {}, repo?: Repo, ove
     },
   };
   return h;
+}
+
+/** the mailbox of a test about other emails: those about a plan and its money (planMail.test.ts) go, and aren't in it */
+export class OtherMailer extends DevKeptMailer {
+  override async sendKept(m: KeptMessage): Promise<void> { if (!m.key.startsWith('plan-')) await super.sendKept(m); }
 }
 
 /** an account that bought `plan` (the customer paid on the gateway) and has its computer running */

@@ -57,7 +57,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `SPEECH_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_LIVE_MODEL`, `GEMINI_VOICE` | spoken replies (contract 2.5.1): Google Gemini Live reads them here, so the key never reaches an app. `GEMINI_LIVE_MODEL` defaults to `gemini-4-live`, `GEMINI_VOICE` to `Sulafat`. `SPEECH_PROVIDER=none` (the default): replies arrive as text. `fake` is for tests and refused in production. **Never run against the live API** |
 | `VOICE_FREE_SECONDS`, `VOICE_HOUR_HALALAS` | the free spoken minutes every account gets once (default 900), and the price of one more hour in halalas (default 1000, SAR 10). Hours per paid plan are `voiceHoursMonthly` in `src/plans.ts` (2, 5, 10, 20 by price; a team's computer spends its team's hours, then its owner's minutes) |
 | `COMPUTE_PROVIDER=cranl`, `CRANL_API_KEY`, `CRANL_PROJECT_ID`, `CRANL_IMAGE` | a CranL API key (scopes `sandboxes:read`, `sandboxes:write`, `billing:spend`; set a monthly spend cap on it), the project in `riyadh-1`, the computer's Docker image |
-| `SNDR_API_KEY`, `EMAIL_API_KEY`, `EMAIL_FROM` | Email, through one of two services: SNDR (`SNDR_API_KEY`, a key with the scope `send` alone), or CranL (`EMAIL_API_KEY`, the scope `email:send` alone), used only when there is no SNDR key. `EMAIL_FROM` is the sender (`Labib <support@labib.bot>`), on a domain verified with the service used. SNDR's free plan sends 3,000 emails a month; past it nothing goes out and the log says `ALERT: SNDR's emails for this month are used up`. With either key, team invites, an administrator's password reset, the code that confirms an email and the reminders before a kept computer is deleted are sent, whatever `OTP_SENDER` is. Without it none is: an invite is marked `mailFailed` for the admins |
+| `SNDR_API_KEY`, `EMAIL_API_KEY`, `EMAIL_FROM` | Email, through one of two services: SNDR (`SNDR_API_KEY`, a key with the scope `send` alone), or CranL (`EMAIL_API_KEY`, the scope `email:send` alone), used only when there is no SNDR key. `EMAIL_FROM` is the sender (`Labib <support@labib.bot>`), on a domain verified with the service used. SNDR's free plan sends 3,000 emails a month; past it nothing goes out and the log says `ALERT: SNDR's emails for this month are used up`. With either key, team invites, an administrator's password reset, the code that confirms an email, the emails about a plan and its money, and the reminders before a kept computer is deleted are sent, whatever `OTP_SENDER` is. Without it none is: an invite is marked `mailFailed` for the admins |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Sign in with Google (OpenID Connect, code + PKCE). Register `{PUBLIC_URL}/auth/google/callback` as the redirect URI. Both or neither; without them the button isn't shown. Steps: "Sign in with Google, set up" below |
 | `SUPPORT_EMAIL` | default `support@labib.bot`: where the pages say to write, for example when a sign-in code can't be sent |
 | `OTP_SENDER` | the one-time sign-in code, which with Google is how customers sign in. `dev` (the default outside production, refused in it) logs codes; `email` (the default in production) sends them with the email key above, to email addresses only; `none` removes the sign-in code's routes: without Google keys **nobody can sign in** then, and the server says so in its log as it starts |
@@ -110,6 +110,27 @@ counts who opened or clicked.
 - A new email: write its `MailDoc`, add it to `test/emailExamples.ts`; the preview and `test/emails.test.ts` take it from there.
 - What a customer chose (a team's name, an address) goes in through `named` or `namedAddress` and nothing else: they keep it
   from being a link, a phone number, a new line, an end to the quotation marks, or one of SNDR's `{{placeholders}}`.
+
+### About a plan and its money
+
+`services/planNews.ts` decides when and to whom, `services/planMail.ts` has the words.
+
+| Email | When | To |
+|---|---|---|
+| a renewal wasn't paid | after the first try of a period; its other tries (every 12 hours, for `GRACE_DAYS`) are quiet, and the kept computer's email goes when it stops | who pays |
+| the pre-launch price ends | 7 days before the first renewal at the plan's own price | who pays |
+| a plan was paid for | every checkout of a plan, also after it had ended; not a renewal, a plan change or an hour of voice | the buyer |
+| the renewal was cancelled | when the person cancels it; not while a payment is owed, since that is still tried | who pays |
+| a refund was made | after the payment service took it | whose card it was |
+| a free plan was given | from the admin console; not when the same plan and end are given again | its person |
+
+"Who pays" for a team is whoever's card it is while they are on the team, else its first admin. All go to a confirmed email
+only; a free plan's also to an account that has no password (one the console made for that address).
+
+Billing only queues them (`mail.plan`), and an error there is a log line: no email can fail a payment, a renewal or a refund.
+The job reads everything again before it writes, so what is no longer true isn't sent. Once each: the job's key, a row in
+`pulses` once it went, and the same `Idempotency-Key` if a process dies in between. A service that doesn't answer is left alone
+for 5 minutes, one that refuses for 6 hours, and after 7 days an email is let go.
 
 ## Alerts
 
@@ -220,7 +241,7 @@ Hourly (`rows.clean`, `services/cleanup.ts`), 500 at a time and 10,000 of a kind
 | jobs | done: 3 days; failed for good: 30 days |
 | webhook ids (`payment_events`) | 90 days |
 | a cloud computer's access log | 365 days |
-| an alert that is over; the watch's times | 90 days |
+| an alert that is over; the watch's times; which emails about plans went out | 90 days |
 | a browser's request to sign in through the app | 1 day |
 
 Never by age: accounts, teams, subscriptions, payments, `panel_audit`, and anything open, queued or unsent. Nor a computer's

@@ -25,7 +25,7 @@ export const FAILED_JOB_DAYS = 30;
 export const PAYMENT_EVENT_DAYS = 90;
 /** a cloud computer's access log: who opened, paired or repaired it */
 export const ACCESS_LOG_DAYS = 365;
-/** a problem that is over, and when a computer was last copied */
+/** a problem that is over, when a computer was last copied, and which emails about plans went out (a yearly plan's are each asked for within days) */
 export const ALERT_DAYS = 90;
 
 const BATCH = 500;

@@ -23,6 +23,20 @@ export async function offerOf(ctx: Ctx, sub: SubscriptionRow | undefined): Promi
 export const dueAmount = (sub: { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats?: number | null | undefined; free?: SubscriptionRow['free'] }, offer: SubscriptionOfferRow | undefined): number =>
   (sub.free ? 0 : offer ? offer.priceHalalas : periodAmount(sub.plan, sub.interval, sub.seats ?? undefined));
 
+/** a renewal that wasn't paid is charged again this long after the last try */
+export const RENEWAL_RETRY_MS = 12 * 3_600_000;
+
+/** what a subscription's next renewal is: the plan it is for (a change that waits applies with it) and what it costs */
+export interface NextCharge { plan: SubscriptionRow['plan']; interval: SubscriptionRow['interval']; seats?: number; /** the plan stays as it is */ stays: boolean; offer?: SubscriptionOfferRow; amount: number }
+export async function nextCharge(ctx: Ctx, sub: SubscriptionRow): Promise<NextCharge> {
+  const { plan, interval } = sub.scheduledChange ?? sub;
+  const seats = sub.scheduledChange?.seats ?? sub.seats ?? undefined;
+  const stays = plan === sub.plan && interval === sub.interval;
+  // the offer's price while its months last, for a plan that stays as it is
+  const offer = stays ? await offerOf(ctx, sub) : undefined;
+  return { plan, interval, ...(seats !== undefined ? { seats } : {}), stays, ...(offer ? { offer } : {}), amount: dueAmount({ plan, interval, seats }, offer) };
+}
+
 /** a subscription starts under the offer: `monthsLeft` months still to charge at its price (null: no limit) */
 export async function grantOffer(ctx: Ctx, subscriptionId: string, priceHalalas: number, monthsLeft: number | null): Promise<void> {
   if (monthsLeft !== null && monthsLeft <= 0) { await clearOffer(ctx, subscriptionId); return; }

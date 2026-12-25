@@ -12,12 +12,12 @@ import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLen
 import { DAY, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
 import { giveBack, isLeaving, mayCharge, refuseLeaving } from './leaving';
-import { clearOffer, dueAmount, grantOffer, offerOf, spendOfferMonth } from './offer';
+import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_MS, spendOfferMonth } from './offer';
+import { PlanNews } from './planNews';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
 import { creditVoiceHour } from './voice';
 import { activateSpace } from './workspaces';
 
-const RENEWAL_RETRY_MS = 12 * 3_600_000;
 const PORTAL_TTL_MS = DAY;
 /** what the person's own buttons answer on a free plan: there is nothing to pay, stop paying or move between */
 const FREE_PLAN = 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.';
@@ -31,7 +31,7 @@ export interface CheckoutExtra extends WorkExtra { web?: boolean }
 export const teamIdOf = (pay: PaymentRow): string => pay.meta.teamId ?? `team_${pay.id.replace(/^ord_/, '')}`;
 
 export class BillingService {
-  constructor(private ctx: Ctx, private computers: ComputerService) {}
+  constructor(private ctx: Ctx, private computers: ComputerService, /** the emails about all this: asking for one never throws */ private news = new PlanNews(ctx)) {}
 
   catalog(version: number): CloudCatalog {
     const now = this.ctx.clock();
@@ -199,6 +199,8 @@ export class BillingService {
     if (m.offer && offerFits(sub.plan, sub.interval)) await grantOffer(this.ctx, sub.id, m.offer.priceHalalas, m.offer.months ? m.offer.months - (m.trial ? 0 : 1) : null);
     else await clearOffer(this.ctx, sub.id);
     await this.computers.ensure(owner, sub, hostName);
+    // before the order is marked paid, so a crash between the two can't lose the email (which waits for the mark)
+    if (pay.amount > 0) await this.news.started(pay.id);
     await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, subscriptionId: sub.id, ownerKind: owner.kind, ownerId: owner.id, updatedAt: this.ctx.clock() });
     await this.fitComputer(owner, sub, pay.id);
   }
@@ -234,6 +236,9 @@ export class BillingService {
     await clearOffer(this.ctx, sub.id);
     const computer = await this.computers.ensure(owner, sub, 'Labib Cloud', o.host);
     await this.fitComputer(owner, sub);
+    // the same plan given again changes nothing for its person
+    const same = had?.free && had.status === 'active' && had.plan === o.plan && had.free.until === o.until;
+    if (!same) await this.news.free(sub, !!had && !had.free && ['active', 'past_due', 'on_hold'].includes(had.status));
     return { sub, computer };
   }
 
@@ -261,7 +266,9 @@ export class BillingService {
     if (!sub || sub.status === 'expired' || sub.status === 'cancelled') throw E.noSubscription('Nothing to manage yet.');
     if (sub.free) throw E.conflict(FREE_PLAN);
     if (!cancel && o.kind === 'account') await refuseLeaving(this.ctx, o.id);
-    return (await this.ctx.repo.subscriptions.update(sub.id, { cancelAtPeriodEnd: cancel, updatedAt: this.ctx.clock() }))!;
+    const after = (await this.ctx.repo.subscriptions.update(sub.id, { cancelAtPeriodEnd: cancel, updatedAt: this.ctx.clock() }))!;
+    if (cancel && !sub.cancelAtPeriodEnd) await this.news.cancelled(after);
+    return after;
   }
 
   /* --------------------------------------------------------------- plan change */
@@ -411,6 +418,7 @@ export class BillingService {
     const r = await this.ctx.payments.refund({ transactionId: p.providerTxnId, amountHalalas: amount });
     await this.ctx.repo.payments.update(p.id, { meta: { ...p.meta, refund: { id: r.refundId, amountHalalas: amount, at: this.ctx.clock() } }, updatedAt: this.ctx.clock() });
     this.ctx.log(`refund ${r.refundId}: ${amount} halalas of ${p.id}`);
+    await this.news.refunded(p.id);
     return { refundId: r.refundId, amountHalalas: amount };
   }
 
@@ -443,15 +451,13 @@ export class BillingService {
     // the last try was recently: not again yet
     const last = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: 'renewal' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
     if (last && now - last.createdAt < RENEWAL_RETRY_MS) return;
-    const next: Plan = sub.scheduledChange ? { plan: sub.scheduledChange.plan, interval: sub.scheduledChange.interval, seats: sub.scheduledChange.seats ?? sub.seats ?? undefined } : { plan: sub.plan, interval: sub.interval, seats: sub.seats ?? undefined };
+    const next = await nextCharge(this.ctx, sub);
+    const { stays, offer, amount } = next;
     const payer = await this.payerOf(sub);
-    // the offer's price while its months last, for a plan that stays as it is
-    const stays = next.plan === sub.plan && next.interval === sub.interval;
-    const offer = stays ? await offerOf(this.ctx, sub) : undefined;
-    const amount = dueAmount(next, offer);
     const r = sub.recurringToken && payer ? await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`, offer ? { offer: { priceHalalas: offer.priceHalalas } } : {}) : null;
     if (r?.status !== 'approved') {
       await this.ctx.repo.subscriptions.update(sub.id, { status: 'past_due', pastDueEndsAt: sub.pastDueEndsAt ?? now + this.ctx.config.GRACE_DAYS * DAY, updatedAt: now });
+      await this.news.renewalFailed(sub);
       return;
     }
     const start = now - sub.periodEnd < 2 * DAY ? sub.periodEnd : now;
