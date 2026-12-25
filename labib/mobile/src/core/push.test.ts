@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { PUSH_SINCE_PROTOCOL, PushRegistrationSchema } from '@appubot/protocol';
 import type { Computer } from './computers';
-import { parsePushData, pushRegistration, pushTarget, supportsPush } from './push';
+import { isOnScreen, parsePushData, pushRegistration, pushTarget, supportsPush } from './push';
 import { DEFAULT_SETTINGS } from './settings';
 
 const computer = (id: string, deviceId: string): Computer => ({ id, name: id, hosts: [], port: 7890, deviceId, role: 'full', pairedAt: 1 });
@@ -25,6 +25,18 @@ describe('registering', () => {
   test('only a computer on protocol 2 or later has it', () => {
     expect(supportsPush(PUSH_SINCE_PROTOCOL)).toBe(true);
     expect(supportsPush(PUSH_SINCE_PROTOCOL - 1)).toBe(false);
+  });
+});
+
+describe('a notification while the app is open', () => {
+  test('is hidden only for the chat on screen, on the computer on screen, and never when the bot needs the person', () => {
+    const shown = { deviceId: 'dev-a', threadId: 't1' };
+    expect(isOnScreen(data(), shown)).toBe(true);
+    expect(isOnScreen(data({ kind: 'needs-you' }), shown)).toBe(false);
+    expect(isOnScreen(data({ threadId: 't2' }), shown)).toBe(false);
+    expect(isOnScreen(data({ deviceId: 'dev-b' }), shown)).toBe(false);
+    expect(isOnScreen(data({ threadId: undefined }), { deviceId: 'dev-a', threadId: null })).toBe(false);
+    expect(isOnScreen({ hello: 1 }, shown)).toBe(false);
   });
 });
 

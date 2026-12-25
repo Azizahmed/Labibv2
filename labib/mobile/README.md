@@ -30,7 +30,7 @@ Labib's amber from `@labib/brand`, Geist for Latin and Noto Naskh Arabic for Ara
 | Groups list and a group's room (send, @mentions, stop) | works. Not yet: creating or editing groups |
 | Settings: light or dark (or like the phone), language (Arabic / English / like the phone), notifications, unpair | works |
 | The connection, calmly: "Connecting to <computer>…", "Can't reach <computer>" with what to check | works |
-| Push notifications | the phone side is done for **Android**; **stubbed** until `labib/server` exists, and on **iPhone** until the Firebase iOS token is added (see below) |
+| Push notifications | **Android**: built end to end, waiting for the owner's Firebase project (see below); **iPhone**: off until the Apple account and the Firebase iOS token |
 | Hire a whole team, live screen | not in this MVP |
 
 ## Run it
@@ -251,13 +251,24 @@ after that (with a fake agent that answers at once).
 
 ## Push notifications
 
-Contract: the computer asks the relay to send through Firebase Cloud Messaging; the phone gives each computer its FCM token
-(`devices.setPush`) and says it is in front (`devices.presence`) so nothing is sent for what it is showing. A tap carries
-`{nid, kind, deviceId, threadId, botId}` and opens that bot's chat (or Approvals).
+Contract: the computer asks the relay (`POST /push`, [labib/relay/README.md](../relay/README.md)) to send through Firebase Cloud Messaging; the phone gives
+each computer its FCM token (`devices.setPush`). A tap carries `{nid, kind, deviceId, threadId, botId}` and opens that bot's chat (or Approvals).
+While the app is open the notification shows as a banner, except one about the chat on screen.
 
-- Done: permission, token, registration per computer, language of the settings, presence, tap routing (src/core/push.ts, src/platform/push.ts).
-- **TODO(labib/server)**: Labib's relay (`relay.labib.bot`, `POST /push`) is not built, nor is the Firebase project it needs.
-  Until then a registered phone never receives a push.
+The token ends (`forgetPushToken`) when the person unpairs a computer or switches notifications off: a computer that kept it can't notify the phone
+any more. The computer on screen is told the new one at once; another paired computer when the phone next opens it, so it is quiet until then.
+
+**What the owner does** (the relay's half, with the service account, is in its README):
+
+1. In the Firebase project add an **Android** app with the package `sa.labib.app` and download **`google-services.json`**.
+2. A build on this computer: put it at **`labib/mobile/google-services.json`** and run `scripts/build-android.sh`; it says whether notifications are in.
+   Git ignores the file. Or keep it elsewhere and point `GOOGLE_SERVICES_JSON` at its full path.
+   A build on EAS doesn't see an ignored file: add it to the EAS project's environment variables as a secret **file** named `GOOGLE_SERVICES_JSON`.
+3. The app must be **built again and installed**: one built without the file can't get a token, and nothing on the relay changes that.
+   Without the file the app builds and works; only notifications are missing.
+4. On the phone, after the relay has its key: open Labib, Settings, Notifications on (Android asks once). Close the app and let a bot finish something.
+
+- Done: permission, token, registration per computer, language of the settings, tap routing (src/core/push.ts, src/platform/push.ts).
 - **TODO(iOS)**: the relay sends through FCM, whose iOS token is not the raw APNs token `expo-notifications` returns. It takes the
   Firebase iOS SDK (`@react-native-firebase/messaging`, with a development build). `IOS_FCM_READY` in src/platform/push.ts stays `false`
   until that is added, so an iPhone says notifications are not available yet instead of registering a token Firebase would refuse.
@@ -290,7 +301,7 @@ in the profile's `env` so the install does not fetch Electron.
 4. Export compliance: the app uses standard encryption (AES-256-GCM, X25519) for its own traffic. Answer the questions honestly; `ITSAppUsesNonExemptEncryption`
    is deliberately not set in `app.config.js`, so Apple asks at each upload. Decide with whoever handles the commercial registration whether the exemption applies.
 5. Review notes: the reviewers need a computer to pair with. Give them a ready computer (a cloud computer of a demo account) and its pairing link, or a demo video.
-6. Push (when `labib/server` exists): an APNs key in the Apple account, uploaded to the Firebase project; the Firebase iOS step above.
+6. Push: an APNs key in the Apple account, uploaded to the Firebase project; the Firebase iOS step above; the rest is in labib/relay/README.md, "Left for the iPhone".
 7. `eas credentials` creates the certificates and profiles once you sign in with the Apple account.
 
 **Google (Play Store)**
@@ -298,7 +309,7 @@ in the profile's `env` so the install does not fetch Electron.
 2. Create the app: package `sa.labib.app`, default language Arabic. Use Play App Signing (EAS can make the upload key).
 3. Fill in Data safety, content rating, target audience, privacy policy URL, store listing and screenshots.
 4. The first upload to Play must be done by hand (`eas build --profile production --platform android`, then upload the `.aab` in the Console); after that `eas submit` works with a service-account key.
-5. Push: create a Firebase project, add the Android app `sa.labib.app`, download `google-services.json` to `labib/mobile/` (or set the `GOOGLE_SERVICES_JSON` file secret in EAS). The relay needs the project's service account.
+5. Push: the Firebase project, `google-services.json` for the build and the service account for the relay ("Push notifications", above).
 
 **Both**: the final domain (docs/PLAN.md phase 10) changes `SITE_ROOT` in `@labib/brand`; the relay address in the protocol package follows it.
 

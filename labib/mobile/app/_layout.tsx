@@ -11,7 +11,7 @@ import { useEffect } from 'react';
 import { Appearance, AppState, I18nManager, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { pushTarget } from '../src/core/push';
-import { boot, model, setForeground, switchComputer } from '../src/platform/app';
+import { boot, model, setForeground, showsNotice, switchComputer } from '../src/platform/app';
 import { installCipher } from '../src/platform/cipher';
 import { setupNotifications } from '../src/platform/push';
 import { appearanceOverride } from '../src/core/theme';
@@ -20,7 +20,7 @@ import { SignInSheet } from '../src/ui/SignInCard';
 import { useTheme } from '../src/ui/theme';
 
 installCipher();
-setupNotifications();
+setupNotifications(showsNotice);
 void SplashScreen.preventAutoHideAsync();
 
 const FONTS = {
