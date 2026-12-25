@@ -65,6 +65,13 @@ describe('setup-host.sh', () => {
     for (const f of ['nginx/labib-computers.conf', 'nginx/labib-hostd.conf']) for (const [, about] of read(f).matchAll(/\bif \((\S+) /g)) expect(about, f).toMatch(/^\$\w+$/);
   });
 
+  it('leaves nothing of a deleted computer’s certificate: acme.sh keeps the folder with its key', () => {
+    const sync = read('labib-nginx-sync');
+    expect(sync.indexOf('rm -rf "$ACME_HOME/${name}_ecc"')).toBeGreaterThan(sync.indexOf('--remove -d "$name"'));
+    // the name comes from a file name matched by c*.c.labib.bot.crt or c*.<domain>.crt, never empty
+    expect(sync).toMatch(/for f in "\$CERTS"\/c\*\.c\.labib\.bot\.crt "\$CERTS"\/c\*\."\$DOMAIN"\.crt; do/);
+  });
+
   it('asks for a certificate key acme.sh still makes: it refuses ec-256 without --force', () => {
     for (const f of ['setup-host.sh', 'labib-nginx-sync']) expect([...read(f).matchAll(/--keylength (\S+)/g)].map((m) => m[1])).toEqual(['ec-384']);
   });
