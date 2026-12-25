@@ -37,6 +37,14 @@ describe('setup-host.sh', () => {
     expect(read('labib-host-firewall')).toMatch(/169\.254\.0\.0\/16.*DOCKER-USER -d "\$net" -j DROP/);
   });
 
+  it('keeps containers off the host itself but for its web ports, and rotates its logs', () => {
+    const fw = read('labib-host-firewall');
+    expect(fw).toMatch(/for bridge in docker0 br-\+;/);
+    expect(fw).toMatch(/INPUT -i "\$bridge" -p tcp -m multiport ! --dports 80,443 -m conntrack --ctstate NEW -j DROP/);
+    expect(fw).toMatch(/INPUT -i "\$bridge" -p udp -m conntrack --ctstate NEW -j DROP/);
+    expect(read('setup-host.sh')).toMatch(/apt-get install [^\n]*\blogrotate\b/);
+  });
+
   it('answers a computer by its names under any host’s domain, and sends one that moved to its new host', () => {
     const conf = read('nginx/labib-computers.conf');
     const names = [...conf.matchAll(/server_name "~(\S+)";/g)].map((m) => new RegExp(m[1]!));

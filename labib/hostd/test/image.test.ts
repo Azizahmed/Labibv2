@@ -45,6 +45,20 @@ describe('the computer image', () => {
     for (const flag of ['--reuid=labib-core', '--inh-caps=-all', '--ambient-caps=-all', '--bounding-set=-all', '--no-new-privs']) expect(follow).toContain(flag);
   });
 
+  it('tells the core to stop, and waits for it, when the computer is stopped', async () => {
+    const program = /\nFOLLOW='([\s\S]*?)'\n\n/.exec(read('labib-computer'))![1]!.replaceAll(`'"'"'`, "'");
+    const at = mkdtempSync(join(tmpdir(), 'labib-follow-'));
+    writeFileSync(join(at, 'a.log'), 'a line\n');
+    // a core that takes a moment to put its things away, and what follows the logs beside it
+    writeFileSync(join(at, 'core.sh'), 'trap "sleep 0.5; echo saved > \\"$1/saved\\"; exit" TERM; echo $$ > "$1/core.pid"; while :; do sleep 0.1; done\n');
+    writeFileSync(join(at, 'follow.sh'), program);
+    const d = shPath(at);
+    execFileSync(BASH, ['-c', `bash "${d}/core.sh" "${d}" & while [ ! -s "${d}/core.pid" ]; do sleep 0.05; done; bash "${d}/follow.sh" "${d}" "${d}/core.pid" > "${d}/out" 2>&1 & f=$!; sleep 0.7; kill -TERM $f; wait $f`], { timeout: 15_000 });
+    expect(readFileSync(join(at, 'saved'), 'utf8')).toBe('saved\n');
+    expect(readFileSync(join(at, 'out'), 'utf8')).toContain('a line');
+    rmSync(at, { recursive: true, force: true });
+  }, 20_000);
+
   it('never copies a .env into the image', () => {
     const ignore = read('Dockerfile.dockerignore').split('\n');
     expect(ignore).toContain('**/.env');

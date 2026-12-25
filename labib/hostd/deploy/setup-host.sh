@@ -89,9 +89,10 @@ grep -q $'\r' "$HERE/labib-nginx-sync" && die "the export has Windows line endin
 step "host $NAME: $PRETTY_NAME, $ARCH, $(nproc) processors, $(awk '/^MemTotal:/{print int($2/1024)}' /proc/meminfo) MB"
 
 step "packages"
+# logrotate: Oracle's image comes without it and nginx doesn't ask for it, so nginx's logs would grow without end (seen 2026-12-25)
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg jq xfsprogs nginx cron openssl bzip2 iptables git >/dev/null
+apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg jq xfsprogs nginx logrotate cron openssl bzip2 iptables git >/dev/null
 
 # --- the disk ------------------------------------------------------------------------------------------------------------
 step "disk: $DISK"
