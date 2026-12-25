@@ -12,6 +12,7 @@ import {
   BridgeApiError, RequesterApi, callApi, confirmationCode, newSealKeys, newVerifier, openPairing, type RequestDevice, type SealKeys, type SealedPairing,
 } from '@labib/bridge';
 import { z } from 'zod';
+import { digitsOf } from '../shared/code';
 import { CodedError, failureOf } from '../shared/failure';
 import type { Account, Lang, SignInView } from '../shared/types';
 
@@ -28,7 +29,7 @@ export interface SignInDeps {
   api: string;
   fetch?: typeof fetch;
   device(): Promise<RequestDevice>;
-  /** the panel's language, for the words of the code's email */
+  /** the panel's language, for the words of the code's email and the page of run.labib.bot */
   lang?(): Lang;
   onView(v: SignInView): void;
   onSignedIn(s: SignedIn): Promise<void>;
@@ -167,7 +168,8 @@ export class SignIn {
       const pkce = await startPkce(this.o.api, redirect);
       let back: string | undefined;
       try {
-        back = await chrome.identity.launchWebAuthFlow({ url: pkce.url, interactive: true });
+        // the page and its code's email in the panel's language
+        back = await chrome.identity.launchWebAuthFlow({ url: `${pkce.url}${this.o.lang ? `&lang=${this.o.lang()}` : ''}`, interactive: true });
       } catch (e) {
         // the window closed by the person, or a page that never loaded: the browser gives words, not a code
         const words = e instanceof Error ? e.message : '';
@@ -209,8 +211,8 @@ export class SignIn {
   async verify(code: string): Promise<void> {
     if (this.view.step !== 'code' || this.view.busy) return;
     const v = this.view;
-    const digits = code.replace(/[\s-]/g, '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0));
-    if (!/^\d{6}$/.test(digits)) { this.show({ ...v, error: { code: 'code_shape' } }); return; }
+    const digits = digitsOf(code);
+    if (digits.length !== 6) { this.show({ ...v, error: { code: 'code_shape' } }); return; }
     const turn = ++this.turn;
     this.show({ ...v, busy: 'verify', error: undefined });
     try {

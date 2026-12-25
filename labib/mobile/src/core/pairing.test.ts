@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { translate } from './i18n';
 import { buildPairUrl, toBase64Url } from '@appubot/protocol';
-import { fetchWithSignal, isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText, pairShown } from './pairing';
+import { codeDigits, fetchWithSignal, isAbort, isPairLink, manualPairing, pairBack, pairLinkFromParams, parseAddress, parsePairingText, pairShown } from './pairing';
 
 const key = toBase64Url(new Uint8Array(32).fill(7));
 const room = 'abcdefghijklmnopqrstuvwxyz';
@@ -82,6 +82,15 @@ describe('manual pairing', () => {
     expect(parseAddress('mac with spaces')).toBeNull();
     expect(parseAddress('1.2.3.4:99999')).toBeNull();
     expect(parseAddress('1.2.3.4:abc')).toBeNull();
+  });
+
+  test('the six boxes take what is typed or pasted: spaces and words left out, Arabic digits as Latin ones', () => {
+    expect(codeDigits('123 456')).toBe('123456');
+    expect(codeDigits('Code: 123-456.')).toBe('123456');
+    expect(codeDigits('٤٨٢٩١٣')).toBe('482913');
+    expect(codeDigits('۴۸۲')).toBe('482');
+    expect(codeDigits('1234567')).toBe('123456');
+    expect(codeDigits('abc')).toBe('');
   });
 
   test('an address and a code make a pairing with no key', () => {

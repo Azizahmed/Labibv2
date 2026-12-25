@@ -7,17 +7,17 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, ScrollView, StyleSheet, View } from 'react-native';
-import { BrandLogo } from '../src/ui/BrandLogo';
+import { ActivityIndicator, BackHandler, Linking, StyleSheet, View } from 'react-native';
 import { errorCode, errorKey, pairingDetail } from '../src/core/conn';
 import type { MessageKey } from '../src/core/i18n';
 import { isAbort, isPairLink, manualPairing, pairBack, pairShown, pairLinkFromParams, parsePairingText, type PairInfo, type PairParse } from '../src/core/pairing';
 import { cloudAddress } from '../src/core/route';
 import { pairWith, hasComputer, type PairStep } from '../src/platform/app';
 import { haptics } from '../src/platform/haptics';
+import { CodeField, Front, FrontButton, FrontHead, Or, type FrontTop } from '../src/ui/Front';
 import { useApp, useWords } from '../src/ui/hooks';
 import { Icon } from '../src/ui/Icon';
-import { AppText, Button, Card, Field, Header, IconButton, KeyboardFrame, Screen } from '../src/ui/kit';
+import { AppText, Button, Field, Header, Screen } from '../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../src/ui/theme';
 
 type Mode = 'home' | 'scan' | 'paste' | 'manual';
@@ -34,7 +34,7 @@ const PARSE_ERRORS: Record<Exclude<PairParse, { ok: true }>['reason'], MessageKe
 export default function Pair() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { t, rtl } = useWords();
+  const { t } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const paired = useApp(hasComputer);
@@ -130,15 +130,11 @@ export default function Pair() {
 
   if (working) {
     return (
-      <Screen edges={['top', 'bottom']}>
-        <View style={s.center}>
-          <BrandLogo width={150} />
-          <ActivityIndicator color={c.accent} size="large" />
-          <AppText weight="semibold" size="heading" style={{ textAlign: 'center' }}>{t(phase.step === 'finding' ? 'pair.step.finding' : 'pair.step.pairing', { name: phase.name })}</AppText>
-          <AppText tone="muted" style={{ textAlign: 'center' }}>{t(phase.cloud ? 'pair.step.hint.cloud' : 'pair.step.hint')}</AppText>
-          <Button variant="secondary" label={t('common.cancel')} onPress={stopPairing} />
-        </View>
-      </Screen>
+      <Front top={{ find: phase.cloud ? 'cloud' : 'computer' }} onBack={stopPairing}>
+        <FrontHead title={t(phase.step === 'finding' ? 'pair.step.finding' : 'pair.step.pairing', { name: phase.name })} line={t(phase.cloud ? 'pair.step.hint.cloud' : 'pair.step.hint')} />
+        <ActivityIndicator color={c.accent} size="large" />
+        <Button variant="secondary" label={t('common.cancel')} onPress={stopPairing} />
+      </Front>
     );
   }
 
@@ -176,114 +172,97 @@ export default function Pair() {
     );
   }
 
+  const home = () => { setMode('home'); setPhase({ kind: 'idle' }); };
+  const top: FrontTop = phase.kind === 'error' ? { eyes: 'closed' } : phase.kind === 'confirm' ? { find: confirmCloud ? 'cloud' : 'computer' } : { eyes: mode === 'home' ? 'open' : 'down' };
   return (
-    <Screen edges={['top', 'bottom']}>
-      <KeyboardFrame>
-        <View style={{ flexDirection: 'row', paddingHorizontal: space.sm, paddingTop: space.sm }}>
-          <IconButton icon={rtl ? 'chevron-right' : 'chevron-left'} label={t('common.back')} tone="plain" onPress={mode === 'home' ? back : () => { setMode('home'); setPhase({ kind: 'idle' }); }} />
-        </View>
-        <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
-          <View style={s.hero}>
-            <BrandLogo width={180} />
-            <AppText weight="bold" size="title" style={{ textAlign: 'center' }}>{t(paired ? 'computers.add' : 'pair.title')}</AppText>
-            <AppText tone="muted" style={{ textAlign: 'center' }}>{t('pair.subtitle')}</AppText>
+    <Front top={top} onBack={mode === 'home' ? back : home}>
+      {phase.kind === 'confirm' ? (
+        <>
+          {/* a cloud computer's link says so: the phone reaches it at its public address, end to end encrypted */}
+          <FrontHead title={t(confirmCloud ? 'pair.confirm.cloud' : 'pair.confirm', { name: confirmShown!.name })} line={t(confirmCloud ? 'pair.confirm.cloud.hint' : 'pair.confirm.hint')} />
+          {/* where the link really points: its name is only what the link says */}
+          <AppText size="small">{confirmShown!.where ? t('pair.confirm.where', { where: confirmShown!.where }) : t('pair.confirm.relay')}</AppText>
+          <FrontButton label={t('pair.confirm.go')} onPress={() => void run(phase.info)} />
+          <Button variant="ghost" label={t('common.cancel')} onPress={() => setPhase({ kind: 'idle' })} />
+        </>
+      ) : mode === 'home' ? <FrontHead title={t(paired ? 'computers.add' : 'pair.title')} line={t('pair.subtitle')} />
+        : mode === 'paste' ? <FrontHead title={t('pair.paste')} line={t('pair.paste.hint')} />
+          : <FrontHead title={t('pair.manual')} line={t('pair.manual.hint')} />}
+
+      {phase.kind === 'error' ? (
+        <View style={s.error} accessibilityRole="alert">
+          <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
+            <Icon name="alert" size={18} color={c.danger} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText weight="medium" style={{ color: c.danger }}>{t(phase.key)}</AppText>
+              {phase.detail ? <AppText size="small" tone="fg2" auto>{phase.detail}</AppText> : null}
+            </View>
           </View>
+          <AppText size="small" weight="semibold">{t('pair.help.title')}</AppText>
+          {(['pair.help.open', 'pair.help.network', 'pair.help.new'] as const).map((k) => (
+            <View key={k} style={{ flexDirection: 'row', gap: space.sm }}>
+              <AppText size="small" tone="muted">•</AppText>
+              <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k)}</AppText>
+            </View>
+          ))}
+          {phase.retry ? <Button size="sm" variant="secondary" icon="refresh" label={t('pair.tryAgain')} onPress={() => void run(phase.retry!)} style={{ alignSelf: 'flex-start' }} /> : null}
+        </View>
+      ) : null}
 
-          {phase.kind === 'confirm' ? (
-            <Card style={{ gap: space.md }}>
-              {/* a cloud computer's link says so: the phone reaches it at its public address, end to end encrypted */}
-              <AppText weight="semibold" auto>{t(confirmCloud ? 'pair.confirm.cloud' : 'pair.confirm', { name: confirmShown!.name })}</AppText>
-              {/* where the link really points: its name is only what the link says */}
-              <AppText size="small">{confirmShown!.where ? t('pair.confirm.where', { where: confirmShown!.where }) : t('pair.confirm.relay')}</AppText>
-              <AppText size="small" tone="muted">{t(confirmCloud ? 'pair.confirm.cloud.hint' : 'pair.confirm.hint')}</AppText>
-              <Button label={t('pair.confirm.go')} onPress={() => void run(phase.info)} />
-              <Button variant="ghost" label={t('common.cancel')} onPress={() => setPhase({ kind: 'idle' })} />
-            </Card>
-          ) : null}
-
-          {phase.kind === 'error' ? (
-            <View style={s.error} accessibilityRole="alert">
-              <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
-                <Icon name="alert" size={18} color={c.danger} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <AppText weight="medium" style={{ color: c.danger }}>{t(phase.key)}</AppText>
-                  {phase.detail ? <AppText size="small" tone="fg2" auto>{phase.detail}</AppText> : null}
-                </View>
+      {mode === 'home' && phase.kind !== 'confirm' ? (
+        <>
+          <View style={s.steps}>
+            {(['pair.how.1', 'pair.how.2', 'pair.how.3'] as const).map((k, i) => (
+              <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                <View style={s.num}><AppText size="small" weight="bold" style={{ color: c.accentStrong }}>{i + 1}</AppText></View>
+                <AppText style={{ flex: 1 }}>{t(k)}</AppText>
               </View>
-              <AppText size="small" weight="semibold">{t('pair.help.title')}</AppText>
-              {(['pair.help.open', 'pair.help.network', 'pair.help.new'] as const).map((k) => (
-                <View key={k} style={{ flexDirection: 'row', gap: space.sm }}>
-                  <AppText size="small" tone="muted">•</AppText>
-                  <AppText size="small" tone="fg2" style={{ flex: 1 }}>{t(k)}</AppText>
-                </View>
-              ))}
-              {phase.retry ? <Button size="sm" variant="secondary" icon="refresh" label={t('pair.tryAgain')} onPress={() => void run(phase.retry!)} style={{ alignSelf: 'flex-start' }} /> : null}
-            </View>
-          ) : null}
+            ))}
+          </View>
+          <FrontButton label={t('pair.scan')} icon="camera" onPress={() => { setPhase({ kind: 'idle' }); setMode('scan'); }} />
+          <Or label={t('pair.or')} />
+          <View style={{ gap: space.sm }}>
+            <Button variant="secondary" label={t('pair.paste')} icon="link" onPress={() => { setPhase({ kind: 'idle' }); setMode('paste'); }} />
+            <Button variant="secondary" label={t('pair.manual')} icon="keyboard" onPress={() => { setPhase({ kind: 'idle' }); setMode('manual'); }} />
+          </View>
+          <AppText size="small" tone="muted">{t('pair.cloud')}</AppText>
+          <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' }}>
+            <Icon name="lock" size={14} color={c.muted} />
+            <AppText size="small" tone="muted" style={{ flex: 1 }}>{t('pair.where')}</AppText>
+          </View>
+        </>
+      ) : null}
 
-          {mode === 'home' ? (
-            <View style={{ gap: space.lg }}>
-              <Card style={{ gap: space.md }}>
-                <AppText weight="semibold">{t('pair.how')}</AppText>
-                {(['pair.how.1', 'pair.how.2', 'pair.how.3'] as const).map((k, i) => (
-                  <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-                    <View style={s.num}><AppText size="small" weight="bold" style={{ color: c.accentStrong }}>{i + 1}</AppText></View>
-                    <AppText style={{ flex: 1 }}>{t(k)}</AppText>
-                  </View>
-                ))}
-                <Button label={t('pair.scan')} icon="camera" onPress={() => { setPhase({ kind: 'idle' }); setMode('scan'); }} style={{ marginTop: space.xs }} />
-              </Card>
-              <View style={{ gap: space.sm }}>
-                <AppText size="small" weight="semibold" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('pair.other')}</AppText>
-                <Button variant="secondary" label={t('pair.paste')} icon="link" onPress={() => { setPhase({ kind: 'idle' }); setMode('paste'); }} />
-                <Button variant="secondary" label={t('pair.manual')} icon="keyboard" onPress={() => { setPhase({ kind: 'idle' }); setMode('manual'); }} />
-              </View>
-              <View style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', paddingHorizontal: space.xs }}>
-                <Icon name="lock" size={14} color={c.muted} />
-                <AppText size="small" tone="muted" style={{ flex: 1 }}>{t('pair.where')}</AppText>
-              </View>
-              <AppText size="small" tone="muted" style={{ paddingHorizontal: space.xs }}>{t('pair.cloud')}</AppText>
-            </View>
-          ) : null}
+      {mode === 'paste' ? (
+        <>
+          <Field
+            value={pasted} onChangeText={setPasted} multiline autoCapitalize="none" autoCorrect={false} placeholder="labib://pair?…"
+            style={{ minHeight: 110, writingDirection: 'ltr', textAlign: 'left' }} accessibilityLabel={t('pair.paste')}
+          />
+          <FrontButton label={t('pair.go')} onPress={() => start(parsePairingText(pasted))} disabled={!pasted.trim()} />
+        </>
+      ) : null}
 
-          {mode === 'paste' ? (
-            <View style={{ gap: space.md }}>
-              <AppText tone="fg2" size="small">{t('pair.paste.hint')}</AppText>
-              <Field
-                value={pasted} onChangeText={setPasted} multiline autoCapitalize="none" autoCorrect={false} placeholder="labib://pair?…"
-                style={{ minHeight: 110, writingDirection: 'ltr', textAlign: 'left' }} accessibilityLabel={t('pair.paste')}
-              />
-              <Button label={t('pair.go')} onPress={() => start(parsePairingText(pasted))} disabled={!pasted.trim()} />
-            </View>
-          ) : null}
-
-          {mode === 'manual' ? (
-            <View style={{ gap: space.md }}>
-              <AppText tone="fg2" size="small">{t('pair.manual.hint')}</AppText>
-              <Field
-                value={address} onChangeText={setAddress} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder={t('pair.address')}
-                style={{ writingDirection: 'ltr', textAlign: 'left' }} accessibilityLabel={t('pair.address')}
-              />
-              <Field
-                value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={7} placeholder={t('pair.code')} accessibilityLabel={t('pair.code')}
-                style={{ textAlign: 'center', letterSpacing: 8, fontSize: 24, writingDirection: 'ltr' }}
-              />
-              <Button label={t('pair.go')} onPress={() => start(manualPairing(address, code))} disabled={!address.trim() || !code.trim()} />
-            </View>
-          ) : null}
-        </ScrollView>
-      </KeyboardFrame>
-    </Screen>
+      {mode === 'manual' ? (
+        <>
+          <Field
+            value={address} onChangeText={setAddress} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder={t('pair.address')}
+            style={{ writingDirection: 'ltr', textAlign: 'left' }} accessibilityLabel={t('pair.address')}
+          />
+          <CodeField label={t('pair.code')} value={code} bad={phase.kind === 'error' && (phase.key === 'pair.err.code' || phase.key === 'pair.err.bad_code_format')} onChange={(v) => { setCode(v); if (phase.kind === 'error') setPhase({ kind: 'idle' }); }} />
+          <FrontButton label={t('pair.go')} onPress={() => start(manualPairing(address, code))} disabled={!address.trim() || code.length !== 6} />
+        </>
+      ) : null}
+    </Front>
   );
 }
 
 const useStyles = makeStyles((t) => ({
-  page: { padding: space.lg, gap: space.xl, flexGrow: 1 },
-  hero: { alignItems: 'center', gap: space.sm },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xl },
   camera: { flex: 1, marginHorizontal: space.lg, borderRadius: radius.sheet, overflow: 'hidden', backgroundColor: '#000' },
   frame: { position: 'absolute', top: '25%', alignSelf: 'center', width: 240, height: 240, borderWidth: 3, borderColor: t.c.accent, borderRadius: radius.sheet },
-  error: { gap: space.sm, padding: space.lg, borderRadius: radius.card, backgroundColor: t.c.dangerSoft },
+  error: { gap: space.sm, padding: space.lg, borderRadius: radius.control, backgroundColor: t.c.dangerSoft },
+  steps: { gap: space.md, padding: space.md, borderRadius: radius.control, backgroundColor: t.c.surface2 },
   num: { width: 28, height: 28, borderRadius: 14, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   bigIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center' },
 }));

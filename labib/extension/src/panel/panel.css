@@ -138,7 +138,6 @@ html[dir='rtl'] .input[dir='ltr']:placeholder-shown { text-align: end; }
 /* a box that follows what is typed reads as the page does while it is empty (the browser's own answer is left to right) */
 :is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; }
 textarea.tall { resize: vertical; line-height: inherit; }
-.digits { font: 600 26px/1.2 var(--mono); letter-spacing: .35em; text-align: center; }
 .at { display: flex; align-items: center; gap: 6px; direction: ltr; }
 .switch { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; }
 .switch > span { flex: 1; }
@@ -293,25 +292,46 @@ html[dir='rtl'] .askcard .site { justify-content: flex-end; }
 .toast { position: fixed; z-index: 20; inset-block-end: 76px; inset-inline: 14px; padding: 10px 14px; border-radius: 8px; background: var(--lb-ink); color: var(--lb-surface); animation: up .18s ease-out; }
 
 /* sign-in */
-.signin { flex: 1; min-height: 0; overflow-y: auto; display: grid; padding: 24px 22px; }
-.signin-in { width: 100%; max-width: 340px; margin: auto; display: grid; gap: 14px; }
-.signin-in form { display: grid; gap: 14px; }
-.signin h1 { font: 600 30px/1.15 var(--display); color: var(--lb-moss); text-align: center; }
-html[lang='ar'] .signin h1 { font-size: 27px; line-height: 1.5; }
+.front { flex: 1; min-height: 0; overflow-y: auto; font-family: 'Labib Plex', system-ui, 'Segoe UI', sans-serif; font-size: 15px; line-height: 1.6; --mark-tile: #6b8f73; --mark-eye: #f4ecda; --mark-asleep: #8a978a; }
+.front > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 8px 16px; }
+.front > header b { font-size: 19px; }
+.front > header button[lang] { padding: 8px 0; margin-inline-start: auto; }
+.front > header button[lang]:hover { text-decoration: underline; }
+.front-in { width: 100%; max-width: 440px; margin-inline: auto; padding: 0 14px 24px; }
+.front-face { display: flex; justify-content: center; align-items: flex-end; height: 92px; overflow: hidden; margin-block-end: -1px; }
+.front-face .mark { width: 118px; margin-block-end: -30px; }
+.front-card, .front-card form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.front-card { position: relative; padding: 22px 18px; border: 1px solid var(--lb-line); border-radius: 14px; background: var(--lb-surface-raised); }
+.front-card form { gap: 14px; }
+.front .head { display: grid; gap: 6px; }
+.front .head p { overflow-wrap: anywhere; text-wrap: pretty; }
+.front h1 { font-size: 24px; line-height: 1.35; }
+.front .hint { font-size: 13.5px; }
+.front .btn { width: 100%; min-height: 46px; }
+.front .input { min-height: 46px; font-size: 16px; background: var(--lb-surface); }
+.front .btn.main { box-shadow: 4px 4px 0 var(--front-block); }
+.front .btn.main:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: none; }
+.front .link { justify-self: start; font-weight: 600; }
+.front .link:disabled { opacity: 1; color: var(--lb-ink-muted); font-weight: 400; text-decoration: none; }
+.front .err { padding: 10px 13px; border-radius: 8px; background: var(--lb-danger-soft); }
+:root { --front-block: #4b5a48; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --front-block: #0e120d; } :root:not([data-theme='light']) .front { --mark-asleep: #465246; } }
+:root[data-theme='dark'] { --front-block: #0e120d; }
+:root[data-theme='dark'] .front { --mark-asleep: #465246; }
+/* a code's six digits: the boxes are drawn, one ordinary input over them takes what is typed or pasted */
+.slots { position: relative; direction: ltr; }
+.slots > span { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.slots i { display: grid; place-items: center; border: 1px solid var(--lb-line-strong); border-radius: 8px; background: var(--lb-surface); font-style: normal; font-weight: 600; font-size: 24px; line-height: 1; }
+.slots input { position: relative; display: block; width: 100%; height: 56px; padding: 0; border: 0; outline: 0; background: none; color: transparent; caret-color: transparent; }
+.slots input::selection { background: none; }
+.slots:focus-within i.at { outline: 2px solid var(--lb-sage-deep); outline-offset: 1px; }
+.slots.bad i { border-color: var(--lb-danger); }
+.slots:has(input:disabled) { opacity: .6; }
 .sub { color: var(--lb-ink-muted); text-wrap: pretty; }
-.signin .sub, .signin .hint, .signin .good { text-align: center; }
-.brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-block-end: 10px; }
-.brand .mark, .brand .mark svg { width: 46px; height: 46px; display: block; }
-.brand .word { font: 600 34px/1 var(--display); color: var(--lb-moss); }
-.signin .btn { width: 100%; min-height: 42px; }
-.signin form .btn.main { box-shadow: 4px 4px 0 var(--lb-shadow-ink); }
-.signin form .btn.main:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--lb-shadow-ink); }
-.signin .link { justify-self: center; }
-.signin-back { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--lb-ink-muted); font-size: .9em; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--lb-line); }
-.codebox { display: grid; justify-items: center; gap: 8px; padding: 16px; border: 1px solid var(--lb-line); border-radius: 14px; background: var(--lb-surface-raised); text-align: center; font-variant-numeric: tabular-nums; }
-.bigcode { font: 600 34px/1.2 var(--mono); letter-spacing: .06em; }
+.codebox { display: grid; justify-items: center; gap: 8px; padding: 14px 8px; border-radius: 8px; background: var(--lb-surface-sunken); text-align: center; font-variant-numeric: tabular-nums; }
+.bigcode { font: 600 34px/1.3 'Labib Plex', system-ui, sans-serif; letter-spacing: .05em; }
 .codebox.off .bigcode { opacity: .35; text-decoration: line-through; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; } .spin { animation: none !important; } }

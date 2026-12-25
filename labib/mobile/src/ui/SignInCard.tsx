@@ -45,7 +45,7 @@ export function SignInCard({ item }: { item: SignInItem }) {
       {failed || !left ? <AppText size="small" tone="danger">{t(failed === 'failed' ? 'signIn.failed' : 'signIn.gone')}</AppText> : <AppText size="note" tone="muted">{t('signIn.left', { time: left })}</AppText>}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <Button style={{ flex: 1 }} variant="secondary" label={t('signIn.refuse')} haptic={false} busy={busy === 'no'} disabled={!!busy || over} onPress={() => void answer(false)} />
-        <Button style={{ flex: 1 }} variant="strong" label={t('signIn.approve')} haptic={false} busy={busy === 'yes'} disabled={!!busy || over} onPress={() => void answer(true)} />
+        <Button style={{ flex: 1 }} label={t('signIn.approve')} haptic={false} busy={busy === 'yes'} disabled={!!busy || over} onPress={() => void answer(true)} />
       </View>
     </View>
   );
