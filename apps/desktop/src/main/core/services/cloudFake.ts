@@ -129,6 +129,8 @@ interface FakeTeam {
   mark?: { colour: number; pattern: number };
   archivedAt?: number;
   purgeAt?: number;
+  /** its plan ended (a test sets it): an admin may start it again */
+  ended?: boolean;
   joinCode?: { code: string; expiresAt: number };
   joinRequests?: { id: string; email: string; name?: string; at: number; expiresAt: number }[];
 }
@@ -183,6 +185,9 @@ export class CloudFakeBackend {
 
   /** LABIB: the file's knobs turned from a test (`voiceSlow`, `voiceStream`) */
   tune(patch: Partial<FakeCloudFile>): void { this.file = { ...this.file, ...patch }; }
+
+  /** LABIB: a team's plan ends (tests): its admins may start it again */
+  endTeam(id: string): void { const t = this.teams.find((x) => x.id === id); if (t) { t.ended = true; this.o.onChange?.(); } }
 
   close(): void {
     if (this.o.file) unwatchFile(this.o.file);
@@ -714,7 +719,8 @@ export class CloudFakeBackend {
 
   private teamSummary(t: FakeTeam): CloudTeamSummary {
     return {
-      id: t.id, name: t.name, role: this.myRole(t), plan: t.plan, interval: t.interval, status: 'active', seats: t.seats, members: t.people.length,
+      id: t.id, name: t.name, role: this.myRole(t), plan: t.plan, interval: t.interval, status: t.ended ? 'ended' : 'active', seats: t.seats, members: t.people.length,
+      ...(t.ended && !t.archivedAt && this.myRole(t) === 'admin' ? { startAgain: true } : {}), // LABIB
       // LABIB: a team as a workspace (2C)
       ...(t.owner ? { owner: true } : {}), ...(t.mark ? { mark: t.mark } : {}), ...(t.archivedAt ? { archivedAt: t.archivedAt, purgeAt: t.purgeAt } : {}),
     };
@@ -957,6 +963,12 @@ export class CloudFakeBackend {
       if (drop) t.scheduled = drop;
       if (m.id === ME) { this.teams = this.teams.filter((x) => x !== t); this.o.onChange?.(); }
       return changed();
+    }
+    // LABIB: a plan that ended, started again: paid a moment later, as a checkout lands
+    if (rest === '/billing/start-again' && method === 'POST') {
+      if (!t.ended || t.archivedAt) return this.error(409, 'conflict', 'There is nothing to pay now.');
+      this.later(3000, () => { delete t.ended; this.o.onChange?.(); });
+      return this.json(200, { checkoutUrl: `https://cloud.fake/checkout/${t.plan}:${t.interval}?team=${t.id}`, sessionId: `cks_fake_${randomBytes(4).toString('hex')}` });
     }
     if (rest === '/billing/portal' && method === 'POST') return this.json(200, { url: 'https://cloud.fake/portal?team=' + t.id, expiresAt: this.now() + DAY });
     if ((rest === '/billing/change-plan' || rest === '/billing/change-plan/preview') && method === 'POST') {

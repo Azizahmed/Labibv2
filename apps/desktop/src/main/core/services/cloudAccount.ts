@@ -772,6 +772,13 @@ export class CloudAccountService {
     return { ok: true };
   }
 
+  /** LABIB: a team's plan that ended, started again as it was: its checkout, opened in the browser. */
+  async startTeamAgain(team: string): Promise<{ checkoutUrl: string; sessionId: string }> {
+    const r = await this.call(() => this.api.startTeamAgain(team));
+    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    return r;
+  }
+
   /** The customer portal (invoices, card, cancel at period end), opened in the browser. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
     const r = await this.call(() => this.api.portal(team));

@@ -278,6 +278,40 @@ export class AuthService {
     return this.check(account);
   }
 
+  /**
+   * Connect Google to an account someone is signed in to, so they can sign in with either. Only a Google account whose
+   * email is proved and is this account's own; one that belongs to another account stays there. Asked again, it is connected.
+   */
+  async connectGoogle(accountId: string, c: GoogleClaims): Promise<'connected' | 'unverified' | 'other address' | 'taken'> {
+    const account = await this.ctx.repo.accounts.get(accountId);
+    if (!account || account.deletedAt) throw E.unauthorized('This account is closed.');
+    if (!account.emailVerified) throw E.emailUnverified();
+    if (!c.emailVerified) return 'unverified';
+    const email = c.email.toLowerCase();
+    if (email !== account.email.toLowerCase()) return 'other address';
+    const id = `google:${c.sub}`;
+    const row = await this.ctx.repo.identities.get(id);
+    if (row?.accountId === account.id) return 'connected';
+    if (row) {
+      const other = await this.ctx.repo.accounts.get(row.accountId);
+      if (other && !other.deletedAt) return 'taken';
+      await this.ctx.repo.identities.delete(id);
+    }
+    try { await this.ctx.repo.identities.insert({ id, accountId: account.id, provider: 'google', subject: c.sub, email, createdAt: this.ctx.clock() }); } catch (e) {
+      if (!(e instanceof UniqueViolation)) throw e;
+      return (await this.ctx.repo.identities.get(id))?.accountId === account.id ? 'connected' : 'taken';
+    }
+    return 'connected';
+  }
+
+  /** the person whose session this is, while it is good: for a page that comes back from another site, where the session's own cookie isn't sent (`id`: the session row's) */
+  async stillSignedIn(id: string, accountId: string): Promise<AccountRow | null> {
+    const session = await this.ctx.repo.sessions.get(id);
+    if (!session || session.accountId !== accountId || session.revokedAt || session.expiresAt <= this.ctx.clock()) return null;
+    const account = await this.ctx.repo.accounts.get(accountId);
+    return account && !account.deletedAt && !account.suspended ? account : null;
+  }
+
   /** Change password for a signed-in account: checks current password when one is set, validates strength, updates hash. */
   async changePassword(accountId: string, currentPassword: string | undefined, newPassword: string): Promise<void> {
     const account = await this.ctx.repo.accounts.get(accountId);

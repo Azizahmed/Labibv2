@@ -340,6 +340,7 @@ export class WebCore implements GatewayLike {
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },
     'cloudAccount.changePlan': (p) => { const { team, ...b } = p; return this.act(() => this.api.changePlan(b, team), true); },
     'cloudAccount.cancelPlanChange': (p) => this.act(() => this.api.cancelPlanChange(p.team), true),
+    'cloudAccount.startTeamAgain': (p) => this.act(() => this.api.startTeamAgain(p.team)), // LABIB
     'cloudAccount.pair': (p) => this.pair(p.team),
     'cloudAccount.devices': (p) => this.act(() => this.api.pairedDevices(p.team)),
     'cloudAccount.removeDevice': async (p) => {

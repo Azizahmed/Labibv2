@@ -16,6 +16,7 @@ import type { AccountDeletionRow, AccountRow, ComputerRow, SubscriptionRow, Team
 import { E } from '../errors';
 import { DAY, MINUTE, errMessage } from '../util';
 import type { AuthService } from './auth';
+import type { BillingService } from './billing';
 import type { ComputerService } from './computers';
 import { deletionMail, type DeletionStep } from './deletionMail';
 import { cardOwner } from './leaving';
@@ -54,7 +55,7 @@ export interface DeletionInfo {
 const tombstone = (id: string): string => `deleted+${id.toLowerCase()}@deleted.invalid`;
 
 export class DeletionService {
-  constructor(private ctx: Ctx, private auth: AuthService, private computers: ComputerService, private teams: TeamService) {}
+  constructor(private ctx: Ctx, private auth: AuthService, private computers: ComputerService, private teams: TeamService, private billing: BillingService) {}
 
   /* ------------------------------------------------------------------ asking */
 
@@ -294,7 +295,9 @@ export class DeletionService {
   private async forgetCards(accountId: string, now: number): Promise<void> {
     const ids = new Set((await this.ctx.repo.payments.find({ accountId, purpose: 'checkout', status: 'approved' })).map((p) => p.subscriptionId).filter((x): x is string => !!x));
     for (const id of ids) {
-      const sub = await this.ctx.repo.subscriptions.get(id);
+      let sub = await this.ctx.repo.subscriptions.get(id);
+      // a team's: the admins who are left are told
+      if (sub?.ownerKind === 'team') { await this.billing.dropCard(sub.ownerId, accountId, 'left'); sub = await this.ctx.repo.subscriptions.get(id); }
       if (sub?.recurringToken && (await cardOwner(this.ctx, sub)) === accountId) await this.ctx.repo.subscriptions.update(id, { recurringToken: null, updatedAt: now });
     }
   }

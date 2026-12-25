@@ -447,6 +447,11 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     r.post(`${base}/billing/change-plan`, async (c) => c.json(await s.billing.changePlan(A(c).account, await owner(c), await body(c, CloudPlanChangeRequestSchema))));
   };
   billingRoutes(v1, '', (c) => ({ kind: 'account', id: A(c).account.id }), () => undefined);
+  // a team's plan that ended, bought again as it was: the same team, computer and files
+  v1.post('/teams/:id/billing/start-again', async (c) => {
+    const { team } = await s.teams.admin(A(c).account, c.req.param('id')!);
+    return c.json(await s.billing.startAgain(A(c).account, team.id, !!c.get('webToken')));
+  });
   billingRoutes(v1, '/teams/:id', async (c) => (await s.teams.target(A(c).account, c.req.param('id')!, true)).owner, (c) => c.req.param('id'));
 
   /* ------------------------------------------------------ spoken replies */
@@ -601,27 +606,37 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (!f) return html(c, badLinkPage(shown(c)), 400);
     return startGoogle(c, shown(c).lang, { f });
   });
-  /** `f`: a sign-in's own values; `prove`: the account someone proves is theirs, to delete it (http/deletion.ts) */
-  const startGoogle = (c: Ctx0, l: 'ar' | 'en', what: { f: SignInFlow } | { prove: string }): Response => {
+  /** `f`: a sign-in's own values; `prove`: the account someone proves is theirs, to delete it (http/deletion.ts); `connect`: the account Google is connected to, and the session that asked */
+  const startGoogle = (c: Ctx0, l: 'ar' | 'en', what: { f: SignInFlow } | { prove: string } | { connect: { account: string; session: string } }): Response => {
     const st = rnd(24).toString('base64url'), nonce = rnd(24).toString('base64url'), verifier = rnd(48).toString('base64url');
     const cookie = signPayload(ctx.config.serverSecret, { k: 'google', s: st, n: nonce, v: verifier, ...what, l, e: ctx.clock() + 10 * 60_000 });
     setCookie(c, GOOGLE_COOKIE, cookie, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Lax', path: '/auth/google', maxAge: 600 });
     return c.redirect(ctx.google!.authorizeUrl({ state: st, nonce, codeChallenge: sha256b64url(verifier), redirectUri: googleRedirect() }));
   };
   app.get('/auth/google/callback', async (c) => {
-    const p = openPayload<{ k: string; s: string; n: string; v: string; f?: SignInFlow; prove?: string; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
+    const p = openPayload<{ k: string; s: string; n: string; v: string; f?: SignInFlow; prove?: string; connect?: { account: string; session: string }; l: 'ar' | 'en'; e: number }>(ctx.config.serverSecret, getCookie(c, GOOGLE_COOKIE) ?? '');
     deleteCookie(c, GOOGLE_COOKIE, { path: '/auth/google' });
     const l = p?.l ?? shown(c).lang;
     const at = { ...shown(c), lang: l };
     // back to the sign-in page, with what the app or the page asked for still in it, when this was its own round trip
     const known = p?.k === 'google' && !p.prove && p.f ? flowOf(p.f) : null;
-    const fail = (key: 'googleFailed' | 'googleUnverified' | 'errClosed' = 'googleFailed') => (known
+    const notConnected = (key: 'googleStopped' | 'googleSignedOut' | 'googleUnproved' | 'googleOther' | 'googleTaken', email = '') => html(c, messagePage(at, { title: tr('googleNot', l), text: tr(key, l, { email }), eyes: 'closed', link: { href: '/account', label: tr('toAccount', l) } }), 400);
+    const fail = (key: 'googleFailed' | 'googleUnverified' | 'errClosed' = 'googleFailed') => (p?.connect ? notConnected('googleStopped') : known
       ? signIn(c, known, key === 'googleFailed' && ctx.config.otpSignIn ? 'googleFailedMail' : key, l)
       : html(c, messagePage(at, { title: tr('e400Title', l), text: tr(key, l), eyes: 'closed', link: p?.prove ? { href: '/account/delete', label: tr('goOn', l) } : { href: signInHref({}, l), label: tr('toSignIn', l) } }), 400));
     const code = c.req.query('code');
     if (!ctx.google || !p || p.k !== 'google' || p.e < ctx.clock() || !code || !safeEqual(c.req.query('state') ?? '', p.s)) return fail();
     if (p.prove) {
       try { return await deletionPages.provedByGoogle(c, p.prove, await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n }), l); } catch (e) { ctx.log(`google proof: ${errMessage(e)}`); return fail(); }
+    }
+    if (p.connect) {
+      // (the session's cookie isn't sent on the way back from Google: the page that started this wrote down whose it was)
+      const me = await s.auth.stillSignedIn(p.connect.session, p.connect.account);
+      if (!me) return notConnected('googleSignedOut');
+      let said: Awaited<ReturnType<typeof s.auth.connectGoogle>>;
+      try { said = await s.auth.connectGoogle(me.id, await ctx.google.exchange({ code, codeVerifier: p.v, redirectUri: googleRedirect(), nonce: p.n })); } catch (e) { ctx.log(`google connect: ${errMessage(e)}`); return fail(); }
+      if (said !== 'connected') return notConnected(said === 'unverified' ? 'googleUnproved' : said === 'taken' ? 'googleTaken' : 'googleOther', me.email);
+      return html(c, messagePage(at, { title: tr('googleDone', l), text: tr('googleDoneText', l), eyes: 'happy', link: { href: '/account', label: tr('toAccount', l) } }));
     }
     const f = known;
     if (!f) return html(c, badLinkPage(at), 400);
@@ -709,14 +724,18 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (sc.owner.kind === 'account') {
       for (const { team } of await teamsOf(ctx, sc.auth.account.id)) if (await paysTeam(ctx, await subOf(ctx, { kind: 'team', id: team.id }), sc.auth.account.id)) paysFor.push({ href: `/account/teams/${encodeURIComponent(team.id)}`, name: team.name });
     }
+    // a team's plan that ended: its admins can start it again here, for what the page says
+    const again = sc.owner.kind === 'team' && sc.canManage ? await s.billing.againFor(sc.owner.id) : null;
+    const google = sc.owner.kind === 'account' && ctx.google && sc.auth.account.emailVerified ? { connected: !!(await ctx.repo.identities.one({ accountId: sc.auth.account.id, provider: 'google' })) } : null;
     return html(c, accountPage(at, {
+      ...(google ? { google } : {}), ...(again ? { again: { keptUntil: comp && comp.state !== 'deleted' && (comp.exportUntil ?? 0) > ctx.clock() ? comp.exportUntil : null }, price: { amount: again.amount, interval: again.interval } } : {}),
       ...(yourCard ? { yourCard, askedCard: c.req.query('ask') === 'card' } : sc.owner.kind === 'team' && c.req.query('done') === 'card' ? { cardGone: true } : {}), ...(paysFor.length ? { paysFor } : {}),
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? (l === 'ar' ? PLANS[sub.plan].nameAr : PLANS[sub.plan].name) : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       ...(sub?.status === 'past_due' && sub.pastDueEndsAt ? { stopsAt: sub.pastDueEndsAt } : {}),
       ...(sub && cardMissing(sub) ? { noCard: true } : {}), ...(sub && !sub.free && ['past_due', 'on_hold'].includes(sub.status) ? { owed: true } : {}),
-      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action, self: sc.self,
+      cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && sub.status !== 'cancelled' && !sub.free, action: sc.action, self: sc.self,
       asked: c.req.query('ask') === 'cancel', team: sc.owner.kind === 'team',
       ...(sc.owner.kind === 'account' ? { more: { href: '/account/delete', label: deleteLinkText(l) } } : {}),
     }));
@@ -731,9 +750,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       return c.redirect(`${sc.self}?done=card`, 303);
     }
     if (!sc.canManage) throw E.notAdmin();
-    if (form.do === 'pay') {
+    if (form.do === 'pay' || (form.do === 'again' && sc.owner.kind === 'team')) {
       const at = shown(c);
-      const { checkoutUrl } = await s.billing.payOwed(sc.auth.account, sc.owner);
+      const { checkoutUrl } = form.do === 'pay' ? await s.billing.payOwed(sc.auth.account, sc.owner) : await s.billing.startAgain(sc.auth.account, sc.owner.id);
       // (a page that goes on by itself: a form's answer may not redirect to another site, `form-action 'self'`)
       return html(c, messagePage(at, { title: tr('payTitle', at.lang), text: tr('payGoing', at.lang), link: { href: checkoutUrl, label: tr('payOpen', at.lang) }, auto: true }));
     }
@@ -747,6 +766,15 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   // (after the check above, which its forms need too)
   const deletionPages = mountDeletionPages(app, s, { webAuth, codeGate: passwordGate, shown, startGoogle });
+  // Google connected to the account someone is signed in to: the same round trip as signing in with it
+  app.get('/account/google', async (c) => {
+    if (!ctx.google) throw E.notFound();
+    const auth = await webAuth(c);
+    if (!auth) return c.redirect(`/sign-in?next=%2Faccount&lang=${shown(c).lang}`);
+    // (an email nobody confirmed: the account page asks for that first)
+    if (!auth.account.emailVerified) return c.redirect('/account');
+    return startGoogle(c, shown(c).lang, { connect: { account: auth.account.id, session: auth.session.id } });
+  });
   app.get('/account', renderAccount);
   app.get('/account/teams/:id', renderAccount);
   const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };
@@ -778,6 +806,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const said = s.billing.saidOnReturn(pay, c.req.query('status') === 'success');
     // (refused once and paid after all on the same page: looked up too)
     if (pay && pay.status !== 'approved' && c.req.query('status') === 'success') await s.billing.returned(pay.id).catch((e) => ctx.log(`${pay.id}: the look after its return was not set: ${errMessage(e)}`));
+    // nothing was started, and the money goes back: said here, whichever way they go on
+    if (said === 'back') return html(c, messagePage(at, { title: tr('backTitle', l), text: tr('paymentBack', l), eyes: 'end', link: { href: c.req.query('to') === 'web' ? '/app' : `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=refunded&order=${encodeURIComponent(order)}`, label: tr('back', l) } }));
     const status = said === 'failed' ? 'failure' : 'success';
     // paid from the web version: back into it, which reads the account again
     if (c.req.query('to') === 'web') return c.redirect(`/app?checkout=${status}${said === 'waiting' ? '&confirming=1' : ''}`, 303);

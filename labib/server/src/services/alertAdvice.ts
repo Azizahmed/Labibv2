@@ -19,7 +19,7 @@ const ADVICE: [RegExp, string][] = [
   [/^job:billing\.renewals$/, 'Read the log for what stopped the round, and see whether the database and the payment service answer.'],
   [/^provider\./, 'Top up the credit in the provider’s console.'],
   [/^computer\.not_applied$/, 'Apply it by hand in the admin console, or give the money back with the command above.'],
-  [/^payment:leaving$/, 'Nothing: the money went back by itself. If you want to be sure, look the order up in EdfaPay’s dashboard.'],
+  [/^payment:(leaving|team)$/, 'Nothing: the money went back by itself. If you want to be sure, look the order up in EdfaPay’s dashboard.'],
   [/^deletion:team$/, 'Nothing, unless the team writes to support.'],
   [/^deletion:late$|^job:account\.delete$/, 'Read the log for the account’s id and put right what stops it. It is tried again by itself.'],
   [/^job:mail\./, 'See whether the email service answers and read the log for this id. The payment and the plan are not affected.'],

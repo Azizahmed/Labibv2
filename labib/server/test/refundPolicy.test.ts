@@ -11,33 +11,11 @@ import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import type { PaymentRow, SubscriptionRow } from '../src/db/tables';
 import { CHANGE_WORDS } from '../src/services/billing';
 import { DAY, MINUTE } from '../src/util';
-import { harness, pgSchemaUrl, type Harness } from './helpers';
+import { harness, mortal, pgSchemaUrl, type Harness } from './helpers';
 
 const HOUR = 60 * MINUTE;
 const repos: Repo[] = [];
 afterAll(async () => { for (const r of repos) await r.close(); });
-
-/** every write counts, and from the `crashAt`th on nothing this process does arrives anywhere; `undo`: another process goes on */
-function mortal(h: Harness, crashAt: number) {
-  let n = 0, dead = false, inside = false;
-  const undo: (() => void)[] = [];
-  for (const target of [...Object.values(h.ctx.repo), h.ctx.repo] as Record<string, unknown>[]) {
-    for (const m of ['insert', 'update', 'delete', 'deleteWhere', 'changePayment', 'changeBilling', 'changeAlert', 'beat']) {
-      const f = target?.[m];
-      if (typeof f !== 'function') continue;
-      target[m] = async (...a: unknown[]) => {
-        // (one step of two rows is one write: in memory it goes through the tables' own, at once)
-        if (inside) return (f as (...x: unknown[]) => unknown).apply(target, a);
-        n += 1;
-        if (dead || n === crashAt) { dead = true; throw new Error('the process died'); }
-        inside = m === 'changeBilling';
-        try { return (f as (...x: unknown[]) => unknown).apply(target, a); } finally { inside = false; }
-      };
-      undo.push(() => { target[m] = f; });
-    }
-  }
-  return { undo: () => { for (const f of undo) f(); }, writes: () => n };
-}
 
 for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.env.DATABASE_URL ? [['postgres', async () => { const r = await pgRepo((await pgSchemaUrl())!); repos.push(r); return r; }] as const] : [])] as [string, () => Promise<Repo>][]) {
   describe(`refunds and cards (${name})`, () => {
@@ -391,7 +369,9 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
       const [m] = mails(x.mail, 'refund');
       expect(m!.to).toBe('bob@example.com');
       expect(m!.text).toContain('Acme’s plan ended with this refund. The team’s cloud computer stops');
-      expect(m!.text).toContain('To start the plan again before then, write to support@labib.bot.');
+      expect(m!.text).toContain('To start the plan again before then, open the team’s page and choose Start the plan again.');
+      expect(m!.text).toContain(`https://api.test/account/teams/${x.team}`);
+      expect(m!.text).not.toContain('support@');
       expect((await x.h.ctx.repo.teamMembers.count({ teamId: x.team }))).toBe(4);
       const r = await x.post(x.alice, '/archive', {});
       expect(r.status).toBe(200);
@@ -457,13 +437,15 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         }, 120_000);
       }
 
-      it('someone whose card it isn’t: nothing goes and nobody is written to; nor for a plan that already has no card', async () => {
+      it('someone whose card it isn’t: nothing goes and nobody is written to; nor again for a plan that already has no card', async () => {
         const x = await acme();
         expect((await x.post(x.alice, `/members/${x.cara.id}/role`, { role: 'member' })).status).toBe(200);
         expect((await sub(x.h)).recurringToken).not.toBeNull();
+        await x.h.work(); expect(to(x.mail)).toEqual([]);
+        // (he takes it off himself: the admin who is left is told that, and nothing more once he is made a member)
         await x.h.services.billing.takeCardOff(x.bob.id, x.team);
         await x.change('member'); await x.h.work(); await round(x.h, HOUR);
-        expect(to(x.mail)).toEqual([]);
+        expect(to(x.mail)).toEqual(['alice@example.com']);
       });
 
       it('with the renewal cancelled only its person is told; with a payment owed or on hold the admins are told what is due', async () => {

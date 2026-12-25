@@ -46,7 +46,7 @@ export function ownForm(c: Context, own: string): boolean {
 const T = '(?:/teams/[^/]+)?';
 const ASKS: Record<string, RegExp> = {
   GET: new RegExp(`^(/overview|/account|/billing/catalog|/teams/[^/]+|${T}/computer(/(devices|notices|access-log|backups))?)$`),
-  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?)$`),
+  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/billing/start-again|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?)$`),
 };
 
 const TYPES: Record<string, string> = {

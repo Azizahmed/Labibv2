@@ -24,5 +24,5 @@ export function createServices(ctx: Ctx): Services {
   const billing = new BillingService(ctx, computers, planNews);
   const teams = new TeamService(ctx, computers, billing);
   const auth = new AuthService(ctx);
-  return { ctx, auth, appRequests: new AppRequestService(ctx), computers, moves, billing, planNews, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx, billing, auth), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx), deletion: new DeletionService(ctx, auth, computers, teams), cleanup: new CleanupService(ctx) };
+  return { ctx, auth, appRequests: new AppRequestService(ctx), computers, moves, billing, planNews, teams, workspaces: new TeamWorkspaceService(ctx, teams, billing, computers), panel: new PanelService(ctx, billing, auth), voice: new VoiceService(ctx), runner: new RunnerService(ctx, computers), sealed: new SealedService(ctx), deletion: new DeletionService(ctx, auth, computers, teams, billing), cleanup: new CleanupService(ctx) };
 }

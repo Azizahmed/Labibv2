@@ -725,6 +725,11 @@ export const CloudTeamSummarySchema = z.object({
   suspended: z.boolean().optional(),
   /** LABIB: the team's plan is charged to the card of the person asking, whatever their role: they can take it off from the team's account page */
   yourCard: z.boolean().optional(),
+  /**
+   * LABIB: the team's plan ended, and the person asking may start it again as it was (`POST /v1/teams/:id/billing/start-again`):
+   * the same team, computer and files come back while they are kept. The backend decides who may
+   */
+  startAgain: z.boolean().optional(),
   /** how the team's computer signs agents in (§6.11, admins' setting; `own` when absent: a backend from before it) */
   logins: CloudTeamLogins.optional(),
   plan: CloudWorkPlanId.optional(), interval: CloudInterval.optional(), status: CloudAccountStatus.optional(),
@@ -1235,6 +1240,8 @@ export const CloudGatewayMethods = {
   'cloudAccount.changePlan': { params: CloudPlanChangeRequestSchema.extend(Target), result: CloudPlanChangeResponseSchema },
   /** call a scheduled downgrade off */
   'cloudAccount.cancelPlanChange': { params: z.object(Target), result: ok },
+  /** LABIB: a checkout link for a team's plan that ended (`startAgain` in its summary), opened in the browser: the same team, computer and files come back while they are kept */
+  'cloudAccount.startTeamAgain': { params: z.object({ team: z.string().min(1).max(80) }), result: CloudCheckoutResponseSchema },
   /** pair this Mac to a cloud computer through the backend, then over `/secure` (a team's: as this person) */
   'cloudAccount.pair': { params: z.object(Target), result: z.object({ paired: z.literal(true), deviceId: z.string(), replaced: z.array(CloudPairedDeviceSchema).optional() }) },
   /**

@@ -72,6 +72,10 @@ export async function teamOwnerId(ctx: Ctx, teamId: string): Promise<string | nu
   return first?.accountId ?? null;
 }
 
+/** may a team's plan be started again as it was: it ended, and the team wasn't deleted by its owner (they bring it back otherwise) nor its computer suspended by us. Who may ask: its acting admins */
+export const canStartAgain = (sub: SubscriptionRow | undefined, space: { archivedAt: number | null } | undefined, comp: ComputerRow | undefined): boolean =>
+  sub?.status === 'expired' && !sub.free && planIsWork(sub.plan) && !space?.archivedAt && accountStatus(sub, comp) === 'ended';
+
 export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'member', viewerId?: string): Promise<CloudTeamSummary> {
   const suspended = viewerId ? !!(await ctx.repo.teamMemberStates.get(`${team.id}:${viewerId}`))?.suspendedAt : false;
   const sub = await subOf(ctx, { kind: 'team', id: team.id });
@@ -89,6 +93,7 @@ export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'memb
     ...(status ? { status } : {}),
     ...(sub?.seats ? { seats: sub.seats } : {}),
     ...(viewerId ? { owner } : {}),
+    ...(viewerId && role === 'admin' && !suspended && canStartAgain(sub, space, comp) ? { startAgain: true } : {}),
     ...(space?.mark ? { mark: space.mark } : {}),
     ...(space?.archivedAt ? { archivedAt: space.archivedAt, ...(space.purgeAt ? { purgeAt: space.purgeAt } : {}) } : {}),
   };

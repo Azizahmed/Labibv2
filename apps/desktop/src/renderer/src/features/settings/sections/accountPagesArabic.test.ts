@@ -92,6 +92,16 @@ describe('account pages in Arabic', async () => {
     expect(html).not.toMatch(/SAR|\/ month|extra seats?|Renews by itself|See plans|Manage billing|Start another team|See Work plans/);
   });
 
+  it('Billing: a team’s ended plan says no English, kept or gone', () => {
+    const v = mockCloudView('team-admin');
+    for (const computer of [{ state: 'export-only', exportUntil: Date.now() + 20 * 86_400_000 }, { state: 'deleted' }]) {
+      const view = { ...v, teams: v.teams!.map((t) => ({ ...t, team: { ...t.team, status: 'ended', startAgain: true }, computer: { ...t.computer, ...computer } })) } as typeof v;
+      const html = words(render('team-admin', BillingSection, view));
+      expect(html).toContain('شغّل الباقة من جديد');
+      expect(english(html).join(' ')).toBe('');
+    }
+  });
+
   it('plans read as Labib’s site names them: احترافي, فريق, and the plan cards’ names', () => {
     const own = words(render('personal-team', BillingSection));
     expect(own).toContain('احترافي');

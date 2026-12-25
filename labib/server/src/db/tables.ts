@@ -190,12 +190,16 @@ export interface PaymentMeta {
    * is never asked for again by itself. `askedAt`: when its list was last looked at; `refused`: it said no, nothing went back.
    */
   refunding?: { at: number; amountHalalas: number; askedAt?: number; refused?: true };
-  /** it came for an account that is being deleted: all of it goes back (`giveBack`) */
+  /** nothing may be started for it, so all of it goes back (`giveBack`): its account is being deleted, or what `forTeam` says */
   leaving?: true;
+  /** it goes back because of the team it was for: its payer isn't on it any more, or the team was deleted since the page was opened */
+  forTeam?: 'left' | 'gone';
   /** all of it went back, and that ended the plan it paid for: when (the subscription's `endedAt`, written in one step with it) */
   ended?: number;
-  /** a checkout whose card was taken off its team's plan because an admin changed its person's place: when (`forgetTeamCard`) */
+  /** a checkout whose card was taken off its team's plan: when (`forgetTeamCard`) */
   cardOff?: number;
+  /** and why: its person took it off, or isn't on the team any more. Absent: an admin made them a member or suspended them */
+  cardOffWhy?: 'own' | 'left';
   /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
   mark?: { colour: number; pattern: number };
   teamId?: string;

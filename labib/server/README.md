@@ -121,8 +121,8 @@ counts who opened or clicked.
 | the pre-launch price ends | 7 days before the first renewal at the plan's own price | who pays |
 | a plan was paid for | every checkout of a plan, also after it had ended; not a renewal, a plan change or an hour of voice. One that started without its webhook waits 10 minutes for the saved card, and says so if there is none | the buyer |
 | the renewal was cancelled | when the person cancels it, also while a payment is owed: the card isn't tried again, and the date is the end of the grace days | who pays |
-| a refund was made | after the payment service took it. When it ended the plan, it says so, until when the files are kept and how to come back | whose card it was |
-| a card was taken off a team's plan | its payer was made a member or was suspended, and their card was on the plan. Not to the admins when the renewal is cancelled or another card is there by then | the card's owner, and each admin left who isn't suspended |
+| a refund was made | after the payment service took it. When it ended the plan, it says so, until when the files are kept and how to come back; the ordinary "kept until" email isn't sent beside it to the same person (its later reminders are) | whose card it was |
+| a card was taken off a team's plan | its payer was made a member, was suspended, left, was removed, deleted their account or took the card off, and their card was on the plan. Not to the admins when the renewal is cancelled or another card is there by then | each admin left who isn't suspended; the card's owner only when they were made a member or suspended |
 | a free plan was given | from the admin console; not when the same plan and end are given again | its person |
 
 "Who pays" for a team is whoever's card it is while they are on the team, else its first admin; with no card saved, an admin who
@@ -155,6 +155,7 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | renewals that end in an error (not a declined card: that is the customer's) | at once |
 | a charge whose result nobody knows (`billing.open`), with its order | after a day |
 | a customer paid on the payment page and what they paid for can't be started (`billing.paid`), with its order; not a page that nobody paid | after 15 minutes |
+| a payment from someone who isn't on its team any more, or for a team that was deleted (`payment:team`), and one from an account that is being deleted (`payment:leaving`), once it was refunded by itself | at once |
 | a payment that came and couldn't be used: the plan had ended or was paid by another order, an unknown order, a wrong amount, a page paid twice (`payment:unapplied`) | at once |
 | EdfaPay's list can't be read (`billing.list`): payments whose webhook got lost aren't found, and plans with an unanswered charge don't renew. Tried again every 10 minutes | after an hour |
 | money that has to go back and hasn't (`billing.refund`), with its order and the command to run | in the next round when the gateway refused; after an hour when nobody knows, or it can't be reached |
@@ -177,12 +178,21 @@ or `pnpm --filter @labib/server settle <order id> unpaid` (a renewal is tried ag
   gone back: from the gateway's answer, from its list, or from `refund <order id> done`. No more charges, its card and a waiting plan change
   are dropped, the computer stops, and the files are kept `KEEP_DAYS_AFTER_END` days. Buying again before then brings them back.
 - A **part** of it changes nothing. Nor does a refund of an older period, an upgrade's charge, an hour of voice, or a payment
-  returned because its account is being deleted.
+  returned because nothing could start for it (its account is being deleted, or the next paragraph).
 - While a full refund is asked for and not known yet, the plan isn't charged.
 - After a crash the next round (10 minutes) does what is left. A refund finished before this was written ends nothing afterwards.
 
 **A team's payer who is made a member, or suspended**, has their card taken off in the same action and isn't charged for the team again, also if
 they become an admin again. The team keeps its plan to the end of the paid period; from that day an admin has to pay with a card.
+
+**A payment page still open when its person leaves the team, is removed from it, or the team is deleted**: if it is paid afterwards, nothing starts and all of it goes
+back by itself, with the ordinary refund email. Paying never gives a place on a team: only whoever makes a new one by paying becomes its admin. Someone made a member or
+suspended meanwhile has paid for the team's plan, stays what they are, and their card isn't kept. A page of EdfaPay's can't be closed from here.
+
+**A team's plan that ended** is started again by any of its admins, on the team's page or in the app (Settings › Billing): the same plan and period through the ordinary checkout, for
+its seats or everyone on it. The team, its computer and its files come back while they are kept.
+
+**A computer left running after its plan ended or went on hold** (the server stopped between the two): the billing round finds it and stops it.
 
 **Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week; one that waits for a restart: never), and once when it is
 over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is

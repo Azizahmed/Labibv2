@@ -39,7 +39,7 @@ export type PlanMailWhat =
   /** a card was taken off a team's plan, since its person doesn't manage the team any more: to them; `paidUntil` null: nothing is paid ahead */
   | { kind: 'cardOff'; yours: true; paidUntil: number | null }
   /** and to the admins: one of them has to pay. `stopsAt`: when the computer stops if nobody does; null: it is stopped */
-  | { kind: 'cardOff'; yours: false; plan: CloudPlanId; paidUntil: number | null; stopsAt: number | null }
+  | { kind: 'cardOff'; yours: false; /** its person took it off, or isn't on the team any more; absent: an admin changed their place */ why?: 'own' | 'left'; plan: CloudPlanId; paidUntil: number | null; stopsAt: number | null }
   | { kind: 'free'; plan: CloudPlanId; until: number | null; keepDays: number; /** it took the place of a plan they paid for */ replacedPaid: boolean };
 
 export interface PlanMailFacts {
@@ -133,8 +133,8 @@ function english(f: PlanMailFacts): Words {
           { p: 'The money goes back to the payment method you used. How long it takes to appear depends on your bank.' },
           ...(w.ended ? [{ p: `${cap(whose)} ended with this refund. ${team ? 'The team’s' : 'Your'} cloud computer stops, and we won’t charge your card for this plan again.` }] : []),
           ...(w.ended?.keptUntil ? [
-            { p: `We keep ${its} agents and files until ${d(w.ended.keptUntil)}, then delete them. ${team ? `To start the plan again before then, write to ${f.support}.` : 'To come back before then, open Labib, go to Settings › Billing and start your plan again. Everything carries on where it was.'} Until that day you can also download them with Labib on your computer.` },
-            ...(team ? [] : [link('Open Labib', f.app)]),
+            { p: `We keep ${its} agents and files until ${d(w.ended.keptUntil)}, then delete them. ${team ? `To start the plan again before then, open the team’s page and choose Start the plan again. Everything carries on where it was.` : 'To come back before then, open Labib, go to Settings › Billing and start your plan again. Everything carries on where it was.'} Until that day you can also download them with Labib on your computer.` },
+            team ? account : link('Open Labib', f.app),
           ] : []),
           ...(w.next?.noCard ? [{ p: `${cap(whose)} is still active until ${d(w.next.at)}. There is no saved card for it now, so it can’t renew by itself. If you don’t want to keep it after that day, cancel the renewal from ${page}.` }, account]
             : w.next ? [{ p: `${cap(whose)} is still active and renews on ${d(w.next.at)} for ${m(w.next.amount)}. To stop that, cancel the renewal from ${page}.` }, account] : []),
@@ -150,7 +150,9 @@ function english(f: PlanMailFacts): Words {
     } : {
       heading: `${plan(w.plan)} has no saved card`,
       blocks: [
-        { p: 'The plan was paid with the card of an admin whose access to the team has changed. We removed that card and won’t charge it again.' },
+        { p: w.why === 'own' ? 'The person whose card paid for the plan took it off. We won’t charge that card again.'
+          : w.why === 'left' ? 'The plan was paid with the card of someone who is no longer on the team. We removed that card and won’t charge it again.'
+            : 'The plan was paid with the card of an admin whose access to the team has changed. We removed that card and won’t charge it again.' },
         { p: w.paidUntil && w.stopsAt ? `The plan is paid until ${d(w.paidUntil)} and can’t renew by itself. To keep it, an admin has to pay with a card from that day on: open the team’s page and choose Pay with a card. If nobody pays, the team’s cloud computer stops on ${d(w.stopsAt)}.`
           : w.stopsAt ? `The payment for the plan is due. An admin has to pay with a card before ${d(w.stopsAt)}: open the team’s page and choose Pay with a card. If nobody pays, the team’s cloud computer stops that day.`
             : 'The payment for the plan is due and the team’s cloud computer is stopped. To start it again, an admin has to open the team’s page and choose Pay with a card.' },
@@ -237,8 +239,8 @@ function arabic(f: PlanMailFacts): Words {
           { p: 'يعود المبلغ إلى وسيلة الدفع نفسها، ومدة ظهوره في حسابك تعتمد على بنكك.' },
           ...(w.ended ? [{ p: `انتهت ${whose} مع إعادة هذا المبلغ. يتوقف ${computer}، ولن نخصم من بطاقتك لهذه الباقة بعد الآن.` }] : []),
           ...(w.ended?.keptUntil ? [
-            { p: `نحفظ ${things} حتى ${d(w.ended.keptUntil)} ثم نحذفها. ${team ? `لتشغيل الباقة من جديد قبل ذلك اكتب إلى ${f.support}.` : 'للعودة قبل ذلك افتح لبيب واذهب إلى الإعدادات › الفوترة وشغّل باقتك من جديد، فيكمل كل شيء من حيث توقف.'} ويمكنك أيضا حتى ذلك اليوم أن تنزّلها من لبيب على كمبيوترك.` },
-            ...(team ? [] : [link('افتح لبيب', f.app)]),
+            { p: `نحفظ ${things} حتى ${d(w.ended.keptUntil)} ثم نحذفها. ${team ? `لتشغيل الباقة من جديد قبل ذلك افتح صفحة الفريق واختر «شغّل الباقة من جديد»، فيكمل كل شيء من حيث توقف.` : 'للعودة قبل ذلك افتح لبيب واذهب إلى الإعدادات › الفوترة وشغّل باقتك من جديد، فيكمل كل شيء من حيث توقف.'} ويمكنك أيضا حتى ذلك اليوم أن تنزّلها من لبيب على كمبيوترك.` },
+            team ? account : link('افتح لبيب', f.app),
           ] : []),
           ...(w.next?.noCard ? [{ p: `ما زالت ${whose} فعّالة حتى ${d(w.next.at)}. لا توجد لها الآن بطاقة محفوظة، فلا يمكن أن تتجدد تلقائيا. إذا لم ترد الاستمرار بعد ذلك اليوم فألغ التجديد من ${page}.` }, account]
             : w.next ? [{ p: `ما زالت ${whose} فعّالة، وتتجدد في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}. لإيقاف ذلك ألغ التجديد من ${page}.` }, account] : []),
@@ -254,7 +256,9 @@ function arabic(f: PlanMailFacts): Words {
     } : {
       heading: `لا توجد بطاقة محفوظة لباقة ${team}`,
       blocks: [
-        { p: 'كانت الباقة تُدفع ببطاقة أحد المديرين، ثم تغيّرت صلاحياته في الفريق. أزلنا بطاقته ولن نخصم منها بعد الآن.' },
+        { p: w.why === 'own' ? 'كانت الباقة تُدفع ببطاقة أزالها صاحبها، ولن نخصم منها بعد الآن.'
+          : w.why === 'left' ? 'كانت الباقة تُدفع ببطاقة شخص لم يعد في الفريق. أزلنا بطاقته ولن نخصم منها بعد الآن.'
+            : 'كانت الباقة تُدفع ببطاقة أحد المديرين، ثم تغيّرت صلاحياته في الفريق. أزلنا بطاقته ولن نخصم منها بعد الآن.' },
         { p: w.paidUntil && w.stopsAt ? `الباقة مدفوعة حتى ${d(w.paidUntil)} ولا يمكن أن تتجدد تلقائيا. للاحتفاظ بها يجب أن يدفع أحد المديرين ببطاقة بدءا من ذلك اليوم: افتح صفحة الفريق واختر «ادفع ببطاقة». إذا لم يدفع أحد فسيتوقف كمبيوتر الفريق السحابي في ${d(w.stopsAt)}.`
           : w.stopsAt ? `حان موعد دفع الباقة. يجب أن يدفع أحد المديرين ببطاقة قبل ${d(w.stopsAt)}: افتح صفحة الفريق واختر «ادفع ببطاقة». إذا لم يدفع أحد فسيتوقف كمبيوتر الفريق السحابي في ذلك اليوم.`
             : 'حان موعد دفع الباقة، وكمبيوتر الفريق السحابي متوقف. لتشغيله من جديد يجب أن يفتح أحد المديرين صفحة الفريق ويختار «ادفع ببطاقة».' },
