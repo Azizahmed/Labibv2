@@ -322,10 +322,14 @@ describe('the home on a computer', () => {
     w.h.advance(HOUR);
     const quit = w.h.now();
     await w.computer('mac', { epoch, do: 'release' });
+    // (the clock goes on while it asks: up to some milliseconds after `quit`)
+    const { coveredTo } = await runnerRow(w.h);
+    expect(coveredTo).toBeGreaterThanOrEqual(quit);
+    expect(coveredTo - quit).toBeLessThan(MINUTE);
     w.h.advance(DAY);
     // it asks with no turn of its own yet
-    expect(await w.computer('mac')).toMatchObject({ mine: true, fromAt: quit, epoch });
-    expect(await w.computer('mac', { epoch })).toMatchObject({ mine: true, fromAt: quit });
+    expect(await w.computer('mac')).toMatchObject({ mine: true, fromAt: coveredTo, epoch });
+    expect(await w.computer('mac', { epoch })).toMatchObject({ mine: true, fromAt: coveredTo });
   });
 
   it('keeps it when the plan is bought again, with a cloud computer that runs nothing scheduled and isn’t woken for it', async () => {
