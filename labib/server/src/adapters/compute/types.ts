@@ -69,14 +69,19 @@ export interface ComputerProvider {
 
 /** what a host says of itself, for a move */
 export interface HostRoom {
-  name: string; state: 'active' | 'draining'; /** its hostd can send and take computers */ transfers: boolean; arch: string | null;
+  name: string; state: 'active' | 'draining'; /** its hostd can send and take computers */ transfers: boolean; /** and copy a backup to a store off the server and back */ offsite: boolean; arch: string | null;
   computers: number; maxComputers: number; imagePresent: boolean; maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null;
   memAvailableMb: number | null; /** the free memory under which it starts nothing more */ minAvailableMb: number; diskFreeMb: number | null;
 }
 /** an archive made for a move, as the sending host measured it */
 export interface MoveArchive { backupId: string; sizeBytes: number; sha256: string; contentBytes: number | null }
+/** a copy in a store off the servers (services/offsite.ts): the computer's key and the signed addresses are for this one piece of work, never kept by the host */
+export interface OffsiteJob { key: string; /** this server's id of the computer, bound into the copy */ about: string; secret: string; limitMs: number }
+export interface OffsiteRead extends OffsiteJob { url: string; storedBytes: number; sizeBytes: number; sha256: string }
+export interface OffsiteSent { etags: string[]; storedBytes: number; sizeBytes: number; sha256: string }
 /** a long piece of work on a host, asked for once and then asked about (labib/hostd `Ops`) */
-export interface HostWork { state: 'running' | 'done' | 'failed'; archive?: MoveArchive; error?: { code: string; message: string } }
+export type WorkKind = 'export' | 'import' | 'fill' | 'send' | 'check';
+export interface HostWork { state: 'running' | 'done' | 'failed'; archive?: MoveArchive; /** a copy sent to the store (`send`) */ sent?: OffsiteSent; error?: { code: string; message: string } }
 
 /**
  * The steps of a move that only hosts of ours can do. The bytes go from host to host (labib/hostd/src/transfer.ts); this
@@ -93,7 +98,7 @@ export interface ComputerMover {
   /** its public address answers, whatever it says: DNS, the certificate and nginx are ready */
   answers(publicUrl: string): Promise<boolean>;
   /** how work asked for before is going; null: that host knows nothing of it (never asked, or it restarted) */
-  work(providerId: string, what: 'export' | 'import' | 'fill', key: string): Promise<HostWork | null>;
+  work(providerId: string, what: WorkKind, key: string): Promise<HostWork | null>;
   export(providerId: string, key: string): Promise<void>;
   /** the target fetches the archive from the source, with a grant good for one download */
   send(from: string, to: string, key: string, a: MoveArchive): Promise<void>;
@@ -103,6 +108,12 @@ export interface ComputerMover {
   moved(providerId: string, to: string | null): Promise<void>;
   /** delete the copy kept after a move; refused where the computer lives */
   deleteKept(providerId: string): Promise<void>;
+  /** encrypt a backup and send it to the store in parts (asked about as `send`) */
+  offsiteSend(providerId: string, j: OffsiteJob & { backupId: string; partBytes: number; urls: string[] }): Promise<void>;
+  /** read a copy back from the store and compare it with what was sent (`check`) */
+  offsiteCheck(providerId: string, j: OffsiteRead): Promise<void>;
+  /** bring a copy back into the backups of the computer made for it (`import`), for `fill` */
+  offsiteFetch(providerId: string, j: OffsiteRead & { backupId: string }): Promise<void>;
 }
 
 /**

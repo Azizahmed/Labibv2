@@ -48,6 +48,12 @@ const ImportSchema = KeySchema.extend({
   sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), sha256: z.string().length(64), contentBytes: z.number().int().positive().nullish(),
 });
 const FillSchema = KeySchema.extend({ backupId: z.string().min(1).max(60), arch: z.string().min(1).max(16) });
+// a copy off the server (README, "Copies off the server"): the backend's own id of the computer, its key, and addresses it signed
+const StoreUrl = z.string().min(1).max(3000);
+const OffsiteSchema = KeySchema.extend({ about: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/), secret: z.string().length(43), limitMs: z.number().int().positive().max(48 * 3_600_000) });
+const SendSchema = OffsiteSchema.extend({ backupId: z.string().min(1).max(60), partBytes: z.number().int().min(1024).max(5 * 1024 ** 3), urls: z.array(StoreUrl).min(1).max(1000) });
+const CheckSchema = OffsiteSchema.extend({ url: StoreUrl, storedBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER), sha256: z.string().length(64) });
+const FetchSchema = CheckSchema.extend({ backupId: z.string().min(1).max(60) });
 const MovedSchema = z.object({ to: z.string().max(300).nullable() });
 const ResizeSchema = z.object({ cpu: z.number().positive().max(64), memoryMb: z.number().int().positive().max(1_048_576), diskGb: z.number().int().positive().max(10_000).optional() });
 const BackupSchema = z.object({ kind: z.enum(['nightly', 'manual']) });
@@ -190,7 +196,11 @@ export function createApp(h: Hostd, c: HostdConfig, o: { now?: () => number; cli
   app.post('/v1/computers/:id/export', async (ctx) => op(ctx, await h.exportBackup(ctx.req.param('id'), KeySchema.parse(await ctx.req.json()).key)));
   app.post('/v1/computers/:id/import', async (ctx) => op(ctx, await h.importBackup(ctx.req.param('id'), ImportSchema.parse(await ctx.req.json()))));
   app.post('/v1/computers/:id/fill', async (ctx) => { const b = FillSchema.parse(await ctx.req.json()); return op(ctx, await h.fill(ctx.req.param('id'), b.key, b.backupId, b.arch)); });
-  app.get('/v1/computers/:id/work/:what/:key', async (ctx) => op(ctx, await h.op(ctx.req.param('id'), z.enum(['export', 'import', 'fill']).parse(ctx.req.param('what')), ctx.req.param('key'))));
+  app.get('/v1/computers/:id/work/:what/:key', async (ctx) => op(ctx, await h.op(ctx.req.param('id'), z.enum(['export', 'import', 'fill', 'send', 'check']).parse(ctx.req.param('what')), ctx.req.param('key'))));
+  // the same for a copy in a store off this server
+  app.post('/v1/computers/:id/offsite/send', async (ctx) => op(ctx, await h.offsiteSend(ctx.req.param('id'), SendSchema.parse(await ctx.req.json()))));
+  app.post('/v1/computers/:id/offsite/check', async (ctx) => op(ctx, await h.offsiteCheck(ctx.req.param('id'), CheckSchema.parse(await ctx.req.json()))));
+  app.post('/v1/computers/:id/offsite/fetch', async (ctx) => op(ctx, await h.offsiteFetch(ctx.req.param('id'), FetchSchema.parse(await ctx.req.json()))));
   app.post('/v1/computers/:id/backups/:bid/grant', async (ctx) => { ctx.header('cache-control', 'no-store'); return ctx.json(await h.grant(ctx.req.param('id'), ctx.req.param('bid')), 201); });
   app.post('/v1/computers/:id/moved', async (ctx) => { await h.setMoved(ctx.req.param('id'), MovedSchema.parse(await ctx.req.json()).to); return ctx.body(null, 204); });
 

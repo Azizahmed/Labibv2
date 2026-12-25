@@ -1,6 +1,6 @@
 import type { CloudBackup, CloudShape } from '@appubot/protocol';
 import { E } from '../../errors';
-import type { ComputerMover, ComputerProvider, HostRoom, HostWork, MoveArchive, Sandbox, SandboxSpec, SandboxStatus } from './types';
+import type { ComputerMover, ComputerProvider, HostRoom, HostWork, MoveArchive, OffsiteSent, Sandbox, SandboxSpec, SandboxStatus } from './types';
 
 /**
  * The computers as containers on Labib's own hosts, each run by labib-hostd (labib/hostd; docs/DEV-PLAN.md, phase B).
@@ -12,7 +12,7 @@ import type { ComputerMover, ComputerProvider, HostRoom, HostWork, MoveArchive, 
 export interface ComputeHost { name: string; url: string; token: string; state?: 'active' | 'draining' | 'removed' }
 
 interface HostView { id: string; status: string; publicUrl: string; cpu: number; memoryMb: number; /** an older hostd says nothing */ diskGb?: number | null }
-interface HostInfo { computers: number; running: number; maxComputers: number; /** its caps for one computer; an older hostd says nothing */ maxCpus?: number; maxMemoryMb?: number; maxDiskGb?: number | null; memAvailableMb: number | null; imagePresent: boolean; /** one that can move computers */ transfers?: number; arch?: string; diskFreeMb?: number | null; minAvailableMb?: number }
+interface HostInfo { computers: number; running: number; maxComputers: number; /** its caps for one computer; an older hostd says nothing */ maxCpus?: number; maxMemoryMb?: number; maxDiskGb?: number | null; memAvailableMb: number | null; imagePresent: boolean; /** one that can move computers */ transfers?: number; /** and copy a backup off the server */ offsite?: number; arch?: string; diskFreeMb?: number | null; minAvailableMb?: number }
 
 /**
  * A backup of a computer's own data takes seconds to a few minutes (the agents' programs are left out; hostd's archive of a
@@ -63,7 +63,7 @@ export class HostProvider implements ComputerProvider {
     hosts: async () => Promise.all((await this.allHosts()).map(async (h) => {
       const i = await this.call<HostInfo>(h, 'GET', '/info', undefined, { timeoutMs: 15_000 }).catch(() => null);
       const room: HostRoom | null = i ? {
-        name: h.name, state: h.state === 'draining' ? 'draining' : 'active', transfers: (i.transfers ?? 0) >= 1, arch: i.arch ?? null, computers: i.computers, maxComputers: i.maxComputers, imagePresent: i.imagePresent,
+        name: h.name, state: h.state === 'draining' ? 'draining' : 'active', transfers: (i.transfers ?? 0) >= 1, offsite: (i.offsite ?? 0) >= 1, arch: i.arch ?? null, computers: i.computers, maxComputers: i.maxComputers, imagePresent: i.imagePresent,
         maxCpus: i.maxCpus ?? null, maxMemoryMb: i.maxMemoryMb ?? null, maxDiskGb: i.maxDiskGb ?? null, memAvailableMb: i.memAvailableMb, minAvailableMb: i.minAvailableMb ?? 0, diskFreeMb: i.diskFreeMb ?? null,
       } : null;
       return { name: h.name, room };
@@ -82,9 +82,10 @@ export class HostProvider implements ComputerProvider {
     },
     work: async (providerId, what, key) => {
       const { host, id } = await this.split(providerId);
-      const w = await this.call<{ state: HostWork['state']; result?: (Omit<MoveArchive, 'backupId'> & { backup: { id: string } }) | null; error?: HostWork['error'] }>(
+      const w = await this.call<{ state: HostWork['state']; result?: (Omit<MoveArchive, 'backupId'> & Partial<OffsiteSent> & { backup?: { id: string } }) | null; error?: HostWork['error'] }>(
         host, 'GET', `/computers/${encodeURIComponent(id)}/work/${what}/${encodeURIComponent(key)}`, undefined, { allow404: true, timeoutMs: 30_000 });
-      return w ? { state: w.state, ...(w.error ? { error: w.error } : {}), ...(w.result ? { archive: { backupId: w.result.backup.id, sizeBytes: w.result.sizeBytes, sha256: w.result.sha256, contentBytes: w.result.contentBytes } } : {}) } : null;
+      return w ? { state: w.state, ...(w.error ? { error: w.error } : {}), ...(w.result?.backup ? { archive: { backupId: w.result.backup.id, sizeBytes: w.result.sizeBytes, sha256: w.result.sha256, contentBytes: w.result.contentBytes } } : {}),
+        ...(w.result?.etags ? { sent: { etags: w.result.etags, storedBytes: w.result.storedBytes!, sizeBytes: w.result.sizeBytes, sha256: w.result.sha256 } } : {}) } : null;
     },
     export: async (providerId, key) => {
       const { host, id } = await this.split(providerId);
@@ -109,7 +110,15 @@ export class HostProvider implements ComputerProvider {
       const { host, id } = await this.split(providerId);
       await this.call(host, 'DELETE', `/computers/${encodeURIComponent(id)}?kept=1`, undefined, { allow404: true });
     },
+    offsiteSend: (providerId, j) => this.offsite(providerId, 'send', j),
+    offsiteCheck: (providerId, j) => this.offsite(providerId, 'check', j),
+    offsiteFetch: (providerId, j) => this.offsite(providerId, 'fetch', j),
   };
+
+  private async offsite(providerId: string, what: 'send' | 'check' | 'fetch', j: object): Promise<void> {
+    const { host, id } = await this.split(providerId);
+    await this.call(host, 'POST', `/computers/${encodeURIComponent(id)}/offsite/${what}`, j, { timeoutMs: 60_000 });
+  }
 
   private async allHosts(): Promise<ComputeHost[]> {
     return (await this.resolveHosts()).filter((h) => h.state !== 'removed');
@@ -138,7 +147,7 @@ export class HostProvider implements ComputerProvider {
       try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; code = j.error?.code ?? ''; said = j.error?.message ?? ''; msg = `${code}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
       const line = `host ${host.name} ${method} ${path} answered ${res.status} ${msg}`;
       // a size above the host's caps: refused for good (labib/hostd `limits`), so the worker stops at once instead of asking again
-      if ((res.status === 409 && code === 'too_big') || (path.endsWith('/import') && code === 'no_room')) throw E.providerRefused(line);
+      if ((res.status === 409 && code === 'too_big') || ((path.endsWith('/import') || path.endsWith('/offsite/fetch')) && code === 'no_room')) throw E.providerRefused(line);
       if (code === 'backup_no_room') throw E.noRoomForCopy(`${host.name}: ${said}`);
       throw Object.assign(E.providerError(line), { hostCode: code });
     }

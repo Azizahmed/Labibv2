@@ -6,6 +6,7 @@ import type { Alerts } from './services/alerts';
 import type { InviteMailer, KeptMailer, OtpSender, PasswordResetMailer } from './adapters/messaging';
 import type { GoogleOAuth } from './adapters/google';
 import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
+import type { S3Store } from './adapters/store/s3';
 import type { PaymentProvider } from './adapters/payment/types';
 import type { LiveProvider, SpeechProvider } from './adapters/speech/types';
 import { hmacHex, newId, safeEqual, sleep, type Clock } from './util';
@@ -32,6 +33,8 @@ export interface Ctx {
   log: (line: string) => void;
   /** tells the operators that something is broken; never throws (services/alerts.ts) */
   alerts: Alerts;
+  /** where copies of the computers go off their servers (OFFSITE_S3_*); null or unset: nowhere */
+  store?: S3Store | null;
   /** the Ed25519 secret relay passes are signed with (null: relay passes are refused as `not_ready`) */
   connectTicketSecret: Uint8Array | null;
   /** how a wait sleeps (tests make it instant) */

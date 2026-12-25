@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import type { HostdConfig } from './config';
 import { DockerError, type ContainerInspect, type ContainerSpec, type Docker, type DockerEvent } from './docker';
 import { HostdError } from './errors';
+import * as offsite from './offsite';
 import { Grants, Ops, ROOM_LEFT_BYTES, SHA_RE, hashFile, pull, roomFor, sourceUrl, type Op } from './transfer';
 
 /**
@@ -30,6 +31,10 @@ export interface CreateRequest { idempotencyKey: string; cpu: number; memoryMb: 
 export interface Export { backup: Backup; sizeBytes: number; sha256: string; contentBytes: number | null }
 
 export { HostdError };
+
+/** a copy off this server: what the backend sends for every piece of work on one (offsite.ts). `about`: its own id of the computer */
+export interface OffsiteJob { key: string; about: string; secret: string; limitMs: number }
+export interface OffsiteCopy extends OffsiteJob { url: string; storedBytes: number; sizeBytes: number; sha256: string }
 
 const LABEL = { computer: 'labib.computer', port: 'labib.port', gateway: 'labib.gateway', idem: 'labib.idem', job: 'labib.job', disk: 'labib.disk', aliases: 'labib.aliases' } as const;
 const ID_RE = /^[a-z][a-z0-9]{11}$/;
@@ -202,6 +207,8 @@ export interface HostdDeps {
   log?: (line: string) => void;
   /** the DNS servers computers under gVisor get (`computerDns`; main.ts reads the host's resolv.conf for it) */
   dns?: string[];
+  /** how long a store may stand still, and the first wait before another try (tests) */
+  store?: { stallMs?: number; retryMs?: number };
 }
 
 const defaultProbe = async (url: string): Promise<boolean> => {
@@ -272,6 +279,8 @@ export class Hostd {
   /** a move's long pieces of work (export, import, fill), and the downloads allowed */
   readonly ops: Ops;
   private grants: Grants;
+  /** the copies going to or coming from the store now, so that a computer deleted meanwhile ends its own */
+  private copying = new Set<{ id: string; stop: AbortController }>();
   /** the last time each computer ran out of memory and was started again (`memoryTick`) */
   private outOfMemory = new Map<string, number>();
   private eventsRefused = false;
@@ -532,11 +541,12 @@ export class Hostd {
   /* -------------------------------------------------------------- the API */
 
   /** `maxCpus`, `maxMemoryMb`, `maxDiskGb`: the largest computer this host takes (`limits`, `disk`), so the backend sends a bigger plan to another host */
-  async info(): Promise<{ transfers: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; minAvailableMb: number; image: string; imagePresent: boolean; /** null: this host doesn't say */ rebootRequired: boolean | null; /** the computers that ran out of memory and were started again within a day, each with its last time */ memoryRestarts: { id: string; at: number }[] }> {
+  async info(): Promise<{ transfers: 1; offsite: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; minAvailableMb: number; image: string; imagePresent: boolean; /** null: this host doesn't say */ rebootRequired: boolean | null; /** the computers that ran out of memory and were started again within a day, each with its last time */ memoryRestarts: { id: string; at: number }[] }> {
     const all = await this.computers();
     return {
       // this hostd can send and take a computer (`exportBackup`, `importBackup`): the backend moves none to or from one that can't
-      transfers: 1, arch: process.arch, diskFreeMb: await mkdir(this.c.BACKUP_DIR, { recursive: true }).then(() => roomFor(this.c.BACKUP_DIR)).then((b) => Math.floor(b / 1048576), () => null),
+      // `offsite`: and copy a backup to a store and back (`offsiteSend`, `offsiteFetch`)
+      transfers: 1, offsite: 1, arch: process.arch, diskFreeMb: await mkdir(this.c.BACKUP_DIR, { recursive: true }).then(() => roomFor(this.c.BACKUP_DIR)).then((b) => Math.floor(b / 1048576), () => null),
       computers: all.length, running: all.filter((x) => x.State === 'running').length, maxComputers: this.c.MAX_COMPUTERS,
       maxCpus: this.c.MAX_CPUS, maxMemoryMb: this.c.MAX_MEMORY_MB, maxDiskGb: this.c.DISK_LIMIT === 'none' ? null : this.c.MAX_DISK_GB,
       memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, minAvailableMb: this.c.MIN_AVAILABLE_MB, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
@@ -716,14 +726,19 @@ export class Hostd {
     }
   }
 
+  private endCopies(id: string): void { for (const w of this.copying) if (w.id === id) w.stop.abort(new HostdError(409, 'deleted', 'The computer was deleted.')); }
+
   /** `kept`: only the copy left behind by a move, so a mistake about where a computer lives can't delete it */
   delete(id: string, o: { kept?: boolean } = {}): Promise<void> {
+    // one arriving holds this computer's lock: it ends now, not hours later
+    if (!o.kept) this.endCopies(id);
     return this.serial(id, async () => {
       this.check(id);
       if (o.kept && !(await this.movedTo(id))) {
         if (!(await this.docker.inspect(this.name(id)))) return;
         throw new HostdError(409, 'not_moved', 'This computer has not moved: it lives here.');
       }
+      this.endCopies(id);
       await this.docker.remove(this.name(id));
       await this.docker.removeVolume(this.volume(id));
       await rm(join(this.c.BACKUP_DIR, id), { recursive: true, force: true });
@@ -972,10 +987,10 @@ export class Hostd {
   }
 
   /** how a piece of work asked for before is going; null when this hostd knows nothing of it (it restarted: ask again) */
-  async op(id: string, what: 'export' | 'import' | 'fill', key: string): Promise<Op | null> {
+  async op(id: string, what: 'export' | 'import' | 'fill' | 'send' | 'check', key: string): Promise<Op | null> {
     await this.must(id);
     const o = this.ops.get(this.opKey(id, what, key));
-    if (o || what === 'fill') return o;
+    if (o || (what !== 'export' && what !== 'import')) return o;
     const had = await this.sidecar(id, key);
     return had ? { state: 'done', result: this.exported(had) } : null;
   }
@@ -1067,6 +1082,81 @@ export class Hostd {
       this.log(`filled ${id} from ${backupId}, every file compared`);
       return null;
     }));
+  }
+
+  /* ------------------------------------------------- copies off this server */
+
+  /**
+   * Work on a copy in the store: with a time limit, ended when the computer is deleted, and never under the computer's own
+   * lock while it only reads (starting, stopping, moving and backing up don't wait for it).
+   */
+  private async withStore<T>(id: string, j: OffsiteJob, rate: number, f: (p: offsite.Pace) => Promise<T>): Promise<T> {
+    const w = { id, stop: new AbortController() };
+    const limit = setTimeout(() => w.stop.abort(new HostdError(503, 'offsite_failed', 'It took too long.')), j.limitMs);
+    this.copying.add(w);
+    try { return await f({ rate, signal: w.stop.signal, ...this.d.store }); } finally { clearTimeout(limit); this.copying.delete(w); }
+  }
+  private get storeRate(): number { return this.c.OFFSITE_MB_PER_S * 1e6; }
+
+  /** encrypt a backup and send it to the store, one computer at a time on this host and no faster than OFFSITE_MB_PER_S; the backup here stays as it is */
+  async offsiteSend(id: string, r: OffsiteJob & { backupId: string; partBytes: number; urls: string[] }): Promise<Op> {
+    const k = this.opKey(id, 'send', r.key);
+    if (!BACKUP_RE.test(r.backupId) || !(await this.listBackups(id)).some((b) => b.id === r.backupId)) throw new HostdError(404, 'no_backup', 'No such backup.');
+    r.urls.forEach(offsite.storeUrl);
+    return this.ops.run(k, () => this.serial('offsite', () => this.withStore(id, r, this.storeRate, async (p) => {
+      const began = this.now();
+      try {
+        const sent = await offsite.send({ ...p, path: join(this.backupDir(id), `${r.backupId}.tar.gz`), about: r.about, secret: r.secret, partBytes: r.partBytes, urls: r.urls });
+        this.log(`copied ${id}/${r.backupId} off this server (${sent.storedBytes} bytes encrypted, ${sent.etags.length} part(s), ${Math.round((this.now() - began) / 1000)} s)`);
+        return sent;
+      } catch (e) {
+        const gone = (e as NodeJS.ErrnoException).code === 'ENOENT';
+        this.log(`copying ${id}/${r.backupId} off this server failed: ${gone ? 'the backup is gone' : e instanceof HostdError ? e.message : 'the archive couldn’t be read'}`);
+        throw gone ? new HostdError(404, 'no_backup', 'No such backup.') : e;
+      }
+    })));
+  }
+
+  /** read a copy back from the store and compare it with what was sent */
+  async offsiteCheck(id: string, r: OffsiteCopy): Promise<Op> {
+    const k = this.opKey(id, 'check', r.key);
+    await this.must(id);
+    offsite.storeUrl(r.url);
+    return this.ops.run(k, () => this.serial('offsite', () => this.withStore(id, r, this.storeRate, async (p) => {
+      await offsite.check({ ...p, ...r }).catch((e: Error) => { this.log(`the copy of ${id} off this server couldn't be read back: ${e.message}`); throw e; });
+      this.log(`the copy of ${id} off this server reads back as it was sent`);
+      return null;
+    })));
+  }
+
+  /**
+   * Bring a copy back into the backups of a computer made for it here (README, "A server is lost"): the same as an archive
+   * that came from another host (`importBackup`), so `fill` takes it from there. As fast as it goes: somebody waits for it.
+   */
+  async offsiteFetch(id: string, r: OffsiteCopy & { backupId: string }): Promise<Op> {
+    const k = this.opKey(id, 'import', r.key);
+    if (!BACKUP_RE.test(r.backupId)) throw new HostdError(400, 'invalid', 'backupId is not a backup’s id.');
+    if (!SHA_RE.test(r.sha256)) throw new HostdError(400, 'invalid', 'sha256 must be 64 hexadecimal digits.');
+    offsite.storeUrl(r.url);
+    const had = await this.op(id, 'import', r.key);
+    if (had && had.state !== 'failed') return had;
+    if (r.sizeBytes > this.c.MAX_DISK_GB * 1.05 * 1024 ** 3) throw new HostdError(409, 'too_big', `This host takes at most ${this.c.MAX_DISK_GB} GB from one computer (MAX_DISK_GB).`);
+    await mkdir(this.backupDir(id), { recursive: true });
+    // a nightly backup doesn't say what its files take unpacked: twice the archive is what they usually do
+    const need = r.sizeBytes * 3 + ROOM_LEFT_BYTES;
+    const free = await (this.d.room ?? roomFor)(this.backupDir(id));
+    if (free < need) throw new HostdError(503, 'no_room', `The disk has ${Math.floor(free / 1048576)} MB free; this computer needs ${Math.ceil(need / 1048576)} MB.`);
+    return this.ops.run(k, () => this.withStore(id, r, 0, (p) => this.serial(id, async () => {
+      await this.must(id);
+      await this.removePartials(id);
+      const file = join(this.backupDir(id), r.backupId);
+      await offsite.fetchCopy({
+        ...p, url: r.url, about: r.about, secret: r.secret, storedBytes: r.storedBytes, sizeBytes: r.sizeBytes, sha256: r.sha256, dest: `${file}.tar.gz`,
+        sidecar: { path: `${file}.json`, body: JSON.stringify({ key: r.key, sha256: r.sha256, sizeBytes: r.sizeBytes, contentBytes: null }) },
+      }).catch((e: Error) => { this.log(`bringing back the copy of ${id} failed: ${e.message}`); throw e; });
+      this.log(`brought back ${id}/${r.backupId} from its copy off the server (${r.sizeBytes} bytes, SHA-256 as sent)`);
+      return this.exported((await this.sidecar(id, r.key))!);
+    })));
   }
 
   restoreBackup(id: string, backupId: string): Promise<void> {

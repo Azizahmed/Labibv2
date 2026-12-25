@@ -33,17 +33,22 @@ export const BACKUP_LATE_MS = 36 * HOUR;
 /** a new computer's first copy comes with its first night: up to a day and a bit after it was made */
 const FIRST_BACKUP_MS = 12 * HOUR;
 const BACKUPS_EVERY_MS = HOUR;
+const OFFSITE_EVERY_MS = HOUR;
+/** a computer that works again after weeks has an old copy off its server until its next one is made: that isn't told */
+const OFFSITE_CONFIRM_MS = 90 * MINUTE;
 const RELAY_TIMEOUT_MS = 10_000;
 
 export class Watch {
   private timer: ReturnType<typeof setInterval> | null = null;
   private looking = false;
   private counting = false;
+  private away = false;
+  private lookedAway = 0;
   constructor(private s: Services) {}
 
   start(everyMs = WATCH_MS): void {
     if (this.timer) return;
-    const go = (): void => { void this.tick(); void this.backups(); };
+    const go = (): void => { void this.tick(); void this.backups(); void this.offsite(); };
     this.timer = setInterval(go, everyMs);
     this.timer.unref?.();
     go();
@@ -144,9 +149,32 @@ export class Watch {
       await ctx.alerts.state('backups:late', 'Nightly copies are not being made', late);
     } catch (e) { ctx.log(`watch: looking at the nightly copies failed: ${errMessage(e)}`); } finally { this.counting = false; }
   }
+
+  /** once an hour: the computers whose copy off their server is too old, and what should be gone from the store and isn't (services/offsite.ts) */
+  async offsite(): Promise<void> {
+    if (this.away) return;
+    this.away = true;
+    const { ctx, offsite } = this.s;
+    try {
+      const now = ctx.clock();
+      // no store: nothing to say, but what was said while there was one is over
+      if (!offsite.on && now - this.lookedAway < OFFSITE_EVERY_MS - MINUTE) return;
+      this.lookedAway = now;
+      if (!offsite.on) { for (const a of await ctx.alerts.open('offsite:')) await ctx.alerts.state(a.id, a.title, []); return; }
+      if (!(await ctx.repo.beat('watch:offsite', now, OFFSITE_EVERY_MS - MINUTE))) return;
+      const late = (await offsite.states()).filter((x) => x.late);
+      await ctx.alerts.state('offsite:late', 'Copies off the servers are not being made', late.map((x) => ({
+        key: x.computerId, text: `computer ${x.computerId} on ${x.host}: ${x.backupAt === null ? 'no copy off its server' : `the last one is ${Math.floor((now - x.backupAt) / HOUR)} hours old`}${x.why ? `: ${x.why}` : ''}`,
+      })), OFFSITE_CONFIRM_MS);
+      const left = await offsite.undeleted();
+      await ctx.alerts.state('offsite:delete', 'Copies of deleted or older data are still in the store', left.map((x) => ({ key: x.computerId, text: `computer ${x.computerId}: ${x.objects} object(s) the store hasn’t deleted in two days` })));
+    } catch (e) { ctx.log(`watch: looking at the copies off the servers failed: ${errMessage(e)}`); } finally { this.away = false; }
+  }
 }
 
 /* ---------------------------------------------------------------- readiness */
+
+
 
 /** the worker says it is alive this often, and is late (not ready) after `WORKER_LATE_MS` */
 export const WORKER_PULSE_MS = 30_000;

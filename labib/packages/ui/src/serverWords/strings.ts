@@ -11,6 +11,7 @@ export const SERVER_WORDS_EN: Table = {
   'labib.server.progress.creating': 'Creating your computer',
   'labib.server.progress.starting': 'Starting Labib',
   'labib.server.progress.moving': 'Your computer is being moved to another server. It comes back by itself in a few minutes, with everything on it.',
+  'labib.server.progress.restoring': 'Your computer’s server stopped working. We’re bringing your computer back on another server, from its last nightly copy. This can take an hour.',
   // why a cloud computer can't be used (`computer.message`)
   'labib.server.message.setupFailed': 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.',
   'labib.server.message.wakeFailed': 'Waking your computer didn’t work this time. Try again in a moment.',
@@ -129,6 +130,7 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.progress.creating': 'يجري إنشاء كمبيوترك',
   'labib.server.progress.starting': 'يجري تشغيل لبيب عليه',
   'labib.server.progress.moving': 'يجري نقل كمبيوترك إلى خادم آخر. سيعود وحده بعد دقائق بكل ما فيه.',
+  'labib.server.progress.restoring': 'توقف خادم كمبيوترك عن العمل. نعيد كمبيوترك الآن على خادم آخر من آخر نسخة ليلية له، وقد يستغرق ذلك ساعة.',
   'labib.server.message.setupFailed': 'لم يكتمل الإعداد. نحن نتابع الأمر، وراسل الدعم إن تأخر أكثر من يوم.',
   'labib.server.message.wakeFailed': 'لم ينجح إيقاظ كمبيوترك هذه المرة. حاول مجددا بعد لحظة.',
   'labib.server.message.openFailed': 'لم ينجح فتح كمبيوترك السحابي هذه المرة. لم يضِع شيء؛ حاول مجددا بعد لحظة.',

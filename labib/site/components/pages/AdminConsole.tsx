@@ -31,6 +31,8 @@ interface ServerItem {
   reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null;
   memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number;
   maxCpus?: number | null; maxMemoryMb?: number | null; maxDiskGb?: number | null; diskFreeMb?: number | null;
+  /** its computers' copies off the server, where a store for them is set up */
+  offsite?: { of: number; good: number; oldest: number | null };
   createdAt?: number; createdBy?: string;
 }
 
@@ -365,6 +367,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                           <div className="spec-item"><small>{c.freeMemory}</small><strong dir="ltr">{s.memAvailableMb !== null ? `${(s.memAvailableMb / 1024).toFixed(1)} GB` : '—'}</strong></div>
                           <div className="spec-item"><small>{c.freeDisk}</small><strong dir="ltr">{s.diskFreeMb != null ? `${Math.floor(s.diskFreeMb / 1024)} GB` : '—'}</strong></div>
                           <div className="spec-item"><small>{c.placed}</small><strong>{num(s.placed)}</strong>{s.running !== null ? <small>{fill(c.running, { n: num(s.running) })}</small> : null}</div>
+                          {s.offsite ? <div className="spec-item"><small>{c.offsite}</small><strong><bdi dir="ltr">{s.offsite.good} / {s.offsite.of}</bdi></strong>{s.offsite.oldest !== null ? <small>{fill(c.offsiteOldest, { date: fmtDateTime(s.offsite.oldest, lang) })}</small> : null}</div> : null}
                           <div className="spec-item"><small>{c.region}</small><strong><bdi>{s.region} · {s.provider}</bdi></strong></div>
                         </div>
                         <div className="field-hint">

@@ -68,6 +68,11 @@ const EnvSchema = z.object({
    */
   BACKUP_RESERVE_MB: int(10_240, 0),
   /**
+   * how fast copies go to the store off this server and are read back (MB a second, 0: no limit). The store itself is the
+   * backend's setting: this host gets signed addresses for each copy and holds no key of it (README, "Copies off the server")
+   */
+  OFFSITE_MB_PER_S: int(20, 0),
+  /**
    * Each computer gets its plan's real size (labib/server/src/plans.ts). These are the host's safety caps, not a size:
    * a request above one is refused (`409 too_big`), never cut down, so a computer is always the size the app shows. The
    * defaults fit the largest plan (4 vCPU, 32 GB, 80 GB).

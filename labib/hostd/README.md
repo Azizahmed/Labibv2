@@ -23,7 +23,7 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | Route | Does |
 |---|---|
 | `GET /health` | `{ok:true}` (no token) |
-| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, `minAvailableMb` and `diskFreeMb`, its processor (`arch`), `transfers: 1` when it can move computers, the image and whether it is present, `rebootRequired` (`null`: the host doesn't say; below, "Updates that need a restart"), and `memoryRestarts: [{id, at}]`: the computers that ran out of memory and were started again within a day (below) |
+| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, `minAvailableMb` and `diskFreeMb`, its processor (`arch`), `transfers: 1` when it can move computers, `offsite: 1` when it can send copies off the server, the image and whether it is present, `rebootRequired` (`null`: the host doesn't say; below, "Updates that need a restart"), and `memoryRestarts: [{id, at}]`: the computers that ran out of memory and were started again within a day (below) |
 | `POST /v1/computers` `{idempotencyKey, cpu, memoryMb, port, env}` | create and start one; waits for its health, then (up to `PUBLIC_TIMEOUT_SECONDS`) for its public address. Refused with `503 low_memory` before anything is made when there is no memory for it. `env` keys must be `LABIB_*` and include `LABIB_CLOUD_CONTROL_TOKEN`; hostd adds `LABIB_CLOUD_PORT` and `LABIB_CLOUD_PUBLIC_URL` |
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
@@ -37,8 +37,11 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | `GET /transfer` (header `x-labib-grant`, no token) | moving: the archive, to the host holding the grant |
 | `POST /v1/computers/:id/import` `{key, from, grant, …}` | moving: fetch an archive from another host, check its size and SHA-256; checks the disk first |
 | `POST /v1/computers/:id/fill` `{key, backupId, arch}` | moving: put it in a computer that was never started, compare every file, and make it wait at its start until the backend says it may work |
-| `GET /v1/computers/:id/work/:what/:key` | how an `export`, `import` or `fill` is going |
+| `GET /v1/computers/:id/work/:what/:key` | how an `export`, `import`, `fill`, `send` or `check` is going (a `fetch` is asked about as `import`) |
 | `POST /v1/computers/:id/moved` `{to}` | it lives at `to` now: never started here again, its visitors sent on; `null` takes that back |
+| `POST /v1/computers/:id/offsite/send` `{key, about, secret, limitMs, backupId, partBytes, urls}` | encrypt a backup and send it to the store, one part to each address (below, "Copies off the server"). These three answer at once, as `export` does |
+| `POST /v1/computers/:id/offsite/check` `{key, about, secret, limitMs, url, storedBytes, sizeBytes, sha256}` | read a copy back and compare it with what was sent |
+| `POST /v1/computers/:id/offsite/fetch` (the same, and `backupId`) | bring a copy back into the backups of a computer made for it, for `fill` |
 | `DELETE /v1/computers/:id?kept=1` | delete the copy a move left behind; refused (`409 not_moved`) for a computer that didn't move away |
 
 Each computer gets exactly the size the backend asks for, its plan's (`labib/server/src/plans.ts`: Starter 2 vCPU /
@@ -84,6 +87,7 @@ done. Nothing restarts by itself.
 | `MAP_FILE`, `BACKUP_DIR`, `BACKUPS_KEPT` | `/nginx/computers.map`, `/srv/labib/backups`, 7 | |
 | `HOST_DIR` | `/host` | the host's notes for hostd, read-only (`/var/lib/labib-host` on the host): `reboot-required` |
 | `BACKUP_RESERVE_MB` | 10240 | the free disk a backup must leave; one that might leave less isn't begun (below, "Room for a backup") |
+| `OFFSITE_MB_PER_S` | 20 | how fast a copy goes to the store and is read back, in MB a second, so the computers keep the disk and the line (0: no limit). Bringing one back has no limit |
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
 | `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |
 
@@ -345,6 +349,103 @@ sleep on it:
 **Plan sizes:** hostd refuses a create or resize above `MAX_CPUS` or `MAX_MEMORY_MB` with `409 too_big`. It doesn't
 cut the request down, so the person never gets less than their plan without being told. Set both to the largest plan
 this host is meant to run.
+
+## Copies off the server
+
+The nightly copies are on the same server as the computers, so a lost server would take both. With a store set up, the **newest**
+nightly copy of every computer is kept a second time in it, encrypted on the server before it leaves. A lost server then costs at most
+the work since the last night. **Off by default**: without the settings below nothing is sent, asked or shown, and all is as before.
+
+**Each night**, after a computer's nightly copy is made (`labib/server/src/services/offsite.ts`; one computer at a time per host):
+
+1. The backend begins an upload in the store and signs one address for each part.
+2. hostd reads the archive, encrypts it piece by piece and sends it. Nothing big is in memory (about 120 MB more for hostd at most, whatever the
+   size) and nothing is written to the disk a second time.
+3. hostd reads all of it back from the store, opens it and compares it with what it sent.
+4. Only then does the backend write down that this is the copy, and delete the older one.
+
+What fails is tried again: each part 5 times, the whole 4 times, then from the start after 30 minutes to 3 hours, with the newest nightly copy
+of that moment. The older copy in the store and the server's own copies stay as they are meanwhile. A copy under way holds nothing up:
+the computer starts, stops and moves as always. One that takes over 12 hours is given up.
+
+**How it is encrypted.** AES-256-GCM in chunks of 1 MiB, with Node's own crypto. Every chunk is sealed with its number and with whether it is
+the last one (the STREAM construction, which `age` uses too), under a key made for this one copy (HKDF-SHA256) from the computer's key, a random salt and
+the computer's id. So a chunk that was changed, moved, left out or repeated doesn't open, nor does a copy that was cut short, or one of another
+computer. `age` itself was the other choice: it would have been one more package, and gives no more here. The format is written at the
+top of `src/offsite.ts`.
+
+**Who holds what.**
+
+| | Has | Hasn't |
+|---|---|---|
+| The backend | the store's keys (its environment); each computer's key, a random one, sealed under `SERVER_SECRET` in `offsite_copies` | the files |
+| A host | for the length of one copy, in memory: that computer's key, and addresses good for that one copy for 13 hours | the store's keys; other computers' keys |
+| The store | encrypted copies, under the computers' ids | any key |
+
+Keys and signed addresses are never logged, by the backend or by hostd. **If `SERVER_SECRET` is lost or changed, the copies made until then can
+never be read again.** Keep it, and a backup of the backend's database, somewhere outside this server and outside CranL. After a change,
+`offsite new-key all now` (below) begins with new keys and new copies; until each is made that computer has none off its server.
+
+**When a computer is deleted** (its account is deleted, or its plan ended and its files' days are over), its key is destroyed first, so its copy can't be read by anyone from that
+moment, then the copy is deleted. If the store doesn't answer, that is tried again every hour. **A computer that moves** keeps its copy; the next one
+is made from its new host.
+
+**The size.** A copy is as large as the archive and 0.002% more (1 GB: 16 KB more). At the default 20 MB a second, 1 GB takes about 54 seconds to send
+and as long to read back. Without a limit, on one PC with the store on the same machine, it was 3 s and 4 s for 1 GB (2026-12-25), so the
+line and the limit decide, not the encryption. The traffic each night is twice the size: once out, once back in. Some stores charge for that.
+
+### Switching it on
+
+**What the store must offer**: S3 with Signature Version 4, multipart uploads, presigned addresses for `PUT` of a part and for `GET`, `GET` with `Range`, `HEAD`, `DELETE`.
+Labib never lists the bucket and needs no versions. **If versions are switched on, a deleted copy stays there**, so leave them off. The keys should be
+for that one bucket only. If the store has lifecycle rules, set one that removes unfinished uploads after 7 days: one that began in the
+second the backend crashed can't be found again by it. Never set a rule that deletes finished objects.
+
+1. **Try the store first**, with a bucket for tests. This was tested with a small store made for the tests, never with a real one.
+2. **The backend first**: deploy this version. It makes its table itself. Without the settings nothing else changes.
+3. **Then each host**: the new `labib-hostd` image (Deploy, above). A restart of hostd doesn't stop computers. `GET /v1/info` then says `offsite: 1`.
+4. **Then the settings, in the backend's environment only**, and a restart of it:
+
+   ```
+   OFFSITE_S3_ENDPOINT=https://…      # the store's address, without the bucket
+   OFFSITE_S3_REGION=…                # as the store names it (default us-east-1)
+   OFFSITE_S3_BUCKET=…
+   OFFSITE_S3_ACCESS_KEY=…
+   OFFSITE_S3_SECRET_KEY=…
+   OFFSITE_S3_PATH_STYLE=1            # 1: https://host/bucket/… (default)   0: https://bucket.host/…
+   ```
+5. Within the hour the first copies begin. See them with `offsite status` (below) or in the console, Servers. A computer without a copy after 2 days
+   comes by email (labib/server README, "Alerts").
+6. **Bring one back as a rehearsal** before you count on it: a test computer on a host you switch off.
+
+To switch it off, empty the settings and restart. The copies in the store stay there: delete the bucket by hand. **Another store**: change the settings; new copies go
+there, and the old bucket is yours to delete once `offsite status` shows a copy for every computer.
+
+### A server is lost
+
+Only when it won't come back. A server that is just away keeps everything, and its computers go on by themselves when it returns.
+
+1. **Make sure it is gone**: switched off or deleted at the provider. The command refuses while the server answers and has the computer, or while the
+   computer called the backend within the last 10 minutes.
+2. **Set up another host** (Deploy, above) **with a name of its own**, never the lost one's, and register it in the console. It needs the disk for each copy three times over and 2 GB more while it
+   is brought back.
+3. Where the backend runs, with its environment, see what there is:
+
+   ```sh
+   pnpm --filter @labib/server offsite status
+   pnpm --filter @labib/server offsite restore server:<lost server> <new server>        # only says what it would do, and how many hours are lost
+   ```
+4. Do it: the same line with `now` at the end. One computer: `offsite restore cmp_… <new server> now`.
+5. Follow it in the console under Moves. For each computer an empty one is made under the same id, the new host fetches the copy, opens and checks it,
+   unpacks it and compares every file; then the computer starts there and works. Its owner reads that it is being brought back from its last nightly copy.
+6. One that failed says why, stays as it was and can be asked for again.
+7. **Point the lost server's names at the new host** (`*.<lost>.c`), as in step 6 of "Everyone off a host": until then phones paired by the old name can't find it.
+8. Tell the owners what was lost: what they did since that night. The files of a computer that never had a copy are gone.
+
+If the lost server does come back, its old copies may do nothing: the backend answers them no more `ok`. They are deleted after 7 days. If it never
+answers again, an email says about two weeks later that they couldn't be deleted. Nothing needs to be done then.
+
+Without the backend's database and its `SERVER_SECRET` there is no way to bring a copy back.
 
 ## Room for a backup
 
