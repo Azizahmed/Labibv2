@@ -50,7 +50,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | Variable | What it is |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string. The tables are created at start (idempotent) |
-| `SERVER_SECRET` | >= 32 chars. HMAC key for one-time codes, portal links and the tokens computers use against this backend and the backend uses against computers. Production refuses to start without it; elsewhere an unset one becomes a random secret for that process (with a warning), so links and tokens stop working on restart |
+| `SERVER_SECRET` | >= 32 chars. **Keep a copy outside CranL**: the keys of the copies off the servers are sealed under it, and without it no computer can be brought back from one. HMAC key for one-time codes, portal links and the tokens computers use against this backend and the backend uses against computers. Production refuses to start without it; elsewhere an unset one becomes a random secret for that process (with a warning), so links and tokens stop working on restart |
 | `CONNECT_TICKET_SECRET_HEX` | 64 hex chars (an Ed25519 secret). Relay passes are signed with it; the relay is given its public key (`pnpm --filter @labib/relay public-key` prints it) |
 | `RELAY_TOKEN` | >= 32 chars, the secret the relay shows at `POST /v1/relay/wake` (the relay's `BACKEND_TOKEN`). Unset: that route is closed and a paused computer is not woken by a phone joining the relay |
 | `PAYMENT_PROVIDER=edfapay`, `EDFAPAY_API_KEY`, `EDFAPAY_WEBHOOK_SECRET` | the EdfaPay merchant API key, and the webhook secret you set in its dashboard |
@@ -72,6 +72,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `SYNC_ACCOUNTS` | who has one synced Labib (`docs/SYNC-PLAN.md`). Empty (the default): nobody begins. `since:2027-01-31`: accounts made from that day on (Riyadh). Emails, comma separated, also beside a `since`: those accounts. `all`: everyone. Read by the apps with the account and by a cloud computer with its heartbeat. An account that has begun keeps it when it is no longer named here: its computers hold the same agents by then, and apart each would run everything twice |
 | `STARTER_OFFER`, `STARTER_OFFER_HALALAS`, `STARTER_OFFER_MONTHS`, `STARTER_OFFER_UNTIL` | the pre-launch offer on Starter, paid monthly. `STARTER_OFFER=1` switches it on: the catalog's Starter carries `offer` and a Starter monthly checkout is charged `STARTER_OFFER_HALALAS` (default 4400, SAR 44, VAT included) in place of the plan's SAR 89, for the subscriber's first `STARTER_OFFER_MONTHS` billing months (default 1; 0: for as long as they stay on Starter monthly), then the plan's price. `STARTER_OFFER_UNTIL` (`YYYY-MM-DD`, to the end of that day in Riyadh) closes it to newcomers; empty: until switched off. Off (the default): SAR 89 everywhere, no code change; whoever joined during the offer keeps what they were promised (`subscription_offers`). The price in `plans.ts` never changes |
 | `PANEL_OPERATORS` | who may sign in to the operators' panel, at `<WEB_URL>/admin/` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Each needs an authenticator first (`panel-enrol`). Empty (the default): no panel, every `/v1/admin` and `/panel` address answers 404. See "The operators' panel" below |
+| `OFFSITE_S3_ENDPOINT`, `OFFSITE_S3_REGION`, `OFFSITE_S3_BUCKET`, `OFFSITE_S3_ACCESS_KEY`, `OFFSITE_S3_SECRET_KEY`, `OFFSITE_S3_PATH_STYLE` | a store that speaks S3, for an encrypted copy of each cloud computer's newest nightly copy off its server. The endpoint, bucket and both keys together, or none (the default: no such copies). Only with `COMPUTE_PROVIDER=host`. What it does, what the store must offer, switching it on and bringing computers back: labib/hostd README, "Copies off the server" |
 
 Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
 `IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`.
@@ -160,6 +161,9 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | EdfaPay's list can't be read (`billing.list`): payments whose webhook got lost aren't found, and plans with an unanswered charge don't renew. Tried again every 10 minutes | after an hour |
 | money that has to go back and hasn't (`billing.refund`), with its order and the command to run | in the next round when the gateway refused; after an hour when nobody knows, or it can't be reached |
 | the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
+| a running or sleeping computer's copy off its server is over 48 hours old, or it has none 48 hours after it was first looked at (`offsite:late`, only with a store set up); all of them in one alert, each with what stops it. Over by itself at the next look after the copy is made | after 90 minutes, looked at hourly |
+| something deleted is still in the store after 2 days (`offsite:delete`); its key is gone already when its computer was deleted | within the hour |
+| copies are left in a store that is no longer the one in the settings (`offsite:old-store`): that bucket is deleted by hand | at once, once a week at most |
 | 10 answers with a 500 within 5 minutes, in one process | at once |
 | the compute credit is low (hourly), or CranL's webhook says so | at once |
 | an error nobody handles (`unhandledRejection`) | at once |
@@ -232,6 +236,24 @@ that says it is over comes about ten minutes later.
 An unhandled rejection doesn't end this process, as it doesn't the relay's or hostd's: it is logged and told. An exception
 nobody caught still does, and the platform starts it again.
 
+## The copies off the servers
+
+`services/offsite.ts`, `adapters/store/s3.ts`; how it works and the steps after a lost server: labib/hostd README, "Copies off the server". The command, run where
+the server runs, with its environment. There is no address for it on purpose:
+
+```sh
+pnpm --filter @labib/server offsite status                                  # each computer's copy: how old, and what is wrong
+pnpm --filter @labib/server offsite restore <computer id> <server> [now]    # bring one whose server is lost back on another
+pnpm --filter @labib/server offsite restore server:<lost> <server> [now]    # everyone the lost server had
+pnpm --filter @labib/server offsite new-key <computer id | all> [now]       # a new key and a new copy: after SERVER_SECRET was changed
+```
+
+Without `now`, `restore` and `new-key` only say what they would do.
+
+The database: a table of its own (`offsite_copies`) and one column that may be empty (`computer_moves.fromCopy`), both made at start. The version before this one reads and
+writes neither, so both can run during a deploy. Going back to it later is safe too, except while a computer is being brought back: let that end first. A computer that
+the older version deletes meanwhile is found here by the hourly look, and its key and copy go then.
+
 ## Deleting an account
 
 A person deletes their own account at `/account/delete` (linked on the account page, and what the app stores' listings can
@@ -253,7 +275,8 @@ point to), or through `/v1/account/deletion` in the apps. An operator does it fo
 4. **Then the worker** (`accounts.deletions` hourly, `account.delete` per account) closes the account; ends its plan and
    forgets its card; removes sessions, grants, password and Google identity; takes it off its teams; writes the last email;
    blanks its email, name and number everywhere; removes voice use, sealed secrets, own computers and join requests; and
-   last deletes the cloud computer with its volume and copies, the one a move left on another server too. A move under way
+   last deletes the cloud computer with its volume and copies, the one a move left on another server too. Its copy off the server
+   goes first: the key at once, so nobody can read it, then the copy; a store that is away is asked every hour until it is gone, and after 2 days the operators are told. A move under way
    is let end first (labib/hostd README, "Moving computers"). Each step can be done again, so a crash is taken up where it
    stopped. Two days late, the operators get an alert.
 
@@ -290,6 +313,9 @@ Hourly (`rows.clean`, `services/cleanup.ts`), 500 at a time and 10,000 of a kind
 Never by age: accounts, teams, subscriptions, payments, `panel_audit`, and anything open, queued or unsent. Nor a computer's
 moves (`computer_moves`): they say where a copy is still kept and which tokens were given out, and go with their computer when its
 account is deleted.
+
+A computer's row in `offsite_copies` (its key and what the store holds of it) goes when the computer is deleted and the store has nothing of it left, also
+60 days after its plan ended (`KEEP_DAYS_AFTER_END`). While the plan has ended its last copy stays, and no new one is made.
 
 ## The operators' panel (`<WEB_URL>/admin/`)
 
