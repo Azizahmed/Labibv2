@@ -9,7 +9,12 @@
 #     from outside pass first. The host's own calls to a computer (127.0.0.1:<port>) don't go through this chain.
 #  3. From containers to this host itself: 80 and 443 only (a computer may open a page another one shares), never its ssh.
 #     Only new connections: the answers to hostd's and nginx's own calls to a computer pass.
+#  4. The same by the host's public address, where that is the provider's NAT and not this machine's own (Oracle Cloud): such a
+#     connection leaves by the network and comes back as a stranger's, past the bridge rules (seen on oci1, 2026-12-25).
+#     PUBLIC_IP is in /etc/conf.d/labib-host-firewall, written by setup-host.sh; without it only this part is left out.
 set -eu
+CONF=${CONF:-/etc/conf.d/labib-host-firewall}
+[ ! -r "$CONF" ] || . "$CONF"
 add() { t=$1; chain=$2; shift 2; "$t" -w -C "$chain" "$@" 2>/dev/null || "$t" -w -I "$chain" "$@"; }
 for t in iptables ip6tables; do
   "$t" -w -L INPUT -n >/dev/null 2>&1 || continue
@@ -21,6 +26,10 @@ for t in iptables ip6tables; do
 done
 iptables -w -N DOCKER-USER 2>/dev/null || true
 for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16; do add iptables DOCKER-USER -d "$net" -j DROP; done
+if [ -n "${PUBLIC_IP:-}" ]; then
+  add iptables DOCKER-USER -d "$PUBLIC_IP" -p tcp -m multiport ! --dports 80,443 -j DROP
+  add iptables DOCKER-USER -d "$PUBLIC_IP" -p udp -j DROP
+fi
 # last in, so first in the chain, above the drops (and put back there if anything was added over it)
 iptables -w -D DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN 2>/dev/null || true
 iptables -w -I DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN

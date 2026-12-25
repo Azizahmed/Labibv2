@@ -293,6 +293,8 @@ Each computer is a stranger to the host and to the other computers:
 - **Network:** the computers' bridge has inter-container traffic off (`com.docker.network.bridge.enable_icc=false`), so a
   computer reaches the internet and nothing else on the bridge. hostd is on no Docker network at all: it runs on the host's
   network on 127.0.0.1 and checks a computer's health on its 127.0.0.1 port, as nginx does.
+  Of the host itself it reaches only 80 and 443 (`labib-host-firewall`), also by a public address that is the provider's NAT:
+  `PUBLIC_IP` in `/etc/conf.d/labib-host-firewall`, written by `setup-host.sh` from the host's DNS name.
 - **`/knock`:** hostd listens on the host's loopback only, `host1.labib.bot` answers `/knock/` with 404, and a knock
   needs `KNOCK_TOKEN`, which only nginx has.
 
