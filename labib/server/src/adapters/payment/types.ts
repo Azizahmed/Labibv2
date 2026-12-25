@@ -64,7 +64,11 @@ export interface PaymentProvider {
   chargeRecurring(req: ChargeRequest): Promise<ChargeResult>;
   /** what became of our order, by its own id. Null: the gateway lists no payment for it, which isn't proof that there is none */
   findByOrder(orderId: string): Promise<FoundOrder | null>;
-  /** return money for a transaction (a full or partial refund; the gateway allows one per transaction) */
+  /**
+   * Return money for a transaction (a full or partial refund; the gateway allows one per transaction). What it throws says
+   * what is known: `refused` (the gateway said no) and `unsent` (it was never asked) mean that nothing went back; anything
+   * else means nobody knows, so the refund isn't asked for again before the transaction was looked up.
+   */
   refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }>;
   /** read a transaction back (reconciliation: when a webhook never came) */
   getTransaction(transactionId: string): Promise<{ status: PaymentStatus; orderId: string; amountHalalas: number } | null>;

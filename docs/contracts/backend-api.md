@@ -66,7 +66,7 @@ Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudAp
 | `invalid_request` | 400 | body or query failed validation |
 | `not_found` | 404 | unknown route (the client then falls back: `/overview` 404 -> reads the parts, `cloudApi.ts:125`), or a team the person isn't on |
 | `rate_limited` | 429 | with `retryAfter` and `Retry-After` header |
-| `signups_closed` | 503 | "sold out for now"; `account.signupsOpen` is `false` too |
+| `signups_closed` | 503 | "sold out for now", for new customers only; `account.signupsOpen` is `false` too. Someone who has or had a plan (or buys for a team that has one) is never refused with it, and reads `signupsOpen: true` |
 | `no_subscription` | 409 | no plan / no computer (`start`, `desktop`, `pair`, `portal`...) |
 | `not_ready` | 409 | still being set up, or setting up failed |
 | `on_hold` | 409 | payment on hold |
@@ -234,12 +234,13 @@ that is the computer's API, not the backend's. `publicUrl` comes from the comput
 |---|---|---|---|---|
 | `GET /v1/billing/catalog?v=2` | P | query `v` = `CLOUD_CATALOG_VERSION` (2) | `CloudCatalogSchema` (`cloud.ts:377`); read through `knownCatalogPlans` (`cloud.ts:396`), so plans with unknown ids are dropped. With no `v` (or 1) only `starter`, `pro`, `max` are listed (`CATALOG_PLANS_V1`). While a trial is on (`trialDays`), `trialPlans` names the plans that have it: `['starter']` (the server's `TRIAL_PLANS`); every other plan is charged at checkout whatever the app showed. While the pre-launch offer is on (`STARTER_OFFER`), the Starter plan carries `offer: { monthly, months?, endsAt? }` (`CloudPlanOfferSchema`): `monthly` stays the plan's own price. The route answers `Access-Control-Allow-Origin: *` (the website's pricing page reads it) | `catalog`, `cloudApi.ts:175`; fetched with the view at most hourly, also signed out |
 | `POST /v1/billing/checkout` | S | `CloudCheckoutRequestSchema` (`cloud.ts:596`): `{ plan, interval, region?, members? (2-30), teamName? }` | `CloudCheckoutResponseSchema` (`cloud.ts:602`): `{ checkoutUrl, sessionId, trialDays? }` | `checkout`, `cloudApi.ts:177`; the app opens `checkoutUrl` in the browser, `cloudAccount.ts:569` The amount is the server's: the plan's price, the trial's small charge (Starter only), or the pre-launch offer's price for Starter monthly while `STARTER_OFFER` is on; nothing in the request changes it |
-| `POST /v1/billing/portal` | S (a team's: admin) | `{}` | `CloudPortalResponseSchema` (`cloud.ts:641`): `{ url, expiresAt }` | `portal`, `cloudApi.ts:178` |
+| `POST /v1/billing/portal` | S (a team's: admin, or whoever's card pays for it) | `{}` | `CloudPortalResponseSchema` (`cloud.ts:641`): `{ url, expiresAt }` | `portal`, `cloudApi.ts:178` |
 | `POST /v1/billing/change-plan/preview` | S (a team's: admin) | `CloudPlanChangeRequestSchema` (`cloud.ts:613`): `{ plan, interval, seats? }` | `CloudPlanChangePreviewSchema` (`cloud.ts:620`) | `cloudApi.ts:180` |
 | `POST /v1/billing/change-plan` | S (a team's: admin) | same | `CloudPlanChangeResponseSchema` (`cloud.ts:635`): the preview plus `subscription` | `cloudApi.ts:182` |
 | `POST /v1/billing/change-plan/cancel` | S (a team's: admin) | `{}` | `{ ok: true }` | `cloudApi.ts:184` |
 
-The same four `/billing/portal` and `/billing/change-plan...` routes exist under `/v1/teams/:id/billing/...` (admin only, else `not_admin`).
+The same four `/billing/portal` and `/billing/change-plan...` routes exist under `/v1/teams/:id/billing/...` (admin only, else `not_admin`;
+`portal` also for a member, or a suspended one, whose card pays for the team: `yourCard` on the team).
 
 Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the **server owns the billing engine**):
 
@@ -249,6 +250,10 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
   the app with `<APP_SCHEME>://cloud/checkout-done?status=<success|failure>&order=<id>` (`CLOUD_CHECKOUT_DONE_LINK`, `cloud.ts:30`; handled by `electron/cloudLinks.ts`, which reads the
   account again and polls quickly for 3 minutes: `afterCheckout`, `cloudAccount.ts:399`). The plan itself becomes active on EdfaPay's **webhook**, which may land after the redirect, or never:
   the server then finds the payment itself (section 4, "A payment page whose webhook is lost"). The page says what the order's row says: received, refused, or still being confirmed (the address proves nothing).
+  A page can be paid after a refusal, so one its person came back from with `success` is "still being confirmed" until the list was read after the last look (`BillingService.saidOnReturn`).
+- `team.yourCard: true`: the team's plan is charged to the card of the person asking, whatever their role. `/account/teams/:id` lets them take it off (`POST /account/teams/:id/subscription` with `do=card`),
+  and `/account` lists such teams. The card is forgotten, as when they leave: the plan stays to the end of what is paid for, and then has no card.
+- Every refusal a customer can meet here is in `BILLING_WORDS` or `CHANGE_WORDS` (`billing.ts`) and has Arabic in the apps (`serverWords`, whose test reads the source).
 - `subscription.noCard: true`: an active plan that would renew and has no saved card, so it can't renew by itself. Its person is emailed on `periodEnd` (the plan is `past_due` for `GRACE_DAYS`) and pays with a card
   from the app (a checkout for the same plan) or the account page (`POST /account/subscription` or `/account/teams/:id/subscription` with `do=pay`, for a team's admins too), which keeps the card. A plan change that costs something now is `conflict` meanwhile.
 - Upgrades charge the saved card at once (`chargeNow` = new cycle less the unused part of the old; seats alone: the difference for the time left); downgrades and fewer seats wait for the period's end
@@ -478,6 +483,7 @@ See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints 
      (`Repo.changeBilling`: its row is locked). While one is `pending` nothing else charges that subscription, whichever worker or request asks.
    - **A result nobody knows** (time-out, broken connection, 5xx, an answer that can't be read) leaves the order `pending`. It is not a decline: the plan stays as it is, and no email says the payment failed.
      Every round of `billing.renewals` asks the gateway about open orders (`GET /api/v1/transactions/filterTransaction?orderId=`), from 2 minutes on, an hour apart. An order that isn't listed proves nothing and stays open.
+     The order is listed (`GET /v1/billing/payments`) under whose card it is (`cardOwner`), for a team too.
      After a day the operators get the alert `billing.open` and settle it: `pnpm --filter @labib/server settle <order id> paid <transaction id>`, or `… unpaid`.
    - **Settled once** (`settleCharge`), by whichever comes first: the answer, the webhook, the lookup or the operator. An approval counts also after a decline was written down.
    - **A request that never reached the gateway** (no connection, or 401, 403, 404, 429) made no payment: its order is removed, the renewal is tried in the next round, and the operators get `billing.renewals`.
@@ -485,6 +491,12 @@ See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints 
    - **Someone who left a team** isn't charged for it: their card is forgotten when they leave or are removed, and `mayCharge` looks once more before each charge. The team keeps its plan until the period's end;
      that renewal then has no card, so it is `past_due` and the first admin is told.
 4. Refunds (operator tool, `BillingService.refund`): `POST /api/v1/payment/refund`.
+   - That a refund is asked for is written on the payment (`meta.refunding`, `refundDue`) before the gateway is asked, so of two at the same moment one goes. Confirmed, it is `meta.refund`.
+   - No answer (time-out, 5xx, an answer that can't be read) means it may have been made: it is **never asked for again by itself**. Every round looks for it in the gateway's list, from 2 minutes on, an hour apart;
+     after an hour the operators get `billing.refund` and run `refund <order id> done` (the money went back) or `refund <order id> again` (it did not).
+   - A payment that arrives for an account being deleted is written down as paid and owed back in one step (`giveBack`), so a stop at any point leaves it for the next round. Not reached, the refund is sent again by itself; refused, it is told in the next round.
+   - A refund doesn't change the plan: `docs/legal/refunds.md` doesn't say what happens to it.
+   - **The list can't be read** (used for lost payments, unanswered charges and refunds): after an hour the operators get `billing.list`. It is tried every 10 minutes and is over by itself.
 5. VAT: prices include 15%; `vatIn()` in `plans.ts` gives the VAT inside an amount. **ZATCA e-invoicing is not implemented** (PLAN 5.3, a separate task: it needs the owner's registration).
 
 ---

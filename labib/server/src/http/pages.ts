@@ -85,6 +85,15 @@ const T = {
   cancelledOwed: { ar: 'ألغينا التجديد. لن نخصم من بطاقتك بعد الآن، ويعمل كل شيء حتى التاريخ أدناه.', en: 'Renewal is cancelled. We won’t charge your card again, and everything works until the day below.' },
   askYes: { ar: 'نعم، ألغ التجديد', en: 'Yes, cancel renewal' },
   cancelled: { ar: 'ألغينا التجديد. كل شيء يعمل حتى نهاية المدة.', en: 'Renewal is cancelled. Everything works until the end of the period.' },
+  // a team's plan paid with the card of the person reading, who may be no admin any more
+  yourCard: { ar: 'تُدفع باقة هذا الفريق من بطاقتك.', en: 'Your card pays for this team’s plan.' },
+  cardOff: { ar: 'أزل بطاقتي', en: 'Take my card off' },
+  cardKeep: { ar: 'أبق بطاقتي', en: 'Keep my card' },
+  cardAsk: { ar: 'هل تريد إزالة بطاقتك من هذه الباقة؟', en: 'Take your card off this plan?' },
+  cardNote: { ar: 'لن نخصم من بطاقتك لهذا الفريق مرة أخرى. الباقة مدفوعة حتى {date}. ولتستمر بعد ذلك يلزم أن يدفع أحد المشرفين ببطاقة.', en: 'We won’t charge your card for this team again. The plan is paid until {date}. For it to go on after that, an admin has to pay with a card.' },
+  cardNoteOwed: { ar: 'لن نخصم من بطاقتك لهذا الفريق مرة أخرى. التجديد الأخير غير مدفوع، ولتستمر الباقة يلزم أن يدفعه أحد المشرفين ببطاقة.', en: 'We won’t charge your card for this team again. The last renewal isn’t paid. For the plan to go on, an admin has to pay it with a card.' },
+  cardGone: { ar: 'أزلنا بطاقتك. لن نخصم منها لهذا الفريق مرة أخرى.', en: 'Your card is off this plan. We won’t charge it for this team again.' },
+  paysFor: { ar: 'فرق تُدفع باقاتها من بطاقتك', en: 'Teams your card pays for' },
   signOut: { ar: 'تسجيل الخروج', en: 'Sign out' },
   emailRow: { ar: 'البريد', en: 'Email' },
   emailYes: { ar: 'مؤكَّد', en: 'Verified' },
@@ -307,6 +316,10 @@ export interface AccountPageData {
   asked?: boolean;
   /** a team's page, not the person's own */
   team?: boolean;
+  /** the team's plan is charged to this person's card (whether they manage it or not); asked to take it off: the page asks once more; just taken off */
+  yourCard?: boolean; askedCard?: boolean; cardGone?: boolean;
+  /** the person's own page: the teams their card pays for */
+  paysFor?: { href: string; name: string }[];
   /** the person's own account's; `confirm`: it isn't confirmed and a code can be sent to it (`confirmEmailOf`) */
   email?: { address: string; verified: boolean; confirm: CloudAccount['confirmEmail'] };
 }
@@ -332,10 +345,14 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const { lang } = at;
   const t = (k: PageText) => esc(tr(k, lang));
   const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
-  const form = (what: 'cancel' | 'keep' | 'pay', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
+  const form = (what: 'cancel' | 'keep' | 'pay' | 'card', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
   const manage = !!d.planName && d.canManage;
   if (d.asked && manage && !d.cancelling) {
     return layout(at, { title: tr('askTitle', lang), eyes: 'end', body: `<div class="head"><h1>${t('askTitle')}</h1>${d.periodEnd ? `<p>${esc(tr(d.stopsAt ? 'askNoteOwed' : 'askNote', lang, { date: date(d.stopsAt ?? d.periodEnd) }))}</p>` : ''}</div>${linkButton(d.self, tr('keep', lang))}${form('cancel', 'askYes', 'no')}` });
+  }
+  if (d.askedCard && d.yourCard && d.periodEnd) {
+    const owed = d.status === 'past_due' || d.status === 'on_hold';
+    return layout(at, { title: tr('cardAsk', lang), eyes: 'end', body: `<div class="head"><h1>${t('cardAsk')}</h1><p>${esc(tr(owed ? 'cardNoteOwed' : 'cardNote', lang, { date: date(d.periodEnd) }))}</p></div>${linkButton(d.self, tr('cardKeep', lang))}${form('card', 'cardOff', 'no')}` });
   }
   const per = (halalas: number): string => tr(d.price?.interval === 'yearly' ? 'priceYear' : 'priceMonth', lang, { amount: sarText(halalas) });
   const o = d.price?.offer;
@@ -353,11 +370,13 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const none = d.planName ? '' : `<p>${t(d.team ? 'noneTeam' : 'none')}</p>${d.team ? '' : linkButton(`${at.webUrl}${lang === 'ar' ? '' : '/en'}/pricing`, tr('seePlans', lang), d.email?.confirm ? '' : 'main')}`;
   const card = d.noCard && manage && d.periodEnd ? `<p>${esc(tr('noCard', lang, { date: date(d.periodEnd) }))}</p>` : '';
   const act = !manage ? '' : d.cancelling ? form('keep', 'keep', 'main') : `${d.owed ? form('pay', 'payCard', 'main') : ''}${linkButton(`${d.self}?ask=cancel`, tr('cancel', lang), '')}`;
+  const mine = d.yourCard ? `<p>${t('yourCard')}</p>${linkButton(`${d.self}?ask=card`, tr('cardOff', lang), '')}` : '';
+  const paysFor = d.paysFor?.length ? `<section class="apart"><div class="head"><h2>${t('paysFor')}</h2></div>${d.paysFor.map((x) => linkButton(x.href, x.name, '')).join('')}</section>` : '';
   const verify = d.email?.confirm ? verifySection(at, d.email.address, d.email.confirm) : null;
   const foot = `<div class="row apart"><form method="post" action="/account/sign-out"><button type="submit" class="quiet">${t('signOut')}</button></form>${d.more ? `<a class="quiet" href="${esc(d.more.href)}">${esc(d.more.label)}</a>` : ''}</div>`;
   return layout(at, {
     title: d.heading, ...(verify ? { script: verify.script } : {}),
-    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${card}${none}${act}${verify?.body ?? ''}${foot}`,
+    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${d.cardGone ? okBox(tr('cardGone', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${card}${none}${act}${mine}${paysFor}${verify?.body ?? ''}${foot}`,
   });
 }
 

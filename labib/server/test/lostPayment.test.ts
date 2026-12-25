@@ -151,8 +151,10 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         expect(calls).toBe(1);
         await rounds(h, HOUR);
         h.payments.findByOrder = real;
-        expect(await alerts(h)).toEqual([]);
+        // (the owner is told once it has lasted an hour, and it is over when a look is answered)
+        expect((await alerts(h)).map((a) => a.id)).toEqual(['billing.list']);
         await rounds(h, DAY, 2 * HOUR);
+        expect(await alerts(h)).toEqual([]);
         expect((await order(h, ids[2]!)).status).toBe('approved');
       });
     });
@@ -211,6 +213,9 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         expect((await ar(id)).json).toContain('لا تدفع مرة أخرى');
         expect((await back(h, id)).json).toContain('don’t pay again');
         await hook(h, id, { status: 'Declined' });
+        // (the page can be paid after a refusal: "nothing was charged" is said once the list was read after the last look)
+        expect((await back(h, id)).json).not.toContain('Nothing was charged');
+        await rounds(h, 20 * MINUTE);
         expect((await back(h, id)).json).toContain('The payment didn’t go through');
         expect((await ar(id)).json).toContain('لم تكتمل الدفعة');
         await hour(h, token);

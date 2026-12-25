@@ -5,6 +5,7 @@ import { CLOUD_TEAM_MEMBERS, cloudTeamHasMemberPanel } from '@appubot/protocol';
 import type { Ctx } from '../context';
 import type { AccountRow, ComputerRow, RunnerRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { PLANS, planIsWork, planPrice, priceOf, per } from '../plans';
+import { paysTeam } from './leaving';
 import { dueAmount, offerOf } from './offer';
 import { OTP_MAX_ATTEMPTS } from './auth';
 import { syncOn } from './oneLabib';
@@ -45,6 +46,15 @@ export function accountStatus(s: SubscriptionRow | undefined, c: ComputerRow | u
 export const subOf = (ctx: Ctx, o: Owner): Promise<SubscriptionRow | undefined> => ctx.repo.subscriptions.one({ ownerKind: o.kind, ownerId: o.id });
 export const computerOf = (ctx: Ctx, o: Owner): Promise<ComputerRow | undefined> => ctx.repo.computers.one({ ownerKind: o.kind, ownerId: o.id });
 
+/**
+ * Has this person, or the team they buy for, a plan or had one: what closed sign-ups (`SIGNUPS_OPEN`) don't stop. Being on
+ * somebody's team doesn't make a customer.
+ */
+export async function isCustomer(ctx: Ctx, accountId: string, teamId?: string): Promise<boolean> {
+  if ((await subOf(ctx, { kind: 'account', id: accountId })) || (teamId && (await subOf(ctx, { kind: 'team', id: teamId })))) return true;
+  return (await ctx.repo.payments.count({ accountId, purpose: 'checkout', status: 'approved' })) > 0;
+}
+
 /** teams a person is on, with their role there */
 export async function teamsOf(ctx: Ctx, accountId: string): Promise<{ team: TeamRow; role: 'admin' | 'member' }[]> {
   const ms = await ctx.repo.teamMembers.find({ accountId });
@@ -74,6 +84,7 @@ export async function teamSummary(ctx: Ctx, team: TeamRow, role: 'admin' | 'memb
   return {
     id: team.id, name: team.name, role, logins: teamLogins(team), members,
     ...(suspended ? { suspended: true } : {}),
+    ...(viewerId && (await paysTeam(ctx, sub, viewerId)) ? { yourCard: true } : {}),
     ...(sub && planIsWork(sub.plan) ? { plan: sub.plan, interval: sub.interval } : {}),
     ...(status ? { status } : {}),
     ...(sub?.seats ? { seats: sub.seats } : {}),
@@ -124,7 +135,7 @@ export async function accountView(ctx: Ctx, account: AccountRow): Promise<CloudA
   const home = homeOf(await ctx.repo.runners.get(account.id));
   const confirmEmail = await confirmEmailOf(ctx, account);
   return {
-    id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN, emailVerified: account.emailVerified,
+    id: account.id, email: account.email, createdAt: account.createdAt, signupsOpen: ctx.config.SIGNUPS_OPEN || (await isCustomer(ctx, account.id)), emailVerified: account.emailVerified,
     ...(account.name ? { name: account.name } : {}),
     ...(status ? { status } : {}),
     ...(sub ? { plan: sub.plan, interval: sub.interval, region: sub.region, subscription: subscriptionView(sub, await offerOf(ctx, sub)) } : {}),

@@ -176,7 +176,7 @@ export class PlanNews {
   private async writeRefund(pay: PaymentRow): Promise<Letter | null> {
     const r = pay.meta.refund;
     if (!r) return null;
-    // the money goes to the card: a renewal's is that of who had paid the checkout before it (`payments.accountId` is the team's first admin)
+    // the money goes to the card: a renewal's is that of who had paid the checkout before it (an older order may be listed under the team's first admin)
     const bought = pay.purpose === 'renewal' && pay.subscriptionId
       ? (await this.ctx.repo.payments.find({ subscriptionId: pay.subscriptionId, purpose: 'checkout', status: 'approved', createdAt: { lte: pay.createdAt } }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0]
       : undefined;
@@ -217,8 +217,8 @@ export class PlanNews {
   }
 
   /**
-   * Who pays for a plan: its person, or for a team whoever's card it is while they are on the team, else its first admin
-   * (`BillingService.payerOf`). Not someone who is leaving Labib: their emails about that say what happens to the plan.
+   * Who pays for a plan: its person, or for a team whoever's card it is while they are on the team, else its first admin.
+   * With no card saved it is for an admin to pay: not for someone who paid once and is no admin any more, or is suspended. Not someone who is leaving Labib: their emails about that say what happens to the plan.
    */
   private async payer(sub: SubscriptionRow): Promise<Pick<Letter, 'to' | 'team'> | null> {
     const able = async (id: string): Promise<AccountRow | null> => ((await isLeaving(this.ctx, id)) ? null : this.reachable(id));
@@ -227,8 +227,9 @@ export class PlanNews {
     if (!team || team.deletedAt) return null;
     const card = await cardOwner(this.ctx, sub);
     const on = card ? await this.ctx.repo.teamMembers.get(`${team.id}:${card}`) : undefined;
-    const admins = (await this.ctx.repo.teamMembers.find({ teamId: team.id, role: 'admin' }, { orderBy: ['since', 'asc'] })).map((m) => m.accountId);
-    for (const id of [...(on && card ? [card] : []), ...admins]) { const to = await able(id); if (to) return { to, team }; }
+    const off = new Set((await this.ctx.repo.teamMemberStates.find({ teamId: team.id })).filter((r) => r.suspendedAt).map((r) => r.accountId));
+    const admins = (await this.ctx.repo.teamMembers.find({ teamId: team.id, role: 'admin' }, { orderBy: ['since', 'asc'] })).map((m) => m.accountId).filter((id) => !off.has(id));
+    for (const id of [...(on && card && (sub.recurringToken || admins.includes(card)) ? [card] : []), ...admins]) { const to = await able(id); if (to) return { to, team }; }
     return null;
   }
 

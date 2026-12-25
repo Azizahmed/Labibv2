@@ -14,6 +14,7 @@ import { ApiError, E } from '../errors';
 import type { AccountRow, SessionRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
 import { PLANS, periodAmount } from '../plans';
+import { paysTeam } from '../services/leaving';
 import { dueAmount, offerOf } from '../services/offer';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
@@ -434,7 +435,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return c.json({ ok: true });
   });
   const billingRoutes = (r: Hono<Env>, base: string, owner: (c: Ctx0) => Owner | Promise<Owner>, teamId: (c: Ctx0) => string | undefined) => {
-    r.post(`${base}/billing/portal`, async (c) => { await owner(c); return c.json(s.billing.portal(A(c).account, teamId(c))); });
+    r.post(`${base}/billing/portal`, async (c) => {
+      // whose card pays for a team gets to its page whatever their place on it: they can take the card off there
+      const team = teamId(c);
+      const pays = !!team && !!(await s.teams.member(A(c).account, team)) && (await paysTeam(ctx, await subOf(ctx, { kind: 'team', id: team }), A(c).account.id));
+      if (!pays) await owner(c);
+      return c.json(s.billing.portal(A(c).account, team));
+    });
     r.post(`${base}/billing/change-plan/preview`, async (c) => c.json(await s.billing.previewPlanChange(await owner(c), await body(c, CloudPlanChangeRequestSchema))));
     r.post(`${base}/billing/change-plan/cancel`, async (c) => { await s.billing.cancelPlanChange(await owner(c)); return c.json({ ok: true }); });
     r.post(`${base}/billing/change-plan`, async (c) => c.json(await s.billing.changePlan(A(c).account, await owner(c), await body(c, CloudPlanChangeRequestSchema))));
@@ -696,7 +703,14 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const sub = await subOf(ctx, sc.owner);
     const comp = await computerOf(ctx, sc.owner);
     const offer = await offerOf(ctx, sub);
+    // whose card it is, on a team's page; and on their own, the teams their card pays for
+    const yourCard = sc.owner.kind === 'team' && (await paysTeam(ctx, sub, sc.auth.account.id));
+    const paysFor: { href: string; name: string }[] = [];
+    if (sc.owner.kind === 'account') {
+      for (const { team } of await teamsOf(ctx, sc.auth.account.id)) if (await paysTeam(ctx, await subOf(ctx, { kind: 'team', id: team.id }), sc.auth.account.id)) paysFor.push({ href: `/account/teams/${encodeURIComponent(team.id)}`, name: team.name });
+    }
     return html(c, accountPage(at, {
+      ...(yourCard ? { yourCard, askedCard: c.req.query('ask') === 'card' } : sc.owner.kind === 'team' && c.req.query('done') === 'card' ? { cardGone: true } : {}), ...(paysFor.length ? { paysFor } : {}),
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? (l === 'ar' ? PLANS[sub.plan].nameAr : PLANS[sub.plan].name) : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
@@ -710,8 +724,13 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   const changeSubscription = async (c: Ctx0) => {
     const sc = await accountScope(c).catch(() => null);
     if (!sc) return c.redirect('/sign-in');
-    if (!sc.canManage) throw E.notAdmin();
     const form = await c.req.parseBody();
+    // (theirs whatever their place on the team is now: a member, or suspended)
+    if (form.do === 'card' && sc.owner.kind === 'team') {
+      await s.billing.takeCardOff(sc.auth.account.id, sc.owner.id);
+      return c.redirect(`${sc.self}?done=card`, 303);
+    }
+    if (!sc.canManage) throw E.notAdmin();
     if (form.do === 'pay') {
       const at = shown(c);
       const { checkoutUrl } = await s.billing.payOwed(sc.auth.account, sc.owner);
@@ -756,7 +775,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const order = c.req.query('order') ?? '';
     const pay = /^ord_[A-Za-z0-9_-]{1,80}$/.test(order) ? await ctx.repo.payments.get(order).catch(() => undefined) : undefined;
     // what is written down says more than the address, which anyone can type and a failed payment can come back to as well
-    const said = pay?.status === 'approved' ? 'paid' : pay?.status === 'declined' || c.req.query('status') !== 'success' ? 'failed' : 'waiting';
+    const said = s.billing.saidOnReturn(pay, c.req.query('status') === 'success');
     // (refused once and paid after all on the same page: looked up too)
     if (pay && pay.status !== 'approved' && c.req.query('status') === 'success') await s.billing.returned(pay.id).catch((e) => ctx.log(`${pay.id}: the look after its return was not set: ${errMessage(e)}`));
     const status = said === 'failed' ? 'failure' : 'success';

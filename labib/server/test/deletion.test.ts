@@ -310,13 +310,14 @@ describe('no charge once it was asked for', () => {
     expect(await h.ctx.repo.computers.count({})).toBe(0);
     expect(await h.ctx.repo.subscriptions.count({})).toBe(0);
     expect((await h.ctx.repo.payments.get(second))!.meta.refund).toBeDefined();
-    // a refund that fails is told, with what to do
-    h.payments.refund = async () => { throw new Error('no'); };
+    // a refund the payment service refuses is told in the next round, with what to do
+    h.payments.refundFails = 'refused';
     const row = (await h.ctx.repo.payments.get(first))!;
     await h.ctx.repo.payments.insert({ ...row, id: 'ord_3', status: 'pending', providerTxnId: null, meta: { plan: 'starter', interval: 'monthly' } });
     const w = h.payments.webhookForOrder({ orderId: 'ord_3', amountHalalas: row.amount, saveCard: true });
     await h.app.request('/v1/webhooks/edfapay', { method: 'POST', headers: w.headers, body: w.body });
-    expect(h.logs.some((l) => l.includes('refund ord_3'))).toBe(true);
+    await h.services.billing.runRenewals(); await h.ctx.alerts.settled();
+    expect(h.logs.some((l) => l.startsWith('ALERT [billing.refund]') && l.includes('refund ord_3'))).toBe(true);
   });
 });
 

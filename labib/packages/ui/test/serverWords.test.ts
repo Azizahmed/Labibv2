@@ -62,13 +62,34 @@ describe('the backend’s own words in Arabic', () => {
   it('say what became of a plan change’s payment', () => {
     const src = readFileSync(join(SERVER, 'services/billing.ts'), 'utf8');
     const words = [...src.slice(src.indexOf('CHANGE_WORDS = {'), src.indexOf('};', src.indexOf('CHANGE_WORDS = {'))).matchAll(/: '([^']+)'/g)].map((m) => m[1]!);
-    expect(words).toHaveLength(6);
-    const declined = /'(Your card was declined[^']+)'/.exec(src)![1]!;
-    for (const line of [...words, declined]) {
+    expect(words).toHaveLength(7);
+    for (const line of words) {
       expect(errorWords('conflict', line, 'en')).toBe(line);
       expect(arabic(errorWords('conflict', line, 'ar')), line).toBe(true);
     }
     expect(errorWords('conflict', 'Something else', 'ar')).toBe('Something else');
+  });
+
+  it('say every refusal a customer’s billing buttons can meet', () => {
+    const read = (f: string) => readFileSync(join(SERVER, 'services', f), 'utf8');
+    const billing = read('billing.ts');
+    const table = billing.slice(billing.indexOf('BILLING_WORDS = {'), billing.indexOf('};', billing.indexOf('BILLING_WORDS = {')));
+    const names = new Map([...table.matchAll(/^ {2}(\w+): '([^']+)'/gm)].map((m) => [m[1]!, m[2]!]));
+    expect(names.size).toBe(7);
+    const leaving = /LEAVING_WORDS = '([^']+)'/.exec(read('leaving.ts'))![1]!;
+    const spaces = [...read('workspaces.ts').matchAll(/E\.conflict\('([^']+)'\)/g)].map((m) => m[1]!);
+    expect(spaces).toHaveLength(3);
+    for (const line of [...names.values(), leaving, ...spaces]) {
+      expect(errorWords('conflict', line, 'en')).toBe(line);
+      const ar = errorWords('conflict', line, 'ar');
+      expect(arabic(ar), line).toBe(true);
+      // plain words: no tanween, Latin digits, the plan's own word
+      expect(ar, ar).not.toMatch(/[\u064b-\u064d\u0660-\u0669\u2013\u2014]|خطة/);
+    }
+    // a conflict written straight into the billing has no Arabic: only what an operator or the gateway meets may be
+    const loose = [...billing.matchAll(/E\.conflict\((['`])(.+?)\1\)/g)].map((m) => m[2]!);
+    expect(loose.filter((l) => !/refund|Order \$|open charge/.test(l))).toEqual([]);
+    for (const [, name] of billing.matchAll(/BILLING_WORDS\.(\w+)/g)) expect(names.has(name!), name).toBe(true);
   });
 
   it('keep the core’s particular messages, and anything without a known code, as they came', () => {

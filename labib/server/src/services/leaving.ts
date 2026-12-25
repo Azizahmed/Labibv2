@@ -2,11 +2,9 @@
  * Accounts on their way out (services/deletion.ts), as the billing sees them: from the moment a person asks for deletion
  * nothing is charged to their card any more, whoever's plan it pays for, and money that still arrives goes back.
  */
-import type { PaymentEvent } from '../adapters/payment/types';
 import type { Ctx } from '../context';
 import type { PaymentRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
-import { errMessage } from '../util';
 
 /** the person asked for their account to be deleted (and didn't call it off), or it is deleted */
 export async function isLeaving(ctx: Ctx, accountId: string): Promise<boolean> {
@@ -15,9 +13,11 @@ export async function isLeaving(ctx: Ctx, accountId: string): Promise<boolean> {
   return !!(await ctx.repo.accounts.get(accountId))?.deletedAt;
 }
 
+/** what someone who is leaving is told when they buy (in Arabic: labib/packages/ui, serverWords) */
+export const LEAVING_WORDS = 'Your account is set to be deleted. Call that off first, from your account page.';
 /** nothing new is bought by someone who is leaving */
 export async function refuseLeaving(ctx: Ctx, accountId: string): Promise<void> {
-  if (await isLeaving(ctx, accountId)) throw E.conflict('Your account is set to be deleted. Call that off first, from your account page.');
+  if (await isLeaving(ctx, accountId)) throw E.conflict(LEAVING_WORDS);
 }
 
 /** whose card a subscription's token is: who paid its newest checkout (a team's may be another admin's than the one asking) */
@@ -36,22 +36,28 @@ export async function mayCharge(ctx: Ctx, sub: SubscriptionRow, accountId: strin
   return !(await isLeaving(ctx, card ?? accountId));
 }
 
-/** this person isn't on the team any more: a card of theirs that paid for it is forgotten, as when they delete their account. Another person's stays */
-export async function forgetTeamCard(ctx: Ctx, teamId: string, accountId: string): Promise<void> {
-  const sub = await ctx.repo.subscriptions.one({ ownerKind: 'team', ownerId: teamId });
-  if (!sub?.recurringToken || (await cardOwner(ctx, sub)) !== accountId) return;
-  // (unless another card took its place this very moment)
-  await ctx.repo.changeBilling(sub.id, null, ({ sub: s }) => (s?.recurringToken === sub.recurringToken ? { sub: { recurringToken: null, updatedAt: ctx.clock() } } : null));
+/** is a team's saved card this person's: the one its renewals are charged to */
+export async function paysTeam(ctx: Ctx, sub: SubscriptionRow | undefined, accountId: string): Promise<boolean> {
+  return !!sub?.recurringToken && !sub.free && ['active', 'past_due', 'on_hold'].includes(sub.status) && (await cardOwner(ctx, sub)) === accountId;
 }
 
 /**
- * A payment page opened before the person asked for deletion was paid after: nothing is started for it. It is written down
- * as paid (it was) and sent back; the operators hear of it either way.
+ * A card of this person's that pays for a team is forgotten: they took it off themselves, aren't on the team any more, or
+ * delete their account. Another person's stays. The plan goes on to the end of what is paid for. True: there was one
  */
-export async function giveBack(ctx: Ctx, pay: PaymentRow, ev: PaymentEvent, refund: (orderId: string) => Promise<unknown>): Promise<void> {
-  await ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: ctx.clock() });
-  let how = 'It was refunded';
-  try { await refund(pay.id); } catch (e) { how = `The refund did not work (${errMessage(e)}): do it by hand, pnpm --filter @labib/server refund ${pay.id}`; }
-  ctx.log(`payment ${pay.id} arrived for an account that is being deleted. ${how}`);
-  void ctx.alerts.event('payment:leaving', 'A payment arrived for an account that is being deleted', { key: pay.id, text: `order ${pay.id}, ${pay.amount} halalas. ${how}` });
+export async function forgetTeamCard(ctx: Ctx, teamId: string, accountId: string): Promise<boolean> {
+  const sub = await ctx.repo.subscriptions.one({ ownerKind: 'team', ownerId: teamId });
+  if (!sub?.recurringToken || (await cardOwner(ctx, sub)) !== accountId) return false;
+  // (unless another card took its place this very moment)
+  return (await ctx.repo.changeBilling(sub.id, null, ({ sub: s }) => (s?.recurringToken === sub.recurringToken ? { sub: { recurringToken: null, updatedAt: ctx.clock() } } : null))).changed;
+}
+
+/**
+ * A payment page opened before the person asked for deletion was paid after: nothing is started for it. That it was paid and
+ * that all of it is owed back is written down in one step, so whoever stops after that, the money isn't forgotten:
+ * the rounds send it (`BillingService.settleRefunds`). Undefined: it was written down before.
+ */
+export async function giveBack(ctx: Ctx, orderId: string, transactionId: string): Promise<PaymentRow | undefined> {
+  const now = ctx.clock();
+  return ctx.repo.changePayment(orderId, (p) => (p.status === 'approved' ? null : { status: 'approved', providerTxnId: transactionId, refundDue: now, meta: { ...p.meta, leaving: true }, updatedAt: now }));
 }

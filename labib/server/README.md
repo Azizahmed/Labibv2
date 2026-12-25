@@ -124,7 +124,8 @@ counts who opened or clicked.
 | a refund was made | after the payment service took it | whose card it was |
 | a free plan was given | from the admin console; not when the same plan and end are given again | its person |
 
-"Who pays" for a team is whoever's card it is while they are on the team, else its first admin. All go to a confirmed email
+"Who pays" for a team is whoever's card it is while they are on the team, else its first admin; with no card saved, an admin who
+isn't suspended. All go to a confirmed email
 only; a free plan's also to an account that has no password (one the console made for that address).
 
 Billing only queues them (`mail.plan`), and an error there is a log line: no email can fail a payment, a renewal or a refund.
@@ -153,6 +154,8 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | a charge whose result nobody knows (`billing.open`), with its order | after a day |
 | a customer paid on the payment page and what they paid for can't be started (`billing.paid`), with its order; not a page that nobody paid | after 15 minutes |
 | a payment that came and couldn't be used: the plan had ended or was paid by another order, an unknown order, a wrong amount, a page paid twice (`payment:unapplied`) | at once |
+| EdfaPay's list can't be read (`billing.list`): payments whose webhook got lost aren't found, and plans with an unanswered charge don't renew. Tried again every 10 minutes | after an hour |
+| money that has to go back and hasn't (`billing.refund`), with its order and the command to run | in the next round when the gateway refused; after an hour when nobody knows, or it can't be reached |
 | the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
 | 10 answers with a 500 within 5 minutes, in one process | at once |
 | the compute credit is low (hourly), or CranL's webhook says so | at once |
@@ -162,6 +165,10 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 **A charge nobody knows about** keeps its plan from being charged again until it is settled. Look the order up in EdfaPay's dashboard, then run
 `pnpm --filter @labib/server settle <order id> paid <transaction id>` (the plan renews or changes, or you are told to refund it)
 or `pnpm --filter @labib/server settle <order id> unpaid` (a renewal is tried again in the next round). It charges nothing itself. How it works: contract, section 4.
+
+**A refund nobody knows about** is never sent again by itself, because it may have been made. Look the order up in EdfaPay's dashboard, then run
+`pnpm --filter @labib/server refund <order id> done` when the money went back (also when you gave it back there yourself; it only writes it down), or
+`pnpm --filter @labib/server refund <order id> again` when it did not.
 
 **Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week), and once when it is
 over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is
@@ -212,7 +219,8 @@ point to), or through `/v1/account/deletion` in the apps. An operator does it fo
    what goes, until when the plan is paid, and which teams go or lose their card. The only admin of a team other people are
    on is refused until there is another admin or the team is deleted. Someone with no way to prove it writes to support.
 2. **At once** nothing is charged any more: the renewal stops, a payment that failed isn't tried again, a team's plan isn't
-   charged to this person's card, nothing can be bought, and a payment page paid too late is refunded by itself. An email
+   charged to this person's card, nothing can be bought, and a payment page paid too late is refunded by itself
+   (a stop halfway is taken up in the next round; one the gateway refuses or doesn't answer is told, `billing.refund`). An email
    says the day and where to call it off (asking and calling off in turn sends 4 emails a day at most).
 3. **`DELETE_WAIT_DAYS` (14) days** everything works as before, and it can be called off: the plan then renews as it did.
    The privacy page promises 30 days, so 16 are left for a server that is down. A request made from an account whose email

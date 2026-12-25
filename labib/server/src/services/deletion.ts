@@ -268,8 +268,7 @@ export class DeletionService {
     await repo.sealed.delete(accountId);
     await repo.joinRequests.deleteWhere({ accountId });
     for (const p of await repo.payments.find({ accountId })) {
-      const { teamName, returnTo, ...meta } = p.meta;
-      if (teamName !== undefined || returnTo !== undefined) await repo.payments.update(p.id, { meta });
+      if (p.meta.teamName !== undefined || p.meta.returnTo !== undefined) await repo.changePayment(p.id, ({ meta: { teamName: _t, returnTo: _r, ...meta } }) => ({ meta }));
     }
     // 7. the computers with their volumes and copies: last, since a server may be down for a while
     let again: number | null = null;

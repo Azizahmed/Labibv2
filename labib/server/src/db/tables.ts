@@ -167,6 +167,8 @@ export interface PaymentMeta {
   askedAt?: number;
   /** a payment page: when its person came back from it with success (the first time) */
   returnedAt?: number;
+  /** and when the gateway's list was last read after that and had no payment for it */
+  heardAt?: number;
   /** a payment page the gateway lists as paid, and what it pays for isn't started yet: every round goes on with it */
   paidThere?: boolean;
   /** a payment of a page that nothing can be started for (its transaction): another amount, or given back. It isn't looked up again */
@@ -183,6 +185,13 @@ export interface PaymentMeta {
   voiceSeconds?: number;
   /** the one refund the gateway allows (`BillingService.refund`) */
   refund?: { id: string; amountHalalas: number; at: number };
+  /**
+   * A refund the gateway was asked for (written down before it is asked) and hasn't confirmed: it may have been made, so it
+   * is never asked for again by itself. `askedAt`: when its list was last looked at; `refused`: it said no, nothing went back.
+   */
+  refunding?: { at: number; amountHalalas: number; askedAt?: number; refused?: true };
+  /** it came for an account that is being deleted: all of it goes back (`giveBack`) */
+  leaving?: true;
   /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
   mark?: { colour: number; pattern: number };
   teamId?: string;
@@ -197,10 +206,12 @@ export interface PaymentRow {
   id: string; subscriptionId: string | null; ownerKind: 'account' | 'team' | null; ownerId: string | null; accountId: string;
   purpose: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; amount: number; currency: string; status: 'pending' | 'approved' | 'declined';
   providerTxnId: string | null; meta: PaymentMeta; createdAt: number; updatedAt: number;
+  /** since when a refund of it is under way or owed, until it is known to be made (null, or absent: none is) */
+  refundDue?: number | null;
 }
 export const payments: TableDef<PaymentRow> = {
   name: 'payments',
-  cols: { id: t(), subscriptionId: t(true), ownerKind: t(true), ownerId: t(true), accountId: t(), purpose: t(), amount: n(), currency: t(), status: t(), providerTxnId: t(true), meta: j(), createdAt: n(), updatedAt: n() },
+  cols: { id: t(), subscriptionId: t(true), ownerKind: t(true), ownerId: t(true), accountId: t(), purpose: t(), amount: n(), currency: t(), status: t(), providerTxnId: t(true), meta: j(), createdAt: n(), updatedAt: n(), refundDue: n(true) },
   index: [['accountId'], ['subscriptionId']],
 };
 
