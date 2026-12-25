@@ -43,8 +43,8 @@ export function errorWords(code: string | undefined, message: string, lang: stri
   const own = refusalWords(message, 'ar');
   if (own !== message) return own;
   if (!code) return message;
-  // one that says more than "still being set up": the computer is being moved
-  const line = code === 'not_ready' ? LINES.get(message) : undefined;
+  // one that says more than "still being set up" (the computer is being moved), and a plan change's payment
+  const line = code === 'not_ready' || code === 'conflict' ? LINES.get(message) : undefined;
   if (line) return t(line);
   const key = `labib.server.error.${code}`;
   if (!(key in SERVER_WORDS_EN)) return message;

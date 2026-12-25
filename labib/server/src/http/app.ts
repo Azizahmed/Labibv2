@@ -700,6 +700,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       ...(sub && sub.status !== 'expired' && sub.status !== 'cancelled' ? { price: { ...(sub.free ? { free: true } : {}), amount: dueAmount(sub, offer), interval: sub.interval, ...(offer ? { offer: { regular: periodAmount(sub.plan, sub.interval, sub.seats ?? undefined), monthsLeft: offer.monthsLeft } } : {}) } } : {}),
       ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? (l === 'ar' ? PLANS[sub.plan].nameAr : PLANS[sub.plan].name) : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
+      ...(sub?.status === 'past_due' && sub.pastDueEndsAt ? { stopsAt: sub.pastDueEndsAt } : {}),
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action, self: sc.self,
       asked: c.req.query('ask') === 'cancel', team: sc.owner.kind === 'team',
       ...(sc.owner.kind === 'account' ? { more: { href: '/account/delete', label: deleteLinkText(l) } } : {}),

@@ -73,7 +73,7 @@ Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudAp
 | `export_only` | 409 | plan ended, computer stopped, kept until `exportUntil` |
 | `suspended` | 409 | stopped by the operator |
 | `email_unverified` | 403 | the account's email isn't proved to be its person's (made with a password; section 2.1, "Whose email it is"): checkout, buying spoken hours, sending invites, answering an invite by its id and asking to join a workspace are refused until it is |
-| `conflict` | 409 | already subscribed, same plan, no change waiting, card declined on a change... |
+| `conflict` | 409 | already subscribed, same plan, no change waiting, card declined on a change, a change's payment not confirmed yet... |
 | `not_admin` | 403 | team: only an admin may |
 | `seat_limit` | 409 | team: no free seat to invite; seats below the people on the team; a seat that can't be dropped |
 | `plan_limit` | 409 | team: more people than the plan takes |
@@ -249,6 +249,9 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
   account again and polls quickly for 3 minutes: `afterCheckout`, `cloudAccount.ts:399`). The plan itself becomes active on EdfaPay's **webhook**, which may land after the redirect.
 - Upgrades charge the saved card at once (`chargeNow` = new cycle less the unused part of the old; seats alone: the difference for the time left); downgrades and fewer seats wait for the period's end
   (`subscription.scheduledChange`). `cancelAtPeriodEnd` is set from the account page (`/portal` link), not by the app.
+- An upgrade whose charge got no clear answer is `conflict` with a line that says so (`CHANGE_WORDS` in `billing.ts`; the apps have them in Arabic): the plan changes by itself once the payment is confirmed,
+  and until then no other charge of that plan is made (another change that costs something is `conflict` too). When the payment service couldn't be reached at all, nothing was charged and nothing changes.
+- `cancelAtPeriodEnd` while `past_due`: the card isn't tried again, and the plan ends (`expired`, files kept as after any end) on `pastDueEndsAt`, not `periodEnd`.
 - `portal` answers `{ url: <server>/portal?t=<signed token>, expiresAt }`: a signed link, valid a day, that becomes a web session and opens `/account` (or `/account/teams/:id`), where the person
   sees the plan and can cancel at the period's end or keep it. `accountPage` in the app opens `<backend>/account` (`cloudAccount.ts:576`) and `<backend>/account/teams/<id>` for a team: those routes exist.
 
@@ -457,6 +460,17 @@ See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints 
 2. The webhook (`text/plain` JSON: `transactionId`, `orderId`, `amount`, `status` Redirect|Pending|Approved|Declined, `type`, `cardToken`) is verified over the raw body, recorded in `payment_events` (the idempotency key
    `<provider>:<transactionId>:<status>:<type>`: a retry changes nothing), matched to the order, and its **amount must equal the order's**. `Approved` for a `checkout` order activates the subscription, creates the team (Work plans) and queues the computer.
 3. Renewals: at each period's end the worker charges the saved card (`POST /api/v1/payment-gateway/recurring`); a decline makes the plan `past_due` for `GRACE_DAYS` (retrying every 12 h), then `on_hold` and the computer is stopped; a new checkout restores it.
+   A renewal cancelled while `past_due` isn't retried: the plan ends when the grace does.
+   - **One charge at a time.** The order (`renewal` or `upgrade`, with what it pays for in `meta.renews` / `meta.change`) is written before the gateway is asked, in one step with a look at the subscription
+     (`Repo.changeBilling`: its row is locked). While one is `pending` nothing else charges that subscription, whichever worker or request asks.
+   - **A result nobody knows** (time-out, broken connection, 5xx, an answer that can't be read) leaves the order `pending`. It is not a decline: the plan stays as it is, and no email says the payment failed.
+     Every round of `billing.renewals` asks the gateway about open orders (`GET /api/v1/transactions/filterTransaction?orderId=`), from 2 minutes on, an hour apart. An order that isn't listed proves nothing and stays open.
+     After a day the operators get the alert `billing.open` and settle it: `pnpm --filter @labib/server settle <order id> paid <transaction id>`, or `… unpaid`.
+   - **Settled once** (`settleCharge`), by whichever comes first: the answer, the webhook, the lookup or the operator. An approval counts also after a decline was written down.
+   - **A request that never reached the gateway** (no connection, or 401, 403, 404, 429) made no payment: its order is removed, the renewal is tried in the next round, and the operators get `billing.renewals`.
+   - **Money that can't be used** (the plan ended, another payment renewed it, an amount that isn't the order's, a page paid twice) changes nothing and raises the alert `payment:unapplied` with the order, to refund.
+   - **Someone who left a team** isn't charged for it: their card is forgotten when they leave or are removed, and `mayCharge` looks once more before each charge. The team keeps its plan until the period's end;
+     that renewal then has no card, so it is `past_due` and the first admin is told.
 4. Refunds (operator tool, `BillingService.refund`): `POST /api/v1/payment/refund`.
 5. VAT: prices include 15%; `vatIn()` in `plans.ts` gives the VAT inside an amount. **ZATCA e-invoicing is not implemented** (PLAN 5.3, a separate task: it needs the owner's registration).
 
@@ -527,6 +541,7 @@ Fixed in phase 6 (registered in `docs/UPSTREAM.md`, marked `// LABIB:`) unless s
 ## 8. Uncertain or assumed, in one list
 
 - EdfaPay: card token field name (`cardToken` vs `recurringToken`), the recurring answer shape, decimal SAR amounts, no documented zero-amount verification (trial = a small charge), the webhook URL and secret are set by hand in the dashboard. See `edfapay.ts`.
+- EdfaPay, to ask before real renewals: what `transactionId` in the recurring request must be (we send our new order id to `/api/v1/`; EdfaPay's Android example sends the id of the transaction that saved the card, to `/api/v2/`), whether a recurring charge sends a webhook with our order id, and that the list's filter by order is the query parameter `orderId`.
 - CranL: sandbox answers are free-form in the OpenAPI (we read `id`, `status`); checkpoint list path and item fields; `rebuild` path (docs only); region is not selectable per sandbox; public sandbox URLs wake on use only for *sleeping* (not `paused`) sandboxes - unverified. See `cranl.ts`.
 - Work plan names and prices (our mapping of PLAN section 6); `PAIRED_DEVICES_MAX` applies per person on a team's computer.
 - `GET /computer/devices` reads the backend's own pairing record (it never wakes the computer); AppuBot's backend asked the computer.

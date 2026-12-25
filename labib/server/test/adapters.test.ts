@@ -86,6 +86,56 @@ describe('EdfaPay', () => {
     expect(s.calls[4]!.url).toBe('https://app-api.edfapay.com/api/v1/transactions/filterTransaction?id=tx-1');
     expect(await p.getTransaction('nope')).toBeNull();
   });
+
+  const charge = (f: typeof fetch) => new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: f }).chargeRecurring({ orderId: 'ord_r', recurringToken: 'tok', amountHalalas: 8_900, currency: 'SAR', description: 'renewal' });
+
+  it('says a charge was declined only when it was refused, and unknown when nobody can tell', async () => {
+    const answers: [{ status?: number; json?: unknown }, string][] = [
+      [{ json: { statusCode: 200, responseBody: { status: 'DECLINED', result: 'DECLINED' } } }, 'declined'],
+      [{ json: { statusCode: 200, responseBody: { result: 'REJECTED' } } }, 'declined'],
+      [{ status: 400, json: { code: 400, message: 'Invalid token', errorCode: '400' } }, 'declined'],
+      // told to wait, no words at all, a success and a refusal in one
+      [{ json: { statusCode: 200, responseBody: { status: 'PENDING' } } }, 'unknown'],
+      [{ json: {} }, 'unknown'],
+      [{ json: { statusCode: 200, responseBody: { status: 'SUCCESS', result: 'DECLINED' } } }, 'unknown'],
+      [{ status: 500, json: { message: 'Internal error' } }, 'unknown'],
+      [{ status: 502 }, 'unknown'],
+      [{ status: 504, json: { statusCode: 200, responseBody: { status: 'FAILED' } } }, 'unknown'],
+      // never reached the payment
+      [{ status: 401, json: { message: 'Unauthorized' } }, 'unsent'],
+      [{ status: 429, json: { message: 'Too many requests' } }, 'unsent'],
+    ];
+    for (const [a, want] of answers) expect((await charge(scripted([() => a]).f)).status, JSON.stringify(a)).toBe(want);
+    // a page instead of an answer, and one that breaks off
+    expect((await charge((async () => new Response('<html>Bad gateway</html>', { status: 200 })) as unknown as typeof fetch)).status).toBe('unknown');
+    expect((await charge((async () => new Response(new ReadableStream({ start: (c) => c.error(new Error('reset')) }), { status: 200 })) as unknown as typeof fetch)).status).toBe('unknown');
+  });
+
+  it('tells a request that never left from one that got no answer', async () => {
+    const fails = (code?: string) => (async () => { throw Object.assign(new TypeError('fetch failed'), code ? { cause: Object.assign(new Error(code), { code }) } : {}); }) as unknown as typeof fetch;
+    for (const code of ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']) expect((await charge(fails(code))).status, code).toBe('unsent');
+    for (const code of ['ECONNRESET', 'UND_ERR_HEADERS_TIMEOUT', 'EPIPE', undefined]) expect((await charge(fails(code))).status, code).toBe('unknown');
+  });
+
+  it('looks an order up in the list, and reads only the rows that are its own payment', async () => {
+    const look = async (content: unknown, o: { status?: number } = {}) => {
+      const s = scripted([() => ({ ...o, json: { code: 200, data: { content } } })]);
+      return { calls: s.calls, found: await new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: s.f }).findByOrder('ord_1') };
+    };
+    const row = (paymentStatus: string | undefined, o: object = {}) => ({ transactionId: 'tx-1', orderId: 'ord_1', amount: 89, transactionStatus: 'SUCCESS', ...(paymentStatus ? { paymentStatus } : {}), ...o });
+    const paid = await look([row('APPROVED')]);
+    expect(paid.calls[0]!.url).toBe('https://app-api.edfapay.com/api/v1/transactions/filterTransaction?orderId=ord_1');
+    expect(paid.found).toEqual({ status: 'approved', transactionId: 'tx-1', amountHalalas: 8_900 });
+    for (const no of ['DECLINED', 'FAILED', 'REJECTED', 'CANCELLED']) expect((await look([row(no)])).found!.status, no).toBe('declined');
+    for (const open of ['REDIRECT', 'PENDING', undefined]) expect((await look([row(open)])).found!.status, open).toBe('pending');
+    // a list that wasn't filtered, nothing yet, and a refund of it
+    expect((await look([row('APPROVED', { orderId: 'ord_2' })])).found).toBeNull();
+    expect((await look([])).found).toBeNull();
+    expect((await look([row('DECLINED', { transactionType: 'REFUND' })])).found).toBeNull();
+    // one refused and one taken: it was paid
+    expect((await look([row('DECLINED'), row('APPROVED', { transactionId: 'tx-2' })])).found).toMatchObject({ status: 'approved', transactionId: 'tx-2' });
+    await expect(look([], { status: 500 })).rejects.toMatchObject({ code: 'provider_error' });
+  });
 });
 
 describe('CranL', () => {

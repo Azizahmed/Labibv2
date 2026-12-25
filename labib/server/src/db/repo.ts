@@ -1,8 +1,13 @@
 import pg from 'pg';
 import { MemoryTable } from './memory';
 import { migrate, PgTable } from './pg';
+import { clone } from '../util';
 import * as T from './tables';
-import { UniqueViolation, type Table } from './table';
+import { UniqueViolation, type Table, type Where } from './table';
+
+export interface BillingNow { sub?: T.SubscriptionRow; pay?: T.PaymentRow; open: T.PaymentRow[] }
+export interface BillingStep { sub?: Partial<T.SubscriptionRow>; pay?: Partial<T.PaymentRow>; insert?: T.PaymentRow }
+const openCharges = (subscriptionId: string): Where<T.PaymentRow> => ({ subscriptionId, status: 'pending', purpose: { in: ['renewal', 'upgrade'] } });
 
 /** All tables, plus the few operations that must be atomic in the database. */
 export interface Repo {
@@ -43,6 +48,14 @@ export interface Repo {
   /** change a computer, or a move, by what its row says now: the row after, or undefined when `f` changed nothing (atomic) */
   changeComputer(id: string, f: (row: T.ComputerRow) => Partial<T.ComputerRow> | null): Promise<T.ComputerRow | undefined>;
   changeMove(id: string, f: (row: T.MoveRow) => Partial<T.MoveRow> | null): Promise<T.MoveRow | undefined>;
+  /** the same for an order */
+  changePayment(id: string, f: (row: T.PaymentRow) => Partial<T.PaymentRow> | null): Promise<T.PaymentRow | undefined>;
+  /**
+   * One step of a subscription's money, by what its row, its open charges (renewals and plan changes still `pending`) and,
+   * with `orderId`, that order say now: changes to both and a new order, all or nothing, one step at a time for a
+   * subscription whoever asks. `f` answers null to change nothing.
+   */
+  changeBilling(subscriptionId: string, orderId: string | null, f: (now: BillingNow) => BillingStep | null): Promise<BillingNow & { changed: boolean }>;
   alerts: Table<T.AlertRow>;
   accountDeletions: Table<T.AccountDeletionRow>;
   pulses: Table<T.PulseRow>;
@@ -131,6 +144,18 @@ export function memoryRepo(): Repo {
     },
     changeComputer: (id, f) => tables.computers.mutate(id, f),
     changeMove: (id, f) => tables.moves.mutate(id, f),
+    changePayment: (id, f) => tables.payments.mutate(id, f),
+    async changeBilling(subscriptionId, orderId, f) {
+      // read and written with no await between them: one step, as the SQL's transaction is
+      const now: BillingNow = { sub: tables.subscriptions.now(subscriptionId), pay: orderId ? tables.payments.now(orderId) : undefined, open: tables.payments.allNow(openCharges(subscriptionId)) };
+      const step = f(clone(now));
+      if (!step) return { ...now, changed: false };
+      const [sub, pay] = await Promise.all([
+        step.sub ? tables.subscriptions.update(subscriptionId, step.sub) : now.sub, step.pay && orderId ? tables.payments.update(orderId, step.pay) : now.pay,
+        step.insert ? tables.payments.insert(step.insert) : undefined,
+      ]);
+      return { sub, pay, open: now.open, changed: true };
+    },
     // read and write with no await between them: one step, as the SQL's single UPDATE is
     takeOtpAttempt: (id, max) => tables.otps.mutate(id, (r) => (r.consumedAt === null && r.attempts < max ? { attempts: r.attempts + 1 } : null)),
     consumeOtp: async (id, at) => !!(await tables.otps.mutate(id, (r) => (r.consumedAt === null ? { consumedAt: at } : null))),
@@ -170,6 +195,28 @@ async function changeExisting<R extends { id: string }>(pool: pg.Pool, def: T.Ta
     const row = patch ? (await rows.update(id, patch))! : cur;
     await client.query('COMMIT');
     return { row, changed: !!patch };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  } finally { client.release(); }
+}
+
+/** the subscription's row is locked until COMMIT, so every other step of its money waits for this one and then sees it */
+async function billingStep(pool: pg.Pool, subscriptionId: string, orderId: string | null, f: (now: BillingNow) => BillingStep | null): Promise<BillingNow & { changed: boolean }> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT id FROM ${T.subscriptions.name} WHERE id = $1 FOR UPDATE`, [subscriptionId]);
+    if (orderId) await client.query(`SELECT id FROM ${T.payments.name} WHERE id = $1 FOR UPDATE`, [orderId]);
+    const subs = new PgTable(client, T.subscriptions);
+    const pays = new PgTable(client, T.payments);
+    const now: BillingNow = { sub: await subs.get(subscriptionId), pay: orderId ? await pays.get(orderId) : undefined, open: await pays.find(openCharges(subscriptionId)) };
+    const step = f(clone(now));
+    if (step?.insert) await pays.insert(step.insert);
+    const sub = step?.sub ? await subs.update(subscriptionId, step.sub) : now.sub;
+    const pay = step?.pay && orderId ? await pays.update(orderId, step.pay) : now.pay;
+    await client.query('COMMIT');
+    return { sub, pay, open: now.open, changed: !!step };
   } catch (e) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw e;
@@ -243,6 +290,8 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
     changeComputer: async (id, f) => { const r = await changeExisting(pool, T.computers, id, f); return r.changed ? r.row : undefined; },
     changeMove: async (id, f) => { const r = await changeExisting(pool, T.moves, id, f); return r.changed ? r.row : undefined; },
+    changePayment: async (id, f) => { const r = await changeExisting(pool, T.payments, id, f); return r.changed ? r.row : undefined; },
+    changeBilling: (subscriptionId, orderId, f) => billingStep(pool, subscriptionId, orderId, f),
     changeAlert: (fresh, f) => changeRow(pool, T.alerts, fresh, f),
     changeDeletion: (fresh, f) => changeRow(pool, T.accountDeletions, fresh, f),
     async beat(id, at, gapMs) {

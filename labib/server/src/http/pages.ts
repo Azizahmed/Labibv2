@@ -74,6 +74,9 @@ const T = {
   keep: { ar: 'أبق الباقة', en: 'Keep my plan' },
   askTitle: { ar: 'هل تريد إلغاء التجديد؟', en: 'Cancel renewal?' },
   askNote: { ar: 'تبقى لك الباقة والكمبيوتر السحابي حتى {date}، ولن نخصم منك شيئا بعدها.', en: 'You keep the plan and the cloud computer until {date}. You won’t be charged after that.' },
+  // the same two, when a payment is owed: the card isn't tried again
+  askNoteOwed: { ar: 'نتوقف الآن عن الخصم من بطاقتك، وتبقى لك الباقة والكمبيوتر السحابي حتى {date}.', en: 'We stop trying your card now. You keep the plan and the cloud computer until {date}.' },
+  cancelledOwed: { ar: 'ألغينا التجديد. لن نخصم من بطاقتك بعد الآن، ويعمل كل شيء حتى التاريخ أدناه.', en: 'Renewal is cancelled. We won’t charge your card again, and everything works until the day below.' },
   askYes: { ar: 'نعم، ألغ التجديد', en: 'Yes, cancel renewal' },
   cancelled: { ar: 'ألغينا التجديد. كل شيء يعمل حتى نهاية المدة.', en: 'Renewal is cancelled. Everything works until the end of the period.' },
   signOut: { ar: 'تسجيل الخروج', en: 'Sign out' },
@@ -283,6 +286,8 @@ export interface AccountPageData {
   heading: string; planName: string | null; status: CloudAccountStatus | undefined; periodEnd: number | null; cancelling: boolean; canManage: boolean;
   /** where the renewal's form goes, and this page's own address */
   action: string; self: string;
+  /** its last renewal wasn't paid: the day it stops, which is its end once cancelled */
+  stopsAt?: number;
   /** asked to cancel the renewal: the page asks once more */
   asked?: boolean;
   /** a team's page, not the person's own */
@@ -315,7 +320,7 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const form = (what: 'cancel' | 'keep', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
   const manage = !!d.planName && d.canManage;
   if (d.asked && manage && !d.cancelling) {
-    return layout(at, { title: tr('askTitle', lang), eyes: 'end', body: `<div class="head"><h1>${t('askTitle')}</h1>${d.periodEnd ? `<p>${esc(tr('askNote', lang, { date: date(d.periodEnd) }))}</p>` : ''}</div>${linkButton(d.self, tr('keep', lang))}${form('cancel', 'askYes', 'no')}` });
+    return layout(at, { title: tr('askTitle', lang), eyes: 'end', body: `<div class="head"><h1>${t('askTitle')}</h1>${d.periodEnd ? `<p>${esc(tr(d.stopsAt ? 'askNoteOwed' : 'askNote', lang, { date: date(d.stopsAt ?? d.periodEnd) }))}</p>` : ''}</div>${linkButton(d.self, tr('keep', lang))}${form('cancel', 'askYes', 'no')}` });
   }
   const per = (halalas: number): string => tr(d.price?.interval === 'yearly' ? 'priceYear' : 'priceMonth', lang, { amount: sarText(halalas) });
   const o = d.price?.offer;
@@ -328,7 +333,7 @@ export function accountPage(at: Shown, d: AccountPageData): string {
     ? `<dt>${t('emailRow')}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><small>${t(d.email.verified ? 'emailYes' : 'emailNo')}</small></dd>`
     : '';
   const plan = d.planName
-    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : 'renews')}</dt><dd>${esc(date(d.periodEnd))}</dd>` : ''}`
+    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : 'renews')}</dt><dd>${esc(date((d.cancelling && d.stopsAt) || d.periodEnd))}</dd>` : ''}`
     : '';
   const none = d.planName ? '' : `<p>${t(d.team ? 'noneTeam' : 'none')}</p>${d.team ? '' : linkButton(`${at.webUrl}${lang === 'ar' ? '' : '/en'}/pricing`, tr('seePlans', lang), d.email?.confirm ? '' : 'main')}`;
   const act = !manage ? '' : d.cancelling ? form('keep', 'keep', 'main') : linkButton(`${d.self}?ask=cancel`, tr('cancel', lang), '');
@@ -336,7 +341,7 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const foot = `<div class="row apart"><form method="post" action="/account/sign-out"><button type="submit" class="quiet">${t('signOut')}</button></form>${d.more ? `<a class="quiet" href="${esc(d.more.href)}">${esc(d.more.label)}</a>` : ''}</div>`;
   return layout(at, {
     title: d.heading, ...(verify ? { script: verify.script } : {}),
-    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr('cancelled', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${none}${act}${verify?.body ?? ''}${foot}`,
+    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${none}${act}${verify?.body ?? ''}${foot}`,
   });
 }
 

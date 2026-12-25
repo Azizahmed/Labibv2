@@ -45,11 +45,11 @@ export async function grantOffer(ctx: Ctx, subscriptionId: string, priceHalalas:
   else await ctx.repo.subscriptionOffers.insert({ id: subscriptionId, priceHalalas, monthsLeft, since: ctx.clock() });
 }
 
-/** one month was charged at the offer's price */
-export async function spendOfferMonth(ctx: Ctx, offer: SubscriptionOfferRow): Promise<void> {
-  if (offer.monthsLeft === null) return;
-  if (offer.monthsLeft <= 1) await ctx.repo.subscriptionOffers.delete(offer.id);
-  else await ctx.repo.subscriptionOffers.update(offer.id, { monthsLeft: offer.monthsLeft - 1 });
+/** a month was charged at the offer's price: what is left after it (null: no limit). A number, not one less, so it can be written twice */
+export async function setOfferMonths(ctx: Ctx, subscriptionId: string, left: number | null): Promise<void> {
+  if (left === null) return;
+  if (left <= 0) await clearOffer(ctx, subscriptionId);
+  else await ctx.repo.subscriptionOffers.update(subscriptionId, { monthsLeft: left });
 }
 
 /** the subscription left the offer's plan, or ended */

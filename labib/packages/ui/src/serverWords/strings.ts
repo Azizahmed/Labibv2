@@ -23,6 +23,13 @@ export const SERVER_WORDS_EN: Table = {
   // a size that didn't happen: a plan change's resize given up (the computer keeps its size), a new computer the host refused
   'labib.server.message.resizeNotApplied': 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.',
   'labib.server.message.createRefused': 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.',
+  // a plan change whose payment didn't go through at once (labib/server billing.ts, CHANGE_WORDS)
+  'labib.server.message.changeWaiting': 'We’re waiting for the payment service to confirm your payment. Your plan changes by itself once it’s confirmed. We won’t charge your card again before we know.',
+  'labib.server.message.changeEarlier': 'An earlier payment for this plan is still being confirmed. Try again a little later.',
+  'labib.server.message.changeChanged': 'Your plan changed a moment ago. Check it, then try again.',
+  'labib.server.message.changeUnreached': 'We couldn’t reach the payment service, so nothing was charged and your plan is as it was. Try again in a little while.',
+  'labib.server.message.changeTooLate': 'We received your payment, but your plan had changed before it arrived. Write to support@labib.bot and we’ll refund it.',
+  'labib.server.message.changeDeclined': 'Your card was declined, so the plan was not changed. Use Manage billing to update it.',
   // the backend's refusals (labib/server errors.ts), by code
   'labib.server.error.unauthorized': 'Sign in again.',
   'labib.server.error.rate_limited': 'Too many requests. Wait a moment and try again.',
@@ -108,6 +115,12 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.message.takeoutNoRoom': 'لا توجد مساحة كافية على هذا الجهاز للتنزيل. أفسح مساحة ثم حاول مجددا.',
   'labib.server.message.resizeNotApplied': 'تعذّر تغيير كمبيوترك إلى حجم خطتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.',
   'labib.server.message.createRefused': 'تعذّر إعداد كمبيوترك بحجم خطتك. راسلنا على support@labib.bot وسنحلّ الأمر.',
+  'labib.server.message.changeWaiting': 'ننتظر تأكيد دفعتك من خدمة الدفع. تتغير باقتك وحدها عند التأكيد، ولن نخصم من بطاقتك مرة أخرى قبل أن نعرف النتيجة.',
+  'labib.server.message.changeEarlier': 'ما زلنا ننتظر تأكيد دفعة سابقة لهذه الباقة. حاول مجددا بعد قليل.',
+  'labib.server.message.changeChanged': 'تغيرت باقتك قبل لحظة. راجعها ثم حاول مجددا.',
+  'labib.server.message.changeUnreached': 'تعذر الوصول إلى خدمة الدفع، فلم نخصم شيئا وبقيت باقتك كما هي. حاول مجددا بعد قليل.',
+  'labib.server.message.changeTooLate': 'وصلتنا دفعتك، لكن باقتك كانت قد تغيرت قبل وصولها. راسلنا على support@labib.bot لنعيد إليك المبلغ.',
+  'labib.server.message.changeDeclined': 'رُفضت بطاقتك، فلم تتغير باقتك. حدّث البطاقة من إدارة الفوترة.',
   'labib.server.error.unauthorized': 'سجّل الدخول من جديد.',
   'labib.server.error.rate_limited': 'طلبات كثيرة. انتظر لحظة ثم حاول مجددا.',
   'labib.server.error.signups_closed': 'نفدت كمبيوترات لبيب السحابية حاليا.',
