@@ -52,14 +52,37 @@ export function errorWords(code: string | undefined, message: string, lang: stri
   return t(key);
 }
 
-/** the core's Plan limits lines as patterns: `{param}` stands for a number or version the core puts in */
-const LIMITS: readonly { key: string; re: RegExp; params: string[] }[] = Object.entries(SERVER_WORDS_EN)
-  .filter(([k]) => k.startsWith('labib.server.limits.'))
+/** lines with something put in them, as patterns: `{param}` stands for a number, a version or a reason */
+const patterns = (prefix: string): readonly { key: string; re: RegExp; params: string[] }[] => Object.entries(SERVER_WORDS_EN)
+  .filter(([k]) => k.startsWith(prefix))
   .map(([key, en]) => {
     const params = [...en.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!);
     const re = new RegExp(`^${en.split(/\{\w+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)')}$`);
     return { key, re, params };
   });
+
+/** the core's Plan limits lines */
+const LIMITS = patterns('labib.server.limits.');
+/** what the backend writes about a repair (labib/server computers.ts) */
+const REPAIRS = patterns('labib.server.repair.');
+
+function patternWords(line: string, list: typeof LIMITS): string | undefined {
+  for (const { key, re, params } of list) {
+    const m = re.exec(line.trim());
+    if (m) return t(key, Object.fromEntries(params.map((p, i) => [p, iso(m[i + 1]!, 'ar')])));
+  }
+  return undefined;
+}
+
+/**
+ * A repair's note, or how it ended, as the backend wrote it (kept in its database as English, old ones too), in the
+ * window's language. Undefined for a line Labib doesn't know.
+ */
+export function repairLineWords(line: string, lang: string = getLocale()): string | undefined {
+  if (lang !== 'ar') return line;
+  // without the technical reason: "… is used (fetch failed).", "It didn’t finish: fetch failed. Nothing was deleted…"
+  return patternWords(line.replace(/ \([^]*\)\.$/, '.').replace(/^(It didn’t finish): [^]*?\. (?=Nothing was deleted)/, '$1. '), REPAIRS);
+}
 
 /**
  * A Plan limits line the core wrote into an agent's limits (`ProviderLimits.message`: "Your own providers: no plan
@@ -67,10 +90,5 @@ const LIMITS: readonly { key: string; re: RegExp; params: string[] }[] = Object.
  * numbers and versions kept whole. A line it doesn't know (an error's own text) is returned as it came.
  */
 export function limitsLineWords(line: string, lang: string = getLocale()): string {
-  if (lang !== 'ar') return line;
-  for (const { key, re, params } of LIMITS) {
-    const m = re.exec(line.trim());
-    if (m) return t(key, Object.fromEntries(params.map((p, i) => [p, iso(m[i + 1]!, 'ar')])));
-  }
-  return line;
+  return lang === 'ar' ? patternWords(line, LIMITS) ?? line : line;
 }

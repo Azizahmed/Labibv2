@@ -345,7 +345,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
       setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم إرسال أمر تشغيل الكمبيوتر السحابي.' : 'Wake command sent to your cloud computer.' });
       await refresh(token);
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      setBanner({ kind: 'err', text: refusalText(e, lang) });
     } finally {
       setActionBusy(false);
     }
@@ -356,11 +356,12 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     setActionBusy(true);
     setBanner(null);
     try {
-      await apiFetch('/v1/computer/repair', { method: 'POST', token, body: { kind } });
-      setBanner({ kind: 'ok', text: lang === 'ar' ? 'تمت جدولة عملية الإصلاح بنجاح.' : 'Repair job has been queued.' });
+      const r = await apiFetch<{ repair: unknown; message?: string }>('/v1/computer/repair', { method: 'POST', token, body: { kind } });
+      // nothing to update: the backend says so in place of a repair
+      setBanner({ kind: 'ok', text: !r.repair && r.message ? refusalText(r.message, lang) : lang === 'ar' ? 'تمت جدولة عملية الإصلاح بنجاح.' : 'Repair job has been queued.' });
       await refresh(token);
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      setBanner({ kind: 'err', text: refusalText(e, lang) });
     } finally {
       setActionBusy(false);
     }
@@ -373,7 +374,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
       const r = await apiFetch<{ backups?: BackupItem[]; items?: BackupItem[] }>('/v1/computer/backups', { token });
       setBackups(r.backups ?? r.items ?? []);
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      setBanner({ kind: 'err', text: refusalText(e, lang) });
     } finally {
       setActionBusy(false);
     }

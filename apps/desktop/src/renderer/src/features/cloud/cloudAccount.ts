@@ -16,6 +16,7 @@ import { teamComputerLong } from './names';
 // LABIB: every notice here in the interface's language (labib.cloud.*): a failed action's title, invites, joining
 import { t as tr } from '@appubot/chat-core'; // as `tr`: these functions keep a team in a `t`
 import { iso } from '@labib/ui/accountPages';
+import { repairLineWords } from '@labib/ui/serverWords'; // LABIB
 import { emailActions } from './emailAsk'; // LABIB
 import { PAIRED_DEVICES_MAX, type CloudPairedDevice } from '@appubot/protocol';
 
@@ -288,7 +289,7 @@ export function loadBackups(team?: string): Promise<CloudBackupList | undefined>
 export async function repairComputer(req: { kind: CloudRepairKind; backupId?: string; confirm?: 'reset'; requestId: string }, team?: string): Promise<CloudRepairResponse | undefined> {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const r = await act(busyKey('repair', team), tr('labib.cloud.err.repair'), () => cloudCall('cloudAccount.repair', { ...req, ...target(team) }, { timeoutMs: 60_000 }));
-  if (r && !r.repair && r.message) pushToast({ title: tr('labib.cloud.nothingToUpdate'), body: r.message, level: 'info' }); // LABIB
+  if (r && !r.repair && r.message) pushToast({ title: tr('labib.cloud.nothingToUpdate'), body: repairLineWords(r.message) ?? r.message, level: 'info' }); // LABIB: the backend's line in Arabic too
   if (r?.repair) await loadCloud();
   return r;
 }

@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import { CloudErrorCode } from '@appubot/protocol';
 import { AR, installTranslations } from '../src/i18n';
-import { errorWords, limitsLineWords, serverLineWords } from '../src/serverWords';
+import { errorWords, limitsLineWords, repairLineWords, serverLineWords } from '../src/serverWords';
 import { limitsMessageWords, limitsStatusWords } from '../src/accountPages';
 import { SERVER_WORDS_AR, SERVER_WORDS_EN } from '../src/serverWords/strings';
 
@@ -41,6 +41,26 @@ describe('the backend’s own words in Arabic', () => {
     // with the ellipsis the window adds, and one it doesn't know yet: the phase's own Arabic line, never English
     expect(serverLineWords('Starting Labib…', 'x', 'ar')).toBe('يجري تشغيل لبيب عليه');
     expect(serverLineWords('Copying your files', 'يجري الإعداد', 'ar')).toBe('يجري الإعداد');
+  });
+
+  it('say what a repair left to say, as the backend wrote it into its database, old rows too', () => {
+    const src = readFileSync(join(SERVER, 'services/computers.ts'), 'utf8');
+    // every line of `repair` and `runRepair` with something put in it, the reason a real one with brackets, dots and a line break
+    const lines = [...src.matchAll(/(?:notes\.push\(|message: )`([^`]+)`/g)].map((m) => m[1]!.replace(/\$\{this\.ctx\.config[^}]*\}/, '14').replace(/\$\{.*?\}(?=\)|\.)/, 'CranL answered 502 (bad gateway).\nTry x'));
+    expect(lines).toHaveLength(5);
+    for (const line of lines) {
+      expect(line).not.toContain('${');
+      expect(repairLineWords(line, 'en')).toBe(line);
+      const ar = repairLineWords(line, 'ar')!;
+      expect(ar, `Arabic for "${line}"`).toBeDefined();
+      expect(arabic(ar), ar).toBe(true);
+      expect(ar).not.toMatch(/[\u064b-\u064d\u0660-\u0669\u2013\u2014]/);
+    }
+    expect(repairLineWords('Something else', 'ar')).toBeUndefined();
+    // and why one couldn't start, or the cloud's copy couldn't be deleted
+    const refused = [...src.matchAll(/E\.conflict\('([^']+)'\)/g)].map((m) => m[1]!);
+    expect(refused).toHaveLength(2);
+    for (const line of refused) expect(arabic(errorWords('conflict', line, 'ar')), line).toBe(true);
   });
 
   it('say each refusal of the backend by its code, with the backend’s own English kept', () => {

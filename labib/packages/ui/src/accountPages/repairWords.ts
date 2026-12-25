@@ -2,8 +2,8 @@
  * Fix your computer (Update, Recover, Reset) in the interface's language. AppuBot says it in chat-core `cloudRepair.ts`,
  * English only and shared with the phone, so English goes through it unchanged and Arabic is said here from the repair
  * itself (its kind, its state, its saved copy): never by reading chat-core's English back. What the backend writes in
- * its own words (a repair's `message`, its `notes`) is kept and set apart, but for the lines known here: the note that
- * there was no room for a fresh copy, and how a repair says it is done.
+ * its own words (a repair's `message`, its `notes`) is said in Arabic by `serverWords` (test/serverWords.test.ts reads the
+ * backend's source, so a line it adds needs its Arabic); one not known there is kept and set apart.
  */
 import {
   FIX_DESCRIPTION, FIX_TITLE, REPAIR_OPTIONS, UNREACHABLE_FIX_HINT, backupLabel, clockHours, getLocale, repairCard, repairSteps,
@@ -11,6 +11,7 @@ import {
 } from '@appubot/chat-core';
 import type { CloudBackup, CloudRepair, CloudRepairKind } from '@appubot/protocol';
 import { ACCOUNT_PAGES_AR, ACCOUNT_PAGES_EN } from './strings';
+import { repairLineWords } from '../serverWords';
 import { dateWords, iso } from './words';
 
 const isAr = (): boolean => getLocale() === 'ar';
@@ -94,16 +95,16 @@ export function fixNoteWords(o: Pick<FixOffer, 'note' | 'running' | 'canFix'>): 
  */
 function noteWords(notes: readonly string[]): string[] {
   const noRoom = new Set([ACCOUNT_PAGES_EN['labib.fix.noRoom'], ACCOUNT_PAGES_AR['labib.fix.noRoom']]);
-  return [...new Set(notes.map((n) => (noRoom.has(n) ? t('labib.fix.noRoom') : isAr() ? iso(n) : n)))];
+  return [...new Set(notes.map((n) => (noRoom.has(n) ? t('labib.fix.noRoom') : repairLineWords(n) ?? iso(n))))];
 }
 
 /** how the backend says a repair is done (labib/server computers.ts): in Arabic the app's own line says more */
 const DONE_LINES: ReadonlySet<string> = new Set(['Done.', 'Your computer is on the newest version.']);
 
 function resultWords(r: CloudRepair, now: number): string {
-  if (r.state === 'failed') return r.message ? t('labib.fix.failedWhy', { why: iso(r.message.replace(/\.$/, '')) }) : t('labib.fix.failedResult');
+  if (r.state === 'failed') return r.message ? t('labib.fix.failedWhy', { why: (repairLineWords(r.message) ?? iso(r.message)).replace(/\.$/, '') }) : t('labib.fix.failedResult');
   if (r.state !== 'done') return '';
-  if (r.message && !DONE_LINES.has(r.message)) return iso(r.message);
+  if (r.message && !DONE_LINES.has(r.message)) return repairLineWords(r.message) ?? iso(r.message);
   if (r.kind === 'update') return r.toVersion ? t('labib.fix.updatedTo', { v: iso(String(r.toVersion)) }) : t('labib.fix.updatedNewest');
   const when = r.backup ? whenWords(r.backup.createdAt, now) : '';
   if (r.kind === 'reset') return t('labib.fix.resetTo', { when });
