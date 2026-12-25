@@ -336,7 +336,7 @@ export class WebCore implements GatewayLike {
       if (account) { this.publish({ account }); void Promise.resolve(this.reading).then(() => this.refresh()); }
       return r;
     },
-    'cloudAccount.accountPage': (p) => ({ url: this.accountUrl(p.team) }),
+    'cloudAccount.accountPage': (p) => ({ url: p.page ? `${this.accountUrl()}/${p.page}?lang=${getLocale()}` : this.accountUrl(p.team) }), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },
     'cloudAccount.changePlan': (p) => { const { team, ...b } = p; return this.act(() => this.api.changePlan(b, team), true); },
     'cloudAccount.cancelPlanChange': (p) => this.act(() => this.api.cancelPlanChange(p.team), true),

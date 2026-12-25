@@ -61,6 +61,12 @@ excludeReportNetwork();
 app.setName('Labib');
 // Windows shows notifications (and groups the taskbar button) by this id; electron-builder.yml's appId
 const BUNDLE_ID = 'sa.labib.desktop';
+/**
+ * LABIB: a built Labib tried apart from the installed one (its own APPUBOT_DATA_DIR): it leaves the installed app's
+ * things alone. It takes no `labib://` links, no taskbar id, and shows no system notifications: on Windows the first
+ * one has Electron write a Start-menu shortcut and registry entries under the app's name.
+ */
+const APART = app.isPackaged && !!process.env.APPUBOT_DATA_DIR;
 
 /** shown notifications, held until they're done: a collected one loses its click handler */
 const liveNotifications = new Set<Notification>();
@@ -70,7 +76,7 @@ const liveNotifications = new Set<Notification>();
  * AppuBot isn't allowed to notify, its first one asks). No answer in 4s counts as shown.
  */
 function showNotification(title: string, body: string, onClick?: () => void): Promise<{ shown: boolean; error?: string }> {
-  if (!Notification.isSupported()) return Promise.resolve({ shown: false, error: 'Notifications aren’t supported here.' });
+  if (APART || !Notification.isSupported()) return Promise.resolve({ shown: false, error: 'Notifications aren’t supported here.' });
   const n = new Notification({ title, body, silent: false });
   liveNotifications.add(n);
   const done = () => liveNotifications.delete(n);
@@ -85,7 +91,7 @@ function showNotification(title: string, body: string, onClick?: () => void): Pr
   });
 }
 // LABIB: a development run takes `sa.labib.desktop.dev`, so it never leaves a shortcut that takes the installed app's taskbar icon
-if (process.platform === 'win32') app.setAppUserModelId(devAppId(BUNDLE_ID, app.isPackaged));
+if (process.platform === 'win32') app.setAppUserModelId(devAppId(BUNDLE_ID, app.isPackaged && !APART));
 /** macOS permissions whose stale entry was already dropped this run (requestCuaPermissions) */
 const tccReset = new Set<'accessibility' | 'screenRecording'>();
 process.env.APPUBOT_VERSION = app.getVersion();
@@ -229,7 +235,7 @@ async function main(): Promise<void> {
   watchSystemQuit();
   const paths = resolvePaths();
   const log = fileLogger(paths.logsDir, !!process.env.APPUBOT_DEBUG);
-  registerDeepLinks((m) => log.info(m));
+  registerDeepLinks((m) => log.info(m), !APART); // LABIB: APART
 
   // computer use starts its backend once the window's page is loading (CoreDeps.computerStartAfter), at the latest 2s in
   let pageLoading: () => void = () => undefined;
@@ -379,7 +385,7 @@ async function main(): Promise<void> {
   installAppMenu(quit);
   createTray(core, quit);
   // Windows and Linux: closing the window hides it to the tray; the first time, a notification says so
-  onFirstHide(stillRunningHint);
+  if (!APART) onFirstHide(stillRunningHint); // LABIB: APART
   // Follow Settings › Appearance › App icon (Dock on macOS, window/taskbar on Windows & Linux)
   startAppIcon(core);
   // first launch (macOS hasn't asked yet): ask for notifications once the window is up, so the user sees why

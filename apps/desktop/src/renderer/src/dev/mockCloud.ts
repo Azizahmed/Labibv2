@@ -482,7 +482,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return { state: 'verified' as const };
     },
     'cloudAccount.portal': (p) => { if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
-    'cloudAccount.accountPage': (p) => { if (p.team) needAdmin(p.team); return { url: p.team ? `https://run.labib.bot/account/teams/${p.team}` : 'https://run.labib.bot/account' }; },
+    'cloudAccount.accountPage': (p) => { if (p.page) return { url: `https://run.labib.bot/account/${p.page}` }; /* LABIB */ if (p.team) needAdmin(p.team); return { url: p.team ? `https://run.labib.bot/account/teams/${p.team}` : 'https://run.labib.bot/account' }; },
     'cloudAccount.previewPlanChange': (p) => (p.team ? teamChange(needAdmin(p.team), p) : preview(p)),
     'cloudAccount.changePlan': (p) => {
       if (p.team) {

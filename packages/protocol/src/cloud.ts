@@ -1217,7 +1217,8 @@ export const CloudGatewayMethods = {
   'cloudAccount.emailCode': { params: z.object({}), result: CloudEmailCodeSchema },
   'cloudAccount.confirmEmail': { params: CloudEmailConfirmRequestSchema, result: CloudEmailConfirmSchema },
   /** the web account page (`account.appubot.com/account`, or a team's page), opened in the browser */
-  'cloudAccount.accountPage': { params: z.object(Target), result: z.object({ url: z.string().url() }) },
+  // LABIB: `page: 'delete'`: the page where the person deletes their own account
+  'cloudAccount.accountPage': { params: z.object({ ...Target, page: z.literal('delete').optional() }), result: z.object({ url: z.string().url() }) },
   /** what a plan change would do (charge now, when it applies, the shape; a team's seats too) */
   'cloudAccount.previewPlanChange': { params: CloudPlanChangeRequestSchema.extend(Target), result: CloudPlanChangePreviewSchema },
   /** change the plan (an upgrade or more seats now, a downgrade or fewer seats at the period's end) */

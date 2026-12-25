@@ -972,7 +972,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.portal': (p) => s.cloudAccount.portal(p.team),
     'cloudAccount.emailCode': () => s.cloudAccount.emailCode(), // LABIB
     'cloudAccount.confirmEmail': (p) => s.cloudAccount.confirmEmail(p), // LABIB
-    'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team),
+    'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team, p.page), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),

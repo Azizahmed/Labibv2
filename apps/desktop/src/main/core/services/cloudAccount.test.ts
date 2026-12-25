@@ -225,6 +225,8 @@ describe('the cloud account', () => {
     await acc.cancelPlanChange();
     expect((await acc.status(true)).account?.subscription?.scheduledChange).toBeUndefined();
     expect((await acc.accountPage()).url).toBe('https://cloud.test/account');
+    // LABIB: where a person deletes their account, on the same backend
+    expect((await acc.accountPage(undefined, 'delete')).url).toMatch(/^https:\/\/cloud\.test\/account\/delete(\?lang=(ar|en))?$/);
     fake.set('asleep');
     expect((await acc.start()).state).toBe('waking');
     // an ended plan's computer is kept, and closed until it is asked for

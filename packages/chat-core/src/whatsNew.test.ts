@@ -103,7 +103,7 @@ describe('whatsNew', () => {
       expect(new Set(days).size).toBe(days.length);
       // from the day Labib began to the newest day of work
       expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
-      expect(RELEASES[0]!.version).toBe('2026.1209.1');
+      expect(RELEASES[0]!.version).toBe('2026.1225.1');
     });
 
     it('say every note in English and in Arabic, a few short lines a day', () => {

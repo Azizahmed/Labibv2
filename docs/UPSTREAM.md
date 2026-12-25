@@ -534,6 +534,16 @@
 | `apps/desktop/src/main/core/gateway.channel.test.ts` | مهلة إثبات الدخول في الاختبار أطول، وبقية المدد بنسبتها | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/services/chat.idle.test.ts` | مدة الخمول في الاختبار أطول، وبقية المدد بنسبتها | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
 | `apps/desktop/src/main/core/gateway.batch.test.ts` | ينتظر وصول آخر قطعة بدل مدة ثابتة | جهاز الفحص أبطأ | فحوص GitHub، 2026-12-23 |
+| `packages/protocol/src/cloud.ts` | `page: 'delete'` اختياري في `cloudAccount.accountPage` | الشخص يحذف حسابه من صفحته، لا عبر الدعم وحده | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/main/core/services/cloudAccount.ts` | `accountPage` يفتح `/account/delete` بلغة النافذة | الشخص يحذف حسابه من صفحته، لا عبر الدعم وحده | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/settings/sections/Account.tsx` | مجموعة «حذف الحساب» آخر الصفحة لمن سجّل الدخول (`DeleteGroup`) | الشخص يحذف حسابه من صفحته، لا عبر الدعم وحده | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/cloud/cloudAccount.ts` | `openDeleteAccount` | الشخص يحذف حسابه من صفحته، لا عبر الدعم وحده | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/settings/nav.ts` | صف بحث «حذف الحساب» (`ACCOUNT_DELETE_TITLE`) | الشخص يحذف حسابه من صفحته، لا عبر الدعم وحده | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/main/index.ts` | `APART`: نسخة مبنية لها `APPUBOT_DATA_DIR` لا تأخذ روابط `labib://` ولا معرّف شريط المهام ولا ترسل إشعارات النظام | تجربة النسخة المبنية بجانب النسخة المثبتة دون لمس روابطها أو اختصاراتها | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/main/electron/deeplinks.ts` | `registerDeepLinks(log, take)`: لا يسجّل الرابط حين يكون `take` خاطئا | تجربة النسخة المبنية بجانب النسخة المثبتة دون لمس روابطها أو اختصاراتها | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/main/electron/deeplinks.test.ts` | اختبار `take` | تجربة النسخة المبنية بجانب النسخة المثبتة دون لمس روابطها أو اختصاراتها | نسخة Windows، 2026-12-25 |
+| `packages/chat-core/src/releases.ts` | «ما الجديد» لنسخة 2026.1225.1 بالعربية والإنجليزية | يراها الناس بعد التحديث | نسخة Windows، 2026-12-25 |
+| `packages/chat-core/src/whatsNew.test.ts` | أحدث نسخة في «ما الجديد» | النسخة الجديدة | نسخة Windows، 2026-12-25 |
 
 ## سجل الدمج
 
