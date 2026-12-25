@@ -15,7 +15,7 @@ const hostFetch = (async (input: string | URL | Request, init?: RequestInit) => 
   const url = String(input);
   if (url !== 'https://host1.test/v1/info') throw new Error('connect ECONNREFUSED');
   if ((init?.headers as Record<string, string>).authorization !== `Bearer ${HOST_TOKEN}`) return new Response('{}', { status: 401 });
-  return Response.json({ computers: 3, running: 2, maxComputers: 6, memAvailableMb: 5120, image: 'labib-computer:latest', imagePresent: true });
+  return Response.json({ computers: 3, running: 2, maxComputers: 6, memAvailableMb: 5120, diskFreeMb: 92_160, image: 'labib-computer:latest', imagePresent: true });
 }) as typeof fetch;
 
 let open: Harness[] = [];
@@ -296,7 +296,7 @@ describe('what the panel shows', () => {
     await h.ctx.repo.computers.update(c.id, { providerId: 'host1:abc' });
     const a = await admin(h, OWNER);
     const [one, two] = (await a.call('GET', '/v1/admin/servers')).json.items;
-    expect(one).toMatchObject({ name: 'host1', reachable: true, computers: 3, running: 2, maxComputers: 6, memAvailableMb: 5120, image: 'labib-computer:latest', imagePresent: true, placed: 1 });
+    expect(one).toMatchObject({ name: 'host1', reachable: true, computers: 3, running: 2, maxComputers: 6, memAvailableMb: 5120, diskFreeMb: 92_160, image: 'labib-computer:latest', imagePresent: true, placed: 1 });
     expect(two).toMatchObject({ name: 'host2', reachable: false, running: null, placed: 0 });
   });
 

@@ -143,6 +143,8 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 |---|---|
 | a server (`compute_hosts`, active or draining) doesn't answer `GET /v1/info` | after 2 minutes away |
 | a server has 90% of its computers taken; has under 4896 MB free (one Starter computer and hostd's own reserve); or lacks the computers' image | after 10 minutes |
+| a server's disk has under 30 GB free (`host:<name>:disk`); over at 38 GB. A server whose hostd doesn't report `diskFreeMb` is left out | after 10 minutes |
+| a server's disk has under 12 GB free (`host:<name>:disk-urgent`); over at 20 GB. When it is full no computer there can write | after 2 minutes |
 | the relay's `/health` isn't 200 | after 2 minutes |
 | a job failed for good (making, waking, resizing, stopping, deleting a computer, a nightly copy, the minute check…); a computer or resize that was paid for and not given, with its order | at once |
 | moving a computer to another server failed (it went back to the old one), has been stuck for over 30 minutes after the switch, or left a copy that can't be deleted; not one that was cancelled | at once |

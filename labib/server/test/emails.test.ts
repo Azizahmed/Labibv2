@@ -153,7 +153,7 @@ describe('alerts', () => {
   });
 
   it('there is something to do for every kind, and for one nobody thought of', () => {
-    for (const id of ['host:a:down', 'host:a:full', 'host:a:memory', 'host:a:image', 'relay:down', 'backups:late', 'billing.renewals', 'provider.credit', 'provider.cranl', 'computer.not_applied', 'payment:leaving', 'deletion:late', 'deletion:team', 'job:computer.wake', 'job:account.delete', 'job:mail.plan', 'log']) expect(whatToDo(id)).not.toBe(whatToDo('new:thing'));
+    for (const id of ['host:a:down', 'host:a:full', 'host:a:memory', 'host:a:image', 'host:a:disk', 'host:a:disk-urgent', 'relay:down', 'backups:late', 'billing.renewals', 'provider.credit', 'provider.cranl', 'computer.not_applied', 'payment:leaving', 'deletion:late', 'deletion:team', 'job:computer.wake', 'job:account.delete', 'job:mail.plan', 'log']) expect(whatToDo(id)).not.toBe(whatToDo('new:thing'));
     expect(whatToDo('new:thing')).toMatch(/log/);
   });
 

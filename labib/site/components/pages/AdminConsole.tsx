@@ -30,7 +30,7 @@ interface ServerItem {
   region: string; provider: string; computerDomain: string;
   reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null;
   memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number;
-  maxCpus?: number | null; maxMemoryMb?: number | null; maxDiskGb?: number | null;
+  maxCpus?: number | null; maxMemoryMb?: number | null; maxDiskGb?: number | null; diskFreeMb?: number | null;
   createdAt?: number; createdBy?: string;
 }
 
@@ -363,6 +363,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                         <div className="spec-list" style={{ marginBlock: 4 }}>
                           <div className="spec-item"><small>{c.capacity}</small><strong><bdi dir="ltr">{s.computers ?? '?'} / {s.maxComputers ?? '?'}</bdi></strong></div>
                           <div className="spec-item"><small>{c.freeMemory}</small><strong dir="ltr">{s.memAvailableMb !== null ? `${(s.memAvailableMb / 1024).toFixed(1)} GB` : '—'}</strong></div>
+                          <div className="spec-item"><small>{c.freeDisk}</small><strong dir="ltr">{s.diskFreeMb != null ? `${Math.floor(s.diskFreeMb / 1024)} GB` : '—'}</strong></div>
                           <div className="spec-item"><small>{c.placed}</small><strong>{num(s.placed)}</strong>{s.running !== null ? <small>{fill(c.running, { n: num(s.running) })}</small> : null}</div>
                           <div className="spec-item"><small>{c.region}</small><strong><bdi>{s.region} · {s.provider}</bdi></strong></div>
                         </div>

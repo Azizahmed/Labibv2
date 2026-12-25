@@ -26,7 +26,7 @@ export const ADMIN = {
     runningNow: 'تعمل الآن: {n}', payingNew: 'دافعون: {paying} · جدد في 30 يوما: {new}', newIn30: 'جدد في آخر 30 يوما',
     freePlans: 'باقات مجانية', trials: 'في التجربة', pastDue: 'متأخرو الدفع', suspendedCount: 'حسابات موقوفة',
     // servers
-    capacity: 'السعة', freeMemory: 'الذاكرة المتاحة', placed: 'في قاعدة البيانات', running: 'تعمل: {n}', region: 'المنطقة', domain: 'النطاق', image: 'الصورة', imageMissing: 'غير موجودة على الخادم',
+    capacity: 'السعة', freeMemory: 'الذاكرة المتاحة', freeDisk: 'مساحة القرص المتاحة', placed: 'في قاعدة البيانات', running: 'تعمل: {n}', region: 'المنطقة', domain: 'النطاق', image: 'الصورة', imageMissing: 'غير موجودة على الخادم',
     reachable: 'متصل', unreachable: 'لا يستجيب', active: 'يستقبل', draining: 'لا يستقبل كمبيوترات جديدة',
     testBtn: 'اختبر الاتصال', drainBtn: 'أوقف استقبال الجديد', activateBtn: 'استقبل من جديد', removeBtn: 'إزالة', noServers: 'لا توجد خوادم بعد.',
     serverIs: { active: '{name} يستقبل كمبيوترات جديدة الآن.', draining: 'لن يستقبل {name} كمبيوترات جديدة.', removed: 'أزلنا {name}.' },
@@ -72,7 +72,7 @@ export const ADMIN = {
     kpiReceived: 'Received in the last 30 days', receivedNote: 'Approved payments less refunds', vatIn: 'VAT included', netMonthly: 'Monthly income without VAT',
     runningNow: 'Running now: {n}', payingNew: 'Paying: {paying} · New in 30 days: {new}', newIn30: 'New in the last 30 days',
     freePlans: 'Free plans', trials: 'On trial', pastDue: 'Payment overdue', suspendedCount: 'Suspended accounts',
-    capacity: 'Capacity', freeMemory: 'Free memory', placed: 'In the database', running: 'running: {n}', region: 'Region', domain: 'Domain', image: 'Image', imageMissing: 'missing on the server',
+    capacity: 'Capacity', freeMemory: 'Free memory', freeDisk: 'Free disk space', placed: 'In the database', running: 'running: {n}', region: 'Region', domain: 'Domain', image: 'Image', imageMissing: 'missing on the server',
     reachable: 'Answering', unreachable: 'Not answering', active: 'Taking computers', draining: 'Taking no new computers',
     testBtn: 'Test connection', drainBtn: 'Stop taking new ones', activateBtn: 'Take new ones again', removeBtn: 'Remove', noServers: 'No servers yet.',
     serverIs: { active: '{name} takes new computers now.', draining: '{name} takes no new computers.', removed: '{name} was removed.' },
