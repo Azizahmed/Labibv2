@@ -138,10 +138,10 @@ describe('the core’s Plan limits lines in Arabic (Settings › Usage)', () => 
   });
 
   it('read on the Usage page, and an error’s own text set apart', () => {
-    expect(limitsMessageWords('Your own providers: no plan limits')).toBe('مزوّدوك الخاصون: لا حدود للخطة');
+    expect(limitsMessageWords('Your own providers: no plan limits')).toBe('مزوّدوك الخاصون: لا حدود للباقة');
     const now = Date.now();
     const base = { providerId: 'opencode', windows: [], updatedAt: now, source: 'opencode-go' as const };
-    expect(limitsStatusWords({ ...base, status: 'unavailable', message: 'Your own providers: no plan limits' }, now)).toBe('مزوّدوك الخاصون: لا حدود للخطة');
+    expect(limitsStatusWords({ ...base, status: 'unavailable', message: 'Your own providers: no plan limits' }, now)).toBe('مزوّدوك الخاصون: لا حدود للباقة');
     expect(limitsStatusWords({ ...base, status: 'error', message: 'OpenCode Go sign-in expired' }, now)).toBe('تعذّرت قراءته: انتهت صلاحية تسجيل الدخول إلى OpenCode Go');
     expect(limitsStatusWords({ ...base, status: 'error', message: 'ECONNRESET' }, now)).toBe('تعذّرت قراءته: \u2068ECONNRESET\u2069');
   });

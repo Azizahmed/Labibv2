@@ -1184,8 +1184,8 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.cloud.manageBilling': 'إدارة الفوترة',
   'labib.ft.cloud.pastDueTitle': 'لم تكتمل آخر عملية دفع',
   'labib.ft.cloud.pastDueLine': 'يواصل {computer} العمل حاليا. حدّث بطاقتك ليبقى كذلك.',
-  'labib.ft.cloud.endedTitle': 'انتهت خطتك',
-  'labib.ft.cloud.seePlans': 'عرض الخطط',
+  'labib.ft.cloud.endedTitle': 'انتهت باقتك',
+  'labib.ft.cloud.seePlans': 'عرض الباقات',
   'labib.ft.cloud.promoBody': 'امنحهم كمبيوترا خاصا بهم في السحابة، دون أي إعداد، ويمكن أن ينام {machine}.',
   'labib.ft.cloud.ownTitle': 'لوكلائك هناك شاشة خاصة بهم',
   'labib.ft.cloud.ownLine': 'افتح {name} لتشاهد شاشته هنا، أو تولَّ التحكم.',
@@ -1265,10 +1265,10 @@ export const FEATURE_WORDS_AR: Table = {
   'labib.ft.login.cloudNote': 'يعمل هؤلاء الوكلاء على كمبيوترك في لبيب ويسجّلون الدخول بحساباتك، كما على {machine}. لا تنتقل تسجيلات الدخول التي أُجريت على {here}.',
   /* ---------- the built-in agents' descriptions ---------- */
   'labib.ft.engine.claude-code': 'محرّك البرمجة من ⁨Anthropic⁩. يعمل باشتراكك في ⁨Claude⁩ أو بمفتاح ⁨API⁩.',
-  'labib.ft.engine.codex': 'محرّك البرمجة من ⁨OpenAI⁩. يعمل بخطتك في ⁨ChatGPT⁩ أو بمفتاح ⁨API⁩.',
+  'labib.ft.engine.codex': 'محرّك البرمجة من ⁨OpenAI⁩. يعمل بباقتك في ⁨ChatGPT⁩ أو بمفتاح ⁨API⁩.',
   'labib.ft.engine.cursor': 'محرّك ⁨Cursor⁩ في سطر الأوامر. يعمل بحسابك في ⁨Cursor⁩.',
   'labib.ft.engine.grok': 'محرّك ⁨Grok Build⁩ من ⁨xAI⁩. يعمل بحسابك في ⁨Grok⁩ أو بـ⁨XAI_API_KEY⁩.',
-  'labib.ft.engine.copilot': 'أداة ⁨Copilot⁩ من ⁨GitHub⁩ في سطر الأوامر. تعمل بخطة ⁨Copilot⁩ في حسابك على ⁨GitHub⁩.',
+  'labib.ft.engine.copilot': 'أداة ⁨Copilot⁩ من ⁨GitHub⁩ في سطر الأوامر. تعمل بباقة ⁨Copilot⁩ في حسابك على ⁨GitHub⁩.',
   'labib.ft.engine.opencode': 'نماذج مجانية بلا حساب، ومعها مزوّدو النماذج الذين تسجّل الدخول إليهم.',
   /* ---------- a stopped version's own line ---------- */
   'labib.ft.update.stopped': 'توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.',

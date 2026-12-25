@@ -1368,7 +1368,8 @@ export const en = {
   'shared.repair.recover.keep1': 'Your bots, chats, files, memory and sign-ins, as saved at the start',
   'shared.repair.recover.keep2': 'Apps and tools you installed in your home folder',
   'shared.repair.recover.keep3': 'Every paired phone, Mac and team member',
-  'shared.repair.recover.note': 'Running work restarts in about a minute. If a fresh copy can’t be saved, it uses the newest saved one.',
+  // LABIB: a server with no room for a copy leaves the files as they are
+  'shared.repair.recover.note': 'Running work restarts in about a minute. If the server has no room for a fresh copy, your files stay as they are. If the copy fails for another reason, the newest saved one is used.',
   'shared.repair.recover.running': 'Recovering your Labib computer',
   'shared.repair.recover.done': 'Recovered your Labib computer',
   'shared.repair.recover.failed': 'Recover didn’t finish',

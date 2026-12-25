@@ -241,7 +241,7 @@ describe('drawn in English and in Arabic', () => {
       expect(out).toContain(say('aria-label="Workspace: Personal"', 'aria-label="مساحة العمل: الشخصية"'));
       expect(words).toContain(say('Studio', 'Studio'));
       expect(words).toContain(say('Team', 'فريق'));
-      for (const item of say('Join a workspace|New workspace|Workspace settings|Plan|Mute|Mute notifications|All notifications', 'الانضمام إلى مساحة عمل|مساحة عمل جديدة|إعدادات مساحة العمل|الخطة|الإشعارات|كتم الإشعارات|كل الإشعارات').split('|')) expect(words).toContain(item);
+      for (const item of say('Join a workspace|New workspace|Workspace settings|Plan|Mute|Mute notifications|All notifications', 'الانضمام إلى مساحة عمل|مساحة عمل جديدة|إعدادات مساحة العمل|الباقة|الإشعارات|كتم الإشعارات|كل الإشعارات').split('|')) expect(words).toContain(item);
       expect(words).toContain('Pro');
       expect(words).not.toContain('Wedding');
       // one ✓, on the one showing

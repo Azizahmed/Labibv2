@@ -69,7 +69,7 @@ describe('Settings › Usage › Plan limits', async () => {
     await new Promise((r) => setTimeout(r, 50));
     try {
       const key = render('apikey').replace(/[\u2068\u2069]/g, '');
-      expect(key).toContain('مفتاح API خاص بك: تدفع حسب استخدامك، بلا حدود للخطة');
+      expect(key).toContain('مفتاح API خاص بك: تدفع حسب استخدامك، بلا حدود للباقة');
       expect(key).not.toContain('no plan limits');
       const html = render(undefined).replace(/[\u2068\u2069]/g, '');
       expect(html).not.toContain('no plan limits');

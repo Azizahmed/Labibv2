@@ -2,13 +2,15 @@
  * Fix your computer (Update, Recover, Reset) in the interface's language. AppuBot says it in chat-core `cloudRepair.ts`,
  * English only and shared with the phone, so English goes through it unchanged and Arabic is said here from the repair
  * itself (its kind, its state, its saved copy): never by reading chat-core's English back. What the backend writes in
- * its own words (a repair's `message`, its `notes`) is kept and set apart.
+ * its own words (a repair's `message`, its `notes`) is kept and set apart, but for the lines known here: the note that
+ * there was no room for a fresh copy, and how a repair says it is done.
  */
 import {
   FIX_DESCRIPTION, FIX_TITLE, REPAIR_OPTIONS, UNREACHABLE_FIX_HINT, backupLabel, clockHours, getLocale, repairCard, repairSteps,
   resetWarning, t, upToDateText, updateLine, type FixOffer, type RepairCard, type RepairOption,
 } from '@appubot/chat-core';
 import type { CloudBackup, CloudRepair, CloudRepairKind } from '@appubot/protocol';
+import { ACCOUNT_PAGES_AR, ACCOUNT_PAGES_EN } from './strings';
 import { dateWords, iso } from './words';
 
 const isAr = (): boolean => getLocale() === 'ar';
@@ -86,10 +88,22 @@ export function fixNoteWords(o: Pick<FixOffer, 'note' | 'running' | 'canFix'>): 
   return t(o.running ? 'labib.fix.oneAtATime' : 'labib.fix.adminsOnly');
 }
 
+/**
+ * A repair's notes in the window's language. The backend writes the one about a server with no room (its
+ * `NO_ROOM_NOTE`) in the account's language, or in both while it doesn't know it: here it is said once.
+ */
+function noteWords(notes: readonly string[]): string[] {
+  const noRoom = new Set([ACCOUNT_PAGES_EN['labib.fix.noRoom'], ACCOUNT_PAGES_AR['labib.fix.noRoom']]);
+  return [...new Set(notes.map((n) => (noRoom.has(n) ? t('labib.fix.noRoom') : isAr() ? iso(n) : n)))];
+}
+
+/** how the backend says a repair is done (labib/server computers.ts): in Arabic the app's own line says more */
+const DONE_LINES: ReadonlySet<string> = new Set(['Done.', 'Your computer is on the newest version.']);
+
 function resultWords(r: CloudRepair, now: number): string {
   if (r.state === 'failed') return r.message ? t('labib.fix.failedWhy', { why: iso(r.message.replace(/\.$/, '')) }) : t('labib.fix.failedResult');
   if (r.state !== 'done') return '';
-  if (r.message) return iso(r.message);
+  if (r.message && !DONE_LINES.has(r.message)) return iso(r.message);
   if (r.kind === 'update') return r.toVersion ? t('labib.fix.updatedTo', { v: iso(String(r.toVersion)) }) : t('labib.fix.updatedNewest');
   const when = r.backup ? whenWords(r.backup.createdAt, now) : '';
   if (r.kind === 'reset') return t('labib.fix.resetTo', { when });
@@ -99,7 +113,7 @@ function resultWords(r: CloudRepair, now: number): string {
 /** a repair's progress card: the headline, the step, the saved copy, the result and what's left */
 export function repairCardWords(r: CloudRepair, now = Date.now()): RepairCard {
   const en = repairCard(r, now);
-  if (!isAr()) return en;
+  if (!isAr()) return { ...en, notes: noteWords(en.notes) };
   const steps = repairSteps(r.kind);
   const i = steps.indexOf(r.state);
   const headline = r.state === 'done' ? t(`labib.fix.done.${r.kind}`) : r.state === 'failed' ? t(`labib.fix.failed.${r.kind}`) : t(`labib.fix.running.${r.kind}`);
@@ -109,7 +123,7 @@ export function repairCardWords(r: CloudRepair, now = Date.now()): RepairCard {
   return {
     ...en, headline, step,
     backupLine: r.backup && r.kind !== 'update' ? t('labib.fix.backupLine', { when: whenWords(r.backup.createdAt, now) }) : '',
-    notes: en.notes.map(iso),
+    notes: noteWords(en.notes),
     result: resultWords(r, now),
     after: en.after ? t('labib.fix.afterReset') : '',
   };

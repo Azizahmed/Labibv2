@@ -126,7 +126,7 @@ describe('account pages', async () => {
     expect(html).toContain('Awake');
     expect(html).toContain('Acme');
     expect(html).toMatch(/This (Mac|PC|computer)/);
-    // people can't delete their account themselves: no link, no row
+    // the way to the account's own page, never a delete button here
     expect(html).not.toContain('Delete account');
     expect(html).not.toContain('Delete…');
   });
