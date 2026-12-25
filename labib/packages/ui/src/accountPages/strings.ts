@@ -333,8 +333,8 @@ export const ACCOUNT_PAGES_EN: Table = {
   'labib.acct.deleteAccount.open': 'Open the page',
   'labib.acct.signIn.waiting': 'Finish signing in in your browser',
   'labib.acct.signIn.title': 'Sign in to Labib',
-  'labib.acct.signIn.waitingLine': 'Continue with Google, Apple or your email there. Labib comes back here by itself.',
-  'labib.acct.signIn.line': 'With Google, Apple or your email, in your browser. Bots on this computer never need an account.',
+  'labib.acct.signIn.waitingLine': 'Sign in on the page that opened. Labib comes back here by itself.',
+  'labib.acct.signIn.line': 'Sign-in opens in your browser. Bots on this computer never need an account.',
   'labib.acct.signIn.again': 'Open again',
   'labib.acct.signIn.action': 'Sign in',
 
@@ -1174,8 +1174,8 @@ export const ACCOUNT_PAGES_AR: Table = {
   'labib.acct.deleteAccount.open': 'افتح الصفحة',
   'labib.acct.signIn.waiting': 'أكمل تسجيل الدخول في متصفحك',
   'labib.acct.signIn.title': 'سجّل الدخول إلى لبيب',
-  'labib.acct.signIn.waitingLine': 'تابع هناك عبر Google أو Apple أو بريدك. يعود لبيب إلى هنا من تلقاء نفسه.',
-  'labib.acct.signIn.line': 'عبر Google أو Apple أو بريدك، في متصفحك. الوكلاء على هذا الكمبيوتر لا يحتاجون إلى حساب أبدا.',
+  'labib.acct.signIn.waitingLine': 'سجّل الدخول في الصفحة التي فُتحت، ثم يعود لبيب إلى هنا من تلقاء نفسه.',
+  'labib.acct.signIn.line': 'يُفتح تسجيل الدخول في متصفحك. الوكلاء على هذا الكمبيوتر لا يحتاجون إلى حساب أبدا.',
   'labib.acct.signIn.again': 'افتح مجددا',
   'labib.acct.signIn.action': 'سجّل الدخول',
 
