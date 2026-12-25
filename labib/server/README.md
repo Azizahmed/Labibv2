@@ -41,7 +41,7 @@ DATABASE_URL=postgres://postgres:pw@127.0.0.1:5432/labib pnpm --filter @labib/se
 docker run -d --name labib-pg -e POSTGRES_PASSWORD=pw -e POSTGRES_DB=labib -p 5432:5432 postgres:17   # a database for them
 ```
 
-The Postgres tests each use a schema of their own in that database, so they never meet one another's rows.
+The Postgres tests each use a schema of their own in that database, so they never meet one another's rows. On GitHub they always run, on the PostgreSQL 17 of `.github/workflows/labib-ci.yml`; a run there with no `DATABASE_URL` fails (`test/database.setup.ts`).
 
 ## Environment
 

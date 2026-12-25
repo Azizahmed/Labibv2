@@ -32,6 +32,19 @@ jobs:
     name: Types and packages
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # the backend's Postgres tests, on the version it runs on (labib/server/README.md). The database lives in this job's
+    # memory and goes with it, so its password protects nothing
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_PASSWORD: only-for-this-job, POSTGRES_DB: labib }
+        ports: ['5432:5432']
+        options: >-
+          --tmpfs /var/lib/postgresql/data
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d labib"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -44,6 +57,8 @@ jobs:
       # loose: VITEST_MAX_WORKERS reaches the tests. The tests run even when the types fail, so one run says everything
       - name: Tests of every package but the desktop app
         if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: postgres://postgres:only-for-this-job@127.0.0.1:5432/labib
         run: pnpm exec turbo run test --continue --concurrency=2 --env-mode=loose --filter='!@appubot/desktop'
       - name: Tests of the site (it installs by itself)
         if: ${{ !cancelled() }}
