@@ -26,9 +26,22 @@ export async function cardOwner(ctx: Ctx, sub: SubscriptionRow): Promise<string 
   return paid?.accountId ?? null;
 }
 
-/** may this subscription's card be charged: not when it is the card of someone who is leaving (`accountId`: who it is charged for, when nobody is known to have put it there) */
+/**
+ * may this subscription's card be charged: not when it is the card of someone who is leaving Labib, or who isn't on the
+ * team it pays for any more (`accountId`: who it is charged for, when nobody is known to have put it there)
+ */
 export async function mayCharge(ctx: Ctx, sub: SubscriptionRow, accountId: string): Promise<boolean> {
-  return !(await isLeaving(ctx, (await cardOwner(ctx, sub)) ?? accountId));
+  const card = await cardOwner(ctx, sub);
+  if (card && sub.ownerKind === 'team' && !(await ctx.repo.teamMembers.get(`${sub.ownerId}:${card}`))) return false;
+  return !(await isLeaving(ctx, card ?? accountId));
+}
+
+/** this person isn't on the team any more: a card of theirs that paid for it is forgotten, as when they delete their account. Another person's stays */
+export async function forgetTeamCard(ctx: Ctx, teamId: string, accountId: string): Promise<void> {
+  const sub = await ctx.repo.subscriptions.one({ ownerKind: 'team', ownerId: teamId });
+  if (!sub?.recurringToken || (await cardOwner(ctx, sub)) !== accountId) return;
+  // (unless another card took its place this very moment)
+  await ctx.repo.changeBilling(sub.id, null, ({ sub: s }) => (s?.recurringToken === sub.recurringToken ? { sub: { recurringToken: null, updatedAt: ctx.clock() } } : null));
 }
 
 /**

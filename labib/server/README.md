@@ -117,10 +117,10 @@ counts who opened or clicked.
 
 | Email | When | To |
 |---|---|---|
-| a renewal wasn't paid | after the first try of a period; its other tries (every 12 hours, for `GRACE_DAYS`) are quiet, and the kept computer's email goes when it stops | who pays |
+| a renewal wasn't paid | once the card was refused, never while the result isn't known; after the first try of a period; its other tries (every 12 hours, for `GRACE_DAYS`) are quiet, and the kept computer's email goes when it stops | who pays |
 | the pre-launch price ends | 7 days before the first renewal at the plan's own price | who pays |
 | a plan was paid for | every checkout of a plan, also after it had ended; not a renewal, a plan change or an hour of voice | the buyer |
-| the renewal was cancelled | when the person cancels it; not while a payment is owed, since that is still tried | who pays |
+| the renewal was cancelled | when the person cancels it, also while a payment is owed: the card isn't tried again, and the date is the end of the grace days | who pays |
 | a refund was made | after the payment service took it | whose card it was |
 | a free plan was given | from the admin console; not when the same plan and end are given again | its person |
 
@@ -147,11 +147,17 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | a job failed for good (making, waking, resizing, stopping, deleting a computer, a nightly copy, the minute check…); a computer or resize that was paid for and not given, with its order | at once |
 | moving a computer to another server failed (it went back to the old one), has been stuck for over 30 minutes after the switch, or left a copy that can't be deleted; not one that was cancelled | at once |
 | renewals that end in an error (not a declined card: that is the customer's) | at once |
+| a charge whose result nobody knows (`billing.open`), with its order | after a day |
+| a payment that came and couldn't be used: the plan had ended or was paid by another order, an unknown order, a wrong amount, a page paid twice (`payment:unapplied`) | at once |
 | the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
 | 10 answers with a 500 within 5 minutes, in one process | at once |
 | the compute credit is low (hourly), or CranL's webhook says so | at once |
 | an error nobody handles (`unhandledRejection`) | at once |
 | any other log line with `ALERT:` at its beginning, or at the beginning of the error it ends with (so new code has only to log one; SNDR's month being used up is one) | at once |
+
+**A charge nobody knows about** keeps its plan from being charged again until it is settled. Look the order up in EdfaPay's dashboard, then run
+`pnpm --filter @labib/server settle <order id> paid <transaction id>` (the plan renews or changes, or you are told to refund it)
+or `pnpm --filter @labib/server settle <order id> unpaid` (a renewal is tried again in the next round). It charges nothing itself. How it works: contract, section 4.
 
 **Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week), and once when it is
 over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is
@@ -266,7 +272,7 @@ the same tables through the same repository and deploys with it; nothing new hol
   Like the refund there is no HTTP route for it. The secret is printed once and kept sealed under `SERVER_SECRET`, so
   rotating that secret means enrolling again.
 - **What it changes**: suspending a customer or lifting it (owner role; the operator types the customer's email and a
-  reason). Refunds stay on the `refund` command. Every sign-in, refused code and change is a row in `panel_audit`.
+  reason). Refunds stay on the `refund` command, unanswered charges on `settle`. Every sign-in, refused code and change is a row in `panel_audit`.
 - **Free computers** (the website's admin console, Customers; owner role): the owner gives anyone a personal plan for
   nothing, on the server they pick (`POST /v1/admin/free`, `PanelService.giveFree`). No order, payment or card, and no
   renewal charge: `subscriptions.free` marks it, and it counts in no income figure. An email with no account gets one, with

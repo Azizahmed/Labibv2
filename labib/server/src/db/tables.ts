@@ -151,8 +151,20 @@ export const subscriptionOffers: TableDef<SubscriptionOfferRow> = {
 
 export interface PaymentMeta {
   plan?: CloudPlanId; interval?: CloudInterval; members?: number; teamName?: string; region?: CloudRegion;
-  /** a plan change paid now: what to apply when it is approved */
-  change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number };
+  /**
+   * A plan change paid now: what to apply when it is approved, also when that comes late. `period`: the end of the period
+   * it was made in; `from`: what the plan was then; `newCycle`: a new paid period starts with it.
+   */
+  change?: { plan: CloudPlanId; interval: CloudInterval; seats?: number; period?: number; newCycle?: boolean; from?: { plan: CloudPlanId; interval: CloudInterval; seats: number | null } };
+  /** a renewal: the period that had ended (its end), the plan it pays for, and the offer's months left after it (absent: the offer isn't touched, or ends with the plan) */
+  renews?: { period: number; plan: CloudPlanId; interval: CloudInterval; seats?: number; monthsLeft?: number | null; /** another plan than before */ moved?: boolean };
+  /**
+   * The money is there and what it paid for is written on the subscription; or `lost`: why nothing could be done with it.
+   * While the order is still `pending`, what follows (the computer, telling the operators) is yet to be done.
+   */
+  settled?: { at: number; lost?: string };
+  /** when the gateway was last asked what became of a charge nobody answered */
+  askedAt?: number;
   trial?: boolean;
   /** charged (or, with `trial`, to be charged) at an offer's price: the price, and for a checkout the months it was promised for (0: no limit) */
   offer?: { priceHalalas: number; months?: number };

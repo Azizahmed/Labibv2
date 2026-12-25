@@ -59,6 +59,18 @@ describe('the backend’s own words in Arabic', () => {
     expect(general.filter((c) => !AR[`labib.server.error.${c}`])).toEqual([]);
   });
 
+  it('say what became of a plan change’s payment', () => {
+    const src = readFileSync(join(SERVER, 'services/billing.ts'), 'utf8');
+    const words = [...src.slice(src.indexOf('CHANGE_WORDS = {'), src.indexOf('};', src.indexOf('CHANGE_WORDS = {'))).matchAll(/: '([^']+)'/g)].map((m) => m[1]!);
+    expect(words).toHaveLength(5);
+    const declined = /'(Your card was declined[^']+)'/.exec(src)![1]!;
+    for (const line of [...words, declined]) {
+      expect(errorWords('conflict', line, 'en')).toBe(line);
+      expect(arabic(errorWords('conflict', line, 'ar')), line).toBe(true);
+    }
+    expect(errorWords('conflict', 'Something else', 'ar')).toBe('Something else');
+  });
+
   it('keep the core’s particular messages, and anything without a known code, as they came', () => {
     expect(errorWords('internal', 'The bot’s folder is missing', 'ar')).toBe('The bot’s folder is missing');
     expect(errorWords('internal', 'Something went wrong on our side.', 'ar')).toBe('حدث خطأ من جهتنا.');

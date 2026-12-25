@@ -25,6 +25,9 @@ export class MemoryTable<T extends { id: string }> implements Table<T> {
     return clone(row);
   }
   async get(id: string): Promise<T | undefined> { return clone(this.rows.get(id)); }
+  /** a row, and those a filter matches, read at once (an atomic step reads and writes with no await in between) */
+  now(id: string): T | undefined { return clone(this.rows.get(id)); }
+  allNow(where: Where<T>): T[] { return [...this.rows.values()].filter((r) => matches(r, where)).map((r) => clone(r)); }
   async find(where?: Where<T>, opts: FindOpts<T> = {}): Promise<T[]> {
     let out = [...this.rows.values()].filter((r) => matches(r, where));
     if (opts.orderBy) {

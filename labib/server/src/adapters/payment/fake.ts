@@ -1,7 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import { safeEqual } from '../../util';
 import {
-  WebhookSignatureError, type ChargeRequest, type ChargeResult, type CheckoutRequest, type CheckoutSession, type PaymentEvent, type PaymentProvider, type PaymentStatus,
+  WebhookSignatureError, type ChargeRequest, type ChargeResult, type CheckoutRequest, type CheckoutSession, type FoundOrder, type PaymentEvent, type PaymentProvider, type PaymentStatus,
 } from './types';
 
 /**
@@ -16,6 +16,9 @@ export class FakePaymentProvider implements PaymentProvider {
   readonly refunds: { transactionId: string; amountHalalas: number }[] = [];
   /** the next recurring charges decline (a card that ran out) */
   declineCharges = false;
+  /** can an order be looked up (`findByOrder`), and which ones were */
+  lookup = true;
+  readonly asked: string[] = [];
   private txns = new Map<string, { orderId: string; amountHalalas: number; status: PaymentStatus }>();
   /**
    * `secret` signs the webhooks: a deployed server passes one derived from its SERVER_SECRET, so nobody can post a "paid"
@@ -70,6 +73,21 @@ export class FakePaymentProvider implements PaymentProvider {
     const transactionId = randomUUID();
     this.txns.set(transactionId, { orderId: req.orderId, amountHalalas: req.amountHalalas, status: 'approved' });
     return { status: 'approved', transactionId };
+  }
+
+  /** a charge the gateway has in its books, whatever its answer was (tests: an answer that got lost) */
+  book(orderId: string, amountHalalas: number, status: PaymentStatus): string {
+    const transactionId = randomUUID();
+    this.txns.set(transactionId, { orderId, amountHalalas, status });
+    return transactionId;
+  }
+
+  async findByOrder(orderId: string): Promise<FoundOrder | null> {
+    this.asked.push(orderId);
+    if (!this.lookup) return null;
+    const rows = [...this.txns].filter(([, t]) => t.orderId === orderId);
+    const row = rows.find(([, t]) => t.status === 'approved') ?? rows.at(-1);
+    return row ? { status: row[1].status, transactionId: row[0], amountHalalas: row[1].amountHalalas } : null;
   }
 
   async refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }> {

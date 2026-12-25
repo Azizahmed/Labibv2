@@ -46,10 +46,10 @@ export class PlanNews {
   refunded(orderId: string): Promise<void> { return this.tell({ kind: 'refund', orderId }); }
   /** a renewal wasn't paid: told at the first try of a period, and asked for again at each later one in case that was lost */
   renewalFailed(sub: SubscriptionRow): Promise<void> { return this.tell({ kind: 'failed', subscriptionId: sub.id, period: sub.periodEnd }); }
-  /** the person stopped the renewal. Not of a plan with a payment owed: nothing true can be promised about that one's end */
+  /** the person stopped the renewal, also of a plan with a payment owed: its card isn't tried again */
   async cancelled(sub: SubscriptionRow): Promise<void> {
     // (taken back and done again: the job that found it taken back is done, and this one takes its place)
-    if (sub.status === 'active') await this.tell({ kind: 'cancelled', subscriptionId: sub.id, period: sub.periodEnd }, true);
+    if (sub.status === 'active' || sub.status === 'past_due') await this.tell({ kind: 'cancelled', subscriptionId: sub.id, period: sub.periodEnd }, true);
   }
   async free(sub: SubscriptionRow, replacedPaid: boolean): Promise<void> {
     if (sub.free) await this.tell({ kind: 'free', subscriptionId: sub.id, at: sub.free.at, replacedPaid });
@@ -127,12 +127,17 @@ export class PlanNews {
       const who = await this.payer(sub);
       return who && { ...who, what };
     };
-    if (j.kind === 'cancelled') return sub.status === 'active' && sub.cancelAtPeriodEnd ? letter({ kind: 'cancelled', plan: sub.plan, endsAt: sub.periodEnd, keepDays }) : null;
+    if (j.kind === 'cancelled') {
+      // (its period over and still active: a charge whose result isn't known, so nothing true can be said of its end)
+      const endsAt = !sub.cancelAtPeriodEnd ? null : sub.status === 'past_due' ? sub.pastDueEndsAt : sub.status === 'active' && sub.periodEnd > this.ctx.clock() ? sub.periodEnd : null;
+      return endsAt ? letter({ kind: 'cancelled', plan: sub.plan, endsAt, keepDays }) : null;
+    }
     if (j.kind === 'offer') {
       const from = sub.status === 'active' && !sub.cancelAtPeriodEnd && sub.periodEnd > this.ctx.clock() ? await this.offerEnds(sub) : null;
       return from === null ? null : letter({ kind: 'offer', plan: sub.plan, from, to: next.amount, at: sub.periodEnd });
     }
-    if (sub.status !== 'past_due' || !sub.pastDueEndsAt) return null;
+    // (cancelled since: the card isn't tried again, and the email about that says until when it works)
+    if (sub.status !== 'past_due' || !sub.pastDueEndsAt || sub.cancelAtPeriodEnd) return null;
     const who = await this.payer(sub);
     if (!who) return null;
     const tried = !!sub.recurringToken && (await mayCharge(this.ctx, sub, who.to.id));
@@ -196,7 +201,7 @@ export class PlanNews {
     if (sub.free || !offerFits(sub.plan, sub.interval)) return null;
     const next = await nextCharge(this.ctx, sub);
     if (!next.stays || next.offer) return null;
-    const paid = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: { in: ['checkout', 'renewal'] }, status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
+    const paid = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: { in: ['checkout', 'renewal'] }, status: 'approved' }, { orderBy: ['createdAt', 'desc'] })).find((p) => !p.meta.settled?.lost);
     const price = paid?.meta.offer?.priceHalalas;
     return price !== undefined && price < next.amount ? price : null;
   }

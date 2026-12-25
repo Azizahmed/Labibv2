@@ -3,16 +3,16 @@ import {
   type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudInterval, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse,
   type CloudPlanId, type CloudPortalResponse, type CloudShape,
 } from '@appubot/protocol';
-import { WebhookSignatureError, type PaymentEvent } from '../adapters/payment/types';
+import { WebhookSignatureError, type ChargeResult, type PaymentEvent } from '../adapters/payment/types';
 import type { Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
-import type { AccountRow, ComputerRow, PaymentRow, SubscriptionRow } from '../db/tables';
+import type { AccountRow, ComputerRow, PaymentMeta, PaymentRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
 import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
-import { DAY, errMessage, newId, signPayload } from '../util';
+import { DAY, MINUTE, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
 import { giveBack, isLeaving, mayCharge, refuseLeaving } from './leaving';
-import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_MS, spendOfferMonth } from './offer';
+import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_MS, setOfferMonths } from './offer';
 import { PlanNews } from './planNews';
 import { computerOf, subOf, subscriptionView, type Owner } from './views';
 import { creditVoiceHour } from './voice';
@@ -21,6 +21,19 @@ import { activateSpace } from './workspaces';
 const PORTAL_TTL_MS = DAY;
 /** what the person's own buttons answer on a free plan: there is nothing to pay, stop paying or move between */
 const FREE_PLAN = 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.';
+/** a charge nobody answered: the gateway is first asked about it after this long (its list lags a little), then this often */
+const ASK_AFTER_MS = 2 * MINUTE;
+const ASK_AGAIN_MS = 60 * MINUTE;
+/** still unknown after this long: the operators are told, and it stays open until they settle it (admin/settle.ts) */
+export const OPEN_LIMIT_MS = DAY;
+/** what a plan change whose payment isn't settled answers (in Arabic: labib/packages/ui, serverWords) */
+export const CHANGE_WORDS = {
+  waiting: 'We’re waiting for the payment service to confirm your payment. Your plan changes by itself once it’s confirmed. We won’t charge your card again before we know.',
+  earlier: 'An earlier payment for this plan is still being confirmed. Try again a little later.',
+  changed: 'Your plan changed a moment ago. Check it, then try again.',
+  unreached: 'We couldn’t reach the payment service, so nothing was charged and your plan is as it was. Try again in a little while.',
+  tooLate: 'We received your payment, but your plan had changed before it arrived. Write to support@labib.bot and we’ll refund it.',
+};
 
 type Plan = { plan: CloudPlanId; interval: CloudInterval; seats?: number };
 /** what a team workspace adds to a Work plan's order (labib/packages/workspaces) */
@@ -29,6 +42,37 @@ export interface WorkExtra { mark?: { colour: number; pattern: number }; teamId?
 export interface CheckoutExtra extends WorkExtra { web?: boolean }
 /** the team a Work plan's order makes (from the order, so a retried activation finds it) or brings back */
 export const teamIdOf = (pay: PaymentRow): string => pay.meta.teamId ?? `team_${pay.id.replace(/^ord_/, '')}`;
+/** the subscription a checkout makes, from the order for the same reason */
+const subIdOf = (pay: PaymentRow): string => `sub_${pay.id.replace(/^ord_/, '')}`;
+/** an order that charges a saved card (the others are paid on the gateway's page) */
+const isCharge = (pay: PaymentRow): boolean => pay.purpose === 'renewal' || pay.purpose === 'upgrade';
+
+/** what a charge that was paid changes on its subscription as it is now, or why there is nothing it can change any more */
+function paidFor(pay: PaymentRow, sub: SubscriptionRow | undefined, now: number): Partial<SubscriptionRow> | string {
+  const { renews: r, change: c } = pay.meta;
+  if (!sub) return 'its plan is gone';
+  if (sub.free) return 'the plan is a free one now';
+  if (!['active', 'past_due', 'on_hold'].includes(sub.status)) return 'the plan has ended';
+  const period = r?.period ?? c?.period;
+  if (period === undefined) return 'the order doesn’t say what it was for';
+  if (period !== sub.periodEnd) return 'another payment took its place';
+  if (r) {
+    // from the end of the period before, as if it had been answered at once; from now if the computer was stopped meanwhile, or the renewal came late
+    const at = sub.status === 'on_hold' ? now : pay.createdAt;
+    const start = at - sub.periodEnd < 2 * DAY ? sub.periodEnd : at;
+    const end = start + periodLengthMs(r.interval);
+    // a change asked for while the charge was open waits for the next renewal
+    const sc = sub.scheduledChange;
+    const asked = sc && (sc.plan !== r.plan || sc.interval !== r.interval || (sc.seats ?? r.seats) !== r.seats) ? { ...sc, at: end } : null;
+    return { plan: r.plan, interval: r.interval, seats: r.seats ?? null, scheduledChange: asked, status: 'active', pastDueEndsAt: null, trialEndsAt: null, periodStart: start, periodEnd: end };
+  }
+  if (c!.from && (c!.from.plan !== sub.plan || c!.from.interval !== sub.interval || c!.from.seats !== sub.seats)) return 'the plan was changed otherwise meanwhile';
+  if (!c!.newCycle && now >= sub.periodEnd) return 'the period it was for is over';
+  return {
+    plan: c!.plan, interval: c!.interval, seats: c!.seats ?? null, scheduledChange: null,
+    ...(c!.newCycle ? { periodStart: now, periodEnd: now + periodLengthMs(c!.interval), trialEndsAt: null, status: 'active' as const, pastDueEndsAt: null } : {}),
+  };
+}
 
 export class BillingService {
   constructor(private ctx: Ctx, private computers: ComputerService, /** the emails about all this: asking for one never throws */ private news = new PlanNews(ctx)) {}
@@ -131,8 +175,11 @@ export class BillingService {
     }
     if (!ev) return { status: 'ignored' };
     try { await this.ctx.repo.paymentEvents.insert({ id: `${this.ctx.payments.name}:${ev.id}`, receivedAt: this.ctx.clock() }); } catch (e) {
-      if (e instanceof UniqueViolation) return { status: 'duplicate' };
-      throw e;
+      if (!(e instanceof UniqueViolation)) throw e;
+      // (a process that stopped in the middle of a delivery left its order open: this one takes it up)
+      const first = await this.ctx.repo.paymentEvents.get(`${this.ctx.payments.name}:${ev.id}`);
+      const pay = await this.ctx.repo.payments.get(ev.orderId);
+      if (ev.status !== 'approved' || pay?.status !== 'pending' || (first && this.ctx.clock() - first.receivedAt < MINUTE)) return { status: 'duplicate' };
     }
     try { return { status: await this.apply(ev) }; } catch (e) {
       // not handled: forget the delivery so the gateway's retry is processed
@@ -143,28 +190,51 @@ export class BillingService {
 
   private async apply(ev: PaymentEvent): Promise<'ok' | 'ignored'> {
     if (ev.type !== 'purchase' && ev.type !== 'capture') return 'ignored';
-    const pay = await this.ctx.repo.payments.get(ev.orderId);
-    if (!pay) { this.ctx.log(`payment webhook for an unknown order ${ev.orderId}`); return 'ignored'; }
-    if (pay.status !== 'pending') return 'ignored';
-    if (ev.status === 'pending') return 'ignored';
-    const now = this.ctx.clock();
-    if (ev.status === 'declined') {
-      await this.ctx.repo.payments.update(pay.id, { status: 'declined', providerTxnId: ev.transactionId, updatedAt: now });
-      return 'ok';
-    }
-    if (ev.amountHalalas !== pay.amount) {
-      this.ctx.log(`payment ${pay.id}: the gateway says ${ev.amountHalalas} halalas, the order was ${pay.amount}; not applied`);
+    let pay = await this.ctx.repo.payments.get(ev.orderId);
+    if (!pay) {
+      this.ctx.log(`payment webhook for an unknown order ${ev.orderId}`);
+      if (ev.status === 'approved') this.unapplied(`${ev.orderId}:${ev.transactionId}`, `${ev.amountHalalas} halalas were paid for order ${ev.orderId}, which isn’t one of ours. Look it up at the payment service`);
       return 'ignored';
     }
+    if (ev.status === 'pending') return 'ignored';
+    if (pay.status === 'approved') {
+      // a charge answered without its transaction's id: a refund needs it
+      if (isCharge(pay) && !pay.providerTxnId && ev.status === 'approved') await this.ctx.repo.payments.update(pay.id, { providerTxnId: ev.transactionId });
+      // paid on the gateway's page a second time
+      else if (!isCharge(pay) && pay.providerTxnId && ev.status === 'approved' && ev.transactionId !== pay.providerTxnId) {
+        this.unapplied(`${pay.id}:${ev.transactionId}`, `order ${pay.id} was paid twice: ${ev.amountHalalas} halalas came again. Refund the second payment at the payment service`);
+      }
+      return 'ignored';
+    }
+    const now = this.ctx.clock();
+    if (ev.status === 'declined') {
+      if (pay.status === 'declined') return 'ignored';
+      if (isCharge(pay)) await this.settleCharge(pay, { status: 'declined', transactionId: ev.transactionId });
+      else await this.ctx.repo.changePayment(pay.id, (p) => (p.status === 'pending' && !p.meta.settled ? { status: 'declined', providerTxnId: ev.transactionId, updatedAt: now } : null));
+      return 'ok';
+    }
+    // approved, also after it was written down as declined: the money is there
+    if (ev.amountHalalas !== pay.amount) {
+      this.ctx.log(`payment ${pay.id}: the gateway says ${ev.amountHalalas} halalas, the order was ${pay.amount}; not applied`);
+      this.unapplied(`${pay.id}:${ev.transactionId}`, `order ${pay.id} is for ${pay.amount} halalas and ${ev.amountHalalas} were paid, so nothing was done with it. Refund it at the payment service`);
+      return 'ignored';
+    }
+    if (isCharge(pay)) { await this.settleCharge(pay, { status: 'approved', transactionId: ev.transactionId }); return 'ok'; }
+    if (pay.status === 'declined') pay = (await this.ctx.repo.changePayment(pay.id, (p) => (p.status === 'declined' ? { status: 'pending', updatedAt: now } : null))) ?? pay;
     // its buyer asked for their account to be deleted meanwhile: nothing starts, the money goes back
     if ((pay.purpose === 'checkout' || pay.purpose === 'voice_hour') && (await isLeaving(this.ctx, pay.accountId))) { await giveBack(this.ctx, pay, ev, (id) => this.refund(id)); return 'ok'; }
     // activation first, the order is marked paid last: a failure halfway leaves it pending, and the gateway's retry redoes the
     // (repeatable) steps instead of finding an approved order and skipping the work the customer paid for
     if (pay.purpose === 'checkout') await this.activate(pay, ev);
     // an hour of spoken replies: written down first (once per order), the order marked paid after
-    else if (pay.purpose === 'voice_hour') { await creditVoiceHour(this.ctx, pay); await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now }); }
-    else await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now });
+    else { await creditVoiceHour(this.ctx, pay); await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now }); }
     return 'ok';
+  }
+
+  /** money that came and nothing can be done with: the operators refund it */
+  private unapplied(key: string, text: string): void {
+    this.ctx.log(`payment not applied: ${text}`);
+    void this.ctx.alerts.event('payment:unapplied', 'A payment arrived that nothing could be done with', { key, text });
   }
 
   /** a first (or a returning) payment landed: the subscription is live, the computer is on its way */
@@ -174,8 +244,30 @@ export class BillingService {
     const m = pay.meta;
     const now = this.ctx.clock();
     const work = isWorkPlan(m.plan!);
-    let owner: Owner;
+    let owner: Owner = work ? { kind: 'team', id: teamIdOf(pay) } : { kind: 'account', id: account.id };
     let hostName = 'Labib Cloud';
+    const trialEnd = m.trial ? now + this.ctx.config.TRIAL_DAYS * DAY : null;
+    const fields = {
+      plan: m.plan!, interval: m.interval!, status: 'active' as const, periodStart: now, periodEnd: trialEnd ?? now + periodLengthMs(m.interval!), seats: work ? m.members ?? null : null,
+      cancelAtPeriodEnd: false, scheduledChange: null, trialEndsAt: trialEnd, pastDueEndsAt: null, recurringToken: ev.recurringToken ?? null, region: m.region ?? 'sa' as const, endedAt: null, updatedAt: now, free: null,
+    };
+    let sub = await subOf(this.ctx, owner);
+    if (sub && sub.id !== subIdOf(pay)) {
+      // the plan and the order in one step, so an activation that is done again finds what it did
+      const r = await this.ctx.repo.changeBilling(sub.id, pay.id, ({ sub: s, pay: p }) => {
+        if (!s || !p || p.status === 'approved' || p.meta.settled) return null;
+        // a second payment page, paid while the plan is paid for already
+        if (s.status === 'active' && !s.free) return { pay: { meta: { ...p.meta, settled: { at: now, lost: 'the plan was paid for already' } } } };
+        return { sub: fields, pay: { meta: { ...p.meta, settled: { at: now } } } };
+      });
+      if (r.pay?.status === 'approved') return;
+      if (r.pay?.meta.settled?.lost) {
+        this.unapplied(pay.id, `order ${pay.id} (checkout, ${pay.amount} halalas): ${r.pay.meta.settled.lost}. Refund it: pnpm --filter @labib/server refund ${pay.id}`);
+        await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: this.ctx.clock() });
+        return;
+      }
+      sub = r.sub!;
+    }
     if (work) {
       // the team's id comes from the order, so a retried activation finds the team it made (a restored team: its own)
       const teamId = teamIdOf(pay);
@@ -185,16 +277,9 @@ export class BillingService {
       if (m.mark || m.teamId) await activateSpace(this.ctx, team.id, m.mark);
       owner = { kind: 'team', id: team.id };
       hostName = team.name;
-    } else owner = { kind: 'account', id: account.id };
-    const trialEnd = m.trial ? now + this.ctx.config.TRIAL_DAYS * DAY : null;
-    const fields = {
-      plan: m.plan!, interval: m.interval!, status: 'active' as const, periodStart: now, periodEnd: trialEnd ?? now + periodLengthMs(m.interval!), seats: work ? m.members ?? null : null,
-      cancelAtPeriodEnd: false, scheduledChange: null, trialEndsAt: trialEnd, pastDueEndsAt: null, recurringToken: ev.recurringToken ?? null, region: m.region ?? 'sa' as const, endedAt: null, updatedAt: now, free: null,
-    };
-    const had = await subOf(this.ctx, owner);
-    const sub = had
-      ? (await this.ctx.repo.subscriptions.update(had.id, fields))!
-      : await this.ctx.repo.subscriptions.insert({ id: newId('sub'), ownerKind: owner.kind, ownerId: owner.id, createdAt: now, ...fields });
+    }
+    // (two pages of one person paid at the same moment: the second insert fails, its delivery comes again and finds the first)
+    sub ??= await this.ctx.repo.subscriptions.insert({ id: subIdOf(pay), ownerKind: owner.kind, ownerId: owner.id, createdAt: now, ...fields });
     // joined under the offer: its price for the months promised (this payment was the first of them, unless it only started a trial)
     if (m.offer && offerFits(sub.plan, sub.interval)) await grantOffer(this.ctx, sub.id, m.offer.priceHalalas, m.offer.months ? m.offer.months - (m.trial ? 0 : 1) : null);
     else await clearOffer(this.ctx, sub.id);
@@ -322,7 +407,7 @@ export class BillingService {
     // what the period under way really cost: the offer's price while it holds, or what was actually paid for this period (a 1-month offer has 0 months left after checkout)
     const listed = dueAmount(sub, await offerOf(this.ctx, sub));
     const paid = (await this.ctx.repo.payments.find({ subscriptionId: sub.id }))
-      .filter((p) => p.status === 'approved' && (p.purpose === 'checkout' || p.purpose === 'renewal') && p.createdAt >= sub.periodStart - 60_000)
+      .filter((p) => p.status === 'approved' && !p.meta.settled?.lost && (p.purpose === 'checkout' || p.purpose === 'renewal') && p.createdAt >= sub.periodStart - 60_000)
       .sort((a, b) => b.createdAt - a.createdAt)[0];
     const oldAmount = paid && paid.amount > 0 && paid.amount < listed ? paid.amount : listed;
     const newAmount = periodAmount(to.plan, to.interval, to.seats);
@@ -348,23 +433,45 @@ export class BillingService {
       next = (await this.ctx.repo.subscriptions.update(sub.id, { scheduledChange: { plan: to.plan, interval: to.interval, at: sub.periodEnd, ...(to.seats ? { seats: to.seats } : {}) }, updatedAt: now }))!;
     } else {
       const due = preview.chargeNow?.amount ?? 0;
-      let paid: string | undefined;
       if (due > 0) {
         if (!sub.recurringToken) throw E.conflict('There’s no card on file to charge. Use Manage billing to pay with a new card.');
-        const r = await this.charge(sub, due, 'upgrade', account.id, `Labib plan change to ${PLANS[to.plan].name}`, { change: { plan: to.plan, interval: to.interval, ...(to.seats ? { seats: to.seats } : {}) } });
-        if (r.status !== 'approved') throw E.conflict('Your card was declined, so the plan was not changed. Use Manage billing to update it.');
-        paid = r.orderId;
+        // (what it changes is on the order: `paidFor`)
+        const change = { plan: to.plan, interval: to.interval, ...(to.seats ? { seats: to.seats } : {}), period: sub.periodEnd, newCycle, from: { plan: sub.plan, interval: sub.interval, seats: sub.seats } };
+        const said = await this.charge(sub, due, 'upgrade', account.id, `Labib plan change to ${PLANS[to.plan].name}`, { change });
+        if (said === 'declined') throw E.conflict('Your card was declined, so the plan was not changed. Use Manage billing to update it.');
+        if (said !== 'approved') throw E.conflict(CHANGE_WORDS[said]);
+        next = (await this.ctx.repo.subscriptions.get(sub.id))!;
+      } else {
+        // (not under a charge whose result isn't known: it says what the plan becomes)
+        const r = await this.ctx.repo.changeBilling(sub.id, null, ({ open }) => (open.length ? null : { sub: this.changed(to, newCycle, now) }));
+        if (!r.changed) throw E.conflict(CHANGE_WORDS.earlier);
+        next = r.sub!;
+        await this.afterChange(o, sub, to);
       }
-      next = (await this.ctx.repo.subscriptions.update(sub.id, {
-        plan: to.plan, interval: to.interval, seats: to.seats ?? null, scheduledChange: null, updatedAt: now,
-        ...(newCycle ? { periodStart: now, periodEnd: now + periodLengthMs(to.interval), trialEndsAt: null } : {}),
-      }))!;
-      // off Starter monthly: the offer's price ends with it
-      if (to.plan !== sub.plan || to.interval !== sub.interval) await clearOffer(this.ctx, sub.id);
-      const c = await computerOf(this.ctx, o);
-      if (c && c.state !== 'deleted' && (preview.shape.cpu !== c.shape.cpu || preview.shape.memory !== c.shape.memory || preview.shape.disk !== c.shape.disk)) await this.computers.resize(o, preview.shape, paid);
     }
     return { ...preview, subscription: subscriptionView(next, await offerOf(this.ctx, next)) };
+  }
+
+  /** a plan change that applies now, on its subscription */
+  private changed(to: Plan, newCycle: boolean, now: number): Partial<SubscriptionRow> {
+    return {
+      plan: to.plan, interval: to.interval, seats: to.seats ?? null, scheduledChange: null, updatedAt: now,
+      ...(newCycle ? { periodStart: now, periodEnd: now + periodLengthMs(to.interval), trialEndsAt: null } : {}),
+    };
+  }
+  /** and what follows it */
+  private async afterChange(o: Owner, from: { plan: CloudPlanId; interval: CloudInterval }, to: Plan, orderId?: string): Promise<void> {
+    // off Starter monthly: the offer's price ends with it
+    const sub = await subOf(this.ctx, o);
+    if (sub && (to.plan !== from.plan || to.interval !== from.interval)) await clearOffer(this.ctx, sub.id);
+    await this.fitPlan(o, to.plan, orderId);
+  }
+  /** the computer gets the plan's size (its disk never shrinks); nothing when it has it */
+  private async fitPlan(o: Owner, plan: CloudPlanId, orderId?: string): Promise<void> {
+    const c = await computerOf(this.ctx, o);
+    const want = PLANS[plan].shape;
+    const disk = c ? Math.max(want.disk, c.shape.disk) : 0;
+    if (c && c.state !== 'deleted' && (want.cpu !== c.shape.cpu || want.memory !== c.shape.memory || disk !== c.shape.disk)) await this.computers.resize(o, { ...want, disk }, orderId);
   }
 
   async cancelPlanChange(o: Owner): Promise<void> {
@@ -381,28 +488,128 @@ export class BillingService {
 
   /* ------------------------------------------------------------------ charging */
 
-  /** charge the saved card now; the order is recorded either way */
-  async charge(sub: SubscriptionRow, amount: number, purpose: 'renewal' | 'upgrade', accountId: string, description: string, meta: PaymentRow['meta'] = {}): Promise<{ status: 'approved' | 'declined'; orderId: string }> {
+  /**
+   * Charge the saved card now, once: while a charge of this subscription is open (its result isn't known) or the
+   * subscription isn't as the caller read it any more, nothing is charged (`earlier`, `changed`). The order is written
+   * down first, so a process that stops in the middle leaves it open (`settleOpen`). `waiting`: no answer yet;
+   * `tooLate`: paid, but there is nothing left to do with it; `unreached`: the gateway wasn't, and there is no order.
+   */
+  private async charge(sub: SubscriptionRow, amount: number, purpose: 'renewal' | 'upgrade', accountId: string, description: string, meta: PaymentMeta): Promise<'approved' | 'declined' | 'waiting' | 'earlier' | 'changed' | 'unreached' | 'tooLate'> {
     const now = this.ctx.clock();
-    const order = await this.ctx.repo.payments.insert({
+    const order: PaymentRow = {
       id: newId('ord'), subscriptionId: sub.id, ownerKind: sub.ownerKind, ownerId: sub.ownerId, accountId, purpose, amount, currency: 'SAR', status: 'pending', providerTxnId: null, meta, createdAt: now, updatedAt: now,
-    });
+    };
+    const read = JSON.stringify(sub);
+    const claim = await this.ctx.repo.changeBilling(sub.id, null, ({ sub: s, open }) => (open.length || JSON.stringify(s) !== read ? null : { insert: order }));
+    if (!claim.changed) return claim.open.length ? 'earlier' : 'changed';
     // the card of someone who is leaving is never charged: the last look, right before the gateway is asked
     if (!(await mayCharge(this.ctx, sub, accountId))) {
-      await this.ctx.repo.payments.update(order.id, { status: 'declined', updatedAt: this.ctx.clock() });
-      this.ctx.log(`${order.id} was not charged: the card is of an account that is being deleted`);
-      return { status: 'declined', orderId: order.id };
+      this.ctx.log(`${order.id} was not charged: the card is of someone who left the team, or whose account is being deleted`);
+      await this.settleCharge(order, { status: 'declined' });
+      return 'declined';
     }
-    let result;
-    try { result = await this.ctx.payments.chargeRecurring({ orderId: order.id, recurringToken: sub.recurringToken!, amountHalalas: amount, currency: 'SAR', description }); } catch (e) {
-      this.ctx.log(`charging ${order.id} failed: ${errMessage(e)}`);
-      await this.ctx.repo.payments.update(order.id, { status: 'declined', updatedAt: this.ctx.clock() });
-      return { status: 'declined', orderId: order.id };
+    let r: ChargeResult;
+    try { r = await this.ctx.payments.chargeRecurring({ orderId: order.id, recurringToken: sub.recurringToken!, amountHalalas: amount, currency: 'SAR', description }); } catch (e) { r = { status: 'unknown', reason: errMessage(e) }; }
+    if (r.status === 'unsent') {
+      this.ctx.log(`${order.id} was not charged: ${r.reason ?? 'the payment service could not be reached'}`);
+      await this.ctx.repo.payments.deleteWhere({ id: order.id, status: 'pending' });
+      return 'unreached';
     }
-    // the webhook for this charge may have settled it first
-    const cur = await this.ctx.repo.payments.get(order.id);
-    if (cur?.status === 'pending') await this.ctx.repo.payments.update(order.id, { status: result.status, providerTxnId: result.transactionId ?? null, updatedAt: this.ctx.clock() });
-    return { status: result.status, orderId: order.id };
+    if (r.status === 'unknown') {
+      this.ctx.log(`${order.id}: nobody knows yet whether it was charged (${r.reason ?? 'no answer'})`);
+      // its webhook may have settled it meanwhile
+      return this.outcome((await this.ctx.repo.payments.get(order.id)) ?? order);
+    }
+    return this.settleCharge(order, { status: r.status, ...(r.transactionId ? { transactionId: r.transactionId } : {}) });
+  }
+
+  private outcome(pay: PaymentRow): 'approved' | 'declined' | 'waiting' | 'tooLate' {
+    if (pay.meta.settled) return pay.meta.settled.lost ? 'tooLate' : 'approved';
+    return pay.status === 'pending' ? 'waiting' : pay.status;
+  }
+
+  /**
+   * What became of a charge, from whoever says it first: the answer, the webhook, the gateway when asked, or an operator.
+   * The order and its subscription change in one step, so it counts once. A refusal of what is paid, or already written
+   * down as declined, changes nothing; a payment counts also after a refusal.
+   */
+  private async settleCharge(order: PaymentRow, said: { status: 'approved' | 'declined'; transactionId?: string }): Promise<'approved' | 'declined' | 'waiting' | 'tooLate'> {
+    const now = this.ctx.clock();
+    const r = await this.ctx.repo.changeBilling(order.subscriptionId!, order.id, ({ sub, pay }) => {
+      if (!pay || pay.status === 'approved' || pay.meta.settled) return null;
+      const txn = said.transactionId ?? pay.providerTxnId;
+      if (said.status === 'declined') {
+        if (pay.status !== 'pending') return null;
+        const owes = sub && pay.purpose === 'renewal' && pay.meta.renews?.period === sub.periodEnd ? this.owed(sub, now) : null;
+        return { pay: { status: 'declined', providerTxnId: txn, updatedAt: now }, ...(owes ? { sub: owes } : {}) };
+      }
+      const paid = paidFor(pay, sub, now);
+      const lost = typeof paid === 'string' ? { lost: paid } : {};
+      return { pay: { status: 'pending', providerTxnId: txn, meta: { ...pay.meta, settled: { at: now, ...lost } }, updatedAt: now }, ...(typeof paid === 'string' ? {} : { sub: { ...paid, updatedAt: now } }) };
+    });
+    if (!r.pay) return 'waiting';
+    if (r.changed && r.pay.meta.settled) await this.finishCharge(r.pay);
+    else if (r.changed && r.sub?.status === 'past_due' && order.purpose === 'renewal') await this.news.renewalFailed(r.sub);
+    return this.outcome(r.pay);
+  }
+
+  /** a renewal that wasn't paid; null: nothing is owed (the plan is over, free, or its person cancelled the renewal meanwhile, and it ends) */
+  private owed(sub: SubscriptionRow, now: number): Partial<SubscriptionRow> | null {
+    if (sub.free || !(sub.status === 'past_due' || (sub.status === 'active' && !sub.cancelAtPeriodEnd))) return null;
+    return { status: 'past_due', pastDueEndsAt: sub.pastDueEndsAt ?? now + this.ctx.config.GRACE_DAYS * DAY, updatedAt: now };
+  }
+
+  /** what follows a charge that was paid: each step can be done again, and the order is marked paid last */
+  private async finishCharge(pay: PaymentRow): Promise<void> {
+    const { settled, renews, change } = pay.meta;
+    const sub = await this.ctx.repo.subscriptions.get(pay.subscriptionId!);
+    if (settled!.lost || !sub) {
+      this.unapplied(pay.id, `order ${pay.id} (${pay.purpose}, ${pay.amount} halalas): ${settled!.lost ?? 'its plan is gone'}. Refund it: pnpm --filter @labib/server refund ${pay.id}`);
+    } else {
+      const o: Owner = { kind: sub.ownerKind, id: sub.ownerId };
+      if (renews) {
+        if (renews.monthsLeft !== undefined) await setOfferMonths(this.ctx, sub.id, renews.monthsLeft);
+        else await clearOffer(this.ctx, sub.id);
+        if (renews.moved) await this.fitPlan(o, renews.plan, pay.id);
+      } else if (change) await this.afterChange(o, change.from ?? change, change, pay.id);
+      // it was on hold: the computer comes back
+      const c = await computerOf(this.ctx, o);
+      if (c?.state === 'on-hold' || (sub.status === 'active' && c?.exportUntil)) await this.computers.ensure(o, sub, c.hostName);
+    }
+    await this.ctx.repo.changePayment(pay.id, (p) => (p.status === 'pending' ? { status: 'approved', updatedAt: this.ctx.clock() } : null));
+  }
+
+  /**
+   * The charges whose result isn't known: the gateway is asked what became of them, and one still unknown after
+   * `OPEN_LIMIT_MS` is told to the operators, once a day, until it is settled. Nothing is charged meanwhile.
+   */
+  private async settleOpen(): Promise<void> {
+    const { repo, payments } = this.ctx;
+    const stuck: { key: string; text: string }[] = [];
+    for (const p of await repo.payments.find({ status: 'pending', purpose: { in: ['renewal', 'upgrade'] } }, { orderBy: ['createdAt', 'asc'] })) {
+      const now = this.ctx.clock();
+      try {
+        // paid, and the process that was finishing it stopped
+        if (p.meta.settled) { if (now - p.meta.settled.at >= MINUTE) await this.finishCharge(p); continue; }
+        if (now - p.createdAt >= ASK_AFTER_MS && now - (p.meta.askedAt ?? 0) >= ASK_AGAIN_MS) {
+          await repo.changePayment(p.id, (x) => ({ meta: { ...x.meta, askedAt: now } }));
+          const found = await payments.findByOrder(p.id);
+          if (found && found.status !== 'pending' && (found.status === 'declined' || found.amountHalalas === p.amount)) { await this.settleCharge(p, { status: found.status, transactionId: found.transactionId }); continue; }
+        }
+      } catch (e) { this.ctx.log(`${p.id} is still open: ${errMessage(e)}`); }
+      if (now - p.createdAt >= OPEN_LIMIT_MS) stuck.push({ key: p.id, text: `order ${p.id} (${p.purpose}, ${p.amount} halalas) of subscription ${p.subscriptionId}` });
+    }
+    await this.ctx.alerts.state('billing.open', 'Nobody knows whether a card was charged', stuck);
+  }
+
+  /** the operator looked an open charge up at the payment service (admin/settle.ts): was it paid (`transactionId`), or not (null) */
+  async settleByHand(orderId: string, transactionId: string | null): Promise<string> {
+    const p = await this.ctx.repo.payments.get(orderId);
+    if (!p || !isCharge(p) || p.status === 'approved' || p.meta.settled || (p.status === 'declined' && !transactionId)) throw E.conflict('That order isn’t an open charge.');
+    const said = await this.settleCharge(p, transactionId ? { status: 'approved', transactionId } : { status: 'declined' });
+    if (said === 'approved') return `${orderId}: paid. The ${p.purpose === 'renewal' ? 'plan renewed' : 'plan changed'}`;
+    if (said === 'tooLate') return `${orderId}: paid, but nothing could be done with it any more. Refund it: pnpm --filter @labib/server refund ${orderId}`;
+    return `${orderId}: not paid. A renewal is tried again by itself`;
   }
 
   /**
@@ -426,9 +633,11 @@ export class BillingService {
 
   /** Every period's end: apply a scheduled change, charge the card, move the period on; a card that fails is past due, then on hold; an ended plan stops. */
   async runRenewals(): Promise<void> {
+    const failed: { key: string; text: string }[] = [];
+    // (what this can't look at stays open, and an open charge keeps its subscription from being charged)
+    try { await this.settleOpen(); } catch (e) { this.ctx.log(`looking at the open charges failed: ${errMessage(e)}`); failed.push({ key: 'open', text: `the open charges: ${errMessage(e)}` }); }
     const now = this.ctx.clock();
     const due = await this.ctx.repo.subscriptions.find({ status: { in: ['active', 'past_due'] }, periodEnd: { lte: now } });
-    const failed: { key: string; text: string }[] = [];
     for (const sub of due) {
       try { await this.renewOne(sub); } catch (e) { this.ctx.log(`renewal of ${sub.id} failed: ${errMessage(e)}`); failed.push({ key: sub.id, text: `subscription ${sub.id}: ${errMessage(e)}` }); }
     }
@@ -439,6 +648,9 @@ export class BillingService {
   private async renewOne(sub: SubscriptionRow): Promise<void> {
     const now = this.ctx.clock();
     const o: Owner = { kind: sub.ownerKind, id: sub.ownerId };
+    // a charge whose result isn't known: nothing is charged, held or ended before it is. Cancelled, it isn't waited for longer than a day
+    const open = sub.free ? undefined : (await this.ctx.repo.payments.find({ subscriptionId: sub.id, status: 'pending', purpose: { in: ['renewal', 'upgrade'] } }, { orderBy: ['createdAt', 'asc'], limit: 1 }))[0];
+    if (open && !(sub.cancelAtPeriodEnd && now - open.createdAt >= OPEN_LIMIT_MS)) return;
     if (sub.status === 'active' && sub.cancelAtPeriodEnd) { await this.end(sub, o); return; }
     // a free plan: its next month starts, with nothing charged and nobody asked for a card
     if (sub.free) {
@@ -447,28 +659,29 @@ export class BillingService {
       await this.ctx.repo.subscriptions.update(sub.id, { periodStart: start, periodEnd: start + len, updatedAt: now });
       return;
     }
+    // cancelled with a payment owed: the card isn't tried again, and it ends on the day it would have been put on hold
+    if (sub.status === 'past_due' && sub.cancelAtPeriodEnd) { if (now >= (sub.pastDueEndsAt ?? 0)) await this.end(sub, o); return; }
     if (sub.status === 'past_due' && sub.pastDueEndsAt && now >= sub.pastDueEndsAt) { await this.hold(sub, o); return; }
     // the last try was recently: not again yet
     const last = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: 'renewal' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
     if (last && now - last.createdAt < RENEWAL_RETRY_MS) return;
     const next = await nextCharge(this.ctx, sub);
-    const { stays, offer, amount } = next;
+    const { offer, amount } = next;
     const payer = await this.payerOf(sub);
-    const r = sub.recurringToken && payer ? await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`, offer ? { offer: { priceHalalas: offer.priceHalalas } } : {}) : null;
-    if (r?.status !== 'approved') {
-      await this.ctx.repo.subscriptions.update(sub.id, { status: 'past_due', pastDueEndsAt: sub.pastDueEndsAt ?? now + this.ctx.config.GRACE_DAYS * DAY, updatedAt: now });
-      await this.news.renewalFailed(sub);
+    if (!sub.recurringToken || !payer) {
+      // no card to charge
+      const r = await this.ctx.repo.changeBilling(sub.id, null, ({ sub: s }) => { const owes = s?.periodEnd === sub.periodEnd ? this.owed(s, now) : null; return owes && { sub: owes }; });
+      if (r.changed) await this.news.renewalFailed(sub);
       return;
     }
-    const start = now - sub.periodEnd < 2 * DAY ? sub.periodEnd : now;
-    const changedShape = next.plan !== sub.plan;
-    await this.ctx.repo.subscriptions.update(sub.id, {
-      plan: next.plan, interval: next.interval, seats: next.seats ?? null, scheduledChange: null, status: 'active', pastDueEndsAt: null, trialEndsAt: null,
-      periodStart: start, periodEnd: start + periodLengthMs(next.interval), updatedAt: now,
+    const said = await this.charge(sub, amount, 'renewal', payer, `Labib ${PLANS[next.plan].name} renewal`, {
+      ...(offer ? { offer: { priceHalalas: offer.priceHalalas } } : {}),
+      renews: {
+        period: sub.periodEnd, plan: next.plan, interval: next.interval, ...(next.seats !== undefined ? { seats: next.seats } : {}),
+        ...(offer ? { monthsLeft: offer.monthsLeft === null ? null : offer.monthsLeft - 1 } : {}), ...(next.plan !== sub.plan ? { moved: true } : {}),
+      },
     });
-    if (offer) await spendOfferMonth(this.ctx, offer);
-    else if (!stays) await clearOffer(this.ctx, sub.id);
-    if (changedShape) await this.computers.resize(o, PLANS[next.plan].shape, r.orderId);
+    if (said === 'unreached') throw new Error('the payment service could not be reached; nothing was charged');
   }
 
   /** whose card pays: the team's first admin, or the account */
@@ -478,15 +691,21 @@ export class BillingService {
     return admin?.accountId ?? null;
   }
 
+  /** its plan stops, unless it isn't as it was read any more (paid this very moment, by another worker) */
+  private async stop(sub: SubscriptionRow, patch: Partial<SubscriptionRow>): Promise<boolean> {
+    const read = JSON.stringify(sub);
+    return (await this.ctx.repo.changeBilling(sub.id, null, ({ sub: s }) => (JSON.stringify(s) === read ? { sub: patch } : null))).changed;
+  }
+
   private async end(sub: SubscriptionRow, o: Owner): Promise<void> {
     const now = this.ctx.clock();
-    await this.ctx.repo.subscriptions.update(sub.id, { status: 'expired', endedAt: now, scheduledChange: null, updatedAt: now });
+    if (!(await this.stop(sub, { status: 'expired', endedAt: now, scheduledChange: null, updatedAt: now }))) return;
     await clearOffer(this.ctx, sub.id);
     await this.computers.stopFor(o, 'export-only');
   }
 
   private async hold(sub: SubscriptionRow, o: Owner): Promise<void> {
-    await this.ctx.repo.subscriptions.update(sub.id, { status: 'on_hold', updatedAt: this.ctx.clock() });
+    if (!(await this.stop(sub, { status: 'on_hold', updatedAt: this.ctx.clock() }))) return;
     await this.computers.stopFor(o, 'on-hold');
   }
 }

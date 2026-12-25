@@ -33,7 +33,12 @@ export interface PaymentEvent {
 }
 
 export interface ChargeRequest { orderId: string; recurringToken: string; amountHalalas: number; currency: 'SAR'; description: string }
-export interface ChargeResult { status: 'approved' | 'declined'; transactionId?: string; reason?: string }
+/**
+ * `declined`: the gateway said no, in so many words. `unknown`: it may have been charged (no answer in time, or one that
+ * can't be read): never charged again before that is known. `unsent`: the request never left, so nothing was charged.
+ */
+export interface ChargeResult { status: 'approved' | 'declined' | 'unknown' | 'unsent'; transactionId?: string; reason?: string }
+export interface FoundOrder { status: PaymentStatus; transactionId: string; amountHalalas: number }
 
 export class WebhookSignatureError extends Error {
   constructor(message = 'bad webhook signature') { super(message); this.name = 'WebhookSignatureError'; }
@@ -47,8 +52,10 @@ export interface PaymentProvider {
    * Returns null for a delivery that is not about a payment (an invoice event, say): acknowledge and ignore.
    */
   parseWebhook(rawBody: string, headers: { get(name: string): string | null | undefined }): PaymentEvent | null;
-  /** charge a saved card now (renewals, upgrades): the answer is final */
+  /** charge a saved card now (renewals, upgrades). An error thrown is an `unknown` result */
   chargeRecurring(req: ChargeRequest): Promise<ChargeResult>;
+  /** what became of our order, by its own id. Null: the gateway lists no payment for it, which isn't proof that there is none */
+  findByOrder(orderId: string): Promise<FoundOrder | null>;
   /** return money for a transaction (a full or partial refund; the gateway allows one per transaction) */
   refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }>;
   /** read a transaction back (reconciliation: when a webhook never came) */

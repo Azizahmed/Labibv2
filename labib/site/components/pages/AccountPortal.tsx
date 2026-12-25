@@ -24,6 +24,8 @@ interface OverviewResponse {
       status: string;
       periodEnd?: number;
       cancelAtPeriodEnd?: boolean;
+      /** its last renewal wasn't paid: the day it stops */
+      pastDueEndsAt?: number;
       trialEndsAt?: number;
       /** given for nothing by Labib's owner: nothing to pay, cancel or change */
       free?: boolean;
@@ -119,6 +121,7 @@ const COPY = {
     cancelRenewal: 'إلغاء التجديد التلقائي',
     keepPlan: 'إبقاء التجديد التلقائي',
     cancelConfirm: 'سيبقى كمبيوترك وباقتك يعملان حتى نهاية الفترة المدفوعة.',
+    cancelOwed: 'بعد الإلغاء لن نخصم من بطاقتك، ويعمل كمبيوترك وباقتك حتى {date}.',
     choosePlan: 'تغيير أو ترقية الباقة',
     monthly: 'شهري',
     yearly: 'سنوي (وفر شهرين)',
@@ -196,6 +199,7 @@ const COPY = {
     cancelRenewal: 'Cancel auto-renewal',
     keepPlan: 'Resume auto-renewal',
     cancelConfirm: 'Your plan and cloud computer stay active until the end of the paid period.',
+    cancelOwed: 'Once you cancel, we won’t charge your card again. Your plan and cloud computer work until {date}.',
     choosePlan: 'Change or Upgrade Plan',
     monthly: 'Monthly',
     yearly: 'Yearly (2 months free)',
@@ -418,13 +422,18 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     }
   };
 
+  // with a renewal owed the paid period is over: the plan works until the day it would have been put on hold
+  const cancelWords = (): string => {
+    const s = overview?.account.subscription;
+    return s?.status === 'past_due' && s.pastDueEndsAt ? c.cancelOwed.replace('{date}', fmtDate(s.pastDueEndsAt, lang)) : c.cancelConfirm;
+  };
   const handleToggleRenewal = async (cancel: boolean) => {
     if (!token) return;
     setActionBusy(true);
     setBanner(null);
     try {
       await apiFetch('/v1/billing/subscription', { method: 'POST', token, body: { cancelAtPeriodEnd: cancel } });
-      setBanner({ kind: 'ok', text: cancel ? c.cancelConfirm : (lang === 'ar' ? 'تمت إعادة تفعيل التجديد التلقائي.' : 'Auto-renewal resumed.') });
+      setBanner({ kind: 'ok', text: cancel ? cancelWords() : (lang === 'ar' ? 'تمت إعادة تفعيل التجديد التلقائي.' : 'Auto-renewal resumed.') });
       await refresh(token);
     } catch (e) {
       setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
@@ -599,14 +608,14 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                     <div className="spec-list">
                       <div className="spec-item"><small>{c.colPlan}</small><strong>{sub.plan.toUpperCase()} ({sub.interval === 'yearly' ? c.yearly : c.monthly})</strong></div>
                       {freeNow ? <div className="spec-item"><small>{lang === 'ar' ? 'السعر' : 'Price'}</small><strong>{lang === 'ar' ? 'مجانا' : 'Free'}</strong></div> : null}
-                      {!freeNow || sub.cancelAtPeriodEnd ? <div className="spec-item"><small>{sub.cancelAtPeriodEnd ? c.endsOn : c.renewsOn}</small><strong>{fmtDate(sub.periodEnd, lang)}</strong></div> : null}
+                      {!freeNow || sub.cancelAtPeriodEnd ? <div className="spec-item"><small>{sub.cancelAtPeriodEnd ? c.endsOn : c.renewsOn}</small><strong>{fmtDate((sub.cancelAtPeriodEnd && sub.status === 'past_due' && sub.pastDueEndsAt) || sub.periodEnd, lang)}</strong></div> : null}
                       {sub.offer ? <div className="spec-item"><small>{lang === 'ar' ? 'سعر العرض' : 'Offer price'}</small><strong>{fmtSar(sub.offer.priceHalalas, lang)}</strong></div> : null}
                     </div>
                     {freeNow ? <p className="field-hint" style={{ marginTop: 12 }}>{lang === 'ar' ? 'باقتك مجانية، فلا شيء تدفعه أو تلغيه. راسل الدعم لتغييرها.' : 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.'}</p> : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }}>
                       <button type="button" className={sub.cancelAtPeriodEnd ? 'button button-sm' : 'button button-outline button-sm'} disabled={actionBusy} onClick={() => void handleToggleRenewal(!sub.cancelAtPeriodEnd)}>
                         {sub.cancelAtPeriodEnd ? c.keepPlan : c.cancelRenewal}
                       </button>
-                      <span className="field-hint">{c.cancelConfirm}</span>
+                      <span className="field-hint">{cancelWords()}</span>
                     </div>}
                   </div>
                 ) : null}

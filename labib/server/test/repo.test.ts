@@ -2,7 +2,7 @@ import pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { memoryRepo, pgRepo, type Repo } from '../src/db/repo';
 import { UniqueViolation } from '../src/db/table';
-import type { AccountRow, JobRow } from '../src/db/tables';
+import type { AccountRow, JobRow, PaymentRow } from '../src/db/tables';
 
 const account = (n: number, over: Partial<AccountRow> = {}): AccountRow => ({
   id: `acc_${n}`, email: `u${n}@example.com`, phone: null, name: null, createdAt: 1000 + n, emailVerified: true, timeZone: null, locale: null, suspended: false, deletedAt: null, ...over,
@@ -82,6 +82,31 @@ describe.each(impls)('the repository layer (%s)', (_name, make) => {
     expect(await r.claimJob(600, 1000)).toBeUndefined();
     // the lock of `early` ran out (its worker died): it is claimed again
     expect(await r.claimJob(2000, 1000)).toMatchObject({ id: 'early', attempts: 2 });
+  });
+
+  it('changes a subscription, its order and its open charges in one step: of many at once, one opens a charge and one settles it', async () => {
+    const r = await fresh();
+    await r.subscriptions.insert({
+      id: 'sub_1', ownerKind: 'account', ownerId: 'acc_1', plan: 'starter', interval: 'monthly', status: 'active', periodStart: 0, periodEnd: 100, seats: null, cancelAtPeriodEnd: false,
+      scheduledChange: null, trialEndsAt: null, pastDueEndsAt: null, recurringToken: 'tok', region: 'sa', endedAt: null, createdAt: 0, updatedAt: 0, free: null,
+    });
+    const order = (n: number): PaymentRow => ({
+      id: `ord_${n}`, subscriptionId: 'sub_1', ownerKind: 'account', ownerId: 'acc_1', accountId: 'acc_1', purpose: 'renewal', amount: 100, currency: 'SAR', status: 'pending', providerTxnId: null, meta: {}, createdAt: n, updatedAt: n,
+    });
+    const claims = await Promise.all([1, 2, 3, 4, 5].map((n) => r.changeBilling('sub_1', null, ({ open }) => (open.length ? null : { insert: order(n) }))));
+    expect(claims.filter((c) => c.changed)).toHaveLength(1);
+    const [open] = await r.payments.find({});
+    expect(claims.filter((c) => !c.changed).map((c) => c.open.map((p) => p.id))).toEqual(Array(4).fill([open!.id]));
+    const paid = await Promise.all([1, 2, 3, 4, 5].map(() => r.changeBilling('sub_1', open!.id, ({ sub, pay }) => (pay!.status === 'pending' ? { pay: { status: 'approved' }, sub: { periodEnd: sub!.periodEnd + 100 } } : null))));
+    expect(paid.filter((c) => c.changed)).toHaveLength(1);
+    for (const p of paid) expect([p.sub!.periodEnd, p.pay!.status]).toEqual([200, 'approved']);
+    // nothing of a step stays when it fails, and a subscription that is gone is said to be
+    await expect(r.changeBilling('sub_1', open!.id, () => { throw new Error('no'); })).rejects.toThrow('no');
+    await expect(r.changeBilling('sub_1', null, () => ({ insert: open! }))).rejects.toBeInstanceOf(UniqueViolation);
+    expect((await r.subscriptions.get('sub_1'))!.periodEnd).toBe(200);
+    expect((await r.changeBilling('sub_9', null, ({ sub }) => { expect(sub).toBeUndefined(); return null; })).changed).toBe(false);
+    await r.changePayment(open!.id, (p) => (p.status === 'pending' ? { status: 'declined' } : null));
+    expect((await r.payments.get(open!.id))!.status).toBe('approved');
   });
 
   it('keeps one live job per key', async () => {

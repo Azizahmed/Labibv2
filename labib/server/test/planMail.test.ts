@@ -272,12 +272,15 @@ describe('a cancelled renewal', () => {
     expect(about(mail, 'cancelled')).toHaveLength(1);
   });
 
-  it('is not told while a payment is owed: the card is still tried', async () => {
+  it('is told also while a payment is owed: the card isn’t tried again, and it works until the day they were told', async () => {
     const { h, mail } = await start();
     await subscribe(h);
     h.payments.declineCharges = true; await later(h, 30 * DAY + MINUTE);
-    await cancel(h, await sub(h), true); await h.work();
-    expect(about(mail, 'cancelled')).toHaveLength(0);
+    const s = await sub(h);
+    await cancel(h, s, true); await h.work();
+    const [m] = about(mail, 'cancelled');
+    expect(m!.text).toContain('we won’t charge for this plan again');
+    expect(m!.text).toContain(`Everything works as it does now until ${en(s.pastDueEndsAt!)}.`);
   });
 });
 
