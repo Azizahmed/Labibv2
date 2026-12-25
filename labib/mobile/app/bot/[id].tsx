@@ -23,6 +23,7 @@ import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, CircleButton, Header, KeyboardFrame, PopoverMenu, Screen, SearchPill, type PopoverItem } from '../../src/ui/kit';
+import { PlaceNoteView } from '../../src/ui/PlaceNote';
 import { OutwardCard } from '../../src/ui/OutwardCard';
 import { Sheet } from '../../src/ui/Sheet';
 import { StatusStrip } from '../../src/ui/StatusStrip';
@@ -84,6 +85,8 @@ export default function BotChat() {
   const rows = useMemo(() => [...filtered].reverse(), [filtered]);
   const heads = useMemo(() => replyHeads(inOrder), [inOrder]);
   const busy = isBusy(messages);
+  // its message waits for a free place on the cloud computer
+  const place = useMemo(() => threads.find((x) => x.id === threadId)?.place, [threads, threadId]);
   const asking = useMemo(() => !!openQuestion(messages), [messages]);
   const waiting = useMemo(() => cards(pending.filter((p) => p.threadId === threadId), bots), [pending, threadId, bots]);
 
@@ -189,13 +192,14 @@ export default function BotChat() {
           onEndReached={() => { if (threadId && chat?.loaded && chat.hasMore) void loadHistory(threadId); }}
           renderItem={({ item }) => (
             <Pressable onLongPress={item.kind === 'notice' ? undefined : () => { haptics.press(); setLongPressed(item.id); }} delayLongPress={350} accessibilityHint={t('msg.teach')}>
-              <RowView row={item} bot={bot} threadId={threadId} head={heads.has(item.id)} {...(item.kind === 'agent' && item.fromId ? { from: bots.find((b) => b.id === item.fromId) } : {})} />
+              <RowView row={item} bot={bot} threadId={threadId} place={!!place?.messages.includes(item.id)} head={heads.has(item.id)} {...(item.kind === 'agent' && item.fromId ? { from: bots.find((b) => b.id === item.fromId) } : {})} />
             </Pressable>
           )}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         />
 
+        {place ? <PlaceNoteView place={place} /> : null}
         {blocked ? null : (
           <Composer
             placeholder={asking ? t('chat.placeholder.answer') : bot ? t('chat.placeholder.bot', { name: bot.name }) : t('chat.placeholder')}

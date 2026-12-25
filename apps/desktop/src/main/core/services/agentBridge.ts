@@ -4,16 +4,17 @@ import { statSync } from 'node:fs';
 import { extname } from 'node:path';
 // LABIB: four permission choices
 import { appOn, GOAL_TURNS_DEFAULT, GOAL_TURNS_MAX, GROUP_GOAL_MESSAGES_DEFAULT, BOT_MESSAGE_HOPS_MAX, BOT_MESSAGE_WAIT_MS, computerUseSupported, currentChat, machineName, newId, withAppOn, type Bot, type FileAttachment, type FormChange, type Message, type MethodParams, type MethodResult, type Part, type QuestionForm, FormFieldSchema, type PermissionChoice } from '@appubot/protocol';
-import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
+import { botCardFields, goalCardFields, cleanFormValues, cronToHuman, fileValueId, formAnswerText, formDeclinedText, formProblems, groupLead, renderBotMessagePreface, renderLateReply, replyTextOf, routineFormCron, routineFormFields, routineFormSpec, transcriptText, withoutSecrets, type FormValues } from '@appubot/chat-core';
 import { permissionChoice } from '@appubot/agent-runtime';
 import type { AgentContext, Role } from '../auth';
 import type { CoreCtx } from '../context';
-import { mimeFromName, notFound, RpcError } from '../util';
+import { errMsg, mimeFromName, notFound, RpcError } from '../util';
 import { botMayReach } from '../memberAccess';
 import { cleanBotName } from './bots';
 import { validateCron } from './routines';
 import { skillSlug } from './skills'; // LABIB: the name a waiting skill is kept under
 import { questionTitle } from '@labib/ui/chatWordsCore'; // LABIB: a question's notification in the window's language
+import type { LaterReply } from './places'; // LABIB: an answer that comes after the asking turn
 import { refuseOfficeRename } from './officeName'; // LABIB: Labib's own agent keeps its name (item 49)
 
 /** Images a page may build in: each, and all together. */
@@ -77,9 +78,13 @@ export class AgentBridgeService {
   private questions = new Map<string, PendingQuestion>();
   /** bots waiting for another bot's reply (`message_bot wait`), by the agent message that will carry it */
   private replyWaiters = new Map<string, (m: Message, status: 'complete' | 'cancelled' | 'error') => void>();
+  /** LABIB: replies that come to the chat that asked once they are there, its own turn over by then (`messageBot` `later`) */
+  private owed = new Map<string, LaterReply>();
 
   constructor(private ctx: CoreCtx) {
     ctx.s.chat.onTurnCompleted((e) => {
+      const later = this.owed.get(e.message.id); // LABIB
+      if (later) { this.owed.delete(e.message.id); this.tellLater(later, e.message, e.status); return; }
       const w = this.replyWaiters.get(e.message.id);
       if (!w) return;
       this.replyWaiters.delete(e.message.id);
@@ -404,14 +409,39 @@ export class AgentBridgeService {
   /** How deep a bots' exchange the caller is in (its running turn answers a bot's message `hop` deep). */
   private hopOf(a: AgentContext): number {
     const job = this.ctx.s.chat.runningJob(a.threadId);
-    return job?.via === 'bot' ? (job.hop ?? 0) + 1 : 0;
+    // LABIB: carrying on from an answer that came later is as deep in the exchange as the answer is
+    return job?.via === 'bot' || (job?.via === 'system' && job.hop !== undefined) ? (job.hop ?? 0) + 1 : 0;
+  }
+
+  /* LABIB: an agent asked another while every place on the cloud computer was taken by agents that only wait, this one
+     among them (chat.ts `looseWaits`): it ends its turn, and the answer comes to it in a turn of its own */
+
+  /** The reply `replyId` goes to the chat that asked for it. */
+  owes(replyId: string, later: LaterReply): void { this.owed.set(replyId, later); }
+
+  /** Stopped by the person: the answers that chat still waits for don't start it again. */
+  forgetOwed(threadId: string): void { for (const [id, l] of this.owed) if (l.threadId === threadId) this.owed.delete(id); }
+
+  private tellLater(l: LaterReply, message: Message, status: 'complete' | 'cancelled' | 'error'): void {
+    const thread = this.ctx.s.threads.get(l.threadId);
+    if (!thread) return;
+    const answer = status === 'cancelled' ? '(stopped before answering)' : replyTextOf(message) || '(no answer)';
+    try {
+      const id = this.ctx.s.chat.ownTurn(l.threadId, renderLateReply({ from: l.name, answer }), { hop: l.hop });
+      if (l.route) this.ctx.s.channels.reroute(id, l.route);
+      if (thread.source === 'group') this.ctx.s.groups.adopt(id, thread, l.hop);
+    } catch (e) { this.ctx.log.warn(`passing ${l.name}'s late answer on failed`, errMsg(e)); }
   }
 
   /** The reply to a turn, once it ends (`null` after `ms`: the turn goes on, the caller stops waiting). */
-  private waitReply(agentMessageId: string, ms: number): Promise<{ message: Message; status: 'complete' | 'cancelled' | 'error' } | null> {
+  // LABIB: `later`: it can't come before the caller's own turn (in `threadId`) ends
+  private waitReply(threadId: string, agentMessageId: string, ms: number): Promise<{ message: Message; status: 'complete' | 'cancelled' | 'error' } | null | 'later'> {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => { this.replyWaiters.delete(agentMessageId); resolve(null); }, ms);
-      this.replyWaiters.set(agentMessageId, (message, status) => { clearTimeout(timer); resolve({ message, status }); });
+      let off = (): void => undefined;
+      const end = (r: { message: Message; status: 'complete' | 'cancelled' | 'error' } | null | 'later') => { clearTimeout(timer); this.replyWaiters.delete(agentMessageId); setImmediate(() => off()); resolve(r); };
+      const timer = setTimeout(() => end(null), ms);
+      this.replyWaiters.set(agentMessageId, (message, status) => end({ message, status }));
+      off = this.ctx.s.chat.awaitReply(threadId, agentMessageId, () => end('later'));
     });
   }
 
@@ -435,7 +465,14 @@ export class AgentBridgeService {
     const preface = renderBotMessagePreface({ from: { id: me.id, name: me.name }, you: { id: to.id, name: to.name }, waits: wait });
     const r = this.ctx.s.chat.send({ threadId: thread.id, text: p.text, attachments: [], images: [] }, 'bot', { quiet: true, from: { botId: me.id, name: me.name }, preface, hop });
     if (!wait) return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: false };
-    const done = await this.waitReply(r.agentMessageId, BOT_MESSAGE_WAIT_MS);
+    const done = await this.waitReply(a.threadId, r.agentMessageId, BOT_MESSAGE_WAIT_MS);
+    if (done === 'later') { // LABIB
+      const route = this.ctx.s.channels.routeOf(this.ctx.s.chat.currentAgentMessage(a.threadId)?.id ?? '');
+      const later: LaterReply = { threadId: a.threadId, name: to.name, hop, ...(route ? { route } : {}) };
+      this.owes(r.agentMessageId, later);
+      this.ctx.s.chat.owe(r.agentMessageId, later);
+      return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: false, later: true };
+    }
     if (!done) return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: null, timedOut: true };
     if (done.status === 'cancelled') return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: '(stopped before answering)', timedOut: false };
     return { bot: { id: to.id, name: to.name }, threadId: thread.id, reply: replyTextOf(done.message) || '(no answer)', timedOut: false };
@@ -450,7 +487,7 @@ export class AgentBridgeService {
     const replies = await Promise.all(targets.map(async (b) => {
       try {
         const r = await this.messageBot(a, { bot: b.id, text: p.text, wait: p.wait });
-        return { bot: r.bot, reply: r.reply, timedOut: r.timedOut };
+        return { bot: r.bot, reply: r.reply, timedOut: r.timedOut, ...(r.later ? { later: true } : {}) /* LABIB */ };
       } catch (e) { return { bot: { id: b.id, name: b.name }, reply: `(couldn't deliver: ${e instanceof Error ? e.message : String(e)})`, timedOut: false }; }
     }));
     return { replies };

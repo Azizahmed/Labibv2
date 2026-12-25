@@ -17,6 +17,7 @@ import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
 import type { StoredChannel } from '../store';
 import { errMsg, RpcError } from '../util';
+import type { TurnRoute } from './places'; // LABIB
 import { TelegramRunner } from './telegramRunner';
 import { FIRST_TELEGRAM, START_RETRY_DELAYS_MS, type TelegramTurn, telegramAgent, telegramErrorText } from './telegramShared';
 export { FIRST_TELEGRAM, TOKEN_ELSEWHERE, START_RETRY_DELAYS_MS, telegramErrorText, isTransientTelegramError, telegramAbout, photoKey } from './telegramShared';
@@ -129,6 +130,23 @@ export class ChannelsService {
 
   /** a turn sent from Telegram: its reply goes back there */
   trackTurn(agentMessageId: string, t: TelegramTurn): void { this.telegramTurns.set(agentMessageId, t); }
+
+  /** LABIB: where a turn's reply goes back to, on Telegram or another service, as it is kept over a restart (places.ts). */
+  routeOf(replyId: string): TurnRoute | undefined {
+    const t = this.telegramTurns.get(replyId);
+    if (t) { const { sentFiles: _f, sending: _s, ...turn } = t; return { service: 'telegram', turn }; }
+    const m = this.ctx.s.messengers?.routeOf(replyId);
+    if (m) return { service: 'messenger', turn: m };
+    const c = this.ctx.s.chatChannels?.routeOf?.(replyId);
+    return c ? { service: 'chat', turn: c } : undefined;
+  }
+
+  /** LABIB: that reply (after a restart, or another reply in its place) goes back there. */
+  reroute(replyId: string, route: TurnRoute): void {
+    if (route.service === 'telegram') this.trackTurn(replyId, route.turn as unknown as TelegramTurn);
+    else if (route.service === 'messenger') this.ctx.s.messengers.reroute(replyId, route.turn);
+    else this.ctx.s.chatChannels?.reroute?.(replyId, route.turn);
+  }
 
   /** the Telegram chat waiting on a turn in this thread (the latest one, if several) */
   private askingIn(threadId: string): TelegramTurn | undefined {

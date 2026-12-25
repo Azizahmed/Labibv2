@@ -566,6 +566,15 @@ export class GroupsService {
     this.setWorking(g.id, to.id, true, chatId);
   }
 
+  /** LABIB: a member's turn that waited for a free place on the cloud computer over a restart: its reply still goes to the room. */
+  adopt(replyId: string, thread: Thread, hop: number): void {
+    const g = thread.groupId ? this.list().find((x) => x.id === thread.groupId) : undefined;
+    if (!g?.botIds.includes(thread.botId)) return;
+    const chatId = thread.groupChatId ?? g.id;
+    this.pending.set(replyId, { groupId: g.id, chatId, botId: thread.botId, hop });
+    this.setWorking(g.id, thread.botId, true, chatId);
+  }
+
   private setWorking(groupId: string, botId: string, on: boolean, chatId?: string): void {
     const g = this.list().find((x) => x.id === groupId);
     if (!g) return;

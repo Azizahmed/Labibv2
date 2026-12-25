@@ -148,6 +148,27 @@ describe('the heartbeat', () => {
     expect(cap()).toBe(11);
   });
 
+  it('starts what waits for a free place once the owner moved to a larger plan', async () => {
+    let answer: Record<string, unknown> = { state: 'ok', idleSleepSeconds: 900, noticeSeq: 0, agentsAtOnce: 1 };
+    const b = backend(() => answer);
+    const h = await makeHeadless({ env: ENV, fetch: b.f });
+    await h.heartbeat.tick();
+    const s = h.core.ctx.s;
+    const providerId = s.bots.list()[0]!.providerId;
+    const say = (name: string, text: string) => s.chat.send({ botId: s.bots.create({ name, providerId }).id, text, attachments: [], images: [] });
+    const first = say('Ada', 'slow work');
+    const second = say('Ben', 'hello');
+    const placeOf = () => s.threads.require(second.userMessage.threadId).place;
+    expect(placeOf()).toMatchObject({ atOnce: 1, ahead: 0 });
+    await h.heartbeat.tick();
+    expect(CloudHeartbeatSchema.parse(b.calls.at(-1)!.body).busy).toBe(true);
+    answer = { ...answer, agentsAtOnce: 5 };
+    await h.heartbeat.tick();
+    await expect.poll(() => s.threads.findMessage(second.userMessage.threadId, second.agentMessageId), { timeout: 5000 }).toBeDefined();
+    expect(placeOf()).toBeUndefined();
+    await s.chat.cancel(first.userMessage.threadId);
+  });
+
   it('reports the devices paired here by the identity the backend knows them by, and never a token', async () => {
     const b = backend();
     const h = await makeHeadless({ env: ENV, fetch: b.f });

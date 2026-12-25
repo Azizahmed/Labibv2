@@ -53,6 +53,7 @@ import { mockLibraryOption, seedLibraryPreview } from './mockLibrary'; // LABIB:
 import { plusActions } from '../features/rail/PlusMenu'; // LABIB: ?library=agent opens New agent as the + menu does
 import { seedLeftovers } from './mockLeftovers'; // LABIB: the release check's leftovers in the preview
 import { mockFoldersOption } from './mockFolders'; // LABIB: Settings › Agent capabilities › Folders
+import { seedPlaces } from './mockPlaces'; // LABIB
 import { mockFullAccessOption, mockOutwardOption, quietForNotices } from './mockOutward'; // LABIB: a bot's outward action counting down with Undo, and the Full access warning
 
 type AnyHandler = (event: EventName, payload: unknown, seq: number) => void;
@@ -130,6 +131,7 @@ export class MockGateway implements GatewayLike {
     for (const t of this.db.threads) if (names[t.botId]) { t.providerId = APPUBOT_AI_PROVIDER_ID; t.modelId = credit.defaultModel; }
     this.db.devices = [];
     this.db.pendingPermissions = [];
+    seedPlaces(this); // LABIB: `?place=1`, a message that waits for a free place (dev/mockPlaces.ts)
   }
 
   /* ---------- GatewayLike ---------- */

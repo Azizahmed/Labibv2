@@ -75,7 +75,7 @@ export function helpText(bot: Pick<Bot, 'name'>): string {
 export function statusText(bot: Bot, thread: Thread, providers: readonly Provider[], now = Date.now()): string {
   const effort = thread.efforts.find((e) => e.id === thread.effortId)?.name ?? thread.effortId;
   const mode = thread.modes.find((m) => m.id === thread.modeId)?.name;
-  const state = thread.status === 'running' ? '🟢 working on it' : thread.status === 'waiting' ? '🟡 waiting for you' : thread.status === 'error' ? '🔴 last turn failed' : '⚪️ idle';
+  const state = thread.place ? '⏳ waiting for a free place' /* LABIB */ : thread.status === 'running' ? '🟢 working on it' : thread.status === 'waiting' ? '🟡 waiting for you' : thread.status === 'error' ? '🔴 last turn failed' : '⚪️ idle';
   const row = (label: string, value: string) => `${label} <b>${esc(value)}</b>`;
   return [
     card(`🤖 ${esc(bot.name)}`, ...(bot.job ? [`<i>${esc(cut(bot.job, 160))}</i>`] : [])),

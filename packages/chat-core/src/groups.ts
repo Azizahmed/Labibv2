@@ -160,6 +160,17 @@ export function renderBotMessagePreface(o: { from: GroupBot; you: GroupBot; wait
   return `[A message from the bot ${o.from.name}, not from the user (the user sees it in both chats). Answer it as a colleague's: do what it asks within your job, with your own tools, and keep the answer short and useful. ${o.waits ? `${o.from.name} is waiting for your reply: it gets your whole answer.` : `${o.from.name} isn't waiting: your answer stays in this chat for the user.`} Don't message ${o.from.name} back with message_bot unless you need something from it.]`;
 }
 
+/**
+ * LABIB: what a bot is told when the answer it asked another for comes after its turn ended (all the plan's agents were
+ * at work, so the other could only start then): a turn of its own, to carry on from it.
+ */
+export function renderLateReply(o: { from: string; answer: string }): string {
+  return `[${o.from} answered the message you sent it with message_bot, once it had a free place to work in. Its whole answer:
+${o.answer}
+
+Carry on from it: finish what you were doing for the user, or tell them where things stand. Don't message ${o.from} again unless something is still missing. This note is from Labib, not the user.]`;
+}
+
 /** A bot's answer to a bot or a group, read off its reply message: its text parts (what it said aloud as bubbles included), never its tools. */
 export function replyTextOf(m: Pick<Message, 'parts' | 'status' | 'error'>): string {
   const text = m.parts.filter((p): p is Extract<typeof p, { type: 'text' }> => p.type === 'text').map((p) => p.text.trim()).filter(Boolean).join('\n\n');

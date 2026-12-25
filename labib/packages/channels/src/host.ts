@@ -612,6 +612,15 @@ export class ChatChannelsService {
 
   private conn(t: Turn): Connector | null { const r = this.runners.get(t.channelId); return r?.conn ?? r?.spare ?? null; }
 
+  /** Where a turn's reply goes back to, as the core keeps it over a restart (a turn that waits for a free place), and set again after it. */
+  routeOf(agentMessageId: string): Record<string, unknown> | undefined {
+    const t = this.turns.get(agentMessageId);
+    return t && { channelId: t.channelId, conversation: t.conversation, target: t.target, threadId: t.threadId, lang: t.lang };
+  }
+  reroute(agentMessageId: string, turn: Record<string, unknown>): void {
+    this.turns.set(agentMessageId, { ...(turn as unknown as Turn), sentFiles: new Set(), sending: Promise.resolve() });
+  }
+
   /** A message the bot sent mid-turn (`send_message`). */
   said(agentMessageId: string, text: string): void {
     const t = this.turns.get(agentMessageId);

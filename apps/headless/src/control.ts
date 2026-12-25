@@ -233,7 +233,8 @@ export class ControlApi {
     const drained = await s.chat.drainForStop(grace);
     await s.channels.pauseWebhooks().catch((e) => this.o.log.warn('removing the webhooks failed', errMsg(e)));
     try { core.ctx.store.flush(); } catch (e) { this.o.log.warn('flushing the store failed', errMsg(e)); }
-    const busy = s.chat.busyThreads();
+    // what waits for a free place stays in its line over the stop (core places.ts): nothing of it runs now
+    const busy = s.chat.busyThreads() - s.chat.waitingForPlace();
     this.o.log.info(`control: prepared for ${req.reason}: ${drained.finished ? 'nothing was running' : `${drained.cancelled} turn(s) cancelled`}`);
     return ok({ drained: busy === 0, busyThreads: busy });
   }

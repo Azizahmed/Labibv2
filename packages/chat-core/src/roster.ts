@@ -52,6 +52,13 @@ export function buildRoster<B extends Bot, T extends Thread>(
     });
 }
 
+/**
+ * LABIB: whether one of a bot's own chats waits for a free place on the cloud computer (`Thread.place`); a room's threads
+ * are the room's.
+ */
+export const botWaits = (threads: readonly Pick<Thread, 'botId' | 'source' | 'place'>[], botId: string | undefined): boolean =>
+  !!botId && threads.some((t) => t.botId === botId && t.source !== 'group' && !!t.place);
+
 /** The row's second line: "Needs you…", "Working…", the last message (markdown stripped), the bot's job, or "Say hi". */
 export function rosterPreview(bot: Pick<Bot, 'job'>, chat: Pick<Thread, 'lastMessagePreview'> | undefined, presence: BotPresence): string {
   if (presence === 'needs-you') return 'Needs you…';

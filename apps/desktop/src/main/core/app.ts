@@ -234,6 +234,7 @@ export function createCore(deps: CoreDeps): Core {
 
   let started = false;
   let offWake: (() => void) | null = null;
+  let placesTimer: ReturnType<typeof setTimeout> | undefined; // LABIB: when what waits for a free place starts after a restart
 
   // LABIB: the person's secrets sync too, sealed (docs/SYNC-PLAN.md, Phase 4): once every service that keeps some stands,
   // and before another copy can connect
@@ -351,6 +352,7 @@ export function createCore(deps: CoreDeps): Core {
       traceMark('core:stores');
       // threads that were mid-turn when the app quit
       for (const t of s.threads.list({ limit: 100_000 })) if (t.status !== 'idle') store.threads.put({ ...t, status: 'idle' });
+      s.chat.restorePlaces(); // LABIB: what waited for a free place on the cloud computer, before anything new comes in
       // before anything that can fail: it also undoes lid mode a crashed run left on
       await s.power.start().catch((e) => log.error('power start failed', errMsg(e)));
       traceMark('core:power');
@@ -420,6 +422,9 @@ export function createCore(deps: CoreDeps): Core {
         // the work a restart for an update stopped
         s.appUpdate.scheduleResume();
       }
+      // LABIB: once the chat channels had a moment to connect: a reply to Telegram goes out there
+      if (deps.quiet) s.chat.openPlaces();
+      else placesTimer = setTimeout(() => s.chat.openPlaces(), 5000);
     },
 
     async stop() {
@@ -428,6 +433,8 @@ export function createCore(deps: CoreDeps): Core {
       };
       // first: index.ts gives stop() only 8s, and sleep must come back on
       await step('power', () => s.power.stop());
+      clearTimeout(placesTimer); // LABIB: nothing that waits for a place starts as Labib closes
+      s.chat.shutPlaces();
       offWake?.();
       offWake = null;
       s.syncSwitch?.stop();

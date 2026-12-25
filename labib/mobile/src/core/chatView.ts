@@ -8,7 +8,7 @@
 import { translate } from './i18n';
 import { learnedLine, type LearnedLine, type LearnedPart } from './learned';
 import { isLocalId, messageRawText, sentenceText, splitFileLines, toolSentence, withoutNoReply, groupAuthorName, type ToolCallPart } from '@appubot/chat-core';
-import type { FileAttachment, GroupMessage, Message, Part } from '@appubot/protocol';
+import { unreadMark, type FileAttachment, type GroupMessage, type Message, type Part } from '@appubot/protocol';
 import { refusalWords, toolLineText } from '@labib/outward';
 
 export interface Step {
@@ -58,6 +58,8 @@ export type Row =
       state: 'sent' | 'sending' | 'failed';
       /** a spoken message: its length and its waveform's seed (the recording's id), drawn over the words heard (wave 3 #1) */
       voice?: { ms: number; seed: string };
+      /** the bot never read it: taken back while it waited, or dropped by a Stop */
+      notRead?: boolean;
       createdAt: number;
     }
   | {
@@ -223,7 +225,12 @@ export function rowOf(m: Message, failed: ReadonlySet<string> = NONE): Row | nul
 
 /** The thread's rows, oldest first. */
 export function rowsOf(messages: readonly Message[], failed: ReadonlySet<string> = NONE): Row[] {
-  return messages.flatMap((m) => { const r = rowOf(m, failed); return r ? [r] : []; });
+  // an empty stopped reply says which message it is about (protocol `unreadMark`)
+  const notRead = new Set(messages.flatMap((m) => unreadMark(m) ?? []));
+  return messages.flatMap((m) => {
+    const r = rowOf(m, failed);
+    return !r ? [] : r.kind === 'user' && notRead.has(r.id) ? [{ ...r, notRead: true }] : [r];
+  });
 }
 
 /** Whether a turn is running in the thread: its latest reply is still being written. */

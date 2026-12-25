@@ -95,7 +95,7 @@ const CHANNELS: ReadonlySet<string> = new Set(['channels', 'messengers', 'chatCh
 const wholeThread = (rec: { get?: unknown } & Record<string, unknown> | ReadonlyMap<string, unknown>): boolean => (rec instanceof Map ? rec.has('providerId') : 'providerId' in rec);
 
 /** A thread's fields that are this machine's: the agent session, its folder, whether it is running now. */
-export const THREAD_LOCAL: readonly string[] = ['acpSessionId', 'cwd', 'status', 'held', 'fallback'];
+export const THREAD_LOCAL: readonly string[] = ['acpSessionId', 'cwd', 'status', 'held', 'place', 'fallback'];
 /** A chat has no place of its own (the apps list chats by date): told, two copies would overrule each other's for ever. */
 const THREAD_UNSYNCED: ReadonlySet<string> = new Set([...THREAD_LOCAL, POS]);
 

@@ -43,6 +43,7 @@ export async function message(core: OfficeCore, a: CallerContext, args: Args, wa
     const chat = currentChat(core.s.threads.list({ botId: to.id, limit: 100_000 }), to.id);
     return fence('reply', JSON.stringify({ state: 'still_running', from: to.name, ...(chat ? { conversation: chat.id } : {}), note: 'It is still working: its reply will stay in its chat and office_read gets it later.' }, null, 2));
   }
+  if (r.later) return fence('reply', JSON.stringify({ state: 'waiting', from: to.name, conversation: r.threadId, note: 'As many agents work on this cloud computer now as the plan allows, you among them. It starts when one finishes and its answer comes to you here by itself: tell the person you are waiting for it, and end your turn.' }, null, 2));
   if (r.reply === '(stopped before answering)') return fence('reply', JSON.stringify({ state: 'stopped', from: to.name, conversation: r.threadId }, null, 2));
   return fence('reply', JSON.stringify({ state: 'answered', from: to.name, conversation: r.threadId, reply: clip(redact(plain(r.reply ?? '')), REPLY_CHARS) }, null, 2));
 }

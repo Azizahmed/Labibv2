@@ -624,6 +624,13 @@ export class MessengersService {
 
   /* -------------------------------------------- questions and approvals */
 
+  /** LABIB: where a turn's reply goes back to, as it is kept over a restart (places.ts), and set again after it. */
+  routeOf(replyId: string): Record<string, unknown> | undefined {
+    const t = this.turns.get(replyId);
+    return t && { runnerId: t.runnerId, place: t.place, threadId: t.threadId, ...(t.who ? { who: t.who } : {}) };
+  }
+  reroute(replyId: string, turn: Record<string, unknown>): void { this.turns.set(replyId, turn as unknown as Turn); }
+
   /** the turn waiting in this thread (the latest one, if several) */
   private askingIn(threadId: string): Turn | undefined {
     let found: Turn | undefined;

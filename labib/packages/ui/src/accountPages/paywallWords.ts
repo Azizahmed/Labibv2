@@ -52,6 +52,8 @@ export function paywallSpecWords(k: PaywallKind, id?: string): string {
 export const agentsAtOnceWords = (n: number): string => tn('labib.plan.agents', n);
 /** the most agents a plan's computer works at the same time (undefined for a plan Labib doesn't name) */
 export const planAgentsAtOnce = (id: string | undefined): number | undefined => (id ? (PLAN_AGENTS_AT_ONCE as Record<string, number>)[id] : undefined);
+/** the most any plan works at the same time (a plan with this many has no larger one) */
+export { MOST_AGENTS_AT_ONCE } from '@labib/brand';
 /** "5 hours of voice a month" («5 ساعات من المحادثة الصوتية شهريا», the count agreeing: ساعتان، 20 ساعة) */
 export const voiceHoursWords = (n: number): string => tn('labib.plan.voice', n);
 /** the hours of spoken replies a plan includes each month (undefined for a plan Labib doesn't name) */

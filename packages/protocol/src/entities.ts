@@ -263,6 +263,19 @@ export const ThreadHoldSchema = z.object({
   waiting: z.boolean().optional(),
 });
 export type ThreadHold = z.infer<typeof ThreadHoldSchema>;
+/**
+ * LABIB: the chat's messages wait for a free place on the cloud computer: as many agents run there as the plan allows
+ * (`atOnce`), and it starts by itself when one finishes. `ahead`: how many other chats are before it. `messages`: the
+ * person's (or another agent's) messages that wait, in order; none for a turn of Labib's own. An app from before it
+ * leaves the field out and shows the message with no answer yet.
+ */
+export const ThreadPlaceSchema = z.object({
+  since: Timestamp,
+  atOnce: z.number().int().nonnegative(),
+  ahead: z.number().int().nonnegative().default(0),
+  messages: z.array(Id).default([]),
+});
+export type ThreadPlace = z.infer<typeof ThreadPlaceSchema>;
 export const HOLD_GRACE_MS = 30_000;
 export const HOLD_RECHECK_MS = 15 * 60_000;
 
@@ -445,6 +458,7 @@ export const ThreadSchema = z.object({
   fallback: ThreadFallbackSchema.optional(),
   /** a message waiting on a usage limit (`chat.hold`) */
   held: ThreadHoldSchema.optional().catch(undefined),
+  place: ThreadPlaceSchema.optional().catch(undefined), // LABIB: waits for a free place on the cloud computer
   /** `group`: the bot's thread for one group's conversation (never its current thread; `groupId` names the group) */
   source: z.enum(['desktop', 'mobile', 'routine', 'channel', 'group']).default('desktop'),
   routineId: Id.optional(),

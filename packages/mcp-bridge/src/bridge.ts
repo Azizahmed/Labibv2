@@ -409,10 +409,13 @@ server.registerTool('react', { description: B.react.description, inputSchema: B.
 });
 const routineLine = (r: { id: string; name: string; when: string; schedule: string; enabled: boolean; deliverTo: string; nextRunAt?: number }) =>
   `- ${r.name} (id ${r.id}): ${r.when} [${r.schedule}], ${r.enabled ? 'on' : 'off'}, results: ${r.deliverTo === 'thread' ? 'kept in the chat' : 'notify'}${r.nextRunAt ? `, next ${new Date(r.nextRunAt).toLocaleString()}` : ''}`;
+// LABIB: every agent the plan runs at once is busy or waiting, this one among them
+const laterText = (name: string) => `${name} has your message and starts when an agent on this cloud computer finishes: as many run now as the plan allows, you among them. Its answer comes to you here by itself, so don't message it again. Finish what doesn't need it, tell the user in one line that you are waiting for ${name}, and end your turn.`;
 server.registerTool('message_bot', { description: B.message_bot.description, inputSchema: B.message_bot.input.shape, _meta: always }, async ({ bot, text: t, wait }) => {
   try {
     await waitConnected();
     const r = await client.call('agent.bots.message', { bot, text: t, ...(wait === undefined ? {} : { wait }) });
+    if (r.later) return text(laterText(r.bot.name)); // LABIB: it waits for a place only this turn's end can give
     if (r.reply === null) return text(r.timedOut ? `${r.bot.name} is still working on it (no reply within the wait). Its answer stays in its chat; the user can read it there.` : `Sent to ${r.bot.name}. Its reply stays in its chat.`);
     return text(`${r.bot.name} replied:\n${r.reply}`);
   } catch (e) { return err(e); }
@@ -421,7 +424,7 @@ server.registerTool('message_bots', { description: B.message_bots.description, i
   try {
     await waitConnected();
     const r = await client.call('agent.bots.broadcast', { text: t, ...(bot_ids ? { botIds: bot_ids } : {}), ...(wait === undefined ? {} : { wait }) });
-    return text(r.replies.map((x) => `## ${x.bot.name}\n${x.reply ?? (x.timedOut ? '(still working: no reply within the wait)' : '(sent)')}`).join('\n\n'));
+    return text(r.replies.map((x) => `## ${x.bot.name}\n${x.reply ?? (x.later ? laterText(x.bot.name) : x.timedOut ? '(still working: no reply within the wait)' : '(sent)')}`).join('\n\n'));
   } catch (e) { return err(e); }
 });
 server.registerTool('list_groups', { description: B.list_groups.description, inputSchema: B.list_groups.input.shape }, async () => {

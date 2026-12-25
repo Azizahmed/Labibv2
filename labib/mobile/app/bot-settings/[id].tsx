@@ -6,6 +6,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { isDefaultThreadTitle } from '@appubot/chat-core';
+import { placeWords } from '@labib/outward';
 import { shownPreview, stripMarkdown, type AppConnection, type Routine, type Skill } from '@appubot/protocol';
 import { PLAN_MONTHLY_HALALAS, SITE_ROOT, sarPrice } from '@labib/brand';
 import { activeComputer } from '../../src/core/computers';
@@ -131,7 +132,7 @@ export default function BotSettings() {
               <Section>
                 {botThreads.map((tr, i) => {
                   const title = isDefaultThreadTitle(tr.title) || tr.title.trim() === bot.name ? '' : tr.title.trim();
-                  const preview = previewLine(stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim(), lang, tr.status === 'error');
+                  const preview = tr.place ? placeWords(lang).short : previewLine(stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim(), lang, tr.status === 'error');
                   const at = Math.max(tr.updatedAt, tr.lastActiveAt ?? 0);
                   return (
                     <Row

@@ -8,10 +8,11 @@
 import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { Bot } from '@appubot/protocol';
+import { placeWords } from '@labib/outward';
 import { chatSides } from '../core/chatSides';
 import { clipLength, durationText, failedWords, liveStep, stepWords, stepsTally, waveBars, type Block, type Row, type RoomRow, type Step } from '../core/chatView';
 import type { LearnedLine } from '../core/learned';
-import { retrySend, undoLearned } from '../platform/app';
+import { retrySend, takeBack, undoLearned } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { BotFace } from './BotFace';
 import { BotCard } from './cards/BotCard';
@@ -168,12 +169,31 @@ function BlockView({ b, bot, threadId, messageId, live }: { b: Block; bot?: Pick
   }
 }
 
-export const RowView = memo(function RowView({ row, bot, threadId, head, from }: {
+/** Under a message in the line for a free place: that it waits, and Cancel. */
+function WaitsForPlace({ threadId, messageId }: { threadId: string; messageId: string }) {
+  const { lang } = useWords();
+  const { c } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const w = placeWords(lang);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <Icon name="clock" size={12} color={c.muted} />
+      <AppText size="note" tone="muted">{w.short}</AppText>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => { haptics.press(); setBusy(true); void takeBack(threadId, messageId).finally(() => setBusy(false)); }} hitSlop={12}>
+        <AppText size="note" weight="semibold" tone="link">{w.cancel}</AppText>
+      </Pressable>
+    </View>
+  );
+}
+
+export const RowView = memo(function RowView({ row, bot, threadId, head, from, place }: {
   row: Row; bot?: Pick<Bot, 'id' | 'name' | 'color'>; threadId?: string;
   /** the first reply of an agent's run (core/chatView `replyHeads`): its face and name go over it */
   head?: boolean;
   /** the agent that wrote a hand-off's answer, for its face and colour */
   from?: Pick<Bot, 'id' | 'name' | 'color'>;
+  /** this message waits for a free place on the cloud computer (`Thread.place`): it can still be taken back */
+  place?: boolean;
 }) {
   const { t, lang, rtl } = useWords();
   const { c } = useTheme();
@@ -199,6 +219,7 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from }:
             <AppText size="note" tone="danger">{t('chat.notSent')} · <AppText size="note" weight="semibold" tone="danger">{t('chat.tryAgain')}</AppText></AppText>
           </Pressable>
         ) : null}
+        {place ? <WaitsForPlace threadId={threadId ?? ''} messageId={row.id} /> : row.notRead ? <AppText size="note" tone="muted">{t('chat.notRead')}</AppText> : null}
       </View>
     );
   }

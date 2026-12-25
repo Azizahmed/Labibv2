@@ -41,10 +41,18 @@ import { checkCreditPick } from './credit';
 import { ROUTINE_NOTE_REASON, newNoteState, takeNote, type NoteState } from './notes';
 import type { Answerer } from './agentBridge'; // LABIB: who answered a card
 // LABIB: a shell command that sends, posts, pays or deletes waits the countdown with Undo (labib/packages/outward)
-import { CLAUDE_ASK_RULES, commandSpec } from '@labib/outward';
+import { CLAUDE_ASK_RULES, commandSpec, placeWords } from '@labib/outward';
+import { PLACE_KEPT_MS, PLACE_LOOK_MS, PLACE_TELL_MS, PlacesFile, type LaterReply, type TurnRoute, type WaitingJob } from './places'; // LABIB: waits for a free place on the cloud computer
+import type { HandoffPending } from './handoffs';
+import { WORKFLOW_CHAT_RUN } from '@appubot/protocol'; // LABIB
 
 /** LABIB: a chat whose agent's engine is no longer on this computer (outward `engineGone` says it in Arabic) */
 export const ENGINE_GONE = 'This agent’s engine is no longer available. Pick another in its settings.';
+
+/** LABIB: as many agents run on the cloud computer as the plan allows; only a warm-up or a turn nobody sees meets it. */
+class PlacesTaken extends RpcError {
+  constructor(cap: number) { super('busy', `Your cloud computer is already running ${cap} agents at once. Wait for one to finish, or stop it, and try again.`); }
+}
 
 type Via = Message['via'];
 type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
@@ -80,6 +88,12 @@ interface Job {
   hop?: number;
   /** user explicitly picked a model for a held message: stay on it for this turn */
   stay?: boolean;
+  // LABIB: kept with a turn that waits for a free place (places.ts): the chat channel it came from was told of the wait;
+  // the hand-off its reply carries; the chat its reply is owed to; where its reply goes back to outside the app
+  told?: boolean;
+  handoff?: HandoffPending;
+  later?: LaterReply;
+  route?: TurnRoute;
 }
 
 /**
@@ -141,6 +155,10 @@ interface ThreadRun {
   opening?: Promise<string>;
   inflight: boolean;
   queue: Job[];
+  /** LABIB: since when it waits for a free place on the cloud computer (`line`): the first of `queue` starts then */
+  waitsSince?: number;
+  /** LABIB: its queue is in the places file: it waits, or it waited and messages are still behind its turn */
+  kept?: boolean;
   job?: Job;
   agentMsg?: Message;
   idxMap: Map<number, number>;
@@ -339,6 +357,18 @@ export class ChatService {
   private reactionTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   readonly hooks: RuntimeHooks;
+  // LABIB: the cloud computer's places (places.ts): the chats that wait for one, first come first
+  private line: string[] = [];
+  private places: PlacesFile;
+  private placeLook?: ReturnType<typeof setInterval>;
+  /** a restart's line is back but nothing starts yet (`openPlaces`) */
+  private placesShut = false;
+  /** sessions being closed to make room: a new one starts once they are gone */
+  private closings = new Set<Promise<unknown>>();
+  /** replies a running turn waits for (`message_bot`), by its chat, and how it stops waiting */
+  private awaited = new Map<string, Map<string, () => void>>();
+  /** `PLACE_TELL_MS`, shorter in tests */
+  placeTellMs = PLACE_TELL_MS;
   /** `OPENING_NOTE_AFTER_MS`, shorter in tests */
   openingNoteAfterMs = OPENING_NOTE_AFTER_MS;
   // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
@@ -359,6 +389,7 @@ export class ChatService {
     this.briefings = new Briefings(ctx); // LABIB
     this.sentIds = new SentIds(join(systemDirOf(ctx.paths), 'sent-ids.json'), ctx.log);
     this.retiredFile = join(systemDirOf(ctx.paths), 'retired-models.json');
+    this.places = new PlacesFile(join(systemDirOf(ctx.paths), 'waiting-places.json'), ctx.log); // LABIB
     try {
       const saved = JSON.parse(readFileSync(this.retiredFile, 'utf8')) as { models?: unknown };
       if (Array.isArray(saved.models)) for (const id of saved.models) if (typeof id === 'string') noteRetiredModel(id);
@@ -465,7 +496,7 @@ export class ChatService {
   /** `quiet`: no "done" notification when the turn ends (a routine that only keeps its result in the chat) */
   /** `device`: who sent it (the gateway's device id), which a `clientId` is that device's own for */
   /** `waits`: it waits for a turn running there instead of cutting in (a task handed over from another chat) */
-  send(p: MethodParams<'chat.send'>, via: Via = 'desktop', opts: { quiet?: boolean; device?: string; from?: Message['from']; preface?: string; hop?: number; routine?: Message['routine']; waits?: boolean } = {}): { userMessage: Message; agentMessageId: string } {
+  send(p: MethodParams<'chat.send'>, via: Via = 'desktop', opts: { quiet?: boolean; device?: string; from?: Message['from']; preface?: string; hop?: number; routine?: Message['routine']; waits?: boolean; handoff?: HandoffPending /* LABIB */ } = {}): { userMessage: Message; agentMessageId: string } {
     // a stopped version (the version policy) takes no turns, from the app, Telegram or a routine
     this.ctx.s.appUpdate?.assertWorking();
     // sent again by a device whose connection dropped before the answer (or whose app was closed meanwhile, or after
@@ -546,6 +577,7 @@ export class ChatService {
     const job: Job = {
       userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}), ...(p.pages ? { pages: p.pages } : {}),
       ...(opts.preface ? { preface: opts.preface } : {}), ...(opts.hop !== undefined ? { hop: opts.hop } : {}),
+      ...(opts.handoff ? { handoff: opts.handoff } : {}), // LABIB
     };
     this.ctx.s.analytics?.capture('message_sent', { via, agent: agentKind(bot.providerId), attachments: attachments.length, images: p.images?.length ?? 0 });
     this.start(thread.id, job);
@@ -600,12 +632,15 @@ export class ChatService {
     const run = this.run(threadId);
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
+    // LABIB: the chat waits for a free place: this one waits behind what it already has there, in order
+    if (run.waitsSince !== undefined) { this.waitBehind(run, job); return; }
     if (this.closing) { run.queue.push(job); return; }
     if (!run.inflight) { void this.runTurn(run, job); return; }
     // a message sent while the bot works goes into its turn where the agent can take it (Claude Code, Codex, OpenCode),
     // else after it; it waits in the queue until the agent says it took it, so it is never lost
     const steerable = !run.hidden && !run.queue.length && !!run.sessionId && !!job.userMsg;
     run.queue.push(job);
+    if (run.kept) this.savePlaces(); // LABIB
     // the user comes first: a hidden turn gives way (it ends cancelled and the queue moves on)
     if (run.hidden && run.sessionId) void this.ctx.runtime.cancel(run.sessionId).catch(() => undefined);
     if (steerable) void this.steer(run, job);
@@ -657,6 +692,7 @@ export class ChatService {
     // its answer goes out whatever the bot sent before (`say`)
     if (midJob) (run.notes ??= newNoteState()).owed = true;
     run.queue.splice(i, 1);
+    if (run.kept) this.savePlaces(); // LABIB
     const before = run.agentMsg;
     const threads = this.ctx.s.threads;
     this.dropOpeningNote(run);
@@ -818,6 +854,7 @@ export class ChatService {
     const sid = this.liveSession(run.threadId);
     const bot = thread && this.ctx.s.bots.get(thread.botId);
     if (!thread || !bot || !sid || run.inflight || run.queue.length || run.userTurns === 0 || this.ctx.s.appUpdate?.stopped) return;
+    if (!this.placeFree(run)) return; // LABIB: every place is taken: its agent is about to be let go
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     run.inflight = true;
@@ -842,6 +879,7 @@ export class ChatService {
       const next = this.closing ? undefined : run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
       else this.armIdleTimer(run);
+      this.fillPlaces(); // LABIB
     }
   }
 
@@ -863,7 +901,7 @@ export class ChatService {
       this.ctx.log.info(`thread ${threadId}: starting the agent to compact failed`, errMsg(e));
       return false;
     }
-    if (!idle() || run.needsPreface) return false;
+    if (!idle() || run.needsPreface || !this.placeFree(run) /* LABIB */) return false;
     this.clearIdleTimer(run);
     run.inflight = true;
     run.hidden = { text: '', part: -1 };
@@ -881,6 +919,7 @@ export class ChatService {
       const next = this.closing ? undefined : run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
       else this.armIdleTimer(run);
+      this.fillPlaces(); // LABIB
     }
   }
 
@@ -902,6 +941,239 @@ export class ChatService {
       this.dropSession(run);
       await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
     }
+  }
+
+  /* ------------------------------------ LABIB: a free place on the cloud computer */
+
+  /** How many agents the plan runs at the same time on this cloud computer; 0: as many as there are (a person's computer). */
+  private placeCap(): number { return Math.max(0, this.ctx.deps.cloud?.maxLiveSessions ?? 0); }
+
+  /** Whether a turn in `run` has a place: fewer than the plan's agents work, or are starting, in the other chats. */
+  private placeFree(run: ThreadRun): boolean {
+    const cap = this.placeCap();
+    if (!cap) return true;
+    let taken = 0;
+    for (const r of this.runs.values()) if (r !== run && (r.inflight || r.opening)) taken++;
+    return taken < cap;
+  }
+
+  /**
+   * A turn takes a place, or its chat joins the line with it (`false`: it isn't started now). `first`: the line itself
+   * starts it. Another turn never goes before those that wait, not even the next one of a chat that just finished: the
+   * agents take turns, and each chat keeps its own order.
+   */
+  private takePlace(run: ThreadRun, job: Job, first: boolean): boolean {
+    if ((first || !this.line.length) && this.placeFree(run)) {
+      if (run.kept) this.savePlaces(); // off the file before its agent hears of it
+      return true;
+    }
+    run.queue.unshift(job);
+    if (run.waitsSince === undefined) {
+      run.waitsSince = Date.now();
+      this.line.push(run.threadId);
+      this.ctx.log.info(`thread ${run.threadId}: ${this.placeCap()} agents already run; its message waits for a place (${this.line.length} in line)`);
+    }
+    run.kept = true;
+    // the words themselves are on the disk before the line says they wait
+    this.ctx.s.threads.flush(run.threadId);
+    this.placesChanged();
+    this.tellWait(run);
+    this.placeLook ??= setInterval(() => { this.fillPlaces(); this.looseWaits(); }, PLACE_LOOK_MS);
+    this.placeLook.unref?.();
+    this.looseWaits();
+    return false;
+  }
+
+  /** One more message for a chat that waits. A new agent's own greeting gives way to what the person wrote, as it does when it runs. */
+  private waitBehind(run: ThreadRun, job: Job): void {
+    if (job.fresh) run.queue = run.queue.filter((j) => j.userMsg || !(j.intro || j.opener));
+    run.queue.push(job);
+    this.ctx.s.threads.flush(run.threadId);
+    this.placesChanged();
+    this.tellWait(run);
+  }
+
+  private leaveLine(run: ThreadRun): void {
+    if (run.waitsSince === undefined) return;
+    run.waitsSince = undefined;
+    this.line = this.line.filter((id) => id !== run.threadId);
+  }
+
+  /**
+   * Starts what waits, first come first, while there is a place: a turn ended, an agent that was starting is up, the
+   * plan changed (the heartbeat), the computer works again.
+   */
+  fillPlaces(): void {
+    if (this.placesShut || this.closing || !this.line.length) { this.placesQuiet(); return; }
+    if (this.ctx.s.home?.away || this.ctx.s.appUpdate?.stopped || !this.ctx.s.system.cloudWorking()) return;
+    while (this.line.length) {
+      const run = this.runs.get(this.line[0]!);
+      if (!run) { this.line.shift(); continue; }
+      if (!run.queue.length || !this.ctx.s.threads.get(run.threadId)) { this.leaveLine(run); continue; }
+      if (!this.placeFree(run)) break;
+      this.leaveLine(run);
+      void this.runTurn(run, run.queue.shift()!, true);
+    }
+    this.placesChanged();
+    this.placesQuiet();
+  }
+
+  private placesQuiet(): void {
+    if (this.line.length || !this.placeLook) return;
+    clearInterval(this.placeLook);
+    this.placeLook = undefined;
+  }
+
+  /** The line moved: written down, and each chat in it says where it stands (`Thread.place`). */
+  private placesChanged(): void {
+    this.savePlaces();
+    const threads = this.ctx.s.threads;
+    const atOnce = this.placeCap();
+    for (const run of this.runs.values()) {
+      const thread = threads.get(run.threadId);
+      if (!thread) continue;
+      const ahead = this.line.indexOf(run.threadId);
+      if (run.waitsSince === undefined || ahead < 0) { if (thread.place) threads.update(thread.id, { place: undefined }, false); continue; }
+      const place = { since: run.waitsSince, atOnce, ahead, messages: run.queue.flatMap((j) => (j.userMsg ? [j.userMsg.id] : [])) };
+      if (JSON.stringify(thread.place) !== JSON.stringify(place)) threads.update(thread.id, { place, ...(thread.status === 'idle' ? {} : { status: 'idle' as const }) }, false);
+    }
+  }
+
+  private savePlaces(): void {
+    const keep = [...this.line.flatMap((id) => this.runs.get(id) ?? []), ...[...this.runs.values()].filter((r) => r.kept && r.waitsSince === undefined)];
+    this.places.write(keep.flatMap((run) => {
+      if (!run.queue.length) { run.kept = false; return []; }
+      const jobs = run.queue.map((j): WaitingJob => {
+        const route = this.ctx.s.channels?.routeOf(j.agentMessageId) ?? j.route;
+        return {
+          ...(j.userMsg ? { messageId: j.userMsg.id } : { text: j.text }), replyId: j.agentMessageId, via: j.via,
+          ...(j.after !== undefined ? { after: j.after } : {}), ...(j.preface ? { preface: j.preface } : {}), ...(j.hop !== undefined ? { hop: j.hop } : {}),
+          ...(j.quiet ? { quiet: true } : {}), ...(j.spoken ? { spoken: true } : {}), ...(j.pages ? { pages: j.pages } : {}), ...(j.stay ? { stay: true } : {}), ...(j.fresh ? { fresh: true } : {}),
+          ...(j.opener ? { opener: true } : {}), ...(j.intro ? { intro: true } : {}), ...(j.told ? { told: true } : {}),
+          ...(j.handoff ? { handoff: j.handoff } : {}), ...(j.later ? { later: j.later } : {}), ...(route ? { route } : {}),
+        };
+      });
+      return [{ threadId: run.threadId, ...(run.waitsSince !== undefined ? { since: run.waitsSince } : {}), at: run.queue[0]!.userMsg?.createdAt ?? Date.now(), jobs }];
+    }));
+  }
+
+  /** A message from a chat channel (Telegram, Slack…) that still waits after a moment: said there, once. */
+  private tellWait(run: ThreadRun): void {
+    if (!run.queue.some((j) => j.via === 'channel' && !j.told)) return;
+    // the channel notes where the reply goes right after it sent the message: kept with it over a restart
+    setImmediate(() => { if (run.kept && !this.closing) this.savePlaces(); });
+    const timer = setTimeout(() => {
+      if (run.waitsSince === undefined || this.closing) return;
+      const bot = this.ctx.s.bots.get(this.ctx.s.threads.get(run.threadId)?.botId ?? '');
+      for (const job of run.queue) {
+        if (job.via !== 'channel' || job.told || !bot) continue;
+        job.told = true;
+        const lang = /[\u0600-\u06FF]/.test(job.text) || (!/[A-Za-z]/.test(job.text) && this.ctx.deps.systemLanguage?.()?.startsWith('ar')) ? 'ar' : 'en';
+        const service = this.ctx.s.channels.routeOf(job.agentMessageId)?.service;
+        this.ctx.s.channels.said(job.agentMessageId, `⏳ ${placeWords(lang).channel({ bot: bot.name, atOnce: this.placeCap(), stop: service === 'telegram' ? '/stop' : service === 'chat' ? '!stop' : undefined })}`);
+      }
+      this.savePlaces();
+    }, this.placeTellMs);
+    timer.unref?.();
+  }
+
+  /**
+   * A running turn waits for the reply `replyId` of another chat (`message_bot`). Answers how to stop noting it.
+   * `giveUp` is called when that reply can't come before this very turn ends (`looseWaits`).
+   */
+  awaitReply(threadId: string, replyId: string, giveUp: () => void): () => void {
+    let mine = this.awaited.get(threadId);
+    if (!mine) this.awaited.set(threadId, (mine = new Map()));
+    mine.set(replyId, giveUp);
+    this.looseWaits();
+    return () => { mine.delete(replyId); if (!mine.size && this.awaited.get(threadId) === mine) this.awaited.delete(threadId); };
+  }
+
+  /**
+   * Agents that hold every place while each only waits, for another agent's reply or for the person, would keep the one
+   * they wait for out for good. Those waiting for a reply that is itself in the line stop waiting: their turns end, and
+   * the reply comes to them later (`agentBridge`).
+   */
+  private looseWaits(): void {
+    if (!this.line.length || !this.awaited.size || this.closing) return;
+    const holders = [...this.runs.values()].filter((r) => r.inflight || r.opening);
+    if (!holders.every((r) => this.awaited.get(r.threadId)?.size || this.ctx.s.threads.get(r.threadId)?.status === 'waiting')) return;
+    for (const r of holders) for (const [replyId, giveUp] of [...(this.awaited.get(r.threadId) ?? [])]) if (this.waitsForPlace(replyId)) giveUp();
+  }
+
+  /** Whether the turn that will write this reply is still in the line. */
+  waitsForPlace(replyId: string): boolean {
+    for (const id of this.line) if (this.runs.get(id)?.queue.some((j) => j.agentMessageId === replyId)) return true;
+    return false;
+  }
+
+  /** The reply of a waiting turn is owed to the chat that asked for it (kept with it over a restart). */
+  owe(replyId: string, later: LaterReply): void {
+    for (const run of this.runs.values()) {
+      const job = run.queue.find((j) => j.agentMessageId === replyId);
+      if (job) { job.later = later; if (run.kept) this.savePlaces(); }
+    }
+  }
+
+  /** Chats that only wait for a place (no turn of theirs runs): of `busyThreads`. */
+  waitingForPlace(): number { return this.line.length; }
+
+  /**
+   * After a restart: the line as it was, before anything new comes in. A turn whose reply is already in its chat had
+   * started: it isn't run again. Nothing starts until `openPlaces`.
+   */
+  restorePlaces(now = Date.now()): void {
+    const threads = this.ctx.s.threads;
+    this.placesShut = true;
+    for (const t of threads.list({ limit: 100_000 })) if (t.place) threads.update(t.id, { place: undefined }, false);
+    for (const chat of this.ctx.deps.cloud ? this.places.read() : []) {
+      const thread = threads.get(chat.threadId);
+      const bot = thread && this.ctx.s.bots.get(thread.botId);
+      // a workflow's step is tried again by its run (`WorkflowsService.start`), with a message of its own
+      const step = !!thread?.workflow && thread.workflow.runId !== WORKFLOW_CHAT_RUN;
+      if (!thread || !bot) continue;
+      const jobs = chat.jobs.flatMap((j): Job[] => {
+        try {
+          if (threads.findMessage(thread.id, j.replyId)) return [];
+          const msg = j.messageId ? threads.findMessage(thread.id, j.messageId) : undefined;
+          if (j.messageId ? msg?.role !== 'user' : !j.text) return [];
+          const base: Job = msg ? this.jobFor(msg, bot.id) : { agentMessageId: j.replyId, text: j.text!, images: [], attachments: [], via: j.via };
+          const { messageId: _m, replyId, text: _t, via: _v, ...rest } = j;
+          return [{ ...base, ...rest, agentMessageId: replyId }];
+        } catch (e) {
+          this.ctx.log.warn(`a message that waited in thread ${thread.id} couldn't be read again`, errMsg(e));
+          return [];
+        }
+      });
+      if (!jobs.length) continue;
+      for (const j of jobs) {
+        if (j.handoff) this.ctx.s.handoffs?.adopt(j.agentMessageId, { ...j.handoff, targetThreadId: thread.id });
+        if (j.later) this.ctx.s.agentBridge.owes(j.agentMessageId, j.later);
+        if (j.route) this.ctx.s.channels.reroute(j.agentMessageId, j.route);
+        if (thread.source === 'group' && !step) this.ctx.s.groups.adopt(j.agentMessageId, thread, j.hop ?? 0);
+      }
+      if (step || now - (chat.since ?? chat.at) > PLACE_KEPT_MS) { for (const j of jobs) this.markUnread(thread.id, j); continue; }
+      const run = this.run(thread.id);
+      run.queue.push(...jobs);
+      run.waitsSince = chat.since ?? now;
+      run.kept = true;
+      this.line.push(thread.id);
+    }
+    if (!this.line.length) { this.places.write([]); return; }
+    this.ctx.log.info(`${this.line.length} chat(s) still wait for a place after the restart`);
+    this.placeLook ??= setInterval(() => { this.fillPlaces(); this.looseWaits(); }, PLACE_LOOK_MS);
+    this.placeLook.unref?.();
+    this.placesChanged();
+  }
+
+  /** The app is closing: nothing in the line starts any more. */
+  shutPlaces(): void { this.placesShut = true; }
+
+  /** The services a turn needs stand: what waited over the restart starts, as far as there are places. */
+  openPlaces(): void {
+    this.placesShut = false;
+    for (const id of this.line) { const run = this.runs.get(id); if (run) this.tellWait(run); }
+    this.fillPlaces();
   }
 
   /**
@@ -942,7 +1214,8 @@ export class ChatService {
     this.start(thread.id, { agentMessageId: newId('msg'), text: renderIntroPrompt(bot, languageName(this.ctx.deps.systemLanguage?.())), images: [], attachments: [], via: 'system', quiet: true, intro: true }); // LABIB: `intro`
   }
 
-  private async runTurn(run: ThreadRun, job: Job): Promise<void> {
+  private async runTurn(run: ThreadRun, job: Job, first = false): Promise<void> {
+    if (!this.takePlace(run, job, first)) return; // LABIB: the plan's agents all run: it waits for a free place
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     run.inflight = true;
@@ -1068,6 +1341,7 @@ export class ChatService {
       else if (run.leaving && thread) void this.wrapUp(thread.id, thread.botId);
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
+      this.fillPlaces(); // LABIB
     }
   }
 
@@ -1146,7 +1420,7 @@ export class ChatService {
     clearTimeout(held.timer);
     run.held = undefined;
     if (!this.ctx.s.threads.get(run.threadId)) return;
-    if (run.inflight || this.closing) run.queue.unshift(held.job);
+    if (run.inflight || this.closing || run.waitsSince !== undefined /* LABIB */) { run.queue.unshift(held.job); if (run.kept) this.placesChanged(); }
     else void this.runTurn(run, held.job);
   }
 
@@ -1555,7 +1829,8 @@ export class ChatService {
 
   /** One session start at a time per chat: concurrent callers (a warm-up, the first turn) get the same one. */
   private ensureSession(run: ThreadRun, thread: Thread, bot: Bot): Promise<string> {
-    if (run.opening) return run.opening;
+    // LABIB: a warm-up of this chat was refused for want of a place just as its turn got one: the turn starts it itself
+    if (run.opening) return run.inflight && this.placeCap() ? run.opening.catch((e: unknown) => { if (e instanceof PlacesTaken) return this.ensureSession(run, thread, bot); throw e; }) : run.opening;
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     // LABIB: an agent whose engine is gone (a custom agent deleted, or one a bot was left on) fails in words a person can
@@ -1565,6 +1840,7 @@ export class ChatService {
     }).finally(() => {
       if (run.opening === p) run.opening = undefined;
       this.armIdleTimer(run);
+      this.fillPlaces(); // LABIB
     });
     run.opening = p;
     return p;
@@ -1765,27 +2041,33 @@ export class ChatService {
     const isCloud = cloudCap !== undefined;
     const cap = isCloud ? cloudCap : DESKTOP_MAX_LIVE_SESSIONS;
     if (cap <= 0) return;
-    const live = [...this.runs.values()].filter((r) => r !== forRun && (r.opening || (r.sessionId && this.ctx.runtime.getSession(r.sessionId)?.state !== 'closed' && this.ctx.runtime.getSession(r.sessionId)?.state !== 'error')));
-    if (live.length < cap) return;
+    // LABIB: a turn has its place already (`takePlace`); a warm-up or a turn nobody sees never takes one from those that wait
+    if (isCloud && !forRun.inflight && this.line.length) throw new PlacesTaken(cap);
+    const live = [...this.runs.values()].filter((r) => r !== forRun && ((isCloud && r.inflight) || r.opening || (r.sessionId && this.ctx.runtime.getSession(r.sessionId)?.state !== 'closed' && this.ctx.runtime.getSession(r.sessionId)?.state !== 'error')));
+    if (live.length < cap) { if (isCloud && this.closings.size) await Promise.all(this.closings); return; } // LABIB
     // idle ones first, least recently active first
     const idle = live
-      .filter((r) => !r.inflight && !r.queue.length && !r.opening && !r.leaving && !!r.sessionId)
+      .filter((r) => !r.inflight && (!r.queue.length || r.waitsSince !== undefined /* LABIB */) && !r.opening && !r.leaving && !!r.sessionId)
       .map((r) => ({ r, at: this.ctx.s.threads.get(r.threadId)?.lastActiveAt ?? 0 }))
       .sort((a, b) => a.at - b.at);
     for (const { r } of idle) {
       if (live.length - (cap - 1) <= 0) break;
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
-      if (r.inflight || r.queue.length || r.opening || r.leaving || !r.sessionId) continue;
+      if (r.inflight || (r.queue.length && r.waitsSince === undefined /* LABIB */) || r.opening || r.leaving || !r.sessionId) continue;
       const sid = r.sessionId;
       this.ctx.log.info(`${isCloud ? 'cloud' : 'desktop'}: closing ${r.threadId}'s idle agent to stay within ${cap} sessions`);
       this.dropSession(r);
-      await this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
+      const closed = this.ctx.runtime.closeSession(sid).catch((e) => this.ctx.log.warn(`closing session ${sid} failed`, errMsg(e)));
+      this.closings.add(closed); // LABIB: another turn making room meanwhile waits for it too
+      await closed.finally(() => this.closings.delete(closed));
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       const idx = live.indexOf(r);
       if (idx >= 0) live.splice(idx, 1);
     }
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
-    if (isCloud && live.length >= cap) throw new RpcError('busy', `Your cloud computer is already running ${cap} agents at once. Wait for one to finish, or stop it, and try again.`);
+    // a turn holds its place from before this (one more than the plan's only while a lowered plan's agents finish)
+    if (isCloud && this.closings.size) await Promise.all(this.closings);
+    if (isCloud && !forRun.inflight && live.length >= cap) throw new PlacesTaken(cap);
   }
 
   /**
@@ -1796,8 +2078,10 @@ export class ChatService {
   async drainForStop(graceMs: number): Promise<{ finished: boolean; cancelled: number }> {
     this.closing = true;
     const deadline = Date.now() + Math.max(0, graceMs);
-    while (this.busyThreads() > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, Math.min(1000, Math.max(50, deadline - Date.now()))));
-    const left = this.busyThreads();
+    // LABIB: those that wait for a place don't start now: they stay in the line, over the stop too (places.ts)
+    const working = () => this.busyThreads() - this.waitingForPlace();
+    while (working() > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, Math.min(1000, Math.max(50, deadline - Date.now()))));
+    const left = working(); // LABIB
     if (left) {
       this.ctx.log.info(`cloud: ${left} turn(s) still running after the grace; cancelling`);
       await this.cancelAll();
@@ -1810,12 +2094,13 @@ export class ChatService {
     this.closing = false;
     for (const run of this.runs.values()) {
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
-      if (run.inflight) continue;
+      if (run.inflight || run.waitsSince !== undefined /* LABIB */) continue;
       const next = run.queue.shift();
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
     }
+    this.fillPlaces(); // LABIB
   }
 
   /**
@@ -2276,7 +2561,7 @@ export class ChatService {
       if (run.inflight || run.queue.length || this.closing) return;
     }
     const notes = this.reactionNotes.get(threadId);
-    if (!notes?.length) return;
+    if (!notes?.length || !this.placeFree(run) /* LABIB: it goes with the next message */) return;
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
     this.clearIdleTimer(run);
     run.inflight = true;
@@ -2311,6 +2596,7 @@ export class ChatService {
       if (next && this.ctx.s.threads.get(run.threadId)) void this.runTurn(run, next);
       // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
       else this.armIdleTimer(run);
+      this.fillPlaces(); // LABIB
     }
   }
 
@@ -2353,7 +2639,8 @@ export class ChatService {
    * A turn of AppuBot's own on a thread (a goal's next step): `text` is its prompt, never stored or shown; the bot's
    * reply shows as its message. No "done" notification.
    */
-  ownTurn(threadId: string, text: string): string {
+  /** LABIB: `hop`: how deep an exchange between agents it goes on from */
+  ownTurn(threadId: string, text: string, o: { hop?: number } = {}): string {
     // a stopped version, or an AppuBot computer the backend paused, runs nothing of its own
     if (this.ctx.s.appUpdate?.stopped) throw new RpcError('update_required', this.ctx.s.appUpdate.stopped.message);
     if (this.ctx.s.home?.away) throw homeElsewhere(this.ctx.s.home); // LABIB
@@ -2362,7 +2649,7 @@ export class ChatService {
     // after whatever the thread holds now (the notice or the answer this turn follows), which may be stamped ahead of
     // the clock: messages made within the same millisecond are stamped one after another
     const newest = this.ctx.s.threads.messages(threadId, { limit: 1 }).at(-1)?.createdAt ?? 0;
-    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), quiet: true });
+    this.start(threadId, { agentMessageId, text, images: [], attachments: [], via: 'system', after: Math.max(Date.now(), newest), quiet: true, ...(o.hop !== undefined ? { hop: o.hop } : {}) /* LABIB */ });
     return agentMessageId;
   }
 
@@ -2493,7 +2780,8 @@ export class ChatService {
 
   /** Every thread's running and queued turns (this version was stopped: AppuBot only updates now). */
   async cancelAll(): Promise<void> {
-    const busy = [...this.runs.values()].filter((r) => r.inflight || r.queue.length).map((r) => r.threadId);
+    // LABIB: what only waits for a place while this computer stops for a moment goes on waiting (`drainForStop`)
+    const busy = [...this.runs.values()].filter((r) => r.inflight || (r.queue.length && !(this.closing && r.waitsSince !== undefined))).map((r) => r.threadId);
     await Promise.all(busy.map((id) => this.cancel(id).catch((e) => this.ctx.log.warn(`cancelling ${id} failed`, errMsg(e)))));
   }
 
@@ -2509,6 +2797,8 @@ export class ChatService {
       const at = run ? run.queue.findIndex((j) => j.userMsg?.id === o.messageId) : -1;
       if (!run || at < 0) return { ok: true, removed: false };
       const [job] = run.queue.splice(at, 1);
+      if (!run.queue.length) this.leaveLine(run); // LABIB
+      if (run.kept) this.placesChanged();
       this.markUnread(threadId, job!);
       return { ok: true, removed: true };
     }
@@ -2520,6 +2810,7 @@ export class ChatService {
       return { ok: true };
     }
     this.ctx.s.handoffs?.stopFor(threadId);
+    this.ctx.s.agentBridge.forgetOwed(threadId); // LABIB: nor does an answer it still waits for start it again
     const run = this.runs.get(threadId);
     if (!run) return { ok: true };
     if (run.held) {
@@ -2527,7 +2818,10 @@ export class ChatService {
       run.held = undefined;
       if (this.ctx.s.threads.get(threadId)?.held) this.ctx.s.threads.update(threadId, { held: undefined }, false);
     }
-    for (const job of run.queue.splice(0)) this.markUnread(threadId, job);
+    const dropped = run.queue.splice(0);
+    this.leaveLine(run); // LABIB
+    if (run.kept) this.placesChanged();
+    for (const job of dropped) this.markUnread(threadId, job);
     if (!run.inflight) return { ok: true };
     run.cancelled = true;
     for (const [id, p] of this.pending) if (p.req.threadId === threadId) this.resolvePermission(id, null, 'cancelled');
@@ -2562,12 +2856,15 @@ export class ChatService {
     const run = this.runs.get(threadId);
     if (!run) return;
     run.queue = [];
+    this.leaveLine(run); // LABIB
+    if (run.kept) this.placesChanged();
     if (run.inflight) await this.cancel(threadId).catch(() => undefined);
     const sid = run.sessionId;
     this.dropSession(run);
     this.runs.delete(threadId);
     this.webApprovedThreads.delete(threadId);
     if (sid) await this.ctx.runtime.closeSession(sid).catch(() => undefined);
+    this.fillPlaces(); // LABIB
   }
 
   /**
@@ -2796,6 +3093,7 @@ export class ChatService {
     return new Promise<string | null>((resolve) => {
       this.pending.set(req.id, { req, resolve, webResearch });
       this.ctx.s.threads.update(req.threadId, { status: 'waiting' });
+      this.looseWaits(); // LABIB
       this.ctx.bus.emit('permission.requested', structuredClone(req));
       this.ctx.s.notifications.notify({
         title: `Approval needed: ${req.title}`, body: bot.name, threadId: req.threadId, level: 'warning', kind: 'approval',
@@ -2893,11 +3191,14 @@ export class ChatService {
     // LABIB: the turn asks the user while a message of theirs already waits behind it: that message is the answer, so
     // the turn ends and it runs (else both waited on each other for up to an hour)
     if (waiting && run.queue.some((j) => this.givesWay(run, j))) this.interrupt(run);
+    if (waiting) this.looseWaits(); // LABIB
   }
 
   async shutdown(): Promise<void> {
     // AppuBot is quitting: nothing queued starts now (an update restart picks it up afterwards)
     this.closing = true;
+    if (this.placeLook) { clearInterval(this.placeLook); this.placeLook = undefined; } // LABIB
+    this.savePlaces();
     for (const id of [...this.pending.keys()]) this.resolvePermission(id, null, 'shutdown');
     this.webApprovedThreads.clear();
     // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in

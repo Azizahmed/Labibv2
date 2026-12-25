@@ -7,7 +7,8 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import type { Bot, Group } from '@appubot/protocol';
-import type { RosterRow } from '@appubot/chat-core';
+import { botWaits, type RosterRow } from '@appubot/chat-core';
+import { placeWords } from '@labib/outward';
 import { activeComputer } from '../../src/core/computers';
 import { isConnected } from '../../src/core/conn';
 import { cloudAddress } from '../../src/core/route';
@@ -150,7 +151,7 @@ export default function Home() {
     const r = item.row;
     const needs = !dimmed && r.presence === 'needs-you';
     const working = !dimmed && r.presence === 'working';
-    const line = previewLine(item.preview, lang, (r.latest ?? r.chat)?.status === 'error') || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
+    const line = botWaits(threads, r.bot.id) && !needs ? placeWords(lang).short : previewLine(item.preview, lang, (r.latest ?? r.chat)?.status === 'error') || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
     return (
       <Pressable
         accessibilityRole="button"
