@@ -2,12 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CloudAccountSchema, CloudComputerSchema } from '@appubot/protocol';
 import { HostProvider, type ComputeHost } from '../src/adapters/compute/host';
 import { DAY } from '../src/util';
-import { harness, subscribe, type Harness } from './helpers';
+import { ADMIN_PW, admin as signedIn, harness, subscribe, type Harness } from './helpers';
 
 /** a computer given for nothing from the admin website: anyone, on the server the owner picks, and no billing ever */
 const OWNER = 'owner@example.com';
 const VIEWER = 'staff@example.com';
-const PASSWORD = 'AdminStrongPass#2026';
 const TOKEN = 't'.repeat(40);
 
 interface Box { id: string; key: string; host: string; status: string; cpu: number; memoryMb: number; diskGb: number }
@@ -59,21 +58,13 @@ async function start(names = ['host1', 'oci1']) {
   h = await harness({ PANEL_OPERATORS: `${OWNER},${VIEWER}=viewer`, COMPUTE_HOSTS: JSON.stringify(d.list) }, undefined, { hostFetch: d.fetchHost, compute: new HostProvider(hosts, { fetch: d.fetchHost }) as never });
   open.push(h);
   const admin = async (email: string) => {
-    const me = await h.services.auth.signUpPassword(email, PASSWORD);
-    await h.ctx.repo.accounts.update(me.id, { emailVerified: true });
-    const signIn = async () => {
-      const r = await h.call('POST', '/v1/admin/login', { body: { email, password: PASSWORD } });
-      expect(r.status).toBe(200);
-      return r.json as { token: string; panelToken: string };
-    };
-    let s = await signIn();
+    const a = await signedIn(h, email);
     return async (method: string, path: string, body?: unknown) => {
-      const ask = () => h.call(method, path, { token: s.token, headers: { 'x-panel-token': s.panelToken }, body });
-      const r = await ask();
+      const r = await a.call(method, path, body);
       // a test that moves the clock outlives the panel session (12 hours, 30 minutes idle)
       if (r.status !== 401) return r;
-      s = await signIn();
-      return ask();
+      await a.signIn();
+      return a.call(method, path, body);
     };
   };
   return { h, d, admin, owner: await admin(OWNER) };
@@ -120,7 +111,7 @@ describe('a free computer from the admin website', () => {
 
   it('by an email somebody registered but never confirmed is refused; by that account, it is the owner’s call', async () => {
     const { h, d, owner } = await start();
-    const squat = await h.services.auth.signUpPassword('friend@example.com', PASSWORD);
+    const squat = await h.services.auth.signUpPassword('friend@example.com', ADMIN_PW);
     const r = await owner('POST', '/v1/admin/free', { email: 'friend@example.com', plan: 'starter', server: 'oci1' });
     expect([r.status, r.json.error.code]).toEqual([409, 'unverified']);
     expect(await h.ctx.repo.subscriptions.count({})).toBe(0);

@@ -71,7 +71,7 @@ The full list, with comments, is [.env.example](.env.example). Every secret come
 | `RELAY_HEALTH_URL` | the relay's health address, looked at every minute. Unset: `https://relay.labib.bot/health` with `NODE_ENV=production`, nothing otherwise (so set it on a deploy that runs in development mode); `none`: not looked at |
 | `SYNC_ACCOUNTS` | who has one synced Labib (`docs/SYNC-PLAN.md`). Empty (the default): nobody begins. `since:2027-01-31`: accounts made from that day on (Riyadh). Emails, comma separated, also beside a `since`: those accounts. `all`: everyone. Read by the apps with the account and by a cloud computer with its heartbeat. An account that has begun keeps it when it is no longer named here: its computers hold the same agents by then, and apart each would run everything twice |
 | `STARTER_OFFER`, `STARTER_OFFER_HALALAS`, `STARTER_OFFER_MONTHS`, `STARTER_OFFER_UNTIL` | the pre-launch offer on Starter, paid monthly. `STARTER_OFFER=1` switches it on: the catalog's Starter carries `offer` and a Starter monthly checkout is charged `STARTER_OFFER_HALALAS` (default 4400, SAR 44, VAT included) in place of the plan's SAR 89, for the subscriber's first `STARTER_OFFER_MONTHS` billing months (default 1; 0: for as long as they stay on Starter monthly), then the plan's price. `STARTER_OFFER_UNTIL` (`YYYY-MM-DD`, to the end of that day in Riyadh) closes it to newcomers; empty: until switched off. Off (the default): SAR 89 everywhere, no code change; whoever joined during the offer keeps what they were promised (`subscription_offers`). The price in `plans.ts` never changes |
-| `PANEL_OPERATORS` | who may sign in to the operator panel at `/panel` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Empty (the default): no panel, every `/panel` address answers 404. See "The operator panel" below |
+| `PANEL_OPERATORS` | who may sign in to the operators' panel, at `<WEB_URL>/admin/` (emails, comma separated; `email=viewer` for a read-only role, the default is `owner`). Each needs an authenticator first (`panel-enrol`). Empty (the default): no panel, every `/v1/admin` and `/panel` address answers 404. See "The operators' panel" below |
 
 Also: `PUBLIC_URL` / `WEB_URL` (default the brand's `SITE.api` and `SITE.web`), `APP_SCHEME`, `CRANL_WEBHOOK_SECRET`, `COMPUTER_PORT`, `COMPUTER_IMAGE_REVISION`, `TRIAL_DAYS`,
 `IDLE_MINUTES`, `KEEP_DAYS_AFTER_END`, `GRACE_DAYS`, the rate limits, `RUN_WORKER`.
@@ -254,38 +254,41 @@ Never by age: accounts, teams, subscriptions, payments, `panel_audit`, and anyth
 moves (`computer_moves`): they say where a copy is still kept and which tokens were given out, and go with their computer when its
 account is deleted.
 
-## The operator panel (`/panel`)
+## The operators' panel (`<WEB_URL>/admin/`)
 
-Labib's own panel for running the business, served by this server (`src/panel`): an overview (customers, paying
-customers, monthly income), customers and teams (plan, status, members), payments as recorded here, each host's health
-(hostd `GET /v1/info`), and an audit log. Arabic and English. It is in this server, not an app beside it, because it reads
-the same tables through the same repository and deploys with it; nothing new holds the database's address.
+Labib's own panel for running the business: an overview (customers, paying customers, monthly income), customers and teams
+(plan, status, members), payments as recorded here, the servers and moving computers between them, free computers, and an
+audit log. Arabic at `https://labib.bot/admin/`, English at `https://labib.bot/en/admin/`. Its pages are the website's
+(`labib/site/components/pages/AdminConsole.tsx`); everything they show and do comes from here, `/v1/admin/*`
+(`src/panel/api.ts`, with the rules in `src/panel/service.ts`).
 
-- **Who gets in**: three checks on every request, each made here against ids. An account session (`/panel/sign-in`, below), that
-  account's email in `PANEL_OPERATORS` (and confirmed), and a panel session opened with an authenticator code (TOTP). Anyone else gets the
-  same 404 as an address that doesn't exist. The panel session lasts 12 hours, 30 minutes idle.
-- **Signing in** has its own page, `/panel/sign-in`, apart from the customers': the operator's email and password, then the
-  authenticator as before. A wrong password, an account that isn't an operator's and an unknown email get one answer. The
-  website's admin console (`/admin`) signs in the same way through `POST /v1/admin/login`, and resets a forgotten password
-  with a code (`/v1/auth/otp/reset-password`).
+Until 2026-12-25 this server had pages of its own for it at `/panel`. Every address under `/panel` now leads a browser to the
+website's panel, in the language asked for (`?lang=`), remembered, or the browser's (`src/panel/routes.ts`).
+
+- **Who gets in**: three checks on every request, each made here against ids. An account session, that account's email in
+  `PANEL_OPERATORS` (and confirmed), and a panel session opened with an authenticator code (TOTP). An account that isn't an
+  operator's gets the same 404 as an address that doesn't exist. The panel session lasts 12 hours, 30 minutes idle.
+- **Signing in** (`POST /v1/admin/login`): the operator's email and password, then the authenticator's code. A wrong password, an
+  account that isn't an operator's and an unknown email get one answer. A forgotten password is set again with a code by email
+  (`/v1/auth/otp/reset-password`), which is why the authenticator is never skipped: an operator who has none is refused
+  (`notEnrolled`, 403) and told to run the command below first.
 - **Enrol an authenticator**: `pnpm --filter @labib/server panel-enrol <email> [--replace]`, run where the server runs.
   Like the refund there is no HTTP route for it. The secret is printed once and kept sealed under `SERVER_SECRET`, so
-  rotating that secret means enrolling again.
-- **What it changes**: suspending a customer or lifting it (owner role; the operator types the customer's email and a
+  rotating that secret means enrolling again. It ends every panel session that operator had.
+- **What it changes**, besides servers, moves and free computers: suspending a customer or lifting it (owner role; the operator types the customer's email and a
   reason). Refunds stay on the `refund` command, unanswered charges on `settle`. Every sign-in, refused code and change is a row in `panel_audit`.
-- **Free computers** (the website's admin console, Customers; owner role): the owner gives anyone a personal plan for
+- **Free computers** (Customers; owner role): the owner gives anyone a personal plan for
   nothing, on the server they pick (`POST /v1/admin/free`, `PanelService.giveFree`). No order, payment or card, and no
   renewal charge: `subscriptions.free` marks it, and it counts in no income figure. An email with no account gets one, with
   the sign-in page's link for the owner to pass on: its person gets in with a code to that email. With an end date it ends by itself; without, its months
   roll on until the owner ends it (`POST /v1/admin/customers/:id/free/end`); either way the files are kept
   `KEEP_DAYS_AFTER_END` days. `computers.wantHost` keeps the picked server: the computer is made there or fails, never on
-  another. A computer already made stays on its server (there is no move yet), and someone who pays needs a confirmation,
+  another. A computer already made stays on its server (it is moved under Servers), and someone who pays needs a confirmation,
   since their card is forgotten. Tests: `test/freePlans.test.ts`.
 - **Deleting a customer's account** they asked support for (owner role): "Deleting an account" above. Called off with
-  `POST /v1/admin/customers/:id/delete/undo`. The website's admin console has no button for either yet.
+  `POST /v1/admin/customers/:id/delete/undo`. The panel has no button for either yet, only the two routes; it says on the customer's page when a deletion waits.
 - **What it never shows**: chats and agent memory are not in this database; tokens, card tokens, computer keys and
-  addresses are never put on a page (`panel/service.ts` names every field it returns; `test/panel.test.ts` checks it).
-- Next: hosts in the database and one-command enrolment, `docs/design/panel-hosts.md`.
+  addresses are in no answer (`panel/service.ts` names every field it returns; `test/panel.test.ts` checks it).
 
 ## Where it runs (CranL, test deploy since 2026-11-26)
 

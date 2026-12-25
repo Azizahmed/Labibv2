@@ -206,50 +206,12 @@ describe('an operator', () => {
     const secret = /secret: ([A-Z2-7]+)/.exec(await panelEnrolCommand(h.services, [OP]))![1]!;
     return { h, code: () => totpAt(secret, Math.floor(h.now() / TOTP_STEP_MS)) };
   };
-  const form = (h: Harness, path: string, body: Record<string, string>, headers: Record<string, string> = {}) =>
-    h.app.request(path, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin', ...headers }, body: new URLSearchParams(body).toString() });
 
   it('signs in to the website’s console with the password and the authenticator, as before', async () => {
     const { h, code } = await start();
     const login = (body: object) => h.call('POST', '/v1/admin/login', { body: { email: OP, password: PW, ...body } });
     expect((await login({})).json).toEqual({ step: 'totp', email: OP, role: 'owner' });
     expect((await login({ code: code() })).json).toMatchObject({ token: expect.stringMatching(/^cs_/), operator: { email: OP } });
-  });
-
-  it('signs in to the panel on a page of its own: the password, then the authenticator', async () => {
-    const { h, code } = await start();
-    const page = await h.call('GET', '/panel/sign-in?lang=en');
-    expect(page.json).toContain('type="password"');
-    const r = await form(h, '/panel/sign-in', { email: OP, password: PW });
-    expect([r.status, r.headers.get('location')]).toEqual([303, '/panel']);
-    const cookie = r.headers.get('set-cookie')!.split(';')[0]!;
-    const second = (await h.call('GET', '/panel?lang=en', { headers: { cookie } })).json as string;
-    expect(second).toContain('Authenticator code');
-    const ok = await form(h, '/panel/verify', { csrf: /name="csrf" value="([0-9a-f]+)"/.exec(second)![1]!, code: code() }, { cookie });
-    expect(ok.status).toBe(303);
-    const panel = /labib_panel=[^;]+/.exec(ok.headers.get('set-cookie')!)![0];
-    expect((await h.call('GET', '/panel?lang=en', { headers: { cookie: `${cookie}; ${panel}` } })).json).toContain('Overview');
-  });
-
-  it('that page tells a customer, a wrong password and a stranger the same, signs none of them in, and takes no other site’s form', async () => {
-    const { h } = await start();
-    const answers: string[] = [];
-    for (const [email, password] of [['customer@example.com', PW], [OP, 'not the password at all'], ['nobody@example.com', PW]]) {
-      const r = await form(h, '/panel/sign-in', { email: email!, password: password! });
-      expect(r.status).toBe(401);
-      expect(r.headers.get('set-cookie')).toBeNull();
-      answers.push((await r.text()).replace(/nonce="[\w-]+"/g, ''));
-    }
-    expect(new Set(answers).size).toBe(1);
-    expect((await form(h, '/panel/sign-in', { email: OP, password: PW }, { 'sec-fetch-site': 'same-site' })).status).toBe(403);
-    for (let i = 0; i < 10; i++) await form(h, '/panel/sign-in', { email: OP, password: 'not the password at all' });
-    expect((await form(h, '/panel/sign-in', { email: OP, password: PW })).status).toBe(429);
-  });
-
-  it('without operators there is no such page', async () => {
-    const h = await harness();
-    expect((await h.call('GET', '/panel/sign-in')).status).toBe(404);
-    expect((await form(h, '/panel/sign-in', { email: OP, password: PW })).status).toBe(404);
   });
 });
 

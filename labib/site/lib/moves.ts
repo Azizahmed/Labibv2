@@ -34,13 +34,13 @@ export const MOVE_STEPS: Record<MoveStep, { ar: string; en: string; tone: 'neutr
 
 /** why a move was refused or failed: every code of the server's (`MoveErrorCode`), and the two of the panel's a move can meet */
 export const MOVE_ERRORS: Record<string, Record<Lang, string>> = {
-  cantMove: { ar: 'هذه الأجهزة ليست على خوادمنا، فلا يمكن نقلها.', en: 'These computers aren’t on servers of ours, so they can’t be moved.' },
+  cantMove: { ar: 'هذه الكمبيوترات ليست على خوادمنا، فلا يمكن نقلها.', en: 'These computers aren’t on servers of ours, so they can’t be moved.' },
   noComputer: { ar: 'لا يوجد كمبيوتر بهذا الاسم.', en: 'There is no such computer.' },
   notMovable: { ar: 'لا يمكن نقل الكمبيوتر وهو في حالته هذه.', en: 'The computer can’t be moved in the state it is in.' },
   already: { ar: 'يجري نقل هذا الكمبيوتر الآن.', en: 'This computer is being moved already.' },
   sameServer: { ar: 'هو على هذا الخادم الآن. اختر خادما آخر.', en: 'It is on that server already. Pick another one.' },
   noServer: { ar: 'لا يوجد خادم آخر يتسع له الآن.', en: 'No other server can take it now.' },
-  draining: { ar: 'الخادم لا يستقبل أجهزة جديدة. فعّله أو اختر غيره.', en: 'That server isn’t taking computers. Activate it or pick another one.' },
+  draining: { ar: 'الخادم لا يستقبل كمبيوترات جديدة. فعّله أو اختر غيره.', en: 'That server isn’t taking computers. Activate it or pick another one.' },
   serverDown: { ar: 'أحد الخادمين لا يستجيب.', en: 'One of the two servers isn’t answering.' },
   oldServer: { ar: 'برنامج labib-hostd على أحد الخادمين قديم. حدّثه أولا.', en: 'One server’s labib-hostd is too old to move computers. Update it first.' },
   noImage: { ar: 'صورة كمبيوتر لبيب ليست على الخادم الجديد بعد.', en: 'The new server doesn’t have the Labib computer’s image yet.' },
@@ -48,7 +48,7 @@ export const MOVE_ERRORS: Record<string, Record<Lang, string>> = {
   tooBig: { ar: 'الخادم الجديد لا يعطي كمبيوترا بهذا الحجم.', en: 'The new server doesn’t give a computer this large.' },
   noMemory: { ar: 'الذاكرة المتاحة على الخادم الجديد لا تكفي.', en: 'The new server doesn’t have enough memory free.' },
   noDisk: { ar: 'مساحة القرص على الخادم الجديد لا تكفي.', en: 'The new server doesn’t have enough disk free.' },
-  sameAddress: { ar: 'الخادمان يعطيان الأجهزة العنوان نفسه. غيّر COMPUTER_DOMAIN على أحدهما.', en: 'Both servers give computers the same address. Change COMPUTER_DOMAIN on one of them.' },
+  sameAddress: { ar: 'الخادمان يعطيان الكمبيوترات العنوان نفسه. غيّر COMPUTER_DOMAIN على أحدهما.', en: 'Both servers give computers the same address. Change COMPUTER_DOMAIN on one of them.' },
   idTaken: { ar: 'على الخادم الجديد كمبيوتر آخر بالمعرّف نفسه.', en: 'The new server has another computer by the same id.' },
   noAnswer: { ar: 'عنوان الكمبيوتر الجديد لا يستجيب. راجع DNS والشهادة وnginx على الخادم الجديد.', en: 'The new address doesn’t answer. Check DNS, the certificate and nginx on the new server.' },
   busy: { ar: 'كان الكمبيوتر مشغولا بإصلاح أو تغيير طوال الوقت. حاول لاحقا.', en: 'The computer was being repaired or changed all the while. Try later.' },

@@ -1,7 +1,7 @@
 # labib/site
 
 Labib's website (`labib.bot`): Arabic at `/` (right to left), English at `/en/`, with a language switch
-on every page. Home, plans, downloads, the four legal pages, the account page and the admin console, built with Next.js as **static files** (`output:
+on every page. Home, plans, downloads, the four legal pages, the account page and the operators' panel (`/admin/`), built with Next.js as **static files** (`output:
 'export'`). No server, no cookies, no analytics, no remote fonts: nginx serves the folder as it is.
 
 It is its own small project, **not** a member of the pnpm workspace, so the app's install and CI don't pull Next.js in.
@@ -27,8 +27,8 @@ from `labib/packages/brand` by `scripts/brand-assets.mjs`). Copy the whole folde
 The design is `docs/design/website-2027/`. The colours, the font (`WEB_FONT`) and the moving mark come from
 `@labib/brand` (`webLook.ts`, `mark.css`), as on the sign-in pages; `components/Root.tsx` puts them in every page's head.
 `app/site.css` has the frame, the legal pages and the account and admin pages; `app/pages.css` has the pages about
-Labib, all inside `.lb`. A page whose `<main>` has `data-look="auto"` follows the device's light or dark; the account and
-admin pages stay light. The pages read well without a script: choosing a tab, a plan or yearly payment is radio buttons
+Labib, all inside `.lb`. A page whose `<main>` has `data-look="auto"` follows the device's light or dark; the account page
+stays light. The pages read well without a script: choosing a tab, a plan or yearly payment is radio buttons
 and CSS, and a script only adds the offer, the team's size, the example's buttons and the closing computer.
 
 ## Words that wait

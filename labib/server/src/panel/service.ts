@@ -9,7 +9,7 @@ import type { AuthService } from '../services/auth';
 import type { BillingService } from '../services/billing';
 import { dueAmount, offerHolds } from '../services/offer';
 import { accountStatus, computerOf, subOf, type Owner } from '../services/views';
-import { DAY, MINUTE, hmacHex, newId, newToken, sha256hex } from '../util';
+import { DAY, MINUTE, newId, newToken, sha256hex } from '../util';
 import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './totp';
 
 /**
@@ -32,11 +32,25 @@ export interface GiveFree { accountId?: string; email?: string; name?: string; p
 /** the furthest end date a free plan takes: a mistyped year is refused, not kept */
 const FREE_MAX_MS = 3 * 366 * DAY;
 
-/** a refusal the panel's pages say in the operator's language (`pages.ts` has the words for each key) */
-export type RefusalKey = 'tooManyCodes' | 'badCode' | 'readOnly' | 'noCustomer' | 'reasonNeeded' | 'confirmMismatch' | 'isOperator' | 'alreadySuspended' | 'notSuspended' | 'badForm';
+/** a refusal in plain English; the website says each in the operator's language by its key (labib/site/lib/adminWords.ts) */
+const REFUSALS = {
+  notEnrolled: 'This account has no authenticator yet, so it can’t sign in here. Run this on the server first: pnpm --filter @labib/server panel-enrol {email}',
+  tooManyCodes: 'Too many tries. Wait a few minutes, then try again.',
+  badCode: 'That code isn’t right. Type the one your authenticator app shows now.',
+  readOnly: 'Your role is view only.',
+  noCustomer: 'There is no such customer.',
+  reasonNeeded: 'Write the reason (3 to 500 characters).',
+  confirmMismatch: 'What you typed doesn’t match.',
+  isOperator: 'This is an operator’s account. It can’t be suspended from here.',
+  alreadySuspended: 'This account is suspended already.',
+  notSuspended: 'This account isn’t suspended.',
+} as const;
+export type RefusalKey = keyof typeof REFUSALS;
 export class PanelRefusal extends Error {
-  constructor(public key: RefusalKey, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400) { super(key); this.name = 'PanelRefusal'; }
+  constructor(public key: RefusalKey, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400, v: { email?: string } = {}) { super(REFUSALS[key].replace('{email}', v.email ?? '')); this.name = 'PanelRefusal'; }
 }
+/** the panel's page on the website (WEB_URL), in one language */
+export const adminPage = (webUrl: string, lang: 'ar' | 'en'): string => `${webUrl}${lang === 'ar' ? '' : '/en'}/admin/`;
 const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers', 'free', 'delete'], viewer: ['view'] };
 export const can = (role: PanelRole, action: PanelAction): boolean => CAN[role].includes(action);
 
@@ -110,14 +124,15 @@ export class PanelService {
    * the account must have proved its own: anyone can register a listed address that has no account yet.
    */
   operatorOf(account: AccountRow, webSession: SessionRow): Operator | null {
+    const o = this.mayEnter(account);
+    return o && { email: o.email, role: o.role, account, webSession };
+  }
+  /** the same before there is a session: its password was right, and the authenticator comes next */
+  mayEnter(account: AccountRow): PanelOperator | null {
     const o = this.listed(account.email);
     if (o && !account.emailVerified) { this.ctx.log(`panel: account ${account.id} is listed as an operator but its email isn't confirmed: not let in`); return null; }
-    return o && !account.deletedAt && !account.suspended ? { email: o.email, role: o.role, account, webSession } : null;
+    return o && !account.deletedAt && !account.suspended ? o : null;
   }
-  /** may this account sign in to the panel (its password was right; the authenticator comes next)? */
-  mayEnter(account: AccountRow): boolean { return !!this.listed(account.email) && account.emailVerified && !account.deletedAt && !account.suspended; }
-  /** the value every panel form carries back: bound to the account session, so another site can't post for the operator */
-  csrf(op: Operator): string { return hmacHex(this.ctx.config.serverSecret, `panel-csrf:${op.webSession.id}`).slice(0, 40); }
 
   async audit(operator: string, action: string, o: { targetKind?: PanelAuditRow['targetKind']; targetId?: string | null; detail?: Record<string, unknown>; ip?: string | null } = {}): Promise<void> {
     await this.ctx.repo.panelAudit.insert({ id: newId('aud'), at: this.ctx.clock(), operator, action, targetKind: o.targetKind ?? null, targetId: o.targetId ?? null, detail: o.detail ?? null, ip: o.ip ?? null });
@@ -142,11 +157,10 @@ export class PanelService {
     if (had && !o.replace) throw new Error(`${op.email} already has an authenticator. To replace it (the old one stops working): --replace`);
     const secret = newTotpSecret();
     const sealed = sealSecret(this.ctx.config.serverSecret, secret);
-    if (had) {
-      await this.ctx.repo.panelOperators.update(had.id, { secret: sealed, lastStep: -1, enrolledAt: this.ctx.clock() });
-      // whoever held the old authenticator is signed out of the panel
-      for (const s of await this.ctx.repo.panelSessions.find({ email: op.email, revokedAt: null })) await this.ctx.repo.panelSessions.update(s.id, { revokedAt: this.ctx.clock() });
-    } else {
+    // whoever held the old authenticator, or got in before there was one, is signed out of the panel
+    for (const s of await this.ctx.repo.panelSessions.find({ email: op.email, revokedAt: null })) await this.ctx.repo.panelSessions.update(s.id, { revokedAt: this.ctx.clock() });
+    if (had) await this.ctx.repo.panelOperators.update(had.id, { secret: sealed, lastStep: -1, enrolledAt: this.ctx.clock() });
+    else {
       try { await this.ctx.repo.panelOperators.insert({ id: newId('pop'), email: op.email, secret: sealed, lastStep: -1, enrolledAt: this.ctx.clock() }); } catch (e) {
         if (e instanceof UniqueViolation) throw new Error(`${op.email} was enrolled a moment ago by another run`);
         throw e;
@@ -175,22 +189,14 @@ export class PanelService {
     return { token };
   }
 
-  /** Open a panel session for an operator who has not yet enrolled TOTP (used by the web technical console). */
-  async openPasswordSession(op: Operator, ip: string): Promise<{ token: string }> {
-    const token = newToken('ps');
-    const now = this.ctx.clock();
-    await this.ctx.repo.panelSessions.insert({ id: sha256hex(token), email: op.email, accountId: op.account.id, webSessionId: op.webSession.id, createdAt: now, expiresAt: now + PANEL_SESSION_MS, lastSeenAt: now, revokedAt: null });
-    await this.audit(op.email, 'sign_in.web', { targetKind: 'operator', targetId: op.email, ip });
-    return { token };
-  }
-
-  /** the panel session a cookie names, if it is this operator's, on this account session, not ended and not idle too long */
+  /** the panel session a token names, if it is this operator's, on this account session, not ended, not idle too long, and they have an authenticator */
   async session(op: Operator, token: string | undefined): Promise<PanelSessionRow | null> {
     if (!token?.startsWith('ps_')) return null;
     const s = await this.ctx.repo.panelSessions.get(sha256hex(token));
     const now = this.ctx.clock();
     if (!s || s.revokedAt || s.expiresAt <= now || now - s.lastSeenAt > PANEL_IDLE_MS) return null;
     if (s.accountId !== op.account.id || s.email !== op.email || s.webSessionId !== op.webSession.id) return null;
+    if (!(await this.enrolled(op.email))) return null;
     if (now - s.lastSeenAt > MINUTE) await this.ctx.repo.panelSessions.update(s.id, { lastSeenAt: now });
     return s;
   }

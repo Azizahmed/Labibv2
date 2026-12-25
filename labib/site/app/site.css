@@ -34,7 +34,7 @@
   --shadow: 0 2px 4px #171e1714, 0 14px 32px -14px #171e1738;
   --col: 1152px;
 }
-/* a page that follows the device's light or dark (`data-look`); the account and admin pages stay light */
+/* a page that follows the device's light or dark (`data-look`); the account page stays light */
 @media (prefers-color-scheme: dark) {
   :root:has([data-look='auto']) {
     --ink-2: #d6d5c6;
@@ -43,7 +43,19 @@
     --pop: 0 1px 2px rgba(0, 0, 0, .4), 0 18px 44px -12px rgba(0, 0, 0, .6);
     --gold-deep: #e0b55e;
     --gold-soft: #3a3020;
+    --surface-pure: var(--sunken);
+    --ok: #9fd0a6;
+    --ok-soft: #21362a;
+    --shadow-sm: 0 1px 2px #0006;
+    --shadow: 0 14px 32px -14px #000a;
   }
+  /* the panel for operators (/admin/): what its light look spells out in colours of its own */
+  :root:has([data-look='auto']) :is(.kpi-val, .tab-btn[aria-selected='true']) { color: var(--ink); }
+  :root:has([data-look='auto']) .button-danger { border-color: var(--danger); color: #1c211b; }
+  :root:has([data-look='auto']) .button-danger:hover:not(:disabled) { background: #f4b3a3; border-color: #f4b3a3; }
+  :root:has([data-look='auto']) .code-box { background: var(--sunken); border-color: var(--line); }
+  :root:has([data-look='auto']) .data-table td { border-color: var(--line); }
+  :root:has([data-look='auto']) .admin-banner { border-color: var(--line); }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -156,7 +168,7 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 42px; padding-inline: 18px; border-radius: 12px; cursor: pointer;
-  background: var(--moss); color: #faf8f0; border: 1px solid var(--moss-deep);
+  background: var(--moss); color: var(--on-moss); border: 1px solid var(--moss-deep);
   font-weight: 700; font-size: 15px; white-space: nowrap;
   box-shadow: inset 0 1px 0 #ffffff24, 0 6px 16px -8px #171e1770;
   transition: transform 0.2s var(--ease), box-shadow 0.2s, background 0.2s, border-color 0.2s;
@@ -184,7 +196,7 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .portal-shell .price s { font-size: 20px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; }
 .portal-shell .plan-cta { margin-top: auto; padding-top: 14px; }
 
-/* ---- Customer Portal (/account/) & Technical Admin Console (/admin/) ---- */
+/* ---- the account page (/account/) and the panel for operators (/admin/) ---- */
 .portal-shell { max-width: var(--col); margin: 0 auto; padding: 44px 24px 72px; }
 .portal-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-block-end: 28px; padding-block-end: 20px; border-block-end: 1px solid var(--line); }
 .portal-hero h1 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.2; }
@@ -231,7 +243,7 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .spec-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-block: 14px; }
 .spec-item { padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 .spec-item small { display: block; font-size: 12px; color: var(--muted); }
-.spec-item strong { font-size: 16px; color: var(--ink); }
+.spec-item strong { font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
 
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
 .pill-ok { background: var(--ok-soft); color: var(--ok); }
@@ -244,10 +256,22 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .data-table th { text-align: start; font-weight: 600; color: var(--muted); padding: 10px 12px; border-block-end: 1px solid var(--line); white-space: nowrap; }
 .data-table td { padding: 12px; border-block-end: 1px solid var(--sunken); vertical-align: middle; }
 .data-table tr:hover td { background: #54695308; }
+/* one that opens a customer or a team, in a table */
+.link-btn { padding: 0; border: 0; background: none; color: var(--deep); font: inherit; font-weight: 700; text-align: start; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+.data-table .sub, .spec-item .sub { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+.data-table.lines td { white-space: nowrap; }
+.data-table .sub.long { min-width: 220px; max-width: 420px; white-space: normal; overflow-wrap: anywhere; }
+.data-table .button { white-space: normal; text-align: start; }
+.portal-shell .part { margin-block: 26px 10px; font-size: 17px; }
+.part-box { margin-top: 26px; padding-top: 22px; border-block-start: 1px solid var(--line); }
+.search { display: flex; gap: 10px; margin-block-end: 16px; }
+.search .field { flex: 1; margin: 0; }
+.check { display: flex; align-items: flex-start; gap: 8px; margin-block-end: 14px; color: var(--muted); font-size: 14px; cursor: pointer; }
+.check input { margin-top: 5px; }
 .mono { font-family: var(--font-mono); font-size: 0.9em; unicode-bidi: isolate; }
 .code-box { padding: 14px 16px; border-radius: 12px; background: var(--forest); color: #dce8d9; font-family: var(--font-mono); font-size: 13px; overflow-x: auto; direction: ltr; text-align: left; line-height: 1.55; border: 1px solid #354435; }
 
-/* Dark technical theme wrapper for /admin/ */
+/* the top of /admin/: dark in both looks */
 .admin-banner {
   padding: 24px 28px; border-radius: 20px; margin-block-end: 22px;
   background: linear-gradient(135deg, #171e17 0%, #222e22 100%);
@@ -275,6 +299,9 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 }
 @media (max-width: 640px) {
   .kpi-grid, .panel-grid-2, .server-grid { grid-template-columns: 1fr; }
+  .admin-main .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .admin-main .kpi { padding: 14px; }
+  .admin-main .kpi-val { font-size: 21px; }
   .portal-shell { padding: 28px 14px 56px; }
   .auth-wrap { padding: 22px; }
 }

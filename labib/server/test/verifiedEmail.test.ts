@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CloudTeamSchema } from '@appubot/protocol';
 import { MailError } from '../src/adapters/messaging/mailer';
-import { harness, type Harness } from './helpers';
+import { enrol, harness, type Harness } from './helpers';
 
 /** an address somebody only typed (a sign-up with a password proves nothing) opens nothing that is meant for its owner */
 const DEVICE = { name: 'Test Mac', platform: 'macos' };
@@ -245,7 +245,8 @@ describe('other lists of emails', () => {
   it('an operator’s address registered by someone else opens no panel, until it is confirmed', async () => {
     const h = await harness({ PANEL_OPERATORS: 'owner@example.com' });
     await signUp(h, 'owner@example.com');
-    const login = () => h.call('POST', '/v1/admin/login', { body: { email: 'owner@example.com', password: PW } });
+    const code = await enrol(h, 'owner@example.com');
+    const login = () => h.call('POST', '/v1/admin/login', { body: { email: 'owner@example.com', password: PW, code: code() } });
     expect((await login()).status).toBe(401);
     await h.ctx.repo.accounts.update((await h.ctx.repo.accounts.one({ email: 'owner@example.com' }))!.id, { emailVerified: true });
     expect((await login()).json.operator.role).toBe('owner');

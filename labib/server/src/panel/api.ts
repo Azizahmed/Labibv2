@@ -1,6 +1,6 @@
 import type { Context, Hono } from 'hono';
 import { z } from 'zod';
-import { E } from '../errors';
+import { ApiError, E } from '../errors';
 import type { Services } from '../services';
 import { MoveRefusal } from '../services/moves';
 import { PanelMoves } from './moves';
@@ -19,13 +19,13 @@ export interface AdminApiMount {
 }
 
 /**
- * JSON API for the website's Technical Admin Console (`/v1/admin/*`) plus one-command VPS enrollment
+ * JSON API for the operators' panel, which is on the website (`/v1/admin/*`), plus one-command VPS enrollment
  * (`GET /enrol.sh` and `POST /v1/hosts/enrol`).
  *
  * Every `/v1/admin/*` route checks:
  *   1. `PANEL_OPERATORS` is non-empty;
  *   2. Valid `Authorization: Bearer <account token>` belonging to an operator in `PANEL_OPERATORS`;
- *   3. Valid `X-Panel-Token: <panel session token>` bound to that account & session.
+ *   3. Valid `X-Panel-Token: <panel session token>` bound to that account & session, opened with an authenticator's code.
  * Non-operators never receive hints that the console exists.
  */
 export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): void {
@@ -55,12 +55,13 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     return { op, token, panelToken };
   };
 
+  const refused = (c: Context, e: PanelRefusal): Response => c.json({ error: { code: e.key, message: e.message } }, e.status);
   const wrapRefusal = <T>(fn: (c: Context, a: { op: Operator; token: string; panelToken: string }) => Promise<T>) => async (c: Context) => {
     const a = await requireAdmin(c);
     try {
       return c.json(await fn(c, a));
     } catch (e) {
-      if (e instanceof PanelRefusal) return c.json({ error: { code: e.key, message: e.key } }, e.status);
+      if (e instanceof PanelRefusal) return refused(c, e);
       if (e instanceof MoveRefusal) return c.json({ error: { code: e.code, message: e.message } }, 409);
       if (e instanceof FreeRefusal) return c.json({ error: { code: e.code, message: e.message } }, e.status);
       if (e instanceof Error && !('status' in e)) return c.json({ error: { code: 'bad_request', message: e.message } }, 400);
@@ -78,30 +79,26 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
       code: z.string().trim().max(12).optional(),
     }));
     m.passwordGate(c, b.email);
-    const account = await s.auth.signInPassword(b.email, b.password);
-    const temp = await s.auth.createSession(account, { name: 'Admin Web Console', platform: 'web' });
-    const op = panel.operatorOf(account, temp.session);
-    if (!op) {
-      await s.auth.signOut(temp.token);
-      throw E.unauthorized('Invalid operator credentials.');
+    // a wrong password, an unknown email, a customer and a closed account all get one answer
+    const account = await s.auth.signInPassword(b.email, b.password).catch((e) => { throw e instanceof ApiError ? E.badCredentials() : e; });
+    const who = panel.mayEnter(account);
+    if (!who) throw E.badCredentials();
+    // no way in on a password alone: whoever reads an operator's email can set a new one. The authenticator comes first,
+    // and only the server's own command makes it (admin/panelEnrol.ts)
+    if (!(await panel.enrolled(who.email))) {
+      await panel.audit(who.email, 'sign_in.refused', { targetKind: 'operator', targetId: who.email, detail: { reason: 'no authenticator' }, ip: m.clientIp(c) });
+      return refused(c, new PanelRefusal('notEnrolled', 403, { email: who.email }));
     }
-    const enrolled = await panel.enrolled(op.email);
-    if (enrolled) {
-      if (!b.code) {
-        await s.auth.signOut(temp.token);
-        return c.json({ step: 'totp', email: op.email, role: op.role });
-      }
-      try {
-        const ps = await panel.verify(op, b.code, m.clientIp(c));
-        return c.json({ token: temp.token, panelToken: ps.token, operator: { email: op.email, role: op.role, totpEnrolled: true } });
-      } catch (e) {
-        await s.auth.signOut(temp.token);
-        if (e instanceof PanelRefusal) return c.json({ error: { code: e.key, message: e.key === 'tooManyCodes' ? 'Too many invalid authenticator codes. Wait and try again.' : 'Invalid 6-digit authenticator code.' } }, e.status);
-        throw e;
-      }
+    if (!b.code) return c.json({ step: 'totp', email: who.email, role: who.role });
+    const web = await s.auth.createSession(account, { name: 'Admin Web Console', platform: 'web' });
+    try {
+      const ps = await panel.verify({ ...who, account, webSession: web.session }, b.code, m.clientIp(c));
+      return c.json({ token: web.token, panelToken: ps.token, operator: { email: who.email, role: who.role, totpEnrolled: true } });
+    } catch (e) {
+      await s.auth.signOut(web.token);
+      if (e instanceof PanelRefusal) return refused(c, e);
+      throw e;
     }
-    const ps = await panel.openPasswordSession(op, m.clientIp(c));
-    return c.json({ token: temp.token, panelToken: ps.token, operator: { email: op.email, role: op.role, totpEnrolled: false } });
   });
 
   app.get('/v1/admin/me', wrapRefusal(async (_c, { op }) => ({

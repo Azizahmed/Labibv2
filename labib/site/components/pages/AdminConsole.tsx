@@ -1,9 +1,14 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Footer, Header } from '../Chrome';
+import {
+  AuditTable, CustomerPage, CustomersTable, PaymentsTable, TeamPage, TeamsTable,
+  type AuditRow, type CustomerDetail, type CustomerRow, type PaymentRow, type TeamDetail, type TeamRow,
+} from '../AdminRecords';
 import { FreeComputer } from '../FreeComputer';
 import { MoveComputers } from '../MoveComputers';
 import { OtpPasswordReset } from '../OtpPasswordReset';
+import { ADMIN, adminErrorText, enrolCommand, fill } from '@/lib/adminWords';
 import {
   apiFetch, ApiClientError, fmtDateTime, fmtSar, loadAdminSession, saveAdminSession, type AdminSession,
 } from '@/lib/api';
@@ -29,156 +34,20 @@ interface ServerItem {
   createdAt?: number; createdBy?: string;
 }
 
-interface CustomerRow {
-  id: string; email: string; name: string | null; createdAt: number; suspended: boolean; deleted: boolean;
-  /** absent from a server from before it: no mark */
-  emailVerified?: boolean;
-  status: string; plan: { plan: string; interval: string; status: string; monthlyHalalas: number; free?: { until: number | null } } | null;
-}
+const TABS = ['servers', 'overview', 'customers', 'teams', 'payments', 'audit'] as const;
+type Tab = (typeof TABS)[number];
+const customerPath = (id: string): string => `/v1/admin/customers/${encodeURIComponent(id)}`;
 
-interface CustomerDetail {
-  line: CustomerRow; phone: string | null; locale: string | null; timeZone: string | null;
-  devices: number; emailVerified: boolean; isOperator: boolean; canSuspend: boolean;
-  computer: { id: string; state: string; cpu: number; memoryGb: number; diskGb: number; region: string; host: string | null; lastActiveAt: number } | null;
-  teams: { id: string; name: string; role: string }[];
-  payments: PaymentRow[];
-}
-
-interface TeamRow { id: string; name: string; createdAt: number; members: number; archived: boolean; plan: { plan: string; seats: number | null; monthlyHalalas: number } | null }
-interface PaymentRow { id: string; at: number; email: string | null; purpose: string; amount: number; status: string; refundedHalalas: number; plan: string | null }
-interface AuditRow { id: string; at: number; operator: string; action: string; targetKind: string | null; targetId: string | null; ip: string | null }
-
-const COPY = {
-  ar: {
-    badge: 'للمشغّلين التقنيين المصرّح لهم فقط',
-    title: 'البوابة التقنية وإدارة البنية التحتية',
-    subtitle: 'إدارة خوادم VPS السحابية المرتبطة بنواة لبيب على CranL، والعملاء، والمدفوعات، وسجل التدقيق الأمني.',
-    loginTitle: 'تسجيل الدخول التقني',
-    loginSub: 'متاح فقط للحسابات المسجّلة في PANEL_OPERATORS على الخادم.',
-    email: 'بريد المشغّل',
-    password: 'كلمة المرور',
-    totp: 'رمز المصادقة الثنائية (6 أرقام)',
-    loginBtn: 'دخول إلى البوابة التقنية',
-    verifyBtn: 'تأكيد الرمز والدخول',
-    logout: 'خروج آمن',
-    refresh: 'تحديث البيانات',
-    tabOverview: 'النظرة العامة',
-    tabServers: 'الخوادم السحابية (VPS)',
-    tabCustomers: 'العملاء',
-    tabTeams: 'الفِرق',
-    tabPayments: 'المدفوعات',
-    tabAudit: 'سجل التدقيق',
-    kpiCustomers: 'إجمالي العملاء',
-    kpiPaying: 'المشتركون الدافعون',
-    kpiMrr: 'الدخل الشهري (شامل الضريبة)',
-    kpiServers: 'الخوادم السحابية المتصلة',
-    kpiComputers: 'أجهزة الكمبيوتر السحابية',
-    kpiReceived: 'المحصّل آخر 30 يوما',
-    addServerTitle: 'إضافة خادم VPS جديد مباشرة إلى لبيب (CranL)',
-    addServerSub: 'يُحفظ الخادم فورا في قاعدة بيانات لبيب على CranL مشفّرا بـ SERVER_SECRET ويبدأ استقبال الأجهزة السحابية دون إعادة تشغيل.',
-    modeDirect: 'ربط مباشر (خادم جاهز بـ hostd)',
-    modeEnrol: 'تثبيت وربط بأمر واحد (VPS جديد)',
-    hostName: 'اسم الخادم',
-    hostUrl: 'عنوان hostd (HTTPS)',
-    hostToken: 'رمز HOSTD_TOKEN (32 حرفا فأكثر)',
-    computerDomain: 'نطاق أجهزة الخادم',
-    region: 'المنطقة',
-    provider: 'مزوّد الاستضافة',
-    skipProbe: 'الحفظ دون فحص الاتصال المباشر الآن (لا يُنصح به إلا قبل تجهيز SSL)',
-    addBtn: 'اختبار الاتصال وإضافة الخادم',
-    enrolBtn: 'توليد أمر التثبيت التلقائي (صالح 15 دقيقة)',
-    copy: 'نسخ',
-    copied: 'تم النسخ',
-    testBtn: 'فحص الاتصال',
-    drainBtn: 'تحويل للتصريف (Drain)',
-    activateBtn: 'تفعيل الخادم',
-    removeBtn: 'إزالة',
-    reachable: 'متصل ويعمل',
-    unreachable: 'غير متصل',
-    active: 'نشط',
-    draining: 'تصريف (لا يستقبل جدد)',
-    emailVerified: 'البريد مؤكَّد',
-    yes: 'نعم',
-    no: 'لا',
-    notVerified: 'بريد غير مؤكَّد',
-    searchPlaceholder: 'ابحث بالبريد الإلكتروني أو الاسم…',
-    searchBtn: 'بحث',
-    resetLinkBtn: 'رابط الدخول لإرساله إلى العميل',
-    suspendBtn: 'إيقاف الحساب',
-    unsuspendBtn: 'رفع الإيقاف',
-    reasonPlaceholder: 'سبب الإجراء (يُسجّل في سجل التدقيق)',
-    confirmPlaceholder: 'اكتب بريد العميل للتأكيد',
-    dnsTitle: 'سجلات DNS المطلوبة في Namecheap لهذا الخادم:',
-  },
-  en: {
-    badge: 'Authorized Technical Operators Only',
-    title: 'Labib Technical Operations Console',
-    subtitle: 'Manage VPS compute nodes linked live to labib-api on CranL, customer accounts, billing ledger, and security audit logs.',
-    loginTitle: 'Technical Operator Sign In',
-    loginSub: 'Restricted strictly to operator emails listed in PANEL_OPERATORS on labib-api.',
-    email: 'Operator email',
-    password: 'Password',
-    totp: '2FA Authenticator Code (6 digits)',
-    loginBtn: 'Sign in to Technical Console',
-    verifyBtn: 'Verify code & continue',
-    logout: 'Sign out',
-    refresh: 'Refresh',
-    tabOverview: 'Overview',
-    tabServers: 'VPS Servers',
-    tabCustomers: 'Customers',
-    tabTeams: 'Teams',
-    tabPayments: 'Payments',
-    tabAudit: 'Audit Log',
-    kpiCustomers: 'Total customers',
-    kpiPaying: 'Paying subscribers',
-    kpiMrr: 'Monthly recurring (VAT incl.)',
-    kpiServers: 'Online VPS hosts',
-    kpiComputers: 'Cloud computers',
-    kpiReceived: 'Received (30d)',
-    addServerTitle: 'Add a New VPS Server Directly to Labib (CranL)',
-    addServerSub: 'Sealed with SERVER_SECRET and persisted in Postgres on labib-api — immediately live for placement with zero CranL restarts.',
-    modeDirect: 'Direct Connect (existing hostd)',
-    modeEnrol: 'One-Command VPS Enrollment',
-    hostName: 'Host name',
-    hostUrl: 'hostd API URL (HTTPS)',
-    hostToken: 'HOSTD_TOKEN (32+ chars)',
-    computerDomain: 'Computer wildcard domain',
-    region: 'Region',
-    provider: 'VPS provider',
-    skipProbe: 'Save without live /v1/info probe (only if TLS is not ready yet)',
-    addBtn: 'Probe & Add Server',
-    enrolBtn: 'Generate 15-min Enrollment Command',
-    copy: 'Copy',
-    copied: 'Copied',
-    testBtn: 'Test probe',
-    drainBtn: 'Drain',
-    activateBtn: 'Activate',
-    removeBtn: 'Remove',
-    reachable: 'Reachable',
-    unreachable: 'Unreachable',
-    active: 'Active',
-    draining: 'Draining',
-    emailVerified: 'Email verified',
-    yes: 'Yes',
-    no: 'No',
-    notVerified: 'Email not verified',
-    searchPlaceholder: 'Search by email or name…',
-    searchBtn: 'Search',
-    resetLinkBtn: 'Sign-in link to send them',
-    suspendBtn: 'Suspend account',
-    unsuspendBtn: 'Lift suspension',
-    reasonPlaceholder: 'Reason (saved in audit log)',
-    confirmPlaceholder: 'Type customer email to confirm',
-    dnsTitle: 'Required Namecheap DNS A records for this host:',
-  },
-};
-
+/**
+ * The operators' panel (`/admin/`, `/en/admin/`): Labib's only one. The server decides everything
+ * (labib/server/src/panel/api.ts); this shows what it answers, and asks for a change in the operator's words.
+ */
 export function AdminConsole({ lang }: { lang: Lang }) {
-  const c = COPY[lang];
+  const c = ADMIN[lang];
   const [session, setSession] = useState<AdminSession | null>(null);
   const [booting, setBooting] = useState(true);
 
-  // Login form
+  // signing in
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [totpStep, setTotpStep] = useState(false);
@@ -186,23 +55,25 @@ export function AdminConsole({ lang }: { lang: Lang }) {
   const [resetMode, setResetMode] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginErr, setLoginErr] = useState('');
+  /** the operator has no authenticator yet: the command that makes one */
+  const [enrolFirst, setEnrolFirst] = useState('');
 
-  // Tabs & data
-  const [tab, setTab] = useState<'overview' | 'servers' | 'customers' | 'teams' | 'payments' | 'audit'>('servers');
+  // the sections and what is in them
+  const [tab, setTab] = useState<Tab>('servers');
   const [ov, setOv] = useState<AdminOverview | null>(null);
   const [servers, setServers] = useState<ServerItem[]>([]);
-  const [computeProvider, setComputeProvider] = useState('');
-  const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [customers, setCustomers] = useState<{ rows: CustomerRow[]; more: boolean }>({ rows: [], more: false });
   const [searchQ, setSearchQ] = useState('');
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerDetail | null>(null);
+  /** what the list shown was searched for: read again with it */
+  const shownQ = useRef('');
+  const [customer, setCustomer] = useState<CustomerDetail | null>(null);
   const [resetUrl, setResetUrl] = useState<string | null>(null);
-  const [suspReason, setSuspReason] = useState('');
-  const [suspConfirm, setSuspConfirm] = useState('');
   const [teams, setTeams] = useState<TeamRow[]>([]);
-  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [team, setTeam] = useState<TeamDetail | null>(null);
+  const [payments, setPayments] = useState<{ rows: PaymentRow[]; next: number | null }>({ rows: [], next: null });
   const [audit, setAudit] = useState<AuditRow[]>([]);
 
-  // Add server form
+  // adding a server
   const [addMode, setAddMode] = useState<'direct' | 'enrol'>('direct');
   const [srvName, setSrvName] = useState('host2');
   const [srvUrl, setSrvUrl] = useState('https://host2.labib.bot');
@@ -211,11 +82,11 @@ export function AdminConsole({ lang }: { lang: Lang }) {
   const [srvRegion, setSrvRegion] = useState('riyadh-1');
   const [srvProvider, setSrvProvider] = useState('hostinger');
   const [skipProbe, setSkipProbe] = useState(false);
-  const [enrolCmd, setEnrolCmd] = useState<{ command: string; expiresAt: number; hostName: string; computerDomain: string } | null>(null);
+  const [enrolCmd, setEnrolCmd] = useState<{ command: string; expiresAt: number; hostName: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
 
   const callAdmin = useCallback(async <T,>(s: AdminSession, path: string, body?: unknown, method?: string): Promise<T> => {
     try {
@@ -224,6 +95,8 @@ export function AdminConsole({ lang }: { lang: Lang }) {
       if (e instanceof ApiClientError && e.status === 401) {
         saveAdminSession(null);
         setSession(null);
+        setCustomer(null);
+        setTeam(null);
       }
       throw e;
     }
@@ -239,26 +112,25 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     try {
       const [o, srv, cust, tm, pay, aud] = await Promise.all([
         callAdmin<AdminOverview>(s, '/v1/admin/overview'),
-        callAdmin<{ computeProvider: string; items: ServerItem[] }>(s, '/v1/admin/servers'),
-        callAdmin<{ rows: CustomerRow[] }>(s, '/v1/admin/customers'),
+        callAdmin<{ items: ServerItem[] }>(s, '/v1/admin/servers'),
+        callAdmin<{ rows: CustomerRow[]; more?: boolean }>(s, `/v1/admin/customers${shownQ.current ? `?q=${encodeURIComponent(shownQ.current)}` : ''}`),
         callAdmin<{ items: TeamRow[] }>(s, '/v1/admin/teams'),
-        callAdmin<{ rows: PaymentRow[] }>(s, '/v1/admin/payments'),
+        callAdmin<{ rows: PaymentRow[]; next?: number | null }>(s, '/v1/admin/payments'),
         callAdmin<{ items: AuditRow[] }>(s, '/v1/admin/audit'),
       ]);
       setOv(o);
       setServers(srv.items);
-      setComputeProvider(srv.computeProvider);
-      setCustomers(cust.rows);
+      setCustomers({ rows: cust.rows, more: !!cust.more });
       setTeams(tm.items);
-      setPayments(pay.rows);
+      setPayments({ rows: pay.rows, next: pay.next ?? null });
       setAudit(aud.items);
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      setBanner({ ok: false, text: adminErrorText(e, lang) });
     } finally {
       setBusy(false);
       setBooting(false);
     }
-  }, [callAdmin]);
+  }, [callAdmin, lang]);
 
   useEffect(() => {
     const saved = loadAdminSession();
@@ -270,28 +142,31 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     }
   }, [loadAll]);
 
+  /** one thing asked of the server: while it runs the buttons wait, and what goes wrong is said at the top */
+  const run = async (fn: (s: AdminSession) => Promise<void>): Promise<void> => {
+    if (!session) return;
+    setBusy(true);
+    setBanner(null);
+    try { await fn(session); } catch (e) { setBanner({ ok: false, text: adminErrorText(e, lang) }); } finally { setBusy(false); }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginErr('');
+    setEnrolFirst('');
+    setBanner(null);
     setLoginBusy(true);
     try {
       const res = await apiFetch<{
-        step?: 'totp';
-        token?: string;
-        panelToken?: string;
+        step?: 'totp'; token?: string; panelToken?: string;
         operator?: { email: string; role: 'owner' | 'viewer'; totpEnrolled: boolean };
-      }>('/v1/admin/login', {
-        body: { email: email.trim(), password, ...(totpStep ? { code: totpCode.trim() } : {}) },
-      });
+      }>('/v1/admin/login', { body: { email: email.trim(), password, ...(totpStep ? { code: totpCode.trim() } : {}) } });
       if (res.step === 'totp') {
         setTotpStep(true);
         return;
       }
       if (res.token && res.panelToken && res.operator) {
-        const s: AdminSession = {
-          token: res.token, panelToken: res.panelToken,
-          email: res.operator.email, role: res.operator.role, totpEnrolled: res.operator.totpEnrolled,
-        };
+        const s: AdminSession = { token: res.token, panelToken: res.panelToken, email: res.operator.email, role: res.operator.role, totpEnrolled: res.operator.totpEnrolled };
         saveAdminSession(s);
         setSession(s);
         setPassword('');
@@ -300,7 +175,9 @@ export function AdminConsole({ lang }: { lang: Lang }) {
         await loadAll(s);
       }
     } catch (err) {
-      setLoginErr(err instanceof Error ? err.message : String(err));
+      setLoginErr(adminErrorText(err, lang, 'sign-in'));
+      if (err instanceof ApiClientError && err.code === 'notEnrolled') setEnrolFirst(enrolCommand(email));
+      setTotpCode('');
     } finally {
       setLoginBusy(false);
     }
@@ -312,8 +189,40 @@ export function AdminConsole({ lang }: { lang: Lang }) {
     setSession(null);
     setOv(null);
     setServers([]);
-    setSelectedCustomer(null);
+    setCustomers({ rows: [], more: false });
+    setCustomer(null);
+    setTeams([]);
+    setTeam(null);
+    setPayments({ rows: [], next: null });
+    setAudit([]);
+    setBanner(null);
   };
+
+  const goTo = (to: Tab) => { setTab(to); setCustomer(null); setTeam(null); setBanner(null); };
+  const readCustomer = async (s: AdminSession, id: string) => { setCustomer(await callAdmin<CustomerDetail>(s, customerPath(id))); };
+  const openCustomer = (id: string) => void run(async (s) => { await readCustomer(s, id); setResetUrl(null); setTeam(null); setTab('customers'); });
+  const openTeam = (id: string) => void run(async (s) => { setTeam(await callAdmin<TeamDetail>(s, `/v1/admin/teams/${encodeURIComponent(id)}`)); setCustomer(null); setTab('teams'); });
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run(async (s) => {
+      const q = searchQ.trim();
+      const r = await callAdmin<{ rows: CustomerRow[]; more?: boolean }>(s, `/v1/admin/customers?q=${encodeURIComponent(q)}`);
+      shownQ.current = q;
+      setCustomers({ rows: r.rows, more: !!r.more });
+    });
+  };
+  const olderPayments = () => void run(async (s) => {
+    const r = await callAdmin<{ rows: PaymentRow[]; next?: number | null }>(s, `/v1/admin/payments?before=${payments.next}`);
+    setPayments((p) => ({ rows: [...p.rows, ...r.rows], next: r.next ?? null }));
+  });
+  const handleSignInLink = (id: string) => void run(async (s) => { setResetUrl((await callAdmin<{ url: string }>(s, `${customerPath(id)}/reset-link`, {})).url); });
+  const handleSuspend = (id: string, suspended: boolean, reason: string, confirm: string) => void run(async (s) => {
+    await callAdmin(s, `${customerPath(id)}/${suspended ? 'suspend' : 'unsuspend'}`, { reason, confirm });
+    await readCustomer(s, id);
+    await loadAll(s);
+    setBanner({ ok: true, text: c.saved });
+  });
 
   const handleHostNameChange = (val: string) => {
     const clean = val.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
@@ -323,560 +232,249 @@ export function AdminConsole({ lang }: { lang: Lang }) {
       setSrvDomain(`${clean}.c.labib.bot`);
     }
   };
-
-  const handleAddServer = async (e: React.FormEvent) => {
+  const handleAddServer = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session) return;
-    setBusy(true);
-    setBanner(null);
-    try {
+    void run(async (s) => {
       if (addMode === 'direct') {
-        const r = await callAdmin<{ host: ServerItem; probeError?: string }>(session, '/v1/admin/servers', {
+        const r = await callAdmin<{ host: ServerItem; probeError?: string }>(s, '/v1/admin/servers', {
           name: srvName, url: srvUrl, token: srvToken, region: srvRegion, provider: srvProvider, computerDomain: srvDomain, skipProbe,
         });
         setSrvToken('');
-        setBanner({
-          kind: 'ok',
-          text: lang === 'ar'
-            ? `تمت إضافة الخادم ${r.host.name} وربطه مباشرة بلبيب على CranL.${r.probeError ? ` (ملاحظة الفحص: ${r.probeError})` : ''}`
-            : `Server ${r.host.name} added and linked live to Labib on CranL.${r.probeError ? ` (Probe note: ${r.probeError})` : ''}`,
-        });
-        await loadAll(session);
+        await loadAll(s);
+        setBanner({ ok: true, text: `${fill(c.added, { name: r.host.name })}${r.probeError ? ` ${fill(c.addedNote, { why: r.probeError })}` : ''}` });
       } else {
-        const r = await callAdmin<{ command: string; expiresAt: number; hostName: string; computerDomain: string }>(session, '/v1/admin/servers/enrol-token', {
+        const r = await callAdmin<{ command: string; expiresAt: number; hostName: string }>(s, '/v1/admin/servers/enrol-token', {
           name: srvName, region: srvRegion, provider: srvProvider, computerDomain: srvDomain,
         });
         setEnrolCmd(r);
-        setBanner({
-          kind: 'ok',
-          text: lang === 'ar' ? `تم توليد أمر الربط التلقائي للخادم ${r.hostName} (صالح لمدة 15 دقيقة).` : `One-command enrollment generated for ${r.hostName} (valid 15 minutes).`,
-        });
+        setBanner({ ok: true, text: fill(c.enrolReady, { name: r.hostName }) });
       }
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
+    });
   };
-
-  const handleServerState = async (name: string, state: 'active' | 'draining' | 'removed') => {
-    if (!session) return;
-    setBusy(true);
-    setBanner(null);
-    try {
-      await callAdmin(session, `/v1/admin/servers/${encodeURIComponent(name)}/state`, { state });
-      setBanner({ kind: 'ok', text: `${name} -> ${state}` });
-      await loadAll(session);
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleTestServer = async (name: string) => {
-    if (!session) return;
-    setBusy(true);
-    setBanner(null);
-    try {
-      const updated = await callAdmin<ServerItem>(session, `/v1/admin/servers/${encodeURIComponent(name)}/test`, {});
-      setServers((prev) => prev.map((s) => (s.name === name ? updated : s)));
-      setBanner({
-        kind: updated.reachable ? 'ok' : 'err',
-        text: updated.reachable
-          ? (lang === 'ar' ? `الخادم ${name} متصل ويستجيب بنجاح.` : `Server ${name} is reachable and healthy.`)
-          : (lang === 'ar' ? `تعذّر الوصول إلى الخادم ${name}.` : `Server ${name} did not respond.`),
-      });
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSearchCustomers = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!session) return;
-    setBusy(true);
-    try {
-      const r = await callAdmin<{ rows: CustomerRow[] }>(session, `/v1/admin/customers?q=${encodeURIComponent(searchQ.trim())}`);
-      setCustomers(r.rows);
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const openCustomer = async (id: string) => {
-    if (!session) return;
-    setBusy(true);
-    setResetUrl(null);
-    setSuspReason('');
-    setSuspConfirm('');
-    try {
-      setSelectedCustomer(await callAdmin<CustomerDetail>(session, `/v1/admin/customers/${encodeURIComponent(id)}`));
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleResetLink = async (id: string) => {
-    if (!session) return;
-    setBusy(true);
-    try {
-      const r = await callAdmin<{ url: string }>(session, `/v1/admin/customers/${encodeURIComponent(id)}/reset-link`, {});
-      setResetUrl(r.url);
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleSuspend = async (id: string, toSuspend: boolean) => {
-    if (!session) return;
-    setBusy(true);
-    setBanner(null);
-    try {
-      await callAdmin(session, `/v1/admin/customers/${encodeURIComponent(id)}/${toSuspend ? 'suspend' : 'unsuspend'}`, {
-        reason: suspReason, confirm: suspConfirm,
-      });
-      setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تنفيذ الإجراء وتسجيله في سجل التدقيق.' : 'Action completed and logged in audit trail.' });
-      await openCustomer(id);
-      await loadAll(session);
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const handleServerState = (name: string, state: 'active' | 'draining' | 'removed') => void run(async (s) => {
+    await callAdmin(s, `/v1/admin/servers/${encodeURIComponent(name)}/state`, { state });
+    await loadAll(s);
+    setBanner({ ok: true, text: fill(c.serverIs[state], { name }) });
+  });
+  const handleTestServer = (name: string) => void run(async (s) => {
+    const updated = await callAdmin<ServerItem>(s, `/v1/admin/servers/${encodeURIComponent(name)}/test`, {});
+    setServers((prev) => prev.map((x) => (x.name === name ? updated : x)));
+    setBanner({ ok: updated.reachable, text: fill(updated.reachable ? c.testOk : c.testBad, { name }) });
+  });
 
   const copyText = async (key: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
       setTimeout(() => setCopiedKey(null), 2000);
-    } catch { /* ignore */ }
+    } catch { /* it is on the page to copy by hand */ }
   };
+  const copyBox = (key: string, text: string) => (
+    <div style={{ marginTop: 10 }}>
+      <pre className="code-box">{text}</pre>
+      <button type="button" className="button button-outline button-sm" style={{ marginTop: 8 }} onClick={() => void copyText(key, text)}>{copiedKey === key ? c.copied : c.copy}</button>
+    </div>
+  );
+
+  const isOwner = session?.role === 'owner';
+  const o = ov?.overview;
+  const tabNames: Record<Tab, string> = { servers: `${c.tabServers} (${num(servers.length)})`, overview: c.tabOverview, customers: c.tabCustomers, teams: c.tabTeams, payments: c.tabPayments, audit: c.tabAudit };
+  const field = (id: string, label: string, value: string, set: (v: string) => void, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="field"><label htmlFor={id}>{label}</label><input id={id} dir="ltr" value={value} onChange={(e) => set(e.target.value)} {...more} /></div>
+  );
 
   return (
     <>
       <Header lang={lang} path="/admin/" />
-      <main id="main" className="portal-shell">
+      <main id="main" className="portal-shell" data-look="auto">
         <div className="admin-banner">
           <div>
             <span className="admin-badge">{c.badge}</span>
             <h1>{c.title}</h1>
-            <p>{session ? `${session.email} · ${session.role.toUpperCase()} · COMPUTE_PROVIDER=${computeProvider || 'host'}` : c.subtitle}</p>
+            <p>{session ? <><bdi>{session.email}</bdi> · {isOwner ? c.owner : c.viewer}</> : c.subtitle}</p>
           </div>
           {session ? (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="button button-light button-sm" disabled={busy} onClick={() => void loadAll(session)}>{c.refresh}</button>
+              <button type="button" className="button button-light button-sm" disabled={busy} onClick={() => { setBanner(null); void loadAll(session); }}>{c.refresh}</button>
               <button type="button" className="button button-ghost button-sm" onClick={() => void handleLogout()}>{c.logout}</button>
             </div>
           ) : null}
         </div>
 
-        {banner ? <div className={`alert ${banner.kind === 'ok' ? 'alert-ok' : 'alert-err'}`} role="status">{banner.text}</div> : null}
+        <div aria-live="polite">{banner ? <div className={`alert ${banner.ok ? 'alert-ok' : 'alert-err'}`}><bdi>{banner.text}</bdi></div> : null}</div>
 
         {booting ? (
-          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جار التحقق من الجلسة التقنية…' : 'Verifying operator session…'}</p></div>
+          <div className="panel-card center" style={{ padding: 48 }}><p>{c.checking}</p></div>
         ) : !session ? (
           <div className="auth-wrap">
             {resetMode ? (
-              <OtpPasswordReset
-                lang={lang}
-                defaultEmail={email}
-                onCancel={() => setResetMode(false)}
-                onDone={(em) => {
-                  setEmail(em);
-                  setResetMode(false);
-                  setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تعيين كلمة المرور الجديدة بنجاح. سجّل الدخول الآن.' : 'New password saved. Sign in now.' });
-                }}
-              />
+              <OtpPasswordReset lang={lang} defaultEmail={email} onCancel={() => setResetMode(false)} onDone={(em) => { setEmail(em); setResetMode(false); setBanner({ ok: true, text: c.passwordSaved }); }} />
             ) : (
               <>
                 <h2 style={{ fontSize: 24, marginBottom: 6 }}>{c.loginTitle}</h2>
                 <p className="field-hint" style={{ marginBottom: 20 }}>{c.loginSub}</p>
                 {loginErr ? <div className="alert alert-err" role="alert">{loginErr}</div> : null}
+                {enrolFirst ? <div style={{ marginBottom: 20 }}><p style={{ fontSize: 14.5 }}>{c.enrolLead}</p>{copyBox('first', enrolFirst)}</div> : null}
                 <form onSubmit={(e) => void handleLogin(e)}>
-                  <div className="field">
-                    <label htmlFor="adm-email">{c.email}</label>
-                    <input id="adm-email" type="email" dir="ltr" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} disabled={totpStep} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="adm-pw">{c.password}</label>
-                    <input id="adm-pw" type="password" dir="ltr" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={totpStep} />
-                  </div>
-                  {totpStep ? (
-                    <div className="field">
-                      <label htmlFor="adm-totp">{c.totp}</label>
-                      <input id="adm-totp" inputMode="numeric" dir="ltr" maxLength={6} required autoFocus value={totpCode} onChange={(e) => setTotpCode(e.target.value)} />
-                    </div>
-                  ) : null}
-                  <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={loginBusy}>
-                    {totpStep ? c.verifyBtn : c.loginBtn}
-                  </button>
+                  {field('adm-email', c.email, email, setEmail, { type: 'email', required: true, autoComplete: 'username', maxLength: 254, disabled: totpStep })}
+                  {field('adm-pw', c.password, password, setPassword, { type: 'password', required: true, autoComplete: 'current-password', disabled: totpStep })}
+                  {totpStep ? field('adm-totp', c.totp, totpCode, setTotpCode, { inputMode: 'numeric', autoComplete: 'one-time-code', pattern: '[0-9]{6}', maxLength: 6, required: true, autoFocus: true }) : null}
+                  <button type="submit" className="button button-lg" style={{ width: '100%', marginTop: 6 }} disabled={loginBusy}>{totpStep ? c.verifyBtn : c.loginBtn}</button>
                 </form>
                 <div style={{ marginTop: 14, textAlign: 'center' }}>
-                  <button type="button" className="button button-outline button-sm" onClick={() => setResetMode(true)}>
-                    {lang === 'ar' ? 'نسيت كلمة المرور؟ إعادة تعيين برمز التحقق' : 'Forgot password? Reset with 6-digit code'}
-                  </button>
+                  {totpStep
+                    ? <button type="button" className="button button-outline button-sm" onClick={() => { setTotpStep(false); setTotpCode(''); setPassword(''); setLoginErr(''); }}>{c.otherEmail}</button>
+                    : <button type="button" className="button button-outline button-sm" onClick={() => setResetMode(true)}>{c.forgot}</button>}
                 </div>
               </>
             )}
           </div>
         ) : (
           <div className="admin-layout">
-            <div className="admin-side" role="tablist" aria-orientation="vertical" aria-label={lang === 'ar' ? 'أقسام الإدارة' : 'Admin sections'}>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'servers'} onClick={() => setTab('servers')}>{c.tabServers} ({num(servers.length)})</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{c.tabOverview}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'customers'} onClick={() => setTab('customers')}>{c.tabCustomers}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'teams'} onClick={() => setTab('teams')}>{c.tabTeams}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'payments'} onClick={() => setTab('payments')}>{c.tabPayments}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'audit'} onClick={() => setTab('audit')}>{c.tabAudit}</button>
+            <div className="admin-side" role="tablist" aria-orientation="vertical" aria-label={c.sections}>
+              {TABS.map((x) => <button key={x} type="button" role="tab" className="tab-btn" aria-selected={tab === x} onClick={() => goTo(x)}>{tabNames[x]}</button>)}
             </div>
             <div className="admin-main">
-            {ov ? (
-              <div className="kpi-grid">
-                <div className="kpi">
-                  <span className="kpi-label">{c.kpiServers}</span>
-                  <div className="kpi-val">{num(ov.hostsReachable)} / {num(ov.hostsCount)}</div>
-                  <div className="kpi-sub">COMPUTE_PROVIDER: {computeProvider || 'host'}</div>
+              {ov && o && !customer && !team ? (
+                <div className="kpi-grid">
+                  <div className="kpi"><span className="kpi-label">{c.kpiServers}</span><div className="kpi-val"><bdi dir="ltr">{num(ov.hostsReachable)} / {num(ov.hostsCount)}</bdi></div></div>
+                  <div className="kpi"><span className="kpi-label">{c.kpiComputers}</span><div className="kpi-val">{num(o.computers)}</div><div className="kpi-sub">{fill(c.runningNow, { n: num(o.computersRunning) })}</div></div>
+                  <div className="kpi"><span className="kpi-label">{c.kpiCustomers}</span><div className="kpi-val">{num(o.customers)}</div><div className="kpi-sub">{fill(c.payingNew, { paying: num(o.payingCustomers), new: num(o.newCustomers30) })}</div></div>
+                  <div className="kpi"><span className="kpi-label">{c.kpiMonthly}</span><div className="kpi-val">{fmtSar(o.monthlyHalalas, lang)}</div><div className="kpi-sub">{c.vatIn}</div></div>
                 </div>
-                <div className="kpi">
-                  <span className="kpi-label">{c.kpiComputers}</span>
-                  <div className="kpi-val">{num(ov.overview.computers)}</div>
-                  <div className="kpi-sub">{lang === 'ar' ? `يعمل الآن: ${num(ov.overview.computersRunning)}` : `Running now: ${num(ov.overview.computersRunning)}`}</div>
-                </div>
-                <div className="kpi">
-                  <span className="kpi-label">{c.kpiCustomers}</span>
-                  <div className="kpi-val">{num(ov.overview.customers)}</div>
-                  <div className="kpi-sub">{lang === 'ar' ? `دافعون: ${num(ov.overview.payingCustomers)} · جدد (30 يوم): ${num(ov.overview.newCustomers30)}` : `Paying: ${num(ov.overview.payingCustomers)} · New 30d: ${num(ov.overview.newCustomers30)}`}</div>
-                </div>
-                <div className="kpi">
-                  <span className="kpi-label">{c.kpiMrr}</span>
-                  <div className="kpi-val">{fmtSar(ov.overview.monthlyHalalas, lang)}</div>
-                  <div className="kpi-sub">{c.kpiReceived}: {fmtSar(ov.overview.received30Halalas, lang)}</div>
-                </div>
-              </div>
-            ) : null}
+              ) : null}
 
-            {tab === 'servers' ? (
-              <div>
-                <div className="server-grid" style={{ marginBottom: 20 }}>
-                  {servers.map((s) => (
-                    <div key={s.name} className="server-card">
-                      <div className="server-card-top">
-                        <div>
-                          <h3 className="mono" style={{ fontSize: 19 }}>{s.name}</h3>
-                          <div className="field-hint mono">{s.url}</div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <span className={s.reachable ? 'pill pill-ok' : 'pill pill-danger'}>{s.reachable ? c.reachable : c.unreachable}</span>
-                          <span className={s.state === 'active' ? 'pill pill-ok' : 'pill pill-warn'}>{s.state === 'active' ? c.active : c.draining}</span>
-                        </div>
-                      </div>
-                      <div className="spec-list" style={{ marginBlock: 4 }}>
-                        <div className="spec-item"><small>{lang === 'ar' ? 'السعة' : 'Capacity'}</small><strong>{s.computers ?? '—'} / {s.maxComputers ?? '—'}</strong></div>
-                        <div className="spec-item"><small>{lang === 'ar' ? 'الذاكرة المتاحة' : 'Free RAM'}</small><strong>{s.memAvailableMb !== null ? `${num(s.memAvailableMb)} MB` : '—'}</strong></div>
-                        <div className="spec-item"><small>{lang === 'ar' ? 'الأجهزة الموزعة' : 'Placed'}</small><strong>{num(s.placed)} ({lang === 'ar' ? 'تعمل:' : 'running:'} {s.running ?? '—'})</strong></div>
-                        <div className="spec-item"><small>{c.region}</small><strong>{s.region} · {s.provider}</strong></div>
-                      </div>
-                      <div className="field-hint">
-                        {lang === 'ar' ? 'النطاق:' : 'Domain:'} <span className="mono">*.{s.computerDomain}</span> · {lang === 'ar' ? 'الصورة:' : 'Image:'} <span className="mono">{s.image ?? '—'}</span>
-                      </div>
-                      <div className="server-actions">
-                        <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => void handleTestServer(s.name)}>{c.testBtn}</button>
-                        {session.role === 'owner' ? (
-                          <>
-                            <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => void handleServerState(s.name, s.state === 'active' ? 'draining' : 'active')}>
-                              {s.state === 'active' ? c.drainBtn : c.activateBtn}
-                            </button>
-                            {s.placed === 0 ? (
-                              <button type="button" className="button button-danger button-sm" disabled={busy} onClick={() => void handleServerState(s.name, 'removed')}>{c.removeBtn}</button>
-                            ) : null}
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <MoveComputers lang={lang} call={callMoves} isOwner={session.role === 'owner'} />
-
-                {session.role === 'owner' ? (
-                  <div className="panel-card">
-                    <div className="panel-card-head">
-                      <div>
-                        <h2>{c.addServerTitle}</h2>
-                        <p className="field-hint" style={{ marginTop: 4 }}>{c.addServerSub}</p>
-                      </div>
-                    </div>
-                    <div className="auth-tabs" style={{ maxWidth: 540 }}>
-                      <button type="button" className="auth-tab" aria-selected={addMode === 'direct'} onClick={() => setAddMode('direct')}>{c.modeDirect}</button>
-                      <button type="button" className="auth-tab" aria-selected={addMode === 'enrol'} onClick={() => setAddMode('enrol')}>{c.modeEnrol}</button>
-                    </div>
-                    <form onSubmit={(e) => void handleAddServer(e)}>
-                      <div className="panel-grid-2">
-                        <div className="field">
-                          <label htmlFor="srv-name">{c.hostName}</label>
-                          <input id="srv-name" dir="ltr" required value={srvName} onChange={(e) => handleHostNameChange(e.target.value)} placeholder="host2" />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="srv-dom">{c.computerDomain}</label>
-                          <input id="srv-dom" dir="ltr" required value={srvDomain} onChange={(e) => setSrvDomain(e.target.value)} placeholder="host2.c.labib.bot" />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="srv-region">{c.region}</label>
-                          <input id="srv-region" dir="ltr" value={srvRegion} onChange={(e) => setSrvRegion(e.target.value)} placeholder="riyadh-1" />
-                        </div>
-                        <div className="field">
-                          <label htmlFor="srv-prov">{c.provider}</label>
-                          <input id="srv-prov" dir="ltr" value={srvProvider} onChange={(e) => setSrvProvider(e.target.value)} placeholder="hostinger / contabo / hetzner" />
-                        </div>
-                      </div>
-
-                      {addMode === 'direct' ? (
-                        <div className="panel-grid-2">
-                          <div className="field">
-                            <label htmlFor="srv-url">{c.hostUrl}</label>
-                            <input id="srv-url" type="url" dir="ltr" required value={srvUrl} onChange={(e) => setSrvUrl(e.target.value)} placeholder="https://host2.labib.bot" />
+              {tab === 'servers' ? (
+                <div>
+                  {servers.length === 0 ? <p className="panel-card field-hint">{c.noServers}</p> : null}
+                  <div className="server-grid" style={{ marginBottom: 20 }}>
+                    {servers.map((s) => (
+                      <div key={s.name} className="server-card">
+                        <div className="server-card-top">
+                          <div style={{ minWidth: 0 }}>
+                            <h3 className="mono" style={{ fontSize: 19 }}>{s.name}</h3>
+                            <div className="field-hint mono" style={{ overflowWrap: 'anywhere' }}>{s.url}</div>
                           </div>
-                          <div className="field">
-                            <label htmlFor="srv-tok">{c.hostToken}</label>
-                            <input id="srv-tok" type="password" dir="ltr" required minLength={32} value={srvToken} onChange={(e) => setSrvToken(e.target.value)} placeholder="64-hex token from /srv/labib/hostd.env" />
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            <span className={s.reachable ? 'pill pill-ok' : 'pill pill-danger'}>{s.reachable ? c.reachable : c.unreachable}</span>
+                            <span className={s.state === 'active' ? 'pill pill-ok' : 'pill pill-warn'}>{s.state === 'active' ? c.active : c.draining}</span>
                           </div>
                         </div>
-                      ) : null}
-
-                      {addMode === 'direct' ? (
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 14, color: 'var(--muted)', cursor: 'pointer' }}>
-                          <input type="checkbox" checked={skipProbe} onChange={(e) => setSkipProbe(e.target.checked)} />
-                          {c.skipProbe}
-                        </label>
-                      ) : null}
-
-                      <div className="alert alert-warn" style={{ marginBottom: 16 }}>
-                        <strong>{c.dnsTitle}</strong>
-                        <div className="mono" style={{ marginTop: 6, direction: 'ltr', textAlign: 'left' }}>
-                          A &nbsp;{srvName || 'host2'}.labib.bot &nbsp;→ &lt;VPS_IP&gt;<br />
-                          A &nbsp;*.{srvDomain || 'host2.c.labib.bot'} &nbsp;→ &lt;VPS_IP&gt;
+                        <div className="spec-list" style={{ marginBlock: 4 }}>
+                          <div className="spec-item"><small>{c.capacity}</small><strong><bdi dir="ltr">{s.computers ?? '?'} / {s.maxComputers ?? '?'}</bdi></strong></div>
+                          <div className="spec-item"><small>{c.freeMemory}</small><strong dir="ltr">{s.memAvailableMb !== null ? `${(s.memAvailableMb / 1024).toFixed(1)} GB` : '—'}</strong></div>
+                          <div className="spec-item"><small>{c.placed}</small><strong>{num(s.placed)}</strong>{s.running !== null ? <small>{fill(c.running, { n: num(s.running) })}</small> : null}</div>
+                          <div className="spec-item"><small>{c.region}</small><strong><bdi>{s.region} · {s.provider}</bdi></strong></div>
                         </div>
-                      </div>
-
-                      <button type="submit" className="button" disabled={busy}>
-                        {addMode === 'direct' ? c.addBtn : c.enrolBtn}
-                      </button>
-                    </form>
-
-                    {enrolCmd ? (
-                      <div style={{ marginTop: 20 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                          <strong>{lang === 'ar' ? `أمر التثبيت التلقائي لـ ${enrolCmd.hostName}` : `One-command setup for ${enrolCmd.hostName}`}</strong>
-                          <button type="button" className="button button-outline button-sm" onClick={() => void copyText('enrol', enrolCmd.command)}>
-                            {copiedKey === 'enrol' ? c.copied : c.copy}
-                          </button>
+                        <div className="field-hint">
+                          {c.domain}: <bdi className="mono">*.{s.computerDomain}</bdi> · {c.image}: <bdi className="mono">{s.image ?? '—'}</bdi>
+                          {s.imagePresent === false ? <> <span className="pill pill-danger">{c.imageMissing}</span></> : null}
                         </div>
-                        <pre className="code-box">{enrolCmd.command}</pre>
-                        <p className="field-hint" style={{ marginTop: 6 }}>
-                          {lang === 'ar' ? `ينتهي هذا الرمز في: ${fmtDateTime(enrolCmd.expiresAt, lang)}` : `Token expires: ${fmtDateTime(enrolCmd.expiresAt, lang)}`}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {tab === 'overview' && ov ? (
-              <div className="panel-card">
-                <div className="panel-card-head"><h2>{c.tabOverview}</h2></div>
-                <div className="spec-list">
-                  <div className="spec-item"><small>{c.kpiCustomers}</small><strong>{num(ov.overview.customers)}</strong></div>
-                  <div className="spec-item"><small>{c.kpiPaying}</small><strong>{num(ov.overview.payingCustomers)}</strong></div>
-                  <div className="spec-item"><small>{lang === 'ar' ? 'باقات مجانية' : 'Free plans'}</small><strong>{num(ov.overview.freePlans ?? 0)}</strong></div>
-                  <div className="spec-item"><small>{lang === 'ar' ? 'تجريبي' : 'Trials'}</small><strong>{num(ov.overview.trials)}</strong></div>
-                  <div className="spec-item"><small>{lang === 'ar' ? 'متأخر الدفع' : 'Past due'}</small><strong>{num(ov.overview.pastDue)}</strong></div>
-                  <div className="spec-item"><small>{lang === 'ar' ? 'الدخل الصافي (بدون ضريبة)' : 'Net MRR (ex-VAT)'}</small><strong>{fmtSar(ov.overview.monthlyNetHalalas, lang)}</strong></div>
-                  <div className="spec-item"><small>{lang === 'ar' ? 'الحسابات الموقوفة' : 'Suspended'}</small><strong>{num(ov.overview.suspended)}</strong></div>
-                  <div className="spec-item"><small>{c.tabTeams}</small><strong>{num(ov.overview.teams)}</strong></div>
-                </div>
-              </div>
-            ) : null}
-
-            {tab === 'customers' ? (
-              <div>
-                {session.role === 'owner' ? (
-                  <div className="panel-card">
-                    <FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={async (id) => { await loadAll(session); await openCustomer(id); }} />
-                  </div>
-                ) : null}
-                <div className="panel-card">
-                  <form onSubmit={(e) => void handleSearchCustomers(e)} style={{ display: 'flex', gap: 10, marginBottom: 16 }}>
-                    <input
-                      style={{ flex: 1, padding: '10px 14px', borderRadius: 11, border: '1px solid var(--line-strong)', background: '#fff' }}
-                      placeholder={c.searchPlaceholder}
-                      value={searchQ}
-                      onChange={(e) => setSearchQ(e.target.value)}
-                    />
-                    <button type="submit" className="button button-sm" disabled={busy}>{c.searchBtn}</button>
-                  </form>
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{c.email}</th>
-                          <th>{lang === 'ar' ? 'الاسم' : 'Name'}</th>
-                          <th>{lang === 'ar' ? 'الباقة' : 'Plan'}</th>
-                          <th>{lang === 'ar' ? 'الحالة' : 'Status'}</th>
-                          <th>{lang === 'ar' ? 'التسجيل' : 'Joined'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {customers.map((u) => (
-                          <tr key={u.id} style={{ cursor: 'pointer' }} onClick={() => void openCustomer(u.id)}>
-                            <td>
-                              <strong className="mono">{u.email}</strong>
-                              {u.emailVerified === false && !u.deleted ? <> <span className="pill pill-neutral">{c.notVerified}</span></> : null}
-                            </td>
-                            <td>{u.name ?? '—'}</td>
-                            <td>{u.plan ? `${u.plan.plan.toUpperCase()} (${u.plan.free ? (lang === 'ar' ? 'مجانية' : 'Free') : fmtSar(u.plan.monthlyHalalas, lang)})` : '—'}</td>
-                            <td><span className={u.suspended ? 'pill pill-danger' : 'pill pill-ok'}>{u.status}</span></td>
-                            <td>{fmtDateTime(u.createdAt, lang)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {selectedCustomer ? (
-                  <div className="panel-card" style={{ borderColor: 'var(--moss)' }}>
-                    <div className="panel-card-head">
-                      <div>
-                        <h2 className="mono">{selectedCustomer.line.email}</h2>
-                        <p className="field-hint">{selectedCustomer.line.name ?? '—'} · ID: {selectedCustomer.line.id}</p>
-                      </div>
-                      <button type="button" className="button button-outline button-sm" onClick={() => setSelectedCustomer(null)}>×</button>
-                    </div>
-                    <div className="spec-list">
-                      <div className="spec-item"><small>{c.emailVerified}</small><strong>{selectedCustomer.emailVerified ? c.yes : c.no}</strong></div>
-                      <div className="spec-item"><small>{lang === 'ar' ? 'الجلسات النشطة' : 'Active sessions'}</small><strong>{num(selectedCustomer.devices)}</strong></div>
-                      <div className="spec-item"><small>{lang === 'ar' ? 'الكمبيوتر السحابي' : 'Cloud computer'}</small><strong>{selectedCustomer.computer ? `${selectedCustomer.computer.state} (${selectedCustomer.computer.host ?? '—'})` : '—'}</strong></div>
-                      <div className="spec-item"><small>{lang === 'ar' ? 'الموارد' : 'Specs'}</small><strong>{selectedCustomer.computer ? `${selectedCustomer.computer.cpu}C / ${selectedCustomer.computer.memoryGb}G / ${selectedCustomer.computer.diskGb}G` : '—'}</strong></div>
-                      <div className="spec-item"><small>{lang === 'ar' ? 'الجوال' : 'Phone'}</small><strong className="mono">{selectedCustomer.phone ?? '—'}</strong></div>
-                    </div>
-
-                    {session.role === 'owner' ? (
-                      <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-                        <div style={{ paddingTop: 14, borderTop: '1px solid var(--line)' }}>
-                          <FreeComputer
-                            key={selectedCustomer.line.id}
-                            lang={lang}
-                            servers={servers}
-                            person={{ id: selectedCustomer.line.id, email: selectedCustomer.line.email, plan: selectedCustomer.line.plan, computer: selectedCustomer.computer }}
-                            call={(path, body) => callAdmin(session, path, body)}
-                            onDone={async (id) => { await loadAll(session); await openCustomer(id); }}
-                          />
-                        </div>
-                        <div>
-                          <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => void handleResetLink(selectedCustomer.line.id)}>
-                            {c.resetLinkBtn}
-                          </button>
-                          {resetUrl ? (
-                            <div style={{ marginTop: 10 }}>
-                              <pre className="code-box">{resetUrl}</pre>
-                              <button type="button" className="button button-outline button-sm" style={{ marginTop: 6 }} onClick={() => void copyText('reset', resetUrl)}>
-                                {copiedKey === 'reset' ? c.copied : c.copy}
-                              </button>
-                            </div>
+                        <div className="server-actions">
+                          <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleTestServer(s.name)}>{c.testBtn}</button>
+                          {isOwner ? (
+                            <>
+                              <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleServerState(s.name, s.state === 'active' ? 'draining' : 'active')}>{s.state === 'active' ? c.drainBtn : c.activateBtn}</button>
+                              {s.placed === 0 ? <button type="button" className="button button-danger button-sm" disabled={busy} onClick={() => handleServerState(s.name, 'removed')}>{c.removeBtn}</button> : null}
+                            </>
                           ) : null}
                         </div>
-
-                        {!selectedCustomer.isOperator ? (
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                            <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} placeholder={c.reasonPlaceholder} value={suspReason} onChange={(e) => setSuspReason(e.target.value)} />
-                            <input style={{ flex: 1, minWidth: 200, padding: '8px 12px', borderRadius: 9, border: '1px solid var(--line-strong)' }} dir={suspConfirm ? 'ltr' : 'auto'} placeholder={c.confirmPlaceholder} value={suspConfirm} onChange={(e) => setSuspConfirm(e.target.value)} />
-                            <button type="button" className={selectedCustomer.line.suspended ? 'button button-sm' : 'button button-danger button-sm'} disabled={busy} onClick={() => void handleSuspend(selectedCustomer.line.id, !selectedCustomer.line.suspended)}>
-                              {selectedCustomer.line.suspended ? c.unsuspendBtn : c.suspendBtn}
-                            </button>
-                          </div>
-                        ) : null}
                       </div>
-                    ) : null}
+                    ))}
                   </div>
-                ) : null}
-              </div>
-            ) : null}
 
-            {tab === 'teams' ? (
-              <div className="panel-card">
-                <div className="panel-card-head"><h2>{c.tabTeams}</h2></div>
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead><tr><th>{lang === 'ar' ? 'الفريق' : 'Team'}</th><th>{lang === 'ar' ? 'الأعضاء' : 'Members'}</th><th>{lang === 'ar' ? 'الباقة' : 'Plan'}</th><th>{lang === 'ar' ? 'التاريخ' : 'Created'}</th></tr></thead>
-                    <tbody>
-                      {teams.map((tm) => (
-                        <tr key={tm.id}>
-                          <td><strong>{tm.name}</strong></td>
-                          <td>{num(tm.members)}</td>
-                          <td>{tm.plan ? `${tm.plan.plan.toUpperCase()} (${fmtSar(tm.plan.monthlyHalalas, lang)})` : '—'}</td>
-                          <td>{fmtDateTime(tm.createdAt, lang)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : null}
+                  <MoveComputers lang={lang} call={callMoves} isOwner={!!isOwner} />
 
-            {tab === 'payments' ? (
-              <div className="panel-card">
-                <div className="panel-card-head"><h2>{c.tabPayments}</h2></div>
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead><tr><th>{lang === 'ar' ? 'التاريخ' : 'Date'}</th><th>{c.email}</th><th>{lang === 'ar' ? 'الغرض' : 'Purpose'}</th><th>{lang === 'ar' ? 'المبلغ' : 'Amount'}</th><th>{lang === 'ar' ? 'الحالة' : 'Status'}</th></tr></thead>
-                    <tbody>
-                      {payments.map((p) => (
-                        <tr key={p.id}>
-                          <td>{fmtDateTime(p.at, lang)}</td>
-                          <td className="mono">{p.email ?? '—'}</td>
-                          <td>{p.purpose} {p.plan ? `(${p.plan})` : ''}</td>
-                          <td><strong>{fmtSar(p.amount, lang)}</strong></td>
-                          <td><span className={p.status === 'approved' ? 'pill pill-ok' : 'pill pill-warn'}>{p.status}</span></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  {isOwner ? (
+                    <div className="panel-card">
+                      <div className="panel-card-head"><div><h2>{c.addServerTitle}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.addServerSub}</p></div></div>
+                      <div className="auth-tabs" role="group" aria-label={c.addServerTitle} style={{ maxWidth: 540 }}>
+                        {(['direct', 'enrol'] as const).map((k) => <button key={k} type="button" className="auth-tab" aria-selected={addMode === k} aria-pressed={addMode === k} onClick={() => setAddMode(k)}>{k === 'direct' ? c.modeDirect : c.modeEnrol}</button>)}
+                      </div>
+                      <form onSubmit={handleAddServer}>
+                        <div className="panel-grid-2">
+                          {field('srv-name', c.hostName, srvName, handleHostNameChange, { required: true, placeholder: 'host2' })}
+                          {field('srv-dom', c.computerDomain, srvDomain, setSrvDomain, { required: true, placeholder: 'host2.c.labib.bot' })}
+                          {field('srv-region', c.region, srvRegion, setSrvRegion, { placeholder: 'riyadh-1' })}
+                          {field('srv-prov', c.provider, srvProvider, setSrvProvider, { placeholder: 'hostinger' })}
+                          {addMode === 'direct' ? field('srv-url', c.hostUrl, srvUrl, setSrvUrl, { type: 'url', required: true, placeholder: 'https://host2.labib.bot' }) : null}
+                          {addMode === 'direct' ? field('srv-tok', c.hostToken, srvToken, setSrvToken, { type: 'password', autoComplete: 'off', required: true, minLength: 32 }) : null}
+                        </div>
+                        {addMode === 'direct' ? <label className="check"><input type="checkbox" checked={skipProbe} onChange={(e) => setSkipProbe(e.target.checked)} />{c.skipProbe}</label> : null}
+                        <div className="alert alert-warn" style={{ marginBottom: 16 }}>
+                          <strong>{c.dnsTitle}</strong>
+                          <div className="mono" dir="ltr" style={{ marginTop: 6, overflowWrap: 'anywhere' }}>A &nbsp;{srvName || 'host2'}.labib.bot &nbsp;→ &lt;VPS_IP&gt;<br />A &nbsp;*.{srvDomain || 'host2.c.labib.bot'} &nbsp;→ &lt;VPS_IP&gt;</div>
+                        </div>
+                        <button type="submit" className="button" style={{ whiteSpace: 'normal' }} disabled={busy}>{addMode === 'direct' ? c.addBtn : c.enrolBtn}</button>
+                      </form>
+                      {enrolCmd ? (
+                        <div style={{ marginTop: 20 }}>
+                          <strong>{fill(c.enrolFor, { name: enrolCmd.hostName })}</strong>
+                          {copyBox('enrol', enrolCmd.command)}
+                          <p className="field-hint" style={{ marginTop: 6 }}>{fill(c.enrolUntil, { date: fmtDateTime(enrolCmd.expiresAt, lang) })}</p>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-            ) : null}
+              ) : null}
 
-            {tab === 'audit' ? (
-              <div className="panel-card">
-                <div className="panel-card-head"><h2>{c.tabAudit}</h2></div>
-                <div className="data-table-wrap">
-                  <table className="data-table">
-                    <thead><tr><th>{lang === 'ar' ? 'الوقت' : 'Time'}</th><th>{lang === 'ar' ? 'المشغّل' : 'Operator'}</th><th>{lang === 'ar' ? 'الإجراء' : 'Action'}</th><th>{lang === 'ar' ? 'الهدف' : 'Target'}</th><th>IP</th></tr></thead>
-                    <tbody>
-                      {audit.map((a) => (
-                        <tr key={a.id}>
-                          <td>{fmtDateTime(a.at, lang)}</td>
-                          <td className="mono">{a.operator}</td>
-                          <td><span className="pill pill-neutral mono">{a.action}</span></td>
-                          <td className="mono">{a.targetId ?? '—'}</td>
-                          <td className="mono">{a.ip ?? '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {tab === 'overview' && o ? (
+                <div className="panel-card">
+                  <div className="panel-card-head"><h2>{c.tabOverview}</h2></div>
+                  <div className="spec-list">
+                    {([
+                      [c.kpiCustomers, num(o.customers)], [c.newIn30, num(o.newCustomers30)], [c.kpiPaying, num(o.payingCustomers)], [c.trials, num(o.trials)], [c.pastDue, num(o.pastDue)], [c.freePlans, num(o.freePlans ?? 0)],
+                      [c.suspendedCount, num(o.suspended)], [c.tabTeams, num(o.teams)], [c.netMonthly, fmtSar(o.monthlyNetHalalas, lang)], [c.kpiReceived, fmtSar(o.received30Halalas, lang), c.receivedNote],
+                    ] as [string, string, string?][]).map(([k, v, note]) => <div key={k} className="spec-item"><small>{k}</small><strong>{v}</strong>{note ? <small>{note}</small> : null}</div>)}
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+
+              {tab === 'customers' && !customer ? (
+                <div>
+                  <div className="panel-card">
+                    <form onSubmit={handleSearch} role="search" className="search">
+                      <div className="field"><input aria-label={c.search} dir="auto" placeholder={c.search} value={searchQ} onChange={(e) => setSearchQ(e.target.value)} /></div>
+                      <button type="submit" className="button" disabled={busy}>{c.searchBtn}</button>
+                    </form>
+                    <CustomersTable lang={lang} rows={customers.rows} more={customers.more} searched={!!shownQ.current} open={openCustomer} />
+                  </div>
+                  {isOwner ? <div className="panel-card"><FreeComputer lang={lang} servers={servers} call={(path, body) => callAdmin(session, path, body)} onDone={() => loadAll(session)} /></div> : null}
+                </div>
+              ) : null}
+              {tab === 'customers' && customer ? (
+                <CustomerPage key={`${customer.line.id} ${customer.line.suspended}`} lang={lang} d={customer} busy={busy} onBack={() => goTo('customers')} openTeam={openTeam} onSuspend={(to, why, typed) => handleSuspend(customer.line.id, to, why, typed)}>
+                  {isOwner && !customer.line.deleted ? (
+                    <section className="part-box">
+                      <FreeComputer
+                        key={customer.line.id} lang={lang} servers={servers}
+                        person={{ id: customer.line.id, email: customer.line.email, plan: customer.line.plan, computer: customer.computer }}
+                        call={(path, body) => callAdmin(session, path, body)}
+                        onDone={async (id) => { await readCustomer(session, id); await loadAll(session); }}
+                      />
+                      <div style={{ marginTop: 18 }}>
+                        <button type="button" className="button button-outline button-sm" disabled={busy} onClick={() => handleSignInLink(customer.line.id)}>{c.signInLink}</button>
+                        {resetUrl ? copyBox('link', resetUrl) : null}
+                      </div>
+                    </section>
+                  ) : null}
+                </CustomerPage>
+              ) : null}
+
+              {tab === 'teams' && !team ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabTeams}</h2></div><TeamsTable lang={lang} rows={teams} open={openTeam} /></div> : null}
+              {tab === 'teams' && team ? <TeamPage key={team.team.id} lang={lang} d={team} onBack={() => goTo('teams')} openCustomer={openCustomer} /> : null}
+
+              {tab === 'payments' ? (
+                <div className="panel-card">
+                  <div className="panel-card-head"><div><h2>{c.tabPayments}</h2><p className="field-hint" style={{ marginTop: 4 }}>{c.refundNote}</p></div></div>
+                  <PaymentsTable lang={lang} rows={payments.rows} open={openCustomer} />
+                  {payments.next ? <button type="button" className="button button-outline button-sm" style={{ marginTop: 14 }} disabled={busy} onClick={olderPayments}>{c.older}</button> : null}
+                </div>
+              ) : null}
+
+              {tab === 'audit' ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabAudit}</h2></div><AuditTable lang={lang} rows={audit} open={openCustomer} /></div> : null}
+              <p className="field-hint">{c.privacy}</p>
             </div>
           </div>
         )}
