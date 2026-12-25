@@ -10,6 +10,29 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1225.3',
+    features: [
+      {
+        id: 'place-line',
+        title: 'Messages wait when your cloud computer is full',
+        description: 'Your plan sets how many agents work on your cloud computer at once. A message to one more used to fail. Now it waits and starts when an agent finishes. You can cancel it until then.',
+        ar: { title: 'رسالتك تنتظر دورها حين يمتلئ كمبيوترك السحابي', description: 'تحدد باقتك عدد الوكلاء الذين يعملون على كمبيوترك السحابي في الوقت نفسه. كانت الرسالة إلى وكيل زائد تفشل. صارت تنتظر دورها وتبدأ تلقائيا عندما ينتهي أحد الوكلاء، ويمكنك إلغاؤها قبل ذلك.' },
+      },
+      {
+        id: 'pages-language',
+        title: 'Labib’s web pages open in the app’s language',
+        description: 'Sign in, your account, billing and Labib’s website open in Arabic when the app is in Arabic, and in English when it is in English.',
+        ar: { title: 'صفحات لبيب تُفتح بلغة التطبيق', description: 'صفحة الدخول وحسابك والفوترة وموقع لبيب تُفتح بالعربية إذا كان التطبيق بالعربية، وبالإنجليزية إذا كان بالإنجليزية.' },
+      },
+      {
+        id: 'repair-arabic',
+        title: 'Repair notes in Arabic',
+        description: 'In Arabic, what Labib writes after it repairs, restarts or moves your cloud computer is now in Arabic, older notes included.',
+        ar: { title: 'ملاحظات الإصلاح بالعربية', description: 'ما يكتبه لبيب بعد إصلاح كمبيوترك السحابي أو إعادة تشغيله أو نقله صار بالعربية، ومنه الملاحظات القديمة.' },
+      },
+    ],
+  },
+  {
     version: '2026.1225.2',
     features: [
       {
