@@ -234,6 +234,10 @@ adb install -r labib/mobile/android/app/build/outputs/apk/debug/app-debug.apk
 The first build fetches sherpa-onnx's Android release (pinned by sha256) into
 `modules/labib-voice/android/libs/`. `METRO=1` builds a debug APK that loads its JS from Metro instead.
 
+`RELEASE=1 labib/mobile/scripts/build-android.sh` builds the APK people download (`Labib-arm64-v8a.apk` in the releases):
+`app/build/outputs/apk/release/app-release.apk`, arm64-v8a only. Raise `versionCode` and `version` in `app.config.js` first.
+It is signed with the key in Expo's template, like every one before it; an APK with another key can't update an installed one.
+
 ### Trying voice on an emulator
 
 An emulator has no voice to hear, so a debug build can take a WAV file as its microphone:

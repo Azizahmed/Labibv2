@@ -1,0 +1,16 @@
+// Windows: the libraries' native builds sit too deep in pnpm's folders (past 260 characters), and the ninja that comes
+// with CMake 3.22.1 can't go there ("build.ninja still dirty after 100 tries"). Their files go to a short folder outside
+// the repository, one per project, and CMake 3.31.6, whose ninja can, builds them. scripts/build-android.sh passes this.
+def shortHome = new File(System.getenv('LOCALAPPDATA'), 'labib-cxx')
+allprojects { project ->
+  ['com.android.application', 'com.android.library'].each { id ->
+    project.plugins.withId(id) {
+      project.extensions.getByName('androidComponents').finalizeDsl { android ->
+        def cmake = android.externalNativeBuild.cmake
+        if (cmake.path == null && id != 'com.android.application') return // React Native gives the app its path later
+        cmake.version = '3.31.6'
+        cmake.buildStagingDirectory = new File(shortHome, Integer.toHexString(project.projectDir.path.hashCode()))
+      }
+    }
+  }
+}

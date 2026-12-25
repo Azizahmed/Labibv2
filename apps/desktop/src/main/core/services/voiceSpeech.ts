@@ -214,11 +214,10 @@ export class VoiceSpeechService {
     return this.view();
   }
 
-  /** `voice.allowance.buy`: the hosted checkout for one more hour, opened in the browser */
+  /** `voice.allowance.buy`: the hosted checkout for one more hour. Whoever asked opens it, the window here or the phone in the person's hand: opening it here too made two pages. */
   async buy(): Promise<{ checkoutUrl: string }> {
     if (this.ctx.deps.cloud) throw new RpcError('unsupported', 'Buy an hour from Labib on your phone or computer.');
     const r = await this.ctx.s.cloudAccount.asAccount((api) => api.voiceCheckout());
-    await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
     // the hour lands when the payment does: the next ask reads it
     this.lastAt = 0;
     return { checkoutUrl: r.checkoutUrl };

@@ -99,16 +99,18 @@ describe('the cloud account', () => {
 
   it('opens the checkout and the portal in the browser, and shows the computer once it is there', async () => {
     const acc = mac.services.cloudAccount;
+    const before = opened.length;
     const co = await acc.checkout({ plan: 'pro', interval: 'monthly' });
     expect(co.checkoutUrl).toContain('/checkout/pro:monthly');
-    expect(opened.at(-1)).toBe(co.checkoutUrl);
+    // LABIB: once, and the window opens none (payPages.test.ts)
+    expect(opened.slice(before)).toEqual([co.checkoutUrl]);
     await expect(acc.portal()).rejects.toMatchObject({ code: 'no_subscription' });
     fake.set('running');
     const v = await acc.status(true);
     expect(v.computer).toMatchObject({ state: 'running', awake: { used: 37.5 }, plan: { id: 'pro', name: 'Pro', interval: 'monthly', shape: { cpu: 4, memory: 8, disk: 20 } }, computer: { hostName: 'Labib Cloud', shape: { memory: 8 }, recentWakes: expect.any(Array) } });
     expect(v.account).toMatchObject({ status: 'active', subscription: { status: 'active', cancelAtPeriodEnd: false } });
     const portal = await acc.portal();
-    expect(opened.at(-1)).toBe(portal.url);
+    expect(opened.slice(before)).toEqual([co.checkoutUrl, portal.url]);
     expect((await acc.desktopLink()).websocketUrl).toContain('/websockify');
     // no page for a browser
     expect(await acc.desktopLink()).not.toHaveProperty('url');

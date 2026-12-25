@@ -10,7 +10,6 @@ import { Button, Dialog, Input, Menu, Spinner, Switch, Tooltip } from '../../com
 import { SettingRow, SettingsGroup } from '../settings/sections/shared';
 import { localGateway } from '../../lib/gateway';
 import { confirm } from '../../lib/actions';
-import { native } from '../../lib/native';
 import { pushToast, ui } from '../../lib/store';
 import { switchComputer, useCloudLink } from '../cloud/cloudClient';
 import { paywallStart, useCloud } from '../cloud/cloudAccount';
@@ -52,7 +51,6 @@ export const workspacesBridge: WorkspacesBridge = {
   },
   openTeamMembers: () => ui.openSettings('team'),
   openSettings: () => ui.openSettings('workspace'),
-  openUrl: (url) => { void native().openExternal(url); },
   copy: (text) => { void navigator.clipboard?.writeText(text).catch(() => {}); },
   toast: (title, level = 'info', body) => { pushToast({ title, level, ...(body ? { body } : {}) }); },
   confirm,

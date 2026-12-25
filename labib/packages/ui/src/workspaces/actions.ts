@@ -52,7 +52,8 @@ export async function pickWorkspace(bridge: WorkspacesBridge, target: Workspace,
 
 /**
  * Make a workspace. Just me: on this computer, then switched to (a busy computer asks first, as any switch does). Team:
- * the backend makes the team and its computer (`workspaces.team`), or answers with a checkout to pay first. Returns a
+ * the backend makes the team and its computer (`workspaces.team`), or answers with a checkout to pay first, which the
+ * computer's core has opened in the browser by then (this method answers its own window only, never the web). Returns a
  * refusal's line for the dialog, or null when it's done.
  */
 export async function createWorkspace(bridge: WorkspacesBridge, f: { name: string; who: 'me' | 'team'; mark: Mark }, on: OnScreen): Promise<string | null> {
@@ -62,8 +63,7 @@ export async function createWorkspace(bridge: WorkspacesBridge, f: { name: strin
   try {
     if (f.who === 'team') {
       const r = await bridge.call('workspaces.team', { name, mark });
-      if (r.status === 'checkout' && r.checkoutUrl) {
-        bridge.openUrl(r.checkoutUrl);
+      if (r.status === 'checkout') {
         bridge.toast(t('labib.workspaces.checkout'), 'info');
         return null;
       }

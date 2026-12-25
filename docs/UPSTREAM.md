@@ -552,6 +552,9 @@
 | `packages/chat-core/src/i18n/translations.ts` | «خطة» صارت «باقة» حيث المقصود الاشتراك | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
 | `packages/chat-core/src/i18n/upstream/{chat,cloud,core,main,prefs,shared,shell}.ar.ts` | «خطة» صارت «باقة» حيث المقصود الاشتراك، وبقيت كلمات البحث القديمة | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
 | `packages/chat-core/src/cloudRepair.ts` و`packages/chat-core/src/i18n/upstream/shared.{en,ar}.ts` | نص تأكيد Recover | عند ضيق مساحة الخادم لا يعيد Recover نسخة أقدم فوق الملفات | تكملة التطبيقات، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/cloud/cloudAccount.ts` | `buyCloud` و`openBilling`: لا تفتح نافذة سطح المكتب الصفحة | صفحة الدفع تُفتح مرة واحدة: يفتحها قلب التطبيق وحده، ونسخة الويب تفتحها بنفسها | نسخة Windows وأندرويد 2026.1225.2، 2026-12-25 |
+| `apps/desktop/src/main/core/services/cloudAccount.test.ts` | الصفحة تُفتح مرة واحدة | صفحة الدفع تُفتح مرة واحدة: يفتحها قلب التطبيق وحده، ونسخة الويب تفتحها بنفسها | نسخة Windows وأندرويد 2026.1225.2، 2026-12-25 |
+| `packages/chat-core/src/releases.ts`، `whatsNew.test.ts` | «ما الجديد» لنسخة 2026.1225.2، ومدخل ثان لليوم نفسه | يراها الناس بعد التحديث | نسخة Windows وأندرويد 2026.1225.2، 2026-12-25 |
 
 ## سجل الدمج
 

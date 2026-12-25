@@ -23,6 +23,8 @@ const DELAY = 600;
 /** the countdown now: a test that presses Undo gives itself time, or a busy machine is later than the countdown */
 let delay = DELAY;
 const TIME_TO_UNDO = 3_000;
+/** a countdown no test outlives: what is done all the same did not wait for one, however slow the machine */
+const NO_END = 600_000;
 /** well past that countdown: what was undone would have gone by now */
 const pastIt = () => new Promise((res) => setTimeout(res, TIME_TO_UNDO + DELAY));
 afterEach(() => { delay = DELAY; });
@@ -94,12 +96,11 @@ afterAll(async () => {
 
 describe('outward actions wait with Undo', () => {
   it('runs a tool that only reads at once', async () => {
+    delay = NO_END;
     const bot = core.services.bots.list()[0]!;
     const agent = await agentFor(bot.id);
     try {
-      const at = Date.now();
       expect(await agent.call('agent.apps.execute', { tools: [{ tool_slug: 'GMAIL_FETCH_EMAILS', arguments: {} }] })).toEqual({ text: 'ok', isError: false });
-      expect(Date.now() - at).toBeLessThan(DELAY);
       expect(ran).toContain('GMAIL_FETCH_EMAILS');
       expect(pendingOf('GMAIL_FETCH_EMAILS')).toBeUndefined();
     } finally { agent.close(); }
@@ -163,12 +164,11 @@ describe('outward actions wait with Undo', () => {
   });
 
   it('refuses a tool the bot may not use at once, before any countdown', async () => {
+    delay = NO_END;
     const bot = core.services.bots.list()[0]!;
     const agent = await agentFor(bot.id);
     try {
-      const at = Date.now();
       await expect(agent.call('agent.apps.execute', { tools: [{ tool_slug: 'GITHUB_CREATE_AN_ISSUE_COMMENT', arguments: {} }] })).rejects.toThrow(/isn't one of your apps/);
-      expect(Date.now() - at).toBeLessThan(DELAY);
       expect(pendingOf('GITHUB_CREATE_AN_ISSUE_COMMENT')).toBeUndefined();
     } finally { agent.close(); }
   });
@@ -277,14 +277,14 @@ describe('a shell command that sends waits with Undo', () => {
   });
 
   it('lets a command that only reads through at once on Full access', async () => {
+    delay = NO_END;
+    runtime.lastChoice = undefined;
     runtime.askCommand = 'curl -sSfL https://api.example.com/v1/items | jq .';
     const bot = botOn('bypassPermissions');
     const before = events.length;
-    const at = Date.now();
     core.services.chat.send({ botId: bot.id, text: 'look', attachments: [], images: [] });
     await idle(bot);
     expect(runtime.lastChoice).toBe('allow');
-    expect(Date.now() - at).toBeLessThan(DELAY);
     expect(events.slice(before).some((e) => e.event === 'outward.pending')).toBe(false);
   });
 

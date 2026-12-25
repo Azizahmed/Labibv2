@@ -125,7 +125,8 @@ export async function signOutOfCloud(): Promise<void> {
 }
 
 /**
- * Opens Dodo's checkout for a plan in the browser; the return link (`appubot://cloud/checkout-done`) reads the view
+ * Opens Dodo's checkout for a plan in the browser (on a computer its core does, before it answers: a second opening here
+ * would be a second tab); the return link (`appubot://cloud/checkout-done`) reads the view
  * again. A Work plan takes the team's size (`members`): the buyer becomes the team's first admin.
  */
 export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, members?: number): Promise<void> {
@@ -139,7 +140,7 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   const r = await act('checkout', tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.checkout', { plan, interval, ...(members ? { members } : {}) }));
   if (!r) return;
   // LABIB: the web version goes to the payment page in this tab (a new one would be blocked after the wait) and comes back to /app
-  if (IS_WEB) location.assign(r.checkoutUrl); else await native().openExternal(r.checkoutUrl);
+  if (IS_WEB) location.assign(r.checkoutUrl);
 }
 
 /** a plan picked while signed out waits this long for the browser sign-in to come back */
@@ -183,11 +184,11 @@ export async function startTeamAgain(team: string): Promise<void> {
   if (r && IS_WEB) location.assign(r.checkoutUrl);
 }
 
-/** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
+/** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). This computer's core opens it; the web version has none, so the page does. */
 export async function openBilling(team?: string): Promise<void> {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const r = await act(busyKey('portal', team), tr('labib.cloud.err.portal'), () => cloudCall('cloudAccount.portal', target(team)));
-  if (r) await native().openExternal(r.url);
+  if (r && IS_WEB) await native().openExternal(r.url);
 }
 
 /** LABIB: the page where the person deletes their account. This computer opens it in the browser; the web version goes there in this tab. */
