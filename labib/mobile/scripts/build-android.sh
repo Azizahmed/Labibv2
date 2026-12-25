@@ -7,9 +7,9 @@
 #   RELEASE=1 ...                                     # the APK people download: a release build for arm64-v8a (small)
 #
 # Needs the Android SDK (ANDROID_HOME, default ~/Android/Sdk) and JDK 17 (JAVA_HOME, default ~/Android/jdk17), and
-# `pnpm install` at the repository root. On Windows the repository needs a short path (C:\Users\<name>\lbr works): the
-# native build fails past 260 characters, as in a T3 worktree. android/ is generated (Expo's prebuild, not committed). The first build
-# downloads sherpa-onnx 2.0.0's Android library from its GitHub release (checked by sha256;
+# `pnpm install` at the repository root. On Windows it also needs CMake 3.31.6 from the SDK and
+# a repository in a short folder (C:\Users\<name>\lbr works, a T3 worktree is too deep). android/ is generated (Expo's
+# prebuild, not committed). The first build downloads sherpa-onnx 2.0.0's Android library from its GitHub release (checked by sha256;
 # modules/labib-voice/android/build.gradle). No espeak-ng (GPL-3.0) or piper-phonemize goes in: Nabra Saudi reads
 # through the paired computer, and the build fails if espeak-ng comes back (`checkNoEspeak`).
 # Notifications: with the owner's google-services.json in labib/mobile (or GOOGLE_SERVICES_JSON=its full path) the app can
@@ -34,6 +34,13 @@ git checkout -- package.json 2>/dev/null || true
 if [ -f android/app/google-services.json ]; then echo "Notifications: on (google-services.json is in the build)"
 else echo "Notifications: OFF (no google-services.json: README.md, \"Push notifications\")"; fi
 
+# Windows: a short folder and a newer CMake for the libraries' native code (windows-native.init.gradle)
+NATIVE=()
+case "$(uname -s)" in MINGW*|MSYS*)
+  [ -d "$ANDROID_HOME/cmake/3.31.6" ] || { echo "Install CMake 3.31.6 first: sdkmanager 'cmake;3.31.6'"; exit 1; }
+  NATIVE=(--init-script "$(cygpath -w "$PWD/scripts/windows-native.init.gradle")") ;;
+esac
+
 cd android
-./gradlew ":app:$TASK" -PreactNativeArchitectures="$ABIS" --console=plain
+./gradlew "${NATIVE[@]}" ":app:$TASK" -PreactNativeArchitectures="$ABIS" --console=plain
 echo "APK: $(pwd)/app/build/outputs/apk/$VARIANT/app-$VARIANT.apk"
