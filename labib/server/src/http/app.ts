@@ -30,7 +30,7 @@ import { safeNext } from './next';
 import { mountWebApp, ownForm, webCookie } from './webApp';
 import { RateLimiter } from './ratelimit';
 import { deleteLinkText, mountDeletionApi, mountDeletionPages } from './deletion';
-import { mountPanel } from '../panel/routes';
+import { mountOldPanel } from '../panel/routes';
 import { mountAdminApi } from '../panel/api';
 import { readiness } from '../services/watch';
 
@@ -664,8 +664,8 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     try { const r = await s.auth.authenticate(token); return { ...r, token }; } catch { return null; }
   };
 
-  // Labib's own operator panel (src/panel): `/panel/*`, a 404 for everyone but the operators in PANEL_OPERATORS
-  mountPanel(app, s, { webAuth, clientIp, passwordGate, startWeb: (c, account) => finish(c, account, { next: '/panel' }) });
+  // the operators' panel is on the website now: its old address here leads there
+  mountOldPanel(app, s, { lang: (c) => shown(c).lang });
 
   // the portal link the app opens: a signed, expiring link that becomes a web session
   app.get('/portal', async (c) => {

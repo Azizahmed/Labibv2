@@ -5,6 +5,9 @@ import { DevKeptMailer, DevMessenger, type KeptMessage } from '../src/adapters/m
 import { FakePaymentProvider } from '../src/adapters/payment/fake';
 import type { Repo } from '../src/db/repo';
 import type { Ctx } from '../src/context';
+import { panelEnrolCommand } from '../src/admin/panelEnrol';
+import { totpAt, TOTP_STEP_MS } from '../src/panel/totp';
+import { hashPassword } from '../src/services/passwords';
 
 export const SECRET = 'test-secret-test-secret-test-secret-0123';
 
@@ -74,6 +77,37 @@ export async function harness(env: Record<string, string> = {}, repo?: Repo, ove
     },
   };
   return h;
+}
+
+export const ADMIN_PW = 'AdminStrongPass#2026';
+export interface Admin { token: string; panelToken: string; code: (offsetSteps?: number) => string; call(method: string, path: string, body?: unknown): ReturnType<Harness['call']>; signIn(): Promise<void> }
+
+/** an account with a confirmed email and the password `ADMIN_PW`; gives back its id */
+export async function withPassword(h: Harness, email: string): Promise<string> {
+  const { id } = (await h.ctx.repo.accounts.one({ email })) ?? (await h.services.auth.makeAccount(email));
+  await h.ctx.repo.accounts.update(id, { emailVerified: true });
+  if (!(await h.ctx.repo.passwords.get(id))) await h.ctx.repo.passwords.insert({ id, hash: await hashPassword(ADMIN_PW), updatedAt: h.now() });
+  return id;
+}
+/** enrol an operator's authenticator with the server's own command, and give back what makes its codes */
+export async function enrol(h: Harness, email: string, ...flags: string[]): Promise<(offsetSteps?: number) => string> {
+  const secret = /secret: ([A-Z2-7]+)/.exec(await panelEnrolCommand(h.services, [email, ...flags]))![1]!;
+  return (offset = 0) => totpAt(secret, Math.floor(h.now() / TOTP_STEP_MS) + offset);
+}
+/** an operator all the way in to the admin console: the password, then the authenticator's code */
+export async function admin(h: Harness, email: string): Promise<Admin> {
+  await withPassword(h, email);
+  const a: Admin = {
+    token: '', panelToken: '', code: await enrol(h, email),
+    async signIn() {
+      const r = await h.call('POST', '/v1/admin/login', { body: { email, password: ADMIN_PW, code: a.code() } });
+      if (r.status !== 200 || !r.json.panelToken) throw new Error(`admin sign-in: ${r.status} ${JSON.stringify(r.json)}`);
+      a.token = r.json.token; a.panelToken = r.json.panelToken;
+    },
+    call: (method, path, body) => h.call(method, path, { token: a.token, headers: { 'x-panel-token': a.panelToken }, body }),
+  };
+  await a.signIn();
+  return a;
 }
 
 /** the mailbox of a test about other emails: those about a plan and its money (planMail.test.ts) go, and aren't in it */

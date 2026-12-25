@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { build } from '../build';
 import { loadConfig } from '../config';
+import { adminPage } from '../panel/service';
 import type { Services } from '../services';
 import { errMessage } from '../util';
 
@@ -15,7 +16,8 @@ export async function panelEnrolCommand(s: Services, args: string[]): Promise<st
   const [email, ...rest] = args.filter((a) => a !== '--replace');
   if (!email || rest.length) throw new Error('usage: panel-enrol <operator email> [--replace]');
   const r = await s.panel.enrol(email, { replace });
-  return `Authenticator for ${email.trim().toLowerCase()} (shown once):\n  secret: ${r.secret}\n  ${r.uri}\nAdd it to an authenticator app, then sign in at /panel.`;
+  const at = (lang: 'ar' | 'en') => adminPage(s.ctx.config.webUrl, lang);
+  return `Authenticator for ${email.trim().toLowerCase()} (shown once):\n  secret: ${r.secret}\n  ${r.uri}\nAdd it to an authenticator app, then sign in at ${at('en')} (Arabic: ${at('ar')}).`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -55,12 +55,22 @@ function http(method, url, o = {}) {
   try { r.json = JSON.parse(r.text); } catch { r.json = null; }
   return r;
 }
+/** the operator's authenticator, made by the server's own command, and the code it shows now (RFC 6238, as panel/totp.ts) */
+function authenticatorCode() {
+  const secret = /secret: ([A-Z2-7]+)/.exec(run([...compose, 'exec', '-T', 'api', 'labib/server/node_modules/.bin/tsx', 'labib/server/src/admin/panelEnrol.ts', 'boss@example.com', '--replace']))[1];
+  const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const mac = createHmac('sha1', key).update(step).digest();
+  return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
 let op;
 function admin(method, path, body) {
   if (!op) {
     http('POST', 'http://127.0.0.1:8080/v1/auth/password/sign-up', { body: { email: 'boss@example.com', password: state.PASSWORD, device: { name: 'rehearsal', platform: 'web' } } });
     sql("update accounts set email_verified = true where email = 'boss@example.com'");
-    const r = http('POST', 'http://127.0.0.1:8080/v1/admin/login', { body: { email: 'boss@example.com', password: state.PASSWORD } });
+    const r = http('POST', 'http://127.0.0.1:8080/v1/admin/login', { body: { email: 'boss@example.com', password: state.PASSWORD, code: authenticatorCode() } });
     if (!r.json?.panelToken) throw new Error(`signing in to the console: ${r.status} ${r.text.slice(0, 300)}`);
     op = { authorization: `Bearer ${r.json.token}`, 'x-panel-token': r.json.panelToken };
   }

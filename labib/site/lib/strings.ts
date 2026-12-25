@@ -46,10 +46,10 @@ export const STRINGS = {
     en: 'Sign in to manage your Labib subscription, cloud computers, plan upgrades, billing history, and account security.',
     ar: 'سجّل الدخول لإدارة اشتراكك في لبيب، وكمبيوتراتك السحابية، وترقية الباقة، وسجل الفواتير، وأمان حسابك.',
   },
-  'meta.admin.title': { en: 'Technical Console · Labib', ar: 'البوابة التقنية · لبيب' },
+  'meta.admin.title': { en: 'Labib panel', ar: 'لوحة لبيب' },
   'meta.admin.description': {
-    en: 'Labib technical operations console for authorized operators: VPS servers, customers, billing, and audit logs.',
-    ar: 'لوحة العمليات التقنية لمشغّلي لبيب المصرّح لهم: إدارة الخوادم السحابية، والعملاء، والمدفوعات، وسجل الإجراءات.',
+    en: 'For Labib’s operators only: customers, teams, payments, servers and the audit log.',
+    ar: 'لمشغلي لبيب فقط: العملاء والفرق والمدفوعات والخوادم وسجل الإجراءات.',
   },
   'meta.legal.terms': { en: 'The terms for using Labib, its phone app and its cloud computers.', ar: 'شروط استخدام لبيب وتطبيق الجوال والكمبيوتر السحابي.' },
   'meta.legal.privacy': {

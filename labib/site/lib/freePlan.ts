@@ -28,7 +28,7 @@ export const FREE_REFUSALS = {
   elsewhere: { ar: 'لهذا الشخص كمبيوتر على خادم آخر. انقله أولا من قسم الخوادم، أو افتح صفحته لإعطائه الباقة حيث هو.', en: 'This person has a computer on another server. Move it first under Servers, or open their page to give them the plan where it is.' },
   pickServer: { ar: 'اختر الخادم.', en: 'Pick a server.' },
   noServer: { ar: 'لم يعد هذا الخادم موجودا. حدّث الصفحة.', en: 'That server is no longer there. Refresh the page.' },
-  serverDraining: { ar: 'هذا الخادم لا يستقبل أجهزة جديدة.', en: 'That server isn’t taking new computers.' },
+  serverDraining: { ar: 'هذا الخادم لا يستقبل كمبيوترات جديدة.', en: 'That server isn’t taking new computers.' },
   serverDown: { ar: 'هذا الخادم لا يستجيب.', en: 'That server isn’t answering.' },
   serverNoImage: { ar: 'لا توجد صورة كمبيوتر لبيب على هذا الخادم بعد.', en: 'That server doesn’t have the Labib computer’s image yet.' },
   serverFull: { ar: 'هذا الخادم ممتلئ.', en: 'That server is full.' },

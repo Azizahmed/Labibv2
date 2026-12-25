@@ -1,0 +1,199 @@
+import { STRINGS, t, type Lang, type Key } from './strings';
+
+/**
+ * The words of the operators' panel (/admin/, components/pages/AdminConsole.tsx) in both languages, and what the server's
+ * codes mean. test/adminWords.test.ts reads the server's source, so no refusal and no line of the audit log is left
+ * without words.
+ */
+export const ADMIN = {
+  ar: {
+    title: 'لوحة لبيب', badge: 'لمشغلي لبيب فقط',
+    subtitle: 'العملاء والفرق والمدفوعات والخوادم وسجل الإجراءات.',
+    owner: 'المالك', viewer: 'اطلاع فقط',
+    checking: 'نتحقق من جلستك…', logout: 'خروج', refresh: 'تحديث', sections: 'أقسام اللوحة',
+    privacy: 'هذه اللوحة لا تعرض المحادثات ولا ذاكرة الوكلاء ولا الأسرار.',
+    // signing in
+    loginTitle: 'دخول المشغلين', loginSub: 'البريد وكلمة المرور، ثم الرمز من تطبيق المصادقة.',
+    email: 'البريد الإلكتروني', password: 'كلمة المرور', loginBtn: 'التالي',
+    totp: 'رمز تطبيق المصادقة (6 أرقام)', verifyBtn: 'دخول', otherEmail: 'الدخول ببريد آخر',
+    forgot: 'نسيت كلمة المرور؟', passwordSaved: 'حفظنا كلمة المرور الجديدة. ادخل بها الآن.',
+    enrolLead: 'شغل هذا الأمر على الخادم، وأضف ما يعطيك إياه إلى تطبيق المصادقة، ثم ادخل من جديد:',
+    // sections
+    tabOverview: 'نظرة عامة', tabServers: 'الخوادم', tabCustomers: 'العملاء', tabTeams: 'الفرق', tabPayments: 'المدفوعات', tabAudit: 'سجل الإجراءات',
+    // numbers
+    kpiCustomers: 'العملاء', kpiPaying: 'العملاء الدافعون', kpiMonthly: 'الدخل الشهري', kpiServers: 'الخوادم المتصلة', kpiComputers: 'الكمبيوترات السحابية',
+    kpiReceived: 'المحصل في آخر 30 يوما', receivedNote: 'المدفوعات المقبولة بعد طرح المسترد', vatIn: 'شامل الضريبة', netMonthly: 'الدخل الشهري بلا ضريبة',
+    runningNow: 'تعمل الآن: {n}', payingNew: 'دافعون: {paying} · جدد في 30 يوما: {new}', newIn30: 'جدد في آخر 30 يوما',
+    freePlans: 'باقات مجانية', trials: 'في التجربة', pastDue: 'متأخرو الدفع', suspendedCount: 'حسابات موقوفة',
+    // servers
+    capacity: 'السعة', freeMemory: 'الذاكرة المتاحة', placed: 'في قاعدة البيانات', running: 'تعمل: {n}', region: 'المنطقة', domain: 'النطاق', image: 'الصورة', imageMissing: 'غير موجودة على الخادم',
+    reachable: 'متصل', unreachable: 'لا يستجيب', active: 'يستقبل', draining: 'لا يستقبل كمبيوترات جديدة',
+    testBtn: 'اختبر الاتصال', drainBtn: 'أوقف استقبال الجديد', activateBtn: 'استقبل من جديد', removeBtn: 'إزالة', noServers: 'لا توجد خوادم بعد.',
+    serverIs: { active: '{name} يستقبل كمبيوترات جديدة الآن.', draining: 'لن يستقبل {name} كمبيوترات جديدة.', removed: 'أزلنا {name}.' },
+    testOk: '{name} متصل ويستجيب.', testBad: '{name} لا يستجيب.',
+    addServerTitle: 'إضافة خادم', addServerSub: 'يعمل الخادم فور إضافته، ورمزه يحفظ مشفرا.',
+    modeDirect: 'خادم عليه hostd', modeEnrol: 'خادم جديد بأمر واحد',
+    hostName: 'اسم الخادم', hostUrl: 'عنوان hostd (HTTPS)', hostToken: 'HOSTD_TOKEN (32 حرفا أو أكثر)', computerDomain: 'نطاق كمبيوتراته', provider: 'شركة الاستضافة',
+    skipProbe: 'احفظه دون اختبار الاتصال (إن لم تكن شهادة HTTPS جاهزة بعد)', addBtn: 'اختبر الاتصال وأضف', enrolBtn: 'أعطني الأمر (يعمل 15 دقيقة)',
+    added: 'أضفنا الخادم {name}.', addedNote: 'لم ينجح اختبار الاتصال: {why}', enrolReady: 'أمر الخادم {name} جاهز، ويعمل 15 دقيقة.', enrolFor: 'الأمر الذي يجهز {name}', enrolUntil: 'يعمل حتى {date}',
+    dnsTitle: 'أضف هذين السجلين في DNS أولا:', copy: 'نسخ', copied: 'تم النسخ',
+    // customers
+    customerEmail: 'بريد العميل', name: 'الاسم', plan: 'الباقة', status: 'الحالة', joined: 'تاريخ التسجيل', none: 'لا شيء هنا بعد.', noMatch: 'لا يوجد عميل بهذا البريد أو الاسم.',
+    search: 'ابحث بالبريد أو الاسم', searchBtn: 'بحث', moreRows: 'تظهر أحدث 100 فقط. ابحث لتصل إلى غيرها.', notVerified: 'بريد غير مؤكد',
+    backCustomers: 'كل العملاء', emailVerified: 'البريد مؤكد', yes: 'نعم', no: 'لا', noPlan: 'بلا باقة', free: 'مجانية', monthly: 'شهري', yearly: 'سنوي', perMonth: '{amount} في الشهر', seats: 'المقاعد: {n}', offer: 'عرض ما قبل الإطلاق',
+    renews: 'تتجدد أو تنتهي في', freeUntil: 'تنتهي في', noEnd: 'بلا تاريخ انتهاء', phone: 'الجوال', language: 'اللغة', timeZone: 'المنطقة الزمنية', sessions: 'الجلسات المفتوحة', id: 'المعرف', deletionAt: 'يحذف الحساب في',
+    computer: 'الكمبيوتر السحابي', noComputer: 'لا يوجد كمبيوتر سحابي.', size: 'الحجم', sizeOf: '{cpu} أنوية · {memory} غ.ب ذاكرة · {disk} غ.ب تخزين', server: 'الخادم', lastActive: 'آخر نشاط', created: 'تاريخ الإنشاء',
+    history: 'ما فعل بهذا الحساب من اللوحة', signInLink: 'رابط الدخول لترسله إلى العميل',
+    suspendTitle: 'إيقاف الحساب', suspendLead: 'لن يستطيع العميل الدخول ولا استخدام جلساته حتى ترفع الإيقاف. لا يحذف شيء، ويتوقف كمبيوتره وحده حين لا يتصل به أحد.', suspendBtn: 'أوقف الحساب',
+    unsuspendTitle: 'رفع الإيقاف', unsuspendLead: 'يعود العميل إلى الدخول واستخدام حسابه.', unsuspendBtn: 'ارفع الإيقاف',
+    reason: 'السبب (يحفظ في سجل الإجراءات)', confirmEmail: 'اكتب بريد العميل للتأكيد', saved: 'تم، وكتبناه في سجل الإجراءات.',
+    operatorAccount: 'هذا حساب مشغل، فلا يمكن إيقافه من هنا.', viewOnly: 'دورك للاطلاع فقط.',
+    // teams
+    team: 'الفريق', members: 'الأعضاء', backTeams: 'كل الفرق', archived: 'مؤرشف', openInvites: 'دعوات مفتوحة', logins: 'حسابات الخدمات', loginsOwn: 'لكل عضو حساباته', loginsShared: 'مشتركة للفريق', role: 'الدور', roleAdmin: 'مشرف', roleMember: 'عضو', since: 'منذ',
+    // payments
+    date: 'التاريخ', order: 'رقم الطلب', purpose: 'مقابل', amount: 'المبلغ', refunded: 'المسترد: {amount}', notApplied: 'مدفوع ولم ينفذ', older: 'الأقدم',
+    refundNote: 'رد المبالغ يتم بالأمر refund على الخادم.',
+    // audit log
+    when: 'الوقت', who: 'من', what: 'الإجراء', target: 'على', ip: 'عنوان IP', theServer: 'أمر على الخادم',
+  },
+  en: {
+    title: 'Labib panel', badge: 'For Labib’s operators only',
+    subtitle: 'Customers, teams, payments, servers and the audit log.',
+    owner: 'Owner', viewer: 'View only',
+    checking: 'Checking your session…', logout: 'Sign out', refresh: 'Refresh', sections: 'Sections of the panel',
+    privacy: 'This panel never shows chats, agent memory or secrets.',
+    loginTitle: 'Operators’ sign-in', loginSub: 'Your email and password, then the code from your authenticator app.',
+    email: 'Email', password: 'Password', loginBtn: 'Next',
+    totp: 'Code from your authenticator app (6 digits)', verifyBtn: 'Sign in', otherEmail: 'Use another email',
+    forgot: 'Forgot the password?', passwordSaved: 'New password saved. Sign in with it now.',
+    enrolLead: 'Run this on the server, add what it prints to your authenticator app, then sign in again:',
+    tabOverview: 'Overview', tabServers: 'Servers', tabCustomers: 'Customers', tabTeams: 'Teams', tabPayments: 'Payments', tabAudit: 'Audit log',
+    kpiCustomers: 'Customers', kpiPaying: 'Paying customers', kpiMonthly: 'Monthly income', kpiServers: 'Servers answering', kpiComputers: 'Cloud computers',
+    kpiReceived: 'Received in the last 30 days', receivedNote: 'Approved payments less refunds', vatIn: 'VAT included', netMonthly: 'Monthly income without VAT',
+    runningNow: 'Running now: {n}', payingNew: 'Paying: {paying} · New in 30 days: {new}', newIn30: 'New in the last 30 days',
+    freePlans: 'Free plans', trials: 'On trial', pastDue: 'Payment overdue', suspendedCount: 'Suspended accounts',
+    capacity: 'Capacity', freeMemory: 'Free memory', placed: 'In the database', running: 'running: {n}', region: 'Region', domain: 'Domain', image: 'Image', imageMissing: 'missing on the server',
+    reachable: 'Answering', unreachable: 'Not answering', active: 'Taking computers', draining: 'Taking no new computers',
+    testBtn: 'Test connection', drainBtn: 'Stop taking new ones', activateBtn: 'Take new ones again', removeBtn: 'Remove', noServers: 'No servers yet.',
+    serverIs: { active: '{name} takes new computers now.', draining: '{name} takes no new computers.', removed: '{name} was removed.' },
+    testOk: '{name} is answering.', testBad: '{name} isn’t answering.',
+    addServerTitle: 'Add a server', addServerSub: 'It is in use as soon as it is added. Its token is kept encrypted.',
+    modeDirect: 'A server with hostd', modeEnrol: 'A new server, one command',
+    hostName: 'Server name', hostUrl: 'hostd address (HTTPS)', hostToken: 'HOSTD_TOKEN (32 characters or more)', computerDomain: 'Its computers’ domain', provider: 'Hosting company',
+    skipProbe: 'Save it without testing the connection (if HTTPS isn’t ready yet)', addBtn: 'Test and add', enrolBtn: 'Give me the command (works for 15 minutes)',
+    added: 'Server {name} added.', addedNote: 'The connection test failed: {why}', enrolReady: 'The command for {name} is ready. It works for 15 minutes.', enrolFor: 'The command that sets up {name}', enrolUntil: 'Works until {date}',
+    dnsTitle: 'Add these two DNS records first:', copy: 'Copy', copied: 'Copied',
+    customerEmail: 'Customer email', name: 'Name', plan: 'Plan', status: 'Status', joined: 'Joined', none: 'Nothing here yet.', noMatch: 'No customer has that email or name.',
+    search: 'Search by email or name', searchBtn: 'Search', moreRows: 'Only the newest 100 are shown. Search to reach the rest.', notVerified: 'Email not verified',
+    backCustomers: 'All customers', emailVerified: 'Email verified', yes: 'Yes', no: 'No', noPlan: 'No plan', free: 'Free', monthly: 'monthly', yearly: 'yearly', perMonth: '{amount} a month', seats: 'Seats: {n}', offer: 'pre-launch offer',
+    renews: 'Renews or ends on', freeUntil: 'Ends on', noEnd: 'No end date', phone: 'Mobile', language: 'Language', timeZone: 'Time zone', sessions: 'Open sessions', id: 'ID', deletionAt: 'Account is deleted on',
+    computer: 'Cloud computer', noComputer: 'No cloud computer.', size: 'Size', sizeOf: '{cpu} CPU · {memory} GB memory · {disk} GB disk', server: 'Server', lastActive: 'Last active', created: 'Created',
+    history: 'What was done to this account from the panel', signInLink: 'Sign-in link to send the customer',
+    suspendTitle: 'Suspend the account', suspendLead: 'The customer can’t sign in or use their sessions until you lift it. Nothing is deleted, and their computer pauses by itself once nobody is connected.', suspendBtn: 'Suspend the account',
+    unsuspendTitle: 'Lift the suspension', unsuspendLead: 'The customer can sign in and use their account again.', unsuspendBtn: 'Lift the suspension',
+    reason: 'Reason (kept in the audit log)', confirmEmail: 'Type the customer’s email to confirm', saved: 'Done, and written in the audit log.',
+    operatorAccount: 'This is an operator’s account. It can’t be suspended from here.', viewOnly: 'Your role is view only.',
+    team: 'Team', members: 'Members', backTeams: 'All teams', archived: 'Archived', openInvites: 'Open invites', logins: 'Service logins', loginsOwn: 'Each member’s own', loginsShared: 'Shared by the team', role: 'Role', roleAdmin: 'Admin', roleMember: 'Member', since: 'Since',
+    date: 'Date', order: 'Order', purpose: 'For', amount: 'Amount', refunded: 'Refunded: {amount}', notApplied: 'Paid, not delivered', older: 'Older',
+    refundNote: 'Refunds are made with the refund command on the server.',
+    when: 'Time', who: 'Who', what: 'Action', target: 'On', ip: 'IP address', theServer: 'A command on the server',
+  },
+} as const;
+export type AdminWords = (typeof ADMIN)[Lang];
+export const fill = (s: string, v: Record<string, string | number>): string => s.replace(/\{(\w+)\}/g, (all, k: string) => (k in v ? String(v[k]) : all));
+
+type Words = Record<string, Record<Lang, string>>;
+type Tone = 'ok' | 'warn' | 'danger' | 'neutral';
+const pick = (m: Words, k: string, lang: Lang): string => (Object.hasOwn(m, k) ? m[k]![lang] : k);
+
+/** the panel's refusals, by the server's code (labib/server/src/panel/service.ts `REFUSALS`) */
+export const REFUSALS: Words = {
+  notEnrolled: { ar: 'لا يوجد تطبيق مصادقة لهذا الحساب بعد، فلا يمكنه الدخول.', en: 'This account has no authenticator yet, so it can’t sign in.' },
+  tooManyCodes: { ar: 'محاولات كثيرة. انتظر بضع دقائق ثم حاول.', en: 'Too many tries. Wait a few minutes, then try again.' },
+  badCode: { ar: 'الرمز غير صحيح. اكتب الرمز الظاهر الآن في تطبيق المصادقة.', en: 'That code isn’t right. Type the one your authenticator app shows now.' },
+  readOnly: { ar: 'دورك للاطلاع فقط.', en: 'Your role is view only.' },
+  noCustomer: { ar: 'لا يوجد عميل بهذا المعرف.', en: 'There is no such customer.' },
+  reasonNeeded: { ar: 'اكتب السبب (من 3 إلى 500 حرف).', en: 'Write the reason (3 to 500 characters).' },
+  confirmMismatch: { ar: 'ما كتبته لا يطابق بريد العميل.', en: 'What you typed doesn’t match the customer’s email.' },
+  isOperator: { ar: 'هذا حساب مشغل، فلا يمكن إيقافه من هنا.', en: 'This is an operator’s account. It can’t be suspended from here.' },
+  alreadySuspended: { ar: 'الحساب موقوف من قبل.', en: 'This account is suspended already.' },
+  notSuspended: { ar: 'الحساب غير موقوف.', en: 'This account isn’t suspended.' },
+};
+const FAULTS = {
+  wrong: { ar: 'البريد أو كلمة المرور غير صحيحة.', en: 'That email or password isn’t right.' },
+  ended: { ar: 'انتهت جلستك. ادخل من جديد.', en: 'Your session ended. Sign in again.' },
+  rate: { ar: 'محاولات كثيرة. انتظر قليلا ثم حاول.', en: 'Too many tries. Wait a little, then try again.' },
+  silent: { ar: 'الخادم لا يستجيب. حاول بعد قليل.', en: 'The server isn’t answering. Try again in a moment.' },
+} as const;
+/** what went wrong, in the operator's language: by the server's code where it has one we know, in its own words otherwise */
+export function adminErrorText(e: unknown, lang: Lang, at: 'sign-in' | 'panel' = 'panel'): string {
+  const { status, code, message } = (e ?? {}) as { status?: number; code?: string; message?: string };
+  if (status === undefined) return e instanceof TypeError ? FAULTS.silent[lang] : message ?? String(e);
+  if (code && Object.hasOwn(REFUSALS, code)) return REFUSALS[code]![lang];
+  if (status === 429) return FAULTS.rate[lang];
+  if (status === 401) return at === 'sign-in' ? FAULTS.wrong[lang] : FAULTS.ended[lang];
+  if (status >= 500) return FAULTS.silent[lang];
+  return message ?? '';
+}
+/** the command that gives an operator their authenticator, to run where the server runs (labib/server/src/admin/panelEnrol.ts) */
+export const enrolCommand = (email: string): string => `pnpm --filter @labib/server panel-enrol ${email.trim().toLowerCase()}`;
+
+/** every action the server writes in `panel_audit` */
+export const AUDIT_ACTIONS: Words = {
+  sign_in: { ar: 'دخل إلى اللوحة', en: 'Signed in to the panel' },
+  'sign_in.web': { ar: 'دخل بلا تطبيق مصادقة', en: 'Signed in without an authenticator' },
+  'sign_in.refused': { ar: 'رفض دخوله', en: 'Sign-in refused' },
+  sign_out: { ar: 'خرج من اللوحة', en: 'Left the panel' },
+  'customer.suspend': { ar: 'أوقف حسابا', en: 'Suspended an account' },
+  'customer.unsuspend': { ar: 'رفع إيقاف حساب', en: 'Lifted a suspension' },
+  'customer.reset_link': { ar: 'أخذ رابط دخول لعميل', en: 'Took a customer’s sign-in link' },
+  'customer.delete': { ar: 'طلب حذف حساب', en: 'Asked for an account to be deleted' },
+  'customer.delete_undo': { ar: 'ألغى حذف حساب', en: 'Called off a deletion' },
+  'customer.free': { ar: 'أعطى باقة مجانية', en: 'Gave a free plan' },
+  'customer.free_end': { ar: 'أنهى باقة مجانية', en: 'Ended a free plan' },
+  'operator.enrol': { ar: 'أضاف تطبيق مصادقة', en: 'Enrolled an authenticator' },
+  'operator.reenrol': { ar: 'استبدل تطبيق المصادقة', en: 'Replaced an authenticator' },
+  'server.add': { ar: 'أضاف خادما', en: 'Added a server' },
+  'server.enrol_token': { ar: 'أخذ أمر تجهيز خادم', en: 'Took the command for a new server' },
+  'server.enrol': { ar: 'انضم خادم بالأمر', en: 'A server joined with the command' },
+  'server.active': { ar: 'أعاد خادما إلى الاستقبال', en: 'Let a server take new computers' },
+  'server.draining': { ar: 'أوقف استقبال خادم', en: 'Stopped a server taking new computers' },
+  'server.removed': { ar: 'أزال خادما', en: 'Removed a server' },
+  'server.move_all': { ar: 'نقل كل ما على خادم', en: 'Moved everything off a server' },
+  'computer.move': { ar: 'نقل كمبيوترا', en: 'Moved a computer' },
+  'computer.move_cancel': { ar: 'ألغى نقلا', en: 'Cancelled a move' },
+  'computer.move_back': { ar: 'أعاد كمبيوترا إلى نسخته القديمة', en: 'Took a computer back to its old copy' },
+  'computer.move_copy_delete': { ar: 'حذف نسخة قديمة', en: 'Deleted an old copy' },
+};
+export const actionText = (action: string, lang: Lang): string => pick(AUDIT_ACTIONS, action, lang);
+
+const PURPOSES: Words = {
+  checkout: { ar: 'اشتراك جديد', en: 'New plan' }, renewal: { ar: 'تجديد', en: 'Renewal' }, upgrade: { ar: 'ترقية', en: 'Upgrade' }, voice_hour: { ar: 'ساعات صوت', en: 'Voice hours' },
+};
+export const purposeText = (purpose: string, lang: Lang): string => pick(PURPOSES, purpose, lang);
+const PAYMENTS: Words = { pending: { ar: 'بانتظار الدفع', en: 'Pending' }, approved: { ar: 'مقبول', en: 'Approved' }, declined: { ar: 'مرفوض', en: 'Declined' } };
+export const paymentStatus = (status: string, lang: Lang): { text: string; tone: Tone } => ({ text: pick(PAYMENTS, status, lang), tone: status === 'approved' ? 'ok' : status === 'declined' ? 'danger' : 'neutral' });
+
+export const planName = (plan: string, lang: Lang): string => (`plan.${plan}` in STRINGS ? t(lang, `plan.${plan}` as Key) : plan);
+
+/** a plan as the server tells it (service.ts `PlanCell`); an older server leaves out what is optional here */
+export interface AdminPlan { plan: string; interval?: string; seats?: number | null; status?: string; periodEnd?: number; cancelling?: boolean; trial?: boolean; offer?: boolean; monthlyHalalas: number; free?: { until: number | null } }
+const PLAN_STATES: Record<string, Record<Lang, string> & { tone: Tone }> = {
+  pending: { ar: 'بانتظار الدفع', en: 'Awaiting payment', tone: 'neutral' }, active: { ar: 'فعالة', en: 'Active', tone: 'ok' }, past_due: { ar: 'متأخرة الدفع', en: 'Payment overdue', tone: 'danger' },
+  on_hold: { ar: 'معلقة', en: 'On hold', tone: 'danger' }, paused: { ar: 'متوقفة مؤقتا', en: 'Paused', tone: 'neutral' }, cancelled: { ar: 'ملغاة', en: 'Cancelled', tone: 'neutral' }, failed: { ar: 'فشل الدفع', en: 'Payment failed', tone: 'danger' },
+  expired: { ar: 'منتهية', en: 'Ended', tone: 'neutral' }, cancelling: { ar: 'تنتهي بنهاية الفترة', en: 'Ends with its period', tone: 'warn' }, trial: { ar: 'في التجربة', en: 'On trial', tone: 'warn' },
+  suspended: { ar: 'موقوف', en: 'Suspended', tone: 'danger' }, deleted: { ar: 'محذوف', en: 'Deleted', tone: 'neutral' }, archived: { ar: 'مؤرشف', en: 'Archived', tone: 'neutral' }, none: { ar: 'بلا باقة', en: 'No plan', tone: 'neutral' },
+};
+/** where a customer or a team stands: closed or suspended before anything their plan says */
+export function standing(x: { deleted?: boolean; suspended?: boolean; archived?: boolean; plan: AdminPlan | null }, lang: Lang): { text: string; tone: Tone } {
+  const p = x.plan;
+  const key = x.deleted ? 'deleted' : x.suspended ? 'suspended' : x.archived ? 'archived' : !p ? 'none' : p.status && p.status !== 'active' ? p.status : p.trial ? 'trial' : p.cancelling ? 'cancelling' : 'active';
+  const s = PLAN_STATES[key];
+  return s ? { text: s[lang], tone: s.tone } : { text: key, tone: 'neutral' };
+}
+
+const COMPUTERS: Words = {
+  provisioning: { ar: 'يجهز', en: 'Setting up' }, running: { ar: 'يعمل', en: 'Running' }, asleep: { ar: 'نائم', en: 'Asleep' }, waking: { ar: 'يستيقظ', en: 'Waking' }, stopped: { ar: 'متوقف', en: 'Stopped' },
+  'on-hold': { ar: 'معلق', en: 'On hold' }, 'export-only': { ar: 'للتصدير فقط', en: 'Export only' }, suspended: { ar: 'موقوف', en: 'Suspended' }, failed: { ar: 'فشل التجهيز', en: 'Setup failed' }, deleted: { ar: 'محذوف', en: 'Deleted' },
+};
+export const computerState = (state: string, lang: Lang): { text: string; tone: Tone } => ({ text: pick(COMPUTERS, state, lang), tone: state === 'running' ? 'ok' : ['failed', 'suspended', 'on-hold'].includes(state) ? 'danger' : 'neutral' });

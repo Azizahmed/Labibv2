@@ -207,6 +207,7 @@ else works as before: signing in, its own computer, a team it is already on. Two
 | `POST /v1/account/deletion` | S | `{ confirm: the account's email, code (6 digits, from /v1/auth/otp/request) }` | the same view, with `deletion`. Asked again: the same day. `invalid` (400) for another email; `invalid_request` with `reason: 'code'` for a wrong code; `email_unverified` (403) while the email isn't confirmed; `last_admin` (409) while `blockedBy` isn't empty; `rate_limited` |
 | `POST /v1/account/deletion/undo` | S | `{}` | the same view; `conflict` (409) once `started`, or when nothing was asked |
 | `GET /account/delete` | web session | - | the page: proof (a code or Google), the email typed, and calling it off. Without a session it asks to sign in and comes back |
+| `POST /v1/admin/login` | P (404 without `PANEL_OPERATORS`) | `{ email, password, code? }` | without `code`: `{ step: 'totp', email, role }` and no session. With it: `{ token, panelToken, operator }`; `panelToken` goes in `X-Panel-Token`. `notEnrolled` (403): no authenticator yet, so run `panel-enrol` on the server. A wrong password, a customer and a stranger get the same 401 |
 | `GET /v1/admin/customers/:id` | operator | - | also `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null` |
 | `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ confirm: the customer's email, reason }` | `{ deletion }`; the same wait and refusals |
 | `POST /v1/admin/customers/:id/delete/undo` | operator (owner role) | `{ reason }` | `{ ok: true }` |

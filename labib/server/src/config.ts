@@ -155,9 +155,10 @@ const EnvSchema = z.object({
   /** who has one synced Labib (services/oneLabib.ts): `all`, or `since:2027-01-31` (accounts made from that day) and emails, comma separated; empty: nobody begins */
   SYNC_ACCOUNTS: z.string().default(''),
   /**
-   * who may sign in to the operator panel (`/panel`): emails, comma separated, each optionally `=owner` (everything; the
-   * default) or `=viewer` (reads only). Empty: there is no panel (every `/panel` address answers 404). Being listed is
-   * not enough: the account signs in as usual, then gives a code from the authenticator enrolled with `panel-enrol`.
+   * who may sign in to the operators' panel (`<WEB_URL>/admin/`): emails, comma separated, each optionally `=owner`
+   * (everything; the default) or `=viewer` (reads only). Empty: there is no panel (every `/v1/admin` and `/panel` address
+   * answers 404). Being listed is not enough: its password comes first, then a code from the authenticator enrolled with
+   * `panel-enrol`; without an authenticator there is no way in.
    */
   /** additional web origins allowed to call /v1/* from the browser (comma separated) */
   CORS_ORIGINS: z.string().default(''),

@@ -1,7 +1,8 @@
 # Servers in the panel: the next step
 
-Status: design note, nothing here is built. It follows the first version of the operator panel (`labib/server/src/panel`,
-`/panel/servers`), which only reads each host's health from hostd `GET /v1/info` for the hosts listed in `COMPUTE_HOSTS`.
+Status: a design note from before this was built. It followed the first version of the operator panel, which only read each
+host's health for the hosts listed in `COMPUTE_HOSTS`. Servers are now added, drained and removed in the panel on the website
+(`https://labib.bot/admin/`, tab "Servers"); what runs today is in `labib/server/README.md` and `labib/hostd/README.md`.
 
 ## What changes
 

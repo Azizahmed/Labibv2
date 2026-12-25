@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { build } from '../src/build';
 import { loadConfig } from '../src/config';
+import { panelEnrolCommand } from '../src/admin/panelEnrol';
+import { totpAt, TOTP_STEP_MS } from '../src/panel/totp';
 
 const BASE_ENV = {
   MEMORY_DB: '1',
@@ -59,9 +61,10 @@ describe('web customer portal & technical admin API', () => {
     // 3. Technical admin login & server management
     const adminAccount = await b.services.auth.signUpPassword('admin@labib.bot', 'AdminStrongPass#2026', 'Admin');
     await b.ctx.repo.accounts.update(adminAccount.id, { emailVerified: true });
+    const secret = /secret: ([A-Z2-7]+)/.exec(await panelEnrolCommand(b.services, ['admin@labib.bot']))![1]!;
     const login = await req('/v1/admin/login', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@labib.bot', password: 'AdminStrongPass#2026' }),
+      body: JSON.stringify({ email: 'admin@labib.bot', password: 'AdminStrongPass#2026', code: totpAt(secret, Math.floor(Date.now() / TOTP_STEP_MS)) }),
     });
     expect(login.status).toBe(200);
     const admin = (await login.json()) as { token: string; panelToken: string; operator: { email: string; role: string } };
