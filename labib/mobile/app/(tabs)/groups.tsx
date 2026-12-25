@@ -34,7 +34,7 @@ export default function Groups() {
       <Header back title={t('tabs.groups')} />
       <WorkspaceBar />
       <StatusStrip />
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={list}
         keyExtractor={(g) => g.id}
         contentContainerStyle={{ paddingHorizontal: space.sm, paddingBottom: space.xl, flexGrow: 1 }}

@@ -99,7 +99,7 @@ export default function BotSettings() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title="" />
-      <ScrollView contentContainerStyle={s.scroll}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.scroll}>
         <View style={s.hero}>
           <BotFace bot={bot} size={88} />
           <AppText weight="bold" size="title" auto numberOfLines={1} style={{ textAlign: 'center', maxWidth: '100%' }} accessibilityLabel={[bot.name, leaderWords(bot)].filter(Boolean).join('. ')}>{bot.name}</AppText>

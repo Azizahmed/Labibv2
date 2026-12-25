@@ -73,7 +73,7 @@ export default function GroupRoom() {
             <Empty icon="groups" title={group?.name ?? ''} body={`${t('groups.room.empty')} ${group ? tn('groups.members', group.botIds.length) : ''}`} />
           </View>
         ) : null}
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           style={!rows.length && state?.loaded ? { flexGrow: 0 } : undefined}
           inverted
           // a new message at the bottom doesn't move what is being read further up; near the bottom, it follows

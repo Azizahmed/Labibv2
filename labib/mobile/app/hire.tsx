@@ -195,7 +195,7 @@ export default function Hire() {
       </View>
 
       {tab === 'agents' ? (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={filteredAgents}
           keyExtractor={(h) => h.card.id}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}
@@ -239,7 +239,7 @@ export default function Hire() {
           )}
         />
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={filteredTeams}
           keyExtractor={(item) => item.card.id}
           contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md }}

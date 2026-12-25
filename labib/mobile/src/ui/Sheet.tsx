@@ -27,7 +27,7 @@ export function Sheet({ open, onClose, title, hideHeader, children }: { open: bo
               <CloseButton onClose={onClose} />
             </View>
           ) : null}
-          <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.md }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

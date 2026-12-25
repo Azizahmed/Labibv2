@@ -81,7 +81,7 @@ export default function AddSharedAgent() {
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('agentShare.add.title')} />
       <KeyboardFrame>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
           {added && opened ? (
             <View style={{ alignItems: 'center', gap: space.md, paddingTop: space.xl }}>
               <BotFace bot={faceOfShared(opened.preview)} size={88} />

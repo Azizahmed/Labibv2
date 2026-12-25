@@ -80,7 +80,7 @@ function VoiceTest() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title="Voice test" />
-      <ScrollView contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
         <Button label="Run" onPress={() => { setLines([]); void go(); }} />
         <Button variant="secondary" label="Use voice-test/en.wav as the microphone" onPress={() => { setDebugWav(`${engineInfo?.modelsRoot}/../voice-test/en.wav`); say('mic: en.wav'); }} />
         <Button variant="secondary" label="Use voice-test/ar.wav as the microphone" onPress={() => { setDebugWav(`${engineInfo?.modelsRoot}/../voice-test/ar.wav`); say('mic: ar.wav'); }} />

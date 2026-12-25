@@ -60,7 +60,7 @@ export default function ShareAgent() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('agentShare.title', { name })} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }}>
         {share ? (
           <View style={{ gap: space.md }}>
             <View style={s.link}>

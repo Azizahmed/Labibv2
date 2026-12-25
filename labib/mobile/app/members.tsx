@@ -60,7 +60,7 @@ export default function Members() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('members.title')} {...(name ? { subtitle: name } : {})} />
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={rows}
         keyExtractor={(x) => x.id}
         keyboardShouldPersistTaps="handled"

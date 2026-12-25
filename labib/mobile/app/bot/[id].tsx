@@ -176,7 +176,7 @@ export default function BotChat() {
           </View>
         ) : null}
 
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           style={!rows.length && (chat?.loaded || !threadId) && !findQuery.trim() ? { flexGrow: 0 } : undefined}
           inverted
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 120 }}

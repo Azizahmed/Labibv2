@@ -236,7 +236,9 @@ The first build fetches sherpa-onnx's Android release (pinned by sha256) into
 
 `RELEASE=1 labib/mobile/scripts/build-android.sh` builds the APK people download (`Labib-arm64-v8a.apk` in the releases):
 `app/build/outputs/apk/release/app-release.apk`, arm64-v8a only. Raise `versionCode` and `version` in `app.config.js` first.
-It is signed with the key in Expo's template, like every one before it; an APK with another key can't update an installed one.
+It is signed with Labib's own private key since 0.2.1 (`plugins/withReleaseSigning.js`), read from `~/labib-keys` (or
+`LABIB_KEYS`), never from the repository. The versions before it had the public key of Expo's template: an APK with another
+key can't update an installed one, so 0.2.1 is installed after removing the older app. Losing the key means that again for everyone.
 
 ### Trying voice on an emulator
 

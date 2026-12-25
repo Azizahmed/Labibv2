@@ -60,7 +60,7 @@ function SetupSheet({ visible, canComputer, onDone }: { visible: boolean; canCom
     <Modal visible={visible} transparent animationType="slide" onRequestClose={() => onDone('later')} statusBarTranslucent>
       <Pressable style={styles.scrim} onPress={() => onDone('later')} accessibilityRole="button" accessibilityLabel={t('vsetup.later')} />
       <View style={[styles.sheet, { direction: rtl ? 'rtl' : 'ltr' }]}>
-        <ScrollView contentContainerStyle={{ gap: space.md }}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: space.md }}>
           <View style={styles.grab} />
           <AppText size="heading" weight="semibold">{t('vsetup.title')}</AppText>
           <AppText size="small" tone="muted">{t('vsetup.body')}</AppText>

@@ -73,7 +73,7 @@ export default function VoiceSettings() {
     <Screen edges={['top', 'bottom']}>
       {packSheet.sheet}
       <Header back title={t('vs.title')} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
         <AppText size="small" weight="semibold" tone="muted">{t('hearing.title')}</AppText>
         {pack.length ? (
           <Card style={{ gap: space.sm }}>

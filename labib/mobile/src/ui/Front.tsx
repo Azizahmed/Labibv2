@@ -37,7 +37,7 @@ export function Front({ top = { eyes: 'open' }, onBack, children }: { top?: Fron
             <AppText fontText={other === 'ar' ? 'العربية' : 'English'}>{other === 'ar' ? 'العربية' : 'English'}</AppText>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
           <View style={s.column}>
             {'find' in top ? (
               <View style={s.scene}>

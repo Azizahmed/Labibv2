@@ -93,6 +93,8 @@ function lookDue(pay: PaymentRow, now: number): boolean {
   return [...PAGE_LOOKS_MS.map((ms) => pay.createdAt + ms), ...(returnedAt ? RETURN_LOOKS_MS.map((ms) => returnedAt + ms) : [])].some((at) => at <= now && at > askedAt);
 }
 
+/** how long after the first payment of a first plan all of it is given back (docs/legal/refunds.md 2) */
+const FULL_REFUND_MS = 14 * 24 * 3600_000;
 /** what a refund gives back when no amount is named: what was asked for before, else all of it */
 function refundAmount(p: PaymentRow, amountHalalas?: number): number {
   const asked = p.meta.refunding;
@@ -1053,9 +1055,11 @@ export class BillingService {
     if (p.purpose === 'upgrade') return 'It paid for a plan change. The plan stays as it is now, with that change.';
     if (!(await this.standsOn(sub, p))) return 'A newer payment pays for the plan now, so the plan stays as it is.';
     const more = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: 'upgrade', status: 'approved', createdAt: { gte: p.createdAt } }, { orderBy: ['createdAt', 'asc'] })).filter((x) => !x.meta.refund && !x.meta.settled?.lost);
+    // (docs/legal/refunds.md 2; the owner, 2026-12-25: an upgrade or a seat paid in those days goes back too)
+    const early = p.purpose === 'checkout' && this.ctx.clock() - p.createdAt <= FULL_REFUND_MS;
     return [
       `All of what the plan’s current period was paid with goes back. Once the refund is known to be made, the ${PLANS[sub.plan].name} plan ends: nothing more is charged, its saved card is forgotten, its cloud computer stops, and its files are kept for ${this.ctx.config.KEEP_DAYS_AFTER_END} days.`,
-      ...more.map((x) => `Not refunded with it: order ${x.id}, ${x.amount} halalas for a plan change since.`),
+      ...more.map((x) => `Not refunded with it: order ${x.id}, ${x.amount} halalas for a plan change since.${early ? ` If this was their first plan, it goes back too: pnpm --filter @labib/server refund ${x.id}` : ''}`),
     ].join('\n');
   }
 

@@ -28,7 +28,7 @@ export default function Approvals() {
       <Header back title={t('tabs.approvals')} subtitle={list.length ? tn('approvals.waiting', list.length) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={list}
         keyExtractor={(x) => x.id}
         contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md, flexGrow: 1 }}

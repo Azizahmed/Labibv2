@@ -179,6 +179,7 @@ or `pnpm --filter @labib/server settle <order id> unpaid` (a renewal is tried ag
   are dropped, the computer stops, and the files are kept `KEEP_DAYS_AFTER_END` days. Buying again before then brings them back.
 - A **part** of it changes nothing. Nor does a refund of an older period, an upgrade's charge, an hour of voice, or a payment
   returned because nothing could start for it (its account is being deleted, or the next paragraph).
+- In the first 14 days of a first plan, an upgrade or a seat paid since goes back too: the command names each such order and the command to run.
 - While a full refund is asked for and not known yet, the plan isn't charged.
 - After a crash the next round (10 minutes) does what is left. A refund finished before this was written ends nothing afterwards.
 
