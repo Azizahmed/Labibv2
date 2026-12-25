@@ -235,6 +235,8 @@ export const ACCOUNT_COMPUTERS_TITLE = 'Your computers';
 export const ACCOUNT_WHERE_TITLE = 'Where your bots work';
 /** LABIB: the backup of this computer's own agents, from when it and the cloud computer became one Labib (shown while it is there) */
 export const ACCOUNT_BEFORE_TITLE = 'Your bots from before';
+/** LABIB: the way to the page where a person deletes their account */
+export const ACCOUNT_DELETE_TITLE = 'Delete your account';
 /** the Fix your computer rows under a computer's Manage (Account) */
 export const FIX_COMPUTER_TITLE = 'Fix your computer';
 /** Settings › Billing's groups */
@@ -323,6 +325,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'account', title: ACCOUNT_YOU_TITLE, keywords: 'account sign in sign out log out email google apple profile' },
   { section: 'account', title: ACCOUNT_COMPUTERS_TITLE, keywords: 'labib computer cloud server always on 24/7 remote awake asleep team this mac pc' },
   { section: 'account', title: ACCOUNT_BEFORE_TITLE, keywords: 'backup before one labib sync merge bring back restore old bots agents from this computer' }, // LABIB
+  { section: 'account', title: ACCOUNT_DELETE_TITLE, keywords: 'delete remove close cancel account erase my data privacy' }, // LABIB
   { section: 'account', title: ACCOUNT_WHERE_TITLE, keywords: 'only in the cloud cloud only both this mac pc laptop stop turn off disable local computer use bots run routines' },
   { section: 'account', title: FIX_COMPUTER_TITLE, keywords: 'update recover reset restore backup repair stuck broken not working unreachable rebuild manage computer cloud' },
   { section: 'billing', title: BILLING_PLAN_TITLE, keywords: 'billing subscription plan cancel renew change upgrade downgrade yearly monthly cloud payment card invoice receipt portal dodo manage claude credit launch bonus labib ai included' },

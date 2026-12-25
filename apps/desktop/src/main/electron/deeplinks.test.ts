@@ -153,6 +153,13 @@ describe('registering the scheme', async () => {
     expect(h.given).toEqual([]);
   });
 
+  // LABIB: a built copy tried beside the installed app (its own data folder) leaves the installed app's links alone
+  it('a built copy run apart never takes labib', () => {
+    setPlatform('win32');
+    registerDeepLinks(() => undefined, false);
+    expect(h.taken).toEqual([]);
+  });
+
   for (const os of ['darwin', 'win32', 'linux'] as const) {
     it(`a dev build on ${os} never takes labib`, () => {
       setPlatform(os);

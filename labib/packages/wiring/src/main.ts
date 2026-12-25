@@ -321,7 +321,8 @@ export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
       const { app, shell } = await import('electron');
       const programs = process.env.APPDATA ? [join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs')] : [];
       pinWindowsIdentity({
-        appId: WINDOWS_APP_ID, exe: process.execPath, packaged: app.isPackaged, platform: process.platform, programsDirs: programs,
+        // a built copy with a data folder of its own (index.ts APART) leaves the Start menu alone
+        appId: WINDOWS_APP_ID, exe: process.execPath, packaged: app.isPackaged && !process.env.APPUBOT_DATA_DIR, platform: process.platform, programsDirs: programs,
         list: (dir) => readdirSync(dir), readShortcut: (p) => shell.readShortcutLink(p), remove: (p) => rmSync(p, { force: true }), log: core.ctx.log,
       });
     } catch (e) {

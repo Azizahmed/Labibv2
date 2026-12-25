@@ -10,6 +10,41 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1225.1',
+    features: [
+      {
+        id: 'founding-team',
+        title: 'The Founding team',
+        description: 'Eight ready agents for someone starting a business in Saudi Arabia. Raed leads them through the setup steps, the books, contracts, hiring and funding. Hire them from the Marketplace.',
+        ar: { title: 'الفريق المؤسس', description: 'ثمانية وكلاء جاهزين لمن يؤسس منشأة في السعودية. يقودهم رائد في خطوات التأسيس والمحاسبة والعقود والتوظيف والتمويل. وظّفهم من المتجر.' },
+      },
+      {
+        id: 'pages',
+        title: 'Your agents’ pages in one place',
+        description: 'Pages, in the side rail, lists every page your agents build. Each page opens in its own tab, and you can ask for changes in the chat beside it.',
+        ar: { title: 'صفحات وكلائك في مكان واحد', description: 'يجمع قسم «الصفحات» في الشريط الجانبي كل صفحة يبنيها وكلاؤك. تُفتح كل صفحة في تبويب، وتطلب تعديلها من المحادثة بجانبها.' },
+      },
+      {
+        id: 'lessons',
+        title: 'You decide which lessons an agent keeps',
+        description: 'After you correct an agent, it can suggest a lesson in the chat. You keep it, edit it or discard it. New skills it writes wait for your answer too.',
+        ar: { title: 'أنت تقرر ما يتعلمه الوكيل', description: 'بعد أن تصحح للوكيل قد يقترح درسا في المحادثة، فتحفظه أو تعدّله أو تتجاهله. والمهارات الجديدة التي يكتبها تنتظر ردك أيضا.' },
+      },
+      {
+        id: 'voice-day',
+        title: 'Voice recordings are deleted after 24 hours',
+        description: 'Your recordings and the agents’ spoken replies are deleted a day after they are made. Older ones go with this update. The words stay in the chat.',
+        ar: { title: 'التسجيلات الصوتية تُحذف بعد 24 ساعة', description: 'تُحذف تسجيلاتك وردود الوكلاء المنطوقة بعد يوم من إنشائها، وتُحذف القديمة مع هذا التحديث. ويبقى الكلام مكتوبا في المحادثة.' },
+      },
+      {
+        id: 'delete-account',
+        title: 'Delete your account yourself',
+        description: 'Settings › Account now leads to the page where you delete your account. It is deleted 14 days after you ask, and you can undo it until then.',
+        ar: { title: 'احذف حسابك بنفسك', description: 'في الإعدادات › الحساب زر يفتح الصفحة التي تحذف منها حسابك. يُحذف الحساب بعد 14 يوما من طلبك، ويمكنك التراجع قبل ذلك.' },
+      },
+    ],
+  },
+  {
     version: '2026.1209.1',
     features: [
       {

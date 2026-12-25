@@ -184,6 +184,12 @@ export async function openBilling(team?: string): Promise<void> {
   if (r) await native().openExternal(r.url);
 }
 
+/** LABIB: the page where the person deletes their account. This computer opens it in the browser; the web version goes there in this tab. */
+export async function openDeleteAccount(): Promise<void> {
+  const r = await act('deletePage', tr('labib.cloud.err.deletePage'), () => cloudCall('cloudAccount.accountPage', { page: 'delete' }));
+  if (r && IS_WEB) location.assign(r.url);
+}
+
 /** puts a computer the backend answered into the view (the person's own, or a team's) */
 function takeComputer(computer: CloudAccountView['computer'], team?: string): void {
   if (!computer) return;

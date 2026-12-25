@@ -12,7 +12,7 @@ import {
 import { useNow } from '../../../lib/hooks';
 import { useMacName } from '../../../lib/macName';
 import { ui } from '../../../lib/store';
-import { fixStart, signOutOfCloud, useCloud } from '../../cloud/cloudAccount';
+import { fixStart, openDeleteAccount, signOutOfCloud, useCloud } from '../../cloud/cloudAccount'; // LABIB: openDeleteAccount
 import { forgetCloud, switchComputer, useCloudLink } from '../../cloud/cloudClient';
 import { setCloudOnly, useCloudOnly } from '../../cloud/cloudOnly';
 import { runsWords, useSync } from '../../cloud/oneLabib'; // LABIB: one Labib on the person's computers
@@ -33,14 +33,14 @@ import { errorMessage, localGateway } from '../../../lib/gateway';
 import { native } from '../../../lib/native';
 import { pushToast } from '../../../lib/store';
 import { listWords } from '@labib/ui/appWords';
-import { ACCOUNT_BEFORE_TITLE, ACCOUNT_COMPUTERS_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
+import { ACCOUNT_BEFORE_TITLE, ACCOUNT_COMPUTERS_TITLE, ACCOUNT_DELETE_TITLE, ACCOUNT_WHERE_TITLE, ACCOUNT_YOU_TITLE, FIX_COMPUTER_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState, SettingsGroup } from './shared';
 
 /*
  * Settings › Account (the redesign, PROPOSAL.md §3.2): who you are (the email, Sign out), your computers (the AppuBot
  * computer with Awake / Asleep, each team's, this Mac by its own name), each with a Manage that holds Fix your computer (Update /
- * Recover / Reset) and nothing else. No "Download my bots" (owner's call, 2026-11-07). There is no
- * Delete account (2026-11-06: people can't close their account themselves; support does). Watching a computer's screen
+ * Recover / Reset) and nothing else. No "Download my bots" (owner's call, 2026-11-07).
+ * LABIB: Delete your account, last, leads to the account's own page (2026-12-25). Watching a computer's screen
  * lives in the right panel's Computer tab, switching computers in the sidebar's switcher; money is Billing's.
  */
 
@@ -328,6 +328,19 @@ function YouGroup({ view }: { view: CloudAccountView }) {
   );
 }
 
+/** LABIB: deleting the account happens on its page in the browser, which asks again who it is (labib/server http/deletion.ts) */
+function DeleteGroup() {
+  const busy = useCloud((s) => !!s.busy.deletePage);
+  return (
+    <SettingsGroup title={t('labib.acct.deleteAccount.title')} anchor={ACCOUNT_DELETE_TITLE}>
+      <div className={cn(SETTINGS_ROW, 'flex flex-wrap items-center gap-3')}>
+        <p className={cn('min-w-0 flex-1 basis-60', SETTINGS_ROW_DESCRIPTION)}>{t('labib.acct.deleteAccount.line')}</p>
+        <Button size="sm" variant="outline" loading={busy} onClick={() => void openDeleteAccount()}>{t('labib.acct.deleteAccount.open')}</Button>
+      </div>
+    </SettingsGroup>
+  );
+}
+
 export function AccountSection() {
   const view = useCloud((s) => s.view);
   const supported = useCloud((s) => s.supported);
@@ -342,6 +355,7 @@ export function AccountSection() {
       <ComputersGroup view={view} />
       <WhereGroup />
       <BeforeGroup />
+      {view.signedIn ? <DeleteGroup /> : null}
     </div>
   );
 }

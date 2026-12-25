@@ -165,7 +165,7 @@ function linkInArgv(argv: string[], scheme: string): string | null {
   return null;
 }
 
-export function registerDeepLinks(log: (msg: string) => void): void {
+export function registerDeepLinks(log: (msg: string) => void, take = true): void { // LABIB: `take`: false in a built copy run apart
   const plan = schemePlan(app.isPackaged, process.platform);
   // a dev build is Electron running the app's folder: Windows starts it with that folder and the link
   const dev = process.defaultApp && process.argv.length >= 2 ? { path: process.execPath, args: [resolve(process.argv[1]!)] } : null;
@@ -174,7 +174,7 @@ export function registerDeepLinks(log: (msg: string) => void): void {
     const done = dev ? app.removeAsDefaultProtocolClient(plan.release, dev.path, dev.args) : app.removeAsDefaultProtocolClient(plan.release);
     log(`deep links: ${plan.release}:// given back: ${done ? 'done' : 'failed'}`);
   }
-  if (plan.claim && !isHandler(plan.scheme)) {
+  if (take && plan.claim && !isHandler(plan.scheme)) {
     const done = dev ? app.setAsDefaultProtocolClient(plan.scheme, dev.path, dev.args) : app.setAsDefaultProtocolClient(plan.scheme);
     log(`deep links: ${plan.scheme}:// taken: ${done ? 'done' : 'failed'}`);
   }

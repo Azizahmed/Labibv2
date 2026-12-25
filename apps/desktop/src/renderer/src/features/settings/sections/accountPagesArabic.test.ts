@@ -66,6 +66,20 @@ describe('account pages in Arabic', async () => {
     });
   }
 
+  it('Account: a signed-in person finds how to delete their account, in both languages; nobody else does', () => {
+    const ar = words(render('running', AccountSection));
+    expect(ar).toContain('حذف الحساب');
+    expect(ar).toContain('يُحذف الحساب بعد 14 يوما من طلبك، ويمكنك التراجع قبل ذلك.');
+    expect(ar).toContain('افتح الصفحة');
+    expect(words(render('signed-out', AccountSection))).not.toContain('حذف الحساب');
+    setLocale('en');
+    const en = words(render('running', AccountSection));
+    setLocale('ar');
+    expect(en).toContain('Delete your account');
+    expect(en).toContain('The account is deleted 14 days later, and you can undo it until then.');
+    expect(en).not.toMatch(/support/i);
+  });
+
   it('Billing: a team’s price, its seats and its parts read in order, each number set apart', () => {
     const html = render('team-admin', BillingSection);
     // a price: Latin digits, then ر.س, held together (no-break space) and isolated

@@ -742,9 +742,11 @@ export class CloudAccountService {
   }
 
   /** The web account page (the plan picker, Change plan, billing; a team's: its members, seats and plan), opened in the browser; the user signs in there with the same account. */
-  async accountPage(team?: string): Promise<{ url: string }> {
+  async accountPage(team?: string, page?: 'delete'): Promise<{ url: string }> {
     this.signedIn();
-    const url = team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`;
+    // LABIB: the page where the person deletes their account, in the window's language
+    const url = page ? `${this.backendUrl}/account/${page}${saidWindowLanguage() ? `?lang=${saidWindowLanguage()}` : ''}`
+      : team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`;
     if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(url)).catch(() => undefined);
     return { url };
   }

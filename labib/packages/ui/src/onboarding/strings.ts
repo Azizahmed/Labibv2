@@ -221,7 +221,7 @@ export const ONBOARDING_EN: Table = {
   // pairing a phone while signed out (PairSignIn; the sign-in row itself is Settings' `labib.acct.signIn.*`)
   'labib.signInRow.pairTitle': 'Sign in to pair a phone',
   'labib.signInRow.pairLine': 'Phones connect to {machine} only when both are signed in to Labib, on the same Wi-Fi, over Tailscale or from anywhere. Your bots keep working on {machine} either way.',
-  'labib.signInRow.pairWith': 'With Google, Apple or your email, in your browser. The pairing code shows up here once you’re back.',
+  'labib.signInRow.pairWith': 'Sign-in opens in your browser. The pairing code shows up here once you’re back.',
 
 
   // an agent's own buttons (setup's AI step, Settings › Agents)
@@ -467,7 +467,7 @@ export const ONBOARDING_AR: Table = {
   'labib.setup.done.cloudLine': 'تريدهم أن يعملوا حتى حين يكون {machine} مغلقا؟ الكمبيوتر السحابي يبقيهم يعملون.',
   'labib.signInRow.pairTitle': 'سجّل الدخول لتقرن جوالا',
   'labib.signInRow.pairLine': 'لا يتصل الجوال مع {machine} إلا حين يكون كلاهما مسجّلا الدخول في لبيب، على شبكة Wi-Fi نفسها أو عبر Tailscale أو من أي مكان. ويستمر وكلاؤك في العمل على {machine} في كل الأحوال.',
-  'labib.signInRow.pairWith': 'عبر Google أو Apple أو بريدك، في متصفحك. سيظهر رمز الاقتران هنا حين تعود.',
+  'labib.signInRow.pairWith': 'يُفتح تسجيل الدخول في متصفحك، ويظهر رمز الاقتران هنا حين تعود.',
 
   'labib.agent.logIn': 'تسجيل الدخول',
   'labib.agent.install': 'تثبيت',
