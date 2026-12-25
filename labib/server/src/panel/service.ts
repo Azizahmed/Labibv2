@@ -70,7 +70,7 @@ export interface CustomerLine { id: string; email: string; name: string | null; 
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
 export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; notApplied: boolean; plan: string | null }
 export interface HostLine { name: string; reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number }
-export interface HostDetailLine extends HostLine { /** the largest computer it gives, as its hostd says (null: it doesn't) */ maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; url: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }
+export interface HostDetailLine extends HostLine { /** the largest computer it gives, as its hostd says (null: it doesn't) */ maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; diskFreeMb: number | null; url: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }
 export interface Overview {
   customers: number; newCustomers30: number; suspended: number; payingCustomers: number; /** plans the owner gave for nothing: in no money figure */ freePlans: number; trials: number; pastDue: number; teams: number;
   /** what the paying plans bring in a month, VAT included (a yearly plan counts a twelfth), and the same without VAT */
@@ -327,11 +327,11 @@ export class PanelService {
 
   /** Probe a hostd `/v1/info` endpoint with a Bearer token; returns parsed telemetry or `{ reachable: false, error }`. */
   async probeHost(url: string, token: string): Promise<{
-    reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; error?: string;
+    reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; /** null: an older hostd, which doesn't say */ diskFreeMb: number | null; error?: string;
   }> {
     const f = this.ctx.hostFetch ?? ((i, init) => fetch(i, init));
     const base = url.replace(/\/+$/, '');
-    const down = (error: string) => ({ reachable: false, computers: null, running: null, maxComputers: null, memAvailableMb: null, image: null, imagePresent: null, maxCpus: null, maxMemoryMb: null, maxDiskGb: null, error });
+    const down = (error: string) => ({ reachable: false, computers: null, running: null, maxComputers: null, memAvailableMb: null, image: null, imagePresent: null, maxCpus: null, maxMemoryMb: null, maxDiskGb: null, diskFreeMb: null, error });
     try {
       const res = await f(`${base}/v1/info`, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(HOST_TIMEOUT_MS) });
       if (!res.ok) return down(`HTTP ${res.status}`);
@@ -340,7 +340,7 @@ export class PanelService {
       return {
         reachable: true, computers: num(j.computers), running: num(j.running), maxComputers: num(j.maxComputers), memAvailableMb: num(j.memAvailableMb),
         image: typeof j.image === 'string' ? j.image.slice(0, 200) : null, imagePresent: typeof j.imagePresent === 'boolean' ? j.imagePresent : null,
-        maxCpus: num(j.maxCpus), maxMemoryMb: num(j.maxMemoryMb), maxDiskGb: num(j.maxDiskGb),
+        maxCpus: num(j.maxCpus), maxMemoryMb: num(j.maxMemoryMb), maxDiskGb: num(j.maxDiskGb), diskFreeMb: num(j.diskFreeMb),
       };
     } catch (e) {
       return down(e instanceof Error ? e.message : String(e));
@@ -376,7 +376,7 @@ export class PanelService {
       return {
         name: h.name, url: h.url, state: h.state, region: h.region, provider: h.provider, computerDomain: h.computerDomain,
         reachable: p.reachable, computers: p.computers, running: p.running, maxComputers: p.maxComputers, memAvailableMb: p.memAvailableMb,
-        image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
+        image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, diskFreeMb: p.diskFreeMb, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
       };
     }));
   }
@@ -423,7 +423,7 @@ export class PanelService {
       host: {
         name, url, state: 'active', region, provider, computerDomain,
         reachable: probe.reachable, computers: probe.computers, running: probe.running, maxComputers: probe.maxComputers, memAvailableMb: probe.memAvailableMb,
-        image: probe.image, imagePresent: probe.imagePresent, maxCpus: probe.maxCpus, maxMemoryMb: probe.maxMemoryMb, maxDiskGb: probe.maxDiskGb, placed: 0, createdAt: now, createdBy: op.email,
+        image: probe.image, imagePresent: probe.imagePresent, maxCpus: probe.maxCpus, maxMemoryMb: probe.maxMemoryMb, maxDiskGb: probe.maxDiskGb, diskFreeMb: probe.diskFreeMb, placed: 0, createdAt: now, createdBy: op.email,
       },
       ...(probe.error ? { probeError: probe.error } : {}),
     };
@@ -470,7 +470,7 @@ export class PanelService {
     return {
       name: h.name, url: h.url, state: h.state, region: h.region, provider: h.provider, computerDomain: h.computerDomain,
       reachable: p.reachable, computers: p.computers, running: p.running, maxComputers: p.maxComputers, memAvailableMb: p.memAvailableMb,
-      image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
+      image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, diskFreeMb: p.diskFreeMb, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
     };
   }
 

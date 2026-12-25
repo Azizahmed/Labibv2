@@ -3,6 +3,8 @@ const ADVICE: [RegExp, string][] = [
   [/^host:.*:down$/, 'Sign in to the server and see whether it is on and whether Docker and labib-hostd run. If you can’t sign in, look at it in its provider’s console.'],
   [/^host:.*:full$/, 'Add a server in the admin console. The computers that are there go on working.'],
   [/^host:.*:memory$/, 'Add a server in the admin console, and stop giving this one new computers until it has room.'],
+  [/^host:.*:disk$/, 'In the admin console press “Stop taking new ones” for this server, and add another server. Moving a computer away frees its space here only when its old copy is deleted: under Moves, once the computer works well on its new server, press “Delete the old copy now”.'],
+  [/^host:.*:disk-urgent$/, 'Do this today. In the admin console press “Stop taking new ones” for this server. Under Moves, delete the old copies it still keeps of computers that work well on their new server. If that isn’t enough, sign in to the server and see what fills the disk (df -h, then du), or make the disk bigger at its provider. A move first writes a fresh copy on this same disk, so if you move computers away, begin with a small one.'],
   [/^host:.*:image$/, 'Put the computers’ image on the server (labib/hostd/README.md, Deploy).'],
   [/^relay:down$/, 'Look at the relay where it is hosted: is it running, and what does its log say? Start it again if it stopped.'],
   [/^backups:late$/, 'See whether these computers’ server is on and has disk space, then read the log for their ids. Copies go on by themselves once the cause is gone.'],

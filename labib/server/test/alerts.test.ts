@@ -117,6 +117,93 @@ describe('a server that stops answering', () => {
   });
 });
 
+describe('a server whose disk fills', () => {
+  const LOW = 'The server host1 is low on disk space', URGENT = 'The disk of the server host1 is almost full';
+  const gb = (n: number) => info({ diskFreeMb: Math.round(n * 1024) });
+  const one = async () => {
+    const w = await withMail();
+    await addHost(w.h, 'host1');
+    return { ...w, disk: async (n: number, count: number, step = 1) => { w.net.up['host1.test'] = gb(n); await w.minutes(count, step); } };
+  };
+
+  it('is told once while it is low, reminded of once a day, and told when there is room again', async () => {
+    const { mailer, disk } = await one();
+    await disk(31, 30);
+    expect(mailer.sent).toHaveLength(0);
+    await disk(29.5, 9);
+    expect(mailer.sent).toHaveLength(0);
+    await disk(29.5, 20 * 60, 10);
+    expect(mailer.subjects).toEqual([`[Labib] Problem: ${LOW}`]);
+    expect(mailer.sent[0]!.text).toContain('host1: 29 GB of disk free');
+    expect(mailer.sent[0]!.text).not.toMatch(/[–—]/);
+    await disk(29.5, 5 * 60, 10);
+    expect(mailer.subjects.slice(1)).toEqual([`[Labib] Still a problem: ${LOW}`]);
+    await disk(60, 15);
+    expect(mailer.subjects.slice(2)).toEqual([`[Labib] Over: ${LOW}`]);
+    await disk(60, 3 * 24 * 60, 60);
+    expect(mailer.sent).toHaveLength(3);
+  });
+
+  it('nearly nothing left is an alert of its own, sooner; the early one goes on until there is room', async () => {
+    const { mailer, disk } = await one();
+    await disk(25, 15);
+    await disk(11, 4);
+    expect(mailer.subjects).toEqual([`[Labib] Problem: ${LOW}`, `[Labib] Problem: ${URGENT}`]);
+    expect(mailer.sent[1]!.text).toContain('host1: 11 GB of disk free');
+    expect(mailer.sent[1]!.text).not.toMatch(/[–—]/);
+    await disk(25, 15);
+    expect(mailer.subjects.slice(2)).toEqual([`[Labib] Over: ${URGENT}`]);
+    await disk(60, 15);
+    expect(mailer.subjects.slice(3)).toEqual([`[Labib] Over: ${LOW}`]);
+  });
+
+  it('a disk that is found almost full gives one mail, the urgent one', async () => {
+    const { mailer, disk } = await one();
+    await disk(5, 60);
+    expect(mailer.subjects).toEqual([`[Labib] Problem: ${URGENT}`]);
+  });
+
+  it('free space that goes up and down around either limit doesn’t flap', async () => {
+    const { mailer, disk } = await one();
+    for (let i = 0; i < 12; i++) { await disk(29, 20); await disk(33, 20); }
+    expect(mailer.subjects).toEqual([`[Labib] Problem: ${LOW}`]);
+    for (let i = 0; i < 12; i++) { await disk(11, 20); await disk(15, 20); }
+    expect(mailer.subjects).toEqual([`[Labib] Problem: ${LOW}`, `[Labib] Problem: ${URGENT}`]);
+  });
+
+  it('a short dip is told to nobody', async () => {
+    const { mailer, disk } = await one();
+    await disk(29, 5);
+    await disk(60, 30);
+    expect(mailer.sent).toHaveLength(0);
+  });
+
+  it('a server that doesn’t say (an older hostd) never alerts, and what was told isn’t called over by its silence', async () => {
+    const { mailer, net, disk, minutes } = await one();
+    for (const v of [info(), info({ diskFreeMb: null })]) { net.up['host1.test'] = v; await minutes(60); }
+    await disk(5, 1);
+    net.up['host1.test'] = info({ diskFreeMb: null });
+    await minutes(60);
+    expect(mailer.sent).toHaveLength(0);
+    await disk(20, 15);
+    net.up['host1.test'] = info({ diskFreeMb: null });
+    await minutes(60);
+    expect(mailer.subjects).toEqual([`[Labib] Problem: ${LOW}`]);
+  });
+
+  it('one server away doesn’t hide another’s low disk; one that takes no new computers is told of too', async () => {
+    const { h, mailer, net, minutes } = await withMail();
+    await addHost(h, 'host1', { state: 'draining' });
+    await addHost(h, 'host2');
+    await addHost(h, 'host3', { token: 'unreadable' });
+    net.up['host1.test'] = gb(20);
+    await minutes(15);
+    expect(mailer.subjects.sort()).toEqual([
+      '[Labib] Problem: The server host1 is low on disk space', '[Labib] Problem: The server host2 doesn’t answer', '[Labib] Problem: The server host3 doesn’t answer',
+    ]);
+  });
+});
+
 describe('the relay', () => {
   it('is looked at where RELAY_HEALTH_URL says, and told when it is down', async () => {
     const { mailer, net, minutes } = await withMail({ RELAY_HEALTH_URL: 'https://relay.test/health' });

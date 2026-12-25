@@ -4,6 +4,7 @@
  * `ctx.alerts`. And the readiness check behind `GET /health/ready`.
  */
 import { openSecret } from '../panel/totp';
+import type { AlertRow } from '../db/tables';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage } from '../util';
 import type { AlertWhat } from './alerts';
@@ -18,6 +19,15 @@ const ROOM_CONFIRM_MS = 10 * MINUTE;
 export const FULL_SHARE = 0.9;
 /** or with less memory free than one more of the smallest computers and what the server keeps for itself (hostd MIN_AVAILABLE_MB, 800) */
 export const LOW_MEMORY_MB = PLANS.starter.shape.memory * 1024 + 800;
+/**
+ * A server's computers and their nightly copies share one disk of about 150 GB, and when it is full none of them can write.
+ * Low at 30 GB: a fifth of it, and three nights of ten testers' copies (seven nights take about 70 GB), so there are days to
+ * act in. Urgent at 12 GB: one Starter computer filling its own disk takes that. Either is over only with `DISK_BACK_MB`
+ * more than its limit free, so that a copy written and an old one deleted don't open and close it.
+ */
+export const DISK_LOW_MB = 30 * 1024;
+export const DISK_URGENT_MB = PLANS.starter.shape.disk * 1024;
+export const DISK_BACK_MB = 8 * 1024;
 /** a computer's newest nightly copy is late when it is older than this */
 export const BACKUP_LATE_MS = 36 * HOUR;
 /** a new computer's first copy comes with its first night: up to a day and a bit after it was made */
@@ -57,6 +67,7 @@ export class Watch {
     const { ctx, panel } = this.s;
     const rows = await ctx.repo.computeHosts.find({ state: { in: ['active', 'draining'] } });
     const names = new Set(rows.map((r) => r.id));
+    const open = new Map((await ctx.alerts.open('host:')).map((a) => [a.id, a]));
     await Promise.all(rows.map(async (h) => {
       const token = openSecret(ctx.config.serverSecret, h.token);
       const p = token ? await panel.probeHost(h.url, token) : null;
@@ -69,6 +80,17 @@ export class Watch {
       await say('full', `The server ${h.id} is nearly full`, full ? `${h.id}: ${p.computers} of ${p.maxComputers} computers. Add a server, or raise its MAX_COMPUTERS if it has the memory` : null, ROOM_CONFIRM_MS);
       const low = p.memAvailableMb !== null && p.memAvailableMb < LOW_MEMORY_MB;
       await say('memory', `The server ${h.id} is short of memory`, low ? `${h.id}: ${p.memAvailableMb} MB free. Computers there may not wake, and under its own limit it stops them all` : null, ROOM_CONFIRM_MS);
+      const disk = p.diskFreeMb;
+      const disks = { urgent: open.get(`host:${h.id}:disk-urgent`), low: open.get(`host:${h.id}:disk`) };
+      const under = (limit: number, was: boolean) => disk !== null && disk < limit + (was ? DISK_BACK_MB : 0);
+      const urgent = under(DISK_URGENT_MB, !!disks.urgent);
+      // found almost full, it is told as that alone; low before that, it stays low
+      const lowDisk = under(DISK_LOW_MB, !!disks.low) && (!urgent || !!disks.low);
+      const free = `${h.id}: ${Math.floor((disk ?? 0) / 1024)} GB of disk free`;
+      // one that doesn't say (an older hostd) raises nothing, and what was told of it stays: that there is room again isn't known
+      const known = (a: AlertRow | undefined) => disk !== null || !a?.items.some((i) => i.told);
+      if (known(disks.urgent)) await say('disk-urgent', `The disk of the server ${h.id} is almost full`, urgent ? `${free}. When it is full, no computer there can save anything and no nightly copy is made` : null, DOWN_CONFIRM_MS);
+      if (known(disks.low)) await say('disk', `The server ${h.id} is low on disk space`, lowDisk ? `${free}. Its computers and their nightly copies share this disk` : null, ROOM_CONFIRM_MS);
       await say('image', `The server ${h.id} can’t make computers`, active && p.imagePresent === false ? `${h.id}: the computers’ image isn’t on it` : null, ROOM_CONFIRM_MS);
     }));
     // a server that was removed has no problems
