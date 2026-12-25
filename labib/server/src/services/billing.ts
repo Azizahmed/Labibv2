@@ -11,7 +11,7 @@ import { E, isRefusal } from '../errors';
 import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
 import { DAY, MINUTE, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
-import { cardOwner, forgetTeamCard, giveBack, isLeaving, mayCharge, refuseLeaving } from './leaving';
+import { actingAdmins, cardOwner, forgetTeamCard, giveBack, isLeaving, mayCharge, paysTeam, refuseLeaving } from './leaving';
 import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_MS, setOfferMonths } from './offer';
 import { PlanNews } from './planNews';
 import { computerOf, isCustomer, subOf, subscriptionView, type Owner } from './views';
@@ -81,6 +81,8 @@ export const teamIdOf = (pay: PaymentRow): string => pay.meta.teamId ?? `team_${
 const subIdOf = (pay: PaymentRow): string => `sub_${pay.id.replace(/^ord_/, '')}`;
 /** an order that charges a saved card (the others are paid on the gateway's page) */
 const isCharge = (pay: PaymentRow): boolean => pay.purpose === 'renewal' || pay.purpose === 'upgrade';
+/** a plan that is paid for and hasn't ended */
+const goesOn = (sub: SubscriptionRow): boolean => !sub.free && ['active', 'past_due', 'on_hold'].includes(sub.status);
 /** a payment page that may have been paid without our knowing: open, or refused once and its person came back with success after all */
 const canLook = (pay: PaymentRow, now: number): boolean => !isCharge(pay) && now - pay.createdAt < PAGE_OLD_MS && !pay.meta.passed
   && (pay.status === 'pending' || (pay.status === 'declined' && !!pay.providerTxnId && !!pay.meta.returnedAt));
@@ -89,6 +91,12 @@ function lookDue(pay: PaymentRow, now: number): boolean {
   const { askedAt = 0, returnedAt, paidThere } = pay.meta;
   if (paidThere) return now - askedAt >= PAID_AGAIN_MS;
   return [...PAGE_LOOKS_MS.map((ms) => pay.createdAt + ms), ...(returnedAt ? RETURN_LOOKS_MS.map((ms) => returnedAt + ms) : [])].some((at) => at <= now && at > askedAt);
+}
+
+/** what a refund gives back when no amount is named: what was asked for before, else all of it */
+function refundAmount(p: PaymentRow, amountHalalas?: number): number {
+  const asked = p.meta.refunding;
+  return amountHalalas ?? (asked && !asked.refused ? asked.amountHalalas : p.amount);
 }
 
 /** what a charge that was paid changes on its subscription as it is now, or why there is nothing it can change any more */
@@ -367,6 +375,8 @@ export class BillingService {
     await this.fitComputer(owner, sub, pay.id);
     // (started by one that stopped halfway and didn't have the card's token)
     if (!recurringToken) await this.keepCard(pay.id, ev.recurringToken);
+    // paid by someone who was made a member or suspended while the page was open: the team has what they paid for, and their card isn't kept
+    if (work && !(await actingAdmins(this.ctx, owner.id)).includes(account.id)) await this.dropCard(owner.id, account.id);
   }
 
   /**
@@ -589,6 +599,17 @@ export class BillingService {
     if (await forgetTeamCard(this.ctx, teamId, accountId)) this.ctx.log(`the card that paid for team ${teamId} was taken off by its owner`);
   }
 
+  /**
+   * An admin made this person a member of the team, or suspended them: a card of theirs that pays for it goes with that, and
+   * doesn't come back by itself. They and the admins who are left are written to: asked for first, so a stop after the card
+   * is off can't lose the emails, which wait for that (services/planNews.ts). Asked again it changes nothing.
+   */
+  async dropCard(teamId: string, accountId: string): Promise<void> {
+    const sub = await subOf(this.ctx, { kind: 'team', id: teamId });
+    if (sub && (await paysTeam(this.ctx, sub, accountId))) await this.news.cardOff(sub);
+    if (await forgetTeamCard(this.ctx, teamId, accountId, true)) this.ctx.log(`the card that paid for team ${teamId} was taken off: its owner doesn’t manage the team any more`);
+  }
+
   /* --------------------------------------------------------------- plan change */
 
   private async liveSub(o: Owner): Promise<SubscriptionRow> {
@@ -728,6 +749,8 @@ export class BillingService {
    * `tooLate`: paid, but there is nothing left to do with it; `unreached`: the gateway wasn't, and there is no order.
    */
   private async charge(sub: SubscriptionRow, amount: number, purpose: 'renewal' | 'upgrade', accountId: string, description: string, meta: PaymentMeta): Promise<'approved' | 'declined' | 'waiting' | 'earlier' | 'changed' | 'unreached' | 'tooLate'> {
+    // what its period was paid with is on its way back, and may end the plan
+    if (await this.goingBack(sub)) return 'earlier';
     const now = this.ctx.clock();
     // the order is listed under whose card it is, for a team not always who pressed the button, nor its first admin
     const order: PaymentRow = {
@@ -852,14 +875,15 @@ export class BillingService {
    * Refund an approved payment (all of it by default): the operator's tool (`pnpm --filter @labib/server refund`). The
    * gateway allows one refund per transaction, so the refund is kept on the payment and a second one is refused. One that
    * was asked for and not answered may have been made: it is looked up, and asked for again only when the operator has
-   * seen at the gateway that nothing went back (`again`). `done`: they saw, or made it there, that it did.
+   * seen at the gateway that nothing went back (`again`). `done`: they saw, or made it there, that it did. All of what a
+   * plan's period was paid with, given back, ends that plan (`endRefunded`).
    */
   async refund(orderId: string, amountHalalas?: number, seen?: 'again' | 'done'): Promise<{ refundId: string; amountHalalas: number }> {
     const p = await this.ctx.repo.payments.get(orderId);
     if (!p || p.status !== 'approved' || !p.providerTxnId) throw E.conflict('That payment can’t be refunded.');
     if (p.meta.refund) throw E.conflict('That payment was refunded already.');
     const asked = p.meta.refunding;
-    const amount = amountHalalas ?? (asked && !asked.refused ? asked.amountHalalas : p.amount);
+    const amount = refundAmount(p, amountHalalas);
     if (!Number.isInteger(amount) || amount <= 0 || amount > p.amount) throw E.invalid(`The refund must be between 1 and ${p.amount} halalas.`);
     if (seen === 'done') return this.refundMade(p.id, 'by-hand', amount);
     if (asked && !asked.refused) {
@@ -897,7 +921,7 @@ export class BillingService {
     return this.refundMade(p.id, r.refundId, amount);
   }
 
-  /** the money went back: written down, then told. Each step can be done again, and `refundDue` goes last */
+  /** the money went back: written down, then the plan it paid for ends, then it is told. Each step can be done again, and `refundDue` goes last */
   private async refundMade(orderId: string, refundId: string, amountHalalas: number): Promise<{ refundId: string; amountHalalas: number }> {
     const now = this.ctx.clock();
     const done = await this.ctx.repo.changePayment(orderId, (x) => {
@@ -912,12 +936,90 @@ export class BillingService {
   }
 
   private async refundTold(p: PaymentRow): Promise<void> {
+    await this.endRefunded(p);
     if (p.meta.leaving) {
       this.ctx.log(`payment ${p.id} arrived for an account that is being deleted. It was refunded`);
       await this.ctx.alerts.event('payment:leaving', 'A payment arrived for an account that is being deleted', { key: p.id, text: `order ${p.id}, ${p.amount} halalas. It was refunded` });
     }
     await this.news.refunded(p.id);
     await this.ctx.repo.changePayment(p.id, (x) => (x.meta.refund ? { refundDue: null } : null));
+  }
+
+  /**
+   * What the period under way of a plan was paid with: its newest checkout or renewal that was paid, also one that is still
+   * being finished. A plan change's extra charge isn't it, also when a new period began with that: what was left of this
+   * payment went into it.
+   */
+  private async periodPayment(sub: SubscriptionRow): Promise<PaymentRow | undefined> {
+    const at = (p: PaymentRow): number => p.meta.settled?.at ?? p.createdAt;
+    const mine = await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: { in: ['checkout', 'renewal'] } });
+    // (a checkout that began this period a moment ago says whose it is only once it is marked paid)
+    const beginning = (await this.ctx.repo.payments.find({ status: 'pending', purpose: 'checkout', createdAt: { gt: this.ctx.clock() - 2 * PAGE_OLD_MS } }))
+      .filter((p) => p.meta.settled && planIsWork(p.meta.plan!) === (sub.ownerKind === 'team') && (sub.ownerKind === 'team' ? teamIdOf(p) : p.accountId) === sub.ownerId);
+    return [...mine, ...beginning].filter((p) => (p.status === 'approved' || p.meta.settled) && !p.meta.settled?.lost).sort((a, b) => at(b) - at(a))[0];
+  }
+
+  /** does this plan end when all of this payment is back */
+  private async standsOn(sub: SubscriptionRow, p: PaymentRow): Promise<boolean> {
+    return goesOn(sub) && !p.meta.leaving && (await this.periodPayment(sub))?.id === p.id;
+  }
+
+  /** all of what its period was paid with is on its way back, or is back and the plan hasn't been ended yet: nothing is charged for it meanwhile */
+  private async goingBack(sub: SubscriptionRow): Promise<boolean> {
+    const p = await this.periodPayment(sub);
+    if (!p) return false;
+    const { refund, refunding: asked } = p.meta;
+    return refund ? !!p.refundDue && refund.amountHalalas >= p.amount : !!asked && !asked.refused && asked.amountHalalas >= p.amount;
+  }
+
+  /**
+   * All of what a plan's period was paid with went back: the plan ends now, the way any plan ends, and its card is
+   * forgotten. Part of it, an older payment, a plan change's extra charge or an hour of voice ends nothing. That it ended is
+   * written on the payment in the same step: after a stop only what follows is done again, and not to a plan bought since.
+   */
+  private async endRefunded(p: PaymentRow): Promise<void> {
+    if (!p.subscriptionId || (p.meta.refund?.amountHalalas ?? 0) < p.amount) return;
+    for (let i = 0; i < 5; i++) {
+      const sub = await this.ctx.repo.subscriptions.get(p.subscriptionId);
+      if (!sub) return;
+      const o: Owner = { kind: sub.ownerKind, id: sub.ownerId };
+      const ended = (await this.ctx.repo.payments.get(p.id))?.meta.ended;
+      if (ended !== undefined) {
+        // (a team its owner deleted since is kept by its archive's days)
+        const archived = o.kind === 'team' && !!(await this.ctx.repo.teamSpaces.get(o.id))?.archivedAt;
+        if (sub.status === 'expired' && sub.endedAt === ended && !archived) await this.ended(sub, o);
+        return;
+      }
+      if (!(await this.standsOn(sub, p))) return;
+      if (await this.end(sub, o, p.id)) { this.ctx.log(`subscription ${sub.id} ended: all of ${p.id} was refunded`); return; }
+      // (it changed while it was looked at: again, as it is now)
+    }
+    throw new Error(`subscription ${p.subscriptionId} keeps changing; it is ended in the next round`);
+  }
+
+  /** what a refund of this payment does to its plan, for the operator who makes it (admin/refund.ts); null: it can't be refunded */
+  async refundMeans(orderId: string, amountHalalas?: number): Promise<string | null> {
+    const p = await this.ctx.repo.payments.get(orderId);
+    if (!p || p.status !== 'approved' || p.meta.refund) return null;
+    if (p.purpose === 'voice_hour') return 'It paid for extra voice time. No plan changes.';
+    const sub = p.subscriptionId ? await this.ctx.repo.subscriptions.get(p.subscriptionId) : undefined;
+    if (!sub || p.meta.leaving) return 'No plan was started with it. No plan changes.';
+    if (!goesOn(sub)) return sub.free ? 'The plan is a free one now. It stays as it is.' : 'Its plan has ended already.';
+    if (refundAmount(p, amountHalalas) < p.amount) return 'Only part of the payment goes back, so the plan stays as it is.';
+    if (p.purpose === 'upgrade') return 'It paid for a plan change. The plan stays as it is now, with that change.';
+    if (!(await this.standsOn(sub, p))) return 'A newer payment pays for the plan now, so the plan stays as it is.';
+    const more = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: 'upgrade', status: 'approved', createdAt: { gte: p.createdAt } }, { orderBy: ['createdAt', 'asc'] })).filter((x) => !x.meta.refund && !x.meta.settled?.lost);
+    return [
+      `All of what the plan’s current period was paid with goes back. Once the refund is known to be made, the ${PLANS[sub.plan].name} plan ends: nothing more is charged, its saved card is forgotten, its cloud computer stops, and its files are kept for ${this.ctx.config.KEEP_DAYS_AFTER_END} days.`,
+      ...more.map((x) => `Not refunded with it: order ${x.id}, ${x.amount} halalas for a plan change since.`),
+    ].join('\n');
+  }
+
+  /** a refunded payment's plan, if that ended it: until when its files are kept (null: there are none) */
+  async endedBy(orderId: string): Promise<{ keptUntil: number | null } | null> {
+    const p = await this.ctx.repo.payments.get(orderId);
+    if (!p?.meta.ended) return null;
+    return { keptUntil: p.ownerKind && p.ownerId ? (await computerOf(this.ctx, { kind: p.ownerKind, id: p.ownerId }))?.exportUntil ?? null : null };
   }
 
   /**
@@ -1018,15 +1120,20 @@ export class BillingService {
     return admin?.accountId ?? null;
   }
 
-  /** its plan stops, unless it isn't as it was read any more (paid this very moment, by another worker) */
-  private async stop(sub: SubscriptionRow, patch: Partial<SubscriptionRow>): Promise<boolean> {
+  /** its plan stops, unless it isn't as it was read any more (paid this very moment, by another worker). `refunded`: the payment whose refund ends it, which says so */
+  private async stop(sub: SubscriptionRow, patch: Partial<SubscriptionRow>, refunded: string | null = null): Promise<boolean> {
     const read = JSON.stringify(sub);
-    return (await this.ctx.repo.changeBilling(sub.id, null, ({ sub: s }) => (JSON.stringify(s) === read ? { sub: patch } : null))).changed;
+    return (await this.ctx.repo.changeBilling(sub.id, refunded, ({ sub: s, pay }) => (JSON.stringify(s) !== read ? null : { sub: patch, ...(pay ? { pay: { meta: { ...pay.meta, ended: patch.endedAt! } } } : {}) }))).changed;
   }
 
-  private async end(sub: SubscriptionRow, o: Owner): Promise<void> {
+  private async end(sub: SubscriptionRow, o: Owner, refunded?: string): Promise<boolean> {
     const now = this.ctx.clock();
-    if (!(await this.stop(sub, { status: 'expired', endedAt: now, scheduledChange: null, updatedAt: now }))) return;
+    if (!(await this.stop(sub, { status: 'expired', endedAt: now, scheduledChange: null, updatedAt: now, ...(refunded ? { recurringToken: null } : {}) }, refunded))) return false;
+    await this.ended(sub, o);
+    return true;
+  }
+  /** what follows a plan's end: its price is over, its computer stops and is kept for its days */
+  private async ended(sub: SubscriptionRow, o: Owner): Promise<void> {
     await clearOffer(this.ctx, sub.id);
     await this.computers.stopFor(o, 'export-only');
   }

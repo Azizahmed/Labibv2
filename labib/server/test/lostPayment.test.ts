@@ -452,7 +452,8 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
 
       it('the refund and the price notice don’t promise a renewal either', async () => {
         const { h, mail, id } = await cardless({ STARTER_OFFER: '1', STARTER_OFFER_MONTHS: '1' });
-        await h.services.billing.refund(id); await h.work();
+        // (part of it: all of it would end the plan)
+        await h.services.billing.refund(id, 500); await h.work();
         expect(about(mail, 'refund')[0]!.text).toContain('it can’t renew by itself');
         await round(h, 24 * DAY); await h.services.planNews.sweep(); await h.work();
         const [m] = about(mail, 'offer');

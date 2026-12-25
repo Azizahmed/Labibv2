@@ -279,6 +279,24 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
       const buy = (h: Harness, token: string, body: Record<string, unknown> = { plan: 'starter', interval: 'monthly' }) => h.call('POST', '/v1/billing/checkout', { token, body });
       const isOpen = async (h: Harness, token: string) => (await h.call('GET', '/v1/account', { token })).json.signupsOpen as boolean;
 
+      it('someone who has a plan of their own starts a new team, from the plans and as a workspace', async () => {
+        const { h, c } = await closed();
+        const token = await h.signIn('you@example.com');
+        await h.pay(await page(h, token)); await h.work();
+        const bought = await buy(c, token, { plan: 'team', interval: 'monthly', members: 3, teamName: 'Acme' });
+        expect(bought.status, JSON.stringify(bought.json)).toBe(200);
+        const made = await c.call('POST', '/v1/workspaces/team', { token, body: { name: 'Najd', mark: { colour: 1, pattern: 1 } } });
+        expect(made.json, JSON.stringify(made.json)).toMatchObject({ status: 'checkout' });
+        for (const o of [bought.json.sessionId, made.json.sessionId]) expect((await c.pay(o)).status).toBe(200);
+        expect((await h.ctx.repo.teams.find({})).map((t) => t.name).sort()).toEqual(['Acme', 'Najd']);
+        expect(await h.ctx.repo.subscriptions.count({ ownerKind: 'team', status: 'active' })).toBe(2);
+        // and so does one whose plan has ended; someone new still doesn't
+        const sub = (await h.ctx.repo.subscriptions.one({ ownerKind: 'account' }))!;
+        await h.ctx.repo.subscriptions.update(sub.id, { status: 'expired' });
+        expect((await buy(c, token, { plan: 'team', interval: 'monthly', members: 3, teamName: 'Third' })).status).toBe(200);
+        expect((await buy(c, await h.signIn('new@example.com'), { plan: 'team', interval: 'monthly', members: 3, teamName: 'No' })).json.error.code).toBe('signups_closed');
+      });
+
       it('someone who never had a plan is refused, also when they left a payment page or are on a team', async () => {
         const { h, c } = await closed();
         const token = await h.signIn('new@example.com');
@@ -411,9 +429,11 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         return { h, mail, alice, bob, bobId: bobs.id, team: sub.ownerId, now };
       }
       type Acme = Awaited<ReturnType<typeof acme>>;
+      /** as it was left before an admin's change took the card along (refundPolicy.test.ts): their place changed, the card still there */
       const role = async (x: Acme, how: 'member' | 'suspended' | 'admin') => {
-        if (how === 'member') expect((await x.h.call('POST', `/v1/teams/${x.team}/members/${x.bobId}/role`, { token: x.alice, body: { role: 'member' } })).status).toBe(200);
-        if (how === 'suspended') expect((await x.h.call('POST', `/v1/teams/${x.team}/members/${x.bobId}/suspend`, { token: x.alice, body: { suspended: true } })).status).toBe(200);
+        const mine = `${x.team}:${x.bobId}`;
+        if (how === 'member') await x.h.ctx.repo.teamMembers.update(mine, { role: 'member' });
+        if (how === 'suspended') await x.h.ctx.repo.teamMemberStates.insert({ id: mine, teamId: x.team, accountId: x.bobId, suspendedAt: x.h.now(), suspendedBy: 'acc_alice', lastActiveAt: null });
       };
       /** the way the app opens a team's page */
       const enter = async (x: Acme, token: string) => {

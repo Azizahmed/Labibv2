@@ -276,8 +276,8 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
 | `POST /v1/teams/:id/invites` | admin | `{ email, role?: admin\|member }` | `CloudTeam` | needs a free seat (`seat_limit`); `email_unverified` while the admin's own email isn't proved (the invite names them); `conflict` if on the team or invited; 5 invite emails an hour to one address from any team, 60 by one admin (`rate_limited`, nothing changes); the invitee gets an email with a link `<web>/invite?token=` (which opens `<scheme>://cloud/invite?token=`); 14 days |
 | `POST /v1/teams/:id/invites/:inviteId/resend` | admin | `{}` | `CloudTeam` | new token, new 14 days; the same limits as an invite |
 | `POST /v1/teams/:id/invites/:inviteId/revoke` | admin | `{ dropSeat? }` | `CloudTeam` | same answer if already gone; `dropSeat` schedules one seat less at the renewal |
-| `POST /v1/teams/:id/members/:memberId/role` | admin | `{ role }` | `CloudTeam` | `last_admin` |
-| `POST /v1/teams/:id/members/:memberId/suspend` | admin | `{ suspended }` | `CloudTeam` | the members panel (item 80): suspending needs a Business or Scale plan (`plan_feature`), letting back in never does; never oneself or the owner; the member keeps place, role and seat, their devices lose the computer at once (`/control/members/suspend`, and every heartbeat's `suspendedMembers`) and they get `member_suspended` (403) on the team's computer routes; state in `team_member_states` |
+| `POST /v1/teams/:id/members/:memberId/role` | admin | `{ role }` | `CloudTeam` | `last_admin`; made a member, their card comes off the team's plan first (section 4) |
+| `POST /v1/teams/:id/members/:memberId/suspend` | admin | `{ suspended }` | `CloudTeam` | the members panel (item 80): suspending needs a Business or Scale plan (`plan_feature`), letting back in never does; never oneself or the owner; the member keeps place, role and seat, their devices lose the computer at once (`/control/members/suspend`, and every heartbeat's `suspendedMembers`) and they get `member_suspended` (403) on the team's computer routes; their card comes off the team's plan (section 4); state in `team_member_states` |
 | `POST /v1/teams/:id/members/:memberId/remove` | admin | `{ dropSeat? }` | `CloudTeam` | their devices lose the computer at once; same answer if already gone; `last_admin` |
 | `POST /v1/teams/:id/leave` | member | `{}` | `{ ok: true }` | `last_admin` |
 | `POST /v1/invites/accept` | S | `{ inviteId }` or `{ token }` (`cloud.ts:735`) | `CloudTeam` | `invite_invalid` for another email, used or lapsed. By `inviteId`: a proved email only (`email_unverified`). By `token`, the secret in the emailed link, an account with that email that hasn't proved it gets in too; it stays unverified, since invites get passed on |
@@ -490,12 +490,16 @@ See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints 
    - **Money that can't be used** (the plan ended, another payment renewed it, an amount that isn't the order's, a page paid twice) changes nothing and raises the alert `payment:unapplied` with the order, to refund.
    - **Someone who left a team** isn't charged for it: their card is forgotten when they leave or are removed, and `mayCharge` looks once more before each charge. The team keeps its plan until the period's end;
      that renewal then has no card, so it is `past_due` and the first admin is told.
+     The same when its payer is made a member or is suspended (`dropCard`, before the role or the suspension is written, so a stop halfway never leaves the card behind);
+     then the card's owner and every admin left get an email at once. Being an admin again doesn't bring the card back.
 4. Refunds (operator tool, `BillingService.refund`): `POST /api/v1/payment/refund`.
    - That a refund is asked for is written on the payment (`meta.refunding`, `refundDue`) before the gateway is asked, so of two at the same moment one goes. Confirmed, it is `meta.refund`.
    - No answer (time-out, 5xx, an answer that can't be read) means it may have been made: it is **never asked for again by itself**. Every round looks for it in the gateway's list, from 2 minutes on, an hour apart;
      after an hour the operators get `billing.refund` and run `refund <order id> done` (the money went back) or `refund <order id> again` (it did not).
    - A payment that arrives for an account being deleted is written down as paid and owed back in one step (`giveBack`), so a stop at any point leaves it for the next round. Not reached, the refund is sent again by itself; refused, it is told in the next round.
-   - A refund doesn't change the plan: `docs/legal/refunds.md` doesn't say what happens to it.
+   - **A full refund of the current period's payment ends the plan** (`endRefunded`), once the money is known to have gone back, the way every plan ends: `expired` with `endedAt`, no card, no waiting change,
+     the computer stops and is kept `KEEP_DAYS_AFTER_END` days. The end and `meta.ended` on the payment are one step; `refundDue` stays until what follows is done, so a round repeats it. The current period's payment is the newest
+     paid checkout or renewal. A part, an older period, an upgrade, an hour of voice and money returned to an account being deleted end nothing. Until a full refund is settled the plan isn't charged.
    - **The list can't be read** (used for lost payments, unanswered charges and refunds): after an hour the operators get `billing.list`. It is tried every 10 minutes and is over by itself.
 5. VAT: prices include 15%; `vatIn()` in `plans.ts` gives the VAT inside an amount. **ZATCA e-invoicing is not implemented** (PLAN 5.3, a separate task: it needs the owner's registration).
 

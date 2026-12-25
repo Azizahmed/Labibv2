@@ -654,7 +654,8 @@ export class ComputerService {
       return c;
     }
     await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}` });
-    if (c.state === 'deleted' || (c.state === 'failed' && !c.providerId)) {
+    // (its plan may also have ended before it was ever made: there is nothing to start then)
+    if (c.state === 'deleted' || (!c.providerId && (c.state === 'failed' || isEnded(c)))) {
       c = (await this.ctx.repo.computers.update(c.id, { state: 'provisioning', providerId: null, publicUrl: null, shape, progress: 'Creating your computer', message: null, exportUntil: null, deletedAt: null, hostName, controlKey: null, openState: null, openUntil: null, reminded: null, wantHost, moving: null, movedFrom: null }))!;
       await enqueue(this.ctx, 'computer.create', { computerId: c.id }, { key: `create:${c.id}` });
     } else if (c.state === 'on-hold' || c.state === 'export-only' || c.state === 'stopped') {

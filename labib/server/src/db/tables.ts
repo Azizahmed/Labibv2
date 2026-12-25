@@ -192,6 +192,10 @@ export interface PaymentMeta {
   refunding?: { at: number; amountHalalas: number; askedAt?: number; refused?: true };
   /** it came for an account that is being deleted: all of it goes back (`giveBack`) */
   leaving?: true;
+  /** all of it went back, and that ended the plan it paid for: when (the subscription's `endedAt`, written in one step with it) */
+  ended?: number;
+  /** a checkout whose card was taken off its team's plan because an admin changed its person's place: when (`forgetTeamCard`) */
+  cardOff?: number;
   /** a team made as a workspace: its mark; a team restored from its archive: its id (the same team comes back) */
   mark?: { colour: number; pattern: number };
   teamId?: string;
