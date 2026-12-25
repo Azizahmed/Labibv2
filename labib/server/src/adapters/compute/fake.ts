@@ -78,7 +78,7 @@ export class FakeHosts {
   /** a computer was started while its other copy ran: never */
   readonly twice: string[] = [];
   constructor(private p: FakeComputerProvider, names: string[], over: Partial<HostRoom> = {}) {
-    for (const name of names) this.rooms.set(name, { name, state: 'active', transfers: true, arch: 'arm64', computers: 0, maxComputers: 10, imagePresent: true, maxCpus: 8, maxMemoryMb: 32_768, maxDiskGb: 200, memAvailableMb: 60_000, minAvailableMb: 1024, diskFreeMb: 500_000, ...over });
+    for (const name of names) this.rooms.set(name, { name, state: 'active', transfers: true, offsite: false, arch: 'arm64', computers: 0, maxComputers: 10, imagePresent: true, maxCpus: 8, maxMemoryMb: 32_768, maxDiskGb: 200, memAvailableMb: 60_000, minAvailableMb: 1024, diskFreeMb: 500_000, ...over });
     p.hosts = this;
   }
   get first(): string { return [...this.rooms.keys()][0]!; }
@@ -136,6 +136,8 @@ export class FakeHosts {
       if (!this.marks.has(id)) throw E.providerError('409 not_moved: it lives here');
       this.p.boxes.delete(id);
     },
+    // copies off the server are tried with the real labib-hostd (test/offsite.test.ts)
+    offsiteSend: async () => { throw E.providerError('no store here'); }, offsiteCheck: async () => { throw E.providerError('no store here'); }, offsiteFetch: async () => { throw E.providerError('no store here'); },
   };
   /** called as each call begins (tests cut the line or kill the process here) */
   onCall: ((call: string) => void) | null = null;

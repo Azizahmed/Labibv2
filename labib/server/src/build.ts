@@ -15,6 +15,7 @@ import { FakePaymentProvider } from './adapters/payment/fake';
 import { FakeLiveProvider, FakeSpeechProvider } from './adapters/speech/fake';
 import { GeminiSpeechProvider } from './adapters/speech/gemini';
 import { GeminiLiveProvider } from './adapters/speech/geminiLive';
+import { S3Store } from './adapters/store/s3';
 import type { Config } from './config';
 import type { Ctx } from './context';
 import { memoryRepo, pgRepo, type Repo } from './db/repo';
@@ -84,6 +85,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
       ? Uint8Array.from(Buffer.from(config.CONNECT_TICKET_SECRET_HEX, 'hex'))
       // development: a stable key derived from the server secret, so tickets survive a restart
       : config.production ? null : Uint8Array.from(createHash('sha256').update(`ticket:${config.serverSecret}`).digest()),
+    store: config.offsite ? new S3Store(config.offsite, over.clock ?? systemClock) : null,
     alerts: null as unknown as Alerts, // it needs the rest: set right below
     ...over,
   };

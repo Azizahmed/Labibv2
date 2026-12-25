@@ -45,8 +45,11 @@ export interface Repo {
   sealed: Table<T.SealedRow>;
   appRequests: Table<T.AppRequestRow>;
   moves: Table<T.MoveRow>;
+  offsiteCopies: Table<T.OffsiteRow>;
   /** change a computer, or a move, by what its row says now: the row after, or undefined when `f` changed nothing (atomic) */
   changeComputer(id: string, f: (row: T.ComputerRow) => Partial<T.ComputerRow> | null): Promise<T.ComputerRow | undefined>;
+  /** the same for a computer's copy off its server */
+  changeOffsite(id: string, f: (row: T.OffsiteRow) => Partial<T.OffsiteRow> | null): Promise<T.OffsiteRow | undefined>;
   changeMove(id: string, f: (row: T.MoveRow) => Partial<T.MoveRow> | null): Promise<T.MoveRow | undefined>;
   /** the same for an order */
   changePayment(id: string, f: (row: T.PaymentRow) => Partial<T.PaymentRow> | null): Promise<T.PaymentRow | undefined>;
@@ -107,7 +110,7 @@ export function memoryRepo(): Repo {
     runners: new MemoryTable(T.runners),
     sealed: new MemoryTable(T.sealed),
     appRequests: new MemoryTable(T.appRequests),
-    moves: new MemoryTable(T.moves),
+    moves: new MemoryTable(T.moves), offsiteCopies: new MemoryTable(T.offsiteCopies),
     accountDeletions: new MemoryTable(T.accountDeletions), alerts: new MemoryTable(T.alerts), pulses: new MemoryTable(T.pulses),
   };
   return {
@@ -144,6 +147,7 @@ export function memoryRepo(): Repo {
     },
     changeComputer: (id, f) => tables.computers.mutate(id, f),
     changeMove: (id, f) => tables.moves.mutate(id, f),
+    changeOffsite: (id, f) => tables.offsiteCopies.mutate(id, f),
     changePayment: (id, f) => tables.payments.mutate(id, f),
     async changeBilling(subscriptionId, orderId, f) {
       // read and written with no await between them: one step, as the SQL's transaction is
@@ -242,7 +246,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     runners: new PgTable(pool, T.runners),
     sealed: new PgTable(pool, T.sealed),
     appRequests: new PgTable(pool, T.appRequests),
-    moves: new PgTable(pool, T.moves),
+    moves: new PgTable(pool, T.moves), offsiteCopies: new PgTable(pool, T.offsiteCopies),
     accountDeletions: new PgTable(pool, T.accountDeletions), alerts: new PgTable(pool, T.alerts), pulses: new PgTable(pool, T.pulses),
   };
   return {
@@ -289,6 +293,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     changeRunner: (fresh, f) => changeRow(pool, T.runners, fresh, f),
     changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
     changeComputer: async (id, f) => { const r = await changeExisting(pool, T.computers, id, f); return r.changed ? r.row : undefined; },
+    changeOffsite: async (id, f) => { const r = await changeExisting(pool, T.offsiteCopies, id, f); return r.changed ? r.row : undefined; },
     changeMove: async (id, f) => { const r = await changeExisting(pool, T.moves, id, f); return r.changed ? r.row : undefined; },
     changePayment: async (id, f) => { const r = await changeExisting(pool, T.payments, id, f); return r.changed ? r.row : undefined; },
     changeBilling: (subscriptionId, orderId, f) => billingStep(pool, subscriptionId, orderId, f),
