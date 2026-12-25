@@ -145,7 +145,7 @@ export const ACCOUNTS_AR: Record<string, string> = {
   'labib.accounts.window.other': 'الاستخدام',
   'labib.accounts.open': 'الحسابات',
   'labib.accounts.openTitle': 'حسابات {agent} ومجمّعها وإعداداته',
-  'labib.accounts.back': 'مزودي الذكاء الاصطناعي',
+  'labib.accounts.back': 'مزودو الذكاء الاصطناعي',
   'labib.accounts.status.connected': 'متصل',
   'labib.accounts.status.signedOut': 'غير مسجَّل الدخول',
   'labib.accounts.status.notInstalled': 'غير مثبَّت',

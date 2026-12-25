@@ -74,7 +74,6 @@ export const VAULT_TITLE = 'Saved items';
 export const CONNECTORS_TITLE = 'Custom connectors';
 /** Settings › Backups' saved files list title */
 export const BACKUPS_SAVED_TITLE = 'Saved backups';
-export const API_DOCS_URL = 'https://labib.bot/docs/api';
 export const API_KEYS_TITLE = 'Bot API keys';
 export const API_MCP_TITLE = 'MCP Server';
 

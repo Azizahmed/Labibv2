@@ -3,13 +3,12 @@
 import { useEffect, useState } from 'react';
 import type { ApiStatus, Bot } from '@appubot/protocol';
 import { BotAvatar, Button, Dialog, Switch, cn, type ButtonProps, type ButtonVariant } from '../../../components/ui';
-import { Check, Copy, ExternalLink, KeyRound } from '../../../components/ui/icons';
+import { Check, Copy, KeyRound } from '../../../components/ui/icons';
 import { call, confirm } from '../../../lib/actions';
 import { rpc } from '../../../lib/gateway';
-import { native } from '../../../lib/native';
 import { useStore } from '../../../lib/store';
 import { useT } from '../../../lib/i18n';
-import { API_DOCS_URL, API_KEYS_TITLE, API_MCP_TITLE } from '../nav';
+import { API_KEYS_TITLE, API_MCP_TITLE } from '../nav';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, InfoRow, SectionLoading, SettingRow, SettingsError, SettingsGroup } from './shared';
 
 /** A button that copies `text`, and says so for a moment. */
@@ -91,10 +90,8 @@ export function ApiSection() {
   const hints = new Map(status.keys.map((k) => [k.botId, k.hint]));
   return (
     <div className="space-y-6">
-      <SettingsGroup
-        title={API_KEYS_TITLE}
-        action={<Button size="xs" variant="outline" icon={ExternalLink} onClick={() => void native().openExternal(API_DOCS_URL)}>{t('prefs.api.docs')}</Button>}
-      >
+      {/* LABIB: no Docs button until labib.bot has an API page */}
+      <SettingsGroup title={API_KEYS_TITLE}>
         {bots.map((b) => <BotKeyRow key={b.id} bot={b} hint={hints.get(b.id)} onCreate={() => void create(b)} onRevoke={() => revoke(b)} />)}
         <InfoRow label={t('prefs.api.address')} mono>{status.url}</InfoRow>
       </SettingsGroup>
