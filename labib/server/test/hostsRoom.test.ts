@@ -38,6 +38,8 @@ function server(name: string, o: { max?: number; mem?: number; old?: boolean } =
     const res = await app.request(path, init);
     if (path !== '/v1/info') return res;
     const j = await res.json() as Record<string, unknown>;
+    // not the disk of the computer the tests run on: a full one would be told of too
+    j.diskFreeMb = 500 * 1024;
     if (is.says !== null) j.memAvailableMb = is.says;
     if (o.old) for (const k of ['minAvailableMb', 'rebootRequired', 'memoryRestarts']) delete j[k];
     return Response.json(j);
