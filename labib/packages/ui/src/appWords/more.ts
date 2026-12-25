@@ -483,7 +483,7 @@ export const MORE_WORDS_AR: Table = {
   'labib.app.cw.hide': 'إخفاء',
   'labib.app.cw.getIt': 'احصل عليه',
   'labib.app.cw.signIn': 'سجّل الدخول إلى Claude أو ChatGPT',
-  'labib.app.cw.signInLine': 'ليستخدم وكلاؤك خطتك أنت هنا.',
+  'labib.app.cw.signInLine': 'ليستخدم وكلاؤك باقتك أنت هنا.',
   'labib.app.cw.signInButton': 'سجّل الدخول',
   'labib.app.cw.apps': 'اربط تطبيقاتك',
   'labib.app.cw.appsLine': 'Gmail وCalendar وNotion وغيرها.',

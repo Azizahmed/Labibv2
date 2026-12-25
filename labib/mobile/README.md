@@ -14,7 +14,7 @@ Labib's amber from `@labib/brand`, Geist for Latin and Noto Naskh Arabic for Ara
 
 | Screen | State |
 |---|---|
-| First run: what Labib is, then pairing | works |
+| First run: what Labib is, then pairing, in the look of the website's sign-in (`src/ui/Front.tsx`: the face on the card's edge, the six-box code) | works |
 | Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code; plain help when it fails | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
 | List of computers (up to 3), switch, unpair | works |
 | Threads: every bot's threads, the latest first, with faces, working / needs-you / unread; + starts a new thread with a teammate | works |
@@ -28,7 +28,7 @@ Labib's amber from `@labib/brand`, Geist for Latin and Noto Naskh Arabic for Ara
 | Form cards (`ask_form`) and the Allow cards for routines, bots and goals, answered with `chat.answerForm` | works. Secrets, files, apps to connect and Telegram tokens are answered on the computer (the phone can decline them) |
 | Approvals: allow once / always allow / reject (the tab, and inline in the chat) | works |
 | Groups list and a group's room (send, @mentions, stop) | works. Not yet: creating or editing groups |
-| Settings: light or dark (or like the phone), language (Arabic / English / like the phone), notifications, unpair | works |
+| Settings: light or dark (or like the phone), language (Arabic / English / like the phone), notifications, unpair, and **Delete your account**, which opens the account's own page in the browser (the 14-day deletion is the backend's) | works |
 | The connection, calmly: "Connecting to <computer>…", "Can't reach <computer>" with what to check | works |
 | Push notifications | **Android**: built end to end, waiting for the owner's Firebase project (see below); **iPhone**: off until the Apple account and the Firebase iOS token |
 | Hire a whole team, live screen | not in this MVP |
@@ -107,6 +107,8 @@ src/core/           pure logic, no React and no Expo: everything the tests cover
   push.ts           registration and where a tap on a notification goes
   team.ts           the team screens: threads' rows, approval levels, hiring a starter, plugins, routines, Teach as a routine
   cipher.ts         the native AES-256-GCM as the channel's cipher
+  leaderStar.ts     who wears the golden star (Labib, a chief, a team's lead) and how it is cut into the face
+  mark.ts           the face on the first screens' card (src/ui/Front.tsx)
   i18n.ts strings.ts  Arabic and English
 src/platform/       the parts that touch the phone: storage (secure store), link (the connection), app (the model),
                     push (expo-notifications), cipher (expo-crypto), polyfills

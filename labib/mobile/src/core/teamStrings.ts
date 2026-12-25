@@ -29,6 +29,7 @@ export const teamEn = {
   'team.settings': 'Settings for {name}',
   // Labib's own agent (the Office manager, item 49): the badge beside its name
   'team.labibAgent': 'Labib’s own agent, the Office manager',
+  'team.leader': 'Leader',
   'team.empty.title': 'No teammates yet',
   'team.empty.body': 'Hire your first bot from Labib’s catalogue.',
 
@@ -212,6 +213,7 @@ export const teamAr: Record<
   'team.hire.hint': 'من كتالوج لبيب',
   'team.settings': 'إعدادات {name}',
   'team.labibAgent': 'وكيل لبيب نفسه، مدير المكتب',
+  'team.leader': 'قائد',
   'team.empty.title': 'لا زملاء بعد',
   'team.empty.body': 'وظّف أول وكيل من كتالوج لبيب.',
 

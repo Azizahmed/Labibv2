@@ -111,6 +111,6 @@ describe('account pages in Arabic', async () => {
 
   it('Team: the card, the people and the danger zone in Arabic', () => {
     const html = words(render('team-admin', TeamSection));
-    for (const w of ['ادعُ أشخاصا', 'غيّر المقاعد', 'منطقة الخطر', 'ألغِ خطة الفريق', 'بانتظار القبول', 'الجميع']) expect(html).toContain(w);
+    for (const w of ['ادعُ أشخاصا', 'غيّر المقاعد', 'منطقة الخطر', 'ألغِ باقة الفريق', 'بانتظار القبول', 'الجميع']) expect(html).toContain(w);
   });
 });

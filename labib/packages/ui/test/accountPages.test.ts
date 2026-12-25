@@ -3,13 +3,16 @@
  * helpers say it, Arabic with Latin digits, SAR as `199 ر.س` and every number or name set apart (FSI … PDI) so a
  * right-to-left line can't reorder "SAR 199 + 4" or "4 of 5".
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import {
   backupLabelWords, computerWords, dateWords, displayWords, freeCardWords, limitsSourcesWords, moneyWords, perWords, planRows, planSizeWords, planWords, repairAskWords,
-  repairOptionWords, resetWords, updateLineWords, windowLabelWords,
+  repairCardWords, repairOptionWords, resetWords, updateLineWords, windowLabelWords,
 } from '../src/accountPages';
 import type { PlanRow } from '@appubot/chat-core';
+import type { CloudRepair } from '@appubot/protocol';
 import { AR, EN } from '../src/i18n';
 import { STRINGS } from '../../../site/lib/strings';
 
@@ -96,5 +99,29 @@ describe('account pages’ words', () => {
     expect(backupLabelWords({ kind: 'nightly', createdAt: new Date(2026, 10, 5, 2, 10).getTime() }, now).title).toMatch(/^الليلة الماضية، /);
     expect(backupLabelWords({ kind: 'manual', createdAt: new Date(2026, 10, 4, 12, 0).getTime() }, now)).toMatchObject({ title: expect.stringMatching(/^أمس، /), detail: 'محفوظة عند الطلب' });
     setLocale('en');
+  });
+
+  it('say a fix without a fresh copy in the window’s language, once, whatever the account’s', async () => {
+    const src = readFileSync(join(__dirname, '../../../server/src/services/computers.ts'), 'utf8');
+    const block = src.slice(src.indexOf('NO_ROOM_NOTE = {'));
+    const [en, ar] = [/en: '([^']+)'/.exec(block)![1]!, /ar: '([^']+)'/.exec(block)![1]!];
+    const done = (notes: string[]): CloudRepair => ({ id: 'rep', kind: 'recover', state: 'done', startedAt: 1, updatedAt: 2, notes, message: 'Done.' });
+    setLocale('en');
+    for (const notes of [[en], [ar], [ar, en]]) expect(repairCardWords(done(notes)).notes).toEqual([en]);
+    expect(repairOptionWords('recover').note).toContain('your files stay as they are');
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    for (const notes of [[en], [ar], [ar, en]]) expect(repairCardWords(done(notes)).notes).toEqual([ar]);
+    expect(repairCardWords(done([ar])).result).toBe('أُعيد بناؤه على أحدث إصدار.');
+    expect(repairOptionWords('recover').note).toContain('فستبقى ملفاتك كما هي');
+    // a note not known here stays in the backend's words, set apart
+    expect(repairCardWords(done(['Something else'])).notes).toEqual([`${FSI}Something else${PDI}`]);
+    setLocale('en');
+  });
+
+  it('call a paid plan باقة: خطة is left for a plan of work', () => {
+    const work = ['labib.app.tool.verb.updated-the-plan', 'labib.app.tool.verb.updating-the-plan', 'labib.chat.plan', 'labib.inspector.kind.plan'];
+    const of = (table: Readonly<Record<string, string>>) => Object.keys(table).filter((k) => /(?<![\u0621-\u0652])(?:[وف]?(?:[بلك]?ال|لل|[بلك])?)خط(?:ة|ت|ط)/.test(table[k]!)).sort();
+    expect(of(AR)).toEqual(work);
   });
 });

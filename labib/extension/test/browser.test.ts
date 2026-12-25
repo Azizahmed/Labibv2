@@ -66,6 +66,41 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
   });
   afterAll(async () => { await b?.close(); await pc?.stop(); api?.close(); shop?.close(); if (out) rmSync(out, { recursive: true, force: true }); });
 
+  it('asks for the emailed code in six boxes, pasted or typed, in the language the person picks', async () => {
+    await panel.see('Sign in to Labib');
+    await panel.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await panel.shot('sign-in-en');
+    await panel.button('العربية');
+    await panel.see('سجّل دخولك إلى لبيب');
+    expect(await panel.eval('document.documentElement.dir')).toBe('rtl');
+    await panel.shot('sign-in-ar');
+    await panel.type('document.querySelector("input[name=identifier]")', 'code@example.com');
+    await panel.button('أرسل لي رمزا بالبريد');
+    await panel.see('اكتب الرمز');
+    expect(h.mail.otps.at(-1)).toMatchObject({ to: 'code@example.com', locale: 'ar' });
+    const boxes = () => panel.eval<string[]>('[...document.querySelectorAll(".slots i")].map((i) => i.textContent)');
+    await panel.type('document.querySelector(".slots input")', '٤٨2');
+    expect(await boxes()).toEqual(['4', '8', '2', '', '', '']);
+    // the first digit is the first box from the left in Arabic too
+    expect(await panel.eval('(() => { const b = [...document.querySelectorAll(".slots i")].map((i) => i.getBoundingClientRect().x); return b.every((x, i) => !i || x > b[i - 1]); })()')).toBe(true);
+    await panel.shot('code-ar');
+    // a wrong one clears the boxes for the next try
+    await panel.send('Input.insertText', { text: ' 000 ' });
+    await until(() => panel.eval('document.querySelector(".slots.bad") && document.querySelector(".slots input").value === ""'), 'the wrong code to be said');
+    await panel.shot('code-wrong-ar');
+    await panel.button('English');
+    await panel.see('Enter the code');
+    await panel.shot('code-wrong-en');
+    await panel.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await panel.shot('code-en-dark');
+    await panel.button('Back');
+    await panel.see('Sign in to Labib');
+    await panel.shot('sign-in-en-dark');
+    await panel.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await panel.eval('sessionStorage.clear(); location.reload()');
+    await panel.see('Sign in to Labib');
+  });
+
   it('signs in when the computer says yes to the code it shows, and lists its agents', async () => {
     await panel.see('Sign in to Labib');
     await panel.type('document.querySelector("input[name=identifier]")', 'nora@example.com');

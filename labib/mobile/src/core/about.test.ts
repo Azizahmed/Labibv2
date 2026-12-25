@@ -2,8 +2,20 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { SITE } from '@labib/brand';
-import { downloadPage } from './about';
+import { deleteAccountPage, downloadPage } from './about';
 import { translate } from './i18n';
+
+describe('Settings › Delete your account', () => {
+  test('opens the account’s own page, in the app’s language, and says how long it takes', () => {
+    expect(deleteAccountPage('ar')).toBe(`${SITE.api}/account/delete?lang=ar`);
+    expect(deleteAccountPage('en')).toBe(`${SITE.api}/account/delete?lang=en`);
+    const server = readFileSync(join(__dirname, '..', '..', '..', 'server', 'src', 'http', 'deletion.ts'), 'utf8');
+    expect(server).toContain("app.get('/account/delete'");
+    const settings = readFileSync(join(__dirname, '..', '..', 'app', '(tabs)', 'settings.tsx'), 'utf8');
+    expect(settings).toContain('Linking.openURL(deleteAccountPage(lang))');
+    for (const lang of ['ar', 'en'] as const) expect(translate(lang, 'settings.deleteAccount.hint')).toContain('14');
+  });
+});
 
 describe('About › newer versions (#47)', () => {
   test('the link is the website’s download page, in the app’s language', () => {

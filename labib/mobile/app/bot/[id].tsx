@@ -17,13 +17,12 @@ import { haptics } from '../../src/platform/haptics';
 import { canChange, startThread, togglePinBot } from '../../src/platform/team';
 import { useHomeNote } from '../../src/ui/HomeNote';
 import { ApprovalCard } from '../../src/ui/ApprovalCard';
-import { BotFace } from '../../src/ui/BotFace';
+import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { RowView } from '../../src/ui/Bubbles';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, CircleButton, Header, KeyboardFrame, PopoverMenu, Screen, SearchPill, type PopoverItem } from '../../src/ui/kit';
-import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 import { OutwardCard } from '../../src/ui/OutwardCard';
 import { Sheet } from '../../src/ui/Sheet';
 import { StatusStrip } from '../../src/ui/StatusStrip';
@@ -117,16 +116,16 @@ export default function BotChat() {
     Alert.alert(t('chat.attach'), t('chat.attach.desktopOnly'));
   };
 
+  const leaderWords = useLeaderWords();
   const head = (
     <Pressable
       style={({ pressed }) => [s.pill, pressed && { opacity: 0.78 }]}
       accessibilityRole="button"
-      accessibilityLabel={bot ? t('team.settings', { name: bot.name }) : undefined}
+      accessibilityLabel={bot ? [t('team.settings', { name: bot.name }), leaderWords(bot)].filter(Boolean).join('. ') : undefined}
       onPress={bot && hydrated ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
     >
       {bot ? <BotFace bot={bot} size={26} dimmed={!connected} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 1 }}>{bot?.name ?? ''}</AppText>
-      <LabibAgentBadge botId={bot?.id} />
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
     </Pressable>
   );

@@ -38,7 +38,7 @@ export const membersAr: Record<keyof typeof membersEn, string> = {
   'members.failed': 'تعذّرت قراءة أعضاء الفريق. اسحب للأسفل للمحاولة مجددا.',
   'members.offline': 'سجّل الدخول إلى لبيب على الكمبيوتر لترى أعضاء الفريق.',
   'members.empty': 'لا أحد يطابق.',
-  'members.simple': 'آخر نشاط وإيقاف عضو مؤقتا يأتيان مع خطط الفرق الأكبر.',
+  'members.simple': 'آخر نشاط وإيقاف عضو مؤقتا يأتيان مع باقات الفرق الأكبر.',
   'members.you': '(أنت)',
   'members.role.admin': 'مشرف',
   'members.role.member': 'عضو',

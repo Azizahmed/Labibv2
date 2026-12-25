@@ -1,6 +1,6 @@
 /**
  * Home (AppuBot screen-01 pattern in Labib's palette): top-end circular action bar (Approvals, My Tasks, Computer,
- * Settings, New agent), centered pinned agents hero with computer badges, unified Agents + Groups roster below, and a
+ * Settings, New agent), centered pinned agents hero (a leader wears its star), unified Agents + Groups roster below, and a
  * floating bottom dock (Connect apps + Search pill).
  */
 import { useRouter } from 'expo-router';
@@ -13,17 +13,18 @@ import { isConnected } from '../../src/core/conn';
 import { cloudAddress } from '../../src/core/route';
 import { buildHomeRoster, type HomeListItem } from '../../src/core/rosterHome';
 import { hasRoster, shownManager, shownRoster } from '../../src/core/rosterKept';
+import { previewLine } from '../../src/core/chatView';
+import { teamFaces } from '../../src/core/leaderStar';
 import { dayKey, dueNowCount } from '../../src/core/tasks';
 import { roleLine } from '../../src/core/team';
 import { refresh } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
-import { BotFace } from '../../src/ui/BotFace';
+import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { ComputersSheet } from '../../src/ui/ComputersSheet';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, CircleButton, Dot, Empty, KeyboardFrame, Screen, SearchPill } from '../../src/ui/kit';
-import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 import { NewAgentSheet } from '../../src/ui/NewAgentSheet';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { agoText } from '../../src/ui/team';
@@ -33,7 +34,8 @@ import { WorkspaceSheet } from '../../src/ui/WorkspaceSheet';
 export default function Home() {
   const router = useRouter();
   const words = useWords();
-  const { t, tn } = words;
+  const { t, tn, lang } = words;
+  const leaderWords = useLeaderWords();
   const { c } = useTheme();
   const s = useStyles();
 
@@ -99,22 +101,16 @@ export default function Home() {
       <Pressable
         key={r.bot.id}
         accessibilityRole="button"
-        accessibilityLabel={`${r.bot.name}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
+        accessibilityLabel={`${[r.bot.name, leaderWords(r.bot)].filter(Boolean).join('. ')}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
         onPress={() => openBot(r)}
         onLongPress={hydrated ? () => { haptics.press(); setHeld(r.bot); } : undefined}
         style={({ pressed }) => [s.pinTile, pressed && { opacity: 0.75 }]}
       >
         <View style={s.pinAvatarWrap}>
           <BotFace bot={r.bot} size={72} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
-          <View style={s.pinDeviceBadge}>
-            <Icon name={deviceIcon} size={13} color={c.fg} />
-          </View>
           {needs ? <View style={s.pinDot}><Dot tone="attention" size={11} /></View> : r.unread ? <View style={s.pinDot}><Dot tone="unread" size={11} /></View> : null}
         </View>
-        <View style={s.pinNameRow}>
-          <AppText weight="medium" numberOfLines={1} auto style={{ textAlign: 'center', flexShrink: 1 }}>{r.bot.name}</AppText>
-          <LabibAgentBadge botId={r.bot.id} size={13} />
-        </View>
+        <AppText weight="medium" numberOfLines={1} auto style={{ textAlign: 'center', maxWidth: '100%' }}>{r.bot.name}</AppText>
       </Pressable>
     );
   };
@@ -123,7 +119,6 @@ export default function Home() {
     if (item.kind === 'group') {
       const g = item.group;
       const working = !dimmed && g.working.length > 0;
-      const faces = g.botIds.slice(0, 3).flatMap((bid) => bots.find((b) => b.id === bid) ?? []);
       const subtitle = working ? t('groups.working') : item.preview || tn('groups.members', g.botIds.length);
       return (
         <Pressable
@@ -133,9 +128,9 @@ export default function Home() {
           style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
         >
           <View style={s.groupFaces}>
-            {faces.map((b, i) => (
+            {teamFaces(g, bots).map(({ bot: b, leader }, i) => (
               <View key={b.id} style={[s.groupFace, i > 0 && { marginStart: -14 }]}>
-                <BotFace bot={b} size={32} dimmed={dimmed} />
+                <BotFace bot={b} size={32} dimmed={dimmed} leader={leader} starEnd />
               </View>
             ))}
           </View>
@@ -155,25 +150,19 @@ export default function Home() {
     const r = item.row;
     const needs = !dimmed && r.presence === 'needs-you';
     const working = !dimmed && r.presence === 'working';
-    const line = item.preview || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
+    const line = previewLine(item.preview, lang, (r.latest ?? r.chat)?.status === 'error') || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${r.bot.name}. ${line}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
+        accessibilityLabel={`${[r.bot.name, leaderWords(r.bot), line].filter(Boolean).join('. ')}${r.unread ? `. ${t('bots.status.unread')}` : ''}`}
         onPress={() => openBot(r)}
         onLongPress={hydrated ? () => { haptics.press(); setHeld(r.bot); } : undefined}
         style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
       >
-        <View style={s.rowAvatarWrap}>
-          <BotFace bot={r.bot} size={52} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
-          <View style={s.rowDeviceBadge}>
-            <Icon name={deviceIcon} size={11} color={c.fg} />
-          </View>
-        </View>
+        <BotFace bot={r.bot} size={52} dimmed={dimmed} activity={{ turn: working ? 'thinking' : null, waiting: needs, unread: r.unread }} />
         <View style={{ flex: 1, gap: 2 }}>
           <View style={s.rowTop}>
             <AppText weight="semibold" numberOfLines={1} auto style={{ flexShrink: 1 }}>{r.bot.name}</AppText>
-            <LabibAgentBadge botId={r.bot.id} />
             {working ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.72 }] }} /> : null}
             <View style={{ flex: 1 }} />
             {needs ? <Dot tone="attention" size={9} /> : r.unread ? <Dot tone="unread" size={9} /> : null}
@@ -293,25 +282,13 @@ const useStyles = makeStyles((t) => ({
   },
   pinTile: { alignItems: 'center', gap: space.sm, width: 92 },
   pinAvatarWrap: { position: 'relative', width: 72, height: 72 },
-  pinDeviceBadge: {
-    position: 'absolute', bottom: -2, start: -4, width: 24, height: 24, borderRadius: 12,
-    backgroundColor: t.c.raised, borderWidth: 1.5, borderColor: t.c.bg,
-    alignItems: 'center', justifyContent: 'center',
-  },
   pinDot: {
     position: 'absolute', bottom: -1, end: -2, width: 15, height: 15, borderRadius: 7.5,
     backgroundColor: t.c.bg, alignItems: 'center', justifyContent: 'center',
   },
-  pinNameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' },
   row: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     paddingHorizontal: space.lg, paddingVertical: 12, minHeight: 74,
-  },
-  rowAvatarWrap: { position: 'relative', width: 52, height: 52 },
-  rowDeviceBadge: {
-    position: 'absolute', bottom: -2, start: -4, width: 20, height: 20, borderRadius: 10,
-    backgroundColor: t.c.raised, borderWidth: 1.5, borderColor: t.c.bg,
-    alignItems: 'center', justifyContent: 'center',
   },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   groupFaces: { flexDirection: 'row', alignItems: 'center', width: 52, justifyContent: 'center' },

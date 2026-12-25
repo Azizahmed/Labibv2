@@ -30,6 +30,9 @@ export type PairParse =
 const isCode = (s: string): boolean => /^\d{6}$/.test(s);
 /** "123 456" and "123-456" are how a code gets typed */
 export const cleanCode = (s: string): string => s.replace(/[\s-]/g, '');
+/** the digits typed or pasted into the code's six boxes: whatever is around them left out, Arabic digits as Latin ones */
+export const codeDigits = (s: string): string =>
+  s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/\D/g, '').slice(0, 6);
 
 /** The id a link asks the phone to pair as (`d`): letters, digits, `_` and `-`, 8 to 80 of them, else none. */
 export const PHONE_ID_RE = /^[A-Za-z0-9_-]{8,80}$/;

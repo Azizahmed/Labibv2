@@ -5,6 +5,7 @@
  * its tool calls folded into one "Worked for …" line that opens to a list (chat-core's `toolSentence` words each).
  * Pure: the screen only draws rows.
  */
+import { translate } from './i18n';
 import { learnedLine, type LearnedLine, type LearnedPart } from './learned';
 import { isLocalId, messageRawText, sentenceText, splitFileLines, toolSentence, withoutNoReply, groupAuthorName, type ToolCallPart } from '@appubot/chat-core';
 import type { FileAttachment, GroupMessage, Message, Part } from '@appubot/protocol';
@@ -254,6 +255,15 @@ export function stepWords(text: string, lang: 'ar' | 'en'): string {
 
 export function failedWords(error: string, lang: 'ar' | 'en'): string {
   return refusalWords(error, lang);
+}
+
+/**
+ * A chat's last line in a list. The core writes a failed turn's as "Error: …" in English; it is said here as the chat
+ * itself says it, in the app's language when the reason is one Labib knows.
+ */
+export function previewLine(preview: string, lang: 'ar' | 'en', turnFailed: boolean): string {
+  const failed = turnFailed ? /^Error: (.+)$/s.exec(preview) : null;
+  return failed ? `${translate(lang, 'chat.failed')}: ${failedWords(failed[1]!, lang)}` : preview;
 }
 
 /**
