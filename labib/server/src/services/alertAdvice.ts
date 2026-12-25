@@ -8,6 +8,7 @@ const ADVICE: [RegExp, string][] = [
   [/^backups:late$/, 'See whether these computers’ server is on and has disk space, then read the log for their ids. Copies go on by themselves once the cause is gone.'],
   [/^billing\.renewals$/, 'Read the log for these subscriptions and see whether the payment service answers. The renewal is tried again by itself.'],
   [/^billing\.open$/, 'Look each order up in the payment service. Then run, where the server runs: pnpm --filter @labib/server settle <order id> paid <transaction id>, or settle <order id> unpaid. The card isn’t charged again before that.'],
+  [/^billing\.paid$/, 'The money is there, so don’t charge again. Read the log for these orders and put right what stops them. Each is tried again by itself for 7 days after its payment page was opened.'],
   [/^payment:unapplied$/, 'Give the money back as the line says. If a refund isn’t what the customer wants, write to them first.'],
   [/^job:billing\.renewals$/, 'Read the log for what stopped the round, and see whether the database and the payment service answer.'],
   [/^provider\./, 'Top up the credit in the provider’s console.'],

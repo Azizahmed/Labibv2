@@ -9,7 +9,9 @@ describe('the web pages', () => {
     const ok = await h.call('GET', '/checkout/return?order=ord_1&status=success', { headers: { 'accept-language': 'ar' } });
     expect(ok.status).toBe(200);
     expect(ok.json).toContain('labib://cloud/checkout-done?status=success&amp;order=ord_1');
-    expect(ok.json).toContain('وصلت الدفعة');
+    // an order it doesn't know as paid isn't called received
+    expect(ok.json).toContain('نؤكد دفعتك الآن');
+    expect(ok.json).not.toContain('وصلت الدفعة');
     const no = await h.call('GET', '/checkout/return?order=ord_1&status=failure&lang=en');
     expect(no.json).toContain('labib://cloud/checkout-done?status=failure');
     expect(no.json).toContain('Nothing was charged');

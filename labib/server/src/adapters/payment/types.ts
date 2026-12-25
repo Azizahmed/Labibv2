@@ -38,7 +38,15 @@ export interface ChargeRequest { orderId: string; recurringToken: string; amount
  * can't be read): never charged again before that is known. `unsent`: the request never left, so nothing was charged.
  */
 export interface ChargeResult { status: 'approved' | 'declined' | 'unknown' | 'unsent'; transactionId?: string; reason?: string }
-export interface FoundOrder { status: PaymentStatus; transactionId: string; amountHalalas: number }
+export interface FoundOrder {
+  status: PaymentStatus; transactionId: string; amountHalalas: number;
+  /** the saved card's token, when the gateway's list gives it (the webhook is where it is sure to be) */
+  recurringToken?: string;
+  /** paid, and given back since */
+  refunded?: boolean;
+  /** the same order paid more than once: the other payments */
+  others?: { transactionId: string; amountHalalas: number }[];
+}
 
 export class WebhookSignatureError extends Error {
   constructor(message = 'bad webhook signature') { super(message); this.name = 'WebhookSignatureError'; }

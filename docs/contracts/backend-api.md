@@ -247,7 +247,10 @@ Labib-specific rules (the gateway is EdfaPay, which has no subscriptions, so the
   yearly = 10 months. `team`, `business`, `scale` = the base of `pro`, `max`, `ultra` plus 75 SAR a month per member after the first (assumed mapping; PLAN section 6 does not name them).
 - `checkoutUrl` is EdfaPay's hosted page; `sessionId` is our order id. EdfaPay sends the customer to `GET /checkout/return?order&status=success|failure`, a page that hands back to
   the app with `<APP_SCHEME>://cloud/checkout-done?status=<success|failure>&order=<id>` (`CLOUD_CHECKOUT_DONE_LINK`, `cloud.ts:30`; handled by `electron/cloudLinks.ts`, which reads the
-  account again and polls quickly for 3 minutes: `afterCheckout`, `cloudAccount.ts:399`). The plan itself becomes active on EdfaPay's **webhook**, which may land after the redirect.
+  account again and polls quickly for 3 minutes: `afterCheckout`, `cloudAccount.ts:399`). The plan itself becomes active on EdfaPay's **webhook**, which may land after the redirect, or never:
+  the server then finds the payment itself (section 4, "A payment page whose webhook is lost"). The page says what the order's row says: received, refused, or still being confirmed (the address proves nothing).
+- `subscription.noCard: true`: an active plan that would renew and has no saved card, so it can't renew by itself. Its person is emailed on `periodEnd` (the plan is `past_due` for `GRACE_DAYS`) and pays with a card
+  from the app (a checkout for the same plan) or the account page (`POST /account/subscription` or `/account/teams/:id/subscription` with `do=pay`, for a team's admins too), which keeps the card. A plan change that costs something now is `conflict` meanwhile.
 - Upgrades charge the saved card at once (`chargeNow` = new cycle less the unused part of the old; seats alone: the difference for the time left); downgrades and fewer seats wait for the period's end
   (`subscription.scheduledChange`). `cancelAtPeriodEnd` is set from the account page (`/portal` link), not by the app.
 - An upgrade whose charge got no clear answer is `conflict` with a line that says so (`CHANGE_WORDS` in `billing.ts`; the apps have them in Arabic): the plan changes by itself once the payment is confirmed,
@@ -420,7 +423,7 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 
 There is no presence socket: the window reads `/overview` about every two minutes and when its tab comes back. It talks to the cloud computer directly (`wss://<id>.c.labib.bot/secure`, paired as any device).
 
-A checkout started there returns to `/checkout/return?...&to=web`, which answers 303 to `/app?checkout=success|failure`. The account pages' forms (`POST /account/*`) are refused (403) when the browser says they come from another site or a neighbouring one, which SameSite alone would let through.
+A checkout started there returns to `/checkout/return?...&to=web`, which answers 303 to `/app?checkout=success|failure`, with `&confirming=1` while the payment isn't confirmed. The account pages' forms (`POST /account/*`) are refused (403) when the browser says they come from another site or a neighbouring one, which SameSite alone would let through.
 
 ## 3. The sign-in round trip (browser)
 
@@ -460,6 +463,15 @@ See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints 
    `recurringInit: 'Y'` to keep the card, `successUrl`, `failureUrl`). It answers EdfaPay's `data.redirectUrl`.
 2. The webhook (`text/plain` JSON: `transactionId`, `orderId`, `amount`, `status` Redirect|Pending|Approved|Declined, `type`, `cardToken`) is verified over the raw body, recorded in `payment_events` (the idempotency key
    `<provider>:<transactionId>:<status>:<type>`: a retry changes nothing), matched to the order, and its **amount must equal the order's**. `Approved` for a `checkout` order activates the subscription, creates the team (Work plans) and queues the computer.
+   - **A payment page whose webhook is lost** (`purpose` `checkout` or `voice_hour`). The order stays `pending` and the server asks EdfaPay's list about it by our order id (`findByOrder`): 10 minutes, 40 minutes, 4 hours,
+     1 day and 3 days after the page was opened, and once its person comes back with `status=success`, 30 seconds, 2 and 10 minutes after that (the job `billing.look`, set once per order: `meta.returnedAt`, and for 5 pages of an account in a day). That is 8 looks at most.
+     The rounds of `billing.renewals` do the first five: at most 20 in a round, 3 of one account, and none more in a round once the list can't be read. A page older than 7 days isn't looked up.
+     Most pages are simply closed: one nobody paid raises no alert and no email, and stays `pending`.
+   - **A payment found there** runs through the webhook's own path (`apply`): the same amount check, leaving account, plan paid for already and page paid twice. One at a time works on an order (a lease in `pulses`,
+     `order:<id>`, 2 minutes), so the webhook before, after or at the same moment changes nothing. Known to be paid and not started yet (`meta.paidThere`), it is tried again every round, and after 15 minutes the operators get
+     `billing.paid`. One paid with another amount, or given back at EdfaPay already, isn't looked up again (`meta.passed`).
+   - **The card.** EdfaPay's list has a `recurringToken` that may be empty. Without it the plan starts all the same (`meta.noCard` on the order, `subscription.noCard` for the apps); a webhook that comes later still saves the token
+     (`keepCard`), unless a newer payment, a card, a free plan or the person's leaving took its place. The email about the new plan waits 10 minutes for it.
 3. Renewals: at each period's end the worker charges the saved card (`POST /api/v1/payment-gateway/recurring`); a decline makes the plan `past_due` for `GRACE_DAYS` (retrying every 12 h), then `on_hold` and the computer is stopped; a new checkout restores it.
    A renewal cancelled while `past_due` isn't retried: the plan ends when the grace does.
    - **One charge at a time.** The order (`renewal` or `upgrade`, with what it pays for in `meta.renews` / `meta.change`) is written before the gateway is asked, in one step with a look at the subscription
@@ -543,6 +555,7 @@ Fixed in phase 6 (registered in `docs/UPSTREAM.md`, marked `// LABIB:`) unless s
 
 - EdfaPay: card token field name (`cardToken` vs `recurringToken`), the recurring answer shape, decimal SAR amounts, no documented zero-amount verification (trial = a small charge), the webhook URL and secret are set by hand in the dashboard. See `edfapay.ts`.
 - EdfaPay, to ask before real renewals: what `transactionId` in the recurring request must be (we send our new order id to `/api/v1/`; EdfaPay's Android example sends the id of the transaction that saved the card, to `/api/v2/`), whether a recurring charge sends a webhook with our order id, and that the list's filter by order is the query parameter `orderId`.
+- EdfaPay, about a payment found without its webhook: that a hosted page's payment is in the list under our order id with the webhook's `transactionId`, and that `recurringToken` is filled there (the field is in the type their published SDK reads; nothing says when it has a value). See `edfapay.ts`, 10 to 12.
 - CranL: sandbox answers are free-form in the OpenAPI (we read `id`, `status`); checkpoint list path and item fields; `rebuild` path (docs only); region is not selectable per sandbox; public sandbox URLs wake on use only for *sleeping* (not `paused`) sandboxes - unverified. See `cranl.ts`.
 - Work plan names and prices (our mapping of PLAN section 6); `PAIRED_DEVICES_MAX` applies per person on a team's computer.
 - `GET /computer/devices` reads the backend's own pairing record (it never wakes the computer); AppuBot's backend asked the computer.

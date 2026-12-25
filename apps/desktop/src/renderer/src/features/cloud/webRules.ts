@@ -20,6 +20,8 @@ export type WebScreen =
   | { kind: 'plans'; soldOut: boolean; onComputer?: boolean }
   /** paid, and the computer isn't there yet */
   | { kind: 'setting-up' }
+  /** back from the payment page, and the payment service hasn't confirmed the payment yet */
+  | { kind: 'confirming' }
   /** the plan works and Labib is on their computer: not the empty one in the cloud */
   | { kind: 'on-computer'; name?: string }
   | { kind: 'stopped'; why: 'ended' | 'hold'; until?: number; home?: 'cloud' | 'computer'; /** it never was on a computer, and comes to the first one that signs in (sync/home.ts) */ comes?: boolean; planName?: string }
@@ -28,9 +30,9 @@ export type WebScreen =
 
 /**
  * `on`: the computer the window is on. `saved`: the one used last (cloudClient's memory of it). `paid`: the browser just
- * came back from a payment that went through.
+ * came back from a payment that went through, or (`confirming`) from one that isn't confirmed yet.
  */
-export function webScreen(view: CloudAccountView | null, on: { computer: ComputerId; team?: string }, o: { saved?: string | null; paid?: boolean } = {}): WebScreen {
+export function webScreen(view: CloudAccountView | null, on: { computer: ComputerId; team?: string }, o: { saved?: string | null; paid?: boolean | 'confirming' } = {}): WebScreen {
   const a = view?.account;
   if (!view || !a) return view?.error ? { kind: 'error' } : { kind: 'wait' };
   const home = a.home?.where;
@@ -51,7 +53,8 @@ export function webScreen(view: CloudAccountView | null, on: { computer: Compute
   if (phase === 'suspended' || phase === 'failed') return { kind: phase };
   if (phase === 'provisioning') return { kind: 'setting-up' };
   if (canWork(phase)) return home === 'computer' ? { kind: 'on-computer', ...(a.home?.name ? { name: a.home.name } : {}) } : { kind: 'setting-up' };
-  if (a.subscription?.status === 'active' || o.paid) return { kind: 'setting-up' };
+  if (a.subscription?.status === 'active' || o.paid === true) return { kind: 'setting-up' };
+  if (o.paid) return { kind: 'confirming' };
   return { kind: 'plans', soldOut: phase === 'sold-out', ...(home === 'computer' ? { onComputer: true } : {}) };
 }
 

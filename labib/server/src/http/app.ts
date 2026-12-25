@@ -18,7 +18,7 @@ import { dueAmount, offerOf } from '../services/offer';
 import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import type { VoicePayer } from '../services/voice';
-import { accountStatus, accountView, computerOf, confirmEmailOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
+import { accountStatus, accountView, cardMissing, computerOf, confirmEmailOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
 import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { mountFonts, type Shown } from './look';
@@ -701,6 +701,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       ...(sc.owner.kind === 'account' ? { email: { address: sc.auth.account.email, verified: sc.auth.account.emailVerified, confirm: await confirmEmailOf(ctx, sc.auth.account) } } : {}),
       heading: sc.heading, planName: sub ? (l === 'ar' ? PLANS[sub.plan].nameAr : PLANS[sub.plan].name) : null, status: accountStatus(sub, comp), periodEnd: sub?.periodEnd ?? null,
       ...(sub?.status === 'past_due' && sub.pastDueEndsAt ? { stopsAt: sub.pastDueEndsAt } : {}),
+      ...(sub && cardMissing(sub) ? { noCard: true } : {}), ...(sub && !sub.free && ['past_due', 'on_hold'].includes(sub.status) ? { owed: true } : {}),
       cancelling: !!sub?.cancelAtPeriodEnd, canManage: sc.canManage && !!sub && sub.status !== 'expired' && !sub.free, action: sc.action, self: sc.self,
       asked: c.req.query('ask') === 'cancel', team: sc.owner.kind === 'team',
       ...(sc.owner.kind === 'account' ? { more: { href: '/account/delete', label: deleteLinkText(l) } } : {}),
@@ -711,6 +712,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (!sc) return c.redirect('/sign-in');
     if (!sc.canManage) throw E.notAdmin();
     const form = await c.req.parseBody();
+    if (form.do === 'pay') {
+      const at = shown(c);
+      const { checkoutUrl } = await s.billing.payOwed(sc.auth.account, sc.owner);
+      // (a page that goes on by itself: a form's answer may not redirect to another site, `form-action 'self'`)
+      return html(c, messagePage(at, { title: tr('payTitle', at.lang), text: tr('payGoing', at.lang), link: { href: checkoutUrl, label: tr('payOpen', at.lang) }, auto: true }));
+    }
     await s.billing.setCancelAtPeriodEnd(sc.owner, form.do === 'cancel');
     return c.redirect(c.req.path.replace(/\/subscription$/, ''), 303);
   };
@@ -746,13 +753,20 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // where EdfaPay sends the customer after paying: a page that hands back to the app (`<scheme>://cloud/checkout-done`)
   app.get('/checkout/return', async (c) => {
     const at = shown(c), l = at.lang;
-    const status = c.req.query('status') === 'success' ? 'success' : 'failure';
-    // paid from the web version: back into it, which reads the account again
-    if (c.req.query('to') === 'web') return c.redirect(`/app?checkout=${status}`, 303);
     const order = c.req.query('order') ?? '';
+    const pay = /^ord_[A-Za-z0-9_-]{1,80}$/.test(order) ? await ctx.repo.payments.get(order).catch(() => undefined) : undefined;
+    // what is written down says more than the address, which anyone can type and a failed payment can come back to as well
+    const said = pay?.status === 'approved' ? 'paid' : pay?.status === 'declined' || c.req.query('status') !== 'success' ? 'failed' : 'waiting';
+    // (refused once and paid after all on the same page: looked up too)
+    if (pay && pay.status !== 'approved' && c.req.query('status') === 'success') await s.billing.returned(pay.id).catch((e) => ctx.log(`${pay.id}: the look after its return was not set: ${errMessage(e)}`));
+    const status = said === 'failed' ? 'failure' : 'success';
+    // paid from the web version: back into it, which reads the account again
+    if (c.req.query('to') === 'web') return c.redirect(`/app?checkout=${status}${said === 'waiting' ? '&confirming=1' : ''}`, 303);
     const link = `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=${status}&order=${encodeURIComponent(order)}`;
-    const ok = status === 'success';
-    return html(c, messagePage(at, { title: tr(ok ? 'paidTitle' : 'unpaidTitle', l), text: tr(ok ? 'paymentOk' : 'paymentFail', l), eyes: ok ? 'happy' : 'end', link: { href: link, label: tr('back', l) }, auto: true }));
+    const voice = pay?.purpose === 'voice_hour';
+    const [title, text] = said === 'paid' ? ['paidTitle', voice ? 'paymentOkVoice' : 'paymentOk'] as const
+      : said === 'waiting' ? ['waitingTitle', voice ? 'waitingVoice' : 'waiting'] as const : ['unpaidTitle', 'paymentFail'] as const;
+    return html(c, messagePage(at, { title: tr(title, l), text: tr(text, l), eyes: said === 'paid' ? 'happy' : said === 'waiting' ? 'open' : 'end', link: { href: link, label: tr('back', l) }, auto: true }));
   });
   // the test checkout (docs/DEV-PLAN.md, phase B.3): the fake gateway sends the browser here instead of a payment page
   if (ctx.config.testCheckout && ctx.payments instanceof FakePaymentProvider) {

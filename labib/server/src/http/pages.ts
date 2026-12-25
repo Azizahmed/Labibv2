@@ -66,6 +66,12 @@ const T = {
   offerLeft: { ar: 'يبقى هذا السعر {months}، ثم {regular}.', en: 'This price holds for {months}, then {regular}.' },
   offerKept: { ar: 'يبقى هذا السعر ما دمت على هذه الباقة.', en: 'This price holds for as long as you stay on this plan.' },
   renews: { ar: 'تتجدد في', en: 'Renews on' },
+  paidUntil: { ar: 'مدفوعة حتى', en: 'Paid until' },
+  noCard: { ar: 'لا توجد بطاقة محفوظة لهذه الباقة، فلا يمكن أن تتجدد تلقائيا. سنراسلك في {date} لتدفع مقابل المدة التالية ببطاقة من هذه الصفحة.', en: 'There’s no saved card for this plan, so it can’t renew by itself. We’ll email you on {date} so you can pay for the next period with a card from this page.' },
+  payCard: { ar: 'ادفع ببطاقة', en: 'Pay with a card' },
+  payTitle: { ar: 'صفحة الدفع', en: 'Payment page' },
+  payGoing: { ar: 'ننقلك الآن إلى صفحة الدفع.', en: 'We’re taking you to the payment page.' },
+  payOpen: { ar: 'افتح صفحة الدفع', en: 'Open the payment page' },
   ends: { ar: 'تنتهي في', en: 'Ends on' },
   none: { ar: 'أنت على لبيب المجاني، ويعمل على كمبيوترك. اشترك إذا أردت أن يكمل فريقك وكمبيوترك مغلق.', en: 'You’re on free Labib, and it runs on your computer. Subscribe if you want your team to carry on while it’s off.' },
   noneTeam: { ar: 'لا توجد باقة لهذا الفريق الآن.', en: 'This team has no plan right now.' },
@@ -92,6 +98,11 @@ const T = {
   // after paying
   paidTitle: { ar: 'وصلت الدفعة', en: 'Payment received' },
   paymentOk: { ar: 'نجهّز كمبيوترك السحابي الآن، ويستغرق ذلك بضع دقائق. سنعيدك إلى لبيب بعد لحظات.', en: 'We’re setting up your cloud computer, which takes a few minutes. You’ll be back in Labib in a moment.' },
+  paymentOkVoice: { ar: 'أُضيف وقت المحادثة الصوتية إلى حسابك. سنعيدك إلى لبيب بعد لحظات.', en: 'The extra voice time is on your account. You’ll be back in Labib in a moment.' },
+  // back from the payment page before the payment service has told us: it may be paid, and may not
+  waitingTitle: { ar: 'نؤكد دفعتك الآن', en: 'We’re confirming your payment' },
+  waiting: { ar: 'ننتظر تأكيد خدمة الدفع. إذا نجحت الدفعة فستبدأ باقتك تلقائيا، فلا تدفع مرة أخرى. إذا لم تبدأ خلال ساعة فراسلنا: {support}', en: 'We’re waiting for the payment service to confirm it. If the payment went through, your plan starts by itself, so don’t pay again. If it hasn’t started within an hour, write to us: {support}' },
+  waitingVoice: { ar: 'ننتظر تأكيد خدمة الدفع. إذا نجحت الدفعة فسيُضاف وقت المحادثة الصوتية تلقائيا، فلا تدفع مرة أخرى. إذا لم يُضف خلال ساعة فراسلنا: {support}', en: 'We’re waiting for the payment service to confirm it. If the payment went through, the extra voice time is added by itself, so don’t pay again. If it isn’t there within an hour, write to us: {support}' },
   unpaidTitle: { ar: 'لم تكتمل الدفعة', en: 'The payment didn’t go through' },
   paymentFail: { ar: 'لم يُخصم منك شيء. ارجع إلى لبيب وجرّب مرة أخرى، أو استخدم بطاقة ثانية.', en: 'Nothing was charged. Go back to Labib and try again, or use another card.' },
   back: { ar: 'ارجع إلى لبيب', en: 'Back to Labib' },
@@ -288,6 +299,10 @@ export interface AccountPageData {
   action: string; self: string;
   /** its last renewal wasn't paid: the day it stops, which is its end once cancelled */
   stopsAt?: number;
+  /** its next period can't be charged: there is no saved card */
+  noCard?: boolean;
+  /** a payment is owed, and can be made from here */
+  owed?: boolean;
   /** asked to cancel the renewal: the page asks once more */
   asked?: boolean;
   /** a team's page, not the person's own */
@@ -317,7 +332,7 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const { lang } = at;
   const t = (k: PageText) => esc(tr(k, lang));
   const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
-  const form = (what: 'cancel' | 'keep', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
+  const form = (what: 'cancel' | 'keep' | 'pay', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
   const manage = !!d.planName && d.canManage;
   if (d.asked && manage && !d.cancelling) {
     return layout(at, { title: tr('askTitle', lang), eyes: 'end', body: `<div class="head"><h1>${t('askTitle')}</h1>${d.periodEnd ? `<p>${esc(tr(d.stopsAt ? 'askNoteOwed' : 'askNote', lang, { date: date(d.stopsAt ?? d.periodEnd) }))}</p>` : ''}</div>${linkButton(d.self, tr('keep', lang))}${form('cancel', 'askYes', 'no')}` });
@@ -333,15 +348,16 @@ export function accountPage(at: Shown, d: AccountPageData): string {
     ? `<dt>${t('emailRow')}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><small>${t(d.email.verified ? 'emailYes' : 'emailNo')}</small></dd>`
     : '';
   const plan = d.planName
-    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : 'renews')}</dt><dd>${esc(date((d.cancelling && d.stopsAt) || d.periodEnd))}</dd>` : ''}`
+    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : d.noCard ? 'paidUntil' : 'renews')}</dt><dd>${esc(date((d.cancelling && d.stopsAt) || d.periodEnd))}</dd>` : ''}`
     : '';
   const none = d.planName ? '' : `<p>${t(d.team ? 'noneTeam' : 'none')}</p>${d.team ? '' : linkButton(`${at.webUrl}${lang === 'ar' ? '' : '/en'}/pricing`, tr('seePlans', lang), d.email?.confirm ? '' : 'main')}`;
-  const act = !manage ? '' : d.cancelling ? form('keep', 'keep', 'main') : linkButton(`${d.self}?ask=cancel`, tr('cancel', lang), '');
+  const card = d.noCard && manage && d.periodEnd ? `<p>${esc(tr('noCard', lang, { date: date(d.periodEnd) }))}</p>` : '';
+  const act = !manage ? '' : d.cancelling ? form('keep', 'keep', 'main') : `${d.owed ? form('pay', 'payCard', 'main') : ''}${linkButton(`${d.self}?ask=cancel`, tr('cancel', lang), '')}`;
   const verify = d.email?.confirm ? verifySection(at, d.email.address, d.email.confirm) : null;
   const foot = `<div class="row apart"><form method="post" action="/account/sign-out"><button type="submit" class="quiet">${t('signOut')}</button></form>${d.more ? `<a class="quiet" href="${esc(d.more.href)}">${esc(d.more.label)}</a>` : ''}</div>`;
   return layout(at, {
     title: d.heading, ...(verify ? { script: verify.script } : {}),
-    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${none}${act}${verify?.body ?? ''}${foot}`,
+    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${card}${none}${act}${verify?.body ?? ''}${foot}`,
   });
 }
 

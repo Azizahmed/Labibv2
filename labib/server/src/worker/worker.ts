@@ -14,7 +14,7 @@ import { Watch, WORKER_PULSE_MS } from '../services/watch';
  *  - stops one whose payment is on hold or whose plan ended (`computer.stop`), opens it for a copy when its owner asks (`computer.open`,
  *    `computer.close`), reminds them before it goes (`computer.remind`) and deletes it 60 days later (`computer.delete`),
  *  - resizes after an upgrade, repairs, takes nightly copies, tells computers about removed devices and members,
- *  - renews subscriptions (`billing.renewals`) and watches CranL's credit (`provider.credit`),
+ *  - renews subscriptions (`billing.renewals`), looks a payment page up whose person came back from it (`billing.look`) and watches CranL's credit (`provider.credit`),
  *  - writes to people about their plan and its money (`mail.plan`; `mail.due` looks for what a date brings: services/planNews.ts),
  *  - moves computers between servers (`computer.move`, services/moves.ts) and deletes the copies left behind (`computer.move-clean`),
  *  - deletes the accounts whose day has come (`account.delete`), and old rows (`rows.clean`),
@@ -54,7 +54,7 @@ const DEFAULT_POLICY: Policy = { maxAttempts: 5, backoffMs: expo(15_000, 5 * MIN
 /** what the operators read of a job that failed for good */
 const JOB_NAMES: Record<string, string> = {
   'computer.create': 'A cloud computer could not be made', 'computer.wake': 'A cloud computer did not wake', 'computer.backup': 'A nightly copy failed',
-  'computer.delete': 'A cloud computer could not be deleted', 'computer.stop': 'A cloud computer could not be stopped', 'billing.renewals': 'Renewals did not run',
+  'computer.delete': 'A cloud computer could not be deleted', 'computer.stop': 'A cloud computer could not be stopped', 'billing.renewals': 'Renewals did not run', 'billing.look': 'A payment could not be looked up',
   'computer.move': 'Moving a cloud computer to another server stopped', 'computer.move-clean': 'A copy a moved cloud computer left behind could not be deleted',
   'account.delete': 'An account could not be deleted yet', 'rows.clean': 'Old rows were not cleaned up',
   'mail.plan': 'An email about a plan could not be sent', 'mail.due': 'The emails that are due about plans were not looked for',
@@ -137,6 +137,11 @@ export class Worker {
       case 'rows.clean': await this.s.cleanup.run(); break;
       case 'computers.sweep': await cs.sweep(); break;
       case 'billing.renewals': await this.s.billing.runRenewals(); break;
+      case 'billing.look': {
+        const at = await this.s.billing.lookReturned(String(p.orderId));
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
       case 'provider.credit': await this.checkCredit(); break;
       default: this.s.ctx.log(`worker: unknown job kind ${j.kind}`);
     }

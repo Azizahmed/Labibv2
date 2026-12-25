@@ -29,6 +29,7 @@ export const SERVER_WORDS_EN: Table = {
   'labib.server.message.changeChanged': 'Your plan changed a moment ago. Check it, then try again.',
   'labib.server.message.changeUnreached': 'We couldn’t reach the payment service, so nothing was charged and your plan is as it was. Try again in a little while.',
   'labib.server.message.changeTooLate': 'We received your payment, but your plan had changed before it arrived. Write to support@labib.bot and we’ll refund it.',
+  'labib.server.message.changeNoCard': 'There’s no saved card for this plan, so nothing was charged and the plan was not changed. You can pay with a card when the plan is due, and change it after that.',
   'labib.server.message.changeDeclined': 'Your card was declined, so the plan was not changed. Use Manage billing to update it.',
   // the backend's refusals (labib/server errors.ts), by code
   'labib.server.error.unauthorized': 'Sign in again.',
@@ -120,6 +121,7 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.message.changeChanged': 'تغيرت باقتك قبل لحظة. راجعها ثم حاول مجددا.',
   'labib.server.message.changeUnreached': 'تعذر الوصول إلى خدمة الدفع، فلم نخصم شيئا وبقيت باقتك كما هي. حاول مجددا بعد قليل.',
   'labib.server.message.changeTooLate': 'وصلتنا دفعتك، لكن باقتك كانت قد تغيرت قبل وصولها. راسلنا على support@labib.bot لنعيد إليك المبلغ.',
+  'labib.server.message.changeNoCard': 'لا توجد بطاقة محفوظة لهذه الباقة، فلم نخصم شيئا ولم تتغير الباقة. يمكنك الدفع ببطاقة عند موعد تجديدها ثم تغييرها.',
   'labib.server.message.changeDeclined': 'رُفضت بطاقتك، فلم تتغير باقتك. حدّث البطاقة من إدارة الفوترة.',
   'labib.server.error.unauthorized': 'سجّل الدخول من جديد.',
   'labib.server.error.rate_limited': 'طلبات كثيرة. انتظر لحظة ثم حاول مجددا.',

@@ -16,7 +16,8 @@ import { offerFits, periodAmount, periodLengthMs } from '../plans';
 import { DAY, MINUTE, errMessage } from '../util';
 import { cardOwner, isLeaving, mayCharge } from './leaving';
 import { nextCharge, RENEWAL_RETRY_MS } from './offer';
-import { planMail, type PlanMailWhat } from './planMail';
+import { planMail, type NextRenewal, type PlanMailWhat } from './planMail';
+import { cardMissing } from './views';
 
 /** the pre-launch price ends: told this long before the plan's own is charged */
 export const OFFER_NOTICE_DAYS = 7;
@@ -26,6 +27,8 @@ const REFUSED_AGAIN_MS = 6 * 60 * MINUTE;
 const QUIET_MS = 5 * MINUTE;
 /** news older than this isn't news */
 const TOO_OLD_MS = 7 * DAY;
+/** a plan that started before its webhook came: the saved card (which only that brings) is given this long before the email says there is none */
+const CARD_WAIT_MS = 10 * MINUTE;
 
 type Job =
   | { kind: 'failed' | 'offer' | 'cancelled'; subscriptionId: string; /** the end of the period it is about */ period: number }
@@ -134,7 +137,7 @@ export class PlanNews {
     }
     if (j.kind === 'offer') {
       const from = sub.status === 'active' && !sub.cancelAtPeriodEnd && sub.periodEnd > this.ctx.clock() ? await this.offerEnds(sub) : null;
-      return from === null ? null : letter({ kind: 'offer', plan: sub.plan, from, to: next.amount, at: sub.periodEnd });
+      return from === null ? null : letter({ kind: 'offer', plan: sub.plan, from, to: next.amount, at: sub.periodEnd, ...(cardMissing(sub) ? { noCard: true } : {}) });
     }
     // (cancelled since: the card isn't tried again, and the email about that says until when it works)
     if (sub.status !== 'past_due' || !sub.pastDueEndsAt || sub.cancelAtPeriodEnd) return null;
@@ -144,11 +147,12 @@ export class PlanNews {
     return { ...who, what: { kind: 'failed', plan: next.plan, dueAt: sub.periodEnd, amount: next.amount, retryHours: tried ? RENEWAL_RETRY_MS / 3_600_000 : null, stopsAt: sub.pastDueEndsAt, keepDays } };
   }
 
-  private async writeStarted(pay: PaymentRow): Promise<Letter | null> {
+  private async writeStarted(pay: PaymentRow): Promise<Letter | 'later' | null> {
     const m = pay.meta;
     const to = await this.reachable(pay.accountId);
     const sub = pay.subscriptionId ? await this.ctx.repo.subscriptions.get(pay.subscriptionId) : undefined;
     if (!to || !sub || !m.plan || !m.interval) return null;
+    if (m.noCard && cardMissing(sub) && this.ctx.clock() - pay.updatedAt < CARD_WAIT_MS) return 'later';
     const team = await this.teamOf(pay);
     // changed since (another plan, a cancelled renewal): only what was paid is said
     const next = sub.plan === m.plan && sub.interval === m.interval ? await this.renewal(sub) : undefined;
@@ -191,9 +195,9 @@ export class PlanNews {
   /* ----------------------------------------------------------------- facts */
 
   /** the next renewal, if there is one: the plan works, is paid for, and goes on */
-  private async renewal(sub: SubscriptionRow): Promise<{ at: number; amount: number } | undefined> {
+  private async renewal(sub: SubscriptionRow): Promise<NextRenewal | undefined> {
     if (sub.status !== 'active' || sub.cancelAtPeriodEnd || sub.free) return undefined;
-    return { at: sub.periodEnd, amount: (await nextCharge(this.ctx, sub)).amount };
+    return { at: sub.periodEnd, amount: (await nextCharge(this.ctx, sub)).amount, ...(cardMissing(sub) ? { noCard: true } : {}) };
   }
 
   /** the pre-launch price this month was charged at, when the next one is charged at the plan's own (and nothing else changes with it); null: it isn't so */

@@ -81,6 +81,9 @@ describe('webScreen', () => {
     expect(webScreen(view({ state: 'none' }), local)).toEqual({ kind: 'setting-up' });
     // back from the payment page before the payment is known here
     expect(webScreen(noPlan(), local, { paid: true })).toEqual({ kind: 'setting-up' });
+    // not confirmed yet: that is what it says, until the plan is there
+    expect(webScreen(noPlan(), local, { paid: 'confirming' })).toEqual({ kind: 'confirming' });
+    expect(webScreen(view({ state: 'provisioning' }), local, { paid: 'confirming' })).toEqual({ kind: 'setting-up' });
   });
 
   it('says suspended and failed as they are', () => {

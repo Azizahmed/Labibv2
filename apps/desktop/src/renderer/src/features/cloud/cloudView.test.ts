@@ -77,6 +77,7 @@ describe('words', async () => {
     const card = planCard(view(), 'asleep', now)!;
     expect(card).toMatchObject({ title: 'Pro · Monthly', shape: 'Up to 5 agents at the same time · 20 GB of storage', actualShape: '', price: '$49 a month', scheduled: '', attention: false });
     expect(card.billing).toMatch(/^Renews on /);
+    expect(planCard(view({ sub: { noCard: true } }), 'asleep', now)!.billing).toMatch(/^Paid until .+, with no saved card$/);
     expect(planCard(view(), 'ending', now)!.billing).toMatch(/^Ends on /);
     expect(planCard(view(), 'past-due', now)!).toMatchObject({ billing: 'The last payment didn’t go through', attention: true });
     const sched = planCard(view({ sub: { scheduledChange: { plan: 'starter', interval: 'monthly', at: now + 10 * DAY } } }), 'asleep', now)!;

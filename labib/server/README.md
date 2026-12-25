@@ -119,7 +119,7 @@ counts who opened or clicked.
 |---|---|---|
 | a renewal wasn't paid | once the card was refused, never while the result isn't known; after the first try of a period; its other tries (every 12 hours, for `GRACE_DAYS`) are quiet, and the kept computer's email goes when it stops | who pays |
 | the pre-launch price ends | 7 days before the first renewal at the plan's own price | who pays |
-| a plan was paid for | every checkout of a plan, also after it had ended; not a renewal, a plan change or an hour of voice | the buyer |
+| a plan was paid for | every checkout of a plan, also after it had ended; not a renewal, a plan change or an hour of voice. One that started without its webhook waits 10 minutes for the saved card, and says so if there is none | the buyer |
 | the renewal was cancelled | when the person cancels it, also while a payment is owed: the card isn't tried again, and the date is the end of the grace days | who pays |
 | a refund was made | after the payment service took it | whose card it was |
 | a free plan was given | from the admin console; not when the same plan and end are given again | its person |
@@ -148,6 +148,7 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | moving a computer to another server failed (it went back to the old one), has been stuck for over 30 minutes after the switch, or left a copy that can't be deleted; not one that was cancelled | at once |
 | renewals that end in an error (not a declined card: that is the customer's) | at once |
 | a charge whose result nobody knows (`billing.open`), with its order | after a day |
+| a customer paid on the payment page and what they paid for can't be started (`billing.paid`), with its order; not a page that nobody paid | after 15 minutes |
 | a payment that came and couldn't be used: the plan had ended or was paid by another order, an unknown order, a wrong amount, a page paid twice (`payment:unapplied`) | at once |
 | the newest nightly copy of a running or sleeping computer is over 36 hours old (looked at hourly; a new computer has 48 hours) | within the hour |
 | 10 answers with a 500 within 5 minutes, in one process | at once |

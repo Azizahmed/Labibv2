@@ -134,6 +134,13 @@ describe('EdfaPay', () => {
     expect((await look([row('DECLINED', { transactionType: 'REFUND' })])).found).toBeNull();
     // one refused and one taken: it was paid
     expect((await look([row('DECLINED'), row('APPROVED', { transactionId: 'tx-2' })])).found).toMatchObject({ status: 'approved', transactionId: 'tx-2' });
+    // the card's token when the row has it, a payment given back since, and one paid twice
+    expect((await look([row('APPROVED', { recurringToken: 'tok-9', totalRefundAmount: '0' })])).found).toEqual({ status: 'approved', transactionId: 'tx-1', amountHalalas: 8_900, recurringToken: 'tok-9' });
+    expect((await look([row('APPROVED', { recurringToken: null, totalRefundAmount: null })])).found).toEqual({ status: 'approved', transactionId: 'tx-1', amountHalalas: 8_900 });
+    expect((await look([row('APPROVED', { totalRefundAmount: '89.00' })])).found).toMatchObject({ refunded: true });
+    expect((await look([row('APPROVED'), row('APPROVED', { transactionId: 'tx-r', transactionType: 'REFUND' })])).found).toMatchObject({ transactionId: 'tx-1', refunded: true });
+    expect((await look([row('APPROVED', { totalRefundAmount: '89' }), row('APPROVED', { transactionId: 'tx-2' })])).found).toEqual({ status: 'approved', transactionId: 'tx-2', amountHalalas: 8_900 });
+    expect((await look([row('APPROVED'), row('APPROVED', { transactionId: 'tx-2' })])).found).toMatchObject({ transactionId: 'tx-1', others: [{ transactionId: 'tx-2', amountHalalas: 8_900 }] });
     await expect(look([], { status: 500 })).rejects.toMatchObject({ code: 'provider_error' });
   });
 });
