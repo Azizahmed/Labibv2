@@ -609,10 +609,16 @@ export type CloudDesktopLink = z.infer<typeof CloudDesktopLinkSchema>;
 
 /** what the backend keeps of a notice: the bot's name and the kind, never text (§5.8 item 8) */
 // LABIB: `credit_low`: the backend's own warning that the compute provider's credit runs low, on Labib's operator accounts only
-export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you', 'credit_low']);
+// `out_of_memory`: the backend's own: this computer ran out of memory and its server started it again
+export const CloudNoticeKind = z.enum(['done', 'failed', 'needs-you', 'credit_low', 'out_of_memory']);
 export const CloudNoticeSchema = z.object({ seq: z.number().int().positive(), at: Ms, bot: z.string().max(80), kind: CloudNoticeKind, threadId: z.string().optional() });
 export type CloudNotice = z.infer<typeof CloudNoticeSchema>;
-/** `GET /v1/computer/notices?after=<seq>` */
+/**
+ * `GET /v1/computer/notices?after=<seq>&kinds=<kind,…>`
+ * LABIB: `kinds`: the kinds added after the first apps that this app can read. An app refuses the whole answer over a kind
+ * it doesn't know, so the backend sends a newer kind only to an app that names it here.
+ */
+export const CLOUD_NOTICE_KINDS_ADDED = 'out_of_memory';
 export const CloudNoticesSchema = z.object({ seq: z.number().int().nonnegative(), items: z.array(CloudNoticeSchema) });
 export type CloudNotices = z.infer<typeof CloudNoticesSchema>;
 

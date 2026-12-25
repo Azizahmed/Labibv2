@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -91,6 +91,34 @@ describe('setup-host.sh', () => {
     expect(sync.indexOf('rm -rf "$ACME_HOME/${name}_ecc"')).toBeGreaterThan(sync.indexOf('--remove -d "$name"'));
     // the name comes from a file name matched by c*.c.labib.bot.crt or c*.<domain>.crt, never empty
     expect(sync).toMatch(/for f in "\$CERTS"\/c\*\.c\.labib\.bot\.crt "\$CERTS"\/c\*\."\$DOMAIN"\.crt; do/);
+  });
+
+  it('leaves a note for hostd: does this host wait for a restart (Ubuntu, Debian); a host without apt gets none', () => {
+    const sync = read('labib-nginx-sync');
+    const note = /^reboot_note\(\) \{\n[\s\S]*?\n\}\n/m.exec(sync)![0];
+    const at = mkdtempSync(join(tmpdir(), 'labib-reboot-'));
+    const run = () => {
+      execFileSync(SH, ['-s'], { input: `${note}reboot_note\n`, env: { ...process.env, HOST_DIR: shPath(join(at, 'host')), REBOOT_MARK: shPath(join(at, 'mark')), APT_ETC: shPath(join(at, 'apt')) } });
+      return existsSync(join(at, 'host', 'reboot-required')) ? readFileSync(join(at, 'host', 'reboot-required'), 'utf8').trim() : null;
+    };
+    expect(run()).toBeNull();
+    mkdirSync(join(at, 'apt'));
+    expect(run()).toBe('no');
+    writeFileSync(join(at, 'mark'), '');
+    expect(run()).toBe('yes');
+    rmSync(join(at, 'mark'));
+    expect(run()).toBe('no');
+    rmSync(at, { recursive: true, force: true });
+    // from a folder of root's that hostd can only read: never the host's /run, where Docker's socket is
+    expect(sync).toMatch(/HOST_DIR=\$\{HOST_DIR:-\/var\/lib\/labib-host\}/);
+    const code = read('compose.yml').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+    expect(code).toMatch(/- \/var\/lib\/labib-host:\/host:ro/);
+    expect(code).not.toMatch(/- \/(var\/)?run:/);
+    expect(loadConfig({ HOSTD_TOKEN: 't'.repeat(32), KNOCK_TOKEN: 'k'.repeat(32) }).HOST_DIR).toBe('/host');
+  });
+
+  it('lets hostd read Docker’s events, which tell why a computer restarted', () => {
+    expect(read('compose.yml')).toMatch(/^ +EVENTS: 1$/m);
   });
 
   it('asks for a certificate key acme.sh still makes: it refuses ec-256 without --force', () => {

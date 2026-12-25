@@ -15,6 +15,8 @@ export interface ContainerInspect {
   /** the networks it is on, by name, each with the ID it was joined by (a stopped container keeps it) */
   NetworkSettings?: { Networks?: Record<string, { NetworkID?: string }> | null };
 }
+/** one of a container's events; `at` in ms */
+export interface DockerEvent { container: string; action: string; at: number; labels: Record<string, string> }
 export interface Mount { Type: 'volume' | 'bind'; Source: string; Target: string; ReadOnly?: boolean }
 export interface ContainerSpec {
   Image: string;
@@ -44,7 +46,11 @@ export interface ContainerSpec {
 export class Docker {
   constructor(private base: string, private f: typeof fetch = (i, init) => fetch(i, init)) {}
 
-  private async call(method: string, path: string, body?: unknown, ok: number[] = [200, 201, 204]): Promise<unknown> {
+  private async call(method: string, path: string, body?: unknown, ok?: number[]): Promise<unknown> {
+    const text = await this.text(method, path, body, ok);
+    try { return text ? JSON.parse(text) : null; } catch { return null; }
+  }
+  private async text(method: string, path: string, body?: unknown, ok: number[] = [200, 201, 204]): Promise<string> {
     let res: Response;
     try {
       res = await this.f(`${this.base}${path}`, {
@@ -58,7 +64,7 @@ export class Docker {
       try { msg = (JSON.parse(text) as { message?: string }).message ?? msg; } catch { /* plain text */ }
       throw new DockerError(res.status, `Docker ${method} ${path.split('?')[0]} answered ${res.status}: ${msg}`);
     }
-    try { return text ? JSON.parse(text) : null; } catch { return null; }
+    return text;
   }
 
   async listContainers(label: string): Promise<ContainerSummary[]> {
@@ -115,6 +121,18 @@ export class Docker {
   /** take a container off a network; `force` also drops an endpoint whose network is gone */
   async disconnectNetwork(network: string, container: string, force = false): Promise<void> {
     await this.call('POST', `/networks/${encodeURIComponent(network)}/disconnect`, { Container: container, Force: force });
+  }
+  /** what happened to containers with this label between two times (ms), oldest first: one JSON object a line, of the last 256 events Docker remembers */
+  async containerEvents(since: number, until: number, actions: string[], label: string): Promise<DockerEvent[]> {
+    const filters = encodeURIComponent(JSON.stringify({ type: ['container'], event: actions, label: [label] }));
+    const text = await this.text('GET', `/events?since=${Math.floor(since / 1000)}&until=${Math.floor(until / 1000)}&filters=${filters}`);
+    return text.split('\n').filter((l) => l.trim()).flatMap((l) => {
+      try {
+        const e = JSON.parse(l) as { Action?: string; time?: number; timeNano?: number; Actor?: { ID?: string; Attributes?: Record<string, string> } };
+        const at = e.timeNano ? Math.round(e.timeNano / 1e6) : (e.time ?? 0) * 1000;
+        return e.Action && e.Actor?.ID && at ? [{ container: e.Actor.ID, action: e.Action, at, labels: e.Actor.Attributes ?? {} }] : [];
+      } catch { return []; }
+    }).sort((a, b) => a.at - b.at);
   }
   /** the daemon's OCI runtimes by name; null when the proxy doesn't let hostd ask (`INFO=0`) */
   async runtimes(): Promise<Record<string, unknown> | null> {

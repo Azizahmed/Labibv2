@@ -50,6 +50,8 @@ function cloudTitle(name: string, kind: 'done' | 'needs' | 'failed', where?: str
 }
 
 const TITLES: Rule[] = [
+  [/^Your cloud computer ran out of memory and restarted$/, () => 'نفدت ذاكرة كمبيوترك السحابي فأُعيد تشغيله'],
+  [/^(.+ Cloud Computer) ran out of memory and restarted$/s, (m) => `نفدت ذاكرة ${computerWords(m[1]!)} فأُعيد تشغيله`],
   [/^Approval needed: (.+)$/s, (m) => `مطلوب إذنك: ${iso(m[1]!)}`],
   [/^(.+) reached its goal$/s, (m) => `حقّق ${iso(m[1]!)} هدفه`],
   [/^(.+) needs you for its goal$/s, (m) => `يحتاجك ${iso(m[1]!)} لإكمال هدفه`],
@@ -84,6 +86,7 @@ const listWords = (list: string) => list.replace(/ and (\d+) more$/, ' و$1 غي
 const someone = (who: string) => (who === 'A user' ? 'مستخدم' : who === 'Someone' ? 'شخص ما' : iso(who));
 
 const BODIES: Rule[] = [
+  [/^What was running there was cut off\. The files are still there\.$/, () => 'توقف ما كان يعمل عليه. الملفات باقية كما هي.'],
   [/^Done$/, () => 'انتهى'],
   [/^Error: (.+)$/s, (m) => `خطأ: ${m[1]}`],
   [/^Back in a moment\.$/, () => 'يعود بعد لحظة.'],

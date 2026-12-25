@@ -159,3 +159,12 @@ describe('CloudApi confirms the account’s email', () => {
     expect((await read({ emailVerified: false, confirmEmail: 'later' })).confirmEmail).toBeUndefined();
   });
 });
+
+// LABIB: a notice's kind this app doesn't know would refuse the whole answer, so it says which newer ones it can read
+it('CloudApi.notices names the newer kinds it can read', async () => {
+  const asked: string[] = [];
+  const fetch = (async (input: string | URL | Request) => { asked.push(new URL(String(input)).search); return Response.json({ seq: 4, items: [{ seq: 4, at: 1, bot: 'Labib', kind: 'out_of_memory' }] }); }) as typeof globalThis.fetch;
+  const api = new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch });
+  expect((await api.notices(3)).items.map((n) => n.kind)).toEqual(['out_of_memory']);
+  expect(asked).toEqual(['?after=3&kinds=out_of_memory']);
+});

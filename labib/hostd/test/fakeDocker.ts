@@ -27,6 +27,13 @@ export class FakeDocker {
   onJob: (c: FakeContainer) => Promise<number> = async () => 0;
   /** the next call to this path prefix fails with this status */
   failNext: { prefix: string; status: number } | null = null;
+  /** what `GET /events` tells of (`tell`); a status: the proxy refuses it (EVENTS=0) */
+  events: { at: number; action: string; container: string; labels: Record<string, string> }[] | number = [];
+  /** one event of a container, at a time (ms) */
+  tell(name: string, action: string, at: number): void {
+    const c = this.containers.get(name)!;
+    if (Array.isArray(this.events)) this.events.push({ at, action, container: c.id, labels: c.spec.Labels ?? {} });
+  }
   private n = 0;
 
   fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -122,6 +129,13 @@ export class FakeDocker {
         delete c.nets[m[1]!];
       }
       return new Response(null, { status: 200 });
+    }
+    if (method === 'GET' && path === '/events') {
+      if (!Array.isArray(this.events)) return this.json(this.events, { message: 'forbidden' });
+      const q = (k: string) => Number(url.searchParams.get(k)) * 1000;
+      const f = JSON.parse(url.searchParams.get('filters')!) as { event: string[]; label: string[] };
+      const told = this.events.filter((e) => e.at >= q('since') && e.at <= q('until') && f.event.includes(e.action) && f.label.every((l) => l in e.labels));
+      return new Response(told.map((e) => `${JSON.stringify({ Type: 'container', Action: e.action, Actor: { ID: e.container, Attributes: { ...e.labels, image: 'x' } }, time: Math.floor(e.at / 1000), timeNano: e.at * 1e6 })}\n`).join(''));
     }
     if (method === 'GET' && path === '/info') return this.runtimes ? this.json(200, { Runtimes: this.runtimes }) : this.json(403, { message: 'forbidden' });
     return this.json(404, { message: `fake docker: no route ${method} ${path}` });

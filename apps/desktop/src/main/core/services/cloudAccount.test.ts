@@ -210,6 +210,16 @@ describe('the cloud account', () => {
     expect(file.noticeSeq).toBe(3);
   });
 
+  // LABIB: the backend's own notice about the computer, no bot's
+  it('says in plain words that the cloud computer ran out of memory and restarted', async () => {
+    const acc = mac.services.cloudAccount;
+    notified.length = 0;
+    fake.addNotice('out_of_memory', 'Labib');
+    await acc.poll();
+    await acc.poll();
+    expect(notified).toEqual([expect.objectContaining({ title: 'Your cloud computer ran out of memory and restarted', body: 'What was running there was cut off. The files are still there.' })]);
+  });
+
   it('passes the backend’s refusals on by state, and starts a sleeping computer', async () => {
     const acc = mac.services.cloudAccount;
     fake.set('on-hold');

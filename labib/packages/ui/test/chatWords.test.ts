@@ -232,6 +232,8 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
     expect(ar('Device paired', 'iPhone can now control Labib.')).toEqual({ title: 'رُبط جهاز', body: 'يمكن لـiPhone الآن التحكم في لبيب.' });
     expect(ar('Ada', 'Done').body).toBe('انتهى');
     expect(ar('Ada', 'Error: the agent crashed').body).toBe('خطأ: the agent crashed');
+    expect(ar('Your cloud computer ran out of memory and restarted', 'What was running there was cut off. The files are still there.')).toEqual({ title: 'نفدت ذاكرة كمبيوترك السحابي فأُعيد تشغيله', body: 'توقف ما كان يعمل عليه. الملفات باقية كما هي.' });
+    expect(ar('Acme Cloud Computer ran out of memory and restarted', '').title).toBe('نفدت ذاكرة كمبيوتر Acme السحابي فأُعيد تشغيله');
     expect(ar('Ada finished · Acme Cloud Computer', 'On Acme Cloud Computer')).toEqual({ title: 'أنهى Ada عمله · كمبيوتر Acme السحابي', body: 'على كمبيوتر Acme السحابي' });
     expect(ar('Ada needs you').title).toBe('يحتاجك Ada');
     expect(ar('Ada couldn’t finish · My Cloud Computer').title).toBe('لم يستطع Ada الإنهاء · كمبيوتري السحابي');
