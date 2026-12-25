@@ -15,8 +15,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'place-line',
         title: 'Messages wait when your cloud computer is full',
-        description: 'Your plan sets how many agents work on your cloud computer at once. A message to one more used to fail. Now it waits and starts when an agent finishes. You can cancel it until then.',
-        ar: { title: 'رسالتك تنتظر دورها حين يمتلئ كمبيوترك السحابي', description: 'تحدد باقتك عدد الوكلاء الذين يعملون على كمبيوترك السحابي في الوقت نفسه. كانت الرسالة إلى وكيل زائد تفشل. صارت تنتظر دورها وتبدأ تلقائيا عندما ينتهي أحد الوكلاء، ويمكنك إلغاؤها قبل ذلك.' },
+        description: 'Your plan sets how many agents work on your cloud computer at once. A message to an agent over that number used to fail. It now waits and starts when one finishes, and you can cancel it.',
+        ar: { title: 'رسالتك تنتظر دورها حين يمتلئ كمبيوترك السحابي', description: 'تحدد باقتك عدد الوكلاء الذين يعملون على كمبيوترك السحابي في الوقت نفسه. كانت الرسالة إلى وكيل فوق هذا العدد تفشل. صارت تنتظر دورها وتبدأ تلقائيا عندما ينتهي أحد الوكلاء، ويمكنك إلغاؤها قبل ذلك.' },
       },
       {
         id: 'pages-language',
@@ -27,8 +27,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'repair-arabic',
         title: 'Repair notes in Arabic',
-        description: 'In Arabic, what Labib writes after it repairs, restarts or moves your cloud computer is now in Arabic, older notes included.',
-        ar: { title: 'ملاحظات الإصلاح بالعربية', description: 'ما يكتبه لبيب بعد إصلاح كمبيوترك السحابي أو إعادة تشغيله أو نقله صار بالعربية، ومنه الملاحظات القديمة.' },
+        description: 'When the app is in Arabic, the notes Labib writes after it repairs, restarts or moves your cloud computer are in Arabic too, older ones included.',
+        ar: { title: 'ملاحظات الإصلاح بالعربية', description: 'ما يكتبه لبيب بعد إصلاح كمبيوترك السحابي أو إعادة تشغيله أو نقله صار بالعربية، بما في ذلك الملاحظات القديمة.' },
       },
     ],
   },

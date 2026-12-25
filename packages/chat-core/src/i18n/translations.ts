@@ -54,7 +54,7 @@ const ar: Messages = {
   'settings.page.billing.desc': 'باقتك وما تدفعه.',
   'settings.page.team': 'الفريق',
   'settings.page.team.desc': 'الأشخاص والأدوار وتسجيلات دخول الذكاء الاصطناعي للفريق.',
-  'settings.page.providers': 'مزودي الذكاء الاصطناعي',
+  'settings.page.providers': 'مزودو الذكاء الاصطناعي',
   'settings.page.providers.desc': 'مزودو الذكاء الاصطناعي الذين يعمل عليهم وكلاؤك.',
   'settings.page.usage': 'الاستخدام',
   'settings.page.usage.desc': 'كم تبقى من باقاتك، وما استخدمه وكلاؤك.',

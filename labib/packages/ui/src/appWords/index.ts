@@ -553,7 +553,7 @@ const NAV_TITLES: Record<string, string> = {
   'Groups to bring': 'labib.app.nav.trGroups', Vault: 'labib.app.nav.trVault', 'Git and GitHub': 'labib.app.nav.trGit',
   'Files on your Mac': 'labib.app.nav.trFiles', 'What stays on your Mac': 'labib.app.nav.trSecrets', 'Telegram bot': 'labib.app.nav.telegram',
   'Bot token': 'labib.app.nav.botToken', 'Allowed users': 'labib.app.nav.allowedUsers', 'Saved items': 'labib.app.nav.vault',
-  'Custom connectors': 'labib.app.nav.connectors', 'Plan limits': 'labib.usage.limits', 'What the bots used': 'labib.usage.used',
+  'Custom connectors': 'labib.app.nav.connectors', 'Bot API keys': 'labib.app.nav.apiKeys', 'MCP Server': 'labib.app.nav.mcpServer', 'Plan limits': 'labib.usage.limits', 'What the bots used': 'labib.usage.used',
   Activity: 'labib.usage.activity', 'By model': 'labib.usage.byModel', 'By agent': 'labib.usage.byAgent', Version: 'labib.app.nav.version',
   Links: 'labib.app.nav.links', Credits: 'labib.app.nav.credits', 'What’s new': 'labib.app.nav.whatsNew', Permissions: 'labib.app.nav.permissions',
   'Speech model': 'labib.app.nav.speechModel', 'All speech models': 'labib.app.nav.allSpeech', 'Which language?': 'labib.app.nav.language',
