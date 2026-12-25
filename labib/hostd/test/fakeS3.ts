@@ -54,8 +54,8 @@ export async function fakeS3(o: { bucket?: string; now?: () => number } = {}) {
     if (s.down) { req.socket.destroy(); return; }
     const u = new URL(req.url!, `http://${req.headers.host}`);
     const path = decodeURIComponent(u.pathname);
-    const virtual = (req.headers.host ?? '').startsWith(`${bucket}.`);
-    const key = virtual ? path.slice(1) : path.startsWith(`/${bucket}/`) ? path.slice(bucket.length + 2) : '';
+    const virtual = (req.headers.host ?? '').startsWith(`${s.bucket}.`);
+    const key = virtual ? path.slice(1) : path.startsWith(`/${s.bucket}/`) ? path.slice(s.bucket.length + 2) : '';
     const q = u.searchParams;
     const m = req.method!;
     const what: Seen['what'] = !key ? 'other' : m === 'POST' && q.has('uploads') ? 'create' : m === 'PUT' && q.has('partNumber') && q.has('uploadId') ? 'part' : m === 'POST' && q.has('uploadId') ? 'complete'
@@ -77,7 +77,7 @@ export async function fakeS3(o: { bucket?: string; now?: () => number } = {}) {
     if (what === 'create') {
       const id = `${randomBytes(9).toString('base64')}/+=`; // stores' ids have such characters
       uploads.set(id, { key, parts: new Map() });
-      say(200, `<?xml version="1.0"?><InitiateMultipartUploadResult><Bucket>${bucket}</Bucket><Key>${key}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
+      say(200, `<?xml version="1.0"?><InitiateMultipartUploadResult><Bucket>${s.bucket}</Bucket><Key>${key}</Key><UploadId>${id}</UploadId></InitiateMultipartUploadResult>`);
     } else if (what === 'part') {
       if (!up || up.key !== key) { no(404, 'NoSuchUpload'); return; }
       if (Number(req.headers['content-length']) !== all.length) { no(400, 'IncompleteBody'); return; }
