@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
 const links = h.links as FakeLink[];
 const fail = (code: string) => Object.assign(new Error(code), { code });
 
-vi.mock('../platform/push', () => ({ ensurePush: async () => ({ state: 'unknown' }) }));
+vi.mock('../platform/push', () => ({ ensurePush: async () => ({ state: 'unknown' }), forgetPushToken: async () => undefined }));
 vi.mock('../platform/storage', () => ({
   loadComputers: async () => h.file, saveComputers: async (f: unknown) => { h.file = f; }, loadSettings: async () => (await import('./settings')).DEFAULT_SETTINGS, saveSettings: async () => undefined,
   loadWorkspaceLists: async () => ({}), saveWorkspaceLists: async () => undefined, getToken: async (id: string) => `t-${id}`, setToken: async () => undefined, deleteToken: async () => undefined,
