@@ -116,6 +116,7 @@ export type Knock = 'waking' | 'asleep' | 'stopped' | 'not_ready' | 'unknown';
  * .claude.json, .codex, .config, .labib/profiles, .labib/members, /data/workspace and /data/core stay in.
  *  - home/.local/share/claude: Claude Code's programs; the core installs it again at its start (`agentSetup.start()`,
  *    apps/desktop/src/main/core/services/agentSetup.ts, called from core/app.ts);
+ *  - home/.claude/downloads: the program its installer is fetching or left behind when it was cut off (156 MB, seen 2026-12-25);
  *  - home/.labib/free-agent: OpenCode's programs; `freeAgent.start()` (services/freeAgent.ts) installs it again;
  *  - home/.local/share/opencode/{bin,log,snapshot,tool-output,node_modules,cache}: its downloaded tools and logs (its
  *    auth.json and opencode.db stay: sign-in and history);
@@ -125,6 +126,7 @@ export type Knock = 'waking' | 'asleep' | 'stopped' | 'not_ready' | 'unknown';
  */
 export const BACKUP_EXCLUDES: readonly string[] = [
   './home/.local/share/claude',
+  './home/.claude/downloads',
   './home/.labib/free-agent',
   './home/.local/share/opencode/bin',
   './home/.local/share/opencode/log',

@@ -333,9 +333,20 @@ status() { for name in xvnc bus desktop voxl egress netcheck headless; do runnin
 # What the container keeps in the foreground once everything has started: the logs, followed by an unprivileged user with
 # no capabilities and no way to gain any, so the long-lived process the container's init waits on isn't root. (The tiny
 # init itself, docker-init or tini, stays root: it only reaps; every service already runs as labib or labib-core.)
+# A stop (sleep, an update, the host's own restart) is told to this process alone, and when it ends everything else is
+# killed at once. So it passes the word on to the core, which is the same user's, and waits for it to finish: 9 s at most,
+# under docker stop's 10 (the core gives itself 8). Before 2026-12-25 every sleep cut the core off.
 follow() {
-  exec setpriv --reuid=labib-core --regid=labib-core --init-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- tail -F "$LOG"/*.log
+  exec setpriv --reuid=labib-core --regid=labib-core --init-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs -- bash -c "$FOLLOW" follow "$LOG" "$RUN/headless.pid"
 }
+FOLLOW='tail -F "$1"/*.log & t=$!
+end() {
+  trap "" TERM INT
+  p=$(cat "$2" 2>/dev/null) && kill -TERM "$p" 2>/dev/null && for _ in $(seq 90); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+  kill "$t" 2>/dev/null; exit 0
+}
+trap '"'"'end "$@"'"'"' TERM INT
+wait "$t"'
 
 case "${1:-}" in
   start) start ;;

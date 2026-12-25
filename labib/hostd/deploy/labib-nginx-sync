@@ -65,6 +65,8 @@ while :; do
       echo "$also" | grep -qx "$name" && continue
       rm -f "$CERTS/$name.crt" "$CERTS/$name.key"
       [ -z "$WILDCARD_DIR" ] && "$ACME" --home "$ACME_HOME" --remove -d "$name" --ecc >/dev/null 2>&1
+      # --remove only forgets it: the folder, with the private key in it, stays
+      rm -rf "$ACME_HOME/${name}_ecc"
       log "removed the certificate of $name"
     done
     if nginx -t -q 2>/dev/null; then nginx -s reload && log "nginx reloaded ($(echo "$ids" | grep -c . ) computer(s))"; else log "ERROR nginx -t failed; not reloaded"; fi

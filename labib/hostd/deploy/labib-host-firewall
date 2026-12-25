@@ -7,11 +7,17 @@
 #  2. From containers: nothing on a private or link-local network. A cloud VM's metadata service (169.254.169.254) hands
 #     whoever asks the machine's identity and settings, and a computer runs a stranger's programs. Answers to connections
 #     from outside pass first. The host's own calls to a computer (127.0.0.1:<port>) don't go through this chain.
+#  3. From containers to this host itself: 80 and 443 only (a computer may open a page another one shares), never its ssh.
+#     Only new connections: the answers to hostd's and nginx's own calls to a computer pass.
 set -eu
 add() { t=$1; chain=$2; shift 2; "$t" -w -C "$chain" "$@" 2>/dev/null || "$t" -w -I "$chain" "$@"; }
 for t in iptables ip6tables; do
   "$t" -w -L INPUT -n >/dev/null 2>&1 || continue
   add "$t" INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
+  for bridge in docker0 br-+; do
+    add "$t" INPUT -i "$bridge" -p tcp -m multiport ! --dports 80,443 -m conntrack --ctstate NEW -j DROP
+    add "$t" INPUT -i "$bridge" -p udp -m conntrack --ctstate NEW -j DROP
+  done
 done
 iptables -w -N DOCKER-USER 2>/dev/null || true
 for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16; do add iptables DOCKER-USER -d "$net" -j DROP; done
