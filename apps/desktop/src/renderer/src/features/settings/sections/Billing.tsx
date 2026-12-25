@@ -70,7 +70,7 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 }
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
-function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: pays again with a new card (the account page can't change one); a team's goes to its page */ onPay?: () => void; payLoading?: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
+function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; /** LABIB: no saved card to renew with */ noCard?: boolean; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: pays again with a new card (the account page can't change one); a team's goes to its page */ onPay?: () => void; payLoading?: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
   const pay = () => (opts.onPay ? <Button size="xs" variant="primary" loading={opts.payLoading} onClick={opts.onPay}>{t('labib.acct.updateCard')}</Button> : fix(t('labib.acct.updateCard'))); // LABIB
   const who = opts.team ? 'team' : 'own'; // LABIB: whose computer the sentences name
@@ -101,7 +101,8 @@ function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number;
       }
       // on its free trial: nothing charged yet, the first charge the day it ends
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-      fact = opts.trialEndsAt ? { label: t('labib.acct.fact.firstCharge'), value: dateWords(opts.trialEndsAt, now), sub: t('labib.acct.fact.freeUntil') }
+      fact = opts.noCard && opts.periodEnd ? { label: t('labib.acct.fact.paidUntil'), value: dateWords(opts.periodEnd, now), sub: t('labib.acct.fact.noCard') }
+        : opts.trialEndsAt ? { label: t('labib.acct.fact.firstCharge'), value: dateWords(opts.trialEndsAt, now), sub: t('labib.acct.fact.freeUntil') }
         : opts.periodEnd ? { label: t('labib.acct.fact.nextCharge'), value: dateWords(opts.periodEnd, now), sub: t('labib.acct.fact.renews') } : null;
   }
   return { band, fact };
@@ -121,7 +122,7 @@ function OwnPlanCard({ view, phase, onChange, onYearly }: { view: CloudAccountVi
   const status = planStatus(phase, !!sub.trialEndsAt);
   const credit = view.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: name, periodEnd: sub.periodEnd, ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
+    plan: name, periodEnd: sub.periodEnd, ...(sub.noCard ? { noCard: true } : {}), ...(sub.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(view.account?.exportUntil ? { exportUntil: view.account.exportUntil } : {}),
     scheduled: card.scheduled ? [card.scheduled] : [], onKeep: () => void cancelPlanChange(), keepLoading: !!busy.cancelPlanChange, portalLoading: !!busy.portal, back,
     onPay: () => void buyCloud(sub.plan, sub.interval), payLoading: !!busy.checkout, // LABIB
   }, now);
@@ -212,7 +213,7 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const credit = tm.computer?.credit;
   const { band, fact } = phaseParts(phase, {
-    plan: plan || t('labib.acct.teamPlanFallback'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(tm.computer?.exportUntil ? { exportUntil: tm.computer.exportUntil } : {}),
+    plan: plan || t('labib.acct.teamPlanFallback'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.noCard ? { noCard: true } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(tm.computer?.exportUntil ? { exportUntil: tm.computer.exportUntil } : {}),
     scheduled: card.scheduled, onKeep: () => void cancelPlanChange(team.id), keepLoading: !!busy[busyKey('cancelPlanChange', team.id)], portalLoading: !!busy[busyKey('portal', team.id)],
   }, now);
   const price = card.per || card.price; // LABIB: "SAR 499 / month" in the interface's language (was a regex on the English)

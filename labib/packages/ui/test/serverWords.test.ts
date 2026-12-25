@@ -62,7 +62,7 @@ describe('the backend’s own words in Arabic', () => {
   it('say what became of a plan change’s payment', () => {
     const src = readFileSync(join(SERVER, 'services/billing.ts'), 'utf8');
     const words = [...src.slice(src.indexOf('CHANGE_WORDS = {'), src.indexOf('};', src.indexOf('CHANGE_WORDS = {'))).matchAll(/: '([^']+)'/g)].map((m) => m[1]!);
-    expect(words).toHaveLength(5);
+    expect(words).toHaveLength(6);
     const declined = /'(Your card was declined[^']+)'/.exec(src)![1]!;
     for (const line of [...words, declined]) {
       expect(errorWords('conflict', line, 'en')).toBe(line);

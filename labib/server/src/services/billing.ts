@@ -4,7 +4,7 @@ import {
   type CloudPlanId, type CloudPortalResponse, type CloudShape,
 } from '@appubot/protocol';
 import { WebhookSignatureError, type ChargeResult, type PaymentEvent } from '../adapters/payment/types';
-import type { Ctx } from '../context';
+import { enqueue, type Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, ComputerRow, PaymentMeta, PaymentRow, SubscriptionRow } from '../db/tables';
 import { E } from '../errors';
@@ -26,6 +26,25 @@ const ASK_AFTER_MS = 2 * MINUTE;
 const ASK_AGAIN_MS = 60 * MINUTE;
 /** still unknown after this long: the operators are told, and it stays open until they settle it (admin/settle.ts) */
 export const OPEN_LIMIT_MS = DAY;
+/**
+ * A payment page nothing was heard of: the gateway's list is asked about it this long after it was opened, and that is all
+ * (most were simply closed, so an order nobody paid is no trouble and no news). The list is rate-limited per key.
+ */
+const PAGE_LOOKS_MS = [10 * MINUTE, 40 * MINUTE, 4 * 60 * MINUTE, DAY, 3 * DAY];
+/** and this long after its person came back from it with success: once per order, however often that page is opened */
+const RETURN_LOOKS_MS = [30_000, 2 * MINUTE, 10 * MINUTE];
+/** a page older than this isn't looked up (a server that was off for days still gives each its last look) */
+const PAGE_OLD_MS = 7 * DAY;
+/** the looks of one round, and those of one account among them */
+const LOOKS_A_ROUND = 20;
+const LOOKS_AN_ACCOUNT = 3;
+/** of one account's pages in a day, those looked up right after it came back from them; more wait for the rounds */
+const RETURNS_A_DAY = 5;
+/** a page known to be paid whose plan couldn't be started: tried again in the next round, and the owner is told after two */
+const PAID_AGAIN_MS = 5 * MINUTE;
+const PAID_TELL_MS = 15 * MINUTE;
+/** one at a time works on a payment page's order; a process that stopped in the middle holds it no longer than this */
+const HELD_MS = 2 * MINUTE;
 /** what a plan change whose payment isn't settled answers (in Arabic: labib/packages/ui, serverWords) */
 export const CHANGE_WORDS = {
   waiting: 'We’re waiting for the payment service to confirm your payment. Your plan changes by itself once it’s confirmed. We won’t charge your card again before we know.',
@@ -33,6 +52,7 @@ export const CHANGE_WORDS = {
   changed: 'Your plan changed a moment ago. Check it, then try again.',
   unreached: 'We couldn’t reach the payment service, so nothing was charged and your plan is as it was. Try again in a little while.',
   tooLate: 'We received your payment, but your plan had changed before it arrived. Write to support@labib.bot and we’ll refund it.',
+  noCard: 'There’s no saved card for this plan, so nothing was charged and the plan was not changed. You can pay with a card when the plan is due, and change it after that.',
 };
 
 type Plan = { plan: CloudPlanId; interval: CloudInterval; seats?: number };
@@ -46,6 +66,15 @@ export const teamIdOf = (pay: PaymentRow): string => pay.meta.teamId ?? `team_${
 const subIdOf = (pay: PaymentRow): string => `sub_${pay.id.replace(/^ord_/, '')}`;
 /** an order that charges a saved card (the others are paid on the gateway's page) */
 const isCharge = (pay: PaymentRow): boolean => pay.purpose === 'renewal' || pay.purpose === 'upgrade';
+/** a payment page that may have been paid without our knowing: open, or refused once and its person came back with success after all */
+const canLook = (pay: PaymentRow, now: number): boolean => !isCharge(pay) && now - pay.createdAt < PAGE_OLD_MS && !pay.meta.passed
+  && (pay.status === 'pending' || (pay.status === 'declined' && !!pay.providerTxnId && !!pay.meta.returnedAt));
+/** its next look is due: a moment to look at has passed since the last one (several missed are one) */
+function lookDue(pay: PaymentRow, now: number): boolean {
+  const { askedAt = 0, returnedAt, paidThere } = pay.meta;
+  if (paidThere) return now - askedAt >= PAID_AGAIN_MS;
+  return [...PAGE_LOOKS_MS.map((ms) => pay.createdAt + ms), ...(returnedAt ? RETURN_LOOKS_MS.map((ms) => returnedAt + ms) : [])].some((at) => at <= now && at > askedAt);
+}
 
 /** what a charge that was paid changes on its subscription as it is now, or why there is nothing it can change any more */
 function paidFor(pay: PaymentRow, sub: SubscriptionRow | undefined, now: number): Partial<SubscriptionRow> | string {
@@ -119,6 +148,8 @@ export class BillingService {
     if (!account.emailVerified) throw E.emailUnverified();
     await refuseLeaving(this.ctx, account.id);
     const work = isWorkPlan(req.plan);
+    // a renewal that wasn't paid, paid here for the same plan: at the offer's price it would have been charged at, and that month counts
+    let held: { priceHalalas: number; months: number } | null = null;
     if (!work && (extra.mark || extra.teamId)) throw E.invalid('A team workspace is on a Work plan.');
     if (work) {
       const max = PLANS[req.plan].maxMembers ?? CLOUD_TEAM_MEMBERS.max;
@@ -127,6 +158,8 @@ export class BillingService {
     } else {
       const sub = await subOf(this.ctx, { kind: 'account', id: account.id });
       if (sub && sub.status === 'active') throw E.conflict('You already have a Labib Cloud plan. Change it from your account page.');
+      const next = sub && ['past_due', 'on_hold'].includes(sub.status) ? await nextCharge(this.ctx, sub) : undefined;
+      if (next?.offer && next.plan === req.plan && next.interval === req.interval) held = { priceHalalas: next.offer.priceHalalas, months: next.offer.monthsLeft ?? 0 };
     }
     // a first plan starts with the trial (when one is on, and only on a plan that has one: Starter): a small charge puts the
     // card on file, the plan's price comes when it ends. Every other plan is charged its price here, whatever the app showed
@@ -135,7 +168,7 @@ export class BillingService {
     const now = this.ctx.clock();
     // the pre-launch offer, when it is on and the order is for its plan: decided here from the server's settings, and kept on
     // the order, so what was promised at checkout holds even if the offer is switched off before the payment lands
-    const offer = offerFits(req.plan, req.interval) ? offerAt(this.ctx.config.starterOffer, now) : null;
+    const offer = held ?? (offerFits(req.plan, req.interval) ? offerAt(this.ctx.config.starterOffer, now) : null);
     const amount = trial ? this.ctx.config.TRIAL_PRICE_HALALAS : offer ? offer.priceHalalas : periodAmount(req.plan, req.interval, work ? req.members : undefined);
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: null, ownerId: null, accountId: account.id, purpose: 'checkout', amount, currency: 'SAR', status: 'pending', providerTxnId: null,
@@ -179,7 +212,10 @@ export class BillingService {
       // (a process that stopped in the middle of a delivery left its order open: this one takes it up)
       const first = await this.ctx.repo.paymentEvents.get(`${this.ctx.payments.name}:${ev.id}`);
       const pay = await this.ctx.repo.payments.get(ev.orderId);
-      if (ev.status !== 'approved' || pay?.status !== 'pending' || (first && this.ctx.clock() - first.receivedAt < MINUTE)) return { status: 'duplicate' };
+      const left = pay?.status === 'pending' && !(first && this.ctx.clock() - first.receivedAt < MINUTE);
+      // (or the look at the gateway finished it meanwhile, without the card's token this one has)
+      const card = pay?.status === 'approved' && !!pay.meta.noCard && !!ev.recurringToken;
+      if (ev.status !== 'approved' || !(left || card)) return { status: 'duplicate' };
     }
     try { return { status: await this.apply(ev) }; } catch (e) {
       // not handled: forget the delivery so the gateway's retry is processed
@@ -190,20 +226,36 @@ export class BillingService {
 
   private async apply(ev: PaymentEvent): Promise<'ok' | 'ignored'> {
     if (ev.type !== 'purchase' && ev.type !== 'capture') return 'ignored';
-    let pay = await this.ctx.repo.payments.get(ev.orderId);
+    const pay = await this.ctx.repo.payments.get(ev.orderId);
     if (!pay) {
       this.ctx.log(`payment webhook for an unknown order ${ev.orderId}`);
       if (ev.status === 'approved') this.unapplied(`${ev.orderId}:${ev.transactionId}`, `${ev.amountHalalas} halalas were paid for order ${ev.orderId}, which isn’t one of ours. Look it up at the payment service`);
       return 'ignored';
     }
     if (ev.status === 'pending') return 'ignored';
+    if (isCharge(pay)) return this.applyTo(pay, ev);
+    return this.alone(pay.id, async () => this.applyTo((await this.ctx.repo.payments.get(pay.id)) ?? pay, ev));
+  }
+
+  /** a payment page's order is worked on by one at a time, of the webhook's deliveries and the looks at the gateway, in any process */
+  private async alone<R>(orderId: string, f: () => Promise<R>): Promise<R> {
+    const key = `order:${orderId}`;
+    for (let i = 0; !(await this.ctx.repo.beat(key, this.ctx.clock(), HELD_MS)); i++) {
+      // (the gateway sends its webhook again, and a look comes round again)
+      if (i >= 40) throw E.conflict(`Order ${orderId} is being worked on.`);
+      await this.ctx.sleep(150);
+    }
+    try { return await f(); } finally { await this.ctx.repo.pulses.delete(key); }
+  }
+
+  private async applyTo(pay: PaymentRow, ev: PaymentEvent): Promise<'ok' | 'ignored'> {
     if (pay.status === 'approved') {
       // a charge answered without its transaction's id: a refund needs it
       if (isCharge(pay) && !pay.providerTxnId && ev.status === 'approved') await this.ctx.repo.payments.update(pay.id, { providerTxnId: ev.transactionId });
       // paid on the gateway's page a second time
       else if (!isCharge(pay) && pay.providerTxnId && ev.status === 'approved' && ev.transactionId !== pay.providerTxnId) {
         this.unapplied(`${pay.id}:${ev.transactionId}`, `order ${pay.id} was paid twice: ${ev.amountHalalas} halalas came again. Refund the second payment at the payment service`);
-      }
+      } else if (!isCharge(pay) && ev.status === 'approved') await this.keepCard(pay.id, ev.recurringToken);
       return 'ignored';
     }
     const now = this.ctx.clock();
@@ -217,6 +269,7 @@ export class BillingService {
     if (ev.amountHalalas !== pay.amount) {
       this.ctx.log(`payment ${pay.id}: the gateway says ${ev.amountHalalas} halalas, the order was ${pay.amount}; not applied`);
       this.unapplied(`${pay.id}:${ev.transactionId}`, `order ${pay.id} is for ${pay.amount} halalas and ${ev.amountHalalas} were paid, so nothing was done with it. Refund it at the payment service`);
+      if (!isCharge(pay)) await this.passOver(pay.id, ev.transactionId);
       return 'ignored';
     }
     if (isCharge(pay)) { await this.settleCharge(pay, { status: 'approved', transactionId: ev.transactionId }); return 'ok'; }
@@ -286,8 +339,105 @@ export class BillingService {
     await this.computers.ensure(owner, sub, hostName);
     // before the order is marked paid, so a crash between the two can't lose the email (which waits for the mark)
     if (pay.amount > 0) await this.news.started(pay.id);
-    await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, subscriptionId: sub.id, ownerKind: owner.kind, ownerId: owner.id, updatedAt: this.ctx.clock() });
+    const { id: subscriptionId, recurringToken } = sub;
+    await this.ctx.repo.changePayment(pay.id, (p) => ({
+      status: 'approved', providerTxnId: ev.transactionId, subscriptionId, ownerKind: owner.kind, ownerId: owner.id, updatedAt: this.ctx.clock(), ...(recurringToken ? {} : { meta: { ...p.meta, noCard: true } }),
+    }));
     await this.fitComputer(owner, sub, pay.id);
+    // (started by one that stopped halfway and didn't have the card's token)
+    if (!recurringToken) await this.keepCard(pay.id, ev.recurringToken);
+  }
+
+  /**
+   * The saved card of a plan that started without one, from a webhook that came after all. Only while that payment is the
+   * plan's newest, its payer may still be charged for it, and no card or free plan took its place.
+   */
+  private async keepCard(orderId: string, token: string | undefined): Promise<void> {
+    const pay = token ? await this.ctx.repo.payments.get(orderId) : undefined;
+    const sub = pay?.meta.noCard && pay.subscriptionId ? await this.ctx.repo.subscriptions.get(pay.subscriptionId) : undefined;
+    if (!pay || !sub) return;
+    const newest = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, purpose: 'checkout', status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
+    if (newest?.id !== pay.id || !(await mayCharge(this.ctx, sub, pay.accountId))) return;
+    await this.ctx.repo.changeBilling(sub.id, pay.id, ({ sub: s, pay: p }) => {
+      if (!s || !p?.meta.noCard || s.recurringToken || s.free || !['active', 'past_due', 'on_hold'].includes(s.status)) return null;
+      const { noCard: _had, ...meta } = p.meta;
+      return { sub: { recurringToken: token!, updatedAt: this.ctx.clock() }, pay: { meta } };
+    });
+  }
+
+  /* ------------------------------------------------- payment pages nothing was heard of */
+
+  /** its person came back from the payment page with success: the gateway is asked about it soon, unless the webhook comes first. Safe to call with anything, by anyone */
+  async returned(orderId: string): Promise<void> {
+    const now = this.ctx.clock();
+    const first = await this.ctx.repo.changePayment(orderId, (p) => {
+      const meta = { ...p.meta, returnedAt: now };
+      return p.meta.returnedAt || !canLook({ ...p, meta }, now) ? null : { meta };
+    });
+    if (!first) return;
+    const today = await this.ctx.repo.payments.find({ accountId: first.accountId, createdAt: { gt: now - DAY } });
+    if (today.filter((p) => p.meta.returnedAt).length <= RETURNS_A_DAY) await enqueue(this.ctx, 'billing.look', { orderId }, { key: `look:${orderId}`, runAt: now + RETURN_LOOKS_MS[0]!, replaceDone: false });
+  }
+
+  /** the job after it: answers when to look again, null when it is settled or the rounds have it. What fails here the rounds try again, and tell */
+  async lookReturned(orderId: string): Promise<number | null> {
+    const p = await this.ctx.repo.payments.get(orderId);
+    if (!p?.meta.returnedAt || !canLook(p, this.ctx.clock())) return null;
+    try { await this.look(p); } catch (e) { this.ctx.log(`${p.id} is paid and not started yet: ${errMessage(e)}`); return null; }
+    const after = await this.ctx.repo.payments.get(orderId);
+    const now = this.ctx.clock();
+    if (!after || !canLook(after, now)) return null;
+    return RETURN_LOOKS_MS.map((ms) => p.meta.returnedAt! + ms).find((at) => at > now) ?? null;
+  }
+
+  /** each round: the pages whose look is due, a few at a time, those known to be paid and those their person came back from first */
+  private async lookAtPages(): Promise<void> {
+    const now = this.ctx.clock();
+    const due = (await this.ctx.repo.payments.find({ status: { in: ['pending', 'declined'] }, purpose: { in: ['checkout', 'voice_hour'] }, createdAt: { gt: now - PAGE_OLD_MS } }, { orderBy: ['createdAt', 'desc'] }))
+      .filter((p) => canLook(p, now) && lookDue(p, now));
+    const rank = (p: PaymentRow): number => (p.meta.paidThere ? 0 : p.meta.returnedAt ? 1 : 2);
+    // (then whoever waits longest since the last look; the sort keeps an account's newest first among those never looked at)
+    due.sort((a, b) => rank(a) - rank(b) || (a.meta.askedAt ?? 0) - (b.meta.askedAt ?? 0));
+    const seen = new Map<string, number>();
+    const failed: { key: string; text: string }[] = [];
+    let left = LOOKS_A_ROUND;
+    for (const p of due) {
+      const n = seen.get(p.accountId) ?? 0;
+      if (n >= LOOKS_AN_ACCOUNT) continue;
+      if (left-- <= 0) break;
+      seen.set(p.accountId, n + 1);
+      // the list can't be read: the others wait for the next round
+      try { if ((await this.look(p)) === 'away') break; } catch (e) {
+        this.ctx.log(`${p.id} is paid and not started yet: ${errMessage(e)}`);
+        failed.push({ key: p.id, text: `order ${p.id} (${p.purpose}, ${p.amount} halalas): ${errMessage(e)}` });
+      }
+    }
+    await this.ctx.alerts.state('billing.paid', 'A customer paid, and what they paid for could not be started', failed, PAID_TELL_MS);
+  }
+
+  /** ask the gateway about one page, and do with a payment it lists what its webhook would have done. `away`: the list couldn't be read */
+  private async look(p: PaymentRow): Promise<'looked' | 'away'> {
+    const { repo, payments } = this.ctx;
+    const now = this.ctx.clock();
+    // written down first, in one step: of two workers one asks, and a process that stops here doesn't ask again at once
+    if (!(await repo.changePayment(p.id, (x) => (canLook(x, now) && lookDue(x, now) ? { meta: { ...x.meta, askedAt: now } } : null)))) return 'looked';
+    let found: Awaited<ReturnType<typeof payments.findByOrder>>;
+    try { found = await payments.findByOrder(p.id); } catch (e) { this.ctx.log(`the payment service couldn’t be asked about ${p.id}: ${errMessage(e)}`); return 'away'; }
+    if (!found || found.status === 'pending') return 'looked';
+    const event = (transactionId: string, amountHalalas: number, status: 'approved' | 'declined', recurringToken?: string): PaymentEvent => ({
+      id: `look:${transactionId}`, transactionId, orderId: p.id, status, rawStatus: 'listed', type: 'purchase', amountHalalas, ...(recurringToken ? { recurringToken } : {}),
+    });
+    if (found.status === 'declined') { await this.apply(event(found.transactionId, found.amountHalalas, 'declined')); return 'looked'; }
+    if (found.refunded) { this.ctx.log(`${p.id} was paid and given back at the payment service; nothing is started for it`); await this.passOver(p.id, found.transactionId); return 'looked'; }
+    if (!(await repo.changePayment(p.id, (x) => (x.status === 'approved' ? null : { meta: { ...x.meta, paidThere: true } })))) return 'looked';
+    this.ctx.log(`${p.id} is paid at the payment service and its webhook hasn’t come: going on without it`);
+    await this.apply(event(found.transactionId, found.amountHalalas, 'approved', found.recurringToken));
+    for (const o of found.others ?? []) await this.apply(event(o.transactionId, o.amountHalalas, 'approved'));
+    return 'looked';
+  }
+
+  private async passOver(orderId: string, transactionId: string): Promise<void> {
+    await this.ctx.repo.changePayment(orderId, (p) => (p.status === 'approved' ? null : { meta: { ...p.meta, passed: transactionId } }));
   }
 
   /** a computer already there whose shape differs from the plan's (a returning customer on another plan) is resized */
@@ -343,6 +493,20 @@ export class BillingService {
     const expiresAt = this.ctx.clock() + PORTAL_TTL_MS;
     const token = signPayload(this.ctx.config.serverSecret, { k: 'portal', a: account.id, v: account.emailVerified, ...(team ? { t: team } : {}), e: expiresAt });
     return { url: `${this.ctx.config.publicUrl}/portal?t=${encodeURIComponent(token)}`, expiresAt };
+  }
+
+  /**
+   * What a plan owes, paid with a card on the payment page, from the account page (a team's: its admins'): the plan as it
+   * is, or as a change that waits makes it, and that card is kept for its renewals.
+   */
+  async payOwed(account: AccountRow, o: Owner): Promise<CloudCheckoutResponse> {
+    const sub = await subOf(this.ctx, o);
+    if (!sub || sub.free || !['past_due', 'on_hold'].includes(sub.status)) throw E.conflict('There’s nothing to pay for this plan now.');
+    const { plan, interval, seats } = await nextCharge(this.ctx, sub);
+    if (o.kind === 'account') return this.checkout(account, { plan, interval, region: sub.region });
+    const team = await this.ctx.repo.teams.get(o.id);
+    const members = Math.max(CLOUD_TEAM_MEMBERS.min, seats ?? 0, await this.ctx.repo.teamMembers.count({ teamId: o.id }));
+    return this.checkout(account, { plan, interval, members, region: sub.region, ...(team ? { teamName: team.name } : {}) }, { teamId: o.id });
   }
 
   /** the subscription ends at the period's end (or no longer does) */
@@ -434,7 +598,7 @@ export class BillingService {
     } else {
       const due = preview.chargeNow?.amount ?? 0;
       if (due > 0) {
-        if (!sub.recurringToken) throw E.conflict('There’s no card on file to charge. Use Manage billing to pay with a new card.');
+        if (!sub.recurringToken) throw E.conflict(CHANGE_WORDS.noCard);
         // (what it changes is on the order: `paidFor`)
         const change = { plan: to.plan, interval: to.interval, ...(to.seats ? { seats: to.seats } : {}), period: sub.periodEnd, newCycle, from: { plan: sub.plan, interval: sub.interval, seats: sub.seats } };
         const said = await this.charge(sub, due, 'upgrade', account.id, `Labib plan change to ${PLANS[to.plan].name}`, { change });
@@ -643,6 +807,7 @@ export class BillingService {
     }
     // an error, not a card that was declined (that is the customer's to put right, and their app says so)
     await this.ctx.alerts.state('billing.renewals', 'Renewals end in an error', failed);
+    try { await this.lookAtPages(); } catch (e) { this.ctx.log(`looking at the payment pages failed: ${errMessage(e)}`); }
   }
 
   private async renewOne(sub: SubscriptionRow): Promise<void> {

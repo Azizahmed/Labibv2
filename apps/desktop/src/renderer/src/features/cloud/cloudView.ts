@@ -120,7 +120,7 @@ export function planCard(v: CloudAccountView | null | undefined, phase: CloudPha
   const billing = phase === 'ending' ? t('labib.acct.card.endsOn', { date: dateWords(sub.periodEnd, now) })
     : phase === 'past-due' ? t('labib.acct.card.pastDue')
     : phase === 'on-hold' ? t('labib.acct.card.onHold')
-    : t('labib.acct.card.renewsOn', { date: dateWords(sub.periodEnd, now) });
+    : t(sub.noCard ? 'labib.acct.card.paidUntil' : 'labib.acct.card.renewsOn', { date: dateWords(sub.periodEnd, now) });
   const sc = sub.scheduledChange;
   return {
     title: t('labib.acct.planTitle', { plan: name, interval: intervalWords(sub.interval) }), // LABIB: in the interface's language

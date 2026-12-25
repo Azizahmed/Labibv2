@@ -212,6 +212,8 @@ export const CloudSubscriptionSchema = z.object({
    * change. With `cancelAtPeriodEnd` it ends on `periodEnd`; without, its months roll on. Absent: a plan that is paid for.
    */
   free: z.boolean().optional().catch(undefined),
+  /** LABIB: there is no saved card to renew it with, so it can't renew by itself: its person is written to on `periodEnd` and pays then */
+  noCard: z.boolean().optional().catch(undefined),
   /**
    * On its free trial until then: nothing has been charged yet, and the first charge comes that day (= `periodEnd`)
    * unless the plan is cancelled first. Absent once the trial is over, without one, and from a backend from before trials.

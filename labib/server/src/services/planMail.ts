@@ -10,17 +10,20 @@ import { bodyText, mailDate as date, named, subjectLine, type MailBlock, type Ma
 import { PLANS } from '../plans';
 import { sha256hex } from '../util';
 
+/** when a plan renews next and for how much; `noCard`: there is no saved card to charge then */
+export interface NextRenewal { at: number; amount: number; noCard?: boolean }
+
 export type PlanMailWhat =
   /** a renewal wasn't paid. `retryHours`: the saved card is tried again that often; null: there is no card to try */
   | { kind: 'failed'; plan: CloudPlanId; dueAt: number; amount: number; retryHours: number | null; stopsAt: number; keepDays: number }
   /** the pre-launch price ends with this month */
-  | { kind: 'offer'; plan: CloudPlanId; from: number; to: number; at: number }
+  | { kind: 'offer'; plan: CloudPlanId; from: number; to: number; at: number; noCard?: boolean }
   /** a plan was paid for at checkout */
   | {
     kind: 'started'; plan: CloudPlanId; interval: CloudInterval; amount: number; seats?: number;
     /** the amount only put the card on file: the plan's trial runs until then */
     trialEndsAt?: number;
-    next?: { at: number; amount: number };
+    next?: NextRenewal;
     /** the pre-launch price: for this month alone, or until the plan's own price begins */
     offer?: 'thisMonth' | { regular: number; from: number };
   }
@@ -28,7 +31,7 @@ export type PlanMailWhat =
   | {
     kind: 'refund'; amount: number; paid: number; paidAt: number; of: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; plan?: CloudPlanId;
     /** the plan goes on, and is charged then: a refund alone doesn't end it */
-    next?: { at: number; amount: number };
+    next?: NextRenewal;
   }
   | { kind: 'free'; plan: CloudPlanId; until: number | null; keepDays: number; /** it took the place of a plan they paid for */ replacedPaid: boolean };
 
@@ -74,15 +77,15 @@ function english(f: PlanMailFacts): Words {
       blocks: [
         { p: `The plan was due to renew on ${d(w.dueAt)}, and ${w.retryHours ? `we couldn’t charge the saved card ${m(w.amount)} for it` : `there is no saved card we can charge ${m(w.amount)} for it`}.` },
         { p: `${w.retryHours ? `We’ll try the saved card again every ${w.retryHours} hours. If the payment still doesn’t go through` : 'If it isn’t paid'}, ${its} cloud computer stops on ${d(w.stopsAt)}. We keep ${its} agents and files for ${daysEn(w.keepDays)} after that, then delete them.` },
-        { p: `${w.retryHours ? 'Check that the card has enough balance and hasn’t expired. ' : ''}${team ? `To pay with ${w.retryHours ? 'another' : 'a'} card, write to ${f.support}.` : `To pay with ${w.retryHours ? 'another' : 'a'} card, open Labib, go to Settings › Billing and choose Update card.`}` },
+        { p: `${w.retryHours ? 'Check that the card has enough balance and hasn’t expired. ' : ''}${team ? `To pay with ${w.retryHours ? 'another' : 'a'} card, open the team’s page and choose Pay with a card. Only the team’s admins can do that.` : `To pay with ${w.retryHours ? 'another' : 'a'} card, open Labib, go to Settings › Billing and choose Update card.`}` },
         team ? account : link('Open Labib', f.app),
       ],
     };
     case 'offer': return {
       heading: `From ${d(w.at)}, ${plan(w.plan)} costs ${m(w.to)} a month`,
       blocks: [
-        { p: `You pay ${m(w.from)} a month now, the pre-launch price. That price ends with your current month. On ${d(w.at)} the plan renews at ${m(w.to)} a month, VAT included.` },
-        { p: `To keep the plan, you don’t need to do anything. If you don’t want it to renew, cancel the renewal from ${page} before that day. Your cloud computer then works until ${d(w.at)}.` },
+        { p: `You pay ${m(w.from)} a month now, the pre-launch price. That price ends with your current month. ${w.noCard ? `From ${d(w.at)} the plan costs` : `On ${d(w.at)} the plan renews at`} ${m(w.to)} a month, VAT included.` },
+        { p: w.noCard ? `There is no saved card for this plan now, so it can’t renew by itself. We’ll email you on ${d(w.at)} so you can pay for the next month.` : `To keep the plan, you don’t need to do anything. If you don’t want it to renew, cancel the renewal from ${page} before that day. Your cloud computer then works until ${d(w.at)}.` },
         account,
       ],
     };
@@ -95,7 +98,8 @@ function english(f: PlanMailFacts): Words {
             ? `We received ${m(w.amount)} to save your card. The plan’s trial runs until ${d(w.trialEndsAt)}.`
             : `We received your payment of ${m(w.amount)}, VAT included, for a ${every}${w.seats ? ` with ${w.seats} members` : ''}.` },
           ...(w.next ? [{ p: [
-            w.trialEndsAt ? `If you don’t cancel before then, we charge ${m(w.next.amount)} on that day, and the plan renews every ${every}.` : `The plan renews on ${d(w.next.at)} for ${m(w.next.amount)}, and every ${every} after that until you cancel.`,
+            w.next.noCard ? `The payment service hasn’t confirmed yet that your card is saved. If it does, the plan renews on ${d(w.next.at)} for ${m(w.next.amount)}. If it doesn’t, we’ll email you that day so you can pay for the next ${every} with a card.`
+              : w.trialEndsAt ? `If you don’t cancel before then, we charge ${m(w.next.amount)} on that day, and the plan renews every ${every}.` : `The plan renews on ${d(w.next.at)} for ${m(w.next.amount)}, and every ${every} after that until you cancel.`,
             ...(w.offer === 'thisMonth' ? ['The pre-launch price is for your first month only.'] : w.offer ? [`From ${d(w.offer.from)} the price is ${m(w.offer.regular)} a month.`] : []),
           ].join(' ') }] : []),
           { p: `You can cancel the renewal at any time from ${page}. The plan then works until the end of the period you’ve paid for.` },
@@ -120,7 +124,8 @@ function english(f: PlanMailFacts): Words {
         blocks: [
           { p: w.amount === w.paid ? `This is the full payment you made on ${d(w.paidAt)} for ${what}.` : `This is part of the ${m(w.paid)} you paid on ${d(w.paidAt)} for ${what}.` },
           { p: 'The money goes back to the payment method you used. How long it takes to appear depends on your bank.' },
-          ...(w.next ? [{ p: `${cap(whose)} is still active and renews on ${d(w.next.at)} for ${m(w.next.amount)}. To stop that, cancel the renewal from ${page}.` }, account] : []),
+          ...(w.next?.noCard ? [{ p: `${cap(whose)} is still active until ${d(w.next.at)}. There is no saved card for it now, so it can’t renew by itself. If you don’t want to keep it after that day, cancel the renewal from ${page}.` }, account]
+            : w.next ? [{ p: `${cap(whose)} is still active and renews on ${d(w.next.at)} for ${m(w.next.amount)}. To stop that, cancel the renewal from ${page}.` }, account] : []),
         ],
       };
     }
@@ -155,15 +160,15 @@ function arabic(f: PlanMailFacts): Words {
       blocks: [
         { p: `كان موعد تجديد الباقة ${d(w.dueAt)}، ${w.retryHours ? `ولم نستطع خصم ${m(w.amount)} من البطاقة المحفوظة` : `ولا توجد بطاقة محفوظة نخصم منها ${m(w.amount)}`}.` },
         { p: `${w.retryHours ? `سنعيد المحاولة على البطاقة المحفوظة كل ${w.retryHours} ساعة. إذا لم تنجح` : 'إذا لم تُدفع'} فسيتوقف ${computer} في ${d(w.stopsAt)}. نحفظ ${things} بعد ذلك ${daysAr(w.keepDays)} ثم نحذفها.` },
-        { p: `${w.retryHours ? 'تأكد أن رصيد البطاقة يكفي وأن صلاحيتها لم تنته. ' : ''}${team ? `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} راسلنا على ${f.support}.` : `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} افتح لبيب واذهب إلى الإعدادات › الفوترة واختر «حدّث البطاقة».`}` },
+        { p: `${w.retryHours ? 'تأكد أن رصيد البطاقة يكفي وأن صلاحيتها لم تنته. ' : ''}${team ? `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} افتح صفحة الفريق واختر «ادفع ببطاقة». هذا متاح لمديري الفريق فقط.` : `للدفع ببطاقة${w.retryHours ? ' أخرى' : ''} افتح لبيب واذهب إلى الإعدادات › الفوترة واختر «حدّث البطاقة».`}` },
         team ? account : link('افتح لبيب', f.app),
       ],
     };
     case 'offer': return {
       heading: `يصبح سعر ${plan(w.plan)} ${m(w.to)} شهريا من ${d(w.at)}`,
       blocks: [
-        { p: `تدفع الآن ${m(w.from)} شهريا، وهو سعر ما قبل الإطلاق. ينتهي هذا السعر بنهاية شهرك الحالي، وتتجدد باقتك في ${d(w.at)} بسعر ${m(w.to)} شهريا شاملا ضريبة القيمة المضافة.` },
-        { p: `إذا أردت الاستمرار فلا يلزمك فعل شيء. وإذا لم ترد التجديد فألغه من ${page} قبل ذلك اليوم، ويعمل ${computer} حتى ${d(w.at)}.` },
+        { p: `تدفع الآن ${m(w.from)} شهريا، وهو سعر ما قبل الإطلاق. ينتهي هذا السعر بنهاية شهرك الحالي، ${w.noCard ? `ويصبح سعر باقتك من ${d(w.at)}` : `وتتجدد باقتك في ${d(w.at)} بسعر`} ${m(w.to)} شهريا شاملا ضريبة القيمة المضافة.` },
+        { p: w.noCard ? `لا توجد الآن بطاقة محفوظة لهذه الباقة، فلا يمكن أن تتجدد تلقائيا. سنراسلك في ${d(w.at)} لتدفع مقابل الشهر التالي.` : `إذا أردت الاستمرار فلا يلزمك فعل شيء. وإذا لم ترد التجديد فألغه من ${page} قبل ذلك اليوم، ويعمل ${computer} حتى ${d(w.at)}.` },
         account,
       ],
     };
@@ -176,7 +181,8 @@ function arabic(f: PlanMailFacts): Words {
             ? `وصلنا مبلغ ${m(w.amount)} لحفظ بطاقتك. تستمر الفترة التجريبية للباقة حتى ${d(w.trialEndsAt)}.`
             : `وصلتنا دفعتك بمبلغ ${m(w.amount)} شاملا ضريبة القيمة المضافة، مقابل ${yearly ? 'سنة' : 'شهر'} من باقة ${name(w.plan)}${w.seats ? `، وعدد الأعضاء ${w.seats}` : ''}.` },
           ...(w.next ? [{ p: [
-            w.trialEndsAt ? `إذا لم تلغ التجديد قبل ذلك اليوم فسنخصم فيه ${m(w.next.amount)}، ثم تتجدد الباقة كل ${yearly ? 'سنة' : 'شهر'}.` : `تتجدد الباقة في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}، ثم كل ${yearly ? 'سنة' : 'شهر'} حتى تلغي التجديد.`,
+            w.next.noCard ? `لم تؤكد خدمة الدفع حفظ بطاقتك حتى الآن. إذا أكدته فستتجدد الباقة في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}. وإذا لم تؤكده فسنراسلك في ذلك اليوم لتدفع مقابل ${yearly ? 'السنة التالية' : 'الشهر التالي'} ببطاقة.`
+              : w.trialEndsAt ? `إذا لم تلغ التجديد قبل ذلك اليوم فسنخصم فيه ${m(w.next.amount)}، ثم تتجدد الباقة كل ${yearly ? 'سنة' : 'شهر'}.` : `تتجدد الباقة في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}، ثم كل ${yearly ? 'سنة' : 'شهر'} حتى تلغي التجديد.`,
             ...(w.offer === 'thisMonth' ? ['سعر ما قبل الإطلاق لشهرك الأول فقط.'] : w.offer ? [`ومن ${d(w.offer.from)} يصبح السعر ${m(w.offer.regular)} شهريا.`] : []),
           ].join(' ') }] : []),
           { p: `يمكنك إلغاء التجديد متى شئت من ${page}، وتعمل الباقة بعدها حتى نهاية المدة التي دفعتها.` },
@@ -201,7 +207,8 @@ function arabic(f: PlanMailFacts): Words {
         blocks: [
           { p: w.amount === w.paid ? `هذا كامل المبلغ الذي دفعته في ${d(w.paidAt)} مقابل ${what}.` : `هذا جزء من ${m(w.paid)} دفعتها في ${d(w.paidAt)} مقابل ${what}.` },
           { p: 'يعود المبلغ إلى وسيلة الدفع نفسها، ومدة ظهوره في حسابك تعتمد على بنكك.' },
-          ...(w.next ? [{ p: `ما زالت ${whose} فعّالة، وتتجدد في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}. لإيقاف ذلك ألغ التجديد من ${page}.` }, account] : []),
+          ...(w.next?.noCard ? [{ p: `ما زالت ${whose} فعّالة حتى ${d(w.next.at)}. لا توجد لها الآن بطاقة محفوظة، فلا يمكن أن تتجدد تلقائيا. إذا لم ترد الاستمرار بعد ذلك اليوم فألغ التجديد من ${page}.` }, account]
+            : w.next ? [{ p: `ما زالت ${whose} فعّالة، وتتجدد في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}. لإيقاف ذلك ألغ التجديد من ${page}.` }, account] : []),
         ],
       };
     }

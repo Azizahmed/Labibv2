@@ -11,6 +11,9 @@ import { syncOn } from './oneLabib';
 
 export interface Owner { kind: 'account' | 'team'; id: string }
 
+/** a plan that would renew and has no saved card to renew with */
+export const cardMissing = (s: SubscriptionRow): boolean => s.status === 'active' && !s.free && !s.cancelAtPeriodEnd && !s.recurringToken;
+
 /** A subscription as the apps read it (protocol `CloudSubscriptionSchema`); `offer`: the offer price it holds (`offerOf`). */
 export function subscriptionView(s: SubscriptionRow, offer?: SubscriptionOfferRow): CloudSubscription {
   return {
@@ -20,6 +23,7 @@ export function subscriptionView(s: SubscriptionRow, offer?: SubscriptionOfferRo
     ...(s.pastDueEndsAt ? { pastDueEndsAt: s.pastDueEndsAt } : {}),
     ...(s.trialEndsAt ? { trialEndsAt: s.trialEndsAt } : {}),
     ...(s.free ? { free: true } : {}),
+    ...(cardMissing(s) ? { noCard: true } : {}),
     ...(offer ? { offer: { price: priceOf(offer.priceHalalas, 'month'), regular: planPrice(s.plan, s.interval), ...(offer.monthsLeft !== null ? { monthsLeft: offer.monthsLeft } : {}) } } : {}),
   };
 }

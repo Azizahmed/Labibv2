@@ -182,10 +182,12 @@ describe('the web app: its API', () => {
     expect(sent.successUrl).toContain('/checkout/return?');
     const back = await h.call('GET', sent.successUrl.slice(ORIGIN.length));
     expect(back.status).toBe(303);
-    expect(back.res.headers.get('location')).toBe('/app?checkout=success');
+    // its webhook isn't there yet
+    expect(back.res.headers.get('location')).toBe('/app?checkout=success&confirming=1');
     const failed = await h.call('GET', sent.failureUrl.slice(ORIGIN.length));
     expect(failed.res.headers.get('location')).toBe('/app?checkout=failure');
     await h.pay(co.json.sessionId);
+    expect((await h.call('GET', sent.successUrl.slice(ORIGIN.length))).res.headers.get('location')).toBe('/app?checkout=success');
     await h.work();
     expect((await h.call('GET', '/app/v1/computer', { headers: fromApp(cookie) })).json.state).toBe('running');
     expect((await h.call('GET', '/app/v1/computer/notices?after=0', { headers: fromApp(cookie) })).status).toBe(200);

@@ -163,8 +163,16 @@ export interface PaymentMeta {
    * While the order is still `pending`, what follows (the computer, telling the operators) is yet to be done.
    */
   settled?: { at: number; lost?: string };
-  /** when the gateway was last asked what became of a charge nobody answered */
+  /** when the gateway was last asked what became of it: a charge nobody answered, or a payment page nothing was heard of */
   askedAt?: number;
+  /** a payment page: when its person came back from it with success (the first time) */
+  returnedAt?: number;
+  /** a payment page the gateway lists as paid, and what it pays for isn't started yet: every round goes on with it */
+  paidThere?: boolean;
+  /** a payment of a page that nothing can be started for (its transaction): another amount, or given back. It isn't looked up again */
+  passed?: string;
+  /** a plan started without a saved card: its webhook, which has the card's token, hasn't come */
+  noCard?: boolean;
   trial?: boolean;
   /** charged (or, with `trial`, to be charged) at an offer's price: the price, and for a checkout the months it was promised for (0: no limit) */
   offer?: { priceHalalas: number; months?: number };

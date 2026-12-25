@@ -26,18 +26,22 @@ const DOWNLOAD_PAGE = 'https://labib.bot/download';
 const download = (): void => { void native().openExternal(DOWNLOAD_PAGE); };
 
 /** what the payment page sent the browser back with, read once; the address is then cleaned */
-function takeCheckout(): 'success' | 'failure' | null {
+function takeCheckout(): 'success' | 'confirming' | 'failure' | null {
   const url = new URL(location.href);
   const came = url.searchParams.get('checkout');
   if (came === null) return null;
+  const confirming = url.searchParams.get('confirming') === '1';
   url.searchParams.delete('checkout');
+  url.searchParams.delete('confirming');
   history.replaceState(null, '', url);
-  return came === 'success' ? 'success' : 'failure';
+  return came !== 'success' ? 'failure' : confirming ? 'confirming' : 'success';
 }
 
 const savedComputer = (): string | null => { try { return localStorage.getItem('appubot:lastComputer'); } catch { return null; } };
 /** how long after a payment the screen says the computer is being set up, before the plans show again */
 const PAID_WAIT_MS = 3 * 60_000;
+/** the same while the payment service hasn't confirmed it: as long as its words say, and the backend asks about it meanwhile (labib/server billing.ts, `RETURN_LOOKS_MS`) */
+const CONFIRM_WAIT_MS = 60 * 60_000;
 
 export function WebHome({ children }: { children: ReactNode }) {
   const view = useCloud((s) => s.view);
@@ -45,19 +49,20 @@ export function WebHome({ children }: { children: ReactNode }) {
   const team = useCloudLink((s) => s.team);
   const switching = useCloudLink((s) => s.switching);
   const repairing = useCloudLink((s) => !!s.repairing);
-  const [paid, setPaid] = useState(false);
+  const [paid, setPaid] = useState<boolean | 'confirming'>(false);
   const screen = webScreen(view, { computer, team }, { saved: savedComputer(), paid });
 
   useEffect(() => {
     const came = takeCheckout();
     if (!came) return;
-    if (came === 'success') { setPaid(true); setTimeout(() => setPaid(false), PAID_WAIT_MS); }
-    pushToast({ title: t(came === 'success' ? 'labib.web.paid' : 'labib.web.notPaid'), level: came === 'success' ? 'success' : 'error' });
+    if (came !== 'failure') { setPaid(came === 'success' || came); setTimeout(() => setPaid(false), came === 'success' ? PAID_WAIT_MS : CONFIRM_WAIT_MS); }
+    // (still being confirmed: the page itself says so)
+    if (came !== 'confirming') pushToast({ title: t(came === 'success' ? 'labib.web.paid' : 'labib.web.notPaid'), level: came === 'success' ? 'success' : 'error' });
     void loadCloud(true);
   }, []);
 
   // a computer being made is asked about more often than the window otherwise would
-  const settingUp = screen.kind === 'setting-up';
+  const settingUp = screen.kind === 'setting-up' || screen.kind === 'confirming';
   useEffect(() => {
     if (!settingUp) return;
     const every = setInterval(() => { if (document.visibilityState === 'visible') void loadCloud(true); }, 10_000);
@@ -90,7 +95,7 @@ export function WebHome({ children }: { children: ReactNode }) {
       ? <WebFront head={<Head view={view} />} pair="failed" title={t('labib.web.notOpened')} line={t('labib.web.notOpenedLine')} actions={<><Again onClick={() => location.reload()} /><Support /><FrontButton onClick={() => useSeen.setState({ look: true })}>{t('labib.web.moreFixes')}</FrontButton></>} />
       : <Opening view={view} waking={waiting === 'waking'} />;
   }
-  return <Screen screen={screen} view={view} opening={repairing || (target !== null && (switching || done !== target))} onRetry={() => { if (target !== null) void open(target); }} />;
+  return <Screen screen={screen} view={view} opening={repairing || (target !== null && (switching || done !== target))} onRetry={() => { if (target !== null) void open(target); }} onPlans={() => setPaid(false)} />;
 }
 
 /** before the window has started at all: the page's own first paint, with words (App.tsx) */
@@ -172,13 +177,14 @@ const Line = ({ children }: { children: ReactNode }) => <p className="max-w-[460
 const Support = () => <FrontButton onClick={emailSupport}>{t('labib.web.support')}</FrontButton>;
 const Again = ({ onClick = () => void loadCloud(true) }: { onClick?: () => void }) => <FrontButton main onClick={onClick}>{t('labib.web.tryAgain')}</FrontButton>;
 
-function Screen({ screen, view, opening, onRetry }: { screen: Exclude<WebScreen, { kind: 'app' }>; view: CloudAccountView | null; opening: boolean; onRetry: () => void }) {
+function Screen({ screen, view, opening, onRetry, onPlans }: { screen: Exclude<WebScreen, { kind: 'app' }>; view: CloudAccountView | null; opening: boolean; onRetry: () => void; /** the payment didn't go through, and the person knows */ onPlans: () => void }) {
   const head = <Head view={view} />;
   switch (screen.kind) {
     case 'wait': return <WebFront live head={head} title={t('labib.web.starting')} />;
     case 'error': return <WebFront head={head} eyes="closed" title={t('labib.web.cantRead')} line={view?.error} actions={<><Again /><Support /></>} />;
     case 'open': return opening ? <Opening view={view} waking={asleep(view, screen.team)} /> : <WebFront head={head} pair="failed" title={t('labib.web.notOpened')} line={t('labib.web.notOpenedLine')} actions={<><Again onClick={onRetry} /><Support /></>} />;
     case 'setting-up': return <WebFront live head={head} pair="setting-up" title={t('labib.web.settingUp')} line={t('labib.web.settingUpLine')} />;
+    case 'confirming': return <WebFront live head={head} title={t('labib.web.confirming')} line={t('labib.web.confirmingLine')} actions={<><FrontButton onClick={onPlans}>{t('labib.web.seePlans')}</FrontButton><Support /></>} />;
     case 'on-computer': return (
       <WebFront head={head} title={screen.name ? t('labib.web.onNamed', { name: iso(screen.name) }) : t('labib.web.onComputer')} line={t('labib.web.onComputerLine')}
         actions={<FrontButton onClick={download}>{t('labib.web.download')}</FrontButton>} />

@@ -19,7 +19,7 @@ export class FakePaymentProvider implements PaymentProvider {
   /** can an order be looked up (`findByOrder`), and which ones were */
   lookup = true;
   readonly asked: string[] = [];
-  private txns = new Map<string, { orderId: string; amountHalalas: number; status: PaymentStatus }>();
+  private txns = new Map<string, { orderId: string; amountHalalas: number; status: PaymentStatus; recurringToken?: string; refunded?: boolean }>();
   /**
    * `secret` signs the webhooks: a deployed server passes one derived from its SERVER_SECRET, so nobody can post a "paid"
    * webhook it did not make. `checkoutBase`: the test checkout page (`<base>/test-checkout/<order>`) instead of a made-up
@@ -75,10 +75,10 @@ export class FakePaymentProvider implements PaymentProvider {
     return { status: 'approved', transactionId };
   }
 
-  /** a charge the gateway has in its books, whatever its answer was (tests: an answer that got lost) */
-  book(orderId: string, amountHalalas: number, status: PaymentStatus): string {
+  /** a payment the gateway has in its books, whatever its answer was (tests: an answer or a webhook that got lost) */
+  book(orderId: string, amountHalalas: number, status: PaymentStatus, more: { recurringToken?: string; refunded?: boolean } = {}): string {
     const transactionId = randomUUID();
-    this.txns.set(transactionId, { orderId, amountHalalas, status });
+    this.txns.set(transactionId, { orderId, amountHalalas, status, ...more });
     return transactionId;
   }
 
@@ -86,8 +86,14 @@ export class FakePaymentProvider implements PaymentProvider {
     this.asked.push(orderId);
     if (!this.lookup) return null;
     const rows = [...this.txns].filter(([, t]) => t.orderId === orderId);
-    const row = rows.find(([, t]) => t.status === 'approved') ?? rows.at(-1);
-    return row ? { status: row[1].status, transactionId: row[0], amountHalalas: row[1].amountHalalas } : null;
+    const paid = rows.filter(([, t]) => t.status === 'approved');
+    const row = paid[0] ?? rows.at(-1);
+    if (!row) return null;
+    const [transactionId, { status, amountHalalas, recurringToken, refunded }] = row;
+    return {
+      status, transactionId, amountHalalas, ...(recurringToken ? { recurringToken } : {}), ...(refunded ? { refunded } : {}),
+      ...(paid.length > 1 ? { others: paid.slice(1).map(([id, t]) => ({ transactionId: id, amountHalalas: t.amountHalalas })) } : {}),
+    };
   }
 
   async refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }> {

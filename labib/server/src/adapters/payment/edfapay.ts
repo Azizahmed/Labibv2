@@ -28,6 +28,10 @@ import {
  *    not settled) and `transactionStatus` must not be used, since it is SUCCESS for a declined payment too; the list lags a few
  *    seconds and is rate-limited per key. `recurring` is "not idempotent": after a time-out the order is looked up before
  *    anything is charged again, and a new payment takes a new order id.
+ *  - What a row of that list can hold (read 2026-12-25 from the type `TransactionContentDto` in the header of the same published
+ *    SDK, 1.0.0-beta): transactionId, orderId, amount, paymentStatus, transactionType, totalRefundAmount, refundStatus and
+ *    `recurringToken`, each of them text or null. Its README names no token among the list's keys, and says of the page's
+ *    return address that the success one "also loads after a failed 3-D Secure": coming back there proves no payment.
  *
  * ASSUMPTIONS (the documentation does not settle them; verify with EdfaPay before going live):
  *  1. The card token reaches the webhook as `cardToken` (the payload page) or `recurringToken` (the recurring page); both are read.
@@ -42,6 +46,13 @@ import {
  *  8. A recurring charge's webhook carries the `orderId` we send as `order.number`.
  *  9. NOT SETTLED: `transactionId` in the recurring request. We send our new order id; EdfaPay's Android example sends the id of
  *     the transaction that saved the card, to `/api/v2/...` where this uses v1. Ask EdfaPay before real renewals.
+ *
+ * 10. A payment page's row in the list, found by our order id when its webhook is lost: that the row is there for a hosted
+ *     payment as for an SDK's, and that its `transactionId` is the webhook's. Were it another, a webhook that comes after the
+ *     look would be told to the owner as a second payment; nothing would be charged or started twice.
+ * 11. That `recurringToken` in that row is filled for a payment made with `recurringInit: 'Y'`, and is the token the webhook
+ *     carries. Nothing depends on it: without it the plan starts, and no card is kept until the webhook or the customer brings one.
+ * 12. `totalRefundAmount` above 0 means the payment was given back: such an order starts nothing when it is found late.
  *
  * VAT invoices (#44, the owner's decision 2026-12-01: EdfaPay calculates and issues them; Labib builds no ZATCA invoicing).
  * Checked 2026-12-01: the webhook payload, the transaction status and initiate's answer have no invoice, receipt or ZATCA
@@ -143,11 +154,18 @@ export class EdfaPayProvider implements PaymentProvider {
     if (status >= 400) throw E.providerError(`EdfaPay's list can't be read: ${String(json.message ?? status)}`);
     const list = (json.data as { content?: unknown } | null | undefined)?.content;
     // ours alone, and payments alone: a refund of an order is in the list under its id too
-    const rows = (Array.isArray(list) ? (list as Record<string, unknown>[]) : [])
-      .filter((x) => x.orderId === orderId && typeof x.transactionId === 'string' && !/refund|void|reversal/i.test(String(x.transactionType ?? '')))
-      .map((x): FoundOrder => ({ status: saysYes(x.paymentStatus) ? 'approved' : saysNo(x.paymentStatus) ? 'declined' : 'pending', transactionId: x.transactionId as string, amountHalalas: Math.round(Number(x.amount ?? 0) * 100) }));
-    // of several, money that was taken says most, then one that may still be
-    return rows.find((x) => x.status === 'approved') ?? rows.find((x) => x.status === 'pending') ?? rows[0] ?? null;
+    const ours = (Array.isArray(list) ? (list as Record<string, unknown>[]) : []).filter((x) => x.orderId === orderId && typeof x.transactionId === 'string');
+    const isBack = (x: Record<string, unknown>): boolean => /refund|void|reversal/i.test(String(x.transactionType ?? ''));
+    const rows = ours.filter((x) => !isBack(x)).map((x): FoundOrder => ({
+      status: saysYes(x.paymentStatus) ? 'approved' : saysNo(x.paymentStatus) ? 'declined' : 'pending', transactionId: x.transactionId as string, amountHalalas: Math.round(Number(x.amount ?? 0) * 100),
+      ...(typeof x.recurringToken === 'string' && x.recurringToken ? { recurringToken: x.recurringToken } : {}), ...(Number(x.totalRefundAmount ?? 0) > 0 ? { refunded: true } : {}),
+    }));
+    // of several, money that was taken says most (and wasn't given back), then one that may still be
+    const paid = rows.filter((x) => x.status === 'approved').sort((a, b) => Number(!!a.refunded) - Number(!!b.refunded));
+    if (!paid[0]) return rows.find((x) => x.status === 'pending') ?? rows[0] ?? null;
+    if (paid.length === 1) return { ...paid[0], ...(ours.some((x) => isBack(x) && saysYes(x.paymentStatus)) ? { refunded: true } : {}) };
+    const others = paid.slice(1).filter((x) => !x.refunded).map(({ transactionId, amountHalalas }) => ({ transactionId, amountHalalas }));
+    return { ...paid[0], ...(others.length ? { others } : {}) };
   }
 
   async refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }> {
