@@ -7,15 +7,18 @@ import { errMessage } from '../util';
 /**
  * The operator's refund (docs/PLAN.md, 5.3): `pnpm --filter @labib/server refund <order id> [halalas]`, run where the
  * server runs, with its environment. There is no HTTP route on purpose: only someone with the server's own settings can
- * refund. All of the payment by default; one refund per payment (the gateway's rule).
+ * refund. All of the payment by default; one refund per payment (the gateway's rule). For a refund that was asked for and
+ * never answered, after looking it up at the gateway: `refund <order id> again` when nothing went back, `refund <order id> done`
+ * when it did (also one made in the gateway's own dashboard). `done` only writes it down.
  */
 export async function refundCommand(s: Services, args: string[]): Promise<string> {
-  const [order, amount] = args;
-  if (!order || !/^ord_[A-Za-z0-9_-]{1,80}$/.test(order) || (amount !== undefined && !/^\d+$/.test(amount))) {
-    throw new Error('usage: refund <order id: ord_…> [amount in halalas, default: all of it]');
+  const seen = args.length > 1 && (args.at(-1) === 'again' || args.at(-1) === 'done') ? (args.at(-1) as 'again' | 'done') : undefined;
+  const [order, amount, ...more] = seen ? args.slice(0, -1) : args;
+  if (!order || !/^ord_[A-Za-z0-9_-]{1,80}$/.test(order) || (amount !== undefined && !/^\d+$/.test(amount)) || more.length) {
+    throw new Error('usage: refund <order id: ord_…> [amount in halalas, default: all of it] [again | done]');
   }
-  const r = await s.billing.refund(order, amount === undefined ? undefined : Number(amount));
-  return `refunded ${r.amountHalalas} halalas of ${order} (refund ${r.refundId})`;
+  const r = await s.billing.refund(order, amount === undefined ? undefined : Number(amount), seen);
+  return `${seen === 'done' ? 'written down as refunded:' : 'refunded'} ${r.amountHalalas} halalas of ${order} (refund ${r.refundId})`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

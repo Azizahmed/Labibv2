@@ -142,6 +142,23 @@ describe('EdfaPay', () => {
     expect((await look([row('APPROVED', { totalRefundAmount: '89' }), row('APPROVED', { transactionId: 'tx-2' })])).found).toEqual({ status: 'approved', transactionId: 'tx-2', amountHalalas: 8_900 });
     expect((await look([row('APPROVED'), row('APPROVED', { transactionId: 'tx-2' })])).found).toMatchObject({ transactionId: 'tx-1', others: [{ transactionId: 'tx-2', amountHalalas: 8_900 }] });
     await expect(look([], { status: 500 })).rejects.toMatchObject({ code: 'provider_error' });
+    // something else answered: that isn't "no payment"
+    for (const body of ['<html>One moment</html>', '', '{"code":200}']) {
+      await expect(new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: async () => new Response(body, { status: 200 }) }).findByOrder('ord_1'), body).rejects.toMatchObject({ code: 'provider_error' });
+    }
+  });
+
+  it('a refund that didn’t work: refused and never sent mean nothing went back, anything else means nobody knows', async () => {
+    const refund = (f: typeof fetch) => new EdfaPayProvider({ apiKey: 'k', webhookSecret: secret, fetch: f }).refund({ transactionId: 'tx-1', amountHalalas: 8_900 }).then(
+      () => 'made', (e: { refused?: boolean; unsent?: boolean }) => (e.refused ? 'refused' : e.unsent ? 'unsent' : 'unknown'));
+    const says = (status: number, json: unknown): typeof fetch => async () => new Response(typeof json === 'string' ? json : JSON.stringify(json), { status });
+    const fails = (code: string): typeof fetch => async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code } }); };
+    expect(await refund(says(200, { code: 200, data: { refundId: 'rf-1' } }))).toBe('made');
+    for (const [status, json] of [[400, { code: 400, message: 'too much' }], [422, {}], [200, { code: 400, message: 'refunded before' }]] as const) expect(await refund(says(status, json)), JSON.stringify(json)).toBe('refused');
+    for (const status of [401, 403, 429]) expect(await refund(says(status, {})), String(status)).toBe('unsent');
+    for (const code of ['ECONNREFUSED', 'ENOTFOUND']) expect(await refund(fails(code)), code).toBe('unsent');
+    for (const code of ['ECONNRESET', 'UND_ERR_HEADERS_TIMEOUT']) expect(await refund(fails(code)), code).toBe('unknown');
+    for (const [status, json] of [[500, { code: 400 }], [502, '<html>'], [408, {}], [200, {}], [200, { code: 200, data: {} }], [200, { code: 500 }], [200, 'ok']] as const) expect(await refund(says(status, json)), `${status} ${JSON.stringify(json)}`).toBe('unknown');
   });
 });
 

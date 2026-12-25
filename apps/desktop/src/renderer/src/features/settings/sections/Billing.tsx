@@ -198,8 +198,14 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
         title={computerWords({ team: team.name })}
         badges={plan ? <Badge>{plan}</Badge> : null}
         // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
-        line={t('labib.acct.memberLine', { people: peopleWords(team.members) })}
-        actions={<Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>{t('labib.acct.openTeam')}<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>}
+        line={team.yourCard ? `${t('labib.acct.memberLine', { people: peopleWords(team.members) })}. ${t('labib.acct.yourCardPays')}` : t('labib.acct.memberLine', { people: peopleWords(team.members) })}
+        actions={(
+          <>
+            {/* LABIB: whoever's card pays can take it off, whatever their place on the team is now */}
+            {team.yourCard ? <Button size="sm" variant="outline" iconRight={ExternalLink} loading={!!busy[busyKey('portal', team.id)]} onClick={() => void openBilling(team.id)}>{t('labib.acct.takeCardOff')}</Button> : null}
+            <Button size="sm" variant="ghost" onClick={() => ui.openSettings('team')}>{t('labib.acct.openTeam')}<Icon icon={ChevronRight} size={12} className="text-muted" /></Button>
+          </>
+        )}
       />
     );
   }

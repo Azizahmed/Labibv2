@@ -95,6 +95,12 @@ describe('account pages', async () => {
     expect(member).toContain('its admins handle the plan and billing');
     expect(member).toContain('Open Team');
     expect(member).not.toContain('Acme’s payments');
+    expect(member).not.toContain('Take my card off');
+    // one whose card pays for the team can take it off, though they manage nothing
+    Object.assign(cloudState, { view: { ...v, teams: v.teams!.map((t) => ({ ...t, team: { ...t.team, role: 'member' as const, canManage: false, yourCard: true } })) } });
+    const payer = renderToStaticMarkup(createElement(BillingSection)).replace(/<[^>]+>/g, ' ');
+    expect(payer).toContain('Your card pays for this team’s plan.');
+    expect(payer).toContain('Take my card off');
     expect(member).toContain('Your own Labib computer');
     expect(member).not.toContain('Most popular');
   });

@@ -761,9 +761,9 @@ export class ComputerService {
   private async markNotApplied(ids: string[], what: Omit<NonNullable<PaymentRow['meta']['notApplied']>, 'at'>): Promise<PaymentRow[]> {
     const out: PaymentRow[] = [];
     for (const id of ids) {
-      const p = await this.ctx.repo.payments.get(id);
-      if (!p || p.status !== 'approved' || p.meta.notApplied) continue;
-      out.push((await this.ctx.repo.payments.update(p.id, { meta: { ...p.meta, notApplied: { ...what, at: this.ctx.clock() } }, updatedAt: this.ctx.clock() }))!);
+      const now = this.ctx.clock();
+      const p = await this.ctx.repo.changePayment(id, (x) => (x.status !== 'approved' || x.meta.notApplied ? null : { meta: { ...x.meta, notApplied: { ...what, at: now } }, updatedAt: now }));
+      if (p) out.push(p);
     }
     return out;
   }

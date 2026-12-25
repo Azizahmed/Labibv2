@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { E } from '../../errors';
 import { safeEqual } from '../../util';
 import {
   WebhookSignatureError, type ChargeRequest, type ChargeResult, type CheckoutRequest, type CheckoutSession, type FoundOrder, type PaymentEvent, type PaymentProvider, type PaymentStatus,
@@ -19,6 +20,10 @@ export class FakePaymentProvider implements PaymentProvider {
   /** can an order be looked up (`findByOrder`), and which ones were */
   lookup = true;
   readonly asked: string[] = [];
+  /** the list can't be read (`findByOrder` throws) */
+  listDown = false;
+  /** what becomes of the next refunds: refused, never sent, not made and not answered, or made and not answered */
+  refundFails: 'refused' | 'unsent' | 'unknown' | 'lost' | null = null;
   private txns = new Map<string, { orderId: string; amountHalalas: number; status: PaymentStatus; recurringToken?: string; refunded?: boolean }>();
   /**
    * `secret` signs the webhooks: a deployed server passes one derived from its SERVER_SECRET, so nobody can post a "paid"
@@ -84,9 +89,10 @@ export class FakePaymentProvider implements PaymentProvider {
 
   async findByOrder(orderId: string): Promise<FoundOrder | null> {
     this.asked.push(orderId);
+    if (this.listDown) throw new Error('the list can’t be read');
     if (!this.lookup) return null;
     const rows = [...this.txns].filter(([, t]) => t.orderId === orderId);
-    const paid = rows.filter(([, t]) => t.status === 'approved');
+    const paid = rows.filter(([, t]) => t.status === 'approved').sort(([, a], [, b]) => Number(!!a.refunded) - Number(!!b.refunded));
     const row = paid[0] ?? rows.at(-1);
     if (!row) return null;
     const [transactionId, { status, amountHalalas, recurringToken, refunded }] = row;
@@ -97,7 +103,14 @@ export class FakePaymentProvider implements PaymentProvider {
   }
 
   async refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }> {
+    const how = this.refundFails;
+    if (how === 'unsent') throw Object.assign(new Error('the payment service could not be reached'), { unsent: true });
+    if (how === 'unknown') throw new Error('no answer');
+    const txn = this.txns.get(req.transactionId);
+    if (how === 'refused' || txn?.refunded) throw E.providerRefused('the refund was refused');
     this.refunds.push(req);
+    if (txn) txn.refunded = true;
+    if (how === 'lost') throw new Error('no answer');
     return { refundId: `ref_${this.refunds.length}` };
   }
 

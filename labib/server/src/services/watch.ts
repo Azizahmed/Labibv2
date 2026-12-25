@@ -58,7 +58,7 @@ export class Watch {
     try {
       if (!(await ctx.repo.beat('watch', ctx.clock(), WATCH_MS - 10_000))) return;
       const run = (what: string, f: () => Promise<void>) => f().catch((e) => ctx.log(`watch: looking at ${what} failed: ${errMessage(e)}`));
-      await Promise.all([run('the servers', () => this.hosts()), run('the relay', () => this.relay())]);
+      await Promise.all([run('the servers', () => this.hosts()), run('the relay', () => this.relay()), run('the payment service’s list', () => this.s.billing.tryList())]);
       await ctx.alerts.flushAll();
     } catch (e) { ctx.log(`watch failed: ${errMessage(e)}`); } finally { this.looking = false; }
   }

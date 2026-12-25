@@ -151,7 +151,8 @@ export class EdfaPayProvider implements PaymentProvider {
 
   async findByOrder(orderId: string): Promise<FoundOrder | null> {
     const { status, json } = await this.call('GET', `/api/v1/transactions/filterTransaction?orderId=${encodeURIComponent(orderId)}`);
-    if (status >= 400) throw E.providerError(`EdfaPay's list can't be read: ${String(json.message ?? status)}`);
+    // (an answer that isn't the list, such as a web page of something in between, isn't "no payment")
+    if (status >= 400 || !('data' in json)) throw E.providerError(`EdfaPay's list can't be read: ${String(json.message ?? status)}`);
     const list = (json.data as { content?: unknown } | null | undefined)?.content;
     // ours alone, and payments alone: a refund of an order is in the list under its id too
     const ours = (Array.isArray(list) ? (list as Record<string, unknown>[]) : []).filter((x) => x.orderId === orderId && typeof x.transactionId === 'string');
@@ -169,10 +170,16 @@ export class EdfaPayProvider implements PaymentProvider {
   }
 
   async refund(req: { transactionId: string; amountHalalas: number }): Promise<{ refundId: string }> {
-    const { json } = await this.call('POST', '/api/v1/payment/refund', { transactionId: req.transactionId, amount: String(req.amountHalalas / 100) });
+    const { status, json } = await this.call('POST', '/api/v1/payment/refund', { transactionId: req.transactionId, amount: String(req.amountHalalas / 100) });
     const data = json.data as { refundId?: string } | null | undefined;
-    if (json.code !== 200 || !data?.refundId) throw E.providerError(`EdfaPay refused the refund: ${String(json.message ?? 'unknown')}`);
-    return { refundId: data.refundId };
+    if (status < 400 && json.code === 200 && data?.refundId) return { refundId: data.refundId };
+    const said = String(json.message ?? status);
+    // turned away at the door (our key, too many requests): it was never asked
+    if ([401, 403, 429].includes(status)) throw Object.assign(E.providerError(`EdfaPay answered ${status}: ${said}`), { unsent: true });
+    // a no is a request refused as wrong, in the answer's status or its own code. A broken or late answer is neither yes nor no
+    const no = (n: unknown): boolean => typeof n === 'number' && n >= 400 && n < 500 && n !== 408;
+    if (status < 500 && (no(status) || no(json.code))) throw E.providerRefused(`EdfaPay refused the refund: ${said}`);
+    throw E.providerError(`EdfaPay didn't say whether the refund was made: ${said}`);
   }
 
   async getTransaction(transactionId: string): Promise<{ status: PaymentStatus; orderId: string; amountHalalas: number } | null> {

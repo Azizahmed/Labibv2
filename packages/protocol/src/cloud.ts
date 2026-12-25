@@ -717,6 +717,8 @@ export const CloudTeamSummarySchema = z.object({
   id: z.string(), name: z.string(), role: CloudTeamRole,
   /** LABIB: an admin suspended the person asking: they see the team, but not its computer, until an admin lets them back */
   suspended: z.boolean().optional(),
+  /** LABIB: the team's plan is charged to the card of the person asking, whatever their role: they can take it off from the team's account page */
+  yourCard: z.boolean().optional(),
   /** how the team's computer signs agents in (§6.11, admins' setting; `own` when absent: a backend from before it) */
   logins: CloudTeamLogins.optional(),
   plan: CloudWorkPlanId.optional(), interval: CloudInterval.optional(), status: CloudAccountStatus.optional(),

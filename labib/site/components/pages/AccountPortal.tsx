@@ -4,6 +4,7 @@ import { Footer, Header } from '../Chrome';
 import { SignIn } from '../SignIn';
 import { EmailStatus, VerifyEmail } from '../VerifyEmail';
 import { EMAIL_WORDS, type AccountEmail } from '@/lib/verifyEmail';
+import { refusalText } from '@/lib/billingWords';
 import { PERSONAL, yearly } from '@/lib/plans';
 import {
   apiFetch, ApiClientError, fmtDate, fmtDateTime, fmtSar, loadCustomerToken, saveCustomerToken,
@@ -398,7 +399,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
       }
     } catch (e) {
       const unverified = e instanceof ApiClientError && e.code === 'email_unverified' && !!overview?.account.confirmEmail;
-      setBanner({ kind: 'err', text: unverified ? EMAIL_WORDS[lang].said.needed : e instanceof Error ? e.message : String(e) });
+      setBanner({ kind: 'err', text: unverified ? EMAIL_WORDS[lang].said.needed : refusalText(e, lang) });
     } finally {
       setActionBusy(false);
     }
@@ -416,7 +417,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
       setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تحديث باقتك بنجاح.' : 'Your subscription plan has been updated.' });
       await refresh(token);
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      setBanner({ kind: 'err', text: refusalText(e, lang) });
     } finally {
       setActionBusy(false);
     }
@@ -436,7 +437,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
       setBanner({ kind: 'ok', text: cancel ? cancelWords() : (lang === 'ar' ? 'تمت إعادة تفعيل التجديد التلقائي.' : 'Auto-renewal resumed.') });
       await refresh(token);
     } catch (e) {
-      setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+      setBanner({ kind: 'err', text: refusalText(e, lang) });
     } finally {
       setActionBusy(false);
     }
