@@ -82,8 +82,8 @@ const restoring = async (dieAt: number, after: boolean) => {
   } finally { await w.close(); }
 };
 
-// (as many calls as the undisturbed way makes at most, which the first test counts)
-const CALLS = 24;
+// (more calls than the undisturbed way makes, which the first test counts: how often `work` is asked depends on how long the work takes)
+const CALLS = 32;
 describe.each([['a copy goes off a server', copying], ['a computer is brought back', restoring]] as const)('this server dies while %s', (_n, go) => {
   it('the undisturbed way', async () => { const n = await go(0, false); expect(n).toBeGreaterThan(10); expect(n).toBeLessThanOrEqual(CALLS); });
   it.each(Array.from({ length: CALLS }, (_, i) => i + 1))('at call %i: the next run goes on, and all is well', async (at) => { await go(at, false); await go(at, true); });
