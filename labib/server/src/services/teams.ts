@@ -6,7 +6,7 @@ import { RateLimiter } from '../http/ratelimit';
 import { DAY, MINUTE, errMessage, newId, newToken, sha256hex } from '../util';
 import type { BillingService } from './billing';
 import type { ComputerService, Target } from './computers';
-import { forgetTeamCard } from './leaving';
+import { actingAdmins, forgetTeamCard } from './leaving';
 import { subOf, teamOwnerId, teamView } from './views';
 
 export const INVITE_TTL_MS = CLOUD_INVITE_TTL_DAYS * DAY;
@@ -60,8 +60,7 @@ export class TeamService {
   }
   /** the admins who can act: a suspended one doesn't count, so a team is never left with only suspended admins */
   private async admins(teamId: string): Promise<number> {
-    const off = new Set((await this.ctx.repo.teamMemberStates.find({ teamId })).filter((r) => r.suspendedAt).map((r) => r.accountId));
-    return (await this.ctx.repo.teamMembers.find({ teamId, role: 'admin' })).filter((m) => !off.has(m.accountId)).length;
+    return (await actingAdmins(this.ctx, teamId)).length;
   }
 
   async rename(account: AccountRow, teamId: string, name: string): Promise<CloudTeam> {
@@ -173,6 +172,8 @@ export class TeamService {
     const m = await this.ctx.repo.teamMembers.get(`${teamId}:${memberId}`);
     if (!m) throw E.notFound('No such member.');
     if (m.role === 'admin' && role === 'member' && !(await this.isSuspended(teamId, memberId)) && (await this.admins(teamId)) === 1) throw E.lastAdmin();
+    // the card they paid for the team with goes first, so a stop between the two can't leave it behind
+    if (role === 'member') await this.billing.dropCard(teamId, memberId);
     await this.ctx.repo.teamMembers.update(m.id, { role });
     const c = await this.ctx.repo.computers.one({ ownerKind: 'team', ownerId: teamId });
     if (c) await this.computers.memberRole(c.id, memberId, role === 'admin' ? 'owner' : 'full');
@@ -183,7 +184,8 @@ export class TeamService {
    * The members panel (`CloudMemberSuspendRequestSchema`): an admin suspends a member, or lets them back in. Suspended,
    * the member keeps their place, role and seat; their devices lose the team's computer at once and nothing pairs for
    * them (`target`). Suspending needs a plan with the panel; letting back in never does (a team that moved down a plan
-   * can still undo it). Never oneself (so an admin who can act always remains) nor the owner, who pays.
+   * can still undo it). Never oneself (so an admin who can act always remains) nor the owner. A card of theirs that pays
+   * for the team goes, and doesn't come back when they are let in again.
    */
   async suspendMember(account: AccountRow, teamId: string, memberId: string, suspended: boolean): Promise<CloudTeam> {
     await this.admin(account, teamId);
@@ -197,6 +199,7 @@ export class TeamService {
       if (!cloudTeamHasMemberPanel((await subOf(this.ctx, { kind: 'team', id: teamId }))?.plan)) throw E.planFeature('Suspending a member comes with the bigger team plans. Pick a bigger plan, or remove them.');
       if (memberId === account.id) throw E.invalid('You can’t suspend yourself.');
       if ((await teamOwnerId(this.ctx, teamId)) === memberId) throw E.invalid('The team’s owner can’t be suspended.');
+      await this.billing.dropCard(teamId, memberId);
       const now = this.ctx.clock();
       // their last use of the computer is kept: the pairings that say it go now
       const seen = c ? await this.computers.memberLastSeen(c.id, memberId) : 0;

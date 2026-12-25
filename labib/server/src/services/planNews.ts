@@ -14,10 +14,10 @@ import type { AccountRow, PaymentRow, SubscriptionRow } from '../db/tables';
 import { isRefusal } from '../errors';
 import { offerFits, periodAmount, periodLengthMs } from '../plans';
 import { DAY, MINUTE, errMessage } from '../util';
-import { cardOwner, isLeaving, mayCharge } from './leaving';
+import { actingAdmins, cardOwner, cardPayment, isLeaving, mayCharge } from './leaving';
 import { nextCharge, RENEWAL_RETRY_MS } from './offer';
 import { planMail, type NextRenewal, type PlanMailWhat } from './planMail';
-import { cardMissing } from './views';
+import { cardMissing, computerOf } from './views';
 
 /** the pre-launch price ends: told this long before the plan's own is charged */
 export const OFFER_NOTICE_DAYS = 7;
@@ -29,12 +29,15 @@ const QUIET_MS = 5 * MINUTE;
 const TOO_OLD_MS = 7 * DAY;
 /** a plan that started before its webhook came: the saved card (which only that brings) is given this long before the email says there is none */
 const CARD_WAIT_MS = 10 * MINUTE;
+/** the emails about a card taken off a team's plan are asked for just before it is: one still there after this long stayed */
+const CARD_OFF_WAIT_MS = 10 * MINUTE;
 
 type Job =
   | { kind: 'failed' | 'offer' | 'cancelled'; subscriptionId: string; /** the end of the period it is about */ period: number }
   | { kind: 'started' | 'refund'; orderId: string }
+  | { kind: 'cardOff'; /** the checkout the card came with */ orderId: string; /** who is written to */ accountId: string }
   | { kind: 'free'; subscriptionId: string; /** when it was given */ at: number; replacedPaid: boolean };
-const keyOf = (j: Job): string => `mail:${j.kind}:${'orderId' in j ? j.orderId : `${j.subscriptionId}:${j.kind === 'free' ? j.at : j.period}`}`;
+const keyOf = (j: Job): string => `mail:${j.kind}:${j.kind === 'cardOff' ? `${j.orderId}:${j.accountId}` : 'orderId' in j ? j.orderId : `${j.subscriptionId}:${j.kind === 'free' ? j.at : j.period}`}`;
 
 interface Letter { to: AccountRow; team?: { id: string; name: string }; what: PlanMailWhat }
 
@@ -53,6 +56,13 @@ export class PlanNews {
   async cancelled(sub: SubscriptionRow): Promise<void> {
     // (taken back and done again: the job that found it taken back is done, and this one takes its place)
     if (sub.status === 'active' || sub.status === 'past_due') await this.tell({ kind: 'cancelled', subscriptionId: sub.id, period: sub.periodEnd }, true);
+  }
+  /** an admin's change is taking the card off a team's plan: its person is told, and each admin who is left. Asked for before it is off, and sent only once it is */
+  async cardOff(sub: SubscriptionRow): Promise<void> {
+    if (!this.ctx.keptMailer.configured) return;
+    const paid = await cardPayment(this.ctx, sub);
+    if (!paid) return;
+    for (const accountId of new Set([paid.accountId, ...(await actingAdmins(this.ctx, sub.ownerId))])) await this.tell({ kind: 'cardOff', orderId: paid.id, accountId }, true);
   }
   async free(sub: SubscriptionRow, replacedPaid: boolean): Promise<void> {
     if (sub.free) await this.tell({ kind: 'free', subscriptionId: sub.id, at: sub.free.at, replacedPaid });
@@ -84,7 +94,7 @@ export class PlanNews {
     if (!this.ctx.keptMailer.configured || (await this.ctx.repo.pulses.get(key))) return null;
     if (now - askedAt > TOO_OLD_MS) { this.ctx.log(`the email ${key} was let go: it could not be sent for ${TOO_OLD_MS / DAY} days`); return null; }
     if (now < this.quietUntil) return this.quietUntil;
-    const l = await this.write(j);
+    const l = await this.write(j, askedAt);
     if (l === 'later') return now + MINUTE;
     if (!l) return null;
     const { publicUrl, SUPPORT_EMAIL } = this.ctx.config;
@@ -105,13 +115,14 @@ export class PlanNews {
   }
 
   /** what the email says and to whom, as things are now; null: nothing to say any more */
-  private async write(j: Job): Promise<Letter | 'later' | null> {
+  private async write(j: Job, askedAt: number): Promise<Letter | 'later' | null> {
     if ('orderId' in j) {
       const pay = await this.ctx.repo.payments.get(j.orderId);
       if (!pay) return null;
       // its webhook is still at work
       if (pay.status === 'pending') return 'later';
       if (pay.status !== 'approved') return null;
+      if (j.kind === 'cardOff') return this.writeCardOff(pay, j.accountId, askedAt);
       return j.kind === 'started' ? this.writeStarted(pay) : this.writeRefund(pay);
     }
     const sub = await this.ctx.repo.subscriptions.get(j.subscriptionId);
@@ -155,7 +166,7 @@ export class PlanNews {
     if (m.noCard && cardMissing(sub) && this.ctx.clock() - pay.updatedAt < CARD_WAIT_MS) return 'later';
     const team = await this.teamOf(pay);
     // changed since (another plan, a cancelled renewal): only what was paid is said
-    const next = sub.plan === m.plan && sub.interval === m.interval ? await this.renewal(sub) : undefined;
+    const next = sub.plan === m.plan && sub.interval === m.interval && !m.cardOff ? await this.renewal(sub) : undefined;
     const offer = next && !sub.scheduledChange ? await this.offerWords(pay, sub) : undefined;
     return {
       to, ...(team ? { team } : {}),
@@ -185,11 +196,37 @@ export class PlanNews {
     const team = await this.teamOf(pay);
     const sub = pay.subscriptionId && pay.purpose !== 'voice_hour' ? await this.ctx.repo.subscriptions.get(pay.subscriptionId) : undefined;
     const mine = !team || !!(await this.ctx.repo.teamMembers.get(`${team.id}:${to.id}`));
-    const next = sub && mine ? await this.renewal(sub) : undefined;
+    // it ended the plan, and nothing was bought since
+    const over = !!sub && mine && pay.meta.ended !== undefined;
+    const ended = over && sub.status === 'expired' && sub.endedAt === pay.meta.ended ? await this.endedWords(sub, to.id) : undefined;
+    const next = sub && mine && !over ? await this.renewal(sub) : undefined;
     return {
       to, ...(team ? { team } : {}),
-      what: { kind: 'refund', amount: r.amountHalalas, paid: pay.amount, paidAt: pay.createdAt, of: pay.purpose, ...(pay.purpose === 'checkout' && pay.meta.plan ? { plan: pay.meta.plan } : {}), ...(next ? { next } : {}) },
+      what: { kind: 'refund', amount: r.amountHalalas, paid: pay.amount, paidAt: pay.createdAt, of: pay.purpose, ...(pay.purpose === 'checkout' && pay.meta.plan ? { plan: pay.meta.plan } : {}), ...(next ? { next } : {}), ...(ended ? { ended } : {}) },
     };
+  }
+  /** until when a plan that ended is kept: for its person, or a team's admins */
+  private async endedWords(sub: SubscriptionRow, accountId: string): Promise<{ keptUntil?: number }> {
+    const c = await computerOf(this.ctx, { kind: sub.ownerKind, id: sub.ownerId });
+    const theirs = sub.ownerKind === 'account' || (await actingAdmins(this.ctx, sub.ownerId)).includes(accountId);
+    return theirs && c?.exportUntil && c.exportUntil > this.ctx.clock() ? { keptUntil: c.exportUntil } : {};
+  }
+
+  /** a card was taken off a team's plan by an admin's change: to its person, or to an admin who is left (`accountId`) while the plan still needs one */
+  private async writeCardOff(pay: PaymentRow, accountId: string, askedAt: number): Promise<Letter | 'later' | null> {
+    const now = this.ctx.clock();
+    if (pay.meta.cardOff === undefined) return now - askedAt < CARD_OFF_WAIT_MS ? 'later' : null;
+    const to = await this.reachable(accountId);
+    const team = pay.ownerId ? await this.ctx.repo.teams.get(pay.ownerId) : undefined;
+    const sub = pay.subscriptionId ? await this.ctx.repo.subscriptions.get(pay.subscriptionId) : undefined;
+    if (!to || !team || team.deletedAt || !sub) return null;
+    const paidUntil = sub.status === 'active' && sub.periodEnd > now ? sub.periodEnd : null;
+    if (accountId === pay.accountId) return { to, team, what: { kind: 'cardOff', yours: true, paidUntil } };
+    if (sub.free || sub.cancelAtPeriodEnd || sub.recurringToken || !['active', 'past_due', 'on_hold'].includes(sub.status)) return null;
+    if ((await isLeaving(this.ctx, accountId)) || !(await actingAdmins(this.ctx, team.id)).includes(accountId)) return null;
+    // (its period is over and a charge's result isn't known: what is owed isn't either)
+    if (sub.status === 'active' && !paidUntil) return 'later';
+    return { to, team, what: { kind: 'cardOff', yours: false, plan: sub.plan, paidUntil, stopsAt: paidUntil ? paidUntil + this.ctx.config.GRACE_DAYS * DAY : sub.status === 'past_due' ? sub.pastDueEndsAt : null } };
   }
 
   /* ----------------------------------------------------------------- facts */
@@ -227,8 +264,7 @@ export class PlanNews {
     if (!team || team.deletedAt) return null;
     const card = await cardOwner(this.ctx, sub);
     const on = card ? await this.ctx.repo.teamMembers.get(`${team.id}:${card}`) : undefined;
-    const off = new Set((await this.ctx.repo.teamMemberStates.find({ teamId: team.id })).filter((r) => r.suspendedAt).map((r) => r.accountId));
-    const admins = (await this.ctx.repo.teamMembers.find({ teamId: team.id, role: 'admin' }, { orderBy: ['since', 'asc'] })).map((m) => m.accountId).filter((id) => !off.has(id));
+    const admins = await actingAdmins(this.ctx, team.id);
     for (const id of [...(on && card && (sub.recurringToken || admins.includes(card)) ? [card] : []), ...admins]) { const to = await able(id); if (to) return { to, team }; }
     return null;
   }

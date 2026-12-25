@@ -121,7 +121,8 @@ counts who opened or clicked.
 | the pre-launch price ends | 7 days before the first renewal at the plan's own price | who pays |
 | a plan was paid for | every checkout of a plan, also after it had ended; not a renewal, a plan change or an hour of voice. One that started without its webhook waits 10 minutes for the saved card, and says so if there is none | the buyer |
 | the renewal was cancelled | when the person cancels it, also while a payment is owed: the card isn't tried again, and the date is the end of the grace days | who pays |
-| a refund was made | after the payment service took it | whose card it was |
+| a refund was made | after the payment service took it. When it ended the plan, it says so, until when the files are kept and how to come back | whose card it was |
+| a card was taken off a team's plan | its payer was made a member or was suspended, and their card was on the plan. Not to the admins when the renewal is cancelled or another card is there by then | the card's owner, and each admin left who isn't suspended |
 | a free plan was given | from the admin console; not when the same plan and end are given again | its person |
 
 "Who pays" for a team is whoever's card it is while they are on the team, else its first admin; with no card saved, an admin who
@@ -169,6 +170,18 @@ or `pnpm --filter @labib/server settle <order id> unpaid` (a renewal is tried ag
 **A refund nobody knows about** is never sent again by itself, because it may have been made. Look the order up in EdfaPay's dashboard, then run
 `pnpm --filter @labib/server refund <order id> done` when the money went back (also when you gave it back there yourself; it only writes it down), or
 `pnpm --filter @labib/server refund <order id> again` when it did not.
+
+**What a refund does to the plan.** `refund <order id> [halalas]` first prints it, then refunds, then says whether the plan ended.
+- A **full** refund of the payment for the current period (the newest checkout or renewal) ends the plan as soon as the money is known to have
+  gone back: from the gateway's answer, from its list, or from `refund <order id> done`. No more charges, its card and a waiting plan change
+  are dropped, the computer stops, and the files are kept `KEEP_DAYS_AFTER_END` days. Buying again before then brings them back.
+- A **part** of it changes nothing. Nor does a refund of an older period, an upgrade's charge, an hour of voice, or a payment
+  returned because its account is being deleted.
+- While a full refund is asked for and not known yet, the plan isn't charged.
+- After a crash the next round (10 minutes) does what is left. A refund finished before this was written ends nothing afterwards.
+
+**A team's payer who is made a member, or suspended**, has their card taken off in the same action and isn't charged for the team again, also if
+they become an admin again. The team keeps its plan to the end of the paid period; from that day an admin has to pay with a card.
 
 **Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week), and once when it is
 over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is

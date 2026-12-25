@@ -94,10 +94,16 @@ export async function examples(): Promise<Example[]> {
     await mail('started-trial', 'Trial begun (off today)', { kind: 'started', plan: 'starter', interval: 'monthly', amount: 100, trialEndsAt: NOW + 7 * DAY, next: { at: NOW + 7 * DAY, amount: 4_400 }, offer: { regular: starter, from: NOW + 37 * DAY } });
     await mail('cancelled', 'Renewal cancelled', { kind: 'cancelled', plan: 'starter', endsAt: month, keepDays: 60 });
     await mail('cancelled-team', 'Renewal cancelled, a team’s', { kind: 'cancelled', plan: 'team', endsAt: month, keepDays: 60 }, true);
-    await mail('refund', 'Refund', { kind: 'refund', amount: starter, paid: starter, paidAt: NOW - 3 * DAY, of: 'checkout', plan: 'starter', next: { at: month, amount: starter } });
-    await mail('refund-no-card', 'Refund, no saved card', { kind: 'refund', amount: starter, paid: starter, paidAt: NOW - 3 * DAY, of: 'checkout', plan: 'starter', next: { at: month, amount: starter, noCard: true } });
+    await mail('refund', 'Refund of all of it: the plan ended', { kind: 'refund', amount: starter, paid: starter, paidAt: NOW - 3 * DAY, of: 'checkout', plan: 'starter', ended: { keptUntil: NOW + 60 * DAY } });
+    await mail('refund-team', 'Refund of all of it, a team’s: the plan ended', { kind: 'refund', amount: seats, paid: seats, paidAt: NOW - 3 * DAY, of: 'renewal', ended: { keptUntil: NOW + 60 * DAY } }, true);
+    await mail('refund-goes-on', 'Refund of part, the plan goes on', { kind: 'refund', amount: 4_000, paid: starter, paidAt: NOW - 3 * DAY, of: 'checkout', plan: 'starter', next: { at: month, amount: starter } });
+    await mail('refund-no-card', 'Refund of part, no saved card', { kind: 'refund', amount: 4_000, paid: starter, paidAt: NOW - 3 * DAY, of: 'checkout', plan: 'starter', next: { at: month, amount: starter, noCard: true } });
     await mail('refund-part', 'Refund of part, a team’s', { kind: 'refund', amount: 10_050, paid: seats, paidAt: NOW - 3 * DAY, of: 'renewal' }, true);
     await mail('refund-voice', 'Refund of extra voice time', { kind: 'refund', amount: 1_900, paid: 1_900, paidAt: NOW - 3 * DAY, of: 'voice_hour' });
+    await mail('card-off', 'Card taken off a team’s plan, to its person', { kind: 'cardOff', yours: true, paidUntil: month }, true);
+    await mail('card-off-admins', 'Card taken off a team’s plan, to the admins', { kind: 'cardOff', yours: false, plan: 'business', paidUntil: month, stopsAt: month + 3 * DAY }, true);
+    await mail('card-off-due', 'The same, with a payment due', { kind: 'cardOff', yours: false, plan: 'business', paidUntil: null, stopsAt: NOW + 2 * DAY }, true);
+    await mail('card-off-hold', 'The same, with the computer stopped', { kind: 'cardOff', yours: false, plan: 'business', paidUntil: null, stopsAt: null }, true);
     await mail('free', 'Free plan, no end', { kind: 'free', plan: 'starter', until: null, keepDays: 60, replacedPaid: false });
     await mail('free-until', 'Free plan with an end, in place of a paid one', { kind: 'free', plan: 'pro', until: NOW + 90 * DAY, keepDays: 60, replacedPaid: true });
   }

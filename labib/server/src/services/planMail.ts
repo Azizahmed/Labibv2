@@ -1,6 +1,7 @@
 /**
  * The words of the emails about a plan and its money (planNews.ts decides when, to whom, and that each goes once): a
- * renewal that wasn't paid, the pre-launch price ending, a plan paid for, a renewal cancelled, a refund, a free plan.
+ * renewal that wasn't paid, the pre-launch price ending, a plan paid for, a renewal cancelled, a refund, a card taken off a
+ * team's plan, a free plan.
  * Someone whose language isn't known gets both, Arabic first. Never in them: a card's number, a token, or an id the
  * payment service knows.
  */
@@ -30,9 +31,15 @@ export type PlanMailWhat =
   | { kind: 'cancelled'; plan: CloudPlanId; endsAt: number; keepDays: number }
   | {
     kind: 'refund'; amount: number; paid: number; paidAt: number; of: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; plan?: CloudPlanId;
-    /** the plan goes on, and is charged then: a refund alone doesn't end it */
+    /** the plan goes on, and is charged then */
     next?: NextRenewal;
+    /** all of what its period was paid with went back, so the plan ended; until when what it had is kept, when the reader can come back to it */
+    ended?: { keptUntil?: number };
   }
+  /** a card was taken off a team's plan, since its person doesn't manage the team any more: to them; `paidUntil` null: nothing is paid ahead */
+  | { kind: 'cardOff'; yours: true; paidUntil: number | null }
+  /** and to the admins: one of them has to pay. `stopsAt`: when the computer stops if nobody does; null: it is stopped */
+  | { kind: 'cardOff'; yours: false; plan: CloudPlanId; paidUntil: number | null; stopsAt: number | null }
   | { kind: 'free'; plan: CloudPlanId; until: number | null; keepDays: number; /** it took the place of a plan they paid for */ replacedPaid: boolean };
 
 export interface PlanMailFacts {
@@ -124,11 +131,32 @@ function english(f: PlanMailFacts): Words {
         blocks: [
           { p: w.amount === w.paid ? `This is the full payment you made on ${d(w.paidAt)} for ${what}.` : `This is part of the ${m(w.paid)} you paid on ${d(w.paidAt)} for ${what}.` },
           { p: 'The money goes back to the payment method you used. How long it takes to appear depends on your bank.' },
+          ...(w.ended ? [{ p: `${cap(whose)} ended with this refund. ${team ? 'The team’s' : 'Your'} cloud computer stops, and we won’t charge your card for this plan again.` }] : []),
+          ...(w.ended?.keptUntil ? [
+            { p: `We keep ${its} agents and files until ${d(w.ended.keptUntil)}, then delete them. ${team ? `To start the plan again before then, write to ${f.support}.` : 'To come back before then, open Labib, go to Settings › Billing and start your plan again. Everything carries on where it was.'} Until that day you can also download them with Labib on your computer.` },
+            ...(team ? [] : [link('Open Labib', f.app)]),
+          ] : []),
           ...(w.next?.noCard ? [{ p: `${cap(whose)} is still active until ${d(w.next.at)}. There is no saved card for it now, so it can’t renew by itself. If you don’t want to keep it after that day, cancel the renewal from ${page}.` }, account]
             : w.next ? [{ p: `${cap(whose)} is still active and renews on ${d(w.next.at)} for ${m(w.next.amount)}. To stop that, cancel the renewal from ${page}.` }, account] : []),
         ],
       };
     }
+    case 'cardOff': return w.yours ? {
+      heading: `Your card no longer pays for ${team}’s plan`,
+      blocks: [
+        { p: 'An admin changed your access to the team, so we removed your card from its plan. We won’t charge it for this team again.' },
+        ...(w.paidUntil ? [{ p: `The team keeps its plan until ${d(w.paidUntil)}, the end of the period that is paid for.` }] : []),
+      ],
+    } : {
+      heading: `${plan(w.plan)} has no saved card`,
+      blocks: [
+        { p: 'The plan was paid with the card of an admin whose access to the team has changed. We removed that card and won’t charge it again.' },
+        { p: w.paidUntil && w.stopsAt ? `The plan is paid until ${d(w.paidUntil)} and can’t renew by itself. To keep it, an admin has to pay with a card from that day on: open the team’s page and choose Pay with a card. If nobody pays, the team’s cloud computer stops on ${d(w.stopsAt)}.`
+          : w.stopsAt ? `The payment for the plan is due. An admin has to pay with a card before ${d(w.stopsAt)}: open the team’s page and choose Pay with a card. If nobody pays, the team’s cloud computer stops that day.`
+            : 'The payment for the plan is due and the team’s cloud computer is stopped. To start it again, an admin has to open the team’s page and choose Pay with a card.' },
+        account,
+      ],
+    };
     case 'free': return {
       heading: `You have a free ${PLANS[w.plan].name} plan`,
       blocks: [
@@ -207,11 +235,32 @@ function arabic(f: PlanMailFacts): Words {
         blocks: [
           { p: w.amount === w.paid ? `هذا كامل المبلغ الذي دفعته في ${d(w.paidAt)} مقابل ${what}.` : `هذا جزء من ${m(w.paid)} دفعتها في ${d(w.paidAt)} مقابل ${what}.` },
           { p: 'يعود المبلغ إلى وسيلة الدفع نفسها، ومدة ظهوره في حسابك تعتمد على بنكك.' },
+          ...(w.ended ? [{ p: `انتهت ${whose} مع إعادة هذا المبلغ. يتوقف ${computer}، ولن نخصم من بطاقتك لهذه الباقة بعد الآن.` }] : []),
+          ...(w.ended?.keptUntil ? [
+            { p: `نحفظ ${things} حتى ${d(w.ended.keptUntil)} ثم نحذفها. ${team ? `لتشغيل الباقة من جديد قبل ذلك اكتب إلى ${f.support}.` : 'للعودة قبل ذلك افتح لبيب واذهب إلى الإعدادات › الفوترة وشغّل باقتك من جديد، فيكمل كل شيء من حيث توقف.'} ويمكنك أيضا حتى ذلك اليوم أن تنزّلها من لبيب على كمبيوترك.` },
+            ...(team ? [] : [link('افتح لبيب', f.app)]),
+          ] : []),
           ...(w.next?.noCard ? [{ p: `ما زالت ${whose} فعّالة حتى ${d(w.next.at)}. لا توجد لها الآن بطاقة محفوظة، فلا يمكن أن تتجدد تلقائيا. إذا لم ترد الاستمرار بعد ذلك اليوم فألغ التجديد من ${page}.` }, account]
             : w.next ? [{ p: `ما زالت ${whose} فعّالة، وتتجدد في ${d(w.next.at)} بمبلغ ${m(w.next.amount)}. لإيقاف ذلك ألغ التجديد من ${page}.` }, account] : []),
         ],
       };
     }
+    case 'cardOff': return w.yours ? {
+      heading: `لن نخصم من بطاقتك لباقة ${team} بعد الآن`,
+      blocks: [
+        { p: 'غيّر أحد المديرين صلاحياتك في الفريق، فأزلنا بطاقتك من باقته. لن نخصم منها لهذا الفريق بعد الآن.' },
+        ...(w.paidUntil ? [{ p: `تبقى باقة الفريق فعّالة حتى ${d(w.paidUntil)}، وهو نهاية المدة المدفوعة.` }] : []),
+      ],
+    } : {
+      heading: `لا توجد بطاقة محفوظة لباقة ${team}`,
+      blocks: [
+        { p: 'كانت الباقة تُدفع ببطاقة أحد المديرين، ثم تغيّرت صلاحياته في الفريق. أزلنا بطاقته ولن نخصم منها بعد الآن.' },
+        { p: w.paidUntil && w.stopsAt ? `الباقة مدفوعة حتى ${d(w.paidUntil)} ولا يمكن أن تتجدد تلقائيا. للاحتفاظ بها يجب أن يدفع أحد المديرين ببطاقة بدءا من ذلك اليوم: افتح صفحة الفريق واختر «ادفع ببطاقة». إذا لم يدفع أحد فسيتوقف كمبيوتر الفريق السحابي في ${d(w.stopsAt)}.`
+          : w.stopsAt ? `حان موعد دفع الباقة. يجب أن يدفع أحد المديرين ببطاقة قبل ${d(w.stopsAt)}: افتح صفحة الفريق واختر «ادفع ببطاقة». إذا لم يدفع أحد فسيتوقف كمبيوتر الفريق السحابي في ذلك اليوم.`
+            : 'حان موعد دفع الباقة، وكمبيوتر الفريق السحابي متوقف. لتشغيله من جديد يجب أن يفتح أحد المديرين صفحة الفريق ويختار «ادفع ببطاقة».' },
+        account,
+      ],
+    };
     case 'free': return {
       heading: `لك باقة ${name(w.plan)} مجانا`,
       blocks: [
@@ -228,6 +277,7 @@ function arabic(f: PlanMailFacts): Words {
 function why(f: PlanMailFacts): Record<MailLang, string> {
   if (f.what.kind === 'free') return { ar: 'وصلتك هذه الرسالة لأن هذا البريد حصل على باقة مجانية من لبيب.', en: 'You got this because this email was given a free Labib plan.' };
   if (f.what.kind === 'refund') return { ar: 'وصلتك هذه الرسالة لأنك دفعت للبيب من قبل.', en: 'You got this because you made a payment to Labib.' };
+  if (f.what.kind === 'cardOff' && f.what.yours) return { ar: 'وصلتك هذه الرسالة لأن بطاقتك كانت تدفع لباقة فريق في لبيب.', en: 'You got this because your card paid for a team’s plan on Labib.' };
   return f.team
     ? { ar: 'وصلتك هذه الرسالة لأنك تدفع لباقة فريق في لبيب أو تشرف عليه.', en: 'You got this because you pay for a team’s plan on Labib or manage the team.' }
     : { ar: 'وصلتك هذه الرسالة لأن لحسابك باقة في لبيب.', en: 'You got this because your Labib account has a plan.' };
