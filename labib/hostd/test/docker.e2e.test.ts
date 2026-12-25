@@ -43,7 +43,7 @@ describe.skipIf(!ON)('labib-hostd on real Docker', () => {
     const c = loadConfig({
       // gVisor where this machine has it (LABIB_HOSTD_RUNTIME=runsc), Docker's own runtime otherwise
       HOSTD_TOKEN: 'e'.repeat(40), KNOCK_TOKEN: 'k'.repeat(40), HOSTD_RUNTIME: process.env.LABIB_HOSTD_RUNTIME ?? 'runc', DOCKER_URL: `http://127.0.0.1:${PROXY_PORT}`, IMAGE, NETWORK: NET, MAP_FILE: join(dir, 'nginx', 'computers.map'),
-      BACKUP_DIR: join(dir, 'backups'), MAX_COMPUTERS: '1', MAX_MEMORY_MB: '256', PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '60', PORT_FIRST: '32190', PORT_LAST: '32199', NO_NEW_PRIVILEGES: process.env.LABIB_HOSTD_NNP ?? '1',
+      BACKUP_DIR: join(dir, 'backups'), BACKUP_RESERVE_MB: '0', MAX_COMPUTERS: '1', MAX_MEMORY_MB: '256', PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '60', PORT_FIRST: '32190', PORT_LAST: '32199', NO_NEW_PRIVILEGES: process.env.LABIB_HOSTD_NNP ?? '1',
     });
     const d = new Docker(c.DOCKER_URL);
     portOf = (id) => Number(readFileSync(c.MAP_FILE, 'utf8').split('\n').find((l) => l.startsWith(id))?.split(':')[1]?.replace(';', '') ?? 0);

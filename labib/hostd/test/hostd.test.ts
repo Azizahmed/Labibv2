@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { BACKUP_EXCLUDES, DEFAULT_DNS, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, loggedPath, wakesFor } from '../src/hostd';
+import { BACKUP_EXCLUDES, DEFAULT_DNS, EXIT_NOT_MEASURED, EXIT_NO_ROOM, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, loggedPath, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 import { SH, shPath } from './sh';
@@ -26,10 +26,17 @@ function setup(over: Record<string, string> = {}) {
   fd.onJob = async (c) => {
     const script = c.spec.Cmd?.[0] ?? '';
     const bind = c.spec.HostConfig.Mounts!.find((m) => m.Type === 'bind')!.Source;
+    // what the script measures first: the computer's files, against the most the archive may take
+    const most = /-le (\d+) \]/.exec(script)?.[1];
+    if (most && files.kb === null) return EXIT_NOT_MEASURED;
+    if (most && files.kb! * 1.05 > Number(most)) return EXIT_NO_ROOM;
     const m = /tar -czf \/backups\/(\S+)\.part/.exec(script);
     if (m) writeFileSync(join(bind, m[1]!), 'x'.repeat(100));
     return 0;
   };
+  /** the computer's files on the disk (KiB; null: du fails), and the disk's free bytes (an error: it can't be measured) */
+  const files: { kb: number | null } = { kb: 1024 };
+  const disk: { free: number | Error } = { free: 500 * 1024 ** 3 };
   let mem = 8000;
   const logs: string[] = [];
   let t = Date.UTC(2026, 10, 27, 10, 0, 0);
@@ -47,11 +54,12 @@ function setup(over: Record<string, string> = {}) {
     sleep: async () => { t += 1000; },
     now: () => t,
     memAvailableMb: async () => mem,
+    room: async () => { if (disk.free instanceof Error) throw disk.free; return disk.free; },
     log: (line: string) => { logs.push(line); },
   });
   const app = createApp(hostd, config, { now: () => t });
   return {
-    dir, config, fd, hostd, app, probes, logs,
+    dir, config, fd, hostd, app, probes, logs, files, disk,
     setMem: (v: number) => { mem = v; }, advance: (ms: number) => { t += ms; },
     req: (method: string, path: string, body?: unknown, token = TOKEN) => app.request(path, {
       method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}), 'x-real-ip': '10.0.0.1' }, ...(body ? { body: JSON.stringify(body) } : {}),
@@ -676,9 +684,9 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
   });
 
   /** run the job's script with /data and /backups moved into a temp folder; `tarDir` puts a stand-in tar first on PATH */
-  function runScript(root: string, bid: string, tarDir?: string): { code: number; out: string[] } {
+  function runScript(root: string, bid: string, tarDir?: string, roomKb?: number): { code: number; out: string[] } {
     const at = shPath(root);
-    const sh = backupScript(bid).replaceAll('/backups/', `${at}/backups/`).replaceAll('-C /data', `-C ${at}/data`);
+    const sh = backupScript(bid, { roomKb }).replaceAll('/backups/', `${at}/backups/`).replaceAll('cd /data', `cd ${at}/data`).replaceAll('-C /data', `-C ${at}/data`);
     let code = 0;
     try { execFileSync(SH, ['-c', `${tarDir ? `PATH="${shPath(tarDir)}:$PATH"; ` : ''}${sh}`], { stdio: 'pipe' }); } catch (e) { code = (e as { status: number }).status; }
     return { code, out: readdirSync(join(root, 'backups')).sort() };
@@ -755,6 +763,108 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
     s.advance(1000);
     await s.hostd.createBackup(v.id, 'nightly');
     expect(await s.hostd.listBackups(v.id)).toHaveLength(1);
+  });
+
+  it('looks for room before it writes: the files must fit and leave the reserve, the first time as every other', async () => {
+    const v = await create(s);
+    const dir = join(s.config.BACKUP_DIR, v.id);
+    // 10 GB stay free; 4 GB of files count as 4.2: with 14.1 GB free the first backup is refused, with 14.3 it is made
+    s.files.kb = 4 * 1024 ** 2;
+    s.disk.free = 14.1 * 1024 ** 3;
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ status: 503, code: 'backup_no_room', message: expect.stringContaining('leave 10240 MB') });
+    expect(readdirSync(dir)).toEqual([]);
+    s.disk.free = 14.3 * 1024 ** 3;
+    const first = await s.hostd.createBackup(v.id, 'nightly');
+    expect(readdirSync(dir)).toEqual([`${first.id}.tar.gz`]);
+    // later: the computer grew past what its last archive says; the reserve is the host's own setting
+    s.advance(60_000);
+    s.files.kb = 9 * 1024 ** 2;
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ code: 'backup_no_room' });
+    expect(readdirSync(dir)).toEqual([`${first.id}.tar.gz`]);
+    const own = setup({ BACKUP_RESERVE_MB: '1024' });
+    own.files.kb = 9 * 1024 ** 2;
+    own.disk.free = 14.3 * 1024 ** 3;
+    expect(await own.hostd.createBackup((await create(own)).id, 'manual')).toMatchObject({ kind: 'manual' });
+  });
+
+  it('without room it writes nothing, deletes no older backup and leaves the computer running, even with all seven there', async () => {
+    const v = await create(s);
+    const dir = join(s.config.BACKUP_DIR, v.id);
+    for (let i = 0; i < 7; i++) { await s.hostd.createBackup(v.id, 'nightly'); s.advance(60_000); }
+    const had = readdirSync(dir).sort();
+    expect(had).toHaveLength(7);
+    const before = s.fd.calls.length;
+    s.disk.free = 9 * 1024 ** 3; // under the reserve: no job is even started
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ code: 'backup_no_room' });
+    expect(s.fd.calls.slice(before).filter((c) => c.startsWith('POST'))).toEqual([]);
+    s.disk.free = 12 * 1024 ** 3;
+    s.files.kb = 8 * 1024 ** 2;
+    const r = await s.req('POST', `/v1/computers/${v.id}/backups`, { kind: 'manual' });
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ error: { code: 'backup_no_room' } });
+    expect(readdirSync(dir).sort()).toEqual(had);
+    expect((await s.hostd.get(v.id))!.status).toBe('running');
+    expect([...s.fd.containers.keys()]).toEqual([`lc-${v.id}`]);
+    expect(s.fd.calls.slice(before).some((c) => /\/(stop|start)$/.test(c) && c.includes(`/lc-${v.id}/`))).toBe(false);
+  });
+
+  it('a disk or files that can\'t be measured get no backup, and say so under another code', async () => {
+    const v = await create(s);
+    s.disk.free = new Error('EIO');
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ status: 503, code: 'disk_unknown', message: expect.stringContaining('EIO') });
+    s.disk.free = NaN;
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ code: 'disk_unknown' });
+    s.disk.free = 500 * 1024 ** 3;
+    s.files.kb = null;
+    await expect(s.hostd.createBackup(v.id, 'nightly')).rejects.toMatchObject({ status: 503, code: 'size_unknown' });
+    expect(await s.hostd.listBackups(v.id)).toEqual([]);
+    s.files.kb = 10;
+    await s.hostd.createBackup(v.id, 'nightly');
+  });
+
+  it('requests that join a refused backup get the same refusal from one look, and the next one looks again', async () => {
+    const v = await create(s);
+    s.files.kb = 8 * 1024 ** 2;
+    s.disk.free = 12 * 1024 ** 3;
+    const jobs = () => s.fd.calls.filter((x) => x.startsWith('POST /containers/create')).length;
+    const before = jobs();
+    const all = await Promise.allSettled([s.hostd.createBackup(v.id, 'nightly'), s.hostd.createBackup(v.id, 'nightly'), s.hostd.createBackup(v.id, 'manual')]);
+    expect(all.map((x) => (x as PromiseRejectedResult).reason?.code)).toEqual(['backup_no_room', 'backup_no_room', 'backup_no_room']);
+    expect(jobs() - before).toBe(1);
+    s.disk.free = 500 * 1024 ** 3;
+    await s.hostd.createBackup(v.id, 'nightly');
+    expect(await s.hostd.listBackups(v.id)).toHaveLength(1);
+  });
+
+  it('backups of two computers take turns, so they never count on the same free disk; the one waiting still sleeps and wakes', async () => {
+    const a = await create(s, 'k1'), b = await create(s, 'k2');
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const prev = s.fd.onJob;
+    let running = 0, most = 0;
+    s.fd.onJob = async (c) => { most = Math.max(most, ++running); await gate; running--; return prev(c); };
+    const both = [s.hostd.createBackup(a.id, 'nightly'), s.hostd.createBackup(b.id, 'nightly')];
+    await new Promise((r) => setTimeout(r, 20));
+    expect((await s.hostd.pause(b.id)).status).toBe('paused');
+    expect((await s.hostd.start(b.id)).status).toBe('running');
+    release();
+    await Promise.all(both);
+    expect(most).toBe(1);
+  });
+
+  it('the script measures what tar would pack, without the programs, and writes nothing when it might not fit (real du and tar)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'hostd-du-'));
+    for (const [f, n] of [['workspace/a.bin', 300], ['home/.cache/big', 3000], ['home/.config/chromium/Default/Code Cache/js', 3000]] as const) {
+      mkdirSync(dirname(join(root, 'data', f)), { recursive: true });
+      writeFileSync(join(root, 'data', f), Buffer.alloc(n * 1024, 7));
+    }
+    mkdirSync(join(root, 'backups'));
+    expect(runScript(root, 'nightly-20261128T020000000', undefined, 200)).toEqual({ code: EXIT_NO_ROOM, out: [] });
+    expect(runScript(root, 'nightly-20261128T020000000', undefined, 1000)).toEqual({ code: 0, out: ['nightly-20261128T020000000.tar.gz'] });
+    mkdirSync(join(root, 'bin'));
+    writeFileSync(join(root, 'bin', 'du'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    expect(runScript(root, 'nightly-20261128T020100000', join(root, 'bin'), 1000)).toEqual({ code: EXIT_NOT_MEASURED, out: ['nightly-20261128T020000000.tar.gz'] });
+    rmSync(root, { recursive: true, force: true });
   });
 
   it('at start it removes unfinished archives and leftover job containers, and keeps real backups', async () => {

@@ -7,13 +7,22 @@ import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdFo
 import type { ControlTarget } from '../adapters/compute/types';
 import { computerEnv, computerFromBackendToken, controlTokenFor, enqueue, readBackendToken, type Ctx } from '../context';
 import type { AccountRow, ComputerRow, PairingRow, PaymentRow, SubscriptionRow, TeamRow } from '../db/tables';
-import { E, isRefusal } from '../errors';
+import { E, isNoRoom, isRefusal } from '../errors';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage, newId } from '../util';
 
 /** a computer gets its first nightly copy only once it is this old (and was made before today), and a nightly copy is not repeated within this gap */
 const NIGHTLY_MIN_AGE = 6 * 60 * MINUTE;
 const NIGHTLY_MIN_GAP = 12 * 60 * MINUTE;
+/** a nightly copy its server had no room for is tried again this much later, the same day; the next day has its own */
+export const NO_ROOM_RETRY_MS = 3 * 60 * MINUTE;
+/** and it is over when no copy was skipped for two tries and a bit */
+const NO_ROOM_QUIET_MS = 7 * 60 * MINUTE;
+/** what the customer reads when a fix began without a fresh copy, because its server had no room for one */
+export const NO_ROOM_NOTE = {
+  en: 'There wasn’t enough room to save a fresh copy first. Your files stay as they are.',
+  ar: 'لم تكن هناك مساحة كافية لحفظ نسخة جديدة أولا. ملفاتك باقية كما هي.',
+};
 import { MOVING_LINE, type MoveService } from './moves';
 import { syncOn } from './oneLabib';
 import { computerRuns } from './runner';
@@ -375,6 +384,13 @@ export class ComputerService {
     return (await this.ctx.repo.computers.update(c.id, { repair }))!;
   }
 
+  /** in the owner's language; in both while it isn't known */
+  private async noRoomNotes(c: ComputerRow): Promise<string[]> {
+    const id = c.ownerKind === 'account' ? c.ownerId : await teamOwnerId(this.ctx, c.ownerId);
+    const locale = id ? (await this.ctx.repo.accounts.get(id))?.locale : null;
+    return locale?.startsWith('ar') ? [NO_ROOM_NOTE.ar] : locale?.startsWith('en') ? [NO_ROOM_NOTE.en] : [NO_ROOM_NOTE.ar, NO_ROOM_NOTE.en];
+  }
+
   /** the repair, step by step (a job): save a copy, rebuild on the latest image, put the files back, start Labib */
   async runRepair(computerId: string, repairId: string): Promise<void> {
     let c = await this.ctx.repo.computers.get(computerId);
@@ -384,9 +400,14 @@ export class ComputerService {
     try {
       c = await this.step(c, 'backing-up');
       let saved = c.repair!.backup;
+      let asTheyAre = false;
       if (kind !== 'reset') {
-        try { saved = await this.ctx.compute.createBackup(c.providerId!, 'manual'); } catch (e) { notes.push(`Couldn’t save a fresh copy first, so the newest nightly copy is used (${errMessage(e).slice(0, 80)}).`); }
-        if (!saved && kind === 'recover') saved = (await this.ctx.compute.listBackups(c.providerId!))[0];
+        try { saved = await this.ctx.compute.createBackup(c.providerId!, 'manual'); } catch (e) {
+          // no room: the files on the computer are fine and newer than any copy, so an older copy is not put over them
+          if (isNoRoom(e)) { asTheyAre = true; notes.push(...(await this.noRoomNotes(c))); this.ctx.log(`repair ${repairId}: no fresh copy first (${errMessage(e)})`); }
+          else notes.push(`Couldn’t save a fresh copy first, so the newest nightly copy is used (${errMessage(e).slice(0, 80)}).`);
+        }
+        if (!saved && !asTheyAre && kind === 'recover') saved = (await this.ctx.compute.listBackups(c.providerId!))[0];
       }
       // the phones and Macs paired now, read before the rebuild and the copy put back, and merged in after: a computer
       // put back to an older copy keeps every device paired since (protocol `ControlDevicesSnapshotSchema`). Held only in
@@ -963,14 +984,22 @@ export class ComputerService {
     return c.createdAt < now - (now % DAY) && now - c.createdAt >= NIGHTLY_MIN_AGE;
   }
 
-  async runBackup(computerId: string): Promise<void> {
+  /** the nightly copy (a job); when its server has no room for it, when to try again (null: nothing more to do today) */
+  async runBackup(computerId: string): Promise<number | null> {
     const c = await this.ctx.repo.computers.get(computerId);
-    if (!c?.providerId || !['running', 'asleep'].includes(c.state)) return;
+    if (!c?.providerId || !['running', 'asleep'].includes(c.state)) return null;
     // a retry after a call that timed out while the host went on and finished: that copy counts, no second one
     const newest = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly').sort((a, b) => b.createdAt - a.createdAt)[0];
-    if (newest && this.ctx.clock() - newest.createdAt < NIGHTLY_MIN_GAP) return;
-    await this.ctx.compute.createBackup(c.providerId, 'nightly');
+    if (newest && this.ctx.clock() - newest.createdAt < NIGHTLY_MIN_GAP) return null;
+    try { await this.ctx.compute.createBackup(c.providerId, 'nightly'); } catch (e) {
+      if (!isNoRoom(e)) throw e;
+      this.ctx.log(`nightly copy of ${c.id} skipped: ${errMessage(e)}`);
+      void this.ctx.alerts.event('backups:no-room', 'Nightly copies are skipped for lack of disk space', { key: c.id, text: `computer ${c.id} has no copy from tonight. ${errMessage(e)}` }, NO_ROOM_QUIET_MS);
+      const now = this.ctx.clock(), again = now + NO_ROOM_RETRY_MS;
+      return Math.floor(again / DAY) === Math.floor(now / DAY) ? again : null;
+    }
     const nightly = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly');
     for (const old of nightly.slice(7)) await this.ctx.compute.deleteBackup(c.providerId, old.id);
+    return null;
   }
 }

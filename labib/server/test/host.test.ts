@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HostProvider, parseComputeHosts, type ComputeHost } from '../src/adapters/compute/host';
 import { loadConfig } from '../src/config';
+import { isNoRoom, isRefusal } from '../src/errors';
 // the real labib-hostd (its HTTP app and service) over an in-memory Docker: the fake host
 import { loadConfig as hostdConfig } from '../../hostd/src/config';
 import { Docker } from '../../hostd/src/docker';
@@ -13,7 +14,7 @@ import { FakeDocker } from '../../hostd/test/fakeDocker';
 
 const TOKEN = 't'.repeat(40);
 
-function host(name: string, max = 1, mem = 16_000, env: Record<string, string> = {}) {
+function host(name: string, max = 1, mem = 16_000, env: Record<string, string> = {}, room = 500 * 1024 ** 3) {
   const dir = mkdtempSync(join(tmpdir(), `host-${name}-`));
   mkdirSync(join(dir, 'nginx'));
   const c = hostdConfig({ HOSTD_TOKEN: TOKEN, KNOCK_TOKEN: 'k'.repeat(40), MAP_FILE: join(dir, 'nginx', 'computers.map'), BACKUP_DIR: join(dir, 'b'), MAX_COMPUTERS: String(max), PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '5', ...env });
@@ -23,7 +24,7 @@ function host(name: string, max = 1, mem = 16_000, env: Record<string, string> =
     if (m) writeFileSync(join(j.spec.HostConfig.Mounts!.find((x) => x.Type === 'bind')!.Source, m[1]!), 'x');
     return 0;
   };
-  const hostd = new Hostd(c, { docker: new Docker(c.DOCKER_URL, docker.fetch), probe: async () => true, sleep: async () => undefined, memAvailableMb: async () => mem, log: () => undefined });
+  const hostd = new Hostd(c, { docker: new Docker(c.DOCKER_URL, docker.fetch), probe: async () => true, sleep: async () => undefined, memAvailableMb: async () => mem, room: async () => room, log: () => undefined });
   const app = createApp(hostd, c);
   return { name, docker, hostd, app, url: `https://${name}.labib.bot` };
 }
@@ -91,6 +92,22 @@ describe('HostProvider over labib-hostd', () => {
     await p.delete(box.id);
     expect(await p.get(box.id)).toBeNull();
     await p.delete(box.id); // twice: fine
+  });
+
+  it('a backup its server has no room for is told apart from a failure: not refused for good, and nothing was made', async () => {
+    const a = host('host1', 1, 16_000, {}, 5 * 1024 ** 3);
+    const p = new HostProvider(list([a]), { fetch: router([a]) });
+    const box = await p.create(spec());
+    const e = await p.createBackup(box.id, 'nightly').catch((x: unknown) => x);
+    expect(isNoRoom(e)).toBe(true);
+    expect(isRefusal(e)).toBe(false);
+    expect(String(e)).toMatch(/host1: The disk has 5120 MB free, and a backup must leave 10240 MB/);
+    expect(await p.listBackups(box.id)).toEqual([]);
+    // anything else that goes wrong, as an older hostd says it, stays an ordinary failure
+    const old = new HostProvider(list([a]), { fetch: (async () => Response.json({ error: { code: 'job_failed', message: 'The backup job exited with code 2.' } }, { status: 500 })) as typeof fetch });
+    const f = await old.createBackup(box.id, 'nightly').catch((x: unknown) => x);
+    expect(isNoRoom(f)).toBe(false);
+    expect(String(f)).toMatch(/500 job_failed/);
   });
 
   it('skips a host that is down, full or without the image; says why when none has room', async () => {

@@ -124,6 +124,18 @@ describe('a computer sent to another host', () => {
     expect(await settle(a, 'export', 'mov2')).toMatchObject({ state: 'done' });
   });
 
+  it('a move’s archive isn’t held to the reserve a backup must leave: it is made as before, and only a backup is refused', async () => {
+    const full = host('d', { BACKUP_RESERVE_MB: '1000000000000' });
+    const made = (await full.req('POST', '/v1/computers', { idempotencyKey: 'm', cpu: 1, memoryMb: 1024, diskGb: 12, port: 7443, env: ENV })).body.id as string;
+    await full.req('POST', `/v1/computers/${made}/stop`);
+    expect((await full.req('POST', `/v1/computers/${made}/backups`, { kind: 'nightly' })).body).toMatchObject({ error: { code: 'backup_no_room' } });
+    expect(full.jobs).toEqual([]);
+    await full.req('POST', `/v1/computers/${made}/export`, { key: 'mv1' });
+    expect(await full.hostd().ops.settled(`${made}/export/mv1`)).toMatchObject({ state: 'done', result: { sizeBytes: 300_000 } });
+    expect(full.jobs).toHaveLength(1);
+    expect(full.jobs[0]).not.toContain('du -sk');
+  });
+
   it('a grant opens one archive once, for two minutes, and is no one’s token', async () => {
     const x = await exported();
     const give = async () => (await a.req('POST', `/v1/computers/${id}/backups/${x.backup.id}/grant`)).body.grant as string;

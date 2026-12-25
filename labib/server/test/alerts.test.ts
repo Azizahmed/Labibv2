@@ -307,6 +307,32 @@ describe('nightly copies', () => {
   });
 });
 
+describe('nightly copies without room', () => {
+  it('are told in one alert with the computers they are of, not as failed jobs, and it is over once they are made again', async () => {
+    const { h, mailer, minutes } = await withMail();
+    await subscribe(h, 'n1@x.test'); await subscribe(h, 'n2@x.test');
+    const ids = (await h.ctx.repo.computers.find({})).map((c) => c.id);
+    h.advance(DAY);
+    h.compute.noRoom = true;
+    await h.worker.schedule(); await h.work(); await h.ctx.alerts.settled();
+    expect(mailer.subjects).toEqual(['[Labib] Problem: Nightly copies are skipped for lack of disk space']);
+    await minutes(70, 10);
+    // the second computer came after the first mail went: told an hour later
+    const said = mailer.sent.map((m) => m.text).join('\n');
+    for (const id of ids) expect(said).toContain(id);
+    expect(said).toContain('host1: The disk has 5120 MB free');
+    expect(said).toContain('tried again every 3 hours');
+    const told = mailer.sent.length;
+    expect(told).toBeLessThanOrEqual(2);
+    // the tries go on and tell nothing new
+    for (let i = 0; i < 6; i++) { h.advance(HOUR); await h.worker.schedule(); await h.work(); await h.worker.watch.tick(); await h.ctx.alerts.settled(); }
+    expect(mailer.sent).toHaveLength(told);
+    h.compute.noRoom = false;
+    for (let i = 0; i < 12; i++) { h.advance(HOUR); await h.worker.schedule(); await h.work(); await h.worker.watch.tick(); await h.ctx.alerts.settled(); }
+    expect(mailer.subjects.slice(told)).toEqual(['[Labib] Over: Nightly copies are skipped for lack of disk space']);
+  });
+});
+
 describe('many 500s', () => {
   it('are told once, by route and without the rest of the address', async () => {
     const { h, mailer, minutes } = await withMail();

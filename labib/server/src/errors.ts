@@ -10,6 +10,8 @@ export class ApiError extends Error {
   reason?: string;
   /** a provider's refusal that another try won't change (hostd's `409 too_big`): the worker gives up at once */
   refused?: boolean;
+  /** the computer's server has no room for a copy (hostd's `503 backup_no_room`): nothing was written, and it may have room later */
+  noRoom?: boolean;
   constructor(public status: number, public code: CloudErrorCode, message: string, public retryAfter?: number) {
     super(message);
     this.name = 'ApiError';
@@ -20,6 +22,8 @@ export class ApiError extends Error {
 }
 /** a refusal another try won't change (`E.providerRefused`, an email service's no) */
 export const isRefusal = (e: unknown): boolean => (e instanceof ApiError || e instanceof MailError) && e.refused === true;
+/** a copy that wasn't made because its server has no room for it (`E.noRoomForCopy`) */
+export const isNoRoom = (e: unknown): boolean => e instanceof ApiError && e.noRoom === true;
 const why = (e: ApiError, reason: string): ApiError => { e.reason = reason; return e; };
 
 export const E = {
@@ -37,6 +41,7 @@ export const E = {
   providerError: (m: string) => new ApiError(502, 'provider_error', m),
   /** the provider said no for good (a size the host doesn't give): not retried */
   providerRefused: (m: string) => Object.assign(new ApiError(502, 'provider_error', m), { refused: true }),
+  noRoomForCopy: (m: string) => Object.assign(new ApiError(502, 'provider_error', m), { noRoom: true }),
   internal: (m = 'Something went wrong on our side.') => new ApiError(500, 'internal', m),
   notAdmin: (m = 'Only an admin of this team can do that.') => new ApiError(403, 'not_admin', m),
   seatLimit: (m: string) => new ApiError(409, 'seat_limit', m),

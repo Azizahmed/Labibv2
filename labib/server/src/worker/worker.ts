@@ -105,7 +105,11 @@ export class Worker {
       }
       case 'computer.resize': await cs.runResize(String(p.computerId), p.shape as { cpu: number; memory: number; disk: number }); break;
       case 'computer.repair': await cs.runRepair(String(p.computerId), String(p.repairId)); break;
-      case 'computer.backup': await cs.runBackup(String(p.computerId)); break;
+      case 'computer.backup': {
+        const at = await cs.runBackup(String(p.computerId));
+        if (at !== null) return { retryAt: at, waited: true };
+        break;
+      }
       case 'computer.revoke': {
         const r = await cs.runRevoke({ computerId: String(p.computerId), deviceId: p.deviceId as string | undefined, memberId: p.memberId as string | undefined, role: p.role as 'owner' | 'full' | undefined, suspend: p.suspend === true, person: p.person === true });
         if (r === 'later') return { retryAt: this.s.ctx.clock() + 10 * MINUTE };

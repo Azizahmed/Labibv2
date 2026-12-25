@@ -150,15 +150,21 @@ export const BACKUP_EXCLUDES: readonly string[] = [
   './core/.share-group-v1',
 ];
 
+/** how a backup job says that it wrote nothing: the files might not fit, or they couldn't be measured (tar ends with 0 to 2, a killed job with 128 and more) */
+export const EXIT_NO_ROOM = 75;
+export const EXIT_NOT_MEASURED = 76;
+
 /**
  * The script a backup job runs. tar's exit code 1 means "some file changed while it was read": normal on a computer that is
  * running, so the archive counts; anything higher (killed, disk full) removes the half-written `.part` and fails.
  */
-export function backupScript(bid: string, o: { fast?: boolean } = {}): string {
+export function backupScript(bid: string, o: { fast?: boolean; /** the most the archive may take (KiB): measured first, and nothing is written when it might take more */ roomKb?: number } = {}): string {
   const part = `/backups/${bid}.tar.gz.part`;
   const quote = (s: string) => (/[\s'"]/.test(s) ? `'${s.replace(/'/g, "'\\''")}'` : s);
   const excludes = BACKUP_EXCLUDES.map((e) => `--exclude=${quote(e)}`).join(' ');
-  return `${o.fast ? `tar -I 'gzip -1' --totals -cf ${part}` : `tar -czf ${part}`} --anchored ${excludes} -C /data . ${o.fast ? `2> /backups/${bid}.totals.part ` : ''}; rc=$?; if [ "$rc" -le 1 ]; then mv ${part} /backups/${bid}.tar.gz; else rm -f ${part}; exit "$rc"; fi`;
+  // du leaves out what tar does. An archive is at most what the files take on the disk, a little more when nothing in them packs
+  const first = o.roomKb === undefined ? '' : `n=$(cd /data && du -sk ${excludes} . 2>/dev/null | cut -f1); case "$n" in ''|*[!0-9]*) exit ${EXIT_NOT_MEASURED};; esac; [ $((n + n / 20)) -le ${Math.floor(o.roomKb)} ] || exit ${EXIT_NO_ROOM}; `;
+  return `${first}${o.fast ? `tar -I 'gzip -1' --totals -cf ${part}` : `tar -czf ${part}`} --anchored ${excludes} -C /data . ${o.fast ? `2> /backups/${bid}.totals.part ` : ''}; rc=$?; if [ "$rc" -le 1 ]; then mv ${part} /backups/${bid}.tar.gz; else rm -f ${part}; exit "$rc"; fi`;
 }
 
 /**
@@ -189,6 +195,8 @@ export interface HostdDeps {
   now?: () => number;
   /** the host's MemAvailable in MiB (the watchdog) */
   memAvailableMb?: () => Promise<number | null>;
+  /** the bytes free on the disk of this folder (`roomFor`) */
+  room?: (dir: string) => Promise<number>;
   log?: (line: string) => void;
   /** the DNS servers computers under gVisor get (`computerDns`; main.ts reads the host's resolv.conf for it) */
   dns?: string[];
@@ -712,7 +720,7 @@ export class Hostd {
   private backupDir(id: string): string { return join(this.c.BACKUP_DIR, id); }
 
   /** a short-lived container of the computer image with the volume at /data and this computer's backup folder at /backups */
-  private async job(id: string, script: string, readOnly: boolean, cpus = 0.5): Promise<void> {
+  private async job(id: string, script: string, readOnly: boolean, cpus = 0.5, exits: Record<number, HostdError> = {}): Promise<void> {
     await mkdir(this.backupDir(id), { recursive: true });
     const name = `lc-${id}-job-${randomBytes(3).toString('hex')}`;
     await this.docker.create(name, {
@@ -726,7 +734,7 @@ export class Hostd {
     try {
       await this.docker.start(name);
       const code = await this.docker.wait(name);
-      if (code !== 0) throw new HostdError(500, 'job_failed', `The backup job exited with code ${code}.`);
+      if (code !== 0) throw exits[code] ?? new HostdError(500, 'job_failed', `The backup job exited with code ${code}.`);
     } finally {
       await this.docker.remove(name).catch(() => undefined);
     }
@@ -752,11 +760,12 @@ export class Hostd {
   /**
    * One backup at a time per computer: a request that arrives while one runs (a retried job whose first call failed or timed
    * out, a manual one during the nightly) joins it and gets its result, so no second archive is made behind the first.
+   * And one at a time on this host, so that two never count on the same free disk; a computer isn't held while its backup waits.
    */
   createBackup(id: string, kind: 'nightly' | 'manual'): Promise<Backup> {
     const running = this.flights.get(id);
     if (running) { this.log(`backup ${id}: one is already running; this ${kind} request joins it`); return running; }
-    const p = this.serial(id, () => this.runBackup(id, kind)).finally(() => { if (this.flights.get(id) === p) this.flights.delete(id); });
+    const p = this.serial('backups', () => this.serial(id, () => this.runBackup(id, kind))).finally(() => { if (this.flights.get(id) === p) this.flights.delete(id); });
     this.flights.set(id, p);
     return p;
   }
@@ -765,14 +774,40 @@ export class Hostd {
     for (const end of ['.tar.gz', '.json']) await rm(join(this.backupDir(id), `${bid}${end}`), { force: true });
   }
 
-  /** `move`: an archive made of a computer that is stopped and will be waited for: quick to pack, with the processors the computer itself isn't using */
+  /**
+   * What a backup may write and still leave `BACKUP_RESERVE_MB` free. Older backups are never removed to make room. A disk
+   * that can't be measured gets no backup either: one missed night can be made up for, a full disk stops every computer here.
+   */
+  private async backupRoom(): Promise<{ roomKb: number; noRoom: HostdError }> {
+    let free: number;
+    try {
+      await mkdir(this.c.BACKUP_DIR, { recursive: true });
+      free = await (this.d.room ?? roomFor)(this.c.BACKUP_DIR);
+      if (!Number.isFinite(free)) throw new Error('no number');
+    } catch (e) { throw new HostdError(503, 'disk_unknown', `The free disk couldn't be measured, so no backup was begun: ${(e as Error).message}`); }
+    const roomKb = Math.floor(free / 1024) - this.c.BACKUP_RESERVE_MB * 1024;
+    const noRoom = new HostdError(503, 'backup_no_room', `The disk has ${Math.floor(free / 1048576)} MB free, and a backup must leave ${this.c.BACKUP_RESERVE_MB} MB. This computer's files might not fit in the rest, so nothing was written.`);
+    if (roomKb <= 0) throw noRoom;
+    return { roomKb, noRoom };
+  }
+
+  /**
+   * `move`: an archive made of a computer that is stopped and will be waited for: quick to pack, with the processors the
+   * computer itself isn't using. It isn't refused for the reserve: moving computers away is how a full disk gets room.
+   */
   private async runBackup(id: string, kind: 'nightly' | 'manual', move = false): Promise<Backup> {
     const i = await this.must(id);
     const iso = new Date(this.now()).toISOString(); // 2026-11-27T10:15:00.123Z
     const bid = `${kind}-${iso.slice(0, 10).replace(/-/g, '')}T${iso.slice(11, 19).replace(/:/g, '')}${iso.slice(20, 23)}`;
     await this.removePartials(id); // nothing else runs for this computer now: any `.part` is a dead one
     try {
-      await this.job(id, backupScript(bid, { fast: move }), true, move ? this.jobCpus(i) : undefined);
+      if (move) await this.job(id, backupScript(bid, { fast: true }), true, this.jobCpus(i));
+      else {
+        const { roomKb, noRoom } = await this.backupRoom();
+        await this.job(id, backupScript(bid, { roomKb }), true, undefined, {
+          [EXIT_NO_ROOM]: noRoom, [EXIT_NOT_MEASURED]: new HostdError(503, 'size_unknown', "This computer's files couldn't be measured, so no backup was begun."),
+        });
+      }
     } catch (e) {
       this.log(`backup ${id}/${bid} failed: ${(e as Error).message}`);
       await this.removePartials(id);
