@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
 import { Docker } from '../src/docker';
-import { BACKUP_EXCLUDES, DEFAULT_DNS, EXIT_NOT_MEASURED, EXIT_NO_ROOM, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, isGvisor, loggedPath, wakesFor } from '../src/hostd';
+import { BACKUP_EXCLUDES, DEFAULT_DNS, EXIT_NOT_MEASURED, EXIT_NO_ROOM, Hostd, HostdError, KNOCK_RETRY_MS, backupScript, computerCaps, computerDns, hostReboot, isGvisor, loggedPath, wakesFor } from '../src/hostd';
 import { createApp } from '../src/http';
 import { FakeDocker } from './fakeDocker';
 import { SH, shPath } from './sh';
@@ -38,6 +38,7 @@ function setup(over: Record<string, string> = {}) {
   const files: { kb: number | null } = { kb: 1024 };
   const disk: { free: number | Error } = { free: 500 * 1024 ** 3 };
   let mem = 8000;
+  let reboot: boolean | null = null;
   const logs: string[] = [];
   let t = Date.UTC(2026, 10, 27, 10, 0, 0);
   const probes: string[] = [];
@@ -54,13 +55,14 @@ function setup(over: Record<string, string> = {}) {
     sleep: async () => { t += 1000; },
     now: () => t,
     memAvailableMb: async () => mem,
+    rebootRequired: async () => reboot,
     room: async () => { if (disk.free instanceof Error) throw disk.free; return disk.free; },
     log: (line: string) => { logs.push(line); },
   });
   const app = createApp(hostd, config, { now: () => t });
   return {
     dir, config, fd, hostd, app, probes, logs, files, disk,
-    setMem: (v: number) => { mem = v; }, advance: (ms: number) => { t += ms; },
+    setMem: (v: number) => { mem = v; }, setReboot: (v: boolean | null) => { reboot = v; }, now: () => t, advance: (ms: number) => { t += ms; },
     req: (method: string, path: string, body?: unknown, token = TOKEN) => app.request(path, {
       method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}), 'x-real-ip': '10.0.0.1' }, ...(body ? { body: JSON.stringify(body) } : {}),
     }),
@@ -93,6 +95,7 @@ describe('labib-hostd', () => {
 
   it('gives every plan its size up to the largest (4 vCPU, 32 GB, 80 GB), and refuses past the host\'s caps instead of shrinking', async () => {
     const big = setup({ MAX_COMPUTERS: '5' });
+    big.setMem(40_000);
     expect(await create(big, 'k-ultra', { cpu: 4, memoryMb: 32_768, diskGb: 80 })).toMatchObject({ cpu: 4, memoryMb: 32_768, diskGb: 80 });
     const small = setup({ MAX_CPUS: '1', MAX_MEMORY_MB: '2500', MAX_DISK_GB: '10' });
     await expect(create(small)).rejects.toMatchObject({ status: 409, code: 'too_big' });
@@ -877,5 +880,139 @@ describe('labib-hostd backups: what is left out, single flight, unfinished archi
     expect(readdirSync(dir)).toEqual([`${m.id}.tar.gz`]);
     expect([...s.fd.containers.keys()]).toEqual([`lc-${v.id}`]);
     expect(await s.hostd.cleanupAtStart()).toEqual({ jobs: 0, partials: 0 });
+  });
+});
+
+describe('labib-hostd: memory for a new computer', () => {
+  let s: S;
+  beforeEach(() => { s = setup({ MAX_COMPUTERS: '5' }); });
+
+  it('is looked at before anything is made, by the rule of a start: what it may use, and what the host keeps', async () => {
+    // 4096 MB for the computer and 800 MB for the host
+    s.setMem(4895);
+    s.fd.removeNetwork('labib-computers-isolated');
+    await expect(create(s)).rejects.toMatchObject({ status: 503, code: 'low_memory' });
+    expect(s.fd.containers.size + s.fd.volumes.size + s.fd.networks.size).toBe(0);
+    expect(s.fd.calls.filter((c) => !c.startsWith('GET '))).toEqual([]);
+    const over = await s.req('POST', '/v1/computers', { idempotencyKey: 'k', cpu: 2, memoryMb: 4096, diskGb: 12, port: 7443, env: ENV });
+    expect([over.status, (await over.json()).error.code]).toEqual([503, 'low_memory']);
+    s.setMem(4896);
+    const v = await create(s);
+    expect(v.status).toBe('running');
+    // and the same number starts it again, or doesn't
+    await s.hostd.stop(v.id);
+    s.setMem(4895);
+    await expect(s.hostd.start(v.id)).rejects.toMatchObject({ code: 'low_memory' });
+    s.setMem(4896);
+    expect((await s.hostd.start(v.id)).status).toBe('running');
+  });
+
+  it('a retry of one already made is answered with it, however little is free', async () => {
+    const v = await create(s);
+    s.setMem(900);
+    expect((await create(s)).id).toBe(v.id);
+  });
+
+  it('one that comes by a move isn’t started, so it is made with little free; its start looks', async () => {
+    s.setMem(1000);
+    const id = 'cabcdefabcde';
+    const v = await s.hostd.create({ idempotencyKey: 'move', cpu: 2, memoryMb: 4096, diskGb: 12, port: 7443, env: ENV, id, start: false });
+    expect(v).toMatchObject({ id, status: 'creating' });
+    await expect(s.hostd.start(id)).rejects.toMatchObject({ code: 'low_memory' });
+    expect(s.fd.containers.has(`lc-${id}`)).toBe(true);
+  });
+
+  it('isn’t looked at with the watchdog off, and a size above the host’s caps is still refused for good', async () => {
+    const off = setup({ MIN_AVAILABLE_MB: '0' });
+    off.setMem(100);
+    expect((await create(off)).status).toBe('running');
+    s.setMem(100);
+    await expect(create(s, 'big', { memoryMb: 65_536 })).rejects.toMatchObject({ status: 409, code: 'too_big' });
+  });
+});
+
+describe('labib-hostd: does the host wait for a restart', () => {
+  it('is in /v1/info: yes, no, or not known', async () => {
+    const s = setup();
+    for (const v of [null, true, false]) { s.setReboot(v); expect((await (await s.req('GET', '/v1/info')).json()).rebootRequired).toBe(v); }
+  });
+
+  it('is read from the note the host’s own service writes every minute; none, an old one or a strange one is not known', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hostd-host-'));
+    const file = join(dir, 'reboot-required');
+    expect(await hostReboot(dir)).toBeNull();
+    writeFileSync(file, 'yes\n');
+    expect(await hostReboot(dir)).toBe(true);
+    writeFileSync(file, 'no\n');
+    expect(await hostReboot(dir)).toBe(false);
+    writeFileSync(file, 'maybe\n');
+    expect(await hostReboot(dir)).toBeNull();
+    writeFileSync(file, 'yes\n');
+    const old = Date.now() / 1000 - 2 * 3600;
+    utimesSync(file, old, old);
+    expect(await hostReboot(dir)).toBeNull();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe('labib-hostd: a computer that ran out of memory', () => {
+  let s: S;
+  beforeEach(() => { s = setup({ MAX_COMPUTERS: '5' }); });
+  const told = async () => (await (await s.req('GET', '/v1/info')).json()).memoryRestarts as { id: string; at: number }[];
+
+  it('is named in /v1/info with its time, once Docker started it again (the order seen with gVisor: oom, die, start)', async () => {
+    const a = await create(s, 'a'), b = await create(s, 'b');
+    const at = s.now();
+    s.fd.tell(`lc-${a.id}`, 'oom', at);
+    s.fd.tell(`lc-${a.id}`, 'die', at + 250);
+    s.advance(1000);
+    await s.hostd.memoryTick();
+    expect(await told()).toEqual([]);
+    // the start comes after the look: the next one puts them together
+    s.fd.tell(`lc-${a.id}`, 'start', at + 1500);
+    s.advance(15_000);
+    await s.hostd.memoryTick();
+    await s.hostd.memoryTick();
+    expect(await told()).toEqual([{ id: a.id, at: at + 250 }]);
+    expect(s.logs.filter((l) => /ran out of memory/.test(l))).toHaveLength(1);
+    // a day later it isn't news any more, and one that is deleted goes at once
+    s.fd.tell(`lc-${b.id}`, 'oom', s.now()); s.fd.tell(`lc-${b.id}`, 'die', s.now()); s.fd.tell(`lc-${b.id}`, 'start', s.now());
+    s.advance(1000);
+    await s.hostd.memoryTick();
+    expect((await told()).map((x) => x.id)).toEqual([a.id, b.id]);
+    await s.hostd.delete(b.id);
+    expect((await told()).map((x) => x.id)).toEqual([a.id]);
+    s.advance(24 * 3600_000);
+    expect(await told()).toEqual([]);
+  });
+
+  it('a hostd that was away meanwhile still finds it', async () => {
+    const a = await create(s, 'a');
+    for (const e of ['oom', 'die', 'start']) s.fd.tell(`lc-${a.id}`, e, s.now());
+    s.advance(5 * 60_000);
+    await s.hostd.memoryTick();
+    expect((await told()).map((x) => x.id)).toEqual([a.id]);
+  });
+
+  it('nothing else is taken for it: a crash, a kill, a stop, a program killed under runc, a wake long after', async () => {
+    const a = await create(s, 'a');
+    const say = (what: string, after = 200) => { s.advance(after); s.fd.tell(`lc-${a.id}`, what, s.now()); };
+    // a crash or docker kill: 137 as well, but no oom
+    say('die'); say('start');
+    // under runc one program is killed and the computer goes on; much later it is stopped and started
+    say('oom'); say('die', 60_000); say('start');
+    // it ran out, and somebody stopped it before Docker started it again; a wake later isn't a restart
+    say('oom'); say('die'); say('start', 5 * 60_000);
+    s.advance(1000);
+    await s.hostd.memoryTick();
+    expect(await told()).toEqual([]);
+  });
+
+  it('a proxy that hides the events breaks nothing and is said once', async () => {
+    s.fd.events = 403;
+    await create(s, 'a');
+    for (let i = 0; i < 3; i++) await s.hostd.memoryTick();
+    expect(await told()).toEqual([]);
+    expect(s.logs.filter((l) => /events can't be read/.test(l))).toHaveLength(1);
   });
 });

@@ -8,6 +8,7 @@
 #  - a computer that moved away keeps its certificate here, for the visitors nginx sends on to its new address;
 #  - a deleted computer's certificates are removed;
 #  - nginx is checked and reloaded (nginx -t && nginx -s reload), never restarted.
+# It also leaves a note for labib-hostd every minute: does this host wait for a restart to finish a system update (reboot_note).
 # Runs as root under OpenRC (labib-nginx-sync.initd) or systemd (labib-nginx-sync.service). Settings (optional): /etc/conf.d/labib-nginx-sync, e.g. WILDCARD_DIR=...
 [ -r /etc/conf.d/labib-nginx-sync ] && . /etc/conf.d/labib-nginx-sync
 MAP=${MAP:-/etc/nginx/labib/map/computers.map}
@@ -20,6 +21,9 @@ WILDCARD_DIR=${WILDCARD_DIR:-}
 # the group nginx's workers run as: nginx on Alpine, www-data on Ubuntu and Debian
 NGINX_GROUP=${NGINX_GROUP:-nginx}
 MOVED=${MOVED:-$(dirname "$MAP")/moved.map}
+HOST_DIR=${HOST_DIR:-/var/lib/labib-host}
+REBOOT_MARK=${REBOOT_MARK:-/var/run/reboot-required}
+APT_ETC=${APT_ETC:-/etc/apt}
 log() { echo "$(date -u +%FT%TZ) $*"; }
 mkdir -p "$CERTS" "$WEBROOT"
 
@@ -49,8 +53,20 @@ certificate() {
 }
 has() { [ -s "$CERTS/$1.crt" ] && [ -s "$CERTS/$1.key" ]; }
 
-last=""; round=0; wait=20
+# Ubuntu and Debian leave /var/run/reboot-required when an update (a new kernel) works only after a restart; the restart
+# clears it. hostd runs in a container and can't see that folder, nor should it: it reads this note, from a folder of root's
+# that it can't write. A host without apt (Alpine) has no such mark, so nothing is written and hostd says it doesn't know.
+reboot_note() {
+  [ -d "$APT_ETC" ] || return 0
+  mkdir -p "$HOST_DIR" || return 0
+  if [ -e "$REBOOT_MARK" ]; then say=yes; else say=no; fi
+  echo "$say" > "$HOST_DIR/.reboot-required" && chmod 0644 "$HOST_DIR/.reboot-required" && mv -f "$HOST_DIR/.reboot-required" "$HOST_DIR/reboot-required"
+}
+
+last=""; round=0; wait=20; minute=20
 while :; do
+  minute=$((minute + 1))
+  if [ "$minute" -ge 20 ]; then minute=0; reboot_note; fi
   sum=$([ -r "$MAP" ] && cat "$MAP" "$MOVED" 2>/dev/null | md5sum | cut -d' ' -f1)
   if [ -n "$sum" ] && [ "$sum" != "$last" ]; then
     ids=$(cat "$MAP" "$MOVED" 2>/dev/null | grep -oE '^c[a-z0-9]{11} ' | tr -d ' ' | sort -u)

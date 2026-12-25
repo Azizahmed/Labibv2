@@ -4,7 +4,7 @@ import { createReadStream, type ReadStream } from 'node:fs';
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { HostdConfig } from './config';
-import { DockerError, type ContainerInspect, type ContainerSpec, type Docker } from './docker';
+import { DockerError, type ContainerInspect, type ContainerSpec, type Docker, type DockerEvent } from './docker';
 import { HostdError } from './errors';
 import { Grants, Ops, ROOM_LEFT_BYTES, SHA_RE, hashFile, pull, roomFor, sourceUrl, type Op } from './transfer';
 
@@ -195,6 +195,8 @@ export interface HostdDeps {
   now?: () => number;
   /** the host's MemAvailable in MiB (the watchdog) */
   memAvailableMb?: () => Promise<number | null>;
+  /** does the host wait for a restart to finish a system update (`hostReboot`)? null: it doesn't say */
+  rebootRequired?: () => Promise<boolean | null>;
   /** the bytes free on the disk of this folder (`roomFor`) */
   room?: (dir: string) => Promise<number>;
   log?: (line: string) => void;
@@ -208,6 +210,50 @@ const defaultProbe = async (url: string): Promise<boolean> => {
 
 /** what a computer opened only for a copy is counted as: Labib without agents takes about half of it (measured 2026-12-22), and the watchdog still guards the host */
 const COPY_MEMORY_MB = 1024;
+
+/**
+ * What the host's own service leaves for hostd to read (deploy/labib-nginx-sync, HOST_DIR): `yes` or `no`, written again
+ * every minute. Older than this, or not there (Alpine has no such mark, or the service isn't up to date): not known.
+ */
+const REBOOT_STALE_MS = 60 * 60_000;
+export async function hostReboot(dir: string, now = Date.now()): Promise<boolean | null> {
+  try {
+    const file = join(dir, 'reboot-required');
+    if (now - (await stat(file)).mtimeMs > REBOOT_STALE_MS) return null;
+    const said = (await readFile(file, 'utf8')).trim();
+    return said === 'yes' ? true : said === 'no' ? false : null;
+  } catch { return null; }
+}
+
+/** how far back Docker's events are read again at each look, so one that came between two looks, or while hostd was updated, isn't missed */
+const EVENTS_BACK_MS = 10 * 60_000;
+/** a restart for want of memory: Docker tells `oom`, then `die` within a second (seen 2026-12-25), then `start` after a wait of at most a minute */
+const OOM_DIE_MS = 10_000;
+const OOM_START_MS = 2 * 60_000;
+/** `/v1/info` names such a restart for this long: the backend asks every minute */
+const OOM_KEPT_MS = 24 * 60 * 60_000;
+
+/**
+ * The computers that ran out of memory and were started again by Docker, and when they ended, from Docker's events (oldest
+ * first). A crash, a `docker stop` and a kill end a container without `oom`; under runc one program can be killed for
+ * memory while the computer goes on, which is an `oom` without `die`. Neither is counted.
+ */
+export function memoryRestarts(events: readonly DockerEvent[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const last = new Map<string, { oom?: number; died?: number }>();
+  for (const e of events) {
+    const id = e.labels[LABEL.computer] ?? '';
+    if (!ID_RE.test(id) || e.labels[LABEL.job] !== undefined) continue;
+    const l = last.get(e.container) ?? {};
+    if (e.action === 'oom') last.set(e.container, { oom: e.at });
+    else if (e.action === 'die') last.set(e.container, l.oom !== undefined && e.at - l.oom <= OOM_DIE_MS ? { died: e.at } : {});
+    else if (e.action === 'start') {
+      if (l.died !== undefined && e.at - l.died <= OOM_START_MS) out.set(id, l.died);
+      last.delete(e.container);
+    }
+  }
+  return out;
+}
 
 export class Hostd {
   private docker: Docker;
@@ -226,6 +272,9 @@ export class Hostd {
   /** a move's long pieces of work (export, import, fill), and the downloads allowed */
   readonly ops: Ops;
   private grants: Grants;
+  /** the last time each computer ran out of memory and was started again (`memoryTick`) */
+  private outOfMemory = new Map<string, number>();
+  private eventsRefused = false;
 
   constructor(private c: HostdConfig, private d: HostdDeps) {
     this.docker = d.docker;
@@ -344,6 +393,16 @@ export class Hostd {
     if (!Number.isInteger(gb) || gb < 1) throw new HostdError(400, 'invalid', 'diskGb must be a whole number of GB.');
     if (gb > this.c.MAX_DISK_GB) throw new HostdError(409, 'too_big', `This host gives a computer at most ${this.c.MAX_DISK_GB} GB of disk (MAX_DISK_GB); ${gb} GB was asked for.`);
     return gb;
+  }
+  /**
+   * A computer of this size may start only if the host keeps MIN_AVAILABLE_MB free with all of it used: under that the
+   * watchdog stops every computer. One rule for starting a computer and for making one that starts at once.
+   */
+  private async memoryFor(needMb: number): Promise<void> {
+    if (this.c.MIN_AVAILABLE_MB <= 0) return;
+    const avail = await this.d.memAvailableMb?.();
+    if (avail == null || avail - needMb >= this.c.MIN_AVAILABLE_MB) return;
+    throw new HostdError(503, 'low_memory', `The host has ${avail} MB free; starting a ${needMb} MB computer would leave less than ${this.c.MIN_AVAILABLE_MB} MB.`);
   }
   /** Docker's refusal of a volume quota, made clear */
   private quotaError(e: unknown): unknown {
@@ -473,7 +532,7 @@ export class Hostd {
   /* -------------------------------------------------------------- the API */
 
   /** `maxCpus`, `maxMemoryMb`, `maxDiskGb`: the largest computer this host takes (`limits`, `disk`), so the backend sends a bigger plan to another host */
-  async info(): Promise<{ transfers: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; minAvailableMb: number; image: string; imagePresent: boolean }> {
+  async info(): Promise<{ transfers: 1; arch: string; diskFreeMb: number | null; computers: number; running: number; maxComputers: number; maxCpus: number; maxMemoryMb: number; maxDiskGb: number | null; memAvailableMb: number | null; minAvailableMb: number; image: string; imagePresent: boolean; /** null: this host doesn't say */ rebootRequired: boolean | null; /** the computers that ran out of memory and were started again within a day, each with its last time */ memoryRestarts: { id: string; at: number }[] }> {
     const all = await this.computers();
     return {
       // this hostd can send and take a computer (`exportBackup`, `importBackup`): the backend moves none to or from one that can't
@@ -481,6 +540,8 @@ export class Hostd {
       computers: all.length, running: all.filter((x) => x.State === 'running').length, maxComputers: this.c.MAX_COMPUTERS,
       maxCpus: this.c.MAX_CPUS, maxMemoryMb: this.c.MAX_MEMORY_MB, maxDiskGb: this.c.DISK_LIMIT === 'none' ? null : this.c.MAX_DISK_GB,
       memAvailableMb: (await this.d.memAvailableMb?.()) ?? null, minAvailableMb: this.c.MIN_AVAILABLE_MB, image: this.c.IMAGE, imagePresent: await this.docker.imageExists(this.c.IMAGE),
+      rebootRequired: (await this.d.rebootRequired?.()) ?? null,
+      memoryRestarts: [...this.outOfMemory].filter(([, at]) => this.now() - at < OOM_KEPT_MS).map(([id, at]) => ({ id, at })),
     };
   }
 
@@ -522,6 +583,8 @@ export class Hostd {
       if (!port) throw new HostdError(409, 'host_full', 'No free port is left on this host.');
       const { cpu, memoryMb } = this.limits(req.cpu, req.memoryMb);
       const diskGb = this.disk(req.diskGb);
+      // one made for a move isn't started, so it uses none: `start` looks when its time comes
+      if (req.start !== false) await this.memoryFor(memoryMb);
       await this.ready();
       const id = req.id ?? `c${randomBytes(8).toString('hex').slice(0, 11)}`;
       return this.serial(id, async () => {
@@ -567,12 +630,8 @@ export class Hostd {
       await this.notMoved(id);
       if (!i.State.Running) {
         await this.reattach(id, i);
-        const avail = await this.d.memAvailableMb?.();
         const size = Math.round((i.HostConfig.Memory ?? 0) / 1048576);
-        const need = o.copy ? Math.min(size, COPY_MEMORY_MB) : size;
-        if (this.c.MIN_AVAILABLE_MB > 0 && avail != null && avail - need < this.c.MIN_AVAILABLE_MB) {
-          throw new HostdError(503, 'low_memory', `The host has ${avail} MB free; starting a ${need} MB computer would leave less than ${this.c.MIN_AVAILABLE_MB} MB.`);
-        }
+        await this.memoryFor(o.copy ? Math.min(size, COPY_MEMORY_MB) : size);
         await this.docker.start(this.name(id));
       }
       await this.waitReady(id, Number(i.Config.Labels?.[LABEL.port]));
@@ -669,6 +728,7 @@ export class Hostd {
       await this.docker.removeVolume(this.volume(id));
       await rm(join(this.c.BACKUP_DIR, id), { recursive: true, force: true });
       await this.markAsleep(id, false);
+      this.outOfMemory.delete(id);
       await this.writeMap();
       this.log(`deleted ${id}`);
     });
@@ -1043,6 +1103,28 @@ export class Hostd {
     }
     if (running.length) this.log(`ALERT watchdog: host MemAvailable ${avail} MB < ${this.c.MIN_AVAILABLE_MB} MB; stopped ${running.length} computer(s)`);
     return running.length;
+  }
+
+  /**
+   * One look at Docker's events for computers that ran out of memory: under gVisor one program over the limit ends the whole
+   * computer, and Docker starts it again. `inspect` can't tell: `OOMKilled` is false again at the next start. Docker keeps
+   * its last 256 events in memory only, so one may be missed when Docker itself restarts; none is made up.
+   */
+  async memoryTick(): Promise<void> {
+    const now = this.now();
+    let events: DockerEvent[];
+    try { events = await this.docker.containerEvents(now - EVENTS_BACK_MS, now, ['oom', 'die', 'start'], LABEL.computer); this.eventsRefused = false; } catch (e) {
+      // said once: a proxy that hides /events (EVENTS=0), or a Docker that is down
+      if (!this.eventsRefused) this.log(`Docker's events can't be read, so a computer that runs out of memory isn't noticed: ${(e as Error).message}`);
+      this.eventsRefused = true;
+      return;
+    }
+    for (const [id, at] of memoryRestarts(events)) {
+      if (at <= (this.outOfMemory.get(id) ?? 0)) continue;
+      this.outOfMemory.set(id, at);
+      this.log(`${id} ran out of memory at ${new Date(at).toISOString()} and was started again`);
+    }
+    for (const [id, at] of this.outOfMemory) if (now - at >= OOM_KEPT_MS) this.outOfMemory.delete(id);
   }
 }
 

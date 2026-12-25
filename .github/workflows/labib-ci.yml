@@ -64,6 +64,10 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: labib/site
         run: pnpm install --frozen-lockfile && pnpm test
+      # as CranL builds it, from the few folders its Dockerfile takes: a file that needs another one fails here, not on the way live
+      - name: The site as it goes live
+        if: ${{ !cancelled() }}
+        run: docker build -f Dockerfile.site .
 
   desktop:
     name: Desktop app

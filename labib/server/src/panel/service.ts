@@ -327,11 +327,11 @@ export class PanelService {
 
   /** Probe a hostd `/v1/info` endpoint with a Bearer token; returns parsed telemetry or `{ reachable: false, error }`. */
   async probeHost(url: string, token: string): Promise<{
-    reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; /** null: an older hostd, which doesn't say */ diskFreeMb: number | null; error?: string;
+    reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; /** null: an older hostd, which doesn't say */ diskFreeMb: number | null; /** a system update waits for a restart; null: it doesn't say */ rebootRequired: boolean | null; /** the computers there that ran out of memory and were started again */ memoryRestarts: { id: string; at: number }[]; error?: string;
   }> {
     const f = this.ctx.hostFetch ?? ((i, init) => fetch(i, init));
     const base = url.replace(/\/+$/, '');
-    const down = (error: string) => ({ reachable: false, computers: null, running: null, maxComputers: null, memAvailableMb: null, image: null, imagePresent: null, maxCpus: null, maxMemoryMb: null, maxDiskGb: null, diskFreeMb: null, error });
+    const down = (error: string) => ({ reachable: false, computers: null, running: null, maxComputers: null, memAvailableMb: null, image: null, imagePresent: null, maxCpus: null, maxMemoryMb: null, maxDiskGb: null, diskFreeMb: null, rebootRequired: null, memoryRestarts: [], error });
     try {
       const res = await f(`${base}/v1/info`, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' }, signal: AbortSignal.timeout(HOST_TIMEOUT_MS) });
       if (!res.ok) return down(`HTTP ${res.status}`);
@@ -341,6 +341,11 @@ export class PanelService {
         reachable: true, computers: num(j.computers), running: num(j.running), maxComputers: num(j.maxComputers), memAvailableMb: num(j.memAvailableMb),
         image: typeof j.image === 'string' ? j.image.slice(0, 200) : null, imagePresent: typeof j.imagePresent === 'boolean' ? j.imagePresent : null,
         maxCpus: num(j.maxCpus), maxMemoryMb: num(j.maxMemoryMb), maxDiskGb: num(j.maxDiskGb), diskFreeMb: num(j.diskFreeMb),
+        rebootRequired: typeof j.rebootRequired === 'boolean' ? j.rebootRequired : null,
+        memoryRestarts: (Array.isArray(j.memoryRestarts) ? j.memoryRestarts.slice(0, 200) as unknown[] : []).flatMap((x) => {
+          const r = x as { id?: unknown; at?: unknown } | null, at = num(r?.at);
+          return typeof r?.id === 'string' && /^[a-z0-9]{1,40}$/.test(r.id) && at !== null && at > 0 ? [{ id: r.id, at }] : [];
+        }),
       };
     } catch (e) {
       return down(e instanceof Error ? e.message : String(e));

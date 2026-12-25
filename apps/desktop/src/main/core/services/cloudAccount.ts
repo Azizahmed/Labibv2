@@ -1195,6 +1195,11 @@ export class CloudAccountService {
       seq = n.seq;
       this.ctx.bus.emit('cloudAccount.notice', n);
       if (n.kind === 'credit_low') continue; // LABIB: the operator's low-credit warning: the window shows it in its own language (lib/events.ts)
+      // LABIB: the computer ran out of memory and was started again: a toast, or a system notification when the app isn't in front
+      if (n.kind === 'out_of_memory') {
+        this.ctx.s.notifications.notify({ title: `${team ? computerDisplayName({ team: team.name }) : 'Your cloud computer'} ran out of memory and restarted`, body: 'What was running there was cut off. The files are still there.', level: 'warning' });
+        continue;
+      }
       // only the bot's name and the kind, like a phone push with previews off; the window shows the rest
       // a team's computer is named: "Ada finished · Acme Cloud Computer"; the body says where: "On Sarthak’s Cloud Computer"
       const where = computerDisplayName(team ? { team: team.name } : { person: this.view.account?.name });

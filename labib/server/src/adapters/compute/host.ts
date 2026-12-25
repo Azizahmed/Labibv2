@@ -22,6 +22,11 @@ interface HostInfo { computers: number; running: number; maxComputers: number; /
  */
 const BACKUP_TIMEOUT_MS = 9 * 60_000;
 const RESTORE_TIMEOUT_MS = 14 * 60_000;
+/** what a host keeps free when it doesn't say (hostd's own MIN_AVAILABLE_MB): an older one, which refuses the start by that rule too */
+const MIN_AVAILABLE_MB = 800;
+/** hostd said no before it made anything, for want of room there: another host may take the computer */
+const NO_PLACE = new Set(['low_memory', 'host_full']);
+const saysNoPlace = (e: unknown): boolean => NO_PLACE.has((e as { hostCode?: string } | null)?.hostCode ?? '');
 
 const STATUS: Record<string, SandboxStatus> = { creating: 'creating', running: 'running', paused: 'paused', stopped: 'stopped', failed: 'failed' };
 
@@ -135,7 +140,7 @@ export class HostProvider implements ComputerProvider {
       // a size above the host's caps: refused for good (labib/hostd `limits`), so the worker stops at once instead of asking again
       if ((res.status === 409 && code === 'too_big') || (path.endsWith('/import') && code === 'no_room')) throw E.providerRefused(line);
       if (code === 'backup_no_room') throw E.noRoomForCopy(`${host.name}: ${said}`);
-      throw E.providerError(line);
+      throw Object.assign(E.providerError(line), { hostCode: code });
     }
     try { return (text ? JSON.parse(text) : null) as T; } catch { return null; }
   }
@@ -148,10 +153,11 @@ export class HostProvider implements ComputerProvider {
   }
 
   /**
-   * The host with the most free places (then the most free memory) that has the image and takes a computer of this size
-   * (active hosts only). `want`: that host and no other, so a full or draining one is an error here, never another host.
+   * The hosts that have the image, take a computer of this size and have a place and the memory for it (hostd's own rule
+   * for starting one: its MIN_AVAILABLE_MB stays free), active ones only: the most free places first, then the most free
+   * memory. `want`: that host and no other, so a full or draining one is an error here, never another host.
    */
-  private async pick(shape: CloudShape, want?: string): Promise<ComputeHost> {
+  private async pick(shape: CloudShape, want?: string): Promise<ComputeHost[]> {
     const active = (await this.allHosts()).filter((h) => (h.state ?? 'active') === 'active' && (!want || h.name === want));
     if (!active.length) throw E.providerError(want ? `host ${want}, picked for this computer, isn't taking new ones` : 'no active compute host is configured');
     const infos = await Promise.all(active.map(async (h) => {
@@ -160,10 +166,14 @@ export class HostProvider implements ComputerProvider {
     const fits = (i: HostInfo): boolean => shape.cpu <= (i.maxCpus ?? Infinity) && shape.memory * 1024 <= (i.maxMemoryMb ?? Infinity) && shape.disk <= (i.maxDiskGb ?? Infinity);
     // every host answered and none is large enough: no later try will do better, so it is refused for good, as hostd's too_big is
     if (infos.every((x) => x && !fits(x.i))) throw E.providerRefused(`no compute host takes a computer of ${shape.cpu} CPU, ${shape.memory} GB and ${shape.disk} GB of disk (${active.map((h) => h.name).join(', ')}: MAX_CPUS, MAX_MEMORY_MB, MAX_DISK_GB)`);
-    const ok = infos.filter((x): x is { h: ComputeHost; i: HostInfo } => !!x && fits(x.i) && x.i.imagePresent && x.i.computers < x.i.maxComputers);
+    const memory = (i: HostInfo): boolean => {
+      const keeps = i.minAvailableMb ?? MIN_AVAILABLE_MB;
+      return keeps <= 0 || i.memAvailableMb == null || i.memAvailableMb - shape.memory * 1024 >= keeps;
+    };
+    const ok = infos.filter((x): x is { h: ComputeHost; i: HostInfo } => !!x && fits(x.i) && x.i.imagePresent && x.i.computers < x.i.maxComputers && memory(x.i));
     ok.sort((a, b) => (b.i.maxComputers - b.i.computers) - (a.i.maxComputers - a.i.computers) || (b.i.memAvailableMb ?? 0) - (a.i.memAvailableMb ?? 0));
-    if (!ok.length) throw E.providerError(`no compute host has room (${infos.map((x, n) => (x ? `${x.h.name}: ${x.i.computers}/${x.i.maxComputers}${x.i.imagePresent ? '' : ', no image'}${fits(x.i) ? '' : ', too small for this plan'}` : `${active[n]!.name}: unreachable`)).join('; ')})`);
-    return ok[0]!.h;
+    if (!ok.length) throw E.providerError(`no compute host has room (${infos.map((x, n) => (x ? `${x.h.name}: ${x.i.computers}/${x.i.maxComputers}${x.i.imagePresent ? '' : ', no image'}${!fits(x.i) ? ', too small for this plan' : memory(x.i) ? '' : `, ${x.i.memAvailableMb} MB free`}` : `${active[n]!.name}: unreachable`)).join('; ')})`);
+    return ok.map((x) => x.h);
   }
 
   async create(spec: SandboxSpec): Promise<Sandbox> {
@@ -172,11 +182,20 @@ export class HostProvider implements ComputerProvider {
       const found = await this.call<HostView>(h, 'POST', '/computers/lookup', { idempotencyKey: spec.idempotencyKey }, { allow404: true, timeoutMs: 15_000 }).catch(() => null);
       if (found) return this.sandbox(h, found);
     }
-    const host = await this.pick(spec.shape, spec.host);
-    const v = (await this.call<HostView>(host, 'POST', '/computers', {
-      idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), diskGb: spec.shape.disk, port: spec.port, env: spec.env,
-    }, { timeoutMs: 600_000 }))!;
-    return this.sandbox(host, v);
+    let no: unknown;
+    for (const host of await this.pick(spec.shape, spec.host)) {
+      try {
+        const v = (await this.call<HostView>(host, 'POST', '/computers', {
+          idempotencyKey: spec.idempotencyKey, cpu: spec.shape.cpu, memoryMb: Math.round(spec.shape.memory * 1024), diskGb: spec.shape.disk, port: spec.port, env: spec.env,
+        }, { timeoutMs: 600_000 }))!;
+        return this.sandbox(host, v);
+      } catch (e) {
+        // it filled up since it was asked: the next one, once each. After any other error it may have made the computer, so no other host is tried
+        if (!saysNoPlace(e)) throw e;
+        no = e;
+      }
+    }
+    throw no;
   }
 
   async get(providerId: string): Promise<Sandbox | null> {

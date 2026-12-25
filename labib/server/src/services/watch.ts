@@ -88,9 +88,12 @@ export class Watch {
       const lowDisk = under(DISK_LOW_MB, !!disks.low) && (!urgent || !!disks.low);
       const free = `${h.id}: ${Math.floor((disk ?? 0) / 1024)} GB of disk free`;
       // one that doesn't say (an older hostd) raises nothing, and what was told of it stays: that there is room again isn't known
-      const known = (a: AlertRow | undefined) => disk !== null || !a?.items.some((i) => i.told);
+      const known = (a: AlertRow | undefined, said: unknown = disk) => said !== null || !a?.items.some((i) => i.told);
       if (known(disks.urgent)) await say('disk-urgent', `The disk of the server ${h.id} is almost full`, urgent ? `${free}. When it is full, no computer there can save anything and no nightly copy is made` : null, DOWN_CONFIRM_MS);
       if (known(disks.low)) await say('disk', `The server ${h.id} is low on disk space`, lowDisk ? `${free}. Its computers and their nightly copies share this disk` : null, ROOM_CONFIRM_MS);
+      // Ubuntu and Debian say when an update works only after a restart (labib/hostd README, "Updates that need a restart"). Nothing restarts by itself
+      if (known(open.get(`host:${h.id}:reboot`), p.rebootRequired)) await say('reboot', `The server ${h.id} needs a restart`, p.rebootRequired ? `${h.id}: a system update is installed and works only after a restart. Nothing is broken, and everything goes on working meanwhile` : null, ROOM_CONFIRM_MS);
+      for (const r of p.memoryRestarts) await this.s.computers.ranOutOfMemory(`${h.id}:${r.id}`, r.at).catch((e) => ctx.log(`watch: telling computer ${h.id}:${r.id} about its memory failed: ${errMessage(e)}`));
       await say('image', `The server ${h.id} can’t make computers`, active && p.imagePresent === false ? `${h.id}: the computers’ image isn’t on it` : null, ROOM_CONFIRM_MS);
     }));
     // a server that was removed has no problems

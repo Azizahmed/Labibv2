@@ -4,8 +4,8 @@
 name: labib-hostd
 
 services:
-  # the only door to Docker: containers, images (read), volumes and networks, and /info (which runtimes there are); no
-  # exec, no swarm, no secrets. On this host's loopback only, for hostd (which runs on the host's network)
+  # the only door to Docker: containers, images (read), volumes and networks, /info (which runtimes there are) and /events
+  # (a computer that ran out of memory); no exec, no swarm, no secrets. On this host's loopback only, for hostd (which runs on the host's network)
   docker-proxy:
     image: tecnativa/docker-socket-proxy:3.4
     environment:
@@ -14,6 +14,7 @@ services:
       VOLUMES: 1
       NETWORKS: 1
       INFO: 1
+      EVENTS: 1
       POST: 1
       EXEC: 0
       BUILD: 0
@@ -49,6 +50,8 @@ services:
     volumes:
       - /etc/nginx/labib/map:/nginx
       - /srv/labib/backups:/srv/labib/backups
+      # written by root on the host (labib-nginx-sync), only read here: does the host wait for a restart
+      - /var/lib/labib-host:/host:ro
     tmpfs:
       - /tmp
     read_only: true

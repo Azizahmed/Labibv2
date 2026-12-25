@@ -6,7 +6,7 @@ import {
 import { ConnectTicketResponseSchema, fromBase64Url, makeConnectTicket, roomIdForPublicKey, CONNECT_TICKET_TTL_MS } from '@appubot/protocol';
 import type { ControlTarget } from '../adapters/compute/types';
 import { computerEnv, computerFromBackendToken, controlTokenFor, enqueue, readBackendToken, type Ctx } from '../context';
-import type { AccountRow, ComputerRow, PairingRow, PaymentRow, SubscriptionRow, TeamRow } from '../db/tables';
+import type { AccountRow, ComputerRow, NoticeRow, PairingRow, PaymentRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { E, isNoRoom, isRefusal } from '../errors';
 import { PLANS } from '../plans';
 import { DAY, MINUTE, errMessage, newId } from '../util';
@@ -32,6 +32,11 @@ import { canOpen, computerOf, computerView, subOf, teamLogins, teamOwnerId, type
 /** how long a pairing may wait for a sleeping computer (the client waits CLOUD_PAIR_WAIT_MS = 240 s for the answer) */
 const WAKE_WAIT_MS = 200_000;
 const MAX_NOTICES = CLOUD_NOTICES_KEPT;
+/** the notices the backend itself makes; every other comes from the computer */
+type OwnNotice = 'credit_low' | 'out_of_memory';
+const isOwn = (kind: NoticeRow['kind']): kind is OwnNotice => kind === 'credit_low' || kind === 'out_of_memory';
+/** a computer that runs out of memory again and again tells its owner once in this long */
+const OUT_OF_MEMORY_EVERY_MS = 60 * MINUTE;
 /** a computer opened for a copy closes after this long, however busy, unless its owner asks again */
 const OPEN_MS = 6 * 60 * MINUTE;
 /** a reminder's email that was refused for good is asked for again after this long */
@@ -218,19 +223,37 @@ export class ComputerService {
       const c = await this.ctx.repo.computers.one({ ownerKind: 'account', ownerId: account.id, deletedAt: null });
       if (!c) continue;
       if ((await this.ctx.repo.notices.count({ computerId: c.id, kind, at: { gt: now - DAY } })) > 0) continue;
-      const seq = c.noticeSeq + 1;
-      await this.ctx.repo.computers.update(c.id, { noticeSeq: seq });
-      await this.ctx.repo.notices.insert({ id: `${c.id}:${seq}`, computerId: c.id, seq, at: now, bot: 'Labib', kind, threadId: null });
+      await this.ownNotice(c, kind, now);
       told += 1;
     }
     return told;
   }
 
-  async notices(o: Owner, after: number): Promise<CloudNotices> {
+  /**
+   * The computer on this machine ran out of memory at `at` and its server started it again (hostd's `memoryRestarts`, which
+   * names it for a day, so this is called every minute with the same time): one notice a restart, and one an hour at most
+   * for a computer that goes on running out.
+   */
+  async ranOutOfMemory(providerId: string, at: number): Promise<boolean> {
+    const c = await this.ctx.repo.computers.one({ providerId, deletedAt: null });
+    if (!c || !(await this.ctx.repo.beat(`memory:${c.id}`, at, OUT_OF_MEMORY_EVERY_MS))) return false;
+    await this.ownNotice(c, 'out_of_memory', Math.min(at, this.ctx.clock()));
+    await this.log(c.id, 'instance.out_of_memory', 'system', 'it ran out of memory and started again');
+    return true;
+  }
+  /** a notice of the backend's own, after the computer's last one */
+  private async ownNotice(c: ComputerRow, kind: OwnNotice, at: number): Promise<void> {
+    const row = await this.ctx.repo.changeComputer(c.id, (r) => ({ noticeSeq: r.noticeSeq + 1 }));
+    if (!row) return;
+    await this.ctx.repo.notices.insert({ id: `${c.id}:${row.noticeSeq}`, computerId: c.id, seq: row.noticeSeq, at, bot: 'Labib', kind, threadId: null });
+  }
+
+  /** `knows`: the kinds an app says it can read beyond the first ones; an app that says nothing gets no other, because it refuses the whole answer over one */
+  async notices(o: Owner, after: number, knows: readonly string[] = []): Promise<CloudNotices> {
     const c = await computerOf(this.ctx, o);
     if (!c) return { seq: 0, items: [] };
     const rows = await this.ctx.repo.notices.find({ computerId: c.id, seq: { gt: after } }, { orderBy: ['seq', 'asc'], limit: MAX_NOTICES });
-    return { seq: c.noticeSeq, items: rows.map((n) => ({ seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, ...(n.threadId ? { threadId: n.threadId } : {}) })) };
+    return { seq: c.noticeSeq, items: rows.filter((n) => n.kind !== 'out_of_memory' || knows.includes(n.kind)).map((n) => ({ seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, ...(n.threadId ? { threadId: n.threadId } : {}) })) };
   }
 
   async accessLog(o: Owner): Promise<CloudAccessLog> {
@@ -474,24 +497,26 @@ export class ComputerService {
     // while it is being moved its state is the move's: one last heartbeat changes nothing about it
     const woke = !c.moving && (c.state === 'asleep' || c.state === 'waking');
     const state = woke ? 'running' : c.state;
-    await this.ctx.repo.computers.update(c.id, {
+    // (on the row as it is now: a notice of the backend's own may take the next number meanwhile)
+    const row = await this.ctx.repo.changeComputer(c.id, (r) => ({
       lastHeartbeatAt: now, nextWakeAt: hb.nextWakeAt ?? null, state, ...(inUse || woke ? { lastActiveAt: now } : {}), agentBusy: agentWorks(hb),
-      ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(c.noticeSeq, hb.noticeSeq),
-    });
+      ...(hb.revision !== undefined ? { version: hb.revision } : {}), noticeSeq: Math.max(r.noticeSeq, hb.noticeSeq),
+    }));
+    const counted = Math.max(row?.noticeSeq ?? c.noticeSeq, hb.noticeSeq);
     if (hb.devices) await this.syncDevices(c, hb.devices, now);
-    let top = Math.max(c.noticeSeq, hb.noticeSeq);
+    let top = counted;
     for (const n of hb.notices ?? []) {
       const rowId = `${c.id}:${n.seq}`;
       const there = await this.ctx.repo.notices.get(rowId);
       if (!there) await this.ctx.repo.notices.insert({ id: rowId, computerId: c.id, seq: n.seq, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
-      else if (there.kind === 'credit_low' && n.kind !== 'credit_low') {
-        // LABIB: the backend's own notice (`operatorNotice`) took this number before the computer learned of it: the
+      else if (isOwn(there.kind) && !isOwn(n.kind)) {
+        // LABIB: the backend's own notice (`ownNotice`) took this number before the computer learned of it: the
         // computer's goes after, and the answer's higher noticeSeq moves the computer's numbering past it
         top += 1;
         await this.ctx.repo.notices.insert({ id: `${c.id}:${top}`, computerId: c.id, seq: top, at: n.at, bot: n.bot, kind: n.kind, threadId: n.threadId ?? null });
       }
     }
-    if (top > Math.max(c.noticeSeq, hb.noticeSeq)) await this.ctx.repo.computers.update(c.id, { noticeSeq: top });
+    if (top > counted) await this.ctx.repo.computers.update(c.id, { noticeSeq: top });
     await this.ctx.repo.notices.deleteWhere({ computerId: c.id, seq: { lte: top - MAX_NOTICES } });
     // the plan's agents at the same time, by the computer's owner (never by anything the computer says): the core
     // refuses a turn past it. No plan on record (a computer being kept after its plan ended): nothing is said
@@ -733,7 +758,7 @@ export class ComputerService {
     const free = !!(await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId }))?.free;
     const paid = free ? undefined : (await this.ctx.repo.payments.find({ ownerKind: c.ownerKind, ownerId: c.ownerId, purpose: 'checkout', status: 'approved' }, { orderBy: ['createdAt', 'desc'], limit: 1 }))[0];
     const marked = paid ? await this.markNotApplied([paid.id], { what: 'create', computerId: c.id, why: refused ? 'refused' : 'failed', shape: c.shape }) : [];
-    this.alert(`computer ${c.id} was not set up at ${c.shape.cpu} vCPU / ${c.shape.memory} GB / ${c.shape.disk} GB (${refused ? 'the host refused the size' : 'gave up after its tries'})`, marked);
+    this.alert(`computer ${c.id} was not set up at ${c.shape.cpu} vCPU / ${c.shape.memory} GB / ${c.shape.disk} GB (${refused ? 'the host refused the size' : `gave up after its tries${/no compute host has room|low_memory|host_full/.test(why) ? ', no server had room for it' : ''}`})`, marked);
   }
 
   /**

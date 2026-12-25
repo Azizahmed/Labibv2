@@ -13,7 +13,8 @@ COPY docs/legal ./docs/legal
 COPY labib/site ./labib/site
 
 WORKDIR /app/labib/site
-RUN pnpm install --frozen-lockfile && pnpm build
+# the build checks the types of every file it finds, and the tests read packages that are not in this image
+RUN rm -rf test && pnpm install --frozen-lockfile && pnpm build
 
 FROM nginx:1.27-alpine
 COPY --from=builder /app/labib/site/out /usr/share/nginx/html
