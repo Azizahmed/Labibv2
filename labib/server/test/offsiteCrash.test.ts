@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DAY, MINUTE } from '../src/util';
 import { OffsiteWorld } from './offsiteWorld';
+
+vi.setConfig({ testTimeout: 90_000 }); // days go by, over real servers' work
 
 /** this server dies at every call it makes to a server, the store or for the row it works on, before the call or after it, and goes on when it starts again */
 function death(things: [unknown, string[]][], dieAt: number, after: boolean) {

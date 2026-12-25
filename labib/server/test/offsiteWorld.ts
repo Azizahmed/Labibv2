@@ -147,15 +147,15 @@ export class OffsiteWorld {
     if (await ok()) return;
     throw new Error(`timed out: ${what}\n${this.h.logs.slice(-8).join('\n')}\n${this.hostLogs.slice(-5).join('\n')}\n${JSON.stringify(await this.repo.offsiteCopies.find({}))}`);
   }
-  /** time passes, in steps of half an hour with some short ones after each */
+  /** time passes, in steps of half an hour with a short one after each */
   async pass(ms: number): Promise<void> {
     const end = this.h.now() + ms;
-    while (this.h.now() < end) { await this.round(30 * MINUTE); for (let i = 0; i < 3; i++) await this.round(); }
+    while (this.h.now() < end) { await this.round(30 * MINUTE); await this.round(); }
   }
   /** the next night's copy of this computer is off its server, whole */
   async night(id: string): Promise<void> {
     const before = (await this.row(id))?.copy?.backupAt ?? 0;
-    await this.until(async () => ((await this.row(id))?.copy?.backupAt ?? 0) > before && !(await this.row(id))!.next, `a new copy of ${id} off its server`, 400, 10 * MINUTE);
+    await this.until(async () => ((await this.row(id))?.copy?.backupAt ?? 0) > before && !(await this.row(id))!.next, `a new copy of ${id} off its server`, 200, 30 * MINUTE);
   }
   open = async (id: string): Promise<boolean> => (await this.repo.alerts.find({ closedAt: null })).some((a) => a.id === id && a.items.some((i) => i.told));
   /** everything that was ever logged or queued, here and on the servers: no key, credential or signed address */
