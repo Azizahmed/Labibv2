@@ -42,7 +42,8 @@ describe('the format', () => {
       const x = await seal(plain, key);
       expect(x.whole.length).toBe(storedSize(size));
       expect(x.sha256).toBe(sha(plain));
-      expect(x.whole.includes(plain.subarray(0, 64)) && size > 0).toBe(false);
+      // (a byte or two can be in there by chance)
+      if (size >= 64) expect(x.whole.includes(plain.subarray(0, 64))).toBe(false);
       // any part again is the same part: a retry never shows the store two texts under one nonce
       expect((await x.pieces(700_001)).equals(x.whole)).toBe(true);
       expect((await x.pieces(HEAD + BOX)).equals(x.whole)).toBe(true);
