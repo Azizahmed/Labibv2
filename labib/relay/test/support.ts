@@ -29,6 +29,7 @@ export function makeConfig(o: ConfigOverrides = {}): RelayConfig {
     ticketPublicKey: TICKET_PUBLIC,
     trustProxy: o.trustProxy ?? 1,
     backend: { url: null, token: null, cooldownMs: 30_000, unknownMs: 600_000, timeoutMs: 5000, concurrency: 8 },
+    push: { account: null, problem: null },
     statsToken: o.statsToken ?? null,
     limits: { ...defaultLimits(), ...o.limits },
     timers: { ...defaultTimers(), drainMs: 2000, ...o.timers },
@@ -61,10 +62,10 @@ export async function until(test: () => boolean, ms = 4000, what = 'the conditio
 }
 
 /** a pass the backend would sign for `identity`'s room */
-export function ticketFor(identity: Identity, o: { secret?: Uint8Array; expiresAt?: number; room?: string } = {}): string {
+export function ticketFor(identity: Identity, o: { secret?: Uint8Array; expiresAt?: number; room?: string; account?: string } = {}): string {
   return makeConnectTicket(o.secret ?? TICKET_SECRET, {
     room: o.room ?? roomIdForPublicKey(identity.edPublic),
-    account: 'acc_test',
+    account: o.account ?? 'acc_test',
     expiresAt: o.expiresAt ?? Date.now() + 3600_000,
   });
 }

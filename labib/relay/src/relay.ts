@@ -19,6 +19,9 @@
  * Close codes the clients understand: 1012 restart (reason `restart <seconds>` spreads the computers' return), 4004 full,
  * 4008 too many computers from one address, 4009 replaced (another socket proved the same key), 4011 ticket required, 4029
  * rate limited; a phone is closed with reason `host_gone` when the computer leaves and 1013 when it falls too far behind.
+ *
+ * Beside the rooms: `/push`, where a computer asks for its phones to be notified (push.ts, fcm.ts). That is the one thing
+ * the relay can read, since Firebase shows it; it isn't part of the sealed channel.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createPublicKey, randomBytes, timingSafeEqual, verify as edVerify } from 'node:crypto';
@@ -28,11 +31,14 @@ import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { ROOM_ID_RE, RELAY_HEADER, RelayFrame, challengeMessage, decodeRelayFrame, encodeRelayFrame, roomIdForPublicKey, verifyConnectTicket } from '@appubot/protocol';
 import type { RelayConfig } from './config';
 import { Bucket, Tally, WindowCounter } from './limits';
+import { PushGate, type PushSender, type PushStats } from './push';
 import type { Waker } from './wake';
 
 export interface RelayDeps {
   /** asked to wake a room's computer when a phone joins an empty room (none: the join is only answered `no_host`) */
   waker?: Waker | null;
+  /** sends phone notifications (none: `/push` answers that they are off) */
+  push?: PushSender | null;
   log?: (line: string) => void;
   now?: () => number;
 }
@@ -70,6 +76,8 @@ export interface RelayStats {
   refused: Record<string, number>;
   /** sockets ended for staying silent through every beat they were allowed */
   silentEnds: number;
+  /** phone notifications since start, by what came of them */
+  push: PushStats & { on: boolean };
 }
 
 const SPKI_ED25519 = Buffer.from('302a300506032b6570032100', 'hex');
@@ -98,6 +106,7 @@ export class Relay {
   private hostDials: WindowCounter;
   private joins: WindowCounter;
   private authFails: WindowCounter;
+  private push: PushGate;
   /** per socket: the beats in a row it has been silent for (any message, pong or byte read starts it at 0 again) */
   private silent = new WeakMap<WebSocket, number>();
   /** per socket: bytes read at the last beat (a frame still arriving is a socket that is there) */
@@ -119,6 +128,7 @@ export class Relay {
     this.hostDials = new WindowCounter(L.hostDialsPerMin, 60_000, this.now);
     this.joins = new WindowCounter(L.joinsPerMin, 60_000, this.now);
     this.authFails = new WindowCounter(L.authFailsPerMin, 60_000, this.now);
+    this.push = new PushGate({ sender: deps.push ?? null, ticketPublicKey: config.ticketPublicKey, limits: L, verify: verifyEd25519, now: this.now, log: this.log });
     this.wss = new WebSocketServer({ noServer: true, maxPayload: L.frameBytes + RELAY_HEADER, perMessageDeflate: false });
     this.server = createServer((req, res) => this.http(req, res));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket, head));
@@ -142,7 +152,7 @@ export class Relay {
   get port(): number { return (this.server.address() as AddressInfo | null)?.port ?? 0; }
 
   stats(): RelayStats {
-    return { hosts: this.rooms.size, phones: this.phoneCount, draining: this.draining, ...this.counters, refused: { ...this.refused }, silentEnds: this.silentEnds };
+    return { hosts: this.rooms.size, phones: this.phoneCount, draining: this.draining, ...this.counters, refused: { ...this.refused }, silentEnds: this.silentEnds, push: { on: this.push.on, ...this.push.stats } };
   }
 
   /** Whether a computer is in `room` right now. */
@@ -153,8 +163,8 @@ export class Relay {
 
   /**
    * Stop for a deploy: take no new sockets, close every computer with 1012 and `restart <seconds>` (so they come back
-   * spread over that long instead of all at once) and every phone with 1012, wait for them to go (at most `drainMs`),
-   * then stop.
+   * spread over that long instead of all at once) and every phone with 1012, wait for them to go and for the pushes on
+   * their way to be answered (at most `drainMs`), then stop.
    */
   drain(restartSeconds?: number): Promise<void> {
     this.drained ??= this.doDrain(restartSeconds);
@@ -168,7 +178,7 @@ export class Relay {
     for (const h of [...this.rooms.values()]) { this.dropPhones(h, 1012, 'restart'); this.shut(h.ws, 1012, `restart ${seconds}`); }
     for (const ws of this.wss.clients) if (isOpen(ws)) this.shut(ws, 1012, 'restart');
     const end = this.now() + this.config.timers.drainMs;
-    while (this.wss.clients.size > 0 && this.now() < end) await new Promise((r) => setTimeout(r, 20));
+    while ((this.wss.clients.size > 0 || this.push.busy > 0) && this.now() < end) await new Promise((r) => setTimeout(r, 20));
     await this.close();
   }
 
@@ -190,12 +200,21 @@ export class Relay {
 
   private http(req: IncomingMessage, res: ServerResponse): void {
     const path = (req.url ?? '/').split('?')[0];
-    const send = (status: number, body: unknown, type = 'application/json') => {
-      res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
+    const send = (status: number, body: unknown, type = 'application/json', headers: Record<string, string> = {}) => {
+      res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
       res.end(typeof body === 'string' ? body : JSON.stringify(body));
     };
+    if (path === '/push' && (req.method === 'GET' || req.method === 'POST')) {
+      // stopping: the computer keeps the notice and tries the next instance
+      if (this.draining) return send(429, { error: 'rate_limited', retryAfter: 10 }, undefined, { 'retry-after': '10', connection: 'close' });
+      void this.push.handle(req, this.addressOf(req)).then((a) => {
+        if (a.status !== 200) { const k = `push_${String(a.body.error)}`; this.refused[k] = (this.refused[k] ?? 0) + 1; }
+        if (!res.destroyed) send(a.status, a.body, undefined, a.headers);
+      });
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'method_not_allowed' });
-    if (path === '/health' || path === '/v1/health') return this.draining ? send(503, { ok: false, draining: true }) : send(200, { ok: true });
+    if (path === '/health' || path === '/v1/health') return this.draining ? send(503, { ok: false, draining: true }) : send(200, { ok: true, push: this.push.on });
     if (path === '/') return send(200, 'Labib Connect relay\n', 'text/plain; charset=utf-8');
     if (path === '/stats') {
       const token = this.config.statsToken;
