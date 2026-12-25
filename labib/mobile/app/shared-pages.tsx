@@ -53,7 +53,7 @@ export default function SharedPages() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('shares.title')} />
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={shown.kind === 'ready' ? shown.items : []}
         keyExtractor={(x) => x.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}

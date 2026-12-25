@@ -9,7 +9,7 @@
 -->
 # سياسة الخصوصية
 
-*آخر تحديث: 24 ديسمبر 2026. وفق نظام حماية البيانات الشخصية ولائحته التنفيذية.*
+*آخر تحديث: 25 ديسمبر 2026. وفق نظام حماية البيانات الشخصية ولائحته التنفيذية.*
 
 ## 1. من نحن
 جهة التحكم في بياناتك هي Code92، سجل تجاري رقم [رقم السجل التجاري]، الرقم الضريبي [الرقم الضريبي]، وعنوانها [العنوان الوطني]. للتواصل في كل ما يخص بياناتك: support@labib.bot.
@@ -24,7 +24,8 @@
 | الشيء نفسه على الكمبيوتر السحابي، مع نسخه الليلية | على كمبيوتر سحابي مخصص لك، في خوادم نستأجرها من **Hostinger**، أو من **Oracle** في السعودية |
 | الحساب، والاشتراك، والأجهزة المربوطة، وحالة الكمبيوتر السحابي وسجل الوصول إليه، والفرق، ورصيد الصوت | في خوادمنا لدى **CranL** في الرياض، المملكة العربية السعودية |
 | مفاتيح الربط بين الجوال وكمبيوترك | على جوالك |
-| الاتصال بين أجهزتك وكمبيوترك | يمر عبر وسيطنا لدى CranL **مشفّرا من طرف إلى طرف**، فلا نستطيع قراءته. نرى فقط أي جهاز يتصل بأي كمبيوتر ومتى |
+| الاتصال بين أجهزتك وكمبيوترك | يمر عبر وسيطنا لدى CranL **مشفّرا من طرف إلى طرف**، فلا نستطيع قراءته. نرى فقط أي جهاز يتصل بأي كمبيوتر ومتى. وتُستثنى إشعارات الجوال، وهي في الصف التالي |
+| إشعارات الجوال، إن شغّلتها | يمر عنوان الإشعار وأول نصه (حتى 240 حرفا) عبر وسيطنا ثم Google إلى جوالك، ويمكن لوسيطنا ولـ Google قراءتهما. لا نخزنهما في خوادمنا (التفصيل في البند 7) |
 | الصوت في الردود المقروءة والمكالمات المباشرة | يمر عبر خوادمنا إلى Google ثم إليك، ولا نخزنه (التفصيل في البند 7) |
 | بيانات البطاقة | لدى بوابة الدفع EdfaPay، ولا تصل إلى خوادمنا |
 
@@ -44,7 +45,7 @@
 ونستخدم عنوان IP لحماية الخدمة من إساءة الاستخدام (تحديد عدد الطلبات).
 
 ## 5. ما لا نجمعه
-- محتوى محادثاتك مع الوكلاء، وما يكتبونه، وذاكرتهم، وملفاتك. وعند استخدام صوت لبيب يمر الكلام عبر خوادمنا دون أن نخزنه (البند 7).
+- محتوى محادثاتك مع الوكلاء، وما يكتبونه، وذاكرتهم، وملفاتك. وعند استخدام صوت لبيب يمر الكلام عبر خوادمنا دون أن نخزنه، وكذلك عنوان إشعار الجوال وأول نصه (البند 7).
 - كلمات المرور والمفاتيح المحفوظة في خزنة لبيب، ومفاتيح حساباتك لدى مزوّدي الذكاء الاصطناعي.
 - لا إعلانات، ولا أدوات تتبع، ولا بيع لبياناتك لأي أحد.
 
@@ -59,6 +60,7 @@
 - **Oracle**: استضافة بعض الكمبيوترات السحابية ونسخها الليلية، في السعودية.
 - **EdfaPay**: معالجة المدفوعات، وإصدار الفواتير الضريبية والإيصالات.
 - **Google لتسجيل الدخول**: إن سجّلت الدخول بحساب Google، نتلقى منه اسمك وبريدك ومعرّف حسابك.
+- **Google لإشعارات الجوال**: إن شغّلت الإشعارات على جوالك، تصل عبر خدمة Firebase من Google. يصل إليها رمز يميّز جوالك، وعنوان الإشعار، وأول نصه. وإذا كان جوالك مغلقا، تحتفظ Google بالإشعار حتى يوم لتسلّمه. وإذا أوقفت «إظهار ما قاله الوكيل» في إعدادات تطبيق الجوال، يحمل الإشعار اسم الوكيل ونوع التنبيه فقط.
 - **Google لصوت لبيب**: صوت لبيب، في الدقائق المجانية وساعات الباقات، يعمل عبر واجهة Gemini من Google من خلال خوادمنا. وتعالج Google ما يصلها وفق شروط هذه الواجهة.
   - **الردود المقروءة**: نرسل نص الرد الذي سيُقرأ ولغته واسم الصوت، ويعود إليك الصوت.
   - **المكالمات المباشرة**: نرسل صوتك من الميكروفون طوال المكالمة، ومعه تعريف بالوكيل (اسمه ووظيفته وتعليماته)، وجزء من ذاكرته، وعناوين المهام وحالتها ومواعيدها، وآخر رسائل المحادثة (حتى 8 رسائل)، وما يرد به الوكيل أثناء المكالمة. ولا نرسل محتوى الخزنة ولا ملفاتك. ويعود إليك صوت الرد ونص ما قيل.
@@ -102,7 +104,7 @@ support@labib.bot
 
 # Privacy Policy (English)
 
-*Last updated: 24 December 2026. Under the Saudi Personal Data Protection Law (PDPL) and its regulations. The Arabic text prevails if the two differ.*
+*Last updated: 25 December 2026. Under the Saudi Personal Data Protection Law (PDPL) and its regulations. The Arabic text prevails if the two differ.*
 
 ## 1. Who we are
 The controller of your data is Code92, CR number [CR number], VAT number [VAT number], at [address]. For anything about your data: support@labib.bot.
@@ -117,7 +119,8 @@ Labib is built so that your chats, your agents' memory and your files stay on th
 | The same on a cloud computer, with its nightly copies | On a cloud computer dedicated to you, on servers we rent from **Hostinger**, or from **Oracle** in Saudi Arabia |
 | Your account, plan, linked devices, the cloud computer's state and access log, teams and your voice balance | On our servers at **CranL** in Riyadh, Saudi Arabia |
 | The keys that pair your phone with your computer | On your phone |
-| Traffic between your devices and your computer | Passes our relay at CranL **end-to-end encrypted**, so we cannot read it; we only see which device connects to which computer, and when |
+| Traffic between your devices and your computer | Passes our relay at CranL **end-to-end encrypted**, so we cannot read it; we only see which device connects to which computer, and when. Phone notifications are the exception, in the next row |
+| Phone notifications, if you turn them on | The title and the start of the text (up to 240 characters) pass through our relay and then Google to your phone, and both our relay and Google can read them. We do not store them on our servers (details in section 7) |
 | The sound of spoken replies and live calls | Passes through our servers to Google and back to you; we do not store it (details in section 7) |
 | Card details | At the EdfaPay payment gateway; they never reach our servers |
 
@@ -137,7 +140,7 @@ Labib is built so that your chats, your agents' memory and your files stay on th
 We also use your IP address to protect the service from abuse (rate limiting).
 
 ## 5. What we don't collect
-- The content of your chats with agents, what they write, their memory, or your files. When you use Labib's voice, what is said passes through our servers without being stored (section 7).
+- The content of your chats with agents, what they write, their memory, or your files. When you use Labib's voice, what is said passes through our servers without being stored, and so do the title and the start of the text of a phone notification (section 7).
 - Passwords and keys in Labib's vault, or your keys for AI providers.
 - No advertising, no trackers, and we never sell your data.
 
@@ -152,6 +155,7 @@ We also use your IP address to protect the service from abuse (rate limiting).
 - **Oracle**: hosts some of the cloud computers and their nightly copies, in Saudi Arabia.
 - **EdfaPay**: processes payments and issues VAT invoices and receipts.
 - **Google, for signing in**: if you sign in with Google, it gives us your name, email and account ID.
+- **Google, for phone notifications**: if you turn on notifications on your phone, they arrive through Google's Firebase service. It receives a code that identifies your phone, the notification's title and the start of its text. If your phone is off, Google keeps the notification for up to a day to deliver it. If you turn off "Show what the bot said" in the phone app's settings, the notification carries only the agent's name and the kind of notice.
 - **Google, for Labib's voice**: Labib's voice, in the free minutes and the plans' hours, runs on Google's Gemini API through our servers. Google handles what it receives under that API's terms.
   - **Spoken replies**: we send the text of the reply to be read, its language and the voice's name, and the sound comes back to you.
   - **Live calls**: we send the sound from your microphone for the whole call, with a description of the agent (its name, job and instructions), part of its memory, the titles, status and due times of tasks, the latest messages of the chat (up to 8), and what the agent answers during the call. We do not send what is in the vault or your files. The spoken answer and the text of what was said come back to you.

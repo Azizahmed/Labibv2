@@ -196,9 +196,20 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
           const at = h.now();
           const { before } = await refund(h, o);
           expect(before.includes(`Not refunded with it: order ${up.id}, ${up.amount} halalas`)).toBe(first === 'checkout');
+          expect(before.includes(`it goes back too: pnpm --filter @labib/server refund ${up.id}`)).toBe(first === 'checkout');
           await over(h, at);
           if (first === 'checkout') expect((await refund(h, up.id)).before).toBe('Its plan has ended already.');
         }
+      });
+
+      it('after 14 days it only names the plan change', async () => {
+        const { h, token, o } = await customer();
+        h.advance(15 * DAY);
+        expect((await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'pro', interval: 'monthly' } })).status).toBe(200);
+        await h.work();
+        const { before } = await refund(h, o);
+        expect(before).toContain('Not refunded with it');
+        expect(before).not.toContain('it goes back too');
       });
 
       it('after an hour of voice', async () => {

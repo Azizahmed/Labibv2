@@ -148,7 +148,7 @@ export default function Plugins() {
 
       <KeyboardFrame>
         {tab === 'agents' ? (
-          <FlatList
+          <FlatList showsVerticalScrollIndicator={false}
             data={agentsShown}
             keyExtractor={(h) => h.card.id}
             contentContainerStyle={s.listPad}
@@ -187,7 +187,7 @@ export default function Plugins() {
             }}
           />
         ) : tab === 'skills' ? (
-          <FlatList
+          <FlatList showsVerticalScrollIndicator={false}
             data={shown}
             keyExtractor={(p) => p.id}
             contentContainerStyle={s.listPad}
@@ -220,7 +220,7 @@ export default function Plugins() {
         ) : !apps?.status?.configured && !apps?.status?.direct ? (
           <View style={{ flex: 1 }}><Empty icon="link" title={t('plugins.apps')} body={t('plugins.apps.off')} /></View>
         ) : (
-          <ScrollView contentContainerStyle={s.listPad} keyboardShouldPersistTaps="handled">
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.listPad} keyboardShouldPersistTaps="handled">
             {toolkits.length === 0 ? (
               <AppText tone="muted" style={{ textAlign: 'center', padding: space.xl }}>{t('plugins.none')}</AppText>
             ) : (

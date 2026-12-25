@@ -215,7 +215,7 @@ export default function Home() {
         {!known ? (
           <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>
         ) : (
-          <FlatList
+          <FlatList showsVerticalScrollIndicator={false}
             data={items}
             keyExtractor={(it) => (it.kind === 'bot' ? `b:${it.row.bot.id}` : `g:${it.group.id}`)}
             contentContainerStyle={s.listContent}

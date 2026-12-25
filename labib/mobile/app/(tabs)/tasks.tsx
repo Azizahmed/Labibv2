@@ -125,7 +125,7 @@ export default function Tasks() {
           items={[{ id: 'tasks', label: t('tasks.title') }, { id: 'notes', label: t('notes.tab') }]} />
       </View>
       {side === 'notes' ? <NotesList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
-        <SectionList
+        <SectionList showsVerticalScrollIndicator={false}
           sections={sections}
           keyExtractor={(x) => x.task.id}
           stickySectionHeadersEnabled={false}

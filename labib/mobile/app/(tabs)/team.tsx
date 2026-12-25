@@ -89,7 +89,7 @@ export default function Team() {
       {!known ? (
         <View style={s.center}>{coming ? <ActivityIndicator color={c.muted} /> : null}</View>
       ) : (
-        <FlatList
+        <FlatList showsVerticalScrollIndicator={false}
           data={tiles}
           numColumns={2}
           keyExtractor={(x) => (x.kind === 'bot' ? x.row.bot.id : 'hire')}

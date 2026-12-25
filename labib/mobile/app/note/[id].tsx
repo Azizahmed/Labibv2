@@ -96,7 +96,7 @@ export default function NoteScreen() {
           )}
       />
       <KeyboardFrame>
-        <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
           {mine ? (
             <Card style={{ gap: space.sm, borderColor: c.attention, borderWidth: 1 }}>
               <AppText size="small">{t('notes.conflict')}</AppText>

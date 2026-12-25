@@ -76,7 +76,7 @@ export function NotesList() {
   };
 
   return (
-    <FlatList
+    <FlatList showsVerticalScrollIndicator={false}
       data={notes.items}
       keyExtractor={(x) => x.id}
       renderItem={row}

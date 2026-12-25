@@ -105,7 +105,7 @@ export default function Settings() {
         <SearchPill value={query} onChangeText={setQuery} placeholder={t('settings.search')} />
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg }} keyboardShouldPersistTaps="handled">
         {showComputer || showComputers || showShares ? (
           <Section>
             {showComputer ? (

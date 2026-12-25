@@ -30,7 +30,7 @@ export default function Computers() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('computers.title')} />
-      <FlatList
+      <FlatList showsVerticalScrollIndicator={false}
         data={entriesOf(file)}
         keyExtractor={(x) => x.id}
         contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingTop: space.sm }}

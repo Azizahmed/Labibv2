@@ -159,7 +159,7 @@ export function CallCanvas({ bot, threadId, tint }: { bot: Bot; threadId: string
   const count = items.length + approvals.length;
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <ScrollView showsVerticalScrollIndicator={false}
         ref={scroller}
         contentContainerStyle={count ? s.list : { flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
