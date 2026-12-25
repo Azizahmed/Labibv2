@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // the tests' database, and whether they may do without one (test/database.setup.ts): Turborepo hides from a task the
+    // variables it isn't told of, and would give a run without a database's result to one with it
+    "test": { "env": ["DATABASE_URL", "GITHUB_ACTIONS"] }
+  }
+}
