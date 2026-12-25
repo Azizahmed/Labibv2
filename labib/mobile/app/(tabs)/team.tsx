@@ -15,7 +15,7 @@ import { isConnected } from '../../src/core/conn';
 import { hasRoster, shownManager, shownRoster } from '../../src/core/rosterKept';
 import { levelOf, roleLine, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
-import { BotFace } from '../../src/ui/BotFace';
+import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Dot, Header, Screen } from '../../src/ui/kit';
@@ -23,13 +23,13 @@ import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
 import { LevelPill } from '../../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
-import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 
 type Tile = { kind: 'bot'; row: RosterRow } | { kind: 'hire' };
 
 export default function Team() {
   const router = useRouter();
   const { t, tn } = useWords();
+  const leaderWords = useLeaderWords();
   const { c } = useTheme();
   const s = useStyles();
   // until the computer answers: its agents as last seen here (core/rosterKept.ts), dimmed
@@ -57,7 +57,7 @@ export default function Team() {
       <Pressable
         key={bot.id}
         accessibilityRole="button"
-        accessibilityLabel={`${bot.name}. ${roleLine(bot)}`}
+        accessibilityLabel={[bot.name, leaderWords(bot), roleLine(bot)].filter(Boolean).join('. ')}
         accessibilityHint={t('team.settings', { name: bot.name })}
         onPress={() => { haptics.tick(); router.push({ pathname: '/bot/[id]', params: { id: bot.id } }); }}
         onLongPress={hydrated ? () => { haptics.press(); setHeld(bot); } : undefined}
@@ -69,14 +69,11 @@ export default function Team() {
           </Pressable>
         ) : null}
         <View>
-          <BotFace bot={bot} size={68} dimmed={dimmed} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs, unread: dot }} />
-          {dot ? <View style={[s.badge, { top: 0, end: 0 }]}><Dot tone="unread" size={11} /></View> : null}
-          {needs ? <View style={[s.badge, { bottom: 0, end: 0 }]}><Dot tone="attention" size={11} /></View> : null}
+          <BotFace bot={bot} size={68} dimmed={dimmed} activity={{ turn: presence === 'working' ? 'thinking' : null, waiting: needs }} />
+          {/* one mark, at the bottom: the top corner is for a leader's star */}
+          {needs || dot ? <View style={s.badge}><Dot tone={needs ? 'attention' : 'unread'} size={11} /></View> : null}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', maxWidth: '100%' }}>
-          <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center', flexShrink: 1 }}>{bot.name}</AppText>
-          <LabibAgentBadge botId={bot.id} />
-        </View>
+        <AppText weight="semibold" auto numberOfLines={1} style={{ textAlign: 'center', maxWidth: '100%' }}>{bot.name}</AppText>
         {/* its role line (wave 2 item 3), as the computer's agents list shows it */}
         <AppText size="note" tone="muted" auto numberOfLines={2} style={{ textAlign: 'center', minHeight: 32 }}>{roleLine(bot)}</AppText>
         <LevelPill level={levelOf(bot)} />
@@ -135,6 +132,6 @@ const useStyles = makeStyles((t) => ({
   hire: { justifyContent: 'center', backgroundColor: 'transparent', borderStyle: 'dashed', borderWidth: 1.5, borderColor: t.c.border },
   plus: { width: 68, height: 68, borderRadius: 34, backgroundColor: t.c.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
   gear: { position: 'absolute', top: space.sm, end: space.sm, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  badge: { position: 'absolute', width: 15, height: 15, borderRadius: 8, backgroundColor: t.c.raised, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', bottom: 0, end: 0, width: 15, height: 15, borderRadius: 8, backgroundColor: t.c.raised, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 }));

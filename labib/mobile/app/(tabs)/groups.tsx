@@ -2,9 +2,9 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
-import type { Group } from '@appubot/protocol';
 import { refresh } from '../../src/platform/app';
 import { isConnected } from '../../src/core/conn';
+import { teamFaces } from '../../src/core/leaderStar';
 import { shownRoster } from '../../src/core/rosterKept';
 import { roleLine } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
@@ -28,7 +28,6 @@ export default function Groups() {
   // the latest room first
   const list = useMemo(() => [...groups].sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [groups]);
 
-  const faces = (g: Group) => g.botIds.slice(0, 3).flatMap((id) => bots.find((b) => b.id === id) ?? []);
 
   return (
     <Screen>
@@ -50,8 +49,8 @@ export default function Groups() {
               style={({ pressed }) => [s.row, pressed && { backgroundColor: c.surface2 }]}
             >
               <View style={s.faces}>
-                {faces(item).map((b, i) => (
-                  <View key={b.id} style={[s.face, i > 0 && { marginStart: -18 }]}><BotFace bot={b} size={36} dimmed={dimmed} /></View>
+                {teamFaces(item, bots).map(({ bot: b, leader }, i) => (
+                  <View key={b.id} style={[s.face, i > 0 && { marginStart: -18 }]}><BotFace bot={b} size={36} dimmed={dimmed} leader={leader} starEnd /></View>
                 ))}
               </View>
               <View style={{ flex: 1, gap: 1 }}>

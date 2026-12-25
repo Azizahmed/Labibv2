@@ -12,17 +12,17 @@ import { activeComputer } from '../../src/core/computers';
 import { connLabel, isConnected, routeLabel } from '../../src/core/conn';
 import { hasCloud, shownName } from '../../src/core/oneLabib';
 import { cloudAddress } from '../../src/core/route';
+import { previewLine } from '../../src/core/chatView';
 import { levelOf, pluginsOf, roleLine, routineRows, scheduleWords, type Level } from '../../src/core/team';
 import { bundledCatalogue } from '../../src/platform/catalogue';
 import { haptics } from '../../src/platform/haptics';
 import {
   appsView, botRoutines, botSkills, canChange, removeSkill, runRoutine, setAppOn, setLevel, setRoutineOn, startThread, type AppsView,
 } from '../../src/platform/team';
-import { BotFace } from '../../src/ui/BotFace';
+import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, Dot, Header, Row, Screen, Section, Switch } from '../../src/ui/kit';
-import { LabibAgentBadge } from '../../src/ui/LabibAgentBadge';
 import { Segmented } from '../../src/ui/Segmented';
 import { agoText, LevelChoice, LevelWarning } from '../../src/ui/team';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
@@ -35,6 +35,7 @@ export default function BotSettings() {
   const router = useRouter();
   const words = useWords();
   const { t, lang, rtl } = words;
+  const leaderWords = useLeaderWords();
   const { c } = useTheme();
   const s = useStyles();
 
@@ -101,10 +102,7 @@ export default function BotSettings() {
       <ScrollView contentContainerStyle={s.scroll}>
         <View style={s.hero}>
           <BotFace bot={bot} size={88} />
-          <View style={s.nameRow}>
-            <AppText weight="bold" size="title" auto numberOfLines={1} style={{ textAlign: 'center', flexShrink: 1 }}>{bot.name}</AppText>
-            <LabibAgentBadge botId={bot.id} size={18} />
-          </View>
+          <AppText weight="bold" size="title" auto numberOfLines={1} style={{ textAlign: 'center', maxWidth: '100%' }} accessibilityLabel={[bot.name, leaderWords(bot)].filter(Boolean).join('. ')}>{bot.name}</AppText>
           {roleLine(bot) || bot.job ? (
             <AppText tone="muted" auto numberOfLines={2} style={{ textAlign: 'center' }}>{roleLine(bot) || bot.job}</AppText>
           ) : null}
@@ -133,7 +131,7 @@ export default function BotSettings() {
               <Section>
                 {botThreads.map((tr, i) => {
                   const title = isDefaultThreadTitle(tr.title) || tr.title.trim() === bot.name ? '' : tr.title.trim();
-                  const preview = stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim();
+                  const preview = previewLine(stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim(), lang, tr.status === 'error');
                   const at = Math.max(tr.updatedAt, tr.lastActiveAt ?? 0);
                   return (
                     <Row
@@ -355,7 +353,6 @@ export default function BotSettings() {
 const useStyles = makeStyles((t) => ({
   scroll: { paddingHorizontal: space.lg, paddingBottom: space.xxl, gap: space.lg },
   hero: { alignItems: 'center', gap: space.sm, paddingTop: space.xs },
-  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, maxWidth: '100%' },
   tabCenter: { alignItems: 'center' },
   cloudCard: {
     borderRadius: 22, padding: space.lg, gap: space.lg,

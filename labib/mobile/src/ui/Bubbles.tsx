@@ -70,7 +70,7 @@ function StepText({ text }: { text: string }) {
  * agent's in its colour), then what the turn took ("worked 3 s · 1 tool action ›"); live, the step it is on. When the
  * turn ran steps the line opens to them. Laid out as in English in either language, as the agent's side stays the left.
  */
-function HeadLine({ bot, name, colored, steps, live, workedMs }: { bot?: Pick<Bot, 'id' | 'color'>; name?: string; colored?: boolean; steps: Step[]; live: boolean; workedMs?: number }) {
+function HeadLine({ bot, name, colored, leader, steps, live, workedMs }: { bot?: Pick<Bot, 'id' | 'color'>; name?: string; colored?: boolean; /** in a team's room: whether it leads the team; its face is big enough there for the star */ leader?: boolean; steps: Step[]; live: boolean; workedMs?: number }) {
   const [open, setOpen] = useState(false);
   const { t, tn, lang, rtl } = useWords();
   const { c } = useTheme();
@@ -83,7 +83,7 @@ function HeadLine({ bot, name, colored, steps, live, workedMs }: { bot?: Pick<Bo
     : [workedMs !== undefined ? t('chat.look.worked', { time: durationText(workedMs, lang) }) : '', tally.count ? tn('chat.look.tools', tally.count) : ''].filter(Boolean).join(' · ');
   const who = name ? (
     <>
-      {bot ? <BotFace bot={bot} size={16} /> : null}
+      {bot ? (leader === undefined ? <BotFace bot={bot} size={16} /> : <BotFace bot={bot} size={24} leader={leader} />) : null}
       <AppText size="small" weight="semibold" numberOfLines={1} auto style={[{ flexShrink: 1 }, colored && bot ? { color: bot.color } : null]}>{name}</AppText>
     </>
   ) : null;
@@ -235,7 +235,7 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from }:
  * A room's message: yours on the right in the quiet bubble; a bot's as plain text on the left, its face and its name in
  * its colour over the first of its run (`head`, core/chatView `roomHeads`); the room's own notes centred.
  */
-export const RoomView = memo(function RoomView({ row, bots, head }: { row: RoomRow; bots: readonly Pick<Bot, 'id' | 'name' | 'color'>[]; head?: boolean }) {
+export const RoomView = memo(function RoomView({ row, bots, head, leader = false }: { row: RoomRow; bots: readonly Pick<Bot, 'id' | 'name' | 'color'>[]; head?: boolean; leader?: boolean }) {
   const s = useStyles();
   const { c } = useTheme();
   const side = chatSides(useWords().rtl); // yours on the right, a bot's face, name and words on the left, in Arabic too
@@ -250,7 +250,7 @@ export const RoomView = memo(function RoomView({ row, bots, head }: { row: RoomR
   const bot = bots.find((b) => b.id === row.botId);
   return (
     <View style={[s.bot, { alignItems: side.agent }]}>
-      {head ? <HeadLine {...(bot ? { bot } : {})} name={row.name} colored steps={[]} live={false} /> : null}
+      {head ? <HeadLine {...(bot ? { bot } : {})} name={row.name} colored leader={leader} steps={[]} live={false} /> : null}
       <ReplyText text={row.text} />
     </View>
   );
