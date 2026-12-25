@@ -65,7 +65,6 @@ test('each paid plan builds on the one before it, and the team names run فري�
   assert.equal(t('ar', 'plan.everything', { plan: t('ar', 'plan.max') }), 'كل ما في «متقدم»، ومعه');
   assert.deepEqual((['team', 'business', 'scale'] as const).map((id) => [t('en', `plan.${id}`), t('ar', `plan.${id}`)]), [['Team', 'فريق'], ['Business', 'مؤسسة'], ['Scale', 'شركة']]);
   assert.deepEqual([t('en', 'plan.ultra'), t('ar', 'plan.ultra')], ['Ultra', 'قصوى']);
-  assert.equal(t('en', 'plan.free.voice'), '15 minutes of voice');
 });
 
 test('no plan or price string names CPU, memory or cores, or promises "unlimited" or speed', () => {

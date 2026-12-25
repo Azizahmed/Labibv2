@@ -35,11 +35,11 @@ test('no offer: the catalog has none, it is over, it is not lower, it is not in 
   for (const junk of [null, undefined, 'error', 5, {}, { plans: 'x' }, { plans: [null] }]) assert.equal(starterOffer(junk, starter, NOW), null);
 });
 
-test('the home page writes no offer of its own: its tag has the plan’s price, or the catalog’s offer with what comes after', () => {
+test('the home page writes no offer of its own: its line has the plan’s price, or the catalog’s offer with what comes after', () => {
   const offer = starterOffer(catalog({ monthly: sar(4_400), months: 3 }), starter, NOW)!;
-  assert.equal(t('en', 'hero.trial', { price: starter }), 'Cloud plans from 89 SAR a month');
-  assert.equal(t('en', 'hero.offer', { line: offerWords('en', offer, starter).line }), 'Cloud: 44 SAR a month for your first 3 months, then 89 SAR');
-  assert.equal(t('ar', 'hero.offer', { line: offerWords('ar', offer, starter).line }), 'الباقة السحابية: 44 ر.س شهريا لأول 3 أشهر، ثم 89 ر.س');
+  assert.equal(t('en', 'cloud.from', { price: starter }), 'From 89 SAR a month, VAT included.');
+  assert.equal(t('en', 'cloud.offer', { line: offerWords('en', offer, starter).line }), 'Pre-launch offer on Starter: 44 SAR a month for your first 3 months, then 89 SAR.');
+  assert.equal(t('ar', 'cloud.offer', { line: offerWords('ar', offer, starter).line }), 'عرض ما قبل الإطلاق على باقة «أساسي»: 44 ر.س شهريا لأول 3 أشهر، ثم 89 ر.س.');
   for (const [key, v] of Object.entries(STRINGS)) assert.doesNotMatch(`${v.en} ${v.ar}`, /\b44\b/, `${key} writes the offer’s price`);
 });
 

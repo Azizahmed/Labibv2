@@ -10,8 +10,8 @@ export function LegalPageView({ lang, doc }: { lang: Lang; doc: LegalDoc }) {
   return (
     <>
       <Header lang={lang} path={path} />
-      <main id="main" className="page">
-        <div className="rail legal-wrap">
+      <main id="main" data-look="auto">
+        <div className="wrap legal-wrap">
           <nav className="legal-nav" aria-label={t(lang, 'legal.nav')}>
             {LEGAL_DOCS.map((d) => (
               <a key={d} href={href(lang, `/legal/${d}/`)} aria-current={d === doc ? 'page' : undefined}>{t(lang, `legal.${d}`)}</a>
@@ -19,7 +19,7 @@ export function LegalPageView({ lang, doc }: { lang: Lang; doc: LegalDoc }) {
           </nav>
           <article className="legal">
             <h1>{page.title}</h1>
-            <p className="legal-other"><a href={otherHref(lang, path)} hrefLang={other}>{t(lang, 'legal.otherLang')}</a></p>
+            <p><a href={otherHref(lang, path)} hrefLang={other}>{t(lang, 'legal.otherLang')}</a></p>
             <div dangerouslySetInnerHTML={{ __html: page.html }} />
           </article>
         </div>

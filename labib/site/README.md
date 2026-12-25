@@ -1,7 +1,7 @@
 # labib/site
 
 Labib's website (`labib.bot`): Arabic at `/` (right to left), English at `/en/`, with a language switch
-on every page. Home, pricing, downloads and the four legal pages, built with Next.js as **static files** (`output:
+on every page. Home, plans, downloads, the four legal pages, the account page and the admin console, built with Next.js as **static files** (`output:
 'export'`). No server, no cookies, no analytics, no remote fonts: nginx serves the folder as it is.
 
 It is its own small project, **not** a member of the pnpm workspace, so the app's install and CI don't pull Next.js in.
@@ -12,14 +12,36 @@ It is its own small project, **not** a member of the pnpm workspace, so the app'
 cd labib/site
 pnpm install --ignore-workspace   # once; its own lockfile (pnpm-lock.yaml here)
 pnpm build                        # copies the brand assets, then next build → out/
-pnpm test                         # strings in both languages, prices against labib/server/src/plans.ts, legal pages
+pnpm test                         # the words in both languages, prices and other facts against Labib's own code, legal pages
 pnpm check                        # after a build: every page, lang/dir, titles, links, no outside requests
 pnpm dev                          # http://localhost:3000 while editing
 ```
 
 The output is **`labib/site/out/`** (git-ignored): one `index.html` per page (`/pricing/index.html`,
-`/en/legal/terms/index.html`…), `404.html`, `_next/` (scripts and CSS) and `brand/` (the mark, its favicons, the logo and IBM Plex
-Sans Arabic, copied from `labib/packages/brand` by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
+`/en/legal/terms/index.html`…), `404.html`, `sitemap.xml`, `robots.txt`, `_next/` (scripts and CSS), `faces/` (each ready agent's face, `app/faces`),
+`social/` (the picture a shared link shows) and `brand/` (the favicons, the emails' mark and IBM Plex Sans Arabic, copied
+from `labib/packages/brand` by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
+
+## The look
+
+The design is `docs/design/website-2027/`. The colours, the font (`WEB_FONT`) and the moving mark come from
+`@labib/brand` (`webLook.ts`, `mark.css`), as on the sign-in pages; `components/Root.tsx` puts them in every page's head.
+`app/site.css` has the frame, the legal pages and the account and admin pages; `app/pages.css` has the pages about
+Labib, all inside `.lb`. A page whose `<main>` has `data-look="auto"` follows the device's light or dark; the account and
+admin pages stay light. The pages read well without a script: choosing a tab, a plan or yearly payment is radio buttons
+and CSS, and a script only adds the offer, the team's size, the example's buttons and the closing computer.
+
+## Words that wait
+
+`lib/switches.ts` has `WHOLE_LABIB_IN_CLOUD`, off. On, the home and plans pages say that the whole Labib moves to the cloud
+with a subscription. Turn it on only after step 10 of `docs/LAUNCH-LIST.md`, and change its two tests with it.
+
+## With each release of the app
+
+Look at `DOWNLOADS` in `lib/site.ts` again: the files' names and about how big they are. The teams are counted from the
+catalogue in this repository, so a new team shows here as soon as the site is published: publish the app's release first.
+After changing the first screen's title, the font or the mark, draw the shared links' pictures again:
+`node scripts/social-pictures.mjs` after a build.
 
 ## Where the content comes from
 
@@ -27,11 +49,13 @@ Sans Arabic, copied from `labib/packages/brand` by `scripts/brand-assets.mjs`). 
 |---|---|
 | Every visible word, Arabic beside English | `lib/strings.ts` (`t()`, `tn()` for counts; Latin digits) |
 | Prices | `lib/plans.ts`, held to `labib/server/src/plans.ts` by `test/plans.test.ts` |
-| The pre-launch offer on Starter | not in the site's files: the pricing page and the home page's tag are built with Starter's own price and, once open, ask the server's public catalog (`lib/useStarterOffer.ts`, `lib/offer.ts`, `components/StarterPrice.tsx`). While the owner has the offer on there (`STARTER_OFFER`), the card shows the plan's price struck through beside the offer's, the label and the price that comes after, and the tag says the offer; off or out of reach, the plan's own price. Besides the account and admin pages, the site's one request to another address: Labib's own server, with no cookie |
+| Numbers set elsewhere (the countdown, free voice, 60 days, 14 days) | `lib/facts.ts`, held to the app's and the server's code and `docs/legal` by `test/facts.test.ts` |
+| The four permission choices | the app's own words, held to `labib/packages/ui/src/appWords/strings.ts` by the same test |
+| The pre-launch offer on Starter | not in the site's files: the pricing page and the home page's line are built with Starter's own price and, once open, ask the server's public catalog (`lib/useStarterOffer.ts`, `lib/offer.ts`, `components/StarterPrice.tsx`). While the owner has the offer on there (`STARTER_OFFER`), the card shows the plan's price struck through beside the offer's, the label and the price that comes after, and the line says the offer; off or out of reach, the plan's own price. Besides the account and admin pages, the site's one request to another address: Labib's own server, with no cookie |
 | The ready teams, their agents and faces | `labib/packages/catalogue/data` and `@labib/avatar`, read at build time |
 | Legal pages | `docs/legal/*.md` (Arabic part, `---`, English part), rendered by `lib/legal.ts` |
 | Colours, logo, font, the site's address | `labib/packages/brand` |
-| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, assets `Labib-Setup-x64.exe` (not signed yet: the page says what Windows shows) and `Labib-arm64-v8a.apk`. Mac and Linux show "not available now" and iPhone "coming soon", with no link: the latest release has no build of them |
+| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, assets `Labib-Setup-x64.exe` (not signed yet: the page says what Windows shows) and `Labib-arm64-v8a.apk`. Mac and Linux have none now, and iPhone and the Chrome extension are "coming soon", with no link to a store |
 
 ## Serving it
 
@@ -48,6 +72,7 @@ server {
   location /j/ { return 302 https://run.labib.bot$request_uri; }
 
   location /_next/static/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
+  location /faces/ { add_header Cache-Control "public, max-age=604800"; }
   location / { try_files $uri $uri/ $uri.html =404; }
   error_page 404 /404.html;
 }
@@ -61,5 +86,4 @@ The earlier one-page site's `legal/*.html` addresses now live at `/legal/<page>/
 Next.js, React and React DOM (MIT), marked (MIT) render the pages; vitest (MIT) and TypeScript (Apache-2.0) only test
 and type-check. The shipped files contain Next.js/React's runtime, IBM Plex Sans Arabic (SIL OFL 1.1, its licence
 served at `/brand/IBMPlexSansArabic-OFL.txt`), and the agents' faces from `@labib/avatar` (MIT AND Apache-2.0, the
-owner's Fluffy Avatars kit). The halftone dots (`components/Halftone.tsx`) and the layout come from the owner's
-earlier website.
+owner's Fluffy Avatars kit), and a few icons from Hugeicons' free set (MIT; `components/icons.ts`), the app's own set.

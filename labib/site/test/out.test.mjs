@@ -116,9 +116,10 @@ test('Thmanyah, which may not be served without a written licence, is in no file
     assert.doesNotMatch(relative(OUT, f), /thmanyah/i);
     if (/\.(css|js|html|txt)$/.test(f)) assert.doesNotMatch(readFileSync(f, 'utf8'), /thmanyah/i, relative(OUT, f));
   }
-  const css = walk(OUT).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')).join('');
+  // the font's rules are in each page's head (components/Root.tsx)
+  const css = [...walk(OUT).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')), html('/')].join('');
   const files = attrs(css, /url\(["']?(\/brand\/[^"')]+)["']?\)/g);
-  assert.ok(files.length >= 4, 'no font files named');
+  assert.ok(files.length >= 2, 'no font files named');
   for (const file of [...files, '/brand/IBMPlexSansArabic-OFL.txt']) assert.ok(existsSync(join(OUT, file)), `${file} is missing`);
 });
 
@@ -136,4 +137,35 @@ test('one 404 page', () => {
   const doc = readFileSync(join(OUT, '404.html'), 'utf8');
   assert.match(doc, /<html lang="ar" dir="rtl"/);
   assert.match(doc, /lang="en" dir="ltr"/);
+});
+
+test('no link to a store, and no word that the whole Labib moves to the cloud', () => {
+  for (const f of walk(OUT).filter((f) => /\.(html|txt|js)$/.test(f))) {
+    const s = readFileSync(f, 'utf8');
+    assert.doesNotMatch(s, /apps\.apple\.com|play\.google\.com|chromewebstore|chrome\.google\.com/, relative(OUT, f));
+    if (f.endsWith('.html')) assert.doesNotMatch(s, /whole Labib|لبيب كله/i, relative(OUT, f));
+  }
+});
+
+test('the pages are readable without a script: the words, every plan and price, the agents’ faces', () => {
+  for (const [path, words] of [['/', ['فريق كامل يعمل لك', 'الفريق المؤسس', 'رائد']], ['/en/', ['A whole team works for you', 'Founding team', 'Raed']], ['/pricing/', ['89', '199', '299', '409', '890', 'نوصي بها']], ['/en/pricing/', ['Starter', 'Scale', '4,090', 'Recommended']]]) {
+    const text = html(path).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+    for (const w of words) assert.ok(text.includes(w), `${path} lacks ${w}`);
+  }
+  for (const src of attrs(html('/'), /<img [^>]*src="([^"]+)"/g)) assert.ok(existsSync(join(OUT, src)), `${src} is missing`);
+});
+
+test('the sections the old pages linked to are still there', () => {
+  for (const path of ['/', '/en/']) for (const id of ['top', 'features', 'teams', 'office', 'phone', 'where', 'faq']) assert.match(html(path), new RegExp(`id="${id}"`), `${path}#${id}`);
+});
+
+test('the social picture, the sitemap and robots.txt', () => {
+  for (const { lang, path } of ALL) {
+    const image = /<meta property="og:image" content="https:\/\/labib\.bot(\/[^"]+)"/.exec(html(path))?.[1];
+    assert.equal(image, `/social/${lang}.png`, path);
+    assert.ok(existsSync(join(OUT, image)));
+  }
+  const map = readFileSync(join(OUT, 'sitemap.xml'), 'utf8');
+  for (const { path } of ALL) assert.equal(map.includes(`<loc>https://labib.bot${path}</loc>`), !/account|admin/.test(path), path);
+  assert.match(readFileSync(join(OUT, 'robots.txt'), 'utf8'), /Sitemap: https:\/\/labib\.bot\/sitemap\.xml/);
 });

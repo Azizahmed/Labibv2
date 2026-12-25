@@ -1,17 +1,19 @@
 /**
- * The ready teams the home page shows, read at build time from Labib's own catalogue
- * (labib/packages/catalogue/data, MIT): their titles and descriptions in both languages, and each agent's name, role
- * and face. Only what the page needs is read; the app's full reader is @labib/catalogue's `parseEntry`.
+ * The ready teams and agents the pages show, read at build time from Labib's own catalogue
+ * (labib/packages/catalogue/data, MIT): their titles in both languages, each agent's name, role and face, and how many
+ * there are. Only what the pages need is read; the app's full reader is @labib/catalogue's `parseEntry`.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseFaceLine, DEFAULT_FACE, type AvatarStyle } from '@labib/avatar/core';
 import type { Lang } from './strings';
 
 const DATA = path.join(process.cwd(), '..', 'packages', 'catalogue', 'data');
 
-export interface TeamAgent { face: AvatarStyle; name: Record<Lang, string>; role: Record<Lang, string> }
-export interface Team { id: string; title: Record<Lang, string>; description: Record<Lang, string>; lead: number; agents: TeamAgent[] }
+/** `id`: the name of its face's picture (app/faces) */
+export interface TeamAgent { id: string; face: AvatarStyle; name: Record<Lang, string>; role: Record<Lang, string> }
+/** `about`: what the team does, in a sentence or two */
+export interface Team { id: string; title: Record<Lang, string>; about: Record<Lang, string>; agents: TeamAgent[] }
 
 /** `@@@ <name>` sections with their `key: value` lines */
 function sections(text: string): Map<string, Record<string, string>> {
@@ -24,7 +26,7 @@ function sections(text: string): Map<string, Record<string, string>> {
       out.set(head[1]!.trim(), current);
       continue;
     }
-    const kv = /^([a-z]+):\s?(.*)$/.exec(line);
+    const kv = /^([a-z][a-z ]*):\s?(.*)$/.exec(line);
     if (current && kv && !(kv[1]! in current)) current[kv[1]!] = kv[2]!.trim();
   }
   return out;
@@ -47,6 +49,7 @@ export function readTeam(id: string): Team {
   for (let n = 1; s.has(`agent ${n}`); n++) {
     agents.push({
       face: faceOf(s.get(`agent ${n}`)?.face),
+      id: `${id}-${agents.length}`,
       name: { en: need(`en agent ${n}`, 'name'), ar: need(`ar agent ${n}`, 'name') },
       role: { en: need(`en agent ${n}`, 'role'), ar: need(`ar agent ${n}`, 'role') },
     });
@@ -54,21 +57,36 @@ export function readTeam(id: string): Team {
   return {
     id,
     title: { en: need('en', 'title'), ar: need('ar', 'title') },
-    description: { en: need('en', 'description'), ar: need('ar', 'description') },
-    lead: Number(s.get('room')?.lead ?? '1'),
+    about: { en: need('en', 'description'), ar: need('ar', 'description') },
     agents,
   };
 }
 
-/** every team, Saudi-market teams featured first, then the catalogue index's order */
+/** one of the ready agents that work alone; `role` is its short line ("Minutes writer") */
+export function readStarter(id: string): TeamAgent {
+  const s = sections(readFileSync(path.join(DATA, 'starters', `${id}.md`), 'utf8'));
+  const need = (name: string, key: string): string => {
+    const v = s.get(name)?.[key];
+    if (!v) throw new Error(`catalogue agent ${id}: no "${key}" in @@@ ${name}`);
+    return v;
+  };
+  return { id, face: faceOf(s.get('agent')?.face), name: { en: need('en', 'name'), ar: need('ar', 'name') }, role: { en: need('en', 'role line'), ar: need('ar', 'role line') } };
+}
+
+/** every team, in the order the catalogue lists them */
 export function readTeams(): Team[] {
   const index = readFileSync(path.join(DATA, 'index.md'), 'utf8');
-  const ids = [...index.matchAll(/^teams\/([a-z0-9-]+)\.md\r?$/gm)].map((m) => m[1]!);
-  const scored = ids.map((id, idx) => {
-    const raw = readFileSync(path.join(DATA, 'teams', `${id}.md`), 'utf8');
-    const isSaudi = /^tags:.*\bsaudi\b/im.test(raw) || /ndi|ndmo|saudi/i.test(id);
-    return { team: readTeam(id), isSaudi, idx };
-  });
-  scored.sort((a, b) => Number(b.isSaudi) - Number(a.isSaudi) || a.idx - b.idx);
-  return scored.map((x) => x.team);
+  return [...index.matchAll(/^teams\/([a-z0-9-]+)\.md\r?$/gm)].map((m) => readTeam(m[1]!));
+}
+
+/** every ready agent's face, by its picture's name: the teams' and the ones that work alone */
+export function readFaces(): Map<string, AvatarStyle> {
+  const alone = readdirSync(path.join(DATA, 'starters')).filter((f) => f.endsWith('.md')).map((f) => readStarter(f.slice(0, -3)));
+  return new Map([...readTeams().flatMap((t) => t.agents), ...alone].map((a) => [a.id, a.face]));
+}
+
+/** how many ready teams, agents and skills Labib comes with: counted, so the page can't say an old number */
+export function counts(): { teams: number; starters: number; skills: number } {
+  const n = (kind: string) => readdirSync(path.join(DATA, kind)).filter((f) => f.endsWith('.md')).length;
+  return { teams: n('teams'), starters: n('starters'), skills: n('skills') };
 }

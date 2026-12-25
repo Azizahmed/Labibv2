@@ -15,12 +15,13 @@ export const WEB_APP = { url: `${SITE.api}/app`, label: `${new URL(SITE.api).hos
 
 /**
  * The public release repository's latest assets. The release must carry files with exactly these names. Only what the
- * latest release has is here: no Linux or Mac build is published now (checked 2026-12-23).
+ * latest release has is here: no Linux or Mac build is published now (checked 2026-12-24, v2026.1217.1). `mb`: about how
+ * big each is, for someone on a phone's data; look at it again with each release.
  */
 const RELEASES = 'https://github.com/Azizahmed/labib-releases/releases/latest/download';
 export const DOWNLOADS = {
-  windows: { url: `${RELEASES}/Labib-Setup-x64.exe` },
-  android: { url: `${RELEASES}/Labib-arm64-v8a.apk` },
+  windows: { url: `${RELEASES}/Labib-Setup-x64.exe`, file: 'Labib-Setup-x64.exe', mb: 160 },
+  android: { url: `${RELEASES}/Labib-arm64-v8a.apk`, file: 'Labib-arm64-v8a.apk', mb: 30 },
 } as const;
 
 export const LEGAL_DOCS = ['terms', 'privacy', 'refunds', 'acceptable-use'] as const;

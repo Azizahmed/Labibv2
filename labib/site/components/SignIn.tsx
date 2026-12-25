@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { MarkEyes } from '@labib/brand';
-import { CodeField, Look, Mark, useHold, Words } from './Look';
+import { CodeField, useHold } from './Look';
+import { Mark } from './Mark';
+import { Words } from './Words';
 import { askSignInCode, SIGN_IN_WORDS, signInWithCode, type SignInSaid } from '@/lib/signIn';
 import type { Lang } from '@/lib/strings';
 
@@ -68,7 +70,6 @@ export function SignIn({ lang, onToken }: { lang: Lang; onToken: (token: string)
   const problem = err ? <p className="alert alert-err" role="alert" id="enter-err"><Words text={w.said[err]} /></p> : null;
   return (
     <div className="enter" onFocus={(e) => setTyping(e.target instanceof HTMLInputElement)} onBlur={() => setTyping(false)}>
-      <Look />
       <div className="enter-top"><Mark eyes={eyes} /></div>
       <div className="enter-sheet">
         {step === 'email' ? (

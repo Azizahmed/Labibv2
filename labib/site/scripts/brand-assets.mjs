@@ -18,17 +18,12 @@ const FILES = {
   'icons/icon.ico': 'favicon.ico',
   'icons/touch-180.png': 'apple-touch-icon.png',
   'icons/icon-512.png': 'icon-512.png',
-  'logo/labib-mark.svg': 'mark.svg',
   // the emails' (labib/server/src/adapters/messaging/template.ts): its address stays, or emails already sent lose their picture
   'logo/email-mark.png': 'email-mark.png',
-  'labib-logo-transparent.png': 'logo-light.png',
-  // the site's font (app/site.css); Regular and Bold are the sign-in's too, named below
-  'fonts/IBMPlexSansArabic-Medium.woff2': 'IBMPlexSansArabic-Medium.woff2',
-  'fonts/IBMPlexSansArabic-SemiBold.woff2': 'IBMPlexSansArabic-SemiBold.woff2',
   'fonts/IBMPlexSansArabic-OFL.txt': 'IBMPlexSansArabic-OFL.txt',
 };
 
-// the sign-in's font, as named in the one place that says it (packages/brand/src/webLook.ts)
+// the site's font, as named in the one place that says it (packages/brand/src/webLook.ts)
 for (const [, f] of readFileSync(join(brand, '..', 'src', 'webLook.ts'), 'utf8').matchAll(/file: '([^']+\.woff2)'/g)) FILES[`fonts/${f}`] = f;
 
 // made afresh, so a file this list no longer names (Thmanyah's, which may not be served) is not published from an earlier build

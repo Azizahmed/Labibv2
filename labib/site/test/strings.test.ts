@@ -26,7 +26,7 @@ test('Arabic uses Latin digits', () => {
 });
 
 test('Arabic strings are written in Arabic (product names aside)', () => {
-  const latinOnly = new Set(['lang.otherLabel', 'lang.other']);
+  const latinOnly = new Set(['lang.otherLabel', 'lang.other', 'quote.of']);
   for (const [key, v] of Object.entries(STRINGS)) {
     if (latinOnly.has(key)) continue;
     assert.match(v.ar, /[\u0600-\u06FF]/, `${key}: no Arabic letters`);
@@ -38,12 +38,13 @@ test('a plural has its _other form, and Arabic counts read right', () => {
     const m = /^(.*)_(zero|one|two|few|many)$/.exec(key);
     if (m) assert.ok(`${m[1]}_other` in STRINGS, `${key}: no ${m[1]}_other`);
   }
-  assert.equal(tn('ar', 'teams.agents', 2), 'وكيلان');
-  assert.equal(tn('ar', 'teams.agents', 5), '5 وكلاء');
+  assert.equal(tn('ar', 'people.count', 2), 'شخصان');
+  assert.equal(tn('ar', 'people.count', 5), '5 أشخاص');
+  assert.equal(tn('ar', 'people.count', 11), '11 شخصا');
   assert.equal(tn('ar', 'price.upTo', 15), 'حتى 15 عضوا');
-  assert.equal(tn('en', 'teams.agents', 3), '3 agents');
+  assert.equal(tn('en', 'people.count', 3), '3 people');
 });
 
 test('numbers are written with Latin digits in Arabic too', () => {
-  assert.equal(t('ar', 'price.yearly', { price: 1990 }), 'أو 1,990 ر.س سنويا');
+  assert.equal(t('ar', 'price.insteadOf', { price: 2388 }), 'بدلا من 2,388 ر.س إذا دفعت كل شهر.');
 });
