@@ -155,7 +155,8 @@ describe('speaking: Labib’s server reads replies aloud', () => {
     expect(await voice.speech.allowance()).toMatchObject({ why: 'allowance' });
     // an hour bought: it speaks again
     expect(await voice.speech.buy()).toEqual({ checkoutUrl: 'https://cloud.test/checkout/voice-hour' });
-    expect(opened.at(-1)).toBe('https://cloud.test/checkout/voice-hour');
+    // the window or the phone that asked opens it: not the core as well
+    expect(opened.filter((u) => u.includes('/checkout/'))).toEqual([]);
     expect(await voice.speech.allowance()).toMatchObject({ signedIn: true, allowance: { remainingSeconds: 3600, bought: { seconds: 3600 } } });
     expect((await voice.speech.allowance()).why).toBeUndefined();
     expect((await voice.speak({ text: 'الجملة الثانية.', format: 'wav' })).mimeType).toBe('audio/wav');

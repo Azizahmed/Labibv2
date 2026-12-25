@@ -46,7 +46,6 @@ function fakeBridge(answers: Partial<Record<MethodName, (p: unknown) => unknown>
     openPlan: () => { did.push('plan'); },
     openTeamMembers: (team) => { did.push(`members:${team}`); },
     openSettings: () => { did.push('settings'); },
-    openUrl: (url) => { did.push(`url:${url}`); },
     copy: (text) => { did.push(`copy:${text}`); },
     toast: (title, level) => { did.push(`toast:${level}:${title}`); },
     confirm: (c) => { did.push(`confirm:${c.title}|${c.body}|${c.confirmLabel}`); },
@@ -173,7 +172,7 @@ describe('switching, making and joining', () => {
     expect(f.calls.map((c) => c[0])).toEqual(['workspaces.switch']);
   });
 
-  it('makes a workspace here and then switches to it; a team one opens its checkout or its computer', async () => {
+  it('makes a workspace here and then switches to it; a team one says its checkout is open or opens its computer', async () => {
     resetWorkspacesUi(ITEMS);
     const made = ws({ id: 'wclients12', name: 'Clients', mark: { colour: 1, pattern: 1 } });
     const f = fakeBridge({
@@ -186,7 +185,8 @@ describe('switching, making and joining', () => {
     expect(f.calls[1]).toEqual(['workspaces.switch', { id: 'wclients12', force: false }]);
     expect(await createWorkspace(f.bridge, { name: 'Pay', who: 'team', mark: { colour: 1, pattern: 2 } }, { cloud: false })).toBeNull();
     expect(await createWorkspace(f.bridge, { name: 'New team', who: 'team', mark: { colour: 1, pattern: 3 } }, { cloud: false })).toBeNull();
-    expect(f.did).toContain('url:https://pay.example/c');
+    // the core opened the payment page: the window only says so
+    expect(f.did.filter((d) => d.startsWith('team:'))).toEqual(['team:team_new']);
     expect(f.did).toContain('team:team_new');
   });
 

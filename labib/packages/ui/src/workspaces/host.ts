@@ -31,8 +31,6 @@ export interface WorkspacesBridge {
   openTeamMembers(team: string): void;
   /** Settings › Workspace › General */
   openSettings(): void;
-  /** an address in the browser (a checkout) */
-  openUrl(url: string): void;
   copy(text: string): void;
   toast(title: string, level?: 'success' | 'error' | 'info', body?: string): void;
   /** the app's confirmation dialog */

@@ -1751,7 +1751,7 @@ export const Methods = {
   // LABIB: spoken replies come from Labib's server, within the account's minutes (services/voiceSpeech.ts). What is
   // left, read from the server (`refresh`: now, not the last answer kept); never fails: `why` says what is in the way.
   'voice.allowance': { params: z.object({ refresh: z.boolean().optional() }), result: VoiceAllowanceSchema },
-  /** LABIB: a hosted checkout for one more hour of spoken replies, opened in the browser of the computer; the owner's own act */
+  /** LABIB: a hosted checkout for one more hour of spoken replies, opened by whoever asked (the window, the phone); the owner's own act */
   'voice.allowance.buy': { params: Empty, result: z.object({ checkoutUrl: z.string().url() }) },
   'voice.speak': {
     params: z.object({
