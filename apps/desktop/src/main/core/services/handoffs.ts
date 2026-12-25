@@ -21,7 +21,7 @@ import type { TurnCompleted } from './chat';
 const LOOK_BACK = 30;
 
 /** a hand-off on its way: the bot named is answering it in its own chat */
-interface Pending {
+export interface HandoffPending { // LABIB: exported: kept with a turn that waits for a free place (places.ts)
   /** the chat the answer goes to, and the message of the bot named there that carries it */
   threadId: string;
   messageId: string;
@@ -39,7 +39,7 @@ const isChat = (t: Thread | undefined): t is Thread => !!t && (t.source === 'des
 
 export class HandoffService {
   /** hand-offs on their way, by the reply message in the named bot's chat that will carry the answer */
-  private pending = new Map<string, Pending>();
+  private pending = new Map<string, HandoffPending>();
   /** the chat's own bot carrying on after a hand-off, by the reply its turn will carry: that reply's hop */
   private carrying = new Map<string, number>();
   /** chats whose own bot carries on once every hand-off it waits on is answered: the hop its reply will be at */
@@ -59,8 +59,19 @@ export class HandoffService {
   /** AppuBot stops: answers still on their way read as stopped (the turns that would carry them are stopping too). */
   shutdown(): void {
     this.off();
-    for (const p of this.pending.values()) this.settle(p, [], 'cancelled');
+    // LABIB: but for one that still waits for a free place on the cloud computer: it goes on after the restart (`adopt`)
+    for (const [id, p] of this.pending) if (!this.ctx.s.chat.waitsForPlace(id)) this.settle(p, [], 'cancelled');
     this.pending.clear();
+  }
+
+  /** LABIB: a hand-off that waited for a free place over a restart: its answer still goes to the chat it came from. */
+  adopt(replyId: string, p: HandoffPending): void {
+    const msg = this.ctx.s.threads.findMessage(p.threadId, p.messageId);
+    if (!msg || (msg.status !== 'streaming' && msg.stopReason !== 'restarted')) return;
+    msg.status = 'streaming';
+    delete msg.stopReason;
+    this.ctx.s.threads.touchMessage(p.threadId);
+    this.pending.set(replyId, p);
   }
 
   private bots(): GroupBot[] { return this.ctx.s.bots.list().map((b) => ({ id: b.id, name: b.name, chief: b.chief })); }
@@ -105,7 +116,7 @@ export class HandoffService {
     const now = Math.max(Date.now(), (all[all.length - 1]?.createdAt ?? 0) + 1);
     const reply: Message = { id: newId('msg'), threadId: thread.id, role: 'agent', parts: [], status: 'streaming', via: 'bot', from: { botId: to.id, name: to.name }, createdAt: now, updatedAt: now };
     threads.addMessage(reply);
-    const p: Pending = { threadId: thread.id, messageId: reply.id, botId: to.id, hop: o.hop, askedByChatBot: o.askedByChatBot };
+    const p: HandoffPending = { threadId: thread.id, messageId: reply.id, botId: to.id, hop: o.hop, askedByChatBot: o.askedByChatBot };
     try {
       const preface = renderHandoffPrompt({ you: to, chatBot: { id: chatBot.id, name: chatBot.name }, from: o.from, recent });
       const target = threads.chatFor(to.id);
@@ -115,7 +126,7 @@ export class HandoffService {
       const r = this.ctx.s.chat.send(
         { threadId: target.id, text: o.text, attachments: (o.attachments ?? []).map((a) => ({ id: a.id })), images: o.images ?? [] },
         via,
-        { quiet: true, waits: true, preface, hop: o.hop - 1, ...(fromBot ? { from: fromBot } : {}) },
+        { quiet: true, waits: true, handoff: p /* LABIB */, preface, hop: o.hop - 1, ...(fromBot ? { from: fromBot } : {}) },
       );
       this.pending.set(r.agentMessageId, { ...p, targetThreadId: target.id });
     } catch (e) {
@@ -125,7 +136,7 @@ export class HandoffService {
   }
 
   /** Fill the message that carries a hand-off's answer, and close it. */
-  private settle(p: Pending, parts: Part[], status: 'complete' | 'cancelled'): Message | undefined {
+  private settle(p: HandoffPending, parts: Part[], status: 'complete' | 'cancelled'): Message | undefined {
     const threads = this.ctx.s.threads;
     const msg = threads.findMessage(p.threadId, p.messageId);
     if (!msg || msg.status !== 'streaming') return undefined;
@@ -140,7 +151,7 @@ export class HandoffService {
   }
 
   /** The bot handed a task answered: its answer goes into the chat as its message, then on to whoever takes it next. */
-  private answered(p: Pending, e: TurnCompleted): void {
+  private answered(p: HandoffPending, e: TurnCompleted): void {
     // stopped: nobody carries on from an answer that never came (the user stopped it, so the chain ends here)
     if (e.status === 'cancelled') { this.settle(p, [], 'cancelled'); this.back.delete(p.threadId); return; }
     // what it said (its text, the files and pictures it sent), never its tools

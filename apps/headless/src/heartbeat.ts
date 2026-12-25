@@ -155,10 +155,11 @@ export class Heartbeat {
     }
     for (const m of a.revokedMembers ?? []) s.devices.revokeMember(m);
     // the plan's agents at the same time: the backend's word, by the owner's plan. The core reads the number at every
-    // turn (ChatService `makeRoomForSession`), so a plan change holds from the next turn; agents already at work finish
+    // turn (ChatService `takePlace`), so a plan change holds from the next turn; agents already at work finish
     if (a.agentsAtOnce !== undefined && a.agentsAtOnce !== this.o.cloud.maxLiveSessions) {
       this.o.log.info(`heartbeat: the plan works ${a.agentsAtOnce} agents at the same time (was ${this.o.cloud.maxLiveSessions})`);
       this.o.cloud.maxLiveSessions = a.agentsAtOnce;
+      s.chat.fillPlaces(); // a larger plan: what waits for a free place starts now
     }
     // LABIB: the owner's time zone and language: a change made while this computer slept
     const here = this.o.locale.get();

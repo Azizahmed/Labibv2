@@ -1,7 +1,7 @@
 /** The plan refusals the account page says in Arabic: every one the backend has, with the apps' words. */
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { REFUSALS_AR, refusalText } from '../lib/billingWords';
+import { COMPUTER_AR, REFUSALS_AR, refusalText } from '../lib/billingWords';
 import { SERVER_WORDS_AR, SERVER_WORDS_EN } from '../../packages/ui/src/serverWords/strings';
 
 const read = (f: string): string => readFileSync(new URL(`../../server/src/services/${f}`, import.meta.url), 'utf8');
@@ -19,6 +19,14 @@ it('has each line of the backend’s, and says it as the apps do', () => {
     const key = Object.keys(SERVER_WORDS_EN).find((k) => SERVER_WORDS_EN[k] === line);
     expect(REFUSALS_AR[line], line).toBe(SERVER_WORDS_AR[key!]);
   }
+});
+
+it('says the computer’s own refusals as the apps do', () => {
+  for (const [en, ar] of Object.entries(COMPUTER_AR)) {
+    const key = Object.keys(SERVER_WORDS_EN).find((k) => SERVER_WORDS_EN[k] === en);
+    expect(ar, en).toBe(SERVER_WORDS_AR[key!]);
+  }
+  expect(refusalText('Your cloud computer is already on the newest version (14). If it isn’t working, try Recover.', 'ar')).toBe('كمبيوترك السحابي على أحدث إصدار (14). إن كان لا يعمل فجرّب الاستعادة.');
 });
 
 it('leaves English, and a line it doesn’t know, as they came', () => {

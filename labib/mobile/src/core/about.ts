@@ -4,7 +4,7 @@
  * The About section's link to newer versions. The phone app is installed from an APK (no store yet), so nothing
  * updates it by itself: the website's download page, in the app's language, is where a newer one is.
  */
-import { SITE } from '@labib/brand';
+import { SITE, sitePage } from '@labib/brand';
 import type { Lang } from './i18n';
 
 /**
@@ -13,6 +13,7 @@ import type { Lang } from './i18n';
  */
 export const deleteAccountPage = (lang: Lang): string => `${SITE.api}/account/delete?lang=${lang}`;
 
-export function downloadPage(lang: Lang): string {
-  return `${SITE.web}/${lang === 'en' ? 'en/' : ''}download/`;
-}
+export const downloadPage = (lang: Lang): string => sitePage(lang, 'download');
+
+/** the plans and their prices, on the website */
+export const pricingPage = (lang: Lang): string => sitePage(lang, 'pricing');

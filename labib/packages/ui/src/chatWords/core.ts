@@ -5,6 +5,8 @@
  */
 import type { QuestionForm } from '@appubot/protocol';
 
+export { sitePage } from '@labib/brand'; // a page of labib.bot in that language
+
 export type WindowLanguage = 'en' | 'ar';
 
 let language: WindowLanguage = 'en';

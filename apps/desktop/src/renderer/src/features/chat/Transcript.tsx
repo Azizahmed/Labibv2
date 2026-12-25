@@ -73,7 +73,9 @@ export function NewDivider() {
   );
 }
 
-const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head, notRead = false }: {
+const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = false, head, notRead = false, place = false }: {
+  /** LABIB: it waits for a free place on the cloud computer (`Thread.place`) */
+  place?: boolean;
   /** a message of yours the bot never read (a Stop dropped it, or it was taken back) */
   notRead?: boolean;
   threadId: string; id: string; botName: string; cwd?: string; separator: string | null;
@@ -100,7 +102,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
       {isNew ? <NewDivider /> : null}
       <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} head={head} /* LABIB: wave 3 #1 */ />
-          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} notRead={notRead} />}
+          : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} place={place /* LABIB */} notRead={notRead} />}
       </div>
     </>
   );
@@ -193,6 +195,9 @@ export function Transcript({ threadId, botName, cwd, footer }: {
     return sig;
   });
   const notRead = useMemo(() => new Set(unreadSig.split(' ').filter(Boolean)), [unreadSig]);
+  // LABIB: the messages that wait for a free place on the cloud computer
+  const placeSig = useStore((s) => s.threads.find((t) => t.id === threadId)?.place?.messages.join(' ') ?? '');
+  const placed = useMemo(() => new Set(placeSig.split(' ').filter(Boolean)), [placeSig]);
   const visible = useMemo(() => ids.slice(start), [ids, start]);
   const mayHaveOlder = start > 0 || hasMore;
   // a message's time never changes, so the labels only follow the rows on screen
@@ -611,7 +616,7 @@ export function Transcript({ threadId, botName, cwd, footer }: {
           <div ref={top} aria-hidden className="h-px shrink-0" />
           {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
           {items.map((item) => (item.kind === 'message' ? (
-            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
+            <Row key={item.key} threadId={threadId} id={item.id} botName={botName} cwd={cwd} separator={separators[item.index] ?? null} isNew={item.id === newFrom} notRead={notRead.has(item.id)} place={placed.has(item.id) /* LABIB */} head={heads.has(item.id) /* LABIB: wave 3 #1 */} />
           ) : (
             <div key={item.key} data-message-id={item.ids[0]}>
               {separators[item.index] ? <Separator label={separators[item.index]!} /> : null}

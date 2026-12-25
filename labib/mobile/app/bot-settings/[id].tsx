@@ -6,8 +6,10 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, View } from 'react-native';
 import { isDefaultThreadTitle } from '@appubot/chat-core';
+import { placeWords } from '@labib/outward';
 import { shownPreview, stripMarkdown, type AppConnection, type Routine, type Skill } from '@appubot/protocol';
-import { PLAN_MONTHLY_HALALAS, SITE_ROOT, sarPrice } from '@labib/brand';
+import { PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/brand';
+import { pricingPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, isConnected, routeLabel } from '../../src/core/conn';
 import { hasCloud, shownName } from '../../src/core/oneLabib';
@@ -131,7 +133,7 @@ export default function BotSettings() {
               <Section>
                 {botThreads.map((tr, i) => {
                   const title = isDefaultThreadTitle(tr.title) || tr.title.trim() === bot.name ? '' : tr.title.trim();
-                  const preview = previewLine(stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim(), lang, tr.status === 'error');
+                  const preview = tr.place ? placeWords(lang).short : previewLine(stripMarkdown(shownPreview(tr.lastMessagePreview) ?? '').replace(/\s+/g, ' ').trim(), lang, tr.status === 'error');
                   const at = Math.max(tr.updatedAt, tr.lastActiveAt ?? 0);
                   return (
                     <Row
@@ -188,7 +190,7 @@ export default function BotSettings() {
 
                 <Button
                   label={t('cloud.card.cta', { price: starterPrice })}
-                  onPress={() => { void Linking.openURL(`${SITE_ROOT}/pricing/`); }}
+                  onPress={() => { void Linking.openURL(pricingPage(lang)); }}
                   style={{ borderRadius: radius.pill }}
                 />
 

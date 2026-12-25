@@ -25,6 +25,7 @@ import { editUnsent } from './editSend';
 import { canUnsend, editWaiting, editable, sendAgain, unsendWaiting } from './queued';
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
+import { WaitsForPlace } from './PlaceBar'; // LABIB: the cloud computer is full
 import { QUIET_BUBBLE } from './ReplyHead'; // LABIB: your bubble in the theme's quiet surface tone (wave 3 #1)
 
 /** How a message still on its way looks now: sent as far as the eye can tell for its first second, then pending. */
@@ -127,10 +128,12 @@ function NotRead({ msg }: { msg: Message }) {
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
-export const UserMessage = memo(function UserMessage({ msg, botName, waiting, notRead }: {
+export const UserMessage = memo(function UserMessage({ msg, botName, waiting, place, notRead }: {
   msg: Message; botName?: string;
   /** the bot is still on the job before it and reads it after (`WaitsForBot`) */
   waiting?: boolean;
+  /** LABIB: it waits for a free place on the cloud computer (`WaitsForPlace`) */
+  place?: boolean;
   /** the bot never read it: a Stop dropped it, or it was taken back (`NotRead`) */
   notRead?: boolean;
 }) {
@@ -196,7 +199,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, no
             {themed ? <ReactionChip msg={msg} by="bot" botName={botName} /> : null}
           </div>
         ) : null}
-        {pending && look ? <SendState q={pending} look={look} /> : waiting ? <WaitsForBot msg={msg} botName={botName} /> : notRead ? <NotRead msg={msg} /> : null}
+        {pending && look ? <SendState q={pending} look={look} /> : place ? <WaitsForPlace msg={msg} /> /* LABIB */ : waiting ? <WaitsForBot msg={msg} botName={botName} /> : notRead ? <NotRead msg={msg} /> : null}
       </div>
     </div>
   );

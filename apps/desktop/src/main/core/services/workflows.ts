@@ -962,12 +962,18 @@ export class WorkflowsService {
       const threadId = s.threadId && this.ctx.s.threads.get(s.threadId) ? s.threadId : this.ctx.s.threads.create({ botId, title: r.name, workflow: { id: r.workflowId, runId }, ...(model?.providerId ? { model } : {}) }).id;
       this.moveStep(runId, index, null, { threadId, ...(fixing ? {} : { sent: clip(text) }) });
       const { agentMessageId } = this.ctx.s.chat.send({ threadId, text, attachments: files, images: [] }, 'routine', { quiet: true, routine: { id: r.workflowId, name: r.name } });
+      const limit = (node.timeoutMin ?? WORKFLOW_TIMEOUT_DEFAULT_MIN) * 60_000; // LABIB
       const turn: Turn = {
         runId, index, threadId, fixing,
-        timer: setTimeout(() => {
-          turn.timedOut = true;
-          try { void this.ctx.s.chat.cancel(threadId); } catch (e) { this.ctx.log.warn('workflow: stopping a turn that ran out of time failed', errMsg(e)); }
-        }, (node.timeoutMin ?? WORKFLOW_TIMEOUT_DEFAULT_MIN) * 60_000),
+        timer: setTimeout(() => late(), limit),
+      };
+      // LABIB: a step's time counts from when its turn starts: it may wait for a free place on the cloud computer first
+      const late = (): void => {
+        const from = this.ctx.s.chat.waitsForPlace(agentMessageId) ? Date.now() : this.ctx.s.threads.findMessage(threadId, agentMessageId)?.createdAt ?? 0;
+        const left = from + limit - Date.now();
+        if (left > 1000) { turn.timer = setTimeout(late, left); turn.timer.unref?.(); return; }
+        turn.timedOut = true;
+        try { void this.ctx.s.chat.cancel(threadId); } catch (e) { this.ctx.log.warn('workflow: stopping a turn that ran out of time failed', errMsg(e)); }
       };
       turn.timer.unref?.();
       this.turns.set(agentMessageId, turn);

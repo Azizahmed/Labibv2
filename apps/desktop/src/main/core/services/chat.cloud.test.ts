@@ -1,6 +1,6 @@
 /**
  * The chat on an AppuBot Cloud computer: a paused computer (payment on hold, plan ended) answers with the reason instead of a
- * turn; at most `maxLiveSessions` agents run at once (idle ones make room, busy ones refuse); a stop drains running
+ * turn; at most `maxLiveSessions` agents run at once (idle ones make room, a message to one more waits for a place: chat.places.test.ts); a stop drains running
  * turns within a grace and the queue starts again when the stop is called off.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -80,7 +80,7 @@ describe('a paused cloud computer', () => {
 });
 
 describe('the live session cap', () => {
-  it('lets an idle agent go to make room for another bot, and refuses when every one is busy', async () => {
+  it('lets an idle agent go to make room for another bot, and keeps a message waiting when every one is busy', async () => {
     const adaThread = core.services.threads.chatFor(ada.id);
     const sid = (await (core.services.chat as unknown as { ensureSession(run: unknown, t: unknown, b: Bot): Promise<string> })
       .ensureSession((core.services.chat as unknown as { run(id: string): unknown }).run(adaThread.id), core.services.threads.require(adaThread.id), ada));
@@ -91,14 +91,13 @@ describe('the live session cap', () => {
     await until(() => core.services.threads.messages(r.userMessage.threadId).some((m) => m.id === r.agentMessageId && m.status === 'complete'));
     expect(runtime.sessions.has(sid)).toBe(false);
     expect(core.services.chat.liveSessionCount()).toBe(1);
-    // Ben's agent busy (a slow turn): Ada's turn can't start, and says so
+    // Ben's agent busy (a slow turn): Ada's turn waits for its place (chat.places.test.ts has the rest), and starts by itself
     const slow = core.services.chat.send({ botId: ben.id, text: 'slow work', attachments: [], images: [] });
     await until(() => core.services.chat.busyThreads() === 1 && core.services.threads.require(slow.userMessage.threadId).status === 'running');
-    const refused = core.services.chat.send({ botId: ada.id, text: 'me too', attachments: [], images: [] });
-    await until(() => core.services.threads.messages(refused.userMessage.threadId).some((m) => m.id === refused.agentMessageId && m.status === 'error'));
-    const err = core.services.threads.messages(refused.userMessage.threadId).find((m) => m.id === refused.agentMessageId)!;
-    expect(err.error).toMatch(/already running 1 agents at once/);
+    const waits = core.services.chat.send({ botId: ada.id, text: 'me too', attachments: [], images: [] });
+    expect(core.services.threads.require(waits.userMessage.threadId).place).toMatchObject({ atOnce: 1, ahead: 0, messages: [waits.userMessage.id] });
     await core.services.chat.cancel(slow.userMessage.threadId);
+    await until(() => core.services.threads.messages(waits.userMessage.threadId).some((m) => m.id === waits.agentMessageId && m.status === 'complete'));
     await until(() => core.services.chat.busyThreads() === 0);
   });
 });

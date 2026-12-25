@@ -124,12 +124,13 @@ describe('who gets in', () => {
       expect(r.json.panelToken, c).toBeUndefined();
     }
     expect(await h.ctx.repo.panelSessions.count({})).toBe(0);
-    const ok = await login(h, { code: code() });
+    const used = code();
+    const ok = await login(h, { code: used });
     expect(ok.json).toEqual({ token: expect.stringMatching(/^cs_/), panelToken: expect.stringMatching(/^ps_/), operator: { email: OWNER, role: 'owner', totpEnrolled: true } });
     const list = await h.call('GET', '/v1/admin/customers', { token: ok.json.token, headers: { 'x-panel-token': ok.json.panelToken } });
     expect(list.json.rows.map((r: { email: string }) => r.email)).toContain('buyer@example.com');
-    // each code works once
-    const again = await login(h, { code: code() });
+    // each code works once (the one used, kept: a new one is made when 30 seconds turn over meanwhile)
+    const again = await login(h, { code: used });
     expect([again.status, again.json.error.code]).toEqual([401, 'badCode']);
     expect((await h.ctx.repo.panelAudit.find({ operator: OWNER }, { orderBy: ['at', 'asc'] })).map((a) => a.action)).toEqual(['sign_in.refused', 'sign_in.refused', 'sign_in.refused', 'sign_in', 'sign_in.refused']);
   });

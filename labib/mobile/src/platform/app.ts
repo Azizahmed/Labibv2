@@ -876,6 +876,11 @@ export async function stopTurn(threadId: string): Promise<void> {
   await link?.call('chat.cancel', { threadId }).catch(() => undefined);
 }
 
+/** Take back one message its agent hasn't read yet (it waits for a free place on the cloud computer). */
+export async function takeBack(threadId: string, messageId: string): Promise<void> {
+  await link?.call('chat.cancel', { threadId, messageId }).catch(() => undefined);
+}
+
 /**
  * Answer a multiple-choice question a bot asked (its option, as the person's words). LABIB: `gone` when the computer
  * no longer has the question (the card then says to write in the chat box).

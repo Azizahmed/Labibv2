@@ -4,6 +4,8 @@
  * window of the desktop app can do (the tray, window controls, the windows over other apps, Finder, Terminal) is a
  * no-op, and the pages that offer it say so (`IS_WEB` in lib/platform.ts).
  */
+import { getLocale } from '@appubot/chat-core';
+import { sitePage } from '@labib/ui/chatWordsCore'; // LABIB: our own pages in the app's language
 import type { AppuBotDesktopApi } from '../../../preload/api';
 
 type Os = AppuBotDesktopApi['platform'];
@@ -103,7 +105,7 @@ export function createWebNative(version: string): AppuBotDesktopApi {
       pushToast({ id: 'web-popup', title: t('web.popupBlocked'), level: 'warning', sticky: true, actions: [{ label: t('ctx.open'), primary: true, onClick: () => { window.open(url, '_blank')?.focus(); } }] });
     },
     showInFolder: async () => undefined,
-    openNotices: async () => { window.open('https://labib.bot/legal/terms', '_blank', 'noopener'); return true; },
+    openNotices: async () => { window.open(sitePage(getLocale(), 'legal/terms'), '_blank', 'noopener'); return true; },
     pickFiles: async () => [],
     pathForFile: () => '',
     imageToJpeg: async () => null,

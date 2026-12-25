@@ -14,7 +14,7 @@ import { drawGlyph, drawMark } from './trayGlyph';
 import { mainWindow, showMainWindow } from './window';
 import { closeVoiceBar, onVoiceBarChange, openVoiceBar, voiceBarBot } from './voiceBar';
 // LABIB: no Crisp support chat (support is email to support@labib.bot)
-import { onWindowLanguage, trayWords } from '@labib/ui/chatWordsCore'; // LABIB: the menu in the window's language (wave 5 fix)
+import { onWindowLanguage, sitePage, trayWords, windowLanguage } from '@labib/ui/chatWordsCore'; // LABIB: the menu in the window's language (wave 5 fix)
 
 function trayIcon(): NativeImage {
   // LABIB: Windows and Linux: the mark in colour, each size drawn on its own pixels rather than the app icon shrunk
@@ -123,7 +123,7 @@ export function createTray(core: Core, quit: () => void): Tray {
           { label: w.email(SUPPORT_EMAIL), click: () => void shell.openExternal(`mailto:${SUPPORT_EMAIL}`) },
           { type: 'separator' },
           { label: w.whatsNew, click: () => go({ to: 'settings', id: 'whats-new' }) },
-          { label: SITE, click: () => void shell.openExternal(`https://${SITE}`) },
+          { label: SITE, click: () => void shell.openExternal(sitePage(windowLanguage())) },
         ],
       },
       { type: 'separator' },

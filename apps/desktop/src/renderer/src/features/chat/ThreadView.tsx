@@ -31,6 +31,7 @@ import { CreditNotice, useCreditExhausted } from '../cloud/CreditNotice';
 import { ClaudeSetupNotice, useClaudeSetup } from '../cloud/ClaudeSetupNotice';
 import { useCloudLacks } from '../cloud/useCloudLacks';
 import { AgentHealthSlot } from '../agentHealth/AgentHealthHost'; // LABIB: a library agent's missing app or missed routine
+import { PlaceBar } from './PlaceBar'; // LABIB
 import { iso } from '@labib/ui/appWords'; // LABIB: the waiting line in the interface's language (release check 6cb8435)
 import { machineParams, t as tr, tn, useT } from '../../lib/i18n'; // LABIB: in the interface's language
 import { ConversationView } from './ConversationView'; // LABIB: the Conversation tab with no call on (wave 4)
@@ -313,6 +314,7 @@ export function ThreadView() {
                         : null
                   ) : null}
                   {thread?.held && bot && !docked.length ? <HeldBar key="held" thread={thread} held={thread.held} bot={bot} /> : null}
+                  {thread?.place && !docked.length ? <PlaceBar key="place" place={thread.place} /> : null /* LABIB: its message waits for a free place on the cloud computer */}
                   {thread?.goal && !docked.length ? <GoalBar key="goal" thread={thread} /> : null}
                   {docked.length ? <ApprovalBar key="approval" requests={docked} botName={bot.name} /> : null}
                 </AnimatePresence>

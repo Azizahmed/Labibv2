@@ -114,6 +114,11 @@ describe('account pages’ words', () => {
     for (const notes of [[en], [ar], [ar, en]]) expect(repairCardWords(done(notes)).notes).toEqual([ar]);
     expect(repairCardWords(done([ar])).result).toBe('أُعيد بناؤه على أحدث إصدار.');
     expect(repairOptionWords('recover').note).toContain('فستبقى ملفاتك كما هي');
+    // what else the backend writes, in Arabic too, and why a repair didn't finish
+    expect(repairCardWords(done(['Couldn’t put the paired devices back, so some may need pairing again (fetch failed).'])).notes).toEqual(['تعذّرت إعادة الأجهزة المقترنة، فقد يحتاج بعضها إلى الاقتران من جديد.']);
+    const failed = repairCardWords({ ...done([]), state: 'failed', message: 'It didn’t finish: fetch failed. Nothing was deleted; try again or write to support.' });
+    expect(failed.result).toMatch(/^لم يكتمل الإصلاح، ولم يُحذف شيء\. نسخك المحفوظة/);
+    expect(failed.result).not.toMatch(/fetch/);
     // a note not known here stays in the backend's words, set apart
     expect(repairCardWords(done(['Something else'])).notes).toEqual([`${FSI}Something else${PDI}`]);
     setLocale('en');

@@ -20,6 +20,9 @@ export const PLAN_AGENTS_AT_ONCE = {
   team: 5, business: 11, scale: 25,
 } as const;
 
+/** the largest number of agents any plan works at the same time: with it, there is no larger plan to look at */
+export const MOST_AGENTS_AT_ONCE: number = Math.max(...Object.values(PLAN_AGENTS_AT_ONCE));
+
 /**
  * the hours of spoken replies each plan includes a month (the backend's `voiceHoursMonthly`, which is what counts; the
  * plan cards say this copy, and plans.test.ts holds it equal)

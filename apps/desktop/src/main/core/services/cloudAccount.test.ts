@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 // LABIB: #14 and #20 (Jadawel 1171): pairing a phone and pairing again once when refused
 import { PAIRED_DEVICES_MAX, parsePairUrl } from '@appubot/protocol';
 import { join } from 'node:path';
+import { setWindowLanguage } from '@labib/ui/chatWordsCore'; // LABIB
 import { createCore, type Core } from '../app';
 import type { CoreDeps } from '../context';
 import { buildHandlers, checkRole } from '../handlers';
@@ -239,6 +240,16 @@ describe('the cloud account', () => {
     expect((await acc.accountPage()).url).toBe('https://cloud.test/account');
     // LABIB: where a person deletes their account, on the same backend
     expect((await acc.accountPage(undefined, 'delete')).url).toMatch(/^https:\/\/cloud\.test\/account\/delete(\?lang=(ar|en))?$/);
+    // LABIB: once the window said its language, every page of ours opens in it
+    setWindowLanguage('ar');
+    expect((await acc.accountPage()).url).toBe('https://cloud.test/account?lang=ar');
+    expect((await acc.accountPage('team_acme')).url).toBe('https://cloud.test/account/teams/team_acme?lang=ar');
+    expect((await acc.accountPage(undefined, 'delete')).url).toBe('https://cloud.test/account/delete?lang=ar');
+    expect(new URL((await acc.portal()).url).searchParams.get('lang')).toBe('ar');
+    const page = new URL((await acc.startSignIn()).url);
+    expect([page.pathname, page.searchParams.get('lang'), page.searchParams.get('challenge')?.length]).toEqual(['/sign-in', 'ar', 43]);
+    setWindowLanguage('en');
+    expect(new URL((await acc.startSignIn()).url).searchParams.get('lang')).toBe('en');
     fake.set('asleep');
     expect((await acc.start()).state).toBe('waking');
     // an ended plan's computer is kept, and closed until it is asked for

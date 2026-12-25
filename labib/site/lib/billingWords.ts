@@ -1,5 +1,5 @@
 /**
- * What the backend answers when a plan's buttons can't do what was asked, in Arabic: it sends English alone. The English
+ * What the backend answers when a plan's or a computer's buttons can't do what was asked, in Arabic: it sends English alone. The English
  * is the backend's own (labib/server billing.ts, leaving.ts) and the Arabic the apps' (labib/packages/ui, serverWords);
  * test/billingWords.test.ts holds both to them.
  */
@@ -23,8 +23,22 @@ export const REFUSALS_AR: Record<string, string> = {
   'There’s no saved card for this plan, so nothing was charged and the plan was not changed. You can pay with a card when the plan is due, and change it after that.': 'لا توجد بطاقة محفوظة لهذه الباقة، فلم نخصم شيئا ولم تتغير الباقة. يمكنك الدفع ببطاقة عند موعد تجديدها ثم تغييرها.',
 };
 
+/** the same for the computer's own buttons (start, update, recover, the saved copies) */
+export const COMPUTER_AR: Record<string, string> = {
+  'A fix is already running on your cloud computer. Wait for it to finish, then try again.': 'يجري إصلاح على كمبيوترك السحابي الآن. انتظر حتى ينتهي ثم حاول مجددا.',
+  'There’s no cloud computer on this account yet.': 'لا يوجد كمبيوتر سحابي في هذا الحساب بعد.',
+  'Your cloud computer is still being set up.': 'لا يزال كمبيوترك السحابي قيد الإعداد.',
+  'Your payment is on hold; update your card from Manage billing.': 'دفعتك معلّقة، فحدّث بطاقتك من إدارة الفوترة.',
+  'This computer is paused; contact support.': 'هذا الكمبيوتر موقوف مؤقتا، فتواصل مع الدعم.',
+  'Your computer is being moved to another server. It comes back by itself in a few minutes, with everything on it.': 'يجري نقل كمبيوترك إلى خادم آخر. سيعود وحده بعد دقائق بكل ما فيه.',
+  'Your cloud computer is already on the newest version ({v}). If it isn’t working, try Recover.': 'كمبيوترك السحابي على أحدث إصدار ({v}). إن كان لا يعمل فجرّب الاستعادة.',
+};
+
 /** a refusal as the page says it: in Arabic where the line is known, else as it came */
 export function refusalText(e: unknown, lang: Lang): string {
   const text = e instanceof Error ? e.message : String(e);
-  return lang === 'ar' ? REFUSALS_AR[text] ?? text : text;
+  if (lang !== 'ar') return text;
+  const version = /\((\d+)\)/.exec(text)?.[1];
+  const line = text.replace(/\(\d+\)/, '({v})');
+  return REFUSALS_AR[text] ?? COMPUTER_AR[text] ?? COMPUTER_AR[line]?.replace('{v}', version ?? '') ?? text;
 }

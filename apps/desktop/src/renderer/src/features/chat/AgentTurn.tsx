@@ -28,6 +28,8 @@ import { QuestionCard } from './QuestionCard';
 import { FormCard } from './FormCard';
 import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
+import { usePlaceWords } from './PlaceBar'; // LABIB
+import { botWaits } from '@appubot/chat-core'; // LABIB
 import { AGENT_SIDE_BLOCK, AGENT_SIDE_BOX, AGENT_SIDE_NAME, SIDE_ROW } from './chatSides'; // LABIB: the agents' replies on the left in Arabic too
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
@@ -301,7 +303,10 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   const bot = useStore((s) => s.bots.find((b) => b.id === (botId ?? thread?.botId)));
   const needsYou = useStore((s) => (botId ? s.threads.some((t) => t.botId === botId && t.source !== 'group' && t.status === 'waiting') : thread?.status === 'waiting'));
   const t = useT(); // LABIB: said in the interface's language, a step by its plain words (@labib/ui appWords)
-  const label = needsYou ? (botId && bot ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : t('labib.app.work.waiting'))
+  // LABIB: the agent it was handed to waits for a free place on the cloud computer
+  const waits = useStore((s) => !!botId && !needsYou && botWaits(s.threads, botId));
+  const place = usePlaceWords();
+  const label = waits && bot ? place.agent(bot.name) : needsYou ? (botId && bot ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : t('labib.app.work.waiting'))
     : botId && bot ? t('labib.app.work.botWorking', { bot: iso(bot.name) }) : stepWords(step ?? WORKING_STATES.working.label);
   return (
     <AiStatus

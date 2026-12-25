@@ -3,6 +3,7 @@
 // popover, which this row was made for, went on 2026-11-17 with the thread's name in the header.
 import { useEffect, useRef, useState } from 'react';
 import { shownPreview, stripMarkdown, type Thread } from '@appubot/protocol';
+import { usePlaceWords } from './PlaceBar'; // LABIB
 import { rosterTime, threadTitle } from '@appubot/chat-core';
 import { Pencil, Trash2 } from '../../components/ui/icons';
 import { Button, Spinner, Tooltip, cn } from '../../components/ui';
@@ -26,7 +27,8 @@ export function ThreadRow({ t, active, onScreen, unread, waiting, now, renaming,
   }, [renaming]);
   const save = () => { if (ended.current) return; ended.current = true; const v = draft; onRenamed(); void renameThread(t.id, v); };
   const cancel = () => { ended.current = true; onRenamed(); };
-  const preview = shownPreview(t.lastMessagePreview) ? stripMarkdown(shownPreview(t.lastMessagePreview)) : '';
+  const place = usePlaceWords(); // LABIB: its message waits for a free place on the cloud computer
+  const preview = t.place ? place.short : shownPreview(t.lastMessagePreview) ? stripMarkdown(shownPreview(t.lastMessagePreview)) : '';
 
   return (
     <div

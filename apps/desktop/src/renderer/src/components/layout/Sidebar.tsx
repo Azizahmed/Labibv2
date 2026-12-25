@@ -2,6 +2,9 @@ import { useT, t as say } from '../../lib/i18n'; // LABIB: `say`, the words in t
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol';
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, byPlace, folderOrder, groupTileLayout, inFolders, moveFolder, moveTo, placeOf, sameFolder, threadTitle } from '@appubot/chat-core';
+import { usePlaceWords } from '../../features/chat/PlaceBar'; // LABIB: a message that waits for a free place on the cloud computer
+import { botWaits } from '@appubot/chat-core'; // LABIB
+import { Clock } from '../ui/icons'; // LABIB
 import { roleLine, rosterRoleWords } from '@labib/ui/appWords'; // LABIB: a row's role line in place of its last message (wave 2 item 3)
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
 import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderMinus, FolderOpen, FolderPlus, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
@@ -383,6 +386,9 @@ function BotRow({ bot, selected, unread, unreadCount, leader, presence, expanded
   expanded: boolean; onToggle: () => void;
 }) {
   const work = useWorkMood(presence === 'working' ? bot.id : undefined);
+  // LABIB: a message to it waits for a free place on the cloud computer
+  const waits = useStore((s) => botWaits(s.threads, bot.id));
+  const place = usePlaceWords();
   return (
     <div
       // right-click opens the bot's actions (the menu button only shows for keyboard focus)
@@ -408,7 +414,7 @@ function BotRow({ bot, selected, unread, unreadCount, leader, presence, expanded
             <span className="min-w-1 flex-1" />
           </span>
           <span dir="auto" data-role-line="" className={cn(ROW_PREVIEW, ROLE_LINE, unread ? 'text-fg-2' : PREVIEW_INK)}>
-            {rosterRoleWords(bot, presence) /* LABIB: its role line (wave 2 item 3), in the interface's language */}
+            {waits && presence !== 'needs-you' ? place.short : rosterRoleWords(bot, presence) /* LABIB: its role line (wave 2 item 3), in the interface's language */}
           </span>
         </span>
       </button>
@@ -488,6 +494,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
   renaming: boolean; onRename: () => void; onRenamed: () => void;
 }) {
   const tr = useT();
+  const place = usePlaceWords(); // LABIB
   const [draft, setDraft] = useState('');
   const input = useRef<HTMLInputElement>(null);
   /** the edit ended (saved or cancelled): the blur of the input going away must not save it again */
@@ -537,6 +544,7 @@ function ThreadRow({ t, rowClass, onScreen, unread, waiting, renaming, onRename,
         {/* the thread on screen is the one in full ink (unread ones have their dot) */}
         <span dir="auto" className="min-w-0 flex-1 truncate">{threadTitle(t)}</span>
         {t.status === 'running' ? <Spinner size={11} className="shrink-0 text-muted" /> : null}
+        {t.place ? <span role="img" aria-label={place.short} title={place.short} className="grid shrink-0 place-items-center text-muted"><Icon icon={Clock} size={11} /></span> : null /* LABIB: it waits for a free place on the cloud computer */}
         {/* LABIB: in the interface's language */}
         {waiting ? <span role="img" aria-label={tr('sidebar.needsYou')} className="size-1.5 shrink-0 rounded-full bg-attention" /> : null}
         {unread ? <span role="img" aria-label={say('labib.chat.unread')} className="size-1.5 shrink-0 rounded-full bg-unread" /> : null}

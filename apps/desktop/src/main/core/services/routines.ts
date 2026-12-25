@@ -365,7 +365,8 @@ export class RoutinesService {
     const now = Date.now();
     return kept.map((x) => ({
       routineId: x.routineId, botId: x.botId, at: x.at, ...(x.threadId ? { threadId: x.threadId } : {}), ...(x.manual ? { manual: true } : {}),
-      status: x.skipped ? 'skipped' : runStatus(x.threadId && x.messageId ? replyOf(x.threadId, x.messageId) : undefined, x.at, now),
+      // LABIB: one that waits for a free place on the cloud computer hasn't failed: it is still to come
+      status: x.skipped ? 'skipped' : x.messageId && this.ctx.s.chat.waitsForPlace(x.messageId) ? 'running' : runStatus(x.threadId && x.messageId ? replyOf(x.threadId, x.messageId) : undefined, x.at, now),
     }));
   }
 

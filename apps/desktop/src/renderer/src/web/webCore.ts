@@ -41,7 +41,7 @@ export function signInUrl(): string {
   const q = new URLSearchParams(location.search);
   const app = q.get('app');
   const next = app && /^[a-z0-9_]{1,64}$/.test(app) ? `${WEB_BASE}?app=${app}` : WEB_BASE;
-  return `/sign-in?next=${encodeURIComponent(next)}`; // LABIB: the server's own sign-in page, then back to /app
+  return `/sign-in?next=${encodeURIComponent(next)}&lang=${getLocale()}`; // LABIB: the server's own sign-in page, in the app's language, then back to /app
 }
 
 const OS_LABEL = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' } as const;
@@ -191,7 +191,8 @@ export class WebCore implements GatewayLike {
 
   private slotKey(team?: string): string { return team ?? ''; }
 
-  private accountUrl(team?: string): string { return `${this.origin}/account${team ? `/teams/${encodeURIComponent(team)}` : ''}`; }
+  /** LABIB: the account page (a team's, or `page`: where the person deletes their account), in the app's language */
+  private accountUrl(team?: string, page?: 'delete'): string { return `${this.origin}/account${page ? `/${page}` : team ? `/teams/${encodeURIComponent(team)}` : ''}?lang=${getLocale()}`; }
 
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
     const merged = { ...this.view, ...next };
@@ -336,7 +337,7 @@ export class WebCore implements GatewayLike {
       if (account) { this.publish({ account }); void Promise.resolve(this.reading).then(() => this.refresh()); }
       return r;
     },
-    'cloudAccount.accountPage': (p) => ({ url: p.page ? `${this.accountUrl()}/${p.page}?lang=${getLocale()}` : this.accountUrl(p.team) }), // LABIB: `page`
+    'cloudAccount.accountPage': (p) => ({ url: this.accountUrl(p.team, p.page) }), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },
     'cloudAccount.changePlan': (p) => { const { team, ...b } = p; return this.act(() => this.api.changePlan(b, team), true); },
     'cloudAccount.cancelPlanChange': (p) => this.act(() => this.api.cancelPlanChange(p.team), true),

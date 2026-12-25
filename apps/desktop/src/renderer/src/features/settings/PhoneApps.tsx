@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 // LABIB: Labib's phone app isn't in the stores yet, so no store badges (Aziz's decision, 2026-11-28)
-import { ANDROID_APP_URL, IOS_APP_URL, PHONE_DOWNLOAD_URL, PHONE_IN_STORES } from '../../lib/links';
+import { ANDROID_APP_URL, IOS_APP_URL, PHONE_IN_STORES, phoneDownloadUrl } from '../../lib/links';
 import { st } from './settingsWords'; // LABIB: in the interface's language
 import { native } from '../../lib/native';
 // LABIB: the codes' spoken names in the window's language (setup's phone step shows them)
@@ -80,13 +80,14 @@ const STORES = [
 
 /** Get AppuBot on a phone: a code to scan, and the two stores' badges, each opening its store. */
 export function PhoneAppDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const qr = useQrDataUrl(PHONE_DOWNLOAD_URL, 528);
+  const url = phoneDownloadUrl(); // LABIB: the website in the interface's language
+  const qr = useQrDataUrl(url, 528);
   return (
     // LABIB: in the interface's language (العربية 6)
     <Dialog open={open} onClose={onClose} size="sm" title={t('labib.accountMenu.mobile')} description={t('labib.phoneApp.line')}>
       <div className="flex flex-col items-center gap-6 pt-3 pb-2">
         <span className="flex size-[200px] items-center justify-center rounded-card bg-white shadow-[0_0_0_1px_var(--ab-hairline)]">
-          {qr ? <img src={qr} alt={t('labib.phoneApp.codeFor', { url: iso(PHONE_DOWNLOAD_URL) })} width={176} height={176} draggable={false} /> : <span className="block size-[176px] rounded-[4px] bg-[#f0f0f0]" />}
+          {qr ? <img src={qr} alt={t('labib.phoneApp.codeFor', { url: iso(url) })} width={176} height={176} draggable={false} /> : <span className="block size-[176px] rounded-[4px] bg-[#f0f0f0]" />}
         </span>
         {/* LABIB: no store badges until the phone app is in the stores (PHONE_IN_STORES) */}
         {PHONE_IN_STORES ? <div className="flex items-center justify-center gap-3">

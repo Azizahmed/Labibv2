@@ -5,10 +5,11 @@ import { native } from '../../lib/native';
 import { macCall, useAppUpdate } from '../../lib/thisMac';
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 import { iso } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
-import { STOPPED_MESSAGE } from '@appubot/chat-core'; // LABIB: the stop's own line, said in Arabic
+import { sitePage } from '@labib/ui/chatWordsCore'; // LABIB
+import { STOPPED_MESSAGE, getLocale } from '@appubot/chat-core'; // LABIB: the stop's own line, said in Arabic
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
-const DOWNLOAD_PAGE = 'https://labib.bot/download';
+const downloadPage = (): string => sitePage(getLocale(), 'download'); // LABIB: in the interface's language
 
 /**
  * This version was stopped (the version policy in the releases repo): AppuBot refuses everything but updating, so the
@@ -21,7 +22,7 @@ export function UpdateRequired() {
   const [asking, setAsking] = useState(false);
   if (!update?.required) return null;
 
-  const openDownloads = () => void native().openExternal(DOWNLOAD_PAGE);
+  const openDownloads = () => void native().openExternal(downloadPage());
   const checkAgain = async () => {
     setAsking(true);
     await macCall('system.checkForUpdate', {}, { errorTitle: lo('labib.lo.update.checkFailed') });

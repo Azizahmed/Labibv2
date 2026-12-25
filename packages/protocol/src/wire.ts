@@ -1478,11 +1478,12 @@ export const Methods = {
    */
   'agent.bots.message': {
     params: z.object({ bot: z.string().min(1), text: z.string().min(1).max(20000), wait: z.boolean().default(true) }),
-    result: z.object({ bot: z.object({ id: Id, name: z.string() }), threadId: Id, reply: z.string().nullable(), timedOut: z.boolean().default(false) }),
+    // LABIB: `later`: it waits for a free place on the cloud computer that only the caller's turn can give: its answer comes to the caller by itself
+    result: z.object({ bot: z.object({ id: Id, name: z.string() }), threadId: Id, reply: z.string().nullable(), timedOut: z.boolean().default(false), later: z.boolean().optional() }),
   },
   'agent.bots.broadcast': {
     params: z.object({ text: z.string().min(1).max(20000), botIds: z.array(Id).optional(), wait: z.boolean().default(true) }),
-    result: z.object({ replies: z.array(z.object({ bot: z.object({ id: Id, name: z.string() }), reply: z.string().nullable(), timedOut: z.boolean().default(false) })) }),
+    result: z.object({ replies: z.array(z.object({ bot: z.object({ id: Id, name: z.string() }), reply: z.string().nullable(), timedOut: z.boolean().default(false), later: z.boolean().optional() /* LABIB */ })) }),
   },
   /** the caller's groups (every group for a chief), each with its members' names and who leads */
   'agent.groups.list': { params: Empty, result: z.array(GroupSchema.extend({ members: z.array(z.object({ id: Id, name: z.string(), chief: z.boolean() })), lead: z.string().optional() })) },

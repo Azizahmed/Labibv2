@@ -297,6 +297,9 @@ export interface ChatChannelsHost {
   afterWake(why: string): Promise<void>;
   said(agentMessageId: string, text: string): void;
   fileSent(agentMessageId: string, file: FileAttachment): void;
+  /** where a turn's reply goes back to, as plain data (kept over a restart), and set again after it */
+  routeOf?(agentMessageId: string): Record<string, unknown> | undefined;
+  reroute?(agentMessageId: string, turn: Record<string, unknown>): void;
   /** a platform's delivery to this computer's public port; null: no channel takes it (404) */
   webhook(platform: string, id: string, req: Request): Promise<Response | null>;
   listening(): string[];

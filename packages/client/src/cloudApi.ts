@@ -397,12 +397,15 @@ function base64Url(bytes: Uint8Array): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-/** make the verifier, challenge and state, and the page URL to open (WebCrypto by default: Node 20+, browsers) */
-export async function startPkce(baseUrl = CLOUD_API_URL, redirect = CLOUD_SIGNED_IN_LINK, c: PkceCrypto = webCrypto): Promise<PkceStart> {
+/**
+ * make the verifier, challenge and state, and the page URL to open (WebCrypto by default: Node 20+, browsers)
+ * LABIB: `lang` is the app's language, for the page to open in it (left out: the page goes by the browser's)
+ */
+export async function startPkce(baseUrl = CLOUD_API_URL, redirect = CLOUD_SIGNED_IN_LINK, c: PkceCrypto = webCrypto, lang?: string): Promise<PkceStart> {
   const verifier = base64Url(c.randomBytes(32));
   const challenge = base64Url(await c.sha256(new TextEncoder().encode(verifier)));
   const state = base64Url(c.randomBytes(16));
-  const url = `${baseUrl.replace(/\/$/, '')}/sign-in?challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}&redirect=${encodeURIComponent(redirect)}`;
+  const url = `${baseUrl.replace(/\/$/, '')}/sign-in?challenge=${encodeURIComponent(challenge)}&state=${encodeURIComponent(state)}&redirect=${encodeURIComponent(redirect)}${lang ? `&lang=${encodeURIComponent(lang)}` : ''}`; // LABIB: `lang`
   return { verifier, challenge, state, url };
 }
 

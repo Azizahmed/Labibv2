@@ -36,6 +36,7 @@ import { previewSharedAgent } from '@labib/ui/agentShare'; // LABIB: sharing an 
 import { previewLearningHandlers } from '@labib/ui/learningPreview'; // LABIB: learning from conversations in the preview
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
+import { mockTakeBack } from './mockPlaces'; // LABIB: a message that waits for a free place
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
 import { createKnowledgeHandlers } from './mockKnowledge'; // LABIB: an agent's reference files in the preview
 
@@ -498,6 +499,7 @@ export function createHandlers(g: MockGateway): Handlers {
     },
     'chat.cancel': (p) => {
       g.thread(p.threadId);
+      if (p.messageId && mockTakeBack(g, p.threadId, p.messageId)) return { ...OK, removed: true }; // LABIB: `?place=`
       if (!g.runs.cancel(p.threadId)) g.patchThread(p.threadId, { status: 'idle' });
       return OK;
     },

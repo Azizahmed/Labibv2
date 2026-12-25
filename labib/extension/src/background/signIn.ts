@@ -165,11 +165,10 @@ export class SignIn {
     this.show({ step: 'start', busy: 'web' });
     try {
       const redirect = chrome.identity.getRedirectURL('signed-in');
-      const pkce = await startPkce(this.o.api, redirect);
+      const pkce = await startPkce(this.o.api, redirect, undefined, this.o.lang?.()); // the page and its code's email in the panel's language
       let back: string | undefined;
       try {
-        // the page and its code's email in the panel's language
-        back = await chrome.identity.launchWebAuthFlow({ url: `${pkce.url}${this.o.lang ? `&lang=${this.o.lang()}` : ''}`, interactive: true });
+        back = await chrome.identity.launchWebAuthFlow({ url: pkce.url, interactive: true });
       } catch (e) {
         // the window closed by the person, or a page that never loaded: the browser gives words, not a code
         const words = e instanceof Error ? e.message : '';

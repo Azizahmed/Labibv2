@@ -35,6 +35,7 @@ import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
 import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 // LABIB: no SENT_BUBBLE here, your message in a room is the chat's quiet bubble (wave 3 #1)
+import { usePlaceWords } from '../chat/PlaceBar'; // LABIB
 import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SENT_SIDE_COLUMN, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
 import { pageIsRtl } from '../../components/ui/menuKeys';
 import { CRUMB_CAPSULE, HEADER_STRIP } from '../chat/ChatHeader'; // LABIB: the capsule's look went with wave 3 #2
@@ -196,12 +197,15 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   const needsYou = useStore((s) => s.threads.some((t) => t.source === 'group' && t.groupId === groupId && t.botId === botId && t.status === 'waiting'));
   const [since] = useState(() => memberWorkingSince(groupId, botId));
   const t = useT(); // LABIB: in the interface's language, as a chat's working row
+  // LABIB: its turn waits for a free place on the cloud computer
+  const waits = useStore((s) => s.threads.some((x) => x.source === 'group' && x.groupId === groupId && x.botId === botId && !!x.place));
+  const place = usePlaceWords();
   if (!bot) return null;
   return (
     <div ref={syncAnimationsToTimelineOrigin} role="status" className={cn('flex w-fit items-center gap-2 px-1 py-1', SIDE_ROW, AGENT_SIDE_BLOCK) /* LABIB: the agents' side, the left, in Arabic too */}>
-      <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : 'working'} />
-      <span className={cn('text-copy leading-normal text-muted', !needsYou && 'shimmer-group')}>
-        {needsYou ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : <>{t('labib.app.work.botWorking', { bot: iso(bot.name) })} · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
+      <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : waits ? undefined /* LABIB */ : 'working'} />
+      <span className={cn('text-copy leading-normal text-muted', !needsYou && !waits && 'shimmer-group')}>
+        {waits ? place.agent(bot.name) /* LABIB */ : needsYou ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : <>{t('labib.app.work.botWorking', { bot: iso(bot.name) })} · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
       </span>
     </div>
   );
