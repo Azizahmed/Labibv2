@@ -32,18 +32,18 @@ describe.skipIf(!ON)('labib-hostd on real Docker', () => {
     // the stand-in computer: node answering /api/health; has tar and sh for the backup jobs
     const ctx = join(dir, 'img');
     mkdirSync(ctx);
-    writeFileSync(join(ctx, 's.js'), "require('http').createServer((q, s) => s.end(q.url === '/api/health' ? '{\"ok\":true}' : 'labib')).listen(+process.env.LABIB_CLOUD_PORT);\n");
+    writeFileSync(join(ctx, 's.js'), "const kept = [];\nrequire('http').createServer((q, s) => { if (q.url === '/eat') setInterval(() => kept.push(Buffer.alloc(16e6, 1)), 5); s.end(q.url === '/api/health' ? '{\"ok\":true}' : 'labib'); }).listen(+process.env.LABIB_CLOUD_PORT);\n");
     writeFileSync(join(ctx, 'Dockerfile'), 'FROM node:22-bookworm-slim\nRUN mkdir -p /data/workspace && echo hello > /data/workspace/note.txt\nCOPY s.js /srv/s.js\nCMD ["node", "/srv/s.js"]\n');
     docker('build', '-q', '-t', IMAGE, ctx);
     // computers can't reach each other on it (hostd refuses a network where they can)
     try { docker('network', 'create', '-o', 'com.docker.network.bridge.enable_icc=false', NET); } catch { /* exists */ }
     docker('run', '-d', '--rm', '--name', PROXY, '-p', `127.0.0.1:${PROXY_PORT}:2375`, '-v', '/var/run/docker.sock:/var/run/docker.sock:ro',
-      '-e', 'CONTAINERS=1', '-e', 'IMAGES=1', '-e', 'VOLUMES=1', '-e', 'NETWORKS=1', '-e', 'INFO=1', '-e', 'POST=1', 'tecnativa/docker-socket-proxy:3.4');
+      '-e', 'CONTAINERS=1', '-e', 'IMAGES=1', '-e', 'VOLUMES=1', '-e', 'NETWORKS=1', '-e', 'INFO=1', '-e', 'EVENTS=1', '-e', 'POST=1', 'tecnativa/docker-socket-proxy:3.4');
     for (let i = 0; i < 50; i++) { try { await fetch(`http://127.0.0.1:${PROXY_PORT}/_ping`); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
     const c = loadConfig({
       // gVisor where this machine has it (LABIB_HOSTD_RUNTIME=runsc), Docker's own runtime otherwise
       HOSTD_TOKEN: 'e'.repeat(40), KNOCK_TOKEN: 'k'.repeat(40), HOSTD_RUNTIME: process.env.LABIB_HOSTD_RUNTIME ?? 'runc', DOCKER_URL: `http://127.0.0.1:${PROXY_PORT}`, IMAGE, NETWORK: NET, MAP_FILE: join(dir, 'nginx', 'computers.map'),
-      BACKUP_DIR: join(dir, 'backups'), BACKUP_RESERVE_MB: '0', MAX_COMPUTERS: '1', MAX_MEMORY_MB: '256', PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '60', PORT_FIRST: '32190', PORT_LAST: '32199', NO_NEW_PRIVILEGES: process.env.LABIB_HOSTD_NNP ?? '1',
+      BACKUP_DIR: join(dir, 'backups'), BACKUP_RESERVE_MB: '0', DISK_LIMIT: process.env.LABIB_HOSTD_DISK === 'quota' ? 'quota' : 'none', MAX_COMPUTERS: '1', MAX_MEMORY_MB: '256', PUBLIC_TIMEOUT_SECONDS: '0', READY_TIMEOUT_SECONDS: '60', PORT_FIRST: '32190', PORT_LAST: '32199', NO_NEW_PRIVILEGES: process.env.LABIB_HOSTD_NNP ?? '1',
     });
     const d = new Docker(c.DOCKER_URL);
     portOf = (id) => Number(readFileSync(c.MAP_FILE, 'utf8').split('\n').find((l) => l.startsWith(id))?.split(':')[1]?.replace(';', '') ?? 0);
@@ -104,6 +104,18 @@ describe.skipIf(!ON)('labib-hostd on real Docker', () => {
     await hostd.rebuild(v.id);
     expect(docker('inspect', '-f', '{{.Id}}', `lc-${v.id}`)).not.toBe(before);
     expect(docker('exec', `lc-${v.id}`, 'cat', '/data/workspace/note.txt')).toBe('hello');
+
+    // killed, it restarts and nothing is said of its memory; out of memory, it restarts and is named
+    const restarts = () => Number(docker('inspect', '-f', '{{.RestartCount}}', `lc-${v.id}`));
+    const soon = async (ok: () => Promise<boolean> | boolean) => { for (let i = 0; i < 60; i++) { if (await ok()) return true; await new Promise((r) => setTimeout(r, 500)); } return false; };
+    const named = async () => { await hostd.memoryTick(); return (await hostd.info()).memoryRestarts.map((r) => r.id); };
+    docker('exec', `lc-${v.id}`, 'sh', '-c', 'kill -TERM 1 || true');
+    expect(await soon(() => restarts() === 1)).toBe(true);
+    expect(await named()).toEqual([]);
+    expect(await soon(() => fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.ok, () => false))).toBe(true);
+    await fetch(`http://127.0.0.1:${port}/eat`).catch(() => undefined);
+    expect(await soon(async () => (await named()).includes(v.id))).toBe(true);
+    expect(restarts()).toBeGreaterThanOrEqual(2);
 
     await hostd.delete(v.id);
     expect(await hostd.get(v.id)).toBeNull();

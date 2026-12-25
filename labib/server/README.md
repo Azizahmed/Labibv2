@@ -147,6 +147,7 @@ what is told, `services/watch.ts` looks every minute, beside the job queue so a 
 | a server's disk has under 30 GB free (`host:<name>:disk`); over at 38 GB. A server whose hostd doesn't report `diskFreeMb` is left out | after 10 minutes |
 | a server's disk has under 12 GB free (`host:<name>:disk-urgent`); over at 20 GB. When it is full no computer there can write | after 2 minutes |
 | a server had no room for a computer's nightly copy, so it was skipped (`backups:no-room`, hostd's `503 backup_no_room`); all such computers in one alert. The copy is tried again every 3 hours that day, then with the next day's. Over when none was skipped for 7 hours | at once |
+| a server installed an update that works only after a restart (`host:<name>:reboot`, hostd's `rebootRequired`). Told once, without reminders, and once when it is done. A server that doesn't say (Alpine, an older hostd) is left out | after 10 minutes |
 | the relay's `/health` isn't 200 | after 2 minutes |
 | a job failed for good (making, waking, resizing, stopping, deleting a computer, a nightly copy, the minute check…); a computer or resize that was paid for and not given, with its order | at once |
 | moving a computer to another server failed (it went back to the old one), has been stuck for over 30 minutes after the switch, or left a copy that can't be deleted; not one that was cancelled | at once |
@@ -170,7 +171,7 @@ or `pnpm --filter @labib/server settle <order id> unpaid` (a renewal is tried ag
 `pnpm --filter @labib/server refund <order id> done` when the money went back (also when you gave it back there yourself; it only writes it down), or
 `pnpm --filter @labib/server refund <order id> again` when it did not.
 
-**Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week), and once when it is
+**Not flooding**: a problem is told once, then once a day while it goes on (a full server: once a week; one that waits for a restart: never), and once when it is
 over (right for 10 minutes; for things that happen, like a failed job, not again for 24 hours). What else it happens to is
 gathered and told together, an hour later at the earliest. The state is the `alerts` table, changed under a row lock, so a
 restart repeats nothing and of several processes one sends. Raising an alert never throws: the work that raised it goes on.

@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import {
-  CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, LANGUAGE_HEADER, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
+  CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, CLOUD_NOTICE_KINDS_ADDED, LANGUAGE_HEADER, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
   ConnectTicketResponseSchema, type ConnectTicketResponse,
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
   type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
@@ -300,7 +300,7 @@ export class CloudApi {
   removePairedDevice(id: string, team?: string): Promise<CloudPairedDevices> { return this.call('POST', `${scope(team)}/computer/devices/remove`, CloudPairedDevicesSchema, { id }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /** a 60 s signed noVNC link (counts as awake time) */
   desktopLink(team?: string): Promise<CloudDesktopLink> { return this.call('POST', `${scope(team)}/computer/desktop`, CloudDesktopLinkSchema, {}); }
-  notices(after: number, team?: string): Promise<CloudNotices> { return this.call('GET', `${scope(team)}/computer/notices?after=${after}`, CloudNoticesSchema); }
+  notices(after: number, team?: string): Promise<CloudNotices> { return this.call('GET', `${scope(team)}/computer/notices?after=${after}&kinds=${CLOUD_NOTICE_KINDS_ADDED}`, CloudNoticesSchema); }
   accessLog(team?: string): Promise<CloudAccessLog> { return this.call('GET', `${scope(team)}/computer/access-log`, CloudAccessLogSchema); }
   /** delete the person's own computer now, kept after its plan ended */
   deleteComputer(): Promise<CloudComputer> { return this.call('POST', '/computer/delete', CloudComputerSchema, { confirm: 'delete' }); }

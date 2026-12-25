@@ -56,6 +56,8 @@ const EnvSchema = z.object({
   PORT_LAST: int(32199, 1024),
   /** the nginx map this service writes (<id> 127.0.0.1:<port>;); the host reloads nginx when it changes */
   MAP_FILE: z.string().default('/nginx/computers.map'),
+  /** what the host's own service leaves here for hostd to read, and hostd can't write: `reboot-required` (deploy/labib-nginx-sync) */
+  HOST_DIR: z.string().default('/host'),
   /** where backups go: the same path on the host and inside this container (the helper containers bind it) */
   BACKUP_DIR: z.string().default('/srv/labib/backups'),
   /** backups kept per kind (nightly, manual) */

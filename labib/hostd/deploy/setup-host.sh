@@ -201,7 +201,7 @@ done
 
 # --- hostd's settings and nginx ------------------------------------------------------------------------------------------
 step "settings and nginx"
-mkdir -p /etc/nginx/labib/certs /etc/nginx/labib/map /srv/labib/backups /var/lib/labib-acme /etc/conf.d
+mkdir -p /etc/nginx/labib/certs /etc/nginx/labib/map /srv/labib/backups /var/lib/labib-acme /var/lib/labib-host /etc/conf.d
 touch /etc/nginx/labib/map/computers.map
 chown 1000:1000 /etc/nginx/labib/map /etc/nginx/labib/map/computers.map /srv/labib/backups   # hostd runs as uid 1000
 rnd() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }

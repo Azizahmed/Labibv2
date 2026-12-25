@@ -1,5 +1,5 @@
 import type { RequestDevice, RequestKind } from '@labib/bridge';
-import type { CloudBackup, CloudInterval, CloudPlanId, CloudRegion, CloudRepair, CloudShape } from '@appubot/protocol';
+import type { CloudBackup, CloudInterval, CloudNotice, CloudPlanId, CloudRegion, CloudRepair, CloudShape } from '@appubot/protocol';
 
 /**
  * The tables, and nothing else (docs/PLAN.md, 5.2): accounts and their sessions, paired devices, teams and invites,
@@ -304,7 +304,7 @@ export const moves: TableDef<MoveRow> = {
   index: [['computerId'], ['batch']],
 };
 
-export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: 'done' | 'failed' | 'needs-you' | 'credit_low'; threadId: string | null }
+export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: CloudNotice['kind']; threadId: string | null }
 export const notices: TableDef<NoticeRow> = {
   name: 'computer_notices',
   cols: { id: t(), computerId: t(), seq: i(), at: n(), bot: t(), kind: t(), threadId: t(true) },

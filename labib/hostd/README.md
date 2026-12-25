@@ -23,8 +23,8 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 | Route | Does |
 |---|---|
 | `GET /health` | `{ok:true}` (no token) |
-| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, `minAvailableMb` and `diskFreeMb`, its processor (`arch`), `transfers: 1` when it can move computers, the image and whether it is present |
-| `POST /v1/computers` `{idempotencyKey, cpu, memoryMb, port, env}` | create and start one; waits for its health, then (up to `PUBLIC_TIMEOUT_SECONDS`) for its public address. `env` keys must be `LABIB_*` and include `LABIB_CLOUD_CONTROL_TOKEN`; hostd adds `LABIB_CLOUD_PORT` and `LABIB_CLOUD_PUBLIC_URL` |
+| `GET /v1/info` | computers, running, `maxComputers`, the largest computer it takes (`maxCpus`, `maxMemoryMb`, `maxDiskGb`: the backend places a bigger plan on another host), the host's `memAvailableMb`, `minAvailableMb` and `diskFreeMb`, its processor (`arch`), `transfers: 1` when it can move computers, the image and whether it is present, `rebootRequired` (`null`: the host doesn't say; below, "Updates that need a restart"), and `memoryRestarts: [{id, at}]`: the computers that ran out of memory and were started again within a day (below) |
+| `POST /v1/computers` `{idempotencyKey, cpu, memoryMb, port, env}` | create and start one; waits for its health, then (up to `PUBLIC_TIMEOUT_SECONDS`) for its public address. Refused with `503 low_memory` before anything is made when there is no memory for it. `env` keys must be `LABIB_*` and include `LABIB_CLOUD_CONTROL_TOKEN`; hostd adds `LABIB_CLOUD_PORT` and `LABIB_CLOUD_PUBLIC_URL` |
 | `POST /v1/computers/lookup` `{idempotencyKey}` | the computer made with that key (a retried create) |
 | `GET /v1/computers/:id` | `{id, status, publicUrl, cpu, memoryMb}` |
 | `POST /v1/computers/:id/start` \| `pause` \| `stop` \| `rebuild` | as named; `start` takes `{copy: true}` for one opened only to be copied from after its plan ended: it needs 1 GB free, not its whole size |
@@ -44,8 +44,23 @@ Docker is the only state: a computer's id, host port and idempotency key are lab
 Each computer gets exactly the size the backend asks for, its plan's (`labib/server/src/plans.ts`: Starter 2 vCPU /
 4 GB / 12 GB up to Ultra and Scale 4 / 32 / 80), as AppuBot's computers did. `MAX_CPUS`, `MAX_MEMORY_MB` and `MAX_DISK_GB`
 are the host's safety caps: a request above one is refused (`409 too_big`), never cut down, so the app always shows what
-the computer has. Past `MAX_COMPUTERS` a create is refused (`409 host_full`); a start that would leave the host under `MIN_AVAILABLE_MB` is refused (`503 low_memory`), and the
-watchdog stops every running computer when the host falls under it.
+the computer has. Past `MAX_COMPUTERS` a create is refused (`409 host_full`). Making a computer and starting one follow the same rule: with its
+whole size in use the host must keep `MIN_AVAILABLE_MB` free, else `503 low_memory`; the watchdog stops every running computer
+when the host falls under it. A computer made for a move (`start: false`) uses no memory yet, so it is made, and its start looks.
+The backend asks each host first, tries the next one with room when a host says `low_memory` or `host_full`, and after any other
+error tries no other host, because the computer may exist already.
+
+**A computer that ran out of memory.** Under gVisor one program over the computer's memory ends the whole computer, and Docker
+starts it again. hostd reads Docker's events every `WATCHDOG_SECONDS`: `oom`, then `die`, then `start` of the same container.
+A crash, a kill and a stop have no `oom`. `docker inspect` can't tell, because `OOMKilled` is `false` again once the computer
+has started. Docker remembers its last 256 events, so a restart of Docker at that moment can hide one; none is made up. The
+backend writes the owner a notice, one an hour at most.
+
+**Updates that need a restart.** Ubuntu and Debian leave `/var/run/reboot-required` when an update (a new kernel) works only after a
+restart. `labib-nginx-sync` runs as root on the host and writes `yes` or `no` into `/var/lib/labib-host/reboot-required` every minute;
+hostd sees only that folder, read-only (`HOST_DIR`). The host's `/run` isn't mounted, because Docker's socket is in it. A note older than
+an hour, or none (Alpine, or an old `labib-nginx-sync`), is `null`. The backend writes to the owner once and once more when it is
+done. Nothing restarts by itself.
 
 ## Settings
 
@@ -67,6 +82,7 @@ watchdog stops every running computer when the host falls under it.
 | `PORT_FIRST`, `PORT_LAST` | 32100, 32199 | host ports for the computers (127.0.0.1) |
 | `NETWORK` | `labib-computers-isolated` | a bridge with `enable_icc=false`; hostd makes it when missing and refuses one where computers can reach each other (`503 network_shared`) |
 | `MAP_FILE`, `BACKUP_DIR`, `BACKUPS_KEPT` | `/nginx/computers.map`, `/srv/labib/backups`, 7 | |
+| `HOST_DIR` | `/host` | the host's notes for hostd, read-only (`/var/lib/labib-host` on the host): `reboot-required` |
 | `BACKUP_RESERVE_MB` | 10240 | the free disk a backup must leave; one that might leave less isn't begun (below, "Room for a backup") |
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
 | `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |

@@ -1,7 +1,8 @@
 /**
  * Telling the operators that something is broken (README "Alerts"). Whoever finds a problem calls `event` (it happened)
  * or `state` (it is so, or no longer is); this decides what is told, and when:
- *  - the same problem once, then a reminder a day while it goes on (`REMIND_MS`; a full server once a week),
+ *  - the same problem once, then a reminder a day while it goes on (`REMIND_MS`; a full server once a week, a server that
+ *    waits for a restart never: `remindMs`),
  *  - what else it happened to meanwhile together, an hour later at the earliest (`GAP_MS`),
  *  - once when it is over,
  *  - all problems together, `MAILS_A_DAY` emails a day; past that, what there is to tell goes in one mail every `DIGEST_MS`.
@@ -24,6 +25,8 @@ import { whatToDo } from './alertAdvice';
 export const REMIND_MS = DAY;
 /** a server without room is no emergency while nobody new comes */
 const REMIND_FULL_MS = 7 * DAY;
+/** a server that waits for a restart works as before: told once, and once when it is done */
+const remindMs = (id: string): number => (/^host:.*:reboot$/.test(id) ? Infinity : id.endsWith(':full') ? REMIND_FULL_MS : REMIND_MS);
 /** two mails about one problem are at least this far apart, unless the second says it is over */
 export const GAP_MS = 60 * MINUTE;
 /** a problem that was put right stays right this long before it is said to be over */
@@ -166,7 +169,7 @@ export class Alerts {
     if (since < GAP_MS) return null;
     if (!told) return 'open';
     if (r.items.some((i) => !i.told)) return 'more';
-    if (since >= (r.id.endsWith(':full') ? REMIND_FULL_MS : REMIND_MS) && (r.quietMs === null || r.lastSeenAt > r.lastToldAt!)) return 'reminder';
+    if (since >= remindMs(r.id) && (r.quietMs === null || r.lastSeenAt > r.lastToldAt!)) return 'reminder';
     return null;
   }
 
@@ -179,7 +182,7 @@ export class Alerts {
     const text = kind === 'over'
       ? [`Over: ${r.title}.`, r.quietMs === null ? `It began ${when(r.openedAt)} and is put right.` : `It began ${when(r.openedAt)} and last happened ${when(r.lastSeenAt)}.${rest}`, `What it was:\n${list}`]
       : [`${r.title}.`, `Since ${when(r.openedAt)}.`, list, `What to do:\n${whatToDo(r.id)}`, r.quietMs === null
-        ? 'You will hear again once a day at most while it goes on, and once when it is over.'
+        ? remindMs(r.id) === Infinity ? 'You will hear once more, when it is done.' : 'You will hear again once a day at most while it goes on, and once when it is over.'
         : 'If it goes on you will hear again, once an hour at most, and once when it has stopped.'];
     return { subject: `[Labib] ${head}: ${r.title}`.slice(0, 200), text: `${text.join('\n\n')}\n` };
   }
