@@ -300,16 +300,43 @@ export interface MoveRow {
   copy: 'kept' | 'deleted' | 'lost' | null; keepUntil: number | null;
   /** which of the two is the copy left behind (the new one, once somebody went back to the old copy) */
   leftId: string | null;
+  /** its server is lost: brought back from this copy in the store off the servers (services/offsite.ts); null or unset: a move */
+  fromCopy?: OffsiteCopy | null;
 }
 export const moves: TableDef<MoveRow> = {
   name: 'computer_moves',
   cols: {
     id: t(), computerId: t(), live: t(true), fromHost: t(), toHost: t(true), fromProviderId: t(), fromUrl: t(), toProviderId: t(true), toUrl: t(true), step: t(), was: t(true), askedBy: t(), batch: t(true),
     error: j(true), cancel: b(), force: b(), gen: i(), fromGen: i(), archive: j(true), fromArch: t(true), print: t(true), seenAt: n(true), tries: i(), quietAt: n(true), createdAt: n(), stepAt: n(), startedAt: n(true), closedAt: n(true),
-    backAt: n(true), finishedAt: n(true), copy: t(true), keepUntil: n(true), leftId: t(true),
+    backAt: n(true), finishedAt: n(true), copy: t(true), keepUntil: n(true), leftId: t(true), fromCopy: j(true),
   },
   unique: [['live']],
   index: [['computerId'], ['batch']],
+};
+
+/** a nightly copy in the store off the servers (services/offsite.ts), as it was sent; `store`: which store and bucket */
+export interface OffsiteCopy { store: string; object: string; backupId: string; /** when the nightly copy was made, and when it was in the store */ backupAt: number; doneAt: number; sizeBytes: number; storedBytes: number; sha256: string; arch: string | null }
+/** the one on its way there */
+export interface OffsiteNext {
+  step: 'opening' | 'sending' | 'checking'; store: string; object: string; uploadId: string | null; /** the key of the work on its server */ work: string;
+  providerId: string; backupId: string; backupAt: number; sizeBytes: number; arch: string | null; sent: { etags: string[]; storedBytes: number; sizeBytes: number; sha256: string } | null;
+  tries: number; /** how often a server or the store didn't answer */ troubles: number; startedAt: number; stepAt: number;
+}
+export interface OffsiteTrash { store: string; object: string; uploadId: string | null; at: number }
+/**
+ * A computer's copy off its server: one row per computer, with the key it is encrypted with (sealed under SERVER_SECRET;
+ * null: destroyed, the computer was deleted). A table of its own, so the version of this server before it isn't touched by it.
+ */
+export interface OffsiteRow {
+  id: string; key: string | null; copy: OffsiteCopy | null; next: OffsiteNext | null; /** the server `next` keeps busy */ live: string | null;
+  /** what is to be deleted from the store, and how many */ trash: OffsiteTrash[]; trashed: number;
+  /** what went wrong last, since the last good copy */ error: string | null; failedAt: number | null; fails: number;
+  forgottenAt: number | null; /** the machine it was then: another one may use the row again */ forgottenId: string | null; createdAt: number; updatedAt: number;
+}
+export const offsiteCopies: TableDef<OffsiteRow> = {
+  name: 'offsite_copies',
+  cols: { id: t(), key: t(true), copy: j(true), next: j(true), live: t(true), trash: j(), trashed: i(), error: t(true), failedAt: n(true), fails: i(), forgottenAt: n(true), forgottenId: t(true), createdAt: n(), updatedAt: n() },
+  index: [['live']],
 };
 
 export interface NoticeRow { id: string; computerId: string; seq: number; at: number; bot: string; kind: CloudNotice['kind']; threadId: string | null }
@@ -604,4 +631,4 @@ export const accountDeletions: TableDef<AccountDeletionRow> = {
   index: [['status', 'deleteAt']],
 };
 
-export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves] as const;
+export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;

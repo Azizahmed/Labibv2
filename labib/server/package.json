@@ -12,6 +12,7 @@
     "migrate": "tsx src/db/migrate.ts",
     "refund": "tsx --env-file-if-exists=.env src/admin/refund.ts",
     "settle": "tsx --env-file-if-exists=.env src/admin/settle.ts",
+    "offsite": "tsx --env-file-if-exists=.env src/admin/offsite.ts",
     "panel-enrol": "tsx --env-file-if-exists=.env src/admin/panelEnrol.ts",
     "email-preview": "tsx scripts/email-preview.ts"
   },

@@ -5,6 +5,7 @@ import type { AccountRow, ComputeHostRow, ComputerRow, PanelAuditRow, PanelSessi
 import { UniqueViolation } from '../db/table';
 import { RateLimiter } from '../http/ratelimit';
 import { PERSONAL_ORDER, PLANS, netOf } from '../plans';
+import type { OffsiteService } from '../services/offsite';
 import type { AuthService } from '../services/auth';
 import type { BillingService } from '../services/billing';
 import { dueAmount, offerHolds } from '../services/offer';
@@ -70,7 +71,7 @@ export interface CustomerLine { id: string; email: string; name: string | null; 
 export interface TeamLine { id: string; name: string; createdAt: number; members: number; plan: PlanCell | null; archived: boolean }
 export interface PaymentLine { id: string; at: number; email: string | null; accountId: string; purpose: PaymentRow['purpose']; amount: number; currency: string; status: PaymentRow['status']; refundedHalalas: number; notApplied: boolean; plan: string | null }
 export interface HostLine { name: string; reachable: boolean; computers: number | null; running: number | null; maxComputers: number | null; memAvailableMb: number | null; image: string | null; imagePresent: boolean | null; placed: number }
-export interface HostDetailLine extends HostLine { /** the largest computer it gives, as its hostd says (null: it doesn't) */ maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; diskFreeMb: number | null; url: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }
+export interface HostDetailLine extends HostLine { /** the largest computer it gives, as its hostd says (null: it doesn't) */ maxCpus: number | null; maxMemoryMb: number | null; maxDiskGb: number | null; diskFreeMb: number | null; /** the copies of its computers off the server (services/offsite.ts), where a store is set up: how many should be there, how many are and aren't too old, and when the oldest was made */ offsite?: { of: number; good: number; oldest: number | null }; url: string; state: ComputeHostRow['state']; region: string; provider: string; computerDomain: string; createdAt?: number; createdBy?: string }
 export interface Overview {
   customers: number; newCustomers30: number; suspended: number; payingCustomers: number; /** plans the owner gave for nothing: in no money figure */ freePlans: number; trials: number; pastDue: number; teams: number;
   /** what the paying plans bring in a month, VAT included (a yearly plan counts a twelfth), and the same without VAT */
@@ -114,7 +115,7 @@ const tooBig = (name: string, s: CloudShape): FreeRefusal => new FreeRefusal('to
 export class PanelService {
   /** wrong codes: five in ten minutes per operator, wherever they come from */
   private codeLimit: RateLimiter;
-  constructor(private ctx: Ctx, private billing: BillingService, private auth: AuthService) { this.codeLimit = new RateLimiter(5, 10 * MINUTE, ctx.clock); }
+  constructor(private ctx: Ctx, private billing: BillingService, private auth: AuthService, private offsite?: OffsiteService) { this.codeLimit = new RateLimiter(5, 10 * MINUTE, ctx.clock); }
 
   get enabled(): boolean { return this.ctx.config.panelOperators.length > 0; }
   private listed(email: string): PanelOperator | undefined { return this.ctx.config.panelOperators.find((o) => o.email === email.toLowerCase()); }
@@ -371,17 +372,29 @@ export class PanelService {
     return out;
   }
 
+  /** what a server's line says of its computers' copies off it; nothing where no store is set up */
+  private async copies(): Promise<(host: string) => Pick<HostDetailLine, 'offsite'>> {
+    if (!this.offsite?.on) return () => ({});
+    const all = await this.offsite.states();
+    return (host) => {
+      const there = all.filter((x) => x.host === host);
+      const made = there.flatMap((x) => (x.backupAt === null ? [] : [x.backupAt]));
+      return { offsite: { of: there.length, good: there.filter((x) => x.backupAt !== null && !x.late).length, oldest: made.length ? Math.min(...made) : null } };
+    };
+  }
+
   /** Detailed server records for the web Technical Admin Console (`/v1/admin/servers`). */
   async hostDetails(): Promise<HostDetailLine[]> {
     const computers = await this.ctx.repo.computers.find({ deletedAt: null });
     const list = await this.listComputeHosts();
+    const copies = await this.copies();
     return Promise.all(list.map(async (h): Promise<HostDetailLine> => {
       const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === h.name).length;
       const p = await this.probeHost(h.url, h.token);
       return {
         name: h.name, url: h.url, state: h.state, region: h.region, provider: h.provider, computerDomain: h.computerDomain,
         reachable: p.reachable, computers: p.computers, running: p.running, maxComputers: p.maxComputers, memAvailableMb: p.memAvailableMb,
-        image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, diskFreeMb: p.diskFreeMb, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
+        image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, diskFreeMb: p.diskFreeMb, ...copies(h.name), placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
       };
     }));
   }
@@ -470,12 +483,13 @@ export class PanelService {
     const h = list.find((x) => x.name === id);
     if (!h) throw new Error(`Server "${id}" not found.`);
     const computers = await this.ctx.repo.computers.find({ deletedAt: null });
+    const copies = await this.copies();
     const placed = computers.filter((c) => c.state !== 'deleted' && hostOf(c.providerId) === h.name).length;
     const p = await this.probeHost(h.url, h.token);
     return {
       name: h.name, url: h.url, state: h.state, region: h.region, provider: h.provider, computerDomain: h.computerDomain,
       reachable: p.reachable, computers: p.computers, running: p.running, maxComputers: p.maxComputers, memAvailableMb: p.memAvailableMb,
-      image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, diskFreeMb: p.diskFreeMb, placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
+      image: p.image, imagePresent: p.imagePresent, maxCpus: p.maxCpus, maxMemoryMb: p.maxMemoryMb, maxDiskGb: p.maxDiskGb, diskFreeMb: p.diskFreeMb, ...copies(h.name), placed, ...(h.createdAt ? { createdAt: h.createdAt } : {}), ...(h.createdBy ? { createdBy: h.createdBy } : {}),
     };
   }
 

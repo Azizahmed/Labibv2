@@ -24,7 +24,8 @@ export const NO_ROOM_NOTE = {
   ar: 'لم تكن هناك مساحة كافية لحفظ نسخة جديدة أولا. ملفاتك باقية كما هي.',
 };
 import { actingAdmins, refundGoesTo } from './leaving';
-import { MOVING_LINE, type MoveService } from './moves';
+import { movingLine, type MoveService } from './moves';
+import type { OffsiteService } from './offsite';
 import { syncOn } from './oneLabib';
 import { computerRuns } from './runner';
 import { FIRST, dueReminder, keptMail } from './keptMail';
@@ -80,6 +81,8 @@ interface Revoke { deviceId?: string; /** the person removed it, nobody made roo
 export class ComputerService {
   /** moves between servers (services/moves.ts); set by `createServices` */
   moves?: MoveService;
+  /** and the copies off the servers */
+  offsite?: OffsiteService;
   constructor(private ctx: Ctx) {}
 
   /* --------------------------------------------------------------- helpers */
@@ -111,7 +114,7 @@ export class ComputerService {
       case 'export-only': throw E.exportOnly();
       case 'suspended': throw E.suspended();
       default:
-        if (c.moving) throw E.notReady(MOVING_LINE);
+        if (c.moving) throw E.notReady(movingLine(c));
         return { c, sub };
     }
   }
@@ -134,7 +137,7 @@ export class ComputerService {
     c = await this.wake(c, reason);
     const t0 = this.ctx.clock();
     while (c.state === 'waking') {
-      if (c.moving) throw E.notReady(MOVING_LINE);
+      if (c.moving) throw E.notReady(movingLine(c));
       if (this.ctx.clock() - t0 > timeoutMs) throw E.notReady('Your cloud computer is taking a while to wake up. Try again in a moment.');
       await this.ctx.sleep(250);
       c = (await this.ctx.repo.computers.get(c.id)) ?? c;
@@ -160,7 +163,7 @@ export class ComputerService {
   async exportStart(t: Target): Promise<CloudComputer> {
     const o = t.owner;
     const kept = await computerOf(this.ctx, o);
-    if (kept?.moving) throw E.notReady(MOVING_LINE);
+    if (kept?.moving) throw E.notReady(movingLine(kept));
     if (kept && canOpen(kept, this.ctx.clock()) && t.role !== 'member') return this.open(kept, o);
     const { c } = await this.usable(o);
     if (c.state === 'asleep' || c.state === 'stopped') await this.wake(c, 'export');
@@ -949,6 +952,8 @@ export class ComputerService {
     // paid again meanwhile
     if (sub && sub.status === 'active') return null;
     if (c.exportUntil && c.exportUntil > this.ctx.clock()) return c.exportUntil;
+    // its copy off the server first: that needs nobody but this server, and its own server may be the one that is lost
+    await this.offsite?.forget(c.id);
     if (c.providerId) await this.ctx.compute.delete(c.providerId);
     // and the copy a move may have left on the server it was on before
     await this.moves?.dropCopiesOf(c.id);
@@ -959,6 +964,7 @@ export class ComputerService {
     await this.ctx.repo.computers.update(c.id, { state: 'deleted', providerId: null, publicUrl: null, controlKey: null, deletedAt: this.ctx.clock(), progress: null, message: null, exportUntil: null, openState: null, openUntil: null, reminded: null, moving: null, movedFrom: null });
     // once more: a move that ended meanwhile kept one
     await this.moves?.dropCopiesOf(c.id);
+    await this.offsite?.drop(c.id);
     await this.log(c.id, 'instance.delete', 'system', 'kept its days after the plan ended, or deleted by its owner');
     return null;
   }
@@ -1027,7 +1033,7 @@ export class ComputerService {
     if (!c?.providerId || !['running', 'asleep'].includes(c.state)) return null;
     // a retry after a call that timed out while the host went on and finished: that copy counts, no second one
     const newest = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly').sort((a, b) => b.createdAt - a.createdAt)[0];
-    if (newest && this.ctx.clock() - newest.createdAt < NIGHTLY_MIN_GAP) return null;
+    if (newest && this.ctx.clock() - newest.createdAt < NIGHTLY_MIN_GAP) return this.toStore(c.id);
     try { await this.ctx.compute.createBackup(c.providerId, 'nightly'); } catch (e) {
       if (!isNoRoom(e)) throw e;
       this.ctx.log(`nightly copy of ${c.id} skipped: ${errMessage(e)}`);
@@ -1037,6 +1043,11 @@ export class ComputerService {
     }
     const nightly = (await this.ctx.compute.listBackups(c.providerId)).filter((b) => b.kind === 'nightly');
     for (const old of nightly.slice(7)) await this.ctx.compute.deleteBackup(c.providerId, old.id);
+    return this.toStore(c.id);
+  }
+  /** the copy that was just made goes off the server too, in its own time (services/offsite.ts); the nightly copy is done either way */
+  private async toStore(id: string): Promise<null> {
+    await this.offsite?.queue(id).catch((e) => this.ctx.log(`queueing the copy off the server of ${id} failed: ${errMessage(e)}`));
     return null;
   }
 }

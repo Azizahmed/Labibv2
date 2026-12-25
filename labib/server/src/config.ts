@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { SITE, SITE_ROOT, APP, EXTENSION } from '@labib/brand';
 import { z } from 'zod';
+import { parseStore } from './adapters/store/s3';
 import { parseComputeHosts, type ComputeHost } from './adapters/compute/host';
 import { SNDR_BASE_URL } from './adapters/messaging/sndr';
 import { OFFER_PLAN, PLANS } from './plans';
@@ -77,6 +78,12 @@ const EnvSchema = z.object({
   COMPUTE_PROVIDER: z.enum(['cranl', 'host', 'fake']).default('fake'),
   /** COMPUTE_PROVIDER=host: the hosts running labib-hostd, a JSON array of {"name","url","token"} (the tokens are secrets) */
   COMPUTE_HOSTS: z.string().optional(),
+  /**
+   * a store that speaks S3, for encrypted copies of the computers off their servers (services/offsite.ts): the endpoint, the
+   * bucket and the two keys together, or none (the default: no such copies). COMPUTE_PROVIDER=host only
+   */
+  OFFSITE_S3_ENDPOINT: z.string().optional(), OFFSITE_S3_REGION: z.string().optional(), OFFSITE_S3_BUCKET: z.string().optional(),
+  OFFSITE_S3_ACCESS_KEY: z.string().optional(), OFFSITE_S3_SECRET_KEY: z.string().optional(), OFFSITE_S3_PATH_STYLE: z.string().optional(),
   CRANL_API_KEY: z.string().optional(),
   CRANL_BASE_URL: z.string().url().default('https://app.cranl.com/api/v1'),
   CRANL_PROJECT_ID: z.string().optional(),
@@ -232,6 +239,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   if (e.COMPUTE_PROVIDER === 'cranl' && !e.CRANL_API_KEY) problems.push('CRANL_API_KEY is required for COMPUTE_PROVIDER=cranl');
   let computeHosts: ComputeHost[] = [];
   try { computeHosts = parseComputeHosts(e.COMPUTE_HOSTS); } catch (err) { problems.push((err as Error).message); }
+  const offsite = parseStore(e, problems);
   let panelOperators: PanelOperator[] = [];
   try { panelOperators = parsePanelOperators(e.PANEL_OPERATORS); } catch (err) { problems.push((err as Error).message); }
   let syncAccounts: SyncAccounts = { all: false, since: null, emails: [] };
@@ -253,6 +261,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ...e,
     production,
     computeHosts,
+    /** the store for copies off the servers; null: none */
+    offsite,
     /** the pre-launch offer on Starter monthly as set (null: off); whether it is still open at a given moment is plans.ts `offerAt` */
     starterOffer: e.STARTER_OFFER && !Number.isNaN(offerEndsAt) ? { priceHalalas: e.STARTER_OFFER_HALALAS, months: e.STARTER_OFFER_MONTHS, endsAt: offerEndsAt } : null,
     /** the operator panel's allow-list (empty: no panel) */

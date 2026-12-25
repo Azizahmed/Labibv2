@@ -369,6 +369,8 @@ export class DeletionService {
     await repo.relayRooms.deleteWhere({ computerId: c.id });
     await repo.accessLog.deleteWhere({ computerId: c.id });
     await repo.computers.delete(c.id);
+    // (its key is destroyed by now; the row stays only while its last object is still in the store: OffsiteService.sweep)
+    await this.computers.offsite?.drop(c.id);
     return true;
   }
 
