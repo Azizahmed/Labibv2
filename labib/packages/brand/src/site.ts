@@ -18,6 +18,9 @@ export const SITE = {
   support: `support@${SITE_ROOT}`,
 } as const;
 
+/** a page of the website in a language: Arabic at the root, English under `/en/` (labib/site) */
+export const sitePage = (lang: string | undefined, path = ''): string => `${SITE.web}/${lang === 'en' ? 'en/' : ''}${path ? `${path}/` : ''}`;
+
 /**
  * Labib's own account on X. Empty while Labib has none: setup's "Follow along on X" step and Settings › About's X row
  * show only once `url` is set here.

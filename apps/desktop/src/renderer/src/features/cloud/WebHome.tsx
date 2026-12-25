@@ -4,9 +4,10 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
-import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS } from '@appubot/chat-core';
+import { CLOUD_ENDED_KEEP_DAYS, CLOUD_KEEP_DAYS, getLocale } from '@appubot/chat-core';
 import { dateWords, keepDaysWords } from '@labib/ui/accountPages';
 import { iso } from '@labib/ui/appWords';
+import { sitePage } from '@labib/ui/chatWordsCore';
 import { setChatsPanelOpen } from '@labib/ui/rail';
 import { FrontButton, FrontGround, WebFront } from '@labib/ui/webFront';
 import { PAIRED_DEVICES_MAX, type CloudAccountView, type CloudInterval, type CloudPlanId } from '@appubot/protocol';
@@ -22,8 +23,8 @@ import { cloudPhase, teamAsView, type CloudPhase } from './cloudView';
 import { PlanCards, usePlanChoice } from './Paywall';
 import { comingUp, webScreen, type WebScreen } from './webRules';
 
-const DOWNLOAD_PAGE = 'https://labib.bot/download';
-const download = (): void => { void native().openExternal(DOWNLOAD_PAGE); };
+const downloadPage = (): string => sitePage(getLocale(), 'download');
+const download = (): void => { void native().openExternal(downloadPage()); };
 
 /** what the payment page sent the browser back with, read once; the address is then cleaned */
 function takeCheckout(): 'success' | 'confirming' | 'failure' | null {
@@ -139,7 +140,7 @@ function Head({ view }: { view: CloudAccountView | null }) {
       {view?.account ? (
         <div className="flex min-w-0 items-center gap-1">
           <span dir="ltr" className="min-w-0 truncate text-ui text-muted max-sm:hidden">{view.account.email}</span>
-          <Button size="sm" variant="ghost" onClick={() => window.open('/account', '_blank', 'noopener')}>{t('labib.web.account')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => window.open(`/account?lang=${getLocale()}`, '_blank', 'noopener')}>{t('labib.web.account')}</Button>
           <Button size="sm" variant="ghost" onClick={() => void signOutOfCloud()}>{t('labib.web.signOut')}</Button>
         </div>
       ) : null}
@@ -204,7 +205,7 @@ function Screen({ screen, view, opening, onRetry, onPlans }: { screen: Exclude<W
             <Plans view={view!} soldOut={screen.soldOut} />
             {screen.onComputer ? null : (
               <p className="text-copy text-muted">
-                {t('labib.web.free')} <a className="text-fg underline underline-offset-4" href={DOWNLOAD_PAGE} target="_blank" rel="noopener noreferrer">{t('labib.web.download')}</a>
+                {t('labib.web.free')} <a className="text-fg underline underline-offset-4" href={downloadPage()} target="_blank" rel="noopener noreferrer">{t('labib.web.download')}</a>
               </p>
             )}
           </main>

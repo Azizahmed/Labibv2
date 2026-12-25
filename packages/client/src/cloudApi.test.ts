@@ -1,7 +1,17 @@
 /** `CloudApi.overview`: one request where the backend has `/v1/overview`; the parts, once it said 404, for an older one. */
 import { describe, expect, it } from 'vitest';
 import { LANGUAGE_HEADER } from '@appubot/protocol';
-import { CloudApi } from './cloudApi';
+import { CloudApi, startPkce } from './cloudApi';
+
+// LABIB
+describe('the sign-in page’s address', () => {
+  it('says the app’s language when it is known, and nothing about it otherwise', async () => {
+    const ar = new URL((await startPkce('https://run.test/', undefined, undefined, 'ar')).url);
+    expect([ar.origin, ar.pathname, ar.searchParams.get('lang')]).toEqual(['https://run.test', '/sign-in', 'ar']);
+    expect(ar.searchParams.get('challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(new URL((await startPkce('https://run.test')).url).searchParams.has('lang')).toBe(false);
+  });
+});
 
 const account = { id: 'acc_1', email: 'you@example.com', createdAt: 1, signupsOpen: true, emailVerified: true, teams: [{ id: 'team_1', name: 'Acme', role: 'admin', members: 1 }] };
 const computer = { state: 'running', noticeSeq: 0 };

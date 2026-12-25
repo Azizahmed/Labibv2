@@ -1,3 +1,6 @@
+import { getLocale } from '@appubot/chat-core';
+import { sitePage } from '@labib/ui/chatWordsCore'; // LABIB
+
 /** Where AppuBot lives outside the app: shared by Settings › About's links and onboarding. */
 
 /** AppuBot's X account (the same as the website's). */
@@ -10,7 +13,7 @@ export { X_HANDLE, X_URL } from '@labib/ui/onboarding';
 export const IOS_APP_URL = 'https://labib.bot';
 export const ANDROID_APP_URL = 'https://labib.bot';
 /** LABIB: the phone downloads (the account menu's code): Labib's site, as the codes above */
-export const PHONE_DOWNLOAD_URL = 'https://labib.bot';
+export const phoneDownloadUrl = (): string => sitePage(getLocale());
 /** LABIB: Labib's phone app is in neither store yet: the phone window shows only its code (Labib's site), no store badges */
 export const PHONE_IN_STORES = false;
 

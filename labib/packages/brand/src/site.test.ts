@@ -52,6 +52,17 @@ describe('isComputerHost', () => {
   });
 });
 
+describe('a page of the website', () => {
+  it('is at the root in Arabic and under /en/ in English', async () => {
+    const { sitePage } = await import('./site');
+    expect(sitePage('ar')).toBe('https://labib.bot/');
+    expect(sitePage('en')).toBe('https://labib.bot/en/');
+    expect(sitePage('ar', 'download')).toBe('https://labib.bot/download/');
+    expect(sitePage('en', 'legal/terms')).toBe('https://labib.bot/en/legal/terms/');
+    expect(sitePage(undefined, 'pricing')).toBe('https://labib.bot/pricing/'); // the site's own language while none is known
+  });
+});
+
 describe('the window’s content security policy', () => {
   it('lets the window reach Labib’s computers and none of AppuBot’s', async () => {
     const { COMPUTERS_ROOT, CRANL_SANDBOX_ROOT } = await import('./site');

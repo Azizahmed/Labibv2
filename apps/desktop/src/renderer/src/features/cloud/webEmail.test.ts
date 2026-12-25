@@ -2,7 +2,8 @@
 /** LABIB: the web version confirms the account's email as the Mac's core does (web/webCore.ts), and passes that refusal on. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CloudAccountView } from '@appubot/protocol';
-import { WebCore } from '../../web/webCore';
+import { setLocale } from '@appubot/chat-core';
+import { WebCore, signInUrl } from '../../web/webCore';
 
 const base = { id: 'acc_1', email: 'sara@example.com', createdAt: 1, signupsOpen: true };
 afterEach(() => vi.unstubAllGlobals());
@@ -36,6 +37,19 @@ describe('the web version and the account’s email', () => {
     expect(views.some((v) => v.account?.emailVerified && !v.account.confirmEmail)).toBe(true);
     await vi.waitFor(() => expect(w.asked.filter((p) => p === '/overview').length).toBeGreaterThan(2));
     expect(((await w.core.call('cloudAccount.status', {})) as CloudAccountView).account?.emailVerified).toBe(true);
+  });
+
+  it('opens the account’s pages and the sign-in page in the app’s language', async () => {
+    const { core } = await web({});
+    const url = async (p: { team?: string; page?: 'delete' }) => ((await core.call('cloudAccount.accountPage', p)) as { url: string }).url;
+    expect(await url({})).toBe('https://run.labib.test/account?lang=en');
+    expect(await url({ team: 'team_1' })).toBe('https://run.labib.test/account/teams/team_1?lang=en');
+    expect(await url({ page: 'delete' })).toBe('https://run.labib.test/account/delete?lang=en');
+    setLocale('ar');
+    try {
+      expect(await url({})).toBe('https://run.labib.test/account?lang=ar');
+      expect(signInUrl()).toMatch(/^\/sign-in\?next=[^&]*&lang=ar$/);
+    } finally { setLocale('en'); }
   });
 
   it('keeps the refusal’s code, so its notice can lead to the code entry; any other stays general', async () => {

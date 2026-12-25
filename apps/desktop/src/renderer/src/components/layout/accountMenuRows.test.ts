@@ -42,7 +42,7 @@ describe('the account menu', async () => {
   const { getState, setState } = await import('../../lib/store');
   const { PhoneAppDialog } = await import('../../features/settings/PhoneApps');
   // LABIB: Settings sits under the rail's account icon, Usage on the rail itself (the owner's call)
-  const { PHONE_DOWNLOAD_URL, PHONE_IN_STORES } = await import('../../lib/links');
+  const { PHONE_IN_STORES, phoneDownloadUrl } = await import('../../lib/links');
   const account = (state: Parameters<typeof mockCloudView>[0]) => {
     const view = mockCloudView(state);
     Object.assign(cloudState, { view, supported: true });
@@ -91,6 +91,6 @@ describe('the account menu', async () => {
     expect(PHONE_IN_STORES).toBe(false);
     expect(html).not.toContain('aria-label="Download on the App Store"');
     expect(html).not.toContain('aria-label="Get it on Google Play"');
-    expect(PHONE_DOWNLOAD_URL).toBe('https://labib.bot');
+    expect(phoneDownloadUrl()).toBe('https://labib.bot/en/'); // in the interface's language (English here)
   });
 });

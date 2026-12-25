@@ -81,6 +81,12 @@ describe('the web pages', () => {
     const [body, sig] = decodeURIComponent(p.split('?t=')[1]!).split('.');
     expect((await h.call('GET', `/portal?t=${encodeURIComponent(`${body}.${sig!.replace(/.$/, (c) => (c === '0' ? '1' : '0'))}`)}`)).status).toBe(400);
     expect((await h.call('GET', p.replace('https://api.test', ''))).status).toBe(302);
+    // the app says its language: the page the link leads to is in it, whatever the browser's own is
+    const said = await h.app.request(`${p.replace('https://api.test', '')}&lang=ar`, { headers: { accept: 'text/html', 'accept-language': 'en' } });
+    const cookie = said.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+    expect([said.status, said.headers.get('location')]).toEqual([302, '/account']);
+    const page = await h.app.request('/account', { headers: { cookie, accept: 'text/html', 'accept-language': 'en' } });
+    expect(await page.text()).toContain('<html lang="ar"');
     // it lapses after a day
     h.advance(25 * 3_600_000);
     expect((await h.call('GET', p.replace('https://api.test', ''))).status).toBe(400);

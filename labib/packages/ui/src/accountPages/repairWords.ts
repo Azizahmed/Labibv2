@@ -102,7 +102,7 @@ function noteWords(notes: readonly string[]): string[] {
 const DONE_LINES: ReadonlySet<string> = new Set(['Done.', 'Your computer is on the newest version.']);
 
 function resultWords(r: CloudRepair, now: number): string {
-  if (r.state === 'failed') return r.message ? t('labib.fix.failedWhy', { why: (repairLineWords(r.message) ?? iso(r.message)).replace(/\.$/, '') }) : t('labib.fix.failedResult');
+  if (r.state === 'failed') return r.message ? t('labib.fix.failedWhy', { why: repairLineWords(r.message)?.replace(/\.$/, '') ?? iso(r.message.replace(/\.$/, '')) }) : t('labib.fix.failedResult');
   if (r.state !== 'done') return '';
   if (r.message && !DONE_LINES.has(r.message)) return repairLineWords(r.message) ?? iso(r.message);
   if (r.kind === 'update') return r.toVersion ? t('labib.fix.updatedTo', { v: iso(String(r.toVersion)) }) : t('labib.fix.updatedNewest');

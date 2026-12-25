@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { SITE } from '@labib/brand';
-import { deleteAccountPage, downloadPage } from './about';
+import { deleteAccountPage, downloadPage, pricingPage } from './about';
 import { translate } from './i18n';
 
 describe('Settings › Delete your account', () => {
@@ -14,6 +14,16 @@ describe('Settings › Delete your account', () => {
     const settings = readFileSync(join(__dirname, '..', '..', 'app', '(tabs)', 'settings.tsx'), 'utf8');
     expect(settings).toContain('Linking.openURL(deleteAccountPage(lang))');
     for (const lang of ['ar', 'en'] as const) expect(translate(lang, 'settings.deleteAccount.hint')).toContain('14');
+  });
+});
+
+describe('the cloud computer’s card', () => {
+  test('opens the plans on the website, a full address in the app’s language', () => {
+    expect(pricingPage('ar')).toBe(`${SITE.web}/pricing/`);
+    expect(pricingPage('en')).toBe(`${SITE.web}/en/pricing/`);
+    for (const file of [['src', 'ui', 'ComputersSheet.tsx'], ['app', 'bot-settings', '[id].tsx']]) {
+      expect(readFileSync(join(__dirname, '..', '..', ...file), 'utf8')).toContain('Linking.openURL(pricingPage(lang))');
+    }
   });
 });
 

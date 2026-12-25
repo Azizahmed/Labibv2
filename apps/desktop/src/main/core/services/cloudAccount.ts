@@ -43,6 +43,11 @@ import { errMsg, RpcError } from '../util';
 
 /** where the backend lives unless `CoreDeps.cloudBackendUrl` says otherwise */
 export const CLOUD_BACKEND_URL = 'https://run.labib.bot';
+/** LABIB: a page of the backend's in the window's language (left as it is until the window has said it: the page then goes by the browser's) */
+const inWindowLanguage = (url: string): string => {
+  const lang = saidWindowLanguage();
+  return lang ? `${url}${url.includes('?') ? '&' : '?'}lang=${lang}` : url;
+};
 /** a sign-in started but not finished is forgotten after this long */
 const SIGN_IN_TTL_MS = 15 * 60_000;
 /**
@@ -632,7 +637,7 @@ export class CloudAccountService {
    */
   async startSignIn(): Promise<{ url: string; state: string }> {
     this.notCloud();
-    const pk = await startPkce(this.backendUrl, CLOUD_SIGNED_IN_LINK);
+    const pk = await startPkce(this.backendUrl, CLOUD_SIGNED_IN_LINK, undefined, saidWindowLanguage()); // LABIB: the page in the window's language
     this.signIn = { state: pk.state, verifier: pk.verifier, at: Date.now() };
     this.publish({});
     if (this.fake) {
@@ -744,9 +749,9 @@ export class CloudAccountService {
   /** The web account page (the plan picker, Change plan, billing; a team's: its members, seats and plan), opened in the browser; the user signs in there with the same account. */
   async accountPage(team?: string, page?: 'delete'): Promise<{ url: string }> {
     this.signedIn();
-    // LABIB: the page where the person deletes their account, in the window's language
-    const url = page ? `${this.backendUrl}/account/${page}${saidWindowLanguage() ? `?lang=${saidWindowLanguage()}` : ''}`
-      : team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`;
+    // LABIB: each in the window's language, and `page`: where the person deletes their account
+    const url = inWindowLanguage(page ? `${this.backendUrl}/account/${page}`
+      : team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`);
     if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(url)).catch(() => undefined);
     return { url };
   }
@@ -781,7 +786,8 @@ export class CloudAccountService {
 
   /** The customer portal (invoices, card, cancel at period end), opened in the browser. */
   async portal(team?: string): Promise<{ url: string; expiresAt: number }> {
-    const r = await this.call(() => this.api.portal(team));
+    const got = await this.call(() => this.api.portal(team));
+    const r = { ...got, url: inWindowLanguage(got.url) }; // LABIB
     if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.url)).catch(() => undefined);
     return r;
   }
