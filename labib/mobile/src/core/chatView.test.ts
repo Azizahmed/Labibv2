@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { blocksOf, clipLength, durationText, failedWords, isBusy, isPictureFile, liveStep, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, workedFor, type Row, type RoomRow } from './chatView';
+import { blocksOf, clipLength, durationText, failedWords, isBusy, isPictureFile, liveStep, previewLine, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, workedFor, type Row, type RoomRow } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -193,6 +193,11 @@ describe('a failed turn’s own words', () => {
     const full = 'Your cloud computer has 64 agent sessions with programs still running. Stop a bot’s background work, or wait for it to finish, and try again.';
     expect(failedWords(full, 'ar')).toContain('بلغ كمبيوترك السحابي حدّه من جلسات الوكلاء، وهو \u206864\u2069');
     expect(failedWords(full, 'en')).toBe(full);
+    // the same turn's line in the agents list: Arabic all through; an answer that only begins with the word stays as written
+    const busy = 'Error: Your cloud computer is already running 3 agents at once. Wait for one to finish, or stop it, and try again.';
+    expect(previewLine(busy, 'ar', true)).toMatch(/^لم يتمكن الوكيل من الإكمال: يشغّل/);
+    expect(previewLine(busy, 'ar', true)).not.toMatch(/[A-Za-z]/);
+    expect(previewLine('Error: no such file', 'en', false)).toBe('Error: no such file');
     expect(failedWords('Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);
     expect(failedWords('Your cloud computer is already running 3 agents at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);
     expect(failedWords('ECONNRESET', 'ar')).toBe('ECONNRESET');

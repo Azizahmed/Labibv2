@@ -24,7 +24,7 @@ export const FREE_REFUSALS = {
   badDate: { ar: 'اختر تاريخا بعد اليوم، خلال ثلاث سنوات.', en: 'Pick a date after today, within three years.' },
   paysAlready: { ar: 'هذا الشخص يدفع لباقة الآن. أكّد أدناه لتصبح مجانية.', en: 'This person pays for a plan now. Confirm below to make it free.' },
   settingUp: { ar: 'كمبيوتره قيد التجهيز الآن. حاول بعد بضع دقائق.', en: 'Their computer is being set up right now. Try again in a few minutes.' },
-  setupFailed: { ar: 'لم يكتمل تجهيز كمبيوتره، وجزء منه باقٍ على خادمه. يجب إصلاح ذلك أولا.', en: 'Setting up their computer didn’t finish, and part of it is still on its server. That needs fixing first.' },
+  setupFailed: { ar: 'لم يكتمل تجهيز كمبيوتره، وبقي جزء منه على خادمه. يجب إصلاح ذلك أولا.', en: 'Setting up their computer didn’t finish, and part of it is still on its server. That needs fixing first.' },
   elsewhere: { ar: 'لهذا الشخص كمبيوتر على خادم آخر. انقله أولا من قسم الخوادم، أو افتح صفحته لإعطائه الباقة حيث هو.', en: 'This person has a computer on another server. Move it first under Servers, or open their page to give them the plan where it is.' },
   pickServer: { ar: 'اختر الخادم.', en: 'Pick a server.' },
   noServer: { ar: 'لم يعد هذا الخادم موجودا. حدّث الصفحة.', en: 'That server is no longer there. Refresh the page.' },

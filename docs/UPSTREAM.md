@@ -544,6 +544,14 @@
 | `apps/desktop/src/main/electron/deeplinks.test.ts` | اختبار `take` | تجربة النسخة المبنية بجانب النسخة المثبتة دون لمس روابطها أو اختصاراتها | نسخة Windows، 2026-12-25 |
 | `packages/chat-core/src/releases.ts` | «ما الجديد» لنسخة 2026.1225.1 بالعربية والإنجليزية | يراها الناس بعد التحديث | نسخة Windows، 2026-12-25 |
 | `packages/chat-core/src/whatsNew.test.ts` | أحدث نسخة في «ما الجديد» | النسخة الجديدة | نسخة Windows، 2026-12-25 |
+| `apps/desktop/src/main/core/services/system.ts` | «خطة» صارت «باقة» في سطر عربي واحد | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/cloud/serverLines.labib.test.ts` | السطور المتوقعة بكلمة «باقة» | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/settings/sections/accountPagesArabic.test.ts` | السطور المتوقعة بكلمة «باقة» | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/settings/sections/usageLimits.test.ts` | السطور المتوقعة بكلمة «باقة» | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
+| `apps/desktop/src/renderer/src/features/settings/sections/accountPages.test.ts` | تعليق قديم عن حذف الحساب | الحذف من صفحة الشخص، لا عبر الدعم | تكملة التطبيقات، 2026-12-25 |
+| `packages/chat-core/src/i18n/translations.ts` | «خطة» صارت «باقة» حيث المقصود الاشتراك | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
+| `packages/chat-core/src/i18n/upstream/{chat,cloud,core,main,prefs,shared,shell}.ar.ts` | «خطة» صارت «باقة» حيث المقصود الاشتراك، وبقيت كلمات البحث القديمة | لبيب يسمّي ما يدفعه العميل «باقة»، ويترك «خطة» لخطة العمل | تكملة التطبيقات، 2026-12-25 |
+| `packages/chat-core/src/cloudRepair.ts` و`packages/chat-core/src/i18n/upstream/shared.{en,ar}.ts` | نص تأكيد Recover | عند ضيق مساحة الخادم لا يعيد Recover نسخة أقدم فوق الملفات | تكملة التطبيقات، 2026-12-25 |
 
 ## سجل الدمج
 

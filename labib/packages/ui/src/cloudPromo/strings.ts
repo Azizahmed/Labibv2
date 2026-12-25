@@ -15,7 +15,7 @@ export const CLOUD_PROMO_EN: Table = {
 export const CLOUD_PROMO_AR: Table = {
   'labib.cloudPromo.title': 'وكلاؤك يعملون على مدار الساعة',
   'labib.cloudPromo.line': 'كمبيوتر في السحابة لوكلائك، يعمل حتى حين ينام هذا الكمبيوتر.',
-  'labib.cloudPromo.seePlans': 'اطّلع على الخطط',
+  'labib.cloudPromo.seePlans': 'اطّلع على الباقات',
   'labib.cloudPromo.try_zero': 'جرّبه مجانا',
   'labib.cloudPromo.try_one': 'جرّبه مجانا يوما واحدا',
   'labib.cloudPromo.try_two': 'جرّبه مجانا يومين',

@@ -498,7 +498,7 @@ describe('wake on join', () => {
 describe('http and stopping', () => {
   it('answers /health, keeps /stats for the token, and 404s the rest', async () => {
     const { httpUrl } = await startRelay({ statsToken: 'stats-token-1234567' });
-    expect(await (await fetch(`${httpUrl}/health`)).json()).toEqual({ ok: true });
+    expect(await (await fetch(`${httpUrl}/health`)).json()).toEqual({ ok: true, push: false });
     expect((await fetch(`${httpUrl}/`)).status).toBe(200);
     expect((await fetch(`${httpUrl}/nope`)).status).toBe(404);
     expect((await fetch(`${httpUrl}/health`, { method: 'POST' })).status).toBe(405);

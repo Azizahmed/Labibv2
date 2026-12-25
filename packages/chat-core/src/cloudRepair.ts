@@ -48,7 +48,8 @@ export const REPAIR_OPTIONS: Readonly<Record<CloudRepairKind, RepairOption>> = {
     summary: 'Saves what it can, rebuilds your Labib computer on the newest version, then puts your files back.',
     when: 'For a computer that is stuck or won’t answer.',
     keeps: ['Your bots, chats, files, memory and sign-ins, as saved at the start', 'Apps and tools you installed in your home folder', 'Every paired phone, Mac and team member'],
-    note: 'Running work restarts in about a minute. If a fresh copy can’t be saved, it uses the newest saved one.',
+    // LABIB: a server with no room for a copy leaves the files as they are (labib/server computers.ts)
+    note: 'Running work restarts in about a minute. If the server has no room for a fresh copy, your files stay as they are. If the copy fails for another reason, the newest saved one is used.',
   },
   reset: {
     kind: 'reset', title: 'Reset', confirm: 'Reset', danger: true,

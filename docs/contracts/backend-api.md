@@ -557,6 +557,7 @@ For the separate relay task. Sources: `packages/protocol/src/connect.ts`, `conne
   (the shared secret; the route is `404` until the server has `RELAY_TOKEN`, `401` for a wrong one, 30 wrong tries a minute per address). Answers: `200 { ok, state, woke }` (`woke: true` when a sleeping or stopped computer was queued to wake;
   a running or waking one is left alone), `404 not_found` (no computer has that room: a desktop's room), `409` with the state's own code (`on_hold`, `export_only`, `suspended`, `not_ready`: never woken). The relay asks about a room at most every 30 s
   and forgets a `404` room for 10 minutes. The phone isn't held: its next try finds the computer.
+  **Phone notifications** (built: `labib/relay`): `GET` and `POST <relay>/push` (`packages/protocol/src/push.ts`), signed by the room's key and carrying the same relay pass in `x-connect-ticket`; this backend has no part in them.
   Cloud computers don't need the relay to be reached: the app dials `wss://<publicUrl host>/secure` directly (`cloudDirectUrl`, `connect.ts:85`).
 
 ---

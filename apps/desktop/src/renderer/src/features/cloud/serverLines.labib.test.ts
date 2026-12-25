@@ -25,10 +25,10 @@ describe('the backend’s lines in the window', () => {
     // a plan's size that didn't happen: said on the awake or sleeping computer, with the support address
     const resize = 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.';
     for (const p of ['running', 'asleep'] as const) {
-      expect(phaseWords(p, view({ state: p, message: resize, computer: {} }))).toMatchObject({ tone: 'warning', line: 'تعذّر تغيير كمبيوترك إلى حجم خطتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.' });
+      expect(phaseWords(p, view({ state: p, message: resize, computer: {} }))).toMatchObject({ tone: 'warning', line: 'تعذّر تغيير كمبيوترك إلى حجم باقتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.' });
     }
     expect(phaseWords('failed', view({ message: 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.' })).line)
-      .toBe('تعذّر إعداد كمبيوترك بحجم خطتك. راسلنا على support@labib.bot وسنحلّ الأمر.');
+      .toBe('تعذّر إعداد كمبيوترك بحجم باقتك. راسلنا على support@labib.bot وسنحلّ الأمر.');
     // a line the backend adds later: the phase's own Arabic, not English
     expect(phaseWords('provisioning', view({ progress: 'Copying your files' })).line).not.toMatch(/[A-Za-z]/);
   });

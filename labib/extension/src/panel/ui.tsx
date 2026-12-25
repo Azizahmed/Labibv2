@@ -1,8 +1,11 @@
 /** The panel's small parts. */
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
+import { APP, markParts, type MarkEyes } from '@labib/brand';
 import { LabibAvatar, avatarForBot } from '@labib/avatar';
 import type { Bot, Group } from '@appubot/protocol';
 import { firstStrongDir, groupTileLayout } from '@appubot/chat-core';
+import type { Lang } from '../shared/types';
+import { digitsOf } from '../shared/code';
 import { useT } from './client';
 
 const PATHS = {
@@ -29,11 +32,38 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
   return <div className="field"><label htmlFor={id}>{label}</label>{children(id, error || hint ? `${id}-d` : undefined)}{error ? <p id={`${id}-d`} className="err" role="alert">{error}</p> : hint ? <p id={`${id}-d`} className="hint">{hint}</p> : null}</div>;
 }
 export function TextInput(p: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) { return <input {...p} className={`input ${p.className ?? ''}`} dir={p.dir ?? 'auto'} />; }
+/**
+ * The six digits of a code, as the website asks for them: six boxes drawn under one ordinary input, so paste, the
+ * browser's own filling in and a screen reader work as anywhere. The boxes run left to right in either language.
+ */
+export function CodeInput({ id, value, bad, disabled, described, onChange }: { id: string; value: string; bad?: boolean; disabled?: boolean; described?: string; onChange: (digits: string) => void }) {
+  return (
+    <div className={bad ? 'slots bad' : 'slots'}>
+      <span aria-hidden>{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className={i === Math.min(value.length, 5) ? 'at' : undefined}>{value[i] ?? ''}</i>)}</span>
+      <input id={id} name="code" dir="ltr" autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={12} disabled={disabled} aria-invalid={bad || undefined} aria-describedby={described} value={value} onChange={(e) => onChange(digitsOf(e.target.value))} />
+    </div>
+  );
+}
 export function Switch({ on, onChange, label, sub, disabled }: { on: boolean; onChange: (on: boolean) => void; label: string; sub?: string; disabled?: boolean }) {
   return <label className="switch"><span>{label}{sub ? <small>{sub}</small> : null}</span><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /><i aria-hidden /></label>;
 }
 export function Choice<V extends string>({ value, options, onChange, label }: { value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; label: string }) {
   return <div className="choice" role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
+}
+
+/** The sign-in's look, the website's own (labib/server look.ts): Labib's face over the edge of one card, the name and the other language above it. */
+export function Front({ lang, eyes = 'open', onBack, onLang, children }: { lang: Lang; eyes?: MarkEyes; onBack?: { label: string; go: () => void }; onLang?: (lang: Lang) => void; children: ReactNode }) {
+  const m = markParts('labib');
+  const other = lang === 'ar' ? 'en' : 'ar';
+  return (
+    <main className="front">
+      <header>{onBack ? <IconButton name="back" flip label={onBack.label} onClick={onBack.go} /> : <b>{lang === 'ar' ? APP.nameAr : APP.name}</b>}{onLang ? <button type="button" lang={other} onClick={() => onLang(other)}>{other === 'ar' ? 'العربية' : 'English'}</button> : null}</header>
+      <div className="front-in">
+        <div className="front-face"><svg className="mark" viewBox={m.viewBox} width={m.width} data-eyes={eyes} aria-hidden focusable="false" dangerouslySetInnerHTML={{ __html: m.inner }} /></div>
+        <div className="front-card">{children}</div>
+      </div>
+    </main>
+  );
 }
 
 export function Page({ title, onBack, right, children, foot }: { title: ReactNode; onBack?: () => void; right?: ReactNode; children: ReactNode; foot?: ReactNode }) {

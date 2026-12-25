@@ -1,23 +1,15 @@
 /** The three ways in, one at a time on a quiet page. */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { APP, markSvg } from '@labib/brand';
+import type { MarkEyes } from '@labib/brand';
 import { spacedCode } from '@labib/bridge/requests';
 import type { SignInView } from '../shared/types';
 import { client, clock, failureText, langOf, useModel, useT } from './client';
-import { Button, Field, IconButton, Spinner, TextInput, useNow } from './ui';
+import { Button, CodeInput, Field, Front, Spinner, TextInput, useNow } from './ui';
 
-function Frame({ children, onBack }: { children: ReactNode; onBack?: () => void }) {
+function Frame({ children, eyes, onBack }: { children: ReactNode; eyes?: MarkEyes; onBack?: () => void }) {
   const t = useT();
   const lang = langOf(useModel().state);
-  return (
-    <main className="signin">
-      {onBack ? <IconButton className="signin-back" name="back" flip label={t('back')} onClick={onBack} /> : null}
-      <div className="signin-in">
-        <div className="brand"><span className="mark" aria-hidden dangerouslySetInnerHTML={{ __html: markSvg }} /><span className="word">{lang === 'ar' ? APP.nameAr : APP.name}</span></div>
-        {children}
-      </div>
-    </main>
-  );
+  return <Front lang={lang} {...(eyes ? { eyes } : {})} {...(onBack ? { onBack: { label: t('back'), go: onBack } } : {})} onLang={(l) => void client.try(() => client.call('settings.set', { patch: { lang: l } }))}>{children}</Front>;
 }
 
 /** what `parseIdentifier` on the server takes, near enough to catch a slip before it is sent */
@@ -44,8 +36,7 @@ function Start({ v }: { v: Extract<SignInView, { step: 'start' }> }) {
   const apps = (e: FormEvent) => { e.preventDefault(); const identifier = ready(false); if (identifier) void client.try(() => client.call('signIn.apps', { identifier })); };
   return (
     <Frame>
-      <h1>{t('in.title')}</h1>
-      <p className="sub">{t('in.sub')}</p>
+      <div className="head"><h1>{t('in.title')}</h1><p>{t('in.sub')}</p></div>
       <form onSubmit={apps} noValidate>
         <Field label={t('in.id')} error={bad ?? (v.error ? failureText(lang, v.error) : null)}>
           {(fid, d) => <TextInput ref={field} id={fid} aria-describedby={d} aria-invalid={!!bad || undefined} name="identifier" autoComplete="username" inputMode="email" dir="ltr" spellCheck={false} autoCapitalize="none" placeholder={t('in.id.hint')} value={id} onChange={(e) => { setId(e.target.value); setBad(null); }} />}
@@ -70,9 +61,8 @@ function Waiting({ v }: { v: Extract<SignInView, { step: 'waiting' }> }) {
   const cancel = () => void client.try(() => client.call('signIn.cancel'));
   const wait = v.resendAt - now;
   return (
-    <Frame onBack={cancel}>
-      <h1>{t('wait.title')}</h1>
-      <p className="sub">{t('wait.sub')}</p>
+    <Frame onBack={cancel} eyes={v.ended ? 'closed' : 'end'}>
+      <div className="head"><h1>{t('wait.title')}</h1><p>{t('wait.sub')}</p></div>
       <div className={v.ended ? 'codebox off' : 'codebox'}><CodeShown code={v.code} label={t('code.label')} />
         <p role="status">{v.ended ? (v.error ? failureText(lang, v.error) : t('wait.ended')) : <><Spinner /> {t('wait.left', { time: clock(v.expiresAt - now) })}</>}</p>
       </div>
@@ -95,16 +85,16 @@ function Code({ v }: { v: Extract<SignInView, { step: 'code' }> }) {
   useEffect(() => { if (v.error && !v.busy) setCode((c) => (c === sent.current ? '' : c)); }, [v.error, v.busy]);
   const wait = v.resendAt - now;
   return (
-    <Frame onBack={() => void client.try(() => client.call('signIn.cancel'))}>
-      <h1>{t('code.title')}</h1>
-      <p className="sub">{t('code.sub', { name: v.identifier })}</p>
+    <Frame onBack={() => void client.try(() => client.call('signIn.cancel'))} eyes="down">
+      <div className="head"><h1>{t('code.title')}</h1><p>{t('code.sub', { name: v.identifier })}</p></div>
       <form onSubmit={(e) => { e.preventDefault(); verify(code); }} noValidate>
         <Field label={t('code.label')} error={v.error ? failureText(lang, v.error) : null}>
-          {(id, d) => <TextInput id={id} aria-describedby={d} className="digits" autoFocus dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} disabled={v.busy === 'verify'} onChange={(e) => { const c = e.target.value.replace(/[^\d٠-٩۰-۹]/g, '').slice(0, 6); setCode(c); if (c.length === 6 && c !== code) verify(c); }} />}
+          {(id, d) => <CodeInput id={id} value={code} bad={!!v.error && !code} disabled={v.busy === 'verify'} {...(d ? { described: d } : {})} onChange={(c) => { setCode(c); if (c.length === 6 && c !== code) verify(c); }} />}
         </Field>
         <Button kind="main" type="submit" busy={v.busy === 'verify'} disabled={code.length !== 6}>{t('code.go')}</Button>
       </form>
       <button type="button" className="link" disabled={wait > 0 || !!v.busy} onClick={() => void client.try(() => client.call('signIn.resend'))}>{wait > 0 ? t('code.again.in', { time: clock(wait) }) : t('code.again')}</button>
+      <p className="hint">{t('code.none')}</p>
     </Frame>
   );
 }

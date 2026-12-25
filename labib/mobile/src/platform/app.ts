@@ -23,7 +23,7 @@ import { cardAhead, cardCall, type CardPart } from '../core/cards';
 import type { FormValues } from '../core/forms';
 import type { Look, ThemeSetting } from '../core/theme';
 import type { UiEvent } from '@labib/genui';
-import { pushRegistration, supportsPush } from '../core/push';
+import { isOnScreen, pushRegistration, supportsPush } from '../core/push';
 import { fetchWithSignal, parsePairingText, pairingDevice, type PairInfo } from '../core/pairing';
 import { cloudAddress, findRoute } from '../core/route';
 import { homeOf, isCloudCopy, noteLabib, otherCopies, standIn, type Runs } from '../core/oneLabib';
@@ -42,7 +42,7 @@ import { emptyTasks, tasksAnswered, tasksNotRead, tasksOnArrival, withTask, type
 import { rosterToKeep, type KeptRoster } from '../core/rosterKept';
 import { emptyNotes, withNote, type NoteSave, type PhoneNotes } from '../core/notes';
 import { ComputerLink } from './link';
-import { ensurePush, type PushAvailability } from './push';
+import { ensurePush, forgetPushToken, type PushAvailability } from './push';
 import * as storage from './storage';
 
 export interface Model {
@@ -642,6 +642,8 @@ export async function unpair(id: string): Promise<void> {
     const mine = m.computers.computers.find((c) => c.id === id)?.deviceId;
     if (mine) await link.call('devices.revoke', { id: mine }, { timeoutMs: 4000 }).catch(() => undefined);
   }
+  // whatever that computer does, it can't notify this phone any more; the ones left are told the new token
+  void forgetPushToken().then(() => syncPush(false));
   await storage.deleteToken(id).catch(() => undefined);
   await forgetKept(id);
   patchWorkspaces((w) => forgetComputer(w, id));
@@ -702,6 +704,14 @@ export async function setPushPrefs(next: Partial<PhoneSettings['push']>): Promis
   patch(() => ({ settings }));
   await storage.saveSettings(settings);
   await syncPush(typeof next.on === 'boolean' && next.on);
+  // off is off for every paired computer, not only the one that could just be told
+  if (next.on === false) await forgetPushToken();
+}
+
+/** Whether a notification is about the chat this phone is showing. */
+export function showsNotice(data: unknown): boolean {
+  const m = model.get();
+  return isOnScreen(data, { deviceId: activeComputer(m.computers)?.deviceId, threadId: m.openThreadId });
 }
 
 /**

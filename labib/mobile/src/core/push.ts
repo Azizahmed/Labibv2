@@ -1,13 +1,10 @@
 /**
  * Phone notifications, the phone's half (protocol push.ts has the contract). The computer asks the relay to send them
  * through Firebase Cloud Messaging (`POST /push` on the relay, signed with the computer's key), so they reach a phone
- * whose app is closed. For that the phone tells each computer its FCM token (`devices.setPush`), and says now and then
- * that it is in front (`devices.presence`) so nothing is pushed for what it already shows.
+ * whose app is closed. For that the phone tells each computer its FCM token (`devices.setPush`).
  *
- * TODO(labib/server): the relay that does the sending (`relay.labib.bot`) is Labib's own server and is not built
- * yet (docs/PLAN.md, phase 5), nor is the Firebase project it needs a service account of. Until then a registered phone
- * simply never gets a push. The phone side below is complete for Android; iOS needs the extra step in
- * platform/push.ts (an FCM token, not the raw APNs one).
+ * The relay's half is labib/relay/src/push.ts. Complete for Android; iOS needs the extra step in platform/push.ts (an
+ * FCM token, not the raw APNs one).
  */
 import { PUSH_KINDS, PUSH_SINCE_PROTOCOL, PushKindSchema, type PushData, type PushKind, type PushRegistration } from '@appubot/protocol';
 import type { Computer } from './computers';
@@ -50,6 +47,12 @@ export function pushTarget(data: unknown, computers: readonly Computer[]): PushT
   if (d.kind === 'needs-you') return { computerId: computer.id, href: '/approvals' };
   if (d.botId) return { computerId: computer.id, href: `/bot/${encodeURIComponent(d.botId)}${d.threadId ? `?thread=${encodeURIComponent(d.threadId)}` : ''}` };
   return { computerId: computer.id, href: '/' };
+}
+
+/** Whether a notification is about the chat on screen: the person is looking at it, so no banner over it. A request that needs them always shows. */
+export function isOnScreen(data: unknown, shown: { deviceId?: string; threadId: string | null }): boolean {
+  const d = parsePushData(data);
+  return !!d && d.kind !== 'needs-you' && !!d.threadId && d.threadId === shown.threadId && d.deviceId === shown.deviceId;
 }
 
 export const kindWanted = (prefs: PhoneSettings['push'], kind: PushKind): boolean => prefs.kinds.includes(kind);

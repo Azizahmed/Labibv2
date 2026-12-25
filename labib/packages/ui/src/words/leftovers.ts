@@ -161,7 +161,7 @@ export const LEFTOVERS_AR: Table = {
   'labib.lo.update.reopensVersion': 'ثم يفتح لبيب من جديد بالإصدار {version}.',
   'labib.lo.update.restart': 'أعد التشغيل',
 
-  'labib.lo.providers.limitsFailed': 'تعذّرت قراءة حدود الخطة',
+  'labib.lo.providers.limitsFailed': 'تعذّرت قراءة حدود الباقة',
   'labib.lo.providers.modelsFailed': 'تعذّرت قراءة نماذج الوكيل',
   'labib.lo.providers.customFailed': 'تعذّرت قراءة نماذجك المخصّصة',
   'labib.lo.system.infoFailed': 'تعذّر تحميل معلومات النظام',

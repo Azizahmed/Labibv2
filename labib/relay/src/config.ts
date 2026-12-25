@@ -1,8 +1,9 @@
 /**
  * Everything the relay reads from its environment (labib/relay/README.md and .env.example list them). Nothing is read
- * from a file in the repository: the one secret the relay holds is the backend's shared token, and the one key it holds is
- * public.
+ * from a file in the repository. The relay holds two secrets: the backend's shared token and, once notifications are on,
+ * the Firebase service account (`push.account`: a key object, which prints as nothing).
  */
+import { readServiceAccount, type ServiceAccount } from './fcm';
 
 export type TicketMode = 'require' | 'allow' | 'off';
 
@@ -33,6 +34,17 @@ export interface RelayLimits {
   phoneBufferBytes: number;
   /** bytes queued for a computer that doesn't read: past it the phone that is sending is dropped with 1013 */
   hostBufferBytes: number;
+  /** calls to /push one address may make per minute (a computer that was quiet makes two for one notice) */
+  pushCallsPerIpPerMin: number;
+  /** push requests one computer may make per minute (up to 10 messages each) */
+  pushCallsPerComputerPerMin: number;
+  /** messages all the computers of one account may send per minute */
+  pushesPerAccountPerMin: number;
+  /** messages one phone may be sent per minute, and per hour, by all its computers */
+  pushesPerPhonePerMin: number;
+  pushesPerPhonePerHour: number;
+  /** messages on their way to Firebase at once */
+  pushesInFlight: number;
 }
 
 export interface RelayTimers {
@@ -68,6 +80,11 @@ export interface RelayConfig {
     /** wake calls in flight at once; more are dropped */
     concurrency: number;
   };
+  /**
+   * Phone notifications: the Firebase service account that sends them, or null (off). A key that can't be used doesn't
+   * stop the relay, which everything else needs: `problem` says what is wrong with it, without any of its text.
+   */
+  push: { account: ServiceAccount | null; problem: string | null };
   /** `GET /stats` takes this as a bearer token; null: the route is closed */
   statsToken: string | null;
   limits: RelayLimits;
@@ -99,6 +116,12 @@ export function defaultLimits(): RelayLimits {
     hostMsgsPerSec: 4000,
     phoneBufferBytes: 16 * 1024 * 1024,
     hostBufferBytes: 64 * 1024 * 1024,
+    pushCallsPerIpPerMin: 240,
+    pushCallsPerComputerPerMin: 30,
+    pushesPerAccountPerMin: 120,
+    pushesPerPhonePerMin: 20,
+    pushesPerPhonePerHour: 200,
+    pushesInFlight: 200,
   };
 }
 
@@ -121,6 +144,9 @@ export function loadRelayConfig(env: Record<string, string | undefined> = proces
   const statsToken = env.STATS_TOKEN?.trim() || null;
   if (statsToken && statsToken.length < 16) problems.push('STATS_TOKEN must be at least 16 characters');
 
+  const firebase = env.FIREBASE_SERVICE_ACCOUNT?.trim();
+  const read = firebase ? readServiceAccount(firebase) : null;
+
   let cfg: RelayConfig | undefined;
   try {
     const L = defaultLimits();
@@ -139,6 +165,7 @@ export function loadRelayConfig(env: Record<string, string | undefined> = proces
         timeoutMs: num(env, 'WAKE_TIMEOUT_SECONDS', 5, 0.1) * 1000,
         concurrency: Math.floor(num(env, 'WAKE_CONCURRENCY', 8, 1)),
       },
+      push: { account: read && 'account' in read ? read.account : null, problem: read && 'problem' in read ? read.problem : null },
       statsToken,
       limits: {
         frameBytes: num(env, 'MAX_FRAME_BYTES', L.frameBytes, 1024),
@@ -154,6 +181,12 @@ export function loadRelayConfig(env: Record<string, string | undefined> = proces
         hostMsgsPerSec: num(env, 'HOST_MSGS_PER_SEC', L.hostMsgsPerSec, 1),
         phoneBufferBytes: num(env, 'PHONE_BUFFER_BYTES', L.phoneBufferBytes, 1024),
         hostBufferBytes: num(env, 'HOST_BUFFER_BYTES', L.hostBufferBytes, 1024),
+        pushCallsPerIpPerMin: num(env, 'PUSH_CALLS_PER_IP_PER_MIN', L.pushCallsPerIpPerMin, 1),
+        pushCallsPerComputerPerMin: num(env, 'PUSH_CALLS_PER_COMPUTER_PER_MIN', L.pushCallsPerComputerPerMin, 1),
+        pushesPerAccountPerMin: num(env, 'PUSHES_PER_ACCOUNT_PER_MIN', L.pushesPerAccountPerMin, 1),
+        pushesPerPhonePerMin: num(env, 'PUSHES_PER_PHONE_PER_MIN', L.pushesPerPhonePerMin, 1),
+        pushesPerPhonePerHour: num(env, 'PUSHES_PER_PHONE_PER_HOUR', L.pushesPerPhonePerHour, 1),
+        pushesInFlight: num(env, 'PUSHES_IN_FLIGHT', L.pushesInFlight, 1),
       },
       timers: {
         challengeMs: num(env, 'CHALLENGE_TIMEOUT_MS', T.challengeMs, 10),

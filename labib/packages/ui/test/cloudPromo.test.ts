@@ -28,7 +28,7 @@ describe('the cloud card', () => {
     expect(cloudPromoCta(3)).toBe('جرّبه مجانا 3 أيام');
     expect(cloudPromoCta(2)).toBe('جرّبه مجانا يومين');
     expect(cloudPromoCta(14)).toBe('جرّبه مجانا 14 يوما');
-    expect(cloudPromoCta(0)).toBe('اطّلع على الخطط');
+    expect(cloudPromoCta(0)).toBe('اطّلع على الباقات');
     setLocale('en');
   });
 

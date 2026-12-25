@@ -2,10 +2,9 @@
  * Notification permission and the phone's push token (expo-notifications). core/push.ts is the logic; this is the
  * platform. What reaches the computer is `devices.setPush` (platform/app.ts `syncPush`).
  *
- * TODO(labib/server): the relay that sends the pushes (relay.labib.bot: `POST /push`, protocol push.ts) and the
- * Firebase project behind it are Labib's own server work, not built yet (docs/PLAN.md, phase 5). The owner creates the
- * Firebase project, adds `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) to labib/mobile (see
- * app.config.js and README.md), and gives the relay the project's service account.
+ * The relay sends the pushes (relay.labib.bot: `POST /push`, labib/relay/src/push.ts) through the owner's Firebase
+ * project: the app is built with that project's `google-services.json` and the relay holds its service account
+ * (README.md, "Push notifications").
  *
  * TODO(ios): the relay sends through Firebase Cloud Messaging, whose token on iOS is not the raw APNs token that
  * `getDevicePushTokenAsync` gives. Getting it takes the Firebase iOS SDK (`@react-native-firebase/messaging`, which needs a
@@ -27,12 +26,15 @@ export type PushAvailability =
   | { state: 'unsupported'; reason: 'simulator' | 'ios_fcm' | 'no_token' };
 
 let handled = false;
-/** How a notification that arrives while the app is open shows: the computer sends none for what the phone is showing, so any that comes is wanted. */
-export function setupNotifications(): void {
+/** How a notification that arrives while the app is open shows: as a banner, unless its chat is the one on screen (`onScreen`): computers send it either way. */
+export function setupNotifications(onScreen: (data: unknown) => boolean): void {
   if (handled) return;
   handled = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    handleNotification: async (n) => {
+      const show = !onScreen(n.request.content.data);
+      return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false };
+    },
   });
   if (Platform.OS === 'android') {
     void Notifications.setNotificationChannelAsync('default', {
@@ -47,6 +49,18 @@ export async function pushPermission(): Promise<'granted' | 'denied' | 'undeterm
   return p.granted ? 'granted' : p.canAskAgain ? 'undetermined' : 'denied';
 }
 
+let forgetting: Promise<void> = Promise.resolve();
+/**
+ * End this phone's token, so no computer that was told it can notify the phone any more: when the person unpairs one
+ * (it may be off, or not Labib as we made it, and keep the token), or switches notifications off. The next
+ * registration gets a new token; a computer still holding the old one is told it is dead and forgets it.
+ */
+export function forgetPushToken(): Promise<void> {
+  // iPhones give no token yet, and an Android build without Firebase has none to end
+  if (Platform.OS === 'android') forgetting = forgetting.then(() => Notifications.unregisterForNotificationsAsync()).catch(() => undefined);
+  return forgetting;
+}
+
 /**
  * The token to register with a computer. `ask`: show the OS's permission prompt if it hasn't been answered (only when
  * the person switched notifications on, never at startup).
@@ -57,6 +71,8 @@ export async function ensurePush(ask: boolean): Promise<PushAvailability> {
   if (!p.granted && ask && p.canAskAgain) p = await Notifications.requestPermissionsAsync();
   if (!p.granted) return p.canAskAgain && !ask ? { state: 'undetermined' } : { state: 'denied' };
   if (Platform.OS === 'ios' && !IOS_FCM_READY) return { state: 'unsupported', reason: 'ios_fcm' };
+  // never the token that is being ended
+  await forgetting;
   try {
     const t = await Notifications.getDevicePushTokenAsync();
     return typeof t.data === 'string' && t.data ? { state: 'ready', token: t.data, platform: Platform.OS === 'ios' ? 'ios' : 'android' } : { state: 'unsupported', reason: 'no_token' };

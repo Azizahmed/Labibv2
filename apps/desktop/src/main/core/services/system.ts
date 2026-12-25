@@ -91,7 +91,7 @@ export class SystemService {
   /** LABIB: why nothing new is taken then. */
   planOver(): string {
     return windowLanguage() === 'ar'
-      ? 'انتهت خطتك. يُكمل لبيب هنا ما كان قيد العمل ولا يبدأ جديدا، ويتابع على جهازك.'
+      ? 'انتهت باقتك. يُكمل لبيب هنا ما كان قيد العمل ولا يبدأ جديدا، ويتابع على جهازك.'
       : 'Your plan has ended. Labib is finishing what was under way here and takes nothing new. It goes on on your computer.';
   }
 

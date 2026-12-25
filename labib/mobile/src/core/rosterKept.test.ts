@@ -25,7 +25,7 @@ const fakeStore = (map: Map<string, string>): KeptStore => ({
   delete: async (k) => { map.delete(k); },
 });
 
-vi.mock('../platform/push', () => ({ ensurePush: async () => ({ state: 'unknown' }) }));
+vi.mock('../platform/push', () => ({ ensurePush: async () => ({ state: 'unknown' }), forgetPushToken: async () => undefined }));
 vi.mock('../platform/storage', async () => {
   const kept = await import('./rosterKept');
   // a new keeper each time: nothing remembered from the last launch but what the store holds

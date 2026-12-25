@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { setLocale } from '@appubot/chat-core';
 import { z } from 'zod';
 import '@labib/avatar/avatar.css';
+import '@labib/brand/mark.css';
 import './panel.css';
 import { Chat, Room } from './Chat';
 import { client, langOf, useModel } from './client';

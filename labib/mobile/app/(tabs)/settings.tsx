@@ -6,7 +6,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, ScrollView, View } from 'react-native';
-import { downloadPage } from '../../src/core/about';
+import { deleteAccountPage, downloadPage } from '../../src/core/about';
 import { activeComputer } from '../../src/core/computers';
 import { connLabel, routeLabel } from '../../src/core/conn';
 import { entryOf, shownName } from '../../src/core/oneLabib';
@@ -90,12 +90,13 @@ export default function Settings() {
   const matchedLangs = LANG_OPTIONS.filter((o) => match(t('settings.language'), o.value === 'auto' ? t('settings.language.auto') : o.native));
   const showPushOn = match(t('settings.notifications'), t('settings.push.on'), pushNote);
   const showPushPrev = match(t('settings.notifications'), t('settings.push.previews'), t('settings.push.previews.hint'));
+  const showDelete = match(t('settings.account'), t('settings.deleteAccount'), t('settings.deleteAccount.hint'));
   const showVersion = match(t('settings.about'), t('settings.version'));
   const showUpdate = match(t('settings.about'), t('settings.update'), t('settings.update.hint'));
 
   const anyMatched = showComputer || showComputers || showShares || showTeam || showGroups || showApps || showTasks || showWs
     || matchedTeams.length > 0 || matchedThemes.length > 0 || matchedLooks.length > 0 || showVoice || matchedLangs.length > 0
-    || showPushOn || showPushPrev || showVersion || showUpdate;
+    || showPushOn || showPushPrev || showDelete || showVersion || showUpdate;
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -208,6 +209,13 @@ export default function Settings() {
             {showPushOn ? <Row bareIcon icon="bell" label={t('settings.push.on')} value={pushNote || undefined} trailing={<Switch value={settings.push.on} onValueChange={(on) => { void setPushPrefs({ on }); }} label={t('settings.push.on')} />} last={!showPushPrev && push.state !== 'denied'} /> : null}
             {showPushPrev ? <Row bareIcon icon="info" label={t('settings.push.previews')} value={t('settings.push.previews.hint')} trailing={<Switch value={settings.push.previews} onValueChange={(previews) => { void setPushPrefs({ previews }); }} label={t('settings.push.previews')} />} last={push.state !== 'denied'} /> : null}
             {push.state === 'denied' ? <Row bareIcon icon="settings" label={t('settings.push.openSettings')} onPress={() => { void Linking.openSettings(); }} last trailing={chevron} /> : null}
+          </Section>
+        ) : null}
+
+        {/* the page asks again who it is, and waits 14 days; the app stores want the way to it here */}
+        {showDelete ? (
+          <Section title={t('settings.account')}>
+            <Row bareIcon danger icon="trash" label={t('settings.deleteAccount')} value={t('settings.deleteAccount.hint')} onPress={() => { void Linking.openURL(deleteAccountPage(lang)); }} last trailing={chevron} />
           </Section>
         ) : null}
 
