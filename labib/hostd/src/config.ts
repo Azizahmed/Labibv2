@@ -61,6 +61,11 @@ const EnvSchema = z.object({
   /** backups kept per kind (nightly, manual) */
   BACKUPS_KEPT: int(7, 1),
   /**
+   * the free disk a backup must leave (MiB): one that might leave less isn't begun (`503 backup_no_room`), because the
+   * computers write to the same disk. 10 GB: the backend tells the owner at 30 GB free, and once more at 12
+   */
+  BACKUP_RESERVE_MB: int(10_240, 0),
+  /**
    * Each computer gets its plan's real size (labib/server/src/plans.ts). These are the host's safety caps, not a size:
    * a request above one is refused (`409 too_big`), never cut down, so a computer is always the size the app shows. The
    * defaults fit the largest plan (4 vCPU, 32 GB, 80 GB).

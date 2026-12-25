@@ -11,6 +11,8 @@ export class FakeComputerProvider implements ComputerProvider {
   readonly boxes = new Map<string, { status: SandboxStatus; spec: SandboxSpec; shape: CloudShape; backups: CloudBackup[]; /** what is on its disk */ data?: string }>();
   /** the next call to any method fails (a CranL outage) */
   failNext: string | null = null;
+  /** its server has no room for a copy (labib-hostd's `backup_no_room`) */
+  noRoom = false;
   credits: { balanceUsd: number | null; hoursLeft: number | null } | null = { balanceUsd: 40, hoursLeft: 900 };
   private n = 0;
   /** the clock a backup is stamped with (the harness sets the server's, so a test that moves time moves it too) */
@@ -47,6 +49,7 @@ export class FakeComputerProvider implements ComputerProvider {
   async listBackups(id: string): Promise<CloudBackup[]> { this.enter('listBackups'); return [...this.box(id).backups].sort((a, b) => b.createdAt - a.createdAt); }
   async createBackup(id: string, kind: 'nightly' | 'manual'): Promise<CloudBackup> {
     this.enter('createBackup');
+    if (this.noRoom) throw E.noRoomForCopy('host1: The disk has 5120 MB free, and a backup must leave 10240 MB.');
     const b: CloudBackup = { id: `bk_${++this.n}`, kind, createdAt: this.now() + this.n, sizeBytes: 1_000_000 };
     this.box(id).backups.push(b);
     return b;

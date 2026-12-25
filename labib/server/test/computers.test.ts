@@ -7,6 +7,7 @@ import {
 import type { Sandbox } from '../src/adapters/compute/types';
 import { backendTokenFor } from '../src/context';
 import { PLANS } from '../src/plans';
+import { NO_ROOM_NOTE, NO_ROOM_RETRY_MS } from '../src/services/computers';
 import { MINUTE } from '../src/util';
 import { harness, SECRET, subscribe, type Harness } from './helpers';
 
@@ -435,6 +436,58 @@ describe('the size the app shows', () => {
     // a computer that has its plan's size shows exactly that
     await h.ctx.repo.computers.update(c.id, { shape: PLANS.starter.shape });
     expect((await view(h, token)).computer!.shape).toEqual(PLANS.starter.shape);
+  });
+});
+describe('a server without room for a copy', () => {
+  it('skips the night: tried again every 3 hours that day, never in a loop, and no copy is said to be there', async () => {
+    const h = await harness();
+    await subscribe(h);
+    h.advance(24 * 60 * MINUTE - (h.now() % (24 * 60 * MINUTE)) + 7 * 60 * MINUTE); // 07:00 the next day
+    const c = (await h.ctx.repo.computers.find({}))[0]!;
+    const tries = () => h.compute.calls.filter((x) => x === 'createBackup').length;
+    const minutes = async (n: number) => { for (let i = 0; i < n; i += 30) { h.advance(30 * MINUTE); await h.worker.schedule(); await h.work(); } };
+    h.compute.noRoom = true;
+    await h.worker.schedule(); await h.work();
+    expect(tries()).toBe(1);
+    const job = (await h.ctx.repo.jobs.find({ kind: 'computer.backup' }))[0]!;
+    expect(job).toMatchObject({ status: 'queued', attempts: 0 });
+    expect(Math.abs(job.runAt - h.now() - NO_ROOM_RETRY_MS)).toBeLessThan(MINUTE);
+    await minutes(150);
+    expect(tries()).toBe(1);
+    await minutes(12 * 60);
+    expect(tries()).toBe(5); // 07:00, 10:00, 13:00, 16:00, 19:00
+    // the day's last try, at 22:00, leaves the rest to the next day's job: one of them waits, never two
+    await minutes(4 * 60);
+    expect(tries()).toBe(7);
+    const waiting = await h.ctx.repo.jobs.find({ kind: 'computer.backup', status: 'queued' });
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.id).not.toBe(job.id);
+    expect(await h.ctx.compute.listBackups(c.providerId!)).toEqual([]);
+    // and with room again the next copy is made by itself
+    h.compute.noRoom = false;
+    await minutes(3 * 60);
+    expect(await h.ctx.compute.listBackups(c.providerId!)).toHaveLength(1);
+  });
+
+  it('a fix goes on without a fresh copy, never puts an older one over the files, and says so in the owner’s language', async () => {
+    for (const [locale, notes] of [['ar', [NO_ROOM_NOTE.ar]], ['en-US', [NO_ROOM_NOTE.en]], [null, [NO_ROOM_NOTE.ar, NO_ROOM_NOTE.en]]] as const) {
+      const h = await harness();
+      const { token } = await subscribe(h);
+      const c = (await h.ctx.repo.computers.find({}))[0]!;
+      await h.ctx.repo.accounts.update(c.ownerId, { locale });
+      await h.ctx.compute.createBackup(c.providerId!, 'nightly');
+      h.compute.noRoom = true;
+      await h.call('POST', '/v1/computer/repair', { token, body: { kind: 'recover' } });
+      await h.work();
+      const r = (await view(h, token)).repair!;
+      expect(r).toMatchObject({ state: 'done', notes });
+      expect(r.backup).toBeUndefined();
+      expect(h.compute.calls).toContain('rebuild');
+      expect(h.compute.calls).not.toContain('restoreBackup');
+    }
+    // customer text: no tanween, no dashes
+    expect(NO_ROOM_NOTE.ar).not.toMatch(/[\u064B-\u064D–—]/);
+    expect(NO_ROOM_NOTE.en).not.toMatch(/[–—]/);
   });
 });
 

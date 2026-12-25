@@ -129,11 +129,12 @@ export class HostProvider implements ComputerProvider {
     const text = await res.text();
     if (res.status === 404 && o.allow404) return null;
     if (!res.ok) {
-      let msg = /^\s*</.test(text) ? '(its nginx answers, not labib-hostd)' : text.slice(0, 200), code = '';
-      try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; code = j.error?.code ?? ''; msg = `${code}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
+      let msg = /^\s*</.test(text) ? '(its nginx answers, not labib-hostd)' : text.slice(0, 200), code = '', said = '';
+      try { const j = JSON.parse(text) as { error?: { code?: string; message?: string } }; code = j.error?.code ?? ''; said = j.error?.message ?? ''; msg = `${code}: ${j.error?.message ?? msg}`; } catch { /* plain text */ }
       const line = `host ${host.name} ${method} ${path} answered ${res.status} ${msg}`;
       // a size above the host's caps: refused for good (labib/hostd `limits`), so the worker stops at once instead of asking again
       if ((res.status === 409 && code === 'too_big') || (path.endsWith('/import') && code === 'no_room')) throw E.providerRefused(line);
+      if (code === 'backup_no_room') throw E.noRoomForCopy(`${host.name}: ${said}`);
       throw E.providerError(line);
     }
     try { return (text ? JSON.parse(text) : null) as T; } catch { return null; }

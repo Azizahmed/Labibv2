@@ -67,6 +67,7 @@ watchdog stops every running computer when the host falls under it.
 | `PORT_FIRST`, `PORT_LAST` | 32100, 32199 | host ports for the computers (127.0.0.1) |
 | `NETWORK` | `labib-computers-isolated` | a bridge with `enable_icc=false`; hostd makes it when missing and refuses one where computers can reach each other (`503 network_shared`) |
 | `MAP_FILE`, `BACKUP_DIR`, `BACKUPS_KEPT` | `/nginx/computers.map`, `/srv/labib/backups`, 7 | |
+| `BACKUP_RESERVE_MB` | 10240 | the free disk a backup must leave; one that might leave less isn't begun (below, "Room for a backup") |
 | `READY_TIMEOUT_SECONDS`, `PUBLIC_TIMEOUT_SECONDS` | 120, 240 | |
 | `DOCKER_URL`, `PORT`, `HOST`, `RATE_LIMIT_PER_MIN` | `http://127.0.0.1:2375`, 8787, `127.0.0.1`, 120 | hostd runs on the host's network, on loopback only |
 
@@ -328,6 +329,24 @@ sleep on it:
 **Plan sizes:** hostd refuses a create or resize above `MAX_CPUS` or `MAX_MEMORY_MB` with `409 too_big`. It doesn't
 cut the request down, so the person never gets less than their plan without being told. Set both to the largest plan
 this host is meant to run.
+
+## Room for a backup
+
+Computers and backups share one disk, and when it is full no computer can write. So a nightly or manual backup looks first:
+
+- **How much it may take**: the backup job measures the computer's files with `du`, without what a backup leaves out, and
+  adds 5%. That is the most the archive can be (it is packed, so it is usually much smaller), for the first backup as for
+  every other, also when the computer grew a lot since the last one.
+- **What must stay free**: `BACKUP_RESERVE_MB`, 10 GB. The backend writes to the owner at 30 GB free and again at 12.
+- **No room**: `503 backup_no_room`. No archive and no `.part` is written, no older backup is deleted to make room, and the
+  computer isn't touched. The backend skips that night's copy, tells the owner, and asks again every 3 hours.
+- **It can't be measured**: no backup either (`503 disk_unknown` for the disk, `503 size_unknown` for the files). A missed
+  night can be made up for; a full disk stops every computer.
+- **One at a time**: backups of different computers take turns on a host, so two never count on the same free space. A
+  computer whose backup waits its turn can be started and stopped meanwhile.
+
+A move's archive (`export`) isn't held to the reserve, because moving computers away is how a full disk gets room. The
+receiving host checks its own disk, as before.
 
 ## Disk
 
