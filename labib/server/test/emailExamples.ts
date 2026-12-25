@@ -102,6 +102,8 @@ export async function examples(): Promise<Example[]> {
     await mail('refund-voice', 'Refund of extra voice time', { kind: 'refund', amount: 1_900, paid: 1_900, paidAt: NOW - 3 * DAY, of: 'voice_hour' });
     await mail('card-off', 'Card taken off a team’s plan, to its person', { kind: 'cardOff', yours: true, paidUntil: month }, true);
     await mail('card-off-admins', 'Card taken off a team’s plan, to the admins', { kind: 'cardOff', yours: false, plan: 'business', paidUntil: month, stopsAt: month + 3 * DAY }, true);
+    await mail('card-off-own', 'Its person took the card off, to the admins', { kind: 'cardOff', yours: false, why: 'own', plan: 'business', paidUntil: month, stopsAt: month + 3 * DAY }, true);
+    await mail('card-off-left', 'Its person isn’t on the team any more, to the admins', { kind: 'cardOff', yours: false, why: 'left', plan: 'business', paidUntil: month, stopsAt: month + 3 * DAY }, true);
     await mail('card-off-due', 'The same, with a payment due', { kind: 'cardOff', yours: false, plan: 'business', paidUntil: null, stopsAt: NOW + 2 * DAY }, true);
     await mail('card-off-hold', 'The same, with the computer stopped', { kind: 'cardOff', yours: false, plan: 'business', paidUntil: null, stopsAt: null }, true);
     await mail('free', 'Free plan, no end', { kind: 'free', plan: 'starter', until: null, keepDays: 60, replacedPaid: false });

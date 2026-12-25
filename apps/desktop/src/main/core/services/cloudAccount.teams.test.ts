@@ -239,6 +239,24 @@ describe('team workspaces on the fake backend', () => {
     await until(async () => (await acme())?.archivedAt === undefined);
   });
 
+  it('a team whose plan ended is started again by its admins through a checkout, and by nobody else', async () => {
+    const acc = mac.services.cloudAccount;
+    expect((await acme())?.startAgain).toBeUndefined();
+    await expect(acc.startTeamAgain('team_acme')).rejects.toMatchObject({ code: 'conflict' });
+    fake.endTeam('team_acme');
+    expect(await acme()).toMatchObject({ status: 'ended', startAgain: true });
+    expect((await acc.startTeamAgain('team_acme')).checkoutUrl).toContain('team=team_acme');
+    expect(fake.requests.at(-1)).toMatchObject({ method: 'POST', path: '/teams/team_acme/billing/start-again' });
+    await until(async () => (await acme())?.status === 'active');
+    expect((await acme())?.startAgain).toBeUndefined();
+    fake.set('team-admin');
+    fake.set('team-member');
+    fake.endTeam('team_acme');
+    expect((await acme())?.startAgain).toBeUndefined();
+    await expect(acc.startTeamAgain('team_acme')).rejects.toMatchObject({ code: 'not_admin' });
+    fake.set('team-admin');
+  });
+
   it('a member may not archive, nor see the requests', async () => {
     fake.set('team-admin');
     fake.set('team-member');

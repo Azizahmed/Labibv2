@@ -140,3 +140,25 @@ export async function pgSchemaUrl(): Promise<string | null> {
   u.searchParams.set('options', `-c search_path=${schema}`);
   return u.toString();
 }
+
+/** every write counts, and from the `crashAt`th on nothing this process does arrives anywhere; `undo`: another process goes on */
+export function mortal(h: Harness, crashAt: number) {
+  let n = 0, dead = false, inside = false;
+  const undo: (() => void)[] = [];
+  for (const target of [...Object.values(h.ctx.repo), h.ctx.repo] as Record<string, unknown>[]) {
+    for (const m of ['insert', 'update', 'delete', 'deleteWhere', 'changePayment', 'changeBilling', 'changeAlert', 'beat']) {
+      const f = target?.[m];
+      if (typeof f !== 'function') continue;
+      target[m] = async (...a: unknown[]) => {
+        // (one step of two rows is one write: in memory it goes through the tables' own, at once)
+        if (inside) return (f as (...x: unknown[]) => unknown).apply(target, a);
+        n += 1;
+        if (dead || n === crashAt) { dead = true; throw new Error('the process died'); }
+        inside = m === 'changeBilling';
+        try { return (f as (...x: unknown[]) => unknown).apply(target, a); } finally { inside = false; }
+      };
+      undo.push(() => { target[m] = f; });
+    }
+  }
+  return { undo: () => { for (const f of undo) f(); }, writes: () => n };
+}

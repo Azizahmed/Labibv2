@@ -40,6 +40,23 @@ describe('CloudApi.overview', () => {
   });
 });
 
+// LABIB: a team's plan that ended
+describe('CloudApi.startTeamAgain', () => {
+  it('asks for the team’s checkout, and reads the flag that says it may', async () => {
+    const seen: string[] = [];
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      seen.push(`${init?.method} ${path}`);
+      const body = path.endsWith('/start-again') ? { checkoutUrl: 'https://pay.test/p', sessionId: 'pay_1' } : { ...team, id: 'team/1', status: 'ended', startAgain: true };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof globalThis.fetch;
+    const api = new CloudApi({ baseUrl: 'https://cloud.test', token: 'cs_x', fetch });
+    expect(await api.team('team/1')).toMatchObject({ status: 'ended', startAgain: true });
+    expect(await api.startTeamAgain('team/1')).toEqual({ checkoutUrl: 'https://pay.test/p', sessionId: 'pay_1' });
+    expect(seen).toEqual(['GET /v1/teams/team%2F1', 'POST /v1/teams/team%2F1/billing/start-again']);
+  });
+});
+
 // LABIB: the backend tells the cloud computer the language its agents write in
 describe('CloudApi says the app’s language', () => {
   it('once, again when it changes or another account signs in, and not before it is known or taken', async () => {

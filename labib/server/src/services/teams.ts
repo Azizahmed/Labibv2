@@ -6,7 +6,7 @@ import { RateLimiter } from '../http/ratelimit';
 import { DAY, MINUTE, errMessage, newId, newToken, sha256hex } from '../util';
 import type { BillingService } from './billing';
 import type { ComputerService, Target } from './computers';
-import { actingAdmins, forgetTeamCard } from './leaving';
+import { actingAdmins } from './leaving';
 import { subOf, teamOwnerId, teamView } from './views';
 
 export const INVITE_TTL_MS = CLOUD_INVITE_TTL_DAYS * DAY;
@@ -230,8 +230,8 @@ export class TeamService {
   private async dropMember(teamId: string, m: TeamMemberRow): Promise<void> {
     const st = await this.ctx.repo.teamMemberStates.get(m.id);
     // the card they paid for the team with goes with them, and first, so a stop between the two can't leave it behind:
-    // the others need one of their own by the next renewal
-    await forgetTeamCard(this.ctx, teamId, m.accountId);
+    // the others need one of their own by the next renewal, and are told
+    await this.billing.dropCard(teamId, m.accountId, 'left');
     await this.ctx.repo.teamMembers.delete(m.id);
     // what the admins set for them goes with them: invited again, they start as any new member
     if (st) await this.ctx.repo.teamMemberStates.delete(st.id);

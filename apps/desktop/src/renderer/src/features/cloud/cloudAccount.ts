@@ -177,6 +177,12 @@ export async function cancelPlanChange(team?: string): Promise<boolean> {
   return !!r;
 }
 
+/** LABIB: a team's plan that ended, started again as it was. This computer opens its checkout in the browser; the web version goes there in this tab. */
+export async function startTeamAgain(team: string): Promise<void> {
+  const r = await act(busyKey('startAgain', team), tr('labib.cloud.err.checkout'), () => cloudCall('cloudAccount.startTeamAgain', { team }));
+  if (r && IS_WEB) location.assign(r.checkoutUrl);
+}
+
 /** Dodo's customer portal: card, invoices, cancel or keep the plan (a team's: admins only). */
 export async function openBilling(team?: string): Promise<void> {
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)

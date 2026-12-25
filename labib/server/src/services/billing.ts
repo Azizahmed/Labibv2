@@ -11,10 +11,10 @@ import { E, isRefusal } from '../errors';
 import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLengthMs, planHasTrial, planIsWork, planPrice, priceOf } from '../plans';
 import { DAY, MINUTE, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
-import { actingAdmins, cardOwner, forgetTeamCard, giveBack, isLeaving, mayCharge, paysTeam, refuseLeaving } from './leaving';
+import { actingAdmins, cantPayTeam, cardOwner, forgetTeamCard, giveBack, isLeaving, mayCharge, paysTeam, refuseLeaving, type CardOffWhy } from './leaving';
 import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_MS, setOfferMonths } from './offer';
 import { PlanNews } from './planNews';
-import { computerOf, isCustomer, subOf, subscriptionView, type Owner } from './views';
+import { canStartAgain, computerOf, isCustomer, subOf, subscriptionView, teamOwnerId, type Owner } from './views';
 import { creditVoiceHour } from './voice';
 import { activateSpace } from './workspaces';
 
@@ -298,11 +298,14 @@ export class BillingService {
     }
     if (isCharge(pay)) { await this.settleCharge(pay, { status: 'approved', transactionId: ev.transactionId }); return 'ok'; }
     if (pay.status === 'declined') pay = (await this.ctx.repo.changePayment(pay.id, (p) => (p.status === 'declined' ? { status: 'pending', updatedAt: now } : null))) ?? pay;
-    // its buyer asked for their account to be deleted meanwhile: nothing starts, the money goes back
-    if ((pay.purpose === 'checkout' || pay.purpose === 'voice_hour') && (await isLeaving(this.ctx, pay.accountId))) {
-      const owed = await giveBack(this.ctx, pay.id, ev.transactionId);
+    // its buyer asked for their account to be deleted meanwhile, isn't on the team any more, or the team was deleted: nothing
+    // starts, the money goes back. (One that began the plan already, in a step that stopped halfway, is finished instead)
+    const leaving = (pay.purpose === 'checkout' || pay.purpose === 'voice_hour') && (await isLeaving(this.ctx, pay.accountId));
+    const forTeam = leaving || pay.meta.settled ? null : await cantPayTeam(this.ctx, pay);
+    if (leaving || forTeam) {
+      const owed = await giveBack(this.ctx, pay.id, ev.transactionId, forTeam);
       // (what isn't sent now the rounds go on with, and tell)
-      if (owed) await this.sendRefund(owed, owed.amount).catch((e) => this.ctx.log(`payment ${owed.id} arrived for an account that is being deleted, and isn’t refunded yet: ${errMessage(e)}`));
+      if (owed) await this.sendRefund(owed, owed.amount).catch((e) => this.ctx.log(`payment ${owed.id} ${this.cameFor(owed)}, and isn’t refunded yet: ${errMessage(e)}`));
       return 'ok';
     }
     // activation first, the order is marked paid last: a failure halfway leaves it pending, and the gateway's retry redoes the
@@ -311,6 +314,11 @@ export class BillingService {
     // an hour of spoken replies: written down first (once per order), the order marked paid after
     else { await creditVoiceHour(this.ctx, pay); await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now }); }
     return 'ok';
+  }
+
+  /** what a payment that goes back came for, as the log and the operators read it */
+  private cameFor(p: PaymentRow): string {
+    return p.meta.forTeam === 'left' ? 'arrived from someone who isn’t on its team any more' : p.meta.forTeam === 'gone' ? 'arrived for a team that was deleted' : 'arrived for an account that is being deleted';
   }
 
   /** money that came and nothing can be done with: the operators refund it */
@@ -354,7 +362,18 @@ export class BillingService {
       // the team's id comes from the order, so a retried activation finds the team it made (a restored team: its own)
       const teamId = teamIdOf(pay);
       const team = (await this.ctx.repo.teams.get(teamId)) ?? await this.ctx.repo.teams.insert({ id: teamId, name: (m.teamName?.trim() || 'My team').slice(0, 60), logins: 'own', createdAt: now, deletedAt: null });
-      if (!(await this.ctx.repo.teamMembers.get(`${team.id}:${account.id}`))) await this.ctx.repo.teamMembers.insert({ id: `${team.id}:${account.id}`, teamId: team.id, accountId: account.id, role: 'admin', since: now });
+      if (m.teamId && (await cantPayTeam(this.ctx, pay)) === 'gone') {
+        // begun, and the team was deleted since: it stays deleted, and so does its plan
+        const on = (await subOf(this.ctx, owner))?.status === 'active';
+        if (on) {
+          await this.ctx.repo.subscriptions.update(sub!.id, { status: 'cancelled', endedAt: now, recurringToken: null, updatedAt: now });
+          this.unapplied(pay.id, `order ${pay.id} (checkout, ${pay.amount} halalas): its team was deleted as it was paid. Refund it: pnpm --filter @labib/server refund ${pay.id}`);
+        }
+        await this.ctx.repo.changePayment(pay.id, () => ({ status: 'approved', providerTxnId: ev.transactionId, subscriptionId: sub?.id ?? null, ownerKind: owner.kind, ownerId: owner.id, updatedAt: now }));
+        return;
+      }
+      // whoever makes a team is its first admin. Paying for one that is there gives nobody a place on it: they have theirs, or left
+      if (!m.teamId && !(await this.ctx.repo.teamMembers.count({ teamId: team.id }))) await this.ctx.repo.teamMembers.insert({ id: `${team.id}:${account.id}`, teamId: team.id, accountId: account.id, role: 'admin', since: now });
       // a team workspace: its mark; a team bought again from its archive: the archive and its purge are called off
       if (m.mark || m.teamId) await activateSpace(this.ctx, team.id, m.mark);
       owner = { kind: 'team', id: team.id };
@@ -375,8 +394,8 @@ export class BillingService {
     await this.fitComputer(owner, sub, pay.id);
     // (started by one that stopped halfway and didn't have the card's token)
     if (!recurringToken) await this.keepCard(pay.id, ev.recurringToken);
-    // paid by someone who was made a member or suspended while the page was open: the team has what they paid for, and their card isn't kept
-    if (work && !(await actingAdmins(this.ctx, owner.id)).includes(account.id)) await this.dropCard(owner.id, account.id);
+    // paid by someone who was made a member or suspended while the page was open (or removed this very moment): the team has what they paid for, and their card isn't kept
+    if (work && !(await actingAdmins(this.ctx, owner.id)).includes(account.id)) await this.dropCard(owner.id, account.id, (await this.ctx.repo.teamMembers.get(`${owner.id}:${account.id}`)) ? 'changed' : 'left');
   }
 
   /**
@@ -474,8 +493,9 @@ export class BillingService {
    * can be paid after that, so one its person came back from with success is still being confirmed until the gateway's list
    * was read after the last look.
    */
-  saidOnReturn(pay: PaymentRow | undefined, success: boolean): 'paid' | 'failed' | 'waiting' {
-    if (pay?.status === 'approved') return 'paid';
+  saidOnReturn(pay: PaymentRow | undefined, success: boolean): 'paid' | 'back' | 'failed' | 'waiting' {
+    // (paid, and nothing could be started for it: all of it goes back)
+    if (pay?.status === 'approved') return pay.meta.leaving ? 'back' : 'paid';
     if (pay && (pay.meta.paidThere || pay.meta.passed)) return 'waiting';
     if (!success) return 'failed';
     // (without a transaction the payment page never opened)
@@ -579,6 +599,27 @@ export class BillingService {
     return this.checkout(account, { plan, interval, members, region: sub.region, ...(team ? { teamName: team.name } : {}) }, { teamId: o.id });
   }
 
+  /** what a team's plan that ended costs when it is started again: the plan and period it had, for its seats, or everyone on it and invited if that is more. Null: it can't be (`canStartAgain`) */
+  async againFor(teamId: string): Promise<{ plan: CloudPlanId; interval: CloudInterval; members: number; amount: number } | null> {
+    const o: Owner = { kind: 'team', id: teamId };
+    const sub = await subOf(this.ctx, o);
+    if (!sub || !canStartAgain(sub, await this.ctx.repo.teamSpaces.get(teamId), await computerOf(this.ctx, o))) return null;
+    const members = Math.max(CLOUD_TEAM_MEMBERS.min, sub.seats ?? 0, await this.teamUsed(teamId));
+    return { plan: sub.plan, interval: sub.interval, members, amount: periodAmount(sub.plan, sub.interval, members) };
+  }
+
+  /**
+   * `POST /v1/teams/:id/billing/start-again`, and the team's page (its acting admins: the callers check that): a plan that
+   * ended is bought again through the ordinary checkout. The same team, computer and files come back while they are kept.
+   */
+  async startAgain(account: AccountRow, teamId: string, web = false): Promise<CloudCheckoutResponse> {
+    const [again, team] = [await this.againFor(teamId), await this.ctx.repo.teams.get(teamId)];
+    if (!again || !team) throw E.conflict(BILLING_WORDS.nothingOwed);
+    const { plan, interval, members } = again;
+    const region = (await subOf(this.ctx, { kind: 'team', id: teamId }))!.region;
+    return this.checkout(account, { plan, interval, members, region, teamName: team.name }, { teamId, ...(web ? { web } : {}) });
+  }
+
   /** the subscription ends at the period's end (or no longer does) */
   async setCancelAtPeriodEnd(o: Owner, cancel: boolean): Promise<SubscriptionRow> {
     const sub = await subOf(this.ctx, o);
@@ -596,18 +637,19 @@ export class BillingService {
    * Asked again it changes nothing, and a card of somebody else's stays.
    */
   async takeCardOff(accountId: string, teamId: string): Promise<void> {
-    if (await forgetTeamCard(this.ctx, teamId, accountId)) this.ctx.log(`the card that paid for team ${teamId} was taken off by its owner`);
+    await this.dropCard(teamId, accountId, 'own');
   }
 
   /**
-   * An admin made this person a member of the team, or suspended them: a card of theirs that pays for it goes with that, and
-   * doesn't come back by itself. They and the admins who are left are written to: asked for first, so a stop after the card
-   * is off can't lose the emails, which wait for that (services/planNews.ts). Asked again it changes nothing.
+   * This person was made a member of the team or suspended, isn't on it any more, or took their card off: a card of theirs
+   * that pays for it goes with that, and doesn't come back by itself. The admins who are left are written to, and its person
+   * when an admin's change took it off: asked for first, so a stop after the card is off can't lose the emails, which wait
+   * for that (services/planNews.ts). Asked again it changes nothing.
    */
-  async dropCard(teamId: string, accountId: string): Promise<void> {
+  async dropCard(teamId: string, accountId: string, why: CardOffWhy = 'changed'): Promise<void> {
     const sub = await subOf(this.ctx, { kind: 'team', id: teamId });
-    if (sub && (await paysTeam(this.ctx, sub, accountId))) await this.news.cardOff(sub);
-    if (await forgetTeamCard(this.ctx, teamId, accountId, true)) this.ctx.log(`the card that paid for team ${teamId} was taken off: its owner doesn’t manage the team any more`);
+    if (sub && (await paysTeam(this.ctx, sub, accountId))) await this.news.cardOff(sub, why);
+    if (await forgetTeamCard(this.ctx, teamId, accountId, why)) this.ctx.log(`the card that paid for team ${teamId} was taken off: ${why === 'own' ? 'its owner asked for that' : why === 'left' ? 'its owner isn’t on the team any more' : 'its owner doesn’t manage the team any more'}`);
   }
 
   /* --------------------------------------------------------------- plan change */
@@ -938,8 +980,10 @@ export class BillingService {
   private async refundTold(p: PaymentRow): Promise<void> {
     await this.endRefunded(p);
     if (p.meta.leaving) {
-      this.ctx.log(`payment ${p.id} arrived for an account that is being deleted. It was refunded`);
-      await this.ctx.alerts.event('payment:leaving', 'A payment arrived for an account that is being deleted', { key: p.id, text: `order ${p.id}, ${p.amount} halalas. It was refunded` });
+      this.ctx.log(`payment ${p.id} ${this.cameFor(p)}. It was refunded`);
+      const { forTeam } = p.meta;
+      await this.ctx.alerts.event(forTeam ? 'payment:team' : 'payment:leaving', forTeam ? 'A payment arrived for a team it can’t be used for' : 'A payment arrived for an account that is being deleted',
+        { key: p.id, text: `order ${p.id}, ${p.amount} halalas${forTeam ? `, ${this.cameFor(p)}` : ''}. It was refunded` });
     }
     await this.news.refunded(p.id);
     await this.ctx.repo.changePayment(p.id, (x) => (x.meta.refund ? { refundDue: null } : null));
@@ -1069,9 +1113,36 @@ export class BillingService {
       try { await this.renewOne(sub); } catch (e) { this.ctx.log(`renewal of ${sub.id} failed: ${errMessage(e)}`); failed.push({ key: sub.id, text: `subscription ${sub.id}: ${errMessage(e)}` }); }
     }
     try { await this.settleRefunds(); } catch (e) { this.ctx.log(`looking at the refunds failed: ${errMessage(e)}`); }
+    try { await this.stopLeft(); } catch (e) { this.ctx.log(`looking for computers without a plan failed: ${errMessage(e)}`); }
     // an error, not a card that was declined (that is the customer's to put right, and their app says so)
     await this.ctx.alerts.state('billing.renewals', 'Renewals end in an error', failed);
     try { await this.lookAtPages(); } catch (e) { this.ctx.log(`looking at the payment pages failed: ${errMessage(e)}`); }
+  }
+
+  /**
+   * A plan that ended or went on hold whose computer isn't stopped, and has no stop waiting: the server stopped between the
+   * two, or the stop was given up. It is asked for again. Not for a team its owner deleted (its archive says how long it is
+   * kept) nor an account being deleted, whose own steps do this.
+   */
+  private async stopLeft(): Promise<void> {
+    const { repo } = this.ctx;
+    const over = await repo.subscriptions.find({ status: { in: ['expired', 'on_hold'] } });
+    if (!over.length) return;
+    const left = new Map((await repo.computers.find({ state: { in: ['provisioning', 'running', 'asleep', 'waking', 'stopped', 'suspended', 'failed', 'on-hold'] } })).map((c) => [`${c.ownerKind}:${c.ownerId}`, c]));
+    for (const { id, ownerKind, ownerId } of over) {
+      const c = left.get(`${ownerKind}:${ownerId}`);
+      // (as it is now: it may have been bought again since)
+      const sub = c && (await repo.subscriptions.get(id));
+      if (!c || !sub || !['expired', 'on_hold'].includes(sub.status)) continue;
+      const to = sub.status === 'expired' ? 'export-only' : 'on-hold';
+      if (c.state === to || (await repo.jobs.one({ key: `stop:${c.id}:${to}`, status: { in: ['queued', 'running'] } }))) continue;
+      if (ownerKind === 'team' && ((await repo.teamSpaces.get(ownerId))?.archivedAt || (await repo.teams.get(ownerId))?.deletedAt !== null)) continue;
+      const person = ownerKind === 'account' ? ownerId : await teamOwnerId(this.ctx, ownerId);
+      if (!person || (await repo.accounts.get(person))?.deletedAt !== null) continue;
+      this.ctx.log(`subscription ${id} is ${sub.status} and computer ${c.id} isn’t stopped: stopping it`);
+      if (to === 'export-only') await this.ended(sub, { kind: ownerKind, id: ownerId });
+      else await this.computers.stopFor({ kind: ownerKind, id: ownerId }, to);
+    }
   }
 
   private async renewOne(sub: SubscriptionRow): Promise<void> {

@@ -976,6 +976,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
     'cloudAccount.cancelPlanChange': (p) => s.cloudAccount.cancelPlanChange(p.team),
+    'cloudAccount.startTeamAgain': (p) => s.cloudAccount.startTeamAgain(p.team), // LABIB
     'cloudAccount.pair': (p) => s.cloudAccount.pair(p.team),
     // LABIB: authority in code, not instructions (the Office manager, the built-in bot that can't be deleted), and Labib's methods
     // LABIB: a phone connects itself only while Labib works in the cloud

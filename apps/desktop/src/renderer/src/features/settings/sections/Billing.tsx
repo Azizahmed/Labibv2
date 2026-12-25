@@ -10,7 +10,7 @@ import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard
 import { useNow } from '../../../lib/hooks';
 import { machineParams } from '../../../lib/i18n'; // LABIB: "this Mac" in the interface's language
 import { ui } from '../../../lib/store';
-import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, startTakeout, useCloud } from '../../cloud/cloudAccount';
+import { buyCloud, busyKey, cancelPlanChange, changePlan, openBilling, previewPlanChange, startTakeout, startTeamAgain, useCloud } from '../../cloud/cloudAccount';
 import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InviteCard, SeatsDialog } from '../../cloud/CloudTeams';
 import { canTakeOut, DeleteNow, TakeoutButton, TakeoutLine } from '../../cloud/KeptComputer'; // LABIB
@@ -70,7 +70,7 @@ function MoreMenu({ items, label }: { items: (MenuItem | 'separator')[]; label: 
 }
 
 /** The band, the badge and the second fact for a computer's phase (the person's own or a team's). */
-function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; /** LABIB: no saved card to renew with */ noCard?: boolean; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: pays again with a new card (the account page can't change one); a team's goes to its page */ onPay?: () => void; payLoading?: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean }, now: number) {
+function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number; /** on its free trial until then */ trialEndsAt?: number; /** LABIB: no saved card to renew with */ noCard?: boolean; pastDueEndsAt?: number; exportUntil?: number; team?: string; scheduled?: string[]; onKeep?: () => void; keepLoading?: boolean; portalLoading: boolean; /** LABIB: pays again with a new card (the account page can't change one); a team's goes to its page */ onPay?: () => void; payLoading?: boolean; /** LABIB: the agents come back to their computer (features/cloud/home.ts) */ back?: boolean; /** LABIB: a team's ended plan this person may start again (`gone`: its computer isn't kept any more) */ again?: { run: () => void; loading: boolean; gone: boolean } }, now: number) {
   const fix = (label: string) => <Button size="xs" variant="primary" loading={opts.portalLoading} onClick={() => void openBilling(opts.team)}>{label}</Button>;
   const pay = () => (opts.onPay ? <Button size="xs" variant="primary" loading={opts.payLoading} onClick={opts.onPay}>{t('labib.acct.updateCard')}</Button> : fix(t('labib.acct.updateCard'))); // LABIB
   const who = opts.team ? 'team' : 'own'; // LABIB: whose computer the sentences name
@@ -93,7 +93,7 @@ function phaseParts(phase: CloudPhase, opts: { plan: string; periodEnd?: number;
       fact = { label: t('labib.acct.fact.endsOn'), value: opts.periodEnd ? dateWords(opts.periodEnd, now) : t('labib.acct.fact.atRenewal'), tone: 'warning', sub: t('labib.acct.fact.noMoreCharges') };
       break;
     case 'export-only': case 'suspended':
-      band = <Band tone="neutral">{phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now, opts.back) : phaseWords(phase).line}</Band>;
+      band = <Band tone="neutral" action={opts.again ? <Button size="xs" variant="primary" loading={opts.again.loading} onClick={opts.again.run}>{t('labib.acct.startTeamAgain')}</Button> : undefined}>{opts.again?.gone ? t('labib.acct.teamGone') : phase === 'export-only' ? exportOnlyText(opts.plan, opts.exportUntil, now, opts.back) : phaseWords(phase).line}</Band>;
       break;
     default:
       if (opts.scheduled?.length) {
@@ -211,7 +211,9 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
   }
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   const tv = teamAsView(view, tm);
-  const phase = cloudPhase(tv);
+  // LABIB: a plan that ended and can be started again reads as ended, also when its computer isn't stopped yet or is gone
+  const phase = team.startAgain ? 'export-only' : cloudPhase(tv);
+  const ended = phase === 'export-only' || phase === 'suspended';
   const sub = team.subscription;
   const status = planStatus(phase, !!sub?.trialEndsAt);
   const free = seatsFree(team);
@@ -220,10 +222,11 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
   const credit = tm.computer?.credit;
   const { band, fact } = phaseParts(phase, {
     plan: plan || t('labib.acct.teamPlanFallback'), team: team.id, ...(sub ? { periodEnd: sub.periodEnd } : {}), ...(sub?.noCard ? { noCard: true } : {}), ...(sub?.trialEndsAt ? { trialEndsAt: sub.trialEndsAt } : {}), ...(sub?.pastDueEndsAt ? { pastDueEndsAt: sub.pastDueEndsAt } : {}), ...(tm.computer?.exportUntil ? { exportUntil: tm.computer.exportUntil } : {}),
+    ...(team.startAgain ? { again: { run: () => void startTeamAgain(team.id), loading: !!busy[busyKey('startAgain', team.id)], gone: !tm.computer || tm.computer.state === 'none' || tm.computer.state === 'deleted' } } : {}), // LABIB
     scheduled: card.scheduled, onKeep: () => void cancelPlanChange(team.id), keepLoading: !!busy[busyKey('cancelPlanChange', team.id)], portalLoading: !!busy[busyKey('portal', team.id)],
   }, now);
   const price = card.per || card.price; // LABIB: "SAR 499 / month" in the interface's language (was a regex on the English)
-  const facts: Fact[] = team.plan ? [
+  const facts: Fact[] = team.plan && !ended ? [ // LABIB: `ended`, here and in the menu and the actions
     { label: t('labib.acct.fact.price'), value: price || plan, sub: seatsBreakdown(view, team) || (work ? '' : undefined) },
     ...(team.seats ? [{
       // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
@@ -236,9 +239,9 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
   const menu: (MenuItem | 'separator')[] = [
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     { label: t('labib.acct.manageBilling'), icon: ExternalLink, onSelect: () => void openBilling(team.id) },
-    ...(team.plan && team.seats ? [{ label: t('labib.acct.changeSeats'), icon: Users, onSelect: onSeats }] : []),
+    ...(team.plan && team.seats && !ended ? [{ label: t('labib.acct.changeSeats'), icon: Users, onSelect: onSeats }] : []),
     { label: t('labib.acct.peopleRoles'), onSelect: () => ui.openSettings('team') },
-    ...(team.plan && phase !== 'ending' ? ['separator' as const, { label: t('labib.acct.cancelTeamPlan'), danger: true, onSelect: () => void openBilling(team.id) }] : []),
+    ...(team.plan && phase !== 'ending' && !ended ? ['separator' as const, { label: t('labib.acct.cancelTeamPlan'), danger: true, onSelect: () => void openBilling(team.id) }] : []),
   ];
   return (
     <PlanCardBox
@@ -255,7 +258,7 @@ function TeamPlanCard({ view, t: tm, onChange, onSeats }: { view: CloudAccountVi
       actions={(
         <>
           {/* LABIB: said in the interface's language, numbers and names set apart (billing-arabic) */}
-          {team.plan && !card.attention && phase !== 'ending' ? <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button> : null}
+          {team.plan && !card.attention && phase !== 'ending' && !ended ? <Button size="sm" variant="outline" onClick={onChange}>{t('labib.acct.changePlan')}</Button> : null}
           {tm.computer?.copy ? <TakeoutButton team={team.id} /> : null}
           <MoreMenu items={menu} label={t('labib.acct.moreFor', { name: computerWords({ team: team.name }) })} />
         </>

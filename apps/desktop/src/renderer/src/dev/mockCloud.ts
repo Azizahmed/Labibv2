@@ -32,7 +32,7 @@ import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/u
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
   | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' // LABIB
-  | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange'
+  | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange' | 'cloudAccount.startTeamAgain'
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.phonesChanged' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
   | 'cloudAccount.notices' | 'cloudAccount.accessLog' | 'cloudAccount.exportStart' | 'cloud.export'
@@ -293,8 +293,9 @@ function makeTeam(role: CloudTeamRole): MockTeam {
     people.find((m) => m.id === 'acc_sara')!.suspendedAt = now - 2 * DAY;
   }
   const seats = plan === 'team' ? 5 : 8;
-  return { state: 'asleep', paired: true, team: recount({
-    id: 'team_acme', name: 'Acme', role, plan, interval: 'monthly', status: 'active', seats, members: 0, used: 0,
+  const ended = q().get('team') === 'ended'; // LABIB: `&team=ended`: its plan ended, and an admin may start it again
+  return { state: ended ? 'export-only' : 'asleep', paired: true, team: recount({
+    id: 'team_acme', name: 'Acme', role, plan, interval: 'monthly', status: ended ? 'ended' : 'active', ...(ended && role === 'admin' ? { startAgain: true } : {}), seats, members: 0, used: 0,
     minMembers: 2, maxMembers: 5, people, canManage: role === 'admin', accountUrl: 'https://run.labib.bot/account/teams/team_acme',
     subscription: { status: 'active', plan, interval: 'monthly', periodStart: now - 20 * DAY, periodEnd: now + 10 * DAY, cancelAtPeriodEnd: false, seats },
   }) };
@@ -502,6 +503,12 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     },
     'cloudAccount.cancelPlanChange': (p) => {
       if (p.team) { const t = needAdmin(p.team); put(t, { ...t.team, subscription: { ...t.team.subscription!, scheduledChange: undefined } }); g.later(refresh, 200); return { ok: true as const }; } scheduledTo = null; if (state === 'scheduled') state = 'asleep'; g.later(refresh, 300); return { ok: true as const }; },
+    // LABIB: a team's plan that ended (`&team=ended`), paid for again a moment later
+    'cloudAccount.startTeamAgain': (p) => {
+      const t = needAdmin(p.team);
+      g.later(() => { put(t, { ...t.team, status: 'active', startAgain: undefined }); t.state = 'running'; refresh(); }, 2500);
+      return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock_again' };
+    },
     'cloudAccount.pair': (p) => {
       // `?devices=stuck`: the computer is full and no room could be made, so it refuses (CloudDevicesDialog lists them);
       // `?devices=full`: the backend makes room, the device unused longest goes, and the answer says which

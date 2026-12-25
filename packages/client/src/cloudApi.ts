@@ -327,6 +327,8 @@ export class CloudApi {
   changePlan(req: CloudPlanChangeRequest, team?: string): Promise<CloudPlanChangeResponse> { return this.call('POST', `${scope(team)}/billing/change-plan`, CloudPlanChangeResponseSchema, req); }
   /** call a scheduled downgrade off */
   cancelPlanChange(team?: string): Promise<{ ok: true }> { return this.call('POST', `${scope(team)}/billing/change-plan/cancel`, okSchema, {}); }
+  /** LABIB: a team's plan that ended, as it was: a checkout like any other (its admins, when its summary says `startAgain`) */
+  startTeamAgain(team: string): Promise<CloudCheckoutResponse> { return this.call('POST', `/teams/${enc(team)}/billing/start-again`, CloudCheckoutResponseSchema, {}); }
 
   // --- teams (§6.11) ---
   team(team: string): Promise<CloudTeam> { return this.call('GET', `/teams/${enc(team)}`, CloudTeamSchema); }

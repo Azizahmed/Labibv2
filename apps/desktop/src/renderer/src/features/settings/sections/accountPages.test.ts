@@ -105,6 +105,34 @@ describe('account pages', async () => {
     expect(member).not.toContain('Most popular');
   });
 
+  // LABIB: a team's plan that ended
+  it('Billing: an admin starts a team’s ended plan again from its card; nothing else about the plan is offered', () => {
+    const v = mockCloudView('team-admin');
+    const page = (team: object, computer?: object): string => {
+      Object.assign(cloudState, { view: { ...v, teams: v.teams!.map((t) => ({ ...t, team: { ...t.team, status: 'ended', ...team }, computer: computer && { ...t.computer, ...computer } })) }, busy: {} });
+      return words(renderToStaticMarkup(createElement(BillingSection)));
+    };
+    const until = Date.now() + 20 * 86_400_000;
+    const kept = page({ startAgain: true }, { state: 'export-only', exportUntil: until });
+    expect(kept).toContain('Start the plan again');
+    expect(kept).toMatch(/plan has ended\..*kept until/);
+    for (const gone of ['Change plan', 'Change seats', 'Next charge', 'Renews', 'Cancel']) expect(kept, gone).not.toContain(gone);
+    // the server didn't stop its computer yet: still the same words, no "active"
+    const early = page({ startAgain: true }, { state: 'running' });
+    expect(early).toContain('Start the plan again');
+    expect(early).not.toMatch(/Active|Change plan/);
+    // its computer is gone: said so, and it can still be started
+    for (const c of [{ state: 'none' }, { state: 'deleted' }, undefined]) {
+      const gone = page({ startAgain: true }, c);
+      expect(gone).toContain('its cloud computer is gone');
+      expect(gone).toContain('Start the plan again');
+      expect(gone).not.toContain('kept');
+    }
+    // a server from before it, and a member: no button
+    expect(page({}, { state: 'export-only', exportUntil: until })).not.toContain('Start the plan again');
+    expect(page({ role: 'member', canManage: false }, { state: 'export-only' })).not.toContain('Start the plan again');
+  });
+
   it('Billing: a failed payment, an ending plan and an invite each show their fix', () => {
     const due = render('past-due', BillingSection).replace(/<[^>]+>/g, ' ');
     expect(due).toContain('Payment failed');

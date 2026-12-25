@@ -94,6 +94,22 @@ const T = {
   cardNoteOwed: { ar: 'لن نخصم من بطاقتك لهذا الفريق مرة أخرى. التجديد الأخير غير مدفوع، ولتستمر الباقة يلزم أن يدفعه أحد المشرفين ببطاقة.', en: 'We won’t charge your card for this team again. The last renewal isn’t paid. For the plan to go on, an admin has to pay it with a card.' },
   cardGone: { ar: 'أزلنا بطاقتك. لن نخصم منها لهذا الفريق مرة أخرى.', en: 'Your card is off this plan. We won’t charge it for this team again.' },
   paysFor: { ar: 'فرق تُدفع باقاتها من بطاقتك', en: 'Teams your card pays for' },
+  // a team's plan that ended, for an admin
+  endedKept: { ar: 'انتهت باقة هذا الفريق. نحفظ وكلاءه وملفاته حتى {date} ثم نحذفها. إذا شغّلت الباقة من جديد قبل ذلك يكمل كل شيء من حيث توقف.', en: 'This team’s plan has ended. We keep its agents and files until {date}, then delete them. Start the plan again before then and everything carries on where it was.' },
+  endedGone: { ar: 'انتهت باقة هذا الفريق، ولم يعد له كمبيوتر سحابي. إذا شغّلت الباقة من جديد نجهّز له كمبيوترا جديدا.', en: 'This team’s plan has ended, and its cloud computer is gone. If you start the plan again, we’ll set up a new one.' },
+  startAgain: { ar: 'شغّل الباقة من جديد', en: 'Start the plan again' },
+  // signing in with Google too
+  googleTitle: { ar: 'الدخول بحساب Google', en: 'Sign in with Google' },
+  googleWhy: { ar: 'اربط حساب Google الذي بريده {email} لتدخل به إلى لبيب من دون رمز.', en: 'Connect the Google account with the address {email} to sign in to Labib without a code.' },
+  googleYes: { ar: 'مربوط', en: 'Connected' },
+  googleDone: { ar: 'ربطنا حساب Google', en: 'Google is connected' },
+  googleDoneText: { ar: 'يمكنك الآن الدخول إلى لبيب بحساب Google أو برمز يصل إلى بريدك.', en: 'You can now sign in to Labib with Google, or with a code sent to your email.' },
+  googleNot: { ar: 'لم نربط حساب Google', en: 'Google isn’t connected' },
+  googleOther: { ar: 'حساب Google هذا له بريد آخر، فلم يتغيّر شيء. اختر حساب Google الذي بريده {email}', en: 'That Google account has another address, so nothing was changed. Choose the Google account with the address {email}' },
+  googleTaken: { ar: 'حساب Google هذا مربوط بحساب آخر في لبيب، فلم يتغيّر شيء.', en: 'That Google account is connected to another Labib account, so nothing was changed.' },
+  googleUnproved: { ar: 'بريد حساب Google هذا غير موثّق لدى Google، فلم يتغيّر شيء.', en: 'Google hasn’t verified that account’s email, so nothing was changed.' },
+  googleStopped: { ar: 'لم يكتمل الربط. جرّب مرة أخرى من صفحة حسابك.', en: 'Connecting Google didn’t finish. Try again from your account page.' },
+  googleSignedOut: { ar: 'خرجت من حسابك قبل أن يكتمل الربط. سجّل الدخول ثم جرّب مرة أخرى.', en: 'You were signed out before this finished. Sign in, then try again.' },
   signOut: { ar: 'تسجيل الخروج', en: 'Sign out' },
   emailRow: { ar: 'البريد', en: 'Email' },
   emailYes: { ar: 'مؤكَّد', en: 'Verified' },
@@ -108,6 +124,9 @@ const T = {
   paidTitle: { ar: 'وصلت الدفعة', en: 'Payment received' },
   paymentOk: { ar: 'نجهّز كمبيوترك السحابي الآن، ويستغرق ذلك بضع دقائق. سنعيدك إلى لبيب بعد لحظات.', en: 'We’re setting up your cloud computer, which takes a few minutes. You’ll be back in Labib in a moment.' },
   paymentOkVoice: { ar: 'أُضيف وقت المحادثة الصوتية إلى حسابك. سنعيدك إلى لبيب بعد لحظات.', en: 'The extra voice time is on your account. You’ll be back in Labib in a moment.' },
+  // paid, and what it was for can't be used by this person any more: all of it goes back
+  backTitle: { ar: 'نعيد إليك هذه الدفعة', en: 'We’re refunding this payment' },
+  paymentBack: { ar: 'تغيّر حسابك أو الفريق بعد أن فُتحت صفحة الدفع، فلا يمكن استخدام هذه الدفعة. نعيد المبلغ كاملا إلى وسيلة الدفع نفسها، ومدة ظهوره في حسابك تعتمد على بنكك.', en: 'Your account or the team changed after the payment page was opened, so this payment can’t be used. We’re sending all of it back to the payment method you used. How long it takes to appear depends on your bank.' },
   // back from the payment page before the payment service has told us: it may be paid, and may not
   waitingTitle: { ar: 'نؤكد دفعتك الآن', en: 'We’re confirming your payment' },
   waiting: { ar: 'ننتظر تأكيد خدمة الدفع. إذا نجحت الدفعة فستبدأ باقتك تلقائيا، فلا تدفع مرة أخرى. إذا لم تبدأ خلال ساعة فراسلنا: {support}', en: 'We’re waiting for the payment service to confirm it. If the payment went through, your plan starts by itself, so don’t pay again. If it hasn’t started within an hour, write to us: {support}' },
@@ -312,6 +331,10 @@ export interface AccountPageData {
   noCard?: boolean;
   /** a payment is owed, and can be made from here */
   owed?: boolean;
+  /** a team's plan that ended, on an admin's page: it can be started again; until when what it had is kept (null: it is gone) */
+  again?: { keptUntil: number | null };
+  /** the person's own page, where Google is set up and their email is confirmed: is it connected */
+  google?: { connected: boolean };
   /** asked to cancel the renewal: the page asks once more */
   asked?: boolean;
   /** a team's page, not the person's own */
@@ -345,7 +368,7 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const { lang } = at;
   const t = (k: PageText) => esc(tr(k, lang));
   const date = (ms: number) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Riyadh' }).format(ms);
-  const form = (what: 'cancel' | 'keep' | 'pay' | 'card', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
+  const form = (what: 'cancel' | 'keep' | 'pay' | 'card' | 'again', label: PageText, cls: string) => `<form method="post" action="${esc(d.action)}"><input type="hidden" name="do" value="${what}"><button type="submit" class="btn ${cls}">${t(label)}</button></form>`;
   const manage = !!d.planName && d.canManage;
   if (d.asked && manage && !d.cancelling) {
     return layout(at, { title: tr('askTitle', lang), eyes: 'end', body: `<div class="head"><h1>${t('askTitle')}</h1>${d.periodEnd ? `<p>${esc(tr(d.stopsAt ? 'askNoteOwed' : 'askNote', lang, { date: date(d.stopsAt ?? d.periodEnd) }))}</p>` : ''}</div>${linkButton(d.self, tr('keep', lang))}${form('cancel', 'askYes', 'no')}` });
@@ -365,18 +388,21 @@ export function accountPage(at: Shown, d: AccountPageData): string {
     ? `<dt>${t('emailRow')}</dt><dd><bdi dir="ltr">${esc(d.email.address)}</bdi><small>${t(d.email.verified ? 'emailYes' : 'emailNo')}</small></dd>`
     : '';
   const plan = d.planName
-    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : d.noCard ? 'paidUntil' : 'renews')}</dt><dd>${esc(date((d.cancelling && d.stopsAt) || d.periodEnd))}</dd>` : ''}`
+    ? `<dt>${t('plan')}</dt><dd>${esc(d.planName)} <span class="chip${d.status === 'active' ? '' : ' warn'}">${esc(statusText(d.status, lang))}</span></dd>${price}${d.periodEnd && d.status !== 'ended' && (d.cancelling || !d.price?.free) ? `<dt>${t(d.cancelling ? 'ends' : d.noCard ? 'paidUntil' : 'renews')}</dt><dd>${esc(date((d.cancelling && d.stopsAt) || d.periodEnd))}</dd>` : ''}`
     : '';
   const none = d.planName ? '' : `<p>${t(d.team ? 'noneTeam' : 'none')}</p>${d.team ? '' : linkButton(`${at.webUrl}${lang === 'ar' ? '' : '/en'}/pricing`, tr('seePlans', lang), d.email?.confirm ? '' : 'main')}`;
   const card = d.noCard && manage && d.periodEnd ? `<p>${esc(tr('noCard', lang, { date: date(d.periodEnd) }))}</p>` : '';
   const act = !manage ? '' : d.cancelling ? form('keep', 'keep', 'main') : `${d.owed ? form('pay', 'payCard', 'main') : ''}${linkButton(`${d.self}?ask=cancel`, tr('cancel', lang), '')}`;
+  const again = d.again ? `<p>${esc(d.again.keptUntil ? tr('endedKept', lang, { date: date(d.again.keptUntil) }) : tr('endedGone', lang))}</p>${form('again', 'startAgain', 'main')}` : '';
+  const connected = d.google?.connected ? `<dt><bdi dir="ltr">Google</bdi></dt><dd>${t('googleYes')}</dd>` : '';
+  const connect = d.google && !d.google.connected && d.email ? `<section class="apart"><div class="head"><h2>${t('googleTitle')}</h2><p>${fill(tr('googleWhy', lang), { email: `<bdi dir="ltr">${esc(d.email.address)}</bdi>` })}</p></div><a class="btn google" href="/account/google?lang=${lang}">${GOOGLE_G}<span>${t('google')}</span></a></section>` : '';
   const mine = d.yourCard ? `<p>${t('yourCard')}</p>${linkButton(`${d.self}?ask=card`, tr('cardOff', lang), '')}` : '';
   const paysFor = d.paysFor?.length ? `<section class="apart"><div class="head"><h2>${t('paysFor')}</h2></div>${d.paysFor.map((x) => linkButton(x.href, x.name, '')).join('')}</section>` : '';
   const verify = d.email?.confirm ? verifySection(at, d.email.address, d.email.confirm) : null;
   const foot = `<div class="row apart"><form method="post" action="/account/sign-out"><button type="submit" class="quiet">${t('signOut')}</button></form>${d.more ? `<a class="quiet" href="${esc(d.more.href)}">${esc(d.more.label)}</a>` : ''}</div>`;
   return layout(at, {
     title: d.heading, ...(verify ? { script: verify.script } : {}),
-    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${d.cardGone ? okBox(tr('cardGone', lang)) : ''}${email || plan ? `<dl>${email}${plan}</dl>` : ''}${card}${none}${act}${mine}${paysFor}${verify?.body ?? ''}${foot}`,
+    body: `<h1>${esc(d.heading)}</h1>${d.planName && d.cancelling ? okBox(tr(d.stopsAt ? 'cancelledOwed' : 'cancelled', lang)) : ''}${d.cardGone ? okBox(tr('cardGone', lang)) : ''}${email || plan ? `<dl>${email}${connected}${plan}</dl>` : ''}${card}${none}${act}${again}${mine}${paysFor}${connect}${verify?.body ?? ''}${foot}`,
   });
 }
 

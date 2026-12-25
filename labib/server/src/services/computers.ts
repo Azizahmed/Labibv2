@@ -23,6 +23,7 @@ export const NO_ROOM_NOTE = {
   en: 'There wasn’t enough room to save a fresh copy first. Your files stay as they are.',
   ar: 'لم تكن هناك مساحة كافية لحفظ نسخة جديدة أولا. ملفاتك باقية كما هي.',
 };
+import { actingAdmins, refundGoesTo } from './leaving';
 import { MOVING_LINE, type MoveService } from './moves';
 import { syncOn } from './oneLabib';
 import { computerRuns } from './runner';
@@ -695,8 +696,9 @@ export class ComputerService {
     // a longer keep replaces the deletion already queued for when a plan ended
     if (keepUntil !== undefined) await this.ctx.repo.jobs.deleteWhere({ key: `delete:${c.id}`, status: 'queued' });
     await this.ctx.repo.computers.update(c.id, { exportUntil, reminded: null });
-    await enqueue(this.ctx, 'computer.stop', { computerId: c.id, to }, { key: `stop:${c.id}:${to}` });
+    // the deletion first: a server that stops between the two leaves a computer without a stop, which the billing's round finds (`stopLeft`)
     await enqueue(this.ctx, 'computer.delete', { computerId: c.id }, { key: `delete:${c.id}`, runAt: exportUntil });
+    await enqueue(this.ctx, 'computer.stop', { computerId: c.id, to }, { key: `stop:${c.id}:${to}` });
   }
 
   /* ---------------------------------------------------------- job bodies */
@@ -912,6 +914,8 @@ export class ComputerService {
     const account = who ? await this.ctx.repo.accounts.get(who) : undefined;
     if (!account?.email || account.deletedAt) return null;
     const reminder = dueReminder(c.exportUntil! - now);
+    // a refund ended the plan: the email about that says until when everything is kept
+    if (reminder === FIRST && account.emailVerified && (await this.refundSaysSo(c, account.id))) { await this.ctx.repo.computers.update(c.id, { reminded: FIRST }); return null; }
     // everything is back on their computer: what is deleted is only the cloud's copy, and a warning would frighten for nothing
     const home = team ? undefined : (await this.ctx.repo.runners.get(c.ownerId))?.home;
     if (home === 'computer') { await this.ctx.repo.computers.update(c.id, { reminded: reminder }); return null; }
@@ -925,6 +929,13 @@ export class ComputerService {
     }
     await this.ctx.repo.computers.update(c.id, { reminded: reminder });
     return null;
+  }
+  /** did a refund end this computer's plan, and is this person who is written to about it, with what is kept (services/planNews.ts) */
+  private async refundSaysSo(c: ComputerRow, accountId: string): Promise<boolean> {
+    const sub = await subOf(this.ctx, { kind: c.ownerKind, id: c.ownerId });
+    if (sub?.status !== 'expired' || sub.endedAt === null) return false;
+    const p = (await this.ctx.repo.payments.find({ subscriptionId: sub.id, status: 'approved' })).find((x) => x.meta.ended === sub.endedAt);
+    return !!p && (await refundGoesTo(this.ctx, p)) === accountId && (c.ownerKind === 'account' || (await actingAdmins(this.ctx, c.ownerId)).includes(accountId));
   }
   private toRemind(c: ComputerRow, now: number): boolean {
     return this.ctx.keptMailer.configured && isEnded(c) && (c.exportUntil ?? 0) > now && dueReminder(c.exportUntil! - now) < (c.reminded ?? FIRST + 1);
