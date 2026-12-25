@@ -161,6 +161,11 @@ note "$(docker version --format 'Docker {{.Server.Version}} {{.Server.Os}}/{{.Se
 
 # --- the firewall ---------------------------------------------------------------------------------------------------------
 step "firewall: 80 and 443 in; containers never reach the metadata service or a private network"
+# the address the host's name leads to: behind a provider's NAT the machine doesn't have it itself (labib-host-firewall, 4)
+public=$(getent ahostsv4 "$FQDN" | awk 'NR==1{print $1}' || true)
+mkdir -p /etc/conf.d
+if [[ $public =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]]; then printf 'PUBLIC_IP=%s\n' "$public" > /etc/conf.d/labib-host-firewall
+else note "$FQDN has no address yet: run this again once its DNS is set, or computers can reach this host's ssh by its public address"; fi
 install -m 0755 "$HERE/labib-host-firewall" /usr/local/sbin/labib-host-firewall
 install -m 0644 "$HERE/labib-host-firewall.service" /etc/systemd/system/
 systemctl daemon-reload; systemctl enable -q labib-host-firewall; systemctl restart labib-host-firewall

@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../src/config';
-import { BASH } from './sh';
+import { BASH, SH, shPath } from './sh';
 
 /** The host setup (deploy/setup-host.sh): the limits it gives hostd, from the machine it runs on, on either processor. */
 const DEPLOY = join(__dirname, '../deploy');
@@ -43,6 +44,26 @@ describe('setup-host.sh', () => {
     expect(fw).toMatch(/INPUT -i "\$bridge" -p tcp -m multiport ! --dports 80,443 -m conntrack --ctstate NEW -j DROP/);
     expect(fw).toMatch(/INPUT -i "\$bridge" -p udp -m conntrack --ctstate NEW -j DROP/);
     expect(read('setup-host.sh')).toMatch(/apt-get install [^\n]*\blogrotate\b/);
+  });
+
+  it('keeps containers off the host by its public address too, where a provider’s NAT sends them back to it', () => {
+    // the script itself, with an iptables that only writes down what it is asked: -C finds nothing, so every rule is added
+    const at = mkdtempSync(join(tmpdir(), 'labib-firewall-'));
+    const run = (conf: string) => {
+      writeFileSync(join(at, 'conf'), conf);
+      const fake = 'iptables() { [ "$2" != -C ] || return 1; echo "$*"; }; ip6tables() { return 1; }\n';
+      return execFileSync(SH, ['-s'], { input: fake + read('labib-host-firewall'), encoding: 'utf8', env: { ...process.env, CONF: shPath(join(at, 'conf')) } }).split('\n');
+    };
+    const rules = run('PUBLIC_IP=203.0.113.7\n');
+    const tcp = rules.indexOf('-w -I DOCKER-USER -d 203.0.113.7 -p tcp -m multiport ! --dports 80,443 -j DROP');
+    expect(tcp).toBeGreaterThan(-1);
+    expect(rules).toContain('-w -I DOCKER-USER -d 203.0.113.7 -p udp -j DROP');
+    // each goes in at the top: the answers to connections from outside are let through last, so before every drop
+    expect(rules.indexOf('-w -I DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN')).toBeGreaterThan(tcp);
+    // a host with no address known keeps the other rules
+    expect(run('').filter((r) => /DOCKER-USER -d/.test(r))).toHaveLength(5);
+    rmSync(at, { recursive: true, force: true });
+    expect(read('setup-host.sh')).toMatch(/printf 'PUBLIC_IP=%s\\n' "\$public" > \/etc\/conf\.d\/labib-host-firewall/);
   });
 
   it('answers a computer by its names under any host’s domain, and sends one that moved to its new host', () => {
