@@ -7,7 +7,7 @@ import '@labib/brand/mark.css';
 import './panel.css';
 import { Chat, Room } from './Chat';
 import { client, langOf, useModel } from './client';
-import { Computers } from './Computers';
+import { Computers, Opening } from './Computers';
 import { BotForm, FolderForm, GroupForm } from './Forms';
 import { Home } from './Home';
 import { Settings } from './Settings';
@@ -22,7 +22,7 @@ function Shown() {
   if (!state) return <main className="page"><p className="empty"><Spinner /></p></main>;
   if (!state.account) return <SignIn view={state.signIn} />;
   if (view.at === 'settings') return <Settings />;
-  if (!state.computers.length) return <Computers first />;
+  if (!state.computers.length) return state.byHand ? <Computers first /> : <Opening />;
   switch (view.at) {
     case 'home': return <Home />;
     case 'computers': return <Computers />;

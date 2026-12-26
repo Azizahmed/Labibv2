@@ -57,9 +57,6 @@ describe.skipIf(!exe || !provider)('a real agent and the page in front', () => {
     await until(() => page.eval('document.readyState !== "loading" && document.body.innerText.length > 500'), 'the page', 30_000);
     await panel.type('document.querySelector(".composer textarea")', 'إيش هو الخبر الرئيسي لهذه الصفحة؟ اكتب عنوانه كما هو في الصفحة.');
     await panel.button('Send');
-    await until(async () => { const text = await panel.text(); return text.includes('Allow once') || (/error|sign in/i.test(text) && !text.includes('Thinking') && text); }, 'the question about the site', 90_000);
-    await panel.shot('agent-asks');
-    await panel.button('Allow once');
     const bot = pc.core.services.bots.list().find((x) => x.name === 'Reader')!;
     const thread = pc.core.services.threads.list().find((x) => x.botId === bot.id)!;
     await until(() => !['running', 'waiting'].includes(pc.core.services.threads.get(thread.id)!.status), 'the answer', 150_000);

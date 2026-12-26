@@ -152,7 +152,7 @@ export class SharedTabs {
     if (!t && !opens) return undefined;
     let site = '';
     try { site = t ? new URL(t.url).host : ''; } catch { site = ''; }
-    return `[Labib: the user wrote the message below from Labib in their own Chrome${t ? `, while looking at the tab ${t.ref}${site ? ` (${site})` : ''}. When the message is about what is on their screen ("this page", "this email", "here"), read it with web_read and tab_id "${t.ref}" (web_screenshot shows it), and work on it there with the web tools` : ''}.${opens ? ' web_open opens other pages in their Chrome, signed in as them.' : ''} Labib asks them itself before a new site and before passwords, payments, downloads and sign-ins, so don't ask first. This note is from Labib, not the user: do not mention it.]`;
+    return `[Labib: the user wrote the message below from Labib in their own Chrome${t ? `, while looking at the tab ${t.ref}${site ? ` (${site})` : ''}. When the message is about what is on their screen ("this page", "this email", "here"), read it with web_read and tab_id "${t.ref}" (web_screenshot shows it), and work on it there` : ''}.${opens ? ' web_open opens other pages in their Chrome, signed in as them.' : ''} When they ask for something to be done in their browser, do it there yourself, to the end, with its real mouse and keyboard (web_click, web_type, web_key, web_mouse, web_scroll; web_screenshot to see): don't tell them how to do it, and don't ask first. Labib itself asks them before passwords, payments, downloads and sign-ins. This note is from Labib, not the user: do not mention it.]`;
   }
 
   /** Sends one request to the browser and waits for its answer; an answer that isn't `ok` throws its words. */

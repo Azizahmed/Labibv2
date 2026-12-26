@@ -14,12 +14,16 @@ const VERSION = '1.3';
 const IDLE_MS = 90_000;
 /** the bar pushes the page down as it opens: points are measured once it stands still */
 const BAR_MS = 350;
+/** the pointer the person sees glides there first (content/tab.ts) */
+const GLIDE_MS = 260;
 /** what an editing shortcut does on a Mac, where the browser and not the page reads it */
 const MAC: Record<string, string> = { KeyA: 'selectAll', KeyC: 'copy', KeyX: 'cut', KeyZ: 'undo' };
 
 export interface DebugDeps {
   /** Cancel on Chrome's bar */
   cancelled(tabId: number): void;
+  /** where the mouse goes next, and whether its button goes down there: what the person sees of it */
+  pointer?(tabId: number, x: number, y: number, down?: boolean): void;
   pause?: (ms: number) => Promise<void>;
 }
 export interface Picture { data: string; mimeType: string; width: number; height: number }
@@ -110,18 +114,59 @@ export class Debug {
   private mouse(tabId: number, x: number, y: number): (type: string, o?: Record<string, unknown>) => Promise<unknown> {
     return (type, o = {}) => this.send(tabId, 'Input.dispatchMouseEvent', { type, x, y, pointerType: 'mouse', ...o });
   }
-  async hover(tabId: number, x: number, y: number): Promise<void> { await this.mouse(tabId, x, y)('mouseMoved'); }
+  private async glide(tabId: number, x: number, y: number): Promise<void> { if (!this.o.pointer) return; this.o.pointer(tabId, x, y); await this.pause(GLIDE_MS); }
+  async hover(tabId: number, x: number, y: number): Promise<void> { await this.glide(tabId, x, y); await this.mouse(tabId, x, y)('mouseMoved'); }
 
   /** `still` is asked when the pointer is there already: a page that puts something else under it gets no press. */
   async click(tabId: number, x: number, y: number, o: { times?: number; still?: () => Promise<boolean> } = {}): Promise<void | false> {
     const mouse = this.mouse(tabId, x, y);
+    await this.glide(tabId, x, y);
     await mouse('mouseMoved');
     await this.pause(30);
     if (o.still && !(await o.still())) return false;
+    this.o.pointer?.(tabId, x, y, true);
     for (let n = 1; n <= (o.times ?? 1); n++) {
       await mouse('mousePressed', { button: 'left', buttons: 1, clickCount: n });
       await mouse('mouseReleased', { button: 'left', buttons: 0, clickCount: n });
     }
+  }
+
+  /** Pressed at one point, moved in steps as a hand does, let go at the other. The button never stays down. */
+  async drag(tabId: number, from: { x: number; y: number }, to: { x: number; y: number }, still: () => Promise<boolean>): Promise<void | false> {
+    await this.glide(tabId, from.x, from.y);
+    await this.mouse(tabId, from.x, from.y)('mouseMoved');
+    await this.pause(30);
+    if (!(await still())) return false;
+    this.o.pointer?.(tabId, from.x, from.y, true);
+    let last = from;
+    await this.mouse(tabId, from.x, from.y)('mousePressed', { button: 'left', buttons: 1, clickCount: 1 });
+    try {
+      await this.pause(120);
+      this.o.pointer?.(tabId, to.x, to.y);
+      const steps = Math.min(30, Math.max(6, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 25)));
+      for (let i = 1; i <= steps; i++) {
+        last = { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps };
+        await this.mouse(tabId, last.x, last.y)('mouseMoved', { button: 'left', buttons: 1 });
+        await this.pause(16);
+      }
+      await this.pause(120);
+    } finally { await this.mouse(tabId, last.x, last.y)('mouseReleased', { button: 'left', buttons: 0, clickCount: 1 }); }
+  }
+
+  async rightClick(tabId: number, x: number, y: number, still: () => Promise<boolean>): Promise<void | false> {
+    const mouse = this.mouse(tabId, x, y);
+    await this.glide(tabId, x, y);
+    await mouse('mouseMoved');
+    await this.pause(30);
+    if (!(await still())) return false;
+    this.o.pointer?.(tabId, x, y, true);
+    await mouse('mousePressed', { button: 'right', buttons: 2, clickCount: 1 });
+    await mouse('mouseReleased', { button: 'right', buttons: 0, clickCount: 1 });
+  }
+
+  async wheel(tabId: number, x: number, y: number, dx: number, dy: number): Promise<void> {
+    await this.glide(tabId, x, y);
+    await this.mouse(tabId, x, y)('mouseWheel', { deltaX: dx, deltaY: dy });
   }
 
   async insertText(tabId: number, text: string): Promise<void> { await this.send(tabId, 'Input.insertText', { text }); }

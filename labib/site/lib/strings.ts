@@ -491,7 +491,7 @@ export const STRINGS = {
   'download.web.body': { en: 'Opens your cloud computer from any computer, in a page that looks like the app, with nothing to install.', ar: 'يفتح الكمبيوتر السحابي من أي كمبيوتر، في صفحة تشبه التطبيق وبلا تثبيت.' },
   'download.web.cta': { en: 'Open Labib in the browser', ar: 'فتح لبيب في المتصفح' },
   'download.web.needs': { en: 'A subscription', ar: 'اشتراك في إحدى الباقات' },
-  'download.chrome.body': { en: 'Opens agents beside the page, and shares only the tab you pick. It asks your permission for each site.', ar: 'تفتح الوكلاء بجانب الصفحة، وتشارك معهم التبويب الذي تختاره فقط. وتطلب إذنك لكل موقع.' },
+  'download.chrome.body': { en: 'Opens agents beside the page, and shares only the tab you pick. It asks before passwords, payments and sign-ins.', ar: 'تفتح الوكلاء بجانب الصفحة، وتشارك معهم التبويب الذي تختاره فقط. وتستأذنك قبل كلمات المرور والدفع وتسجيل الدخول.' },
   'download.chrome.says': { en: 'I read the page. Their lowest price is 430 a chair, delivered within a week.', ar: 'قرأت الصفحة. أقل سعر عندهم 430 للكرسي، والتوصيل خلال أسبوع.' },
   'download.chrome.sees': { en: 'Sees this tab only', ar: 'يرى هذا التبويب فقط' },
   'download.iphone.body': { en: 'The app is being tested before release. Until then you can message agents from an iPhone in Telegram.', ar: 'التطبيق قيد التجربة قبل نشره. وحتى ذلك الوقت يمكن مراسلة الوكلاء من iPhone عبر Telegram.' },

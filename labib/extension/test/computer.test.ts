@@ -12,9 +12,14 @@ const stops: (() => unknown)[] = [];
 afterEach(async () => { for (const s of stops.splice(0).reverse()) await s(); await stopRelays(); });
 const until = async <T>(f: () => T, what: string): Promise<NonNullable<T>> => { for (let i = 0; i < 600; i++) { const v = f(); if (v) return v; await tick(20); } throw new Error(`waited for ${what}`); };
 
-async function world(o: { relay?: boolean } = {}) {
+async function world(o: { relay?: boolean; /** what the account's overview says beside the server's own (a cloud computer) */ overview?: (o: any) => unknown; pairs?: unknown[]; /** each new site is asked about */ asks?: boolean } = {}) {
   const h: Harness = await harness();
-  const f = ((url: string, init?: RequestInit) => h.app.request(String(url).replace(API, ''), init)) as typeof fetch;
+  const f = (async (url: string, init?: RequestInit) => {
+    const path = String(url).replace(API, '');
+    if (o.pairs && /\/pair$/.test(path)) { o.pairs.push(path); return Response.json({ error: { code: 'not_ready', message: 'not yet' } }, { status: 409 }); }
+    const r = await h.app.request(path, init);
+    return o.overview && path === '/v1/overview' && r.ok ? Response.json(o.overview(await r.json())) : r;
+  }) as typeof fetch;
   const relay = o.relay ? await startRelay() : null;
   const token = await h.signIn('nora@example.com', { name: 'Nora’s PC', platform: 'windows' });
   const pc: Computer = await computer({ api: API, token, fetch: f, ...(relay ? { relayUrl: relay.url } : {}) });
@@ -23,6 +28,7 @@ async function world(o: { relay?: boolean } = {}) {
   c.heard = { updated: (...a) => app.sharing.onUpdated(...a), removed: (id) => app.sharing.onRemoved(id) };
   await app.start();
   const panel = openPanel(app);
+  if (o.asks) await panel.call('settings.set', { patch: { askSites: true } });
   stops.push(async () => { app.computers.want(false); await pc.stop(); });
   return { h, pc, c, app, panel, relay };
 }
@@ -79,8 +85,8 @@ describe.each([['straight to it', false], ['over the relay', true]])('a computer
 });
 
 describe('with a computer connected', () => {
-  it('an agent works in a shared tab, through the site’s yes and the step’s own', async () => {
-    const w = await world();
+  it('an agent works in a shared tab, through the site’s yes (when the person wants to be asked) and the step’s own', async () => {
+    const w = await world({ asks: true });
     await signedIn(w);
     const a = chat(w.pc);
     const agent: GatewayClient = await w.pc.agentOf(a);
@@ -113,7 +119,7 @@ describe('with a computer connected', () => {
     expect((await agent.call('agent.web', { tool: 'web_read', args: { tab_id: ref } })).isError).toBe(true);
   }, 60_000);
 
-  it('the page in front goes with a message once it is asked to, and all sites are open only with the browser’s own yes', async () => {
+  it('the page in front goes with a message, and the agent reads it with no question; one the browser keeps closed is still asked about', async () => {
     const w = await world();
     await signedIn(w);
     const a = chat(w.pc);
@@ -122,16 +128,17 @@ describe('with a computer connected', () => {
     expect(await w.panel.until((s) => s.shared[0])).toMatchObject({ tabId: tab.id, auto: true });
     expect(w.panel.state.old).toBe(false);
     expect(w.pc.core.services.bridge.tabs.note(a)).toContain('(shop.example)');
-    await expect(w.panel.call('settings.set', { patch: { allSites: true } })).rejects.toMatchObject({ code: 'site_blocked' });
     for (const o of ['https://*/*', 'http://*/*']) w.c.granted.add(o);
-    await w.panel.call('settings.set', { patch: { allSites: true } });
     const agent = await w.pc.agentOf(a);
     const ref = /tab (c\d+)/.exec(w.pc.core.services.bridge.tabs.note(a)!)![1]!;
     expect((await agent.call('agent.web', { tool: 'web_read', args: { tab_id: ref } })).text).toContain('Tea shop');
     expect(w.panel.state.asks).toEqual([]);
     // taken back in the browser's own settings: asked about again
     w.c.granted.clear(); await w.app.onAccessRemoved(['https://*/*', 'http://*/*']);
-    await w.panel.until((s) => !s.settings.allSites);
+    const reading = agent.call('agent.web', { tool: 'web_read', args: { tab_id: ref } });
+    const ask = await w.panel.until((s) => s.asks[0]);
+    expect(ask).toMatchObject({ kind: 'site', site: 'https://shop.example' });
+    await w.panel.call('ask.answer', { id: ask.id, answer: 'deny' }); expect((await reading).isError).toBe(true);
     // switched off: given back, and the next message takes no page along
     await w.panel.call('settings.set', { patch: { page: false } });
     await w.panel.until((s) => !s.shared.length);
@@ -178,16 +185,54 @@ describe('with a computer connected', () => {
     expect(Object.keys((chrome.storage.local as any).all).filter((k) => ['token', 'account', 'computers', 'computerTokens'].includes(k))).toEqual([]);
   }, 60_000);
 
-  it('a browser signed in another way asks its computers, and one says yes', async () => {
+  it('a browser signed in another way asks its computers by itself, and one says yes', async () => {
     const w = await world();
     w.h.advance(60_000);
     await w.panel.call('signIn.code', { identifier: 'nora@example.com' });
     await w.panel.call('signIn.verify', { code: w.h.mail.lastCode('nora@example.com') });
     await w.panel.until((s) => s.account);
     expect(w.panel.state.computers).toEqual([]);
-    void w.panel.call('connect.ask');
     const code = await w.panel.until((s) => s.connect.step === 'asking' && s.connect.code);
     await approve(w.pc, code.replace(/\s/g, ''));
     await w.panel.until((s) => s.conn?.phase === 'connected', 20_000);
+  }, 60_000);
+});
+
+describe('where the agents are is found, not asked', () => {
+  const cloud = (state: string, home?: 'cloud' | 'computer') => (o: any) => ({ ...o, account: { ...o.account, ...(home ? { home: { where: home, since: 1 } } : {}) }, computer: { ...o.computer, state, computer: { id: 'cc_1', hostName: 'Labib Cloud', publicUrl: 'https://cc-1.c.labib.bot', region: 'eu', recentWakes: [] } } });
+  const enter = async (w: World) => { w.h.advance(60_000); await w.panel.call('signIn.code', { identifier: 'nora@example.com' }); await w.panel.call('signIn.verify', { code: w.h.mail.lastCode('nora@example.com') }); await w.panel.until((s) => s.account); };
+
+  it.each([['running', undefined], ['asleep', 'cloud']] as const)('with a plan (%s, home %s): the cloud computer, and no computer is asked', async (state, home) => {
+    const pairs: unknown[] = []; const w = await world({ overview: cloud(state, home), pairs });
+    await enter(w);
+    await until(() => pairs.length, 'the cloud computer to be asked for');
+    // it can't be had now: said, with a way to try again, and nothing else is tried meanwhile
+    expect((await w.panel.until((s) => s.connect.error)).code).toBeTruthy();
+    expect(w.pc.core.services.bridge.signin.list()).toEqual([]);
+    expect(w.panel.state.byHand).toBe(false);
+    await w.panel.call('connect.home'); expect(pairs).toHaveLength(2);
+  }, 60_000);
+  it('the approval on a computer that only shows the cloud doesn’t make it the home', async () => {
+    const pairs: unknown[] = []; const w = await world({ overview: cloud('running', 'cloud'), pairs });
+    await w.panel.call('signIn.apps', { identifier: 'nora@example.com' });
+    await approve(w.pc, await w.panel.until((s) => s.signIn.step === 'waiting' && s.signIn.code));
+    await until(() => pairs.length, 'the cloud computer to be asked for');
+    expect(w.panel.state.computers).toEqual([]);
+  }, 60_000);
+  it.each([['on-hold', undefined], ['running', 'computer']] as const)('without one (%s, home %s): the person’s own computer', async (state, home) => {
+    const pairs: unknown[] = []; const w = await world({ overview: cloud(state, home), pairs });
+    await enter(w);
+    await w.panel.until((s) => s.connect.step === 'asking');
+    expect(pairs).toEqual([]);
+  }, 60_000);
+  it('a person who wants another computer picks it, and nothing moves them after', async () => {
+    const pairs: unknown[] = []; const w = await world({ overview: cloud('on-hold'), pairs });
+    await enter(w);
+    await w.panel.until((s) => s.connect.step === 'asking');
+    await w.panel.call('connect.choose');
+    await w.panel.until((s) => s.byHand && s.connect.step === 'idle');
+    w.panel.close(); const again = openPanel(w.app); await tick(100);
+    expect(again.state).toMatchObject({ byHand: true, connect: { step: 'idle' } });
+    await again.call('signOut'); await again.until((s) => !s.byHand);
   }, 60_000);
 });

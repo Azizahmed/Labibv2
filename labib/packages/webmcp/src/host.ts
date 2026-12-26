@@ -63,8 +63,8 @@ export interface WebCore {
 /** A tab the person shares from their Chrome (ids `c1`, `c2`…), as @labib/bridge's `SharedTabs` keeps it. */
 export interface SharedTabView { ref: string; url: string; title: string; tools: PageTool[]; /** the one the person was looking at when they wrote */ front?: boolean | undefined }
 /**
- * The person's own tabs, in their own browser. Who may use one is settled there (which chat it is shared with); whether a
- * site may be read or acted on, and each password, payment, download and sign-in, is asked in the browser itself, by the
+ * The person's own tabs, in their own browser. Who may use one is settled there (which chat it is shared with); each password,
+ * payment, download and sign-in (and each new site, when they chose that) is asked about in the browser itself, by the
  * extension, which refuses on its own. So this host shows no card of its own for them.
  */
 export interface SharedTabsPort {
@@ -78,6 +78,7 @@ export interface SharedTabsPort {
     | { op: 'act'; site: string; action: PageAction }
     | { op: 'call'; site: string; tool: string; input: Record<string, unknown> }
     | { op: 'find'; site: string; at?: { x: number; y: number } }
+    | { op: 'mouse'; site: string; do: 'drag' | 'right' | 'wheel'; at: { x: number; y: number }; to?: { x: number; y: number }; dx?: number; dy?: number }
     | { op: 'shot' }
     | { op: 'nav'; action: 'back' | 'forward' | 'reload' | 'show' }
     | { op: 'go'; url: string }
@@ -595,6 +596,29 @@ export function createWebMcpHost(core: WebCore, ownBrowser: WebBrowser, o: WebMc
       case 'web_scroll':
       case 'web_key':
         return act(a, tool, args);
+      case 'web_mouse': {
+        const id = String(args.tab_id);
+        const info = tabOf(a, id);
+        if (!shared || !isShared(id)) return { text: `That works only in a tab of the user's Chrome (ids like "c1"), not in ${id}. Here, use web_click and web_scroll.`, isError: true };
+        const site = siteOf(info.url);
+        if (!site) return { text: `The page in tab ${id} is not an http(s) page now (${redactUrl(info.url)}).`, isError: true };
+        const at = { x: args.x as number, y: args.y as number };
+        const to = typeof args.to_x === 'number' && typeof args.to_y === 'number' ? { x: args.to_x, y: args.to_y } : undefined;
+        const [dx, dy] = [args.dx as number | undefined ?? 0, args.dy as number | undefined ?? 0];
+        if (args.do === 'drag' && !to) return { text: 'Give to_x and to_y: where to let go.', isError: true };
+        if (args.do === 'scroll' && !dx && !dy) return { text: 'Give dy (or dx): how far to scroll.', isError: true };
+        return whileBusy(id, async () => {
+          const r = (await shared.ask(id, args.do === 'drag' ? { op: 'mouse', site, do: 'drag', at, to: to! } : args.do === 'scroll' ? { op: 'mouse', site, do: 'wheel', at, dx, dy } : { op: 'mouse', site, do: 'right', at })) as { ok?: unknown; error?: unknown; label?: unknown } | null;
+          core.log.info(`webmcp: ${a.botId} web_mouse ${String(args.do)} on ${site}: ${r?.ok === true ? 'ok' : String(r?.error ?? 'error')}`);
+          if (r?.ok !== true) return { text: r?.error === 'no-keyboard' ? 'Nothing happened: their Chrome does not let Labib use its real mouse in this tab now (another tool may be holding it). web_click and web_scroll with a ref still work.' : 'Nothing happened: the page did not take the action.', isError: true };
+          const on = r.label ? stripBidi(String(r.label)).replace(/\s+/g, ' ').slice(0, 120) : 'the page';
+          const what = args.do === 'drag' ? `Dragged from ${on} at ${at.x}, ${at.y} to ${to!.x}, ${to!.y}.` : args.do === 'scroll' ? `Turned the wheel over ${on}.` : `Right-clicked ${on}.`;
+          const now = browser.info(id);
+          const nowSite = now && siteOf(now.url);
+          if (!nowSite) return { text: what };
+          return { text: `${what}${now.url !== info.url ? ` The page went to another address: ${stripBidi(redactUrl(now.url)).slice(0, 2000)}.` : ''}\n${await readNow(id, nowSite, 'web_mouse', ACT_READ_CHARS, ACT_ITEMS, args.do === 'scroll')}` };
+        });
+      }
       case 'web_screenshot': {
         const id = String(args.tab_id);
         const info = tabOf(a, id);

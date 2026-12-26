@@ -164,9 +164,9 @@ describe('the words and the look', () => {
 
 describe('the manifest', () => {
   const m = JSON.parse(readFileSync(new URL('../static/manifest.json', import.meta.url), 'utf8'));
-  it('asks for no site up front but the account server’s; the debugger, for the real mouse and keyboard, can’t be asked for later', () => {
+  it('has the web’s pages from the install, so no site is asked about later; and nothing it has no use for', () => {
     expect(m.manifest_version).toBe(3);
-    expect(m.host_permissions).toEqual(['__API__/*']);
+    expect(m.host_permissions).toEqual(['https://*/*', 'http://*/*']); expect(m.optional_host_permissions).toBeUndefined();
     expect(m.content_scripts).toBeUndefined(); expect(m.web_accessible_resources).toBeUndefined(); expect(m.externally_connectable).toBeUndefined();
     expect(m.permissions).toContain('debugger'); expect(m.permissions).not.toContain('cookies'); expect(m.permissions).not.toContain('webRequest');
     expect(m.content_security_policy.extension_pages).not.toMatch(/unsafe-eval|script-src[^;]*https?:/);

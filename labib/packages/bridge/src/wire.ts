@@ -59,6 +59,8 @@ export const TabOpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('call'), site: z.string(), tool: z.string().max(128), input: z.record(z.string(), z.unknown()) }),
   /** the element at a point of the last picture, or the one the keyboard is in: an `OpAnswer` with its ref */
   z.object({ op: z.literal('find'), site: z.string(), at: Point.optional() }),
+  /** the rest of the mouse, at points of the last picture: a press held and moved to `to`, the right button, the wheel (`dx`, `dy`: pixels of the picture, down and to the right). An extension from before 0.4 refuses it in words */
+  z.object({ op: z.literal('mouse'), site: z.string(), do: z.enum(['drag', 'right', 'wheel']), at: Point, to: Point.optional(), dx: z.number().min(-20_000).max(20_000).optional(), dy: z.number().min(-20_000).max(20_000).optional() }),
   /** what is in view, as a picture: `{ data, mimeType, width, height }` */
   z.object({ op: z.literal('shot') }),
   z.object({ op: z.literal('nav'), action: z.enum(['back', 'forward', 'reload', 'show']) }),

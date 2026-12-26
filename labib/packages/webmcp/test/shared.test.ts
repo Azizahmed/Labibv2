@@ -122,6 +122,11 @@ describe('a tab shared from the person’s own Chrome', () => {
     const pressing = answers({ ok: true, ref: 'e4', token: 'tk', label: 'button "Zoom in"' }).then((r) => answers({ ok: false, error: 'stale' }).then((q) => [r.request, q.request]));
     expect((await web('web_click', { tab_id: ref, x: 3, y: 4 })).isError).toBe(true);
     expect(await pressing).toEqual([{ op: 'find', site: 'https://maps.example', at: { x: 3, y: 4 } }, { op: 'act', site: 'https://maps.example', action: { kind: 'click', ref: 'e4', token: 'tk', at: { x: 3, y: 4 } } }]);
+    // the rest of the mouse: checked here, done there
+    for (const bad of [{ do: 'drag', x: 1, y: 1 }, { do: 'scroll', x: 1, y: 1 }]) expect(await web('web_mouse', { tab_id: ref, ...bad }), bad.do).toMatchObject({ isError: true });
+    const dragging = answers({ ok: false, error: 'no-keyboard' });
+    expect(await web('web_mouse', { tab_id: ref, do: 'drag', x: 1, y: 2, to_x: 30, to_y: 40 })).toMatchObject({ isError: true, text: expect.stringContaining('real mouse') });
+    expect((await dragging).request).toEqual({ op: 'mouse', site: 'https://maps.example', do: 'drag', at: { x: 1, y: 2 }, to: { x: 30, y: 40 } });
     const closing = answers({ closed: true });
     expect((await web('web_close', { tab_id: ref })).text).toBe(`Tab ${ref} is closed.`); await closing;
 
@@ -139,7 +144,7 @@ describe('a tab shared from the person’s own Chrome', () => {
     const a = chat(); const agent = await agentOf(a);
     const web = (tool: string, args: object) => agent.call('agent.web', { tool, args: args as Record<string, unknown> });
     const id = /^Tab (\d+):/.exec((await web('web_open', { url: 'https://a.example/' })).text)![1]!;
-    for (const [tool, args] of [['web_screenshot', {}], ['web_key', { key: 'Enter' }], ['web_click', { x: 1, y: 1 }], ['web_nav', { action: 'show' }]] as const) expect(await web(tool, { tab_id: id, ...args }), tool).toMatchObject({ isError: true });
+    for (const [tool, args] of [['web_screenshot', {}], ['web_key', { key: 'Enter' }], ['web_click', { x: 1, y: 1 }], ['web_nav', { action: 'show' }], ['web_mouse', { do: 'right_click', x: 1, y: 1 }]] as const) expect(await web(tool, { tab_id: id, ...args }), tool).toMatchObject({ isError: true });
   });
 
   it('is no other chat’s and no other agent’s', async () => {

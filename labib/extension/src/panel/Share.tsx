@@ -1,7 +1,7 @@
 /** Sharing tabs with an agent, seeing what is shared, and answering what it asks. */
 import { useEffect, useState } from 'react';
 import type { Ask, AskAnswer, SharedView } from '../shared/types';
-import { ALL_ORIGINS, hostPattern, isWebPage } from '../shared/hosts';
+import { hostPattern, isWebPage } from '../shared/hosts';
 import type { Key } from '../shared/strings';
 import { client, useModel, useT } from './client';
 import { Button, Face, Icon, Sheet, Switch } from './ui';
@@ -69,7 +69,7 @@ export function SharedBar() {
 
 function AskCard({ a, more }: { a: Ask; more: number }) {
   const t = useT();
-  const { data } = useModel();
+  const { data, state } = useModel();
   const [busy, setBusy] = useState<AskAnswer | null>(null);
   const host = (() => { try { return new URL(a.site).host; } catch { return a.site; } })();
   const answer = async (x: AskAnswer) => {
@@ -86,9 +86,10 @@ function AskCard({ a, more }: { a: Ask; more: number }) {
   const everywhere = async () => {
     setBusy('always');
     try {
-      const ok = await chrome.permissions.request({ origins: ALL_ORIGINS }).catch(() => false);
+      // the person closed this site to Labib in the browser itself
+      const ok = await chrome.permissions.request({ origins: [hostPattern(a.site)] }).catch(() => false);
       if (!ok) { client.toast(t('ask.blocked')); return; }
-      await client.call('settings.set', { patch: { allSites: true } });
+      await client.call('settings.set', { patch: { askSites: false } });
       await client.call('ask.answer', { id: a.id, answer: 'once' });
     } catch (e) { if ((e as { code?: string }).code !== 'ask_gone') client.say(e); } finally { setBusy(null); }
   };
@@ -97,7 +98,7 @@ function AskCard({ a, more }: { a: Ask; more: number }) {
     <section className="askcard" role="alertdialog" aria-labelledby={`${a.id}-t`} aria-describedby={`${a.id}-d`}>
       <header><Face bot={data.bots.find((b) => b.id === a.botId)} size={34} waiting /><div className="grow"><h2 id={`${a.id}-t`}>{t(words, { name: a.botName })}</h2><p dir={a.kind === 'site' ? 'ltr' : undefined} className={a.kind === 'site' ? 'site' : 'where'}>{a.kind === 'site' ? <><Icon name={a.site.startsWith('https:') ? 'lock' : 'tab'} size={14} />{host}</> : t('ask.where', { label: a.label, site: host })}</p></div>{more ? <small className="count">+{more}</small> : null}</header>
       <p id={`${a.id}-d`} className="hint">{t(a.kind === 'site' ? 'ask.site.sub' : 'ask.always.asks')}</p>
-      {a.kind === 'site' ? <div className="stack"><Button kind="main" busy={busy === 'once'} disabled={!!busy} onClick={() => void answer('once')}>{t('ask.once')} <small>{t('ask.once.sub')}</small></Button><Button busy={busy === 'always'} disabled={!!busy} onClick={() => void answer('always')}>{t('ask.always')}</Button><Button kind="quiet" disabled={!!busy} onClick={() => void answer('deny')}>{t('ask.deny')}</Button><button type="button" className="link" disabled={!!busy} onClick={() => void everywhere()}>{t('ask.all')}</button></div>
+      {a.kind === 'site' ? <div className="stack"><Button kind="main" busy={busy === 'once'} disabled={!!busy} onClick={() => void answer('once')}>{t('ask.once')} <small>{t('ask.once.sub')}</small></Button><Button busy={busy === 'always'} disabled={!!busy} onClick={() => void answer('always')}>{t('ask.always')}</Button><Button kind="quiet" disabled={!!busy} onClick={() => void answer('deny')}>{t('ask.deny')}</Button>{state!.settings.askSites ? <button type="button" className="link" disabled={!!busy} onClick={() => void everywhere()}>{t('ask.all')}</button> : null}</div>
         : <div className="row"><Button kind="main" busy={busy === 'once'} disabled={!!busy} onClick={() => void answer('once')}>{t('ask.yes')}</Button><Button kind="quiet" disabled={!!busy} onClick={() => void answer('deny')}>{t('ask.deny')}</Button></div>}
       {a.tabId < 0 ? null : <button type="button" className="link danger" onClick={() => void client.try(() => client.call('share.stop', { tabId: a.tabId }))}>{t('share.stop')}</button>}
     </section>

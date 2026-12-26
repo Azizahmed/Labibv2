@@ -19,7 +19,7 @@ let n = 0;
 
 function make(records: SharedRecord[] = [], sites: { site: string; at: number }[] = []) {
   gate = new Gate({ onChange: () => undefined, save: () => undefined, reachable: (s) => chrome.permissions.contains({ origins: [hostPattern(s)] }), all: () => everywhere }, sites);
-  debug = new Debug({ cancelled: (id) => { void sharing.stop(id); }, pause: () => tick() });
+  debug = new Debug({ cancelled: (id) => { void sharing.stop(id); }, pointer: (...a) => sharing.pointer(...a), pause: () => tick() });
   sharing = new Sharing({
     gate, debug, connected: () => online, bot: (id) => (id === 'b1' ? bot : undefined), thread: () => undefined, lang: () => lang, keepDefault: () => keep, save: (r) => { saved = structuredClone(r); }, onChange: () => undefined, pause: () => tick(), now: () => clock,
     call: async (m, p: any) => { if (computer === 'unaware') throw Object.assign(new Error(`Unknown method ${m}`), { code: 'unknown_method' }); if (m === 'tabs.sync') { const { browsers: b, ...rest } = structuredClone(p); browsers = b; synced.push(rest); return computer === 'new' ? { opens: true, tabs: [] } : { tabs: [] }; } results.push(structuredClone(p)); return { ok: true }; },
@@ -348,7 +348,7 @@ describe('the page in front, with each message', () => {
     const hand = c.open('https://z.example/', '', { active: false }); await sharing.share([hand.id], 'b1', 't1');
     await sharing.leave(); expect(sharing.records.map((x) => x.tabId)).toEqual([hand.id]); expect(browsers).toEqual([]); expect(c.granted.size).toBe(0);
   });
-  it('on all sites, no site is asked about, and each sensitive step still is', async () => {
+  it('as it is from the start, no site is asked about, and each sensitive step still is', async () => {
     everywhere = true; c.granted.add('https://*/*');
     const tab = c.open(`${SHOP}/in`, '<form><label>Password <input type="password"></label><button>Continue</button></form>'); await write();
     const v = (await ask(tab, read).done).value; await quiet();
@@ -376,6 +376,38 @@ describe('the browser’s own mouse and keyboard', () => {
     expect((await ask(tab, { op: 'act', site: SHOP, action: { kind: 'key', ref: f.ref, token: f.token, key: 'Escape' } }).done).value).toEqual({ ok: false, error: 'no-keyboard' });
     expect((await ask(tab, { op: 'shot' }).done)).toMatchObject({ ok: false, error: expect.stringContaining('picture') });
     expect(c.held.size).toBe(0);
+  });
+  describe('with a picture of the page', () => {
+    const BOARD = '<button>Card</button><button>Pay now</button><button>Done</button>';
+    /** a point in the middle of a button, once a picture was taken */
+    const seen = async (html = BOARD) => { const tab = await shared(undefined, html); const p = await opened(tab); (sharing as any).at(tab.id).shot = { documentId: tab.documentId, scale: 2 }; const at = async (n: string) => { const r = [...(tab.dom.document as any).querySelectorAll('button')].find((b: any) => b.textContent === n).getBoundingClientRect(); return { x: (r.left + r.width / 2) / 2, y: (r.top + r.height / 2) / 2 }; }; return { tab, p, at }; };
+    const mouse = (tab: FakeTab, o: any) => ask(tab, { op: 'mouse', site: SHOP, ...o }).done;
+    const events = () => c.input.filter(([m]) => m === 'Input.dispatchMouseEvent').map(([, x]) => x);
+
+    it('it drags from one point to the other, lets go there, and the person sees the pointer', async () => {
+      const { tab, at } = await seen(); const from = await at('Card'), to = await at('Done');
+      expect((await mouse(tab, { do: 'drag', at: from, to })).value).toMatchObject({ ok: true, how: 'input', label: 'button "Card"' });
+      const all = events(); const down = all.find((e) => e.type === 'mousePressed'), up = all.at(-1);
+      expect(down).toMatchObject({ x: from.x * 2, y: from.y * 2, button: 'left' }); expect(up).toMatchObject({ type: 'mouseReleased', x: to.x * 2, y: to.y * 2 });
+      expect(all.filter((e) => e.type === 'mouseMoved' && e.buttons === 1).length).toBeGreaterThan(5);
+      expect(tab.messages.filter((m) => m.labib === 'pointer')).toEqual([{ labib: 'pointer', x: from.x * 2, y: from.y * 2, down: false }, { labib: 'pointer', x: from.x * 2, y: from.y * 2, down: true }, { labib: 'pointer', x: to.x * 2, y: to.y * 2, down: false }]);
+    });
+    it('the right button and the wheel', async () => {
+      const { tab, at } = await seen(); const p = await at('Card');
+      expect((await mouse(tab, { do: 'right', at: p })).value.ok).toBe(true); expect(events().at(-1)).toMatchObject({ type: 'mouseReleased', button: 'right' });
+      expect((await mouse(tab, { do: 'wheel', at: p, dy: 100 })).value.ok).toBe(true); expect(events().at(-1)).toMatchObject({ type: 'mouseWheel', deltaX: 0, deltaY: 200 });
+    });
+    it('a hold on what pays waits for the person', async () => {
+      const { tab, at } = await seen();
+      const r = ask(tab, { op: 'mouse', site: SHOP, do: 'drag', at: await at('Pay now'), to: await at('Done') });
+      expect(await answer('deny')).toMatchObject({ what: 'payment' }); expect((await r.done).ok).toBe(false);
+      expect(events().filter((e) => e.type === 'mousePressed')).toEqual([]);
+    });
+    it('and only where Chrome gives its mouse, and a picture was taken', async () => {
+      c.noDebugger = true; const { tab, at } = await seen(); const p = await at('Card');
+      expect((await mouse(tab, { do: 'right', at: p })).value).toEqual({ ok: false, error: 'no-keyboard' });
+      (sharing as any).at(tab.id).shot = undefined; expect((await mouse(tab, { do: 'right', at: p })).error).toContain('web_screenshot');
+    });
   });
   it('Cancel on Chrome’s bar is Stop', async () => {
     const tab = await shared(); const p = await opened(tab); await ask(tab, act(p, 'Add')).done;
