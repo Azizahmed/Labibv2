@@ -13,7 +13,6 @@ import type { Account, BackgroundApi, BackgroundCall, ConnectView, FromTab, Lang
 import { Awake } from './awake';
 import { Computers, type Pairing } from './computers';
 import { describeBrowser } from './device';
-import { ALL_ORIGINS } from '../shared/hosts';
 import { Debug } from './debug';
 import { Gate, hostPattern } from './gate';
 import { Sharing } from './sharing';
@@ -26,7 +25,7 @@ const X_ALARM = 'x';
 const REVIVE_ALARM = 'revive';
 const LINGER_MS = 15_000;
 const MAX_FILE = 20 * 1024 * 1024;
-export const DEFAULT_SETTINGS: Settings = { theme: 'system', keepShared: false, page: true, allSites: false, x: { on: false, handle: '' } };
+export const DEFAULT_SETTINGS: Settings = { theme: 'system', keepShared: false, page: true, askSites: false, x: { on: false, handle: '' } };
 
 export interface AppOptions { api?: string; fetch?: typeof fetch; routeDeps?: RouteDeps; pause?: (ms: number) => Promise<void>; sleep?: (ms: number) => Promise<void> }
 
@@ -41,6 +40,9 @@ export class App {
   private connect: ConnectView = { step: 'idle' };
   private connecting: PendingRequest | null = null;
   private connectTurn = 0;
+  /** the person picks the computer themselves; else Labib does (`findHome`) */
+  private byHand = false;
+  private homing: Promise<void> | null = null;
   private cloud: PanelState['cloud'] = { loading: false, items: [] };
   private panels = new Map<chrome.runtime.Port, boolean>();
   private pushing: ReturnType<typeof setTimeout> | null = null;
@@ -51,7 +53,7 @@ export class App {
   gate!: Gate;
   computers!: Computers;
   sharing!: Sharing;
-  debug = new Debug({ cancelled: (tabId) => { void this.sharing.stop(tabId); } });
+  debug = new Debug({ cancelled: (tabId) => { void this.sharing.stop(tabId); }, pointer: (tabId, x, y, down) => this.sharing.pointer(tabId, x, y, down) });
   x!: XQueue;
   private awake = new Awake((needed) => this.onNeed(needed));
   private appRequest: AppRequest;
@@ -67,12 +69,13 @@ export class App {
 
   /** Reads what was kept. Every event waits for this. */
   async start(): Promise<void> {
-    const [token, account, deviceId, file, tokens, settings, sites, x, shared, chats] = await Promise.all([
-      local.get('token'), local.get('account'), local.get('deviceId'), local.get('computers'), local.get('computerTokens'), local.get('settings'), local.get('sites'), local.get('x'), session.get('shared'), session.get('chats'),
+    const [token, account, deviceId, file, tokens, settings, sites, x, byHand, shared, chats] = await Promise.all([
+      local.get('token'), local.get('account'), local.get('deviceId'), local.get('computers'), local.get('computerTokens'), local.get('settings'), local.get('sites'), local.get('x'), local.get('byHand'), session.get('shared'), session.get('chats'),
     ]);
     this.token = token ?? null;
     this.account = this.token ? account ?? null : null;
     this.settings = settings ?? DEFAULT_SETTINGS;
+    this.byHand = byHand ?? false;
     this.deviceId = deviceId ?? `web_${crypto.randomUUID().replace(/-/g, '')}`;
     if (!deviceId) await local.set('deviceId', this.deviceId);
 
@@ -80,7 +83,7 @@ export class App {
       onChange: () => { void this.badge(); this.push(); },
       save: (s) => { void local.set('sites', s); },
       reachable: (site) => chrome.permissions.contains({ origins: [hostPattern(site)] }),
-      all: () => this.settings.allSites,
+      all: () => !this.settings.askSites,
     }, sites ?? []);
     this.computers = new Computers({
       device: () => this.identity(),
@@ -127,7 +130,7 @@ export class App {
 
   state(): PanelState {
     return {
-      settings: this.settings, browserLang: browserLang(), account: this.account, signIn: this.signIn.view, connect: this.connect, cloud: this.cloud,
+      settings: this.settings, browserLang: browserLang(), account: this.account, signIn: this.signIn.view, connect: this.connect, byHand: this.byHand, cloud: this.cloud,
       computers: this.computers.views(), conn: this.computers.conn, shared: this.sharing.views(), old: this.sharing.old, asks: this.gate.asks, sites: this.gate.sites, x: this.x.views(),
     };
   }
@@ -147,7 +150,7 @@ export class App {
     port.postMessage({ t: 'state', state: this.state() } satisfies ToPanel);
     const snapshot = this.computers.snapshot();
     if (snapshot) port.postMessage({ t: 'hello', snapshot, computerId: this.computers.active?.id ?? null, resumed: false } satisfies ToPanel);
-    if (this.account && !this.computers.file.computers.length && !this.cloud.items.length) void this.loadCloud();
+    if (this.account) void this.goHome();
   }
 
   private async fromPanel(port: chrome.runtime.Port, m: ToBackground): Promise<void> {
@@ -169,12 +172,14 @@ export class App {
     'signIn.code': ({ identifier }) => this.signIn.sendCode(identifier),
     'signIn.verify': ({ code }) => this.signIn.verify(code),
     signOut: () => this.signOut(),
-    'cloud.refresh': () => this.loadCloud(),
-    'connect.cloud': ({ key }) => this.connectCloud(key),
-    'connect.ask': () => this.askComputers(),
+    'cloud.refresh': async () => { await this.loadCloud(); },
+    'connect.home': async () => { this.cancelConnect(); await this.hand(false); await this.goHome(); },
+    'connect.choose': async () => { await this.hand(true); this.cancelConnect(); },
+    'connect.cloud': async ({ key }) => { await this.hand(true); await this.connectCloud(key); },
+    'connect.ask': async () => { await this.hand(true); await this.askComputers(); },
     'connect.cancel': () => this.cancelConnect(),
-    'computers.use': ({ id }) => this.computers.use(id),
-    'computers.remove': ({ id }) => this.computers.remove(id),
+    'computers.use': async ({ id }) => { await this.hand(true); await this.computers.use(id); },
+    'computers.remove': async ({ id }) => { await this.hand(true); await this.computers.remove(id); },
     'computers.retry': () => this.computers.retry(),
     'page.attach': ({ botId, threadId, windowId }) => (this.settings.page ? this.sharing.attach(botId, threadId, windowId) : undefined),
     'share.start': ({ tabIds, botId, threadId }) => this.sharing.share(tabIds, botId, threadId),
@@ -209,9 +214,8 @@ export class App {
     this.token = s.token;
     this.account = s.account;
     await Promise.all([local.set('token', s.token), local.set('account', s.account)]);
-    this.push();
-    if (s.pairing) void this.pairWith(s.pairing);
-    void this.loadCloud();
+    await this.hand(false);
+    void this.goHome(s.pairing);
   }
 
   /** The server no longer knows this session. The computers paired here still do: they stay for the next sign-in. */
@@ -234,7 +238,8 @@ export class App {
     this.cloud = { loading: false, items: [] };
     for (const i of [...this.x.items]) this.x.cancel(i.id);
     for (const s of [...this.gate.sites]) await this.forgetSite(s.site);
-    await this.setSettings({ allSites: false, x: { on: false, handle: this.settings.x.handle } });
+    await this.hand(false);
+    await this.setSettings({ x: { on: false, handle: this.settings.x.handle } });
     await local.remove('token', 'account', 'computers', 'computerTokens');
     this.push();
     await api.signOut().catch(() => undefined);
@@ -242,12 +247,44 @@ export class App {
 
   /* ---------- finding a computer ---------- */
 
-  private async loadCloud(): Promise<void> {
-    if (!this.token) return;
+  private async hand(on: boolean): Promise<void> { this.byHand = on; await local.set('byHand', on); this.push(); }
+
+  /** To the person's agents without a question first; one look at a time. */
+  private goHome(pairing: Pairing | null = null): Promise<void> { return (this.homing ??= this.findHome(pairing).finally(() => { this.homing = null; })); }
+
+  /**
+   * Where the agents are is Labib's to know (docs/HOME-PLAN.md): with a plan, in the cloud; without one, on the person's
+   * own computer. The cloud computer takes this browser on the account's word. A person's own computer asks them there,
+   * once. `pairing`: the computer that approved the sign-in, which is the home only where no plan is.
+   */
+  private async findHome(pairing: Pairing | null): Promise<void> {
+    const where = await this.loadCloud();
+    const busy = this.connect.step === 'pairing' || (this.connect.step === 'asking' && !this.connect.ended);
+    if (!this.token || this.byHand || busy) return;
+    const active = this.computers.active;
+    const mine = this.cloud.items.find((c) => !c.team);
+    if (mine?.ready && where !== 'computer') { if (!active || mine.pairedId !== active.id) await this.connectCloud(mine.key); return; }
+    if (pairing) { await this.pairWith(pairing); return; }
+    if (active) {
+      // the plan ended: back to the computer it is paired with, if any
+      const own = mine?.pairedId === active.id ? this.computers.views().find((c) => !c.cloud) : undefined;
+      if (own) await this.computers.use(own.id);
+      return;
+    }
+    if (this.cloud.error) return;
+    const team = this.cloud.items.find((c) => c.team && c.ready);
+    if (team) await this.connectCloud(team.key); else void this.askComputers();
+  }
+
+  /** The account's cloud computers; its answer is where the account's home is, once it moved. */
+  private async loadCloud(): Promise<'cloud' | 'computer' | undefined> {
+    if (!this.token) return undefined;
+    let where: 'cloud' | 'computer' | undefined;
     this.cloud = { ...this.cloud, loading: true, error: undefined };
     this.push();
     try {
       const o = await this.client().overview();
+      where = o.account.home?.where;
       const all = [{ key: 'me', team: undefined as string | undefined, name: '', c: o.computer as typeof o.computer | undefined }, ...o.teams.map((t) => ({ key: t.team.id, team: t.team.id as string | undefined, name: t.team.name, c: t.computer }))];
       const items: CloudChoice[] = all.flatMap(({ key, team, name, c }) => {
         if (!c?.computer) return [];
@@ -258,6 +295,7 @@ export class App {
       this.cloud = { loading: false, items };
     } catch (e) { this.cloud = { ...this.cloud, loading: false, error: failureOf(e) }; }
     this.push();
+    return where;
   }
 
   private showConnect(v: ConnectView): void { this.connect = v; this.awake.need('connect', v.step === 'pairing' || (v.step === 'asking' && !v.ended)); this.push(); }
@@ -341,14 +379,13 @@ export class App {
     const next = SettingsSchema.parse({ ...this.settings, ...patch, x: { ...(patch.x ?? this.settings.x), handle: cleanHandle((patch.x ?? this.settings.x).handle) } });
     if (next.x.on && (!next.x.handle || !next.x.botId || !next.x.computerId)) throw new CodedError('x_incomplete');
     if (next.x.on && !(await chrome.permissions.contains({ origins: X_ORIGINS }))) throw new CodedError('site_blocked');
-    if (next.allSites && !this.settings.allSites && !(await chrome.permissions.contains({ origins: ALL_ORIGINS }))) throw new CodedError('site_blocked');
-    const closed = this.settings.allSites && !next.allSites, hidden = this.settings.page && !next.page;
+    const asks = next.askSites !== this.settings.askSites, hidden = this.settings.page && !next.page;
     const relabel = next.lang !== this.settings.lang;
     this.settings = next;
     await local.set('settings', next);
     await registerX(next.x.on);
     if (!next.x.on) await chrome.permissions.remove({ origins: X_ORIGINS.filter((h) => !this.gate.sites.some((s) => hostPattern(s.site) === h)) }).catch(() => false);
-    if (closed) { await chrome.permissions.remove({ origins: ALL_ORIGINS }).catch(() => false); await this.sharing.syncNow(); }
+    if (asks) await this.sharing.syncNow();
     if (hidden) await this.sharing.leave();
     if (relabel) this.sharing.relabel();
     this.push();
@@ -363,9 +400,8 @@ export class App {
     if (!stillX && !this.gate.sites.some((s) => hostPattern(s.site) === origin)) await chrome.permissions.remove({ origins: [origin] }).catch(() => false);
   }
 
-  /** The person took access back in the browser's own settings. */
+  /** The person took access back in the browser's own settings: a site it no longer opens is asked about again (sharing.ts `site`). */
   async onAccessRemoved(origins: string[]): Promise<void> {
-    if (this.settings.allSites && ALL_ORIGINS.some((o) => origins.includes(o))) await this.setSettings({ allSites: false });
     for (const s of this.gate.sites.filter((x) => origins.includes(hostPattern(x.site)))) await this.forgetSite(s.site);
     if (this.settings.x.on && X_ORIGINS.some((h) => origins.includes(h))) await this.setSettings({ x: { ...this.settings.x, on: false } });
   }

@@ -9,15 +9,17 @@ const cloudState = (t: T, c: CloudChoice): string => t(`pc.state.${['running', '
 
 function Connecting({ s }: { s: PanelState }) {
   const t = useT();
+  // one Labib began by itself is asked again, or given up for the list, as such
+  const again = s.byHand ? 'connect.ask' : 'connect.home', stop = s.byHand ? 'connect.cancel' : 'connect.choose';
   const v = s.connect;
   const now = useNow(1000, v.step === 'asking');
-  if (v.step === 'pairing') return <section className="card" role="status"><h2><Spinner /> {t('pc.pairing', { name: v.name })}</h2>{v.slow ? <p className="hint">{t('pc.pairing.slow')}</p> : null}<Button kind="quiet" onClick={() => void client.try(() => client.call('connect.cancel'))}>{t('cancel')}</Button></section>;
+  if (v.step === 'pairing') return <section className="card" role="status"><h2><Spinner /> {t('pc.pairing', { name: v.name })}</h2>{v.slow ? <p className="hint">{t('pc.pairing.slow')}</p> : null}<Button kind="quiet" onClick={() => void client.try(() => client.call(stop))}>{t(s.byHand ? 'cancel' : 'pc.other')}</Button></section>;
   if (v.step === 'asking') return (
     <section className="card">
       <h2>{t('pc.asking')}</h2>
       <p>{t('pc.asking.sub')}</p>
       <div className={v.ended ? 'codebox off' : 'codebox'}><CodeShown code={v.code} label={t('code.label')} /><p role="status">{v.ended ? t('wait.ended') : <><Spinner /> {t('wait.left', { time: clock(v.expiresAt - now) })}</>}</p></div>
-      <div className="row">{v.ended ? <Button kind="main" onClick={() => void client.try(() => client.call('connect.ask'))}>{t('wait.again')}</Button> : null}<Button kind="quiet" onClick={() => void client.try(() => client.call('connect.cancel'))}>{t('cancel')}</Button></div>
+      <div className="row">{v.ended ? <Button kind="main" onClick={() => void client.try(() => client.call(again))}>{t('wait.again')}</Button> : null}<Button kind="quiet" onClick={() => void client.try(() => client.call(stop))}>{t(s.byHand ? 'cancel' : 'pc.other')}</Button></div>
     </section>
   );
   return v.error ? <p className="err" role="alert">{failureText(langOf(s), v.error)}</p> : null;
@@ -33,6 +35,22 @@ function Paired({ c, s }: { c: ComputerView; s: PanelState }) {
       {c.active ? null : <Button onClick={() => void client.try(async () => { await client.call('computers.use', { id: c.id }); client.go({ at: 'home' }); })}>{t('pc.use')}</Button>}
       <Button kind="quiet" onClick={() => void client.try(() => client.call('computers.remove', { id: c.id }))}>{t('pc.remove')}</Button>
     </li>
+  );
+}
+
+/** Signed in, and on the way to the agents: nothing to choose, unless that fails or the person wants another computer. */
+export function Opening() {
+  const t = useT();
+  const s = useModel().state!;
+  const error = s.connect.step === 'idle' ? s.connect.error ?? (s.cloud.loading ? undefined : s.cloud.error) : undefined;
+  return (
+    <Page title={t('pc.open')} right={<IconButton name="gear" label={t('settings')} onClick={() => client.go({ at: 'settings' })} />}>
+      {s.connect.step !== 'idle' ? <Connecting s={s} /> : error ? (
+        <section className="card"><p className="err" role="alert">{failureText(langOf(s), error)}</p>
+          <div className="row"><Button kind="main" onClick={() => void client.try(() => client.call('connect.home'))}>{t('retry')}</Button><Button kind="quiet" onClick={() => void client.try(() => client.call('connect.choose'))}>{t('pc.other')}</Button></div>
+        </section>
+      ) : <p className="empty" role="status"><Spinner /></p>}
+    </Page>
   );
 }
 

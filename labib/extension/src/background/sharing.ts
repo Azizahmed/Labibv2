@@ -2,7 +2,7 @@
  * The tabs shared with an agent, and everything an agent does in one (labib/packages/bridge `tabs.*`).
  *
  * Every request comes through `handle`, which settles, in this order: is this tab shared with this agent, in this chat;
- * may the agent work on the site the tab is on now; is the step one the person decides each time; is the page still the
+ * may the agent work on the site the tab is on now (asked only when the person chose that, or the browser keeps Labib out of it); is the step one the person decides each time; is the page still the
  * one they decided about. Only then does anything reach the page. The computer, the agent and the page are all on the
  * other side of that.
  *
@@ -12,7 +12,7 @@
 import { avatarForBot, safeId, styleSvg } from '@labib/avatar/core';
 import type { SharedTab, TabOp, TabRequest } from '@labib/bridge/wire';
 import type { Bot, Thread } from '@appubot/protocol';
-import { parseKey, readTools, runAction, siteOf, type ActOutcome, type CallOutcome, type OpAnswer, type PageAction, type PageDriver, type PageRead, type PageTool } from '@labib/webmcp/page-tools';
+import { parseKey, readTools, runAction, siteOf, type ActOutcome, type CallOutcome, type ElementLook, type OpAnswer, type PageAction, type PageDriver, type PageRead, type PageTool } from '@labib/webmcp/page-tools';
 import { MAX_SHARED_TABS } from '../shared/config';
 import { isWebPage } from '../shared/hosts';
 import { CodedError } from '../shared/failure';
@@ -412,7 +412,7 @@ export class Sharing {
     }
     // the browser's own input goes on before anything is measured: its bar moves the page
     const debug = this.o.debug;
-    const real = debug && (op.op === 'shot' || op.op === 'find' || (op.op === 'act' && op.action.kind !== 'scroll')) && (await debug.attach(r.tabId)) ? debug : undefined;
+    const real = debug && (op.op === 'shot' || op.op === 'find' || op.op === 'mouse' || (op.op === 'act' && op.action.kind !== 'scroll')) && (await debug.attach(r.tabId)) ? debug : undefined;
     signal.throwIfAborted();
     const page = await this.page(r.tabId, site);
     const pause = this.o.pause ? { pause: this.o.pause } : {};
@@ -432,6 +432,7 @@ export class Sharing {
       if (l.shot?.documentId !== page.documentId) throw new ForAgent(NO.noPicture);
       return { x: at.x * l.shot.scale, y: at.y * l.shot.scale };
     };
+    if (op.op === 'mouse') return this.mouse(r, l, site, driver, real, { ...op, at: point(op.at), ...(op.to ? { to: point(op.to) } : {}), dx: (op.dx ?? 0) * (l.shot?.scale ?? 1), dy: (op.dy ?? 0) * (l.shot?.scale ?? 1) }, signal);
     if (op.op === 'find') {
       const f = (await driver.run({ op: 'find', ...(op.at ? point(op.at) : {}) })) as OpAnswer;
       if (f.error === 'frame') throw new ForAgent(NO.frame(f.site ?? ''));
@@ -485,6 +486,54 @@ export class Sharing {
     this.changed();
   }
 
+  /** Dragging, the right button and the wheel, at points of the page's own. */
+  private async mouse(r: SharedRecord, l: Live, site: string, driver: PageDriver, real: Debug | undefined, op: Extract<TabOp, { op: 'mouse' }> & { dx: number; dy: number }, signal: AbortSignal): Promise<ActOutcome> {
+    if (!real) return { ok: false, error: 'no-keyboard' };
+    const under = async (at: { x: number; y: number }) => {
+      const f = (await driver.run({ op: 'find', ...at })) as OpAnswer;
+      if (f.error === 'frame') throw new ForAgent(NO.frame(f.site ?? ''));
+      if (!f.ok || !f.ref || !f.token) throw new ForAgent(NO.left);
+      return { ref: f.ref, token: f.token, label: f.label };
+    };
+    const { x, y } = op.at;
+    const on = await under(op.at);
+    if (op.to) await under(op.to);
+    const label = on.label ? { label: on.label } : {};
+    if (op.do === 'wheel') {
+      l.actedAt = this.now();
+      await real.wheel(r.tabId, x, y, op.dx, op.dy);
+      await settled(r.tabId, signal, this.o.pause);
+      return { ok: true, how: 'input', ...label };
+    }
+    if (op.do === 'drag' && !op.to) throw new ForAgent(NO.unknown);
+    // a press that is held may be the click itself ("slide to pay")
+    const ready = await this.cleared(r, l, site, driver, { kind: 'click', ref: on.ref, token: on.token }, signal);
+    if ('error' in ready) return ready;
+    l.actedAt = this.now();
+    const still = async () => ((await driver.run({ op: 'hit', ref: on.ref, token: on.token, x, y })) as OpAnswer).ok;
+    // a page without a menu of its own would get the browser's, which waits for the person over their page
+    if (op.do === 'right') await chrome.scripting.executeScript({ target: { tabId: r.tabId }, func: () => { window.addEventListener('contextmenu', (e) => e.preventDefault(), { once: true }); } }).catch(() => undefined);
+    const done = op.do === 'drag' ? await real.drag(r.tabId, op.at, op.to!, still) : await real.rightClick(r.tabId, x, y, still);
+    if (done === false) return { ok: false, error: 'stale' };
+    await settled(r.tabId, signal, this.o.pause);
+    return { ok: true, how: 'input', ...label };
+  }
+
+  /** The element, once the person said yes if this is a step they decide. */
+  private async cleared(r: SharedRecord, l: Live, site: string, driver: PageDriver, action: Exclude<PageAction, { kind: 'scroll' }>, signal: AbortSignal): Promise<{ look: ElementLook; asked: boolean } | (ActOutcome & { error: 'disabled' | 'stale' })> {
+    const look = async () => (await driver.run({ op: 'look', ref: action.ref, token: action.token })) as OpAnswer;
+    const first = await look();
+    if (!first.ok || !first.look) return { ok: false, error: first.error === 'disabled' ? 'disabled' : 'stale' };
+    const s = sensitiveAct(first.look, action);
+    if (s) {
+      await this.step(r, l, site, s, signal);
+      // the same element, saying the same things of itself: the yes was for that one
+      const again = await look();
+      if (!again.ok || JSON.stringify(again.look) !== JSON.stringify(first.look)) throw new ForAgent(NO.changed);
+    }
+    return { look: first.look, asked: !!s };
+  }
+
   /** A step the person decides each time. */
   private async step(r: SharedRecord, l: Live | null, site: string, s: Sensitive, signal: AbortSignal): Promise<void> {
     const answer = await this.o.gate.ask({ kind: 'sensitive', what: s.what, label: s.label.slice(0, 160), tabId: r.tabId, botId: r.botId, botName: this.o.bot(r.botId)?.name ?? '', site }, signal);
@@ -496,18 +545,10 @@ export class Sharing {
   private async act(r: SharedRecord, l: Live, site: string, driver: PageDriver, action: PageAction, signal: AbortSignal): Promise<ActOutcome> {
     let go = action;
     if (action.kind !== 'scroll') {
-      const look = async () => (await driver.run({ op: 'look', ref: action.ref, token: action.token })) as OpAnswer;
-      const first = await look();
-      if (!first.ok || !first.look) return { ok: false, error: first.error === 'disabled' ? 'disabled' : 'stale' };
-      const s = sensitiveAct(first.look, action);
-      if (s) {
-        await this.step(r, l, site, s, signal);
-        // the same element, saying the same things of itself: the yes was for that one
-        const again = await look();
-        if (!again.ok || JSON.stringify(again.look) !== JSON.stringify(first.look)) throw new ForAgent(NO.changed);
-      }
-      if (action.kind === 'type' && first.look.secret) go = { ...action, secret: true };
-      if (action.kind === 'key' && (action.times ?? 1) > 1 && s) go = { ...action, times: 1 };
+      const ready = await this.cleared(r, l, site, driver, action, signal);
+      if ('error' in ready) return ready;
+      if (action.kind === 'type' && ready.look.secret) go = { ...action, secret: true };
+      if (action.kind === 'key' && (action.times ?? 1) > 1 && ready.asked) go = { ...action, times: 1 };
     }
     l.actedAt = this.now();
     return runAction(driver, go);
@@ -622,6 +663,9 @@ export class Sharing {
   }
 
   private async tell(tabId: number, m: ToTab): Promise<void> { await chrome.tabs.sendMessage(tabId, m, { frameId: 0 }).catch(() => undefined); }
+
+  /** Where the agent's mouse is, drawn on the page for the person. */
+  pointer(tabId: number, x: number, y: number, down = false): void { void this.tell(tabId, { labib: 'pointer', x, y, down }); }
 
   /** Puts the page's side into the tab's page, when its site is allowed, and says what to show. */
   private async dress(tabId: number): Promise<void> {

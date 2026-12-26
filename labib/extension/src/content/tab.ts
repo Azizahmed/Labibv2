@@ -1,6 +1,6 @@
 /**
  * In a shared tab, in the extension's own world: the glow along the window's edge, the pill that names the agent with
- * its Stop, and the messages between the page's tools and the background. The drawing sits in a closed shadow root, so
+ * its Stop, the agent's own mouse pointer, and the messages between the page's tools and the background. The drawing sits in a closed shadow root, so
  * the page's styles and scripts don't reach it, and only the person's own press (`isTrusted`) counts.
  */
 import type { FromTab, OverlayState, ToTab } from '../shared/types';
@@ -18,8 +18,13 @@ const CSS = `
 button { all: unset; box-sizing: border-box; flex: none; cursor: pointer; padding: 7px 14px; border-radius: 999px; background: #f2efe1; color: #a3402b; font: 600 13px/1.2 "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif }
 button:hover { background: #fff }
 button:focus-visible { outline: 2px solid #a9b7a4; outline-offset: 2px }
-@media (prefers-reduced-motion: reduce) { .on .glow { animation: none } .glow { transition: none } }
-@media print { .glow, .pill { display: none } }
+.mouse { position: fixed; left: 0; top: 0; width: 26px; height: 26px; pointer-events: none; opacity: 0; transition: transform .24s cubic-bezier(.3,.7,.3,1), opacity .2s; filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)) }
+.mouse svg { display: block; width: 100%; height: 100% }
+.mouse i { position: absolute; left: -11px; top: -11px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #779878; box-sizing: border-box; opacity: 0 }
+.mouse.down i { animation: press .45s ease-out }
+@keyframes press { 0% { opacity: 1; transform: scale(.3) } 100% { opacity: 0; transform: scale(1.5) } }
+@media (prefers-reduced-motion: reduce) { .mouse { transition: none } .on .glow { animation: none } .glow { transition: none } }
+@media print { .glow, .pill, .mouse { display: none } }
 `;
 
 const w = window as unknown as { __labibTab?: true };
@@ -29,8 +34,29 @@ if (!w.__labibTab) {
   let host: HTMLElement | null = null;
   let root: ShadowRoot | null = null;
   let keep: MutationObserver | null = null;
+  let mouse: HTMLElement | null = null;
 
-  const hide = () => { keep?.disconnect(); keep = null; host?.remove(); host = null; root = null; };
+  const hide = () => { keep?.disconnect(); keep = null; host?.remove(); host = null; root = null; mouse = null; };
+  /** the tip is the drawing's top left corner */
+  const point = (x: number, y: number, down: boolean) => {
+    if (!root) return;
+    if (!mouse) {
+      mouse = document.createElement('div');
+      mouse.className = 'mouse';
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg'), arrow = document.createElementNS(NS, 'path');
+      svg.setAttribute('viewBox', '0 0 26 26');
+      for (const [k, v] of Object.entries({ d: 'M2 2 L9.2 21.5 L12.4 13.6 L20.4 10.6 Z', fill: '#4f6b51', stroke: '#fff', 'stroke-width': '1.8', 'stroke-linejoin': 'round' })) arrow.setAttribute(k, v);
+      svg.append(arrow);
+      mouse.append(document.createElement('i'), svg);
+      mouse.style.transform = `translate(${window.innerWidth / 2}px, ${window.innerHeight / 2}px)`;
+      root.insertBefore(mouse, root.lastElementChild);
+      void mouse.offsetWidth;
+    }
+    mouse.style.opacity = '1';
+    mouse.style.transform = `translate(${x - 2}px, ${y - 2}px)`;
+    if (down) { mouse.classList.remove('down'); void mouse.offsetWidth; mouse.classList.add('down'); }
+  };
   const show = (s: OverlayState) => {
     if (!s.on) { hide(); return; }
     if (!host || !root) {
@@ -48,6 +74,7 @@ if (!w.__labibTab) {
     }
     const box = document.createElement('div');
     box.className = s.working ? 'on' : '';
+    if (!s.working && mouse) mouse.style.opacity = '0';
     const glow = document.createElement('div');
     glow.className = 'glow';
     const pill = document.createElement('div');
@@ -76,6 +103,7 @@ if (!w.__labibTab) {
   chrome.runtime.onMessage.addListener((m: ToTab, sender) => {
     if (sender.id !== chrome.runtime.id || sender.tab) return;
     if (m.labib === 'overlay') show(m.state);
+    if (m.labib === 'pointer') point(m.x, m.y, m.down);
     if (m.labib === 'tool') document.dispatchEvent(new CustomEvent('labib:call', { detail: JSON.stringify([m.id, m.name, m.input]) }));
   });
   document.addEventListener('labib:page', (e) => {

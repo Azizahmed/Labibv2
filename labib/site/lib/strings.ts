@@ -491,7 +491,7 @@ export const STRINGS = {
   'download.web.body': { en: 'Open your cloud computer in a page that looks just like the app, from any computer and with nothing to install.', ar: 'افتح كمبيوترك السحابي من أي كمبيوتر، في صفحة بشكل التطبيق نفسه وبلا تثبيت.' },
   'download.web.cta': { en: 'Open Labib in the browser', ar: 'افتح لبيب في المتصفح' },
   'download.web.needs': { en: 'It needs a subscription', ar: 'يحتاج إلى اشتراك' },
-  'download.chrome.body': { en: 'It opens your agents beside the page you’re on, and shares with them only the tab you pick. Each site needs your permission first.', ar: 'تفتح وكلاءك بجانب الصفحة التي أمامك، وتشارك معهم التبويب الذي تختاره وحده. وكل موقع يحتاج إلى إذنك أولا.' },
+  'download.chrome.body': { en: 'It opens your agents beside the page you’re on, and shares with them only the tab you pick. It asks before passwords, payments and sign-ins.', ar: 'تفتح وكلاءك بجانب الصفحة التي أمامك، وتشارك معهم التبويب الذي تختاره وحده. وتسألك قبل كلمات المرور والدفع وتسجيل الدخول.' },
   'download.chrome.says': { en: 'I read the page. Their lowest price is 430 a chair, delivered within a week.', ar: 'قرأت الصفحة. أقل سعر عندهم 430 للكرسي، والتوصيل خلال أسبوع.' },
   'download.chrome.sees': { en: 'Sees this tab only', ar: 'يرى هذا التبويب فقط' },
   'download.iphone.body': { en: 'The app is written and we’re testing it before we release it. Until then you can talk to your agents from your iPhone in Telegram.', ar: 'التطبيق مكتوب، ونجرّبه قبل أن ننشره. وإلى ذلك الوقت تستطيع أن تكلّم وكلاءك من iPhone عبر Telegram.' },
