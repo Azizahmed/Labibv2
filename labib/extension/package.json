@@ -1,6 +1,6 @@
 {
   "name": "@labib/extension",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Labib in Chrome (Manifest V3): the side panel to the person's own computer, the tabs they share with an agent, and their replies on X.",

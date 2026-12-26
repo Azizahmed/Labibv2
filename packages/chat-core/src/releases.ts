@@ -10,6 +10,29 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1227.1',
+    features: [
+      {
+        id: 'clearer-words',
+        title: 'Clearer words on every screen',
+        description: 'The text across Labib is rewritten in plain Arabic and English. Each thing has one name everywhere, and an error says what failed and what to do next.',
+        ar: { title: 'نصوص أوضح في كل الشاشات', description: 'أُعيدت كتابة نصوص لبيب بعربية وإنجليزية أبسط. لكل شيء اسم واحد في كل مكان، ورسالة الخطأ تذكر ما تعذّر والخطوة التالية.' },
+      },
+      {
+        id: 'bigger-titles',
+        title: 'Bigger titles',
+        description: 'Page and section titles are larger, in the Thmanyah Serif Display typeface.',
+        ar: { title: 'عناوين أكبر', description: 'صارت عناوين الصفحات والأقسام أكبر، بخط Thmanyah Serif Display.' },
+      },
+      {
+        id: 'engines-page',
+        title: 'Agents in Settings is now Engines',
+        description: 'Claude Code, Codex and the others your agents run on are in Settings › Engines.',
+        ar: { title: 'منصات الذكاء الاصطناعي في الإعدادات', description: 'تجد Claude Code وCodex وغيرهما مما يعمل عليه الوكلاء في الإعدادات › منصات الذكاء الاصطناعي.' },
+      },
+    ],
+  },
+  {
     version: '2026.1226.1',
     features: [
       {
