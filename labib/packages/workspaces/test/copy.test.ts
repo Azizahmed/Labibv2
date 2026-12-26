@@ -163,7 +163,8 @@ describe('a copy into a second workspace, round trip', () => {
     expect(names).toContain('Bob');
     const copy = bots.find((b) => b.name === 'Ada (copy)')!;
     // her face, as Personal keeps it
-    expect(ada.avatarStyle).toMatchObject({ shape: 'cloud', colour: 7, expression: 'happy' });
+    // (an old look became a woman's face with her name)
+    expect(ada.avatarStyle).toMatchObject({ character: expect.stringMatching(/^woman-\d+$/), shape: null });
     expect(copy.avatarStyle).toEqual(ada.avatarStyle);
     // the same computer: the folder she works in is kept
     expect(copy.folder).toBe(work());

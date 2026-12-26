@@ -38,6 +38,7 @@ import { BATCH_FEATURE, BATCH_ITEMS_MAX, ConnectFrameSchema, GATEWAY_FEATURES, I
 import type { CoreCtx } from './context';
 import type { AgentContext, Role } from './auth';
 import { ACTIVITY_METHODS } from './services/updateRestart';
+import { suitIncomingFace } from './services/incomingFace'; // LABIB: an older app's face, by the agent's name
 import { buildHandlers, buildSnapshot, checkHiddenTurn, checkOwnAccount /* LABIB: #59 a member's own AI logins */, checkRole, checkWorking, type CallCtx, type Handlers } from './handlers';
 import { checkAgentCall, checkMemberCall, filterResult, filterSnapshot, hasTeam, seesEvent, seesThread, type Caller } from './memberAccess';
 import type { BusEvent } from './events';
@@ -923,7 +924,9 @@ export class Gateway {
       checkWorking(m, this.ctx.s.appUpdate.stopped);
       // someone is using AppuBot: a downloaded update holds its restart for a while
       if (cx.role !== 'agent' && ACTIVITY_METHODS.has(m)) this.ctx.s.appUpdate.noteActivity();
-      const parsed = Methods[m].params.safeParse(p.data.params ?? {});
+      // LABIB: a face from an app before the characters suits the agent's name (services/incomingFace.ts)
+      const sent = suitIncomingFace(m, p.data.params ?? {}, (id) => this.ctx.s.bots.get(id)?.name);
+      const parsed = Methods[m].params.safeParse(sent);
       if (!parsed.success) return fail('invalid_params', parsed.error.issues.map((i) => `${i.path.join('.') || 'params'}: ${i.message}`).join('; '), parsed.error.issues);
       checkMemberCall(this.ctx, m, parsed.data, cx);
       if (cx.agent) checkAgentCall(this.ctx, m, parsed.data, cx.agent.botId);
