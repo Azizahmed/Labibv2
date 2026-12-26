@@ -40,24 +40,29 @@ when it can, else through the relay. `@labib/bridge` holds what the extension, t
 other. The three ways to sign in are in `docs/contracts/backend-api.md`, section 2.1.
 
 **What an agent can do in the browser.** Each message to an agent takes the page in front along (`page.attach`; the chip
-above the message shows it and switches it off). The agent hears only which site it is on, and reads it once the person
-allows that site. It can then read the page, click, type, choose, scroll, press keys and shortcuts, take a picture of the
-tab, go back and forward, and, until its turn ends, open more tabs beside it, which stay in the "Labib" group. The tools
+above the message shows it and switches it off), and the agent goes ahead in it. It can read the page, click, type, choose,
+scroll, drag, right-click, turn the wheel, press keys and shortcuts, take a picture of the tab, go back and forward, and, until its turn ends, open more tabs beside it, which stay in the "Labib" group. The tools
 are `web_*` in `labib/packages/webmcp/src/spec.ts`; the computer's app has to be as new as the extension for the newer ones. A computer says so in its answer to `tabs.sync`
 (`opens`). On one that doesn't, the chip asks to update Labib there and no page goes with the message.
+
+**Which computer.** Nobody is asked after signing in (`findHome` in `src/background/app.ts`): with a cloud computer of
+their own the panel connects to that, else to the person's own computer, which shows a code to approve once. "Choose
+another computer" and Settings are for anyone who wants a different one, and what they pick by hand stays.
 
 **The mouse, the keyboard and pictures** are the browser's own (`src/background/debug.ts`, `chrome.debugger`), so editors
 such as Google Docs and canvas apps take them, in a tab that isn't in front too. Chrome shows a bar ("Labib started
 debugging this browser") from the first such step until the agent's turn ends; Cancel on it is the same as Stop sharing.
+An arrow on the page (`pointer` in `src/content/tab.ts`) shows where the agent's mouse is.
 Where Chrome refuses (another tool holds the tab), clicks and typing fall back to scripted events, and there are no
 pictures or shortcuts. Labib never clicks inside another site's frame, never pastes, and shows typed card numbers and
 codes as dots in pictures. This permission can't be optional in Chrome, so it is asked for at install.
 
-**Permissions.** `src/background/gate.ts` is the only way to a page. A site the person hasn't answered for is asked about
-in the panel: once (for that chat, until its sharing stops), always (listed in Settings, and removable there) or no, which
-holds until the person writes again. "Allow on all sites", off until the person turns it on there or in Settings, ends
-these questions. A password, a card, a download and a sign-in (`sensitive.ts`) are asked about every time all the same. The manifest asks for
-the account server's address alone; each site is asked for when the person allows it.
+**Permissions.** `src/background/gate.ts` is the only way to a page. Asking the agent is the permission: sites
+aren't asked about. A password, a one-time code, a card, a file and a sign-in (`sensitive.ts`) are, every time. With "Let
+the agent into all sites automatically" off in Settings (`askSites`; it is on at first), a new site is asked about in the panel: once (for that
+chat, until its sharing stops), always (listed in Settings, and removable there) or no, which holds until the person writes
+again. The manifest has every http(s) site from the install, so the browser doesn't ask for each; one the person closed to
+Labib in the browser itself is still asked for.
 
 ## Tests
 
@@ -74,17 +79,13 @@ The first runs the background against a real account server, core and relay in t
 Chrome. The second builds the extension, loads it in a real Chromium browser and uses it as a person would; it is skipped
 without `LABIB_BROWSER`. Use Edge, Chromium or Chrome for Testing. `LABIB_SHOTS=<folder>` keeps a picture of each screen.
 
-The browser test's build already has access to its test sites, so Chrome's own "Allow this extension to…" window is not
-covered: check it by hand.
-
 ### By hand
 
 1. **Sign in** three ways: from the Labib apps (compare the code on both screens), with run.labib.bot, and with an email
    code (the server needs `OTP_SENDER=email`, or `dev` for a local one, which logs the code).
 2. **Computer**: quit Labib on the computer and start it again. The panel says so, and connects by itself.
-3. **Share a tab** and ask the agent to read it. The panel asks about the site, Chrome asks too, and the tab goes into the
-   "Labib" group with a glow and the agent's name. Press Stop sharing on the page while the agent works.
-4. Ask it to fill in a sign-in form on a site set to Always: it still asks before the password and before signing in.
+3. **Share a tab** and ask the agent to read it. Nothing is asked, and the tab goes into the "Labib" group with a glow and the agent's name. Press Stop sharing on the page while the agent works.
+4. Ask it to fill in a sign-in form: it asks before the password and before signing in.
 5. **The page in front**: with a page open, ask "what is on this page?". Then ask it to open another site, to write a line in
    a Google Doc, and to describe a map. Press Cancel on Chrome's bar while it works: the sharing ends.
 6. **Dictate** a message; refuse the microphone once and see what the panel says.

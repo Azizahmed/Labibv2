@@ -13,7 +13,7 @@ export const SettingsSchema = z.object({
   theme: z.enum(['system', 'light', 'dark']).catch('system'),
   keepShared: z.boolean().catch(false),
   page: z.boolean().catch(true),
-  allSites: z.boolean().catch(false),
+  askSites: z.boolean().catch(false),
   x: z.object({ on: z.boolean(), handle: z.string(), computerId: z.string().optional(), botId: z.string().optional() }).catch({ on: false, handle: '' }),
 });
 
@@ -56,6 +56,8 @@ const LOCAL = {
   token: z.string().nullable(),
   account: z.object({ email: z.string().nullable(), phone: z.string().nullish(), name: z.string().nullish() }).nullable(),
   deviceId: z.string(),
+  /** the person picks their computer themselves */
+  byHand: z.boolean(),
   /** the computers file of @labib/mobile, as text (`parseComputersFile` reads it) */
   computers: z.string(),
   /** each computer's own token, by the computer's id here */

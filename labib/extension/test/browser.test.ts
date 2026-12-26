@@ -1,11 +1,10 @@
 /**
  * The built extension in a real browser, with a real account server and a real computer. Runs when `LABIB_BROWSER` is
  * the path of Chrome, Edge or Chromium (README.md); `LABIB_SHOTS` is a folder for pictures.
- * The one thing it can't press is the browser's own permission dialog: this build has its test hosts from the start, so
- * `permissions.request` answers yes by itself. Labib's own cards are pressed like a person presses them.
+ * Labib's own cards are pressed like a person presses them.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -30,7 +29,9 @@ const BOARD = `<!doctype html><title>Board</title><style>body{margin:0;font:16px
 <label>Size <select id="size"><option value="s">Small</option><option value="l">Large</option></select></label>
 <input name="cardnumber" id="card" value="4111 1111 1111 1111"><button id="ask" onclick="document.title=String(confirm('Leave the board?'))">Leave</button>
 <script>
-const c=document.querySelector('#c'),g=c.getContext('2d');g.fillStyle='#a3402b';g.fillRect(400,200,100,60);window.at=[];window.typed='';
+const c=document.querySelector('#c'),g=c.getContext('2d');g.fillStyle='#a3402b';g.fillRect(400,200,100,60);window.at=[];window.typed='';window.drawn=[];window.right=0;window.rolled=0;
+c.addEventListener('mousemove',(e)=>{if(e.isTrusted&&e.buttons===1)drawn.push([Math.round(e.offsetX),Math.round(e.offsetY)])});
+c.addEventListener('contextmenu',(e)=>{e.preventDefault();if(e.isTrusted)right++});c.addEventListener('wheel',(e)=>{e.preventDefault();if(e.isTrusted)rolled+=e.deltaY},{passive:false});
 c.addEventListener('mousedown',(e)=>{if(e.isTrusted)at.push([Math.round(e.offsetX),Math.round(e.offsetY),e.detail])});
 document.querySelector('#ed').addEventListener('keydown',(e)=>{if(!e.isTrusted)return;e.preventDefault();typed+=e.key==='Enter'?(e.shiftKey?'|':'¶'):e.ctrlKey?'<'+e.key+'>':e.key.length===1?e.key:'<'+e.key+'>'});
 </script>`;
@@ -53,8 +54,6 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     pc = await computer({ api: base, token: await h.signIn('nora@example.com', { name: 'Nora’s PC', platform: 'windows' }) });
     out = mkdtempSync(join(tmpdir(), 'labib-built-'));
     execFileSync(process.execPath, ['scripts/build.mjs'], { env: { ...process.env, LABIB_API: base, LABIB_OUT: out } });
-    const m = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
-    writeFileSync(join(out, 'manifest.json'), JSON.stringify({ ...m, host_permissions: [...m.host_permissions, 'http://127.0.0.1/*', 'https://x.com/*', 'https://twitter.com/*'] }));
     b = new Browser(exe!, ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
     await b.load(out);
     panel = await b.open(`chrome-extension://${b.id}/panel.html`);
@@ -101,6 +100,29 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.see('Sign in to Labib');
   });
 
+  it('goes looking for the agents by itself after signing in: nothing to choose, unless the person wants to', async () => {
+    await panel.type('document.querySelector("input[name=identifier]")', 'direct@example.com');
+    await panel.button('Email me a code instead');
+    await panel.see('Enter the code');
+    await panel.type('document.querySelector(".slots input")', h.mail.lastCode('direct@example.com')!);
+    await panel.see('Opening your agents');
+    await panel.see('Approve it on your computer');
+    expect(await panel.text()).not.toContain('Choose your computer');
+    await panel.shot('opening-en');
+    await panel.button('Settings'); await panel.button('العربية'); await panel.button('رجوع');
+    await panel.see('نفتح لك وكلاءك');
+    await panel.shot('opening-ar');
+    await panel.button('اختر جهاز آخر');
+    await until(async () => !(await panel.text()).includes('نفتح لك وكلاءك'), 'the list');
+    await panel.shot('choose-ar');
+    await panel.button('الإعدادات'); await panel.button('English');
+    await panel.shot('settings-top');
+    await panel.button('Sign out');
+    await panel.see('Sign in to Labib');
+    await panel.eval('sessionStorage.clear(); setTimeout(() => location.reload(), 50)');
+    await new Promise((r) => { setTimeout(r, 800); });
+  });
+
   it('signs in when the computer says yes to the code it shows, and lists its agents', async () => {
     await panel.see('Sign in to Labib');
     await panel.type('document.querySelector("input[name=identifier]")', 'nora@example.com');
@@ -138,7 +160,7 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
   const refOf = (text: string, name: string) => { const line = text.split('\n').find((l) => l.includes(name) && /\be\d+\b/.test(l)); if (!line) throw new Error(`no ${name} in\n${text}`); return /\be\d+\b/.exec(line)![0]; };
   let tea: Page, tab = '';
 
-  it('shares a tab from the chat; the agent reads it after a yes, clicks and types in it', async () => {
+  it('shares a tab from the chat; the agent reads it with nothing asked, clicks and types in it', async () => {
     tea = await b.open(site);
     await tea.size(900, 600);
     await panel.eval('window.focus()');
@@ -148,13 +170,8 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.shot('share');
     await panel.press('document.querySelector("dialog .btn.main")');
     tab = await until(async () => /Tab (\w+):/.exec((await web('web_tools', {})).text)?.[1], 'the tab at the agent');
-    const reading = web('web_read', { tab_id: tab });
-    await panel.see('127.0.0.1');
-    await panel.see('Allow once');
-    await new Promise((r) => { setTimeout(r, 300); });
-    await panel.shot('ask-site');
-    await panel.button('Allow once');
-    const page = (await reading).text;
+    const page = (await web('web_read', { tab_id: tab })).text;
+    expect(await panel.eval('document.querySelectorAll(".askcard").length')).toBe(0);
     expect(page).toContain('Sencha, 24 riyals');
     const title = await until(() => panel.eval('chrome.tabGroups.query({}).then((g) => g[0]?.title)'), 'the tab group');
     expect(title).toBe('Labib');
@@ -216,15 +233,10 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.button('Send');
     const prompt = await until(() => { const p = JSON.stringify(pc.runtime.prompts.at(-1)); return p.includes('What is on this page?') ? p : null; }, 'the message at the agent');
     ref = /looking at the tab (c\d+)/.exec(prompt)![1]!;
-    // its words are the page's own until the person says yes
-    expect(prompt).not.toContain('Board');
-    const reading = web('web_read', { tab_id: ref });
-    await panel.see('Allow once');
-    await new Promise((r) => { setTimeout(r, 300); });
-    await panel.shot('ask-page');
-    await panel.button('Allow once');
-    let page = (await reading).text;
+    // the person asked about it: the agent goes ahead
+    let page = (await web('web_read', { tab_id: ref })).text;
     expect(page).toContain('Editor');
+    expect(await panel.eval('document.querySelectorAll(".askcard").length')).toBe(0);
 
     expect((await web('web_type', { tab_id: ref, ref: refOf(page, 'Size'), text: 'large' })).text).toContain('Typed into');
     expect(await board.eval('document.querySelector("#size").value')).toBe('l');
@@ -239,6 +251,17 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     const click = await web('web_click', { tab_id: ref, x: 450 * k, y: 230 * k, how: 'double' });
     expect(click.isError).toBeFalsy();
     expect(await board.eval('at')).toEqual([[450, 230, 1], [450, 230, 2]]);
+
+    // the mouse a person holds: it drags, presses its other button and turns its wheel
+    const drag = await web('web_mouse', { tab_id: ref, do: 'drag', x: 100 * k, y: 100 * k, to_x: 300 * k, to_y: 200 * k });
+    expect(drag.isError).toBeFalsy();
+    const drawn = await board.eval<number[][]>('drawn');
+    expect(drawn.length).toBeGreaterThan(3); expect(drawn.at(-1)).toEqual([300, 200]);
+    await board.shot('pointer');
+    expect((await web('web_mouse', { tab_id: ref, do: 'right_click', x: 200 * k, y: 100 * k })).isError).toBeFalsy();
+    expect(await board.eval('right')).toBe(1);
+    expect((await web('web_mouse', { tab_id: ref, do: 'scroll', x: 200 * k, y: 100 * k, dy: 240 })).isError).toBeFalsy();
+    expect(await until(() => board.eval<number>('rolled'), 'the wheel')).toBeGreaterThan(0);
 
     // at another zoom the same point is still the same point
     await panel.eval(`chrome.tabs.query({ url: '${site}/board' }).then(([t]) => chrome.tabs.setZoom(t.id, 1.5))`);
@@ -324,6 +347,10 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
   it('a reply on X that names Labib reaches the chosen agent with the post', async () => {
     await panel.button('Back');
     await panel.button('Settings');
+    // folded under its heading until that is pressed
+    expect(await panel.eval('!!document.querySelector(".at input")')).toBe(false);
+    await panel.shot('settings');
+    await panel.button('Link your replies on X');
     await panel.type('document.querySelector(".at input")', 'labib');
     await panel.eval(`(() => { const s = [...document.querySelectorAll('select')].at(-1); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(a.botId)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await panel.press('[...document.querySelectorAll(".switch")].find((x) => x.textContent.includes("Send my replies to the agent"))');
@@ -339,7 +366,7 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     const all = () => JSON.stringify(pc.runtime.prompts);
     await until(() => all().includes('save this for me'), 'the reply at the agent');
     expect(all()).toContain('Ten teas to try'); expect(all()).toContain('https://x.com/sam/status/2');
-    await panel.see('Sent'); await panel.shot('settings');
+    await panel.see('Sent'); await panel.shot('settings-x');
   });
 
   const lists = () => panel.eval<string[]>('[...document.querySelectorAll(".scrollbox")].map((e) => e.innerText)');
@@ -405,7 +432,15 @@ describe.skipIf(!exe)('the extension in a real browser', () => {
     await panel.button('العربية');
     await until(() => panel.eval('document.documentElement.dir === "rtl"'), 'the turn');
     await panel.shot('settings-ar');
+    await panel.button('ربط ردودك على منصة X');
     await panel.eval('document.querySelector(".body").scrollTo(0, 9999)'); await panel.shot('settings-ar-end');
+    await panel.eval('document.querySelector(".body").scrollTo(0, 0)');
+    const all = '[...document.querySelectorAll(".switch")].find((x) => x.textContent.includes("لجميع المواقع"))';
+    expect(await panel.eval(`${all}.querySelector('input').checked`)).toBe(true);
+    await panel.press(all);
+    await panel.see('لا توجد مواقع مضافة حاليا');
+    await panel.shot('settings-ar-asks');
+    await panel.press(all);
     await panel.button('فاتح');
     await panel.button('رجوع');
     await panel.see('Dana');

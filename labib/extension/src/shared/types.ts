@@ -13,8 +13,8 @@ export interface Settings {
   keepShared: boolean;
   /** an agent sees the page the person is on as they write, and may open others beside it */
   page: boolean;
-  /** no site is asked about any more (passwords, payments, downloads and sign-ins still are) */
-  allSites: boolean;
+  /** each new site is asked about first; off, only passwords, codes, payments, files and sign-ins are */
+  askSites: boolean;
   x: { on: boolean; /** without the @ */ handle: string; computerId?: string; botId?: string };
 }
 
@@ -57,6 +57,8 @@ export interface PanelState {
   account: Account | null;
   signIn: SignInView;
   connect: ConnectView;
+  /** the person picks the computer themselves; else Labib opens the one their agents are on */
+  byHand: boolean;
   cloud: { loading: boolean; items: CloudChoice[]; error?: Failure };
   computers: ComputerView[];
   conn: Conn | null;
@@ -78,6 +80,10 @@ export interface BackgroundApi {
   'signIn.verify': [{ code: string }, void];
   'signOut': [undefined, void];
   'cloud.refresh': [undefined, void];
+  /** to where the agents are, found again */
+  'connect.home': [undefined, void];
+  /** no more of that: the person picks */
+  'connect.choose': [undefined, void];
   'connect.cloud': [{ key: string }, void];
   'connect.ask': [undefined, void];
   'connect.cancel': [undefined, void];
@@ -119,6 +125,8 @@ export type Rpc = <M extends MethodName>(method: M, params?: MethodParams<M>, o?
 export interface OverlayState { on: boolean; working: boolean; name: string; label: string; stop: string; rtl: boolean; avatar: string }
 export type ToTab =
   | { labib: 'overlay'; state: OverlayState }
+  /** the agent's mouse goes there (the page's own pixels); `down`: and presses */
+  | { labib: 'pointer'; x: number; y: number; down: boolean }
   | { labib: 'tool'; id: string; name: string; input: string };
 export type FromTab =
   | { labib: 'stop' }
