@@ -75,4 +75,13 @@ describe("Cursor's names for Labib's tools", () => {
     expect(bridgeTool('appubot_ set_role')).toBeUndefined();
     expect(bridgeTool('appubot- set_role')).toBeUndefined();
   });
+
+  it('approves Labib UI cards, read-only web viewing, tasks, notes and reference search without prompting while keeping site actions gated', () => {
+    for (const t of ['mcp__appubot__show_component', 'mcp__appubot__update_component', 'mcp__appubot__read_component', 'mcp__appubot__web_open', 'mcp__appubot__web_read', 'mcp__appubot__web_close', 'mcp__appubot__task_capture', 'mcp__appubot__note_list', 'mcp__appubot__file_search']) {
+      expect(isOwnTool(t), t).toBe(true);
+    }
+    for (const t of ['mcp__appubot__web_click', 'mcp__appubot__web_type', 'mcp__appubot__web_call']) {
+      expect(isOwnTool(t), t).toBe(false);
+    }
+  });
 });

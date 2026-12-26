@@ -42,7 +42,11 @@ vi.mock('electron', async () => {
       this.emit('did-navigate', {}, url, 200);
       // emit a tool report so settle() finishes in QUIET_MS instead of SETTLE_MS
       const fn = this.ipc.listeners.get('labib:webmcp');
-      fn?.({ senderFrame: this.mainFrame }, 'tools', [{ name: 'ping', description: 'Ping' }]);
+      if (url.includes('plain-news')) {
+        fn?.({ senderFrame: this.mainFrame }, 'ready', 'polyfill');
+      } else {
+        fn?.({ senderFrame: this.mainFrame }, 'tools', [{ name: 'ping', description: 'Ping' }]);
+      }
     });
     getURL = () => this.url;
     getTitle = () => this.title;
@@ -214,5 +218,18 @@ describe('createElectronBrowser (background research tabs)', () => {
     expect(wc.muted).toBe(false);
 
     await browser.close(tab.id);
+  });
+
+  it('does not stall for 2.5s on normal pages that offer zero WebMCP tools, and closes promptly on destroyed', async () => {
+    const browser = createElectronBrowser({ dataDir, lang: () => 'en' });
+    const t0 = Date.now();
+    const tab = await browser.open('https://plain-news.example/', { label: 'Researcher' });
+    // Override loadURL behavior for a second tab that emits no tools (only preload ready)
+    const openMs = Date.now() - t0;
+    expect(openMs).toBeLessThan(1200);
+
+    const closeStart = Date.now();
+    await browser.close(tab.id);
+    expect(Date.now() - closeStart).toBeLessThan(200);
   });
 });

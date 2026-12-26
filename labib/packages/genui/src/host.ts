@@ -100,11 +100,18 @@ const CLUB_WIKI_PAGES: { match: RegExp; title: string }[] = [
   { match: /الأخدود|الاخدود|al[\s-]*okhdood|al[\s-]*akhdoud/i, title: 'Al-Okhdood_Club' },
   { match: /العروبة|العروبه|al[\s-]*orobah/i, title: 'Al-Orobah_FC' },
   { match: /الحزم|al[\s-]*hazem|al[\s-]*hazm/i, title: 'Al-Hazem_FC' },
+  { match: /الخليج|al[\s-]*khaleej/i, title: 'Al-Khaleej_FC' },
+  { match: /نيوم|neom\b/i, title: 'Neom_SC' },
+  { match: /النجمة|النجمه|al[\s-]*najma/i, title: 'Al-Najma_SC_(Saudi_Arabia)' },
+  { match: /المنتخب السعودي|السعودية|saudi arabia/i, title: 'Saudi_Arabia_national_football_team' },
   { match: /ريال مدريد|real madrid/i, title: 'Real_Madrid_CF' },
   { match: /برشلونة|برشلونه|barcelona/i, title: 'FC_Barcelona' },
   { match: /ليفربول|liverpool/i, title: 'Liverpool_F.C.' },
   { match: /أرسنال|ارسنال|arsenal/i, title: 'Arsenal_F.C.' },
   { match: /مانشستر سيتي|manchester city|man city/i, title: 'Manchester_City_F.C.' },
+  { match: /مانشستر يونايتد|manchester united|man utd/i, title: 'Manchester_United_F.C.' },
+  { match: /تشيلسي|chelsea/i, title: 'Chelsea_F.C.' },
+  { match: /إنتر ميلان|انتر ميلان|inter milan/i, title: 'Inter_Milan' },
   { match: /بايرن ميونخ|bayern munich/i, title: 'FC_Bayern_Munich' },
   { match: /باريس سان جيرمان|paris saint-germain|psg/i, title: 'Paris_Saint-Germain_F.C.' },
 ];
@@ -141,7 +148,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     try {
       if (/^https:\/\//i.test(ref)) {
         const ctl = new AbortController();
-        const t = setTimeout(() => ctl.abort(), 6000);
+        const t = setTimeout(() => ctl.abort(), 2500);
         try {
           const r = await doFetch(ref, { signal: ctl.signal, redirect: 'follow', headers: IMAGE_FETCH_HEADERS });
           const type = (r.headers.get('content-type') ?? '').split(';')[0]!.trim();
@@ -173,7 +180,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     if (clubLogoCache.has(entry.title)) return clubLogoCache.get(entry.title) ?? undefined;
     try {
       const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 5000);
+      const timer = setTimeout(() => ctl.abort(), 2500);
       try {
         const res = await doFetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(entry.title)}`, {
           signal: ctl.signal,

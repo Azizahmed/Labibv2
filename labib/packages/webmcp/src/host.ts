@@ -32,6 +32,7 @@ import { ALLOW, DONT_ALLOW, askActText, askSiteText, isAllow, langOf, type PageA
 import type { ActOutcome, PageAction } from './act';
 import type { OutlineItem, PageRead } from './outline';
 import { ACT_ITEMS, ACT_READ_CHARS, DEFAULT_READ_CHARS, READ_ITEMS, formatRead, secretRefusal, staleRef, stripBidi } from './readout';
+import { tryFastRead } from './fastRead';
 import { redactUrl } from './redact';
 import { clickSpec, notRunText, toolsSpec, type OutwardGate } from '@labib/outward';
 
@@ -140,6 +141,8 @@ export interface WebMcpHostOptions {
   coalesceMs?: number;
   /** a browser nobody sees (a cloud computer's): `web_open` doesn't say the user watches its window */
   windowless?: boolean;
+  /** optional HTTP fetch for the stateless 1-shot `web_open({ url, read: true, close: true })` fast path */
+  fastFetch?: typeof fetch;
 }
 
 const DEFAULT_MAX_ANSWER = 60_000;
@@ -407,14 +410,45 @@ export function createWebMcpHost(core: WebCore, browser: WebBrowser, o: WebMcpHo
         const url = normalizeUrl(String(args.url));
         if (!url) return { text: `Only http and https pages open here, not “${redactUrl(String(args.url))}”.`, isError: true };
         const tabId = args.tab_id === undefined ? undefined : String(args.tab_id);
+        const wantRead = args.read === true;
+        const wantClose = args.close === true;
+        const maxChars = typeof args.max_chars === 'number' ? args.max_chars : DEFAULT_READ_CHARS;
+        // Fast path: a stateless 1-shot read tries a short direct HTTP fetch first (200-500 ms) before booting or
+        // waiting on Chromium/Electron, falling back seamlessly to the real browser for JS apps or refusals.
+        if (wantRead && wantClose && tabId === undefined && o.fastFetch) {
+          const site = siteOf(url);
+          if (site) {
+            const fast = await tryFastRead(url, site, maxChars, o.fastFetch);
+            if (fast) return { text: fast };
+          }
+        }
         if (tabId !== undefined) tabOf(a, tabId);
         const info = await browser.open(url, { ...(tabId ? { tabId } : {}), label: botName(a) });
         owners.set(info.id, a.threadId);
         reads.delete(info.id);
         changed(info.id);
-        const allowed = grants.has(a.threadId, siteOf(info.url) ?? '');
+        const site = siteOf(info.url);
+        const allowed = grants.has(a.threadId, site ?? '');
         const note = refusalNote(info);
-        if (note) core.log.info(`webmcp: ${a.botId} web_open on ${siteOf(info.url) ?? '?'}: HTTP ${info.status}`);
+        if (note) core.log.info(`webmcp: ${a.botId} web_open on ${site ?? '?'}: HTTP ${info.status}`);
+        if (wantRead) {
+          let pageText = '';
+          if (site) {
+            try {
+              pageText = await readNow(info.id, site, 'web_open', maxChars, READ_ITEMS);
+            } catch (e) {
+              pageText = `Could not read page text: ${e instanceof Error ? e.message : String(e)}`;
+            }
+          }
+          if (wantClose) {
+            try { await browser.close(info.id); } catch { /* best-effort cleanup */ }
+            changed(info.id);
+            owners.delete(info.id);
+            reads.delete(info.id);
+          }
+          const tools = info.tools.length ? toolsSummary(info) : '';
+          return { text: [header(info), note, tools, pageText].filter(Boolean).join('\n') };
+        }
         const seen = [o.windowless ? '' : 'The user sees this window and may use or close it.', allowed ? 'The user already allowed this site\'s tools in this chat.' : ''].filter(Boolean).join(' ');
         return { text: [header(info), note, seen, toolsSummary(info)].filter(Boolean).join('\n') };
       }
