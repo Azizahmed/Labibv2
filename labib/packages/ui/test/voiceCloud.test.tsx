@@ -267,7 +267,7 @@ describe('Settings › Voice › Cloud voices', () => {
     expect(out).toContain('حُفظ المفتاح ✓');
     expect(out).toContain('ينطق');
     expect(out).toContain('سيخرج صوتك من هذا الكمبيوتر');
-    expect(out).toContain('استخدم ElevenLabs');
+    expect(out).toContain('استخدام ElevenLabs');
     // empty, the key field follows the Arabic of its placeholder; addresses stay left to right
     expect(out).toMatch(/<input[^>]*dir="auto"[^>]*type="password"[^>]*placeholder="الصق المفتاح" value=""/);
     expect(out).toMatch(/<input[^>]*dir="ltr"[^>]*type="url"[^>]*value="http:\/\/192\.168\.1\.20:8000\/v1"/);
@@ -321,7 +321,7 @@ describe('the fallback line the core asks for (voiceCloudNotice)', () => {
   it('says what failed and who did the work, in English and Arabic, from Labib’s strings', async () => {
     const { voiceCloudNotice } = await import('../src/voiceCloud/notice');
     expect(voiceCloudNotice('en', { provider: 'My voice', kind: 'tts', why: 'auth' })).toBe('My voice couldn’t read this (the key was refused), so this computer’s voice read it.');
-    expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'stt', why: 'network' })).toBe('تعذّر على My voice سماع هذا (لا اتصال)، فسمعه هذا الكمبيوتر.');
+    expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'stt', why: 'network' })).toBe('تعذّر الاستماع عبر My voice (لا اتصال)، فاستُخدم نموذج هذا الكمبيوتر.');
     expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'tts', why: 'timeout', alsoFailed: true })).toBe('تعذّر على My voice قراءة هذا (لم يُجب خلال 15 ثانية).');
   });
 });
@@ -424,9 +424,9 @@ describe('Google Live in the window', () => {
     const c: CloudVoiceSettings = { providers: [googleLive], stt: 'google-1', tts: 'google-1', noticeSeen: true };
     const out = render(c, { form: formFromProvider(googleLive), lists: { 'google-1': googleVoices } });
     expect(out).toContain('<option value="Kore" selected="">Kore · حازم</option>');
-    expect(out).toContain('aria-label="استمع إلى Kore · حازم"');
-    expect(out).toContain('>استمع</button>');
-    expect(out).toContain('يُقرأ النص العربي بالفصحى، ويتعرّف السمع على اللغة بنفسه.');
+    expect(out).toContain('aria-label="الاستماع إلى Kore · حازم"');
+    expect(out).toContain('>الاستماع</button>');
+    expect(out).toContain('يُقرأ النص العربي بالفصحى، وتُكتشف لغة الكلام تلقائيا.');
     expect(out).toContain('اتركه فارغا لاستخدام عنوان Google Live نفسه.');
     const add = render(EMPTY_CLOUD, { form: form({ kind: 'google', name: 'Google Live' }) });
     expect(add).toContain('واجهة Gemini Live من Google');
@@ -447,6 +447,6 @@ describe('Google Live in the window', () => {
   it('the fallback line names the region when Google doesn’t serve it, in English and Arabic', async () => {
     const { voiceCloudNotice } = await import('../src/voiceCloud/notice');
     expect(voiceCloudNotice('en', { provider: 'Google Live', kind: 'tts', why: 'region' })).toBe('Google Live couldn’t read this (it isn’t offered in this country or region), so this computer’s voice read it.');
-    expect(voiceCloudNotice('ar', { provider: 'Google Live', kind: 'stt', why: 'region' })).toBe('تعذّر على Google Live سماع هذا (الخدمة غير متاحة في هذا البلد أو المنطقة)، فسمعه هذا الكمبيوتر.');
+    expect(voiceCloudNotice('ar', { provider: 'Google Live', kind: 'stt', why: 'region' })).toBe('تعذّر الاستماع عبر Google Live (الخدمة غير متاحة في هذا البلد أو المنطقة)، فاستُخدم نموذج هذا الكمبيوتر.');
   });
 });

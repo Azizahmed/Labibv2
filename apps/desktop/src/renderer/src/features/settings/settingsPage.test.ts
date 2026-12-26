@@ -39,7 +39,8 @@ const draw = (section: SettingsSection, more: Record<string, unknown> = {}) => {
 const column = (html: string) => html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
 /** the column's groups, each its heading and its pages' names, in order */
 const listed = (html: string) => [...column(html).matchAll(/<h2 id="settings-group-[a-z]+"[^>]*>([^<]+)<\/h2><ul[^>]*>(.*?)<\/ul>/gs)]
-  .map((m) => [m[1]!.replace(/&amp;/g, '&'), [...m[2]!.matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)<\/span>/g)].map((x) => x[1]!.replace(/&#x27;|’/g, '’'))]);
+  .map((m) => [m[1]!.replace(/&amp;/g, '&').replace(/\u0640/g, ''), // a heading's مدة is for the eye
+    [...m[2]!.matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)<\/span>/g)].map((x) => x[1]!.replace(/&#x27;|’/g, '’'))]);
 
 describe('Settings, a page in the main area', () => {
   it('is no dialog and has no tabs', () => {
@@ -59,7 +60,7 @@ describe('Settings, a page in the main area', () => {
     expect(listed(draw('general'))).toEqual([
       // About sits alone under the groups, and What's new is a part of it (wave 5 #7, #11: aboutPage.test.ts)
       ['General settings & info', ['General', 'Appearance', 'Keyboard']],
-      ['Agent capabilities', ['Agents', 'Instructions', 'Voice', ...(SHOW_COMPUTER_SETTINGS ? ['Computer use'] : []), 'Folders']],
+      ['Agent capabilities', ['Engines', 'Instructions', 'Voice', ...(SHOW_COMPUTER_SETTINGS ? ['Computer use'] : []), 'Folders']],
       ['Integrations & data', ['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import']],
       ['Account & administration', ['Account', 'Billing', 'Usage', 'Permissions']],
     ]);
@@ -103,12 +104,12 @@ describe('Settings, a page in the main area', () => {
   it('reads in Arabic: «الإعدادات», the groups and the pages in their words', () => {
     setLocale('ar', false);
     const html = draw('channels');
-    expect(column(html)).toMatch(/<h1[^>]*>الإعدادات<\/h1>/);
-    expect(column(html)).toContain('placeholder="ابحث في الإعدادات"');
+    expect(column(html)).toMatch(/<h1[^>]* aria-label="الإعدادات">الإعــدادات<\/h1>/);
+    expect(column(html)).toContain('placeholder="البحث في الإعدادات"');
     const groups = listed(html);
     expect(groups.map(([g]) => g)).toEqual(['الإعدادات العامة والمعلومات', 'قدرات الوكلاء', 'التكامل والبيانات', 'الحساب والإدارة']);
     expect(groups[2]![1]).toContain('التواصل');
-    expect(html.slice(html.indexOf('</nav>'))).toMatch(/<h1[^>]*>التواصل<\/h1>/);
+    expect(html.slice(html.indexOf('</nav>'))).toMatch(/<h1[^>]* aria-label="التواصل">التواصــل<\/h1>/);
   });
 });
 

@@ -20,19 +20,19 @@ export const FOLDER_EN: Table = {
 };
 
 export const FOLDER_AR: Table = {
-  'labib.folder.choose': 'اختر مجلدا…',
-  'labib.folder.choosing': 'جار الاختيار…',
+  'labib.folder.choose': 'اختيار مجلد…',
+  'labib.folder.choosing': 'يجري الاختيار…',
   'labib.folder.type': 'اكتب المسار بدلا من ذلك',
   'labib.folder.typeLabel': 'المسار الكامل للمجلد',
   'labib.folder.none': 'لم يُختر مجلد بعد',
-  'labib.folder.remote': 'يعرض لبيب الآن كمبيوترك السحابي، ومنتقي المجلدات في هذا الجهاز لا يفتح إلا مجلداته هو. اكتب المسار الكامل للمجلد على الكمبيوتر السحابي.',
+  'labib.folder.remote': 'المعروض الآن هو الكمبيوتر السحابي، ونافذة الاختيار تعرض مجلدات هذا الجهاز فقط. اكتب المسار الكامل للمجلد على الكمبيوتر السحابي.',
   'labib.folder.there': 'هذه مجلدات كمبيوترك السحابي.',
   'labib.folder.home': 'المجلد الرئيسي',
   'labib.folder.up': 'المجلد الأعلى',
-  'labib.folder.this': 'اختر هذا المجلد',
-  'labib.folder.loading': 'جار الفتح…',
+  'labib.folder.this': 'اختيار هذا المجلد',
+  'labib.folder.loading': 'يجري الفتح…',
   'labib.folder.empty': 'لا مجلدات هنا.',
-  'labib.folder.more': 'تظهر أول المجلدات فقط. اكتب المسار لاختيار غيرها.',
+  'labib.folder.more': 'القائمة تعرض أول المجلدات فقط. اكتب المسار لاختيار غيرها.',
   'labib.folder.failed': 'لم يُفتح هذا المجلد. جرّب غيره.',
   'labib.folder.notFull': 'اكتب المسار الكامل للمجلد، من أعلى القرص.',
 };

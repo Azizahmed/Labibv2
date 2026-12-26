@@ -195,7 +195,7 @@ describe('a failed turn’s own words', () => {
     expect(failedWords(full, 'en')).toBe(full);
     // the same turn's line in the agents list: Arabic all through; an answer that only begins with the word stays as written
     const busy = 'Error: Your cloud computer is already running 3 agents at once. Wait for one to finish, or stop it, and try again.';
-    expect(previewLine(busy, 'ar', true)).toMatch(/^لم يتمكن الوكيل من الإكمال: يشغّل/);
+    expect(previewLine(busy, 'ar', true)).toMatch(/^لم يتمكن الوكيل من الإكمال: وصل عدد/);
     expect(previewLine(busy, 'ar', true)).not.toMatch(/[A-Za-z]/);
     expect(previewLine('Error: no such file', 'en', false)).toBe('Error: no such file');
     expect(failedWords('Your cloud computer is already running 3 bots at once. Wait for one to finish, or stop it, and try again.', 'ar')).not.toMatch(/[A-Za-z]/);

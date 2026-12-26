@@ -275,7 +275,7 @@ describe('cloud voice: falling back to this computer', () => {
     reply = (_q, res) => { res.writeHead(401); res.end(); };
     addProvider('fish');
     const r = await voice.speak({ text: 'مرحبا', format: 'wav' });
-    expect(r.notice).toBe('تعذّر على My voice قراءة هذا (رُفض المفتاح)، فقرأه صوت هذا الكمبيوتر.');
+    expect(r.notice).toBe('تعذّرت القراءة عبر My voice (رُفض المفتاح)، فاستُخدم صوت هذا الكمبيوتر.');
   });
 
   it('a provider picked with no key, or without the voice it needs, falls back too', async () => {

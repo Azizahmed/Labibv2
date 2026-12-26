@@ -272,7 +272,7 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         const o = await x.owedPage();
         await x.post(x.alice, `/members/${x.bob.id}/remove`);
         await x.h.pay(o);
-        for (const [q, words] of [['', 'We’re refunding this payment'], ['&to=web', 'We’re refunding this payment'], ['&to=web&lang=ar', 'نعيد إليك هذه الدفعة']] as const) {
+        for (const [q, words] of [['', 'We’re refunding this payment'], ['&to=web', 'We’re refunding this payment'], ['&to=web&lang=ar', 'سيُعاد المبلغ كاملا']] as const) {
           const r = await x.h.app.request(`/checkout/return?order=${o}&status=success${q}`, { headers: { 'accept-language': 'en' } });
           expect(r.status).toBe(200);
           const page = await r.text();
@@ -366,7 +366,7 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         expect(page).toContain(`We keep its agents and files until ${until('en')}, then delete them.`);
         expect(page).toContain('SAR 599 a month');
         expect(page).not.toMatch(/Renews on|Cancel renewal/);
-        expect(await see(alice, 'ar')).toContain('شغّل الباقة من جديد');
+        expect(await see(alice, 'ar')).toContain('تفعيل الباقة من جديد');
         const member = await see(dan);
         expect(member).not.toContain('value="again"');
         expect((await press(dan, 'again')).status).toBe(403);

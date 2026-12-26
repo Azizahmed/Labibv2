@@ -1,4 +1,5 @@
 // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { Suspense, createContext, lazy, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { isDirectApp, type AppConnection, type AppToolkit } from '@appubot/protocol';
 import { activeSlugs, tn } from '@appubot/chat-core';
@@ -476,20 +477,20 @@ const sectionOf = (view: AppsView): MarketSection => (view === 'agents' || view 
 function MarketNav({ section }: { section: MarketSection }) {
   const t = useT();
   return (
-    <nav aria-label={t('labib.market.nav')} className="flex w-[210px] shrink-0 flex-col gap-0.5 border-e border-[var(--ab-hairline)] px-3 pt-3">
+    <nav aria-label={t('labib.market.nav')} className="flex w-[210px] shrink-0 flex-col gap-1 border-e border-[var(--ab-hairline)] px-3 pt-3">
       {SECTIONS.map((s) => {
         const on = s.id === section;
         return (
           <button
-            key={s.id} type="button" aria-current={on ? 'page' : undefined} onClick={() => ui.openApps(s.view)}
+            key={s.id} type="button" aria-label={t(`labib.market.nav.${s.id}`)} aria-current={on ? 'page' : undefined} onClick={() => ui.openApps(s.view)}
             className={cn(
-              'ab-pill squircle no-drag flex h-9 items-center gap-2.5 rounded-control px-3 text-start text-copy',
+              'lb-title ab-pill squircle no-drag flex h-10 items-center gap-2.5 rounded-control px-3 text-start text-[19px]',
               on ? 'bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] font-medium text-fg' : 'text-fg-2 hover:bg-[color-mix(in_srgb,var(--ab-fg)_4%,transparent)] hover:text-fg',
               'focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--ab-ring)]',
             )}
           >
             <Icon icon={s.icon} size={16} className={on ? 'text-fg' : 'text-muted'} />
-            {t(`labib.market.nav.${s.id}`)}
+            {heading(t(`labib.market.nav.${s.id}`)).children}
           </button>
         );
       })}
@@ -516,9 +517,9 @@ export function AppsPage({ onClose }: { onClose: () => void }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-market-page>
       <header className="drag flex shrink-0 items-center gap-3 border-b border-[var(--ab-hairline)] px-6 pt-[18px] pb-4 pe-[calc(24px+var(--wco-end))]">
         <CloseButton place="away" onClose={onClose} />
-        <h1 className="flex shrink-0 items-center gap-2.5 text-[19px] leading-6 font-semibold text-fg">
+        <h1 className="flex shrink-0 items-center gap-2.5 text-[25px] leading-8 text-fg" aria-label={t('labib.market.title')}>
           <span className="ab-pill flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-accent-soft text-accent"><Icon icon={AppsAdd} size={15} /></span>
-          <span className="whitespace-nowrap">{t('labib.market.title')}</span>
+          <span className="lb-title whitespace-nowrap">{heading(t('labib.market.title')).children}</span>
         </h1>
       </header>
       <div className="flex min-h-0 flex-1 overflow-hidden">

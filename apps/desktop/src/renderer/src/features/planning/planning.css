@@ -91,7 +91,7 @@
 
 /* the card for a new routine: frosted over the page, its pickers on the inset fill */
 .plan-pop { padding: 12px; border-radius: var(--page-r-card); background: var(--page-glass); -webkit-backdrop-filter: var(--page-blur); backdrop-filter: var(--page-blur); box-shadow: 0 0 0 1px var(--page-bar-ring), 0 8px 24px rgba(0, 0, 0, 0.08); color: var(--page-fg); }
-.plan-pop-title { padding: 0 4px; font-size: var(--page-text-lg); font-weight: 600; color: var(--page-fg); }
+.plan-pop-title { padding: 0 4px; font-size: 20px; /* LABIB: the display face reads small */ font-weight: 600; color: var(--page-fg); }
 .plan-field-label { padding: 0 4px; font-size: var(--page-text-xs); font-weight: 500; color: var(--page-muted); }
 .plan-field-error { padding: 0 4px; font-size: var(--page-text-xs); color: var(--page-danger); }
 .plan-field { display: flex; align-items: center; gap: 8px; width: 100%; height: var(--page-h-lg); padding: 0 10px; border-radius: var(--page-r-row); background: var(--page-panel); text-align: start; font-size: var(--page-text-md); color: var(--page-fg); outline: none; transition: background-color var(--page-fast) var(--page-ease); }

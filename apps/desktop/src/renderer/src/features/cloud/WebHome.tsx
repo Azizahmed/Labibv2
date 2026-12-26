@@ -173,7 +173,7 @@ function NarrowWindow() {
   return null;
 }
 
-const Title = ({ children }: { children: ReactNode }) => <h1 className="font-display text-[24px] font-medium tracking-display text-fg">{children}</h1>;
+const Title = ({ children }: { children: ReactNode }) => <h1 className="lb-title text-[28px] font-medium tracking-display text-fg">{children}</h1>;
 const Line = ({ children }: { children: ReactNode }) => <p className="max-w-[460px] text-copy leading-relaxed text-muted">{children}</p>;
 const Support = () => <FrontButton onClick={emailSupport}>{t('labib.web.support')}</FrontButton>;
 const Again = ({ onClick = () => void loadCloud(true) }: { onClick?: () => void }) => <FrontButton main onClick={onClick}>{t('labib.web.tryAgain')}</FrontButton>;

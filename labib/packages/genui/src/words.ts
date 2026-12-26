@@ -24,7 +24,7 @@ export const CARD_WORDS = {
     match: { upcoming: 'Not played yet', live: 'Live', finished: 'Full time', postponed: 'Postponed' },
   },
   ar: {
-    loading: 'جار العمل عليها…',
+    loading: 'يجري العمل عليها…',
     failed: 'تعذّر ملء هذه البطاقة.',
     empty: '(فارغة)',
     number: (n: string) => `رقم ${n}`,

@@ -10,7 +10,7 @@ describe('the web pages', () => {
     expect(ok.status).toBe(200);
     expect(ok.json).toContain('labib://cloud/checkout-done?status=success&amp;order=ord_1');
     // an order it doesn't know as paid isn't called received
-    expect(ok.json).toContain('نؤكد دفعتك الآن');
+    expect(ok.json).toContain('بانتظار تأكيد خدمة الدفع');
     expect(ok.json).not.toContain('وصلت الدفعة');
     const no = await h.call('GET', '/checkout/return?order=ord_1&status=failure&lang=en');
     expect(no.json).toContain('labib://cloud/checkout-done?status=failure');
@@ -38,7 +38,7 @@ describe('the web pages', () => {
     expect(en.json).toContain('<p class="big" dir="ltr"><bdi>K7QF-M2XR</bdi></p>');
     const ar = await h.call('GET', '/j/K7QF-M2XR', { headers: { 'accept-language': 'ar' } });
     expect(ar.json).toContain('dir="rtl"');
-    expect(ar.json).toContain('أو اختر «انضم إلى مساحة عمل» في لبيب واكتب هذا الرمز:');
+    expect(ar.json).toContain('أو اختر «الانضمام إلى مساحة عمل» في لبيب واكتب هذا الرمز:');
     expect(ar.json).toContain('href="labib://cloud/join?code=K7QF-M2XR"');
     expect((await h.call('GET', '/j/short')).status).toBe(400);
   });
@@ -53,7 +53,7 @@ describe('the web pages', () => {
       expect(page).toMatch(/<main><div class="top"><svg class="mark" id="face"[^>]* data-eyes="open" aria-hidden="true"[^>]*>/);
       // the tab's icon is the owner's picture itself
       expect(page).toContain(`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(markSvg)}">`);
-      expect(page).toContain(lang === 'ar' ? 'سجّل دخولك إلى لبيب' : 'Sign in to Labib');
+      expect(page).toContain(lang === 'ar' ? 'تسجيل الدخول إلى لبيب' : 'Sign in to Labib');
       // the icon loads nothing: only data: pictures are allowed
       expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'; img-src data:; font-src 'self';");
     }
@@ -101,7 +101,7 @@ describe('the web pages', () => {
     const cookie = r.res.headers.get('set-cookie')!.split(';')[0]!;
     const page = await h.call('GET', '/account', { headers: { cookie, 'accept-language': 'ar' } });
     expect(page.status).toBe(200);
-    expect(page.json).toContain('حسابك');
+    expect(page.json).toContain('الحساب');
   });
 });
 

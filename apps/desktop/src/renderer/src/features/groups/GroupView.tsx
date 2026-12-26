@@ -352,7 +352,7 @@ function GroupLanding({ group, members, loaded, failed, onRetry, onPick }: { gro
       <div className="chat-column flex animate-[message-enter_240ms_var(--ease-out-quint)_both] flex-col items-center text-center">
         <GroupTile members={[...members]} size={members.length > 1 ? 76 : 44} />
         {/* LABIB: Arabic */}
-        <h1 className="mt-4 text-[30px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{t('labib.ft.gr.message', { name: iso(group.name) })}</h1>
+        <h1 className="lb-title mt-4 text-[32px] leading-[1.15] font-normal tracking-[-0.015em] text-fg/95">{t('labib.ft.gr.message', { name: iso(group.name) })}</h1>
         <p className="mt-2 max-w-[30rem] text-copy leading-relaxed text-muted">
           {loaded ? (lead ? t('labib.ft.gr.togetherLead', { who, lead: iso(lead.name) }) : t('labib.ft.gr.together', { who })) : failed ? t('labib.ft.gr.readFailed') : t('labib.ft.gr.loading')}
         </p>

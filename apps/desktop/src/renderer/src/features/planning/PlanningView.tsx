@@ -1,6 +1,7 @@
 // Planning: every bot's routines on a calendar, a day, a week or a month at a time (plan.ts works out each routine's
 // runs from its schedule, in its own time zone (else the computer's); what already ran and how it went comes from the computer). Each run is a chip: its state, its time, its routine and its bot;
 // a chip opens the routine's editor. Beside the calendar, the next runs to come.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Bot, Routine, RoutineRun } from '@appubot/protocol';
 import { clockTime, intlLocale, routineScheduleText } from '@appubot/chat-core';
@@ -219,7 +220,7 @@ export function PlanningView() {
       <div className="plan-body @container flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]" aria-busy={loading}>
         {empty ? <PlanHero bots={bots} now={now} /> : (
         <div className="flex flex-col gap-4 px-6 pt-5 pb-6">
-          <h2 className="plan-range" aria-live="polite">{range}</h2>
+          <h2 className="plan-range lb-title" aria-live="polite" {...heading(range)} />
           {clockDay !== undefined && !failed ? <ClockBand day={clockDay} /> : null}
           {failed ? <PlanError onRetry={() => { setAnswer(null); setTries((n) => n + 1); }} /> : loading ? <PlanSkeleton view={view} /> : (
           <div className="grid items-start gap-4 @min-[1161px]:grid-cols-[minmax(0,1fr)_288px]">

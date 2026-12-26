@@ -57,7 +57,7 @@ describe('Settings › Usage › Plan limits', async () => {
     expect(html).not.toMatch(/Claude Code\s+Max/);
     const none = render('none');
     expect(none).not.toContain('Plan limits');
-    expect(none).toContain('What the bots used');
+    expect(none).toContain('What the agents used');
   });
 
   // LABIB: in Arabic the core's lines were English: "Your own … no plan limits", "على this computer" (each line of the
@@ -69,7 +69,7 @@ describe('Settings › Usage › Plan limits', async () => {
     await new Promise((r) => setTimeout(r, 50));
     try {
       const key = render('apikey').replace(/[\u2068\u2069]/g, '');
-      expect(key).toContain('مفتاح API خاص بك: تدفع حسب استخدامك، بلا حدود للباقة');
+      expect(key).toContain('مفتاح API خاص بك: الدفع حسب الاستخدام، بلا حدود باقة');
       expect(key).not.toContain('no plan limits');
       const html = render(undefined).replace(/[\u2068\u2069]/g, '');
       expect(html).not.toContain('no plan limits');

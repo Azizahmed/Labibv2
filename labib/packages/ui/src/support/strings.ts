@@ -10,7 +10,7 @@ export const SUPPORT_EN: Table = {
 
 export const SUPPORT_AR: Table = {
   'labib.support.email': 'راسل الدعم',
-  'labib.support.about': 'واجهتك مشكلة أو لديك فكرة؟ اكتب إلى {email} وسيرد عليك فريق لبيب.',
+  'labib.support.about': 'للمساعدة والاقتراحات، راسل فريق لبيب على {email}.',
   'labib.support.find': 'الدعم: راسل {email}',
   'labib.support.subject': 'دعم لبيب',
 };

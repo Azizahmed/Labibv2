@@ -24,7 +24,7 @@ export const SETTINGS_GROUPS_AR: Table = {
   'labib.settings.group.integrations': 'التكامل والبيانات',
   'labib.settings.title': 'الإعدادات',
   'labib.settings.back': 'رجوع',
-  'labib.settings.search': 'ابحث في الإعدادات',
+  'labib.settings.search': 'البحث في الإعدادات',
   'labib.settings.nav': 'صفحات الإعدادات',
   'labib.settings.news': 'فيها جديد',
 };

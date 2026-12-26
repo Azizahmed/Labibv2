@@ -1,6 +1,7 @@
 // What made a result: a step's settings as they were when the picked run reached it (the bot, the task as written,
 // its retries, time limit and what happens if it fails), and what came into it from the steps before, each copyable.
 // Use these settings puts them back on the step.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useRef, useState } from 'react';
 import type { Bot, WorkflowNode, WorkflowRun } from '@appubot/protocol';
 import { feedsOf } from '@appubot/chat-core';
@@ -77,7 +78,7 @@ export function StepSettings({ run, node, bots, locked, when, onUse }: {
       </Tip>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="top" align="start" label={t('workflows.stepSettings')} className="wf-set w-[320px] rounded-card">
         <header className="wf-set-head">
-          <h2>{t('workflows.stepSettings')}</h2>
+          <h2 className="lb-title" {...heading(t('workflows.stepSettings'))} />
           <span>{when}</span>
         </header>
         <dl className="wf-set-facts">

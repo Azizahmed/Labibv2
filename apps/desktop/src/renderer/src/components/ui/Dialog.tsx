@@ -117,7 +117,7 @@ function Panel({ onClose, title, description, children, footer, size = 'md', cla
           // Settings' page header, a step down: the title in the system face, semibold, its line under it
           <div className="flex items-start gap-3 px-6 pt-5 pb-1">
             <div className="min-w-0 flex-1">
-              {title ? <h2 id={`${id}-title`} className="text-[18px] leading-tight font-semibold tracking-ui text-fg">{title}</h2> : null}
+              {title ? <h2 id={`${id}-title`} className="lb-title text-[23px] leading-8 font-semibold tracking-ui text-fg">{title}</h2> : null}
               {description ? <p id={`${id}-description`} className="mt-1 text-copy leading-normal text-muted">{description}</p> : null}
             </div>
             {headerAction}

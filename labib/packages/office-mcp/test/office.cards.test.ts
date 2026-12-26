@@ -113,7 +113,7 @@ describe('safety is always a card, even in Auto', () => {
     expect(o.core.services.settings.get().defaultModeId).toBe('auto');
     o.core.services.settings.update({ defaultModeId: 'bypassPermissions' });
     const { card, done } = await propose('safety_mode', { bot: 'default', mode: 'auto' });
-    expect(card.question).toContain('New bots start on: Auto');
+    expect(card.question).toContain('New agents start on: Auto');
     person(card, 'Allow');
     await done;
     expect(o.core.services.settings.get().defaultModeId).toBe('auto');
@@ -228,7 +228,7 @@ describe('bots, routines and teams are cards', () => {
     const botsBefore = o.core.services.bots.list().length;
     const groupsBefore = o.core.services.groups.list().length;
     const no = await propose('hire_team', { team: 'operations-office', lang: 'en' });
-    expect(no.card.question).toContain('wants to hire a team');
+    expect(no.card.question).toContain('wants to add a team');
     person(no.card, "Don't allow");
     expect((await no.done).text).toContain('did not allow');
     expect(o.core.services.bots.list()).toHaveLength(botsBefore);

@@ -18,11 +18,11 @@ export interface DeletionMailFacts {
 const SAY: Record<DeletionStep, (f: DeletionMailFacts) => [MailPart, MailPart]> = {
   asked: (f) => [
     { lang: 'ar', heading: `سيُحذف حسابك في لبيب يوم ${date(f.at, 'ar')}`, blocks: [
-      { p: `طلبت حذف حسابك في لبيب. في ${date(f.at, 'ar')} نحذفه مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها الاحتياطية، ولا يمكن استرجاعه بعد ذلك.` },
+      { p: `وصل طلب لحذف حسابك في لبيب. في ${date(f.at, 'ar')} يُحذف مع كمبيوتره السحابي وما عليه من ملفات ووكلاء ونسخها الاحتياطية، ولا يمكن استرجاعه بعد ذلك.` },
       { p: 'حتى ذلك اليوم يعمل كل شيء كما كان، ولن تتجدد باقتك. ويبقى ما على كمبيوترك كما هو.' },
-      { p: 'إن غيّرت رأيك أو لم تطلب ذلك، فألغِ الحذف من هنا:' },
-      { link: { label: 'ألغِ الحذف', href: f.link } },
-      { note: `إن لم تستطع تسجيل الدخول فاكتب إلى ${f.support}.` },
+      { p: 'للتراجع، أو إذا لم تطلب ذلك، ألغِ الحذف من هنا:' },
+      { link: { label: 'إلغاء الحذف', href: f.link } },
+      { note: `إذا تعذّر تسجيل الدخول فراسل ${f.support}.` },
     ] },
     { lang: 'en', heading: `Your Labib account will be deleted on ${date(f.at, 'en')}`, blocks: [
       { p: `You asked for your Labib account to be deleted. On ${date(f.at, 'en')} we’ll delete it along with its cloud computer, files, agents and backups. After that it can’t be recovered.` },
@@ -33,12 +33,12 @@ const SAY: Record<DeletionStep, (f: DeletionMailFacts) => [MailPart, MailPart]> 
     ] },
   ],
   undone: () => [
-    { lang: 'ar', heading: 'لن يُحذف حسابك في لبيب', blocks: [{ p: 'أُلغي حذف حسابك في لبيب. يبقى كل شيء كما كان، وتتجدد باقتك كالمعتاد.' }] },
+    { lang: 'ar', heading: 'لن يُحذف حسابك في لبيب', blocks: [{ p: 'أُلغي حذف حسابك في لبيب. يبقى الحساب كما هو، وتتجدد الباقة كالمعتاد.' }] },
     { lang: 'en', heading: 'Your Labib account won’t be deleted', blocks: [{ p: 'The deletion of your Labib account was cancelled. Everything stays as it was, and your plan renews as before.' }] },
   ],
   deleted: (f) => [
     { lang: 'ar', heading: 'حُذف حسابك في لبيب', blocks: [
-      { p: 'أُغلق حسابك في لبيب، ونحذف بياناتك الآن. نحتفظ بسجلات المدفوعات وحدها كما يلزمنا النظام، دون اسمك أو بريدك.' },
+      { p: 'أُغلق حسابك في لبيب، ويجري حذف بياناته. وتُحفظ سجلات المدفوعات وحدها كما يلزم النظام، دون اسمك أو بريدك.' },
       { note: `هذه آخر رسالة بشأنه. للأسئلة: ${f.support}` },
     ] },
     { lang: 'en', heading: 'Your Labib account is deleted', blocks: [

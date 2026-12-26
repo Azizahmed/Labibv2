@@ -17,7 +17,7 @@ html:has(.lb-tasks-head) { --lb-toast-top: 112px; }
 /* the ✕ (place="away") leads, the title right beside it: on Windows and Linux the window's own buttons hold the
    inline end (the left in Arabic), and on a Mac the ✕ moves to the right on its own (close.css) */
 html:not([data-platform='darwin']) .lb-tasks-headrow2 > .lb-close { margin-inline-end: 0; }
-.lb-tasks-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; font-weight: 650; }
+.lb-tasks-h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 26px; line-height: 34px; }
 .lb-tasks-logo { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ab-accent); color: var(--ab-primary-fg, #fff); }
 .lb-tasks-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px 10px; }
 /* too narrow for one line (the agent panel open in a small window): the switch moves to a line of its own, whole, rather
@@ -126,7 +126,7 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-tasks-caltool { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .lb-tasks-calnav, .lb-tasks-today { display: inline-grid; place-items: center; height: 30px; min-width: 30px; border: 1px solid var(--ab-border); border-radius: 7px; background: none; color: var(--ab-fg); font: inherit; font-size: 13px; padding-inline: 8px; cursor: pointer; }
 .lb-tasks-calnav:hover, .lb-tasks-today:hover { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
-.lb-tasks-caltitle { margin: 0; margin-inline-start: 6px; font-size: 16px; font-weight: 650; }
+.lb-tasks-caltitle { margin: 0; margin-inline-start: 6px; font-size: 24px; line-height: 32px; }
 .lb-tasks-hint { margin-inline-start: auto; color: var(--ab-muted); font-size: 12px; }
 .lb-tasks-cal { border: 1px solid var(--ab-border-subtle, var(--ab-border)); border-radius: 10px; overflow: hidden; }
 .lb-tasks-calhead, .lb-tasks-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -153,7 +153,7 @@ button.lb-tasks-meta { cursor: pointer; }
 .lb-tasks-moreday { align-self: flex-start; border: 0; background: none; color: var(--ab-muted); font: inherit; font-size: 12px; padding: 0; cursor: pointer; }
 .lb-tasks-moreday:hover { color: var(--ab-fg); }
 .lb-tasks-undated { border: 1px dashed var(--ab-border); border-radius: 10px; padding-block: 10px; padding-inline: 12px; }
-.lb-tasks-undated h3 { margin: 0; margin-block-end: 8px; font-size: 13px; font-weight: 600; color: var(--ab-muted); }
+.lb-tasks-undated h3 { margin: 0; margin-block-end: 8px; font-size: 19px; }
 .lb-tasks-undated p { margin: 0; font-size: 12px; }
 .lb-tasks-undatedlist { display: flex; flex-wrap: wrap; gap: 6px; }
 .lb-tasks-undatedlist .lb-tasks-chip { max-width: 260px; }

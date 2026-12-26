@@ -174,7 +174,8 @@ export function PlanHero({ bots, now }: { bots: Bot[]; now: number }) {
           })}
       </div>
       <div className="relative z-[1] flex w-full max-w-[544px] flex-col items-center gap-4 p-6 text-center">
-        <h2 className="plan-hero-title @max-[920px]:text-[length:var(--page-text-3xl)]">
+        {/* LABIB: the display face */}
+        <h2 className="plan-hero-title lb-title @max-[920px]:text-[length:var(--page-text-3xl)]">
           <span className="block plan-muted">{t('planning.hero.line1')}</span>
           <span className="block">{line2a}<span className="plan-hand plan-word inline-block px-[.06em] text-[1.12em] font-medium text-accent">{t('planning.hero.word')}</span>{line2b}</span>
         </h2>

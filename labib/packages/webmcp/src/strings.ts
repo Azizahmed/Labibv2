@@ -14,8 +14,8 @@ export const langOf = (tag: string | undefined): WebLang => (/^ar\b/i.test(tag ?
 /** keeps a name, address or title in its own direction inside the sentence */
 export const iso = (s: string): string => `⁨${s}⁩`;
 
-export const ALLOW: Record<WebLang, string> = { en: 'Allow', ar: 'اسمح' };
-export const DONT_ALLOW: Record<WebLang, string> = { en: "Don't allow", ar: 'لا تسمح' };
+export const ALLOW: Record<WebLang, string> = { en: 'Allow', ar: 'السماح' };
+export const DONT_ALLOW: Record<WebLang, string> = { en: "Don't allow", ar: 'رفض' };
 
 /** whether a card's answer is "Allow", in either language (a phone or Telegram may answer in its own) */
 export const isAllow = (answer: string | null | undefined): boolean => {

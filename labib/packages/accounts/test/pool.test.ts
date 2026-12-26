@@ -75,9 +75,9 @@ describe('the switch line', () => {
   it('reads in English and in Arabic', () => {
     const w = win('five_hour', 95, 1);
     expect(switchLine('en', { to: 'Account 2', from: 'Account 1', reason: 'limit', window: w })).toBe('Switched to Account 2: Account 1 reached its 5-hour limit');
-    expect(switchLine('ar', { to: 'الحساب 2', from: 'الحساب 1', reason: 'limit', window: w })).toBe('انتقلت المحادثة إلى الحساب 2: بلغ الحساب 1 حدّ الساعات الخمس');
+    expect(switchLine('ar', { to: 'الحساب 2', from: 'الحساب 1', reason: 'limit', window: w })).toBe('انتقلت المحادثة إلى الحساب 2 لأن الحساب 1 وصل إلى حد الساعات الخمس');
     expect(switchLine('en', { to: 'Work', from: 'Account 1', reason: 'error' })).toBe('Switched to Work: Account 1 hit its usage limit');
-    expect(switchLine('ar', { to: 'Work', from: 'الحساب 1', reason: 'unavailable' })).toBe('انتقلت المحادثة إلى Work: الحساب 1 غير مسجَّل الدخول');
+    expect(switchLine('ar', { to: 'Work', from: 'الحساب 1', reason: 'unavailable' })).toBe('انتقلت المحادثة إلى Work لأن الحساب 1 غير مسجّل الدخول');
     expect(windowWord('en', win('wk', 1, 1, 10080))).toBe('weekly');
     expect(windowWord('ar', undefined)).toBe('الاستخدام');
   });

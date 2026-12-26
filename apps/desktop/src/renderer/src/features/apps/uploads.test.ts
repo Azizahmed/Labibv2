@@ -48,7 +48,7 @@ describe('uploads from the window', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 30)); // Labib's Arabic joins the table a moment after the switch
     expect(draw()).toContain('تعذّر رفع x.md');
-    expect(draw()).toContain('ليس في ملف SKILL.md ترويسة');
+    expect(draw()).toContain('ترويسة ملف SKILL.md غير موجودة');
     setLocale('en');
     await new Promise((r) => setTimeout(r, 30));
     expect((await readUpload(new File([new Uint8Array(11 * 1024 * 1024)], 'big.skill'))).state === 'failed').toBe(true);

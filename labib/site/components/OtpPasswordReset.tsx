@@ -60,7 +60,7 @@ export function OtpPasswordReset({
       <p className="field-hint" style={{ marginBottom: 16 }}>
         {step === 'email'
           ? (ar
-            ? 'أدخل بريدك الإلكتروني لنرسل إليه رمز تحقق من 6 أرقام.'
+            ? 'يُرسل رمز تحقق من 6 أرقام إلى بريدك الإلكتروني.'
             : 'Enter your email and we’ll send a 6-digit code to it.')
           : (ar
             ? 'إن كان لهذا البريد حساب فسيصله رمز من 6 أرقام. أدخله واختر كلمة مرور جديدة (10 أحرف على الأقل).'
@@ -76,7 +76,7 @@ export function OtpPasswordReset({
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="submit" className="button" style={{ flex: 1 }} disabled={busy}>
-              {ar ? 'أرسل رمز التحقق' : 'Send 6-digit code'}
+              {ar ? 'إرسال رمز التحقق' : 'Send 6-digit code'}
             </button>
             <button type="button" className="button button-outline" onClick={onCancel}>
               {ar ? 'رجوع' : 'Back'}

@@ -235,7 +235,7 @@ describe('reminders before it is deleted', () => {
     await h.ctx.repo.subscriptions.update((await h.ctx.repo.subscriptions.find({}))[0]!.id, { cancelAtPeriodEnd: true });
     h.advance(30 * DAY + 1000); await tick(h); h.advance(MINUTE); await tick(h);
     expect(keptMailer.sent).toHaveLength(1);
-    expect(keptMailer.sent[0]!.text).toContain('نحفظ كل شيء حتى');
+    expect(keptMailer.sent[0]!.text).toContain('تبقى البيانات محفوظة حتى');
     expect(keptMailer.sent[0]!.subject).toMatch(/[\u0600-\u06ff]/);
   });
 
@@ -273,7 +273,7 @@ describe('reminders before it is deleted', () => {
     h.advance(MINUTE); await tick(h);
     expect(keptMailer.sent).toHaveLength(1);
     expect(keptMailer.sent[0]!.text).toContain('Everything moves back to it automatically');
-    expect(keptMailer.sent[0]!.text).toContain('يعود إليه كل شيء تلقائيا');
+    expect(keptMailer.sent[0]!.text).toContain('تعود إليه البيانات تلقائيا');
     expect(keptMailer.sent[0]!.text).not.toContain('download');
     // their computer has it all: only the cloud's copy is deleted, and no email says otherwise
     const id = (await h.ctx.repo.accounts.find({}))[0]!.id;

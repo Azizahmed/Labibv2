@@ -218,13 +218,13 @@ describe('the page', () => {
     expect(en).toContain('Team meeting — budget review');
     expect(en).toContain('Bold');
     expect(en).toContain('Ask AI');
-    expect(en).toContain('By a bot');
+    expect(en).toContain('By an agent');
     expect(en).toContain('dir="auto"');
     setLocale('ar');
     const ar = renderToStaticMarkup(h(NotesView, { bridge, kit: KIT }));
     expect(ar).toContain('ملاحظة جديدة');
     expect(ar).toContain('كل الملاحظات');
-    expect(ar).toContain('اسأل الذكاء الاصطناعي');
+    expect(ar).toContain('سؤال الذكاء الاصطناعي');
     expect((notesUi().open as Note).title).toBe('Team meeting — budget review');
   });
 });

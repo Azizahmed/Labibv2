@@ -30,7 +30,7 @@ describe('New agent and Hire a team in the palette', async () => {
     const hire = rows.find((r) => r.key === 'action:hire');
     const [, plusAgent, plusHire] = plusMenuItems();
     expect(agent?.label).toBe('New agent');
-    expect(hire?.label).toBe('Hire a team');
+    expect(hire?.label).toBe('Add a team');
     expect([agent?.label, hire?.label]).toEqual([plusAgent!.label, plusHire!.label]);
     expect([agent?.icon?.displayName, hire?.icon?.displayName]).toEqual([plusAgent!.icon?.displayName, plusHire!.icon?.displayName]);
     expect(rows.indexOf(hire!)).toBe(rows.indexOf(agent!) + 1);
@@ -43,18 +43,18 @@ describe('New agent and Hire a team in the palette', async () => {
 
   it('finds them by their Arabic words in English too', () => {
     for (const q of ['وكيل', 'وكيل جديد']) expect(first(q), q).toBe('action:new-bot');
-    for (const q of ['فريق', 'وظف', 'وظّف فريقا']) expect(first(q), q).toBe('action:hire');
+    for (const q of ['فريق', 'وظف', 'إضافة فريق']) expect(first(q), q).toBe('action:hire');
   });
 
   it('in Arabic: names them وكيل جديد and وظّف فريقا, and finds them in either language', async () => {
     await arabic();
     const rows = listedActions();
     expect(rows.find((r) => r.key === 'action:new-bot')?.label).toBe('وكيل جديد');
-    expect(rows.find((r) => r.key === 'action:hire')?.label).toBe('وظّف فريقا');
+    expect(rows.find((r) => r.key === 'action:hire')?.label).toBe('إضافة فريق');
     for (const q of ['وكيل', 'وكيل جديد', 'new agent', 'agent']) expect(first(q), q).toBe('action:new-bot');
     // "new" alone also names What's new, whose label stays English: New agent is listed, found by its keyword
     expect(findActions('new').map((r) => r.key)).toContain('action:new-bot');
-    for (const q of ['فريق', 'وظّف', 'وظف', 'hire', 'team']) expect(first(q), q).toBe('action:hire');
+    for (const q of ['فريق', 'إضافة', 'وظف', 'hire', 'team']) expect(first(q), q).toBe('action:hire');
   });
 
   it('runs what the + menu runs: the new-agent page and the Hire a team gallery', () => {

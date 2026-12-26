@@ -56,7 +56,7 @@ export function CloudPane() {
           <Icon icon={Cloud} size={22} />
         </span>
         <div className="flex max-w-[420px] flex-col gap-1.5">
-          <h2 className="text-[18px] leading-tight font-semibold tracking-[-0.01em] text-fg">
+          <h2 className="lb-title text-[23px] leading-tight font-semibold tracking-[-0.01em] text-fg">
             {failed ? t('labib.cloudPane.cantReach', { computer: getLocale() === 'ar' ? t('labib.cloudPane.yourComputer') : YOUR_COMPUTER }) : t('labib.cloudPane.coming')}
           </h2>
           <p className="text-copy leading-relaxed text-muted">

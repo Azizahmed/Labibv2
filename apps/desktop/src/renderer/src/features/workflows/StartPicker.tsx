@@ -1,5 +1,6 @@
 // What a new, empty workflow offers on its board: a few workflows to start from, each shown as a small picture of its
 // steps, and a blank board. With other workflows about, the last one seen is a click away too.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { TEMPLATE_THUMB, templateSummary, templateThumb, templateTitle, type WorkflowTemplate } from '@appubot/chat-core';
 import { Plus } from '../../components/ui/icons';
 import { Icon } from '../../components/ui';
@@ -18,7 +19,7 @@ export function StartPicker({ templates, onTemplate, onBlank, open, cover }: {
   const t = useT();
   return (
     <div data-hud className="wf-start" data-cover={cover || undefined}>
-      <h2 className="wf-start-title">{t('workflows.start.title')}</h2>
+      <h2 className="wf-start-title lb-title" {...heading(t('workflows.start.title'))} />
       <div className="wf-start-grid">
         {templates.map((tpl) => (
           <button key={tpl.id} type="button" className="wf-start-card" onClick={() => onTemplate(tpl)}>

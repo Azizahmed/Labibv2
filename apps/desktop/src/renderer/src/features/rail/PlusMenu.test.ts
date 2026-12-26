@@ -33,7 +33,7 @@ describe('the + menu beside the workspace switcher', async () => {
 
   it('lists Search with its shortcut, New agent and Hire a team, in that order', () => {
     const items = plusMenuItems();
-    expect(items.map((i) => i.label)).toEqual(['Search', 'New agent', 'Hire a team']);
+    expect(items.map((i) => i.label)).toEqual(['Search', 'New agent', 'Add a team']);
     expect(items.map((i) => i.icon?.displayName)).toEqual(['Search', 'Plus', 'Users']);
     // the palette's own shortcut, read left to right in Arabic too; the other two have none
     expect(isValidElement(items[0]!.hint)).toBe(true);
@@ -78,11 +78,11 @@ describe('the + menu beside the workspace switcher', async () => {
   it('says بحث · وكيل جديد · وظّف فريقا in Arabic, and the + says البحث والإضافة', async () => {
     setLocale('ar');
     await vi.waitFor(() => expect(t('labib.rail.newAgent')).toBe('وكيل جديد'));
-    expect(plusMenuItems().map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'وظّف فريقا']);
-    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'وظّف فريقا', 'مجلد جديد']);
+    expect(plusMenuItems().map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'إضافة فريق']);
+    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'إضافة فريق', 'مجلد جديد']);
     expect(renderToStaticMarkup(createElement(PlusMenu))).toContain('aria-label="البحث والإضافة"');
     setLocale('en');
-    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['Search', 'New agent', 'Hire a team', 'New folder']);
+    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['Search', 'New agent', 'Add a team', 'New folder']);
   });
 
   it('opens toward the panel\'s inside: its right edge on the +\'s in English, its left edge in Arabic', () => {

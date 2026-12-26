@@ -64,9 +64,9 @@ describe('translating', () => {
     expect(tn('sidebar.phonesOnline', 1)).toBe('1 phone online');
     expect(tn('sidebar.phonesOnline', 3)).toBe('3 phones online');
     setLocale('ar');
-    expect(tn('sidebar.phonesOnline', 0)).toBe('لا هواتف متصلة');
-    expect(tn('sidebar.phonesOnline', 2)).toBe('هاتفان متصلان');
-    expect(tn('sidebar.phonesOnline', 3)).toBe('3 هواتف متصلة');
+    expect(tn('sidebar.phonesOnline', 0)).toBe('لا جوالات متصلة');
+    expect(tn('sidebar.phonesOnline', 2)).toBe('جوالان متصلان');
+    expect(tn('sidebar.phonesOnline', 3)).toBe('3 جوالات متصلة');
   });
 
   it('tells listeners of a change, once per real change', () => {

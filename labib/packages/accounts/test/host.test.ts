@@ -203,7 +203,7 @@ describe('the pool', () => {
     expect(skipped.skippedUntil).toBeGreaterThan(Date.now());
     expect(await say(bot, 'fourth question')).toBe('complete');
     expect(core.services.threads.chatFor(bot.id).providerId).toBe('claude-code@work');
-    expect(systemLines(bot).at(-1)).toBe('انتقلت المحادثة إلى work: توقّف Team signs-in عند حدّ استخدامه');
+    expect(systemLines(bot).at(-1)).toBe('انتقلت المحادثة إلى work لأن Team signs-in وصل إلى حد الاستخدام');
     lang = 'en-US';
   });
 

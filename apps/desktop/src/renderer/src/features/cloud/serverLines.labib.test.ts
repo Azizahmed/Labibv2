@@ -19,16 +19,16 @@ afterAll(() => setLocale('en'));
 describe('the backend’s lines in the window', () => {
   it('say a cloud computer’s progress and failure in Arabic', () => {
     expect(phaseWords('provisioning', view({ progress: 'Starting Labib' })).line).toBe('يجري تشغيل لبيب عليه…');
-    expect(phaseWords('provisioning', view({ progress: 'Creating your computer' })).line).toBe('يجري إنشاء كمبيوترك…');
+    expect(phaseWords('provisioning', view({ progress: 'Creating your computer' })).line).toBe('يجري إنشاء الكمبيوتر السحابي…');
     expect(phaseWords('failed', view({ message: 'Setting up didn’t finish. We’re on it; write to support if it takes more than a day.' })).line)
-      .toBe('لم يكتمل الإعداد. نحن نتابع الأمر، وراسل الدعم إن تأخر أكثر من يوم.');
+      .toBe('تعذّر إكمال الإعداد. إذا تأخر أكثر من يوم فراسل الدعم.');
     // a plan's size that didn't happen: said on the awake or sleeping computer, with the support address
     const resize = 'Your computer couldn’t change to your new plan’s size, so it keeps the size it had. Write to support@labib.bot and we’ll sort it out.';
     for (const p of ['running', 'asleep'] as const) {
-      expect(phaseWords(p, view({ state: p, message: resize, computer: {} }))).toMatchObject({ tone: 'warning', line: 'تعذّر تغيير كمبيوترك إلى حجم باقتك الجديدة، فبقي على حجمه السابق. راسلنا على support@labib.bot وسنحلّ الأمر.' });
+      expect(phaseWords(p, view({ state: p, message: resize, computer: {} }))).toMatchObject({ tone: 'warning', line: 'تعذّر تغيير حجم الكمبيوتر السحابي حسب الباقة الجديدة، وبقي على حجمه السابق. راسل الدعم على support@labib.bot.' });
     }
     expect(phaseWords('failed', view({ message: 'Your computer couldn’t be set up at your plan’s size. Write to support@labib.bot and we’ll sort it out.' })).line)
-      .toBe('تعذّر إعداد كمبيوترك بحجم باقتك. راسلنا على support@labib.bot وسنحلّ الأمر.');
+      .toBe('تعذّر إعداد الكمبيوتر السحابي بحجم الباقة. راسل الدعم على support@labib.bot.');
     // a line the backend adds later: the phase's own Arabic, not English
     expect(phaseWords('provisioning', view({ progress: 'Copying your files' })).line).not.toMatch(/[A-Za-z]/);
   });

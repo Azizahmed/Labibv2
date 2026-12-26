@@ -15,7 +15,7 @@ beforeAll(async () => {
   installTranslations();
   addTranslations(TRANSLATIONS);
   setLocale('ar');
-  await vi.waitFor(() => expect(t('labib.folders.allow')).toBe('اسمح'));
+  await vi.waitFor(() => expect(t('labib.folders.allow')).toBe('السماح'));
   setLocale('en');
 });
 afterEach(() => setLocale('en'));
@@ -84,8 +84,8 @@ describe('Settings › Folders with a folder ready to add', () => {
   it('reads in Arabic, the path left to right', () => {
     setLocale('ar');
     const html = draw([], 'bot_appu');
-    expect(html).toContain('لا يستطيع الوكلاء فتح هذا المجلد بعد. اسمح به ليبدأ \u2068Appu\u2069.');
-    expect(html).toContain('>اسمح<');
+    expect(html).toContain('هذا المجلد غير متاح للوكلاء. اسمح به ليبدأ \u2068Appu\u2069.');
+    expect(html).toContain('>السماح<');
     expect(html).toContain(`<bdi dir="ltr">${dlPath()}</bdi>`);
     for (const k of ['labib.folders.ready', 'labib.folders.readyBody', 'labib.folders.readyBodyAll', 'labib.folders.allow', 'labib.folders.allowedNow', 'labib.folders.downloadsFirst']) {
       expect(FOLDERS_EN[k], k).toBeTruthy();

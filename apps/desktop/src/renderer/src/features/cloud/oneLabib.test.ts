@@ -42,9 +42,9 @@ describe('one Labib in the window', () => {
 
   it('says where the agents run now, and nothing while it isn’t one or isn’t known', () => {
     setLocale('en');
-    expect(runsWords(one({ runs: { where: 'computer', here: true, name: 'PC' } }))).toBe('Your bots run on this computer now');
-    expect(runsWords(one({ runs: { where: 'cloud', here: false } }))).toBe('Your bots run in the cloud now');
-    expect(runsWords(one({ runs: { where: 'computer', here: false, name: 'iMac' } }))).toBe('Your bots run on iMac now');
+    expect(runsWords(one({ runs: { where: 'computer', here: true, name: 'PC' } }))).toBe('Your agents run on this computer now');
+    expect(runsWords(one({ runs: { where: 'cloud', here: false } }))).toBe('Your agents run in the cloud now');
+    expect(runsWords(one({ runs: { where: 'computer', here: false, name: 'iMac' } }))).toBe('Your agents run on iMac now');
     expect(runsWords(one())).toBe('');
     expect(runsWords({ on: true, one: false, runs: { where: 'cloud', here: false } })).toBe('');
     expect(runsWords(null)).toBe('');

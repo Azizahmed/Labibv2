@@ -26,7 +26,7 @@ it('says the computer’s own refusals as the apps do', () => {
     const key = Object.keys(SERVER_WORDS_EN).find((k) => SERVER_WORDS_EN[k] === en);
     expect(ar, en).toBe(SERVER_WORDS_AR[key!]);
   }
-  expect(refusalText('Your cloud computer is already on the newest version (14). If it isn’t working, try Recover.', 'ar')).toBe('كمبيوترك السحابي على أحدث إصدار (14). إن كان لا يعمل فجرّب الاستعادة.');
+  expect(refusalText('Your cloud computer is already on the newest version (14). If it isn’t working, try Recover.', 'ar')).toBe('الكمبيوتر السحابي على أحدث إصدار (14). إذا كان لا يعمل فجرّب الاستعادة.');
 });
 
 it('leaves English, and a line it doesn’t know, as they came', () => {

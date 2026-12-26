@@ -142,7 +142,7 @@ describe('the health check', () => {
     expect(ar).toContain('حصة يحتاج انتباهك');
     expect(ar).toContain('جداول غير مربوط، فلا يستطيع حصة استخدامه.');
     expect(ar).toContain('فشل الروتين «Morning research» في آخر تشغيل له.');
-    expect(ar).toContain('>اربط<');
+    expect(ar).toContain('>ربط<');
     expect(ar).toContain('>شغّله الآن<');
     setLocale('en');
   });
@@ -190,15 +190,15 @@ describe('connecting what a hired agent needs', () => {
   it('lists its apps with Connect, and its sites with a line on signing in, in both languages', async () => {
     setLocale('en');
     const en = renderToStaticMarkup(createElement(ConnectNeeds, { name: 'Hessa', apps: ['gmail', 'jadawel', 'site:x.com'], bridge, onDone: () => {} }));
-    expect(en).toContain('Hessa is hired');
+    expect(en).toContain('Hessa is added');
     expect(en.match(/>Connect</g)).toHaveLength(2);
     expect(en).toContain('Sign in on X in your browser once; the agent reads it there.');
     expect(en).toContain('>Done<');
     await arabic();
     const ar = renderToStaticMarkup(createElement(ConnectNeeds, { name: 'حصة', apps: ['gmail', 'site:x.com'], bridge, onDone: () => {} }));
-    expect(ar).toContain('وظّفت حصة');
-    expect(ar).toContain('>اربط<');
-    expect(ar).toContain('سجّل دخولك في إكس في متصفحك مرة واحدة');
+    expect(ar).toContain('تمت إضافة حصة');
+    expect(ar).toContain('>ربط<');
+    expect(ar).toContain('سجّل الدخول إلى إكس في المتصفح مرة واحدة');
     setLocale('en');
   });
 });

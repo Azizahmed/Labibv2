@@ -71,7 +71,7 @@ describe('the board', () => {
     expect(nodeSize({ ...prompt, w: 400 })).toEqual({ w: 400, h: 151 });
   });
   it('says why a step can\'t run', () => {
-    expect(workflowNodeProblem({ ...agent, botId: undefined } as WorkflowNode, bots)).toBe('Pick a bot');
+    expect(workflowNodeProblem({ ...agent, botId: undefined } as WorkflowNode, bots)).toBe('Pick an agent');
     expect(workflowNodeProblem({ ...agent, botId: 'bot_gone' } as WorkflowNode, bots)).toMatch(/removed/);
     expect(workflowNodeProblem({ ...agent, locked: true } as WorkflowNode, bots)).toMatch(/Unlock/);
     expect(workflowNodeProblem(out, bots, false)).toMatch(/input/);

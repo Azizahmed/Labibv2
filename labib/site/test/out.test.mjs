@@ -148,7 +148,7 @@ test('no link to a store, and no word that the whole Labib moves to the cloud', 
 });
 
 test('the pages are readable without a script: the words, every plan and price, the agents’ faces', () => {
-  for (const [path, words] of [['/', ['فريق كامل يعمل لك', 'الفريق المؤسس', 'رائد']], ['/en/', ['A whole team works for you', 'Founding team', 'Raed']], ['/pricing/', ['89', '199', '299', '409', '890', 'نوصي بها']], ['/en/pricing/', ['Starter', 'Scale', '4,090', 'Recommended']]]) {
+  for (const [path, words] of [['/', ['وكلاء ذكاء اصطناعي للعمل', 'الفريق المؤسس', 'رائد']], ['/en/', ['AI agents for work', 'Founding team', 'Raed']], ['/pricing/', ['89', '199', '299', '409', '890', 'مقترحة']], ['/en/pricing/', ['Starter', 'Scale', '4,090', 'Recommended']]]) {
     const text = html(path).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
     for (const w of words) assert.ok(text.includes(w), `${path} lacks ${w}`);
   }

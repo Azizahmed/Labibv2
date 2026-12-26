@@ -77,9 +77,9 @@ describe('the chat channels’ settings', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     const out = render({ channels: [whatsapp], publicUrl: 'https://ab12cd.c.labib.bot', open: ['whatsapp-1'] });
-    expect(out).toContain('أضف بوت Slack');
+    expect(out).toContain('إضافة بوت Slack');
     expect(out).toContain('عنوان الاستدعاء');
-    expect(out).toContain('اقرن حسابك في WhatsApp');
+    expect(out).toContain('ربط حساب WhatsApp');
     expect(out).toContain('<span dir="ltr" class="selectable ab-pill squircle rounded-control bg-surface-2');
     expect(out).toContain('dir="ltr"');
     const desk = render();

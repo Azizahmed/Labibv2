@@ -109,7 +109,7 @@ describe('My tasks on a computer that takes a while to answer', () => {
     setLocale('ar');
     const out = page(c.bridge);
     expect(out).toContain('يجري التحديث…');
-    expect(out).toContain('هذه قائمتك كما كانت آخر مرة');
+    expect(out).toContain('آخر نسخة من القائمة');
   });
 
   it('a slow calendar-sync answer never holds the list back, nor a second read of it', async () => {

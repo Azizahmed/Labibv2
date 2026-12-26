@@ -38,7 +38,7 @@ export function StepShell({ hero, title, body, children, onBack, actions, note, 
       <div className="flex min-h-0 flex-1 overflow-y-auto px-10">
         <div className={cn('m-auto flex w-full flex-col items-center py-6 [@media(max-height:720px)]:py-3', WIDTHS[width])}>
           {hero}
-          <h1 className="text-center font-display text-[32px] leading-[1.12] font-medium tracking-display text-balance text-fg [@media(max-height:720px)]:text-[26px]">{title}</h1>
+          <h1 className="lb-title text-center text-[32px] leading-[1.12] font-medium tracking-display text-balance text-fg [@media(max-height:720px)]:text-[26px]">{title}</h1>
           {body ? <p className="mt-2.5 max-w-[500px] text-center text-lead leading-relaxed text-balance text-fg-2 [@media(max-height:720px)]:mt-1.5 [@media(max-height:720px)]:text-copy">{body}</p> : null}
           {children ? <div className={cn('w-full', tight ? 'mt-6 [@media(max-height:720px)]:mt-4' : 'mt-9 [@media(max-height:720px)]:mt-5')}>{children}</div> : null}
         </div>

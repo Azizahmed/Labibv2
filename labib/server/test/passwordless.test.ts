@@ -107,7 +107,7 @@ describe('the sign-in page', () => {
         for (const lang of ['ar', 'en']) {
           const page = (await x.call('GET', `${path}?lang=${lang}&next=%2Fapp`)).json as string;
           expect(page).toContain(`lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`);
-          expect(page).toContain(lang === 'ar' ? 'سجّل دخولك إلى لبيب' : 'Sign in to Labib');
+          expect(page).toContain(lang === 'ar' ? 'تسجيل الدخول إلى لبيب' : 'Sign in to Labib');
           expect(page).toContain('autocomplete="one-time-code"');
           expect(page).not.toMatch(/type="password"|forgot|reset-password/);
           // the other language keeps where the person is going
@@ -237,7 +237,7 @@ describe('what a browser gets when something is wrong', () => {
     await h.call('GET', '/sign-in', { headers: HTML });
     const r = await h.call('GET', '/sign-in', { headers: HTML });
     expect([r.status, r.res.headers.get('retry-after')]).toEqual([429, expect.any(String)]);
-    expect(r.json).toContain('Too many tries');
+    expect(r.json).toContain('Too many attempts');
     expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'");
   });
 });

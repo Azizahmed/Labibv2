@@ -1,3 +1,4 @@
+import { heading as drawn } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useT } from '../../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent, type RefObject } from 'react';
 import { X } from '../../components/ui/icons';
@@ -179,7 +180,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
         >
           <Icon icon={SettingsArrowLeft} size={17} className="rtl:-scale-x-100" />
         </button>
-        <h1 className="min-w-0 truncate text-[19px] leading-6 font-semibold text-fg">{t('labib.settings.title')}</h1>
+        <h1 className="lb-title min-w-0 truncate text-[25px] leading-8 text-fg" {...drawn(t('labib.settings.title'))} />
       </div>
       {/* the search field, always there ("like command K but for it"), a row's shape with a hairline round it */}
       <div className="shrink-0 px-3 pb-2">
@@ -219,7 +220,7 @@ function SettingsNav({ query, setQuery, input, onSearchKey }: {
           const heading = `settings-group-${g.id}`;
           return (
             <section key={g.id} aria-labelledby={heading} className="pt-3">
-              <h2 id={heading} className="px-2.5 pb-1 text-[13px] leading-5 text-[var(--st-label)]">{settingsGroupLabel(g.id)}</h2>
+              <h2 id={heading} className="lb-title px-2.5 pb-1 text-[18px] leading-7 text-fg" {...drawn(settingsGroupLabel(g.id))} />
               <ul className="flex flex-col gap-0.5">
                 {pages.map((id) => <li key={id}>{row(id)}</li>)}
               </ul>
@@ -323,7 +324,8 @@ function SettingsContent() {
       <div ref={scroller} tabIndex={-1} className="me-1.5 mb-3 min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
         <div className="settings-page mx-auto flex w-full max-w-[760px] flex-col gap-7 px-8 pt-6 pb-12">
           <header className="flex flex-col gap-1.5 px-[3px]">
-            <h1 className="text-[26px] leading-8 font-semibold text-fg">{title}</h1>
+            {/* LABIB: the display face, as the headings under it (settings.css) */}
+            <h1 className="settings-page-title lb-title text-fg" {...drawn(title)} />
             <p className="text-[15px] leading-[22px] text-muted">{line}</p>
           </header>
           <Page key={section} />

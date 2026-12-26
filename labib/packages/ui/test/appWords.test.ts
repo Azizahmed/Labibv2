@@ -62,9 +62,8 @@ describe('permission modes', () => {
     setLocale('ar');
   });
 
-  it('the Settings line names the choices the same way', () => {
-    expect(t('labib.app.settings.permissionsDesc')).toContain('«يستأذن أولا»');
-    expect(t('labib.app.settings.permissionsDesc')).toContain('«وصول كامل»');
+  it('the Settings line says when a new agent asks first', () => {
+    expect(t('labib.app.settings.permissionsDesc')).toContain('يستأذنك');
     expect(read('features/settings/sections/General.tsx')).toContain("description={t('labib.app.settings.permissionsDesc')}");
   });
 
@@ -253,7 +252,7 @@ describe('the screens’ own words', () => {
     expect(read('features/providers/effortNames.ts')).toMatch(/effortWords\(e\)[^\n]*\[efforts, words\]/);
     const menu = read('features/cloud/ComputerMenu.tsx');
     expect(menu).not.toMatch(/ADD_COMPUTER_LABEL|`Computer: |`Settings for: /);
-    expect(t('labib.app.computer.add')).toBe('أضف كمبيوترا سحابيا');
+    expect(t('labib.app.computer.add')).toBe('إضافة كمبيوتر سحابي');
   });
 
   it('setup’s Claude Code name keeps its width beside the badge', () => {

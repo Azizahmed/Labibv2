@@ -81,7 +81,7 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
       parts: [
         { lang: 'ar', heading: 'رمز الدخول إلى لبيب', blocks: [
           { p: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد، فلبيب لن يطلبه منك.` },
-          { note: 'إن لم تطلبه فتجاهل هذه الرسالة.' },
+          { note: 'إذا لم تطلبه فتجاهل هذه الرسالة.' },
         ] },
         { lang: 'en', heading: 'Your Labib sign-in code', blocks: [
           { p: `It works once, for ${ttlMinutes} minutes. Don’t give it to anyone. Labib will never ask you for it.` },
@@ -98,8 +98,8 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
       code, preview: { ar: `يعمل مرة واحدة خلال ${ttlMinutes} دقائق`, en: `Works once, for ${ttlMinutes} minutes` },
       parts: [
         { lang: 'ar', heading: 'رمز تأكيد بريدك في لبيب', blocks: [
-          { p: `اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب. يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد.` },
-          { note: 'إن لم تنشئ حسابا في لبيب بهذا البريد فتجاهل هذه الرسالة.' },
+          { p: `اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة الحساب على الويب. يعمل مرة واحدة خلال ${ttlMinutes} دقائق. لا تعطه لأحد.` },
+          { note: 'إذا لم تنشئ حسابا في لبيب بهذا البريد فتجاهل هذه الرسالة.' },
         ] },
         { lang: 'en', heading: 'The code to confirm your email for Labib', blocks: [
           { p: `Type it in the Labib app (Settings › Account) or on your account page on the web. It works once, for ${ttlMinutes} minutes. Don’t give it to anyone.` },
@@ -119,8 +119,8 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
         { lang: 'ar', heading: 'دعوة إلى فريق في لبيب', blocks: [
           { p: `دعاك ${by} إلى الانضمام إلى فريق «${team}» في لبيب.` },
           { p: 'للانضمام، افتح الدعوة وسجّل الدخول بهذا البريد نفسه.' },
-          { link: { label: 'افتح الدعوة', href: m.link } },
-          { note: `تعمل الدعوة مدة ${m.ttlDays} يوما. إن كنت لا تعرف من دعاك فتجاهل هذه الرسالة.` },
+          { link: { label: 'فتح الدعوة', href: m.link } },
+          { note: `تعمل الدعوة مدة ${m.ttlDays} يوما. إذا كنت لا تعرف من دعاك فتجاهل هذه الرسالة.` },
         ] },
         { lang: 'en', heading: 'Invitation to a team on Labib', blocks: [
           { p: `${by} invited you to join the team “${team}” on Labib.` },
@@ -139,10 +139,10 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
       preview: `يعمل الرابط مرة واحدة خلال ${m.ttlMinutes} دقيقة · The link works once, for ${m.ttlMinutes} minutes`,
       parts: [
         { lang: 'ar', heading: 'كلمة مرور جديدة', blocks: [
-          { p: 'طلب أحد تعيين كلمة مرور جديدة لحسابك في لبيب.' },
-          link('اختر كلمة مرور جديدة'),
+          { p: 'وصل طلب لتعيين كلمة مرور جديدة لحسابك في لبيب.' },
+          link('اختيار كلمة مرور جديدة'),
           { p: `يعمل الرابط مرة واحدة خلال ${m.ttlMinutes} دقيقة. لا تعطه لأحد.` },
-          { note: 'إن لم تطلبه فتجاهل هذه الرسالة، وتبقى كلمة مرورك كما هي.' },
+          { note: 'إذا لم تطلبه فتجاهل هذه الرسالة، وتبقى كلمة مرورك كما هي.' },
         ] },
         { lang: 'en', heading: 'A new password', blocks: [
           { p: 'Someone asked for a new password for your Labib account.' },

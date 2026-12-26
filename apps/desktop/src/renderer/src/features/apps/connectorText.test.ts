@@ -46,9 +46,9 @@ describe('why a connector can’t be used, in the interface’s language (#84)',
   it('says the line in Arabic in an Arabic window, its names kept whole, and the detail as it came', async () => {
     setLocale('ar', false);
     await settle();
-    expect(reasonWords(noCommand.reason, noCommand.error)).toEqual({ line: 'تعذّر تشغيل «⁨nopex⁩»: لا يوجد أمر بهذا الاسم على هذا الكمبيوتر.' });
+    expect(reasonWords(noCommand.reason, noCommand.error)).toEqual({ line: 'تعذّر تشغيل «⁨nopex⁩» لأنه غير موجود على هذا الكمبيوتر.' });
     expect(reasonWords(stopped.reason, stopped.error)).toEqual({ line: 'توقّف قبل أن يستجيب.', detail: 'npm ERR! 404 Not Found: @x/nope' });
-    expect(connectorSummary(host, 1).replace(ISO, '')).toBe('تعذّر العثور على mcp.example.com: تحقّق من العنوان ومن اتصالك.');
+    expect(connectorSummary(host, 1).replace(ISO, '')).toBe('تعذّر العثور على mcp.example.com. تحقق من العنوان والاتصال.');
     expect(connectorSummary(ended, 1)).toBe('انتهى تسجيل الدخول. سجّل الدخول مرة أخرى.');
     // no English left in the line a person reads (names and product words aside)
     for (const c of [noCommand, stopped, host, ended]) expect(connectorSummary(c, 1).replace(ISO, '').replace(/nopex|mcp\.example\.com/g, '')).not.toMatch(/[A-Za-z]{3,}/);
@@ -78,6 +78,6 @@ describe('why a connector can’t be used, in the interface’s language (#84)',
     setLocale('ar', false);
     await settle();
     expect(reasonWords(refusalReason({ reason: { code: 'twice', params: { name: 'X-A' } } }))?.line.replace(ISO, '')).toBe('الترويسة X-A مكرّرة.');
-    expect(reasonWords(refusalReason({ reason: { code: 'localNoSignIn' } }))?.line).toBe('لا يحتاج الخادم المحلي إلى تسجيل الدخول: أعطه ما يحتاج إليه في متغيرات بيئته.');
+    expect(reasonWords(refusalReason({ reason: { code: 'localNoSignIn' } }))?.line).toBe('الخادم المحلي لا يحتاج إلى تسجيل دخول. أضف القيم المطلوبة في متغيرات البيئة.');
   });
 });

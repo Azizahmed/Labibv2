@@ -34,7 +34,7 @@ describe('a team\'s brief', () => {
     const text = words(html);
     for (const part of ['What it does', 'The team’s agents', 'Skills it comes with', 'Apps it connects to', 'Routines']) expect(text).toContain(part);
     expect(text).toContain('Team · by Labib');
-    expect(text).toContain('Hire');
+    expect(text).toContain('Add');
     expect(text).toMatch(/Gmail/);
     expect(text).toMatch(/Run by \S+/);
     expect(html).toContain('role="dialog"');
@@ -48,7 +48,7 @@ describe('a team\'s brief', () => {
   it('reads in Arabic, with no English but the apps\' names', async () => {
     await lang('ar');
     const text = words(panel({ kind: 'team', id: 'operations-office' }));
-    for (const part of ['ما يقدّمه', 'وكلاء الفريق', 'المهارات التي تأتي معه', 'التطبيقات التي يتصل بها', 'الروتينات', 'وظّف', 'مكتب العمليات']) expect(text).toContain(part);
+    for (const part of ['ما يقدّمه', 'وكلاء الفريق', 'المهارات التي تأتي معه', 'التطبيقات التي يتصل بها', 'الروتينات', 'إضافة', 'مكتب العمليات']) expect(text).toContain(part);
     expect(text).toMatch(/يتولّاه \S+/);
     // the catalogue's own Arabic keeps terms such as CSV and SQL in Latin letters
     const latin = [...text.matchAll(/[A-Za-z][A-Za-z]{2,}/g)].map((m) => m[0]).filter((w) => !/^[A-Z]+$|^Google|^Gmail|^Calendar|^Docs|^Sheets|^Labib$/.test(w));
@@ -83,7 +83,7 @@ describe('a skill\'s brief', () => {
     expect(text).toContain('Add');
     await lang('ar');
     const ar = words(panel({ kind: 'skill', id: 'decision-memo' }));
-    for (const part of ['مهارة', 'ما تقدّمه', 'الوكلاء والفرق التي تستخدمها', 'أضف', 'مكتب العمليات']) expect(ar).toContain(part);
+    for (const part of ['مهارة', 'ما تقدّمه', 'الوكلاء والفرق التي تستخدمها', 'إضافة', 'مكتب العمليات']) expect(ar).toContain(part);
   });
 });
 

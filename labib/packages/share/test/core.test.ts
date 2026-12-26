@@ -152,7 +152,7 @@ describe('sharing needs the person', () => {
   it('the card is in the person\'s language', async () => {
     const ar = createShareHost({ ...core.ctx, deps: { ...core.ctx.deps, systemLanguage: () => 'ar-SA', cloud: { publicUrl: PUBLIC } } }, { fail: (c, m) => new RpcError(c, m), askTimeoutSec: 5 });
     const { bot, pageId } = await botWithPage('Arabic');
-    const asked = answerNextCard('لا تشارك');
+    const asked = answerNextCard('عدم المشاركة');
     const r = await ar.create({ pageId }, { role: 'agent', agent: agentOf(bot.id) });
     const card = await asked;
     expect(r.status).toBe('declined');
@@ -160,7 +160,7 @@ describe('sharing needs the person', () => {
     expect(card.question).toContain('30 يوما');
     expect(card.question).toContain('الصفحة: عُرضت في هذه المحادثة في');
     expect(card.question).toContain('تبدأ بـ«\u2068Spending\u2069»');
-    expect(card.options).toEqual(['لا تشارك', 'شارك']);
+    expect(card.options).toEqual(['عدم المشاركة', 'مشاركة']);
     ar.stop();
   });
 
@@ -347,7 +347,7 @@ describe('the public route', () => {
     // shared while the person reads Arabic: «صُنع بلبيب», right to left, to the Arabic site
     const ar = createShareHost({ ...core.ctx, deps: { ...core.ctx.deps, systemLanguage: () => 'ar-SA', cloud: { publicUrl: PUBLIC } } }, { fail: (c, m) => new RpcError(c, m), askTimeoutSec: 5 });
     const { bot, pageId: arPage } = await botWithPage('Arabic footer', '<p dir="rtl">الميزانية</p>');
-    const allowed = answerNextCard('شارك');
+    const allowed = answerNextCard('مشاركة');
     const r = await ar.create({ pageId: arPage }, { role: 'agent', agent: agentOf(bot.id) });
     await allowed;
     ar.stop();

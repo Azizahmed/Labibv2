@@ -2,7 +2,7 @@
 export const REST_EN: Record<string, string> = {
   'labib.rest.group': 'Memory',
   'labib.rest.title': 'Rest when idle',
-  'labib.rest.desc': 'When nothing has gone on for a while (no bot working, no window open, no phone connected), Labib closes itself and leaves a small program of a few MB in place of its usual 600 MB or more. It starts again by itself when a routine is due, a Telegram message arrives, your phone connects, or you click its tray icon or open Labib.',
+  'labib.rest.desc': 'When nothing has gone on for a while (no agent working, no window open, no phone connected), Labib closes itself and leaves a small program of a few MB in place of its usual 600 MB or more. It starts again by itself when a routine is due, a Telegram message arrives, your phone connects, or you click its tray icon or open Labib.',
   'labib.rest.delay': 'Rest after',
   'labib.rest.delay.desc': 'How long Labib waits with nothing going on.',
   'labib.rest.after.30': '30 minutes',
@@ -16,7 +16,7 @@ export const REST_EN: Record<string, string> = {
 export const REST_AR: Record<string, string> = {
   'labib.rest.group': 'الذاكرة',
   'labib.rest.title': 'الراحة عند الخمول',
-  'labib.rest.desc': 'حين لا يجري شيء لمدة (لا وكيل يعمل، ولا نافذة مفتوحة، ولا جوال متصل) يغلق لبيب نفسه ويُبقي برنامجا صغيرا ببضعة ميغابايت بدل 600 ميغابايت أو أكثر. ويعود وحده حين يحين موعد روتين، أو تصل رسالة من تيليجرام، أو يتصل جوالك، أو تنقر أيقونته في شريط النظام أو تفتح لبيب.',
+  'labib.rest.desc': 'عند عدم وجود عمل أو نافذة مفتوحة أو جوال متصل لمدة، يُغلق لبيب ويبقى برنامج صغير يستهلك بضعة ميجابايت بدل 600 ميجابايت أو أكثر. ويعود لبيب عند موعد روتين أو رسالة من Telegram أو اتصال الجوال أو فتحه من شريط النظام.',
   'labib.rest.delay': 'الراحة بعد',
   'labib.rest.delay.desc': 'كم ينتظر لبيب دون أي نشاط.',
   'labib.rest.after.30': '30 دقيقة',
@@ -24,5 +24,5 @@ export const REST_AR: Record<string, string> = {
   'labib.rest.after.120': 'ساعتين',
   'labib.rest.after.240': '4 ساعات',
   'labib.rest.after.480': '8 ساعات',
-  'labib.rest.slack': 'ما دام بوت سلاك أو ديسكورد متصلا يبقى لبيب مستيقظا، لأن رسائلهما لا تنتظره.',
+  'labib.rest.slack': 'يبقى لبيب مفتوحا ما دام بوت Slack أو Discord متصلا، لأن رسائلهما لا تُحفظ حتى عودته.',
 };

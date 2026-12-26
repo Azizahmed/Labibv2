@@ -34,7 +34,7 @@ describe('account pages’ words', () => {
     expect(perWords(price)).toBe('SAR 499 / month');
     expect(displayWords('499 SAR')).toBe('499 SAR'); // English is never rewritten
     // what a plan gives is Labib's own wording: agents at the same time and storage, never the machine's CPU or memory
-    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['Up to 5 agents at the same time', '5 hours of voice a month', 'Room for busy websites all day', '20 GB of storage']);
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['Up to 5 agents at the same time', '5 hours of voice a month', 'Enough capacity for busy websites all day', '20 GB of storage']);
     expect(planSizeWords('pro', 20)).toBe('Up to 5 agents at the same time · 20 GB of storage');
     expect(computerWords({ team: 'Acme' })).toBe('Acme Cloud Computer');
     expect(windowLabelWords('Week · Opus')).toBe('Week · Opus');
@@ -51,7 +51,7 @@ describe('account pages’ words', () => {
     expect(displayWords('SAR 89')).toBe(`${FSI}89${NBSP}ر.س${PDI}`);
     expect(displayWords('499 SAR')).toBe(`${FSI}499${NBSP}ر.س${PDI}`);
     expect(displayWords('$49')).toBe(`${FSI}$49${PDI}`);
-    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
+    expect(planRows('pro', CHAT_CORE_ROWS).map((r) => r.text)).toEqual(['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'سعة تكفي للعمل في المواقع المزدحمة طوال اليوم', `مساحة تخزين ${FSI}20 GB${PDI}`]);
     expect(planRows('business', [...CHAT_CORE_ROWS, { icon: 'users', text: 'Up to 15 members' }, { icon: 'tag', text: 'SAR 299 + SAR 75 per extra member' }]).map((r) => r.text))
       .toEqual(['حتى 15 عضوا', 'حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', `مساحة تخزين ${FSI}20 GB${PDI}`, `${FSI}299${NBSP}ر.س${PDI} + ${FSI}75${NBSP}ر.س${PDI} لكل عضو إضافي`]);
     expect(planSizeWords('starter', 12)).toBe(`حتى وكيلين في الوقت نفسه · مساحة تخزين ${FSI}12 GB${PDI}`);
@@ -113,11 +113,11 @@ describe('account pages’ words', () => {
     await new Promise((r) => setTimeout(r, 50));
     for (const notes of [[en], [ar], [ar, en]]) expect(repairCardWords(done(notes)).notes).toEqual([ar]);
     expect(repairCardWords(done([ar])).result).toBe('أُعيد بناؤه على أحدث إصدار.');
-    expect(repairOptionWords('recover').note).toContain('فستبقى ملفاتك كما هي');
+    expect(repairOptionWords('recover').note).toContain('فتبقى الملفات كما هي');
     // what else the backend writes, in Arabic too, and why a repair didn't finish
-    expect(repairCardWords(done(['Couldn’t put the paired devices back, so some may need pairing again (fetch failed).'])).notes).toEqual(['تعذّرت إعادة الأجهزة المقترنة، فقد يحتاج بعضها إلى الاقتران من جديد.']);
+    expect(repairCardWords(done(['Couldn’t put the paired devices back, so some may need pairing again (fetch failed).'])).notes).toEqual(['تعذّرت استعادة الأجهزة المقترنة. قد يحتاج بعضها إلى إعادة الربط.']);
     const failed = repairCardWords({ ...done([]), state: 'failed', message: 'It didn’t finish: fetch failed. Nothing was deleted; try again or write to support.' });
-    expect(failed.result).toMatch(/^لم يكتمل الإصلاح، ولم يُحذف شيء\. نسخك المحفوظة/);
+    expect(failed.result).toMatch(/^لم يكتمل الإصلاح، ولم يُحذف شيء\. النسخ المحفوظة/);
     expect(failed.result).not.toMatch(/fetch/);
     // a note not known here stays in the backend's words, set apart
     expect(repairCardWords(done(['Something else'])).notes).toEqual([`${FSI}Something else${PDI}`]);

@@ -39,7 +39,7 @@ async function start(o: { google?: boolean } = {}) {
 
 describe('connecting Google from the account page', () => {
   it('connects the account’s own address, says so there, and signs in with it after that', async () => {
-    for (const [l, button, done, shown] of [['en', 'Continue with Google', 'Google is connected', 'Connected'], ['ar', 'المتابعة باستخدام Google', 'ربطنا حساب Google', 'مربوط']] as const) {
+    for (const [l, button, done, shown] of [['en', 'Continue with Google', 'Google is connected', 'Connected'], ['ar', 'المتابعة باستخدام Google', 'تم ربط حساب Google', 'مربوط']] as const) {
       const x = await start();
       const before = await (await x.get(`/account?lang=${l}`)).text();
       expect(before).toContain('href="/account/google');
@@ -113,7 +113,7 @@ describe('connecting Google from the account page', () => {
     x.google.next = { sub: 'g-you', email: 'other@gmail.test', emailVerified: true, name: 'You' };
     const html = await x.refused(await (await x.press()).back(), 'That Google account has another address, so nothing was changed.');
     expect(html).toContain(YOU);
-    await x.refused(await (await x.press('ar')).back(), 'له بريد آخر');
+    await x.refused(await (await x.press('ar')).back(), 'بريد حساب Google هذا مختلف');
     expect(await x.h.ctx.repo.accounts.count({})).toBe(1);
   });
 

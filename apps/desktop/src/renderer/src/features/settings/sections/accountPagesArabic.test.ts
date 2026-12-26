@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import { installTranslations } from '@labib/ui/i18n';
+import { kashida } from '@labib/ui/kashida';
 import type { MockCloudState } from '../../../dev/mockCloud';
 
 // server rendering reads a zustand store's initial state, so the pages read this one instead (as accountPages.test.ts)
@@ -68,9 +69,9 @@ describe('account pages in Arabic', async () => {
 
   it('Account: a signed-in person finds how to delete their account, in both languages; nobody else does', () => {
     const ar = words(render('running', AccountSection));
-    expect(ar).toContain('حذف الحساب');
-    expect(ar).toContain('يُحذف الحساب بعد 14 يوما من طلبك، ويمكنك التراجع قبل ذلك.');
-    expect(ar).toContain('افتح الصفحة');
+    expect(ar).toContain(kashida('حذف الحساب'));
+    expect(ar).toContain('يُطلب الحذف من صفحة الحساب، ويُنفّذ بعد 14 يوما. يمكن التراجع خلالها.');
+    expect(ar).toContain('فتح الصفحة');
     expect(words(render('signed-out', AccountSection))).not.toContain('حذف الحساب');
     setLocale('en');
     const en = words(render('running', AccountSection));
@@ -97,7 +98,7 @@ describe('account pages in Arabic', async () => {
     for (const computer of [{ state: 'export-only', exportUntil: Date.now() + 20 * 86_400_000 }, { state: 'deleted' }]) {
       const view = { ...v, teams: v.teams!.map((t) => ({ ...t, team: { ...t.team, status: 'ended', startAgain: true }, computer: { ...t.computer, ...computer } })) } as typeof v;
       const html = words(render('team-admin', BillingSection, view));
-      expect(html).toContain('شغّل الباقة من جديد');
+      expect(html).toContain('تفعيل الباقة من جديد');
       expect(english(html).join(' ')).toBe('');
     }
   });
@@ -121,6 +122,6 @@ describe('account pages in Arabic', async () => {
 
   it('Team: the card, the people and the danger zone in Arabic', () => {
     const html = words(render('team-admin', TeamSection));
-    for (const w of ['ادعُ أشخاصا', 'غيّر المقاعد', 'منطقة الخطر', 'ألغِ باقة الفريق', 'بانتظار القبول', 'الجميع']) expect(html).toContain(w);
+    for (const w of ['دعوة أشخاص', 'تغيير المقاعد', kashida('منطقة الخطر'), 'إلغاء باقة الفريق', 'بانتظار القبول', 'الجميع']) expect(html).toContain(w);
   });
 });

@@ -271,7 +271,7 @@ describe('words', () => {
     const codex = limitsFromCodex('codex', { rateLimits: { limitId: 'codex', primary: { usedPercent: 3 }, planType: 'plus' } }, NOW);
     expect(windowModelsText(codex.windows[0]!, [{ id: 'gpt-5.5' }])).toBe('Other models');
     expect(limitsSourcesText([l, codex])).toBe('Read from Claude and ChatGPT with your own sign-in.');
-    expect(limitsSourcesText([{ providerId: 'x', status: 'unavailable', windows: [], updatedAt: NOW, source: 'claude' } as ProviderLimits])).toBe('Read from the agents with your own sign-in.');
+    expect(limitsSourcesText([{ providerId: 'x', status: 'unavailable', windows: [], updatedAt: NOW, source: 'claude' } as ProviderLimits])).toBe('Read from the engines with your own sign-in.');
   });
   it('the agent as a whole takes its tightest window', () => {
     const l = limitsFromCodex('codex', { rateLimitsByLimitId: { codex: { limitId: 'codex', primary: { usedPercent: 10, windowDurationMins: 300 } }, spark: { limitId: 'spark', normalModelSlug: 'gpt-5.5-codex-spark', primary: { usedPercent: 100, windowDurationMins: 300, resetsAt: Math.round((NOW + H) / 1000) } } } }, NOW);

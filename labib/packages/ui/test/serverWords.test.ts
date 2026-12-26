@@ -118,11 +118,11 @@ describe('the backend’s own words in Arabic', () => {
 
   it('keep the core’s particular messages, and anything without a known code, as they came', () => {
     expect(errorWords('internal', 'The bot’s folder is missing', 'ar')).toBe('The bot’s folder is missing');
-    expect(errorWords('internal', 'Something went wrong on our side.', 'ar')).toBe('حدث خطأ من جهتنا.');
+    expect(errorWords('internal', 'Something went wrong on our side.', 'ar')).toBe('تعذّر تنفيذ الطلب بسبب خطأ في الخادم.');
     expect(errorWords('invalid_params', 'name is required', 'ar')).toBe('name is required');
     expect(errorWords(undefined, 'Cancelled.', 'ar')).toBe('Cancelled.');
     expect(errorWords('on_hold', 'Your payment is on hold.', 'ar')).toBe('دفعتك معلّقة، فحدّث بطاقتك من إدارة الفوترة.');
-    expect(errorWords('closed', 'socket closed', 'ar')).toBe('انقطع الاتصال بالكمبيوتر. حاول مجددا بعد لحظة.');
+    expect(errorWords('closed', 'socket closed', 'ar')).toBe('انقطع الاتصال بالكمبيوتر. أعد المحاولة بعد لحظة.');
   });
 
   it('have Arabic for every English line, and nothing else', () => {
@@ -158,14 +158,14 @@ describe('the core’s Plan limits lines in Arabic (Settings › Usage)', () => 
       expect(ar, `Arabic for "${line}"`).not.toBe(line);
       expect(/[؀-ۿ]/.test(ar), ar).toBe(true);
     }
-    expect(limitsLineWords('Antigravity 1.11 or newer tells its quota (this is 1.9.2)', 'ar')).toBe('يُخبر Antigravity بحصّته من الإصدار \u20681.11\u2069 فما بعده (وهذا الإصدار \u20681.9.2\u2069)');
+    expect(limitsLineWords('Antigravity 1.11 or newer tells its quota (this is 1.9.2)', 'ar')).toBe('قراءة حصة Antigravity تحتاج إلى الإصدار \u20681.11\u2069 أو أحدث (الحالي \u20681.9.2\u2069)');
   });
 
   it('read on the Usage page, and an error’s own text set apart', () => {
-    expect(limitsMessageWords('Your own providers: no plan limits')).toBe('مزوّدوك الخاصون: لا حدود للباقة');
+    expect(limitsMessageWords('Your own providers: no plan limits')).toBe('مزوّدات بحسابك: بلا حدود باقة');
     const now = Date.now();
     const base = { providerId: 'opencode', windows: [], updatedAt: now, source: 'opencode-go' as const };
-    expect(limitsStatusWords({ ...base, status: 'unavailable', message: 'Your own providers: no plan limits' }, now)).toBe('مزوّدوك الخاصون: لا حدود للباقة');
+    expect(limitsStatusWords({ ...base, status: 'unavailable', message: 'Your own providers: no plan limits' }, now)).toBe('مزوّدات بحسابك: بلا حدود باقة');
     expect(limitsStatusWords({ ...base, status: 'error', message: 'OpenCode Go sign-in expired' }, now)).toBe('تعذّرت قراءته: انتهت صلاحية تسجيل الدخول إلى OpenCode Go');
     expect(limitsStatusWords({ ...base, status: 'error', message: 'ECONNRESET' }, now)).toBe('تعذّرت قراءته: \u2068ECONNRESET\u2069');
   });

@@ -1,3 +1,4 @@
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useId, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { Icon, Tooltip, cn } from '../ui';
 import { ArrowLeft, ArrowRight, type IconComponent } from '../ui/icons';
@@ -47,7 +48,8 @@ export function PageTop({ id, title, titleRef, titleHidden, icon, lead, tabs, ac
           <div className="page-tab" data-joined="">
             <span className="page-tab-shape" aria-hidden />
             {icon ? <span className="page-tab-icon"><Icon icon={icon} size={14} /></span> : null}
-            <h1 id={id} ref={titleRef} tabIndex={-1} className="page-tab-title">{title}</h1>
+            {/* LABIB: the page's name in the display face */}
+            <h1 id={id} ref={titleRef} tabIndex={-1} className="page-tab-title lb-title" {...(typeof title === 'string' ? heading(title) : { children: title })} />
           </div>
         </div>
       ) : <h1 id={id} ref={titleRef} tabIndex={-1} className="sr-only">{title}</h1>}

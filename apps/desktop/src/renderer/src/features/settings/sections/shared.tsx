@@ -3,6 +3,7 @@ import { Button, Icon, SETTINGS_CARD, SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SE
 import { AlertCircle, RotateCw } from '../../../components/ui/icons';
 import { settingAnchorId } from '../nav';
 import { titleWords } from '../settingsWords'; // LABIB: the titles in the interface's language (the search's, and Settings' own: العربية 6)
+import { heading } from '@labib/ui/kashida'; // LABIB: a heading's مدة
 import { IS_MAC, PLATFORM } from '../../../lib/platform';
 import { t } from '../../../lib/i18n';
 
@@ -27,14 +28,15 @@ export function SettingsGroup({ title, leading, description, action, children, c
   anchor?: string;
 }) {
   const at = anchor ?? title; // LABIB: in the interface's language
+  const said = heading(title ? titleWords(title) : ''); // LABIB: drawn with its مدة («اللغــة»), read out without it; the anchor stays the English one
   return (
     // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
     <section id={at ? settingAnchorId(at) : undefined} className={cn('flex scroll-mt-24 flex-col gap-[9px] not-first:mt-7', className)}>
       {title ? (
         <div className="flex min-h-4 items-end justify-between gap-4 px-[13px]">
-          <h2 className={cn(SETTINGS_SECTION_TITLE, Boolean(leading) && 'flex items-center gap-2')}>
+          <h2 aria-label={said['aria-label']} className={cn(SETTINGS_SECTION_TITLE, Boolean(leading) && 'flex items-center gap-2')}>
             {leading}
-            {titleWords(title) /* LABIB: the anchor stays the English one */}
+            {said.children}
           </h2>
           {action ? <div className="-my-1.5 flex items-center justify-end">{action}</div> : null}
         </div>

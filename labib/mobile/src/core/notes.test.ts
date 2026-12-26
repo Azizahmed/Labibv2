@@ -77,7 +77,7 @@ describe('Send to Tasks on the phone', () => {
   });
 
   test('the Send to Tasks words in Arabic', () => {
-    expect(translate('ar', 'notes.sendToTasks')).toBe('أرسل إلى المهام');
+    expect(translate('ar', 'notes.sendToTasks')).toBe('إرسال إلى المهام');
     expect(translate('ar', 'notes.inTasks')).toBe('في المهام');
   });
 });

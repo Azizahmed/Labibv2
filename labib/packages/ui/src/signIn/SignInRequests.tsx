@@ -35,7 +35,7 @@ export function SignInCard({ item, now, busy, failed, onAnswer, onClose }: SignI
   return (
     <div className="lb-si" role="alertdialog" aria-modal="true" aria-labelledby="lb-si-title" aria-describedby="lb-si-body">
       <div>
-        <h2 id="lb-si-title">{t(connect ? 'labib.browserSignIn.titleConnect' : 'labib.browserSignIn.title')}</h2>
+        <h2 id="lb-si-title" className="lb-title">{t(connect ? 'labib.browserSignIn.titleConnect' : 'labib.browserSignIn.title')}</h2>
         <p id="lb-si-body">{t(connect ? 'labib.browserSignIn.bodyConnect' : 'labib.browserSignIn.body', { device: item.device.name })}</p>
         {detail ? <p className="lb-si-note"><bdi>{detail}</bdi></p> : null}
       </div>

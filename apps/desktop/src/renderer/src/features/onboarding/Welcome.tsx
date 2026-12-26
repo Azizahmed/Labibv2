@@ -96,7 +96,7 @@ export function Welcome({ onNext }: { onNext: () => void }) {
             <BotAvatar bot={appu} color={appu ? undefined : '#E87031'} size={132} cheerKey={cheer} />
           </Standing>
         </div>
-        <motion.h1 {...reveal(0.35)} className="mt-9 font-display text-[46px] leading-[1.05] font-medium tracking-display text-fg">
+        <motion.h1 {...reveal(0.35)} className="lb-title mt-9 text-[46px] leading-[1.05] font-medium tracking-display text-fg">
           {t('labib.setup.welcome.title')}
         </motion.h1>
         <motion.p {...reveal(0.45)} className="mt-3 text-title leading-relaxed text-fg-2">

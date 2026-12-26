@@ -83,13 +83,13 @@ describe('the form', () => {
     await draw(createElement(ConfirmEmailForm));
     expect(words()).toContain('We’ll send a 6-digit code to sara@example.com.');
     answers['cloudAccount.emailCode'] = () => ({ state: 'sent', wait: 30 });
-    await press('Send me a code');
+    await press('Send code');
     expect(button(/^Another code in (30|29) s$/).disabled).toBe(true);
     expect(button('Verify').disabled).toBe(true);
     // pasted in Arabic digits, with a space
     await type(CODE, '١٢٣ ٤٥٦');
     expect(document.querySelector<HTMLInputElement>(CODE)!.value).toBe('123456');
-    for (const [state, line] of [['code', 'That code isn’t right.'], ['expired', 'That code has expired.'], ['wait', 'Too many tries.']] as const) {
+    for (const [state, line] of [['code', 'That code isn’t right.'], ['expired', 'That code has expired.'], ['wait', 'Too many attempts.']] as const) {
       answers['cloudAccount.confirmEmail'] = () => ({ state });
       await press('Verify');
       expect(document.querySelector('[role="alert"]')?.textContent).toContain(line);
@@ -121,10 +121,10 @@ describe('the form', () => {
     show(unverified());
     await draw(createElement(ConfirmEmailForm));
     answers['cloudAccount.emailCode'] = () => ({ state: 'undeliverable' });
-    await press('أرسل لي رمزا');
-    expect(words()).toContain('لا يمكن إيصال رسائلنا إلى هذا البريد. تأكّد من صحته، أو راسلنا على support@labib.bot.');
+    await press('إرسال الرمز');
+    expect(words()).toContain('تعذّر إيصال الرسائل إلى هذا البريد. تأكد من صحته، أو راسل الدعم على support@labib.bot.');
     answers['cloudAccount.emailCode'] = () => { throw new GatewayError('cloud_unreachable', 'fetch failed'); };
-    await press('أرسل لي رمزا');
+    await press('إرسال الرمز');
     expect(document.querySelector('[role="alert"]')!.textContent).toMatch(/^تعذّر الوصول/);
     expect(document.querySelector(CODE)).toBeNull();
   });

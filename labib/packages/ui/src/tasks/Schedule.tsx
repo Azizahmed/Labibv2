@@ -15,6 +15,7 @@
 import { t, tn } from '@appubot/chat-core';
 import { useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { Task, TaskPatch } from '@appubot/protocol';
+import { heading } from '../kashida';
 import { useLang } from '../lang';
 import { TASK_DRAG_TYPE, changeTask, setTasksUi, useTasksUi, type TasksBridge } from './host';
 import { ChevronEnd, ChevronStart, Clock } from './icons';
@@ -119,7 +120,7 @@ export function Schedule({ bridge }: { bridge: TasksBridge }) {
         <button type="button" className="lb-tasks-calnav" aria-label={t('labib.tasks.prev')} onClick={() => go({ anchor: shiftAnchor(anchor, mode, -1) })}><ChevronStart size={16} /></button>
         <button type="button" className="lb-tasks-calnav" aria-label={t('labib.tasks.next')} onClick={() => go({ anchor: shiftAnchor(anchor, mode, 1) })}><ChevronEnd size={16} /></button>
         <button type="button" className="lb-tasks-today" onClick={() => go({ anchor: today })}>{t('labib.tasks.goToday')}</button>
-        <h2 className="lb-tasks-caltitle">{monthTitle(mode === 'month' ? anchor : weeks[0]![3]!, lang)}</h2>
+        <h2 className="lb-tasks-caltitle lb-title" {...heading(monthTitle(mode === 'month' ? anchor : weeks[0]![3]!, lang))} />
         <span className="lb-tasks-hint">{mode === 'week' ? t('labib.tasks.dragHintWeek') : t('labib.tasks.dragHint')}</span>
       </div>
       {mode === 'week' ? (
@@ -153,7 +154,7 @@ export function Schedule({ bridge }: { bridge: TasksBridge }) {
         </div>
       )}
       <div className="lb-tasks-undated" data-over={over === 'none' ? '' : undefined} {...dropOn('none', () => ({ due: null }))} aria-label={t('labib.tasks.undated')}>
-        <h3>{t('labib.tasks.undated')}</h3>
+        <h3 className="lb-title" {...heading(t('labib.tasks.undated'))} />
         {undated.length ? (
           <div className="lb-tasks-undatedlist">{undated.map((x) => <Chip key={x.id} task={x} onDragStart={onDragStart} />)}</div>
         ) : <p className="lb-tasks-muted">{t('labib.tasks.undatedHint')}</p>}

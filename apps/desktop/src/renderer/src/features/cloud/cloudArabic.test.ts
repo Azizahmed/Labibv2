@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import type { CloudComputer, CloudRepair } from '@appubot/protocol';
 import { installTranslations } from '@labib/ui/i18n';
+import { kashida } from '@labib/ui/kashida';
 
 const call = vi.fn();
 const toast = vi.fn();
@@ -50,7 +51,7 @@ describe('Fix your computer in Arabic', () => {
     await arabic();
     const section = words(renderToStaticMarkup(createElement(FixComputerGroup, { computer: computer() })));
     expect(english(section)).toEqual([]);
-    expect(section).toContain('أصلح كمبيوترك');
+    expect(section).toContain(kashida('إصلاح الكمبيوتر السحابي'));
     expect(section).toContain('الإصدار 13 ← 14');
     for (const r of [repair(), repair({ kind: 'reset', state: 'done' }), repair({ kind: 'update', state: 'done', toVersion: 14 }), repair({ state: 'failed' })]) {
       const html = words(renderToStaticMarkup(createElement(RepairProgress, { repair: r })));
@@ -93,7 +94,7 @@ describe('the cloud account’s notices in Arabic', () => {
     await arabic();
     const one = madeRoomNotice([{ id: 'd1', name: 'iPad', platform: 'ios', lastSeenAt: NOW - 3 * 86_400_000 } as never], 5, 'كمبيوتر لبيب الخاص بك', NOW);
     expect(one.title).toBe(`أُزيل «${FSI}iPad${PDI}» لإفساح المجال`);
-    expect(one.body).toBe(`يتسع كمبيوتر لبيب الخاص بك لـ5 أجهزة. آخر استخدام له قبل ${FSI}3${PDI} ي.`);
+    expect(one.body).toBe(`الحد الأقصى على كمبيوتر لبيب الخاص بك هو 5 أجهزة. آخر استخدام له قبل ${FSI}3${PDI} ي.`);
     const two = madeRoomNotice([{ id: 'd1', name: 'iPad' }, { id: 'd2', name: '' }] as never, 5, 'X', NOW);
     expect(two.title).toBe(`أُزيلت ${FSI}2${PDI} أجهزة لإفساح المجال`);
     expect(english(two.body)).toEqual(['iPad']);
