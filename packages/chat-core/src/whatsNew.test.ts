@@ -104,7 +104,7 @@ describe('whatsNew', () => {
       expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2026.1225.3', '2026.1225.2']);
       // from the day Labib began to the newest day of work
       expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
-      expect(RELEASES[0]!.version).toBe('2026.1225.3');
+      expect(RELEASES[0]!.version).toBe('2026.1226.1');
     });
 
     it('tell someone on an earlier release of the day what the later one brought', () => {
