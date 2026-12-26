@@ -14,14 +14,14 @@ lead: 1
 engine: any
 skills: decision-memo, research-notes
 asks: write
-face: character=vita expression=curious
+face: character=man-4 colour=14
 apps: googledocs
 
 @@@ agent 2
 engine: any
 skills: research-notes
 asks: network
-face: shape=diamond colour=5 expression=curious
+face: character=woman-7
 
 @@@ agent 2 routine 1
 when: weekly sun 09:00
@@ -30,20 +30,20 @@ when: weekly sun 09:00
 engine: any
 skills: sheet-check, sql-query
 asks: write
-face: shape=square colour=1 expression=attentive
+face: character=man-3 colour=20
 apps: googlesheets
 
 @@@ agent 4
 engine: any
 skills: research-notes
 asks: network
-face: shape=triangle colour=6 expression=suspicious
+face: character=woman-3 colour=22
 
 @@@ agent 5
 engine: any
 skills: clear-writing, decision-memo
 asks: write
-face: character=fred expression=happy
+face: character=man-7
 apps: googledocs
 
 @@@ en

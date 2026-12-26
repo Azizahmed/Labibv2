@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: trend-scan, social-post, research-notes
 asks: write, network
-face: character=nexo expression=curious
+face: character=man-1 colour=18
 apps: site:snapchat.com, site:x.com, site:tiktok.com, site:instagram.com, site:linkedin.com
 
 @@@ agent 1 routine 1
@@ -24,7 +24,7 @@ when: daily 07:00
 engine: any
 skills: trend-scan, social-post, research-notes
 asks: write, network
-face: shape=hexagon colour=3 expression=attentive
+face: character=woman-1
 apps: site:x.com, site:snapchat.com, site:tiktok.com
 
 @@@ agent 2 routine 1
@@ -34,7 +34,7 @@ when: every 2h
 engine: any
 skills: hook-writing, social-post
 asks: write
-face: character=malu expression=excited
+face: character=man-5 colour=20
 apps: site:instagram.com, site:tiktok.com, site:snapchat.com
 
 @@@ agent 3 routine 1
@@ -44,7 +44,7 @@ when: request
 engine: any
 skills: trend-scan, social-post
 asks: write, network
-face: shape=cloud colour=7 expression=happy
+face: character=woman-5
 apps: site:x.com, site:linkedin.com, site:instagram.com
 
 @@@ agent 4 routine 1
@@ -54,7 +54,7 @@ when: daily 12:30
 engine: any
 skills: post-analytics, sheet-check
 asks: write, network
-face: character=yoshi expression=attentive
+face: character=man-7 colour=13
 apps: site:snapchat.com, site:x.com, site:tiktok.com, site:instagram.com, site:linkedin.com
 
 @@@ agent 5 routine 1
@@ -64,7 +64,7 @@ when: daily 22:00
 engine: any
 skills: post-analytics
 asks: write, network
-face: shape=squircle colour=10 expression=curious
+face: character=woman-3
 apps: site:snapchat.com, site:x.com, site:tiktok.com, site:instagram.com, site:linkedin.com
 
 @@@ agent 6 routine 1
@@ -74,7 +74,7 @@ when: daily 08:00
 engine: any
 skills: sponsor-scout, email-draft, research-notes
 asks: write, network
-face: character=fred expression=proud
+face: character=man-2 colour=17
 apps: site:instagram.com, site:tiktok.com, site:snapchat.com, site:linkedin.com, gmail
 
 @@@ agent 7 routine 1
@@ -84,7 +84,7 @@ when: weekly sun 09:00
 engine: any
 skills: deal-ledger, email-draft, sheet-check
 asks: write, network
-face: shape=pebble colour=5 expression=neutral
+face: character=woman-9
 apps: gmail, jadawel
 
 @@@ agent 8 routine 1

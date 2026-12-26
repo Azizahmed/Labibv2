@@ -3,7 +3,7 @@
  * with two eyes, which is AppuBot's trademark and shows nowhere in Labib). apps/desktop/src/renderer/src/components/ui/
  * BotAvatar.tsx re-exports this, so its ~30 callers keep their props and need no edit.
  *
- * Which face: the bot's saved style (`Bot.avatarStyle`), else the one derived from its id (and from the colour it was
+ * Which face: the bot's saved style (`Bot.avatarStyle`), else the one derived from its id and name (and from the colour it was
  * given, unless that is AppuBot's default orange). Something that is not a bot (the pickers' previews, a bot in an export,
  * the welcome pages) has no id, so its face is derived from what it is given, the same each time.
  *
@@ -19,7 +19,7 @@ import './ui.css';
 export type BotPresence = 'working' | 'needs-you' | null;
 
 /** A bot, or the part of one the callers have (a look in an export has a shape and a colour and no id). */
-export type BotFace = Pick<Bot, 'shape' | 'color' | 'characterId'> & Partial<Pick<Bot, 'id' | 'avatarStyle' | 'chief'>>;
+export type BotFace = Pick<Bot, 'shape' | 'color' | 'characterId'> & Partial<Pick<Bot, 'id' | 'name' | 'avatarStyle' | 'chief'>>;
 
 /** AppuBot's mood as the face's activity: working thinks, needing you waits, rest is idle. */
 export function activityOf(mood: BotMood): Activity {
@@ -42,7 +42,7 @@ export function faceOf({ bot, shape, figure, color, happy }: FaceInput): AvatarS
   const fromBot = bot && !figure && !shape ? bot : null;
   let face: AvatarStyle;
   if (fromBot?.id) {
-    face = avatarForBot({ id: fromBot.id, avatarStyle: fromBot.avatarStyle, color: color ?? fromBot.color });
+    face = avatarForBot({ id: fromBot.id, name: fromBot.name, avatarStyle: fromBot.avatarStyle, color: color ?? fromBot.color });
   } else {
     const what = figure ?? shape ?? bot?.shape ?? 'circle';
     const slug = `look:${typeof what === 'string' ? what : characterKey(what)}:${(color ?? bot?.color ?? '').toLowerCase()}`;

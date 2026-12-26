@@ -5,13 +5,15 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
 import type { GatewayCall } from '@labib/catalogue';
 import { HireGallery } from '../src/HireGallery';
-import { HirePage, SCRATCH_FACE, startingHire } from '../src/HirePage';
-import { CURATED, DEFAULT_FACE, body, sameBody, sameStyle } from '@labib/avatar';
+import { HirePage, startingHire } from '../src/HirePage';
+import { FEATURED_ROLES, tintOf } from '../src/library/NewAgentOpening';
+import { AR, EN } from '../src/i18n';
+import { portraitStyle } from '@labib/avatar';
 import { TeamWizard } from '../src/TeamWizardView';
 import { bundledCatalogue } from '../src/catalogueData';
 import { teamWizard } from '../src/hireActions';
 import { goToStep, swapMember, type WizardStep } from '../src/teamWizard';
-import { APPROVALS, APPROVAL_MODE, goTo, initialHire, openInterview, openLibrary, pickScratch, pickStarter, setApproval, setProvider, starterCards, type Approval, type HireState } from '@labib/catalogue';
+import { APPROVALS, APPROVAL_MODE, goTo, initialHire, openInterview, openLibrary, pickScratch, pickStarter, setApproval, setFolder, setModel, setName, setProvider, starterCards, type Approval, type HireState } from '@labib/catalogue';
 import { installTranslations } from '../src/i18n';
 import type { HireBridge } from '../src/hireStore';
 
@@ -76,20 +78,103 @@ describe('the new-agent page', () => {
   const card = (id: string, lang: 'en' | 'ar' = 'en') => starterCards(catalogue(), lang).find((c) => c.id === id)!;
   const draw = (state?: HireState, b = bridge()) => renderToStaticMarkup(createElement(HirePage, { bridge: b, ...(state ? { initial: state } : {}) }));
 
-  it('opens on two ways in: Start from scratch and Browse the library, with one ✕ and no steps yet', () => {
+  it('opens on "Describe who you need": the box, twelve roles, the teams, the file and the agent’s card, with one ✕ and no steps yet', () => {
     setLocale('en');
-    const out = draw();
-    expect(out).toContain('How do you want to start?');
-    expect(out).toContain('data-way="scratch"');
-    expect(out).toContain('Start from scratch');
-    expect(out).toContain('data-way="library"');
-    expect(out).toContain('Browse the library');
+    const out = draw(undefined, { ...bridge(), importFile: () => undefined });
+    expect(out).toContain('<h2>Describe who you need</h2>');
+    expect(out).toContain('Describe the job, or start from a role.');
+    expect(out).toContain('placeholder="e.g. Keep my inbox at zero and draft replies for me to approve"');
+    expect(out).toContain('Enter to continue');
+    // nothing typed yet: Continue waits
+    expect(out).toMatch(/class="lb-go" disabled="">Continue/);
+    expect(out.match(/data-role="/g)).toHaveLength(12);
+    expect(out).toContain('<strong>Day planner</strong><span>Keeps your week on track</span>');
+    expect(out).toContain('Show all 24 roles');
+    expect(out).toContain('Or hire a whole team');
+    expect(out).toContain('A lead and their agents, in a room of their own.');
+    expect(out).toContain('Import a file');
+    expect(out).toMatch(/type="file" hidden="" accept="\.labib-agent,\.zip"/);
+    expect(out).toMatch(/data-manual="true">Set up manually</);
+    // the card
+    for (const word of ['Your agent', 'Describe a job and they take shape here.', 'First words', 'I’m ready.', 'Claude Code', 'Auto', 'Their own folder']) expect(out).toContain(word);
     expect(out).not.toContain('1. Job');
     expect(out).not.toMatch(/>Hire</);
     expect(out.match(/class="lb-close"/g)).toHaveLength(1);
     // opened straight from New agent there is nothing to go back to; from Hire a team, Back returns there
     expect(out).not.toMatch(/>Back</);
     expect(renderToStaticMarkup(createElement(HirePage, { bridge: bridge(), fromGallery: true }))).toMatch(/>Back</);
+  });
+
+  it('changes the model, the permissions and the folder on the card with the window’s own pickers, on every page', () => {
+    setLocale('en');
+    const pickers: HireBridge['pickers'] = {
+      Model: ({ value, engine, field, label }) => createElement('i', null, `${label}|${value.providerId ?? engine}|${value.modelId ?? '-'}|${value.effort ?? '-'}|${field ? 'field' : 'row'}`),
+      Permission: ({ engine, value, label }) => createElement('i', null, `${label}|${engine}|${value}`),
+      Folder: ({ text, label }) => createElement('i', null, `${label}|${text}`),
+    };
+    const b = { ...bridge(), pickers };
+    const opened = initialHire('en');
+    for (const state of [opened, openInterview(opened), pickStarter(opened, card('day-planner')), goTo(pickScratch(opened), 'work')]) {
+      const out = draw(state, b);
+      for (const row of ['Model|claude-code|-|-|row', 'Permissions|claude-code|auto', 'Works in|Their own folder']) expect(out).toContain(`<i>${row}</i>`);
+      expect(out.includes('<i>Model|claude-code|-|-|field</i>')).toBe(state.step === 'work');
+    }
+    const changed = draw(setFolder(setApproval(setModel(opened, { providerId: 'codex', modelId: 'gpt-x', effort: 'high', fast: undefined }), 'ask'), '/Users/sara/Clients'), b);
+    for (const row of ['Model|codex|gpt-x|high|row', 'Permissions|codex|default', 'Works in|Clients']) expect(changed).toContain(`<i>${row}</i>`);
+  });
+
+  it('takes the folder on the last step too, picked or typed, and waits for a full path before it hires', () => {
+    setLocale('en');
+    const at = (folder?: string) => goTo(setFolder(setName(pickScratch(initialHire('en')), 'Sam'), folder), 'work');
+    const own = draw(at(), { ...bridge(), pickFolder: async () => null });
+    expect(own).toContain('Choose folder…');
+    expect(own).toContain('Labib gives every agent a folder of its own');
+    expect(own).not.toContain('Work in its own folder again');
+    const chosen = draw(at('/Users/sara/Clients'), { ...bridge(), pickFolder: async () => null });
+    expect(chosen).toContain('Work in its own folder again');
+    expect(chosen).toMatch(/data-variant="primary"[^>]*>Hire</);
+    expect(chosen).not.toMatch(/data-variant="primary"[^>]*disabled=""[^>]*>Hire</);
+    const half = draw(at('Clients'));
+    expect(half).toContain('Write the folder’s full path');
+    expect(half).toMatch(/data-variant="primary"[^>]*disabled=""[^>]*>Hire</);
+  });
+
+  it('lists a cloud computer’s folders where this computer’s window can’t look, and says to type where neither can', () => {
+    setLocale('en');
+    const at = goTo(setName(pickScratch(initialHire('en')), 'Sam'), 'work');
+    const cloud = draw(at, { ...bridge(), browseFolder: async () => ({ path: '/home/node', folders: [] }) });
+    expect(cloud).toContain('Choose folder…');
+    expect(cloud).toContain('These are the folders of your computer in the cloud.');
+    expect(cloud).not.toContain('Full path of the folder');
+    expect(draw(at)).toContain('Full path of the folder');
+    // the card's button opens straight on the list
+    const opened = draw(initialHire('en'), { ...bridge(), browseFolder: async () => ({ path: '/home/node', folders: [] }), pickers: {
+      Model: () => null, Permission: () => null, Folder: ({ onOpen, children }) => createElement('i', { 'data-window': !!onOpen }, children(() => undefined)),
+    } });
+    expect(opened).toContain('data-window="false"');
+    expect(opened).toContain('class="lb-fb"');
+    expect(opened).toContain('Choose this folder');
+    // on this computer it opens the system's own window instead
+    expect(draw(initialHire('en'), { ...bridge(), pickFolder: async () => null, pickers: { Model: () => null, Permission: () => null, Folder: ({ onOpen }) => createElement('i', { 'data-window': !!onOpen }) } })).toContain('data-window="true"');
+  });
+
+  it('offers no file where the window can’t take one', () => {
+    setLocale('en');
+    expect(draw()).not.toContain('Import a file');
+  });
+
+  it('has every role on the first page in the library, with its short line in both languages', () => {
+    for (const id of FEATURED_ROLES) {
+      expect(card(id)?.roleLine).toBeTruthy();
+      expect(card(id, 'ar')?.roleLine).toBeTruthy();
+      expect(EN[`labib.new.role.${id}`]).toBeTruthy();
+      expect(AR[`labib.new.role.${id}`]).toBeTruthy();
+    }
+  });
+
+  it('tints the card with the agent’s background: the one picked, else the one it was drawn on', () => {
+    expect(tintOf(portraitStyle('man-1', 14))).toBe('#527999');
+    expect(tintOf(portraitStyle('man-1'))).toBe('#a3738b');
   });
 
   it('lists the library by category with search, each card with its job and its four parts', () => {
@@ -123,60 +208,39 @@ describe('the new-agent page', () => {
     expect(out).toContain('يبدأ بـ3 أسطر');
     expect(out).toContain('اختر هذا الوكيل');
     const choose = draw();
-    expect(choose).toContain('ابدأ من الصفر');
-    expect(choose).toContain('تصفّح المكتبة');
+    expect(choose).toContain('صف الموظف المطلوب');
+    expect(choose).toContain('أو ابدأ من دور جاهز');
+    expect(choose).toContain('اعرض الأدوار كلها (24)');
+    expect(choose).toContain('أو وظّف فريقا كاملا');
     setLocale('en');
   });
 
-  it('opens the builder\'s interview for Start from scratch, with Fill it in myself beside it', () => {
+  it('asks the builder’s questions in the same page, under the same heading, with the card and Set up manually beside them', () => {
     setLocale('en');
     const out = draw(openInterview(initialHire('en')));
     expect(out).toContain('data-builder');
+    expect(out).toContain('<h2>Describe who you need</h2>');
+    expect(out).toContain('class="lb-agent"');
     expect(out).toContain('What should your new agent do?');
     expect(out).toContain('Runs on Claude Code');
-    expect(out).toContain('Fill it in myself');
+    expect(out).toContain('Set up manually');
   });
 
-  it('puts the two ways in the middle of the page, under a centred question', () => {
-    setLocale('en');
-    const out = draw();
-    expect(out).toContain('class="lb-body" data-centred="true"');
-    expect(out).toContain('<div class="lb-opening"><h2 class="lb-opening-title">How do you want to start?</h2><div class="lb-ways">');
-    // the longer pages keep to the top: the library and the form scroll from there
-    expect(draw(openLibrary(initialHire('en')))).not.toContain('data-centred');
-    expect(draw(pickStarter(openLibrary(initialHire('en')), card('creator-sponsorship-hunter')))).not.toContain('data-centred');
-  });
-
-  it('shows Start from scratch with a curated face waiting to be built, not the default face', () => {
-    setLocale('en');
-    const out = draw();
-    const scratch = out.slice(out.indexOf('data-way="scratch"'), out.indexOf('data-way="library"'));
-    expect(scratch).toContain('class="ff-host"');
-    expect(scratch).toContain(`d="${body('hexagon').d}"`);
-    expect(scratch).not.toContain(`d="${body('owl').d}"`);
-    expect(sameBody(SCRATCH_FACE, DEFAULT_FACE)).toBe(false);
-    expect(CURATED.some((c) => sameStyle(c, SCRATCH_FACE))).toBe(true);
-    expect(SCRATCH_FACE).toMatchObject({ shape: 'hexagon', colour: 7, expression: 'attentive' });
-  });
-
-  it('centres the interview, with the answer box and Send side by side and Fill it in myself an outlined button', () => {
+  it('puts the answer box and Send side by side, and Set up manually an outlined button', () => {
     setLocale('en');
     const out = draw(openInterview(initialHire('en')));
-    expect(out).toContain('class="lb-body" data-centred="true"');
-    expect(out).toContain('<div class="lb-interview-head"><h2 class="lb-opening-title">Tell the agent builder what you need</h2>');
     expect(out).toMatch(/<form class="lb-compose"><textarea class="lb-field lb-compose-field"[^>]*rows="1"[^>]*><\/textarea><button type="submit" class="lb-btn" data-variant="primary"[^>]*>Send<\/button><\/form>/);
-    expect(out).toMatch(/<button type="button" class="lb-btn" data-variant="outline" data-manual="true">Fill it in myself<\/button>/);
+    expect(out).toMatch(/<button type="button" class="lb-btn" data-variant="outline" data-manual="true">Set up manually<\/button>/);
   });
 
   it('draws the interview in Arabic with the same pieces', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     const out = draw(openInterview(initialHire('ar')));
-    expect(out).toContain('class="lb-body" data-centred="true"');
-    expect(out).toContain('أخبر باني الوكلاء بما تحتاج');
-    expect(out).toMatch(/data-variant="outline" data-manual="true">سأملؤه بنفسي<\/button>/);
+    expect(out).toContain('<h2>صف الموظف المطلوب</h2>');
+    expect(out).toContain('ماذا تريد أن يفعل وكيلك الجديد؟');
+    expect(out).toMatch(/data-variant="outline" data-manual="true">إعداد يدوي<\/button>/);
     expect(out).toMatch(/data-variant="primary"[^>]*>أرسل<\/button>/);
-    expect(draw()).toContain('<h2 class="lb-opening-title">كيف تريد أن تبدأ؟</h2>');
     setLocale('en');
   });
 
@@ -191,7 +255,6 @@ describe('the new-agent page', () => {
     expect(lib).toMatch(/\.lb-compose \{[^}]*align-items: flex-end;/);
     expect(lib).toMatch(/\.lb-compose > \.lb-compose-field \{[^}]*min-block-size: 40px;/);
     expect(lib).toMatch(/\.lb-compose > \.lb-btn \{[^}]*height: 40px;/);
-    expect(ui).toMatch(/\.lb-body\[data-centred\] > \.lb-wrap \{[^}]*margin-block: auto;/);
     expect(lib).not.toMatch(/(?:margin|padding)-(?:left|right)|text-align: (?:left|right)|\b(?:left|right):/);
   });
 

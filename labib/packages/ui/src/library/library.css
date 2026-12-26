@@ -1,13 +1,95 @@
-/* The new-agent page's ways in, its library, the parts editors, the builder's interview and the connect offer.
+/* The new-agent page as it opens, its library, the parts editors, the builder's interview and the connect offer.
    Logical properties throughout, so the same rules lay out right to left in Arabic. */
 
-/* the two ways in, centred under their question */
-.lb-opening { display: flex; flex-direction: column; align-items: center; gap: 20px; inline-size: 100%; max-inline-size: 760px; margin-inline: auto; }
-.lb-opening-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; text-align: center; text-wrap: balance; }
-.lb-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; inline-size: 100%; }
-.lb-way { align-items: flex-start; text-align: start; padding: 22px; gap: 10px; min-block-size: 170px; }
-.lb-way h2 { font-size: 17px; }
-.lb-way-icon { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 12px; background: var(--ab-surface-2); font-size: 20px; }
+/* the page as it opens: the box, the roles, the teams and the file, with the agent's card beside them */
+.lb-new { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
+.lb-new-head { display: flex; flex-direction: column; gap: 6px; }
+.lb-new-head h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.25; text-wrap: balance; }
+html[lang='ar'] .lb-new-head h2 { letter-spacing: 0; }
+.lb-new-head p { margin: 0; font-size: 14px; color: var(--ab-muted); }
+.lb-ask {
+  display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 18px; background: var(--ab-surface);
+  box-shadow: inset 0 0 0 1px var(--ab-border); transition: box-shadow .15s;
+}
+.lb-ask:focus-within { box-shadow: inset 0 0 0 1.5px var(--ab-accent); }
+.lb-ask textarea {
+  inline-size: 100%; min-block-size: 76px; max-block-size: 260px; padding: 12px 12px 4px; border: 0; outline: none; resize: none; field-sizing: content;
+  background: transparent; color: var(--ab-fg); font: inherit; font-size: 15px; line-height: 1.55; text-align: start;
+}
+.lb-ask textarea::placeholder { color: var(--ab-muted); }
+.lb-ask-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline-start: 12px; }
+.lb-go {
+  display: inline-flex; align-items: center; gap: 8px; block-size: 34px; padding-inline: 16px 13px; border: 0; border-radius: 14px; font: inherit;
+  font-size: 13.5px; font-weight: 600; cursor: pointer; background: var(--ab-fg); color: var(--ab-content, var(--ab-bg)); transition: opacity .15s;
+}
+.lb-go:hover:not(:disabled) { opacity: .88; }
+.lb-go:disabled { opacity: .45; cursor: default; }
+html[dir='rtl'] .lb-arrow { transform: scaleX(-1); }
+.lb-new-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
+.lb-new-row h3 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; }
+.lb-new-row h3 svg { color: var(--ab-muted); }
+.lb-quiet, .lb-strong { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ab-muted); cursor: pointer; }
+.lb-quiet:hover { color: var(--ab-fg); }
+.lb-strong { font-weight: 600; color: var(--ab-fg); }
+.lb-strong:hover { text-decoration: underline; }
+.lb-roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lb-role {
+  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 0; border-radius: 16px; font: inherit; text-align: start; cursor: pointer;
+  background: var(--ab-surface); color: var(--ab-fg); box-shadow: inset 0 0 0 1px var(--ab-border-subtle, var(--ab-border)); transition: background-color .15s, box-shadow .15s;
+}
+.lb-role:hover { background: var(--ab-surface-2); box-shadow: inset 0 0 0 1px var(--ab-border); }
+.lb-role > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lb-role strong { font-size: 14px; font-weight: 600; }
+.lb-role strong, .lb-role span span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-role span span { font-size: 13px; color: var(--ab-muted); }
+.lb-teambox {
+  display: flex; align-items: center; gap: 16px; inline-size: 100%; padding: 13px 16px; border: 1px dashed var(--ab-border); border-radius: 16px;
+  background: transparent; color: var(--ab-muted); font: inherit; font-size: 13.5px; text-align: start; cursor: pointer; transition: background-color .15s;
+}
+.lb-teambox:hover { background: var(--ab-surface); color: var(--ab-fg); }
+.lb-new-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0; font-size: 13px; color: var(--ab-muted); }
+.lb-new-foot > :only-child { margin-inline-start: auto; }
+.lb-role:focus-visible, .lb-teambox:focus-visible, .lb-go:focus-visible, .lb-quiet:focus-visible, .lb-strong:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; }
+.lb-quiet:focus-visible, .lb-strong:focus-visible { border-radius: 4px; }
+.lb-drop { border-radius: 24px; }
+.lb-drop[data-over] { outline: 2px dashed var(--ab-accent); outline-offset: 12px; }
+
+/* a narrow window: the roles one under another */
+@media (max-width: 560px) { .lb-roles { grid-template-columns: minmax(0, 1fr); } }
+
+/* the agent's card, tinted with its background (`--lb-tint`) */
+.lb-agent {
+  position: sticky; top: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; background: var(--ab-surface);
+  box-shadow: 0 0 0 1px var(--ab-border-subtle, var(--ab-border)), 0 12px 32px -16px rgb(0 0 0 / .25);
+}
+.lb-agent-top {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 24px 20px; text-align: center;
+  background: color-mix(in srgb, var(--lb-tint) 16%, var(--ab-surface)); transition: background-color .25s;
+}
+.lb-agent-name { margin-block-start: 14px; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.lb-agent-line {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 13px; line-height: 1.5;
+  color: color-mix(in srgb, var(--ab-fg) 68%, transparent); overflow-wrap: anywhere;
+}
+.lb-agent-body { display: flex; flex-direction: column; gap: 10px; padding: 20px; }
+.lb-agent-says { display: flex; align-items: flex-end; gap: 8px; }
+.lb-agent-says blockquote {
+  flex: 1; min-width: 0; margin: 0; padding: 10px 13px; border-radius: 16px; border-end-start-radius: 6px; background: var(--ab-surface-2);
+  font-size: 13px; line-height: 1.6; color: var(--ab-fg); overflow-wrap: anywhere;
+}
+.lb-agent-facts { display: flex; flex-direction: column; margin: 6px 0 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--ab-border-subtle, var(--ab-border)); }
+/* a container: the model's row drops its effort where the card is narrow, as in the side panel (ModelPicker) */
+.lb-agent-facts { container-type: inline-size; min-width: 0; padding: 0; border: 0; }
+.lb-fact { display: flex; align-items: center; gap: 12px; min-block-size: 40px; padding-inline: 13px; font-size: 12.5px; }
+.lb-fact + .lb-fact { border-block-start: 1px solid var(--ab-border-subtle, var(--ab-border)); }
+.lb-fact > span { flex-shrink: 0; color: var(--ab-muted); }
+.lb-fact > div { display: flex; flex: 1; justify-content: flex-end; min-width: 0; font-weight: 600; }
+.lb-agent-facts:disabled { opacity: .55; }
+/* where it works: the folder field, with its button under the path in the card's narrow popover */
+.lb-works { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.lb-works > .lb-ff { inline-size: 100%; }
+[role='dialog']:not(.lb-overlay) > .lb-works .lb-ff-chosen { flex-wrap: wrap; }
+[role='dialog']:not(.lb-overlay) > .lb-works .lb-ff-chosen > .lb-btn { flex: 1 0 100%; }
 
 /* the shelves are the app's one bar (../segmented): it keeps to its words' width */
 .lb-shelves { align-self: flex-start; }
@@ -21,6 +103,7 @@
 .lb-parts dt { font-size: 11.5px; font-weight: 600; color: var(--ab-muted); }
 .lb-parts dd { margin: 0; font-size: 12.5px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
 
+.lb-area[data-tall] { min-block-size: 112px; }
 .lb-area { resize: vertical; min-block-size: 56px; font: inherit; line-height: 1.5; }
 .lb-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--ab-muted); }
 .lb-routines { display: flex; flex-direction: column; gap: 10px; }
@@ -36,9 +119,7 @@
 .lb-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--ab-accent-soft); font-size: 13px; line-height: 1.5; }
 
 /* the builder's interview: a short chat */
-.lb-interview { display: flex; flex-direction: column; gap: 12px; inline-size: 100%; max-inline-size: 720px; margin-inline: auto; }
-.lb-interview-head { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-block-end: 8px; text-align: center; }
-.lb-interview-head .lb-meta { margin: 0; }
+.lb-interview { display: flex; flex-direction: column; gap: 12px; inline-size: 100%; }
 .lb-turns { display: flex; flex-direction: column; gap: 10px; }
 .lb-turn { max-inline-size: 85%; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .lb-turn[data-who='builder'] { align-self: flex-start; background: var(--ab-surface-2); }

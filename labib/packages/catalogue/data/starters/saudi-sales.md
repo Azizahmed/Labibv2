@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: tender-watch, whatsapp-follow-up, sar-quote, research-notes, email-draft, saudi-official-sources
 asks: write, network
-face: shape=pentagon colour=3 expression=excited
+face: character=man-2 colour=14
 temperament: brisk
 apps: whatsapp, gmail, googlesheets, googledocs
 

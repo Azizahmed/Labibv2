@@ -6,12 +6,18 @@
  *
  * `pick` is the window's picker (Electron's `dialog.showOpenDialog` with `openDirectory` and `createDirectory`). It is
  * absent when the computer on screen is another one (a Labib computer in the cloud): a picker on this machine would
- * hand back a path that doesn't exist there, so the path is typed, and the field says why.
+ * hand back a path that doesn't exist there. That computer's own folders are listed instead (`browse`, FolderBrowser.tsx);
+ * where it can't list them (an older Labib on it), the path is typed, and the field says why.
  */
 import { useId, useState } from 'react';
 import { t } from '@appubot/chat-core';
+import { FolderBrowser, type BrowseFolder } from './FolderBrowser';
+import { FolderIcon, splitPath } from './folderParts';
 import { isFullPath } from './teamWizard';
 import './ui.css';
+
+export { splitPath } from './folderParts';
+export type { BrowseFolder } from './FolderBrowser';
 
 export interface FolderFieldProps {
   /** the path ('' while none is chosen, or for `emptyPath`) */
@@ -19,6 +25,12 @@ export interface FolderFieldProps {
   onChange: (path: string) => void;
   /** the system's folder picker (a path, or null when cancelled); absent on another computer */
   pick?: () => Promise<string | null>;
+  /** the folders of the computer on screen, listed in the field; used without `pick` */
+  browse?: BrowseFolder;
+  /** a folder was picked from the list (typing a path doesn't call it) */
+  onPicked?: () => void;
+  /** the list alone, open from the start (a card's button that opened it) */
+  browsing?: boolean;
   /** what an empty value means, shown in its place (a bot's own folder) */
   emptyPath?: string;
   /** the field's name for assistive tech */
@@ -29,16 +41,21 @@ export interface FolderFieldProps {
   quiet?: boolean;
 }
 
-export function FolderField({ value, onChange, pick, emptyPath, label, checked, quiet }: FolderFieldProps) {
+export function FolderField({ value, onChange, pick, browse, browsing = false, onPicked, emptyPath, label, checked, quiet }: FolderFieldProps) {
   const id = useId();
-  // with a picker, typing is the second way and opens on demand; without one, it is the only way
+  const [listing, setListing] = useState(browsing);
+  // that computer couldn't list its folders
+  const [blind, setBlind] = useState(false);
+  const list = !pick && !blind ? browse : undefined;
+  // with a picker or a list, typing is the second way and opens on demand; without either, it is the only way
   const [typing, setTyping] = useState(false);
   const [busy, setBusy] = useState(false);
-  const typed = !pick || typing;
+  const typed = !(pick || list) || typing;
   const path = value.trim();
   const shown = path || emptyPath || '';
   const notFull = !!path && !isFullPath(path);
   const choose = async () => {
+    if (list) { setListing((o) => !o); return; }
     if (!pick || busy) return;
     setBusy(true);
     try {
@@ -48,23 +65,29 @@ export function FolderField({ value, onChange, pick, emptyPath, label, checked, 
   };
   return (
     <div className="lb-ff" role="group" aria-label={label}>
-      {pick ? (
+      {pick || (list && !browsing) ? (
         <div className="lb-ff-chosen">
           <FolderIcon />
           {shown ? (
             <PathText path={shown} />
           ) : <span className="lb-ff-path" data-empty="true">{t('labib.folder.none')}</span>}
-          <button type="button" className="lb-btn" data-variant="primary" disabled={busy} onClick={() => void choose()}>
+          <button type="button" className="lb-btn" data-variant={list && listing ? undefined : 'primary'} disabled={busy} aria-expanded={list ? listing : undefined} onClick={() => void choose()}>
             {busy ? t('labib.folder.choosing') : t('labib.folder.choose')}
           </button>
         </div>
+      ) : null}
+      {list && listing ? (
+        <FolderBrowser
+          browse={list} start={path && isFullPath(path) ? path : undefined} onUnavailable={() => setBlind(true)}
+          onPick={(picked) => { onChange(picked); setListing(false); onPicked?.(); }}
+        />
       ) : null}
       {typed ? (
         <div className="lb-ff-typed">
           <label className="lb-label" htmlFor={id}>{t('labib.folder.typeLabel')}</label>
           <input
             id={id} className="lb-field lb-ff-input" dir="ltr" spellCheck={false} value={value} placeholder={emptyPath}
-            autoFocus={!!pick} aria-invalid={notFull && checked ? true : undefined}
+            autoFocus={typing} aria-invalid={notFull && checked ? true : undefined}
             onChange={(e) => onChange(e.target.value)}
           />
         </div>
@@ -72,7 +95,7 @@ export function FolderField({ value, onChange, pick, emptyPath, label, checked, 
         <button type="button" className="lb-link" onClick={() => setTyping(true)}>{t('labib.folder.type')}</button>
       )}
       {notFull && !quiet && (checked || typed) ? <p className="lb-error" role="alert">{t('labib.folder.notFull')}</p> : null}
-      {!pick ? <p className="lb-ff-note">{t('labib.folder.remote')}</p> : null}
+      {!pick ? <p className="lb-ff-note">{t(list ? 'labib.folder.there' : 'labib.folder.remote')}</p> : null}
     </div>
   );
 }
@@ -86,16 +109,3 @@ export function PathText({ path, className }: { path: string; className?: string
     </code>
   );
 }
-
-/** A path as its folders (`head`, with the last separator) and the folder's own name (`tail`). */
-export function splitPath(path: string): { head: string; tail: string } {
-  const trimmed = path.replace(/[\\/]+$/, '');
-  const at = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
-  return at < 0 ? { head: '', tail: path } : { head: trimmed.slice(0, at + 1), tail: trimmed.slice(at + 1) };
-}
-
-const FolderIcon = () => (
-  <svg className="lb-ff-icon" width="18" height="18" viewBox="0 0 20 20" aria-hidden>
-    <path d="M2.5 5.5A1.5 1.5 0 0 1 4 4h3.6l1.6 1.8H16a1.5 1.5 0 0 1 1.5 1.5v7.2A1.5 1.5 0 0 1 16 16H4a1.5 1.5 0 0 1-1.5-1.5z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-  </svg>
-);

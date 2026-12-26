@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: saudi-official-sources, business-setup-path, funding-support-match, compliance-calendar, business-plan-pitch, research-notes
 asks: write, network
-face: shape=pebble colour=10 expression=proud
+face: character=man-7 colour=18
 temperament: warm
 apps: googlecalendar, googledrive, googledocs, googlesheets
 

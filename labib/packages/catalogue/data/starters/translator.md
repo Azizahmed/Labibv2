@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: arabic-english-translation, arabic-proofread, clear-writing
 asks: write
-face: shape=droplet colour=6 expression=curious
+face: character=man-3 colour=14
 temperament: careful
 apps: googledocs
 

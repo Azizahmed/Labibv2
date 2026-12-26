@@ -125,7 +125,7 @@ describe('account pages’ words', () => {
   });
 
   it('call a paid plan باقة: خطة is left for a plan of work', () => {
-    const work = ['labib.app.tool.verb.updated-the-plan', 'labib.app.tool.verb.updating-the-plan', 'labib.chat.plan', 'labib.inspector.kind.plan'];
+    const work = ['labib.app.tool.verb.updated-the-plan', 'labib.app.tool.verb.updating-the-plan', 'labib.chat.plan', 'labib.inspector.kind.plan', 'labib.new.role.study-partner'];
     const of = (table: Readonly<Record<string, string>>) => Object.keys(table).filter((k) => /(?<![\u0621-\u0652])(?:[وف]?(?:[بلك]?ال|لل|[بلك])?)خط(?:ة|ت|ط)/.test(table[k]!)).sort();
     expect(of(AR)).toEqual(work);
   });

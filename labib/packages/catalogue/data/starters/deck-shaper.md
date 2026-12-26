@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: slide-outline, decision-memo, clear-writing
 asks: write
-face: character=cloe
+face: character=man-6
 temperament: brisk
 apps: googleslides, googledocs, googlesheets
 

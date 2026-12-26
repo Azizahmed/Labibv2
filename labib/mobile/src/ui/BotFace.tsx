@@ -15,10 +15,10 @@ import { shownManager } from '../core/rosterKept';
 import { useApp, useWords } from './hooks';
 
 /** The face a bot wears: its saved one (`avatarStyle`, as on the desktop), else the one derived from its id and colour. */
-export const faceStyleOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }) => avatarForBot({ id: bot.id, color: bot.color, avatarStyle: bot.avatarStyle as never });
+export const faceStyleOf = (bot: Pick<Bot, 'id' | 'color'> & { name?: string; avatarStyle?: unknown }) => avatarForBot({ id: bot.id, name: bot.name, color: bot.color, avatarStyle: bot.avatarStyle as never });
 
 /** `#rrggbb`: the colour of the bot's face (a call's ring and canvas are tinted with it). */
-export const faceColourOf = (bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown }) => hex(resolveStyle(faceStyleOf(bot)).colour);
+export const faceColourOf = (bot: Pick<Bot, 'id' | 'color'> & { name?: string; avatarStyle?: unknown }) => hex(resolveStyle(faceStyleOf(bot)).colour);
 
 /**
  * The faces while the phone isn't connected: darker and without a state, in either theme. Dimmed by `filter`, not by
@@ -37,7 +37,7 @@ export function useLeaderWords(): (bot: { id: string; chief?: boolean } | undefi
  * `leader`: whether it wears the golden star (core/leaderStar.ts); not given, Labib and every chief do. The star sits at
  * the top right in either language, as on the computer; `starEnd`: at the free end of a row of overlapping faces.
  */
-export function BotFace({ bot, size = 48, activity, dimmed, leader, starEnd }: { bot: Pick<Bot, 'id' | 'color'> & { avatarStyle?: unknown; chief?: boolean }; size?: number; activity?: Activity; dimmed?: boolean; leader?: boolean; starEnd?: boolean }) {
+export function BotFace({ bot, size = 48, activity, dimmed, leader, starEnd }: { bot: Pick<Bot, 'id' | 'color'> & { name?: string; avatarStyle?: unknown; chief?: boolean }; size?: number; activity?: Activity; dimmed?: boolean; leader?: boolean; starEnd?: boolean }) {
   const managerId = useApp(shownManager);
   const { rtl } = useWords();
   const star = (leader ?? isLeader(bot, managerId)) && size >= STAR_FROM;
@@ -47,7 +47,7 @@ export function BotFace({ bot, size = 48, activity, dimmed, leader, starEnd }: {
     const id = safeId(`f-${bot.id}-${state}`);
     const face = nativeSafeSvg(styleSvg(faceStyleOf(bot), { id, state, framed: false }));
     return star ? cutForStar(face, size, `${id}-star-${size}`, side) : face;
-  }, [bot.id, bot.color, bot.avatarStyle, state, star, size, side]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bot.id, bot.name, bot.color, bot.avatarStyle, state, star, size, side]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = starBox(size);
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

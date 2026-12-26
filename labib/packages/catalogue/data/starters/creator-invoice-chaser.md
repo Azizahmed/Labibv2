@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: deal-ledger, email-draft, sheet-check
 asks: write, network
-face: shape=pebble colour=5 expression=neutral
+face: character=woman-9
 temperament: careful
 apps: gmail, jadawel
 

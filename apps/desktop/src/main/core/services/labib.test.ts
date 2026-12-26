@@ -54,8 +54,8 @@ afterAll(async () => {
 
 describe('a bot’s face (avatarStyle)', () => {
   it('is kept as given at creation, in the camelCase form, and reads the Rust side’s eye_size', () => {
-    const made = core.services.bots.create(createParams({ name: 'Faced', providerId: ada.providerId, avatarStyle: { character: null, shape: 'cloud', colour: 7, expression: 'happy', eye_size: 1.2 } }));
-    expect(made.avatarStyle).toEqual({ character: null, shape: 'cloud', colour: 7, expression: 'happy', eyeSize: 1.2 });
+    const made = core.services.bots.create(createParams({ name: 'Faced', providerId: ada.providerId, avatarStyle: { character: 'woman-3', shape: null, colour: 14, expression: 'own', eye_size: 1 } }));
+    expect(made.avatarStyle).toEqual({ character: 'woman-3', shape: null, colour: 14, expression: 'own', eyeSize: 1 });
     expect(core.services.bots.require(made.id).avatarStyle).toEqual(made.avatarStyle);
   });
 
@@ -68,7 +68,7 @@ describe('a bot’s face (avatarStyle)', () => {
     }
   });
 
-  it('a bot saved wearing the owl wears the circle in its own colour once its record loads (wave 2 item 9)', async () => {
+  it('a bot saved with a face from before the characters (the owl among them) wears one of the characters, always the same one, once its record loads', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'labib-owl-'));
     const dataDir = join(dir, 'data');
     mkdirSync(dataDir, { recursive: true });
@@ -82,10 +82,12 @@ describe('a bot’s face (avatarStyle)', () => {
       computerBackends: () => [], helperTransport: () => null,
     });
     try {
-      expect(other.services.bots.require('bot_owl').avatarStyle).toEqual({ character: null, shape: 'circle', colour: 6, expression: 'curious', eyeSize: 1.1 });
-      // and a phone or an older app asking for the owl now gets the circle
+      const worn = other.services.bots.require('bot_owl').avatarStyle!;
+      expect(worn).toMatchObject({ character: expect.stringMatching(/^(man|woman)-\d+$/), shape: null, colour: 21, expression: 'own', eyeSize: 1 });
+      expect(BotSchema.parse(saved).avatarStyle).toEqual(worn);
+      // and a phone or an older app asking for the owl now gets a character too
       const made = other.services.bots.create(createParams({ name: 'Asked', providerId: ada.providerId, avatarStyle: { shape: 'owl', colour: 2 } }));
-      expect(made.avatarStyle).toMatchObject({ shape: 'circle', colour: 2 });
+      expect(made.avatarStyle).toMatchObject({ character: expect.stringMatching(/^(man|woman)-\d+$/), colour: 15 });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -93,18 +95,18 @@ describe('a bot’s face (avatarStyle)', () => {
 
   it('changes with bots.update, and a style that breaks the rules leaves the one it had', () => {
     const made = core.services.bots.create(createParams({ name: 'Change', providerId: ada.providerId, avatarStyle: { shape: 'owl', colour: 0 } }));
-    const pebble = { character: null, shape: 'pebble', colour: 5, expression: 'curious', eyeSize: 1 };
-    expect(core.services.bots.update(made.id, updatePatch({ avatarStyle: pebble })).avatarStyle).toEqual(pebble);
+    const ghutra = { character: 'man-6', shape: null, colour: 23, expression: 'own', eyeSize: 1 };
+    expect(core.services.bots.update(made.id, updatePatch({ avatarStyle: ghutra })).avatarStyle).toEqual(ghutra);
     // another field only: the face stays
-    expect(core.services.bots.update(made.id, updatePatch({ job: 'Does things' })).avatarStyle).toEqual(pebble);
+    expect(core.services.bots.update(made.id, updatePatch({ job: 'Does things' })).avatarStyle).toEqual(ghutra);
     // a style the rules refuse: ignored, not an error
-    expect(core.services.bots.update(made.id, updatePatch({ avatarStyle: { character: 'fred', colour: 3 } })).avatarStyle).toEqual(pebble);
-    expect(core.services.bots.require(made.id).avatarStyle).toEqual(pebble);
+    expect(core.services.bots.update(made.id, updatePatch({ avatarStyle: { character: 'fred', colour: 3 } })).avatarStyle).toEqual(ghutra);
+    expect(core.services.bots.require(made.id).avatarStyle).toEqual(ghutra);
   });
 
   it('is on the bots the gateway lists, so every window draws the same face', () => {
     const listed = core.services.bots.list().find((b) => b.name === 'Faced');
-    expect(listed?.avatarStyle?.shape).toBe('cloud');
+    expect(listed?.avatarStyle?.character).toBe('woman-3');
   });
 });
 

@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: post-analytics, sheet-check
 asks: write, network
-face: character=yoshi expression=attentive
+face: character=man-7 colour=13
 temperament: careful
 apps: site:snapchat.com, site:x.com, site:tiktok.com, site:instagram.com, site:linkedin.com
 

@@ -61,7 +61,7 @@ describe('telegram profile sync', () => {
     // LABIB: the photo is the bot's Labib face (derived from its id and the colour it was given), not AppuBot's robot
     expect(drawn).toEqual([telegramPhoto({ id: bot.id, color: '#3B82F6' }, 640).svg]);
     expect(drawn[0]).not.toContain('visor');
-    expect(avatarForBot({ id: bot.id, color: '#3B82F6' })).toMatchObject({ character: null, colour: 7 }); // a blue shape
+    expect(avatarForBot({ id: bot.id, color: '#3B82F6' })).toMatchObject({ colour: 14 }); // one of the characters, on blue
     calls.length = 0;
     await core.services.channels.syncProfile();
     expect(calls).toEqual([]);

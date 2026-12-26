@@ -52,46 +52,16 @@ import { MORE_WORDS_AR, MORE_WORDS_EN } from './appWords/more';
 import { LAST_WORDS_AR, LAST_WORDS_EN } from './appWords/last';
 import { CHAT_WORDS_AR, CHAT_WORDS_EN } from './chatWords/strings';
 import { WINDOW_BUTTONS_AR, WINDOW_BUTTONS_EN } from './windowButtons/strings';
+import { FACE_AR, FACE_EN } from './faceWords';
 import { LEFTOVERS_AR, LEFTOVERS_EN } from './words/leftovers';
 
 type Table = Record<string, string>;
-
-const SHAPES_EN: Table = {
-  'labib.face.shape.circle': 'Circle', 'labib.face.shape.pebble': 'Pebble', 'labib.face.shape.squircle': 'Squircle',
-  'labib.face.shape.capsule': 'Capsule', 'labib.face.shape.triangle': 'Triangle', 'labib.face.shape.hexagon': 'Hexagon',
-  'labib.face.shape.cloud': 'Cloud', 'labib.face.shape.droplet': 'Droplet', 'labib.face.shape.square': 'Square',
-  'labib.face.shape.diamond': 'Diamond', 'labib.face.shape.pentagon': 'Pentagon',
-};
-const SHAPES_AR: Table = {
-  'labib.face.shape.circle': 'دائرة', 'labib.face.shape.pebble': 'حصاة', 'labib.face.shape.squircle': 'مربّع مدوّر',
-  'labib.face.shape.capsule': 'كبسولة', 'labib.face.shape.triangle': 'مثلّث', 'labib.face.shape.hexagon': 'سداسي',
-  'labib.face.shape.cloud': 'سحابة', 'labib.face.shape.droplet': 'قطرة', 'labib.face.shape.square': 'مربّع',
-  'labib.face.shape.diamond': 'معيّن', 'labib.face.shape.pentagon': 'خماسي',
-};
-const EXPR_EN: Table = {
-  'labib.face.expr.own': 'Its own', 'labib.face.expr.neutral': 'Neutral', 'labib.face.expr.attentive': 'Attentive',
-  'labib.face.expr.surprised': 'Surprised', 'labib.face.expr.excited': 'Excited', 'labib.face.expr.happy': 'Happy',
-  'labib.face.expr.laughing': 'Laughing', 'labib.face.expr.angry': 'Angry', 'labib.face.expr.sad': 'Sad',
-  'labib.face.expr.scared': 'Scared', 'labib.face.expr.suspicious': 'Suspicious', 'labib.face.expr.confused': 'Confused',
-  'labib.face.expr.curious': 'Curious', 'labib.face.expr.proud': 'Proud', 'labib.face.expr.shy': 'Shy',
-  'labib.face.expr.unimpressed': 'Unimpressed', 'labib.face.expr.sleepy': 'Sleepy',
-};
-const EXPR_AR: Table = {
-  'labib.face.expr.own': 'الأصلي', 'labib.face.expr.neutral': 'محايد', 'labib.face.expr.attentive': 'منتبه',
-  'labib.face.expr.surprised': 'مندهش', 'labib.face.expr.excited': 'متحمّس', 'labib.face.expr.happy': 'سعيد',
-  'labib.face.expr.laughing': 'ضاحك', 'labib.face.expr.angry': 'غاضب', 'labib.face.expr.sad': 'حزين',
-  'labib.face.expr.scared': 'خائف', 'labib.face.expr.suspicious': 'مرتاب', 'labib.face.expr.confused': 'محتار',
-  'labib.face.expr.curious': 'فضولي', 'labib.face.expr.proud': 'فخور', 'labib.face.expr.shy': 'خجول',
-  'labib.face.expr.unimpressed': 'غير مكترث', 'labib.face.expr.sleepy': 'نعسان',
-};
 
 /** English: the source, as chat-core's en.ts is for the rest. */
 export const EN: Table = {
   'labib.screen.hd': 'HD view',
   'labib.screen.hdHint': 'Watch and use this computer in high definition (voxl), in your browser',
-  ...SHAPES_EN,
   ...FEATURE_WORDS_EN,
-  ...EXPR_EN,
   ...GENUI_EN,
   // Settings › Channels: Slack, Discord, WhatsApp, Teams
   ...CHANNELS_EN,
@@ -148,17 +118,8 @@ export const EN: Table = {
   ...WINDOW_BUTTONS_EN,
   // the last English the window drew by itself (a message on its way, toasts, confirmations)
   ...LEFTOVERS_EN,
-  // the face picker
-  'labib.face.tab': 'Faces',
-  'labib.face.surprise': 'Surprise me',
-  'labib.face.characters': 'Characters',
-  'labib.face.shapes': 'Shapes',
-  'labib.face.colour': 'Colour',
-  'labib.face.colourN': 'Colour {n}',
-  'labib.face.expression': 'Expression',
-  'labib.face.eyes': 'Eye size',
-  'labib.face.change': 'Change {name}’s face',
-  'labib.face.preview': 'Face',
+  // the face picker: the characters and their backgrounds
+  ...FACE_EN,
   // the entry in the sidebar, and the gallery
   'labib.hire.open': 'Hire a team',
   'labib.hire.title': 'Hire a team',
@@ -201,8 +162,6 @@ export const EN: Table = {
   'labib.agent.manner.warm': 'Warm',
   'labib.agent.manner.brisk': 'Brisk',
   'labib.agent.manner.careful': 'Careful',
-  'labib.agent.work.engine': 'Agent engine',
-  'labib.agent.work.engineDefault': 'The default from Settings',
   'labib.agent.work.approvals': 'Permissions',
   'labib.agent.work.auto': 'Auto',
   'labib.agent.work.full': 'Full access',
@@ -213,7 +172,6 @@ export const EN: Table = {
   'labib.agent.needName': 'Give it a name to hire it.',
   'labib.agent.preview': 'Preview',
   'labib.agent.unnamed': 'Unnamed',
-  'labib.agent.saysFirst': 'It says first',
   // a turn stopped because its agent isn't signed in on that computer (the failure card in the chat)
   'labib.signIn.title': 'Sign in to {agent} on {computer} to continue',
   'labib.signIn.body': '{bot} can’t answer until {agent} is signed in.',
@@ -319,9 +277,7 @@ export const EN: Table = {
 export const AR: Table = {
   'labib.screen.hd': 'عرض عالي الدقة',
   'labib.screen.hdHint': 'شاهد هذا الكمبيوتر واستخدمه بدقة عالية (voxl) في متصفحك',
-  ...SHAPES_AR,
   ...FEATURE_WORDS_AR,
-  ...EXPR_AR,
   ...GENUI_AR,
   ...CHANNELS_AR,
   ...REST_AR,
@@ -362,16 +318,7 @@ export const AR: Table = {
   ...CHAT_WORDS_AR,
   ...WINDOW_BUTTONS_AR,
   ...LEFTOVERS_AR,
-  'labib.face.tab': 'الوجوه',
-  'labib.face.surprise': 'فاجئني',
-  'labib.face.characters': 'الشخصيات',
-  'labib.face.shapes': 'الأشكال',
-  'labib.face.colour': 'اللون',
-  'labib.face.colourN': 'اللون {n}',
-  'labib.face.expression': 'التعبير',
-  'labib.face.eyes': 'حجم العينين',
-  'labib.face.change': 'غيّر وجه {name}',
-  'labib.face.preview': 'الوجه',
+  ...FACE_AR,
   'labib.hire.open': 'وظّف فريقا',
   'labib.hire.title': 'وظّف فريقا',
   'labib.hire.subtitle': 'اختر فريقا جاهزا. يأتيك بوكلائه ومهاراتهم وغرفة تجمعهم.',
@@ -416,8 +363,6 @@ export const AR: Table = {
   'labib.agent.manner.warm': 'ودود',
   'labib.agent.manner.brisk': 'سريع',
   'labib.agent.manner.careful': 'دقيق',
-  'labib.agent.work.engine': 'محرّك الوكيل',
-  'labib.agent.work.engineDefault': 'الافتراضي من الإعدادات',
   'labib.agent.work.approvals': 'الأذونات',
   'labib.agent.work.auto': 'تلقائي',
   'labib.agent.work.full': 'وصول كامل',
@@ -428,7 +373,6 @@ export const AR: Table = {
   'labib.agent.needName': 'أعطه اسما ليمكن توظيفه.',
   'labib.agent.preview': 'معاينة',
   'labib.agent.unnamed': 'بلا اسم',
-  'labib.agent.saysFirst': 'أول ما يقوله',
   'labib.signIn.title': 'سجّل الدخول إلى {agent} على {computer} للمتابعة',
   'labib.signIn.body': 'لا يستطيع {bot} الرد قبل تسجيل الدخول إلى {agent}.',
   'labib.signIn.action': 'تسجيل الدخول',

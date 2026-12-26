@@ -2,24 +2,25 @@
  * Faces chosen on purpose: the face a new agent is given when nobody picked one, the one "Surprise me" draws next,
  * and the swatches the new-agent page offers. Ported from crates/labib-avatar/src/pick.rs.
  *
- * `derivedStyle` stays what it is: agents that already wear a derived face keep it. A new agent instead gets
- * {@link DEFAULT_FACE}, the dark gray circle. {@link CURATED} are the looks that were looked at and kept.
+ * LABIB: "Surprise me" draws one of the owner's characters ({@link surpriseRandom}). {@link CURATED} and {@link surprise} are
+ * the kit's, kept as the crate has them for the fixtures.
  */
 import type { Expression, Shape } from './catalog';
-import { CHARACTERS, SHAPES } from './catalog';
+import { BACKDROPS, CHARACTERS, SHAPES } from './catalog';
 import { hash } from './derive';
-import { CRATE_SWATCHES, DEFAULT_FACE } from './faces';
+import { portraitsFor, type AgentGender } from './gender';
+import { CRATE_SWATCHES, KIT_DEFAULT_FACE } from './faces';
 import { pickColour, pickShape } from './studio';
-import { characterStyle, currentStyle, sameBody, shapeStyle, withExpression, type AvatarStyle } from './style';
+import { characterStyle, currentStyle, portraitStyle, sameBody, shapeStyle, withExpression, type AvatarStyle } from './style';
 
-export { DARK_GRAY, DEFAULT_FACE, PAGE_SWATCHES, swatchOf } from './faces';
+export { DARK_GRAY, DEFAULT_FACE, KIT_DEFAULT_FACE, PAGE_SWATCHES, swatchOf } from './faces';
 
 const shape = (s: Shape, colour: number, expression: Expression): AvatarStyle =>
   Object.freeze({ ...shapeStyle(s, colour), expression });
 
 /** Looks that were chosen on purpose: the default circle, every named character, then shapes in the brighter swatches with a friendly or attentive face. */
 export const CURATED: readonly AvatarStyle[] = Object.freeze([
-  DEFAULT_FACE,
+  KIT_DEFAULT_FACE,
   ...CHARACTERS.map((c) => Object.freeze(characterStyle(c))),
   shape('cloud', 7, 'happy'),
   shape('circle', 6, 'curious'),
@@ -65,12 +66,18 @@ export function surprise(now: AvatarStyle, nonce: number): AvatarStyle {
   // Every draw matched (it cannot, but never loop): the next curated look.
   const at = CURATED.findIndex((c) => sameBody(c, now));
   const i = at < 0 ? 0 : at + 1;
-  return { ...(CURATED[i % CURATED.length] ?? DEFAULT_FACE) };
+  return { ...(CURATED[i % CURATED.length] ?? KIT_DEFAULT_FACE) };
 }
 
-/** "Surprise me" with an injectable random source (default `Math.random`; any `() => number` in [0, 1)). */
-export function surpriseRandom(now: AvatarStyle, rng: () => number = Math.random): AvatarStyle {
-  return surprise(now, Math.floor(rng() * 2 ** 32));
+/**
+ * LABIB: "Surprise me": another of the owner's characters, never the one worn `now`; half the time as it was drawn, else on
+ * one of the backgrounds. For a name whose gender is known (`genderOfName`), one of that gender's. The random source can be
+ * injected (any `() => number` in [0, 1)).
+ */
+export function surpriseRandom(now: AvatarStyle | null = null, rng: () => number = Math.random, gender?: AgentGender): AvatarStyle {
+  const others = portraitsFor(gender).filter((p) => p !== now?.character);
+  const portrait = others[Math.floor(rng() * others.length)]!;
+  return portraitStyle(portrait, rng() < 0.5 ? null : BACKDROPS[Math.floor(rng() * BACKDROPS.length)]!);
 }
 
 /** The style with page swatch `colour`: a shape takes it; a character becomes its own body shape in that colour, keeping its face. */

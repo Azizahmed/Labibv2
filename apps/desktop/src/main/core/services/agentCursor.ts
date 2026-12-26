@@ -218,7 +218,7 @@ export class AgentCursorController {
     const figure = botFigure(bot, this.ctx.s.characters?.list());
     // LABIB: the face is Labib's (`@labib/avatar`), never AppuBot's robot; its style is part of the key
     const face = styleSvg(avatarForBot(bot), { id: 'cb' });
-    const key = `${bot.id} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color} ${JSON.stringify(bot.avatarStyle ?? null)}${bot.chief ? ' chief' : ''}`;
+    const key = `${bot.id} ${bot.name} ${typeof figure === 'object' ? characterKey(figure) : figure} ${bot.color} ${JSON.stringify(bot.avatarStyle ?? null)}${bot.chief ? ' chief' : ''}`;
     if (key !== this.drawn) {
       this.drawn = key;
       this.mood = 'rest';

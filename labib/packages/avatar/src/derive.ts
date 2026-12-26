@@ -7,20 +7,13 @@
  */
 import { CHARACTERS, COLOURS, KIT_SHAPES } from './catalog';
 import { channels, parseHex } from './colour';
+import { hash } from './hash';
 import { characterStyle, type AvatarStyle } from './style';
+
+export { hash } from './hash';
 
 /** Slot 1..=10 to a swatch, in the agent menu's order of hues. */
 const SLOT_COLOURS = [2, 3, 4, 5, 6, 7, 8, 9, 1, 0] as const;
-
-/** FNV-1a over UTF-16 code units (`charCodeAt`), unsigned 32-bit. */
-export function hash(text: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
 
 /**
  * A colour slot (1..=10) as one of the twelve swatches, skipping the two greys: a slot is a hue somebody chose.

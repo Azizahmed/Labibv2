@@ -2,8 +2,8 @@ import { Methods } from '@appubot/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   addSkill, APPROVAL_MODE, APPROVALS, approvalOf, canHire, draftFromStarter, goBack, goNext, goTo, greetingAs, hireDraft, initialHire,
-  nextStep, pickBuilt, pickFirst, pickScratch,
-  pickStarter, prevStep, removeSkill, scratchDraft, searchCards, setApproval, setFolder, setName, setProvider, setQuery, setRole,
+  nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickFirst, pickScratch,
+  pickStarter, prevStep, removeSkill, scratchDraft, searchCards, setApproval, setFolder, setModel, setName, setProvider, setQuery, setRole,
   setTemperament, skillChips, starterCards, stepIndex, STEPS,
 } from './hire';
 import { checkFace, DEFAULT_FACE } from './face';
@@ -167,6 +167,15 @@ describe("Settings' permission for new bots", () => {
     const picked = setApproval(pickScratch(initialHire('en', 'edits')), 'full');
     expect(picked.approval).toBe('full');
     expect(pickStarter(picked, rafiq).approval).toBe('edits');
+    expect(openChoices(picked).approval).toBe('edits');
+  });
+
+  it('starts every way in on what the person picked on the opening page’s card', () => {
+    const opened = setFolder(setProvider(setApproval(initialHire('en', 'edits'), 'ask'), 'codex'), '/work');
+    const how = { approval: 'ask', providerId: 'codex', folder: '/work' };
+    for (const s of [pickScratch(opened), pickStarter(opened, rafiq, ['claude-code', 'codex']), pickStarter(openLibrary(opened), rafiq), pickBuilt(openInterview(opened), scratchDraft())]) expect(s).toMatchObject(how);
+    // changed on one agent's own steps, it is that agent's: the next one starts on the card's again
+    expect(pickStarter(setFolder(setApproval(pickScratch(opened), 'full'), '/other'), rafiq)).toMatchObject(how);
   });
 });
 
@@ -220,8 +229,15 @@ describe('hiring from any step once named', () => {
     expect(params).toMatchObject({ name: 'Sam', job: 'Helper', providerId: 'codex', modeId: 'bypassPermissions' });
     expect(params.instructions).toContain('You are Sam, helper.');
     expect(hired.greeting).toBeUndefined();
-    // the folder has no gateway parameter: it is kept on the page, not sent
-    expect(JSON.stringify(params)).not.toContain('/work');
+    expect(params.folder).toBe('/work');
+    // nothing picked in the model picker: Settings' model, effort and fast mode apply
+    for (const k of ['modelId', 'effort', 'fast']) expect(k in params, k).toBe(false);
+    const tuned = botCreateParams(hireDraft(setModel(s, { providerId: 'codex', modelId: 'gpt-x', effort: 'high', fast: false }), catalogue).bot, 'claude-code');
+    expect(Methods['bots.create'].params.parse(tuned)).toMatchObject({ providerId: 'codex', modelId: 'gpt-x', effort: 'high', fast: false });
+    // another engine leaves the model behind
+    expect('modelId' in botCreateParams(hireDraft(setProvider(setModel(s, { providerId: 'codex', modelId: 'gpt-x', effort: 'high', fast: false }), 'claude-code'), catalogue).bot, 'codex')).toBe(false);
+    // none, or an emptied one: a folder of its own, which the computer makes
+    expect('folder' in botCreateParams(hireDraft(setFolder(s, '  '), catalogue).bot, 'claude-code')).toBe(false);
   });
 
   it('writes the soul in Arabic for an Arabic name, and in the page’s language when the name has no letters', () => {

@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto'; // LABIB: this computer's id in a bund
 import { homedir } from 'node:os';
 import { inflateRawSync } from 'node:zlib';
 import { basename, dirname, isAbsolute, join, normalize, sep } from 'node:path'; // LABIB: isAbsolute (a bundle's working folder)
+import { savedFace } from '@labib/avatar/core'; // LABIB: a copied bot's face
 import { BotBundleManifestSchema, BotSchema, CharacterSchema, MessageSchema, RoutineSchema, ThreadSchema, newId, type Bot, type BotBundleManifest, type BotExportInclude, type BotExportIncluded, type BotImportResult, type Character, type Exportable, type ExportableBot, type FileAttachment, type Message, type SharedSkill, type SharedSkillText, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import type { FileRecord } from '../store';
@@ -325,7 +326,7 @@ export class BotBundleService {
     else if (agent.authStatus === 'needs_auth') notes.push(`Sign in to ${agent.name} here (Settings › Agents): logins stay with each computer.`);
     // LABIB: its face; and its working folder only when the bundle was made on this computer and the folder is here
     // (anywhere else that path means nothing, and it works in its own folder). A name in use here takes `nameIfTaken`.
-    const avatarStyle = BotSchema.shape.avatarStyle.safeParse(fields.avatarStyle).data;
+    const avatarStyle = savedFace(fields.avatarStyle, fields.name) ?? undefined;
     const folder = keptFolder(fields.folder, manifest.data.from.computerId === this.computerId());
     if (fields.folder && !folder) notes.push('It worked in a folder of its own choosing there; here it works in its own folder. Pick another in its settings if you like.');
     const bot = this.ctx.s.bots.create({

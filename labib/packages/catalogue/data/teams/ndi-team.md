@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: saudi-official-sources, ndi-gap-report, compliance-calendar, decision-memo, minutes-from-notes
 asks: write, edit, network
-face: character=nexo expression=attentive
+face: character=man-2
 apps: outlook, googlecalendar
 
 @@@ agent 1 routine 1
@@ -33,7 +33,7 @@ when: request
 engine: any
 skills: ndi-evidence-map, sheet-check, tidy-data, saudi-official-sources
 asks: write, edit, network
-face: shape=hexagon colour=2 expression=attentive
+face: character=man-9 colour=21
 apps: googledrive, googlesheets, outlook
 
 @@@ agent 2 routine 1
@@ -49,7 +49,7 @@ when: request
 engine: any
 skills: ndmo-policy-draft, clear-writing, contract-reading, saudi-official-sources
 asks: write, edit, network
-face: shape=squircle colour=8 expression=attentive
+face: character=woman-3
 apps: googledocs, googledrive
 
 @@@ agent 3 routine 1
@@ -65,7 +65,7 @@ when: monthly 15 10:00
 engine: any
 skills: tidy-data, sql-query, sheet-check, saudi-official-sources
 asks: write, edit, network
-face: shape=square colour=9 expression=suspicious
+face: character=man-6
 apps: googlesheets, jadawel
 
 @@@ agent 4 routine 1
@@ -81,7 +81,7 @@ when: request
 engine: any
 skills: ropa-register, saudi-official-sources, contract-reading, clear-writing
 asks: write, edit, network
-face: shape=droplet colour=6 expression=curious
+face: character=woman-9 colour=19
 apps: googlesheets, googledocs, outlook
 
 @@@ agent 5 routine 1
@@ -97,7 +97,7 @@ when: request
 engine: any
 skills: strategy-insight-pack, slide-outline, sheet-check, saudi-official-sources
 asks: write, edit, network
-face: character=yoshi expression=curious
+face: character=man-7
 apps: googlesheets, googleslides, site:open.data.gov.sa
 
 @@@ agent 6 routine 1

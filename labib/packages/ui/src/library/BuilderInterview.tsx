@@ -1,9 +1,8 @@
 /**
- * Start from scratch: a short interview with the agent builder, in the interface's language, on one of the person's
- * usable engines. Its first question is the page's own; each answer goes to the builder, which asks again or writes its
- * draft, and the draft fills the page for review (`onDraft`). "Fill it in myself" is always there and opens the form: an
- * outlined button, the second choice beside Send.
- * The builder agent is made on the first answer and deleted when the interview ends, whichever way it ends.
+ * What was typed in New agent's box, taken up by the agent builder in the same page, on one of the person's usable
+ * engines: it asks what it still needs, or writes its draft, and the draft fills the form for review (`onDraft`).
+ * "Set up manually" is always there and opens the form: an outlined button, the second choice beside Send.
+ * The builder agent is made on the first words and deleted when the interview ends, whichever way it ends.
  */
 import { useEffect, useRef, useState } from 'react';
 import { t } from '@appubot/chat-core';
@@ -13,16 +12,18 @@ import './library.css';
 
 interface Turn { who: 'builder' | 'you'; text: string }
 
-export function BuilderInterview({ call, providerId, providerName, lang, chips, onDraft, onManual }: {
+export function BuilderInterview({ call, providerId, lang, chips, first = '', onBusy, onDraft, onManual }: {
   call: AnyCall;
   providerId: string;
-  providerName: string;
   lang: Lang;
   chips: readonly SkillChip[];
+  /** the job as the person described it: sent as the first answer; '' and the builder asks first */
+  first?: string;
+  onBusy?: (busy: boolean) => void;
   onDraft: (d: Draft) => void;
   onManual: () => void;
 }) {
-  const [turns, setTurns] = useState<Turn[]>(() => [{ who: 'builder', text: t('labib.builder.first') }]);
+  const [turns, setTurns] = useState<Turn[]>(() => (first ? [] : [{ who: 'builder', text: t('labib.builder.first') }]));
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState<'starting' | 'thinking' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +40,13 @@ export function BuilderInterview({ call, providerId, providerName, lang, chips, 
       if (bot.current) { void endBuilder(call, bot.current); bot.current = null; }
     };
   }, [call]);
+  useEffect(() => { onBusy?.(busy !== null); return () => onBusy?.(false); }, [busy !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a tick later, so a development double mount sends it once
+  useEffect(() => {
+    if (!first) return;
+    const timer = setTimeout(() => void send(first), 0);
+    return () => clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = async (text: string) => {
     const words = text.trim();
@@ -72,10 +80,6 @@ export function BuilderInterview({ call, providerId, providerName, lang, chips, 
 
   return (
     <div className="lb-interview" data-builder>
-      <div className="lb-interview-head">
-        <h2 className="lb-opening-title">{t('labib.builder.heading')}</h2>
-        <p className="lb-meta">{t('labib.builder.runsOn', { name: providerName })}</p>
-      </div>
       <div className="lb-turns" aria-live="polite">
         {turns.map((turn, i) => (
           <div key={i} className="lb-turn" data-who={turn.who} dir="auto">
@@ -91,7 +95,7 @@ export function BuilderInterview({ call, providerId, providerName, lang, chips, 
           className="lb-field lb-compose-field" dir="auto" rows={1} value={typed} autoFocus disabled={busy !== null}
           placeholder={t('labib.builder.placeholder')} aria-label={t('labib.builder.placeholder')}
           onChange={(e) => setTyped(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(typed); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(typed); } }}
         />
         <button type="submit" className="lb-btn" data-variant="primary" disabled={busy !== null || !typed.trim()}>{t('labib.builder.send')}</button>
       </form>

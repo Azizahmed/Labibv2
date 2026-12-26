@@ -8,12 +8,12 @@ import { writeLine } from './line';
 import { styleSvg } from './render';
 
 /** Bump when the drawing changes (the key then differs, and every Telegram bot gets the new picture once). */
-const PHOTO_VERSION = 'lb1';
+const PHOTO_VERSION = 'lb2';
 
 export interface TelegramPhoto {
   /** changes exactly when the picture would look different */
   key: string;
-  /** the face, `px` pixels across, in a coloured disc (Telegram crops a profile picture to a circle) */
+  /** the face, `px` pixels across, its background filling the square (Telegram crops a profile picture to a circle) */
   svg: string;
 }
 

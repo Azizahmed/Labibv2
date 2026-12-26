@@ -1,6 +1,6 @@
 /**
  * LABIB: the bot wizard (labib/packages/ui `@labib/ui/BotWizard`): making a bot, and editing one, in five steps:
- * name and look (Labib's `FacePicker`, starting from one of the curated faces, sent as `avatarStyle`), instructions
+ * name and look (Labib's `FacePicker`, starting from one of the twenty characters, sent as `avatarStyle`), instructions
  * (written, or read from a .md / .txt file), skills (any number, each written in place or read from a SKILL.md, a skill
  * folder or a .zip), the folder it works in (this computer's folder picker, or the path typed when the computer on
  * screen is a cloud one) and a review. This file is only its frame: AppuBot's dialog, its footer's buttons and the calls
@@ -21,7 +21,7 @@ import { useEffect, useState } from 'react';
 import type { Bot } from '@appubot/protocol';
 import { randomBotName } from '@appubot/chat-core';
 // LABIB: a new bot gets a Labib face, through the bot wizard
-import { CURATED, avatarForBot, type AvatarStyle } from '@labib/avatar';
+import { avatarForBot, genderOfName, surpriseRandom } from '@labib/avatar';
 import type { AgentPreset } from '@labib/ui/market';
 import {
   WizardBody, createFromWizard, firstProblemStep, goBack, goNext, goTo, hasChanges, initialWizard, loadBotSkills, newSkillKey, saveWizardEdits,
@@ -38,16 +38,17 @@ import { byId, getState, setState, upsertBy, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { skillKey } from '../skills/SkillsPanel';
 import { newBotForm, normalize } from './botForm';
+import { browseFolder } from './browseFolder';
 
 const botNames = () => getState().bots.map((b) => b.name);
 // LABIB: a new bot gets a Labib face, through the bot wizard
-/** a new bot starts on one of the curated faces (the ones that were looked at and kept), a new one each time */
-const curatedFace = (): AvatarStyle => ({ ...CURATED[Math.floor(Math.random() * CURATED.length)]! });
-
-// LABIB: a new bot gets a Labib face, through the bot wizard
 /** where a new bot's folder goes by default: "Labib Agents" in the home folder of the computer on screen */
 const folderPlace = () => ({ home: getState().system?.homeDir, taken: getState().bots.flatMap((b) => (b.folder ? [b.folder] : [])) });
-const freshWizard = (): WizardState => initialWizard('create', { name: randomBotName(botNames()), face: curatedFace(), instructions: '', skills: [], folder: '' }, 'look', folderPlace());
+const freshWizard = (): WizardState => {
+  const name = randomBotName(botNames());
+  // one of the twenty characters that suits the name, a new one each time
+  return initialWizard('create', { name, face: surpriseRandom(null, Math.random, genderOfName(name)), instructions: '', skills: [], folder: '' }, 'look', folderPlace());
+};
 /** a new bot from a catalogue agent (the Marketplace's Add): its name, face, soul and skills, every step still open to change, its folder included */
 const presetWizard = (p: AgentPreset): WizardState => initialWizard('create', {
   name: p.name, face: { ...p.face }, instructions: p.instructions,
@@ -58,7 +59,7 @@ const editWizard = (bot: Bot): WizardState => initialWizard('edit', { name: bot.
 
 /**
  * This computer's folder picker (Electron's, `openDirectory` + `createDirectory`), only while the computer on screen is
- * this one: a cloud computer's folders aren't here, so its path is typed (the wizard says why).
+ * this one: a cloud computer's folders aren't here, so they are listed instead (`folders.browse`).
  */
 const pickFolder = async (): Promise<string | null> => (await native().pickFiles({ directories: true }).catch(() => [] as string[]))[0] ?? null;
 
@@ -183,7 +184,7 @@ export function NewBotDialog({ open, onClose, botId, preset }: { open: boolean; 
           loading={loading}
           error={error}
           {...(editing ? { accent: editing.color, ownFolder: editing.workspace } : { rerollName: () => randomBotName(botNames(), state.name) })}
-          {...(remote ? {} : { pickFolder })}
+          {...(remote ? { browseFolder } : { pickFolder })}
           nameLocked={nameLocked}
         />
         <button type="submit" hidden aria-hidden tabIndex={-1} />

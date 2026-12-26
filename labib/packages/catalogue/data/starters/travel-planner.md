@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: travel-itinerary, day-ahead, monthly-budget
 asks: write, network
-face: character=yoshi expression=excited
+face: character=man-7
 temperament: calm
 apps: googlecalendar, googledocs
 

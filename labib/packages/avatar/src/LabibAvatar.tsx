@@ -9,14 +9,13 @@
 import { useId, type CSSProperties } from 'react';
 import './avatar.css';
 import type { AvatarState, Transition } from './catalog';
-import { derivedStyle } from './derive';
 import { DEFAULT_FACE } from './faces';
 import { live, type Activity } from './live';
 import { safeId, styleSvg } from './render';
-import type { AvatarStyle } from './style';
+import { portraitFor, type AvatarStyle } from './style';
 
 export interface LabibAvatarProps {
-  /** The face to draw. Without it the face is derived from `slug`, or is the default face (the dark gray circle) when there is no slug either. */
+  /** The face to draw. Without it the face is derived from `slug`, or is the default face when there is no slug either. */
   style?: AvatarStyle | null;
   /** A handle that never changes (a bot's id): the face it derives, when `style` is absent. */
   slug?: string;
@@ -28,7 +27,7 @@ export interface LabibAvatarProps {
   state?: AvatarState;
   /** Move all the time, without a hover. Default: what `activity` says (while it works or waits). */
   animate?: boolean;
-  /** A soft disc behind the body. */
+  /** The background fills the square, for a place that crops its own shape. */
   framed?: boolean;
   /** Greet the person with a wink or two (an idle face, once, when it opens). */
   greet?: boolean;
@@ -45,7 +44,7 @@ export function LabibAvatar({
   style, slug, size = 40, activity, state, animate, framed = false, greet = false, enter, id, className, title,
 }: LabibAvatarProps) {
   const generated = useId();
-  const face = style ?? (slug !== undefined ? derivedStyle(slug) : DEFAULT_FACE);
+  const face = style ?? (slug !== undefined ? portraitFor(slug) : DEFAULT_FACE);
   const moving = live(activity ?? {});
   const drawn: AvatarState = state ?? moving.state;
   const svg = styleSvg(face, { id: safeId(id ?? `lb-${generated}`), state: drawn, framed });

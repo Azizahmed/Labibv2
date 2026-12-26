@@ -6,14 +6,14 @@
  * size moves in the slider's steps. Every function returns a new style and leaves the draft as it was.
  */
 import {
-  CHARACTERS, DEFAULT_SWATCH, EYE_SIZE_MAX, EYE_SIZE_MIN, EYE_SIZE_STEP, SHAPES, characterLook,
+  CHARACTERS, DEFAULT_SWATCH, EYE_SIZE_MAX, EYE_SIZE_MIN, EYE_SIZE_STEP, PORTRAITS, SHAPES, characterLook, isPortrait,
   type Character, type Expression, type Shape,
 } from './catalog';
 import { swatchOf } from './faces';
 import { clamp, roundAway } from './num';
 import { bodyKey, type AvatarStyle } from './style';
 
-/** The draft with `character` picked. */
+/** The draft with `character` picked (LABIB: a portrait as it was drawn, on its own background). */
 export const pickCharacter = (style: AvatarStyle, character: Character): AvatarStyle => ({
   ...style, character, shape: null, colour: null,
 });
@@ -30,9 +30,11 @@ export const pickExpression = (style: AvatarStyle, expression: Expression): Avat
 
 /**
  * The draft with swatch `colour`. A shape takes it; a character becomes its own body shape in that colour, keeping
- * the face it wore and its eye size (a character's colour is its own, by the style's rules).
+ * the face it wore and its eye size (a character's colour is its own, by the style's rules). LABIB: a portrait stays the
+ * same person, on that background.
  */
 export function pickColour(style: AvatarStyle, colour: number): AvatarStyle {
+  if (isPortrait(style.character)) return { ...style, colour };
   if (style.character !== null) {
     const look = characterLook(style.character);
     return {
@@ -56,6 +58,7 @@ export function setEyeSize(style: AvatarStyle, size: number): AvatarStyle {
 /** A number for the draft's body (the character, or the shape and swatch), which the studio's portrait replays its transition on. */
 export function bodyNumber(style: AvatarStyle): number {
   const { character, shape, colour } = bodyKey(style);
+  if (isPortrait(character)) return 10_000 + PORTRAITS.indexOf(character) * 100 + (colour === null ? 99 : colour);
   if (character !== null) return CHARACTERS.indexOf(character) + 1;
   return 1000 + (shape === null ? 0 : SHAPES.indexOf(shape) + 1) * 100 + (colour === null ? 99 : colour);
 }

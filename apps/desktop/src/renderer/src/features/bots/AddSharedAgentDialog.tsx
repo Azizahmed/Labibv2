@@ -19,9 +19,11 @@ import { ui } from '../../lib/store';
 import { clientFor, uploadTo } from './MoveBotDialog';
 import { computerOnScreen } from './ShareAgentDialog';
 
-export const useAddSharedAgent = create<{ open: boolean; link: string; seq: number }>()(() => ({ open: false, link: '', seq: 0 }));
+export const useAddSharedAgent = create<{ open: boolean; link: string; file?: File; seq: number }>()(() => ({ open: false, link: '', seq: 0 }));
 /** opens the dialog; with a link (a `labib://agent/add` link), it is read at once */
-export const openAddSharedAgent = (link = ''): void => useAddSharedAgent.setState((s) => ({ open: true, link, seq: s.seq + 1 }));
+export const openAddSharedAgent = (link = ''): void => useAddSharedAgent.setState((s) => ({ open: true, link, file: undefined, seq: s.seq + 1 }));
+/** opens the dialog on an agent's file (New agent's "Import a file", or one dropped there), read at once */
+export const openSharedAgentFile = (file: File): void => useAddSharedAgent.setState((s) => ({ open: true, link: '', file, seq: s.seq + 1 }));
 
 /** dev: `?addAgent=1` opens the dialog on a preview link (the browser mock) */
 if ((import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1') && typeof location !== 'undefined' && new URLSearchParams(location.search).get('addAgent') === '1') {
@@ -31,11 +33,11 @@ if ((import.meta.env.DEV || import.meta.env.VITE_APPUBOT_MOCK === '1') && typeof
 type Opened = { fileId: string; preview: AgentSharePreview; from?: string; fileName?: string };
 
 /** a stand-in bot for the face of an agent not added yet */
-const faceOf = (p: AgentSharePreview): Bot => ({ id: `preview_${p.name}`, name: p.name, avatarStyle: avatarForBot({ id: p.name, avatarStyle: p.avatarStyle }) } as unknown as Bot);
+const faceOf = (p: AgentSharePreview): Bot => ({ id: `preview_${p.name}`, name: p.name, avatarStyle: avatarForBot({ id: p.name, name: p.name, avatarStyle: p.avatarStyle }) } as unknown as Bot);
 
 export function AddSharedAgentDialog() {
   const t = useT();
-  const { open, link: given, seq } = useAddSharedAgent();
+  const { open, link: given, file: givenFile, seq } = useAddSharedAgent();
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState<'reading' | 'adding' | null>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -63,7 +65,8 @@ export function AddSharedAgentDialog() {
   useEffect(() => {
     if (!open) return;
     setLink(given); setBusy(null); setOpened(null); setAdded(null); setFailed('');
-    if (given) void read({ url: given });
+    if (givenFile) void read({ file: givenFile });
+    else if (given) void read({ url: given });
   }, [seq]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => { if (!busy) useAddSharedAgent.setState({ open: false }); };

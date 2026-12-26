@@ -141,7 +141,7 @@ export function agentDocument(card: AgentCard, o: { link: string; lang: ShareLan
   const w = AGENT_PAGE_WORDS[o.lang];
   const name = clean(card.name) || 'Agent';
   const job = clean(card.job);
-  const face = styleSvg(avatarForBot({ id: name, avatarStyle: card.avatarStyle }), { id: 'agent', state: 'idle', framed: true });
+  const face = styleSvg(avatarForBot({ id: name, name, avatarStyle: card.avatarStyle }), { id: 'agent', state: 'idle', framed: true });
   const skills = card.skills.length
     ? `<ul>${card.skills.map((s) => `<li><b><bdi>${esc(clean(s.name))}</bdi></b>${clean(s.description) ? `<span><bdi>${esc(clean(s.description))}</bdi></span>` : ''}</li>`).join('')}</ul>`
     : `<p class="note">${esc(w.noSkills)}</p>`;

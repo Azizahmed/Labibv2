@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: post-analytics
 asks: write, network
-face: shape=squircle colour=10 expression=curious
+face: character=woman-3
 temperament: calm
 apps: site:snapchat.com, site:x.com, site:tiktok.com, site:instagram.com, site:linkedin.com
 

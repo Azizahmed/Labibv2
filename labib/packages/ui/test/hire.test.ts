@@ -1,6 +1,6 @@
 import { Methods, type MethodName } from '@appubot/protocol';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { HireFailed, initialHire, pickStarter, setName, setProvider, setApproval, starterCards, type GatewayCall } from '@labib/catalogue';
+import { HireFailed, initialHire, pickStarter, setName, setFolder, setProvider, setApproval, starterCards, type GatewayCall } from '@labib/catalogue';
 import { installTranslations } from '../src/i18n';
 import { bundledCatalogue } from '../src/catalogueData';
 import { NoEngine, failureText, hireAgent, hireTeam } from '../src/hireActions';
@@ -58,11 +58,11 @@ describe('hiring the operations office', () => {
     expect([...gw.bots.values()].map((b) => b.name)).toEqual(['لمياء', 'مراد', 'أسماء', 'حمزة', 'ندى']);
     // the parsed face goes as avatarStyle, and the protocol keeps it
     expect([...gw.bots.values()].map((b) => b.params['avatarStyle'])).toEqual([
-      { character: 'yoshi', shape: null, colour: null, expression: 'attentive', eyeSize: 1 },
-      { character: null, shape: 'pebble', colour: 8, expression: 'happy', eyeSize: 1 },
-      { character: null, shape: 'squircle', colour: 2, expression: 'attentive', eyeSize: 1 },
-      { character: null, shape: 'hexagon', colour: 9, expression: 'suspicious', eyeSize: 1 },
-      { character: null, shape: 'droplet', colour: 7, expression: 'curious', eyeSize: 1 },
+      { character: 'woman-4', shape: null, colour: null, expression: 'own', eyeSize: 1 },
+      { character: 'man-6', shape: null, colour: null, expression: 'own', eyeSize: 1 },
+      { character: 'woman-1', shape: null, colour: 19, expression: 'own', eyeSize: 1 },
+      { character: 'man-11', shape: null, colour: null, expression: 'own', eyeSize: 1 },
+      { character: 'woman-2', shape: null, colour: null, expression: 'own', eyeSize: 1 },
     ]);
     expect([...gw.bots.values()].map((b) => b.skills.length)).toEqual([2, 2, 1, 2, 2]);
     const [group] = [...gw.groups.values()];
@@ -113,13 +113,14 @@ describe('hiring one agent from the new-agent page', () => {
     const gw = fakeGateway();
     const card = cards.find((c) => c.id === 'translator')!;
     let page = pickStarter(initialHire('en'), card, ['claude-code']);
-    page = setApproval(setProvider(page, 'claude-code'), 'full');
+    page = setFolder(setApproval(setProvider(page, 'claude-code'), 'full'), '/Users/sara/Clients');
     const hired = await hireAgent(bridge(gw.call), catalogue, page);
     const [bot] = [...gw.bots.values()];
     expect(bot!.name).toBe(card.name);
     expect(bot!.params['avatarStyle']).toMatchObject({ expression: card.face.expression });
     expect(bot!.params['modeId']).toBe('bypassPermissions');
     expect(bot!.params['providerId']).toBe('claude-code');
+    expect(bot!.params['folder']).toBe('/Users/sara/Clients');
     expect(bot!.skills.length).toBe(card.skills.length);
     expect(hired.groupId).toBeUndefined();
     expect(gw.groups.size).toBe(0);

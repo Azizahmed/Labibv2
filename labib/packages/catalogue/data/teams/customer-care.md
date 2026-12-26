@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: decision-memo, minutes-from-notes
 asks: write
-face: character=cloe expression=happy
+face: character=woman-9
 apps: gmail, whatsapp
 
 @@@ agent 1 routine 1
@@ -27,20 +27,20 @@ when: weekly thu 13:00
 engine: any
 skills: email-draft, arabic-proofread
 asks: write
-face: shape=cloud colour=5 expression=happy
+face: character=man-3 colour=13
 apps: gmail
 
 @@@ agent 3
 engine: any
 skills: triage-bug-reports
 asks: write
-face: shape=diamond colour=0 expression=attentive
+face: character=woman-6
 
 @@@ agent 4
 engine: any
 skills: write-docs, clear-writing
 asks: write, edit
-face: shape=circle colour=3 expression=curious
+face: character=man-4
 apps: googledocs
 
 @@@ agent 4 routine 1

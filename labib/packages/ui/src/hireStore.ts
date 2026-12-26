@@ -3,8 +3,13 @@
  * (the bridge). Kept apart from the pages so the sidebar's button imports this and not the catalogue and the pages, which
  * are a chunk fetched when one first opens.
  */
-import type { GatewayCall, Hired } from '@labib/catalogue';
+import type { ComponentType, ReactNode } from 'react';
+import type { BrowseFolder } from './FolderBrowser';
+import type { GatewayCall, Hired, ModelChoice } from '@labib/catalogue';
 import type { ExistingAgent } from './teamWizard';
+
+export type { BrowseFolder } from './FolderBrowser';
+export type { ModelChoice };
 
 /** An agent engine a new bot can run on. */
 export interface ProviderChoice {
@@ -12,6 +17,29 @@ export interface ProviderChoice {
   name: string;
   installed: boolean;
   enabled: boolean;
+}
+
+/**
+ * The window's own pickers, the ones an agent's side panel changes it with, so the new-agent page has no lists of its own:
+ * the model (its engines' tabs, favourites, search, effort), the permission cards, and a folder behind the same button.
+ */
+export interface HirePickers {
+  Model: ComponentType<{
+    value: ModelChoice;
+    /** the engine it runs on while none is picked */
+    engine: string | undefined;
+    onChange: (next: ModelChoice) => void;
+    label: string;
+    /** a form's full-width field, not a card's row */
+    field?: boolean;
+  }>;
+  /** `value`: Labib's own mode id (`APPROVAL_MODE`), as `onChange` hands back */
+  Permission: ComponentType<{ engine: string | undefined; value: string; onChange: (modeId: string) => void; label: string }>;
+  /**
+   * `text`: the folder in a word or two. A click opens this computer's folder window (`onOpen`), or, without it, what
+   * `children` draws under the button. `onClear` (with its words): back to a folder of its own.
+   */
+  Folder: ComponentType<{ text: string; label: string; onOpen?: () => void; onClear?: () => void; clearLabel: string; children: (close: () => void) => ReactNode }>;
 }
 
 /** What the pages need from the app: its gateway, its engines, and what to do once something is hired. */
@@ -33,11 +61,17 @@ export interface HireBridge {
   teamFolders?: readonly string[];
   /** the system's folder picker: absent when the computer on screen is another one (its folders aren't this one's) */
   pickFolder?: () => Promise<string | null>;
+  /** the folders of the computer on screen, for one the system's picker can't look into */
+  browseFolder?: BrowseFolder;
   /**
    * the window's own Apps flow for one app (Composio's sign-in first when needed, then the app's page in the browser),
    * offered once a ready agent that needs it is hired; absent: `apps.connect` straight
    */
   connectApp?: (slug: string) => Promise<unknown>;
+  /** the window's own pickers; absent (a test): the choices are said, not changed */
+  pickers?: HirePickers;
+  /** opens an agent's file (`.labib-agent`) in the window's own preview, to add it from there; absent: not offered */
+  importFile?: (file: File) => void;
 }
 
 /** `team`: the hire-a-team wizard for `teamId` */

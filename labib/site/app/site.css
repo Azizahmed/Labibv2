@@ -73,7 +73,7 @@ img { max-width: 100%; }
 ::selection { background: var(--moss); color: var(--on-moss); }
 :focus-visible { outline: 2px solid var(--deep); outline-offset: 3px; border-radius: 6px; }
 /* a box that follows what is typed reads as the page does while it is empty (the browser's own answer is left to right) */
-:is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; }
+:is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; unicode-bidi: isolate; }
 .email { unicode-bidi: isolate; text-decoration: underline; text-underline-offset: 3px; }
 .center { text-align: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

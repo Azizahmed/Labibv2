@@ -14,7 +14,7 @@ lead: 1
 engine: claude-code
 skills: sheet-check, tidy-data
 asks: write, command
-face: shape=diamond colour=7 expression=curious
+face: character=woman-6
 apps: googlesheets
 
 @@@ agent 1 routine 1
@@ -24,13 +24,13 @@ when: request
 engine: claude-code
 skills: research-notes
 asks: network
-face: shape=hexagon colour=6 expression=suspicious
+face: character=man-1 colour=21
 
 @@@ agent 3
 engine: claude-code
 skills: slide-outline, clear-writing
 asks: write
-face: character=cloe
+face: character=woman-9
 apps: googleslides, googledocs
 
 @@@ en

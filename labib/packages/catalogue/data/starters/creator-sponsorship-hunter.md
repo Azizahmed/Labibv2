@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: sponsor-scout, email-draft, research-notes
 asks: write, network
-face: character=fred expression=proud
+face: character=man-2 colour=17
 temperament: brisk
 apps: site:instagram.com, site:tiktok.com, site:snapchat.com, site:linkedin.com, gmail
 

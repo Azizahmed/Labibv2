@@ -17,6 +17,7 @@ import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
 // LABIB: My tasks: where a task, a reminder or a meeting goes by default (labib/packages/tasks), told to every bot
 import { TASKS_INSTRUCTION } from '@labib/tasks';
+import { followName } from '@labib/avatar/core'; // LABIB: a face that suits the name
 import { REFUSAL, allowedFoldersFor } from '@labib/file-access'; // LABIB: the folders a bot may use
 // LABIB: labib-doc, the cloud computer's Word and PDF maker (labib/packages/doc-output), told to cloud bots only
 import { DOC_OUTPUT_INSTRUCTION } from '@labib/doc-output/instructions';
@@ -518,7 +519,7 @@ export class BotsService {
     if (patch.characterId && !this.ctx.s.characters?.get(patch.characterId)) throw new RpcError('invalid_params', 'That character isn’t in the library any more');
     if (!next.characterId) delete next.characterId;
     // LABIB: a style the avatar rules refuse reads as absent (protocol `avatarStyle`): the bot keeps the face it had
-    if (patch.avatarStyle === undefined) { if (prev.avatarStyle) next.avatarStyle = prev.avatarStyle; else delete next.avatarStyle; }
+    if (patch.avatarStyle === undefined) { if (prev.avatarStyle) next.avatarStyle = followName(prev.avatarStyle, prev.avatarStyle, prev.name, next.name) /* a man's name renamed to a woman's changes face with it */; else delete next.avatarStyle; }
     // an empty model is the agent's own default; another agent doesn't have the old one's model
     if (patch.modelId === '' || (next.providerId !== prev.providerId && patch.modelId === undefined)) delete next.modelId;
     // AppuBot AI (the launch bonus): Sonnet and Haiku, no fast mode; a pick of anything else is refused, an old one dropped

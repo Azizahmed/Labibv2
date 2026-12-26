@@ -11,11 +11,12 @@
  * pressed into it: an inner shadow under their top edge and a lit lip below.
  */
 import {
-  COLOURS, EYE_SIZE_MAX, EYE_SIZE_MIN, FALLBACK, SHAPE_FACE, characterLook, faceOf,
+  COLOURS, EYE_SIZE_MAX, EYE_SIZE_MIN, FALLBACK, SHAPE_FACE, characterLook, faceOf, isPortrait,
   type AvatarState, type Face, type Shape,
 } from './catalog';
 import { desaturate, hex, parseHex, shade } from './colour';
 import { clamp, plain as js } from './num';
+import { portraitSvg } from './portrait';
 import type { AvatarStyle } from './style';
 
 export { hex, parseHex, shade, desaturate } from './colour';
@@ -188,7 +189,8 @@ export function resolveStyle(style: AvatarStyle, fallback: number = FALLBACK): R
     const look = characterLook(style.character);
     return {
       shape: look.shape,
-      colour: parseHex(look.colour) ?? fallback,
+      // LABIB: a portrait's colour is the background it stands on
+      colour: parseHex((isPortrait(style.character) && style.colour !== null ? COLOURS[style.colour] : undefined) ?? look.colour) ?? fallback,
       face: faceOf(style.expression) ?? look.face,
       turn: look.turn,
       eyeSize: style.eyeSize,
@@ -395,6 +397,8 @@ export function fluffySvg(avatar: ResolvedAvatar, options: FluffyOptions): strin
   return out;
 }
 
-/** A style drawn: {@link resolveStyle} then {@link fluffySvg}. */
-export const styleSvg = (style: AvatarStyle, options: FluffyOptions & { fallback?: number }): string =>
-  fluffySvg(resolveStyle(style, options.fallback ?? FALLBACK), options);
+/** A style drawn: one of the owner's characters (portrait.ts), else {@link resolveStyle} then {@link fluffySvg}. */
+export const styleSvg = (style: AvatarStyle, options: FluffyOptions & { fallback?: number }): string => {
+  const avatar = resolveStyle(style, options.fallback ?? FALLBACK);
+  return isPortrait(style.character) ? portraitSvg(style.character, avatar.colour, options) : fluffySvg(avatar, options);
+};

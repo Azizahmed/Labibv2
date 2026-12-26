@@ -1,11 +1,11 @@
 /**
- * Create / hire an agent or team sheet: live shapeless @labib/avatar preview, name pill with dice randomizer,
- * shape grid & colour swatches (Custom), or searchable Marketplace Agents and Teams.
+ * Create / hire an agent or team sheet: the chosen character, name pill with dice randomizer,
+ * the twenty characters & the twelve backgrounds (Custom), or searchable Marketplace Agents and Teams.
  */
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { COLOURS, PICKER_SHAPES, SAGE_SWATCH, shapeStyle, type Shape } from '@labib/avatar/core';
+import { BACKDROPS, BACKDROP_WORDS, COLOURS, PORTRAITS, PORTRAIT_COLOUR, PORTRAIT_WORDS, followName, genderOfName, portraitStyle, surpriseRandom, swatchOf, type AvatarStyle, type Portrait } from '@labib/avatar/core';
 import { faceToStyle, foldForSearch } from '@labib/catalogue';
 import { errorKey, isConnected } from '../core/conn';
 import { hireables, hireableTeams, NoEngine } from '../core/team';
@@ -39,15 +39,17 @@ export function NewAgentSheet({ open, onClose }: { open: boolean; onClose: () =>
   const teams = useMemo(() => hireableTeams(catalogue, lang, groups, bots), [catalogue, lang, groups, bots]);
 
   const [tab, setTab] = useState<Tab>('custom');
-  const [shape, setShape] = useState<Shape>('squircle');
-  const [colour, setColour] = useState<number>(SAGE_SWATCH);
+  const [previewStyle, setPreviewStyle] = useState<AvatarStyle>(() => surpriseRandom());
+  // the face drawn or picked last: a typed name takes a face of its gender from it (@labib/avatar gender.ts)
+  const [chosen, setChosen] = useState<AvatarStyle>(previewStyle);
+  const [named, setNamed] = useState('');
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const previewStyle = useMemo(() => shapeStyle(shape, colour), [shape, colour]);
-  const previewColour = COLOURS[colour] ?? COLOURS[SAGE_SWATCH]!;
+  // its background: the one picked, else the one the character was drawn on
+  const previewColour = previewStyle.colour !== null ? COLOURS[previewStyle.colour]! : PORTRAIT_COLOUR[previewStyle.character as Portrait];
 
   const q = foldForSearch(query);
   const filteredStarters = useMemo(
@@ -61,15 +63,22 @@ export function NewAgentSheet({ open, onClose }: { open: boolean; onClose: () =>
     [teams, q],
   );
 
+  const wear = (style: AvatarStyle) => { setChosen(style); setPreviewStyle(style); };
+  const type = (next: string) => {
+    setName(next);
+    setError(null);
+    if (!genderOfName(next)) return;
+    setPreviewStyle(followName(previewStyle, chosen, named, next));
+    setNamed(next);
+  };
+
   const roll = () => {
     haptics.tick();
     const pool = lang === 'ar' ? NAMES_AR : NAMES_EN;
-    const nextShape = PICKER_SHAPES[Math.floor(Math.random() * PICKER_SHAPES.length)] ?? 'circle';
-    const nextColour = Math.floor(Math.random() * COLOURS.length);
     const nextName = pool[Math.floor(Math.random() * pool.length)] ?? 'Noor';
-    setShape(nextShape);
-    setColour(nextColour);
+    wear(surpriseRandom(previewStyle, Math.random, genderOfName(nextName)));
     setName(nextName);
+    setNamed(nextName);
     setError(null);
   };
 
@@ -116,7 +125,7 @@ export function NewAgentSheet({ open, onClose }: { open: boolean; onClose: () =>
           <View style={s.nameRow}>
             <Field
               value={name}
-              onChangeText={(v) => { setName(v); setError(null); }}
+              onChangeText={type}
               placeholder={t('newAgent.namePlaceholder')}
               style={s.nameField}
               returnKeyType="done"
@@ -125,36 +134,36 @@ export function NewAgentSheet({ open, onClose }: { open: boolean; onClose: () =>
           </View>
 
           <View style={s.shapeGrid}>
-            {PICKER_SHAPES.map((sh) => {
-              const active = sh === shape;
+            {PORTRAITS.map((p) => {
+              const active = p === previewStyle.character;
               return (
                 <Pressable
-                  key={sh}
+                  key={p}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: active }}
-                  accessibilityLabel={sh}
-                  onPress={() => { haptics.tick(); setShape(sh); }}
+                  accessibilityLabel={PORTRAIT_WORDS[lang][p]}
+                  onPress={() => { haptics.tick(); wear(portraitStyle(p)); }}
                   style={[s.shapeTile, active && { backgroundColor: c.surface2, borderColor: c.accent }]}
                 >
-                  <BotFace bot={{ id: `pick-${sh}-${colour}`, color: previewColour, avatarStyle: shapeStyle(sh, colour) }} size={38} />
+                  <BotFace bot={{ id: `pick-${p}`, color: PORTRAIT_COLOUR[p], avatarStyle: portraitStyle(p) }} size={48} />
                 </Pressable>
               );
             })}
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.swatchRow}>
-            {COLOURS.map((hex, idx) => {
-              const active = idx === colour;
+            {BACKDROPS.map((n) => {
+              const active = n === swatchOf(previewStyle);
               return (
                 <Pressable
-                  key={`${hex}-${idx}`}
+                  key={n}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: active }}
-                  accessibilityLabel={`${t('newAgent.colour')} ${idx + 1}`}
-                  onPress={() => { haptics.tick(); setColour(idx); }}
-                  style={[s.swatch, { backgroundColor: hex }, active && { borderWidth: 2.5, borderColor: c.fg }]}
+                  accessibilityLabel={BACKDROP_WORDS[lang][n]}
+                  onPress={() => { haptics.tick(); wear({ ...previewStyle, colour: n }); }}
+                  style={[s.swatch, { backgroundColor: COLOURS[n], borderWidth: 1, borderColor: c.border }, active && { borderWidth: 2.5, borderColor: c.fg }]}
                 >
-                  {active ? <Icon name="check" size={14} color="#ffffff" strokeWidth={2.6} /> : null}
+                  {active ? <Icon name="check" size={14} color={n === 23 || n === 20 ? '#26262c' : '#ffffff'} strokeWidth={2.6} /> : null}
                 </Pressable>
               );
             })}
@@ -284,7 +293,7 @@ const useStyles = makeStyles((t) => ({
   nameField: { flex: 1, borderRadius: radius.pill, textAlign: 'center' },
   shapeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'center' },
   shapeTile: {
-    width: 50, height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+    width: 58, height: 58, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1.5, borderColor: 'transparent',
   },
   swatchRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs, paddingHorizontal: space.xs },

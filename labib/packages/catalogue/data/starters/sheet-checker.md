@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: sheet-check, tidy-data, sql-query
 asks: write
-face: shape=square colour=5 expression=suspicious
+face: character=man-9
 temperament: careful
 apps: googlesheets, googledrive
 

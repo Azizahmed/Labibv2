@@ -2,7 +2,7 @@
  * @labib/ui: Labib's pieces of the desktop window.
  *
  * - BotAvatar: the face a bot wears (apps/desktop's `components/ui/BotAvatar.tsx` re-exports it).
- * - FacePicker: the look picker (studio operations and "Surprise me").
+ * - FacePicker: the look picker (the twenty characters, their backgrounds and "Surprise me").
  * - Hire a team: the gallery, the new-agent page and their host (`openHire`, `mountHire`).
  * - i18n: Labib's English and Arabic strings for `t()`.
  * - CloseButton: the one ✕ every panel, page, wizard and dialog closes with, and `useCloseOnEscape` (CloseButton.tsx).
@@ -12,7 +12,7 @@
  * carry stay out of the window's first chunk.
  */
 export { BotAvatar, activityOf, faceOf, type BotFace, type BotPresence, type FaceInput } from './BotAvatar';
-export { FacePicker, pickShapeFor, wearsCharacter, wearsShape, type FacePickerProps } from './FacePicker';
+export { FacePicker, wearsPortrait, type FacePickerProps } from './FacePicker';
 export { closeHire, defaultEngine, getHireUi, openHire, openTeamWizard, showHirePage, subscribeHire, usableProviders, type HireBridge, type HirePage, type HireUi, type ProviderChoice } from './hireStore';
 export { failureText, hireAgent, hireTeam, hireWizard, NoEngine, teamWizard } from './hireActions';
 export { searchTeams, styleOfFace, teamCards, type MemberCard, type TeamCard } from './teams';

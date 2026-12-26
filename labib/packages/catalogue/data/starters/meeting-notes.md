@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: minutes-from-notes, decision-memo, email-draft
 asks: write
-face: shape=squircle colour=7 expression=attentive
+face: character=man-10
 temperament: calm
 apps: googlecalendar, googledocs, gmail
 

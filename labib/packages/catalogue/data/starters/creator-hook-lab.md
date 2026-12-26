@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: hook-writing, social-post
 asks: write
-face: character=malu expression=excited
+face: character=man-5 colour=20
 temperament: warm
 apps: site:instagram.com, site:tiktok.com, site:snapchat.com
 

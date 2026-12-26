@@ -47,6 +47,9 @@ import { closeTasks } from '@labib/ui/tasks';
 import { LabibAgentMark } from '../../features/bots/LabibAgentHost'; // LABIB: Labib's own agent's badge beside its name (item 49)
 import { PlusMenu } from '../../features/rail/PlusMenu'; // LABIB: the + beside the workspace switcher: Search, New agent, Hire a team
 import { startConnect } from '../../features/apps/appsData'; // LABIB: a hired ready agent's missing apps, connected the Apps way
+import { hirePickers } from '../../features/bots/HirePickers'; // LABIB: New agent's model, permissions and folder, in the side panel's own pickers
+import { browseFolder } from '../../features/bots/browseFolder'; // LABIB: a cloud computer's folders
+import { openSharedAgentFile } from '../../features/bots/AddSharedAgentDialog'; // LABIB: an agent's file from New agent
 import { listWords } from '@labib/ui/appWords'; // LABIB: names kept whole in Arabic
 
 /**
@@ -77,8 +80,14 @@ export const hireBridge = (): HireBridge => ({
   homeDir: getState().system?.homeDir,
   teamFolders: getState().groups.flatMap((g) => (g.folder ? [g.folder] : [])),
   pickFolder: useCloudLink.getState().computer === 'cloud' ? undefined : async () => (await native().pickFiles({ directories: true }).catch(() => [] as string[]))[0] ?? null,
+  // LABIB: a cloud computer's folders, listed in the page (no folder window here can look into it)
+  ...(useCloudLink.getState().computer === 'cloud' ? { browseFolder } : {}),
   // LABIB: a ready agent's missing apps connect through the window's own Apps flow (Composio's sign-in first when needed)
   connectApp: (slug) => startConnect({ slug, name: slug, categories: [], authKind: 'oauth' }),
+  // LABIB: New agent's "Import a file": the shared-agent dialog reads it, shows it whole, then adds it
+  importFile: openSharedAgentFile,
+  // LABIB: New agent changes the model, permissions and folder with the side panel's own pickers
+  pickers: hirePickers,
 });
 /** a pinned bot's picture on its tile: three tiles across the default sidebar, each about 95×92 */
 const PINNED_AVATAR = 56;

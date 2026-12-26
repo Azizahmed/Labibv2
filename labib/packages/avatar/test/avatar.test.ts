@@ -1,11 +1,11 @@
 /** The Rust crate's own unit tests, ported (catalog, style, derive, live, line, pick, studio, render). */
 import { describe, expect, it } from 'vitest';
 import {
-  AVATAR_STATES, CHARACTERS, COLOURS, CURATED, DEFAULT_FACE, EXPRESSIONS, EYE_SIZE_MAX, EYE_SIZE_MIN, FACES, KIT_SHAPES,
+  AVATAR_STATES, CHARACTERS, COLOURS, BACKDROPS, CURATED, DEFAULT_FACE, KIT_DEFAULT_FACE, PORTRAITS, EXPRESSIONS, EYE_SIZE_MAX, EYE_SIZE_MIN, FACES, KIT_SHAPES,
   PICKER_SHAPES, SHAPES, TRANSITIONS, bodyKey, characterStyle, checkStyle, colourForSlot, derivedStyle, faceOf, fluffySvg, hash, hex,
   avatarForBot, currentStyle, lenient, live, nearestSlot, parseFaceLine, parseHex, parseLine, parseStyle, resolveStyle, shade, shapeStyle,
   studio, styleToWire, surprise, surpriseRandom, swatchOf, withExpression, withEyeSize, writeFaceLine, writeLine,
-  PAGE_SWATCHES, body, bodyPath, desaturate,
+  PAGE_SWATCHES, body, bodyPath, desaturate, isPortrait, nearestBackdrop, portraitFor, portraitStyle, styleSvg, wornStyle,
   type Activity, type AvatarState, type AvatarStyle, type Shape,
 } from '../src';
 import { OWL_BEAK, OWL_BEAK_LINE, OWL_BROW, eyeShape, eyes } from '../src/render';
@@ -23,7 +23,7 @@ describe('catalog (catalog.test.ts: the lists are the backend\'s)', () => {
     expect(PICKER_SHAPES).toEqual(KIT_SHAPES);
     expect(PICKER_SHAPES).not.toContain('owl');
     expect(EXPRESSIONS.join()).toBe('own,neutral,attentive,surprised,excited,happy,laughing,angry,sad,scared,suspicious,confused,curious,proud,shy,unimpressed,sleepy');
-    expect(COLOURS).toHaveLength(13);
+    expect(COLOURS).toHaveLength(24); // the kit's twelve, sage, then the backgrounds behind the owner's characters
     expect(FACES).toHaveLength(EXPRESSIONS.length - 1);
     expect(faceOf('own')).toBeNull();
     for (const f of FACES) expect(faceOf(f)).toBe(f);
@@ -80,7 +80,79 @@ describe('style', () => {
     expect(lenient({ shape: 'blob' })).toBeNull();
     expect(lenient(undefined)).toBeNull();
     expect(lenient(null)).toBeNull();
-    expect(lenient({ character: 'fred', expression: 'own' })).toEqual(characterStyle('fred'));
+    expect(lenient({ character: 'fred', expression: 'own' })).toEqual(wornStyle(characterStyle('fred')));
+  });
+});
+
+// LABIB: the owner's twenty characters, 2026-12-26
+describe('the owner\'s characters', () => {
+  it('are twenty, each on its own background or on one of twelve: his eleven and Labib\'s sage', () => {
+    expect(PORTRAITS).toHaveLength(20);
+    expect(BACKDROPS.map((n) => COLOURS[n])).toEqual([
+      '#5a8f7b', '#527999', '#9e5a63', '#b07d5b', '#7a7296', '#649bb5', '#a3738b', '#b5a46d', '#4a8b8c', '#b3726b', '#e2e5e9', '#6e9072',
+    ]);
+    for (const p of PORTRAITS) {
+      expect(BACKDROPS).toContain(swatchOf(portraitStyle(p))); // the one it comes on is one of them too
+      expect(checkStyle(portraitStyle(p))).toBeNull();
+      for (const b of BACKDROPS) expect(checkStyle(portraitStyle(p, b))).toBeNull();
+      expect(checkStyle(portraitStyle(p, 3))).toBe('backdrop');
+    }
+  });
+
+  it('save, read back and write on a catalogue line with their background', () => {
+    const s = portraitStyle('woman-3', 23);
+    expect(lenient(styleToWire(s))).toEqual(s);
+    expect(writeLine(s)).toBe('character=woman-3 colour=23');
+    expect(parseLine('character=woman-3 colour=23')).toEqual({ ok: true, style: s });
+    expect(parseLine('character=woman-3 colour=3').ok).toBe(false);
+  });
+
+  it('keep the person and change only the tile when a background is picked', () => {
+    const s = studio.pickColour(portraitStyle('man-4'), 14);
+    expect(s).toEqual(portraitStyle('man-4', 14));
+    const drawn = (x: AvatarStyle) => styleSvg(x, { id: 'p' });
+    const person = (svg: string) => /<image [^>]+>/.exec(svg)?.[0];
+    expect(person(drawn(s))).toBe(person(drawn(portraitStyle('man-4'))));
+    expect(drawn(s)).toContain('fill="#527999"');
+    expect(drawn(portraitStyle('man-4'))).toContain('fill="#b5a46d"');
+    // picked again, the character stands as it was drawn
+    expect(studio.pickCharacter(s, 'man-4')).toEqual(portraitStyle('man-4'));
+  });
+
+  it('each have a picture of their own', () => {
+    const pictures = PORTRAITS.map((p) => /base64,([^"]+)"/.exec(styleSvg(portraitStyle(p), { id: 'p' }))![1]!);
+    expect(new Set(pictures).size).toBe(20);
+    for (const p of pictures) expect(Buffer.from(p, 'base64').subarray(8, 12).toString()).toBe('WEBP');
+  });
+
+  it('show what the agent does without touching the person, on any background', () => {
+    const at = (state: AvatarState) => styleSvg(portraitStyle('man-3', 23), { id: 'p', state });
+    expect(at('thinking')).toContain('class="ff-thinking"');
+    expect(at('writing')).toContain('class="ff-ink"');
+    expect(at('notification')).toContain('class="ff-ping"');
+    expect(at('asleep')).toContain('class="ff-zzz"');
+    expect(at('idle')).not.toMatch(/ff-(thinking|ink|ping|zzz)/);
+  });
+
+  it('are what every agent wears: a bot without a face, and one saved with the kit, always the same one', () => {
+    const seen = new Set<string>();
+    for (let n = 0; n < 200; n++) {
+      const s = portraitFor(`agent-${n}`);
+      expect(portraitFor(`agent-${n}`)).toEqual(s);
+      seen.add(s.character!);
+    }
+    expect(seen.size).toBe(20);
+    for (const old of [...CURATED, shapeStyle('cloud'), characterStyle('fred')]) {
+      const worn = wornStyle(old);
+      expect(isPortrait(worn.character)).toBe(true);
+      expect(checkStyle(worn)).toBeNull();
+      expect(wornStyle(worn)).toBe(worn);
+      expect(lenient(old)).toEqual(worn);
+    }
+    expect(wornStyle(shapeStyle('cloud', 7)).colour).toBe(14); // the blue cloud stands on blue
+    // softer than the colours they stand for, so matched by hue: each is its own nearest, a bright pink the dusty pink
+    for (const n of BACKDROPS) expect(nearestBackdrop(Number.parseInt(COLOURS[n]!.slice(1), 16))).toBe(n);
+    expect([0xe83f9a, 0xe8383f, 0x9a6440, 0x3b7be8, 0x36c26a, 0x4a4a55, 0xffffff].map(nearestBackdrop)).toEqual([19, 15, 16, 14, 13, 23, 23]);
   });
 });
 
@@ -190,13 +262,14 @@ describe('pick', () => {
     expect(checkStyle(shapeStyle('circle', 13))).toBe('swatch');
   });
 
-  it('makes the dark gray circle the default face', () => {
-    expect(DEFAULT_FACE).toEqual({ character: null, shape: 'circle', colour: 0, expression: 'own', eyeSize: 1 });
+  it('makes the first character the default face, and keeps the kit\'s dark gray circle for the fixtures', () => {
+    expect(DEFAULT_FACE).toEqual(portraitStyle('man-1'));
+    expect(KIT_DEFAULT_FACE).toEqual({ character: null, shape: 'circle', colour: 0, expression: 'own', eyeSize: 1 });
     expect(COLOURS[0]).toBe('#4a4a55');
-    expect(CURATED[0]).toEqual(DEFAULT_FACE);
-    expect(swatchOf(DEFAULT_FACE)).toBe(0);
-    const r = parseLine(writeLine(DEFAULT_FACE));
-    expect(r).toEqual({ ok: true, style: DEFAULT_FACE });
+    expect(CURATED[0]).toEqual(KIT_DEFAULT_FACE);
+    expect(swatchOf(KIT_DEFAULT_FACE)).toBe(0);
+    expect(swatchOf(DEFAULT_FACE)).toBe(19); // the background it comes on
+    for (const s of [DEFAULT_FACE, KIT_DEFAULT_FACE]) expect(parseLine(writeLine(s))).toEqual({ ok: true, style: s });
   });
 
   it('always changes the body when it surprises', () => {
@@ -213,11 +286,15 @@ describe('pick', () => {
     const now = DEFAULT_FACE;
     const constant = () => 0.25;
     expect(surpriseRandom(now, constant)).toEqual(surpriseRandom(now, constant));
-    expect(surpriseRandom(now, constant)).toEqual(surprise(now, Math.floor(0.25 * 2 ** 32)));
     const seen = new Set<string>();
     let seed = 7;
     const lcg = () => ((seed = (seed * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32);
-    for (let i = 0; i < 50; i++) seen.add(JSON.stringify(surpriseRandom(now, lcg)));
+    for (let i = 0; i < 50; i++) {
+      const next = surpriseRandom(now, lcg);
+      expect(isPortrait(next.character)).toBe(true);
+      expect(next.character).not.toBe(now.character);
+      seen.add(JSON.stringify(next));
+    }
     expect(seen.size).toBeGreaterThan(10);
     expect(checkStyle(surpriseRandom(now))).toBeNull();
   });
@@ -283,7 +360,7 @@ describe('studio', () => {
 
   it('never offers or surprises with the owl', () => {
     expect('pickOwl' in studio).toBe(false);
-    let now: AvatarStyle = DEFAULT_FACE;
+    let now: AvatarStyle = KIT_DEFAULT_FACE;
     for (let n = 0; n < 2000; n++) {
       now = surprise(now, n);
       expect(now.shape, String(n)).not.toBe('owl');
@@ -292,11 +369,12 @@ describe('studio', () => {
 });
 
 describe('a saved owl (wave 2 item 9)', () => {
-  it('reads as the circle in its own colour, face and eyes, wherever a record\'s style is read', () => {
-    const owl = { character: null, shape: 'owl', colour: 5, expression: 'happy', eye_size: 1.2 };
-    expect(lenient(owl)).toEqual({ character: null, shape: 'circle', colour: 5, expression: 'happy', eyeSize: 1.2 });
-    expect(lenient({ shape: 'owl' })).toEqual(shapeStyle('circle'));
-    expect(avatarForBot({ id: 'b1', avatarStyle: { shape: 'owl', colour: 0 } })).toEqual(shapeStyle('circle', 0));
+  it('reads as one of the owner\'s characters, wherever a record\'s style is read; the kit alone draws the circle', () => {
+    const owl = { character: null, shape: 'owl', colour: 5, expression: 'happy', eye_size: 1.2 } as const;
+    expect(isPortrait(lenient(owl)?.character)).toBe(true);
+    expect(lenient(owl)?.colour).toBe(13); // green stays green
+    expect(isPortrait(avatarForBot({ id: 'b1', avatarStyle: { shape: 'owl', colour: 0 } }).character)).toBe(true);
+    expect(currentStyle(shapeStyle('owl', 5))).toEqual(shapeStyle('circle', 5));
     expect(currentStyle(characterStyle('fred'))).toEqual(characterStyle('fred'));
     const cloud = shapeStyle('cloud', 3);
     expect(currentStyle(cloud)).toBe(cloud);

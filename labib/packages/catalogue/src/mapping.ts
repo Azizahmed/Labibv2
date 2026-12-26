@@ -170,7 +170,8 @@ const SHAPE_TO_BOT: Partial<Record<FaceShape, NonNullable<BotCreateParams['shape
 export function interimLook(face: FaceLine): { shape?: NonNullable<BotCreateParams['shape']>; color: string } {
   const body = face.character !== undefined ? CHARACTER_LOOKS[face.character] : undefined;
   const shape = body ? body.shape : face.shape;
-  const color = body ? body.colour : FACE_COLOURS[face.colour ?? 0]!;
+  // a character's own colour, unless it stands on a background somebody picked
+  const color = body && face.colour === undefined ? body.colour : FACE_COLOURS[face.colour ?? 0]!;
   const mapped = shape !== undefined ? SHAPE_TO_BOT[shape] : undefined;
   return { ...(mapped ? { shape: mapped } : {}), color };
 }

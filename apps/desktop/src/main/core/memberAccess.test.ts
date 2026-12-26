@@ -108,6 +108,7 @@ describe('a team member reaches only their own bots and shared ones', () => {
     await refused('routines.create', { botId: boBot.id, name: 'r', prompt: 'p', schedule: '0 9 * * *' });
     await refused('groups.create', { name: 'g', botIds: [boBot.id, cyBot.id] });
     await refused('skills.save', { botId: boBot.id, name: 'x', description: 'x', body: 'x' });
+    await refused('folders.browse', {}); // LABIB: the team computer's folders
     await refused('bots.duplicate', { id: boBot.id });
     // an admin too: a member's bot runs on that member's own logins
     expect((await ada.call('chat.send', { botId: boBot.id, text: 'hi', attachments: [], images: [] })).error?.code).toBe('forbidden');

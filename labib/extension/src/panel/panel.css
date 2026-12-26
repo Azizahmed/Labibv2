@@ -136,7 +136,7 @@ legend { padding: 0; margin-bottom: 5px; }
 .input[aria-invalid] { border-color: var(--lb-danger); }
 html[dir='rtl'] .input[dir='ltr']:placeholder-shown { text-align: end; }
 /* a box that follows what is typed reads as the page does while it is empty (the browser's own answer is left to right) */
-:is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; }
+:is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; unicode-bidi: isolate; }
 textarea.tall { resize: vertical; line-height: inherit; }
 .at { display: flex; align-items: center; gap: 6px; direction: ltr; }
 .switch { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; }

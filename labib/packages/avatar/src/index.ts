@@ -4,8 +4,9 @@
  *
  * - catalog: characters, shapes, expressions, colours, states.
  * - style: a saved style and its rules (`parseStyle`, `lenient`).
- * - derive: the face an agent has before anybody picks one (`derivedStyle`).
- * - render: the face as SVG markup (`fluffySvg`, `styleSvg`).
+ *   `portraitFor`: the character an agent has before anybody picks one. `wornStyle`: an older face as one of the twenty.
+ * - derive: the kit's own derived face (the fixtures').
+ * - render: the face as SVG markup (`styleSvg`); portrait: the owner's characters, their pictures in portraitArt.
  * - live: which state a face shows, from what the app knows.
  * - pick: curated faces and "Surprise me".
  * - line: a face on one catalogue line.

@@ -14,7 +14,7 @@ lead: 1
 engine: claude-code
 skills: decision-memo, triage-bug-reports
 asks: command
-face: character=nexo expression=attentive
+face: character=man-10 colour=17
 apps: github
 
 @@@ agent 1 routine 1
@@ -24,28 +24,28 @@ when: workdays 09:00
 engine: codex
 skills: commit-message
 asks: write, edit, command
-face: shape=squircle colour=6 expression=curious
+face: character=woman-3
 apps: github
 
 @@@ agent 3
 engine: claude-code
 skills: unit-tests
 asks: write, edit, command
-face: shape=square colour=9 expression=suspicious
+face: character=man-5 colour=20
 apps: github
 
 @@@ agent 4
 engine: claude-code
 skills: diff-review
 asks: command
-face: character=vita expression=attentive
+face: character=woman-7
 apps: github
 
 @@@ agent 5
 engine: any
 skills: version-notes, write-docs
 asks: write, edit
-face: shape=pebble colour=11 expression=happy
+face: character=man-9
 apps: github
 
 @@@ agent 5 routine 1
