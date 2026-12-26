@@ -157,7 +157,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
         log: (level, msg) => ctx.log[level](msg),
         mainWindow: async () => (await windows()).mainWindow(),
         isQuitting: () => quitting?.() ?? false,
-      }), { windowless: true });
+      }), { windowless: true, fastFetch: globalThis.fetch });
     },
     chatChannels: (ctx) => createChatChannels(ctx),
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),

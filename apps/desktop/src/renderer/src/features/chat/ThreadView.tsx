@@ -158,11 +158,22 @@ export function ThreadView() {
   });
 
   // no model or mode pickers yet (a new bot or thread, or an agent no chat has used): start its agent so they arrive now
+  const connected = useStore((s) => s.conn === 'connected' && s.hydrated);
   const needsWarm = !!bot && (!thread || !thread.models.length || !thread.modes.length);
   useEffect(() => {
     // (a chat or bot shown before the computer has made it waits for its own id)
-    if (needsWarm && bot && !bot.id.startsWith('local:') && !thread?.id.startsWith('local:')) rpc('threads.warm', { botId: bot.id, threadId: thread?.id }).catch(() => undefined);
-  }, [needsWarm, bot?.id, bot?.providerId, thread?.id]);
+    if (!bot || bot.id.startsWith('local:') || thread?.id.startsWith('local:')) return;
+    if (needsWarm) {
+      rpc('threads.warm', { botId: bot.id, threadId: thread?.id }).catch(() => undefined);
+      return;
+    }
+    // LABIB: pre-warm the active chat's ACP session while the person reads/types so sending a message avoids cold-start latency
+    if (!connected) return;
+    const timer = setTimeout(() => {
+      rpc('threads.warm', { botId: bot.id, threadId: thread?.id, session: true }).catch(() => undefined);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [connected, needsWarm, bot?.id, bot?.providerId, thread?.id]);
 
   const send = useCallback(async (text: string, images: { mimeType: string; data: string }[], files?: File[]) => {
     if (!bot) { ui.openModal({ kind: 'new-bot' }); return false; }
@@ -177,7 +188,6 @@ export function ThreadView() {
   // written in it and has the bot say the first thing there (core `ChatService.openThread`); a computer from before
   // returns it as it is. Once per thread a run, and only for the bot's current thread: on an older empty one it would
   // start another.
-  const connected = useStore((s) => s.conn === 'connected' && s.hydrated);
   const opened = useRef(new Set<string>());
   /** the chat whose opening the computer refused (its key): the landing says so, with Try again */
   const [openFailed, setOpenFailed] = useState<string | null>(null);

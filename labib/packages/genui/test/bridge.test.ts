@@ -47,4 +47,10 @@ describe('the card tools on the bridge', () => {
     // no name in the example is half Latin: every name there is the Arabic the sources write
     for (const c of CARD_EXAMPLE_CALLS) expect(JSON.stringify(c.props).replace(/https?:\/\/[^"]+/g, '')).not.toMatch(/[؀-ۿ]ـ?[A-Za-z]|[A-Za-z][؀-ۿ]/);
   });
+
+  it('tells agents to emit ready cards in parallel in one turn and omit club logos that Labib auto-fetches', () => {
+    const d = genuiTools.show_component.description;
+    expect(d).toMatch(/in parallel in the SAME turn with status "ready" directly/);
+    expect(d).toMatch(/omit for clubs and Labib automatically fetches official crests/);
+  });
 });

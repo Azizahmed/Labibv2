@@ -129,7 +129,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
         log: (level, msg) => o.log[level](msg),
       }),
       log: (level, msg) => o.log[level](msg),
-    }), { windowless: true }),
+    }), { windowless: true, fastFetch: globalThis.fetch }),
     ...(pool && cfg.netHold ? { netHold: (ctx) => (hold = startNetHold(ctx, { pool, runtime: leased, socketPath: cfg.netHold!.socketPath, ready: readyFile(cfg.netHold!.readyPath), starting: readyFile(join(dirname(cfg.netHold!.readyPath), 'net-starting')), ...(cfg.netHold!.group !== undefined ? { group: cfg.netHold!.group } : {}), log: o.log })) } : {}),
     ...o.override,
   };

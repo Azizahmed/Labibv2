@@ -57,11 +57,13 @@ export interface CdpBrowserOptions {
 
 export const CDP_MAX_TABS = 6;
 export const CDP_IDLE_MS = 10 * 60_000;
-const LOAD_MS = 20_000;
-const QUIET_MS = 3000;
-/** after that, how long a page's scripts may go on writing its text before it is read as it is (default 2.5 s), looked at every `TEXT_STEP_MS` */
-const TEXT_MS = 2500;
-const TEXT_STEP_MS = 300;
+const LOAD_MS = 10_000;
+/** once DOMContentLoaded fires, wait at most this long for full `load` so slow ads/trackers don't stall reading */
+const DOM_GRACE_MS = 1200;
+const QUIET_MS = 800;
+/** after that, how long a page's scripts may go on writing its text before it is read as it is (default 1 s), looked at every `TEXT_STEP_MS` */
+const TEXT_MS = 1000;
+const TEXT_STEP_MS = 150;
 /** before the one more try a load gets when the network failed under it */
 const RETRY_MS = 700;
 /** the most one protocol call may take */
@@ -84,7 +86,8 @@ interface Tab {
   world?: number;
   /** bumped when the main frame goes to another document */
   navs: number;
-  /** the document now in the page has finished loading, and its own requests have quietened */
+  /** the document now in the page has finished DOM parse, finished loading, and its own requests have quietened */
+  domFired: boolean;
   loadFired: boolean;
   quietFired: boolean;
   /** what the site answered for the document now in the page (200, 403, 404…), once known */
@@ -92,8 +95,8 @@ interface Tab {
   /** the request of the navigation under way, whose answer is the document's */
   navRequest?: string;
   lastUsed: number;
-  /** told when the main frame's load ends, or the page's requests quieten */
-  waiters: Set<(what: 'load' | 'quiet' | 'gone') => void>;
+  /** told when the main frame's DOM or load ends, or the page's requests quieten */
+  waiters: Set<(what: 'dom' | 'load' | 'quiet' | 'gone') => void>;
 }
 
 type Params = Record<string, unknown>;
@@ -134,7 +137,7 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
   let reaper: ReturnType<typeof setInterval> | undefined;
 
   const notify = (t: Tab) => { for (const fn of listeners) { try { fn(t.id); } catch { /* a listener's own trouble */ } } };
-  const wake = (t: Tab, what: 'load' | 'quiet' | 'gone') => { for (const w of [...t.waiters]) w(what); };
+  const wake = (t: Tab, what: 'dom' | 'load' | 'quiet' | 'gone') => { for (const w of [...t.waiters]) w(what); };
 
   const finish = (t: Tab) => {
     if (t.closed) return;
@@ -207,6 +210,7 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
         t.url = String(f.url ?? t.url);
         t.world = undefined;
         t.navs++;
+        t.domFired = false;
         t.loadFired = false;
         t.quietFired = false;
         notify(t);
@@ -231,8 +235,13 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
         // also the end of a load that never became a document (a download turned down, an empty answer)
         if (p.frameId === t.frameId) { t.loading = false; t.loadFired = true; wake(t, 'load'); notify(t); }
         return;
+      case 'Page.domContentEventFired':
+        t.domFired = true;
+        wake(t, 'dom');
+        return;
       case 'Page.loadEventFired':
         t.loading = false;
+        t.domFired = true;
         t.loadFired = true;
         wake(t, 'load');
         return;
@@ -312,7 +321,7 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
     await start();
     const { targetId } = await call('Target.createTarget', { url: 'about:blank' }) as { targetId: string };
     const { sessionId } = await call('Target.attachToTarget', { targetId, flatten: true }) as { sessionId: string };
-    const t: Tab = { id: String(next++), targetId, sessionId, frameId: '', url: 'about:blank', title: '', loading: false, closed: false, navs: 0, loadFired: true, quietFired: true, lastUsed: Date.now(), waiters: new Set() };
+    const t: Tab = { id: String(next++), targetId, sessionId, frameId: '', url: 'about:blank', title: '', loading: false, closed: false, navs: 0, domFired: true, loadFired: true, quietFired: true, lastUsed: Date.now(), waiters: new Set() };
     tabs.set(t.id, t);
     bySession.set(sessionId, t);
     try {
@@ -341,14 +350,22 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
     return true;
   }
 
-  /** until the page's document has loaded (at most `loadMs`), then until its own requests quieten (at most `quietMs`) */
+  /** until the page's document has loaded (with a short cap after DOMContentLoaded), then until requests quieten */
   async function loaded(t: Tab): Promise<void> {
     const wait = (want: 'load' | 'quiet', ms: number) => new Promise<void>((resolve) => {
-      const done = () => { clearTimeout(timer); t.waiters.delete(on); resolve(); };
-      const on = (what: 'load' | 'quiet' | 'gone') => { if (what === want || what === 'gone') done(); };
+      let domTimer: ReturnType<typeof setTimeout> | undefined;
+      const done = () => { clearTimeout(timer); clearTimeout(domTimer); t.waiters.delete(on); resolve(); };
+      const on = (what: 'dom' | 'load' | 'quiet' | 'gone') => {
+        if (what === want || what === 'gone') done();
+        else if (want === 'load' && what === 'dom' && !domTimer) {
+          domTimer = setTimeout(done, Math.min(DOM_GRACE_MS, ms));
+          (domTimer as { unref?: () => void }).unref?.();
+        }
+      };
       const timer = setTimeout(done, ms);
       (timer as { unref?: () => void }).unref?.();
       t.waiters.add(on);
+      if (want === 'load' && t.domFired) on('dom');
     });
     if (!t.closed && !t.loadFired) await wait('load', o.loadMs ?? LOAD_MS);
     if (!t.closed && !t.quietFired) await wait('quiet', o.quietMs ?? QUIET_MS);
@@ -438,7 +455,7 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
         await sleep(150);
         if (t.closed || (t.navs === navsBefore && !t.loading)) return;
         // the action set off a load that has not reached its document yet: the end to wait for is that one's
-        if (t.navs === navsBefore && !loadingBefore) { t.loadFired = false; t.quietFired = false; }
+        if (t.navs === navsBefore && !loadingBefore) { t.domFired = false; t.loadFired = false; t.quietFired = false; }
         await loaded(t);
         await refresh(t);
       },
@@ -460,6 +477,7 @@ export function createCdpBrowser(o: CdpBrowserOptions): WebBrowser & { /** ends 
       const t = existing ?? await newTab();
       let r: { errorText?: string; loaderId?: string };
       for (let attempt = 0; ; attempt++) {
+        t.domFired = false;
         t.loadFired = false;
         t.quietFired = false;
         t.status = undefined;
@@ -571,6 +589,7 @@ export function chromiumArgs(o: { userDataDir: string; noSandbox?: boolean }): s
     '--headless=new', '--remote-debugging-pipe', `--user-data-dir=${o.userDataDir}`,
     '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--disable-dev-shm-usage', '--disable-background-networking', '--disable-sync',
     '--disable-extensions', '--disable-component-extensions-with-background-pages', '--password-store=basic', '--mute-audio', '--hide-scrollbars',
+    '--blink-settings=imagesEnabled=false',
     `--window-size=${VIEW.width},${VIEW.height}`, '--renderer-process-limit=2',
     ...(o.noSandbox ? ['--no-sandbox'] : []),
     'about:blank',

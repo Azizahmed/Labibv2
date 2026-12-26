@@ -37,16 +37,20 @@ export const WEB_PARTITION = 'persist:labib-web';
 export const CALL_MS = 2 * 60_000;
 /** how long a call waits once the page asked for the user */
 export const USER_MS = 10 * 60_000;
-/** after the page loads, how long to wait for its tools (it may register them after its scripts ran) */
-const SETTLE_MS = 2500;
-/** …and how long the list must stay the same to be taken as done */
-const QUIET_MS = 400;
+/** after the page loads, how long to wait for WebMCP tools when the page registers some */
+const SETTLE_MS = 800;
+/** …and how long to wait when a page has registered no tools yet (most normal sites offer none) */
+const EMPTY_TOOLS_WAIT_MS = 350;
+/** …and how long the tools list must stay the same to be taken as done */
+const QUIET_MS = 200;
 /** the most one page-tools step may take in the page */
 const PAGE_STEP_MS = 10_000;
 /** how long an action waits for the load it set off */
-const LOAD_MS = 15_000;
+const LOAD_MS = 10_000;
 /** the most `web_open` waits for a page's load to end before the page is read as it is */
-const OPEN_MS = 25_000;
+const OPEN_MS = 10_000;
+/** once DOMContentLoaded (`dom-ready`) fires, how much longer to wait for slow ads/subresources before proceeding */
+const DOM_GRACE_MS = 800;
 /** the permissions a page may have without asking the user (none of them reaches a device or the user's data) */
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write', 'fullscreen', 'pointerLock']);
 /** viewport size for background tabs (used whenever an unshown window has no content size yet) */
@@ -83,6 +87,8 @@ interface Tab {
   label?: string;
   tools: PageTool[];
   native: boolean;
+  /** preload reported ready on the current document */
+  ready: boolean;
   /** bumped on every report, so `open` knows the list moved */
   reports: number;
   lastReport: number;
@@ -241,7 +247,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     const own = new BaseWindow({ width: DEFAULT_WIDTH, height: DEFAULT_HEIGHT, show: false, skipTaskbar: true, autoHideMenuBar: true, title: windowTitle(o.lang(), '', label) });
     const view = new WebContentsView({ webPreferences: webPreferences() });
     const wc = view.webContents;
-    const t: Tab = { id: String(next++), own, view, wc, closed: false, ...(label ? { label } : {}), tools: [], native: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0, navs: 0 };
+    const t: Tab = { id: String(next++), own, view, wc, closed: false, ...(label ? { label } : {}), tools: [], native: false, ready: false, reports: 0, lastReport: 0, pending: new Map(), waitingForUser: 0, navs: 0 };
     wc.setAudioMuted(true);
     own.contentView.addChildView(view);
     fit(t);
@@ -260,6 +266,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       if (!e.isMainFrame || e.isSameDocument) return;
       t.navs += 1;
       t.tools = [];
+      t.ready = false;
       t.reports += 1;
       t.lastReport = Date.now();
       if (t.waitingForUser) {
@@ -295,6 +302,7 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
         t.lastReport = Date.now();
         notify(t);
       } else if (kind === 'ready') {
+        t.ready = true;
         t.native = rest[0] === 'native';
       } else if (kind === 'done') {
         const p = t.pending.get(String(rest[0]));
@@ -362,12 +370,13 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
     ...(t.status !== undefined ? { status: t.status } : {}),
   });
 
-  /** after a load: until the tools' list has been quiet a moment, at most SETTLE_MS */
+  /** after a load: wait briefly for WebMCP tools without stalling normal pages that offer none */
   const settle = async (t: Tab, since: number) => {
     const t0 = Date.now();
     while (Date.now() - t0 < SETTLE_MS && !t.closed) {
       if (t.reports > since && Date.now() - t.lastReport >= QUIET_MS && t.tools.length) return;
-      await new Promise((r) => setTimeout(r, 100));
+      if (!t.tools.length && Date.now() - t0 >= (t.ready ? QUIET_MS : EMPTY_TOOLS_WAIT_MS)) return;
+      await new Promise((r) => setTimeout(r, 50));
     }
   };
 
@@ -442,9 +451,15 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
   async function close(tabId: string): Promise<boolean> {
     const t = live(tabId);
     if (!t) return true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const closed = new Promise<void>((resolve) => {
+      const done = () => { clearTimeout(timer); resolve(); };
+      timer = setTimeout(done, 300);
+      t.wc.once('destroyed', done);
+    });
     t.wc.close({ waitForBeforeUnload: true });
-    // a page with unsaved changes may stay (beforeunload)
-    await new Promise((r) => setTimeout(r, 300));
+    if (!t.closed) await closed;
+    else clearTimeout(timer);
     return t.closed;
   }
 
@@ -457,12 +472,25 @@ export function createElectronBrowser(o: ElectronBrowserOptions): WebBrowser {
       const since = t.reports;
       t.status = undefined;
       try {
-        // a page whose last request never ends (an advert, a stream) would hold the agent for ever: after OPEN_MS it is
-        // read as it is, still loading
+        // a page whose last request never ends (an advert, a stream) would hold the agent for ever: once dom-ready
+        // fires, allow a short grace for subresources/hydration, and cap the entire load at OPEN_MS
         const load = t.wc.loadURL(url);
         load.catch(() => undefined);
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        await Promise.race([load, new Promise<void>((r) => { timer = setTimeout(r, OPEN_MS); })]).finally(() => clearTimeout(timer));
+        let maxTimer: ReturnType<typeof setTimeout> | undefined;
+        let domTimer: ReturnType<typeof setTimeout> | undefined;
+        let onDomReady: (() => void) | undefined;
+        await Promise.race([
+          load,
+          new Promise<void>((r) => {
+            maxTimer = setTimeout(r, OPEN_MS);
+            onDomReady = () => { domTimer = setTimeout(r, DOM_GRACE_MS); };
+            t.wc.once('dom-ready', onDomReady);
+          }),
+        ]).finally(() => {
+          clearTimeout(maxTimer);
+          clearTimeout(domTimer);
+          if (onDomReady && !t.wc.isDestroyed()) t.wc.removeListener('dom-ready', onDomReady);
+        });
       } catch (e) {
         // a redirect or a page that moves on by itself aborts the first load: what loaded in the end counts
         const msg = e instanceof Error ? e.message : String(e);

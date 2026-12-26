@@ -32,7 +32,14 @@ const OWN_TOOLS = new Set(['apps_search', 'apps_tool_schemas', 'ask_user', 'ask_
   // LABIB: Share links (labib/packages/share): share_page asks the person on its own card, so no second ask before it
   'share_page', 'list_shared_pages', 'revoke_shared_page',
   // LABIB: a bot's own role line (wave 2 item 3): its own setting, like its memory
-  'set_role']);
+  'set_role',
+  // LABIB: Labib's own UI cards, read-only web viewing (site actions still gate inside webmcp), tasks, notes & reference search
+  'show_component', 'update_component', 'read_component',
+  'web_open', 'web_read', 'web_close', 'web_tools',
+  'task_capture', 'task_list', 'task_update',
+  'note_list', 'note_read', 'note_create', 'note_update',
+  'file_search', 'file_outline', 'file_read_section',
+  'run_routine']);
 const SETUP_TOOLS = new Set([...OWN_TOOLS, 'save_skill']);
 
 /** The bridge tool a permission request is for (`mcp__appubot__ask_user`, `appubot.ask_user`, OpenCode's `appubot_ask_user`, Cursor's `appubot-ask_user: ask_user`…), if it is one. */
