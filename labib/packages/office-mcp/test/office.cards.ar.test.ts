@@ -32,15 +32,15 @@ describe('the Office manager’s cards in Arabic', () => {
     expect(card.question).toContain('• المظهر: داكن (الآن: حسب النظام)');
     expect(card.question).toContain('مظهر النافذة');
     expect(card.question).not.toMatch(english);
-    expect(card.options).toEqual(['اسمح', 'لا تسمح']);
-    answer(card, 'اسمح');
+    expect(card.options).toEqual(['السماح', 'رفض']);
+    answer(card, 'السماح');
     expect((await done).text).toBe('Done: theme is now dark.');
     expect(o.core.services.settings.get().theme).toBe('dark');
   });
 
   it('«لا تسمح» changes nothing', async () => {
     const { card, done } = await propose('setting_suggest', { key: 'chat_view', value: 'everything' });
-    answer(card, 'لا تسمح');
+    answer(card, 'رفض');
     expect((await done).text).toContain('did not allow');
     expect(o.core.services.settings.get().chatView).toBe('answers');
   });
@@ -50,14 +50,14 @@ describe('the Office manager’s cards in Arabic', () => {
     expect(a.card.question).toContain('يقترح لبيب تغييرا في الأمان:');
     expect(a.card.question).toContain('• وضع الموافقة لدى Ada: «تلقائي» (الآن: «وصول كامل»)');
     expect(a.card.question).not.toMatch(english);
-    answer(a.card, 'لا تسمح');
+    answer(a.card, 'رفض');
     await a.done;
     const b = await propose('safety_open', { area: 'vault' });
     expect(b.card.question).toContain('يطلب منك لبيب فتح صفحة في الإعدادات:');
     expect(b.card.question).toContain('صفحة الخزنة');
     expect(b.card.question).toContain('لا يراه مدير المكتب أبدا');
     expect(b.card.question).not.toMatch(english);
-    answer(b.card, 'لا تسمح');
+    answer(b.card, 'رفض');
     await b.done;
   });
 
@@ -66,16 +66,16 @@ describe('the Office manager’s cards in Arabic', () => {
     expect(card.question).toContain('يريد لبيب تغيير Ada:');
     expect(card.question).toContain('• الوظيفة: Chases invoices (كانت: Keeps the books)');
     expect(card.question).toContain('• مثبّت: نعم');
-    expect(card.options).toEqual(['اسمح', 'لا تسمح']);
-    answer(card, 'اسمح');
+    expect(card.options).toEqual(['السماح', 'رفض']);
+    answer(card, 'السماح');
     expect((await done).text).toContain('Done: Ada changed');
   });
 
   it('a hire: the card is in Arabic and so is the team', async () => {
     const { card, done } = await propose('hire_team', { team: 'operations-office' });
-    expect(card.question).toContain('يريد لبيب توظيف فريق:');
-    expect(card.options).toEqual(['اسمح', 'لا تسمح']);
-    answer(card, 'لا تسمح');
+    expect(card.question).toContain('يقترح لبيب إضافة فريق:');
+    expect(card.options).toEqual(['السماح', 'رفض']);
+    answer(card, 'رفض');
     expect((await done).text).toContain('did not allow');
   });
 });

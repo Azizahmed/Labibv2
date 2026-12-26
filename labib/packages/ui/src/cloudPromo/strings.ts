@@ -2,8 +2,8 @@
 type Table = Record<string, string>;
 
 export const CLOUD_PROMO_EN: Table = {
-  'labib.cloudPromo.title': 'Keep your bots working 24/7',
-  'labib.cloudPromo.line': 'A computer in the cloud for your bots, on even when this one sleeps.',
+  'labib.cloudPromo.title': 'Keep your agents working 24/7',
+  'labib.cloudPromo.line': 'A computer in the cloud for your agents, on even when this one sleeps.',
   'labib.cloudPromo.seePlans': 'See plans',
   'labib.cloudPromo.try_one': 'Try free for {count} day',
   'labib.cloudPromo.try_other': 'Try free for {count} days',
@@ -14,8 +14,8 @@ export const CLOUD_PROMO_EN: Table = {
 
 export const CLOUD_PROMO_AR: Table = {
   'labib.cloudPromo.title': 'وكلاؤك يعملون على مدار الساعة',
-  'labib.cloudPromo.line': 'كمبيوتر في السحابة لوكلائك، يعمل حتى حين ينام هذا الكمبيوتر.',
-  'labib.cloudPromo.seePlans': 'اطّلع على الباقات',
+  'labib.cloudPromo.line': 'كمبيوتر سحابي للوكلاء، يستمر عليه العمل أثناء سكون هذا الكمبيوتر.',
+  'labib.cloudPromo.seePlans': 'عرض الباقات',
   'labib.cloudPromo.try_zero': 'جرّبه مجانا',
   'labib.cloudPromo.try_one': 'جرّبه مجانا يوما واحدا',
   'labib.cloudPromo.try_two': 'جرّبه مجانا يومين',

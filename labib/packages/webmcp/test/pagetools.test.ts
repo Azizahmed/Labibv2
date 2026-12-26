@@ -227,7 +227,7 @@ describe('web_click, web_type and web_scroll', () => {
   });
 
   it('ask in Arabic on an Arabic computer, with names kept in their own direction', async () => {
-    const { host, cards, setLang } = setup(['اسمح']);
+    const { host, cards, setLang } = setup(['السماح']);
     setLang('ar-SA');
     await host.call(chat, 'web_open', { url: 'https://login.example/' });
     await host.call(chat, 'web_read', { tab_id: '1' });

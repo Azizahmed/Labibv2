@@ -39,7 +39,7 @@ export function ConnectNeeds({ name, apps, bridge, onDone }: { name: string; app
 
   return (
     <div className="lb-needs" data-connect-needs>
-      <h2 className="lb-section" style={{ margin: 0, fontSize: 18 }}>{t('labib.connect.heading', { name })}</h2>
+      <h2 className="lb-section lb-title" style={{ margin: 0, fontSize: 23 }}>{t('labib.connect.heading', { name })}</h2>
       <p className="lb-lede">{t('labib.connect.lede')}</p>
       {apps.map((a) => {
         if (isSite(a)) {

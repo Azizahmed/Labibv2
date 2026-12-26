@@ -995,7 +995,7 @@ export const en = {
   'shared.limit.signedOut': 'Not signed in',
   // where the numbers came from: one of the names in shared.limit.sources
   'shared.limit.yourPlan': 'your plan',
-  'shared.limit.sourcesAgents': 'Read from the agents with your own sign-in.',
+  'shared.limit.sourcesAgents': 'Read from the engines with your own sign-in.',
   // {list}: names like "Claude and ChatGPT"
   'shared.limit.sources': 'Read from {list} with your own sign-in.',
 
@@ -1452,7 +1452,7 @@ export const en = {
   'shared.effort.ultra': 'Ultra',
   'shared.effort.default': 'Default',
   // Workflows (workflows.ts): why a step can't run, and a dry run's stand-in for a bot's reply
-  'shared.workflow.noBot': 'Pick a bot',
+  'shared.workflow.noBot': 'Pick an agent',
   'shared.workflow.sample': '{bot}’s reply',
   'shared.workflow.noFile': 'Choose a file',
   'shared.workflow.badFile': 'Use a picture, a clip or a sound',
@@ -1465,7 +1465,7 @@ export const en = {
   'shared.workflow.send.needsMessage': 'Reply and react need a run a message started',
   'shared.workflow.send.notFromMessage': 'This run didn’t start from a message',
   'shared.workflow.sampleModel': 'The model’s reply',
-  'shared.workflow.botGone': 'That bot was removed. Pick another',
+  'shared.workflow.botGone': 'That agent was removed. Pick another',
   'shared.workflow.noTask': 'Write a task',
   'shared.workflow.noPrompt': 'Write a prompt',
   'shared.workflow.noQuestion': 'Write a question',

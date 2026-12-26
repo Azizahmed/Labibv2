@@ -6,6 +6,7 @@ import { t, tn } from '@appubot/chat-core'; // LABIB: the billing page's line in
 // set apart from the Arabic around them so "SAR 199 + 4 extra seats × SAR 75" keeps its order right to left
 import { computerWords, dateWords, intervalWords, keepDaysWords, peopleWords, planWords, priceAWord, priceWords, question, subscriptionOfferWords } from '@labib/ui/accountPages';
 import { ChevronRight, CreditCard, Download, ExternalLink, FileText, MoreHorizontal, Users, X } from '../../../components/ui/icons';
+import { heading } from '@labib/ui/kashida'; // LABIB: a heading's مدة
 import { Badge, Button, Dialog, Icon, Menu, SETTINGS_SECTION_TITLE, SettingsCard, type MenuItem } from '../../../components/ui';
 import { useNow } from '../../../lib/hooks';
 import { machineParams } from '../../../lib/i18n'; // LABIB: "this Mac" in the interface's language
@@ -54,7 +55,8 @@ function Section({ id, title, description, action, children }: { id?: string; ti
     <section id={id ?? settingAnchorId(title)} className="flex scroll-mt-24 flex-col gap-3">
       <div>
         <div className="flex min-h-7 items-center justify-between gap-4">
-          <h2 className={SETTINGS_SECTION_TITLE}>{title}</h2>
+          {/* LABIB: drawn with its مدة, read out without it, as SettingsGroup's */}
+          <h2 className={SETTINGS_SECTION_TITLE} {...heading(title)} />
           {action}
         </div>
         {description ? <p className="text-ui leading-5 text-muted">{description}</p> : null}

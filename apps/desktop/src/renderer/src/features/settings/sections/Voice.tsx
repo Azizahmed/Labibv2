@@ -1,6 +1,7 @@
 // Settings › Voice, for people: the model that hears you (picked from "All speech models", which downloads it), the
 // language it expects where it takes one, the model that reads replies and its voice (with a sample), Telegram voice
 // replies, and a folded Storage list of what's downloaded.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useEffect, useId, useState } from 'react';
 import {
   ASR_LEADERBOARD, findVoiceModel, voiceFor,
@@ -267,7 +268,7 @@ function ModelList({ kind, models, v, onBack }: { kind: VoiceKind; models: Voice
       {/* LABIB: in the interface's language; the back arrow points the way back (Icon turns it over in RTL) */}
       <div className="-ms-2 flex items-center gap-1">
         <Button size="icon-sm" variant="ghost" icon={ChevronLeft} aria-label={st('voice.back')} onClick={onBack} />
-        <h2 className="text-title font-semibold text-fg">{titleWords(title)}</h2>
+        <h2 className="settings-section-title" {...heading(titleWords(title))} />
       </div>
       <SettingsCard>
         {rows.map(view)}

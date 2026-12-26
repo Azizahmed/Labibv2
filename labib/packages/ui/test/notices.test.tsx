@@ -231,7 +231,7 @@ describe('the Full access warning', () => {
     setLocale('en');
     expect(draw({ providerId: 'grok', full: true })).toContain('No countdown for ⁨Grok⁩’s commands');
     expect(draw({ providerId: 'codex@work', full: true, engine: 'Codex (work)' })).toContain('⁨Codex (work)⁩’s commands');
-    expect(draw({ providerId: 'my-agent', full: true })).toContain('No countdown for ⁨this agent⁩’s commands');
+    expect(draw({ providerId: 'my-agent', full: true })).toContain('No countdown for ⁨this engine⁩’s commands');
   });
 
   it('is one line in the permission menu, and nothing for a held engine or Approve for me', () => {
@@ -246,8 +246,8 @@ describe('the Full access warning', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     expect(draw({ providerId: 'copilot', full: true })).toContain('أوامر ⁨GitHub Copilot⁩ لا تنتظر العدّ التنازلي');
-    expect(draw({ providerId: 'copilot', full: true, short: true })).toContain('بلا عدّ تنازلي');
-    expect(draw({ providerId: 'x', full: true })).toContain('⁨هذا الوكيل⁩');
+    expect(draw({ providerId: 'copilot', full: true, short: true })).toContain('بلا مهلة للتراجع');
+    expect(draw({ providerId: 'x', full: true })).toContain('⁨هذه المنصة⁩');
     setLocale('en');
   });
 
@@ -263,7 +263,7 @@ describe('the Full access warning', () => {
       expect(draw({ providerId: 'claude-code', full: true })).toBe('');
       setLocale('ar');
       await new Promise((r) => setTimeout(r, 50));
-      expect(draw({ providerId: 'codex', full: true })).toContain('يُمهل لبيب الإرسال والنشر والدفع والحذف على الخدمات التي يعرفها');
+      expect(draw({ providerId: 'codex', full: true })).toContain('يوجد وقت للتراجع عن الإرسال والنشر والدفع والحذف في الخدمات التي يعرفها لبيب');
     } finally {
       setNetHold(false);
       setLocale('en');

@@ -59,7 +59,7 @@ export function AgentPreview({ style, name, line, words, children, thinking = fa
 /** The heading both halves of the page share: the box and the roles, and the builder's questions. */
 export const OpeningHead = ({ line }: { line: string }) => (
   <header className="lb-new-head">
-    <h2>{t('labib.new.heading')}</h2>
+    <h2 className="lb-title">{t('labib.new.heading')}</h2>
     <p>{line}</p>
   </header>
 );

@@ -50,8 +50,8 @@ const AR: typeof EN = {
   fetchFailed: 'تعذّر جلب {name} ({error}).',
   question: '❓ {question}\n\n{options}\n\nردّ برقم، أو بإجابتك.',
   questionOpen: '❓ {question}\n\nردّ بإجابتك.',
-  secretCard: '🔐 {question}\n\nافتح لبيب على كمبيوترك أو هاتفك لتعبئة هذا. لا ترسل هنا كلمات مرور أو أرقام بطاقات أو مفاتيح أو رموز وصول.',
-  appCard: '🔌 {question}\n\nافتح لبيب على كمبيوترك أو هاتفك ← التطبيقات لإكمال هذا. ثم يكمل وحده.',
+  secretCard: '🔐 {question}\n\nافتح لبيب على كمبيوترك أو جوالك لتعبئة هذا. لا ترسل هنا كلمات مرور أو أرقام بطاقات أو مفاتيح أو رموز وصول.',
+  appCard: '🔌 {question}\n\nافتح لبيب على كمبيوترك أو جوالك ← التطبيقات لإكمال هذا. ثم يكمل وحده.',
   form: '📝 {question}\n\n{fields}\n\nردّ بها كلها في رسالة واحدة، أو عبّئ النموذج في لبيب.',
   required: 'مطلوب',
   permission: '🔐 مطلوب إذنك: {title}\nردّ بـ allow للسماح أو deny للرفض.',
@@ -59,7 +59,7 @@ const AR: typeof EN = {
   denied: '🚫 رُفض',
   answeredElsewhere: '🔐 {title}: أُجيب في التطبيق.',
   failed: '⚠️ {error}',
-  somethingWrong: 'حدث خطأ ما.',
+  somethingWrong: 'تعذّر تنفيذ الطلب.',
 };
 
 export type TextKey = keyof typeof EN;

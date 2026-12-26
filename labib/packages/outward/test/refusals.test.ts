@@ -32,7 +32,7 @@ describe('refusalWords', () => {
     expect(refusalText('cloudBotsCap', { n: 3 })).toBe(now);
     expect(refusalText('cloudBotsCap', { n: 3 })).not.toMatch(/bots?/i);
     for (const en of [now, before]) {
-      expect(refusalWords(en, 'ar')).toBe('يشغّل كمبيوترك السحابي الآن أقصى ما يتّسع له من الوكلاء معا، وهو ⁨3⁩. انتظر حتى ينتهي أحدها أو أوقفه، ثم حاول مجددا.');
+      expect(refusalWords(en, 'ar')).toBe('وصل عدد الوكلاء العاملين على الكمبيوتر السحابي إلى الحد الأقصى، وهو ⁨3⁩. انتظر حتى ينتهي أحدهم أو أوقفه، ثم أعد المحاولة.');
     }
     // a cloud computer from before still writes "bots": the English window says agents too
     expect(refusalWords(before, 'en')).toBe(now);
@@ -56,8 +56,8 @@ describe('refusalWords', () => {
     expect(refusalWords('Bot name is required', 'ar')).toBe('اكتب اسما للوكيل.');
     expect(refusalWords('A group needs at least one bot', 'ar')).toBe('تحتاج المجموعة إلى وكيل واحد على الأقل.');
     expect(refusalWords('The voice model is not downloaded yet. Download it in Settings › Voice.', 'ar')).toBe('لم يُنزَّل نموذج الصوت بعد. نزّله من الإعدادات › الصوت.');
-    expect(refusalWords('That provider isn\'t here any more.', 'ar')).toBe('لم يعد هذا المزوّد هنا.');
-    expect(refusalWords('Provider not found: my-llm', 'ar')).toBe('لم يُعثر على المزوّد: \u2068my-llm\u2069');
+    expect(refusalWords('That provider isn\'t here any more.', 'ar')).toBe('هذا المزوّد لم يعد موجودا.');
+    expect(refusalWords('Provider not found: my-llm', 'ar')).toBe('المزوّد غير موجود: \u2068my-llm\u2069');
     expect(refusalWords('Bot name is required', 'en')).toBe('Bot name is required');
     for (const [key, { en, ar }] of Object.entries(CORE_ERRORS)) {
       if (/\{/.test(en)) continue;

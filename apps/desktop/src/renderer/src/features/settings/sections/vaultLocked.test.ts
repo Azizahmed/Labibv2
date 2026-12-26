@@ -16,7 +16,7 @@ import { ItemRow } from './Vault';
 const item: VaultItem = { id: 'vlt_key', kind: 'apiKey', name: 'Test key', envName: 'TEST_API_KEY', secrets: ['key'], createdAt: 1, updatedAt: 1 };
 const row = (i: VaultItem) => renderToStaticMarkup(createElement(ItemRow, { item: i, onOpen: () => undefined, onRemove: () => undefined }));
 const LOCKED_EN = 'Can’t be opened on this computer. Open it and enter the secret again.';
-const LOCKED_AR = 'تعذّر فتحه على هذا الكمبيوتر. افتحه وأدخل السرّ مرة أخرى.';
+const LOCKED_AR = 'تعذّر فتحه على هذا الكمبيوتر. افتح العنصر وأدخل قيمته السرية من جديد.';
 
 beforeAll(() => { installTranslations(); addTranslations(TRANSLATIONS); });
 afterAll(() => setLocale('en', false));
@@ -41,7 +41,7 @@ describe('a locked Vault item', () => {
   it('is refused Show in words a person reads, in Arabic too, never the key’s error', () => {
     const en = CORE_ERRORS.vaultLocked!.en;
     expect(errorWords('secret_locked', en, 'en')).toBe(en);
-    expect(errorWords('secret_locked', en, 'ar')).toBe('تعذّر فتح السرّ المحفوظ في هذا العنصر على هذا الكمبيوتر. أدخله مرة أخرى واحفظه.');
+    expect(errorWords('secret_locked', en, 'ar')).toBe('تعذّر فتح القيمة السرية لهذا العنصر على هذا الكمبيوتر. أدخلها من جديد ثم احفظ.');
     expect(en).not.toMatch(/ENOENT|secrets\.key|\//);
   });
 });

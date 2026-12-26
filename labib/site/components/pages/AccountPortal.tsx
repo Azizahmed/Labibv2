@@ -85,9 +85,9 @@ interface PlanPreview {
 
 const COPY = {
   ar: {
-    kicker: 'بوابة المشتركين',
-    title: 'حسابك في لبيب',
-    subtitle: 'أدر اشتراكك، وكمبيوتراتك السحابية، وترقية الباقة، وسجل الفواتير، وبياناتك من مكان واحد.',
+    kicker: 'حساب المشترك',
+    title: 'الحساب',
+    subtitle: 'إدارة الاشتراك والكمبيوتر السحابي والفواتير وبيانات الحساب.',
     name: 'الاسم الكامل',
     email: 'البريد الإلكتروني',
     phone: 'رقم الجوال (اختياري)',
@@ -95,44 +95,44 @@ const COPY = {
     tabOverview: 'الكمبيوترات والملخص',
     tabPlan: 'الباقة والترقية',
     tabBilling: 'سجل الفواتير',
-    tabSecurity: 'بياناتك',
+    tabSecurity: 'بيانات الحساب',
     kpiPlan: 'الباقة الحالية',
     kpiComputer: 'الكمبيوتر السحابي',
     kpiVoice: 'رصيد الصوت المتبقي',
     kpiTeams: 'مساحات الفِرق',
-    noPlan: 'مجاني (على جهازك)',
+    noPlan: 'مجاني (على كمبيوترك)',
     minutes: 'دقيقة',
-    personalComputer: 'كمبيوترك السحابي الشخصي',
+    personalComputer: 'الكمبيوتر السحابي الشخصي',
     teamComputers: 'كمبيوترات الفِرق',
-    noComputer: 'لا يوجد كمبيوتر سحابي فعّال بعد. يمكنك الترقية إلى إحدى الباقات السحابية من تبويب «الباقة والترقية».',
+    noComputer: 'لا يوجد كمبيوتر سحابي بعد. اختر باقة من تبويب «الباقة والترقية» لإنشائه.',
     cpu: 'المعالج',
     ram: 'الذاكرة',
     disk: 'التخزين',
     region: 'المنطقة',
     wake: 'إيقاظ الكمبيوتر',
-    waking: 'جار الإيقاظ…',
+    waking: 'يجري الإيقاظ…',
     repairUpdate: 'تحديث النظام',
     repairRecover: 'استعادة سريعة',
     loadBackups: 'عرض النسخ الاحتياطية',
     backupsTitle: 'النسخ الاحتياطية',
-    noBackups: 'لا توجد نسخ احتياطية مسجلة بعد.',
-    currentSub: 'تفاصيل الاشتراك الحالي',
+    noBackups: 'لا توجد نسخ احتياطية بعد.',
+    currentSub: 'الاشتراك الحالي',
     renewsOn: 'يتجدد في',
     endsOn: 'ينتهي في',
     cancelRenewal: 'إلغاء التجديد التلقائي',
-    keepPlan: 'إبقاء التجديد التلقائي',
-    cancelConfirm: 'سيبقى كمبيوترك وباقتك يعملان حتى نهاية الفترة المدفوعة.',
-    cancelOwed: 'بعد الإلغاء لن نخصم من بطاقتك، ويعمل كمبيوترك وباقتك حتى {date}.',
-    choosePlan: 'تغيير أو ترقية الباقة',
+    keepPlan: 'استمرار التجديد التلقائي',
+    cancelConfirm: 'يستمر الكمبيوتر والباقة حتى نهاية المدة المدفوعة.',
+    cancelOwed: 'بعد الإلغاء لن يُخصم مبلغ من بطاقتك، ويستمر الكمبيوتر والباقة حتى {date}.',
+    choosePlan: 'تغيير الباقة',
     monthly: 'شهري',
-    yearly: 'سنوي (وفر شهرين)',
-    currentTag: 'باقتك الحالية',
+    yearly: 'سنوي (شهران مجانا)',
+    currentTag: 'الباقة الحالية',
     previewBtn: 'معاينة الترقية',
-    subscribeBtn: 'اشترك الآن',
+    subscribeBtn: 'اشتراك',
     confirmChange: 'تأكيد تغيير الباقة',
     cancelPreview: 'إلغاء',
-    billingTitle: 'سجل المدفوعات والفواتير',
-    billingEmpty: 'لا توجد مدفوعات مسجّلة على هذا الحساب حتى الآن.',
+    billingTitle: 'المدفوعات والفواتير',
+    billingEmpty: 'لا توجد مدفوعات بعد. تظهر هنا بعد أول دفعة.',
     colDate: 'التاريخ',
     colOrder: 'رقم الطلب',
     colPurpose: 'الوصف',
@@ -141,14 +141,14 @@ const COPY = {
     colStatus: 'الحالة',
     profileTitle: 'المعلومات الشخصية',
     saveProfile: 'حفظ التغييرات',
-    profileSaved: 'تم تحديث بيانات ملفك الشخصي بنجاح.',
+    profileSaved: 'تم حفظ البيانات.',
     refresh: 'تحديث',
     states: {
       running: 'يعمل الآن',
-      asleep: 'نائم (يستيقظ تلقائيا)',
+      asleep: 'في السكون (يستيقظ تلقائيا)',
       stopped: 'متوقف',
-      provisioning: 'جار التجهيز',
-      waking: 'جار الاستيقاظ',
+      provisioning: 'يجري التجهيز',
+      waking: 'يجري الاستيقاظ',
       none: 'غير مفعّل',
       active: 'فعّالة',
       approved: 'مقبول',
@@ -163,9 +163,9 @@ const COPY = {
     } as Record<string, string>,
   },
   en: {
-    kicker: 'Subscriber Portal',
-    title: 'Your Labib Account',
-    subtitle: 'Manage your subscription, cloud computers, plan upgrades, billing history, and your details in one place.',
+    kicker: 'Subscriber account',
+    title: 'Account',
+    subtitle: 'Your subscription, cloud computer, invoices and account details.',
     name: 'Full name',
     email: 'Email address',
     phone: 'Mobile number (optional)',
@@ -173,16 +173,16 @@ const COPY = {
     tabOverview: 'Overview & Computers',
     tabPlan: 'Plan & Upgrades',
     tabBilling: 'Billing History',
-    tabSecurity: 'Your details',
+    tabSecurity: 'Account details',
     kpiPlan: 'Current plan',
     kpiComputer: 'Cloud computer',
     kpiVoice: 'Voice remaining',
     kpiTeams: 'Team workspaces',
-    noPlan: 'Free (Local PC)',
+    noPlan: 'Free (on your computer)',
     minutes: 'min',
-    personalComputer: 'Your Personal Cloud Computer',
+    personalComputer: 'Personal cloud computer',
     teamComputers: 'Team Cloud Computers',
-    noComputer: 'No active cloud computer yet. Subscribe to a cloud plan from the Plan & Upgrades tab.',
+    noComputer: 'No cloud computer yet. Choose a plan in the Plan & Upgrades tab to create one.',
     cpu: 'CPU',
     ram: 'Memory',
     disk: 'Storage',
@@ -193,24 +193,24 @@ const COPY = {
     repairRecover: 'Quick recover',
     loadBackups: 'View backups',
     backupsTitle: 'Backups',
-    noBackups: 'No backups recorded yet.',
-    currentSub: 'Current Subscription',
+    noBackups: 'No backups yet.',
+    currentSub: 'Current subscription',
     renewsOn: 'Renews on',
     endsOn: 'Ends on',
     cancelRenewal: 'Cancel auto-renewal',
     keepPlan: 'Resume auto-renewal',
-    cancelConfirm: 'Your plan and cloud computer stay active until the end of the paid period.',
-    cancelOwed: 'Once you cancel, we won’t charge your card again. Your plan and cloud computer work until {date}.',
-    choosePlan: 'Change or Upgrade Plan',
+    cancelConfirm: 'Your computer and plan work until the end of the time you paid for.',
+    cancelOwed: 'Once you cancel, your card isn’t charged again. Your computer and plan work until {date}.',
+    choosePlan: 'Change plan',
     monthly: 'Monthly',
     yearly: 'Yearly (2 months free)',
     currentTag: 'Current plan',
     previewBtn: 'Preview change',
-    subscribeBtn: 'Subscribe now',
+    subscribeBtn: 'Subscribe',
     confirmChange: 'Confirm plan change',
     cancelPreview: 'Cancel',
-    billingTitle: 'Billing & Payments History',
-    billingEmpty: 'No payments recorded on this account yet.',
+    billingTitle: 'Payments and invoices',
+    billingEmpty: 'No payments yet. They show here after the first one.',
     colDate: 'Date',
     colOrder: 'Order ID',
     colPurpose: 'Purpose',
@@ -219,13 +219,13 @@ const COPY = {
     colStatus: 'Status',
     profileTitle: 'Personal Information',
     saveProfile: 'Save changes',
-    profileSaved: 'Your profile has been updated.',
+    profileSaved: 'Your details were saved.',
     refresh: 'Refresh',
     states: {
       running: 'Running',
-      asleep: 'Asleep (auto-wakes)',
+      asleep: 'Asleep (wakes automatically)',
       stopped: 'Stopped',
-      provisioning: 'Provisioning',
+      provisioning: 'Being set up',
       waking: 'Waking',
       none: 'Not active',
       active: 'Active',
@@ -342,7 +342,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     setBanner(null);
     try {
       await apiFetch('/v1/computer/start', { method: 'POST', token });
-      setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم إرسال أمر تشغيل الكمبيوتر السحابي.' : 'Wake command sent to your cloud computer.' });
+      setBanner({ kind: 'ok', text: lang === 'ar' ? 'أُرسل أمر تشغيل الكمبيوتر السحابي.' : 'Wake command sent to your cloud computer.' });
       await refresh(token);
     } catch (e) {
       setBanner({ kind: 'err', text: refusalText(e, lang) });
@@ -358,7 +358,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     try {
       const r = await apiFetch<{ repair: unknown; message?: string }>('/v1/computer/repair', { method: 'POST', token, body: { kind } });
       // nothing to update: the backend says so in place of a repair
-      setBanner({ kind: 'ok', text: !r.repair && r.message ? refusalText(r.message, lang) : lang === 'ar' ? 'تمت جدولة عملية الإصلاح بنجاح.' : 'Repair job has been queued.' });
+      setBanner({ kind: 'ok', text: !r.repair && r.message ? refusalText(r.message, lang) : lang === 'ar' ? 'أُضيف الإصلاح إلى قائمة الانتظار.' : 'The repair is in the queue.' });
       await refresh(token);
     } catch (e) {
       setBanner({ kind: 'err', text: refusalText(e, lang) });
@@ -391,7 +391,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
           method: 'POST', token, body: { plan: planId, interval },
         });
         window.open(r.checkoutUrl, '_blank', 'noopener,noreferrer');
-        setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم فتح صفحة الدفع في نافذة جديدة.' : 'Checkout opened in a new tab.' });
+        setBanner({ kind: 'ok', text: lang === 'ar' ? 'فُتحت صفحة الدفع في تبويب جديد.' : 'Checkout opened in a new tab.' });
       } else {
         const data = await apiFetch<PlanPreview>('/v1/billing/change-plan/preview', {
           method: 'POST', token, body: { plan: planId, interval },
@@ -415,7 +415,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
         method: 'POST', token, body: { plan: preview.plan, interval: preview.interval },
       });
       setPreview(null);
-      setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تحديث باقتك بنجاح.' : 'Your subscription plan has been updated.' });
+      setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تغيير الباقة.' : 'The plan was changed.' });
       await refresh(token);
     } catch (e) {
       setBanner({ kind: 'err', text: refusalText(e, lang) });
@@ -435,7 +435,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
     setBanner(null);
     try {
       await apiFetch('/v1/billing/subscription', { method: 'POST', token, body: { cancelAtPeriodEnd: cancel } });
-      setBanner({ kind: 'ok', text: cancel ? cancelWords() : (lang === 'ar' ? 'تمت إعادة تفعيل التجديد التلقائي.' : 'Auto-renewal resumed.') });
+      setBanner({ kind: 'ok', text: cancel ? cancelWords() : (lang === 'ar' ? 'عاد التجديد التلقائي.' : 'Auto-renewal resumed.') });
       await refresh(token);
     } catch (e) {
       setBanner({ kind: 'err', text: refusalText(e, lang) });
@@ -487,7 +487,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
         {banner ? <div className={`alert ${banner.kind === 'ok' ? 'alert-ok' : 'alert-err'}`} role="status">{banner.text}</div> : null}
 
         {booting || (token && !overview && loading) ? (
-          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'جار تحميل حسابك…' : 'Loading your account…'}</p></div>
+          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'يجري فتح الحساب…' : 'Loading your account…'}</p></div>
         ) : !token ? (
           <SignIn lang={lang} onToken={enter} />
         ) : !overview ? null : (
@@ -613,7 +613,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                       {!freeNow || sub.cancelAtPeriodEnd ? <div className="spec-item"><small>{sub.cancelAtPeriodEnd ? c.endsOn : c.renewsOn}</small><strong>{fmtDate((sub.cancelAtPeriodEnd && sub.status === 'past_due' && sub.pastDueEndsAt) || sub.periodEnd, lang)}</strong></div> : null}
                       {sub.offer ? <div className="spec-item"><small>{lang === 'ar' ? 'سعر العرض' : 'Offer price'}</small><strong>{fmtSar(sub.offer.priceHalalas, lang)}</strong></div> : null}
                     </div>
-                    {freeNow ? <p className="field-hint" style={{ marginTop: 12 }}>{lang === 'ar' ? 'باقتك مجانية، فلا شيء تدفعه أو تلغيه. راسل الدعم لتغييرها.' : 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.'}</p> : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }}>
+                    {freeNow ? <p className="field-hint" style={{ marginTop: 12 }}>{lang === 'ar' ? 'الباقة مجانية، ولا يوجد ما يُدفع أو يُلغى. لتغييرها راسل الدعم.' : 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.'}</p> : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }}>
                       <button type="button" className={sub.cancelAtPeriodEnd ? 'button button-sm' : 'button button-outline button-sm'} disabled={actionBusy} onClick={() => void handleToggleRenewal(!sub.cancelAtPeriodEnd)}>
                         {sub.cancelAtPeriodEnd ? c.keepPlan : c.cancelRenewal}
                       </button>
@@ -630,7 +630,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                     <p style={{ marginBottom: 14, color: 'var(--ink-2)' }}>
                       {preview.data.message || (preview.data.amountDueHalalas !== undefined
                         ? `${lang === 'ar' ? 'المبلغ المستحق الآن:' : 'Amount due now:'} ${fmtSar(preview.data.amountDueHalalas, lang)}`
-                        : lang === 'ar' ? 'سيتم تطبيق تغيير الباقة على اشتراكك.' : 'The plan change will be applied to your subscription.')}
+                        : lang === 'ar' ? 'سيُطبّق تغيير الباقة على الاشتراك.' : 'The plan change will be applied to your subscription.')}
                     </p>
                     <div style={{ display: 'flex', gap: 10 }}>
                       <button type="button" className="button button-sm" disabled={actionBusy} onClick={() => void handleConfirmPlanChange()}>{c.confirmChange}</button>
@@ -675,7 +675,7 @@ export function AccountPortal({ lang }: { lang: Lang }) {
                     })}
                   </div>
                   <p className="field-hint" style={{ marginTop: 14 }}>
-                    <a href={href(lang, '/pricing/')} className="arrow-link">{lang === 'ar' ? 'مقارنة جميع الباقات والفرق بالتفصيل' : 'Compare all personal & team plans'}</a>
+                    <a href={href(lang, '/pricing/')} className="arrow-link">{lang === 'ar' ? 'مقارنة الباقات' : 'Compare plans'}</a>
                   </p>
                 </div>
               </div>

@@ -61,7 +61,7 @@ export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHav
           <div className="flex items-center gap-3.5">
             <span className="ab-pill flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-accent text-white"><Icon icon={Cloud} size={24} /></span>
             <div className="min-w-0">
-              <h2 className="text-[17px] leading-snug font-semibold text-fg">{t('labib.setup.computer.cloud.title')}</h2>
+              <h2 className="lb-title text-[21px] leading-snug font-semibold text-fg">{t('labib.setup.computer.cloud.title')}</h2>
               <p className="text-copy leading-snug text-fg-2">{t('labib.setup.computer.cloud.line')}</p>
             </div>
           </div>

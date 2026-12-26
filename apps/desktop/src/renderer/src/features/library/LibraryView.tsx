@@ -4,6 +4,7 @@
 // and its files in three views (LibraryItems.tsx), under type chips with a count on each; who shared it and when narrow
 // it from the header's filter menu, and more come as the page scrolls. Select (or Mod, Shift or a drag across empty
 // space) picks files the computer keeps; a bar at the bottom downloads, moves or deletes them.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { ANY_BOT, type Bot, type LibraryItem, type LibraryType, type MethodParams } from '@appubot/protocol';
 import { AlertTriangle, ChevronRight, Folder, FolderPlus, LayoutGrid, LayoutList, LayoutMasonry, Library, RefreshCw, Search, SlidersHorizontal, Waypoints } from '../../components/ui/icons';
@@ -603,7 +604,8 @@ function PlaceHeading({ place, name, onPlace }: { place: Place; name: string; on
     );
   }
   if (place.kind === 'workflow') return <span className="inline-flex max-w-full items-center gap-2 align-middle"><Icon icon={Waypoints} size={16} className="shrink-0 text-muted" /><span className="truncate">{name}</span></span>;
-  if (!bot) return <>{name}</>;
+  // LABIB: drawn with its مدة, read out without it
+  if (!bot) return <><span className="sr-only">{name}</span><span aria-hidden>{heading(name).children}</span></>;
   return <span className="inline-flex max-w-full items-center gap-2 align-middle"><BotAvatar bot={bot} size={18} still /><span className="truncate">{name}</span></span>;
 }
 

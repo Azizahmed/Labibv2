@@ -122,8 +122,8 @@ describe('refusals and deleting', () => {
     expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^Do this from Labib on your computer\./);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50)); // the Arabic table arrives a moment later, as in the app
-    expect(refusal(new Refusal('invalid_code', 'x'))).toBe('لا توجد مساحة عمل بهذا الرمز. تحقّق منه مع من أرسله.');
-    expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^افعل هذا من لبيب على كمبيوترك/);
+    expect(refusal(new Refusal('invalid_code', 'x'))).toBe('لا توجد مساحة عمل بهذا الرمز. تحقق منه مع من أرسله.');
+    expect(refusal(new Refusal('desktop_only', 'x'))).toMatch(/^الدفع وأرشفة الفرق متاحان من لبيب على كمبيوترك/);
   });
 
   it('reads a busy refusal’s bots', () => {
@@ -281,7 +281,7 @@ describe('drawn in English and in Arabic', () => {
       const out = html(h(WorkspaceSwitcher, { kit, bridge, layout: 'hidden' }));
       expect(out).not.toContain('<button aria-label');
       expect(out).toContain('role="dialog"');
-      expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
+      expect(text(out)).toContain(say('Ask to join', 'طلب الانضمام'));
     });
 
     it(`${lang}: New workspace has the name, who uses it, and Upgrade without a paid plan; no mark to pick`, () => {
@@ -304,7 +304,7 @@ describe('drawn in English and in Arabic', () => {
       const out = html(h(JoinDialog, { kit, bridge: fakeBridge().bridge, onClose: () => {} }));
       expect(out).toContain(say('placeholder="labib.bot/j/… or K7QF-M2XR"', 'placeholder="labib.bot/j/… أو K7QF-M2XR"'));
       expect(text(out)).toContain(say('It opens beside Personal. Nothing moves between them.', 'تُفتح بجانب الشخصية، ولا ينتقل شيء بينهما.'));
-      expect(text(out)).toContain(say('Ask to join', 'اطلب الانضمام'));
+      expect(text(out)).toContain(say('Ask to join', 'طلب الانضمام'));
       expect(text(out)).not.toContain(say('Cancel', 'إلغاء'));
       expect(out).toContain('value=""');
     });
@@ -328,7 +328,7 @@ describe('drawn in English and in Arabic', () => {
       const words = text(out);
       for (const item of say(
         'Name|Kind|Personal is the workspace Labib has always had.|Just you|Mute this workspace|Archived workspaces|Wedding|Restore|Danger zone|Personal can’t be deleted',
-        'الاسم|النوع|الشخصية هي مساحة العمل التي كانت في لبيب دائما.|أنت فقط|كتم مساحة العمل هذه|مساحات العمل المؤرشفة|Wedding|استعادة|منطقة الخطر|لا يمكن حذف الشخصية',
+        'الاسم|النوع|مساحة العمل الأصلية في لبيب.|أنت فقط|كتم مساحة العمل هذه|مساحات العمل المؤرشفة|Wedding|استعادة|منطقة الخطر|لا يمكن حذف المساحة الشخصية',
       ).split('|')) expect(words, item).toContain(item);
       // no Mark group (no tile, colours, Shuffle or logo), and the archived rows and the nav heading are names alone (#75)
       for (const gone of say('Mark|Upload logo|Remove logo|Shuffle', 'الشارة|رفع شعار|إزالة الشعار|عشوائي').split('|')) expect(words, gone).not.toContain(gone);
@@ -345,10 +345,10 @@ describe('drawn in English and in Arabic', () => {
       setLocale(lang);
       resetWorkspacesUi(ITEMS);
       const words = text(html(h(WorkspaceGeneral, { kit, bridge: fakeBridge({}, { onScreen: { cloud: true, team: 'team_acme' }, admin: true }).bridge })));
-      for (const item of say('Team|3 people|Team members|Invite|Show the invite|Join requests|Accepting someone adds a seat', 'فريق|3 أشخاص|أعضاء الفريق|الدعوة|أظهر الدعوة|طلبات الانضمام|قبول أي شخص يضيف مقعدا').split('|')) expect(words, item).toContain(item);
+      for (const item of say('Team|3 people|Team members|Invite|Show the invite|Join requests|Accepting someone adds a seat', 'فريق|3 أشخاص|أعضاء الفريق|الدعوة|إظهار الدعوة|طلبات الانضمام|قبول أي شخص يضيف مقعدا').split('|')) expect(words, item).toContain(item);
       // a member who isn't an admin sees neither
       const member = text(html(h(WorkspaceGeneral, { kit, bridge: fakeBridge({}, { onScreen: { cloud: true, team: 'team_acme' } }).bridge })));
-      expect(member).not.toContain(say('Show the invite', 'أظهر الدعوة'));
+      expect(member).not.toContain(say('Show the invite', 'إظهار الدعوة'));
     });
 
     it(`${lang}: the switching moment names where it goes`, () => {
@@ -356,8 +356,8 @@ describe('drawn in English and in Arabic', () => {
       const out = html(h(SwitchingMoment, { kit, name: 'Studio' }));
       const words = text(out);
       expect(out).not.toMatch(/lb-ws-mark|<img/);
-      expect(words).toContain(say('Switching to Studio…', 'جار الانتقال إلى Studio…'));
-      expect(words).toContain(say('your phones follow', 'وتتبعه هواتفك'));
+      expect(words).toContain(say('Switching to Studio…', 'يجري الانتقال إلى Studio…'));
+      expect(words).toContain(say('your phones follow', 'وتتبعه جوالاتك'));
     });
   }
 

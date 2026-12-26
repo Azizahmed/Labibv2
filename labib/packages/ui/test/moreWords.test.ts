@@ -117,14 +117,14 @@ describe('the Skills tab and Storage', () => {
   });
 
   it('say Show in Finder with the app’s name kept', () => {
-    expect(plain(showInWords('Show in Finder', 'ar'))).toBe('اعرض في Finder');
-    expect(showInWords('Show in folder', 'ar')).toBe('اعرض في المجلد');
+    expect(plain(showInWords('Show in Finder', 'ar'))).toBe('عرض في Finder');
+    expect(showInWords('Show in folder', 'ar')).toBe('عرض في المجلد');
     expect(showInWords('Show in Finder', 'en')).toBe('Show in Finder');
   });
 
   it('have no English of their own', () => {
     const skills = read('features/skills/SkillsPanel.tsx');
-    for (const english of ['Teach a task', "label: 'Taught'", "label: 'Built-in'", "label: 'Written'", 'No skills yet', 'No bot selected', '>Updated {', 'text-left']) expect(skills).not.toContain(english);
+    for (const english of ['Teach a task', "label: 'Taught'", "label: 'Built-in'", "label: 'Written'", 'No skills yet', 'No agent selected', '>Updated {', 'text-left']) expect(skills).not.toContain(english);
     expect(read('features/skills/SkillDialog.tsx')).not.toMatch(/>Taught<|>Built-in</);
     const storage = read('features/settings/sections/Storage.tsx');
     for (const english of ['aren’t counted', 'Clean up now', "'Files in chats'", "'Forever'", "'under 1%'", 'Cleaned {', 'title="Keep"', "'Couldn’t clean up'"]) expect(storage).not.toContain(english);
@@ -145,7 +145,7 @@ describe('a team bot’s logins, the header and the thread rows', () => {
   it('say a bot row’s own words in Arabic, its last message and job as they were written', () => {
     expect(rosterPreviewWords({ job: 'Books' }, undefined, 'needs-you')).toBe('يحتاج إليك…');
     expect(rosterPreviewWords({ job: '' }, undefined, 'working')).toBe('يعمل…');
-    expect(rosterPreviewWords({ job: '' }, undefined, 'rest' as never)).toBe('قل مرحبا');
+    expect(rosterPreviewWords({ job: '' }, undefined, 'rest' as never)).toBe('بدء المحادثة');
     expect(rosterPreviewWords({ job: 'Keeps the books' }, undefined, 'rest' as never)).toBe('Keeps the books');
     setLocale('en');
     expect(rosterPreviewWords({ job: 'Books' }, undefined, 'needs-you')).toBe('Needs you…');
@@ -158,7 +158,7 @@ describe('a team bot’s logins, the header and the thread rows', () => {
     for (const f of ['components/layout/Sidebar.tsx', 'features/chat/ThreadSwitcher.tsx', 'features/chat/ChatHeader.tsx']) {
       expect(read(f), f).not.toMatch(/"Needs you"|>Needs you</);
     }
-    expect(read('features/chat/ChatHeader.tsx')).not.toMatch(/Something went wrong|'Hide details'|'Bot details'/);
+    expect(read('features/chat/ChatHeader.tsx')).not.toMatch(/Something went wrong|'Hide details'|'Agent details'/);
     expect(read('features/chat/ThreadSwitcher.tsx')).not.toMatch(/'No messages yet'|"Rename thread"|"Delete thread"/);
     expect(read('features/chat/RoutineLines.tsx')).not.toMatch(/routineFoldText\(|'Hide' : 'Show'/);
   });
@@ -174,7 +174,7 @@ describe('a team bot’s logins, the header and the thread rows', () => {
 describe('the cloud computer’s welcome and the side panel’s edge', () => {
   it('has no English of its own', () => {
     const welcome = code('features/cloud/CloudWelcome.tsx');
-    for (const english of ['"You’re all set"', '"Where should your bots work?"', '"Most people pick this"', '"Only in the cloud"', '"Get the phone app"', '>Start chatting<', '>With their<', "'Pick a bot'", 'Nothing is deleted from your', "'Moving…'", '>Done<', 'text-left', 'text-right', ' right-4 ']) {
+    for (const english of ['"You’re all set"', '"Where should your bots work?"', '"Most people pick this"', '"Only in the cloud"', '"Get the phone app"', '>Start chatting<', '>With their<', "'Pick an agent'", 'Nothing is deleted from your', "'Moving…'", '>Done<', 'text-left', 'text-right', ' right-4 ']) {
       expect(welcome, english).not.toContain(english);
     }
   });

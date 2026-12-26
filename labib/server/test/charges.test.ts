@@ -559,7 +559,7 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(hasPg ? [[
         await cancel(h, true);
         for (const lang of ['en', 'ar']) expect(await page('/account', lang), lang).toContain(day(lang));
         expect(await page('/account', 'en')).toContain('We won’t charge your card again');
-        expect(await page('/account', 'ar')).toContain('لن نخصم من بطاقتك');
+        expect(await page('/account', 'ar')).toContain('لن يُخصم من البطاقة');
       });
     });
   });

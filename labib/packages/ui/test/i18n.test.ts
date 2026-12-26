@@ -29,7 +29,7 @@ describe('Labib\'s strings', () => {
     installTranslations();
     installTranslations(); // once only
     setLocale('en');
-    expect(t('labib.hire.open')).toBe('Hire a team');
+    expect(t('labib.hire.open')).toBe('Add a team');
     expect(t('labib.face.surprise')).toBe('Surprise me');
     expect(t('labib.hire.noMatch', { query: 'zzz' })).toBe('Nothing matches “zzz”.');
     expect(tn('labib.hire.members', 1)).toBe('1 agent');
@@ -38,7 +38,7 @@ describe('Labib\'s strings', () => {
     addTranslations(TRANSLATIONS);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(t('labib.hire.open')).toBe('وظّف فريقا');
+    expect(t('labib.hire.open')).toBe('إضافة فريق');
     expect(t('labib.face.surprise')).toBe('فاجئني');
     expect(t('common.settings')).toBe(TRANSLATIONS.ar!['common.settings']);
     expect(tn('labib.hire.members', 2)).toBe('وكيلان');
@@ -47,7 +47,7 @@ describe('Labib\'s strings', () => {
     expect(tn('labib.hire.members', 100)).toBe('100 وكيل');
     // loaded again later (a second `addTranslations` of the same table): ours are still there, it is the same object
     addTranslations(TRANSLATIONS);
-    expect(t('labib.hire.open')).toBe('وظّف فريقا');
+    expect(t('labib.hire.open')).toBe('إضافة فريق');
     setLocale('en');
   });
 

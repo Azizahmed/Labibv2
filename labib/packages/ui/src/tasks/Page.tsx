@@ -12,6 +12,7 @@ import { t } from '@appubot/chat-core';
 import { lazy, Suspense, useEffect } from 'react';
 import type { NotesBridge } from '../notes/host';
 import { CloseButton } from '../CloseButton';
+import { heading } from '../kashida';
 import { closeTasks, setTasksLayout, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksLayout, type TasksView } from './host';
 import { BoardIcon, CalendarIcon, ListChecks, ListIcon, NotesIcon } from './icons';
 import { TaskBoard } from './Board';
@@ -61,7 +62,7 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
         <div className="lb-tasks-headrow2">
           {/* the page reaches the window's top edge: its ✕ sits away from the window's own buttons (CloseButton.tsx) */}
           <CloseButton place="away" onClose={closeTasks} label={t('labib.tasks.close')} />
-          <h1 className="lb-tasks-h1"><span className="lb-tasks-logo"><ListChecks size={15} /></span>{t('labib.tasks.title')}</h1>
+          <h1 className="lb-tasks-h1 lb-title" aria-label={t('labib.tasks.title')}><span className="lb-tasks-logo"><ListChecks size={15} /></span>{heading(t('labib.tasks.title')).children}</h1>
         </div>
         <div className="lb-tasks-tabs">
           {/* the views and the Board | List switch in the app's one bar (Segmented, wave 4), the open one a filled block */}

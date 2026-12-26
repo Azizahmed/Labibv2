@@ -29,8 +29,8 @@ const CARD = {
     no: 'Not now',
   }),
   ar: (manager: string, to: string, from: string, what: string) => ({
-    question: [`يحتاج ${manager} أن تكون «${to}» مفتوحة كي ${what}.`, '', `لا يتغير إلا ما في مساحة العمل المفتوحة في لبيب، وهي «${from}». أتفتح «${to}»؟ ينتقل لبيب إليها حين ينتهي العمل الجاري الآن، ويُعاد تحميل النافذة. ولا يُفعل شيء في «${to}» حتى تطلبه هناك من جديد.`].join('\n'),
-    yes: `افتح ${to}`,
+    question: [`يحتاج ${manager} أن تكون «${to}» مفتوحة لكي ${what}.`, '', `لا يتغير إلا ما في مساحة العمل المفتوحة في لبيب، وهي «${from}». هل تفتح «${to}»؟ ينتقل لبيب إليها حين ينتهي العمل الجاري الآن، ويُعاد تحميل النافذة. ولا يُفعل شيء في «${to}» حتى تطلبه هناك من جديد.`].join('\n'),
+    yes: `فتح ${to}`,
     no: 'ليس الآن',
   }),
 } as const;
@@ -40,7 +40,7 @@ export const WHAT = {
   office_message: { en: 'message its bots', ar: 'يراسل وكلاءها' },
   setting_suggest: { en: 'change its settings', ar: 'يغيّر إعداداتها' },
   safety_mode: { en: 'change its approval modes', ar: 'يغيّر أوضاع الموافقة فيها' },
-  hire_team: { en: 'hire a team there', ar: 'يوظّف فريقا فيها' },
+  hire_team: { en: 'hire a team there', ar: 'يضيف فريقا فيها' },
   office_create_bot: { en: 'make a bot there', ar: 'ينشئ وكيلا فيها' },
   office_update_bot: { en: 'change its bots', ar: 'يغيّر وكلاءها' },
   office_create_routine: { en: 'make a routine there', ar: 'ينشئ روتينا فيها' },

@@ -27,13 +27,13 @@ export const THEME_EN: Table = {
 
 export const THEME_AR: Table = {
   'labib.theme.title': 'الثيم',
-  'labib.theme.desc': 'شكل التطبيق كله: ألوانه وخطوطه وأشكاله. ويتبع الفاتح والداكن نظام الألوان الذي تختاره في كليهما.',
+  'labib.theme.desc': 'ألوان التطبيق وخطوطه وأشكاله، في الوضعين الفاتح والداكن.',
   'labib.theme.default': 'الافتراضي',
-  'labib.theme.defaultAria': 'استخدم شكل التطبيق الافتراضي',
+  'labib.theme.defaultAria': 'شكل التطبيق الافتراضي',
   'labib.theme.labib': 'ثيم لبيب',
   'labib.theme.labibAria': 'استخدم ثيم لبيب: ألوان العلامة الكريمية والخضراء',
   'labib.font.title': 'الخط',
-  'labib.font.desc': 'الخط المستخدم في الواجهة والمحادثات. خط ثمانية هو الخط الأساسي للنظام لوضوحه وجماله في العربية والإنجليزية.',
+  'labib.font.desc': 'خط الواجهة والمحادثات. الافتراضي خط ثمانية.',
   'labib.font.descWeb': 'الخط المستخدم في الواجهة والمحادثات.',
   'labib.font.specimenGlyph': 'أب',
   'labib.font.specimenSample': 'لبيب: فريقك الذكي',
@@ -42,9 +42,9 @@ export const THEME_AR: Table = {
   'labib.font.thmanyahSerif': 'ثمانية سيريف',
   'labib.font.thmanyahSerifAria': 'استخدم خط ثمانية سيريف بطابع تحريري أنيق',
   'labib.font.naskh': 'نسخ نوتو',
-  'labib.font.naskhAria': 'استخدم خط نوتو نسخ للعربية',
+  'labib.font.naskhAria': 'خط نوتو نسخ للعربية',
   'labib.font.plex': 'آي بي إم بلكس',
   'labib.font.plexAria': 'استخدم خط آي بي إم بلكس العربي',
   'labib.font.system': 'خط النظام',
-  'labib.font.systemAria': 'استخدم خط نظام التشغيل الافتراضي',
+  'labib.font.systemAria': 'خط نظام التشغيل',
 };

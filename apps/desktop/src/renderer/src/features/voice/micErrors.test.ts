@@ -28,13 +28,13 @@ describe('the microphone’s errors', () => {
     browserSays('NotReadableError');
     expect(await said()).toBe('الميكروفون مستخدم في تطبيق آخر.');
     browserSays('NotFoundError');
-    expect(await said()).toBe('لم يُعثر على ميكروفون. وصّل ميكروفونا وحاول مجددا.');
+    expect(await said()).toBe('لا يوجد ميكروفون. وصّل ميكروفونا ثم أعد المحاولة.');
     browserSays(null);
     expect(await said()).toBe('تعذّر فتح الميكروفون.');
     browserSays('NotAllowedError');
-    expect(await said()).toMatch(/^اسمح .*ثم حاول مجددا\.$/);
+    expect(await said()).toMatch(/^الميكروفون غير مسموح\. .*ثم أعد المحاولة\.$/);
     access = 'denied';
-    expect(await said()).toMatch(/^اسمح /);
+    expect(await said()).toMatch(/^الميكروفون غير مسموح\. /);
   });
 
   it('stay as they were in English', async () => {

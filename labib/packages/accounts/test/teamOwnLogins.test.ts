@@ -129,7 +129,7 @@ describe('a team’s computer: every member’s own accounts', () => {
     expect(await say(w, ada, 'second')).toBe('complete');
     expect(opened(w, from).some((id) => id.startsWith('claude-code@bo-'))).toBe(false);
     expect(w.core.services.threads.chatFor(ada.id).providerId.startsWith('claude-code@bo-')).toBe(false);
-    expect(lines(w, ada)).toContain('Switched to Account 1: this bot runs only on its own person’s accounts');
+    expect(lines(w, ada)).toContain('Switched to Account 1: this agent runs only on its own person’s accounts');
   });
 
   it('keeps every older way to reach an account to its member: another’s reads as not there, an admin’s call included', async () => {

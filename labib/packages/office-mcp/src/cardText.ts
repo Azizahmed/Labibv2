@@ -11,7 +11,7 @@ export type CardLang = 'ar' | 'en';
 /** The card's two answers. Only "Allow" lets a change through; whatever else comes back changes nothing. */
 export const ANSWERS = {
   en: { allow: 'Allow', deny: "Don't allow" },
-  ar: { allow: 'اسمح', deny: 'لا تسمح' },
+  ar: { allow: 'السماح', deny: 'رفض' },
 } as const;
 
 /** The manager's name when its bot can't be found (its own name, which the person may have changed, comes first). */
@@ -43,7 +43,7 @@ export const CARD_TEXT: Record<CardLang, CardText> = {
     setting: (who) => `${who} suggests a change to a setting:`,
     settingLine: (label, shown, was) => `• ${label}: ${shown} (now ${was})`,
     safety: (who) => `${who} suggests a safety change:`,
-    newBotsAuto: '• New bots start on: Auto (now Full access)',
+    newBotsAuto: '• New agents start on: Auto (now Full access)',
     botAuto: (bot) => `• ${bot}'s approval mode: Auto (now Full access)`,
     openPage: (who) => `${who} asks you to open a settings page:`,
     openPageNote: 'Whatever is typed there, you type: the Office manager never sees it.',
@@ -54,7 +54,7 @@ export const CARD_TEXT: Record<CardLang, CardText> = {
       updates: "Labib's updates",
       phone: 'the phone page (the paired devices)',
     },
-    hire: (who) => `${who} wants to hire a team:`,
+    hire: (who) => `${who} wants to add a team:`,
     room: (name) => `• A room: ${name}`,
     change: (who, bot) => `${who} wants to change ${bot}:`,
     rows: {
@@ -78,14 +78,14 @@ export const CARD_TEXT: Record<CardLang, CardText> = {
     openPage: (who) => `يطلب منك ${who} فتح صفحة في الإعدادات:`,
     openPageNote: 'ما يُكتب هناك تكتبه أنت بنفسك: لا يراه مدير المكتب أبدا.',
     pages: {
-      providers: 'صفحة المزوّدين (مفاتيح المحرّكات وتسجيلات الدخول)',
+      providers: 'صفحة المزوّدين (مفاتيح منصات الذكاء الاصطناعي وتسجيلات الدخول)',
       vault: 'صفحة الخزنة (كلمات المرور والبطاقات التي قد يستخدمها الوكلاء)',
       storage: 'صفحة التخزين (ما يحتفظ به لبيب، ومسحه)',
       updates: 'تحديثات لبيب',
       phone: 'صفحة الجوال (الأجهزة المقترنة)',
     },
-    hire: (who) => `يريد ${who} توظيف فريق:`,
-    room: (name) => `• غرفة: ${name}`,
+    hire: (who) => `يقترح ${who} إضافة فريق:`,
+    room: (name) => `• الفريق: ${name}`,
     change: (who, bot) => `يريد ${who} تغيير ${bot}:`,
     rows: {
       name: (now, was) => `• الاسم: ${now} (كان: ${was})`,
@@ -97,6 +97,6 @@ export const CARD_TEXT: Record<CardLang, CardText> = {
     },
     pinned: (on) => `• مثبّت: ${on ? 'نعم' : 'لا'}`,
     none: '(لا شيء)',
-    engineOwn: 'نموذج المحرّك نفسه',
+    engineOwn: 'نموذج المنصة نفسها',
   },
 };

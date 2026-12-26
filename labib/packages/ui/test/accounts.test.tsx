@@ -220,7 +220,7 @@ describe('Settings › Agents › Claude Code', () => {
     for (const s of [
       'Claude Code', 'Connected', 'Default for new agents · 2 agents use it', '3 of 20. Each agent uses one account.', 'Add account',
       's***@example.com', 'Work', 'w***@example.org', 'Account 3', 'Passed over until', 'Signed in', 'Used by \u2068Appu\u2069، \u2068Sara\u2069', '5 hours', 'Week · Opus',
-      'Pool accounts', 'An agent uses one account until it nears its usage limit, then moves to the account whose limit resets first.',
+      'Pool accounts', 'An engine uses one account until it nears its usage limit, then moves to the account whose limit resets first.',
       'No key. Or paste a Claude API key.', 'Paste key', 'v2.1.332', 'Update available: v2.1.340', 'Check for updates',
       'Prompt cache', '5 minutes', '1 hour', 'Compact before the cache expires', 'Auto-compact', 'Compact chats at', '1M tokens',
     ]) expect(out, s).toContain(s);
@@ -241,7 +241,7 @@ describe('Settings › Agents › Claude Code', () => {
     const out = render();
     for (const s of [
       'متصل', 'الافتراضي للوكلاء الجدد', 'يستخدمه وكيلان', '3 من 20. يستخدم كل وكيل حسابا واحدا.', 'إضافة حساب', 'الحساب 3', 'مُتخطّى حتى',
-      'تجميع الحسابات', 'لا مفتاح. أو الصق مفتاح API من Claude.', 'التحقق من التحديثات', 'التخزين المؤقت للطلب', 'ساعة', 'الضغط التلقائي',
+      'تجميع الحسابات', 'لا يوجد مفتاح. يمكن لصق مفتاح API من Claude.', 'التحقق من التحديثات', 'التخزين المؤقت للطلب', 'ساعة', 'الضغط التلقائي',
       'ضغط المحادثات عند', 'مليون رمز', '5 ساعات', 'استُخدم 88%',
     ]) expect(out, s).toContain(s);
     for (const s of ['Add account', 'Pool accounts', 'Passed over', 'Check for updates', 'Prompt cache']) expect(out).not.toContain(s);
@@ -264,7 +264,7 @@ describe('Settings › Agents › Claude Code', () => {
     expect(out).toContain('Signed in. Agents can use this account now.');
     await arabic();
     out = render({ signing: { id: login.id, login: { ...login, state: 'waiting', code: undefined, prompt: 'Paste code' } } });
-    expect(out).toContain('سجّل الدخول بالحساب الذي تريده في الصفحة التي فُتحت في متصفحك.');
+    expect(out).toContain('سجّل الدخول بالحساب المطلوب في الصفحة المفتوحة في المتصفح.');
     expect(out).toContain('الرمز من الصفحة');
     setLocale('en');
   });
@@ -273,8 +273,8 @@ describe('Settings › Agents › Claude Code', () => {
     setLocale('en');
     const full = list({ accounts: Array.from({ length: 20 }, (_, i) => acc({ id: i ? `claude-code@a${i}` : 'claude-code', n: i + 1 })) });
     const out = render({ list: full });
-    expect(out).toContain('20 of 20. Each agent uses one account. 20 accounts is the most an agent can have.');
-    expect(out).toMatch(/<button disabled="" title="20 accounts is the most an agent can have. Remove one to add another.">Add account<\/button>/);
+    expect(out).toContain('20 of 20. Each agent uses one account. 20 accounts is the most an engine can have.');
+    expect(out).toMatch(/<button disabled="" title="20 accounts is the most an engine can have. Remove one to add another.">Add account<\/button>/);
   });
 
   it('lets a team’s member manage their own accounts and pool, and shows the computer’s settings as words (no key or update buttons)', async () => {
@@ -289,7 +289,7 @@ describe('Settings › Agents › Claude Code', () => {
     for (const s of ['Paste key', 'Check for updates', '>Update<', 'radiogroup', '<select']) expect(out, s).not.toContain(s);
     expect(out).toContain('300K tokens');
     await arabic();
-    expect(render({ readOnly: true })).toContain('هذه الحسابات لك: لا يستخدمها إلا وكلاؤك، ولا يراها أحد غيرك في الفريق.');
+    expect(render({ readOnly: true })).toContain('حسابات خاصة بك، يستخدمها وكلاؤك فقط ولا يراها بقية الفريق.');
     setLocale('en');
   });
 
@@ -302,13 +302,13 @@ describe('Settings › Agents › Claude Code', () => {
     setLocale('en');
     let out = render({ list: list({ members: MEMBERS, notice: 'movedToOwn' }) });
     expect(out).toContain('data-notice="movedToOwn"');
-    expect(out).toContain('Each person now uses their own AI logins');
+    expect(out).toContain('Separate AI accounts for each member');
     expect(out).toContain('each member’s agents use only that member’s own Claude, ChatGPT and other accounts');
     expect(out).toContain('Got it');
     await arabic();
     out = render({ list: list({ members: MEMBERS, notice: 'movedToOwn' }) });
-    expect(out).toContain('صار كل شخص يستخدم حسابات الذكاء الاصطناعي الخاصة به');
-    expect(out).toContain('لا يستخدم وكلاء كل عضو إلا حساباته الخاصة في Claude وChatGPT وغيرهما');
+    expect(out).toContain('حسابات ذكاء اصطناعي مستقلة لكل عضو');
+    expect(out).toContain('يستخدم وكلاء كل عضو الآن حساباته في Claude وChatGPT وغيرهما فقط');
     expect(out).toContain('فهمت');
     expect(out).not.toContain('labib.accounts.');
     setLocale('en');
@@ -347,7 +347,7 @@ describe('Settings › Team › AI sign-ins', () => {
     await arabic();
     out = renderToStaticMarkup(h(TeamLogins, { SettingsGroup: Group }));
     expect(out).toContain('كل شخص يستخدم حساباته');
-    expect(out).toContain('لا تُشارَك حسابات الدخول بين أعضاء الفريق أبدا');
+    expect(out).toContain('لا تُشارك حسابات الدخول بين الأعضاء');
     expect(out).not.toContain('labib.accounts.');
     setLocale('en');
   });

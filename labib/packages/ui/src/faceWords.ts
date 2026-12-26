@@ -23,7 +23,7 @@ export const FACE_AR: Table = {
   'labib.face.surprise': 'فاجئني',
   'labib.face.characters': 'الشخصيات',
   'labib.face.background': 'الخلفية',
-  'labib.face.change': 'غيّر وجه {name}',
+  'labib.face.change': 'تغيير وجه {name}',
   'labib.face.preview': 'الوجه',
   ...named('ar'),
 };

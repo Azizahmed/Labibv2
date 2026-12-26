@@ -209,8 +209,8 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         const { h, token } = await start();
         const id = await page(h, token);
         const ar = (o: string) => back(h, o, '&status=success&lang=ar');
-        expect((await ar(id)).json).toContain('نؤكد دفعتك الآن');
-        expect((await ar(id)).json).toContain('لا تدفع مرة أخرى');
+        expect((await ar(id)).json).toContain('بانتظار تأكيد خدمة الدفع');
+        expect((await ar(id)).json).toContain('فلا تدفع مرة أخرى');
         expect((await back(h, id)).json).toContain('don’t pay again');
         await hook(h, id, { status: 'Declined' });
         // (the page can be paid after a refusal: "nothing was charged" is said once the list was read after the last look)
@@ -494,7 +494,7 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
         await round(h, 30 * DAY);
         const path = `/account/teams/${s.ownerId}`;
         const { cookie, page: html } = await account(h, token, 'ar', path);
-        expect(html).toContain('ادفع ببطاقة');
+        expect(html).toContain('الدفع ببطاقة');
         const post = (c: string) => h.app.request(`${path}/subscription`, { method: 'POST', headers: { cookie: c, origin: 'https://api.test', 'content-type': 'application/x-www-form-urlencoded' }, body: 'do=pay' });
         expect((await post(cookie)).status).toBe(200);
         const co = h.payments.checkouts.at(-1)!;

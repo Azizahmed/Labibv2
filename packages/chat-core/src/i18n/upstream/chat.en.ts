@@ -179,7 +179,7 @@ export const en = {
   'chat.find.close': 'Close find',
   'chat.deleteMessage.title': 'Delete this message?',
   'chat.deleteMessage.body': 'It’s removed on every device, and {name} won’t read it again.',
-  'chat.deleteMessage.bodyNoName': 'It’s removed on every device, and the bot won’t read it again.',
+  'chat.deleteMessage.bodyNoName': 'It’s removed on every device, and the agent won’t read it again.',
   'chat.deleteMessage.failed': 'Could not delete the message',
   'chat.thread.name': 'Thread name',
   'chat.thread.unread': 'Unread',

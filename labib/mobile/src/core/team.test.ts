@@ -115,7 +115,7 @@ describe('running on its own with an engine whose commands skip the countdown', 
   test('its words, in English and Arabic: what can happen, and what keeps the countdown', () => {
     expect(teamEn['level.own.warn']).toContain('terminal commands and scripts without asking, so one could send, post, pay or delete with no countdown');
     expect(teamEn['level.own.warn']).toContain('Claude Code and OpenCode hold them with Undo');
-    expect(teamAr['level.own.warn']).toContain('أوامر الطرفية والسكربتات دون أن يسأل');
+    expect(teamAr['level.own.warn']).toContain('أوامر الطرفية والسكربتات دون سؤال');
     expect(teamAr['level.own.warn.title']).toBe('أوامر {engine} لا تنتظر العدّ التنازلي');
   });
 });

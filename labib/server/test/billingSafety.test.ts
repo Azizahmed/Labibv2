@@ -459,7 +459,7 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
           expect(seen).toContain('Your card pays for this team’s plan.');
           expect(seen.includes('Cancel renewal')).toBe(how === 'admin');
           expect(await w.get(`${team}?ask=card`)).toContain('For it to go on after that, an admin has to pay with a card.');
-          expect(await w.get(`${team}?ask=card`, 'ar')).toContain('أزل بطاقتي');
+          expect(await w.get(`${team}?ask=card`, 'ar')).toContain('إزالة بطاقتي');
           const before = await x.now();
           // pressed twice
           for (let i = 0; i < 2; i++) expect((await w.post('do=card')).status).toBe(303);

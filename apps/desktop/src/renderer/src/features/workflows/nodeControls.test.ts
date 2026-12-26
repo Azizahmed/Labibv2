@@ -45,7 +45,7 @@ function press(el: Element) {
   commonAncestor(el, up).dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
   captured = null;
 }
-const byLabel = (label: string) => document.querySelector(`[aria-label="${label}"]`) as HTMLElement;
+const byLabel = (label: string) => document.querySelector(`button[aria-label="${label}"]`) as HTMLElement;
 const item = (label: string) => [...document.querySelectorAll('[role="menuitem"]')].find((x) => x.textContent?.trim() === label) as HTMLElement;
 const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 const node = () => seen!.doc.nodes[0] as { botId?: string; x: number };
@@ -72,7 +72,7 @@ afterEach(async () => {
 describe('controls inside a step', () => {
   it('sets the step from a choice in its menu', async () => {
     expect(node().botId).toBe('bot_a');
-    await act(async () => { press(byLabel('Bot')); });
+    await act(async () => { press(byLabel('Agent')); });
     expect(item('Ledger')).toBeTruthy();
     await act(async () => { press(item('Ledger')); });
     expect(node().botId).toBe('bot_b');
@@ -80,7 +80,7 @@ describe('controls inside a step', () => {
   });
   it('leaves a step\'s menu its own keys', async () => {
     await act(async () => { seen!.setSelected(new Set(['n_agent'])); });
-    await act(async () => { press(byLabel('Bot')); });
+    await act(async () => { press(byLabel('Agent')); });
     const before = seen!.doc.nodes[0];
     await act(async () => { key(item('Ledger'), 'ArrowRight'); key(item('Ledger'), 'Backspace'); });
     expect(seen!.doc.nodes).toEqual([before]);
@@ -89,7 +89,7 @@ describe('controls inside a step', () => {
   it('leaves a button inside a step its own keys', async () => {
     await act(async () => { seen!.setSelected(new Set(['n_agent'])); });
     const x = node().x;
-    await act(async () => { key(byLabel('Bot'), 'ArrowRight'); key(byLabel('Bot'), 'Delete'); });
+    await act(async () => { key(byLabel('Agent'), 'ArrowRight'); key(byLabel('Agent'), 'Delete'); });
     expect(seen!.doc.nodes).toHaveLength(1);
     expect(node().x).toBe(x);
   });

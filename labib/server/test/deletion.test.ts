@@ -420,7 +420,7 @@ describe('who may ask', () => {
     const arabic = code.replace(/\d/g, (d) => String.fromCharCode(0x660 + Number(d)));
     expect((await b.go('POST', '/account/delete', { code: arabic, confirm: ALICE })).to).toBe('/account/delete');
     expect((await b.go('GET', '/account/delete')).html).toMatch(/will be deleted on .*Keep my account/s);
-    expect((await b.go('GET', '/account/delete?lang=ar')).html).toContain('ألغِ الحذف');
+    expect((await b.go('GET', '/account/delete?lang=ar')).html).toContain('إلغاء الحذف');
     expect((await b.go('POST', '/account/delete/undo', {})).to).toBe('/account');
     expect(await h.ctx.repo.accountDeletions.count({})).toBe(0);
     // a form from elsewhere does nothing

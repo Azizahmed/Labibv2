@@ -217,12 +217,12 @@ describe('web_close', () => {
 
 describe('Arabic', () => {
   it('asks in Arabic on an Arabic computer, with names and addresses kept in their own direction', async () => {
-    const { host, cards, setLang } = setup(['اسمح']);
+    const { host, cards, setLang } = setup(['السماح']);
     setLang('ar-SA');
     await host.call(chat, 'web_open', { url: 'https://shop.example/' });
     const r = await host.call(chat, 'web_call', { tab_id: '1', tool: 'search_products', input: { query: 'x' } });
     expect(r.isError).toBeUndefined();
-    expect(cards[0]!.options).toEqual(['لا تسمح', 'اسمح']);
+    expect(cards[0]!.options).toEqual(['رفض', 'السماح']);
     expect(cards[0]!.question).toContain('هل تسمح لـ⁨Sara⁩ باستخدام الأدوات التي يقدّمها ⁨shop.example⁩ في هذه المحادثة؟');
     await tick();
   });

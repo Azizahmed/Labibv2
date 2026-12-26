@@ -116,8 +116,8 @@ describe('what each plan gives, as a person reads it', () => {
     expect(free.rows.map((r) => r.text)).toEqual(['Your own computer', 'As many agents as you like', 'Routines, Telegram, Slack and Discord', 'AI models included, or use your own account', '15 minutes of voice']);
     expect(cards('personal').map((c) => [c.name, c.over, c.rows])).toEqual([
       ['Starter', 'Everything in Free, plus', ['A cloud computer of your own, working around the clock', 'Up to 2 agents at the same time', '2 hours of voice a month', 'WhatsApp and Microsoft Teams', 'Your agents on your phone, even with your computer off', 'Share an agent with a link', '12 GB of storage']],
-      ['Pro', 'Everything in Starter, plus', ['Up to 5 agents at the same time', '5 hours of voice a month', 'Room for busy websites all day', '20 GB of storage']],
-      ['Max', 'Everything in Pro, plus', ['Up to 11 agents at the same time', '10 hours of voice a month', 'Room for heavy websites and long jobs', '40 GB of storage']],
+      ['Pro', 'Everything in Starter, plus', ['Up to 5 agents at the same time', '5 hours of voice a month', 'Enough capacity for busy websites all day', '20 GB of storage']],
+      ['Max', 'Everything in Pro, plus', ['Up to 11 agents at the same time', '10 hours of voice a month', 'Enough capacity for heavy websites and long jobs', '40 GB of storage']],
       ['Ultra', 'Everything in Max, plus', ['Up to 25 agents at the same time', '20 hours of voice a month', '80 GB of storage']],
     ]);
     expect(cards('work').map((c) => [c.name, c.over, c.rows])).toEqual([
@@ -132,11 +132,11 @@ describe('what each plan gives, as a person reads it', () => {
   });
 
   it('in Arabic: «حتى N وكلاء في الوقت نفسه» with the count agreeing, قصوى for Ultra, and the teams فريق، مؤسسة، شركة', () => {
-    expect(freeCardWords().rows.map((r) => r.text)).toEqual(['جهازك أنت', 'أنشئ من الوكلاء ما تشاء', 'الروتينات، وTelegram وSlack وDiscord', 'نماذج ذكاء اصطناعي جاهزة، أو استخدم حسابك', '15 دقيقة من المحادثة الصوتية']);
+    expect(freeCardWords().rows.map((r) => r.text)).toEqual(['يعمل على جهازك', 'أي عدد من الوكلاء', 'الروتينات، وTelegram وSlack وDiscord', 'نماذج ذكاء اصطناعي جاهزة، أو استخدم حسابك', '15 دقيقة من المحادثة الصوتية']);
     expect(cards('personal').map((c) => [c.name, c.over, c.rows])).toEqual([
-      ['أساسي', 'كل ما في «مجاني»، ومعه', ['كمبيوتر سحابي خاص بك يعمل على مدار الساعة', 'حتى وكيلين في الوقت نفسه', 'ساعتان من المحادثة الصوتية شهريا', 'WhatsApp وMicrosoft Teams', 'وكلاؤك على جوالك، حتى وجهازك مغلق', 'شارك وكيلك برابط', 'مساحة تخزين 12 GB']],
-      ['احترافي', 'كل ما في «أساسي»، ومعه', ['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'يتّسع للعمل في المواقع المزدحمة طوال اليوم', 'مساحة تخزين 20 GB']],
-      ['متقدم', 'كل ما في «احترافي»، ومعه', ['حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', 'يتّسع للمواقع الثقيلة والمهام الطويلة', 'مساحة تخزين 40 GB']],
+      ['أساسي', 'كل ما في «مجاني»، ومعه', ['كمبيوتر سحابي مستقل يعمل حتى بعد إيقاف كمبيوترك', 'حتى وكيلين في الوقت نفسه', 'ساعتان من المحادثة الصوتية شهريا', 'WhatsApp وMicrosoft Teams', 'الوكلاء على جوالك، حتى أثناء إغلاق كمبيوترك', 'مشاركة وكيل برابط', 'مساحة تخزين 12 GB']],
+      ['احترافي', 'كل ما في «أساسي»، ومعه', ['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'سعة تكفي للعمل في المواقع المزدحمة طوال اليوم', 'مساحة تخزين 20 GB']],
+      ['متقدم', 'كل ما في «احترافي»، ومعه', ['حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', 'سعة تكفي للمواقع الثقيلة والمهام الطويلة', 'مساحة تخزين 40 GB']],
       ['قصوى', 'كل ما في «متقدم»، ومعه', ['حتى 25 وكيلا في الوقت نفسه', '20 ساعة من المحادثة الصوتية شهريا', 'مساحة تخزين 80 GB']],
     ]);
     const work = cards('work');
@@ -145,8 +145,8 @@ describe('what each plan gives, as a person reads it', () => {
       ['مؤسسة', 'كل ما في «فريق»، ومعه', ['حتى 15 عضوا', 'حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', 'مساحة تخزين 40 GB']],
       ['شركة', 'كل ما في «مؤسسة»، ومعه', ['حتى 30 عضوا', 'حتى 25 وكيلا في الوقت نفسه', '20 ساعة من المحادثة الصوتية شهريا', 'مساحة تخزين 80 GB']],
     ]);
-    expect(work[0]!.rows.slice(5)).toEqual(['وكلاء وروتينات وتطبيقات يتشاركها الفريق', 'كل عضو يدخل بحسابه الخاص', 'صلاحيات للمشرف وللعضو']);
-    expect(customCardWords().blurb).toBe(`أكثر من ${FSI}30${PDI} عضوا؟ تواصل معنا على ${FSI}support@labib.bot${PDI}.`);
+    expect(work[0]!.rows.slice(5)).toEqual(['وكلاء وروتينات وتطبيقات مشتركة', 'دخول كل عضو بحسابه', 'صلاحيات للمشرف وللعضو']);
+    expect(customCardWords().blurb).toBe(`للفرق الأكبر من ${FSI}30${PDI} عضوا، راسل ${FSI}support@labib.bot${PDI}.`);
     expect(everyArabicLine().filter(spec)).toEqual([]);
   });
 });
@@ -183,14 +183,14 @@ describe('the free trial is Starter’s alone', () => {
     expect(buttons('personal', 'yearly').map((b) => b[1])).toEqual(['Start 3-day free trial', 'Subscribe', 'Subscribe', 'Subscribe']);
   });
 
-  it('in Arabic: «ابدأ تجربة مجانية» on أساسي, «اشترك» on the rest', () => {
+  it('in Arabic: «بدء تجربة مجانية» on أساسي, «اشترك» on the rest', () => {
     expect(buttons('personal')).toEqual([
-      ['starter', 'ابدأ تجربة مجانية لمدة 3 أيام', '3 أيام مجانا، ثم يُدفع شهريا', 'ابدأ تجربة مجانية لمدة 3 أيام: أساسي'],
-      ['pro', 'اشترك', 'يُدفع شهريا', 'اشترك في احترافي'],
-      ['max', 'اشترك', 'يُدفع شهريا', 'اشترك في متقدم'],
-      ['ultra', 'اشترك', 'يُدفع شهريا', 'اشترك في قصوى'],
+      ['starter', 'بدء تجربة مجانية لمدة 3 أيام', '3 أيام مجانا، ثم يُدفع شهريا', 'بدء تجربة مجانية لمدة 3 أيام: أساسي'],
+      ['pro', 'اشتراك', 'يُدفع شهريا', 'الاشتراك في احترافي'],
+      ['max', 'اشتراك', 'يُدفع شهريا', 'الاشتراك في متقدم'],
+      ['ultra', 'اشتراك', 'يُدفع شهريا', 'الاشتراك في قصوى'],
     ]);
-    expect(buttons('work').map((b) => [b[1], b[2]])).toEqual([['اشترك', 'يُدفع شهريا'], ['اشترك', 'يُدفع شهريا'], ['اشترك', 'يُدفع شهريا']]);
+    expect(buttons('work').map((b) => [b[1], b[2]])).toEqual([['اشتراك', 'يُدفع شهريا'], ['اشتراك', 'يُدفع شهريا'], ['اشتراك', 'يُدفع شهريا']]);
   });
 
   it('someone who has had a plan sees no trial anywhere, and a backend from before the rule keeps its trial on every plan', async () => {
@@ -234,8 +234,8 @@ describe('the pre-launch offer on Starter', () => {
 
   it('in Arabic: «عرض ما قبل الإطلاق», «خصم 50%» and «لأول 3 أشهر، ثم 89 ر.س»', () => {
     const [starter, pro] = buy(offerCatalog());
-    expect(card(starter!)).toEqual({ price: '44\u00a0ر.س', struck: '89\u00a0ر.س', badge: 'عرض ما قبل الإطلاق', button: 'ابدأ تجربة مجانية لمدة 3 أيام', off: 'خصم 50%', line: '44\u00a0ر.س شهريا لأول 3 أشهر، ثم 89\u00a0ر.س' });
-    expect(card(pro!)).toMatchObject({ price: '199\u00a0ر.س', struck: '', button: 'اشترك' });
+    expect(card(starter!)).toEqual({ price: '44\u00a0ر.س', struck: '89\u00a0ر.س', badge: 'عرض ما قبل الإطلاق', button: 'بدء تجربة مجانية لمدة 3 أيام', off: 'خصم 50%', line: '44\u00a0ر.س شهريا لأول 3 أشهر، ثم 89\u00a0ر.س' });
+    expect(card(pro!)).toMatchObject({ price: '199\u00a0ر.س', struck: '', button: 'اشتراك' });
     expect(plain(planOfferWords(offerCatalog({ months: 2 }), 'starter', 'monthly')!.line)).toBe('44\u00a0ر.س شهريا لأول شهرين، ثم 89\u00a0ر.س');
   });
 

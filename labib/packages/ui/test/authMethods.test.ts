@@ -28,7 +28,7 @@ describe('an agent’s logins in Arabic', () => {
       expect(arabic(ar.name), `${m.id}: ${ar.name}`).toBe(true);
       expect(arabic(ar.hint!), `${m.id}: ${ar.hint}`).toBe(true);
     }
-    expect(authMethodWords(LOGINS.find((m) => m.id === 'claude-ai-login')!, 'ar')).toEqual({ name: 'اشتراك Claude', hint: 'سجّل الدخول بباقة Claude Pro أو Max في متصفحك.' });
+    expect(authMethodWords(LOGINS.find((m) => m.id === 'claude-ai-login')!, 'ar')).toEqual({ name: 'اشتراك Claude', hint: 'تسجيل الدخول بباقة Claude Pro أو Max في المتصفح.' });
   });
 
   it('say the setting a key login asks for, and keep an adapter’s own login as it came', () => {

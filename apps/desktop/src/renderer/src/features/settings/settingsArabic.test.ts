@@ -101,11 +101,11 @@ describe('Settings and the Vault in Arabic', () => {
   });
 
   it('count in Arabic’s plurals, the digits Latin', () => {
-    expect(stn('imp.import', 1)).toBe('استورد وكيلا واحدا');
-    expect(stn('imp.import', 2)).toBe('استورد وكيلين');
-    expect(stn('imp.import', 3)).toBe('استورد 3 وكلاء');
-    expect(stn('imp.import', 11)).toBe('استورد 11 وكيلا');
-    expect(stn('imp.import', 100)).toBe('استورد 100 وكيل');
+    expect(stn('imp.import', 1)).toBe('استيراد وكيل واحد');
+    expect(stn('imp.import', 2)).toBe('استيراد وكيلين');
+    expect(stn('imp.import', 3)).toBe('استيراد 3 وكلاء');
+    expect(stn('imp.import', 11)).toBe('استيراد 11 وكيلا');
+    expect(stn('imp.import', 100)).toBe('استيراد 100 وكيل');
     expect(stn('apps.count', 1234)).toBe('1,234 تطبيقا');
     expect(importSummaryWords({ memory: ['a', 'b'], routines: [], skills: [{} as never] })).toBe('ذكريان · مهارة واحدة');
   });
@@ -127,8 +127,8 @@ describe('Settings and the Vault in Arabic', () => {
   it('and in an English window, leave all of it exactly as it was', () => {
     setLocale('en');
     try {
-      expect(stn('imp.import', 1)).toBe('Import 1 bot');
-      expect(stn('imp.import', 3)).toBe('Import 3 bots');
+      expect(stn('imp.import', 1)).toBe('Import 1 agent');
+      expect(stn('imp.import', 3)).toBe('Import 3 agents');
       expect(voiceSpeaksWords('14 languages')).toBe('14 languages');
       expect(importNoteWords('Bot 2 has no name, so it was left out.')).toBe('Bot 2 has no name, so it was left out.');
       expect(titleWords('Speech')).toBe('Speech');

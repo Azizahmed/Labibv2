@@ -3,6 +3,7 @@
 // picked, each drawn small as itself (the Files tab's tile), under its title, the agent that built it and when. A press
 // opens it in the app; under it, Copy share link (a cloud computer's public link, `shares.createPage`: the person's
 // click is the approval), Save as file and Go to the chat. On a computer without share links the button says so.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FileAttachment } from '@appubot/protocol';
 import { fileKind, fileTitle, getLocale } from '@appubot/chat-core';
@@ -186,12 +187,13 @@ function PagesTabs({ tabs, active }: { tabs: readonly FileAttachment[]; active: 
       <div key={id ?? 'list'} className="page-tab pages-tab" data-joined={on ? '' : undefined} data-page-tab={id ? '' : undefined}>
         <span className="page-tab-shape" aria-hidden />
         <button
-          type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} className="pages-tab-main"
+          type="button" role="tab" aria-label={id ? undefined : label} aria-selected={on} tabIndex={on ? 0 : -1} className="pages-tab-main"
           onClick={() => showPagesTab(id)} onKeyDown={(e) => onKey(e, at)}
           onAuxClick={close ? (e) => { if (e.button === 1) { e.preventDefault(); close(); } } : undefined}
         >
           <span className="page-tab-icon"><Icon icon={AppWindow} size={14} /></span>
-          <span dir="auto" className="page-tab-title">{label}</span>
+          {/* LABIB: the page's own name in the display face; an open page keeps its title as it is */}
+          <span dir="auto" className={id ? 'page-tab-title' : 'page-tab-title lb-title'}>{id ? label : heading(label).children}</span>
         </button>
         {close ? (
           <button type="button" tabIndex={-1} className="pages-tab-close" aria-label={t('labib.pages.closeTab', { name: label })} onClick={close}>

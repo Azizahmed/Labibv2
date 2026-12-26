@@ -49,7 +49,7 @@ export function ConnectionOverlay() {
     <div className="drag fixed inset-0 z-[80] flex items-center justify-center overflow-hidden bg-[var(--ab-coat)] backdrop-blur-2xl">
       <div className="no-drag relative flex max-w-[400px] flex-col items-center text-center">
         <div className="mb-5 flex size-12 items-center justify-center rounded-full bg-surface-2 text-fg-2"><Icon icon={WifiOff} size={22} /></div>
-        <h1 className="font-display text-[24px] font-medium tracking-display text-fg">
+        <h1 className="lb-title text-[28px] font-medium tracking-display text-fg">
           {conn === 'unauthorized' ? say('labib.app.c.signInFailed') : say('labib.app.c.disconnected') /* LABIB: Arabic */}
         </h1>
         <p className="mt-2 text-copy leading-relaxed text-muted">

@@ -332,7 +332,7 @@ describe('Google Live: failures fall back to this computer and say why', () => {
       const ar = await boot({ lang: 'ar-SA', ...quick });
       core.services.voice.cloud.use({ stt: 'g1', tts: 'g1' });
       const r2 = await ar.speak({ text: 'مرحبا', format: 'wav' });
-      expect(r2.notice).toBe(`تعذّر على Google Live قراءة هذا (${arabic})، فقرأه صوت هذا الكمبيوتر.`);
+      expect(r2.notice).toBe(`تعذّرت القراءة عبر Google Live (${arabic})، فاستُخدم صوت هذا الكمبيوتر.`);
     });
   }
 

@@ -187,7 +187,7 @@
 .wf-bar-sep:first-child { display: none; }
 .wf-set { display: flex; flex-direction: column; gap: 12px; max-height: min(520px, 70vh); overflow-y: auto; padding: 14px; color: var(--wf-fg); }
 .wf-set-head { display: flex; flex-direction: column; gap: 2px; }
-.wf-set-head h2 { font-size: var(--wf-text-md); font-weight: 600; }
+.wf-set-head h2 { font-size: 19px; /* LABIB: the display face reads small */ font-weight: 600; }
 .wf-set-head span { font-size: var(--wf-text-xs); color: var(--wf-muted); }
 .wf-set-facts { display: grid; gap: 6px; font-size: var(--wf-text-sm); }
 .wf-set-facts > div { display: flex; justify-content: space-between; gap: 12px; }

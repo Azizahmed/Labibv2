@@ -35,7 +35,7 @@ function asBool(v: unknown, what: string): boolean {
 export const SETTING_KEYS = {
   default_engine: {
     describe: 'The engine (agent) new bots run on: one of the installed engines, by id.',
-    ar: { label: 'المحرّك الافتراضي', describe: 'المحرّك (الوكيل) الذي يعمل عليه الوكلاء الجدد: أحد المحرّكات المثبّتة، بمعرّفه.' },
+    ar: { label: 'منصة الذكاء الاصطناعي الافتراضية', describe: 'المنصة التي يعمل عليها الوكلاء الجدد: إحدى المنصات المثبّتة، بمعرّفها.' },
     current: (s) => s.defaultProviderId,
     parse: (v, { providers }) => {
       const id = asText(v);
@@ -47,7 +47,7 @@ export const SETTING_KEYS = {
   },
   default_model: {
     describe: "The model new bots start with on the default engine; empty is the engine's own default.",
-    ar: { label: 'النموذج الافتراضي', describe: 'النموذج الذي يبدأ به الوكلاء الجدد على المحرّك الافتراضي؛ فارغا يعني نموذج المحرّك نفسه.', words: { "(the engine's own)": '(نموذج المحرّك نفسه)' } },
+    ar: { label: 'النموذج الافتراضي', describe: 'النموذج الذي يبدأ به الوكلاء الجدد على المنصة الافتراضية؛ فارغا يعني نموذج المنصة نفسها.', words: { "(the engine's own)": '(نموذج المنصة نفسها)' } },
     current: (s) => s.defaultModelId || "(the engine's own)",
     parse: (v) => {
       const m = asText(v);

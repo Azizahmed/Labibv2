@@ -363,14 +363,14 @@ describe('the wizard on screen', () => {
     let s = fresh();
     expect(html(s)).toContain('الاسم والشكل');
     s = goNext(goNext(s));
-    expect(html(s)).toContain('اكتب مهارة');
+    expect(html(s)).toContain('كتابة مهارة');
     s = goNext(s);
     expect(html(s)).toContain('أين يعمل؟');
     expect(html(s)).toContain('مجلد العمل');
     s = goNext(s);
     expect(html(s)).toContain('جاهز للإنشاء');
     expect(html(s)).toContain('يعمل في');
-    expect(wizardFooter(s, false).primary).toBe('أنشئ');
+    expect(wizardFooter(s, false).primary).toBe('إنشاء');
     setLocale('en');
   });
 
@@ -465,8 +465,8 @@ describe('the folder it works in', () => {
     addTranslations(TRANSLATIONS);
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(html(onFolder(fresh()), { pickFolder: async () => null })).toContain('اختر مجلدا…');
-    expect(html(onFolder(fresh()))).toContain('كمبيوترك السحابي');
+    expect(html(onFolder(fresh()), { pickFolder: async () => null })).toContain('اختيار مجلد…');
+    expect(html(onFolder(fresh()))).toContain('الكمبيوتر السحابي');
     setLocale('en');
   });
 });

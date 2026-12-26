@@ -56,7 +56,7 @@ describe('sidebar foot', async () => {
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     // LABIB: the order since 2026-12-14 (Planning took Routines' place; Pages since 2026-12-19); usage, Settings and the avatar at the foot
     expect(order).toEqual(['Chats', expect.stringMatching(/^My tasks/), 'Marketplace', 'Dashboard', 'Library', 'Pages', 'Planning', 'Workflows', expect.stringMatching(/^Computer: /)]); // LABIB: My tasks («مهامي»), its badge's count in its name
-    expect(top).not.toMatch(/aria-label="(Search|New bot|New agent|Hire a team)"/);
+    expect(top).not.toMatch(/aria-label="(Search|New bot|New agent|Add a team)"/);
     expect(foot).toContain('lb-rail-line');
     const labels = [...foot!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     // LABIB: Usage under the Marketplace, above the avatar (item 49)

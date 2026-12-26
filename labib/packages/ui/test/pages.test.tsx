@@ -33,7 +33,7 @@ describe('the Hire a team gallery', () => {
     setLocale('en');
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
     expect(out.match(/<article class="lb-card"/g)).toHaveLength(15);
-    expect(out).toContain('Hire a team');
+    expect(out).toContain('Add a team');
     expect(out).toContain('Search teams');
     expect(out.match(/Hire this team/g)).toHaveLength(15);
     expect(out).toContain('5 agents');
@@ -56,9 +56,9 @@ describe('the Hire a team gallery', () => {
     await new Promise((r) => setTimeout(r, 50));
     const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge() }));
     expect(out.match(/<article class="lb-card"/g)).toHaveLength(15);
-    expect(out).toContain('وظّف فريقا');
+    expect(out).toContain('إضافة فريق');
     expect(out).toContain('مكتب العمليات');
-    expect(out).toContain('وظّف هذا الفريق');
+    expect(out).toContain('إضافة هذا الفريق');
     expect(out).toContain('بقيادة لمياء');
     expect(out).toContain('dir="rtl"');
     expect(out).toContain('5 وكلاء');
@@ -81,7 +81,7 @@ describe('the new-agent page', () => {
   it('opens on "Describe who you need": the box, twelve roles, the teams, the file and the agent’s card, with one ✕ and no steps yet', () => {
     setLocale('en');
     const out = draw(undefined, { ...bridge(), importFile: () => undefined });
-    expect(out).toContain('<h2>Describe who you need</h2>');
+    expect(out).toContain('<h2 class="lb-title">Describe who you need</h2>');
     expect(out).toContain('Describe the job, or start from a role.');
     expect(out).toContain('placeholder="e.g. Keep my inbox at zero and draft replies for me to approve"');
     expect(out).toContain('Enter to continue');
@@ -90,7 +90,7 @@ describe('the new-agent page', () => {
     expect(out.match(/data-role="/g)).toHaveLength(12);
     expect(out).toContain('<strong>Day planner</strong><span>Keeps your week on track</span>');
     expect(out).toContain('Show all 24 roles');
-    expect(out).toContain('Or hire a whole team');
+    expect(out).toContain('Or add a whole team');
     expect(out).toContain('A lead and their agents, in a room of their own.');
     expect(out).toContain('Import a file');
     expect(out).toMatch(/type="file" hidden="" accept="\.labib-agent,\.zip"/);
@@ -206,12 +206,12 @@ describe('the new-agent page', () => {
     expect(out).toContain('كل يوم الساعة 07:00');
     expect(out).toContain('إكس في متصفحك');
     expect(out).toContain('يبدأ بـ3 أسطر');
-    expect(out).toContain('اختر هذا الوكيل');
+    expect(out).toContain('اختيار هذا الوكيل');
     const choose = draw();
     expect(choose).toContain('صف الموظف المطلوب');
     expect(choose).toContain('أو ابدأ من دور جاهز');
-    expect(choose).toContain('اعرض الأدوار كلها (24)');
-    expect(choose).toContain('أو وظّف فريقا كاملا');
+    expect(choose).toContain('عرض كل الأدوار (24)');
+    expect(choose).toContain('أو إضافة فريق كامل');
     setLocale('en');
   });
 
@@ -219,7 +219,7 @@ describe('the new-agent page', () => {
     setLocale('en');
     const out = draw(openInterview(initialHire('en')));
     expect(out).toContain('data-builder');
-    expect(out).toContain('<h2>Describe who you need</h2>');
+    expect(out).toContain('<h2 class="lb-title">Describe who you need</h2>');
     expect(out).toContain('class="lb-agent"');
     expect(out).toContain('What should your new agent do?');
     expect(out).toContain('Runs on Claude Code');
@@ -237,10 +237,10 @@ describe('the new-agent page', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     const out = draw(openInterview(initialHire('ar')));
-    expect(out).toContain('<h2>صف الموظف المطلوب</h2>');
-    expect(out).toContain('ماذا تريد أن يفعل وكيلك الجديد؟');
+    expect(out).toContain('<h2 class="lb-title">صف الموظف المطلوب</h2>');
+    expect(out).toContain('ما مهمة الوكيل الجديد؟');
     expect(out).toMatch(/data-variant="outline" data-manual="true">إعداد يدوي<\/button>/);
-    expect(out).toMatch(/data-variant="primary"[^>]*>أرسل<\/button>/);
+    expect(out).toMatch(/data-variant="primary"[^>]*>إرسال<\/button>/);
     setLocale('en');
   });
 
@@ -366,8 +366,8 @@ describe('the new-agent page', () => {
       await new Promise((r) => setTimeout(r, 50));
       const out = draw(work('full', 'codex'), bridge(engines));
       expect(out).toContain('أوامر \u2068Codex\u2069 لا تنتظر العدّ التنازلي');
-      expect(out).toContain('يشغّل \u2068Codex\u2069 أوامر الطرفية والسكربتات دون أن يسأل');
-      expect(out).toContain('ومع «يستأذن أولا» يُطلب إذنك قبل كل أمر');
+      expect(out).toContain('يشغّل \u2068Codex\u2069 أوامر الطرفية والسكربتات دون سؤال');
+      expect(out).toContain('ومع «يستأذن أولا» يحتاج كل أمر إلى إذنك');
       setLocale('en');
     });
   });
@@ -387,7 +387,7 @@ describe('the hire-a-team wizard', () => {
   it('opens on the team: what it does, who leads, the room’s rules, with four steps, one ✕ and Back to the gallery', () => {
     setLocale('en');
     const out = draw('team');
-    expect(out).toContain('Hire Operations office');
+    expect(out).toContain('Add Operations office');
     for (const s of ['1. The team', '2. The agents', '3. The folder', '4. Review']) expect(out).toContain(s);
     expect(out).toContain('What this team does');
     expect(out).toContain('Lamia leads the team');
@@ -397,8 +397,8 @@ describe('the hire-a-team wizard', () => {
     expect(out).toContain('aria-label="Close"');
     expect(out).not.toMatch(/>(Close|Cancel)</);
     expect(out).toContain('>Back<');
-    expect(out).toContain('nothing is hired');
-    expect(out).not.toContain('Hire the team');
+    expect(out).toContain('nothing is added');
+    expect(out).not.toContain('Add the team');
   });
 
   it('shows each agent’s role and skills, with Swap, Remove, Make lead and Add one of yours', () => {
@@ -433,19 +433,19 @@ describe('the hire-a-team wizard', () => {
     expect(out).toContain('1 of your agents joins the room');
     expect(out).toContain('/home/sara/Labib Teams/Operations office');
     expect(out).toContain('Already yours');
-    expect(out).toContain('Hire the team');
+    expect(out).toContain('Add the team');
   });
 
   it('is in Arabic, right to left, with the folder’s path left to right', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(draw('team', 'ar')).toContain('لمياء يقود الفريق');
-    expect(draw('agents', 'ar')).toContain('استبدل');
+    expect(draw('team', 'ar')).toContain('لمياء قائد الفريق');
+    expect(draw('agents', 'ar')).toContain('استبدال');
     const folder = draw('folder', 'ar');
     expect(folder).toContain('dir="ltr"');
     expect(folder).toContain('مكتب العمليات');
     const review = draw('review', 'ar');
-    expect(review).toContain('وظّف الفريق');
+    expect(review).toContain('إضافة الفريق');
     expect(review).toContain('4 وكلاء جدد');
     expect(review).toContain('dir="rtl"');
     setLocale('en');

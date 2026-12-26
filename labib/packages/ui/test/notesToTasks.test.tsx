@@ -24,7 +24,7 @@ beforeAll(async () => {
   installTranslations();
   addTranslations(TRANSLATIONS);
   setLocale('ar');
-  await vi.waitFor(() => expect(t('labib.notes.sendToTasks')).toBe('أرسل إلى المهام'));
+  await vi.waitFor(() => expect(t('labib.notes.sendToTasks')).toBe('إرسال إلى المهام'));
   setLocale('en');
 });
 afterEach(() => { resetNotesUi(); resetTasksUi(); setLocale('en'); });
@@ -195,7 +195,7 @@ describe('between the two tabs', () => {
     setTasksUi({ items: [task], loaded: true });
     expect(renderToStaticMarkup(h(TaskList, { bridge: c.tasksBridge, kit: KIT }))).toContain('Open its note');
     setLocale('ar');
-    expect(renderToStaticMarkup(h(TaskList, { bridge: c.tasksBridge, kit: KIT }))).toContain('افتح ملاحظتها');
+    expect(renderToStaticMarkup(h(TaskList, { bridge: c.tasksBridge, kit: KIT }))).toContain('فتح الملاحظة');
     expect(await showNote(c.bridge, note.id)).toBe(true);
     expect(notesUi().open?.id).toBe(note.id);
     c.notes['notes.remove']({ id: note.id });
@@ -223,7 +223,7 @@ describe('between the two tabs', () => {
     setLocale('ar');
     await vi.waitFor(() => expect(t('labib.notes.alreadyInTasks')).toBe('هذا البند في المهام بالفعل.'));
     expect(say(0, 1)).toEqual(['هذا البند في المهام بالفعل.']);
-    expect(said[0]!.action).toBe('افتح المهمة');
+    expect(said[0]!.action).toBe('فتح المهمة');
     // the Arabic plural forms (one, two, few, many, other)
     expect(say(1, 1)).toEqual(['أُرسلت إلى المهام، وكان بند واحد فيها بالفعل.']);
     expect(say(1, 2)).toEqual(['أُرسلت إلى المهام، وكان بندان فيها بالفعل.']);
@@ -247,6 +247,6 @@ describe('between the two tabs', () => {
 
   it('the words, in English and Arabic', () => {
     expect([NOTES_EN['labib.notes.sendToTasks'], NOTES_EN['labib.notes.inTasks'], NOTES_EN['labib.notes.sentToTasks']]).toEqual(['Send to Tasks', 'In Tasks', 'Sent to Tasks']);
-    expect([NOTES_AR['labib.notes.sendToTasks'], NOTES_AR['labib.notes.inTasks'], NOTES_AR['labib.notes.sentToTasks']]).toEqual(['أرسل إلى المهام', 'في المهام', 'أُرسلت إلى المهام']);
+    expect([NOTES_AR['labib.notes.sendToTasks'], NOTES_AR['labib.notes.inTasks'], NOTES_AR['labib.notes.sentToTasks']]).toEqual(['إرسال إلى المهام', 'في المهام', 'أُرسلت إلى المهام']);
   });
 });

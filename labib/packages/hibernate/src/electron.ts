@@ -46,7 +46,7 @@ const arabic = (lang?: string): boolean => !!lang && lang.toLowerCase().startsWi
 function texts(lang?: string) {
   return arabic(lang)
     ? {
-      title: 'لبيب', tooltip: 'لبيب يرتاح. انقر لفتحه', open: 'افتح لبيب', quit: 'أغلق لبيب',
+      title: 'لبيب', tooltip: 'لبيب يرتاح. انقر لفتحه', open: 'فتح لبيب', quit: 'إغلاق لبيب',
       noticeTitle: 'كان لبيب يرتاح لتوفير الذاكرة',
       noticeBody: 'حين لم يكن هناك ما يعمله أغلق نفسه وأبقى برنامجا صغيرا يوقظه، ثم استيقظ عند الحاجة.',
     }

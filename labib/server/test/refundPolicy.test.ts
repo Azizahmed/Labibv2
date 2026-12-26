@@ -87,7 +87,7 @@ for (const [name, make] of [['memory', async () => memoryRepo()], ...(process.en
           if (l === 'en') {
             expect(m!.text).toContain('Your plan ended with this refund.');
             expect(m!.text).toContain(`We keep your agents and files until ${until}, then delete them. To come back before then, open Labib, go to Settings › Billing`);
-          } else expect(m!.text).toContain(`نحفظ وكلاءك وملفاتك حتى ${until} ثم نحذفها. للعودة قبل ذلك افتح لبيب`);
+          } else expect(m!.text).toContain(`تبقى ملفاتك ووكلاؤك محفوظة حتى ${until}، ثم تُحذف. للعودة قبل ذلك افتح لبيب`);
           expect(m!.text).not.toMatch(/still active|ما زالت/);
         }
       });

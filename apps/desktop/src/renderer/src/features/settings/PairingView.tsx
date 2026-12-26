@@ -197,7 +197,7 @@ export function PairingView({ onConnected, className }: { onConnected?: (device:
         <div className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon icon={Check} size={28} />
         </div>
-        <div className="font-display text-[19px] font-medium tracking-heading text-fg">{st('pair.connected') /* LABIB: in the interface's language */}</div>
+        <div className="lb-title text-[23px] font-medium tracking-heading text-fg">{st('pair.connected') /* LABIB: in the interface's language */}</div>
         <div className="flex items-center gap-1.5 text-copy text-fg-2">
           <Icon icon={Smartphone} size={16} className="text-muted" />
           {live.name}

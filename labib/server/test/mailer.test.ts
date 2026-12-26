@@ -154,7 +154,7 @@ describe('invites, password resets and codes', () => {
     expect(sent(calls, 0).text.split('https://run.labib.bot/reset-password?t=abc')).toHaveLength(3);
     expect(sent(calls, 1).subject).toBe('123456 · رمز تأكيد بريدك في لبيب · Confirm your email for Labib');
     // where to type it: the apps take it too
-    expect(sent(calls, 1).text).toContain('اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة حسابك على الويب');
+    expect(sent(calls, 1).text).toContain('اكتبه في تطبيق لبيب (الإعدادات › الحساب) أو في صفحة الحساب على الويب');
     expect(sent(calls, 1).text).toContain('Type it in the Labib app (Settings › Account) or on your account page on the web');
   });
 

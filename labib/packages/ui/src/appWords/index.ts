@@ -542,7 +542,7 @@ export function agentUpdateWords(offer: AgentUpdateOffer, stage: AgentUpdateStag
 
 /** The English titles the settings search and its rows share (desktop features/settings/nav.ts), by their key. */
 const NAV_TITLES: Record<string, string> = {
-  Agents: 'settings.page.providers', 'More agents': 'labib.app.nav.moreAgents', 'Disconnect all apps': 'labib.app.nav.disconnectApps',
+  Agents: 'labib.app.nav.agents', 'More agents': 'labib.app.nav.moreAgents', 'Disconnect all apps': 'labib.app.nav.disconnectApps',
   'Connected apps': 'labib.app.nav.connectedApps', 'Paired devices': 'labib.app.nav.pairedDevices', 'Same Wi-Fi without Tailscale': 'labib.app.nav.sameWifi',
   'How to set up Tailscale': 'labib.app.nav.tailscaleHow', 'Allow computer use': 'labib.app.nav.allowComputer', 'Live view': 'labib.app.nav.liveView',
   'Work in the background': 'labib.app.nav.background', "Show the bot's cursor": 'labib.app.nav.cursor', 'Live view quality': 'labib.app.nav.liveQuality',

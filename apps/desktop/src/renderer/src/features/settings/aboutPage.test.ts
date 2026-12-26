@@ -91,10 +91,11 @@ describe('in Arabic', () => {
   it('says About, its What’s new and the credits in Arabic, the notes in Arabic too', () => {
     setLocale('ar', false);
     const html = draw('about');
-    expect(column(html)).toMatch(/data-settings-page="about"[^>]*>.*حول<\/span>/s);
-    expect(page(html)).toMatch(/<h2[^>]*>ما الجديد<\/h2>/);
+    expect(column(html)).toMatch(/data-settings-page="about"[^>]*>.*حول لبيب<\/span>/s);
+    // drawn with its مدة, read out without it
+    expect(page(html)).toMatch(/<h2 aria-label="ما الجديد"[^>]*>ما الجديــد<\/h2>/);
     expect(page(html)).toContain(RELEASES[0]!.features[0]!.ar!.title);
-    expect(page(html)).toContain('>اعرض الشكر والتقدير<');
+    expect(page(html)).toContain('>عرض الشكر والتقدير<');
   });
 });
 
@@ -105,7 +106,7 @@ describe('View credits', () => {
     setLocale('ar', false);
     expect(creditGroupWords(creditGroups()[0]!)).toMatchObject({ title: 'بدأ من', line: 'حيث بدأ لبيب. ترخيصه وإشعاره كاملان أدناه.' });
     expect(creditUsedWords(ORIGIN)).toMatch(/^المشروع الذي بدأ منه لبيب\. .*ترخيص Apache/);
-    expect(st('credits.licence.show')).toBe('اقرأ الترخيص والإشعار');
+    expect(st('credits.licence.show')).toBe('عرض الترخيص والإشعار');
   });
 
   it('draws the licence and notice in full under the credit, left to right (CreditsDialog)', () => {

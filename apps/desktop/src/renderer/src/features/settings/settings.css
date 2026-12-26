@@ -36,8 +36,11 @@
 .settings-sheet .settings-row { padding: 14px 13px; }
 .settings-sheet .settings-row-title { font-size: 15px; line-height: 20px; font-weight: 400; letter-spacing: normal; }
 .settings-sheet .settings-row-desc { font-size: 15px; line-height: 20px; color: var(--ab-muted); }
-/* the small grey label over a card */
-.settings-sheet .settings-section-title { min-height: 16px; font-size: 13px; line-height: 16px; font-weight: 400; letter-spacing: normal; color: var(--st-label); }
+/* LABIB: the page's title, the heading over each card and the column's group names are in the display face (the owner,
+   2026-12-26; --font-heading in labib/packages/brand/src/fonts.css) */
+.settings-sheet .settings-section-title { font-family: var(--font-heading); font-weight: 500; letter-spacing: normal; color: var(--ab-fg); }
+.settings-sheet .settings-page-title { font-size: 34px; line-height: 44px; }
+.settings-sheet .settings-section-title { min-height: 32px; font-size: 23px; line-height: 32px; }
 
 /* switches: 32×20, the reference's blue when on, grey when off, a white 16px knob */
 .settings-sheet [data-slot="switch"] { width: 32px; height: 20px; background: var(--st-off); transition: none; }

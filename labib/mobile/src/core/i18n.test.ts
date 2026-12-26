@@ -100,6 +100,6 @@ describe('no promise of a notification until push works (#46)', () => {
 
   test('the approvals list says you see a request when you open the app', () => {
     expect(translate('en', 'approvals.empty.body')).toContain('You’ll see it when you open the app.');
-    expect(translate('ar', 'approvals.empty.body')).toContain('وتراه حين تفتح التطبيق');
+    expect(translate('ar', 'approvals.empty.body')).toContain('عند فتح التطبيق');
   });
 });

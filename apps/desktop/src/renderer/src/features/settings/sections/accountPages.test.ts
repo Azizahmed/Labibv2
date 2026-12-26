@@ -166,19 +166,19 @@ describe('account pages', async () => {
       Object.assign(cloudState, { view: { ...mockCloudView(state), teams: [] }, supported: true, busy: {} });
       return renderToStaticMarkup(createElement(AccountSection));
     };
-    for (const state of ['running', 'asleep', 'past-due', 'ending'] as const) expect(alone(state), state).toContain('Where your bots work');
-    for (const state of ['signed-out', 'no-plan', 'provisioning', 'on-hold', 'export-only', 'suspended'] as const) expect(alone(state), state).not.toContain('Where your bots work');
+    for (const state of ['running', 'asleep', 'past-due', 'ending'] as const) expect(alone(state), state).toContain('Where your agents work');
+    for (const state of ['signed-out', 'no-plan', 'provisioning', 'on-hold', 'export-only', 'suspended'] as const) expect(alone(state), state).not.toContain('Where your agents work');
     // a team's computer that can work counts too
-    expect(render('team-member', AccountSection)).toContain('Where your bots work');
+    expect(render('team-member', AccountSection)).toContain('Where your agents work');
     const off = alone('running').replace(/<[^>]+>/g, ' ');
     expect(off).toMatch(/Only in the cloud/);
-    expect(off).toMatch(/Free · bots here work while it’s awake/);
+    expect(off).toMatch(/Free · agents here work while it’s awake/);
     // on: this computer's row says so; with the computer on hold the choice still shows, so it can be turned off
     macChoice.chosen = true;
-    expect(alone('running').replace(/<[^>]+>/g, ' ')).toMatch(/Only in the cloud · its bots are paused here/);
+    expect(alone('running').replace(/<[^>]+>/g, ' ')).toMatch(/Only in the cloud · its agents are paused here/);
     const held = alone('on-hold').replace(/<[^>]+>/g, ' ');
-    expect(held).toContain('Where your bots work');
-    expect(held).toMatch(/runs its bots as before/);
+    expect(held).toContain('Where your agents work');
+    expect(held).toMatch(/runs its agents as before/);
     macChoice.chosen = false;
   });
 

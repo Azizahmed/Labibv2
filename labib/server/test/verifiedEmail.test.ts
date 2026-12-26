@@ -133,7 +133,7 @@ describe('confirming an email', () => {
     await signUp(h, 'bob@acme.test');
     const b = await browser(h, 'bob@acme.test');
     const page = await b.page('ar');
-    expect(page).toContain('أكّد بريدك');
+    expect(page).toContain('تأكيد البريد');
     // the sign-up sent a code: the field for it is there at once, and the status is said both ways
     expect(page).toContain('غير مؤكَّد');
     expect(page).toMatch(/<form id="v1" hidden>.*<form id="v2" novalidate>/s);
@@ -143,7 +143,7 @@ describe('confirming an email', () => {
     expect((await b.post('/account/verify-email/request', {})).status).toBe(200);
     expect((await b.post('/account/verify-email', { code: h.mail.lastCode('bob@acme.test') })).json).toEqual({ ok: true });
     const after = await b.page('ar');
-    expect(after).not.toContain('أكّد بريدك');
+    expect(after).not.toContain('تأكيد البريد');
     expect(after).toMatch(/bob@acme\.test<\/bdi><small>مؤكَّد/);
     expect(await b.page('en')).toContain('>Verified<');
     expect((await h.call('POST', '/account/verify-email', { headers: { 'sec-fetch-site': 'same-origin' }, body: { code: '123456' } })).status).toBe(401);

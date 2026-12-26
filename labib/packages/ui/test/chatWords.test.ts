@@ -37,7 +37,7 @@ describe('the goal card in Arabic (Found B: Goals)', () => {
     expect(declineWords(goal)).toBe('عدم السماح');
     // as the core's English says it: a goal card's button is "Send", a routine's "Allow"
     expect(submitWords({ kind: 'goal' })).toBe('إرسال');
-    expect(submitWords({ kind: 'routine' })).toBe('اسمح');
+    expect(submitWords({ kind: 'routine' })).toBe('السماح');
   });
 
   it('reads the core’s answer back: "Allowed: up to 3 turns", with Arabic plurals', () => {
@@ -88,8 +88,8 @@ describe('the other cards’ core words in Arabic', () => {
 
   it('says an app card and a Telegram card', () => {
     expect(plain(appCardWords('turn-on', 'Gmail', 'Ada').button)).toBe('فعّله لـ Ada');
-    expect(plain(appCardWords('connect', 'Gmail', 'Ada').line)).toBe('يسجّل الدخول إلى Gmail في متصفحك، ثم يستخدمه Ada عبر لبيب ضمن ما تسمح به.');
-    expect(telegramStepsWords().map(plain)).toEqual(['افتح تيليجرام وراسل @BotFather.', 'أرسل /newbot واختر اسما ومعرّفا يبدأ بـ @.', 'الصق هنا الرمز الذي يعطيك إياه.']);
+    expect(plain(appCardWords('connect', 'Gmail', 'Ada').line)).toBe('يُفتح تسجيل الدخول إلى Gmail في المتصفح، ثم يستخدمه Ada في حدود ما تسمح به.');
+    expect(telegramStepsWords().map(plain)).toEqual(['افتح Telegram وراسل @BotFather.', 'أرسل /newbot، ثم اختر اسما ومعرّفا يبدأ بـ @.', 'الصق هنا الرمز الذي يعطيك إياه.']);
   });
 
   it('reads the core’s other answer lines back, names kept whole', () => {
@@ -150,7 +150,7 @@ describe('the suggestion pills', () => {
       expect(said, id).not.toMatch(/[⁨⁩]/);
     }
     expect(suggestionWords('what-can-you-do', 'Labib')).toBe('ماذا يمكنك أن تفعل لي؟');
-    expect(plain(suggestionWords('telegram', 'Labib')!)).toBe('تحدّث مع Labib على تيليجرام');
+    expect(plain(suggestionWords('telegram', 'Labib')!)).toBe('تحدّث مع Labib على Telegram');
   });
 
   it('say agents and a team in English, and are Arabic in an English window when the chat is held in Arabic', () => {
@@ -159,8 +159,8 @@ describe('the suggestion pills', () => {
     expect(suggestionWords('group', 'Labib')).toBe('Make a team of agents');
     for (const id of ['team-ask', 'group', 'import', 'cloud', 'morning', 'inbox-bot'] as const) expect(suggestionWords(id, 'Labib'), id).not.toMatch(/\bbots?\b|\bgroup\b/i);
     expect(suggestionWords('team-ask', 'Labib', 'en', true)).toBe('اجمع وكلائي في فريق');
-    expect(suggestionWords('group', 'Labib', 'en', true)).toBe('أنشئ فريق وكلاء');
-    expect(plain(suggestionWords('telegram', 'Labib', 'en', true)!)).toBe('تحدّث مع Labib على تيليجرام');
+    expect(suggestionWords('group', 'Labib', 'en', true)).toBe('إنشاء فريق وكلاء');
+    expect(plain(suggestionWords('telegram', 'Labib', 'en', true)!)).toBe('تحدّث مع Labib على Telegram');
     expect(writtenInArabic('اعرض لي نتيجة المباراة')).toBe(true);
     expect(writtenInArabic('show me the score')).toBe(false);
     expect(writtenInArabic(undefined)).toBe(false);
@@ -216,8 +216,8 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
   it('says each notice the core writes, names kept whole', () => {
     expect(ar('Ada reached its goal', 'File the GST return')).toEqual({ title: 'حقّق Ada هدفه', body: 'File the GST return' });
     expect(ar('Team A needs you for its goal').title).toBe('يحتاجك Team A لإكمال هدفه');
-    expect(ar('Ada paused its goal', 'It used its 8 turns. Resume it to keep going.')).toEqual({ title: 'أوقف Ada هدفه مؤقتا', body: 'استنفد دوراته الـ8. استأنفه ليكمل.' });
-    expect(ar('Team A paused its goal', 'It out of time. Resume it to keep going.').body).toBe('نفد وقته. استأنفه ليكمل.');
+    expect(ar('Ada paused its goal', 'It used its 8 turns. Resume it to keep going.')).toEqual({ title: 'أوقف Ada هدفه مؤقتا', body: 'استنفد دوراته الـ8. استأنفه للمتابعة.' });
+    expect(ar('Team A paused its goal', 'It out of time. Resume it to keep going.').body).toBe('نفد وقته. استأنفه للمتابعة.');
     expect(ar('Approval needed: Run npm test', 'Ada')).toEqual({ title: 'مطلوب إذنك: Run npm test', body: 'Ada' });
     expect(ar('Ada sent a file', 'report.pdf - the numbers')).toEqual({ title: 'أرسل Ada ملفا', body: 'report.pdf - the numbers' });
     expect(ar('Labib 2026.1204.1 is ready', 'Labib restarts by itself to install it once your bots are idle, and they carry on where they left off.').title).toBe('لبيب 2026.1204.1 جاهز');
@@ -226,8 +226,8 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
     expect(ar('Gmail wasn\'t connected', 'The sign-in page was left unfinished. Add it again to try once more.').title).toBe('لم يُربط Gmail');
     expect(ar('Gmail isn\'t connected', 'The sign-in did not finish: timeout').body).toBe('لم يكتمل تسجيل الدخول: timeout');
     expect(ar('Another Gmail account connected').title).toBe('رُبط حساب آخر في Gmail');
-    expect(ar('Notion needs connecting again', 'Its sign-in ended. Connect it again in Apps.').body).toBe('انتهى تسجيل دخوله. اربطه من جديد في التطبيقات.');
-    expect(ar('Telegram paired', 'Sara can now message Ada (@ada_bot).')).toEqual({ title: 'رُبط تيليجرام', body: 'يمكن لـSara الآن مراسلة Ada (@ada_bot).' });
+    expect(ar('Notion needs connecting again', 'Its sign-in ended. Connect it again in Apps.').body).toBe('انتهت جلسة الدخول. أعد الربط من صفحة التطبيقات.');
+    expect(ar('Telegram paired', 'Sara can now message Ada (@ada_bot).')).toEqual({ title: 'رُبط Telegram', body: 'يمكن لـSara الآن مراسلة Ada (@ada_bot).' });
     expect(ar('WhatsApp paired', 'Someone can now message your bot.').body).toBe('يمكن لـشخص ما الآن مراسلة وكيلك.');
     expect(ar('Device paired', 'iPhone can now control Labib.')).toEqual({ title: 'رُبط جهاز', body: 'يمكن لـiPhone الآن التحكم في لبيب.' });
     expect(ar('Ada', 'Done').body).toBe('انتهى');
@@ -241,7 +241,7 @@ describe('the core’s other notices (NotificationsService.notify), in the windo
     expect(ar('Labib is still running', 'Labib keeps running in the system tray. To quit, use its icon there or press Ctrl+Q in its window.').body).toBe('يبقى لبيب يعمل في علبة النظام. لإنهائه استخدم أيقونته هناك أو اضغط Ctrl+Q في نافذته.');
     expect(ar('Labib', 'Notifications are working.').body).toBe('الإشعارات تعمل.');
     // a stopped version with no message of the policy's own: chat-core STOPPED_MESSAGE
-    expect(ar('Labib needs an update', STOPPED_MESSAGE)).toEqual({ title: 'يحتاج لبيب إلى تحديث', body: 'توقفت هذه النسخة من لبيب عن العمل. حدّثها لتواصل استخدامه.' });
+    expect(ar('Labib needs an update', STOPPED_MESSAGE)).toEqual({ title: 'يحتاج لبيب إلى تحديث', body: 'لم يعد هذا الإصدار من لبيب مدعوما. حدّثه للمتابعة.' });
   });
 
   it('says the skipped routines with Arabic plurals', () => {

@@ -30,7 +30,7 @@ describe('the four groups', () => {
     // About moved to the foot, What's new into About (wave 5 #7, #11)
     expect(named('general')).toEqual(['General', 'Appearance', 'Keyboard']);
     expect(named('account')).toEqual(['Account', 'Billing', 'Usage', 'Permissions', 'Workspace', 'Team']);
-    expect(named('agents')).toEqual(['Agents', 'Instructions', 'Voice', 'Computer use', 'Folders']); // LABIB: Folders, the folders agents may use
+    expect(named('agents')).toEqual(['Engines', 'Instructions', 'Voice', 'Computer use', 'Folders']); // LABIB: Folders, the folders agents may use
     // LABIB: Telegram's page is Connectivity (wave 2, #12); Shared pages after Import, then any other page
     expect(named('integrations')).toEqual(['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import', 'Shared pages', 'Transfer']);
   });

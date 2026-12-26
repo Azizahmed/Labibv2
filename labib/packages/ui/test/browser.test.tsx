@@ -177,7 +177,7 @@ describe('the Browser tab, drawn', () => {
     expect(busy).toContain('<strong>Rasikh يعمل على هذه الصفحة</strong>');
     expect(out).toContain('<span class="lb-br-site-chat">في «تخطيط الرحلة»</span>');
     expect(busy).toContain('3 أدوات');
-    expect(html({ data: { tabs: [], sites: [] } })).toContain('لا توجد صفحة مفتوحة. اطلب من Rasikh أن يفتح موقعا.');
+    expect(html({ data: { tabs: [], sites: [] } })).toContain('لا توجد صفحة مفتوحة. اطلب من Rasikh فتح موقع.');
     setLocale('en');
   });
 

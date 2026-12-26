@@ -63,7 +63,7 @@ describe('a team\'s side panel', async () => {
   it('says who is in the team, and who leads it', () => {
     expect(teamAbout(group, teamMembers(group, bots))).toBe('Adel, Rana and Hisham, led by Rana');
     expect(teamAbout({ ...group, leadId: undefined }, teamMembers(group, bots))).toBe('Adel, Rana and Hisham');
-    expect(teamAbout(group, [])).toBe('No bots yet');
+    expect(teamAbout(group, [])).toBe('No agents yet');
   });
 
   it('isolates each name in the members line once, in Arabic, so none of them goes blank', async () => {
@@ -120,7 +120,7 @@ describe('a team\'s side panel', async () => {
     expect(t('labib.ft.gr.editTitle')).toBe('Edit team');
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 30));
-    expect(t('labib.ft.gr.delete')).toBe('احذف الفريق');
+    expect(t('labib.ft.gr.delete')).toBe('حذف الفريق');
     expect(t('labib.ft.gr.deleteBody')).toContain('الفريق');
     const html = panel();
     expect(html).toContain('الأعضاء');

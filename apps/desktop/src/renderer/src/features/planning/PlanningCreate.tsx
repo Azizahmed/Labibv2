@@ -1,5 +1,6 @@
 // Making a routine from the calendar: a card beside the day or hour picked, for any bot, with its schedule set to run
 // once that day at the time picked (the next whole hour today, 9:00 on a later day). Saved on, the calendar shows it.
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Bot, Routine } from '@appubot/protocol';
@@ -240,7 +241,7 @@ export function CreateCard({ at, bots, now, onClose }: { at: CreateAt; bots: Bot
         className="plan-set plan-pop ab-pop no-drag fixed z-[59] flex max-h-[min(680px,calc(100vh-32px))] flex-col gap-3 overflow-y-auto"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 className="plan-pop-title">{t('routines.new')}</h2>
+          <h2 className="plan-pop-title lb-title" {...heading(t('routines.new'))} />
           <Tooltip label={t('common.cancel')}>
             <Button variant="ghost" size="icon-xs" icon={X} aria-label={t('common.cancel')} onClick={() => { ended.current = 'cancelled'; close.current(); }} />
           </Tooltip>

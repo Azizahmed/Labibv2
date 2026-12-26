@@ -94,9 +94,9 @@ describe('Settings › Voice', () => {
     const out = draw(hears('ready'));
     expect(out).toContain('الإملاء الصوتي');
     expect(out).toContain('المكالمات المباشرة');
-    expect(out).toContain('تستخدم المكالمات المباشرة دقائق الصوت السحابية من لبيب مباشرة');
+    expect(out).toContain('التحدث مع الوكيل مباشرة عبر صوت لبيب السحابي');
     expect(out).toContain('الدقائق المتبقية: 8');
-    expect(out).toContain('أضف ساعة · 10 ر.س');
+    expect(out).toContain('إضافة ساعة · 10 ر.س');
     expect(out).not.toContain('Cohere');
     setLocale('en');
   });

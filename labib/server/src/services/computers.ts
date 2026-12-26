@@ -21,7 +21,7 @@ const NO_ROOM_QUIET_MS = 7 * 60 * MINUTE;
 /** what the customer reads when a fix began without a fresh copy, because its server had no room for one */
 export const NO_ROOM_NOTE = {
   en: 'There wasn’t enough room to save a fresh copy first. Your files stay as they are.',
-  ar: 'لم تكن هناك مساحة كافية لحفظ نسخة جديدة أولا. ملفاتك باقية كما هي.',
+  ar: 'لا توجد مساحة كافية لحفظ نسخة جديدة. الملفات باقية كما هي.',
 };
 import { actingAdmins, refundGoesTo } from './leaving';
 import { movingLine, type MoveService } from './moves';

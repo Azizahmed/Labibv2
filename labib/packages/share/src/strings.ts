@@ -12,8 +12,8 @@ export const langOf = (tag: string | undefined): ShareLang => (/^ar\b/i.test(tag
 /** keeps a name or title in its own direction inside the sentence */
 export const iso = (s: string): string => `⁨${s}⁩`;
 
-export const SHARE: Record<ShareLang, string> = { en: 'Share', ar: 'شارك' };
-export const DONT_SHARE: Record<ShareLang, string> = { en: "Don't share", ar: 'لا تشارك' };
+export const SHARE: Record<ShareLang, string> = { en: 'Share', ar: 'مشاركة' };
+export const DONT_SHARE: Record<ShareLang, string> = { en: "Don't share", ar: 'عدم المشاركة' };
 
 /** whether a card's answer is Share, in either language (a phone or Telegram may answer in its own) */
 export const isShare = (answer: string | null | undefined): boolean => {
@@ -57,7 +57,7 @@ export function askShareText(lang: ShareLang, o: AskShare): string {
       '',
       `الصفحة: عُرضت في هذه المحادثة في ${shown}.${o.preview ? ` تبدأ بـ«${iso(o.preview)}».` : ''}`,
       '',
-      `يستطيع أي شخص لديه الرابط فتح هذه الصفحة في المتصفح، دون لبيب ودون تسجيل دخول، حتى ${dateText(lang, o.expiresAt)} (${daysText(lang, o.days)}). يمكنك إلغاء الرابط في أي وقت من الإعدادات › الصفحات المشتركة. تبقى الصفحة على كمبيوتر لبيب الخاص بك.`,
+      `يستطيع أي شخص لديه الرابط فتح هذه الصفحة في المتصفح، دون لبيب ودون تسجيل دخول، حتى ${dateText(lang, o.expiresAt)} (${daysText(lang, o.days)}). يمكنك إلغاء الرابط في أي وقت من الإعدادات › الصفحات المشتركة. تبقى الصفحة على كمبيوتر لبيب.`,
     ].join('\n');
   }
   return [
@@ -83,7 +83,7 @@ export const GONE = {
 export const BUSY = {
   title: 'Too many requests · طلبات كثيرة',
   en: 'Too many requests. Try again in a minute.',
-  ar: 'طلبات كثيرة. حاول مرة أخرى بعد دقيقة.',
+  ar: 'طلبات كثيرة. أعد المحاولة بعد دقيقة.',
 };
 
 /**
@@ -94,7 +94,7 @@ export const SHARE_ERRORS = {
   // a limited device asked for the links
   share_forbidden: {
     en: 'Shared pages are managed from your own devices with full access.',
-    ar: 'تُدار الصفحات المشتركة من أجهزتك التي لها وصول كامل.',
+    ar: 'تُدار الصفحات المشتركة من الأجهزة ذات الوصول الكامل.',
   },
   // a link that isn't there any more (revoked elsewhere, expired)
   share_not_found: {
@@ -103,8 +103,8 @@ export const SHARE_ERRORS = {
   },
   // the Share card tapped on a device that may not allow it (a limited device, another team member's)
   share_answer_forbidden: {
-    en: 'Only the bot’s owner can allow sharing this page, from a device with full access.',
-    ar: 'لا يسمح بمشاركة هذه الصفحة إلا صاحب الوكيل، من جهاز له وصول كامل.',
+    en: 'Only the agent’s owner can allow sharing this page, from a device with full access.',
+    ar: 'يوافق على مشاركة هذه الصفحة صاحب الوكيل فقط، من جهاز له وصول كامل.',
   },
 } as const satisfies Record<string, { en: string; ar: string }>;
 export type ShareErrorCode = keyof typeof SHARE_ERRORS;

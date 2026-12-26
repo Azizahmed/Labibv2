@@ -30,7 +30,7 @@ describe('send steps', () => {
     expect(sendProblem(out({ target: 'file' }), bot)).toBe('Choose a file');
     expect(sendProblem(out({ target: 'file', path: 'notes.txt' }), bot)).toBe('Use a full path');
     expect(sendProblem(out({ target: 'file', path: '~/notes.txt' }), bot)).toBeNull();
-    expect(sendProblem(out({ target: 'chat', botId: 'b2' }), bot)).toBe('That bot was removed. Pick another');
+    expect(sendProblem(out({ target: 'chat', botId: 'b2' }), bot)).toBe('That agent was removed. Pick another');
     expect(sendProblem(out({ target: 'slack', action: 'post', via: 'sl_a' }), bot)).toBe('Choose a chat');
     expect(sendProblem(out({ target: 'slack', action: 'post' }), bot)).toBe('Choose an account');
     expect(sendProblem(out({ target: 'slack', action: 'reply' }), bot)).toBeNull();

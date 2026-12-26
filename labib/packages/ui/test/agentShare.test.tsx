@@ -53,7 +53,7 @@ describe('a shared agent, in full', () => {
   it('says a refusal by its code, else as it came', () => {
     expect(agentShareError({ code: 'agent_share_gone', message: 'x' }, 'f')).toBe('That link has expired or was revoked.');
     setLocale('ar');
-    expect(agentShareError({ code: 'agent_share_link' }, 'f')).toContain('ليس رابطا لوكيل مشترك');
+    expect(agentShareError({ code: 'agent_share_link' }, 'f')).toContain('ليس رابط وكيل مشترك');
     expect(agentShareError({ code: 'something_else', message: 'As it came' }, 'f')).toBe('As it came');
     expect(agentShareError(null, 'fallback')).toBe('fallback');
   });
@@ -91,7 +91,7 @@ describe('how an added agent arrives', () => {
   it('says Auto and Full access in the permission picker’s own words, in both languages', () => {
     expect(arrivesText()).toBe('It arrives on Auto: Goes ahead with safe actions on its own and asks you about the rest. It never starts on Full access, runs on your own model login, and doesn’t use the computer until you turn that on.');
     setLocale('ar');
-    expect(arrivesText()).toBe('يصل على «تلقائي»: يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي. ولا يبدأ أبدا على «وصول كامل»، ويعمل بحساب النموذج الخاص بك، ولا يستخدم الكمبيوتر حتى تفعّل ذلك.');
+    expect(arrivesText()).toBe('يُضاف على «تلقائي»: يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي. ولا يُضاف أبدا على «وصول كامل». يعمل بحساب النموذج الخاص بك، واستخدام الكمبيوتر متوقف حتى تفعّله.');
     expect(arrivesText()).toContain(t('labib.app.mode.desc.auto'));
   });
 });

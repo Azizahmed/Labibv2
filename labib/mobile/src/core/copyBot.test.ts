@@ -31,7 +31,7 @@ describe('Copy to… on the phone', () => {
 
   test('says in one line, in both languages, that a cloud computer is copied to from the computer', () => {
     expect(translate('en', 'copy.cloudLine')).toMatch(/computer’s window/);
-    expect(translate('ar', 'copy.cloudLine')).toMatch(/نافذة الكمبيوتر/);
+    expect(translate('ar', 'copy.cloudLine')).toMatch(/لبيب على الكمبيوتر/);
   });
 
   test('shows a workspace by its name alone, with no mark, wherever one appears (finding #75)', () => {

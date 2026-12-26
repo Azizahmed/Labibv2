@@ -210,7 +210,7 @@ describe('the page', () => {
     setLocale('ar');
     resetTasksUi({ items: sample(), loaded: true, today: TODAY, open: true, layout: 'list' });
     const out = page();
-    for (const s of ['مهامي', 'المهام', 'التقويم', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'افتح المحادثة', 'إدراج', 'حذف', 'أضف مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
+    for (const s of ['مهامي', 'المهام', 'التقويم', 'الاسم', 'المسؤول', 'الأولوية', 'الاستحقاق', 'الفريق', 'للتنفيذ', 'قيد التنفيذ', 'منجزة', 'التقطها Ledger', 'فتح المحادثة', 'إضافة', 'حذف', 'إضافة مهمة', 'اليوم', 'عاجلة']) expect(out, s).toContain(s);
     expect(out).not.toMatch(/[٠-٩]/);
     expect(out).not.toContain('Captured by');
   });

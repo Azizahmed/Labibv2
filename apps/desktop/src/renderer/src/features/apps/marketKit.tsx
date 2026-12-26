@@ -3,6 +3,7 @@
  * its Agents and Skills): a section's head, the search, a shelf with its count and See all, a row, the + Add pill and
  * the All / Verified / Public filter. The words are Labib's (`labib.market.*`, labib/packages/ui/src/market/strings.ts).
  */
+import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import type { ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Search, ShieldCheck, X, type LucideIcon } from '../../components/ui/icons';
 import { Icon, Spinner, Tooltip, cn } from '../../components/ui';
@@ -23,7 +24,7 @@ export function PaneHead({ title, subtitle, action }: { title: string; subtitle:
   return (
     <div className="flex items-start gap-4 pt-5">
       <div className="min-w-0 flex-1">
-        <h3 className="text-[22px] leading-tight font-semibold tracking-ui text-fg">{title}</h3>
+        <h3 className="lb-title text-[30px] leading-10 text-fg" {...heading(title)} />
         <p className="mt-1 text-copy leading-snug text-muted">{subtitle}</p>
       </div>
       {action}
@@ -88,8 +89,8 @@ export function Shelf({ title, count, action, hint, children, sectionRef }: {
     <section ref={sectionRef} className="border-t border-[var(--ab-hairline)] pt-5 pb-4 first:border-t-0">
       <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
         <div className="min-w-0">
-          <h4 className="flex min-w-0 items-baseline gap-2 text-lead font-semibold text-fg">
-            <span className="truncate">{title}</span>
+          <h4 className="flex min-w-0 items-baseline gap-2 text-[21px] leading-8 text-fg" aria-label={typeof title === 'string' ? title : undefined}>
+            <span className="lb-title truncate">{typeof title === 'string' ? heading(title).children : title}</span>
             {count !== undefined ? <span className="shrink-0 text-copy font-normal text-muted tabular-nums">{count}</span> : null}
           </h4>
           {hint ? <p className="mt-0.5 text-ui leading-snug text-muted">{hint}</p> : null}

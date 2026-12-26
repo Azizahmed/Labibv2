@@ -51,7 +51,7 @@ describe('Settings › Shared pages', () => {
     const html = renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge(), initial: previewShares(NOW) }));
     expect(html).toContain('الصفحات المشتركة');
     expect(html).toContain('من Ledger');
-    expect(html).toContain('انسخ الرابط');
+    expect(html).toContain('نسخ الرابط');
     expect(html).toContain('إلغاء');
     expect(viewsText(12)).toBe('فُتحت 12 مرة');
     expect(viewsText(2)).toBe('فُتحت مرتين');
@@ -60,7 +60,7 @@ describe('Settings › Shared pages', () => {
   });
 
   it('says so when there are none, or when the computer has no share links', async () => {
-    expect(renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge(), initial: [] }))).toContain('No shared links.');
+    expect(renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge(), initial: [] }))).toContain('No shared links yet.');
     // the computer's answer: `unavailable` (a desktop), shown as such once loaded
     const list = vi.fn(async () => { throw Object.assign(new Error('x'), { code: 'unavailable' }); });
     expect(renderToStaticMarkup(h(SharesSettings, { kit: KIT, bridge: bridge({ list }) }))).toContain('Loading…');

@@ -16,6 +16,13 @@
 @font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Bold.woff2') format('woff2'); }
 @font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 900; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Black.woff2') format('woff2'); }
 
+/* The app's titles and headings (Settings, tasks, apps, calendar, workflows, dialogs), whichever font the rest reads in
+   (the owner, 2026-12-26). The web version reads this file through webFonts.ts, which puts Plex in Thmanyah's place, so
+   a title anywhere asks for --font-heading and never names the font. Spacing stays normal: any other breaks Arabic's
+   joins and a heading's مدة (@labib/ui/kashida). */
+:root { --font-heading: "Thmanyah Serif Display", "Geist Variable", Georgia, serif; }
+.lb-title.lb-title { font-family: var(--font-heading); font-weight: 500; letter-spacing: normal; }
+
 /* Arabic-only ranges for monospace/code contexts so Latin code keeps JetBrains Mono while Arabic joins cleanly. */
 @font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Regular.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
 @font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Medium.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }

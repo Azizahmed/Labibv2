@@ -50,7 +50,7 @@ const ASKS: Record<Ask, [string, string]> = {
   details: ['needs a few details', 'يحتاج {bot} إلى بعض التفاصيل'],
   vault: ['needs something from your Vault', 'يحتاج {bot} إلى شيء من خزنتك'],
   app: ['needs {app}', 'يحتاج {bot} إلى {app}'],
-  telegram: ['wants to connect Telegram', 'يريد {bot} ربط تيليجرام'],
+  telegram: ['wants to connect Telegram', 'يريد {bot} ربط Telegram'],
   routine: ['proposes a routine', 'يقترح {bot} روتينا'],
   routineChange: ['proposes a change to a routine', 'يقترح {bot} تعديل روتين'],
   botNew: ['wants to make a new bot', 'يريد {bot} إنشاء وكيل جديد'],
