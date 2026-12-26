@@ -1,23 +1,24 @@
 /**
- * New agent, driven by the catalogue's `hire` model. It opens on two ways in: Start from scratch (a short interview with
- * the agent builder, with "Fill it in myself" beside it, or straight to the form when no engine can run the builder)
- * and Browse the library (ready agents by category, each card with its job and four parts: skills, knowledge, routines,
- * apps). Then three steps (Job, Who, How it works) with a live preview beside them, every part still open to change,
- * and a Hire button that works from any step once the agent has a name. Once hired, an agent that needs apps shows them,
- * each with Connect through the window's own Apps flow.
+ * New agent, driven by the catalogue's `hire` model. It opens on "Describe who you need" (library/NewAgentOpening.tsx): describe
+ * the job, which the agent builder turns into a draft after a question or two in the same page (or which goes straight on
+ * the form when no engine can run the builder), or start from a role, a whole team, or an agent's file. Every ready agent
+ * is in the library behind it, by category. Then two steps (Who, How it works), every part still open to change, and a Hire
+ * button that works from either once the agent has a name. The agent's card stands beside every page and follows it. Once
+ * hired, an agent that needs apps shows them, each with Connect through the window's own Apps flow.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@appubot/chat-core';
-import { DEFAULT_FACE, LabibAvatar, lenient, shapeStyle, withExpression, type AvatarStyle } from '@labib/avatar';
+import { DEFAULT_FACE, LabibAvatar, lenient, suitName, surpriseRandom, type AvatarStyle } from '@labib/avatar';
 import {
   CATEGORIES, STEPS, TEMPERAMENTS, addSkill, canHire, categoryCounts, faceToStyle, goBack, goNext, goTo, greetingAs, initialHire,
   APPROVALS, APPROVAL_MODE, approvalOf, nextStep, openChoices, openInterview, openLibrary, pickBuilt, pickScratch, pickStarter, prevStep, removeSkill, searchCards, setApproval,
-  setFace, setLang, setName, setProvider, setQuery, setRole, setTemperament, setWork, skillChips, starterCards, styleToFace, updateDraft,
+  setFace, setLang, setName, setQuery, setRole, setTemperament, setWork, skillChips, starterCards, styleToFace, updateDraft,
   type Approval, type Category, type Draft, type HireState, type Hired, type Lang, type SkillChip, type StarterCard, type Step, type Temperament,
 } from '@labib/catalogue';
 import { bundledCatalogue } from './catalogueData';
 import { CloseButton, useCloseOnEscape } from './CloseButton';
 import { FacePicker } from './FacePicker';
+import { useFaceForName } from './faceForName';
 import { failureText, hireAgent } from './hireActions';
 import { closeHire, defaultEngine, showHirePage, usableProviders, type HireBridge } from './hireStore';
 import { useLang } from './lang';
@@ -28,17 +29,14 @@ import type { PermissionChoice } from '@appubot/protocol';
 import { BuilderInterview } from './library/BuilderInterview';
 import type { AnyCall } from './library/builder';
 import { ConnectNeeds } from './library/ConnectNeeds';
+import { AgentFacts, ModelField, WorksIn } from './library/AgentFacts';
+import { AgentPreview, DropFile, NewAgentOpening, OpeningHead } from './library/NewAgentOpening';
 import { AppsEditor, KnowledgeEditor, PartsSummary, RoutinesEditor } from './library/Parts';
-import { styleOfFace } from './teams';
+import { styleOfFace, teamCards } from './teams';
+import { isFullPath } from './teamWizard';
 import { Segmented } from './segmented';
 import './ui.css';
 import './library/library.css';
-
-/**
- * Start from scratch's face: a new agent still to be built, so a plain building block waiting to be told what to do (the
- * blue hexagon, attentive, one of the curated looks in @labib/avatar `CURATED`), not the dark gray circle a hired agent starts with.
- */
-export const SCRATCH_FACE: AvatarStyle = Object.freeze(withExpression(shapeStyle('hexagon', 7), 'attentive'));
 
 /** The page as it opens from `bridge`: every way in starts on Settings' permission for new bots. */
 export const startingHire = (lang: Lang, bridge: HireBridge): HireState => initialHire(lang, approvalOf(bridge.defaultModeId));
@@ -52,7 +50,7 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
   bridge: HireBridge;
   /** a state to open on (tests, the preview) */
   initial?: HireState;
-  /** opened from Hire a team: Back on the two ways in returns there */
+  /** opened from Hire a team: Back on the first page returns there */
   fromGallery?: boolean;
 }) {
   const lang = useLang();
@@ -65,6 +63,12 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hired, setHired] = useState<{ name: string; apps: string[] } | null>(null);
+  // the job as typed, the role under the pointer, and whether the builder is at work: the card beside the page shows them
+  const [wish, setWish] = useState('');
+  const [peek, setPeek] = useState<StarterCard | null>(null);
+  const [building, setBuilding] = useState(false);
+  // a new agent's face, another one each time the page opens; the agent described or filled in by hand keeps it
+  const [newFace] = useState<AvatarStyle>(() => surpriseRandom());
   const root = useRef<HTMLDivElement>(null);
   useCloseOnEscape(closeHire, { within: root, when: !busy });
   // the interface changed language while this was open: the cards and chips follow it
@@ -72,15 +76,22 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
 
   const cards = useMemo(() => starterCards(catalogue, lang), [catalogue, lang]);
   const chips = useMemo(() => skillChips(catalogue, lang), [catalogue, lang]);
+  const team = useMemo(() => teamCards(catalogue, lang)[0], [catalogue, lang]);
   const update = (f: (s: HireState) => HireState) => setPage((s) => f(s));
   const named = canHire(page);
+  // a typed folder has to be a full path before the agent can be made there
+  const placed = !page.folder || isFullPath(page.folder.trim());
+
+  // a man's name wears a man's face, a woman's a woman's
+  const worn = lenient(faceToStyle(page.draft.face)) ?? DEFAULT_FACE;
+  const faceNow = useFaceForName(page.draft.name, worn, (style) => update((p) => setFace(p, styleToFace(style))));
 
   const hire = async () => {
-    if (!named || busy) return;
+    if (!named || !placed || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const made: Hired = await hireAgent(bridge, catalogue, page);
+      const made: Hired = await hireAgent(bridge, catalogue, setFace(page, styleToFace(faceNow())));
       bridge.onHired?.(made, 'agent');
       // an agent that needs apps or sites says so before the page closes; the others close at once
       if (page.draft.apps.length > 0) { setHired({ name: page.draft.name.trim(), apps: [...page.draft.apps] }); setBusy(false); }
@@ -91,22 +102,31 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
     }
   };
 
-  const scratch = () => {
-    if (engine) { update(openInterview); return; }
-    // no engine to run the builder on: the form at once, saying why
-    setNote('noEngine');
-    update(pickScratch);
+  const wear = (p: HireState): HireState => setFace(p, styleToFace(suitName(newFace, p.draft.name)));
+  /** the form, with whatever was typed as its instructions */
+  const byHand = (why: FormNote) => {
+    setNote(why);
+    update((p) => wear(setWork(pickScratch(p), wish.trim())));
   };
+  // what was typed goes to the builder; with no engine to run it on, the form at once, saying why
+  const describe = () => (engine ? update(openInterview) : byHand('noEngine'));
+  // an agent's file: the window's own preview of it, whole, before anything is added
+  const takeFile = bridge.importFile ? (f: File) => { closeHire(); bridge.importFile!(f); } : undefined;
 
   const draft = page.draft;
-  const face = lenient(faceToStyle(draft.face)) ?? DEFAULT_FACE;
   const name = draft.name.trim();
   const greeting = greetingAs(draft, name);
   const prev = prevStep(page.step);
   const next = nextStep(page.step);
   const inSteps = page.opening === null && !hired;
-  // the two ways in and the builder's interview are short: they sit in the middle of the page, not at its top
-  const centred = !hired && (page.opening === 'choose' || (page.opening === 'interview' && Boolean(engine)));
+  const interview = page.opening === 'interview' && Boolean(engine);
+  const opening = !hired && (page.opening === 'choose' || interview);
+
+  // the card beside the page: a role under the pointer, else the agent as it stands
+  const facts = <AgentFacts page={page} update={update} bridge={bridge} disabled={busy} />;
+  const card = !opening ? <AgentPreview style={worn} name={name || t('labib.agent.unnamed')} line={draft.role.trim()} words={greeting ?? t('labib.new.ready')}>{facts}</AgentPreview>
+    : peek ? <AgentPreview style={styleOfFace(peek.face)} name={peek.name} line={peek.role} words={peek.firstWords || t('labib.new.ready')}>{facts}</AgentPreview>
+      : <AgentPreview style={newFace} name={t('labib.new.yours')} line={wish.trim() || t('labib.new.shape')} words={t('labib.new.ready')} thinking={interview && building}>{facts}</AgentPreview>;
 
   return (
     <div ref={root} className="lb-overlay" role="dialog" aria-modal="true" aria-label={t('labib.agent.title')}>
@@ -126,19 +146,35 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
         <span className="lb-spacer" />
       </div>
 
-      <div className="lb-body" data-centred={centred ? 'true' : undefined}>
+      <div className="lb-body">
         <div className="lb-wrap">
           {hired ? (
             <ConnectNeeds name={hired.name} apps={hired.apps} bridge={bridge} onDone={closeHire} />
-          ) : page.opening === 'choose' ? (
-            <Ways onScratch={scratch} onLibrary={() => update(openLibrary)} />
-          ) : page.opening === 'interview' && engine ? (
-            <BuilderInterview
-              call={bridge.call as unknown as AnyCall} providerId={engine} providerName={usableProviders(bridge).find((p) => p.id === engine)?.name ?? engine}
-              lang={lang} chips={chips}
-              onDraft={(d) => { setNote('drafted'); update((p) => pickBuilt(p, d)); }}
-              onManual={() => { setNote(null); update(pickScratch); }}
-            />
+          ) : opening ? (
+            <DropFile onFile={interview ? undefined : takeFile}>
+              <div className="lb-page" data-opening>
+                {interview && engine ? (
+                  <div className="lb-new">
+                    <OpeningHead line={t('labib.builder.runsOn', { name: usableProviders(bridge).find((p) => p.id === engine)?.name ?? engine })} />
+                    <BuilderInterview
+                      call={bridge.call as unknown as AnyCall} providerId={engine} lang={lang} chips={chips} first={wish.trim()}
+                      onBusy={setBuilding}
+                      onDraft={(d) => { setNote('drafted'); update((p) => wear(pickBuilt(p, d))); }}
+                      onManual={() => byHand(null)}
+                    />
+                  </div>
+                ) : (
+                  <NewAgentOpening
+                    wish={wish} setWish={setWish} onContinue={describe}
+                    cards={cards} onPeek={setPeek} onRole={(c) => { setPeek(null); setNote(null); update((p) => pickStarter(p, c, available)); }}
+                    onLibrary={() => { setPeek(null); update(openLibrary); }}
+                    team={team} onTeams={() => showHirePage('gallery')}
+                    onManual={() => byHand(null)} onFile={takeFile}
+                  />
+                )}
+                {card}
+              </div>
+            </DropFile>
           ) : page.step === 'job' ? (
             <Library page={page} cards={cards} shelf={shelf} setShelf={setShelf} update={update} available={available} />
           ) : (
@@ -148,35 +184,26 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
                 {note === 'noEngine' ? <p className="lb-note" role="status">{t('labib.builder.noEngine')}</p> : null}
                 {page.step === 'who' ? <WhoStep page={page} update={update} chips={chips} /> : <WorkStep page={page} update={update} bridge={bridge} />}
               </div>
-              <aside className="lb-col lb-card lb-preview" aria-label={t('labib.agent.preview')}>
-                <LabibAvatar style={face} size={96} animate />
-                <span className="lb-name">{name || t('labib.agent.unnamed')}</span>
-                <span className="lb-role">{draft.role.trim()}</span>
-                {greeting ? (
-                  <>
-                    <span className="lb-meta">{t('labib.agent.saysFirst')}</span>
-                    <blockquote>{greeting}</blockquote>
-                  </>
-                ) : null}
-              </aside>
+              {card}
             </div>
           )}
         </div>
       </div>
 
-      {hired ? null : (
+      {hired || (page.opening === 'choose' && !fromGallery) ? null : (
         <div className="lb-foot">
-          {error ? <p className="lb-error" role="alert">{error}</p> : inSteps && !named && page.step !== 'job' ? <span className="lb-meta">{t('labib.agent.needName')}</span> : null}
+          {error ? <p className="lb-error" role="alert">{error}</p> : inSteps && !named && page.step !== 'job' ? <span className="lb-meta">{t('labib.agent.needName')}</span>
+            : inSteps && !placed && page.step !== 'job' ? <span className="lb-meta">{t('labib.folder.notFull')}</span> : null}
           <span className="lb-spacer" />
           {page.opening === 'choose' ? (
-            // opened from Hire a team: Back returns there; opened from New agent, the ✕ is the only way out
-            fromGallery ? <button type="button" className="lb-btn" data-variant="ghost" onClick={() => showHirePage('gallery')}>{t('common.back')}</button> : null
+            // opened from Hire a team: Back returns there; opened from New agent, the ✕ is the only way out (and there is no foot)
+            <button type="button" className="lb-btn" data-variant="ghost" onClick={() => showHirePage('gallery')}>{t('common.back')}</button>
           ) : (
             <button type="button" className="lb-btn" data-variant="ghost" disabled={busy} onClick={() => update((p) => (p.opening !== null || p.step === 'job' ? openChoices(p) : prev ? goBack(p) : openChoices(p)))}>{t('common.back')}</button>
           )}
           {inSteps && next && page.step !== 'job' ? <button type="button" className="lb-btn" onClick={() => update(goNext)}>{t('labib.agent.next')}</button> : null}
           {inSteps && page.step !== 'job' ? (
-            <button type="button" className="lb-btn" data-variant="primary" disabled={!named || busy} onClick={() => void hire()}>
+            <button type="button" className="lb-btn" data-variant="primary" disabled={!named || !placed || busy} onClick={() => void hire()}>
               {busy ? t('labib.hire.hiring') : t('labib.agent.hire')}
             </button>
           ) : null}
@@ -187,27 +214,6 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
 }
 
 type Update = (f: (s: HireState) => HireState) => void;
-
-/** The two ways in. */
-function Ways({ onScratch, onLibrary }: { onScratch: () => void; onLibrary: () => void }) {
-  return (
-    <div className="lb-opening">
-      <h2 className="lb-opening-title">{t('labib.library.choose.heading')}</h2>
-      <div className="lb-ways">
-        <button type="button" className="lb-card lb-way" data-way="scratch" autoFocus onClick={onScratch}>
-          <LabibAvatar style={SCRATCH_FACE} size={44} />
-          <h2>{t('labib.library.choose.scratch')}</h2>
-          <p>{t('labib.library.choose.scratchHint')}</p>
-        </button>
-        <button type="button" className="lb-card lb-way" data-way="library" onClick={onLibrary}>
-          <span className="lb-way-icon" aria-hidden>▦</span>
-          <h2>{t('labib.library.choose.library')}</h2>
-          <p>{t('labib.library.choose.libraryHint')}</p>
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /** The library: shelves, a search over both languages, and the cards with their four parts. */
 function Library({ page, cards, shelf, setShelf, update, available }: {
@@ -274,7 +280,7 @@ function WhoStep({ page, update, chips }: { page: HireState; update: Update; chi
       </div>
       <div>
         <label className="lb-label" htmlFor="lb-work">{t('labib.agent.who.work')}</label>
-        <textarea id="lb-work" className="lb-field lb-area" dir="auto" placeholder=" " rows={5} value={d.work ?? ''} onChange={(e) => update((p) => setWork(p, e.target.value))} />
+        <textarea id="lb-work" className="lb-field lb-area" data-tall dir="auto" placeholder=" " rows={5} value={d.work ?? ''} onChange={(e) => update((p) => setWork(p, e.target.value))} />
         <p className="lb-hint">{t('labib.agent.who.workHint')}</p>
       </div>
       <div>
@@ -309,7 +315,7 @@ function WhoStep({ page, update, chips }: { page: HireState; update: Update; chi
       </div>
       <div>
         <span className="lb-label">{t('labib.face.preview')}</span>
-        <FacePicker value={lenient(faceToStyle(d.face)) ?? DEFAULT_FACE} onChange={(style) => update((p) => setFace(p, styleToFace(style)))} />
+        <FacePicker value={lenient(faceToStyle(d.face)) ?? DEFAULT_FACE} name={d.name} onChange={(style) => update((p) => setFace(p, styleToFace(style)))} />
       </div>
     </>
   );
@@ -328,11 +334,8 @@ function WorkStep({ page, update, bridge }: { page: HireState; update: Update; b
   return (
     <>
       <div>
-        <label className="lb-label" htmlFor="lb-engine">{t('labib.agent.work.engine')}</label>
-        <select id="lb-engine" className="lb-field lb-select" value={page.providerId ?? ''} onChange={(e) => update((p) => setProvider(p, e.target.value || undefined))}>
-          <option value="">{t('labib.agent.work.engineDefault')}</option>
-          {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        <span className="lb-label">{t('labib.app.bot.model')}</span>
+        <ModelField field page={page} update={update} bridge={bridge} />
       </div>
       <div>
         <span className="lb-label" id="lb-approvals">{t('labib.agent.work.approvals')}</span>
@@ -346,7 +349,7 @@ function WorkStep({ page, update, bridge }: { page: HireState; update: Update; b
       <AppsEditor draft={page.draft} edit={edit} />
       <div>
         <span className="lb-label">{t('labib.agent.work.folder')}</span>
-        <p className="lb-meta" style={{ margin: 0 }}>{t('labib.agent.work.folderNote')}</p>
+        <WorksIn page={page} update={update} bridge={bridge} />
       </div>
     </>
   );

@@ -3,8 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
-  DEFAULT_FACE, LabibAvatar, avatarForBot, characterStyle, derivedStyle, parseHex, nearestSlot, resolveStyle, safeId, shapeStyle,
-  styleSvg, styleToWire, withExpression, type AvatarStyle,
+  DEFAULT_FACE, LabibAvatar, avatarForBot, characterStyle, isPortrait, portraitFor, portraitStyle, resolveStyle, safeId, shapeStyle,
+  styleSvg, styleToWire, withExpression, wornStyle, type AvatarStyle,
 } from '../src';
 
 const html = (props: Parameters<typeof LabibAvatar>[0]) => renderToStaticMarkup(createElement(LabibAvatar, props));
@@ -24,10 +24,10 @@ describe('LabibAvatar', () => {
     expect(html({ style: DEFAULT_FACE, id: 'd' })).toContain('width:40px;height:40px');
   });
 
-  it('derives the face from the slug when it has no style, and wears the default circle with neither', () => {
-    expect(html({ slug: 'bot-42', id: 's' })).toContain(styleSvg(derivedStyle('bot-42'), { id: 's' }));
+  it('derives the face from the slug when it has no style, and wears the default face with neither', () => {
+    expect(html({ slug: 'bot-42', id: 's' })).toContain(styleSvg(portraitFor('bot-42'), { id: 's' }));
     expect(html({ id: 's' })).toContain(styleSvg(DEFAULT_FACE, { id: 's' }));
-    expect(html({ style: null, slug: 'bot-42', id: 's' })).toContain(styleSvg(derivedStyle('bot-42'), { id: 's' }));
+    expect(html({ style: null, slug: 'bot-42', id: 's' })).toContain(styleSvg(portraitFor('bot-42'), { id: 's' }));
   });
 
   it('shows what the agent is doing, and moves all the time only while it works or waits', () => {
@@ -71,13 +71,13 @@ describe('LabibAvatar', () => {
     const out = html({ style: DEFAULT_FACE, className: 'mine', framed: true, greet: true, enter: 'pop', id: 'g' });
     expect(out).toContain('class="ff-host ff-enter-pop mine"');
     expect(out).toContain('data-greet=""');
-    expect(out).toContain('<circle cx="50" cy="50" r="50"');
+    expect(out).toContain('height="100" rx="0"'); // the background fills the square
     expect(html({ style: DEFAULT_FACE, enter: 'cut', id: 'g' })).toContain('class="ff-host"');
   });
 
   it('gives each face its own filter ids, even two with the same style, and keeps them to safe characters', () => {
     const two = renderToStaticMarkup(createElement('div', null, createElement(LabibAvatar, { style: DEFAULT_FACE }), createElement(LabibAvatar, { style: DEFAULT_FACE })));
-    const ids = [...two.matchAll(/<filter id="([^"]+)-f"/g)].map((m) => m[1]);
+    const ids = [...two.matchAll(/<clipPath id="([^"]+)-c"/g)].map((m) => m[1]);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
     for (const id of ids) expect(id).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -123,34 +123,34 @@ describe('avatar.css', () => {
 
 describe('avatarForBot', () => {
   it('uses the saved style when there is one', () => {
-    const saved = withExpression(shapeStyle('pebble', 8), 'happy');
+    const saved = portraitStyle('woman-6', 23);
     expect(avatarForBot({ id: 'b1', avatarStyle: saved })).toEqual(saved);
     expect(avatarForBot({ id: 'b1', avatarStyle: styleToWire(saved), color: '#ff0000' })).toEqual(saved);
-    expect(avatarForBot({ id: 'b1', avatarStyle: { character: 'fred', expression: 'own' } })).toEqual(characterStyle('fred'));
+    expect(avatarForBot({ id: 'b1', avatarStyle: { character: 'fred', expression: 'own' } })).toEqual(wornStyle(characterStyle('fred')));
   });
 
-  it('derives from the bot id when it has none, as Rust derives from a slug', () => {
+  it('derives a character from the bot id when it has none', () => {
     for (let n = 0; n < 30; n++) {
-      expect(avatarForBot({ id: `bot-${n}` })).toEqual(derivedStyle(`bot-${n}`));
-      expect(avatarForBot({ id: `bot-${n}`, avatarStyle: null })).toEqual(derivedStyle(`bot-${n}`));
-      expect(avatarForBot({ id: `bot-${n}`, avatarStyle: undefined, color: null })).toEqual(derivedStyle(`bot-${n}`));
+      expect(avatarForBot({ id: `bot-${n}` })).toEqual(portraitFor(`bot-${n}`));
+      expect(avatarForBot({ id: `bot-${n}`, avatarStyle: null })).toEqual(portraitFor(`bot-${n}`));
+      expect(avatarForBot({ id: `bot-${n}`, avatarStyle: undefined, color: null })).toEqual(portraitFor(`bot-${n}`));
     }
   });
 
   it('falls back to the derived face when the saved style breaks the rules', () => {
     for (const broken of [{ shape: 'blob' }, { character: 'fred', colour: 3 }, {}, 'owl', 7, { shape: 'owl', eye_size: 5 }]) {
-      expect(avatarForBot({ id: 'b2', avatarStyle: broken })).toEqual(derivedStyle('b2'));
+      expect(avatarForBot({ id: 'b2', avatarStyle: broken })).toEqual(portraitFor('b2'));
     }
   });
 
-  it('turns AppuBot\'s colour into the nearest hue, as a shape in that colour', () => {
+  it('turns AppuBot\'s colour into the nearest background', () => {
     const red = avatarForBot({ id: 'b3', color: '#FF4A5A' });
-    expect(red.character).toBeNull();
-    expect(red).toEqual(derivedStyle('b3', nearestSlot(parseHex('#ff4a5a') ?? 0)));
-    expect(red.colour).toBe(2);
-    expect(avatarForBot({ id: 'b3', color: 'chartreuse' })).toEqual(derivedStyle('b3'));
-    expect(avatarForBot({ id: 'b3', color: '' })).toEqual(derivedStyle('b3'));
-    expect(avatarForBot({ id: 'b3', color: ' #16C47A ' }).colour).toBe(5);
+    expect(isPortrait(red.character)).toBe(true);
+    expect(red.character).toBe(portraitFor('b3').character);
+    expect(red.colour).toBe(15);
+    expect(avatarForBot({ id: 'b3', color: 'chartreuse' })).toEqual(portraitFor('b3'));
+    expect(avatarForBot({ id: 'b3', color: '' })).toEqual(portraitFor('b3'));
+    expect(avatarForBot({ id: 'b3', color: ' #16C47A ' }).colour).toBe(13);
   });
 
   it('always gives a face that draws', () => {

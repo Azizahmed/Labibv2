@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: check-work, saudi-official-sources
 asks: network
-face: shape=diamond colour=3 expression=attentive
+face: character=man-11 colour=21
 temperament: careful
 apps: googledrive, googlesheets
 

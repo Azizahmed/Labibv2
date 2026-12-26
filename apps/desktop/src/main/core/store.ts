@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Bot, Channel, ChannelRequest, FileAttachment, Group, LibraryFolder, Message, Messenger, Part, Routine, Settings, Thread, Device, PushRegistration, ToolContent } from '@appubot/protocol';
 import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, LibraryFolderSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
+import { savedFace } from '@labib/avatar/core'; // LABIB: a bot's face from before the characters
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, diffStat, historyPage, type HistoryPageOptions } from '@appubot/chat-core';
 import type { ProviderSpec } from '@appubot/agent-runtime';
@@ -791,8 +792,10 @@ export class Store {
     // bots saved by older versions get the fields added since (each as its default)
     this.bots = new JsonFile<Bot[]>(f('bots.json'), () => [], 150, log, (raw) => (Array.isArray(raw) ? raw : []).map((b: unknown) => {
       const p = BotSchema.safeParse(b);
+      // LABIB: a look saved before the characters becomes one that suits the bot's name (only here is the look as saved still seen)
+      const face = p.success && p.data.avatarStyle ? savedFace((b as { avatarStyle?: unknown }).avatarStyle, p.data.name) : null;
       // a bot on a mode Labib no longer offers (a plan…) moves to Auto; Ask first and Accept edits stay
-      return p.success ? creditTidyBot({ ...p.data, modeId: toOfferedMode(p.data.providerId, p.data.modeId) }) : (b as Bot);
+      return p.success ? creditTidyBot({ ...p.data, ...(face ? { avatarStyle: face } : {}), modeId: toOfferedMode(p.data.providerId, p.data.modeId) }) : (b as Bot);
     }));
     // owner-only: token hashes and phones' push tokens
     this.devices = new JsonFile<DevicesFile>(join(systemDir, 'devices.json'), () => ({ devices: [], revoked: [] }), 150, log, undefined, 0o600);

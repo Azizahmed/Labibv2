@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: day-ahead, travel-itinerary
 asks: write
-face: shape=cloud colour=4 expression=happy
+face: character=woman-7
 apps: googlecalendar
 
 @@@ agent 1 routine 1
@@ -27,7 +27,7 @@ when: monthly 1 09:00
 engine: any
 skills: monthly-budget, contract-reading
 asks: write
-face: shape=pebble colour=5 expression=attentive
+face: character=man-11 colour=13
 apps: googlesheets
 
 @@@ agent 2 routine 1
@@ -37,7 +37,7 @@ when: request
 engine: any
 skills: email-draft
 asks: write
-face: shape=droplet colour=9 expression=happy
+face: character=woman-8
 apps: gmail
 
 @@@ en

@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: monthly-budget, contract-reading, sheet-check
 asks: write
-face: character=vita
+face: character=man-8 colour=21
 temperament: careful
 apps: googlesheets, googlecalendar
 

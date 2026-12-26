@@ -12,7 +12,7 @@ import { sizeText } from './Media';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 /** a stand-in bot for the face of an agent that isn't one of yours (yet) */
-export const faceOfShared = (p: Pick<AgentSharePreview, 'name' | 'avatarStyle'>) => ({ id: `shared_${p.name}`, color: '', avatarStyle: p.avatarStyle });
+export const faceOfShared = (p: Pick<AgentSharePreview, 'name' | 'avatarStyle'>) => ({ id: `shared_${p.name}`, name: p.name, color: '', avatarStyle: p.avatarStyle });
 
 export function AgentContents({ contents, sharer }: { contents: AgentSharePreview & Partial<Pick<AgentShareContents, 'leftOut'>>; sharer?: boolean }) {
   const { t, lang } = useWords();

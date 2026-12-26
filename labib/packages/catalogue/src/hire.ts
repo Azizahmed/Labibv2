@@ -256,27 +256,40 @@ export interface HireState {
   draft: Draft;
   /** "Work" step: the agent (provider id); undefined: AppuBot's default applies */
   providerId: string | undefined;
+  /** its model, '' for the engine's own default, always kept with its engine; undefined: Settings' default applies */
+  modelId: string | undefined;
+  /** how hard it thinks, and fast mode; undefined: Settings' default applies */
+  effort: string | undefined;
+  fast: boolean | undefined;
   approval: Approval;
-  /** Settings' permission for new bots (`approvalOf(defaultModeId)`): what every way in starts `approval` on */
-  defaultApproval: Approval;
-  /**
-   * "Work" step: the folder it works in. AppuBot fixes a bot's folder at creation (`~/AppuBot/<slug>`) and `bots.create`
-   * has no folder, so this is kept for the page but not sent (`MAPPING_NOTES`).
-   */
+  /** the folder it works in, a full path, sent as `bots.create`'s `folder`; undefined: a folder of its own */
   folder: string | undefined;
+  /**
+   * What every way in starts on: Settings' permission for new bots (`approvalOf(defaultModeId)`), no engine and no folder,
+   * until the person picks others on the opening page's card. A pick made later, on one agent's own steps, stays that agent's.
+   */
+  start: HowItWorks;
 }
+
+/** What the app's model picker sets: the engine, its model, the effort and fast mode. */
+export type ModelChoice = Pick<HireState, 'providerId' | 'modelId' | 'effort' | 'fast'>;
+/** How an agent works: its model, its permission and its folder, which the agent's card changes on every page. */
+export type HowItWorks = ModelChoice & Pick<HireState, 'approval' | 'folder'>;
+
+const DEFAULT_MODEL: ModelChoice = { providerId: undefined, modelId: undefined, effort: undefined, fast: undefined };
 
 /** The page as it opens; `defaultApproval`: Settings' permission for new bots, which every way in starts on. */
 export const initialHire = (lang: Lang, defaultApproval: Approval = 'auto'): HireState => ({
-  opening: 'choose', step: 'job', lang, query: '', draft: scratchDraft(), providerId: undefined, approval: defaultApproval, defaultApproval, folder: undefined,
+  opening: 'choose', step: 'job', lang, query: '', draft: scratchDraft(), ...DEFAULT_MODEL, approval: defaultApproval, folder: undefined,
+  start: { ...DEFAULT_MODEL, approval: defaultApproval, folder: undefined },
 });
 
 /** Browse the library: the Job step's cards, by shelf and search. */
 export const openLibrary = (s: HireState): HireState => ({ ...s, opening: null, step: 'job' });
 /** Start from scratch with the builder's interview (the page checks first that an engine can run it). */
 export const openInterview = (s: HireState): HireState => ({ ...s, opening: 'interview' });
-/** Back to the two ways in. */
-export const openChoices = (s: HireState): HireState => ({ ...s, opening: 'choose' });
+/** Back to the two ways in, the card on what the next agent will start on. */
+export const openChoices = (s: HireState): HireState => ({ ...s, ...s.start, opening: 'choose' });
 export const updateDraft = (s: HireState, f: (d: Draft) => Draft): HireState => ({ ...s, draft: f(s.draft) });
 export const setWork = (s: HireState, work: string): HireState => ({ ...s, draft: { ...s.draft, work: work.trim() ? work : undefined } });
 
@@ -290,30 +303,34 @@ export const setRole = (s: HireState, role: string): HireState =>
   ({ ...s, draft: { ...s.draft, role, roleLine: role === s.draft.role ? s.draft.roleLine : '' } });
 export const setFace = (s: HireState, face: FaceLine): HireState => ({ ...s, draft: { ...s.draft, face } });
 export const setTemperament = (s: HireState, temperament: Temperament | undefined): HireState => ({ ...s, draft: { ...s.draft, temperament } });
-export const setProvider = (s: HireState, providerId: string | undefined): HireState => ({ ...s, providerId });
-export const setApproval = (s: HireState, approval: Approval): HireState => ({ ...s, approval });
-export const setFolder = (s: HireState, folder: string | undefined): HireState => ({ ...s, folder });
+/** Changes how it works; on the opening page, before there is an agent, whichever one is picked next starts on it. */
+const setHow = (s: HireState, how: Partial<HowItWorks>): HireState => ({ ...s, ...how, ...(s.opening !== null ? { start: { ...s.start, ...how } } : {}) });
+/** Another engine, on its own default model. */
+export const setProvider = (s: HireState, providerId: string | undefined): HireState => setHow(s, { providerId, modelId: undefined });
+export const setModel = (s: HireState, { providerId, modelId, effort, fast }: ModelChoice): HireState => setHow(s, { providerId, modelId, effort, fast });
+export const setApproval = (s: HireState, approval: Approval): HireState => setHow(s, { approval });
+/** An empty path is a folder of its own. */
+export const setFolder = (s: HireState, folder: string | undefined): HireState => setHow(s, { folder: folder?.trim() ? folder : undefined });
 
 /**
- * Picks a starter (its words fill the draft, its engine the Work step) and moves on to "Who". It starts on Settings'
- * permission for new bots, like every way in.
+ * Picks a starter (its words fill the draft, its engine the Work step unless the person picked one already) and moves on to
+ * "Who". It starts on Settings' permission for new bots or the opening card's, like every way in.
  */
 export function pickStarter(s: HireState, card: StarterCard, available?: readonly string[]): HireState {
   return {
-    ...s, opening: null, step: 'who', draft: draftFromStarter(card),
-    providerId: (card.engine === 'claude-code' || card.engine === 'codex') && available?.includes(card.engine) ? card.engine : undefined,
-    approval: s.defaultApproval,
+    ...s, ...s.start, opening: null, step: 'who', draft: draftFromStarter(card),
+    providerId: s.start.providerId ?? ((card.engine === 'claude-code' || card.engine === 'codex') && available?.includes(card.engine) ? card.engine : undefined),
   };
 }
 
 /** Starts from scratch and moves on to "Who". */
 export const pickScratch = (s: HireState): HireState => ({
-  ...s, opening: null, step: 'who', draft: scratchDraft(), providerId: undefined, approval: s.defaultApproval,
+  ...s, ...s.start, opening: null, step: 'who', draft: scratchDraft(),
 });
 
 /** The builder's draft fills the page (its words, skills, routines, apps), on "Who" for review: nothing is hired yet. */
 export const pickBuilt = (s: HireState, draft: Draft): HireState => ({
-  ...s, opening: null, step: 'who', draft, providerId: undefined, approval: s.defaultApproval,
+  ...s, ...s.start, opening: null, step: 'who', draft,
 });
 
 /** Enter in the gallery's search: the first card it lets through, a blank page when nothing is typed, else nothing. */
@@ -347,7 +364,14 @@ export function hireDraft(s: HireState, c: Catalogue, opts: MappingOptions = {})
     { engine: 'any', skills: [], asks: [], face: d.face, apps: d.apps, routines: [] }, skills, opts,
     { knowledge: d.knowledge, routines: d.routines.filter((r) => r.what.trim()), templateId: d.starterId, roleLine: d.roleLine },
   );
-  const bot: BotDraft = { ...made, providerId: s.providerId, create: { ...made.create, modeId: APPROVAL_MODE[s.approval] } };
+  const folder = s.folder?.trim();
+  const bot: BotDraft = { ...made, providerId: s.providerId, create: {
+    ...made.create, modeId: APPROVAL_MODE[s.approval],
+    // a model goes with the engine it belongs to; what wasn't picked is left out, so Settings' defaults apply
+    ...(s.providerId && s.modelId !== undefined ? { modelId: s.modelId } : {}),
+    ...(s.effort !== undefined ? { effort: s.effort } : {}), ...(s.fast !== undefined ? { fast: s.fast } : {}),
+    ...(folder ? { folder } : {}),
+  } };
   return { bot, greeting: greetingAs(d, name), question: d.question };
 }
 

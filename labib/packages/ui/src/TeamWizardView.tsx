@@ -292,7 +292,7 @@ function FolderStep({ w, bridge, update }: { w: Wizard; bridge: HireBridge; upda
         <FolderField
           value={w.folder} label={t('labib.team.folder')} quiet
           onChange={(v) => update((x) => setFolder(x, v))}
-          {...(bridge.pickFolder ? { pick: bridge.pickFolder } : {})}
+          {...(bridge.pickFolder ? { pick: bridge.pickFolder } : {})} {...(bridge.browseFolder ? { browse: bridge.browseFolder } : {})}
         />
         {w.defaultFolder && w.folder.trim() !== w.defaultFolder ? (
           <button type="button" className="lb-link lb-tw-default" onClick={() => update((x) => setFolder(x, x.defaultFolder))}>{t('labib.team.useDefault')}</button>

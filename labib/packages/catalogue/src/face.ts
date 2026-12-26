@@ -1,6 +1,6 @@
 import {
-  EYE_SIZE_MAX, EYE_SIZE_MIN, FACE_CHARACTERS, FACE_EXPRESSIONS, FACE_SHAPES, FACE_SWATCHES,
-  type FaceCharacter, type FaceExpression, type FaceLine, type FaceShape,
+  EYE_SIZE_MAX, EYE_SIZE_MIN, FACE_BACKDROP_MAX, FACE_BACKDROP_MIN, FACE_CHARACTERS, FACE_EXPRESSIONS, FACE_PORTRAITS, FACE_SHAPES, FACE_SWATCHES,
+  type FaceCharacter, type FaceExpression, type FaceLine, type FacePortrait, type FaceShape,
 } from './types';
 
 /** A face line the kit's rules refuse (`message` says why). */
@@ -15,7 +15,7 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
 /**
  * Reads a face line's value (after `face:`), by the rules of Labib (Rust)'s `labib-avatar/src/line.rs`:
- * `character=` or `shape=` (one of them), `colour=` a swatch 0 to 12 (a shape only), `expression=` (default `own`),
+ * `character=` or `shape=` (one of them), `colour=` a swatch 0 to 12 for a shape or a background 12 to 23 for a portrait, `expression=` (default `own`),
  * `eyes=` the eye size 0.7 to 1.6 (default 1).
  */
 export function parseFaceLine(text: string): FaceLine {
@@ -71,11 +71,16 @@ export function parseFaceLine(text: string): FaceLine {
   return face;
 }
 
+/** One of the owner's twenty characters. */
+export const isPortrait = (c: FaceCharacter | undefined): c is FacePortrait => (FACE_PORTRAITS as readonly string[]).includes(c ?? '');
+
 /** Whether a face keeps the kit's rules; throws a `FaceLineError` when it does not. */
 export function checkFace(f: FaceLine): void {
   if ((f.character === undefined) === (f.shape === undefined)) throw new FaceLineError('Choose a character or a shape, not both and not neither');
-  if (f.character !== undefined && f.colour !== undefined) throw new FaceLineError('A character keeps its own colour; pick a shape to tint it');
-  if (f.colour !== undefined && f.colour >= FACE_SWATCHES) throw new FaceLineError(`A colour is a swatch from 0 to ${FACE_SWATCHES - 1}`);
+  if (isPortrait(f.character)) {
+    if (f.colour !== undefined && !(f.colour >= FACE_BACKDROP_MIN && f.colour <= FACE_BACKDROP_MAX)) throw new FaceLineError(`A character stands on a background from ${FACE_BACKDROP_MIN} to ${FACE_BACKDROP_MAX}`);
+  } else if (f.character !== undefined && f.colour !== undefined) throw new FaceLineError('A character keeps its own colour; pick a shape to tint it');
+  else if (f.colour !== undefined && f.colour >= FACE_SWATCHES) throw new FaceLineError(`A colour is a swatch from 0 to ${FACE_SWATCHES - 1}`);
   if (!(f.eyes >= EYE_SIZE_MIN && f.eyes <= EYE_SIZE_MAX)) throw new FaceLineError(`The eye size is from ${EYE_SIZE_MIN} to ${EYE_SIZE_MAX}`);
 }
 
@@ -90,16 +95,20 @@ export function writeFaceLine(f: FaceLine): string {
   return parts.join(' ');
 }
 
-/** Labib's default face: the dark gray circle (swatch 0). Used when an agent names no face. */
-export const DEFAULT_FACE: FaceLine = { shape: 'circle', colour: 0, expression: 'own', eyes: 1 };
+/** Labib's default face: the first of the owner's characters, on its own background. Used when an agent names no face. */
+export const DEFAULT_FACE: FaceLine = { character: 'man-1', expression: 'own', eyes: 1 };
 
 /** The swatches' colours, by number (Labib (Rust) `labib-avatar` `COLOURS`). */
 export const FACE_COLOURS: readonly string[] = [
   '#4a4a55', '#9a6440', '#e8383f', '#f2682a', '#f4c22b', '#36c26a', '#17b3a3', '#3b7be8', '#7b3fe4', '#e83f9a', '#8f8f99', '#d4d4dc',
   '#6e9072', // LABIB: sage, the logo's green (the owner, 2026-12-15)
+  // LABIB: the backgrounds behind the owner's characters (2026-12-26)
+  '#5a8f7b', '#527999', '#9e5a63', '#b07d5b', '#7a7296', '#649bb5', '#a3738b', '#b5a46d', '#4a8b8c', '#b3726b', '#e2e5e9',
 ];
 
-/** A character's body and colour (`Character::look`). */
+const portrait = (colour: string): { shape: FaceShape; colour: string } => ({ shape: 'squircle', colour });
+
+/** A character's body and colour (`Character::look`); a portrait's tile and the background it was drawn on. */
 export const CHARACTER_LOOKS: Record<FaceCharacter, { shape: FaceShape; colour: string }> = {
   nexo: { shape: 'squircle', colour: '#f25a24' },
   vita: { shape: 'hexagon', colour: '#36c26a' },
@@ -107,6 +116,10 @@ export const CHARACTER_LOOKS: Record<FaceCharacter, { shape: FaceShape; colour: 
   malu: { shape: 'circle', colour: '#7c3aed' },
   yoshi: { shape: 'capsule', colour: '#ef3b3b' },
   fred: { shape: 'hexagon', colour: '#f6c12b' },
+  'man-1': portrait('#a3738b'), 'man-2': portrait('#b07d5b'), 'woman-1': portrait('#4a8b8c'), 'woman-2': portrait('#7a7296'), 'man-3': portrait('#e2e5e9'),
+  'woman-3': portrait('#649bb5'), 'man-4': portrait('#b5a46d'), 'man-5': portrait('#527999'), 'woman-4': portrait('#5a8f7b'), 'woman-5': portrait('#9e5a63'),
+  'man-6': portrait('#b5a46d'), 'woman-6': portrait('#7a7296'), 'man-7': portrait('#a3738b'), 'woman-7': portrait('#6e9072'), 'man-8': portrait('#b3726b'),
+  'man-9': portrait('#527999'), 'woman-8': portrait('#7a7296'), 'woman-9': portrait('#9e5a63'), 'man-10': portrait('#649bb5'), 'man-11': portrait('#b07d5b'),
 };
 
 /**

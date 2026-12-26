@@ -944,6 +944,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses)
     'settings.update': (p) => s.settings.update(withoutCloud(p)),
     'fileAccess.status': () => s.fileAccess.status(), // LABIB: Settings › Agent capabilities › Folders
+    // LABIB: the person's own screens: this computer's window, and their devices on a cloud computer. A phone paired with
+    // their own computer doesn't look through its folders, nor does a team member through the team's
+    'folders.browse': (p, cx) => {
+      if (cx.role !== 'owner' && (cx.role !== 'full' || cx.member || !ctx.deps.cloud)) throw new RpcError('forbidden', 'Your device is not allowed to do that');
+      return s.fileAccess.browse(p.path);
+    },
     'system.info': () => s.system.info(),
     'system.openPath': (p) => s.system.openPath(p.path),
     'system.ping': () => s.system.ping(),

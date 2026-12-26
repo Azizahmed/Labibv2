@@ -27,8 +27,13 @@ export const ANSWER_MODES: readonly AnswerMode[] = ['everyone', 'lead', 'auto'];
 export type Temperament = 'calm' | 'warm' | 'brisk' | 'careful';
 export const TEMPERAMENTS: readonly Temperament[] = ['calm', 'warm', 'brisk', 'careful'];
 
-/** The avatar kit's names (Labib (Rust) `labib-avatar`). */
-export const FACE_CHARACTERS = ['nexo', 'vita', 'cloe', 'malu', 'yoshi', 'fred'] as const;
+/** LABIB: the owner's twenty characters (2026-12-26; @labib/avatar `PORTRAITS`): what a ready agent wears. */
+export const FACE_PORTRAITS = [
+  'man-1', 'man-2', 'woman-1', 'woman-2', 'man-3', 'woman-3', 'man-4', 'man-5', 'woman-4', 'woman-5',
+  'man-6', 'woman-6', 'man-7', 'woman-7', 'man-8', 'man-9', 'woman-8', 'woman-9', 'man-10', 'man-11',
+] as const;
+/** The avatar kit's names (Labib (Rust) `labib-avatar`), still read in an older entry, then the twenty. */
+export const FACE_CHARACTERS = ['nexo', 'vita', 'cloe', 'malu', 'yoshi', 'fred', ...FACE_PORTRAITS] as const;
 /** The shapes an agent may wear. The owl is no longer one (the owner, wave 2 item 9): a line naming it reads as the circle. */
 export const FACE_SHAPES = [
   'circle', 'pebble', 'squircle', 'capsule', 'triangle', 'hexagon', 'cloud', 'droplet', 'square', 'diamond', 'pentagon',
@@ -37,22 +42,26 @@ export const FACE_EXPRESSIONS = [
   'own', 'neutral', 'attentive', 'surprised', 'excited', 'happy', 'laughing', 'angry', 'sad', 'scared', 'suspicious',
   'confused', 'curious', 'proud', 'shy', 'unimpressed', 'sleepy',
 ] as const;
+export type FacePortrait = (typeof FACE_PORTRAITS)[number];
 export type FaceCharacter = (typeof FACE_CHARACTERS)[number];
 export type FaceShape = (typeof FACE_SHAPES)[number];
 export type FaceExpression = (typeof FACE_EXPRESSIONS)[number];
 /** The body colours, by swatch number 0 to 12 (@labib/avatar `COLOURS`: the kit's twelve, then Labib's sage). */
 export const FACE_SWATCHES = 13;
+/** The backgrounds a portrait may stand on, by swatch number (@labib/avatar `BACKDROPS`): sage and the owner's eleven. */
+export const FACE_BACKDROP_MIN = 12;
+export const FACE_BACKDROP_MAX = 23;
 export const EYE_SIZE_MIN = 0.7;
 export const EYE_SIZE_MAX = 1.6;
 
 /**
- * An agent's face as a catalogue line writes it (`face: shape=cloud colour=7 expression=curious eyes=1.1`): a plain
- * object the avatar package consumes later. Exactly one of `character` and `shape`; `colour` only with a shape.
+ * An agent's face as a catalogue line writes it (`face: character=woman-3 colour=14`): a plain object the avatar package
+ * consumes later. Exactly one of `character` and `shape`; `colour` only with a shape or one of the portraits.
  */
 export interface FaceLine {
   character?: FaceCharacter;
   shape?: FaceShape;
-  /** a swatch 0 to 11 (a shape only; unset draws the fallback colour) */
+  /** a portrait's background, 12 to 23 (unset: its own); on a shape, a swatch 0 to 12 */
   colour?: number;
   /** `own` is the character's (or the shape's) own face */
   expression: FaceExpression;

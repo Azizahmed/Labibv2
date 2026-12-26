@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: decision-memo, day-ahead
 asks: write
-face: character=yoshi expression=attentive
+face: character=woman-4
 apps: googlecalendar, gmail
 
 @@@ agent 1 routine 1
@@ -24,14 +24,14 @@ when: workdays 08:00
 engine: any
 skills: day-ahead, travel-itinerary
 asks: write
-face: shape=pebble colour=8 expression=happy
+face: character=man-6
 apps: googlecalendar
 
 @@@ agent 3
 engine: any
 skills: minutes-from-notes
 asks: write
-face: shape=squircle colour=2 expression=attentive
+face: character=woman-1 colour=19
 apps: googledocs
 
 @@@ agent 3 routine 1
@@ -41,7 +41,7 @@ when: workdays 08:30
 engine: any
 skills: monthly-budget, sheet-check
 asks: write
-face: shape=hexagon colour=9 expression=suspicious
+face: character=man-11
 apps: googlesheets
 
 @@@ agent 4 routine 1
@@ -51,7 +51,7 @@ when: weekly thu 12:00
 engine: any
 skills: tidy-data, sql-query
 asks: write, edit
-face: shape=droplet colour=7 expression=curious
+face: character=woman-2
 apps: googlesheets
 
 @@@ en

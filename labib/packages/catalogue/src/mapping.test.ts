@@ -96,11 +96,11 @@ describe('the operations office, in Arabic', () => {
 
   it('keeps each bot’s face, skills, engine and approvals', () => {
     expect(plan.bots.map((b) => ({ face: b.face, skills: b.skills.map((s) => s.id), engine: b.engine, asks: b.asks, providerId: b.providerId, modeId: b.create.modeId }))).toEqual([
-      { face: { character: 'yoshi', expression: 'attentive', eyes: 1 }, skills: ['decision-memo', 'day-ahead'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
-      { face: { shape: 'pebble', colour: 8, expression: 'happy', eyes: 1 }, skills: ['day-ahead', 'travel-itinerary'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
-      { face: { shape: 'squircle', colour: 2, expression: 'attentive', eyes: 1 }, skills: ['minutes-from-notes'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
-      { face: { shape: 'hexagon', colour: 9, expression: 'suspicious', eyes: 1 }, skills: ['monthly-budget', 'sheet-check'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
-      { face: { shape: 'droplet', colour: 7, expression: 'curious', eyes: 1 }, skills: ['tidy-data', 'sql-query'], engine: 'any', asks: ['write', 'edit'], providerId: undefined, modeId: 'auto' },
+      { face: { character: 'woman-4', expression: 'own', eyes: 1 }, skills: ['decision-memo', 'day-ahead'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
+      { face: { character: 'man-6', expression: 'own', eyes: 1 }, skills: ['day-ahead', 'travel-itinerary'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
+      { face: { character: 'woman-1', colour: 19, expression: 'own', eyes: 1 }, skills: ['minutes-from-notes'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
+      { face: { character: 'man-11', expression: 'own', eyes: 1 }, skills: ['monthly-budget', 'sheet-check'], engine: 'any', asks: ['write'], providerId: undefined, modeId: 'auto' },
+      { face: { character: 'woman-2', expression: 'own', eyes: 1 }, skills: ['tidy-data', 'sql-query'], engine: 'any', asks: ['write', 'edit'], providerId: undefined, modeId: 'auto' },
     ]);
   });
 
@@ -111,9 +111,9 @@ describe('the operations office, in Arabic', () => {
       job: 'قائدة العمليات',
       role: 'قائدة العمليات',
       instructions: lamia.create.instructions,
-      color: '#ef3b3b',
-      shape: 'pill',
-      avatarStyle: { character: 'yoshi', shape: null, colour: null, expression: 'attentive', eyeSize: 1 },
+      color: '#5a8f7b',
+      shape: 'squircle',
+      avatarStyle: { character: 'woman-4', shape: null, colour: null, expression: 'own', eyeSize: 1 },
       modeId: 'auto',
       // hired from the catalogue: the health check knows it by its template, with the apps it needs
       template: { id: 'operations-office:1', apps: ['googlecalendar', 'gmail'] },

@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: trend-scan, social-post, research-notes
 asks: write, network
-face: character=nexo expression=curious
+face: character=man-1 colour=18
 temperament: brisk
 apps: site:snapchat.com, site:x.com, site:tiktok.com, site:instagram.com, site:linkedin.com
 

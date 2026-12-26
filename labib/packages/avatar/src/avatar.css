@@ -17,6 +17,10 @@
   transform-origin: 50% 90%;
   transform-box: view-box;
 }
+/* Labib: the owner's characters breathe from the foot of their tile, so nothing shows under them. */
+.ff-tile .ff-body {
+  transform-origin: 50% 100%;
+}
 .ff-eye {
   transform-box: fill-box;
   transform-origin: center;

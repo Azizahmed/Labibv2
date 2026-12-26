@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: decision-memo, slide-outline
 asks: write
-face: character=malu expression=excited
+face: character=woman-5
 apps: googledocs
 
 @@@ agent 1 routine 1
@@ -24,28 +24,28 @@ when: monthly 1 10:00
 engine: any
 skills: clear-writing, email-draft
 asks: write
-face: shape=cloud colour=10 expression=happy
+face: character=man-3 colour=14
 apps: googledocs
 
 @@@ agent 3
 engine: any
 skills: social-post
 asks: write
-face: shape=triangle colour=8 expression=excited
+face: character=woman-8
 apps: site:x.com, site:snapchat.com, site:instagram.com, site:tiktok.com, site:linkedin.com
 
 @@@ agent 4
 engine: any
 skills: arabic-english-translation, arabic-proofread
 asks: write
-face: shape=droplet colour=4 expression=curious
+face: character=woman-3
 apps: googledocs
 
 @@@ agent 5
 engine: any
 skills: sheet-check, tidy-data
 asks: write
-face: shape=hexagon colour=2 expression=attentive
+face: character=man-1
 apps: googlesheets
 
 @@@ agent 5 routine 1

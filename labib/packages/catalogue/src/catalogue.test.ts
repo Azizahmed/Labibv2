@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadCatalogue, titleOf, descriptionOf } from './catalogue';
 import { CatalogueFormatError } from './errors';
-import { checkFace, DEFAULT_FACE, parseFaceLine, writeFaceLine, FaceLineError } from './face';
+import { checkFace, isPortrait, DEFAULT_FACE, parseFaceLine, writeFaceLine, FaceLineError } from './face';
 import { parseEntry, parseIndex } from './parse';
 import { BUILTIN_DIR, loadCatalogueFromDir, readCatalogueFiles } from './node';
 import { composeSoul, sectionsIn } from './soul';
@@ -146,11 +146,11 @@ describe('what the parser reads', () => {
     expect(t.room).toEqual({ answers: 'lead', hops: 4, lead: 0 });
     expect(t.agents).toHaveLength(5);
     // the lead's apps and routine (2026-12-04); a member with none of them reads with none
-    expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'yoshi', expression: 'attentive', eyes: 1 }, apps: ['googlecalendar', 'gmail'], routines: [{ kind: 'workdays', time: '08:00' }] });
+    expect(t.agents[0]).toEqual({ engine: 'any', skills: ['decision-memo', 'day-ahead'], asks: ['write'], face: { character: 'woman-4', expression: 'own', eyes: 1 }, apps: ['googlecalendar', 'gmail'], routines: [{ kind: 'workdays', time: '08:00' }] });
     expect(t.agents[4]!.routines).toEqual([]);
     expect(t.faces['en']!.agents[4]!.knowledge).toEqual([]);
     expect(t.agents[4]!.asks).toEqual(['write', 'edit']);
-    expect(t.agents[1]!.face).toEqual({ shape: 'pebble', colour: 8, expression: 'happy', eyes: 1 });
+    expect(t.agents[1]!.face).toEqual({ character: 'man-6', expression: 'own', eyes: 1 });
     expect(t.faces['ar']!.room).toBe('مكتب العمليات');
     expect(t.faces['ar']!.agents.map((a) => a.name)).toEqual(['لمياء', 'مراد', 'أسماء', 'حمزة', 'ندى']);
   });
@@ -335,6 +335,8 @@ describe('face lines', () => {
   it('reads and writes the kit’s cases', () => {
     expect(parseFaceLine('character=fred expression=happy')).toEqual({ character: 'fred', expression: 'happy', eyes: 1 });
     expect(parseFaceLine('shape=cloud colour=7 expression=curious eyes=1.1')).toEqual({ shape: 'cloud', colour: 7, expression: 'curious', eyes: 1.1 });
+    expect(parseFaceLine('character=woman-3 colour=14')).toEqual({ character: 'woman-3', colour: 14, expression: 'own', eyes: 1 });
+    expect(() => parseFaceLine('character=woman-3 colour=3')).toThrow(/background/);
     expect(parseFaceLine('shape=square')).toEqual({ shape: 'square', expression: 'own', eyes: 1 });
     for (const line of ['character=fred expression=happy', 'shape=cloud colour=7 expression=curious eyes=1.1', 'shape=square']) {
       expect(writeFaceLine(parseFaceLine(line))).toBe(line);
@@ -343,10 +345,12 @@ describe('face lines', () => {
 
   it('reads a retired owl as the circle in its colour, and no agent of the data ships with it (wave 2 item 9)', () => {
     expect(parseFaceLine('shape=owl colour=4 expression=happy')).toEqual({ shape: 'circle', colour: 4, expression: 'happy', eyes: 1 });
-    expect(DEFAULT_FACE).toEqual({ shape: 'circle', colour: 0, expression: 'own', eyes: 1 });
+    expect(DEFAULT_FACE).toEqual({ character: 'man-1', expression: 'own', eyes: 1 });
     for (const e of catalogue.entries) {
       const plans = isTeam(e) ? e.body.team.agents : isStarter(e) ? [e.body.starter.agent] : [];
-      for (const a of plans) expect((a.face ?? DEFAULT_FACE).shape, e.id).not.toBe('owl');
+      // LABIB: every ready agent wears one of the owner's twenty characters, and no two in a team are the same person
+      for (const a of plans) expect(isPortrait(a.face?.character), e.id).toBe(true);
+      expect(new Set(plans.map((a) => a.face?.character)).size, e.id).toBe(plans.length);
     }
   });
 

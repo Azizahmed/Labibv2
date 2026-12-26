@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: research-notes, clear-writing, decision-memo
 asks: write, network
-face: shape=diamond colour=8 expression=curious
+face: character=man-11
 temperament: careful
 apps: googledocs, googlesheets
 

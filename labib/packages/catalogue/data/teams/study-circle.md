@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: study-plan
 asks: write
-face: character=malu expression=happy
+face: character=woman-3
 apps: googlecalendar, googledocs
 
 @@@ agent 1 routine 1
@@ -26,7 +26,7 @@ when: monthly 1 17:00
 @@@ agent 2
 engine: any
 asks: write
-face: shape=triangle colour=3 expression=excited
+face: character=man-3 colour=16
 
 @@@ agent 2 routine 1
 when: daily 20:00

@@ -3,7 +3,7 @@ import { BotSchema, GROUP_HOPS_LIMIT, GROUP_HOPS_MAX, GroupSchema, Methods, grou
 import { describe, expect, it } from 'vitest';
 
 const bot = { id: 'bot_1', slug: 'b', name: 'B', providerId: 'claude-code', workspace: '/w', createdAt: 1, updatedAt: 1 };
-const style = { character: null, shape: 'cloud', colour: 7, expression: 'happy', eyeSize: 1.1 };
+const style = { character: 'woman-3', shape: null, colour: 14, expression: 'own', eyeSize: 1 };
 
 describe('Bot.avatarStyle', () => {
   it('is optional, so a bot saved before it still parses', () => {
@@ -13,14 +13,21 @@ describe('Bot.avatarStyle', () => {
 
   it('keeps a style that follows the avatar rules, and reads the Rust side\'s eye_size', () => {
     expect(BotSchema.parse({ ...bot, avatarStyle: style }).avatarStyle).toEqual(style);
-    expect(BotSchema.parse({ ...bot, avatarStyle: { ...style, eyeSize: undefined, eye_size: 1.1 } }).avatarStyle).toEqual(style);
+    expect(BotSchema.parse({ ...bot, avatarStyle: { ...style, eyeSize: undefined, eye_size: 1 } }).avatarStyle).toEqual(style);
     // what it wrote reads back as itself
     const once = BotSchema.parse({ ...bot, avatarStyle: style }).avatarStyle;
     expect(BotSchema.parse({ ...bot, avatarStyle: once }).avatarStyle).toEqual(style);
   });
 
+  it('reads a face saved before the characters as one of them, the same one each time', () => {
+    const old = { character: null, shape: 'cloud', colour: 7, expression: 'happy', eyeSize: 1.1 };
+    const read = BotSchema.parse({ ...bot, avatarStyle: old }).avatarStyle;
+    expect(read?.character).toMatch(/^(man|woman)-\d+$/);
+    expect(BotSchema.parse({ ...bot, avatarStyle: old }).avatarStyle).toEqual(read);
+  });
+
   it('ignores a style that breaks them (never an error)', () => {
-    for (const broken of [{ shape: 'blob' }, { character: 'fred', shape: 'cloud' }, { character: 'fred', colour: 3 }, { shape: 'owl', colour: 13 }, { shape: 'owl', eyeSize: 9 }, 'cloud', 4, [], {}, null]) {
+    for (const broken of [{ shape: 'blob' }, { character: 'man-1', colour: 3 }, { character: 'man-99' }, { character: 'fred', shape: 'cloud' }, { character: 'fred', colour: 3 }, { shape: 'owl', colour: 13 }, { shape: 'owl', eyeSize: 9 }, 'cloud', 4, [], {}, null]) {
       const r = BotSchema.safeParse({ ...bot, avatarStyle: broken });
       expect(r.success).toBe(true);
       expect(r.success && r.data.avatarStyle).toBeUndefined();

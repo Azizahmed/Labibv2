@@ -1813,6 +1813,12 @@ export const Methods = {
   'settings.update': { params: patchOf(SettingsSchema), result: SettingsSchema },
   // LABIB: how well agents are kept to their folders here (Settings › Agent capabilities › Folders)
   'fileAccess.status': { params: Empty, result: FileAccessStatusSchema },
+  // LABIB: the folders of this computer, for its person to choose where an agent works from another screen: names of
+  // folders inside the home folder only (labib/packages/file-access `browseFolders`); no `path`: the home folder
+  'folders.browse': {
+    params: z.object({ path: z.string().min(1).max(4096).optional() }).default({}),
+    result: z.object({ path: z.string(), parent: z.string().optional(), folders: z.array(z.object({ name: z.string(), path: z.string() })), more: z.literal(true).optional() }),
+  },
   'system.info': { params: Empty, result: SystemInfoSchema },
   'system.openPath': { params: z.object({ path: z.string() }), result: z.object({ ok: z.literal(true) }) },
   'system.ping': { params: Empty, result: z.object({ pong: z.literal(true), ts: Timestamp }) },

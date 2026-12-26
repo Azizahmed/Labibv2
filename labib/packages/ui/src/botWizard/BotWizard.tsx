@@ -20,7 +20,8 @@ import { t, tn } from '@appubot/chat-core';
 import { LabibAvatar, type AvatarStyle } from '@labib/avatar';
 import { LabibAgentBadge } from '../labibAgent';
 import { FacePicker } from '../FacePicker';
-import { FolderField, PathText } from '../FolderField';
+import { FolderField, PathText, type BrowseFolder } from '../FolderField';
+import { useFaceForName } from '../faceForName';
 import { useLang } from '../lang';
 import { SKILL_ACCEPT, TEXT_ACCEPT, pickedFile, readInstructionsFile, readSkillUploads, type UploadProblem } from './files';
 import {
@@ -124,8 +125,9 @@ export interface WizardBodyProps {
   error?: string | null;
   /** the bot's colour, for the editors */
   accent?: string;
-  /** the system's folder picker; absent when the computer on screen is another one (the path is typed there) */
+  /** the system's folder picker; absent when the computer on screen is another one (its folders are listed: `browseFolder`) */
   pickFolder?: () => Promise<string | null>;
+  browseFolder?: BrowseFolder;
   /** an edited bot's own folder (where it works with no folder of its own) */
   ownFolder?: string;
   /** Labib's own agent (item 49): its name is shown, not edited, with the badge and a line saying why */
@@ -135,6 +137,8 @@ export interface WizardBodyProps {
 export function WizardBody(p: WizardBodyProps) {
   const lang = useLang(); // draws again in the other language
   const { state } = p;
+  // a man's name wears a man's face, a woman's a woman's
+  useFaceForName(state.name, state.face, (face) => p.update((s) => setFace(s, face)));
   return (
     <div className="lb-wz" data-step={state.step} data-lang={lang}>
       <WizardProgress state={state} update={p.update} />
@@ -185,7 +189,7 @@ function LookStep({ state, update, rerollName, nameLocked }: WizardBodyProps) {
       {nameLocked ? <p id={`${errId}-fixed`} className="lb-muted lb-wz-center">{t('labib.labibAgent.nameFixed')}</p> : null}
       {/* the face picker scrolls inside the page, so the dialog keeps its size */}
       <div className="lb-wz-faces">
-        <FacePicker value={state.face} onChange={(face: AvatarStyle) => update((s) => setFace(s, face))} />
+        <FacePicker value={state.face} name={state.name} onChange={(face: AvatarStyle) => update((s) => setFace(s, face))} />
       </div>
     </div>
   );
@@ -388,7 +392,7 @@ function SkillEditor({ state, update, skill, renderEditor = plainEditor, accent 
   );
 }
 
-function FolderStep({ state, update, pickFolder, ownFolder }: WizardBodyProps) {
+function FolderStep({ state, update, pickFolder, browseFolder, ownFolder }: WizardBodyProps) {
   const create = state.mode === 'create';
   const folder = folderOf(state);
   const fallback = create ? defaultBotFolder(state.place.home, state.name, state.place.taken) : '';
@@ -404,7 +408,7 @@ function FolderStep({ state, update, pickFolder, ownFolder }: WizardBodyProps) {
       <FolderField
         value={folder} label={t('labib.wizard.folder.label')} checked={state.checked}
         onChange={(v) => update((s) => setFolder(s, v))}
-        {...(pickFolder ? { pick: pickFolder } : {})}
+        {...(pickFolder ? { pick: pickFolder } : {})} {...(browseFolder ? { browse: browseFolder } : {})}
         {...(ownFolder ? { emptyPath: ownFolder } : {})}
       />
       {/* back to the default: a new bot's own folder under "Labib Agents", an edited bot's own folder */}

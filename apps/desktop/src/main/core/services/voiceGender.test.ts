@@ -9,7 +9,8 @@ describe('voiceGender (feedback 2026-12-20 #8)', () => {
 
   it('takes the first word and ignores marks', () => {
     expect(genderOfName('سارة المحاسبة')).toBe('female');
-    expect(genderOfName('رَاكان')).toBe(undefined);
+    expect(genderOfName('رَاكان')).toBe('male');
+    expect(genderOfName('Ledger')).toBe(undefined);
     expect(genderOfName('')).toBe(undefined);
   });
 

@@ -9,7 +9,7 @@ languages: en, ar
 engine: claude-code
 skills: diff-review, unit-tests, commit-message, triage-bug-reports, write-docs
 asks: write, edit, command
-face: character=fred expression=attentive
+face: character=man-9
 temperament: careful
 
 @@@ en

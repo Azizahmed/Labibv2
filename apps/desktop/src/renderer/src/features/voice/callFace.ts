@@ -5,7 +5,7 @@ import { hex, resolveStyle, type Activity, type AvatarStyle } from '@labib/avata
 import { faceOf } from '@labib/ui/BotAvatar';
 import type { VoicePhase } from './useVoiceConversation';
 
-export const callFace = (bot: Pick<Bot, 'id' | 'shape' | 'color' | 'characterId' | 'avatarStyle'>): AvatarStyle => faceOf({ bot });
+export const callFace = (bot: Pick<Bot, 'id' | 'name' | 'shape' | 'color' | 'characterId' | 'avatarStyle'>): AvatarStyle => faceOf({ bot });
 
 /** `#rrggbb`: the colour of the agent's face. */
 export const faceColour = (face: AvatarStyle): string => hex(resolveStyle(face).colour);

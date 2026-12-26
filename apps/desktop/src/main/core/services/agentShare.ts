@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Writable } from 'node:stream';
-import { avatarForBot } from '@labib/avatar/core';
+import { avatarForBot, savedFace } from '@labib/avatar/core';
 import {
   AGENT_SHARE, AGENT_SHARE_KIND, AGENT_SKILL_NAME_RE, AgentShareBotSchema, AgentShareManifestSchema, CharacterSchema, agentPackageUrl, parseAgentShareUrl,
   type AgentShareBot, type AgentShareContents, type AgentShareLeftOut, type AgentSharePreview, type AgentShareSkill, type Bot, type Character, type FileAttachment,
@@ -127,7 +127,7 @@ export class AgentShareService {
     const shared = AgentShareBotSchema.parse({
       name: bot.name, job: bot.job ?? '', instructions: (bot.instructions ?? '').slice(0, AGENT_SHARE.instructionsMax),
       // the face it wears, written out: a face derived from its id would change under the copy's new id
-      avatarStyle: avatarForBot({ id: bot.id, color: bot.color, avatarStyle: bot.avatarStyle }),
+      avatarStyle: avatarForBot({ id: bot.id, name: bot.name, color: bot.color, avatarStyle: bot.avatarStyle }),
     });
     const character = bot.characterId ? this.ctx.s.characters?.get(bot.characterId) : undefined;
     const leftOut: AgentShareLeftOut[] = [];
@@ -370,6 +370,9 @@ export function readPackage(buf: Buffer): Read {
   if (!manifest.success) throw invalid('no manifest');
   const bot = AgentShareBotSchema.safeParse(json('bot.json'));
   if (!bot.success) throw invalid('bot.json');
+  // an agent shared with an older look arrives with a character that suits its name
+  const face = savedFace((json('bot.json') as { avatarStyle?: unknown }).avatarStyle, bot.data.name);
+  if (face) bot.data.avatarStyle = face;
   let character: Character | undefined;
   const rawCharacter = json('character.json');
   if (rawCharacter !== undefined) {

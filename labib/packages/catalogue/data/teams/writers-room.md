@@ -14,21 +14,21 @@ lead: 1
 engine: claude-code
 skills: research-notes
 asks: write
-face: shape=squircle colour=8 expression=attentive
+face: character=man-6 colour=14
 apps: googledocs
 
 @@@ agent 2
 engine: claude-code
 skills: clear-writing
 asks: write, edit
-face: shape=cloud colour=2 expression=curious
+face: character=woman-5
 apps: googledocs
 
 @@@ agent 3
 engine: claude-code
 skills: clear-writing, arabic-proofread
 asks: edit
-face: character=yoshi
+face: character=man-4
 apps: googledocs
 
 @@@ en

@@ -158,6 +158,20 @@ describe('the folders a bot may use', () => {
     expect(allowed.status).toBe(0);
   });
 
+  it('lists the home folder’s folders for the person’s own window, and for nobody else here', async () => {
+    const at = await owner.call('folders.browse', {});
+    expect(at.folders.map((f) => f.name)).toContain('Downloads');
+    expect(at.parent).toBeUndefined();
+    const inside = await owner.call('folders.browse', { path: at.folders.find((f) => f.name === 'Downloads')!.path });
+    expect(inside).toMatchObject({ parent: at.path, folders: [] });
+    await expect(owner.call('folders.browse', { path: root })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(owner.call('folders.browse', { path: join(home, 'gone') })).rejects.toMatchObject({ code: 'not_found' });
+    const agent = await agentFor(bots()[0]!.id);
+    await expect((agent as unknown as typeof owner).call('folders.browse', {})).rejects.toMatchObject({ code: 'forbidden' });
+    agent.close();
+    expect(() => checkRole('folders.browse', {}, { role: 'limited', deviceId: 'phone' })).toThrow();
+  });
+
   it('says how well agents are kept to their folders here, and no phone can widen them', async () => {
     const s = await owner.call('fileAccess.status', {});
     expect(['sandboxed', 'rules']).toContain(s.level);

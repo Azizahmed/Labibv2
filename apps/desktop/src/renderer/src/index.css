@@ -108,8 +108,8 @@ html:not([data-theme="messages"]) .chat-composer[data-tall] .chat-composer-field
   ::selection { background: color-mix(in srgb, var(--ab-accent) 28%, transparent); }
   ::placeholder { color: var(--ab-muted); opacity: .8; }
   /* LABIB: a box that follows what is typed (dir="auto") has nothing to follow while it is empty, and the browser then
-     reads it left to right: an Arabic hint and the caret sat at the left. Empty, it reads as the page does. */
-  :is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; }
+     reads it left to right: an Arabic hint and the caret sat at the left. Empty, it reads as the page does; without the isolate a textarea's caret still starts at the left. */
+  :is(input, textarea)[dir='auto']:placeholder-shown, input[dir='auto'][value=''] { direction: inherit; unicode-bidi: isolate; }
 
 }
 

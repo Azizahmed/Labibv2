@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  CURATED, DEFAULT_FACE, PAGE_SWATCHES, bodyKey, colourForSlot, derivedStyle, fluffySvg, hash, live, nearestSlot,
+  CURATED, KIT_DEFAULT_FACE, PAGE_SWATCHES, bodyKey, colourForSlot, derivedStyle, fluffySvg, hash, live, nearestSlot,
   currentStyle, parseLine, parseStyle, lenient, resolveStyle, sameBody, studio, surprise, swatchOf, writeLine,
   type AvatarState, type AvatarStyle, type Activity,
 } from '../src';
@@ -112,7 +112,6 @@ describe('fidelity: lines and saved styles', () => {
       // LABIB: swatch 12 is sage here, refused by the crate
       if (JSON.parse(c.json).colour === 12) {
         expect(got.ok && got.style.colour, c.json).toBe(12);
-        expect(lenient(JSON.parse(c.json))?.colour, c.json).toBe(12);
         continue;
       }
       if ('ok' in c) expect(got, c.json).toEqual({ ok: true, style: fromWire(c.ok as Wire) });
@@ -136,7 +135,7 @@ describe('fidelity: live', () => {
 describe('fidelity: pick and studio', () => {
   it('has the same curated looks, default face and swatches (the owl worn as the circle)', () => {
     expect(CURATED.map((c) => ({ ...c }))).toEqual(pickFixture.curated.map((c) => currentStyle(fromWire(c as Wire))));
-    expect({ ...DEFAULT_FACE }).toEqual(currentStyle(fromWire(pickFixture.default_face as Wire)));
+    expect({ ...KIT_DEFAULT_FACE }).toEqual(currentStyle(fromWire(pickFixture.default_face as Wire)));
     expect([...PAGE_SWATCHES]).toEqual([...pickFixture.page_swatches, 12]); // LABIB: the crate's, then sage
   });
 

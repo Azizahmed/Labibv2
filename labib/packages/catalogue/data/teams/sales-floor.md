@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: decision-memo, email-draft
 asks: write
-face: character=fred expression=attentive
+face: character=man-2
 apps: gmail, googlesheets
 
 @@@ agent 1 routine 1
@@ -24,7 +24,7 @@ when: weekly thu 15:00
 engine: any
 skills: research-notes
 asks: network
-face: shape=diamond colour=3 expression=curious
+face: character=woman-2
 
 @@@ agent 2 routine 1
 when: workdays 08:00
@@ -33,7 +33,7 @@ when: workdays 08:00
 engine: any
 skills: email-draft, clear-writing
 asks: write
-face: shape=droplet colour=1 expression=happy
+face: character=man-9
 apps: whatsapp, gmail
 
 @@@ agent 3 routine 1
@@ -43,14 +43,14 @@ when: workdays 09:00
 engine: any
 skills: slide-outline, contract-reading
 asks: write
-face: character=cloe expression=attentive
+face: character=woman-4
 apps: googledocs
 
 @@@ agent 5
 engine: any
 skills: sheet-check, tidy-data
 asks: write, edit
-face: shape=square colour=7 expression=suspicious
+face: character=man-5
 apps: googlesheets
 
 @@@ agent 5 routine 1

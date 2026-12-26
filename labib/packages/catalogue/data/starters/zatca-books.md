@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: saudi-official-sources, vat-return-prep, fatoora-readiness, simple-books, compliance-calendar, sheet-check
 asks: write, network
-face: shape=hexagon colour=6 expression=attentive
+face: character=man-6 colour=12
 temperament: careful
 apps: googlesheets, googledrive, googlecalendar
 

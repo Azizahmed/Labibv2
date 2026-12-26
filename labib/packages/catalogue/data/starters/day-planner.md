@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: day-ahead, travel-itinerary, email-draft
 asks: write
-face: character=fred expression=happy
+face: character=man-2
 temperament: warm
 apps: googlecalendar, gmail
 

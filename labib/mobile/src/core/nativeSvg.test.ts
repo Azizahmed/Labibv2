@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AVATAR_STATES, avatarForBot, safeId, styleSvg } from '@labib/avatar';
+import { AVATAR_STATES, PORTRAITS, avatarForBot, portraitStyle, safeId, shapeStyle, styleSvg } from '@labib/avatar';
 import { NATIVE_BLEND_MODES, nativeSafeSvg } from './nativeSvg';
 
 const modes = (xml: string) => [...xml.matchAll(/<feBlend\b[^>]*\bmode="([^"]*)"/g)].map((m) => m[1]);
@@ -27,8 +27,18 @@ describe('faces a phone can draw', () => {
     }
   });
 
-  it('is needed: the desktop faces do use a mode the phone cannot draw', () => {
-    const xml = styleSvg(avatarForBot({ id: 'bot_a' }), { id: 'f', state: 'idle', framed: true });
+  it('draws every character with elements react-native-svg has', () => {
+    const drawable = new Set(['svg', 'defs', 'clipPath', 'pattern', 'rect', 'path', 'g', 'circle', 'image']);
+    for (const p of PORTRAITS) {
+      for (const state of AVATAR_STATES) {
+        const xml = nativeSafeSvg(styleSvg(portraitStyle(p, 23), { id: 'f', state }));
+        for (const [, tag] of xml.matchAll(/<([A-Za-z]+)/g)) expect(drawable.has(tag!)).toBe(true);
+      }
+    }
+  });
+
+  it('is needed by the kit’s own faces: they do use a mode the phone cannot draw', () => {
+    const xml = styleSvg(shapeStyle('cloud', 7), { id: 'f', state: 'idle', framed: true });
     expect(modes(xml).some((m) => !NATIVE_BLEND_MODES.has(m!))).toBe(true);
   });
 });

@@ -14,21 +14,21 @@ lead: 1
 engine: any
 skills: client-discovery-brief, company-profile, strategy-insight-pack
 asks: write
-face: character=nexo expression=curious
+face: character=man-7
 apps: googledocs, googleslides
 
 @@@ agent 2
 engine: any
 skills: visual-adaptation-spec, company-profile, slide-outline
 asks: write, edit
-face: shape=pentagon colour=3 expression=excited
+face: character=man-10
 apps: canva, googleslides
 
 @@@ agent 3
 engine: any
 skills: company-profile, social-post, clear-writing, arabic-proofread
 asks: write, edit
-face: shape=capsule colour=10 expression=happy
+face: character=man-8
 apps: site:x.com, site:snapchat.com, site:instagram.com, site:tiktok.com, googledocs
 
 @@@ agent 3 routine 1
@@ -38,7 +38,7 @@ when: monthly 1 10:00
 engine: any
 skills: social-competitor-audit, strategy-insight-pack, research-notes
 asks: write, network
-face: shape=diamond colour=8 expression=curious
+face: character=woman-6
 apps: site:x.com, site:snapchat.com, site:instagram.com, site:tiktok.com, site:linkedin.com
 
 @@@ agent 4 routine 1
@@ -48,7 +48,7 @@ when: weekly sun 09:00
 engine: any
 skills: creative-qa-review, arabic-proofread, arabic-english-translation
 asks: write
-face: character=vita expression=suspicious
+face: character=woman-1
 apps: googledocs
 
 @@@ en

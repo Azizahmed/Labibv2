@@ -21,6 +21,7 @@
  * Reduce motion: no loops, wobble, squash or tilt; the glide (it carries information), the ripples and fades stay.
  */
 import { BOT_MOTION, botAvatarLook, botPointerInk, chiefBadgeSvg, characterKey, type BotAvatarLook, type BotFigure, type RoundRect } from '@appubot/chat-core';
+import { hash } from '@labib/avatar/core'; // LABIB: a new background is a new look (the same length of markup)
 import { BOT_MOTION_CSS, BOT_MOTION_VARS } from '../../renderer/src/components/ui/botAvatarMotion';
 
 /** The avatar's size (px) and how far beside the tip it rides. */
@@ -69,7 +70,7 @@ export function cursorLook(o: { figure: BotFigure; color: string; seed: number; 
   const svg = o.face
     ? `<svg viewBox="0 0 100 100" overflow="visible" class="ab-bot-svg" aria-hidden="true"><g class="cb-gaze" style="transform-origin:50px 50px">${o.face.replace('<svg', '<svg x="0" y="0" width="100" height="100"')}</g></svg>`
     : avatarSvg(l, !!o.chief);
-  return { key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed} ${o.face ? o.face.length : ''}${o.chief ? ' chief' : ''}`, fill: l.fill, ...botPointerInk(o.color), svg, seed: o.seed };
+  return { key: `${typeof o.figure === 'object' ? characterKey(o.figure) : o.figure} ${o.color} ${o.seed} ${o.face ? hash(o.face) : ''}${o.chief ? ' chief' : ''}`, fill: l.fill, ...botPointerInk(o.color), svg, seed: o.seed };
 }
 
 /* The pointer: an arrow with its tip at (3, 2.3) of its box, so the box sits at (-3, -2) to put the tip on the point. */

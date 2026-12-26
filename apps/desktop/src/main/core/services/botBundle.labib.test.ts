@@ -18,7 +18,7 @@ import { ZipWriter } from './cloudExport';
 let a: Core;
 let b: Core;
 let root: string;
-const FACE = { character: null, shape: 'cloud', colour: 7, expression: 'happy', eye_size: 1.2 };
+const FACE = { character: 'woman-3', shape: null, colour: 14, expression: 'own', eye_size: 1 };
 
 function makeCore(dir: string, hostName: string): Core {
   const dataDir = join(dir, 'data');
@@ -72,7 +72,7 @@ describe('a bot’s bundle, for Labib', () => {
     const r = await a.services.botBundle.import({ fileId: await carry(a, a, bot) });
     expect(r.bot.id).not.toBe(bot.id);
     expect(r.bot.avatarStyle).toEqual(bot.avatarStyle);
-    expect(r.bot.avatarStyle).toMatchObject({ shape: 'cloud', colour: 7, expression: 'happy' });
+    expect(r.bot.avatarStyle).toMatchObject({ character: 'woman-3', colour: 14 });
     expect(r.bot.folder).toBe(work);
     expect(r.notes.join('\n')).not.toMatch(/folder/);
   });

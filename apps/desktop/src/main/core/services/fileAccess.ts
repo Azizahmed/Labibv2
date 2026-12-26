@@ -11,7 +11,7 @@
 import { homedir } from 'node:os';
 import { getPathString, type McpServer, type SessionFolders } from '@appubot/agent-runtime';
 import { providerBase, type Bot, type FileAccessStatus, type Thread } from '@appubot/protocol';
-import { confinement, folderPolicy, inPersonFolders, mayHandOver, refusalMessage, sessionFolders, type FolderPolicy } from '@labib/file-access';
+import { FolderRefused, browseFolders, confinement, folderPolicy, inPersonFolders, mayHandOver, refusalMessage, sessionFolders, type FolderListing, type FolderPolicy } from '@labib/file-access';
 import type { CoreCtx } from '../context';
 import { agentDirOf } from '../context';
 import { RpcError } from '../util';
@@ -25,6 +25,16 @@ export class FileAccessService {
   status(): FileAccessStatus {
     if (!this.applies) return { level: 'cloud' };
     return confinement();
+  }
+
+  /** This computer's folders, for its person to choose one (`folders.browse`; who may ask: handlers.ts). */
+  async browse(path?: string): Promise<FolderListing> {
+    try {
+      return await browseFolders(this.ctx.deps.homeDir ?? homedir(), path);
+    } catch (e) {
+      if (e instanceof FolderRefused) throw new RpcError('forbidden', 'Only the folders in your home folder can be opened here.');
+      throw new RpcError('not_found', 'That folder can’t be opened.');
+    }
   }
 
   /** the bot's own folders: its folder, its working folder, the chat's */

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { characterStyle, derivedStyle, shapeStyle, styleSvg, withExpression, avatarForBot } from '@labib/avatar';
+import { avatarForBot, isPortrait, portraitFor, portraitStyle, shapeStyle, styleSvg } from '@labib/avatar';
 import { BotAvatar, activityOf, faceOf, type BotFace } from '../src/BotAvatar';
 
 const html = (props: Parameters<typeof BotAvatar>[0]) => renderToStaticMarkup(createElement(BotAvatar, props));
@@ -9,25 +9,27 @@ const bot = (over: Partial<BotFace> = {}): BotFace => ({ id: 'bot_123', shape: '
 
 describe('which face a bot wears', () => {
   it('is its saved style', () => {
-    const saved = withExpression(shapeStyle('pebble', 8), 'happy');
+    const saved = portraitStyle('woman-2', 14);
     expect(faceOf({ bot: bot({ avatarStyle: saved }) })).toEqual(saved);
+    // one saved before the characters is worn as one of them
+    expect(isPortrait(faceOf({ bot: bot({ avatarStyle: shapeStyle('pebble', 8) }) }).character)).toBe(true);
   });
 
   it('is derived from its id when it has none, and never an orange shape for AppuBot\'s default colour', () => {
-    expect(faceOf({ bot: bot() })).toEqual(derivedStyle('bot_123'));
-    expect(faceOf({ bot: bot({ id: 'bot_456' }) })).toEqual(derivedStyle('bot_456'));
+    expect(faceOf({ bot: bot() })).toEqual(portraitFor('bot_123'));
+    expect(faceOf({ bot: bot({ id: 'bot_456' }) })).toEqual(portraitFor('bot_456'));
   });
 
-  it('turns a colour somebody chose into its nearest hue', () => {
+  it('turns a colour somebody chose into its nearest background', () => {
     expect(faceOf({ bot: bot({ color: '#2E8EFF' }) })).toEqual(avatarForBot({ id: 'bot_123', color: '#2E8EFF' }));
-    expect(faceOf({ bot: bot({ color: '#2E8EFF' }) }).colour).toBe(7);
+    expect(faceOf({ bot: bot({ color: '#2E8EFF' }) }).colour).toBe(14);
   });
 
   it('is derived from what a look is made of when there is no bot (a preview, an export, the welcome pages): the same each time', () => {
     const a = faceOf({ shape: 'cloud', color: '#FF7A1F' });
     expect(faceOf({ shape: 'cloud', color: '#FF7A1F' })).toEqual(a);
     expect(faceOf({ shape: 'circle', color: '#FF7A1F' })).not.toEqual(a);
-    expect(faceOf({ figure: 'drop', color: '#16C47A' }).character).toBeNull();
+    expect(isPortrait(faceOf({ figure: 'drop', color: '#16C47A' }).character)).toBe(true);
   });
 
   it('keeps a bot with no id (the part of a bot a look has) to the same rule', () => {
@@ -36,7 +38,7 @@ describe('which face a bot wears', () => {
   });
 
   it('is not the bot\'s own when a preview gives a figure or a shape over it', () => {
-    const saved = characterStyle('fred');
+    const saved = portraitStyle('man-1');
     expect(faceOf({ bot: bot({ avatarStyle: saved }), shape: 'cloud' })).not.toEqual(saved);
   });
 

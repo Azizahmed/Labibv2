@@ -9,7 +9,7 @@ languages: en, ar
 engine: claude-code
 skills: diff-review, unit-tests, commit-message, triage-bug-reports, write-docs
 asks: write, edit, command
-face: character=nexo expression=attentive
+face: character=man-10 colour=17
 temperament: brisk
 apps: github
 

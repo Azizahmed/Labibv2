@@ -14,21 +14,21 @@ lead: 1
 engine: codex
 skills: commit-message
 asks: write, edit, command
-face: character=nexo expression=attentive
+face: character=man-5
 apps: github
 
 @@@ agent 2
 engine: claude-code
 skills: unit-tests
 asks: write, edit, command
-face: shape=square colour=5 expression=suspicious
+face: character=woman-4 colour=18
 apps: github
 
 @@@ agent 3
 engine: claude-code
 skills: diff-review
 asks: command
-face: character=vita
+face: character=man-8
 apps: github
 
 @@@ en

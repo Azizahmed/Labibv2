@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: trend-scan, social-post
 asks: write, network
-face: shape=cloud colour=7 expression=happy
+face: character=woman-5
 temperament: warm
 apps: site:x.com, site:linkedin.com, site:instagram.com
 

@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: trend-scan, social-post, research-notes
 asks: write, network
-face: shape=hexagon colour=3 expression=attentive
+face: character=woman-1
 temperament: brisk
 apps: site:x.com, site:snapchat.com, site:tiktok.com
 

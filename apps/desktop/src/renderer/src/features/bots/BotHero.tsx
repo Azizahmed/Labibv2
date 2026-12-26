@@ -12,7 +12,7 @@ import { BotAvatar, Popover, cn } from '../../components/ui';
 import { updateBot } from '../../lib/actions';
 import { faceOf } from '@labib/ui/BotAvatar'; // LABIB: the look picker is Labib's face picker (labib/packages/ui), not AppuBot's shapes and characters
 import { FacePicker } from '@labib/ui/FacePicker';
-import { FaceRing } from '@labib/ui/FaceRing'; // LABIB: the round ring around the face (AppuBot dropped OutlineRing)
+import { FaceRing } from '@labib/ui/FaceRing'; // LABIB: the ring around the face (AppuBot dropped OutlineRing)
 // LABIB: the hero's words in the interface's language (labib.ft.bot.*, ar-features)
 import { t } from '@appubot/chat-core';
 import { iso } from '@labib/ui/appWords';
@@ -66,7 +66,7 @@ function HeroAvatar({ bot, working }: { bot: Bot; working: boolean }) {
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} side="bottom" align="start" label={t('labib.ft.bot.look', { name: iso(bot.name) })} className="squircle w-[348px] rounded-card">
         <div className="overflow-y-auto p-3.5">
           {/* LABIB: Labib's face picker */}
-          <FacePicker value={faceOf({ bot })} onChange={pick} />
+          <FacePicker value={faceOf({ bot })} name={bot.name} onChange={pick} />
         </div>
       </Popover>
     </span>

@@ -14,7 +14,7 @@ lead: 1
 engine: any
 skills: saudi-official-sources, business-setup-path, funding-support-match, compliance-calendar, business-plan-pitch, research-notes, decision-memo, minutes-from-notes
 asks: write, edit, network
-face: shape=pebble colour=10 expression=proud
+face: character=man-7 colour=18
 apps: googlecalendar, googledrive, googledocs, googlesheets
 
 @@@ agent 1 routine 1
@@ -36,7 +36,7 @@ when: request
 engine: any
 skills: invoice-box, simple-books, vat-return-prep, fatoora-readiness, sheet-check, compliance-calendar, saudi-official-sources
 asks: write, edit, network
-face: shape=hexagon colour=6 expression=attentive
+face: character=man-6 colour=12
 apps: googledrive, googlesheets, gmail
 
 @@@ agent 2 routine 1
@@ -55,7 +55,7 @@ when: request
 engine: any
 skills: saudi-legal-drafting, contract-reading, arabic-proofread, ropa-register, saudi-official-sources
 asks: write, edit, network
-face: shape=square colour=9 expression=neutral
+face: character=man-4
 apps: googledocs, googledrive
 
 @@@ agent 3 routine 1
@@ -74,7 +74,7 @@ when: request
 engine: any
 skills: first-hire-kit, interview-questions, compliance-calendar, saudi-official-sources
 asks: write, edit, network
-face: shape=droplet colour=7 expression=happy
+face: character=woman-1
 apps: googledocs, googlesheets, googlecalendar
 
 @@@ agent 4 routine 1
@@ -90,7 +90,7 @@ when: request
 engine: any
 skills: startup-money-plan, funding-support-match, business-plan-pitch, slide-outline, sheet-check, saudi-official-sources
 asks: write, edit, network
-face: shape=diamond colour=2 expression=curious
+face: character=man-9
 apps: googlesheets, googledocs, googleslides
 
 @@@ agent 5 routine 1
@@ -106,7 +106,7 @@ when: request
 engine: any
 skills: idea-validation, client-discovery-brief, research-notes, saudi-official-sources
 asks: write, edit, network
-face: shape=cloud colour=8 expression=curious
+face: character=woman-2
 apps: googledocs, googlesheets
 
 @@@ agent 6 routine 1
@@ -122,7 +122,7 @@ when: request
 engine: any
 skills: company-profile, social-post, hook-writing, social-competitor-audit, saudi-official-sources
 asks: write, edit, network
-face: character=malu expression=excited
+face: character=woman-5
 apps: googledocs, canva, site:instagram.com, site:x.com, site:tiktok.com
 
 @@@ agent 7 routine 1
@@ -138,7 +138,7 @@ when: request
 engine: any
 skills: whatsapp-follow-up, sar-quote, tender-watch, research-notes, email-draft, saudi-official-sources
 asks: write, edit, network
-face: shape=pentagon colour=3 expression=excited
+face: character=man-2 colour=14
 apps: whatsapp, gmail, googlesheets, googledocs
 
 @@@ agent 8 routine 1

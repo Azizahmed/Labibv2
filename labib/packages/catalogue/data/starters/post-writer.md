@@ -9,7 +9,7 @@ languages: en, ar
 engine: any
 skills: social-post, clear-writing, arabic-english-translation
 asks: write
-face: character=malu expression=excited
+face: character=man-1
 temperament: warm
 apps: site:x.com, site:snapchat.com, site:instagram.com, site:tiktok.com, site:linkedin.com, googledocs
 

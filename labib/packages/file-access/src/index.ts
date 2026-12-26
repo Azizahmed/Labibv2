@@ -17,6 +17,7 @@ import { ENGINE_HOME_ENTRIES, confineLaunch, engineDirs, programPaths, sandboxSt
 
 export { REFUSAL, FolderRefused, allowedFoldersFor, allows, inPersonFolders, inside, insideAny, mayHandOver, privatePlaces, realPath, refusalMessage, type FolderPolicy, type FolderRule } from './policy';
 export { ENGINE_HOME_ENTRIES, confineLaunch, engineDirs, findBwrap, lockedFolders, programPaths, programRoot, sandboxArgs, sandboxStatus, type Launch, type SandboxStatus } from './sandbox';
+export { BROWSE_MAX, browseFolders, type FolderListing } from './browse';
 export { claudeFileSettings, openCodeExternalDirectory, withOpenCodeFolders } from './engines';
 
 /** The folders Labib keeps for agents' own programs in its data folder (`CorePaths.agentDir`): never its settings or vault. */
