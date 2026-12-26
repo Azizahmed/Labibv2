@@ -10,6 +10,41 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1226.1',
+    features: [
+      {
+        id: 'drawn-faces',
+        title: 'New faces for your agents',
+        description: 'Your agents wear one of 20 new drawn faces, and you choose the background colour. Agents with an older look get a new face by themselves.',
+        ar: { title: 'وجوه جديدة لوكلائك', description: 'يلبس وكلاؤك واحدا من 20 وجها مرسوما، وأنت تختار لون الخلفية. الوكيل الذي كان له شكل قديم يأخذ وجها جديدا تلقائيا.' },
+      },
+      {
+        id: 'face-suits-name',
+        title: 'The face suits the name',
+        description: 'An agent with a woman’s name gets a woman’s face, and one with a man’s name gets a man’s. You can still pick another face yourself.',
+        ar: { title: 'الوجه يناسب الاسم', description: 'الوكيل الذي اسمه اسم امرأة يأخذ وجه امرأة، والذي اسمه اسم رجل يأخذ وجه رجل. ويمكنك دائما أن تختار وجها آخر بنفسك.' },
+      },
+      {
+        id: 'new-agent-page',
+        title: 'A new page for making an agent',
+        description: 'Describe the job, or start from a ready role. The agent’s card stands beside it, and you change its model, permissions and folder there.',
+        ar: { title: 'صفحة جديدة لإنشاء وكيل', description: 'صف المهمة أو ابدأ من دور جاهز. تظهر بطاقة الوكيل بجانبها، ومنها تغيّر النموذج والأذونات والمجلد.' },
+      },
+      {
+        id: 'browse-folders',
+        title: 'Choose a folder by browsing',
+        description: 'Press the folder to choose where an agent works. It opens the folders of your computer, or of your cloud computer if the agent works there.',
+        ar: { title: 'اختر المجلد بالتصفح', description: 'اضغط على المجلد لتختار أين يعمل الوكيل. تُفتح لك مجلدات جهازك، أو مجلدات كمبيوترك السحابي إذا كان الوكيل يعمل عليه.' },
+      },
+      {
+        id: 'arabic-caret',
+        title: 'Arabic typing starts at the right',
+        description: 'When the app is in Arabic, the cursor in an empty box now stands at the right.',
+        ar: { title: 'الكتابة بالعربية تبدأ من اليمين', description: 'صار المؤشر في الخانة الفارغة يقف على اليمين إذا كان التطبيق بالعربية.' },
+      },
+    ],
+  },
+  {
     version: '2026.1225.3',
     features: [
       {
