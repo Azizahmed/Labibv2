@@ -34,7 +34,7 @@ import { homedir } from 'node:os';
 import { join, posix, resolve, win32 } from 'node:path';
 import { launchSpec, killTree } from '@appubot/agent-runtime';
 import type { ClaudeUsageResponse } from '@appubot/chat-core';
-import { loadSqlite } from '../usageSqlite';
+import { loadSqlite, openAgentDb, returnSideFiles } from '../usageSqlite';
 
 export interface ProbeOptions {
   /** the agent's own executable (`adapterCli`) */
@@ -226,9 +226,10 @@ export function openCodeConsoleKey(env: NodeJS.ProcessEnv, homeDir: string): str
   const dataDir = env.OPENCODE_DATA_DIR?.split(',')[0]?.trim() || join(env.XDG_DATA_HOME?.trim() || join(homeDir, '.local', 'share'), 'opencode');
   const sqlite = loadSqlite();
   if (!sqlite) return undefined;
+  const path = resolve(dataDir, file);
   let db: InstanceType<typeof sqlite.DatabaseSync> | undefined;
   try {
-    db = new sqlite.DatabaseSync(resolve(dataDir, file), { readOnly: true, timeout: 100 });
+    db = openAgentDb(path, { readOnly: true, timeout: 100 }); // LABIB: its side files stay the agents' (usageSqlite.ts)
     const row = db.prepare("SELECT value FROM credential WHERE integration_id = 'opencode' AND active IS NOT 0 ORDER BY active DESC, time_created DESC, id DESC LIMIT 1").get();
     if (!row || typeof row.value !== 'string') return undefined;
     const v = JSON.parse(row.value) as { type?: unknown; key?: unknown; metadata?: { server?: unknown } | null };
@@ -243,6 +244,7 @@ export function openCodeConsoleKey(env: NodeJS.ProcessEnv, homeDir: string): str
     return undefined;
   } finally {
     try { db?.close(); } catch { /* closed */ }
+    returnSideFiles(path);
   }
 }
 

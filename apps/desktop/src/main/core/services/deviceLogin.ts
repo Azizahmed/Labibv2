@@ -32,7 +32,7 @@ import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DeviceLogin } from '@appubot/protocol';
-import { providerBase } from '@appubot/protocol';
+import { openCodeSignInName, providerBase } from '@appubot/protocol';
 import { spawnCommand } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 // LABIB: B.4: agents' folders outside the core's data, owned by their user
@@ -358,13 +358,21 @@ export class DeviceLoginService {
     this.end(run, state, message);
     if (state === 'done') {
       // LABIB: OpenCode's chats already run on its free models: they start again to see the new plan's
-      if (providerBase(run.login.id) === 'opencode') {
-        this.ctx.s.providers.forgetChoices(run.login.id);
-        this.ctx.s.chat.restartAgents((pid) => pid === run.login.id);
-      }
-      void this.ctx.s.providers.refreshQuiet(run.login.id);
+      if (providerBase(run.login.id) === 'opencode') void this.openCodeSignedIn(run);
+      else void this.ctx.s.providers.refreshQuiet(run.login.id);
     }
     this.ctx.log.info(`device login: ${run.login.id} ${state}`);
+  }
+
+  /** LABIB: shown as signed in at once; then OpenCode's own list, and only then its chats again (together they were too slow) */
+  private async openCodeSignedIn(run: Run): Promise<void> {
+    const { id, methodId } = run.login;
+    const s = this.ctx.s;
+    const account = openCodeSignInName(methodId);
+    if (account && !run.scope) s.providers.signedInTo(id, account);
+    await s.providers.refresh([id]).catch(() => undefined);
+    s.providers.forgetChoices(id);
+    s.chat.restartAgents((pid) => pid === id);
   }
 
   private emit(run: Run): void {

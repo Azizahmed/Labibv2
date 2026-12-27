@@ -15,7 +15,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Provider, Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { errMsg } from '../util';
-import { loadSqlite, openCodeDatabases } from './usageSqlite';
+import { loadSqlite, openAgentDb, openCodeDatabases, returnSideFiles } from './usageSqlite';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SQLITE_BUSY_MS = 500;
@@ -128,7 +128,7 @@ async function pruneOpenCodeDb(
   const beforeBytes = await dbTotalBytes(dbPath);
   let db: DatabaseSync | undefined;
   try {
-    db = new sqlite.DatabaseSync(dbPath, { timeout: SQLITE_BUSY_MS });
+    db = openAgentDb(dbPath, { timeout: SQLITE_BUSY_MS }); // LABIB: its side files stay the agents' (usageSqlite.ts)
     const tables = tablesOf(db);
     const sessionTables = OPENCODE_SESSION_TABLES.filter((t) => tables.has(t) && columnsOf(db!, t).has('id'));
     if (!sessionTables.length) return 0;
@@ -173,6 +173,7 @@ async function pruneOpenCodeDb(
     return 0;
   } finally {
     try { db?.close(); } catch { /* ignore */ }
+    returnSideFiles(dbPath);
   }
   const afterBytes = await dbTotalBytes(dbPath);
   return Math.max(0, beforeBytes - afterBytes);

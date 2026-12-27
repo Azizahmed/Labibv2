@@ -4,7 +4,7 @@
  * rule says: an AppuBot Cloud computer and a computer not set up yet start on it, a computer in use only when its own
  * agent can't run, and someone signed in keeps everything.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -95,6 +95,33 @@ describe('OpenCode with nothing signed in', () => {
     expect(openCode(r)).toMatchObject({ keysSaved: ['OPENCODE_API_KEY'], auth: { state: 'logged_in', account: 'OpenCode', plan: 'API key' } });
     expect(s.secretEnv('opencode')).toMatchObject({ OPENCODE_API_KEY: 'good' });
     await s.clearKeys('opencode');
+    expect(openCode(r).auth).toMatchObject({ account: FREE_MODELS_ACCOUNT });
+  });
+
+  // LABIB: on a cloud computer OpenCode took longer to answer than the check waited, and the row went on offering Log in
+  it('reads as signed in right after its sign-in, also when its own check gives no answer', async () => {
+    const r = await rig({ missing: false, onboarded: true });
+    const s = r.core.services;
+    r.core.ctx.deps.deviceLoginCommand = async () => ({ command: process.execPath, args: ['-e', 'console.log("Signed in.")'], env: {} });
+    const signIn = async (methodId: string) => {
+      const before = r.runtime.detections;
+      await s.deviceLogin.start('opencode', methodId);
+      await vi.waitFor(() => { expect(s.deviceLogin.status('opencode')?.state).toBe('done'); expect(r.runtime.detections).toBeGreaterThan(before); }, 8000);
+    };
+    r.runtime.logins.set('opencode', 'unknown');
+    await s.providers.refresh(['opencode']);
+    expect(openCode(r).auth).toMatchObject({ account: FREE_MODELS_ACCOUNT });
+    await signIn('opencode-account');
+    expect(openCode(r)).toMatchObject({ authStatus: 'authenticated', auth: { state: 'logged_in', account: 'OpenCode' } });
+    await signIn('opencode-copilot');
+    await s.providers.refresh(['opencode']);
+    expect(openCode(r).auth).toMatchObject({ state: 'logged_in', account: 'OpenCode, GitHub Copilot' });
+    // its own answer wins, whichever it is
+    r.runtime.logins.set('opencode', 'logged_in');
+    await s.providers.refresh(['opencode']);
+    expect(openCode(r).auth).toMatchObject({ account: 'f***@example.com' });
+    r.runtime.logins.set('opencode', 'logged_out');
+    await s.providers.refresh(['opencode']);
     expect(openCode(r).auth).toMatchObject({ account: FREE_MODELS_ACCOUNT });
   });
 

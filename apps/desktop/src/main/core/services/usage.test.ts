@@ -13,7 +13,7 @@ import {
   type UsageRecord,
 } from './usageLogs';
 import { DatabaseSync } from 'node:sqlite';
-import { readCopilotDb, readOpenCodeDb, readOpenCodeLegacy } from './usageSqlite';
+import { readCopilotDb, readOpenCodeDb, readOpenCodeLegacy, returnSideFiles } from './usageSqlite';
 
 /* Fixtures are made-up lines in the agents' log shapes (never real logs); only the fields usage reads carry values. */
 
@@ -393,6 +393,29 @@ describe('SQLite readers', () => {
   let dir: string;
   beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'appubot-usage-db-')); });
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('gives the side files another user left to the database’s own user, and leaves the rest alone (LABIB)', () => {
+    const given = (owners: Record<string, number>, side: { nlink?: number; file?: boolean } = {}): string[] => {
+      const out: string[] = [];
+      returnSideFiles('/d/opencode.db', {
+        lstatSync: (p) => {
+          const uid = owners[p];
+          if (uid === undefined) throw new Error('ENOENT');
+          const main = p.endsWith('.db');
+          return { uid, gid: uid, nlink: main ? 1 : (side.nlink ?? 1), isFile: () => main || side.file !== false };
+        },
+        lchownSync: (p, uid, gid) => { out.push(`${p} ${uid}:${gid}`); },
+      });
+      return out;
+    };
+    expect(given({ '/d/opencode.db': 1000, '/d/opencode.db-wal': 999, '/d/opencode.db-shm': 999 })).toEqual(['/d/opencode.db-wal 1000:1000', '/d/opencode.db-shm 1000:1000']);
+    expect(given({ '/d/opencode.db': 1000, '/d/opencode.db-wal': 1000, '/d/opencode.db-shm': 999 })).toEqual(['/d/opencode.db-shm 1000:1000']);
+    expect(given({ '/d/opencode.db': 1000, '/d/opencode.db-wal': 1000 })).toEqual([]);
+    expect(given({ '/d/opencode.db-wal': 999 })).toEqual([]);
+    // a link an agent put there could lead to one of the core's own files
+    expect(given({ '/d/opencode.db': 1000, '/d/opencode.db-wal': 999 }, { nlink: 2 })).toEqual([]);
+    expect(given({ '/d/opencode.db': 1000, '/d/opencode.db-wal': 999 }, { file: false })).toEqual([]);
+  });
 
   it('reads OpenCode’s both tables once per message while it writes (WAL), and its older JSON files', async () => {
     const root = join(dir, 'opencode');
