@@ -11,7 +11,7 @@ import { Sadu } from '../Sadu';
 import { Stage } from '../Stage';
 import { StarterLine } from '../StarterPrice';
 import { Support, Words } from '../Words';
-import { counts, readStarter, readTeams, type Team, type TeamAgent } from '@/lib/catalogue';
+import { counts, faceSrc, readStarter, readTeams, type Team, type TeamAgent } from '@/lib/catalogue';
 import { FACTS } from '@/lib/facts';
 import { PERSONAL } from '@/lib/plans';
 import { CLOTH } from '@/lib/sadu';
@@ -54,7 +54,7 @@ function Hero({ lang, sales, founders }: { lang: Lang; sales: Team; founders: Te
     const [x, y, size, color] = PLACES[i]!;
     // the lead and the product agent have no word of their own in the title
     const work = i === 0 || i === 5 ? undefined : t(lang, `hero.work.${i}` as Key);
-    return { id: a.id, name: a.name[lang], says: t(lang, `hero.say.${i}` as Key), work, color, x, y, size };
+    return { id: a.id, src: faceSrc(a), name: a.name[lang], says: t(lang, `hero.say.${i}` as Key), work, color, x, y, size };
   });
   return (
     <section className="hero" id="top" aria-labelledby="hero-title">

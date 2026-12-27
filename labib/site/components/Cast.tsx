@@ -6,7 +6,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-export interface Player { id: string; name: string; says: string; /** the kind of work, when the title names it */ work?: string; color: string; x: number; y: number; size: number }
+export interface Player { id: string; /** its face's picture */ src: string; name: string; says: string; /** the kind of work, when the title names it */ work?: string; color: string; x: number; y: number; size: number }
 
 const useLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -36,7 +36,7 @@ export function Cast({ title, line, players, children }: { title: string; line: 
       <ul className="players" aria-hidden="true">
         {players.map((p, i) => (
           <li key={p.id} className={p.id === now.id ? 'on' : undefined} style={{ '--x': `${p.x}%`, '--y': `${p.y}%`, '--s': `${p.size}px`, '--d': `${-i * 0.9}s` } as React.CSSProperties}>
-            <img src={`/faces/${p.id}.svg`} alt="" width={p.size} height={p.size} decoding="async" />
+            <img src={p.src} alt="" width={p.size} height={p.size} decoding="async" />
             <span className={`bubble ${p.x < 5 ? 'near' : p.x > 88 ? 'far' : ''} ${p.y > 80 ? 'over' : ''}`}><b>{p.name}</b>{p.says}</span>
           </li>
         ))}

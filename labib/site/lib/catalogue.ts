@@ -3,9 +3,10 @@
  * (labib/packages/catalogue/data, MIT): their titles in both languages, each agent's name, role and face, and how many
  * there are. Only what the pages need is read; the app's full reader is @labib/catalogue's `parseEntry`.
  */
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { parseFaceLine, DEFAULT_FACE, type AvatarStyle } from '@labib/avatar/core';
+import { parseFaceLine, safeId, styleSvg, DEFAULT_FACE, type AvatarStyle } from '@labib/avatar/core';
 import type { Lang } from './strings';
 
 const DATA = path.join(process.cwd(), '..', 'packages', 'catalogue', 'data');
@@ -84,6 +85,18 @@ export function readFaces(): Map<string, AvatarStyle> {
   const alone = readdirSync(path.join(DATA, 'starters')).filter((f) => f.endsWith('.md')).map((f) => readStarter(f.slice(0, -3)));
   return new Map([...readTeams().flatMap((t) => t.agents), ...alone].map((a) => [a.id, a.face]));
 }
+
+/** an agent's face as a picture file */
+export function faceSvg({ id, face }: Pick<TeamAgent, 'id' | 'face'>): string {
+  const svg = styleSvg(face, { id: safeId(id), state: 'idle' });
+  return svg.includes('xmlns=') ? svg : svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+}
+
+/**
+ * Where that picture is. The address carries a mark of the drawing: browsers and the host's cache keep these files for a
+ * week, so without it a new face showed as the old one until then (2026-12-27).
+ */
+export const faceSrc = (agent: Pick<TeamAgent, 'id' | 'face'>): string => `/faces/${agent.id}.svg?v=${createHash('sha256').update(faceSvg(agent)).digest('hex').slice(0, 8)}`;
 
 /** how many ready teams, agents and skills Labib comes with: counted, so the page can't say an old number */
 export function counts(): { teams: number; starters: number; skills: number } {
