@@ -26,7 +26,7 @@ export const REFUSALS_AR: Record<string, string> = {
 /** the same for the computer's own buttons (start, update, recover, the saved copies) */
 export const COMPUTER_AR: Record<string, string> = {
   'A fix is already running on your cloud computer. Wait for it to finish, then try again.': 'يجري إصلاح على كمبيوترك السحابي الآن. انتظر حتى ينتهي ثم أعد المحاولة.',
-  'There’s no cloud computer on this account yet.': 'لا يوجد كمبيوتر سحابي في هذا الحساب بعد.',
+  'There’s no cloud computer on this account yet.': 'لا يوجد كمبيوتر سحابي في هذا الحساب.',
   'Your cloud computer is still being set up.': 'لا يزال كمبيوترك السحابي قيد الإعداد.',
   'Your payment is on hold; update your card from Manage billing.': 'دفعتك معلّقة، فحدّث بطاقتك من إدارة الفوترة.',
   'This computer is paused; contact support.': 'هذا الكمبيوتر موقوف مؤقتا، فتواصل مع الدعم.',

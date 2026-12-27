@@ -297,7 +297,7 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 - `build-appimage.sh [--local] <version>` builds in Docker, or locally with `--local`. Versions look like `YYYY.MMDD.n`.
 
 **Workflows:**
-- `labib-ci.yml` (Linux, on every pull request and on pushes to `main`) and `labib-platforms.yml` (macOS and Windows, only when `labib/vmd/**` changes).
+- `labib-ci.yml` (Linux, on every pull request and on pushes to `main`; a push whose content a pull request already passed with is not tested again, so merge after the checks pass) and `labib-platforms.yml` (macOS and Windows, only when `labib/vmd/**` changes).
 - AppuBot's own workflows sit in the same folder but are disabled on GitHub.
 
 ## 13. Tests

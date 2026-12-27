@@ -3,21 +3,27 @@
 # runners are in labib-platforms.yml: on a private repo they cost far more a minute.
 # The repository is private, so every minute is paid for: two jobs side by side, each on a machine with two processors.
 # The local computer's Rust tests are in labib-vmd.yml, which runs only when that code changes.
+# A merge is not tested twice: a job that passes on a pull request leaves a small file named after the exact content it
+# tested (its git tree), and the push to `main` skips that job when its own content is the same. So merge after the
+# pull request's checks pass: a merge before that, or after `main` moved, runs everything again.
 name: Labib CI
 
 on:
-  # notes under docs/ start nothing (docs/legal does: the site's tests read it)
+  # notes for people and agents start nothing (docs/legal does: the site's tests read it)
   pull_request:
-    paths-ignore: ['docs/*.md', 'docs/design/**', 'docs/feedback/**']
+    paths-ignore: ['docs/*.md', 'docs/design/**', 'docs/feedback/**', 'docs/contracts/**', 'labib/agents/**/*.md', 'AGENTS.md', 'CLAUDE.md']
   push:
     branches: [main]
-    paths-ignore: ['docs/*.md', 'docs/design/**', 'docs/feedback/**']
+    paths-ignore: ['docs/*.md', 'docs/design/**', 'docs/feedback/**', 'docs/contracts/**', 'labib/agents/**/*.md', 'AGENTS.md', 'CLAUDE.md']
+  # by hand: everything, whatever was tested before
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# a newer push to the same pull request, or to `main`, stops the check of the older one
 concurrency:
-  group: labib-ci-${{ github.event.pull_request.number || github.sha }}
+  group: labib-ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -28,8 +34,34 @@ env:
 # No `--affected` and no kept Turborepo results: tests import other packages' files by path (labib/packages/accounts
 # reads apps/desktop), which Turborepo doesn't see, so it would pass over tests a change broke.
 jobs:
+  tested:
+    name: Already tested?
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      check: ${{ steps.look.outputs.check }}
+      desktop: ${{ steps.look.outputs.desktop }}
+    steps:
+      # no answer from GitHub counts as "not tested"
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) || exit 0
+          for job in check desktop; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$job-$tree" --jq '[.artifacts[] | select(.expired | not)] | length') || n=0
+            echo "$job, content $tree: tested $n times before"
+            if [ "$n" -gt 0 ]; then echo "$job=yes" >> "$GITHUB_OUTPUT"; fi
+          done
+
   check:
     name: Types and packages
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.check != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # the backend's Postgres tests, on the version it runs on (labib/server/README.md). The database lives in this job's
@@ -68,9 +100,16 @@ jobs:
       - name: The site as it goes live
         if: ${{ !cancelled() }}
         run: docker build -f Dockerfile.site .
+      # last, so only a job that passed leaves it
+      - name: Remember what was tested
+        run: git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tree" && echo "TREE=$(cat "$RUNNER_TEMP/tree")" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: 'tested-check-${{ env.TREE }}', path: '${{ runner.temp }}/tree', retention-days: 7, overwrite: true }
 
   desktop:
     name: Desktop app
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.desktop != 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -82,3 +121,8 @@ jobs:
       - run: pnpm -C packages/mcp-bridge build
       - run: pnpm -C labib/packages/office-mcp build
       - run: pnpm -C apps/desktop test
+      # last, so only a job that passed leaves it
+      - name: Remember what was tested
+        run: git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tree" && echo "TREE=$(cat "$RUNNER_TEMP/tree")" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: 'tested-desktop-${{ env.TREE }}', path: '${{ runner.temp }}/tree', retention-days: 7, overwrite: true }
