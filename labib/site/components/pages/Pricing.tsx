@@ -3,13 +3,13 @@ import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { FaceImg } from '../Demo';
 import { Mark } from '../Mark';
-import { Crest } from '../House';
+import { Windows } from '../Crest';
 import { Sadu } from '../Sadu';
 import { StarterPrice } from '../StarterPrice';
 import { PeopleStepper, TeamPrice, TeamSize } from '../TeamSize';
 import { Support, Words } from '../Words';
 import { Closing } from './Home';
-import { readTeam, readTeams, type TeamAgent } from '@/lib/catalogue';
+import { readCrowd, readTeam } from '@/lib/catalogue';
 import { FACTS } from '@/lib/facts';
 import { BEFORE, MAX_TEAM, PERSONAL, WORK, YEARLY_MONTHS, yearly, type CloudPlan, type WorkPlan } from '@/lib/plans';
 import { STRIP } from '@/lib/sadu';
@@ -29,24 +29,13 @@ const ADDS: Record<string, readonly [IconName, Key][]> = {
   team: [['lock', 'plan.team.roles'], ['user', 'plan.team.signIn']],
 };
 
-/** the plan's house: a lit window for each agent that can work at the same time */
-const PANE: Record<number, number> = { 2: 58, 5: 42, 11: 34, 25: 22 };
-function Windows({ id, count, agents }: { id: string; count: number; agents: TeamAgent[] }) {
-  return (
-    <div className="porch" aria-hidden="true">
-      <Crest id={id} />
-      <div className="panes" style={{ '--pane': `${PANE[count] ?? 30}px` } as React.CSSProperties}>{Array.from({ length: count }, (_, i) => <FaceImg key={i} agent={agents[i % agents.length]!} size={PANE[count] ?? 30} />)}</div>
-    </div>
-  );
-}
-
-function Card({ lang, plan, agents, price, children }: { lang: Lang; plan: CloudPlan | WorkPlan; agents: TeamAgent[]; price: React.ReactNode; children?: React.ReactNode }) {
+function Card({ lang, plan, faces, price, children }: { lang: Lang; plan: CloudPlan | WorkPlan; faces: string[]; price: React.ReactNode; children?: React.ReactNode }) {
   const before = BEFORE[plan.id];
   const pick = 'recommended' in plan && plan.recommended;
   const line = (icon: IconName, words: string) => <li key={words}><Icon name={icon} size={17} /><span>{words}</span></li>;
   return (
     <li className={pick ? 'plan pick' : 'plan'}>
-      <Windows id={plan.id} count={plan.agents} agents={agents} />
+      <Windows id={plan.id} count={plan.agents} faces={faces} />
       <h3>{t(lang, `plan.${plan.id}`)}{pick ? <span className="chip">{t(lang, 'plan.recommended')}</span> : null}</h3>
       {price}
       <p className="blurb">{t(lang, `plan.${plan.id}.blurb`)}</p>
@@ -102,9 +91,7 @@ function Compare({ lang }: { lang: Lang }) {
 }
 
 function Plans({ lang }: { lang: Lang }) {
-  // a face of each team in turn, so neighbours differ
-  const teams = readTeams().map((x) => x.agents);
-  const agents = Array.from({ length: 8 }, (_, i) => teams.flatMap((a) => a[i] ?? [])).flat();
+  const faces = readCrowd();
   const pick = (name: string, value: string, words: React.ReactNode, on = false) => <label><input type="radio" name={name} value={value} defaultChecked={on} />{words}</label>;
   return (
     <section id="plans" aria-labelledby="plans-title">
@@ -116,7 +103,7 @@ function Plans({ lang }: { lang: Lang }) {
         </div>
         <ul className="plans for-me">
           {PERSONAL.map((p) => (
-            <Card key={p.id} lang={lang} plan={p} agents={agents} price={(
+            <Card key={p.id} lang={lang} plan={p} faces={faces} price={(
               <div>
                 {/* Starter's price follows the server's pre-launch offer while it is on (components/StarterPrice.tsx) */}
                 <div className="monthly">{p.id === 'starter' ? <StarterPrice lang={lang} amount={p.monthly} /> : <><Price lang={lang} amount={p.monthly} per="price.perMonth" /><p className="was">{t(lang, 'price.renews')}</p></>}</div>
@@ -130,7 +117,7 @@ function Plans({ lang }: { lang: Lang }) {
         <div className="for-team">
           <TeamSize>
             <div className="team-tools"><p>{t(lang, 'pricing.team.sub')}</p><PeopleStepper lang={lang} /></div>
-            <ul className="plans three">{WORK.map((p) => <Card key={p.id} lang={lang} plan={p} agents={agents} price={<TeamPrice lang={lang} plan={p} />} />)}</ul>
+            <ul className="plans three">{WORK.map((p) => <Card key={p.id} lang={lang} plan={p} faces={faces} price={<TeamPrice lang={lang} plan={p} />} />)}</ul>
           </TeamSize>
           <div className="team-tools after"><p>{t(lang, 'pricing.team.how')}</p><a className="btn main" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a></div>
         </div>

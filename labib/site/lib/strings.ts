@@ -25,6 +25,7 @@ export const STRINGS = {
   'nav.download': { en: 'Download', ar: 'التنزيل' },
   'nav.questions': { en: 'Common questions', ar: 'الأسئلة الشائعة' },
   'nav.account': { en: 'Sign in', ar: 'تسجيل الدخول' },
+  'nav.mine': { en: 'Account', ar: 'الحساب' },
   'nav.cta': { en: 'Download Labib', ar: 'تنزيل لبيب' },
   'nav.look': { en: 'Switch between light and dark', ar: 'التبديل بين الفاتح والداكن' },
 
@@ -551,6 +552,9 @@ export const STRINGS = {
 
   // ---------- download ----------
   'download.title': { en: 'Download Labib', ar: 'تنزيل لبيب' },
+  // the title's second line, on a colour
+  'download.title.on': { en: 'for Windows, Linux and Android', ar: 'على Windows وLinux وAndroid' },
+  'download.pick': { en: 'Devices', ar: 'الأجهزة' },
   'download.sub': {
     en: 'Labib is in a trial before its launch. These links are for the latest version. To report a problem: {email}',
     ar: 'لبيب في فترة تجريبية قبل الإطلاق، والروابط هنا لأحدث نسخة. للإبلاغ عن مشكلة: {email}',

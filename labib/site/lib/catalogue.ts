@@ -80,6 +80,12 @@ export function readTeams(): Team[] {
   return [...index.matchAll(/^teams\/([a-z0-9-]+)\.md\r?$/gm)].map((m) => readTeam(m[1]!));
 }
 
+/** the pictures of 25 ready agents, as many as the largest plan's: one of each team in turn, so neighbours differ */
+export function readCrowd(): string[] {
+  const teams = readTeams().map((t) => t.agents);
+  return Array.from({ length: 8 }, (_, i) => teams.flatMap((a) => a[i] ?? [])).flat().slice(0, 25).map(faceSrc);
+}
+
 /** every ready agent's face, by its picture's name: the teams' and the ones that work alone */
 export function readFaces(): Map<string, AvatarStyle> {
   const alone = readdirSync(path.join(DATA, 'starters')).filter((f) => f.endsWith('.md')).map((f) => readStarter(f.slice(0, -3)));
