@@ -341,7 +341,7 @@ describe('renewals', () => {
     const cookie = link.res.headers.get('set-cookie')!.split(';')[0]!;
     expect(link.res.headers.get('set-cookie')).toMatch(/HttpOnly/i);
     expect(link.res.headers.get('set-cookie')).toMatch(/SameSite=Strict/i);
-    expect(link.res.headers.get('location')).toBe('/account');
+    expect(link.res.headers.get('location')).toMatch(/^https:\/\/web\.test\/(en\/)?account\/#plan&t=/);
     const pageRes = await h.call('GET', '/account', { headers: { cookie, 'accept-language': 'en' } });
     expect(pageRes.json).toContain('Starter');
     expect(pageRes.json).toContain('Cancel renewal');

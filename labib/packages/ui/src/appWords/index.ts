@@ -547,7 +547,7 @@ const NAV_TITLES: Record<string, string> = {
   'How to set up Tailscale': 'labib.app.nav.tailscaleHow', 'Allow computer use': 'labib.app.nav.allowComputer', 'Live view': 'labib.app.nav.liveView',
   'Work in the background': 'labib.app.nav.background', "Show the bot's cursor": 'labib.app.nav.cursor', 'Live view quality': 'labib.app.nav.liveQuality',
   'Signed in': 'labib.acct.signedIn', 'Your computers': 'labib.acct.computers', 'Where your bots work': 'labib.acct.where.title', 'Your bots from before': 'labib.acct.before.title', 'Delete your account': 'labib.acct.deleteAccount.title',
-  'Fix your computer': 'labib.app.nav.fix', 'Your plan': 'labib.acct.yourPlan', Plans: 'labib.app.nav.plans', Teams: 'labib.acct.teams',
+  'Fix your computer': 'labib.app.nav.fix', 'Your plan': 'labib.acct.yourPlan', Plans: 'labib.app.nav.plans', 'Photos and voice minutes': 'labib.extras.title', Teams: 'labib.acct.teams',
   People: 'labib.team.people', 'AI sign-ins': 'labib.app.nav.logins', 'Plan and seats': 'labib.app.nav.seats',
   'Where are your bots now?': 'labib.app.nav.import', 'Bots to bring': 'labib.app.nav.trBots', 'Shared skills': 'labib.app.nav.trSkills',
   'Groups to bring': 'labib.app.nav.trGroups', Vault: 'labib.app.nav.trVault', 'Git and GitHub': 'labib.app.nav.trGit',

@@ -38,6 +38,7 @@ import { NOTES_AR, NOTES_EN } from './notes/strings';
 import { SHARES_AR, SHARES_EN } from './shares/strings'; // Settings › Shared pages
 import { AGENT_SHARE_AR, AGENT_SHARE_EN } from './agentShare/strings'; // sharing an agent by link or file
 import { FOLDERS_AR, FOLDERS_EN } from './folders/strings'; // Settings › Agent capabilities › Folders
+import { EXTRAS_AR, EXTRAS_EN } from './extras/strings'; // the account's photos and voice minutes, and buying more
 import { PHOTOS_AR, PHOTOS_EN } from './photos/strings'; // Settings › Agent capabilities › Photos
 import { CHAT_LOOK_AR, CHAT_LOOK_EN } from './chatLook/strings'; // the chat's look and the agent header (wave 3)
 import { CHAT_TABS_AR, CHAT_TABS_EN } from './chatTabs/strings'; // the chat's Home and Conversation tabs (wave 4)
@@ -98,6 +99,7 @@ export const EN: Table = {
   ...AGENT_SHARE_EN,
   ...FOLDERS_EN,
   ...PHOTOS_EN,
+  ...EXTRAS_EN,
   ...CHAT_LOOK_EN,
   ...CHAT_TABS_EN,
   ...THEME_EN,
@@ -307,6 +309,7 @@ export const AR: Table = {
   ...AGENT_SHARE_AR,
   ...FOLDERS_AR,
   ...PHOTOS_AR,
+  ...EXTRAS_AR,
   ...CHAT_LOOK_AR,
   ...CHAT_TABS_AR,
   ...THEME_AR,

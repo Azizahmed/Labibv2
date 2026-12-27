@@ -48,7 +48,7 @@ import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@la
 import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
 import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes/host';
 import { createKnowledgeHost, type KnowledgeCore, type KnowledgeHostApi } from '@labib/knowledge/host'; // LABIB: an agent's reference files
-import { createPhotosHost } from '@labib/photos/host'; // LABIB: photos by API
+import { createPhotosHost, labibServer } from '@labib/photos/host'; // LABIB: photos by API
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
@@ -93,7 +93,7 @@ export interface LabibMainOverrides {
   notes?: (ctx: NotesCore) => NotesHostApi;
   /** an agent's reference files (`CoreDeps.knowledge`, @labib/knowledge): `knowledge.*` and its search tools */
   knowledge?: (ctx: KnowledgeCore) => KnowledgeHostApi;
-  /** photos by API (`CoreDeps.photos`, @labib/photos): the person's own key for a photo service, `photos.*` and generate_photo */
+  /** photos by API (`CoreDeps.photos`, @labib/photos): the person's own key for a photo service or the photos their account includes, `photos.*` and generate_photo */
   photos?: (ctx: CoreCtx) => PhotosHost;
 }
 
@@ -169,7 +169,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     // an agent's reference files, searched by its file_search / file_outline / file_read_section (@labib/knowledge); the
     // desktop reads Word, PowerPoint, Excel, OpenDocument, HTML, RTF and text with Labib's own readers, PDFs not yet
     knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'desktop' }),
-    photos: (ctx) => createPhotosHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    photos: (ctx) => createPhotosHost(ctx, { fail: (code, message) => new RpcError(code, message), server: labibServer(ctx.s.voice.speech) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }

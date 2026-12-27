@@ -168,7 +168,7 @@ export const AUDIT_ACTIONS: Words = {
 export const actionText = (action: string, lang: Lang): string => pick(AUDIT_ACTIONS, action, lang);
 
 const PURPOSES: Words = {
-  checkout: { ar: 'اشتراك جديد', en: 'New plan' }, renewal: { ar: 'تجديد', en: 'Renewal' }, upgrade: { ar: 'ترقية', en: 'Upgrade' }, voice_hour: { ar: 'ساعات صوت', en: 'Voice hours' },
+  checkout: { ar: 'اشتراك جديد', en: 'New plan' }, renewal: { ar: 'تجديد', en: 'Renewal' }, upgrade: { ar: 'ترقية', en: 'Upgrade' }, voice_hour: { ar: 'ساعات صوت', en: 'Voice hours' }, photo_pack: { ar: 'صور إضافية', en: 'Extra photos' },
 };
 export const purposeText = (purpose: string, lang: Lang): string => pick(PURPOSES, purpose, lang);
 const PAYMENTS: Words = { pending: { ar: 'بانتظار الدفع', en: 'Pending' }, approved: { ar: 'مقبول', en: 'Approved' }, declined: { ar: 'مرفوض', en: 'Declined' } };

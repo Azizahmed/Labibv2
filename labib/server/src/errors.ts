@@ -60,6 +60,9 @@ export const E = {
   // spoken replies
   voiceAllowanceEnded: (m = 'Your spoken replies are used up. Replies arrive as text; you can buy another hour.') => new ApiError(402, 'voice_allowance_ended', m),
   voiceUnavailable: (m = 'Spoken replies can’t be reached right now.') => new ApiError(503, 'voice_unavailable', m),
+  // included photos
+  photoAllowanceEnded: (m = 'Your photos are used up. You can buy more.') => new ApiError(402, 'photo_allowance_ended', m),
+  photoUnavailable: (m = 'Photos can’t be made right now.') => new ApiError(503, 'photo_unavailable', m),
   // sign-in with a password: one answer for a wrong email and a wrong password
   badCredentials: () => why(new ApiError(401, 'unauthorized', 'That email and password don’t match.'), 'credentials'),
   weakPassword: (m: string) => why(new ApiError(400, 'invalid_request', m), 'weak'),

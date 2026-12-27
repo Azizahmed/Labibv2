@@ -183,6 +183,8 @@ export interface PaymentMeta {
   web?: boolean;
   /** an order for spoken replies (`purpose: 'voice_hour'`): the seconds it buys */
   voiceSeconds?: number;
+  /** an order for a pack of photos (`purpose: 'photo_pack'`): how many it buys */
+  photos?: number;
   /** the one refund the gateway allows (`BillingService.refund`) */
   refund?: { id: string; amountHalalas: number; at: number };
   /**
@@ -212,7 +214,7 @@ export interface PaymentMeta {
 export interface PaymentRow {
   /** the order id we gave the provider (`ord_…`) */
   id: string; subscriptionId: string | null; ownerKind: 'account' | 'team' | null; ownerId: string | null; accountId: string;
-  purpose: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; amount: number; currency: string; status: 'pending' | 'approved' | 'declined';
+  purpose: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour' | 'photo_pack'; amount: number; currency: string; status: 'pending' | 'approved' | 'declined';
   providerTxnId: string | null; meta: PaymentMeta; createdAt: number; updatedAt: number;
   /** since when a refund of it is under way or owed, until it is known to be made (null, or absent: none is) */
   refundDue?: number | null;
@@ -492,6 +494,18 @@ export interface VoicePurchaseRow { id: string; accountId: string; seconds: numb
 export const voicePurchases: TableDef<VoicePurchaseRow> = { name: 'voice_purchases', cols: { id: t(), accountId: t(), seconds: n(), amount: n(), currency: t(), paidAt: n() }, index: [['accountId']] };
 
 /**
+ * Included photos: how many an account has had made, by what paid for them. One row per account (its id), changed only
+ * through `Repo.changePhotoUsage` (atomic); `planWindowStart` is the plan month `planUsed` counts in. A team has a row
+ * too (its id): only the plan's month, for the team's computer (services/photos.ts).
+ */
+export interface PhotoUsageRow { id: string; freeUsed: number; planUsed: number; planWindowStart: number | null; boughtUsed: number; updatedAt: number }
+export const photoUsage: TableDef<PhotoUsageRow> = { name: 'photo_usage', cols: { id: t(), freeUsed: n(), planUsed: n(), planWindowStart: n(true), boughtUsed: n(), updatedAt: n() } };
+
+/** Packs of photos bought on top: one row per paid order (its id is the order's, so a webhook delivered twice adds once) */
+export interface PhotoPurchaseRow { id: string; accountId: string; photos: number; amount: number; currency: string; paidAt: number }
+export const photoPurchases: TableDef<PhotoPurchaseRow> = { name: 'photo_purchases', cols: { id: t(), accountId: t(), photos: n(), amount: n(), currency: t(), paidAt: n() }, index: [['accountId']] };
+
+/**
  * Compute hosts (VPS servers running labib-hostd), persisted in Postgres so operators can add, drain or remove
  * servers directly from the website's technical console without restarting CranL. Bootstrapped from COMPUTE_HOSTS.
  */
@@ -631,4 +645,4 @@ export const accountDeletions: TableDef<AccountDeletionRow> = {
   index: [['status', 'deleteAt']],
 };
 
-export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;
+export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, photoUsage, photoPurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;

@@ -131,6 +131,11 @@
 .lb.choose .price b { font-size: 40px; }
 .lb.choose .after { margin: 0; }
 
+/* the plan they are on, told apart from the others at a glance */
+.lb.choose .plan.held { background: var(--soft); box-shadow: inset 0 0 0 2px var(--moss); }
+.lb.choose .plan.held .porch { background: var(--soft); margin: -24px -22px 6px; }
+.lb.choose .plan.held .chip { background: var(--moss); color: var(--raised); }
+
 /* ---- the person ---- */
 .person { display: grid; gap: 4px; max-width: 560px; }
 .person .btn { justify-self: start; margin-top: 6px; min-height: 46px; padding-inline: 22px; }

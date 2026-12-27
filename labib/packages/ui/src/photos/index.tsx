@@ -1,5 +1,5 @@
 /**
- * Settings › Photos: photos by API. The person's own key for OpenRouter or Meta's Muse Image, which of them the agents
+ * Settings › Photos: the photos the account includes (what is left, and buying more), and photos by API: the person's own key for OpenRouter or Meta's Muse Image, which of them the agents
  * use, its model, and how many photos a day. Drawn with the settings page's own parts (`kit`) and reaching the computer
  * through `bridge` (`photos.*`). A key is typed into a password field, sent once, and never shown back.
  */
@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useState, type ComponentType, type React
 import { t } from '@appubot/chat-core';
 import { PHOTO_DAY_LIMIT, PHOTO_DEFAULT_MODEL, PHOTO_SERVICES, type MethodParams, type MethodResult, type PhotoModel, type PhotoServiceId, type PhotoSettings } from '@appubot/protocol';
 import { CloseButton } from '../CloseButton';
+import { ExtraRow, photoFacts } from '../extras';
 import { useLang } from '../lang';
 
 type PhotosMethod = 'photos.get' | 'photos.save' | 'photos.delete' | 'photos.use' | 'photos.test' | 'photos.models';
@@ -16,6 +17,8 @@ export interface PhotosBridge {
   call<M extends PhotosMethod>(method: M, params: MethodParams<M>, opts?: { errorTitle?: string; success?: string }): Promise<MethodResult<M> | undefined>;
   confirm(o: { title: string; body: string; confirmLabel: string; danger?: boolean; onConfirm: () => void | Promise<void> }): void;
   openLink(url: string): void;
+  /** opens the payment page for one more pack; false when it couldn't. Absent: nothing can be bought from here */
+  buyPhotos?(): Promise<boolean>;
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the app's own components, whose prop types live there */
@@ -26,6 +29,7 @@ export interface PhotosKit {
   Input: ComponentType<any>;
   Select: ComponentType<any>;
   Badge: ComponentType<{ tone?: 'neutral' | 'success' | 'danger' | 'accent'; children: ReactNode }>;
+  Meter: ComponentType<{ value: number; className?: string }>;
   row: string;
   rowTitle: string;
   rowDescription: string;
@@ -101,6 +105,7 @@ export function PhotosSettings({ kit, bridge, given, online = true, initial }: {
   const [form, setForm] = useState<PhotoServiceId | null>(initial?.form ?? null);
   const [saving, setSaving] = useState(false);
   const [tests, setTests] = useState<Partial<Record<PhotoServiceId, Test>>>(initial?.tests ?? {});
+  const [buying, setBuying] = useState<'going' | 'opened' | null>(null);
   const [models, setModels] = useState<Partial<Record<PhotoServiceId, PhotoModel[]>>>(initial?.models && initial.settings?.use ? { [initial.settings.use]: initial.models } : {});
 
   const load = useCallback(async () => {
@@ -115,6 +120,14 @@ export function PhotosSettings({ kit, bridge, given, online = true, initial }: {
   const seen = JSON.stringify(given ?? null);
   useEffect(() => { void load(); }, [load, seen]);
 
+  // back from the payment page, or after a photo was made: what is left now
+  useEffect(() => {
+    if (!online) return;
+    const onFocus = () => { void bridge.call('photos.get', { refresh: true }).then((r) => { if (r) setNow(r); }); };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [bridge, online]);
+
   // the models of the service in use, once
   const use = now?.use;
   const listed = use ? !!models[use] : true;
@@ -127,7 +140,7 @@ export function PhotosSettings({ kit, bridge, given, online = true, initial }: {
 
   const change = async (run: Promise<PhotoSettings | undefined>): Promise<boolean> => {
     const next = await run;
-    if (next) setNow((n) => ({ ...next, today: n?.today ?? 0 }));
+    if (next) setNow((n) => ({ ...next, today: n?.today ?? 0, signedIn: n?.signedIn ?? false, ...(n?.included ? { included: n.included } : {}) }));
     return !!next;
   };
   const check = async (service: PhotoServiceId) => {
@@ -163,9 +176,20 @@ export function PhotosSettings({ kit, bridge, given, online = true, initial }: {
       </div>
     ) : null;
   }
+  const included = now.included?.available ? now.included : null;
+  const buy = async () => {
+    setBuying('going');
+    setBuying(await bridge.buyPhotos!() ? 'opened' : null);
+  };
   const ready = PHOTO_SERVICES.filter((s) => now[s].hasKey);
   return (
     <>
+      {included ? (
+        <kit.SettingsGroup title={t('labib.photos.included')} description={t('labib.photos.includedDesc')}>
+          <ExtraRow kit={kit} title={t('labib.photos.left')} facts={photoFacts(included)} busy={buying === 'going'} {...(bridge.buyPhotos ? { onBuy: () => void buy() } : {})} />
+          {buying === 'opened' ? <p role="status" className={`${kit.row} ${kit.rowDescription}`}>{t('labib.extras.opened')}</p> : null}
+        </kit.SettingsGroup>
+      ) : !now.signedIn ? <p className={kit.rowDescription}>{t('labib.photos.signIn')}</p> : null}
       <kit.SettingsGroup title={t('labib.photos.group')} description={t('labib.photos.groupDesc')}>
         {PHOTO_SERVICES.map((service) => {
           const test = tests[service];
@@ -198,7 +222,7 @@ export function PhotosSettings({ kit, bridge, given, online = true, initial }: {
         <kit.SettingsGroup>
           <kit.SettingRow title={t('labib.photos.with')} description={t('labib.photos.withDesc')}>
             <kit.Select fit aria-label={t('labib.photos.with')} value={use ?? ''} onChange={(e: { target: { value: string } }) => set({ service: (e.target.value || null) as PhotoServiceId | null })}>
-              <option value="">{t('labib.photos.none')}</option>
+              <option value="">{t(included ? 'labib.photos.useIncluded' : 'labib.photos.none')}</option>
               {ready.map((s) => <option key={s} value={s}>{PHOTO_SERVICE_NAMES[s]}</option>)}
             </kit.Select>
           </kit.SettingRow>

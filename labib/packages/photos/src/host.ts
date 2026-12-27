@@ -4,18 +4,20 @@
  *
  * - **Keys** are Vault items (`Photos: OpenRouter`), sealed as every secret is. They never come back on the wire, in a
  *   log or in an error: the settings only say `hasKey`, and what counts is the Vault (an item deleted there is no key).
- * - **Who has the tool.** With a service in use and its key saved, every agent but those that make photos themselves on
- *   the person's plan (Codex with ChatGPT's, Antigravity with Google's).
- * - **Money.** Each photo is paid for by the person at the service, so a day has a limit (`perDay`), counted here in
- *   `photos-day.json`: taken before the request goes out, and given back when the service turned it down.
+ * - **Whose photos.** With a service in use and its key saved, the person's own, at that service. With none, the ones their
+ *   Labib account includes (`PhotosServer`): Labib's server makes them with a key of its own and counts them.
+ * - **Who has the tool.** With either of those, every agent but the ones that make photos themselves on the person's plan
+ *   (Codex with ChatGPT's, Antigravity with Google's).
+ * - **Money.** A photo on their own key is paid for by the person at the service, so a day has a limit (`perDay`), counted
+ *   here in `photos-day.json`: taken before the request goes out, and given back when the service turned it down.
  * - **A finished photo** is written in the bot's outbox and handed over as `send_file` hands a file: it shows in the
  *   chat, and goes to the messenger the turn came from.
  */
 import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import {
-  PHOTO_DEFAULT_MODEL, PHOTO_SERVICES, PhotoSettingsSchema, providerBase,
-  type MethodParams, type MethodResult, type PhotoServiceId, type PhotoSettings,
+  CLOUD_PHOTO_PICTURES_MAX_CHARS, PHOTO_DEFAULT_MODEL, PHOTO_SERVICES, PhotoSettingsSchema, providerBase,
+  type CloudPhotoAllowance, type CloudPhotoMakeRequest, type CloudPhotoMakeResponse, type MethodParams, type MethodResult, type PhotoServiceId, type PhotoSettings,
 } from '@appubot/protocol';
 import { PhotoError, type ServiceCall } from './http';
 import { SERVICES } from './services';
@@ -43,8 +45,26 @@ export interface PhotosCore {
   };
 }
 
+/** the photos a Labib account includes, made and counted by Labib's server; a refusal's `code` is the server's own */
+export interface PhotosServer {
+  /** this computer has an account to make them for */
+  signedIn(): boolean;
+  allowance(): Promise<CloudPhotoAllowance>;
+  make(req: CloudPhotoMakeRequest): Promise<CloudPhotoMakeResponse>;
+}
+interface ServerCalls { photoAllowance(): Promise<CloudPhotoAllowance>; photoMake(req: CloudPhotoMakeRequest): Promise<CloudPhotoMakeResponse> }
+/** the server as the core reaches it for spoken replies: as the signed-in account, or a cloud computer for its owner */
+export const labibServer = (line: { signedIn(): boolean; asServer<T>(fn: (api: ServerCalls) => Promise<T>): Promise<T> }): PhotosServer => ({
+  signedIn: () => line.signedIn(),
+  allowance: () => line.asServer((api) => api.photoAllowance()),
+  make: (req) => line.asServer((api) => api.photoMake(req)),
+});
+
 export interface PhotosHostApi {
-  get(): MethodResult<'photos.get'>;
+  /** `refresh`: the included photos asked for now, not the last answer kept */
+  get(refresh?: boolean): Promise<MethodResult<'photos.get'>>;
+  /** signed in or out: the account may include photos */
+  accountChanged(): void;
   save(p: MethodParams<'photos.save'>): PhotoSettings;
   remove(p: MethodParams<'photos.delete'>): PhotoSettings;
   use(p: MethodParams<'photos.use'>): PhotoSettings;
@@ -63,6 +83,8 @@ export interface PhotosHostOptions {
   fail: (code: string, message: string) => Error;
   now?: () => number;
   timeoutMs?: number;
+  /** absent: only the person's own key makes photos */
+  server?: PhotosServer;
 }
 
 /** the core's data folder holds the day's count */
@@ -70,6 +92,8 @@ export const PHOTOS_DAY_FILE = 'photos-day.json';
 /** a photo takes a model from a few seconds to a couple of minutes */
 export const MAKE_TIMEOUT_MS = 4 * 60_000;
 const ASK_TIMEOUT_MS = 20_000;
+/** how long the server's last answer about the included photos is told again without asking */
+const INCLUDED_FRESH_MS = 30_000;
 const MAX_PICTURE_BYTES = 12 * 1024 * 1024;
 
 /** the variable a service's key sits under in the Vault */
@@ -105,8 +129,18 @@ const TELL: Readonly<Record<PhotoError['kind'], string>> = {
   network: 'The service couldn\'t be reached. Try once more, then tell the user.',
   rejected: 'The service turned this request down. Read why, and change the request.',
   region: 'The service isn\'t offered in this country. Tell the user another one can be picked in Settings › Photos.',
-  setup: 'No photo service is ready. The user sets one up in Settings › Photos.',
+  setup: 'There is nothing to make photos with. The user signs in to Labib for the photos their account includes, or adds a key in Settings › Photos.',
   reply: 'The service answered with no photo. Try once more with other words, then tell the user.',
+};
+
+/** the same for a photo the account includes, by the server's code */
+const INCLUDED: Readonly<Record<string, string>> = {
+  photo_allowance_ended: 'The photos in the user\'s Labib plan are used up. Tell them they can buy more in Settings › Billing, or use a key of their own in Settings › Photos. Don\'t try again before that.',
+  photo_unavailable: 'Labib\'s photo service couldn\'t make it. No photo was used up. Try once more, then tell the user.',
+  cloud_unreachable: 'Labib\'s server couldn\'t be reached. Try once more, then tell the user.',
+  rate_limited: 'Too many photos at once. Wait a few seconds, then try once more.',
+  signed_out: TELL.setup, unauthorized: TELL.setup,
+  invalid_request: 'This request was turned down and no photo was used up. Read why, and change the request.',
 };
 
 export function createPhotosHost<S extends { photos?: PhotoSettings }>(core: PhotosCore & { store: { settings: { get(): S; set(v: S): void } } }, o: PhotosHostOptions): PhotosHostApi {
@@ -139,11 +173,32 @@ export function createPhotosHost<S extends { photos?: PhotoSettings }>(core: Pho
     const photos = PhotoSettingsSchema.parse({ ...next, openrouter: { ...next.openrouter, hasKey: hasKey('openrouter') }, muse: { ...next.muse, hasKey: hasKey('muse') } });
     core.store.settings.set({ ...core.store.settings.get(), photos });
     core.s.settings.update({});
-    if (ready() !== told) { told = ready(); core.s.bots.rescaffold(); }
+    tell();
     return photos;
   };
 
-  const ready = (): boolean => { const { use } = cfg(); return !!use && hasKey(use); };
+  const ownKey = (): boolean => { const { use } = cfg(); return !!use && hasKey(use); };
+
+  /* ---------- the photos the account includes ---------- */
+  let included: CloudPhotoAllowance | undefined;
+  let includedAt = 0;
+  /** the server has no included photos: it is from before them, or they aren't turned on */
+  let includedOff = false;
+  const signedIn = (): boolean => !!o.server?.signedIn();
+  const note = (a: CloudPhotoAllowance): void => { included = a; includedAt = now(); includedOff = !a.available; tell(); };
+  const askIncluded = async (refresh: boolean): Promise<void> => {
+    if (!o.server || !signedIn()) { included = undefined; tell(); return; }
+    if (!refresh && included && now() - includedAt < INCLUDED_FRESH_MS) return;
+    try { note(await o.server.allowance()); } catch (e) {
+      included = undefined;
+      if ((e as { code?: unknown }).code === 'not_found') { includedOff = true; tell(); }
+      core.log.warn('photos: the included ones couldn’t be read', e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const ready = (): boolean => ownKey() || (signedIn() && !includedOff);
+  /** the agents are told of the tool when it comes or goes */
+  const tell = (): void => { if (ready() !== told) { told = ready(); core.s.bots.rescaffold(); } };
 
   /* ---------- the day's count ---------- */
   const dayFile = join(core.paths.dataDir, PHOTOS_DAY_FILE);
@@ -207,10 +262,55 @@ export function createPhotosHost<S extends { photos?: PhotoSettings }>(core: Pho
     throw o.fail('internal', 'The outbox is full of photos by that name. Give this one another name.');
   };
 
+  /** one finished photo: in the bot's outbox and the chat */
+  const deliver = (workspace: string, who: { threadId: string }, p: { name?: string; caption?: string }, bytes: Buffer): string => {
+    const path = keep(workspace, photoName(p.name), bytes);
+    core.s.files.sendToDevices(path, p.caption, who.threadId, true);
+    return path;
+  };
+
+  /** photos the account includes: the server makes and counts each one, and gives back what didn't come */
+  const makeIncluded = async (server: PhotosServer, workspace: string, who: { threadId: string }, p: MethodParams<'agent.photos.make'>, pictures: string[]): Promise<MethodResult<'agent.photos.make'>> => {
+    if (pictures.reduce((n, x) => n + x.length, 0) > CLOUD_PHOTO_PICTURES_MAX_CHARS) throw o.fail('invalid_params', 'Those pictures are too large together: 18 MB at most. Make them smaller first, or use fewer.');
+    const results = await Promise.allSettled(Array.from({ length: p.count ?? 1 }, () => server.make({ prompt: p.prompt, ...(p.shape ? { shape: p.shape } : {}), ...(pictures.length ? { pictures } : {}) })));
+    const paths: string[] = [];
+    let error: unknown;
+    let model = '';
+    for (const r of results) {
+      if (r.status === 'rejected') { error ??= r.reason; continue; }
+      model = r.value.model;
+      // several finish in any order: the smallest count is the last one
+      if (!included || r.value.allowance.remaining <= included.remaining || r.value.allowance.bought.photos !== included.bought.photos) note(r.value.allowance);
+      try { paths.push(deliver(workspace, who, p, Buffer.from(r.value.photo, 'base64'))); } catch (e) { error ??= e; }
+    }
+    const code = String((error as { code?: unknown } | undefined)?.code ?? '');
+    const why = error === undefined ? '' : error instanceof Error ? error.message : String(error);
+    if (error !== undefined) core.log.warn(`photos: an included one wasn’t made: ${code || 'error'}, ${why}`);
+    if (code === 'photo_allowance_ended') includedAt = 0;
+    if (!paths.length) {
+      const line = INCLUDED[code];
+      if (!line) throw error;
+      throw o.fail(code === 'invalid_request' ? 'invalid_params' : 'unavailable', code === 'invalid_request' ? `${line} (${why})` : line);
+    }
+    return { paths, model, left: included?.remaining ?? 0, included: true, ...(error === undefined ? {} : { missed: INCLUDED[code] ?? why }) };
+  };
+
   told = ready();
+  // known soon after the start, so an agent isn't given a tool its server doesn't have
+  if (signedIn()) void askIncluded(true);
 
   return {
-    get: () => ({ ...current(), today: made() }),
+    async get(refresh = false) {
+      await askIncluded(refresh);
+      return { ...current(), today: made(), signedIn: signedIn(), ...(included ? { included } : {}) };
+    },
+
+    accountChanged() {
+      included = undefined;
+      includedOff = false;
+      if (signedIn()) void askIncluded(true);
+      tell();
+    },
 
     save(p) {
       const key = p.key?.trim();
@@ -273,11 +373,12 @@ export function createPhotosHost<S extends { photos?: PhotoSettings }>(core: Pho
       const c = cfg();
       const service = c.use;
       const key = service && keyOf(service);
-      if (!service || !key) throw o.fail('unavailable', TELL.setup);
+      if ((!service || !key) && !signedIn()) throw o.fail('unavailable', TELL.setup);
       const bot = core.s.bots.get(who.botId);
       if (!bot) throw o.fail('not_found', 'This agent isn’t here any more.');
       const count = p.count ?? 1;
       const pictures = (p.pictures ?? []).map((path) => picture(path, who.threadId));
+      if (!service || !key) return makeIncluded(o.server!, bot.workspace, who, p, pictures);
       const left = c.perDay - made();
       if (left < count) {
         throw o.fail('forbidden', left > 0
@@ -294,9 +395,7 @@ export function createPhotosHost<S extends { photos?: PhotoSettings }>(core: Pho
       for (const r of results) {
         if (r.status === 'rejected') { error ??= r.reason; if (!maybePaid(r.reason)) unmade++; continue; }
         try {
-          const path = keep(bot.workspace, photoName(p.name), r.value);
-          core.s.files.sendToDevices(path, p.caption, who.threadId, true);
-          paths.push(path);
+          paths.push(deliver(bot.workspace, who, p, r.value));
         } catch (e) { error ??= e; }
       }
       // one that came and couldn't be kept was still paid for, and one we stopped waiting for may have been

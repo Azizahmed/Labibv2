@@ -38,6 +38,8 @@ export interface Repo {
   panelAudit: Table<T.PanelAuditRow>;
   voiceUsage: Table<T.VoiceUsageRow>;
   voicePurchases: Table<T.VoicePurchaseRow>;
+  photoUsage: Table<T.PhotoUsageRow>;
+  photoPurchases: Table<T.PhotoPurchaseRow>;
   subscriptionOffers: Table<T.SubscriptionOfferRow>;
   computeHosts: Table<T.ComputeHostRow>;
   hostEnrolTokens: Table<T.HostEnrolTokenRow>;
@@ -67,6 +69,8 @@ export interface Repo {
    * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
    */
   changeRunner(fresh: T.RunnerRow, f: (row: T.RunnerRow) => Partial<T.RunnerRow> | null): Promise<T.RunnerRow>;
+  /** the same for a count of included photos: of two that ask for the last one, one gets it */
+  changePhotoUsage(fresh: T.PhotoUsageRow, f: (row: T.PhotoUsageRow) => Partial<T.PhotoUsageRow> | null): Promise<T.PhotoUsageRow>;
   /** the same for an account's asked-for deletion: of calling it off and starting it, one wins */
   changeDeletion(fresh: T.AccountDeletionRow, f: (row: T.AccountDeletionRow) => Partial<T.AccountDeletionRow> | null): Promise<T.AccountDeletionRow>;
   /** the same for one problem the operators are told about */
@@ -105,7 +109,7 @@ export function memoryRepo(): Repo {
     teamSpaces: new MemoryTable(T.teamSpaces), joinCodes: new MemoryTable(T.joinCodes), joinRequests: new MemoryTable(T.joinRequests), teamMemberStates: new MemoryTable(T.teamMemberStates),
     identities: new MemoryTable(T.identities), passwords: new MemoryTable(T.passwords),
     panelOperators: new MemoryTable(T.panelOperators), panelSessions: new MemoryTable(T.panelSessions), panelAudit: new MemoryTable(T.panelAudit),
-    voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases), subscriptionOffers: new MemoryTable(T.subscriptionOffers),
+    voiceUsage: new MemoryTable(T.voiceUsage), voicePurchases: new MemoryTable(T.voicePurchases), photoUsage: new MemoryTable(T.photoUsage), photoPurchases: new MemoryTable(T.photoPurchases), subscriptionOffers: new MemoryTable(T.subscriptionOffers),
     computeHosts: new MemoryTable(T.computeHosts), hostEnrolTokens: new MemoryTable(T.hostEnrolTokens),
     runners: new MemoryTable(T.runners),
     sealed: new MemoryTable(T.sealed),
@@ -128,6 +132,10 @@ export function memoryRepo(): Repo {
     async changeRunner(fresh, f) {
       try { await tables.runners.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
       return (await tables.runners.mutate(fresh.id, f)) ?? (await tables.runners.get(fresh.id))!;
+    },
+    async changePhotoUsage(fresh, f) {
+      try { await tables.photoUsage.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
+      return (await tables.photoUsage.mutate(fresh.id, f)) ?? (await tables.photoUsage.get(fresh.id))!;
     },
     async changeDeletion(fresh, f) {
       try { await tables.accountDeletions.insert(fresh); } catch (e) { if (!(e instanceof UniqueViolation)) throw e; }
@@ -241,7 +249,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     teamSpaces: new PgTable(pool, T.teamSpaces), joinCodes: new PgTable(pool, T.joinCodes), joinRequests: new PgTable(pool, T.joinRequests), teamMemberStates: new PgTable(pool, T.teamMemberStates),
     identities: new PgTable(pool, T.identities), passwords: new PgTable(pool, T.passwords),
     panelOperators: new PgTable(pool, T.panelOperators), panelSessions: new PgTable(pool, T.panelSessions), panelAudit: new PgTable(pool, T.panelAudit),
-    voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases), subscriptionOffers: new PgTable(pool, T.subscriptionOffers),
+    voiceUsage: new PgTable(pool, T.voiceUsage), voicePurchases: new PgTable(pool, T.voicePurchases), photoUsage: new PgTable(pool, T.photoUsage), photoPurchases: new PgTable(pool, T.photoPurchases), subscriptionOffers: new PgTable(pool, T.subscriptionOffers),
     computeHosts: new PgTable(pool, T.computeHosts), hostEnrolTokens: new PgTable(pool, T.hostEnrolTokens),
     runners: new PgTable(pool, T.runners),
     sealed: new PgTable(pool, T.sealed),
@@ -292,6 +300,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     },
     changeRunner: (fresh, f) => changeRow(pool, T.runners, fresh, f),
     changeSealed: (fresh, f) => changeRow(pool, T.sealed, fresh, f),
+    changePhotoUsage: (fresh, f) => changeRow(pool, T.photoUsage, fresh, f),
     changeComputer: async (id, f) => { const r = await changeExisting(pool, T.computers, id, f); return r.changed ? r.row : undefined; },
     changeOffsite: async (id, f) => { const r = await changeExisting(pool, T.offsiteCopies, id, f); return r.changed ? r.row : undefined; },
     changeMove: async (id, f) => { const r = await changeExisting(pool, T.moves, id, f); return r.changed ? r.row : undefined; },

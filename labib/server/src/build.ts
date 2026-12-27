@@ -12,6 +12,8 @@ import { SndrMailer } from './adapters/messaging/sndr';
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
 import { FakePaymentProvider } from './adapters/payment/fake';
+import { FakePhotos } from './adapters/photo/fake';
+import { OpenRouterPhotos } from './adapters/photo/openrouter';
 import { FakeLiveProvider, FakeSpeechProvider } from './adapters/speech/fake';
 import { GeminiSpeechProvider } from './adapters/speech/gemini';
 import { GeminiLiveProvider } from './adapters/speech/geminiLive';
@@ -75,6 +77,7 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
     live: config.SPEECH_PROVIDER === 'gemini'
       ? new GeminiLiveProvider({ apiKey: config.GEMINI_API_KEY!, model: config.GEMINI_LIVE_MODEL, voice: config.GEMINI_VOICE, baseUrl: config.GEMINI_BASE_URL })
       : config.SPEECH_PROVIDER === 'fake' ? new FakeLiveProvider() : null,
+    photo: config.PHOTO_PROVIDER === 'openrouter' ? new OpenRouterPhotos({ apiKey: config.OPENROUTER_API_KEY!, model: config.PHOTO_MODEL }) : config.PHOTO_PROVIDER === 'fake' ? new FakePhotos() : null,
     control: config.COMPUTE_PROVIDER === 'fake' ? new FakeControl() : new HttpControl(),
     // with the email service set, invites and the codes that confirm an email are real even while sign-in codes are only logged
     messenger: mailer ? new EmailMessenger(mailer, config.OTP_SENDER === 'email' ? undefined : signInCodes) : signInCodes,

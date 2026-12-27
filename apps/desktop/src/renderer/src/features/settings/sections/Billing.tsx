@@ -16,6 +16,7 @@ import { CloudSignIn } from '../../cloud/CloudSignIn';
 import { InviteCard, SeatsDialog } from '../../cloud/CloudTeams';
 import { canTakeOut, DeleteNow, TakeoutButton, TakeoutLine } from '../../cloud/KeptComputer'; // LABIB
 import { TooBigLeft } from '../../cloud/TooBigFiles'; // LABIB
+import { ExtrasCard } from '../../cloud/Extras'; // LABIB: photos and voice minutes
 import { PlanCards, usePlanChoice, type CurrentPlan } from '../../cloud/Paywall';
 import { Band, CloudTile, LinkRow, MacTile, PlanCardBox, QuietLink, RowIcon, TeamTile, type Fact } from '../../cloud/PlanParts';
 import {
@@ -26,7 +27,7 @@ import {
 import { exportOnlyText, onHoldText, teamComputerLong } from '../../cloud/names';
 import { useAgentsComeBack } from '../../cloud/home'; // LABIB
 import { useCloudRefresh } from '../../cloud/useCloudRefresh';
-import { BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
+import { BILLING_EXTRAS_TITLE, BILLING_PLAN_TITLE, BILLING_PLANS_TITLE, BILLING_TEAMS_TITLE, settingAnchorId } from '../nav';
 import { SectionLoading, SettingsEmptyState } from './shared';
 
 /*
@@ -419,6 +420,11 @@ export function BillingSection() {
       ) : null}
 
       {freeFirst ? planGroup : plansGroup}
+
+      {view.signedIn ? (
+        // LABIB: what is left of the account's photos and voice minutes, and buying more of either
+        <ExtrasCard section={(card) => <Section id={settingAnchorId(BILLING_EXTRAS_TITLE)} title={t('labib.extras.title')} description={t('labib.extras.about')}>{card}</Section>} />
+      ) : null}
 
       {live || managed.length ? (
         // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)

@@ -28,6 +28,16 @@ const AR = {
   plans: 'عرض الباقات',
   download: 'تنزيل لبيب',
 
+  photos: 'الصور',
+  photosOf: 'متبقية من {total}',
+  photosLeft: 'الصور المتبقية: {left} من {total}',
+  voiceLeft: 'الوقت المتبقي: {left} من {total}',
+  extras: 'الصور ودقائق الصوت',
+  extrasLine: 'ما يُشترى يُضاف إلى رصيد الباقة، ولا تنتهي صلاحيته.',
+  buyPhotos: 'شراء {n} صورة · {price}',
+  buyVoice: 'شراء ساعة · {price}',
+  buyMore: 'شراء المزيد',
+  renewsLeft: 'يتجدد رصيد الباقة في {date}.',
   voice: 'المحادثة الصوتية',
   voiceOf: 'متبقية من {total}',
   voiceRenews: 'يتجدد رصيد الباقة في {date}.',
@@ -69,7 +79,10 @@ const AR = {
   teamComputers: 'كمبيوترات الفِرق',
   teamName: 'الفريق',
 
-  current: 'الاشتراك الحالي',
+  current: 'باقتك الحالية',
+  freeNow: 'يعمل لبيب على كمبيوترك مجانا. الكمبيوتر السحابي يأتي مع أي باقة مدفوعة.',
+  payOwed: 'دفع المبلغ المستحق',
+  owedLine: 'لم يُدفع التجديد. بعد الدفع تستمر الباقة كما كانت.',
   billed: 'الدفع',
   price: 'السعر',
   offerPrice: 'سعر العرض',
@@ -137,6 +150,16 @@ const EN: Record<keyof typeof AR, string> = {
   plans: 'See plans',
   download: 'Download Labib',
 
+  photos: 'Photos',
+  photosOf: 'left of {total}',
+  photosLeft: 'Photos left: {left} of {total}',
+  voiceLeft: 'Time left: {left} of {total}',
+  extras: 'Photos and voice minutes',
+  extrasLine: 'What you buy is added to what your plan gives, and never expires.',
+  buyPhotos: 'Buy {n} photos · {price}',
+  buyVoice: 'Buy an hour · {price}',
+  buyMore: 'Buy more',
+  renewsLeft: 'The plan’s count starts again on {date}.',
   voice: 'Voice',
   voiceOf: 'left of {total}',
   voiceRenews: 'The plan’s hours start again on {date}.',
@@ -178,7 +201,10 @@ const EN: Record<keyof typeof AR, string> = {
   teamComputers: 'Team computers',
   teamName: 'Team',
 
-  current: 'Current subscription',
+  current: 'Your current plan',
+  freeNow: 'Labib runs on your own computer for free. A cloud computer comes with any paid plan.',
+  payOwed: 'Pay what is due',
+  owedLine: 'The renewal wasn’t paid. Once it is, the plan goes on as before.',
   billed: 'Billing',
   price: 'Price',
   offerPrice: 'Offer price',
@@ -272,6 +298,7 @@ const PURPOSE: Record<string, [string, string]> = {
   renewal: ['تجديد', 'Renewal'],
   upgrade: ['ترقية', 'Upgrade'],
   voice_hour: ['ساعة صوت إضافية', 'Extra voice hour'],
+  photo_pack: ['صور إضافية', 'Extra photos'],
 };
 
 const name = (table: Record<string, Named>, id: string, lang: Lang): { words: string; tone: Tone } => {
@@ -296,10 +323,27 @@ export function voiceLength(seconds: number, lang: Lang): string {
 }
 
 export interface VoiceAllowance {
+  /** the server speaks replies now (false: no hour is sold either) */
+  available?: boolean;
+  extraHour?: { amount: number };
   remainingSeconds: number;
   free?: { seconds: number; usedSeconds: number };
   plan?: { seconds: number; usedSeconds: number; renewsAt: number };
   bought?: { seconds: number; usedSeconds: number };
+}
+export interface PhotoAllowance {
+  available: boolean;
+  remaining: number;
+  free: { photos: number; used: number };
+  plan?: { photos: number; used: number; renewsAt: number };
+  bought: { photos: number; used: number };
+  pack: { photos: number; price: { amount: number } };
+}
+/** the photos left and what they are left of */
+export function photosLeft(p: PhotoAllowance): { left: number; total: number; share: number } {
+  const left = Math.max(0, p.remaining);
+  const total = Math.max(left, p.free.photos + (p.plan?.photos ?? 0) + p.bought.photos);
+  return { left, total, share: total > 0 ? left / total : 0 };
 }
 /** what is left to speak and what it is left of */
 export function voiceLeft(v: VoiceAllowance): { left: number; total: number; share: number } {

@@ -244,6 +244,8 @@ export const FIX_COMPUTER_TITLE = 'Fix your computer';
 /** Settings › Billing's groups */
 export const BILLING_PLAN_TITLE = 'Your plan';
 export const BILLING_PLANS_TITLE = 'Plans';
+/** LABIB: the photos and voice minutes the account has left, and buying more (`EXTRAS_TITLE` in @labib/ui/extras) */
+export const BILLING_EXTRAS_TITLE = 'Photos and voice minutes';
 /** Settings › Team opened on a team's invite (the account menu's Invite teammates), and the team it names */
 export const teamInviteTarget = (team: string): string => `invite:${team}`;
 export const invitedTeam = (target: string | null): string | null => (target?.startsWith('invite:') ? target.slice(7) : null);
@@ -332,6 +334,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'account', title: FIX_COMPUTER_TITLE, keywords: 'update recover reset restore backup repair stuck broken not working unreachable rebuild manage computer cloud' },
   { section: 'billing', title: BILLING_PLAN_TITLE, keywords: 'billing subscription plan cancel renew change upgrade downgrade yearly monthly cloud payment card invoice receipt portal dodo manage claude credit launch bonus labib ai included' },
   { section: 'billing', title: BILLING_PLANS_TITLE, keywords: 'plans price pricing buy subscribe free starter pro max work team business scale custom cloud add' },
+  { section: 'billing', title: BILLING_EXTRAS_TITLE, keywords: 'buy add more photos images pictures voice minutes hour call credit left balance extra pack' }, // LABIB
   { section: 'team', title: TEAM_PEOPLE_TITLE, keywords: 'team members invite people roles admin remove seats leave' },
   { section: 'team', title: TEAM_LOGINS_TITLE, keywords: 'team logins sign-ins shared own accounts claude codex' },
   { section: 'team', title: TEAM_PLAN_TITLE, keywords: 'team seats plan billing' },
@@ -346,6 +349,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'transfer', title: TRANSFER_FILES_TITLE, keywords: 'transfer files folders mac read write save changes access documents desktop link lend' },
   // LABIB: the page itself, found by the systems it connects
   { section: 'channels', title: CONNECTIVITY_TITLE, keywords: 'telegram slack discord whatsapp microsoft teams messaging chat channels connect تيليجرام واتساب' },
+  tr('photos', 'labib.photos.included', 'photo photos image images picture included plan free left buy more صور مشمولة رصيد شراء'), // LABIB
   tr('photos', 'labib.photos.group', 'photo photos image images picture generate create make openrouter muse meta nano banana gpt image flux api key claude صور صورة توليد مفتاح نانو بنانا'), // LABIB: photos by API
   { section: 'channels', title: 'Telegram bot', keywords: 'channel messaging enable' },
   { section: 'channels', title: 'Bot token', keywords: 'telegram botfather' },

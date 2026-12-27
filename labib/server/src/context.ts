@@ -8,6 +8,7 @@ import type { GoogleOAuth } from './adapters/google';
 import type { ComputerControl, ComputerProvider } from './adapters/compute/types';
 import type { S3Store } from './adapters/store/s3';
 import type { PaymentProvider } from './adapters/payment/types';
+import type { PhotoProvider } from './adapters/photo/types';
 import type { LiveProvider, SpeechProvider } from './adapters/speech/types';
 import { hmacHex, newId, safeEqual, sleep, type Clock } from './util';
 
@@ -22,6 +23,8 @@ export interface Ctx {
   speech: SpeechProvider | null;
   /** who a live call talks with, speech to speech (the same SPEECH_PROVIDER); null or unset: no live calls */
   live?: LiveProvider | null;
+  /** who makes the included photos (PHOTO_PROVIDER); null: none are made */
+  photo: PhotoProvider | null;
   messenger: OtpSender & InviteMailer;
   /** the password-reset email (with no email service, the reset page points to support) */
   resetMailer: PasswordResetMailer;

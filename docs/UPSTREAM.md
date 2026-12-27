@@ -606,6 +606,12 @@
 | `packages/mcp-bridge/src/bridge.ts`، `package.json`، `packages/chat-core/src/workTrail.ts` | `registerPhotoTool` عند `APPUBOT_PHOTOS=1`؛ وعبارة «Made a photo» في سطر العمل | نفسه | الصور، ‏2026-12-27 |
 | `apps/desktop/src/renderer/src/features/settings/sections/Photos.tsx`، `nav.ts`، `SettingsView.tsx`، `settingsIcons.tsx`، `sections.test.ts`، `settingsPage.test.ts`، `lib/store.ts` | ملف جديد: صفحة «الصور» في قدرات الوكلاء (`@labib/ui/photos`)، بأيقونتها وبحثها | نفسه | الصور، ‏2026-12-27 |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts`، `mockData.ts`، `MockGateway.ts` | ردود `photos.*` التجريبية و`?photos=1` | تجربة الصفحة بلا حساب | الصور، ‏2026-12-27 |
+| `packages/protocol/src/cloud.ts`، `wire.ts`، `photos.ts`، `packages/client/src/cloudApi.ts` | أنواع الصور المشمولة، و`cloudAccount.extras` و`cloudAccount.buyExtra`، و`photos.get` يذكر المتبقي | عد الصور حسب الباقة وشراء المزيد | الصور في الباقات |
+| `apps/desktop/src/main/core/services/cloudAccount.ts`، `handlers.ts`، `context.ts`، `bots.ts`، `cloudFake.ts`، `apps/desktop/src/main/core/services/cloudAccount.test.ts` | قراءة رصيد الصور والصوت وفتح صفحة الدفع، وصفحة الحساب صارت `/account/plan` | الشراء من الإعدادات، والانتقال إلى الموقع الجديد | الصور في الباقات |
+| `apps/headless/src/deps.ts` | خادم الصور المشمولة مع `createPhotosHost` | الوكلاء على الكمبيوتر السحابي يصنعون الصور من الباقة | الصور في الباقات |
+| `apps/desktop/src/renderer/src/features/cloud/Extras.tsx`، `cloudAccount.ts`، `payPages.test.ts`، `WebHome.tsx`، `webEmail.test.ts`، `apps/desktop/src/renderer/src/web/webCore.ts`، `apps/desktop/src/renderer/src/features/settings/sections/Billing.tsx` | ملف جديد لقسم «الصور ودقائق الصوت» في الفوترة، وشراؤهما | شراء الصور والدقائق من الفوترة | الصور في الباقات |
+| `apps/desktop/src/renderer/src/features/settings/sections/ChannelPick.tsx`، `channelPick.test.ts`، `Channels.tsx`، `MessengersPanel.tsx` | ملف جديد: قائمة منسدلة للوكيل وأخرى للقناة بدل بطاقة لكل وكيل | الصفحة كانت طويلة مع كثرة الوكلاء | الصور في الباقات |
+| `apps/desktop/src/renderer/src/features/settings/nav.ts`، `nav.test.ts`، `sections/Photos.tsx`، `apps/desktop/src/renderer/src/dev/mockExtras.ts`، `mockCloud.ts`، `mockHandlers.ts` | عنوانان في البحث، والصور المشمولة في صفحة الصور، وردود تجريبية | البحث والتجربة بلا حساب | الصور في الباقات |
 
 ## سجل الدمج
 

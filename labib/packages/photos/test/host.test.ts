@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PhotoSettings } from '@appubot/protocol';
+import type { CloudPhotoAllowance, CloudPhotoMakeRequest, PhotoSettings } from '@appubot/protocol';
 import { madeWords, registerPhotoTool } from '../src/bridge';
-import { createPhotosHost, envNameOf, photoName, pictureKind } from '../src/host';
+import { createPhotosHost, envNameOf, photoName, pictureKind, type PhotosServer } from '../src/host';
 import { forgetModels } from '../src/services';
 
 const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(40, 1)]);
@@ -16,7 +16,7 @@ let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'photos-')); mkdirSync(join(dir, 'ws')); forgetModels(); });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function setup(answer: () => Response = () => Response.json({ data: [{ b64_json: PNG.toString('base64') }] })) {
+function setup(answer: () => Response = () => Response.json({ data: [{ b64_json: PNG.toString('base64') }] }), server?: PhotosServer) {
   type Item = { id: string; kind: string; name: string; envName: string; secrets: string[]; key: string };
   const items: Item[] = [];
   let settings: { photos?: PhotoSettings } = {};
@@ -45,17 +45,17 @@ function setup(answer: () => Response = () => Response.json({ data: [{ b64_json:
       files: { checkDeliverablePath: (p: string) => p, sendToDevices: (...a: unknown[]) => { sent.push(a); } },
     },
   };
-  const make = () => createPhotosHost(core, { fail: (code, m) => Object.assign(new Error(m), { code }), now: () => clock });
+  const make = () => createPhotosHost(core, { fail: (code, m) => Object.assign(new Error(m), { code }), now: () => clock, ...(server ? { server } : {}) });
   return { host: make(), again: make, core, items, asked, warned, sent, rescaffold, settings: () => settings, nextDay: () => { clock += 86_400_000; } };
 }
 
 describe('keys and picks', () => {
-  it('keeps a key in the Vault only, puts the first in use, and tells the agents', () => {
+  it('keeps a key in the Vault only, puts the first in use, and tells the agents', async () => {
     const t = setup();
     expect(t.host.offered('claude')).toBe(false);
     expect(t.host.save({ service: 'openrouter', key: ` ${KEY} ` })).toMatchObject({ use: 'openrouter', openrouter: { hasKey: true }, muse: { hasKey: false } });
     expect(t.items).toMatchObject([{ envName: envNameOf('openrouter'), key: KEY }]);
-    expect(JSON.stringify([t.settings(), t.host.get()])).not.toContain('secretkey');
+    expect(JSON.stringify([t.settings(), await t.host.get()])).not.toContain('secretkey');
     expect(t.rescaffold).toHaveBeenCalledTimes(1);
     expect(t.host.offered('claude')).toBe(true);
     expect(t.host.offered('codex')).toBe(false);
@@ -128,12 +128,12 @@ describe('making a photo', () => {
     const no = setup(() => Response.json({ error: { message: 'no credits' } }, { status: 402 }));
     no.host.save({ service: 'openrouter', key: KEY });
     await expect(no.host.make(WHO, { ...ASK })).rejects.toThrow(/no credit left/);
-    expect(no.host.get().today).toBe(0);
+    expect((await no.host.get()).today).toBe(0);
     rmSync(join(dir, 'photos-day.json'), { force: true });
     const empty = setup(() => Response.json({ data: [] }));
     empty.host.save({ service: 'openrouter', key: KEY });
     await expect(empty.host.make(WHO, { ...ASK })).rejects.toMatchObject({ code: 'unavailable' });
-    expect(empty.host.get().today).toBe(1);
+    expect((await empty.host.get()).today).toBe(1);
   });
 
   it('says so with no service, and refuses what isn’t a picture', async () => {
@@ -143,7 +143,7 @@ describe('making a photo', () => {
     const notes = join(dir, 'ws', 'secret.png');
     writeFileSync(notes, 'just some words, long enough to look at');
     await expect(t.host.make(WHO, { ...ASK, pictures: [notes] })).rejects.toThrow(/Not a PNG/);
-    expect(t.host.get().today).toBe(0);
+    expect((await t.host.get()).today).toBe(0);
   });
 
   it('never writes through an outbox that leads elsewhere', async () => {
@@ -173,4 +173,94 @@ it('the tool sends one call, and tells the agent not to send the photo again', a
   call.mockRejectedValueOnce(new Error('The day is used up'));
   expect(await run({ prompt: 'x' })).toMatchObject({ isError: true, content: [{ text: 'Error: The day is used up' }] });
   expect(madeWords({ paths: ['a', 'b'], model: 'm', left: 0, missed: 'busy' })).toContain('The rest couldn\'t be made: busy');
+});
+
+describe('the photos an account includes', () => {
+  const allowance = (remaining: number, available = true): CloudPhotoAllowance => ({
+    available, remaining, free: { photos: 10, used: 10 - remaining }, bought: { photos: 0, used: 0 }, pack: { photos: 100, price: { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once', taxInclusive: true } },
+  });
+  const refuse = (code: string, message = 'no') => Object.assign(new Error(message), { code });
+  function labib(o: { left?: number; available?: boolean } = {}) {
+    const st = { in: true, left: o.left ?? 10, available: o.available ?? true, fail: null as Error | null, asked: [] as CloudPhotoMakeRequest[] };
+    const server: PhotosServer = {
+      signedIn: () => st.in,
+      allowance: async () => { if (st.fail) throw st.fail; return allowance(st.left, st.available); },
+      make: async (req) => {
+        st.asked.push(req);
+        if (st.fail) throw st.fail;
+        if (st.left <= 0) throw refuse('photo_allowance_ended');
+        st.left--;
+        return { photo: PNG.toString('base64'), model: 'meta/muse-image-2', allowance: allowance(st.left) };
+      },
+    };
+    return { st, server };
+  }
+
+  it('makes photos with no key at all, and counts none against the day’s own limit', async () => {
+    const { st, server } = labib();
+    const t = setup(undefined, server);
+    expect(t.host.offered('claude')).toBe(true);
+    expect(t.host.offered('codex')).toBe(false);
+    const r = await t.host.make(WHO, { ...ASK, count: 3, shape: '1:1' });
+    expect(r).toMatchObject({ model: 'meta/muse-image-2', left: 7, included: true });
+    expect(r.paths).toHaveLength(3);
+    expect(t.sent).toHaveLength(3);
+    expect(st.asked[0]).toEqual({ prompt: 'a cat', shape: '1:1' });
+    expect(t.asked).toEqual([]);
+    expect(await t.host.get()).toMatchObject({ signedIn: true, today: 0, included: { remaining: 7 } });
+    expect(madeWords(r)).toContain('7 left of the photos in the user\'s Labib plan');
+  });
+
+  it('uses the person’s own key once one is in use, and the included ones again when it is taken off', async () => {
+    const { st, server } = labib();
+    const t = setup(undefined, server);
+    t.host.save({ service: 'openrouter', key: KEY });
+    expect((await t.host.make(WHO, ASK)).included).toBeUndefined();
+    expect(st.asked).toEqual([]);
+    t.host.use({ service: null });
+    expect((await t.host.make(WHO, ASK)).included).toBe(true);
+    // the tool was there all along: nothing to tell the agents
+    expect(t.rescaffold).not.toHaveBeenCalled();
+  });
+
+  it('says what to do when they are used up, and keeps those that were made', async () => {
+    const { server } = labib({ left: 1 });
+    const t = setup(undefined, server);
+    const some = await t.host.make(WHO, { ...ASK, count: 2 });
+    expect(some.paths).toHaveLength(1);
+    expect(some.missed).toContain('Settings › Billing');
+    await expect(t.host.make(WHO, ASK)).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('buy more in Settings › Billing') });
+  });
+
+  it('passes on why a request was turned down, and refuses pictures too large together', async () => {
+    const { st, server } = labib();
+    const t = setup(undefined, server);
+    st.fail = refuse('invalid_request', 'The photo service turned this request down: a real person');
+    await expect(t.host.make(WHO, ASK)).rejects.toMatchObject({ code: 'invalid_params', message: expect.stringContaining('a real person') });
+    const big = join(dir, 'big.png');
+    writeFileSync(big, Buffer.concat([PNG, Buffer.alloc(10_000_000)]));
+    st.asked.length = 0;
+    await expect(t.host.make(WHO, { ...ASK, pictures: [big, big] })).rejects.toMatchObject({ code: 'invalid_params' });
+    expect(st.asked).toEqual([]);
+  });
+
+  it('gives no agent the tool when the server has none, or nobody is signed in', async () => {
+    const { st, server } = labib({ available: false });
+    const t = setup(undefined, server);
+    await vi.waitFor(() => expect(t.host.offered('claude')).toBe(false));
+    expect(t.rescaffold).toHaveBeenCalledTimes(1);
+    // turned on there since, and read by the settings page
+    st.available = true;
+    await t.host.get(true);
+    expect(t.host.offered('claude')).toBe(true);
+    st.in = false;
+    t.host.accountChanged();
+    expect(t.host.offered('claude')).toBe(false);
+    await expect(t.host.make(WHO, ASK)).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('signs in to Labib') });
+    // a server from before them
+    const old = labib();
+    old.st.fail = refuse('not_found');
+    const u = setup(undefined, old.server);
+    await vi.waitFor(() => expect(u.host.offered('claude')).toBe(false));
+  });
 });

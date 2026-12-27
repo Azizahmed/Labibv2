@@ -79,6 +79,8 @@ async function world(h: Harness) {
     await r.sealed.insert({ id: a, rev: 1, data: 'x', updatedAt: now });
     await r.voiceUsage.insert({ id: a, freeUsedMs: 5, planUsedMs: 0, planWindowStart: null, boughtUsedMs: 0, updatedAt: now });
     await r.voicePurchases.insert({ id: `v-${a}`, accountId: a, seconds: 3600, amount: 1000, currency: 'SAR', paidAt: now });
+    await r.photoUsage.insert({ id: a, freeUsed: 5, planUsed: 0, planWindowStart: null, boughtUsed: 0, updatedAt: now });
+    await r.photoPurchases.insert({ id: `p-${a}`, accountId: a, photos: 100, amount: 1000, currency: 'SAR', paidAt: now });
     await r.runners.insert({ id: a, holder: null, holderName: null, epoch: 1, expiresAt: null, coveredTo: 0, fromAt: 0, nextDueAt: null, working: false, cloudSince: null, cloudSeenAt: null, updatedAt: now });
   }
   await r.teamInvites.insert({ id: 'i1', teamId: bob.id, email: 'carol@x.test', role: 'member', tokenHash: 'h1', invitedBy: ALICE, since: now, expiresAt: now + 100 * DAY, status: 'open' });
@@ -100,7 +102,7 @@ async function gone(h: Harness, w: Awaited<ReturnType<typeof world>>, before: Aw
   const text = JSON.stringify(after).replaceAll(`dana-${ALICE}`, '');
   expect(text).not.toContain(ALICE);
   expect(text).not.toContain('512345678');
-  for (const t of ['sessions', 'passwords', 'identities', 'grants', 'voiceUsage', 'voicePurchases', 'runners', 'sealed', 'teamMembers', 'computers', 'relayRooms']) {
+  for (const t of ['sessions', 'passwords', 'identities', 'grants', 'voiceUsage', 'voicePurchases', 'photoUsage', 'photoPurchases', 'runners', 'sealed', 'teamMembers', 'computers', 'relayRooms']) {
     expect(JSON.stringify(after[t]), t).not.toContain(w.id);
   }
   expect(after.accounts!.find((a) => a.id === w.id)).toMatchObject({ name: null, phone: null, timeZone: null, locale: null, deletedAt: expect.any(Number) });

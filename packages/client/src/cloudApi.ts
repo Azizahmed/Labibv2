@@ -11,6 +11,11 @@ import {
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
   type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
 } from '@appubot/protocol';
+// LABIB: included photos, and what is bought on top of a plan
+import {
+  CloudPhotoAllowanceSchema, CloudPhotoCheckoutResponseSchema, CloudPhotoMakeResponseSchema,
+  type CloudExtra, type CloudExtras, type CloudPhotoAllowance, type CloudPhotoCheckoutResponse, type CloudPhotoMakeRequest, type CloudPhotoMakeResponse,
+} from '@appubot/protocol';
 // LABIB: spoken replies
 import {
   CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema, CloudVoiceStreamLineSchema, type CloudVoiceStreamDone,
@@ -251,6 +256,18 @@ export class CloudApi {
     });
   }
   /** a hosted checkout for one more hour of spoken replies */
+  // --- LABIB: included photos (the server makes them and counts them; §"Included photos") ---
+  photoAllowance(): Promise<CloudPhotoAllowance> { return this.call('GET', '/photos/allowance', CloudPhotoAllowanceSchema); }
+  /** one photo; refused as `photo_allowance_ended`, `photo_unavailable` or `invalid_request` (the service turned it down) */
+  photoMake(req: CloudPhotoMakeRequest, timeoutMs = 100_000): Promise<CloudPhotoMakeResponse> { return this.call('POST', '/photos/make', CloudPhotoMakeResponseSchema, req, { timeoutMs }); }
+  photoCheckout(): Promise<CloudPhotoCheckoutResponse> { return this.call('POST', '/photos/checkout', CloudPhotoCheckoutResponseSchema, {}); }
+  /** what is left of the photos and the minutes; one the server couldn't say (or is from before) is left out */
+  async extras(): Promise<CloudExtras> {
+    const [photos, voice] = await Promise.allSettled([this.photoAllowance(), this.voiceAllowance()]);
+    if (photos.status === 'rejected' && voice.status === 'rejected') throw voice.reason;
+    return { ...(photos.status === 'fulfilled' ? { photos: photos.value } : {}), ...(voice.status === 'fulfilled' ? { voice: voice.value } : {}) };
+  }
+  buyExtra(extra: CloudExtra): Promise<CloudCheckoutResponse> { return extra === 'photos' ? this.photoCheckout() : this.voiceCheckout(); }
   voiceCheckout(): Promise<CloudVoiceCheckoutResponse> { return this.call('POST', '/voice/checkout', CloudVoiceCheckoutResponseSchema, {}); }
 
   // --- the account and the computer ---

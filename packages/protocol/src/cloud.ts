@@ -14,6 +14,7 @@
 import { z } from 'zod';
 import { CloudTeamLogins } from './entities';
 import { withoutRetired } from './freeModels';
+import { PHOTO_CALL_LIMITS, PhotoSettingsSchema, PhotoShape } from './photos'; // LABIB: included photos
 
 /** the backend's public origin (staging: account-staging.appubot.com) */
 export const CLOUD_API_URL = 'https://run.labib.bot';
@@ -1216,6 +1217,76 @@ export type CloudEmailConfirmRequest = z.infer<typeof CloudEmailConfirmRequestSc
 export const CloudEmailConfirmSchema = z.object({ state: z.enum(['verified', 'code', 'expired', 'password', 'wait']), wait: z.number().int().nonnegative().optional() });
 export type CloudEmailConfirm = z.infer<typeof CloudEmailConfirmSchema>;
 
+// ---------------------------------------------------------------------------------------------------------------
+// LABIB: spoken replies (docs/contracts/backend-api.md, "Spoken replies"). Labib's server reads a reply aloud (Google
+// Gemini 4 Live; the key is the server's, the apps never hold one) and counts the seconds against the account:
+// 15 free minutes once, a paid plan's hours each month, and hours bought on top.
+
+export const CloudVoiceAllowanceSchema = z.object({
+  /** speech is set up on the server (false: replies stay text whatever is left) */
+  available: z.boolean(),
+  /** what is left to speak, from every source */
+  remainingSeconds: z.number().nonnegative(),
+  /** the free minutes every account gets once */
+  free: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative() }),
+  /** the plan's hours this month, on a plan that has any; `renewsAt`: when the month's count starts again */
+  plan: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative(), renewsAt: z.number() }).optional(),
+  /** hours bought on top: they never run out by date */
+  bought: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative() }),
+  /** what one more hour costs */
+  extraHour: CloudPriceSchema,
+});
+export type CloudVoiceAllowance = z.infer<typeof CloudVoiceAllowanceSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------
+// LABIB: included photos (docs/contracts/backend-api.md, "Included photos"). For the agents that make no photos
+// themselves, Labib's server has them made with a key of its own and counts them against the account as it counts the
+// spoken minutes: 10 free once, a paid plan's photos each month, and packs bought on top.
+
+const PhotoCount = z.number().int().nonnegative();
+export const CloudPhotoAllowanceSchema = z.object({
+  /** photos are set up on the server (false: none can be made whatever is left) */
+  available: z.boolean(),
+  /** what is left to make, from every source */
+  remaining: PhotoCount,
+  /** the free photos every account gets once */
+  free: z.object({ photos: PhotoCount, used: PhotoCount }),
+  /** the plan's photos this month, on a plan that has any; `renewsAt`: when the month's count starts again */
+  plan: z.object({ photos: PhotoCount, used: PhotoCount, renewsAt: z.number() }).optional(),
+  /** photos bought on top: they never run out by date */
+  bought: z.object({ photos: PhotoCount, used: PhotoCount }),
+  /** what one more pack holds, and costs */
+  pack: z.object({ photos: PhotoCount, price: CloudPriceSchema }),
+});
+export type CloudPhotoAllowance = z.infer<typeof CloudPhotoAllowanceSchema>;
+/** `photos.get`: the settings, and the photos this computer's account includes */
+export const PhotosNowSchema = PhotoSettingsSchema.extend({
+  /** made today with the person's own key, of `perDay` */
+  today: z.number().int().nonnegative(),
+  /** this computer has a Labib account to make included photos for (a cloud computer: its owner's) */
+  signedIn: z.boolean().default(false),
+  /** what the server last said of them; absent: signed out, or it couldn't be asked */
+  included: CloudPhotoAllowanceSchema.optional(),
+});
+export type PhotosNow = z.infer<typeof PhotosNowSchema>;
+/** the pictures of one request together, as base64 characters (about 18 MB of files) */
+export const CLOUD_PHOTO_PICTURES_MAX_CHARS = 24_000_000;
+/** `POST /v1/photos/make`: one photo. Pictures come as `data:` addresses only: the server fetches nothing */
+export const CloudPhotoMakeRequestSchema = z.object({
+  prompt: z.string().trim().min(1).max(PHOTO_CALL_LIMITS.promptChars),
+  shape: PhotoShape.optional(),
+  pictures: z.array(z.string().max(CLOUD_PHOTO_PICTURES_MAX_CHARS).regex(/^data:image\/(?:png|jpeg|webp);base64,/)).max(PHOTO_CALL_LIMITS.pictures).optional(),
+});
+export type CloudPhotoMakeRequest = z.infer<typeof CloudPhotoMakeRequestSchema>;
+export const CloudPhotoMakeResponseSchema = z.object({ /** base64 of a PNG, JPEG or WebP */ photo: z.string(), model: z.string(), allowance: CloudPhotoAllowanceSchema });
+export type CloudPhotoMakeResponse = z.infer<typeof CloudPhotoMakeResponseSchema>;
+/** LABIB: what can be bought on top of a plan, in Settings › Billing: a pack of photos, an hour of spoken replies */
+export const CloudExtra = z.enum(['photos', 'voice']);
+export type CloudExtra = z.infer<typeof CloudExtra>;
+/** what is left of each; one absent: the server couldn't say, or is from before it */
+export const CloudExtrasSchema = z.object({ photos: CloudPhotoAllowanceSchema.optional(), voice: CloudVoiceAllowanceSchema.optional() });
+export type CloudExtras = z.infer<typeof CloudExtrasSchema>;
+
 export const CloudGatewayMethods = {
   /** the view as last read (and a fresh read when `refresh`) */
   'cloudAccount.status': { params: z.object({ refresh: z.boolean().optional() }), result: CloudAccountViewSchema },
@@ -1234,6 +1305,9 @@ export const CloudGatewayMethods = {
   /** the web account page (`account.appubot.com/account`, or a team's page), opened in the browser */
   // LABIB: `page: 'delete'`: the page where the person deletes their own account
   'cloudAccount.accountPage': { params: z.object({ ...Target, page: z.literal('delete').optional() }), result: z.object({ url: z.string().url() }) },
+  // LABIB: Settings › Billing: what is left of the photos and spoken minutes, and a payment page for more, opened in the browser
+  'cloudAccount.extras': { params: z.object({}), result: CloudExtrasSchema },
+  'cloudAccount.buyExtra': { params: z.object({ extra: CloudExtra }), result: CloudCheckoutResponseSchema },
   /** what a plan change would do (charge now, when it applies, the shape; a team's seats too) */
   'cloudAccount.previewPlanChange': { params: CloudPlanChangeRequestSchema.extend(Target), result: CloudPlanChangePreviewSchema },
   /** change the plan (an upgrade or more seats now, a downgrade or fewer seats at the period's end) */
@@ -1335,26 +1409,6 @@ export const CloudGatewayEvents = {
   'cloudAccount.notice': CloudNoticeSchema,
 } as const;
 
-// ---------------------------------------------------------------------------------------------------------------
-// LABIB: spoken replies (docs/contracts/backend-api.md, "Spoken replies"). Labib's server reads a reply aloud (Google
-// Gemini 4 Live; the key is the server's, the apps never hold one) and counts the seconds against the account:
-// 15 free minutes once, a paid plan's hours each month, and hours bought on top.
-
-export const CloudVoiceAllowanceSchema = z.object({
-  /** speech is set up on the server (false: replies stay text whatever is left) */
-  available: z.boolean(),
-  /** what is left to speak, from every source */
-  remainingSeconds: z.number().nonnegative(),
-  /** the free minutes every account gets once */
-  free: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative() }),
-  /** the plan's hours this month, on a plan that has any; `renewsAt`: when the month's count starts again */
-  plan: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative(), renewsAt: z.number() }).optional(),
-  /** hours bought on top: they never run out by date */
-  bought: z.object({ seconds: z.number().nonnegative(), usedSeconds: z.number().nonnegative() }),
-  /** what one more hour costs */
-  extraHour: CloudPriceSchema,
-});
-export type CloudVoiceAllowance = z.infer<typeof CloudVoiceAllowanceSchema>;
 /** `POST /v1/voice/speak`: words (already plain: no Markdown) to read aloud, at most `CLOUD_VOICE_TEXT_MAX` characters */
 export const CLOUD_VOICE_TEXT_MAX = 4000;
 export const CloudVoiceSpeakRequestSchema = z.object({
@@ -1480,6 +1534,10 @@ export type CloudVoiceLiveServerFrame = z.infer<typeof CloudVoiceLiveServerFrame
 export const CloudVoiceCheckoutResponseSchema = z.object({ checkoutUrl: z.string().url(), sessionId: z.string() });
 export type CloudVoiceCheckoutResponse = z.infer<typeof CloudVoiceCheckoutResponseSchema>;
 
+/** `POST /v1/photos/checkout`: a hosted checkout for one more pack */
+export const CloudPhotoCheckoutResponseSchema = CloudVoiceCheckoutResponseSchema;
+export type CloudPhotoCheckoutResponse = z.infer<typeof CloudPhotoCheckoutResponseSchema>;
+
 /** why a reply can't be spoken: no Labib account here, the minutes are used up, no way to the server, speech not set up there, anything else */
 export const VoiceSpeechWhy = z.enum(['signed_out', 'allowance', 'unreachable', 'off', 'failed']);
 export type VoiceSpeechWhy = z.infer<typeof VoiceSpeechWhy>;
@@ -1514,6 +1572,8 @@ export const CloudErrorCode = z.enum([
   'invalid_code', 'expired', 'already_member',
   /** LABIB: spoken replies: the account's minutes are used up; speech isn't set up on the server, or its provider failed */
   'voice_allowance_ended', 'voice_unavailable',
+  /** LABIB: included photos: none are left; they aren't set up on the server, or its provider failed */
+  'photo_allowance_ended', 'photo_unavailable',
 ]);
 export type CloudErrorCode = z.infer<typeof CloudErrorCode>;
 export const CloudErrorSchema = z.object({ error: z.object({ code: CloudErrorCode, message: z.string(), retryAfter: z.number().optional(), /** LABIB: which refusal of a `code` that has several (`password`, `expired`…) */ reason: z.string().optional().catch(undefined) }) });

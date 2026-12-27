@@ -169,6 +169,7 @@ else works as before: signing in, its own computer, a team it is already on. Two
 | `POST /v1/app-requests/answer` | S (not a browser's session) | `{ id, approve, sealed? }` | `{ ok: true }`; 404 once answered, cancelled or run out |
 | `POST /v1/computer/app-requests/list`, `/answer` | C | as the two above | the person's own cloud computer asks and answers for them (their phone is paired with it); never a team's |
 
+- `GET /account/plan` (a page, with the sign-in pages' cookie; signed out it goes through `/sign-in`) and a personal plan's portal link both land on the website, `https://labib.bot[/en]/account/#plan&t=<pass>`. The pass is good once and for two minutes, travels only in the fragment, and `POST /v1/auth/site` (P) `{ t }` trades it for `{ token }`, a session of that browser's own. A team's billing stays at `/account/teams/:id`.
 - The confirmation code is worked out from `challenge` and `publicKey` on each side; the backend neither makes nor sends it.
 - A phone has no backend session: it sees and answers requests through its paired computer (`signin.list`, `signin.answer`).
 - The row keeps hashes: of the `id`, and of the address asked for (keyed). It goes after a day.
@@ -236,6 +237,7 @@ that is the computer's API, not the backend's. `publicUrl` comes from the comput
 | `GET /v1/billing/catalog?v=2` | P | query `v` = `CLOUD_CATALOG_VERSION` (2) | `CloudCatalogSchema` (`cloud.ts:377`); read through `knownCatalogPlans` (`cloud.ts:396`), so plans with unknown ids are dropped. With no `v` (or 1) only `starter`, `pro`, `max` are listed (`CATALOG_PLANS_V1`). While a trial is on (`trialDays`), `trialPlans` names the plans that have it: `['starter']` (the server's `TRIAL_PLANS`); every other plan is charged at checkout whatever the app showed. While the pre-launch offer is on (`STARTER_OFFER`), the Starter plan carries `offer: { monthly, months?, endsAt? }` (`CloudPlanOfferSchema`): `monthly` stays the plan's own price. The route answers `Access-Control-Allow-Origin: *` (the website's pricing page reads it) | `catalog`, `cloudApi.ts:175`; fetched with the view at most hourly, also signed out |
 | `POST /v1/billing/checkout` | S | `CloudCheckoutRequestSchema` (`cloud.ts:596`): `{ plan, interval, region?, members? (2-30), teamName? }` | `CloudCheckoutResponseSchema` (`cloud.ts:602`): `{ checkoutUrl, sessionId, trialDays? }` | `checkout`, `cloudApi.ts:177`; the app opens `checkoutUrl` in the browser, `cloudAccount.ts:569` The amount is the server's: the plan's price, the trial's small charge (Starter only), or the pre-launch offer's price for Starter monthly while `STARTER_OFFER` is on; nothing in the request changes it |
 | `POST /v1/billing/portal` | S (a team's: admin, or whoever's card pays for it) | `{}` | `CloudPortalResponseSchema` (`cloud.ts:641`): `{ url, expiresAt }` | `portal`, `cloudApi.ts:178` |
+| `POST /v1/billing/pay` | S | | `{ checkoutUrl, sessionId }`: pays what a personal plan owes (`past_due`, `on_hold`); 409 when nothing is owed. The website's account page uses it |
 | `POST /v1/billing/change-plan/preview` | S (a team's: admin) | `CloudPlanChangeRequestSchema` (`cloud.ts:613`): `{ plan, interval, seats? }` | `CloudPlanChangePreviewSchema` (`cloud.ts:620`) | `cloudApi.ts:180` |
 | `POST /v1/billing/change-plan` | S (a team's: admin) | same | `CloudPlanChangeResponseSchema` (`cloud.ts:635`): the preview plus `subscription` | `cloudApi.ts:182` |
 | `POST /v1/billing/change-plan/cancel` | S (a team's: admin) | `{}` | `{ ok: true }` | `cloudApi.ts:184` |
@@ -375,6 +377,21 @@ a little more than was played; the server never takes the app's word for what pl
 Not checked live: the Gemini Live adapter (`adapters/speech/gemini.ts`, written from the documented `BidiGenerateContent` WebSocket API and tested against a fake socket), the EdfaPay charge
 for an hour, and `Repo.voiceCharge` on PostgreSQL (tested on the memory repository).
 
+### 2.5.1b Included photos (2026-12-27)
+
+For the agents that make no photos themselves (Claude and others, not Codex or Antigravity), Labib's server has a photo made with its own key (`OPENROUTER_API_KEY`, which never reaches an app) and counts it against the
+same payer as spoken replies. Auth: S or C, as above.
+
+| Method path | Auth | Request | Answer |
+|---|---|---|---|
+| `GET /v1/photos/allowance` | S or C | | `CloudPhotoAllowanceSchema`: `{ available, remaining, free{photos,used}, plan?{photos,used,renewsAt}, bought{photos,used}, pack{photos, price} }` |
+| `POST /v1/photos/make` | S or C | `CloudPhotoMakeRequestSchema` `{ prompt, shape?, pictures? }` (pictures as `data:` addresses only; about 18 MB together) | `{ photo (base64), model, allowance }` |
+| `POST /v1/photos/checkout` | S | | `{ checkoutUrl, sessionId }`: the hosted page for one more pack (`PHOTO_PACK_COUNT` 100 for `PHOTO_PACK_HALALAS`, SAR 10); the paid webhook adds it (`photo_purchases`, purpose `photo_pack`). 503 while no photo provider is set: nothing is sold that can't be given |
+
+Counting: `PHOTO_FREE_COUNT` (10) once for every account; a plan's month (`plans.ts` `photosMonthly`: starter 100, pro 200, max 400, ultra 1000, team 200, business 400, scale 1000) first, then the free ones, then
+bought ones, which never expire. A photo is taken before it is asked for and given back when it couldn't be made. Errors: `photo_allowance_ended` (402), `photo_unavailable` (503). At most 4 at once per account. The
+operator is alerted when the provider refuses the key or has no credit left. Not checked live: a real photo through OpenRouter, a real payment, and the count on PostgreSQL (tested on the memory repository).
+
 ### 2.5.2 Live calls (2026-12-10, logged item 83)
 
 A call is one WebSocket to `GET /v1/voice/live` (`CLOUD_VOICE_LIVE_PATH`), which the server relays to Gemini 4 Live speech to speech (`models/gemini-4-live`, audio out, no `thinkingConfig`,
@@ -429,9 +446,9 @@ Not checked live: `adapters/speech/geminiLive.ts` was written from the documente
 
 **What `/app/v1` takes.** The cookie (`__Host-labib_web`, the one the sign-in pages set) counts only with the header `x-labib-web: 1` **and** an `Origin` equal to the server's own, or, for a GET that names no origin, `Sec-Fetch-Site: same-origin`. Missing either: 403. No cookie: 401. A route outside the list: 404. There is no CORS on `/app`, and `/v1` never reads the cookie. Rate limits, session expiry and sign-out (`POST /account/sign-out`) are the website's and the API's own.
 
-- GET: `overview`, `account`, `billing/catalog`, `teams/:id`, `computer`, `computer/devices`, `computer/notices`, `computer/access-log`, `computer/backups` (the `computer` ones also under `teams/:id/`).
-- POST: `computer/start`, `pair`, `devices/remove`, `desktop`, `export-start`, `repair` and `billing/change-plan`, `.../preview`, `.../cancel` (these also under `teams/:id/`), `teams/:id/billing/start-again`, `computer/delete`, `billing/checkout`, `teams/:id/rename`, `logins`, `leave`, `invites`, `invites/:id/resend`, `invites/:id/revoke`, `members/:id/role`, `members/:id/remove`, `invites/accept`, `invites/decline`, `account/verify-email`, `account/verify-email/request`.
-- So a computer's own calls, sync, voice, webhooks, `/v1/admin`, hosts' enrolment and the sign-in routes are not reachable there.
+- GET: `overview`, `account`, `billing/catalog`, `teams/:id`, `computer`, `computer/devices`, `computer/notices`, `computer/access-log`, `computer/backups`, `voice/allowance`, `photos/allowance` (the `computer` ones also under `teams/:id/`).
+- POST: `computer/start`, `pair`, `devices/remove`, `desktop`, `export-start`, `repair` and `billing/change-plan`, `.../preview`, `.../cancel` (these also under `teams/:id/`), `teams/:id/billing/start-again`, `computer/delete`, `billing/checkout`, `teams/:id/rename`, `logins`, `leave`, `invites`, `invites/:id/resend`, `invites/:id/revoke`, `members/:id/role`, `members/:id/remove`, `invites/accept`, `invites/decline`, `account/verify-email`, `account/verify-email/request`, `voice/checkout`, `photos/checkout`.
+- So a computer's own calls, sync, reading aloud, making photos, webhooks, `/v1/admin`, hosts' enrolment and the sign-in routes are not reachable there.
 
 There is no presence socket: the window reads `/overview` about every two minutes and when its tab comes back. It talks to the cloud computer directly (`wss://<id>.c.labib.bot/secure`, paired as any device).
 
@@ -475,7 +492,7 @@ See `labib/server/src/adapters/payment/edfapay.ts` for the documented endpoints 
    `recurringInit: 'Y'` to keep the card, `successUrl`, `failureUrl`). It answers EdfaPay's `data.redirectUrl`.
 2. The webhook (`text/plain` JSON: `transactionId`, `orderId`, `amount`, `status` Redirect|Pending|Approved|Declined, `type`, `cardToken`) is verified over the raw body, recorded in `payment_events` (the idempotency key
    `<provider>:<transactionId>:<status>:<type>`: a retry changes nothing), matched to the order, and its **amount must equal the order's**. `Approved` for a `checkout` order activates the subscription, creates the team (Work plans) and queues the computer.
-   - **A payment page whose webhook is lost** (`purpose` `checkout` or `voice_hour`). The order stays `pending` and the server asks EdfaPay's list about it by our order id (`findByOrder`): 10 minutes, 40 minutes, 4 hours,
+   - **A payment page whose webhook is lost** (`purpose` `checkout` `voice_hour` or `photo_pack`). The order stays `pending` and the server asks EdfaPay's list about it by our order id (`findByOrder`): 10 minutes, 40 minutes, 4 hours,
      1 day and 3 days after the page was opened, and once its person comes back with `status=success`, 30 seconds, 2 and 10 minutes after that (the job `billing.look`, set once per order: `meta.returnedAt`, and for 5 pages of an account in a day). That is 8 looks at most.
      The rounds of `billing.renewals` do the first five: at most 20 in a round, 3 of one account, and none more in a round once the list can't be read. A page older than 7 days isn't looked up.
      Most pages are simply closed: one nobody paid raises no alert and no email, and stays `pending`.

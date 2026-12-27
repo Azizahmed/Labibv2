@@ -15,7 +15,7 @@ export function madeWords(r: MethodResult<'agent.photos.make'>): string {
   return [
     `${n === 1 ? 'The photo is' : `${n} photos are`} in the chat now, and saved here:`,
     ...r.paths,
-    `Don't send ${n === 1 ? 'it' : 'them'} again. Made with ${r.model}; ${r.left} more today within the user's limit.`,
+    `Don't send ${n === 1 ? 'it' : 'them'} again. Made with ${r.model}; ${r.included ? `${r.left} left of the photos in the user's Labib plan` : `${r.left} more today within the user's limit`}.`,
     ...(r.missed ? [`The rest couldn't be made: ${r.missed}`] : []),
   ].join('\n');
 }

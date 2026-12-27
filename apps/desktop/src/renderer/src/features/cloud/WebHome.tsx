@@ -140,7 +140,7 @@ function Head({ view }: { view: CloudAccountView | null }) {
       {view?.account ? (
         <div className="flex min-w-0 items-center gap-1">
           <span dir="ltr" className="min-w-0 truncate text-ui text-muted max-sm:hidden">{view.account.email}</span>
-          <Button size="sm" variant="ghost" onClick={() => window.open(`/account?lang=${getLocale()}`, '_blank', 'noopener')}>{t('labib.web.account')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => window.open(`/account/plan?lang=${getLocale()}`, '_blank', 'noopener')}>{t('labib.web.account')}</Button>
           <Button size="sm" variant="ghost" onClick={() => void signOutOfCloud()}>{t('labib.web.signOut')}</Button>
         </div>
       ) : null}

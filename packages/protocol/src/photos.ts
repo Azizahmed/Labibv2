@@ -27,7 +27,7 @@ export type PhotoServiceSettings = z.infer<typeof PhotoServiceSettingsSchema>;
 export const PHOTO_DAY_LIMIT = { default: 30, max: 500 } as const;
 
 export const PhotoSettingsSchema = z.object({
-  /** the service agents make photos with; absent: none, and no agent has the tool */
+  /** the service agents make photos with, on the person's own key; absent: the photos their Labib account includes, if any */
   use: PhotoServiceId.optional(),
   openrouter: PhotoServiceSettingsSchema.default({ hasKey: false }),
   muse: PhotoServiceSettingsSchema.default({ hasKey: false }),

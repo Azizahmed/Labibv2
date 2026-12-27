@@ -237,12 +237,12 @@ describe('the cloud account', () => {
     expect((await acc.status(true)).account?.subscription?.scheduledChange).toMatchObject({ plan: 'starter' });
     await acc.cancelPlanChange();
     expect((await acc.status(true)).account?.subscription?.scheduledChange).toBeUndefined();
-    expect((await acc.accountPage()).url).toBe('https://cloud.test/account');
+    expect((await acc.accountPage()).url).toBe('https://cloud.test/account/plan');
     // LABIB: where a person deletes their account, on the same backend
     expect((await acc.accountPage(undefined, 'delete')).url).toMatch(/^https:\/\/cloud\.test\/account\/delete(\?lang=(ar|en))?$/);
     // LABIB: once the window said its language, every page of ours opens in it
     setWindowLanguage('ar');
-    expect((await acc.accountPage()).url).toBe('https://cloud.test/account?lang=ar');
+    expect((await acc.accountPage()).url).toBe('https://cloud.test/account/plan?lang=ar');
     expect((await acc.accountPage('team_acme')).url).toBe('https://cloud.test/account/teams/team_acme?lang=ar');
     expect((await acc.accountPage(undefined, 'delete')).url).toBe('https://cloud.test/account/delete?lang=ar');
     expect(new URL((await acc.portal()).url).searchParams.get('lang')).toBe('ar');

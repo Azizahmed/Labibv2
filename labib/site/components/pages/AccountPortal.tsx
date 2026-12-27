@@ -10,8 +10,8 @@ import { Footer, Header } from '../Chrome';
 import { Mark } from '../Mark';
 import { SignIn } from '../SignIn';
 import { VerifyEmail } from '../VerifyEmail';
-import { say, type AccountPart, type AccountWord, type VoiceAllowance } from '@/lib/accountWords';
-import { apiFetch, ApiClientError, loadCustomerToken, saveCustomerToken } from '@/lib/api';
+import { say, type AccountPart, type AccountWord, type PhotoAllowance, type VoiceAllowance } from '@/lib/accountWords';
+import { apiFetch, ApiClientError, loadCustomerToken, partOf, saveCustomerToken, sessionFromPass } from '@/lib/api';
 import { refusalText } from '@/lib/billingWords';
 import type { Lang } from '@/lib/strings';
 import { EMAIL_WORDS } from '@/lib/verifyEmail';
@@ -27,6 +27,7 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
   const [data, setData] = useState<Overview | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [voice, setVoice] = useState<VoiceAllowance | null>(null);
+  const [photos, setPhotos] = useState<PhotoAllowance | null>(null);
   const [backups, setBackups] = useState<Backup[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,14 +47,16 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
     setLoading(true);
     readAt.current = Date.now();
     try {
-      const [ov, pay, vc] = await Promise.all([
+      const [ov, pay, vc, ph] = await Promise.all([
         apiFetch<Overview>('/v1/overview', { token: tok }),
         apiFetch<{ items: Payment[] }>('/v1/billing/payments', { token: tok }).catch(() => ({ items: [] })),
         apiFetch<VoiceAllowance>('/v1/voice/allowance', { token: tok }).catch(() => null),
+        apiFetch<PhotoAllowance>('/v1/photos/allowance', { token: tok }).catch(() => null),
       ]);
       setData(ov);
       setPayments(pay.items ?? []);
       setVoice(vc);
+      setPhotos(ph);
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 401) {
         saveCustomerToken(null);
@@ -67,12 +70,18 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
   }, []);
 
   useEffect(() => {
-    const at = location.hash.slice(1) as AccountPart;
+    const hash = location.hash;
+    const at = partOf(hash) as AccountPart;
     if (PARTS.includes(at)) setPart(at);
-    const saved = loadCustomerToken();
-    if (!saved) { setBooting(false); return; }
-    setToken(saved);
-    void refresh(saved);
+    // a pass is spent once: it leaves the address before anything else, and the page still opens signed in without it
+    if (hash.includes('&')) history.replaceState(null, '', `#${at}`);
+    void sessionFromPass(hash).then((fresh) => {
+      if (fresh) saveCustomerToken(fresh);
+      const saved = fresh ?? loadCustomerToken();
+      if (!saved) { setBooting(false); return; }
+      setToken(saved);
+      void refresh(saved);
+    });
   }, [refresh]);
 
   useEffect(() => {
@@ -106,6 +115,7 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
     setData(null);
     setPayments([]);
     setVoice(null);
+    setPhotos(null);
     setBackups(null);
     setPreview(null);
     setNote(null);
@@ -153,6 +163,13 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
       return 'checkout';
     }, false);
   };
+  /** a payment page in a new tab; coming back from it reads the account again at once */
+  const pay = (path: string) => void run(async (tok) => {
+    const r = await apiFetch<{ checkoutUrl: string }>(path, { method: 'POST', token: tok });
+    window.open(r.checkoutUrl, '_blank', 'noopener,noreferrer');
+    readAt.current = 0;
+    return 'checkout';
+  }, false);
   const confirmChange = () => preview && run(async (tok) => {
     await apiFetch('/v1/billing/change-plan', { method: 'POST', token: tok, body: { plan: preview.plan, interval: preview.interval } });
     setPreview(null);
@@ -193,8 +210,8 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
                   onVerified={(fresh) => { enter(fresh ?? token!); setNote({ ok: true, text: EMAIL_WORDS[lang].said.verified }); }}
                   onEnded={() => void refresh(token!)}
                 />
-                {part === 'overview' ? <OverviewView lang={lang} data={data} voice={voice} faces={faces} backups={backups} busy={busy} heading={heading} onPart={go} onStart={() => void start()} onRepair={(k) => void repair(k)} onBackups={showBackups} />
-                  : part === 'plan' ? <PlanView lang={lang} sub={sub} faces={faces} interval={interval} preview={preview} busy={busy} heading={heading} onInterval={(i) => { setInterval(i); setPreview(null); }} onPick={pick} onConfirm={() => void confirmChange()} onBack={() => setPreview(null)} onRenewal={(c) => void renewal(c)} />
+                {part === 'overview' ? <OverviewView lang={lang} data={data} voice={voice} photos={photos} faces={faces} backups={backups} busy={busy} heading={heading} onPart={go} onStart={() => void start()} onRepair={(k) => void repair(k)} onBackups={showBackups} />
+                  : part === 'plan' ? <PlanView lang={lang} sub={sub} voice={voice} photos={photos} faces={faces} interval={interval} preview={preview} busy={busy} heading={heading} onInterval={(i) => { setInterval(i); setPreview(null); }} onPick={pick} onConfirm={() => void confirmChange()} onBack={() => setPreview(null)} onRenewal={(c) => void renewal(c)} onOwed={() => pay('/v1/billing/pay')} onBuy={(x) => pay(`/v1/${x}/checkout`)} />
                     : part === 'billing' ? <PaymentsView lang={lang} payments={payments} heading={heading} />
                       : <ProfileView lang={lang} account={data.account} busy={busy} heading={heading} onSave={(n, p) => void save(n, p)} />}
               </div>

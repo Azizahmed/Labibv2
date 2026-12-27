@@ -11,14 +11,14 @@ import { PhotosSettings, dayChoices, keyProblem, modelChoices, type PhotosBridge
 const h = createElement;
 const box = (tag: string) => ({ title, description, children }: { title?: ReactNode; description?: ReactNode; children?: ReactNode }) => h(tag, null, title, description, children);
 const KIT: PhotosKit = {
-  SettingsGroup: box('section'), SettingRow: box('div'), Badge: box('b'),
+  SettingsGroup: box('section'), SettingRow: box('div'), Badge: box('b'), Meter: ({ value }) => h('meter', { value }),
   Button: ({ children }: { children: ReactNode }) => h('button', null, children),
   Input: (p: Record<string, unknown>) => h('input', { type: p.type, placeholder: p.placeholder as string }),
   Select: ({ children, value }: { children: ReactNode; value: string }) => h('select', { value, onChange: () => {} }, children),
   row: '', rowTitle: '', rowDescription: '',
 };
 const BRIDGE: PhotosBridge = { call: async () => undefined, confirm: () => {}, openLink: () => {} };
-const settings = (o: object = {}) => ({ ...PhotoSettingsSchema.parse(o), today: 4 });
+const settings = (o: object = {}) => ({ ...PhotoSettingsSchema.parse(o), today: 4, signedIn: false });
 const page = (locale: 'en' | 'ar', initial: Parameters<typeof PhotosSettings>[0]['initial']) => {
   setLocale(locale);
   return renderToStaticMarkup(h(PhotosSettings, { kit: KIT, bridge: BRIDGE, initial }));
@@ -62,6 +62,19 @@ describe('the page', () => {
     expect(html).toContain('Meta Muse');
     expect(html.match(/Add key/g)).toHaveLength(2);
     expect(html).not.toContain('Photos a day');
+  });
+  it('with included photos: what is left, a way to buy more, and no key needed', () => {
+    const price = { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once' as const, taxInclusive: true };
+    const included = { available: true, remaining: 7, free: { photos: 10, used: 3 }, bought: { photos: 0, used: 0 }, pack: { photos: 100, price } };
+    setLocale('en');
+    const at = (bridge: PhotosBridge, now: object) => renderToStaticMarkup(h(PhotosSettings, { kit: KIT, bridge, initial: { settings: { ...settings(), ...now } } }));
+    const html = at({ ...BRIDGE, buyPhotos: async () => true }, { signedIn: true, included });
+    expect(html).toContain('Photos left: 7');
+    expect(html).toContain('Buy 100 photos');
+    expect(at(BRIDGE, { signedIn: true, included })).not.toContain('Buy 100 photos');
+    // the server has none to give: nothing is said of them
+    expect(at(BRIDGE, { signedIn: true, included: { ...included, available: false } })).not.toContain('Photos left');
+    expect(at(BRIDGE, {})).toContain('Sign in to Labib to get 10 free photos');
   });
   it.each(['en', 'ar'] as const)('with a key, in %s: no untranslated key left', (locale) => {
     const html = page(locale, { settings: settings({ use: 'openrouter', openrouter: { hasKey: true } }), form: 'muse', tests: { openrouter: { ok: false, line: 'labib.photos.why.auth' } } });

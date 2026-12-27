@@ -16,7 +16,7 @@ import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
 import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
-import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
+import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, PhotosNowSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
 import { OneLabibEvents, OneLabibMethods } from './oneLabib'; // LABIB
 import { LabibBridgeEvents, LabibBridgeMethods } from '@labib/bridge/wire'; // LABIB: Labib in Chrome
@@ -1812,7 +1812,7 @@ export const Methods = {
   // LABIB: photos by API (labib/packages/photos): the person's own key for a photo service (it goes to the Vault, never
   // back), its model, which service the agents use, and how many photos a day. `photos.test` only asks the service about
   // the key: it makes nothing and costs nothing. The owner's; a key is typed on the computer only.
-  'photos.get':    { params: Empty, result: PhotoSettingsSchema.extend({ /** made today, of `perDay` */ today: z.number().int().nonnegative() }) },
+  'photos.get':    { params: z.object({ /** the included photos read from the server now */ refresh: z.boolean().optional() }), result: PhotosNowSchema },
   'photos.save':   { params: z.object({ service: PhotoServiceId, key: z.string().min(1).max(500).optional(), /** null: the service's default again */ model: PhotoModelId.nullable().optional() }), result: PhotoSettingsSchema },
   'photos.delete': { params: z.object({ service: PhotoServiceId }), result: PhotoSettingsSchema },
   'photos.use':    { params: z.object({ /** null: none, and no agent has the tool */ service: PhotoServiceId.nullable().optional(), perDay: z.number().int().min(1).max(PHOTO_DAY_LIMIT.max).optional() }), result: PhotoSettingsSchema },
@@ -1825,7 +1825,7 @@ export const Methods = {
       /** pictures to work from: absolute paths the agent may use */ pictures: z.array(z.string().min(1).max(4000)).max(PHOTO_CALL_LIMITS.pictures).default([]),
       name: z.string().max(80).optional(), caption: z.string().max(500).optional(),
     }),
-    result: z.object({ paths: z.array(z.string()), model: z.string(), left: z.number().int().nonnegative(), /** some of them failed, and why */ missed: z.string().optional() }),
+    result: z.object({ paths: z.array(z.string()), model: z.string(), left: z.number().int().nonnegative(), /** made from Labib's included photos (`left` of those), not with the person's own key (`left` today) */ included: z.boolean().optional(), /** some of them failed, and why */ missed: z.string().optional() }),
   },
 
   /* settings & system */

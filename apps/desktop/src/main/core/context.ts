@@ -401,7 +401,9 @@ export interface NotesHost {
 // service, and the `generate_photo` tool it gives the agents with no photo maker of their own. Absent (tests, an app that
 // gave none): `photos.*` answers `unavailable` and no agent gets the tool.
 export interface PhotosHost {
-  get(): MethodResult<'photos.get'>;
+  get(refresh?: boolean): Promise<MethodResult<'photos.get'>>;
+  /** signed in or out: the account may include photos */
+  accountChanged(): void;
   save(p: MethodParams<'photos.save'>): MethodResult<'photos.save'>;
   remove(p: MethodParams<'photos.delete'>): MethodResult<'photos.delete'>;
   use(p: MethodParams<'photos.use'>): MethodResult<'photos.use'>;

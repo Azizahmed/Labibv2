@@ -30,7 +30,7 @@ export type PlanMailWhat =
   }
   | { kind: 'cancelled'; plan: CloudPlanId; endsAt: number; keepDays: number }
   | {
-    kind: 'refund'; amount: number; paid: number; paidAt: number; of: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour'; plan?: CloudPlanId;
+    kind: 'refund'; amount: number; paid: number; paidAt: number; of: 'checkout' | 'renewal' | 'upgrade' | 'voice_hour' | 'photo_pack'; plan?: CloudPlanId;
     /** the plan goes on, and is charged then */
     next?: NextRenewal;
     /** all of what its period was paid with went back, so the plan ended; until when what it had is kept, when the reader can come back to it */
@@ -125,7 +125,7 @@ function english(f: PlanMailFacts): Words {
     };
     case 'refund': {
       const whose = team ? `${team}’s plan` : 'your plan';
-      const what = w.of === 'voice_hour' ? 'extra voice time' : w.of === 'renewal' ? `renewing ${whose}` : w.of === 'upgrade' ? `changing ${whose}` : w.plan ? plan(w.plan) : whose;
+      const what = w.of === 'voice_hour' ? 'extra voice time' : w.of === 'photo_pack' ? 'extra photos' : w.of === 'renewal' ? `renewing ${whose}` : w.of === 'upgrade' ? `changing ${whose}` : w.plan ? plan(w.plan) : whose;
       return {
         heading: `We refunded ${m(w.amount)}`,
         blocks: [
@@ -231,7 +231,7 @@ function arabic(f: PlanMailFacts): Words {
     };
     case 'refund': {
       const whose = team ? `باقة ${team}` : 'باقتك';
-      const what = w.of === 'voice_hour' ? 'وقت إضافي للمحادثة الصوتية' : w.of === 'renewal' ? `تجديد ${whose}` : w.of === 'upgrade' ? `تغيير ${whose}` : w.plan ? plan(w.plan) : whose;
+      const what = w.of === 'voice_hour' ? 'وقت إضافي للمحادثة الصوتية' : w.of === 'photo_pack' ? 'صور إضافية' : w.of === 'renewal' ? `تجديد ${whose}` : w.of === 'upgrade' ? `تغيير ${whose}` : w.plan ? plan(w.plan) : whose;
       return {
         heading: `استرجاع ${m(w.amount)}`,
         blocks: [

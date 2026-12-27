@@ -265,6 +265,8 @@ export class DeletionService {
     // 6. what else is kept by the account's id
     await repo.voiceUsage.delete(accountId);
     await repo.voicePurchases.deleteWhere({ accountId });
+    await repo.photoUsage.delete(accountId);
+    await repo.photoPurchases.deleteWhere({ accountId });
     await repo.runners.delete(accountId);
     await repo.sealed.delete(accountId);
     await repo.joinRequests.deleteWhere({ accountId });
@@ -379,6 +381,7 @@ export class DeletionService {
     const c = await computerOf(this.ctx, { kind: 'team', id: t.id });
     if (c && !(await this.deleteComputer(c, now))) return false;
     await repo.voiceUsage.delete(t.id);
+    await repo.photoUsage.delete(t.id);
     await repo.joinRequests.deleteWhere({ teamId: t.id });
     await repo.teamMemberStates.deleteWhere({ teamId: t.id });
     await repo.teamSpaces.delete(t.id);

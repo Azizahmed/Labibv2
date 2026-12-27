@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, ExternalLink, Plus, X } from '../../../components/ui/icons';
 import { IMESSAGE_FEATURE, type Bot, type ChannelPerson, type ChannelRequest, type MethodParams, type Messenger, type MessengerKind, type WhatsappMode } from '@appubot/protocol';
 import { DISCORD_DEVELOPER_URL, slackCreateAppUrl, timeAgo } from '@appubot/chat-core';
-import { Badge, BotAvatar, Button, Icon, Input, Menu, SettingsSegmented, Spinner, StatusDot, Switch, cn } from '../../../components/ui';
+import { Badge, Button, Icon, Input, SettingsSegmented, Spinner, StatusDot, Switch, cn } from '../../../components/ui';
 import { call, confirm } from '../../../lib/actions';
 import { native } from '../../../lib/native';
 import { byId, setState, upsertBy, useStore } from '../../../lib/store';
@@ -15,10 +15,11 @@ import { startImessageSignIn } from '../imessageSignIn';
 import { serverHas } from '../../../lib/gateway';
 import { GuideStep } from '../TailscaleGuide';
 import { t, useT } from '../../../lib/i18n';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
+import { CHANNEL_NAMES as NAMES, PickField, PickHint } from './ChannelPick'; // LABIB: the channel, picked from a dropdown
+import { keep, st } from '../settingsWords'; // LABIB
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsCard, SettingsGroup } from './shared';
 import { track } from '../../../lib/analytics';
 
-const NAMES: Record<MessengerKind, string> = { slack: 'Slack', discord: 'Discord', whatsapp: 'WhatsApp', imessage: 'iMessage' };
 const KINDS: MessengerKind[] = ['whatsapp', 'imessage', 'slack', 'discord'];
 const SAVED = '••••••••••••';
 const BODY = 'flex flex-col gap-4 ps-[61px] pe-[13px] pt-1 pb-3';
@@ -482,27 +483,37 @@ function ImessageChannel({ bot, m, open, onToggle }: { bot: Bot; m: Messenger; o
 function BotMessengers({ bot, messengers, open, toggle }: { bot: Bot; messengers: Messenger[]; open: Set<string>; toggle: (id: string) => void }) {
   const tr = useT();
   const has = (k: MessengerKind) => messengers.some((m) => m.kind === k);
-  const missing = KINDS.filter((k) => !has(k) && (k !== 'imessage' || serverHas(IMESSAGE_FEATURE)));
+  // LABIB: every channel, the connected ones too: picking one of those opens it
+  const offered = KINDS.filter((k) => has(k) || k !== 'imessage' || serverHas(IMESSAGE_FEATURE));
+  const [picked, setPicked] = useState<MessengerKind | null>(null);
+  const shown = picked && has(picked) ? picked : null;
 
   const add = async (kind: MessengerKind) => {
     const made = await call('messengers.add', { kind, botId: bot.id }, { errorTitle: tr('prefs.channels.connectFailed') });
     if (made) { setState((s) => ({ messengers: upsertBy(s.messengers, made, byId) })); if (!open.has(made.id)) toggle(made.id); track('channel_added', { channel: kind }); }
     if (made && kind === 'imessage') void startImessageSignIn(made.id);
   };
+  const pick = (kind: MessengerKind) => {
+    setPicked(kind);
+    const m = messengers.find((x) => x.kind === kind);
+    if (!m) void add(kind);
+    else if (!open.has(m.id)) toggle(m.id);
+  };
 
   return (
     <SettingsGroup
-      title={bot.name}
-      leading={<BotAvatar bot={bot} size={20} still />}
-      action={missing.length ? (
-        <Menu
-          className="min-w-[180px]"
-          trigger={(p) => <Button {...p} size="sm" variant="secondary" icon={Plus}>{tr('prefs.channels.add')}</Button>}
-          items={missing.map((k) => ({ label: NAMES[k], leading: <Mark kind={k} size={16} bare />, onSelect: () => void add(k) }))}
-        />
-      ) : undefined}
+      // LABIB: one group for the agent picked at the top, its channels chosen from a dropdown
+      title="Other channels"
       bare
     >
+      <SettingsCard>
+        <SettingRow title={st('ch.channel')} description={st('ch.channelDesc', { name: keep(bot.name) })}>
+          <PickField
+            label={st('ch.channel')} placeholder={st('ch.pick')} value={shown ? NAMES[shown] : undefined} leading={shown ? <Mark kind={shown} size={18} bare /> : undefined}
+            items={offered.map((k) => ({ label: NAMES[k], leading: <Mark kind={k} size={16} bare />, checked: shown === k, current: shown === k, hint: has(k) ? <PickHint>{st('ch.on')}</PickHint> : undefined, onSelect: () => pick(k) }))}
+          />
+        </SettingRow>
+      </SettingsCard>
       {messengers.length ? (
         <SettingsCard>
           {messengers.map((m) => (m.kind === 'whatsapp'
@@ -511,28 +522,16 @@ function BotMessengers({ bot, messengers, open, toggle }: { bot: Bot; messengers
               ? <ImessageChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />
               : <MessengerChannel key={m.id} bot={bot} m={m} open={open.has(m.id)} onToggle={() => toggle(m.id)} />))}
         </SettingsCard>
-      ) : (
-        <SettingsEmptyState>{tr('prefs.channels.none')}</SettingsEmptyState>
-      )}
+      ) : null}
     </SettingsGroup>
   );
 }
 
-export function MessengersPanel() {
-  const bots = useStore((s) => s.bots);
+/** LABIB: the channels of the agent picked at the top of the page */
+export function MessengersPanel({ bot }: { bot: Bot }) {
   const messengers = useStore((s) => s.messengers);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
   const known = new Set<string>(KINDS);
-  if (!bots.length) return null;
-  return (
-    <div className="space-y-4">
-      {bots.map((b) => (
-        <BotMessengers
-          key={b.id} bot={b} open={open} toggle={toggle}
-          messengers={messengers.filter((m) => m.botId === b.id && known.has(m.kind))}
-        />
-      ))}
-    </div>
-  );
+  return <BotMessengers bot={bot} open={open} toggle={toggle} messengers={messengers.filter((m) => m.botId === bot.id && known.has(m.kind))} />;
 }

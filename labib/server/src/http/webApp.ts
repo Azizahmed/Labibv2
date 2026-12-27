@@ -42,11 +42,11 @@ export function ownForm(c: Context, own: string): boolean {
   return !origin || origin === 'null' || origin === own;
 }
 
-/** what the window asks of `/v1` (web/webCore.ts). Nothing else is under `/app/v1`: not a computer's own calls, sync, voice or the sign-in routes */
+/** what the window asks of `/v1` (web/webCore.ts). Nothing else is under `/app/v1`: not a computer's own calls, sync, a voice or a photo, or the sign-in routes (what is left of the minutes and photos, and buying more, are) */
 const T = '(?:/teams/[^/]+)?';
 const ASKS: Record<string, RegExp> = {
-  GET: new RegExp(`^(/overview|/account|/billing/catalog|/teams/[^/]+|${T}/computer(/(devices|notices|access-log|backups))?)$`),
-  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/billing/start-again|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?)$`),
+  GET: new RegExp(`^(/overview|/account|/(voice|photos)/allowance|/billing/catalog|/teams/[^/]+|${T}/computer(/(devices|notices|access-log|backups))?)$`),
+  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|/(voice|photos)/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/billing/start-again|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?)$`),
 };
 
 const TYPES: Record<string, string> = {

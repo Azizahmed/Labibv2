@@ -38,6 +38,7 @@ import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures 
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockTakeBack } from './mockPlaces'; // LABIB: a message that waits for a free place
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
+import { mockPhotoAllowance } from './mockExtras'; // LABIB: the included photos in the preview
 import { createKnowledgeHandlers } from './mockKnowledge'; // LABIB: an agent's reference files in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
@@ -1181,7 +1182,7 @@ export function createHandlers(g: MockGateway): Handlers {
       const now = (): PhotoSettings => g.db.settings.photos ?? PhotoSettingsSchema.parse(new URLSearchParams(location.search).get('photos') === '1' ? { use: 'openrouter', openrouter: { hasKey: true } } : {});
       const bad = new Set<string>();
       return {
-        'photos.get': () => ({ ...now(), today: now().use ? 4 : 0 }),
+        'photos.get': () => ({ ...now(), today: now().use ? 4 : 0, signedIn: true, included: mockPhotoAllowance() }),
         'photos.save': (p) => {
           const { model, ...mine } = now()[p.service];
           const next = p.model === null ? undefined : p.model ?? model;

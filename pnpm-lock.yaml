@@ -1349,6 +1349,9 @@ importers:
       '@labib/bridge':
         specifier: workspace:*
         version: link:../packages/bridge
+      '@labib/photos':
+        specifier: workspace:*
+        version: link:../packages/photos
       hono:
         specifier: ^4.13.23
         version: 4.13.28

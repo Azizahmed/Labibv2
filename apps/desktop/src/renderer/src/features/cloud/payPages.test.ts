@@ -28,8 +28,10 @@ async function windowOf(web: boolean) {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.doUnmock('../../lib/platform'); vi.doUnmock('../../lib/native'); vi.doUnmock('../../lib/gateway'); });
 
-const PRESSES: [string, (m: Awaited<ReturnType<typeof windowOf>>) => Promise<void>][] = [
+const PRESSES: [string, (m: Awaited<ReturnType<typeof windowOf>>) => Promise<unknown>][] = [
   ['buying a plan', (m) => m.buyCloud('starter', 'monthly')],
+  ['buying photos', (m) => m.buyExtra('photos')],
+  ['buying an hour of voice', (m) => m.buyExtra('voice')],
   ['starting a team again', (m) => m.startTeamAgain('team_acme')],
   ['managing billing', (m) => m.openBilling()],
   ['managing a team’s billing', (m) => m.openBilling('team_acme')],

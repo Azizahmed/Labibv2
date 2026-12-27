@@ -599,7 +599,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.knowledge.outline': (p, cx) => knowledgeOf(s).outline(agentBotId(cx), p),
     'agent.knowledge.read': (p, cx) => knowledgeOf(s).read(agentBotId(cx), p),
     // LABIB: photos by API (labib/packages/photos); a key is typed on the computer only (`checkRole`)
-    'photos.get': () => photosOf(s).get(),
+    'photos.get': (p) => photosOf(s).get(p.refresh),
     'photos.save': (p) => photosOf(s).save(p),
     'photos.delete': (p) => photosOf(s).remove(p),
     'photos.use': (p) => photosOf(s).use(p),
@@ -1001,6 +1001,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.portal': (p) => s.cloudAccount.portal(p.team),
     'cloudAccount.emailCode': () => s.cloudAccount.emailCode(), // LABIB
     'cloudAccount.confirmEmail': (p) => s.cloudAccount.confirmEmail(p), // LABIB
+    'cloudAccount.extras': () => s.cloudAccount.extras(), // LABIB
+    'cloudAccount.buyExtra': (p) => s.cloudAccount.buyExtra(p.extra), // LABIB
     'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team, p.page), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),
     'cloudAccount.changePlan': (p) => s.cloudAccount.changePlan(p),
