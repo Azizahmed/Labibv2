@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1227.4',
+    features: [
+      {
+        id: 'photos-in-chat',
+        title: 'Photos in the chat',
+        description: 'Ask an agent for a photo and it appears in the chat. An agent on ChatGPT or Antigravity makes it with its own image model, and the others with Labib’s.',
+        ar: { title: 'صور في المحادثة', description: 'اطلب صورة من الوكيل فتظهر في المحادثة. الوكيل الذي يعمل على ChatGPT أو Antigravity يصنعها بنموذجه، وغيره بنموذج لبيب.' },
+      },
+      {
+        id: 'photos-in-every-plan',
+        title: 'Photos in every plan',
+        description: 'Every account has 10 free photos, and paid plans have 100 or more a month. Billing shows how many are left.',
+        ar: { title: 'صور ضمن كل باقة', description: 'لكل حساب 10 صور مجانية، وفي الباقات المدفوعة 100 صورة أو أكثر كل شهر. يظهر المتبقي منها في صفحة الفوترة.' },
+      },
+      {
+        id: 'buy-photos-and-voice',
+        title: 'More photos and voice minutes',
+        description: 'Buy more photos or voice minutes from Billing. What you buy never expires.',
+        ar: { title: 'صور ودقائق صوت إضافية', description: 'تُشترى الصور ودقائق الصوت الإضافية من صفحة الفوترة، ولا تنتهي صلاحيتها.' },
+      },
+      {
+        id: 'channels-from-a-list',
+        title: 'A shorter Connectivity page',
+        description: 'Choose the agent from one list and the channel from another, in place of a long page of cards.',
+        ar: { title: 'صفحة تواصل أقصر', description: 'اختيار الوكيل من قائمة والقناة من قائمة أخرى، بدل صفحة طويلة من البطاقات.' },
+      },
+    ],
+  },
+  {
     version: '2026.1227.3',
     features: [
       {
