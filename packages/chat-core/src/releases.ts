@@ -10,6 +10,17 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1227.5',
+    features: [
+      {
+        id: 'opencode-plans',
+        title: 'Your own plan in OpenCode',
+        description: 'Sign in to OpenCode with an OpenCode account, or a ChatGPT, GitHub Copilot or Grok one. Open the link and enter the code. The free models still work with no account.',
+        ar: { title: 'باقتك في OpenCode', description: 'تسجيل الدخول في OpenCode بحساب OpenCode أو ChatGPT أو GitHub Copilot أو Grok: افتح الرابط وأدخل الرمز. النماذج المجانية تبقى بلا حساب.' },
+      },
+    ],
+  },
+  {
     version: '2026.1227.4',
     features: [
       {
