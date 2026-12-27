@@ -3,6 +3,7 @@
 // loaded from another site; downloads are the Windows installer, the two Linux files and the APK only; Latin digits; nothing left of the old site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
@@ -154,7 +155,16 @@ test('the pages are readable without a script: the words, every plan and price, 
     const text = html(path).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
     for (const w of words) assert.ok(text.includes(w), `${path} lacks ${w}`);
   }
-  for (const src of attrs(html('/'), /<img [^>]*src="([^"]+)"/g)) assert.ok(existsSync(join(OUT, src)), `${src} is missing`);
+});
+
+// the host's cache and browsers keep a face for a week: a changed drawing needs a new address
+test('each face’s address carries the mark of its own drawing', () => {
+  for (const path of ['/', '/en/', '/pricing/', '/download/']) {
+    const faces = attrs(html(path), /<img [^>]*src="([^"]+)"/g).filter((s) => s.startsWith('/faces/'));
+    assert.ok(faces.length, path);
+    for (const src of faces) assert.equal(src.split('?v=')[1], createHash('sha256').update(readFileSync(fileFor(src))).digest('hex').slice(0, 8), src);
+  }
+  for (const src of attrs(html('/'), /<img [^>]*src="([^"]+)"/g)) assert.ok(existsSync(fileFor(src)), `${src} is missing`);
 });
 
 test('the sections the old pages linked to are still there', () => {

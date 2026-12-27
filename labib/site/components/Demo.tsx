@@ -1,7 +1,7 @@
 /** What the pages show of the app: its window with a sales team on one job, the approval card, a phone, a quotation. */
 import type { Lang, Key } from '@/lib/strings';
 import { t } from '@/lib/strings';
-import type { Team, TeamAgent } from '@/lib/catalogue';
+import { faceSrc, type Team, type TeamAgent } from '@/lib/catalogue';
 import { Face } from './Face';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
@@ -10,7 +10,7 @@ import { Words } from './Words';
 
 /** a face that keeps still: a picture of its own (app/faces) */
 export const FaceImg = ({ agent, size, eager = false }: { agent: TeamAgent; size: number; eager?: boolean }) =>
-  <img className="ff-img" src={`/faces/${agent.id}.svg`} alt="" width={size} height={size} loading={eager ? undefined : 'lazy'} decoding="async" />;
+  <img className="ff-img" src={faceSrc(agent)} alt="" width={size} height={size} loading={eager ? undefined : 'lazy'} decoding="async" />;
 
 /** who does what on the sales team, in the catalogue's order (test/facts.test.ts holds the order) */
 export const roles = (sales: Team) => { const [lead, finder, writer, quoter, keeper] = sales.agents as [TeamAgent, TeamAgent, TeamAgent, TeamAgent, TeamAgent]; return { lead, finder, writer, quoter, keeper }; };
