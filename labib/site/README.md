@@ -59,7 +59,7 @@ After changing the first screen's title, the font or the mark, draw the shared l
 | The ready teams, their agents and faces | `labib/packages/catalogue/data` and `@labib/avatar`, read at build time |
 | Legal pages | `docs/legal/*.md` (Arabic part, `---`, English part), rendered by `lib/legal.ts` |
 | Colours, logo, font, the site's address | `labib/packages/brand` |
-| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, assets `Labib-Setup-x64.exe` (not signed yet: the page says what Windows shows) and `Labib-arm64-v8a.apk`. Mac and Linux have none now, and iPhone and the Chrome extension are "coming soon", with no link to a store |
+| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, with every file named there: Windows (not signed yet: the page says what Windows shows), Mac for both chips (no Apple Developer ID yet: the page says how to open it the first time), the two Linux files and the Android APK. Which devices the pages show, and in which order: `lib/devices.ts`. iPhone and the Chrome extension are "coming soon", with no link to a store |
 
 ## Serving it
 

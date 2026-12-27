@@ -1,6 +1,6 @@
 // Checks the built site in out/ (run `pnpm build` first, then `pnpm check`): every page in both languages with the
 // right lang/dir, a title, a description and its alternates; every internal link and #anchor resolves; nothing is
-// loaded from another site; downloads are the Windows installer, the two Linux files and the APK only; Latin digits; nothing left of the old site.
+// loaded from another site; downloads are the Windows installer, the two Mac files, the two Linux files and the APK only; Latin digits; nothing left of the old site.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -15,6 +15,8 @@ const ALLOWED_EXTERNAL = [
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-arm64-v8a.apk',
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-x86_64.AppImage',
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/labib_amd64.deb',
+  'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-arm64.dmg',
+  'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-x64.dmg',
   'https://run.labib.bot/app',
   'mailto:support@labib.bot',
 ];
@@ -80,14 +82,13 @@ test('the legal pages are linked from every page footer, in the page language', 
   }
 });
 
-test('the download page offers Windows, Linux and Android, and names Mac with nothing to download', () => {
+test('the download page offers Windows, Mac, Linux and Android, and says how to open Labib on a Mac the first time', () => {
   for (const path of ['/download/', '/en/download/']) {
     const doc = html(path);
-    for (const file of ALLOWED_EXTERNAL.slice(0, 4)) assert.ok(doc.includes(file), `${path} lacks ${file}`);
-    assert.match(doc, /Mac/);
-    assert.match(doc, /Linux/);
+    for (const file of ALLOWED_EXTERNAL.slice(0, 6)) assert.ok(doc.includes(file), `${path} lacks ${file}`);
+    assert.match(doc, /Open Anyway/);
   }
-  for (const f of walk(OUT).filter((f) => f.endsWith('.html'))) assert.doesNotMatch(readFileSync(f, 'utf8'), /\.dmg|\.msi/i, relative(OUT, f));
+  for (const f of walk(OUT).filter((f) => f.endsWith('.html'))) assert.doesNotMatch(readFileSync(f, 'utf8'), /\.msi/i, relative(OUT, f));
 });
 
 test('legal pages: the owner fields are marked, the rest is filled', () => {

@@ -41,8 +41,8 @@ export const STRINGS = {
   },
   'meta.download.title': { en: 'Download · Labib', ar: 'التنزيل · لبيب' },
   'meta.download.description': {
-    en: 'Labib for Windows and Android, and in the browser for subscribers.',
-    ar: 'تنزيل لبيب لنظام Windows وتطبيق Android، وفتحه من المتصفح للمشتركين.',
+    en: 'Labib for Windows, Mac, Linux and Android, and in the browser for subscribers.',
+    ar: 'تنزيل لبيب لأنظمة Windows وMac وLinux وتطبيق Android، وفتحه من المتصفح للمشتركين.',
   },
   'meta.account.title': { en: 'My Account · Labib', ar: 'حسابي · لبيب' },
   'meta.account.description': {
@@ -346,6 +346,7 @@ export const STRINGS = {
   'devices.subscribers': { en: 'For subscribers', ar: 'للمشتركين' },
   'devices.soon': { en: 'Coming soon', ar: 'قريبا' },
   'devices.windows': { en: 'Labib and the agents run on it.', ar: 'عليه يعمل لبيب والوكلاء.' },
+  'devices.mac': { en: 'Labib and the agents run on it.', ar: 'عليه يعمل لبيب والوكلاء.' },
   'devices.linux': { en: 'Labib and the agents run on it.', ar: 'عليه يعمل لبيب والوكلاء.' },
   'devices.android': { en: 'An app you download from this site.', ar: 'تطبيق يُنزّل من هذا الموقع.' },
   'devices.web': { en: 'Web browser', ar: 'المتصفح' },
@@ -398,10 +399,10 @@ export const STRINGS = {
     en: 'Yes. The app, the ready-made teams and the skills come in Arabic and English, and you can write to agents in either.',
     ar: 'نعم. التطبيق والفرق الجاهزة والمهارات متاحة بالعربية والإنجليزية، ويمكن مراسلة الوكلاء بأي منهما.',
   },
-  'faq.os.q': { en: 'Is there a version for Mac or iPhone?', ar: 'هل توجد نسخة لـ Mac أو iPhone؟' },
+  'faq.os.q': { en: 'Is there a version for Mac and iPhone?', ar: 'هل توجد نسخة لـ Mac وiPhone؟' },
   'faq.os.a': {
-    en: 'Not now. Labib runs on Windows and Linux, on Android phones and, for subscribers, in a web browser. The iPhone app is in testing.',
-    ar: 'ليس الآن. يعمل لبيب على Windows وLinux وجوالات Android، ومن المتصفح للمشتركين. تطبيق iPhone قيد التجربة.',
+    en: 'For Mac, yes. Labib also runs on Windows and Linux, on Android phones and, for subscribers, in a web browser. The iPhone app is in testing.',
+    ar: 'نسخة Mac متاحة. ويعمل لبيب أيضا على Windows وLinux وجوالات Android، ومن المتصفح للمشتركين. تطبيق iPhone قيد التجربة.',
   },
   'faq.cancel.q': { en: 'Can I cancel a subscription?', ar: 'هل يمكن إلغاء الاشتراك؟' },
   'faq.cancel.a': {
@@ -552,8 +553,6 @@ export const STRINGS = {
 
   // ---------- download ----------
   'download.title': { en: 'Download Labib', ar: 'تنزيل لبيب' },
-  // the title's second line, on a colour
-  'download.title.on': { en: 'for Windows, Linux and Android', ar: 'على Windows وLinux وAndroid' },
   'download.pick': { en: 'Devices', ar: 'الأجهزة' },
   'download.sub': {
     en: 'Labib is in a trial before its launch. These links are for the latest version. To report a problem: {email}',
@@ -568,6 +567,15 @@ export const STRINGS = {
     en: 'Windows may ask whether you trust the file, because it isn’t digitally signed yet. If you downloaded it from this page, choose “More info”, then “Run anyway”.',
     ar: 'قد يسألك Windows هل تثق بالملف، لأنه غير موقّع رقميا بعد. إذا نزّلته من هذه الصفحة، فاختر «مزيد من المعلومات» (More info) ثم «التشغيل على أي حال» (Run anyway).',
   },
+  'download.mac.body': { en: 'Labib and the agents run here, as on Windows. There is a file for Macs with an Apple chip (M1 and later), and one for Macs with an Intel processor.', ar: 'عليه يعمل لبيب والوكلاء كما في Windows. ملف لأجهزة Mac بمعالج Apple (M1 وما بعده)، وملف للأجهزة بمعالج Intel.' },
+  'download.mac.cta': { en: 'Download for Apple chip', ar: 'تنزيل لمعالج Apple' },
+  'download.mac.other': { en: 'Download for Intel', ar: 'تنزيل لمعالج Intel' },
+  'download.mac.needs': { en: 'macOS 13 or later', ar: 'نظام macOS 13 أو أحدث' },
+  'download.mac.how': {
+    en: 'macOS stops Labib the first time, because Apple hasn’t verified it yet. If you downloaded it from this page, try to open it once, then open System Settings, choose Privacy & Security, and press “Open Anyway”.',
+    ar: 'يمنع macOS فتح لبيب في المرة الأولى، لأن Apple لم تتحقق منه بعد. إذا نزّلته من هذه الصفحة، فحاول فتحه مرة، ثم افتح «إعدادات النظام» (System Settings) واختر «الخصوصية والأمن» (Privacy & Security) ثم «فتح على أي حال» (Open Anyway).',
+  },
+  'download.mac.updates': { en: 'On a Mac, Labib doesn’t update itself yet. New versions are downloaded from this page.', ar: 'لا يحدّث لبيب نفسه على Mac حتى الآن. النسخ الجديدة تُنزّل من هذه الصفحة.' },
   'download.linux.body': { en: 'Labib and the agents run here, as on Windows. The deb package is for Ubuntu and Debian, and AppImage is for other distributions.', ar: 'عليه يعمل لبيب والوكلاء كما في Windows. حزمة deb لنظامي Ubuntu وDebian، وملف AppImage لبقية التوزيعات.' },
   'download.linux.cta': { en: 'Download for Ubuntu and Debian', ar: 'تنزيل لنظامي Ubuntu وDebian' },
   'download.linux.other': { en: 'AppImage', ar: 'ملف AppImage' },
@@ -586,8 +594,6 @@ export const STRINGS = {
   'download.iphone.body': { en: 'The app is being tested before release. Until then you can message agents from an iPhone in Telegram.', ar: 'التطبيق قيد التجربة قبل نشره. وحتى ذلك الوقت يمكن مراسلة الوكلاء من iPhone عبر Telegram.' },
   'download.mini.me': { en: 'Where is the chairs quotation?', ar: 'أين وصل عرض الكراسي؟' },
   'download.mini.says': { en: 'It’s ready, and waiting for your OK to send.', ar: 'جاهز، وينتظر موافقتك على الإرسال.' },
-  'download.others': { en: 'Mac', ar: 'أجهزة Mac' },
-  'download.others.body': { en: 'There’s no Mac version right now. With a subscription you can use Labib on a Mac in a browser.', ar: 'لا توجد نسخة لـ Mac الآن. ومع الاشتراك يمكن استخدام لبيب عليها من المتصفح.' },
   'download.next': { en: 'First steps', ar: 'خطوات البداية' },
   'download.next.1': { en: 'Open Labib and add a ready-made team, or create an agent.', ar: 'افتح لبيب وأضف فريقا جاهزا، أو أنشئ وكيلا.' },
   'download.next.2': { en: 'Choose a free AI model, or connect your account with a provider.', ar: 'اختر نموذجا مجانيا، أو اربط حسابك لدى مزوّد ذكاء اصطناعي.' },

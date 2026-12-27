@@ -1,17 +1,21 @@
-import { AppWindow, Bold, FaceImg, Phone, Ready, roles, Say } from '../Demo';
+import { AppWindow, Bold, FaceImg, Phone, roles, Say } from '../Demo';
 import { Cast, type Player } from '../Cast';
+import { Crest } from '../Crest';
 import { Door } from '../Door';
 import { Face } from '../Face';
 import { Footer, Header } from '../Chrome';
+import { Badge, Ground, type Kind } from '../Ground';
 import { House } from '../House';
 import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { Lid } from '../Lid';
+import { Mark } from '../Mark';
 import { Sadu } from '../Sadu';
 import { Stage } from '../Stage';
 import { StarterLine } from '../StarterPrice';
 import { Support, Words } from '../Words';
 import { counts, faceSrc, readStarter, readTeams, type Team, type TeamAgent } from '@/lib/catalogue';
+import { deviceName, DEVICES } from '@/lib/devices';
 import { FACTS } from '@/lib/facts';
 import { PERSONAL } from '@/lib/plans';
 import { CLOTH } from '@/lib/sadu';
@@ -84,18 +88,18 @@ function How({ lang, sales, founders }: { lang: Lang; sales: Team; founders: Tea
   const member = (a: TeamAgent, i: number) => <li key={a.id} className={i ? undefined : 'lead-of'}><FaceImg agent={a} size={54} /><b>{a.name[lang]}</b><small>{i ? t(lang, `work.founding.${i}` as Key) : t(lang, 'how.2.lead')}</small></li>;
   const state = (a: TeamAgent, words: Key, tone?: string) => <li><FaceImg agent={a} size={34} /><span>{a.name[lang]}</span><span className={tone ? `status ${tone}` : 'status'}>{t(lang, words)}</span></li>;
   const bar = (faces: TeamAgent[], name: string) => <div className="win-bar"><span className="stack">{faces.map((a) => <FaceImg key={a.id} agent={a} size={28} />)}</span><b>{name}</b></div>;
-  const scenes = [
-    <div key="1" className="win kit-look">{bar([books], books.name[lang])}<div className="talk"><p className="me">{t(lang, 'how.1.me')}</p><Say lang={lang} agent={books}>{t(lang, 'how.1.says')}<ul className="rows">{bad('how.1.row1')}{bad('how.1.row2')}</ul></Say></div></div>,
-    <div key="2" className="win kit-look">{bar([lead], founders.title[lang])}<ul className="members">{founders.agents.map(member)}</ul></div>,
-    <div key="3" className="win kit-look">{bar([lead, books, lawyer], founders.title[lang])}<div className="talk"><p className="me">{t(lang, 'how.3.me')}</p><Say lang={lang} agent={lead}>{t(lang, 'how.3.says', { lawyer: lawyer.name[lang], books: books.name[lang] })}</Say><ul className="rows">{state(lawyer, 'kit.office.working')}{state(books, 'how.3.done', 'done')}{state(people, 'kit.office.free', 'free')}</ul></div></div>,
-    <div key="4" className="hand"><Phone lang={lang} team={sales} /></div>,
+  const scenes: [Kind, React.ReactNode][] = [
+    ['cloth', <div className="win kit-look">{bar([books], books.name[lang])}<div className="talk"><p className="me">{t(lang, 'how.1.me')}</p><Say lang={lang} agent={books}>{t(lang, 'how.1.says')}<ul className="rows">{bad('how.1.row1')}{bad('how.1.row2')}</ul></Say></div></div>],
+    ['wall', <div className="win kit-look">{bar([lead], founders.title[lang])}<ul className="members">{founders.agents.map(member)}</ul></div>],
+    ['#6cb7d8', <div className="win kit-look">{bar([lead, books, lawyer], founders.title[lang])}<div className="talk"><p className="me">{t(lang, 'how.3.me')}</p><Say lang={lang} agent={lead}>{t(lang, 'how.3.says', { lawyer: lawyer.name[lang], books: books.name[lang] })}</Say><ul className="rows">{state(lawyer, 'kit.office.working')}{state(books, 'how.3.done', 'done')}{state(people, 'kit.office.free', 'free')}</ul></div></div>],
+    ['#74bd83', <div className="hand"><Phone lang={lang} team={sales} /></div>],
   ];
   return (
     <section id="how" aria-labelledby="how-title">
       <div className="wrap">
         <Head id="how-title" title={t(lang, 'how.title')}>{t(lang, 'how.sub')}</Head>
         <ol className="walk" id="phone">
-          {scenes.map((scene, i) => <li key={i}><div className="step"><span className="nums">{i + 1}</span><h3>{t(lang, `how.${i + 1}` as Key)}</h3><p>{t(lang, `how.${i + 1}.body` as Key)}</p></div><div className="scene" aria-hidden={i < 3 || undefined}>{scene}</div></li>)}
+          {scenes.map(([ground, scene], i) => <li key={i}><div className="step"><span className="nums">{i + 1}</span><h3>{t(lang, `how.${i + 1}` as Key)}</h3><p>{t(lang, `how.${i + 1}.body` as Key)}</p></div><Ground on={ground} id={`scene-${i}`} className="scene" heard={i === 3}>{scene}</Ground></li>)}
         </ol>
       </div>
     </section>
@@ -162,8 +166,17 @@ function Asks({ lang, writer }: { lang: Lang; writer: TeamAgent }) {
   );
 }
 
-const TOOLS = [['office', 'dash'], ['learn', 'brain'], ['tasks', 'tasks'], ['routines', 'routine'], ['pages', 'pages'], ['flows', 'flow'], ['notes', 'note']] as const satisfies readonly (readonly [string, IconName])[];
+/** each tool: its picture, the colour it goes by, and what its example stands on */
+const TOOLS = [
+  ['office', 'dash', '#dcb583', 'wall'], ['learn', 'brain', '#a894e0', '#a894e0'],
+  ['tasks', 'tasks', '#e2b948', '#e2b948'], ['routines', 'routine', '#6cb7d8', '#6cb7d8'], ['pages', 'pages', '#74bd83', '#74bd83'],
+  ['flows', 'flow', '#e98390', 'cloth'], ['notes', 'note', '#ef9a55', '#ef9a55'],
+  ['apps', 'puzzle', '#7ba7e6', '#7ba7e6'], ['models', 'brain', '#4bb5a8', 'wall'],
+] as const satisfies readonly (readonly [string, IconName, string, Kind])[];
 const APPS = ['Gmail', 'Google Sheets', 'Excel', 'Slack'];
+/** the example report: six months' bars, cut out of one length of Sadu. In Arabic the months run from the right */
+const BARS = [42, 64, 53, 84, 73, 100];
+const bars = (lang: Lang) => `polygon(${(lang === 'ar' ? [...BARS].reverse() : BARS).map((v, i) => { const x = i * 17.4, top = 100 - v; return `${x}% 100%, ${x}% ${top}%, ${x + 13}% ${top}%, ${x + 13}% 100%`; }).join(', ')})`;
 
 function Kit({ lang, sales }: { lang: Lang; sales: Team }) {
   const { finder, writer, quoter, keeper } = roles(sales);
@@ -173,31 +186,34 @@ function Kit({ lang, sales }: { lang: Lang; sales: Team }) {
   const routine = (agent: TeamAgent, name: Key, when: Key) => <li><FaceImg agent={agent} size={38} /><span>{t(lang, name)}<br /><small>{agent.name[lang]}</small></span><small>{t(lang, when)}</small></li>;
   const state = (agent: TeamAgent, words: Key, tone?: string) => <li><FaceImg agent={agent} size={34} /><span>{agent.name[lang]}</span><span className={tone ? `status ${tone}` : 'status'}>{t(lang, words)}</span></li>;
   const panes: Record<(typeof TOOLS)[number][0], React.ReactNode> = {
-    office: <div className="talk"><p className="me">{t(lang, 'kit.office.q')}</p><p>{t(lang, 'kit.office.a')}</p><ul className="rows">{state(writer, 'kit.office.waiting', 'wait')}{state(finder, 'kit.office.working')}{state(quoter, 'kit.office.working')}{state(keeper, 'kit.office.free', 'free')}</ul></div>,
-    learn: <div className="talk"><p className="me">{t(lang, 'kit.learn.me')}</p><Say lang={lang} agent={quoter}>{t(lang, 'kit.learn.says')}</Say><ul className="rows"><li><Icon name="brain" size={20} /><span>{t(lang, 'kit.learn.line')}</span><Fake>{t(lang, 'demo.undo')}</Fake></li></ul></div>,
+    office: <div className="peek"><div className="heads">{[writer, finder, quoter, keeper].map((a) => <FaceImg key={a.id} agent={a} size={58} />)}</div><div className="kit-look shown"><div className="talk"><p className="me">{t(lang, 'kit.office.q')}</p><p>{t(lang, 'kit.office.a')}</p><ul className="rows">{state(writer, 'kit.office.waiting', 'wait')}{state(finder, 'kit.office.working')}{state(quoter, 'kit.office.working')}{state(keeper, 'kit.office.free', 'free')}</ul></div></div></div>,
+    learn: <div className="kit-look shown"><div className="talk"><p className="me">{t(lang, 'kit.learn.me')}</p><Say lang={lang} agent={quoter}>{t(lang, 'kit.learn.says')}</Say><ul className="rows"><li><Icon name="brain" size={20} /><span>{t(lang, 'kit.learn.line')}</span><Fake>{t(lang, 'demo.undo')}</Fake></li></ul></div></div>,
     tasks: (
-      <ul className="rows">
+      <ul className="kit-look shown rows">
         <li><i className="ring" /><span>{t(lang, 'kit.tasks.one')}<br /><small>{t(lang, 'kit.tasks.from', { name: minutes.name[lang] })}</small></span><span className="pair"><Fake>{t(lang, 'kit.tasks.keep')}</Fake><Fake>{t(lang, 'kit.tasks.dismiss')}</Fake></span></li>
         <li><i className="ring" /><span>{t(lang, 'kit.tasks.two')}</span><span className="chip warn">{t(lang, 'kit.tasks.today')}</span></li>
         <li><i className="ring" /><span>{t(lang, 'kit.tasks.three')}</span><small>{t(lang, 'kit.tasks.thursday')}</small></li>
         <li><i className="ring done"><Icon name="check" size={13} /></i><span><s>{t(lang, 'kit.tasks.done')}</s></span></li>
       </ul>
     ),
-    routines: <ul className="rows">{routine(day, 'kit.routines.brief', 'kit.routines.briefWhen')}{routine(tenders, 'kit.routines.tenders', 'kit.routines.tendersWhen')}{routine(minutes, 'kit.routines.open', 'kit.routines.openWhen')}</ul>,
-    flows: <ol className="steps">{[t(lang, 'kit.flows.one'), t(lang, 'kit.flows.two', { name: quoter.name[lang] }), t(lang, 'kit.flows.three'), t(lang, 'kit.flows.four', { name: writer.name[lang] })].map((s, i) => <li key={s}>{i ? <Icon name="arrow" size={20} flip /> : null}<span>{s}</span></li>)}</ol>,
-    notes: <div className="card paper"><b>{t(lang, 'kit.notes.name')}</b><p>{t(lang, 'kit.notes.text')}</p></div>,
-    pages: <div className="card paper"><div className="top-line"><b>{t(lang, 'kit.pages.name')}</b><span className="small">{t(lang, 'demo.quote.example')}</span></div><svg className="bars" viewBox="0 0 386 120" preserveAspectRatio="none" aria-hidden="true">{[46, 70, 58, 92, 80, 110].map((v, i) => <rect key={v} x={i * 68} y={120 - v} width="46" height={v} rx="5" fill="var(--sage)" opacity={i === 5 ? undefined : 0.55} />)}</svg></div>,
+    routines: <ul className="kit-look shown rows">{routine(day, 'kit.routines.brief', 'kit.routines.briefWhen')}{routine(tenders, 'kit.routines.tenders', 'kit.routines.tendersWhen')}{routine(minutes, 'kit.routines.open', 'kit.routines.openWhen')}</ul>,
+    flows: <ol className="kit-look steps">{([['mail', null, t(lang, 'kit.flows.one')], [null, quoter, t(lang, 'kit.flows.two', { name: quoter.name[lang] })], ['check', null, t(lang, 'kit.flows.three')], [null, writer, t(lang, 'kit.flows.four', { name: writer.name[lang] })]] as const).map(([icon, agent, words]) => <li key={words}>{agent ? <FaceImg agent={agent} size={44} /> : <i><Icon name={icon!} size={22} /></i>}<b>{words}</b></li>)}</ol>,
+    notes: <div className="kit-look leaflet"><b>{t(lang, 'kit.notes.name')}</b><p>{t(lang, 'kit.notes.text')}</p></div>,
+    pages: <div className="kit-look shown"><div className="top-line"><b>{t(lang, 'kit.pages.name')}</b><span className="small">{t(lang, 'demo.quote.example')}</span></div><div className="woven" style={{ clipPath: bars(lang) }}><Sadu grid={CLOTH} cell={3} id="report-cloth" fill /></div></div>,
+    apps: <div className="hub"><Mark />{APPS.map((x) => <b key={x} className="kit-look">{x}</b>)}</div>,
+    models: <ul className="gates">{[t(lang, 'kit.models.free'), 'Claude Code', 'Codex'].map((x, i) => <li key={x}><b>{x}</b><Door id={`gate-${i}`} open={[78, 52, 52][i]!}><Mark /></Door></li>)}</ul>,
   };
-  const names = (list: string[]) => <ul className="names">{list.map((x) => <li key={x}>{x}</li>)}</ul>;
-  const tile = (id: string, icon: IconName, inside: React.ReactNode) => <li key={id} className={`tile ${id}`}><h3><Icon name={icon} size={21} />{t(lang, `kit.${id}.title` as Key)}</h3><p>{t(lang, `kit.${id}.body` as Key)}</p>{inside}</li>;
   return (
     <section id="office" aria-labelledby="kit-title">
       <div className="wrap">
         <Head id="kit-title" title={t(lang, 'kit.title')} />
         <ul className="bento">
-          {TOOLS.map(([id, icon]) => tile(id, icon, <div className="kit-look shown">{panes[id]}</div>))}
-          {tile('apps', 'puzzle', names(APPS))}
-          {tile('models', 'brain', names([t(lang, 'kit.models.free'), 'Claude Code', 'Codex']))}
+          {TOOLS.map(([id, icon, color, ground]) => (
+            <li key={id} className={`tile ${id}`} style={{ '--c': color } as React.CSSProperties}>
+              <div className="says"><h3><Badge icon={icon} color={color} />{t(lang, `kit.${id}.title`)}</h3><p>{t(lang, `kit.${id}.body`)}</p></div>
+              <Ground on={ground} id={`tile-${id}`} className="show" heard={id === 'apps' || id === 'models'}>{panes[id]}</Ground>
+            </li>
+          ))}
         </ul>
       </div>
     </section>
@@ -206,16 +222,17 @@ function Kit({ lang, sales }: { lang: Lang; sales: Team }) {
 
 /** the free version beside the subscription; a button closes the visitor's computer, and the cloud one carries on */
 function Cloud({ lang }: { lang: Lang }) {
-  const gets: [Key, string][] = [
-    WHOLE_LABIB_IN_CLOUD ? ['whole.get', t(lang, 'whole.get.body')] : ['cloud.get.computer', t(lang, 'cloud.get.computer.body')],
-    ['cloud.get.open', t(lang, 'cloud.get.open.body')],
-    ['cloud.get.channels', t(lang, 'cloud.get.channels.body')],
-    ['cloud.get.voice', t(lang, 'cloud.get.voice.body', { ...HOURS, free: FACTS.freeVoiceMinutes })],
-    ['cloud.get.share', t(lang, 'cloud.get.share.body')],
-    ['cloud.get.end', t(lang, WHOLE_LABIB_IN_CLOUD ? 'whole.end.body' : 'cloud.get.end.body', { days: FACTS.keepDays })],
+  type Row = [Key, string, IconName, string];
+  const gets: Row[] = [
+    WHOLE_LABIB_IN_CLOUD ? ['whole.get', t(lang, 'whole.get.body'), 'cloud', '#74bd83'] : ['cloud.get.computer', t(lang, 'cloud.get.computer.body'), 'cloud', '#74bd83'],
+    ['cloud.get.open', t(lang, 'cloud.get.open.body'), 'laptop', '#6cb7d8'],
+    ['cloud.get.channels', t(lang, 'cloud.get.channels.body'), 'chat', '#4bb5a8'],
+    ['cloud.get.voice', t(lang, 'cloud.get.voice.body', { ...HOURS, free: FACTS.freeVoiceMinutes }), 'voice', '#a894e0'],
+    ['cloud.get.share', t(lang, 'cloud.get.share.body'), 'share', '#ef9a55'],
+    ['cloud.get.end', t(lang, WHOLE_LABIB_IN_CLOUD ? 'whole.end.body' : 'cloud.get.end.body', { days: FACTS.keepDays }), 'disk', '#e98390'],
   ];
-  const free = (['when', 'agents', 'channels', 'voice', 'ai'] as const).map((r): [Key, string] => [`row.${r}`, t(lang, `row.${r}.free`, { free: FACTS.freeVoiceMinutes })]);
-  const list = (rows: [Key, string][]) => <ul className="gets">{rows.map(([name, body]) => <li key={name}><Icon name="check" size={18} /><span><b>{t(lang, name)}</b>{body}</span></li>)}</ul>;
+  const free = ([['when', 'routine', '#e2b948'], ['agents', 'user', '#ef9a55'], ['channels', 'chat', '#4bb5a8'], ['voice', 'voice', '#a894e0'], ['ai', 'brain', '#7ba7e6']] as const).map(([r, icon, color]): Row => [`row.${r}`, t(lang, `row.${r}.free`, { free: FACTS.freeVoiceMinutes }), icon, color]);
+  const list = (rows: Row[]) => <ul className="gets">{rows.map(([name, body, icon, color]) => <li key={name}><Badge icon={icon} color={color} /><span><b>{t(lang, name)}</b>{body}</span></li>)}</ul>;
   return (
     <section id="cloud" aria-labelledby="cloud-title">
       <div className="wrap">
@@ -231,18 +248,20 @@ function Cloud({ lang }: { lang: Lang }) {
 }
 
 function Devices({ lang }: { lang: Lang }) {
-  const dev = (icon: IconName, name: string, line: Key, state: Key, on = true) => <li className={on ? undefined : 'later'}><Icon name={icon} size={30} /><b>{name}</b><small>{t(lang, line)}</small><Ready on={on}>{t(lang, state)}</Ready></li>;
   return (
     <section id="where" aria-labelledby="devices-title">
       <div className="wrap">
         <Head id="devices-title" title={t(lang, 'devices.title')}>{t(lang, 'devices.sub')}</Head>
         <ul className="dev-list">
-          {dev('laptop', 'Windows', 'devices.windows', 'devices.now')}
-          {dev('laptop', 'Linux', 'devices.linux', 'devices.now')}
-          {dev('phone', 'Android', 'devices.android', 'devices.now')}
-          {dev('cloud', t(lang, 'devices.web'), 'devices.web.line', 'devices.subscribers')}
-          {dev('puzzle', t(lang, 'devices.chrome'), 'devices.chrome.line', 'devices.soon', false)}
-          {dev('phone', 'iPhone', 'devices.iphone.line', 'devices.soon', false)}
+          {DEVICES.map((d) => (
+            <li key={d.id} className={d.state === 'devices.soon' ? 'later' : undefined}>
+              <a href={href(lang, `/download/#${d.id}`)}>
+                <span className="spot" style={{ '--c': d.color } as React.CSSProperties}><Mark kind={d.kind} eyes={d.state === 'devices.soon' ? 'closed' : 'open'} /></span>
+                <b>{deviceName(lang, d)}<span className={d.state === 'devices.now' ? 'chip' : 'chip warn'}>{t(lang, d.state)}</span></b>
+                <small>{t(lang, d.line)}</small>
+              </a>
+            </li>
+          ))}
         </ul>
         <p className="center after"><a className="link" href={href(lang, '/download/')}>{t(lang, 'devices.all')}</a></p>
       </div>
@@ -255,7 +274,10 @@ function Questions({ lang }: { lang: Lang }) {
   return (
     <section id="faq" aria-labelledby="faq-title">
       <div className="wrap faq">
-        <div className="words"><h2 id="faq-title">{t(lang, 'faq.title')}</h2><p><Words text={t(lang, 'faq.sub')} parts={{ email: <Support /> }} /></p></div>
+        <div className="facade">
+          <Crest id="faq" />
+          <div className="words"><h2 id="faq-title">{t(lang, 'faq.title')}</h2><p><Words text={t(lang, 'faq.sub')} parts={{ email: <Support /> }} /></p><span className="niche" aria-hidden="true"><Mark /></span></div>
+        </div>
         <div>{(['free', 'ai', 'apps', 'data', 'hosting', 'arabic', 'os', 'cancel'] as const).map((q) => <details key={q}><summary><span>{t(lang, `faq.${q}.q`)}</span><Icon name="plus" size={20} /></summary><p>{t(lang, `faq.${q}.a`, params)}</p></details>)}</div>
       </div>
     </section>

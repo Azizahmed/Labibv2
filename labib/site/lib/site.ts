@@ -14,14 +14,15 @@ export const SUPPORT_EMAIL = 'support@labib.bot';
 export const WEB_APP = { url: `${SITE.api}/app`, label: `${new URL(SITE.api).host}/app` } as const;
 
 /**
- * The public release repository's latest assets. The release must carry files with exactly these names. Only what the
- * latest release has is here: no Mac build is published now (checked 2026-12-27, v2026.1227.2). `mb`: about how
- * big each is, for someone on a phone's data; look at it again with each release.
+ * The public release repository's latest assets. The release must carry files with exactly these names, so every release
+ * has all of them. `mb`: about how big each is, for someone on a phone's data; look at it again with each release.
  */
 const RELEASES = 'https://github.com/Azizahmed/labib-releases/releases/latest/download';
 export const DOWNLOADS = {
   windows: { url: `${RELEASES}/Labib-Setup-x64.exe`, file: 'Labib-Setup-x64.exe', mb: 160 },
-  linux: { url: `${RELEASES}/labib_amd64.deb`, file: 'labib_amd64.deb', mb: 140 },
+  mac: { url: `${RELEASES}/Labib-arm64.dmg`, file: 'Labib-arm64.dmg', mb: 180 },
+  macIntel: { url: `${RELEASES}/Labib-x64.dmg`, file: 'Labib-x64.dmg', mb: 190 },
+  linux: { url: `${RELEASES}/labib_amd64.deb`, file: 'labib_amd64.deb', mb: 150 },
   appImage: { url: `${RELEASES}/Labib-x86_64.AppImage`, file: 'Labib-x86_64.AppImage', mb: 190 },
   android: { url: `${RELEASES}/Labib-arm64-v8a.apk`, file: 'Labib-arm64-v8a.apk', mb: 30 },
 } as const;

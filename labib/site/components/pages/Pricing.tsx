@@ -1,4 +1,5 @@
 import { Footer, Header } from '../Chrome';
+import { Badge } from '../Ground';
 import { Icon } from '../Icon';
 import type { IconName } from '../icons';
 import { FaceImg } from '../Demo';
@@ -54,7 +55,6 @@ function Card({ lang, plan, faces, price, children }: { lang: Lang; plan: CloudP
 
 /** each row's picture and its colour */
 const ROWS = { when: ['routine', '#e2b948'], where: ['laptop', '#6cb7d8'], channels: ['chat', '#74bd83'], agents: ['user', '#ef9a55'], voice: ['voice', '#a894e0'], ai: ['brain', '#4bb5a8'], whole: ['disk', '#e98390'] } as const satisfies Record<string, readonly [IconName, string]>;
-const Badge = ({ icon, color }: { icon: IconName; color: string }) => <span className="badge" style={{ background: color }}><Icon name={icon} size={20} /></span>;
 
 function Compare({ lang }: { lang: Lang }) {
   const [least, most] = [PERSONAL[0]!, PERSONAL.at(-1)!];
