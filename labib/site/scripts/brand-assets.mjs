@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Copies what the site shows of Labib's brand from labib/packages/brand into public/brand/ (git-ignored), so the
- * mark, the icons, the logo and the IBM Plex Sans Arabic font have one home: @labib/brand. Runs before `next dev` and `next build`.
+ * mark, the icons, the logo and the font have one home: @labib/brand. Runs before `next dev` and `next build`.
  */
 import { copyFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,18 +20,15 @@ const FILES = {
   'icons/icon-512.png': 'icon-512.png',
   // the emails' (labib/server/src/adapters/messaging/template.ts): its address stays, or emails already sent lose their picture
   'logo/email-mark.png': 'email-mark.png',
-  'fonts/IBMPlexSansArabic-OFL.txt': 'IBMPlexSansArabic-OFL.txt',
 };
 
-// the site's font, as named in the one place that says it (packages/brand/src/webLook.ts)
-for (const [, f] of readFileSync(join(brand, '..', 'src', 'webLook.ts'), 'utf8').matchAll(/file: '([^']+\.woff2)'/g)) FILES[`fonts/${f}`] = f;
+// the site's font, Thmanyah (components/Root.tsx says why it may be served): titles in Serif Display, the rest in Serif Text
+for (const f of ['serifdisplay-Medium', 'serifdisplay-Bold', 'serifdisplay-Black', 'seriftext-Regular', 'seriftext-Medium', 'seriftext-Bold']) FILES[`fonts/thmanyah${f}.woff2`] = `thmanyah${f}.woff2`;
 
-// made afresh, so a file this list no longer names (Thmanyah's, which may not be served) is not published from an earlier build
+// made afresh, so a file this list no longer names is not published from an earlier build
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (const [from, to] of Object.entries(FILES)) copyFileSync(join(brand, from), join(out, to));
-// the headings' font is the site's own (fonts/, Open Font License), so it goes beside them with its licence
-for (const f of ['Alexandria-arabic.woff2', 'Alexandria-latin.woff2', 'Alexandria-OFL.txt']) copyFileSync(join(site, 'fonts', f), join(out, f));
 // at the root too: browsers and feed readers ask for /favicon.ico whatever the page says (git-ignored as well)
 copyFileSync(join(brand, 'icons/icon.ico'), join(site, 'public', 'favicon.ico'));
 console.log(`brand assets copied to ${out}`);

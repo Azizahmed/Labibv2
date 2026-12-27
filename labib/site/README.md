@@ -19,13 +19,13 @@ pnpm dev                          # http://localhost:3000 while editing
 
 The output is **`labib/site/out/`** (git-ignored): one `index.html` per page (`/pricing/index.html`,
 `/en/legal/terms/index.html`…), `404.html`, `sitemap.xml`, `robots.txt`, `_next/` (scripts and CSS), `faces/` (each ready agent's face, `app/faces`),
-`social/` (the picture a shared link shows) and `brand/` (the favicons, the emails' mark and the two fonts, copied by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
+`social/` (the picture a shared link shows) and `brand/` (the favicons, the emails' mark and the font, copied by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
 
 ## The look
 
 The site has its own look, drawn from Saudi craft: a Sadu cloth (`lib/sadu.ts`, `components/Sadu.tsx`) and a Najdi house
-with painted doors (`House.tsx`, `Door.tsx`). Its colours, light and dark, are in `lib/palette.ts`. Headings are in
-Alexandria (`fonts/`, Open Font License), the rest in `WEB_FONT` from `@labib/brand`, as is the moving mark. Pieces of the
+with painted doors (`House.tsx`, `Door.tsx`). Its colours, light and dark, are in `lib/palette.ts`. The font is
+Thmanyah from `@labib/brand` (titles Serif Display, the rest Serif Text), as is the moving mark. Pieces of the
 app keep the app's own colours (`.kit-look`). `components/Root.tsx` puts it all in every page's head. The design before
 this one is `docs/design/website-2027/`.
 
@@ -88,6 +88,6 @@ The earlier one-page site's `legal/*.html` addresses now live at `/legal/<page>/
 ## Third-party parts
 
 Next.js, React and React DOM (MIT), marked (MIT) render the pages; vitest (MIT) and TypeScript (Apache-2.0) only test
-and type-check. The shipped files contain Next.js/React's runtime, IBM Plex Sans Arabic (SIL OFL 1.1, its licence
-served at `/brand/IBMPlexSansArabic-OFL.txt`), and the agents' faces from `@labib/avatar` (MIT AND Apache-2.0, the
+and type-check. The shipped files contain Next.js/React's runtime, Thmanyah (its own licence, `labib/packages/brand/assets/fonts/Thmanyah-LICENSE.pdf`:
+a website needs Thmanyah's written yes, see `components/Root.tsx`), and the agents' faces from `@labib/avatar` (MIT AND Apache-2.0, the
 owner's Fluffy Avatars kit), and a few icons from Hugeicons' free set (MIT; `components/icons.ts`), the app's own set.

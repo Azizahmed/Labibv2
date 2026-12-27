@@ -115,16 +115,17 @@ test('nothing is loaded from another site, and no cookies or trackers', () => {
   }
 });
 
-test('Thmanyah, which may not be served without a written licence, is in no file; the font is Plex with its licence', () => {
-  for (const f of walk(OUT)) {
-    assert.doesNotMatch(relative(OUT, f), /thmanyah/i);
-    if (/\.(css|js|html|txt)$/.test(f)) assert.doesNotMatch(readFileSync(f, 'utf8'), /thmanyah/i, relative(OUT, f));
-  }
+test('the font is Thmanyah, and every font file the pages name is there', () => {
   // the font's rules are in each page's head (components/Root.tsx)
   const css = [...walk(OUT).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')), html('/')].join('');
-  const files = attrs(css, /url\(["']?(\/brand\/[^"')]+)["']?\)/g);
-  assert.ok(files.length >= 2, 'no font files named');
-  for (const file of [...files, '/brand/IBMPlexSansArabic-OFL.txt']) assert.ok(existsSync(join(OUT, file)), `${file} is missing`);
+  const files = [...new Set(attrs(css, /url\(["']?(\/brand\/[^"')]+)["']?\)/g))];
+  assert.equal(files.length, 6);
+  for (const file of files) {
+    assert.match(file, /^\/brand\/thmanyahserif(display|text)-\w+\.woff2$/);
+    assert.ok(existsSync(join(OUT, file)), `${file} is missing`);
+  }
+  // no other cut of the font, and nothing of the earlier one, is served
+  assert.deepEqual(walk(OUT).filter((f) => /\.(woff2?|ttf|otf)$/.test(f) && f.includes('brand')).length, 6);
 });
 
 test('nothing left of the earlier site', () => {
