@@ -1,5 +1,5 @@
 /**
- * The new-agent page as it opens ("Describe who you need"): describe the job in a box, or start from a role, or hire a whole
+ * The new-agent page as it opens ("Describe the agent you need"): describe the job in a box, or start from a role, or hire a whole
  * team, or bring an agent in from a file. Beside it the agent takes shape on a card (`AgentPreview`), which the page keeps
  * beside every later step. What is typed goes to the agent builder (BuilderInterview.tsx), whose questions show in this
  * same page, under the same heading, in place of the roles.

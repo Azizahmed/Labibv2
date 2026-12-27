@@ -139,7 +139,7 @@ describe('the health check', () => {
     expect(en.match(/>Run it now</g)).toHaveLength(2);
     await arabic();
     const ar = renderToStaticMarkup(createElement(HealthCard, { name: 'حصة', problems, onConnect: () => {}, onRun: () => {}, onHide: () => {} }));
-    expect(ar).toContain('حصة يحتاج انتباهك');
+    expect(ar).toContain('يحتاج حصة إلى انتباه');
     expect(ar).toContain('جداول غير مربوط، فلا يستطيع حصة استخدامه.');
     expect(ar).toContain('فشل الروتين «Morning research» في آخر تشغيل له.');
     expect(ar).toContain('>ربط<');
@@ -196,7 +196,7 @@ describe('connecting what a hired agent needs', () => {
     expect(en).toContain('>Done<');
     await arabic();
     const ar = renderToStaticMarkup(createElement(ConnectNeeds, { name: 'حصة', apps: ['gmail', 'site:x.com'], bridge, onDone: () => {} }));
-    expect(ar).toContain('تمت إضافة حصة');
+    expect(ar).toContain('أُضيف حصة');
     expect(ar).toContain('>ربط<');
     expect(ar).toContain('سجّل الدخول إلى إكس في المتصفح مرة واحدة');
     setLocale('en');

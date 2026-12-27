@@ -593,6 +593,7 @@
 | `packages/chat-core/src/releases.ts`، `whatsNew.test.ts` | «ما الجديد» لنسخة 2026.1227.2 | يراها الناس بعد التحديث | نسخة Windows 2026.1227.2، 2026-12-27 |
 | `packages/chat-core/src/i18n/upstream/{chat,core,main,prefs,shell}.ar.ts`، `packages/chat-core/src/i18n/translations.ts`، `packages/chat-core/src/releases.ts` | مراجعة ثانية للنصوص العربية: الأزرار مصادر («إعادة المحاولة»)، والنجاح بفعل قصير («حُفظ الرمز» بدل «تم حفظ الرمز»)، والحالة الفارغة «لا توجد…» | نبرة واحدة في كل شاشة | نصوص البرنامج، 2026-12-27 |
 | `apps/desktop/src/renderer/src/features/routines/RoutineDialog.tsx` | حُذف السطر الشارح تحت «مكان النتيجة» | كان يكرر اسم الحقل | نصوص البرنامج، 2026-12-27 |
+| `packages/chat-core/src/{schedule,format,forms}.ts`، `i18n/upstream/{shared,shell}.{ar,en}.ts`، `packages/mcp-bridge/src/tools.ts`، `apps/desktop/src/renderer/src/features/routines/{RoutineDialog,SchedulePicker,scheduleParts}.tsx`، `scheduleSentence.ts`، `routineWords.ts`، `features/workflows/NodeCard.tsx`، `dev/{mockData,mockMessages}.ts` | أيام العمل في الروتين من الأحد إلى الخميس (`0-4`)، ويُكتب المدى بأيامه. الروتين المحفوظ من الاثنين إلى الجمعة (`1-5`) يبقى كما هو ويُسمّى بأيامه | أسبوع العمل في السعودية | قرار المالك، 2026-12-27 |
 
 ## سجل الدمج
 

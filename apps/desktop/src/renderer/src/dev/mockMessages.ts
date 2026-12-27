@@ -219,18 +219,18 @@ function mainThread(opts: MockOptions): Message[] {
           },
         },
         {
-          type: 'question', questionId: 'q_mock_routine', question: 'Labib wants to set up a routine: Morning expense check (every weekday at 09:00)', options: ['Allow', 'Don’t allow'],
+          type: 'question', questionId: 'q_mock_routine', question: 'Labib wants to set up a routine: Morning expense check (Sunday to Thursday at 09:00)', options: ['Allow', 'Don’t allow'],
           form: {
             kind: 'routine',
             fields: [
               { id: 'name', label: 'Name', type: 'text', required: true, options: [], value: 'Morning expense check' },
-              { id: 'repeat', label: 'Repeat', type: 'choice', required: true, options: ['Every hour', 'Every day', 'Weekdays', 'Certain days', 'Monthly'], value: 'Weekdays' },
+              { id: 'repeat', label: 'Repeat', type: 'choice', required: true, options: ['Every hour', 'Every day', 'Sunday to Thursday', 'Certain days', 'Monthly'], value: 'Sunday to Thursday' },
               { id: 'time', label: 'At', type: 'time', required: true, options: [], value: '09:00' },
-              { id: 'days', label: 'On', type: 'multichoice', required: false, options: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], value: 'Mon,Tue,Wed,Thu,Fri', hint: 'For “Certain days”.' },
+              { id: 'days', label: 'On', type: 'multichoice', required: false, options: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], value: 'Sun,Mon,Tue,Wed,Thu', hint: 'For “Certain days”.' },
               { id: 'day', label: 'Day of the month', type: 'number', required: false, options: [], hint: 'For “Monthly”: 1 to 31.' },
               { id: 'results', label: 'Results', type: 'choice', required: true, options: ['Notify me when done', 'Keep them in the chat'], value: 'Notify me when done' },
             ],
-            routine: { prompt: 'Go through yesterday’s receipts in the inbox folder, add them to the expenses sheet and tell me anything over ₹5,000.', schedule: '0 9 * * 1-5', action: 'create', changes: [] },
+            routine: { prompt: 'Go through yesterday’s receipts in the inbox folder, add them to the expenses sheet and tell me anything over ₹5,000.', schedule: '0 9 * * 0-4', action: 'create', changes: [] },
           },
         },
         {
@@ -239,7 +239,7 @@ function mainThread(opts: MockOptions): Message[] {
             kind: 'routine',
             fields: [
               { id: 'name', label: 'Name', type: 'text', required: true, options: [], value: 'Weekly digest' },
-              { id: 'repeat', label: 'Repeat', type: 'choice', required: true, options: ['Every hour', 'Every day', 'Weekdays', 'Certain days', 'Monthly'], value: 'Certain days' },
+              { id: 'repeat', label: 'Repeat', type: 'choice', required: true, options: ['Every hour', 'Every day', 'Sunday to Thursday', 'Certain days', 'Monthly'], value: 'Certain days' },
               { id: 'time', label: 'At', type: 'time', required: true, options: [], value: '17:00' },
               { id: 'days', label: 'On', type: 'multichoice', required: false, options: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], value: 'Thu', hint: 'For “Certain days”.' },
               { id: 'day', label: 'Day of the month', type: 'number', required: false, options: [], hint: 'For “Monthly”: 1 to 31.' },

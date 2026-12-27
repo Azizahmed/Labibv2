@@ -736,7 +736,7 @@ export const ar: Record<string, string> = {
   'settings.deleteAccount.hint': 'تُفتح صفحة الحساب في المتصفح. يُحذف الحساب بعد 14 يوما من الطلب، ويمكن التراجع خلالها.',
   'settings.about': 'حول',
   'settings.version': 'الإصدار',
-  'settings.update': 'احصل على أحدث إصدار',
+  'settings.update': 'أحدث إصدار',
   'settings.update.hint': 'يفتح صفحة تنزيل لبيب',
   'settings.appearance': 'المظهر',
   'settings.theme.auto': 'مثل الجوال',

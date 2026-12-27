@@ -497,7 +497,7 @@ export const en = {
   // a routine: new or edit
   'routines.freq.hourly': 'Every hour',
   'routines.freq.daily': 'Every day',
-  'routines.freq.weekdays': 'Weekdays',
+  'routines.freq.weekdays': 'Sunday to Thursday',
   'routines.freq.days': 'On certain days',
   'routines.freq.monthly': 'Monthly',
   'routines.freq.custom': 'Advanced (cron)',
@@ -1425,7 +1425,7 @@ export const en = {
   'planning.sched.from': 'from',
   'planning.sched.to': 'to',
   'planning.sched.everyDay': 'Every day',
-  'planning.sched.weekdays': 'Weekdays',
+  'planning.sched.weekdays': 'Sun–Thu',
   'planning.sched.weekends': 'Weekends',
   'planning.sched.hour': 'Hour',
   'planning.sched.minute': 'Minute',

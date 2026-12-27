@@ -19,9 +19,9 @@ const WORDS: [string, string][] = [
   ['Name', 'الاسم'], ['Schedule (cron)', 'الموعد (cron)'], ['Minute, hour, day of month, month, day of week.', 'الدقيقة، الساعة، يوم الشهر، الشهر، يوم الأسبوع.'],
   ['Repeat', 'التكرار'], ['At minute', 'عند الدقيقة'], ['0 to 59', 'من 0 إلى 59'], ['At', 'الساعة'], ['For “Certain days”.', 'لـ«أيام محددة».'],
   ['Day of the month', 'يوم الشهر'], ['For “Monthly”: 1 to 31.', 'لـ«شهريا»: من 1 إلى 31.'], ['Results', 'النتائج'],
-  ['Every hour', 'كل ساعة'], ['Every day', 'كل يوم'], ['Weekdays', 'من الإثنين إلى الجمعة'], ['Certain days', 'أيام محددة'], ['Monthly', 'شهريا'],
+  ['Every hour', 'كل ساعة'], ['Every day', 'كل يوم'], ['Sunday to Thursday', 'من الأحد إلى الخميس'], ['Weekdays', 'من الاثنين إلى الجمعة'], ['Certain days', 'أيام محددة'], ['Monthly', 'شهريا'],
   ['Notify me when done', 'نبّهني عند الانتهاء'], ['Keep them in the chat', 'اتركها في المحادثة'],
-  ['Sun', 'الأحد'], ['Mon', 'الإثنين'], ['Tue', 'الثلاثاء'], ['Wed', 'الأربعاء'], ['Thu', 'الخميس'], ['Fri', 'الجمعة'], ['Sat', 'السبت'],
+  ['Sun', 'الأحد'], ['Mon', 'الاثنين'], ['Tue', 'الثلاثاء'], ['Wed', 'الأربعاء'], ['Thu', 'الخميس'], ['Fri', 'الجمعة'], ['Sat', 'السبت'],
   // a goal's fields and question
   ['Goal', 'الهدف'], ['Turns at most', 'أقصى عدد للدورات'], ['Messages between the bots, at most', 'أقصى عدد للرسائل بين الوكلاء'],
   ['Work on this until it’s done?', 'هل يعمل على هذا حتى يُنجزه؟'],

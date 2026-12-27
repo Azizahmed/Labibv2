@@ -365,7 +365,7 @@ describe('the wizard on screen', () => {
     s = goNext(goNext(s));
     expect(html(s)).toContain('كتابة مهارة');
     s = goNext(s);
-    expect(html(s)).toContain('أين يعمل؟');
+    expect(html(s)).toContain('مكان العمل');
     expect(html(s)).toContain('مجلد العمل');
     s = goNext(s);
     expect(html(s)).toContain('جاهز للإنشاء');

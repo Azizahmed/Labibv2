@@ -22,7 +22,7 @@ function looksLikeCron(expr: string): boolean {
 
 /** The editor's schedule fields, all kept as the user switches between frequencies. */
 interface SchedState { freq: Freq; time: string; minute: number; days: number[]; day: number; cron: string }
-const DEFAULT_SCHED: SchedState = { freq: 'weekdays', time: '09:00', minute: 0, days: [1, 3, 5], day: 1, cron: '0 9 * * 1-5' };
+const DEFAULT_SCHED: SchedState = { freq: 'weekdays', time: '09:00', minute: 0, days: [1, 3, 5], day: 1, cron: '0 9 * * 0-4' }; // LABIB: weekdays are Sunday to Thursday
 
 function schedFrom(cron: string): SchedState {
   const s = cronToSpec(cron);

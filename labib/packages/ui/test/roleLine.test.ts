@@ -33,6 +33,6 @@ describe('the role line', () => {
       expect(EN[k], k).toBeTruthy();
       expect(AR[k], k).toBeTruthy();
     }
-    expect(AR['labib.role.add']).toBe('أضف دورا (خمس كلمات على الأكثر)');
+    expect(AR['labib.role.add']).toBe('الدور (خمس كلمات على الأكثر)');
   });
 });

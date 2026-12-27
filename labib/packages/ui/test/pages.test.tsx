@@ -96,10 +96,10 @@ describe('the new-agent page', () => {
   const card = (id: string, lang: 'en' | 'ar' = 'en') => starterCards(catalogue(), lang).find((c) => c.id === id)!;
   const draw = (state?: HireState, b = bridge()) => renderToStaticMarkup(createElement(HirePage, { bridge: b, ...(state ? { initial: state } : {}) }));
 
-  it('opens on "Describe who you need": the box, twelve roles, the teams, the file and the agent’s card, with one ✕ and no steps yet', () => {
+  it('opens on "Describe the agent you need": the box, twelve roles, the teams, the file and the agent’s card, with one ✕ and no steps yet', () => {
     setLocale('en');
     const out = draw(undefined, { ...bridge(), importFile: () => undefined });
-    expect(out).toContain('<h2 class="lb-title">Describe who you need</h2>');
+    expect(out).toContain('<h2 class="lb-title">Describe the agent you need</h2>');
     expect(out).toContain('Describe the job, or start from a role.');
     expect(out).toContain('placeholder="e.g. Keep my inbox at zero and draft replies for me to approve"');
     expect(out).toContain('Enter to continue');
@@ -232,7 +232,7 @@ describe('the new-agent page', () => {
     expect(withBrief).toContain('التطبيقات التي يتصل بها');
     expect(withBrief).toContain('الروتينات');
     const choose = draw();
-    expect(choose).toContain('صف الموظف المطلوب');
+    expect(choose).toContain('وصف الوكيل المطلوب');
     expect(choose).toContain('أو ابدأ من دور جاهز');
     expect(choose).toContain('عرض كل الأدوار (24)');
     expect(choose).toContain('أو إضافة فريق كامل');
@@ -243,7 +243,7 @@ describe('the new-agent page', () => {
     setLocale('en');
     const out = draw(openInterview(initialHire('en')));
     expect(out).toContain('data-builder');
-    expect(out).toContain('<h2 class="lb-title">Describe who you need</h2>');
+    expect(out).toContain('<h2 class="lb-title">Describe the agent you need</h2>');
     expect(out).toContain('class="lb-agent"');
     expect(out).toContain('What should your new agent do?');
     expect(out).toContain('Runs on Claude Code');
@@ -261,7 +261,7 @@ describe('the new-agent page', () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
     const out = draw(openInterview(initialHire('ar')));
-    expect(out).toContain('<h2 class="lb-title">صف الموظف المطلوب</h2>');
+    expect(out).toContain('<h2 class="lb-title">وصف الوكيل المطلوب</h2>');
     expect(out).toContain('ما مهمة الوكيل الجديد؟');
     expect(out).toMatch(/data-variant="outline" data-manual="true">إعداد يدوي<\/button>/);
     expect(out).toMatch(/data-variant="primary"[^>]*>إرسال<\/button>/);

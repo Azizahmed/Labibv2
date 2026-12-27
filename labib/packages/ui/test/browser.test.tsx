@@ -167,7 +167,7 @@ describe('the Browser tab, drawn', () => {
     const out = html({ data: twoPages, selected: 't2', threadTitle: () => 'تخطيط الرحلة' });
     expect(out).toContain('aria-label="صفحات Rasikh"');
     expect(out).toContain('aria-label="رجوع"');
-    expect(out).toContain('aria-label="افتحها في نافذة مستقلة"');
+    expect(out).toContain('aria-label="فتح في نافذة مستقلة"');
     expect(out).toContain('<bdi class="lb-br-url" dir="ltr">https://ar.wikipedia.org/wiki/الرياض</bdi>');
     expect(out).toContain('المواقع المسموح بها');
     expect(out).toContain('في «تخطيط الرحلة»');

@@ -8,7 +8,8 @@ export const SCHED_KINDS: SchedKind[] = ['once', 'hourly', 'daily', 'weekly', 'm
 
 /** Monday first, as a week reads (cron numbers Sunday 0) */
 export const WEEK = [1, 2, 3, 4, 5, 6, 0];
-export const WEEKDAYS = [1, 2, 3, 4, 5];
+/** LABIB: the Saudi working week, Sunday to Thursday */
+export const WEEKDAYS = [0, 1, 2, 3, 4];
 /** how many hours apart an hourly routine can run */
 export const HOUR_STEPS = [1, 2, 3, 4, 6, 8, 12];
 export const CRON_MAX = 255;
@@ -41,7 +42,7 @@ export interface Sentence {
 /** a day as YYYY-MM-DD, here */
 export const dateValue = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, window: { start: '09:00', end: '18:00' }, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 1-5' };
+export const DEFAULT_SENTENCE: Sentence = { kind: 'daily', time: '09:00', date: dateValue(Date.now()), minute: 0, every: 1, window: { start: '09:00', end: '18:00' }, days: [...WEEKDAYS], weekday: 1, day: 1, month: 1, cron: '0 9 * * 0-4' };
 
 const num = (s: string, min: number, max: number): number | null => (/^\d+$/.test(s) && Number(s) >= min && Number(s) <= max ? Number(s) : null);
 
@@ -67,6 +68,7 @@ function daysOf(field: string): number[] | null {
 function dayField(days: number[]): string {
   const set = [...new Set(days)].sort((a, b) => a - b);
   if (set.length === 7) return '*';
+  if (set.join() === '0,1,2,3,4') return '0-4'; // LABIB: Sunday to Thursday
   if (set.join() === '1,2,3,4,5') return '1-5';
   return set.join(',');
 }

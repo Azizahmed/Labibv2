@@ -56,7 +56,7 @@ describe('a routine’s folded runs', () => {
   it('read in Arabic, the routine’s name kept whole', () => {
     const html = renderToStaticMarkup(createElement(RoutineFoldLine, { fold, children: () => null }));
     expect(words(html)).toMatch(/عمل Asana check 3 مرات · آخرها/);
-    expect(html).toMatch(/aria-label="[^"]*لا جديد[^"]*اعرض المرات"/);
+    expect(html).toMatch(/aria-label="[^"]*لا جديد[^"]*عرض المرات"/);
     expect(english(words(html), ['Asana check'])).toEqual([]);
   });
 });

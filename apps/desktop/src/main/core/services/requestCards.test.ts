@@ -97,13 +97,13 @@ describe('the Telegram card', () => {
 describe('the routine card', () => {
   it('shows the schedule as fields, takes the user’s adjustments and sets the routine up so', async () => {
     const asked = nextQuestion();
-    const done = core.services.agentBridge.createRoutine(ctx(), { name: 'Morning check', prompt: 'Go through the receipts.', schedule: '30 8 * * 1-5', deliverTo: 'notify' });
+    const done = core.services.agentBridge.createRoutine(ctx(), { name: 'Morning check', prompt: 'Go through the receipts.', schedule: '30 8 * * 0-4', deliverTo: 'notify' });
     const q = await asked;
     expect(q.form?.kind).toBe('routine');
-    expect(q.form?.routine).toEqual({ prompt: 'Go through the receipts.', schedule: '30 8 * * 1-5', action: 'create', changes: [] });
+    expect(q.form?.routine).toEqual({ prompt: 'Go through the receipts.', schedule: '30 8 * * 0-4', action: 'create', changes: [] });
     expect(q.options).toEqual(['Allow', "Don't allow"]);
     const by = Object.fromEntries((q.form?.fields ?? []).map((f) => [f.id, f.value]));
-    expect(by).toMatchObject({ name: 'Morning check', repeat: 'Weekdays', time: '08:30' });
+    expect(by).toMatchObject({ name: 'Morning check', repeat: 'Sunday to Thursday', time: '08:30' });
     // a bad day of the month keeps the card open
     await expect(core.services.agentBridge.answerForm({ questionId: q.questionId, values: { name: 'Morning check', repeat: 'Monthly', time: '09:00', day: '32', results: 'Notify me when done' } }, 'full'))
       .rejects.toMatchObject({ data: { problems: { day: '1 to 31' } } });

@@ -301,7 +301,8 @@ export const TELEGRAM_CARD_STEPS = [
 
 /* -------------------------------------------------------------- routine cards */
 
-const REPEAT = { hourly: 'Every hour', daily: 'Every day', weekdays: 'Weekdays', days: 'Certain days', monthly: 'Monthly' } as const;
+// LABIB: weekdays are Sunday to Thursday, and the choice says so
+const REPEAT = { hourly: 'Every hour', daily: 'Every day', weekdays: 'Sunday to Thursday', days: 'Certain days', monthly: 'Monthly' } as const;
 type RepeatWords = (typeof REPEAT)[keyof typeof REPEAT];
 const WEEK_FROM_MONDAY = [1, 2, 3, 4, 5, 6, 0] as const;
 const RESULTS = { notify: 'Notify me when done', thread: 'Keep them in the chat' } as const;
@@ -320,7 +321,7 @@ export function routineFormFields(o: { name: string; schedule: string; deliverTo
     fields.push(f('repeat', 'Repeat', 'choice', { required: true, options: Object.values(REPEAT), value: REPEAT[spec.kind] }));
     if (spec.kind === 'hourly') fields.push(f('minute', 'At minute', 'number', { required: true, value: String(spec.minute), hint: '0 to 59' }));
     else fields.push(f('time', 'At', 'time', { required: true, value: timeValue(spec.hour, spec.minute) }));
-    const days = spec.kind === 'days' ? spec.days : spec.kind === 'weekdays' ? [1, 2, 3, 4, 5] : [];
+    const days = spec.kind === 'days' ? spec.days : spec.kind === 'weekdays' ? [0, 1, 2, 3, 4] : [];
     fields.push(f('days', 'On', 'multichoice', { options: WEEK_FROM_MONDAY.map((d) => SHORT_DAYS[d]), value: days.map((d) => SHORT_DAYS[d]).join(','), hint: 'For “Certain days”.' }));
     fields.push(f('day', 'Day of the month', 'number', { value: spec.kind === 'monthly' ? String(spec.day) : undefined, hint: 'For “Monthly”: 1 to 31.' }));
   }
@@ -340,14 +341,17 @@ export function routineFormSpec(values: FormValues): { spec: ScheduleSpec; deliv
   else {
     const repeat = text('repeat') as RepeatWords;
     const kind = (Object.keys(REPEAT) as (keyof typeof REPEAT)[]).find((k) => REPEAT[k] === repeat);
-    if (!kind) problems.repeat = 'Pick one';
+    // LABIB: a card made before the change still offers "Weekdays", which was Monday to Friday
+    const old = text('repeat') === 'Weekdays';
+    if (!kind && !old) problems.repeat = 'Pick one';
     const tm = /^(\d{1,2}):(\d{2})$/.exec(text('time'));
     const hour = tm ? Number(tm[1]) : NaN, minute = tm ? Number(tm[2]) : NaN;
     if (kind === 'hourly') {
       const m = Number(text('minute'));
       if (!Number.isInteger(m) || m < 0 || m > 59) problems.minute = '0 to 59'; else spec = { kind, minute: m };
-    } else if (kind) {
+    } else if (kind || old) {
       if (!tm || hour > 23 || minute > 59) problems.time = 'Pick a time';
+      else if (!kind) spec = { kind: 'days', days: [1, 2, 3, 4, 5], hour, minute };
       else if (kind === 'days') {
         const picked = Array.isArray(values.days) ? values.days : [];
         const days = picked.map((d) => SHORT_DAYS.indexOf(d as (typeof SHORT_DAYS)[number])).filter((d) => d >= 0);

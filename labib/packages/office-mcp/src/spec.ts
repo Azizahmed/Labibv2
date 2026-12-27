@@ -156,7 +156,7 @@ export const OFFICE_TOOLS = {
       bot: botRef,
       name: z.string().min(1).max(120),
       prompt: z.string().min(1).max(4000),
-      schedule: z.string().min(1).max(100).describe('A cron expression, e.g. "0 9 * * 1-5"'),
+      schedule: z.string().min(1).max(100).describe('A cron expression, e.g. "0 9 * * 0-4" for working days (Sunday to Thursday)'),
       deliver_to: z.enum(['thread', 'notify']).optional(),
       workspace: actIn,
     },

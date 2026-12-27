@@ -25,10 +25,10 @@ describe('support', () => {
     expect(u.searchParams.get('subject')).toBe('Labib support');
   });
 
-  it('speaks Arabic: «راسل الدعم», and the subject too', async () => {
+  it('speaks Arabic: «مراسلة الدعم», and the subject too', async () => {
     setLocale('ar');
     await new Promise((r) => setTimeout(r, 50));
-    expect(t('labib.support.email')).toBe('راسل الدعم');
+    expect(t('labib.support.email')).toBe('مراسلة الدعم');
     expect(new URL(supportMailto()).searchParams.get('subject')).toBe('دعم لبيب');
     setLocale('en');
     expect(t('labib.support.email')).toBe('Email support');
