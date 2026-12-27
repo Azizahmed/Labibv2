@@ -7,7 +7,7 @@
 type Table = Record<string, string>;
 
 export const LIBRARY_EN: Table = {
-  'labib.new.heading': 'Describe who you need',
+  'labib.new.heading': 'Describe the agent you need',
   'labib.new.lede': 'Describe the job, or start from a role.',
   'labib.new.placeholder': 'e.g. Keep my inbox at zero and draft replies for me to approve',
   'labib.new.enter': 'Enter to continue',
@@ -158,7 +158,7 @@ export const LIBRARY_EN: Table = {
 };
 
 export const LIBRARY_AR: Table = {
-  'labib.new.heading': 'صف الموظف المطلوب',
+  'labib.new.heading': 'وصف الوكيل المطلوب',
   'labib.new.lede': 'صف المهمة، أو ابدأ من دور جاهز.',
   'labib.new.placeholder': 'مثال: رتّب بريدي كل يوم وجهّز الردود لأوافق عليها',
   'labib.new.enter': 'اضغط Enter للمتابعة',
@@ -204,7 +204,7 @@ export const LIBRARY_AR: Table = {
   'labib.library.cat.work': 'العمل',
   'labib.library.cat.study': 'الدراسة',
   'labib.library.cat.home': 'المنزل',
-  'labib.library.emptyShelf': 'لا يوجد وكلاء جاهزون هنا بعد.',
+  'labib.library.emptyShelf': 'لا يوجد وكلاء جاهزون هنا.',
   'labib.library.part.skills': 'المهارات',
   'labib.library.part.knowledge': 'المعرفة',
   'labib.library.part.routines': 'الروتينات',
@@ -302,7 +302,7 @@ export const LIBRARY_AR: Table = {
   'labib.builder.noEngine': 'لا يوجد مزوّد ذكاء اصطناعي جاهز لباني الوكلاء. املأ هذا النموذج يدويا، أو أضف مزوّدا من الإعدادات.',
   'labib.builder.failed': 'توقف الباني: {error} تستطيع أن تملأه بنفسك.',
 
-  'labib.connect.heading': 'تمت إضافة {name}',
+  'labib.connect.heading': 'أُضيف {name}',
   'labib.connect.lede': 'يحتاج الوكيل إلى هذه التطبيقات. اربط الناقص الآن، أو لاحقا من التطبيقات.',
   'labib.connect.connected': 'مربوط',
   'labib.connect.connect': 'ربط',
@@ -311,11 +311,11 @@ export const LIBRARY_AR: Table = {
   'labib.connect.unknown': 'تعذّر التحقق من ربطه.',
   'labib.connect.done': 'تم',
 
-  'labib.health.title': '{name} يحتاج انتباهك',
+  'labib.health.title': 'يحتاج {name} إلى انتباه',
   'labib.health.appOff': '{app} غير مربوط، فلا يستطيع {name} استخدامه.',
   'labib.health.routineFailed': 'فشل الروتين «{routine}» في آخر تشغيل له.',
   'labib.health.routineMissed': 'لم يعمل الروتين «{routine}» في موعده.',
   'labib.health.connect': 'ربط',
-  'labib.health.runNow': 'شغّله الآن',
+  'labib.health.runNow': 'تشغيل الآن',
   'labib.health.dismiss': 'إخفاء',
 };

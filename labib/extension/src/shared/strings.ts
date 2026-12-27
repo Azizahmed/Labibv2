@@ -76,7 +76,7 @@ const S = {
   'home.pinned': ['Pinned', 'المثبّت'],
   'home.agents': ['Agents', 'الوكلاء'],
   'home.groups': ['Teams', 'الفرق'],
-  'home.empty': ['No agents on this computer yet.', 'لا يوجد وكلاء على هذا الكمبيوتر بعد.'],
+  'home.empty': ['No agents on this computer yet.', 'لا يوجد وكلاء على هذا الكمبيوتر.'],
   'home.none': ['Nothing matches “{name}”.', 'لا توجد نتائج لـ «{name}».'],
   'home.new': ['New', 'جديد'],
   'new.agent': ['New agent', 'وكيل جديد'],

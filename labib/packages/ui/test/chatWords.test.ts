@@ -77,7 +77,7 @@ describe('the other cards’ core words in Arabic', () => {
   it('says the Vault’s and routine’s fields, its choices and a bot’s rows', () => {
     expect(coreWords('Name in the Vault')).toBe('الاسم في الخزنة');
     expect(coreWords('Every day')).toBe('كل يوم');
-    expect(coreWords('Mon')).toBe('الإثنين');
+    expect(coreWords('Mon')).toBe('الاثنين');
     expect(fieldWords({ label: 'On', hint: 'For “Certain days”.' })).toEqual({ label: 'الأيام', hint: 'لـ«أيام محددة».' });
     const row: FormChange = { label: 'Computer use', value: 'On: this Mac’s apps, mouse and keyboard', was: 'Off', grants: true };
     expect(rowWords(row)).toEqual({ label: 'استخدام الكمبيوتر', value: 'مفعّل: تطبيقات هذا الكمبيوتر والماوس ولوحة المفاتيح', was: 'متوقف', grants: true });
@@ -87,7 +87,7 @@ describe('the other cards’ core words in Arabic', () => {
   });
 
   it('says an app card and a Telegram card', () => {
-    expect(plain(appCardWords('turn-on', 'Gmail', 'Ada').button)).toBe('فعّله لـ Ada');
+    expect(plain(appCardWords('turn-on', 'Gmail', 'Ada').button)).toBe('تفعيل لـ Ada');
     expect(plain(appCardWords('connect', 'Gmail', 'Ada').line)).toBe('يُفتح تسجيل الدخول إلى Gmail في المتصفح، ثم يستخدمه Ada في حدود ما تسمح به.');
     expect(telegramStepsWords().map(plain)).toEqual(['افتح Telegram وراسل @BotFather.', 'أرسل /newbot، ثم اختر اسما ومعرّفا يبدأ بـ @.', 'الصق هنا الرمز الذي يعطيك إياه.']);
   });
@@ -95,16 +95,20 @@ describe('the other cards’ core words in Arabic', () => {
   it('reads the core’s other answer lines back, names kept whole', () => {
     expect(plain(answerLineWords('Saved “GitHub” to the Vault'))).toBe('حُفظ «GitHub» في الخزنة');
     expect(plain(answerLineWords('Connected Gmail'))).toBe('رُبط Gmail');
-    expect(plain(answerLineWords('Allowed: Weekly digest, Weekdays at 9:00 AM'))).toBe('سُمح: Weekly digest، من الإثنين إلى الجمعة الساعة 9:00 AM');
+    expect(plain(answerLineWords('Allowed: Weekly digest, Weekdays at 9:00 AM'))).toBe('سُمح: Weekly digest، من الاثنين إلى الجمعة الساعة 9:00 AM');
     expect(answerLineWords('Something the bot said')).toBe('Something the bot said');
   });
 });
 
 describe('a schedule in Arabic (chat-core cronToHuman)', () => {
   it('says each shape the core writes', () => {
-    expect(plain(scheduleTextWords('Weekdays at 9:00 AM'))).toBe('من الإثنين إلى الجمعة الساعة 9:00 AM');
+    expect(plain(scheduleTextWords('Sunday to Thursday at 9:00 AM'))).toBe('من الأحد إلى الخميس الساعة 9:00 AM');
+    expect(plain(scheduleTextWords('Monday to Friday at 9:00 AM'))).toBe('من الاثنين إلى الجمعة الساعة 9:00 AM');
+    expect(plain(answerLineWords('Allowed: Weekly digest, Sunday to Thursday at 9:00 AM'))).toBe('سُمح: Weekly digest، من الأحد إلى الخميس الساعة 9:00 AM');
+    // as an older computer said it
+    expect(plain(scheduleTextWords('Weekdays at 9:00 AM'))).toBe('من الاثنين إلى الجمعة الساعة 9:00 AM');
     expect(plain(scheduleTextWords('Every Thursday at 17:00'))).toBe('كل يوم الخميس الساعة 17:00');
-    expect(plain(scheduleTextWords('Mon, Wed and Fri at 9:00'))).toBe('الإثنين، الأربعاء والجمعة الساعة 9:00');
+    expect(plain(scheduleTextWords('Mon, Wed and Fri at 9:00'))).toBe('الاثنين، الأربعاء والجمعة الساعة 9:00');
     expect(scheduleTextWords('Every 2 hours')).toBe('كل ساعتين');
     expect(scheduleTextWords('Every 15 minutes')).toBe('كل 15 دقيقة');
     expect(plain(scheduleTextWords('Monthly on day 3 at 8:00'))).toBe('شهريا في اليوم 3 الساعة 8:00');

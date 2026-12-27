@@ -6,8 +6,10 @@ const t = (k: string) => ({ 'planning.sched.everyDay': 'Every day', 'planning.sc
 describe('day sets in words', () => {
   it('names every day, weekdays and weekends', () => {
     expect(daySetLabel([0, 1, 2, 3, 4, 5, 6], t)).toBe('Every day');
-    expect(daySetLabel([5, 4, 3, 2, 1], t)).toBe('Weekdays');
-    expect(daySetLabel([6, 0], t)).toBe('Weekends');
+    expect(daySetLabel([4, 3, 2, 1, 0], t)).toBe('Weekdays');
+    expect(daySetLabel([6, 5], t)).toBe('Weekends');
+    // a routine saved for Monday to Friday is said as it runs
+    expect(daySetLabel([1, 2, 3, 4, 5], t)).toBe('Mon–Fri');
   });
   it('reads three or more days in a row as a range, fewer as a list', () => {
     expect(daySetLabel([1, 2, 3], t)).toBe('Mon–Wed');

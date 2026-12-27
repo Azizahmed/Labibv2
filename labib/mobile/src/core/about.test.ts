@@ -47,6 +47,6 @@ describe('About › newer versions (#47)', () => {
     const settings = readFileSync(join(__dirname, '..', '..', 'app', '(tabs)', 'settings.tsx'), 'utf8');
     expect(settings).toContain('Linking.openURL(downloadPage(lang))');
     expect(translate('en', 'settings.update')).toBe('Get the latest version');
-    expect(translate('ar', 'settings.update')).toBe('احصل على أحدث إصدار');
+    expect(translate('ar', 'settings.update')).toBe('أحدث إصدار');
   });
 });

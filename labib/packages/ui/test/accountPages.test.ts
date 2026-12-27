@@ -93,7 +93,7 @@ describe('account pages’ words', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(repairOptionWords('recover').keeps).toHaveLength(3);
     expect(repairOptionWords('recover').keeps.join(' ')).not.toMatch(/[A-Za-z]{4,}/);
-    expect(repairAskWords('reset', undefined).title).toBe('أتعيد ضبط كمبيوتر لبيب؟');
+    expect(repairAskWords('reset', undefined).title).toBe('إعادة ضبط كمبيوتر لبيب؟');
     expect(updateLineWords({ upToDate: false, latestVersion: 14 }, 13)).toBe(`الإصدار ${FSI}13${PDI} ← ${FSI}14${PDI}. جرّب هذا أولا.`);
     const now = new Date(2026, 10, 5, 9, 0).getTime();
     expect(backupLabelWords({ kind: 'nightly', createdAt: new Date(2026, 10, 5, 2, 10).getTime() }, now).title).toMatch(/^الليلة الماضية، /);

@@ -167,7 +167,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
         id: 'pages',
         title: 'Your agents’ pages in one place',
         description: 'Pages, in the side rail, lists every page your agents build. Each page opens in its own tab, and you can ask for changes in the chat beside it.',
-        ar: { title: 'صفحات وكلائك في مكان واحد', description: 'يجمع قسم «الصفحات» في الشريط الجانبي كل صفحة يبنيها وكلاؤك. تُفتح كل صفحة في تبويب، وتطلب تعديلها من المحادثة بجانبها.' },
+        ar: { title: 'قسم الصفحات', description: 'تظهر في «الصفحات» بالشريط الجانبي الصفحات التي يبنيها الوكلاء. تُفتح كل صفحة في تبويب، وتطلب تعديلها من المحادثة بجانبها.' },
       },
       {
         id: 'lessons',

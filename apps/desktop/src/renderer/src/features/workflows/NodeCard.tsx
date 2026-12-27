@@ -15,6 +15,7 @@ import { isRtl } from '@appubot/chat-core';
 import { useLocale, useT } from '../../lib/i18n';
 import { ModelGlyph } from '../providers/ModelPicker';
 import { DEFAULT_SCHED, cronOf, schedFrom, type SchedState } from '../routines/SchedulePicker';
+import { WEEKDAYS } from '../routines/scheduleSentence'; // LABIB: Sunday to Thursday
 import { PORT_OUT } from './geometry';
 import { AnswerButton, FieldProblems, checkNames } from './steps/AnswerEditor';
 import { InsertMenu, insertAt } from './steps/InsertMenu';
@@ -441,7 +442,7 @@ function ScheduleChips({ sched, locked, onPatch }: { sched: SchedState; locked: 
   const times = [...new Set([...Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`), sched.time])].sort();
   const daysLabel = sched.freq === 'weekdays' ? t('routines.freq.weekdays') : sched.freq === 'days' ? WEEK.filter((d) => sched.days.includes(d)).map(dayName).join(', ') : t('workflows.sched.everyDay');
   const toggle = (d: number) => {
-    const base = sched.freq === 'days' ? sched.days : sched.freq === 'weekdays' ? [1, 2, 3, 4, 5] : WEEK;
+    const base = sched.freq === 'days' ? sched.days : sched.freq === 'weekdays' ? WEEKDAYS : WEEK;
     const days = base.includes(d) ? base.filter((x) => x !== d) : [...base, d];
     onPatch(days.length === 7 || !days.length ? { freq: 'daily' } : { freq: 'days', days });
   };
@@ -457,7 +458,7 @@ function ScheduleChips({ sched, locked, onPatch }: { sched: SchedState; locked: 
             { label: t('workflows.sched.everyDay'), checked: sched.freq === 'daily', onSelect: () => onPatch({ freq: 'daily' }) },
             { label: t('routines.freq.weekdays'), checked: sched.freq === 'weekdays', onSelect: () => onPatch({ freq: 'weekdays' }) },
             'separator',
-            ...WEEK.map((d) => ({ label: dayName(d), checked: sched.freq === 'daily' || (sched.freq === 'weekdays' ? d >= 1 && d <= 5 : sched.days.includes(d)), onSelect: () => toggle(d) })),
+            ...WEEK.map((d) => ({ label: dayName(d), checked: sched.freq === 'daily' || (sched.freq === 'weekdays' ? WEEKDAYS.includes(d) : sched.days.includes(d)), onSelect: () => toggle(d) })),
           ]} trigger={(p) => <button {...p} type="button" aria-label={t('routines.dialog.days')} disabled={locked} className="wf-chip">{daysLabel}</button>} />
           {t('routines.dialog.at')}
           {time}

@@ -22,7 +22,7 @@ export const FOLDER_EN: Table = {
 export const FOLDER_AR: Table = {
   'labib.folder.choose': 'اختيار مجلد…',
   'labib.folder.choosing': 'يجري الاختيار…',
-  'labib.folder.type': 'اكتب المسار بدلا من ذلك',
+  'labib.folder.type': 'كتابة المسار',
   'labib.folder.typeLabel': 'المسار الكامل للمجلد',
   'labib.folder.none': 'لم يُختر مجلد بعد',
   'labib.folder.remote': 'المعروض الآن هو الكمبيوتر السحابي، ونافذة الاختيار تعرض مجلدات هذا الجهاز فقط. اكتب المسار الكامل للمجلد على الكمبيوتر السحابي.',

@@ -60,7 +60,7 @@ const DAY_INDEX: Record<string, number> = { Sunday: 0, Monday: 1, Tuesday: 2, We
 const dayWord = (en: string) => (DAY_INDEX[en] !== undefined ? t(`labib.chat.day.${DAY_INDEX[en]}`) : en);
 
 /**
- * A schedule as chat-core `cronToHuman` says it ("Weekdays at 9:00 AM", "Every Monday at 17:00", "Mon, Wed and Fri at
+ * A schedule as chat-core `cronToHuman` says it ("Sunday to Thursday at 9:00 AM", "Every Monday at 17:00", "Mon, Wed and Fri at
  * 9:00") in the window's language; a raw cron it couldn't read stays as it is.
  */
 export function scheduleTextWords(text: string, lang: Lang = getLocale()): string {
@@ -73,7 +73,9 @@ export function scheduleTextWords(text: string, lang: Lang = getLocale()): strin
   if ((m = /^Every hour at :(\d{2})$/.exec(text))) return t('labib.chat.sched.everyHourAt', { minute: m[1]! });
   if ((m = /^Every (\d+) hours$/.exec(text))) return t('labib.chat.sched.everyHours', { count: tn('labib.chat.n.hour', Number(m[1])) });
   if ((m = /^Every day at (.+)$/.exec(text))) return t('labib.chat.sched.daily', { time: time(m[1]!) });
-  if ((m = /^Weekdays at (.+)$/.exec(text))) return t('labib.chat.sched.weekdays', { time: time(m[1]!) });
+  if ((m = /^Sunday to Thursday at (.+)$/.exec(text))) return t('labib.chat.sched.workdays', { time: time(m[1]!) });
+  // "Weekdays" and "Weekends": how an older computer said Monday to Friday, and Saturday and Sunday
+  if ((m = /^(?:Monday to Friday|Weekdays) at (.+)$/.exec(text))) return t('labib.chat.sched.weekdays', { time: time(m[1]!) });
   if ((m = /^Weekends at (.+)$/.exec(text))) return t('labib.chat.sched.weekends', { time: time(m[1]!) });
   if ((m = /^Every (Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) at (.+)$/.exec(text))) return t('labib.chat.sched.everyDay', { day: dayWord(m[1]!), time: time(m[2]!) });
   if ((m = /^Monthly on day (\d+) at (.+)$/.exec(text))) return t('labib.chat.sched.monthly', { day: m[1]!, time: time(m[2]!) });
@@ -171,7 +173,7 @@ const FIXED: Record<string, string> = {
   Name: 'form.name', 'Schedule (cron)': 'field.cron', 'Minute, hour, day of month, month, day of week.': 'field.cronHint', Repeat: 'field.repeat',
   'At minute': 'field.atMinute', '0 to 59': 'field.minuteHint', At: 'field.at', 'For “Certain days”.': 'field.daysHint',
   'Day of the month': 'field.dayOfMonth', 'For “Monthly”: 1 to 31.': 'field.dayHint', Results: 'field.results',
-  'Every hour': 'opt.everyHour', 'Every day': 'opt.everyDay', Weekdays: 'opt.weekdays', 'Certain days': 'opt.certainDays', Monthly: 'opt.monthly',
+  'Every hour': 'opt.everyHour', 'Every day': 'opt.everyDay', 'Sunday to Thursday': 'opt.workdays', Weekdays: 'opt.weekdays', 'Certain days': 'opt.certainDays', Monthly: 'opt.monthly',
   'Notify me when done': 'opt.notify', 'Keep them in the chat': 'opt.thread',
   Goal: 'goal.objective', 'Turns at most': 'goal.turns', 'Messages between the bots, at most': 'goal.messages',
   'Bot token': 'tg.token',
@@ -237,7 +239,7 @@ export function answerLineWords(line: string, lang: Lang = getLocale()): string 
     return t('labib.chat.form.allowedUpTo', { count: tn(m[2]!.startsWith('turn') ? 'labib.app.obj.turn' : 'labib.app.obj.message', Number(m[1])) });
   }
   if (line === 'Allowed') return t('labib.chat.form.allowed');
-  if ((m = /^Allowed: (.+?), ((?:Every|Weekdays|Weekends|Monthly|(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b).*)$/s.exec(line))) {
+  if ((m = /^Allowed: (.+?), ((?:Every|Sunday to Thursday|Monday to Friday|Weekdays|Weekends|Monthly|(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)\b).*)$/s.exec(line))) {
     return t('labib.chat.form.allowedWhat', { what: `${iso(m[1]!, lang)}، ${scheduleTextWords(m[2]!, lang)}` });
   }
   if ((m = /^Allowed: (.+)$/s.exec(line))) return t('labib.chat.form.allowedWhat', { what: iso(m[1]!, lang) });

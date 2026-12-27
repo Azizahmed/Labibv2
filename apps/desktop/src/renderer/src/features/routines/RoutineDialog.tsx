@@ -22,7 +22,7 @@ function looksLikeCron(expr: string): boolean {
 
 /** The editor's schedule fields, all kept as the user switches between frequencies. */
 interface SchedState { freq: Freq; time: string; minute: number; days: number[]; day: number; cron: string }
-const DEFAULT_SCHED: SchedState = { freq: 'weekdays', time: '09:00', minute: 0, days: [1, 3, 5], day: 1, cron: '0 9 * * 1-5' };
+const DEFAULT_SCHED: SchedState = { freq: 'weekdays', time: '09:00', minute: 0, days: [1, 3, 5], day: 1, cron: '0 9 * * 0-4' }; // LABIB: weekdays are Sunday to Thursday
 
 function schedFrom(cron: string): SchedState {
   const s = cronToSpec(cron);
@@ -215,8 +215,8 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
         </div>
 
         <SettingsCard>
-          {/* LABIB: in the interface's language */}
-          <CardRow title={t('labib.ft.rt.deliver')} description={t('labib.ft.rt.deliverHint')}>
+          {/* LABIB: in the interface's language; no line under it, the name says it all */}
+          <CardRow title={t('labib.ft.rt.deliver')}>
             <Select fit aria-label={t('labib.ft.rt.deliver')} value={deliverTo} onChange={(e) => setDeliverTo(e.target.value === 'thread' ? 'thread' : 'notify')}>
               <option value="notify">{t('labib.ft.rt.deliverNotify')}</option>
               <option value="thread">{t('labib.ft.rt.deliverThread')}</option>

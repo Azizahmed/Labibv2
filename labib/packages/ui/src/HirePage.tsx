@@ -1,5 +1,5 @@
 /**
- * New agent, driven by the catalogue's `hire` model. It opens on "Describe who you need" (library/NewAgentOpening.tsx): describe
+ * New agent, driven by the catalogue's `hire` model. It opens on "Describe the agent you need" (library/NewAgentOpening.tsx): describe
  * the job, which the agent builder turns into a draft after a question or two in the same page (or which goes straight on
  * the form when no engine can run the builder), or start from a role, a whole team, or an agent's file. Every ready agent
  * is in the library behind it, by category. Then two steps (Who, How it works), every part still open to change, and a Hire

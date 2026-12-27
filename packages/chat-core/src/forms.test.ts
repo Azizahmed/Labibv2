@@ -118,11 +118,11 @@ describe('the request cards (apps, Telegram, routines) and the new fields', () =
   });
 
   it('turns a routine’s cron into fields and the adjusted fields back into cron', () => {
-    const fields = routineFormFields({ name: 'Morning check', schedule: '30 8 * * 1-5', deliverTo: 'notify' });
+    const fields = routineFormFields({ name: 'Morning check', schedule: '30 8 * * 0-4', deliverTo: 'notify' });
     const by = Object.fromEntries(fields.map((x) => [x.id, x]));
-    expect(by.repeat!.value).toBe('Weekdays');
+    expect(by.repeat!.value).toBe('Sunday to Thursday');
     expect(by.time!.value).toBe('08:30');
-    expect(by.days!.value).toBe('Mon,Tue,Wed,Thu,Fri');
+    expect(by.days!.value).toBe('Sun,Mon,Tue,Wed,Thu');
     expect(by.results!.value).toBe('Notify me when done');
     // the user moves it to 9:00 on Mondays and Thursdays, results kept in the chat
     const values = cleanFormValues(fields, { ...initialFormValues(fields), repeat: 'Certain days', time: '09:00', days: ['Mon', 'Thu'], results: 'Keep them in the chat' });
@@ -134,11 +134,15 @@ describe('the request cards (apps, Telegram, routines) and the new fields', () =
       expect(read.name).toBe('Morning check');
     }
     // every kind round-trips
-    for (const cron of ['15 * * * *', '0 9 * * *', '30 8 * * 1-5', '0 18 * * 5', '0 7 1 * *']) {
+    for (const cron of ['15 * * * *', '0 9 * * *', '30 8 * * 0-4', '30 8 * * 1-5', '0 18 * * 5', '0 7 1 * *']) {
       const fs = routineFormFields({ name: 'r', schedule: cron, deliverTo: 'notify' });
       const r = routineFormSpec(cleanFormValues(fs, initialFormValues(fs)));
       expect('problems' in r ? r : routineFormCron(r.spec)).toBe(cron);
     }
+    // a card made before the change: its "Weekdays" is Monday to Friday, as it said then
+    const old = routineFormSpec({ name: 'r', repeat: 'Weekdays', time: '08:30', results: 'Notify me when done' });
+    expect('problems' in old ? old : routineFormCron(old.spec)).toBe('30 8 * * 1-5');
+    expect(routineFormSpec({ name: 'r', repeat: 'Weekdays', time: '', results: 'Notify me when done' })).toEqual({ problems: { time: 'Pick a time' } });
     // a cron the editor can't express keeps its own field
     const custom = routineFormFields({ name: 'r', schedule: '*/10 * * * *', deliverTo: 'thread' });
     expect(custom.find((x) => x.id === 'cron')?.value).toBe('*/10 * * * *');

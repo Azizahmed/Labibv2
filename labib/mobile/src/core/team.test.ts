@@ -243,9 +243,10 @@ describe('routines', () => {
     expect(rows.map((r) => [r.kind, r.name, r.detail])).toEqual([['taught', 'Weekly report', 'when I ask for the weekly report'], ['scheduled', 'Morning brief', 'Brief me']]);
   });
   test('a schedule in a few words', () => {
-    const w = { hourly: 'Every hour at {time}', daily: 'Every day at {time}', weekdays: 'Weekdays at {time}', days: '{days} at {time}', monthly: 'Day {day} at {time}', custom: '{cron}' };
+    const w = { hourly: 'Every hour at {time}', daily: 'Every day at {time}', weekdays: 'Sunday to Thursday at {time}', days: '{days} at {time}', monthly: 'Day {day} at {time}', custom: '{cron}' };
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    expect(scheduleWords('0 8 * * 1-5', w, days)).toBe('Weekdays at 08:00');
+    expect(scheduleWords('0 8 * * 0-4', w, days)).toBe('Sunday to Thursday at 08:00');
+    expect(scheduleWords('0 8 * * 1-5', w, days)).toBe('Mon، Tue، Wed، Thu، Fri at 08:00');
     expect(scheduleWords('30 17 * * 4', w, days)).toBe('Thu at 17:30');
     expect(scheduleWords('0 9 * * *', w, days)).toBe('Every day at 09:00');
   });

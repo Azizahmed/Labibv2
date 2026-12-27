@@ -13,16 +13,16 @@ export const CLOUD_PROMO_EN: Table = {
 };
 
 export const CLOUD_PROMO_AR: Table = {
-  'labib.cloudPromo.title': 'وكلاؤك يعملون على مدار الساعة',
+  'labib.cloudPromo.title': 'عمل الوكلاء على مدار الساعة',
   'labib.cloudPromo.line': 'كمبيوتر سحابي للوكلاء، يستمر عليه العمل أثناء سكون هذا الكمبيوتر.',
   'labib.cloudPromo.seePlans': 'عرض الباقات',
-  'labib.cloudPromo.try_zero': 'جرّبه مجانا',
-  'labib.cloudPromo.try_one': 'جرّبه مجانا يوما واحدا',
-  'labib.cloudPromo.try_two': 'جرّبه مجانا يومين',
-  'labib.cloudPromo.try_few': 'جرّبه مجانا {count} أيام',
-  'labib.cloudPromo.try_many': 'جرّبه مجانا {count} يوما',
-  'labib.cloudPromo.try_other': 'جرّبه مجانا {count} يوم',
+  'labib.cloudPromo.try_zero': 'تجربة مجانية',
+  'labib.cloudPromo.try_one': 'تجربة مجانية ليوم واحد',
+  'labib.cloudPromo.try_two': 'تجربة مجانية ليومين',
+  'labib.cloudPromo.try_few': 'تجربة مجانية لمدة {count} أيام',
+  'labib.cloudPromo.try_many': 'تجربة مجانية لمدة {count} يوما',
+  'labib.cloudPromo.try_other': 'تجربة مجانية لمدة {count} يوم',
   'labib.cloudPromo.from': 'من {price} شهريا',
   'labib.cloudPromo.thenFrom': 'ثم من {price} شهريا',
-  'labib.cloudPromo.later': 'أخفِه يوما',
+  'labib.cloudPromo.later': 'إخفاء ليوم',
 };

@@ -316,7 +316,7 @@ const routines: Routine[] = [
   {
     id: IDS.routineInbox, botId: IDS.appu, name: 'Morning inbox digest',
     prompt: 'Check my Mail inbox for anything unread since yesterday. Summarise what needs a reply today and draft short answers for the easy ones.',
-    schedule: '0 9 * * 1-5', enabled: true, deliverTo: 'notify', lastRunAt: ago(3 * HOUR), nextRunAt: nextAt(9, [1, 2, 3, 4, 5]), lastThreadId: IDS.main,
+    schedule: '0 9 * * 0-4', enabled: true, deliverTo: 'notify', lastRunAt: ago(3 * HOUR), nextRunAt: nextAt(9, [0, 1, 2, 3, 4]), lastThreadId: IDS.main,
     createdAt: ago(30 * DAY), updatedAt: ago(6 * DAY),
   },
   {

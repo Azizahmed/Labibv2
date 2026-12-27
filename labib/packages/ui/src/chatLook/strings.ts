@@ -42,7 +42,7 @@ export const CHAT_LOOK_AR: Table = {
   'labib.chatLook.hr': 'س',
   'labib.chatLook.day': 'ي',
   'labib.chatLook.underSecond': 'أقل من ثانية',
-  'labib.chatLook.header.voice': 'تحدّث بالصوت',
+  'labib.chatLook.header.voice': 'محادثة صوتية',
   'labib.chatLook.header.screen': 'شاشة الكمبيوتر',
   'labib.chatLook.header.browser': 'المتصفح',
   'labib.chatLook.header.openPanel': 'فتح لوحة الوكيل',

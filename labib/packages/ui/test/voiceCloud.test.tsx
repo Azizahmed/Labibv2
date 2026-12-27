@@ -217,7 +217,7 @@ describe('Settings › Voice › Cloud voices', () => {
     setLocale('en');
     const out = render(cloud({ tts: 'eleven-1' }), { tests: { 'eleven-1': { key: 'labib.voiceCloud.test.both', ok: true }, 'openai-1': { key: 'labib.voiceCloud.test.fail', params: { error: 'The provider answered 401.' }, ok: false } } });
     expect(out).toContain('ElevenLabs');
-    expect(out).toContain('Key saved ✓');
+    expect(out).toContain('Key saved');
     expect(out).toContain('No key');
     expect(out).toContain('Speaks');
     expect(out).toContain('It works: it hears and it speaks.');
@@ -232,7 +232,7 @@ describe('Settings › Voice › Cloud voices', () => {
   it('opens a saved provider’s form with the key field empty and write-only', () => {
     setLocale('en');
     const out = render(cloud(), { form: formFromProvider(eleven), lists: { 'eleven-1': [{ id: 'v-rachel', name: 'Rachel' }] } });
-    expect(out).toMatch(/<input[^>]*type="password"[^>]*placeholder="Key saved ✓ Paste a new one to replace it" value=""\/>/);
+    expect(out).toMatch(/<input[^>]*type="password"[^>]*placeholder="Key saved. Paste a new one to replace it" value=""\/>/);
     expect(out).toContain('It goes straight into the Vault on this computer and is never shown again.');
     expect(out).toContain('<option value="v-rachel" selected="">Rachel</option>');
     expect(out).toContain('Type a voice ID…');
@@ -264,9 +264,9 @@ describe('Settings › Voice › Cloud voices', () => {
     expect(out).toContain('السمع عبر');
     expect(out).toContain('النطق عبر');
     expect(out).toContain('هذا الكمبيوتر');
-    expect(out).toContain('حُفظ المفتاح ✓');
+    expect(out).toContain('حُفظ المفتاح');
     expect(out).toContain('ينطق');
-    expect(out).toContain('سيخرج صوتك من هذا الكمبيوتر');
+    expect(out).toContain('خروج الصوت من هذا الكمبيوتر');
     expect(out).toContain('استخدام ElevenLabs');
     // empty, the key field follows the Arabic of its placeholder; addresses stay left to right
     expect(out).toMatch(/<input[^>]*dir="auto"[^>]*type="password"[^>]*placeholder="الصق المفتاح" value=""/);

@@ -29,12 +29,12 @@ export const timeName = (v: string): string => {
 const dayName = (d: number, weekday: 'long' | 'narrow') => new Date(2024, 0, 7 + d).toLocaleDateString(intlLocale(), { weekday });
 const same = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** a set of days in words: Every day, Weekdays, Weekends, else runs of three or more as a range (Mon–Fri) */
+/** a set of days in words: Every day, Weekdays (LABIB: Sunday to Thursday), Weekends (Friday and Saturday), else runs of three or more as a range (Mon–Fri) */
 export function daySetLabel(days: number[], t: (k: string) => string): string {
   const set = [...new Set(days)].sort((a, b) => a - b);
   if (set.length === 7) return t('planning.sched.everyDay');
   if (same(set, WEEKDAYS)) return t('planning.sched.weekdays');
-  if (same(set, [0, 6])) return t('planning.sched.weekends');
+  if (same(set, [5, 6])) return t('planning.sched.weekends');
   const runs: number[][] = [];
   for (const d of set) {
     const run = runs[runs.length - 1];

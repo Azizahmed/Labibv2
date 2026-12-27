@@ -115,8 +115,9 @@ export function cronToHuman(expr: string): string {
   if (num.test(min) && num.test(hour) && mon === '*') {
     const t = at(hour, min);
     if (dom === '*' && dow === '*') return `Every day at ${t}`;
-    if (dom === '*' && (dow === '1-5' || dow === 'MON-FRI')) return `Weekdays at ${t}`;
-    if (dom === '*' && (dow === '0,6' || dow === '6,0' || dow === 'SAT,SUN')) return `Weekends at ${t}`;
+    // LABIB: a run of working days is said by its days: "weekdays" is Sunday to Thursday here and Monday to Friday elsewhere
+    if (dom === '*' && (dow === '0-4' || dow === '0,1,2,3,4' || dow === 'SUN-THU')) return `Sunday to Thursday at ${t}`;
+    if (dom === '*' && (dow === '1-5' || dow === '1,2,3,4,5' || dow === 'MON-FRI')) return `Monday to Friday at ${t}`;
     if (dom === '*' && /^\d$/.test(dow)) return `Every ${DAYS[Number(dow) % 7]} at ${t}`;
     // a list of days ("1,3,5", "2-4"): "Mon, Wed and Fri at 9:00 AM"
     if (dom === '*' && /^[\d,-]+$/.test(dow)) {

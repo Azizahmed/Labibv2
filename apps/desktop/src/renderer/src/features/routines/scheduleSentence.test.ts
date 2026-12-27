@@ -13,7 +13,7 @@ describe('schedule as a sentence', () => {
     expect(sentenceFrom('0 16 * * 6')).toMatchObject({ kind: 'weekly', time: '16:00', weekday: 6 });
     expect(sentenceFrom('0 9 15 * *')).toMatchObject({ kind: 'monthly', day: 15 });
     expect(sentenceFrom('0 9 15 3 *')).toMatchObject({ kind: 'yearly', day: 15, month: 3 });
-    for (const c of ['15 * * * *', '0 */4 * * *', '0 9-17/2 * * 1-5', '5 8-20 * * 0,6', '30 8 * * *', '0 9 * * 1-5', '0 9 * * 1,3,5', '0 16 * * 6', '0 9 15 * *', '0 9 15 3 *']) expect(round(c)).toBe(c);
+    for (const c of ['15 * * * *', '0 */4 * * *', '0 9-17/2 * * 1-5', '5 8-20 * * 0,6', '30 8 * * *', '0 9 * * 0-4', '0 9 * * 1-5', '0 9 * * 1,3,5', '0 16 * * 6', '0 9 15 * *', '0 9 15 3 *']) expect(round(c)).toBe(c);
   });
 
   it('keeps a cron it cannot show as Custom', () => {

@@ -33,14 +33,15 @@ const english = (text: string, allowed: string[] = []) => allowed.reduce((s, a) 
 describe('a routine', () => {
   it('says its schedule in Arabic, every shape the English has', () => {
     // one source with the chat's routine card (@labib/ui/chatWords `scheduleTextWords`)
-    expect(cronWords('0 9 * * 1-5')).toBe('من الإثنين إلى الجمعة الساعة ⁨9:00 ص⁩');
+    expect(cronWords('0 9 * * 0-4')).toBe('من الأحد إلى الخميس الساعة ⁨9:00 ص⁩');
+    expect(cronWords('0 9 * * 1-5')).toBe('من الاثنين إلى الجمعة الساعة ⁨9:00 ص⁩');
     expect(cronWords('0 9 * * 1-5')).toBe(chatCronWords('0 9 * * 1-5'));
     expect(cronWords('*/15 * * * *')).toBe(chatCronWords('*/15 * * * *'));
     for (const c of ['* * * * *', '0 * * * *', '15 * * * *', '0 */2 * * *', '0 7 * * *', '0 10 * * 0,6', '0 9 * * 1', '30 8 * * 1,3,5']) expect(english(cronWords(c)), c).toEqual([]);
   });
   it('says its next and last run in Arabic', () => {
     const line = routineLineWords({ enabled: true, nextRunAt: NOW + 5 * 60_000, lastRunAt: NOW - 2 * 3_600_000, deliverTo: 'notify' }, NOW);
-    expect(line).toBe('التشغيل التالي بعد 5 د · آخر تشغيل منذ 2 س · يُعلمك');
+    expect(line).toBe('التشغيل التالي بعد 5 د · آخر تشغيل منذ 2 س · مع إشعار');
   });
   it('keeps English as chat-core says it', () => {
     for (const c of ['0 9 * * 1-5', '*/15 * * * *', '0 9 1 * *']) expect(cronWords(c, 'en')).toBe(cronToHuman(c));
@@ -132,7 +133,7 @@ describe('the cloud', () => {
       expect(english(`${card.title} ${card.line ?? ''}`), JSON.stringify(o)).toEqual([]);
     }
     const watching = controlPill({ control: null, mine: false, canControl: true, now: NOW });
-    expect(controlPillWords(watching, undefined)).toMatchObject({ label: 'تشاهد', action: { label: 'تولَّ التحكم' } });
+    expect(controlPillWords(watching, undefined)).toMatchObject({ label: 'تشاهد', action: { label: 'بدء التحكم' } });
     const other = controlPill({ control: { name: 'Sara', left: 100_000 } as never, mine: false, canControl: true, now: NOW });
     expect(controlPillWords(other, 'Sara').label).toBe('يتحكم ⁨Sara⁩ الآن');
     expect(controlNoteWords(other, 'Their agents wait until they give it back.')).toBe('ينتظر وكلاؤهم حتى يعيدوا التحكم.');

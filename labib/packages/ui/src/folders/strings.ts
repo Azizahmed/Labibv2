@@ -60,6 +60,6 @@ export const FOLDERS_AR: Table = {
   'labib.folders.readyBody': 'هذا المجلد غير متاح للوكلاء. اسمح به ليبدأ {name}.',
   'labib.folders.readyBodyAll': 'هذا المجلد غير متاح للوكلاء. يمكن السماح به من هنا.',
   'labib.folders.allow': 'السماح',
-  'labib.folders.allowedNow': 'تم السماح بالمجلد. يصبح متاحا للوكلاء مع رسالتهم التالية.',
+  'labib.folders.allowedNow': 'سُمح بالمجلد. يصبح متاحا للوكلاء مع رسالتهم التالية.',
   'labib.folders.downloadsFirst': 'مجلد التنزيلات غير متاح للوكلاء. اسمح به أولا.',
 };

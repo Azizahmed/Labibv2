@@ -34,7 +34,7 @@ export const SHARES_AR: Table = {
   'labib.shares.desc': 'الصفحات والوكلاء المشتركون بروابط، وإلغاؤها',
   'labib.shares.title': 'الصفحات المشتركة',
   'labib.shares.intro': 'يستطيع أي شخص لديه الرابط فتح صفحته في المتصفح دون تسجيل دخول حتى تنتهي صلاحيته. الإلغاء يوقف الرابط فورا.',
-  'labib.shares.empty': 'لا توجد روابط مشتركة بعد. تظهر هنا الصفحات والوكلاء بعد مشاركتهم.',
+  'labib.shares.empty': 'لا توجد روابط مشتركة. تظهر هنا الصفحات والوكلاء بعد مشاركتهم.',
   'labib.shares.kind.page': 'صفحة',
   'labib.shares.kind.agent': 'وكيل',
   'labib.shares.revokeBodyAgent': 'سيتوقف الرابط. وتبقى النسخ التي أُضيفت منه سابقا.',

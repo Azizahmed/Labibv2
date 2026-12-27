@@ -18,7 +18,8 @@ describe('the core’s words on a phone card', () => {
   });
 
   test('a routine’s choices, its days field and a bot’s rows', () => {
-    expect(coreWord('Weekdays', 'ar')).toBe('من الإثنين إلى الجمعة');
+    expect(coreWord('Sunday to Thursday', 'ar')).toBe('من الأحد إلى الخميس');
+    expect(coreWord('Weekdays', 'ar')).toBe('من الاثنين إلى الجمعة');
     expect(coreWord('Thu', 'ar')).toBe('الخميس');
     expect(coreWord('On', 'ar', true)).toBe('الأيام');
     expect(coreWord('On', 'ar')).toBe('مفعّل');

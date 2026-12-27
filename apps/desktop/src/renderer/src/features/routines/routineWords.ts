@@ -9,7 +9,7 @@ import { cronWords as cronWordsAr } from '@labib/ui/chatWords';
 const AR = 'ar-SA-u-nu-latn';
 
 /**
- * chat-core `cronToHuman` in the window's language: "Weekdays at 9:00 AM" / «من الاثنين إلى الجمعة …». One source for
+ * chat-core `cronToHuman` in the window's language: "Sunday to Thursday at 9:00 AM" / «من الأحد إلى الخميس …». One source for
  * schedule text: @labib/ui/chatWords' `cronWords` (its `scheduleTextWords`), as the chat's routine card says it.
  */
 export const cronWords = (expr: string, lang: string = getLocale()): string => (lang === 'ar' ? cronWordsAr(expr, lang) : cronToHuman(expr));

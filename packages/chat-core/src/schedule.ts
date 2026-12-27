@@ -9,6 +9,7 @@ import { getLocale } from './i18n';
 export type ScheduleSpec =
   | { kind: 'hourly'; minute: number }
   | { kind: 'daily'; hour: number; minute: number }
+  // LABIB: the Saudi working week, Sunday to Thursday (cron `0-4`); Monday to Friday is `days`
   | { kind: 'weekdays'; hour: number; minute: number }
   /** days: 0 = Sunday … 6 = Saturday */
   | { kind: 'days'; days: number[]; hour: number; minute: number }
@@ -60,7 +61,7 @@ export function cronToSpec(expr: string): ScheduleSpec {
   if (dom !== '*') return custom;
   const days = dayList(dow);
   if (!days?.length) return custom;
-  if (days.join() === '1,2,3,4,5') return { kind: 'weekdays', hour, minute };
+  if (days.join() === '0,1,2,3,4') return { kind: 'weekdays', hour, minute };
   if (days.length === 7) return { kind: 'daily', hour, minute };
   return { kind: 'days', days, hour, minute };
 }
@@ -69,8 +70,12 @@ export function specToCron(s: ScheduleSpec): string {
   switch (s.kind) {
     case 'hourly': return `${s.minute} * * * *`;
     case 'daily': return `${s.minute} ${s.hour} * * *`;
-    case 'weekdays': return `${s.minute} ${s.hour} * * 1-5`;
-    case 'days': return `${s.minute} ${s.hour} * * ${[...new Set(s.days)].sort((a, b) => a - b).join(',') || '*'}`;
+    case 'weekdays': return `${s.minute} ${s.hour} * * 0-4`; // LABIB: Sunday to Thursday
+    case 'days': {
+      const days = [...new Set(s.days)].sort((a, b) => a - b).join(',');
+      // LABIB: a Monday to Friday routine keeps the cron it was saved with
+      return `${s.minute} ${s.hour} * * ${days === '1,2,3,4,5' ? '1-5' : days || '*'}`;
+    }
     case 'monthly': return `${s.minute} ${s.hour} ${s.day} * *`;
     case 'custom': return s.cron.trim();
   }

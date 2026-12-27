@@ -82,7 +82,7 @@ export const COPY_BOT_AR: Record<string, string> = {
   'labib.copyBot.part.routinesHint': 'تصل الروتينات متوقفة، حتى لا يشغّلها الكمبيوتران معا.',
   'labib.copyBot.part.chats': 'محادثاته والملفات التي فيها',
   'labib.copyBot.part.chatsHint': 'قد تكون المحادثات كبيرة.',
-  'labib.copyBot.removeAfter': 'احذفه من هنا بعد النسخ',
+  'labib.copyBot.removeAfter': 'حذفه من هنا بعد النسخ',
   'labib.copyBot.removeAfterHint': 'فيصير النسخ نقلا.',
   'labib.copyBot.stays': 'هذه لا تنتقل، فأعِد إعدادها هناك',
   'labib.copyBot.stays.signIns': 'تسجيلات الدخول إلى منصات الذكاء الاصطناعي والمواقع',
@@ -103,7 +103,7 @@ export const COPY_BOT_AR: Record<string, string> = {
   'labib.copyBot.doneMove': 'صار هناك، ولم يعد هنا.',
   'labib.copyBot.notes': 'ما يقوله الكمبيوتر الآخر:',
   'labib.copyBot.done': 'تم',
-  'labib.copyBot.open': 'افتحه هناك',
+  'labib.copyBot.open': 'فتح هناك',
   'labib.copyBot.openFailed': 'تعذّر فتح الكمبيوتر الآخر',
   // 6B: مساحة عمل أخرى على هذا الكمبيوتر
   'labib.copyBot.ws.hint': 'مساحة عمل على هذا الكمبيوتر',
@@ -113,6 +113,6 @@ export const COPY_BOT_AR: Record<string, string> = {
   'labib.copyBot.ws.doneMove': 'نُقل إلى {workspace}، ولم يعد موجودا هنا.',
   'labib.copyBot.ws.open': 'فتح {workspace}',
   'labib.copyBot.ws.switching': 'يجري فتح {workspace}…',
-  'labib.copyBot.ws.switchAnyway': 'افتحها على أي حال',
+  'labib.copyBot.ws.switchAnyway': 'فتح على أي حال',
   'labib.copyBot.ws.busy': 'ما زال العمل جاريا هنا: {names}. وفتح {workspace} يوقفه.',
 };

@@ -139,7 +139,7 @@ export const WIZARD_AR: Table = {
   'labib.wizard.name.required': 'اكتب له اسما.',
   'labib.wizard.name.tooLong': 'اجعل الاسم أقل من {max} حرفا.',
 
-  'labib.wizard.instructions.heading': 'كيف يعمل؟',
+  'labib.wizard.instructions.heading': 'التعليمات',
   'labib.wizard.instructions.hint': 'ماذا يفعل، وكيف يتحدث، وما لا يفعله إلا بعد إذنك. يمكن أيضا رفع ملف ‎.md أو ‎.txt.',
   'labib.wizard.instructions.optional': 'اختيارية. إذا تُركت فارغة، يسألك الوكيل في أول محادثة ثم يكتبها.',
   'labib.wizard.instructions.placeholder': 'أنت… اكتب بكلام بسيط.',
@@ -148,12 +148,12 @@ export const WIZARD_AR: Table = {
   'labib.wizard.instructions.loaded': 'أُضيف نص {file}.',
   'labib.wizard.instructions.tooLong': 'النص أطول من {max} حرف. اختصره.',
 
-  'labib.wizard.skills.heading': 'ما الذي يُتقنه؟',
+  'labib.wizard.skills.heading': 'المهارات',
   'labib.wizard.skills.hint': 'خطوات يتبعها الوكيل في مهمة معينة. اكتبها هنا، أو ارفع ملف SKILL.md أو مجلد مهارة أو ملف ‎.zip.',
   'labib.wizard.skills.write': 'كتابة مهارة',
   'labib.wizard.skills.uploadFiles': 'رفع ملفات',
   'labib.wizard.skills.uploadFolder': 'رفع مجلد',
-  'labib.wizard.skills.empty': 'لا توجد مهارات بعد. هي اختيارية، ويمكن إضافتها لاحقا.',
+  'labib.wizard.skills.empty': 'لا توجد مهارات. هي اختيارية، ويمكن إضافتها لاحقا.',
   'labib.wizard.skills.count_zero': 'لا مهارات',
   'labib.wizard.skills.count_one': 'مهارة واحدة',
   'labib.wizard.skills.count_two': 'مهارتان',
@@ -199,11 +199,11 @@ export const WIZARD_AR: Table = {
   'labib.wizard.upload.kind': '{file}: اختر ملف ‎.md أو ‎.txt أو ‎.zip.',
   'labib.wizard.upload.kindText': '{file}: اختر ملف ‎.md أو ‎.txt.',
 
-  'labib.wizard.folder.heading': 'أين يعمل؟',
+  'labib.wizard.folder.heading': 'مكان العمل',
   'labib.wizard.folder.hint': 'المجلد الذي يقرأ الوكيل ملفاته ويكتب فيه.',
   'labib.wizard.folder.label': 'مجلد العمل',
   'labib.wizard.folder.useDefault': 'استخدام مجلد جديد له',
-  'labib.wizard.folder.useOwn': 'أعده إلى مجلده الخاص',
+  'labib.wizard.folder.useOwn': 'استخدام مجلده الخاص',
   'labib.wizard.folder.new': 'يُنشأ المجلد إذا لم يكن موجودا.',
   'labib.wizard.folder.keeps': 'تبقى ذاكرته ومهاراته في مجلده الخاص.',
   'labib.wizard.folder.ownNote': 'يعمل في مجلده الخاص، مع ذاكرته ومهاراته.',
@@ -232,5 +232,5 @@ export const WIZARD_AR: Table = {
 
   'labib.wizard.error.create': 'تعذّر إنشاء الوكيل: {error}',
   'labib.wizard.error.save': 'تعذّر الحفظ: {error}',
-  'labib.wizard.error.leftover': 'تعذّر التراجع عن جزء منه. راجع وكلاءك.',
+  'labib.wizard.error.leftover': 'تعذّر التراجع عن جزء منه. راجع قائمة الوكلاء.',
 };
