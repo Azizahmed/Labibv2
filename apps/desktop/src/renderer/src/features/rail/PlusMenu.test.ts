@@ -79,10 +79,10 @@ describe('the + menu beside the workspace switcher', async () => {
     setLocale('ar');
     await vi.waitFor(() => expect(t('labib.rail.newAgent')).toBe('وكيل جديد'));
     expect(plusMenuItems().map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'إضافة فريق']);
-    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'إضافة فريق', 'مجلد جديد']);
+    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['بحث', 'وكيل جديد', 'إضافة فريق', 'فاصل جديد']);
     expect(renderToStaticMarkup(createElement(PlusMenu))).toContain('aria-label="البحث والإضافة"');
     setLocale('en');
-    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['Search', 'New agent', 'Add a team', 'New folder']);
+    expect(plusMenuItems({ folders: true }).map((i) => i.label)).toEqual(['Search', 'New agent', 'Add a team', 'New section']);
   });
 
   it('opens toward the panel\'s inside: its right edge on the +\'s in English, its left edge in Arabic', () => {

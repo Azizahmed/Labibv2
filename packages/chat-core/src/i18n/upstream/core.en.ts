@@ -6,6 +6,7 @@
 export const en = {
   // words shared across the app
   'common.settings': 'Settings',
+  'common.save': 'Save', // LABIB: used by FolderDialog (sections)
   'common.cancel': 'Cancel',
   'common.delete': 'Delete',
   'common.close': 'Close',
@@ -251,14 +252,15 @@ export const en = {
   'sidebar.newBot': 'New agent',
   'sidebar.new': 'New',
   'sidebar.newGroup': 'New group',
-  'sidebar.newFolder': 'New folder',
-  'folders.moveTo': 'Move to folder',
-  'folders.newEllipsis': 'New folder…',
-  'folders.takeOut': 'Remove from folder',
-  'folders.rename': 'Rename folder',
-  'folders.remove': 'Remove folder',
-  'folders.name': 'Folder name',
-  'folders.exists': 'There’s a folder with that name already',
+  // LABIB: sidebar roster folders are called "Section" / "فاصل"
+  'sidebar.newFolder': 'New section',
+  'folders.moveTo': 'Move to section',
+  'folders.newEllipsis': 'New section…',
+  'folders.takeOut': 'Remove from section',
+  'folders.rename': 'Rename section',
+  'folders.remove': 'Remove section',
+  'folders.name': 'Section name',
+  'folders.exists': 'There’s a section with that name already',
   'folders.error.move': 'Could not move {name}',
   'sidebar.unfold': 'Expand sidebar',
   'sidebar.clearSearch': 'Clear search',

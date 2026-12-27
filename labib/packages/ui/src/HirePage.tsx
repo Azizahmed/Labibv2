@@ -16,11 +16,12 @@ import {
   type Approval, type Category, type Draft, type HireState, type Hired, type Lang, type SkillChip, type StarterCard, type Step, type Temperament,
 } from '@labib/catalogue';
 import { bundledCatalogue } from './catalogueData';
+import { CatalogueBriefDrawer, type CatalogueBriefTarget } from './CatalogueBriefDrawer';
 import { CloseButton, useCloseOnEscape } from './CloseButton';
 import { FacePicker } from './FacePicker';
 import { useFaceForName } from './faceForName';
 import { failureText, hireAgent } from './hireActions';
-import { closeHire, defaultEngine, showHirePage, usableProviders, type HireBridge } from './hireStore';
+import { closeHire, defaultEngine, openTeamWizard, showHirePage, usableProviders, type HireBridge } from './hireStore';
 import { useLang } from './lang';
 import { FullAccessNote } from './notices/FullAccessNote';
 import { PermissionCards } from './permissions';
@@ -46,12 +47,14 @@ const STEP_LABEL: Record<Step, string> = { job: 'labib.agent.step.job', who: 'la
 /** Why the form shows a line at its top: the builder drafted it, or no engine could run the builder. */
 type FormNote = 'drafted' | 'noEngine' | null;
 
-export function HirePage({ bridge, initial, fromGallery = false }: {
+export function HirePage({ bridge, initial, fromGallery = false, initialBrief }: {
   bridge: HireBridge;
   /** a state to open on (tests, the preview) */
   initial?: HireState;
   /** opened from Hire a team: Back on the first page returns there */
   fromGallery?: boolean;
+  /** a catalogue brief already open over the library (tests) */
+  initialBrief?: CatalogueBriefTarget;
 }) {
   const lang = useLang();
   const catalogue = useMemo(() => bundledCatalogue(), []);
@@ -69,8 +72,10 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
   const [building, setBuilding] = useState(false);
   // a new agent's face, another one each time the page opens; the agent described or filled in by hand keeps it
   const [newFace] = useState<AvatarStyle>(() => surpriseRandom());
+  const [briefTrail, setBriefTrail] = useState<CatalogueBriefTarget[]>(() => (initialBrief ? [initialBrief] : []));
+  const briefTop = briefTrail[briefTrail.length - 1] ?? null;
   const root = useRef<HTMLDivElement>(null);
-  useCloseOnEscape(closeHire, { within: root, when: !busy });
+  useCloseOnEscape(closeHire, { within: root, when: !busy && briefTop === null });
   // the interface changed language while this was open: the cards and chips follow it
   useEffect(() => { setPage((p) => (p.lang === lang ? p : setLang(p, lang))); }, [lang]);
 
@@ -176,13 +181,31 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
               </div>
             </DropFile>
           ) : page.step === 'job' ? (
-            <Library page={page} cards={cards} shelf={shelf} setShelf={setShelf} update={update} available={available} />
+            <Library
+              page={page}
+              cards={cards}
+              shelf={shelf}
+              setShelf={setShelf}
+              update={update}
+              available={available}
+              onInspect={(id) => setBriefTrail([{ kind: 'agent', id }])}
+            />
           ) : (
             <div className="lb-page">
               <div className="lb-col">
                 {note === 'drafted' ? <p className="lb-note" role="status">{t('labib.agent.parts.drafted')}</p> : null}
                 {note === 'noEngine' ? <p className="lb-note" role="status">{t('labib.builder.noEngine')}</p> : null}
                 {page.step === 'who' ? <WhoStep page={page} update={update} chips={chips} /> : <WorkStep page={page} update={update} bridge={bridge} />}
+                <div className="lb-col-foot">
+                  {error ? <p className="lb-error" role="alert">{error}</p> : !named ? <span className="lb-meta">{t('labib.agent.needName')}</span>
+                    : !placed ? <span className="lb-meta">{t('labib.folder.notFull')}</span> : null}
+                  <span className="lb-spacer" />
+                  <button type="button" className="lb-btn" data-variant="ghost" disabled={busy} onClick={() => update((p) => (prev ? goBack(p) : openChoices(p)))}>{t('common.back')}</button>
+                  {next ? <button type="button" className="lb-btn" onClick={() => update(goNext)}>{t('labib.agent.next')}</button> : null}
+                  <button type="button" className="lb-btn" data-variant="primary" disabled={!named || !placed || busy} onClick={() => void hire()}>
+                    {busy ? t('labib.hire.hiring') : t('labib.agent.hire')}
+                  </button>
+                </div>
               </div>
               {card}
             </div>
@@ -190,25 +213,56 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
         </div>
       </div>
 
-      {hired || (page.opening === 'choose' && !fromGallery) ? null : (
+      {hired || (inSteps && page.step !== 'job') || (page.opening === 'choose' && !fromGallery) ? null : (
         <div className="lb-foot">
-          {error ? <p className="lb-error" role="alert">{error}</p> : inSteps && !named && page.step !== 'job' ? <span className="lb-meta">{t('labib.agent.needName')}</span>
-            : inSteps && !placed && page.step !== 'job' ? <span className="lb-meta">{t('labib.folder.notFull')}</span> : null}
-          <span className="lb-spacer" />
-          {page.opening === 'choose' ? (
-            // opened from Hire a team: Back returns there; opened from New agent, the ✕ is the only way out (and there is no foot)
-            <button type="button" className="lb-btn" data-variant="ghost" onClick={() => showHirePage('gallery')}>{t('common.back')}</button>
-          ) : (
-            <button type="button" className="lb-btn" data-variant="ghost" disabled={busy} onClick={() => update((p) => (p.opening !== null || p.step === 'job' ? openChoices(p) : prev ? goBack(p) : openChoices(p)))}>{t('common.back')}</button>
-          )}
-          {inSteps && next && page.step !== 'job' ? <button type="button" className="lb-btn" onClick={() => update(goNext)}>{t('labib.agent.next')}</button> : null}
-          {inSteps && page.step !== 'job' ? (
-            <button type="button" className="lb-btn" data-variant="primary" disabled={!named || !placed || busy} onClick={() => void hire()}>
-              {busy ? t('labib.hire.hiring') : t('labib.agent.hire')}
-            </button>
-          ) : null}
+          <div className="lb-foot-in">
+            {error ? <p className="lb-error" role="alert">{error}</p> : null}
+            <span className="lb-spacer" />
+            {page.opening === 'choose' ? (
+              // opened from Hire a team: Back returns there; opened from New agent, the ✕ is the only way out (and there is no foot)
+              <button type="button" className="lb-btn" data-variant="ghost" onClick={() => showHirePage('gallery')}>{t('common.back')}</button>
+            ) : (
+              <button type="button" className="lb-btn" data-variant="ghost" disabled={busy} onClick={() => update((p) => openChoices(p))}>{t('common.back')}</button>
+            )}
+          </div>
         </div>
       )}
+      {briefTop ? (
+        <CatalogueBriefDrawer
+          target={briefTop}
+          canGoBack={briefTrail.length > 1}
+          onBack={() => setBriefTrail((s) => s.slice(0, -1))}
+          onClose={() => setBriefTrail([])}
+          onOpen={(nextTarget) => setBriefTrail((s) => [...s, nextTarget])}
+          action={(entry) => {
+            if (entry.kind === 'agent') {
+              const found = cards.find((c) => c.id === entry.id);
+              if (!found) return null;
+              return (
+                <button
+                  type="button"
+                  className="lb-btn"
+                  data-variant="primary"
+                  onClick={() => { setBriefTrail([]); update((p) => pickStarter(p, found, available)); }}
+                >
+                  {t('labib.library.pick')}
+                </button>
+              );
+            }
+            return (
+              <button
+                type="button"
+                className="lb-btn"
+                data-variant="primary"
+                disabled={!engine}
+                onClick={() => { setBriefTrail([]); openTeamWizard(entry.id); }}
+              >
+                {t('labib.hire.hireTeam')}
+              </button>
+            );
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -216,8 +270,8 @@ export function HirePage({ bridge, initial, fromGallery = false }: {
 type Update = (f: (s: HireState) => HireState) => void;
 
 /** The library: shelves, a search over both languages, and the cards with their four parts. */
-function Library({ page, cards, shelf, setShelf, update, available }: {
-  page: HireState; cards: StarterCard[]; shelf: Category | null; setShelf: (c: Category | null) => void; update: Update; available: string[];
+function Library({ page, cards, shelf, setShelf, update, available, onInspect }: {
+  page: HireState; cards: StarterCard[]; shelf: Category | null; setShelf: (c: Category | null) => void; update: Update; available: string[]; onInspect: (id: string) => void;
 }) {
   const shown = useMemo(() => searchCards(cards, page.query, shelf ?? undefined).map((i) => cards[i]!), [cards, page.query, shelf]);
   const counts = useMemo(() => categoryCounts(cards), [cards]);
@@ -242,7 +296,19 @@ function Library({ page, cards, shelf, setShelf, update, available }: {
         ]} />
       <div className="lb-cards">
         {shown.map((c) => (
-          <article key={c.id} className="lb-card lb-libcard" data-starter={c.id} data-category={c.category} lang={c.lang} dir={c.lang === 'ar' ? 'rtl' : 'ltr'}>
+          <article
+            key={c.id}
+            className="lb-card lb-libcard"
+            data-starter={c.id}
+            data-category={c.category}
+            data-clickable=""
+            lang={c.lang}
+            dir={c.lang === 'ar' ? 'rtl' : 'ltr'}
+            onClick={(e) => {
+              if ((e.target as Element | null)?.closest('button')) return;
+              onInspect(c.id);
+            }}
+          >
             <div className="lb-libcard-head">
               <LabibAvatar style={styleOfFace(c.face)} size={40} />
               <div>
@@ -253,6 +319,9 @@ function Library({ page, cards, shelf, setShelf, update, available }: {
             <PartsSummary card={c} />
             <div className="lb-card-foot">
               <span className="lb-meta">{t(`labib.library.cat.${c.category}`)}</span>
+              <button type="button" className="lb-btn" data-variant="outline" onClick={() => onInspect(c.id)}>
+                {t('labib.hire.details')}
+              </button>
               <button type="button" className="lb-btn" data-variant="primary" aria-pressed={page.draft.starterId === c.id} onClick={() => update((p) => pickStarter(p, c, available))}>
                 {t('labib.library.pick')}
               </button>

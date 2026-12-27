@@ -7,7 +7,7 @@ import { botWaits } from '@appubot/chat-core'; // LABIB
 import { Clock } from '../ui/icons'; // LABIB
 import { roleLine, rosterRoleWords } from '@labib/ui/appWords'; // LABIB: a row's role line in place of its last message (wave 2 item 3)
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
-import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderMinus, FolderOpen, FolderPlus, LogOut, Mail, Pencil, Pin, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
+import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderMinus, FolderOpen, FolderPlus, LogOut, Mail, Pencil, Pin, Plus, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
 import { BotAvatar, Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type BotPresence, type MenuItem } from '../ui';
 import { call, deleteBot, deleteThread, openBot, openBotDetails, openThread, renameThread, setPinned, startThread, updateBot } from '../../lib/actions';
 import { rpc } from '../../lib/gateway';
@@ -16,7 +16,7 @@ import { IS_MAC, shortcut } from '../../lib/platform'; // LABIB: IS_MAC, the rai
 import { useHeldFor } from '../../lib/connectionQuiet';
 import { useOffscreenPause } from '../../lib/away';
 import { SIDEBAR_WIDTH, getState, setState, ui, upsertThreads, useStore } from '../../lib/store';
-import type { HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui; opened from the + menu, features/rail/PlusMenu.tsx)
+import { openHire, type HireBridge } from '@labib/ui/hire'; // LABIB: Hire a team (labib/packages/ui; opened from the + menu and chats right-click menu)
 import { pinnedTiles } from '@labib/ui/pinnedTiles'; // LABIB: the pinned row's order and centring
 import { freePlanWords } from '@labib/ui/accountPages'; // LABIB: the account menu's "Free" in the interface's language
 import { useWorkMood } from '../../lib/workMood';
@@ -857,7 +857,17 @@ export function Sidebar() {
         <div className="drag lb-rail-panelbar"><WorkspacePanelSlot /><PlusMenu /></div>
 
         {/* one rail, no headings: the pinned bots as tiles, every other bot, then the groups */}
-        <nav data-drag-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-2 pb-2" aria-label={t('sidebar.bots')}>
+        {/* LABIB: right-clicking the chats list offers New agent, Add a team, and New section */}
+        <nav
+          data-drag-scroll
+          onContextMenu={contextMenu([
+            { label: say('labib.rail.newAgent'), icon: Plus, onSelect: () => openHire(hireBridge(), 'agent') },
+            { label: say('labib.hire.open'), icon: Users, onSelect: () => openHire(hireBridge()) },
+            ...(foldersOn ? [{ label: t('sidebar.newFolder'), icon: FolderPlus, onSelect: () => ui.openModal({ kind: 'folder', onSave: (name) => newFolder(name) }) }] : []),
+          ])}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 pt-2 pb-2"
+          aria-label={t('sidebar.bots')}
+        >
           <FolderCtx.Provider value={folderCtx}>
             {pinned.length || pinnedGroups.length ? (
               // LABIB: the Office manager's tile first, and a row of fewer than three centred (@labib/ui/pinnedTiles): six

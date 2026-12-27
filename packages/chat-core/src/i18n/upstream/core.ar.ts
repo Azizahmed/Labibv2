@@ -2,6 +2,7 @@
 
 export default {
   'common.settings': 'الإعدادات',
+  'common.save': 'حفظ', // LABIB: used by FolderDialog (sections)
   'common.cancel': 'إلغاء',
   'common.delete': 'حذف',
   'common.close': 'إغلاق',
@@ -224,14 +225,15 @@ export default {
   'sidebar.newBot': 'وكيل جديد',
   'sidebar.new': 'جديد',
   'sidebar.newGroup': 'مجموعة جديدة',
-  'sidebar.newFolder': 'مجلد جديد',
-  'folders.moveTo': 'نقل إلى مجلد',
-  'folders.newEllipsis': 'مجلد جديد…',
-  'folders.takeOut': 'إخراج من المجلد',
-  'folders.rename': 'إعادة تسمية المجلد',
-  'folders.remove': 'إزالة المجلد',
-  'folders.name': 'اسم المجلد',
-  'folders.exists': 'يوجد مجلد بهذا الاسم بالفعل',
+  // LABIB: sidebar roster folders are called "Section" / "فاصل"
+  'sidebar.newFolder': 'فاصل جديد',
+  'folders.moveTo': 'نقل إلى فاصل',
+  'folders.newEllipsis': 'فاصل جديد…',
+  'folders.takeOut': 'إخراج من الفاصل',
+  'folders.rename': 'إعادة تسمية الفاصل',
+  'folders.remove': 'إزالة الفاصل',
+  'folders.name': 'اسم الفاصل',
+  'folders.exists': 'يوجد فاصل بهذا الاسم بالفعل',
   'folders.error.move': 'تعذّر نقل {name}',
   'sidebar.unfold': 'توسيع الشريط الجانبي',
   'sidebar.clearSearch': 'مسح البحث',

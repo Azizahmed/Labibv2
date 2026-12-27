@@ -588,6 +588,8 @@
 | `apps/desktop/src/renderer/src/features/workflows/StepSettings.tsx` | عنوان الشاشة بصنف `lb-title` (خط العناوين `--font-heading` من `@labib/brand`)، وبالمدة من `heading` في `@labib/ui/kashida` حيث هو اسم لا جملة | عناوين لبيب كلها بخط واحد أكبر (المالك، 2026-12-26) | خط العناوين |
 | `apps/desktop/src/renderer/src/features/workflows/workflows.css` | عنوان الشاشة بصنف `lb-title` (خط العناوين `--font-heading` من `@labib/brand`)، وبالمدة من `heading` في `@labib/ui/kashida` حيث هو اسم لا جملة | عناوين لبيب كلها بخط واحد أكبر (المالك، 2026-12-26) | خط العناوين |
 | `packages/chat-core/src/releases.ts`، `whatsNew.test.ts` | «ما الجديد» لنسخة 2026.1227.1 | يراها الناس بعد التحديث | نسخة Windows 2026.1227.1 وأندرويد 0.2.4 وإضافة Chrome 0.4.1، 2026-12-27 |
+| `apps/desktop/src/main/core/services/{bots,policy,chat}.ts`، `apps/desktop/src/renderer/src/features/chat/ThreadView.tsx` | تسريع استجابة الوكيل (قراءة ويب مباشرة، بطاقات متوازية، تسخين الجلسة، وعدم تكرار موافقات البحث في الوضع التلقائي والسؤال أولا) | تقليل زمن إجابة الوكلاء ومنع تكرار نافذة الموافقة على البحث | أداء الوكلاء، 2026-12-27 |
+| `apps/desktop/src/renderer/src/features/voice/VoiceView.tsx`، `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx`، `packages/chat-core/src/i18n/upstream/core.{ar,en}.ts` | ملء خلفية صورة الوكيل في دائرة الاتصال (`framed`)، تسمية فواصل الشريط الجانبي («فاصل» / Section) وإضافة `common.save`، وقائمة الزر الأيمن في قائمة المحادثات (وكيل جديد، إضافة فريق، فاصل جديد) | تحسينات واجهة الاتصال والشريط الجانبي وإنشاء الوكلاء والفرق | تحسينات الواجهة، 2026-12-27 |
 
 ## سجل الدمج
 

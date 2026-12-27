@@ -71,6 +71,24 @@ describe('the Hire a team gallery', () => {
     expect(out).toContain('No agent engine is installed');
     expect(out.match(/disabled=""/g)?.length).toBe(15);
   });
+
+  it('opens a team brief drawer with its catalogue agents, skills, apps and routines', async () => {
+    setLocale('ar');
+    await new Promise((r) => setTimeout(r, 50));
+    const out = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge(), initialBrief: { kind: 'team', id: 'operations-office' } }));
+    expect(out).toContain('التفاصيل');
+    expect(out).toContain('ما يقدّمه');
+    expect(out).toContain('وكلاء الفريق');
+    expect(out).toContain('المهارات التي تأتي معه');
+    expect(out).toContain('التطبيقات التي يتصل بها');
+    expect(out).toContain('الروتينات');
+    setLocale('en');
+    const enOut = renderToStaticMarkup(createElement(HireGallery, { bridge: bridge(), initialBrief: { kind: 'team', id: 'operations-office' } }));
+    expect(enOut).toContain('Details');
+    expect(enOut).toContain('What it does');
+    expect(enOut).toContain('The team’s agents');
+    expect(enOut).toContain('Skills it comes with');
+  });
 });
 
 describe('the new-agent page', () => {
@@ -206,7 +224,13 @@ describe('the new-agent page', () => {
     expect(out).toContain('كل يوم الساعة 07:00');
     expect(out).toContain('إكس في متصفحك');
     expect(out).toContain('يبدأ بـ3 أسطر');
+    expect(out).toContain('التفاصيل');
     expect(out).toContain('اختيار هذا الوكيل');
+    const withBrief = renderToStaticMarkup(createElement(HirePage, { bridge: bridge(), initial: openLibrary(initialHire('ar')), initialBrief: { kind: 'agent', id: 'day-planner' } }));
+    expect(withBrief).toContain('ما يقدّمه');
+    expect(withBrief).toContain('المهارات التي تأتي معه');
+    expect(withBrief).toContain('التطبيقات التي يتصل بها');
+    expect(withBrief).toContain('الروتينات');
     const choose = draw();
     expect(choose).toContain('صف الموظف المطلوب');
     expect(choose).toContain('أو ابدأ من دور جاهز');

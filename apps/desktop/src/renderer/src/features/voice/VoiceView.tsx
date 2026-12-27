@@ -19,7 +19,7 @@ import { macReadiness } from './voiceRoute';
 import { VoiceOrb } from './VoiceOrb';
 import { useOpenCards } from './VoiceCardsView'; // LABIB: the bot's open cards in the call
 import { t } from '@appubot/chat-core'; // LABIB: the call's words in Arabic too
-import { LabibAvatar } from '@labib/avatar'; // LABIB: the agent's face on its orb
+import { isPortrait, LabibAvatar } from '@labib/avatar'; // LABIB: the agent's face on its orb
 import { useLocale } from '../../lib/i18n';
 import { CallCanvas } from './CallCanvasView';
 import { callActivity, callFace, faceColour } from './callFace';
@@ -99,8 +99,19 @@ export function VoiceView({ bot, approvals, threadId }: { bot: Bot; approvals: P
         >
           <span className="absolute inset-0 overflow-hidden rounded-full"><VoiceOrb color={tint} phase={v.phase} /></span>
           <span aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="flex items-center justify-center rounded-full bg-[color:color-mix(in_srgb,var(--ab-bg)_72%,transparent)] p-[calc(var(--orb)*0.06)] shadow-[0_2px_10px_rgb(0_0_0/0.08)] backdrop-blur-[2px]">
-              <LabibAvatar style={face} size={44} activity={callActivity(v.phase)} {...(reduce ? { animate: false } : {})} />
+            <span
+              className="flex size-[calc(var(--orb)*0.56)] items-center justify-center overflow-hidden rounded-full shadow-[0_2px_10px_rgb(0_0_0/0.12)]"
+              style={{ backgroundColor: tint }}
+            >
+              <LabibAvatar
+                style={face}
+                size={64}
+                framed
+                className="size-full!"
+                activity={callActivity(v.phase)}
+                {...(isPortrait(face.character) ? { state: 'idle' as const } : {})}
+                {...(reduce ? { animate: false } : {})}
+              />
             </span>
           </span>
         </button>
