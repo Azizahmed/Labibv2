@@ -1,0 +1,65 @@
+# Labib for the Mac, Apple silicon and Intel: built and opened once on GitHub's own Macs, since the Swift helper needs one.
+# Run by hand. Nothing is published: the files stay on the run's page for five days.
+# Not signed with an Apple Developer ID (Labib has none yet): the app carries an ad-hoc signature, so macOS asks its
+# owner to allow it in System Settings, Privacy & Security, and it can't update itself.
+name: Labib Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release's version, such as 2026.1227.2
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labib-mac
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 24 }
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/stamp-version.mjs "$VERSION"
+      - run: pnpm install --frozen-lockfile --filter '@appubot/desktop...' --filter '@labib/office-mcp...'
+      - run: pnpm -C packages/mcp-bridge build && pnpm -C labib/packages/office-mcp build
+      - working-directory: native/appubot-helper
+        run: |
+          swift build -c release
+          codesign --force --sign - .build/release/appubot-helper .build/release/appubot-notify .build/release/libappubot-glass.dylib
+      - run: pnpm -C apps/desktop exec electron-vite build --logLevel warn
+      - run: pnpm -C apps/desktop exec electron-builder --mac dmg zip --${{ matrix.arch }} --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false
+      - name: The app opens and stays open
+        run: |
+          app=$(ls -d apps/desktop/release/mac*/Labib.app | head -1)
+          codesign --verify --deep --strict "$app"
+          APPUBOT_DATA_DIR="$RUNNER_TEMP/labib" "$app/Contents/MacOS/Labib" > "$RUNNER_TEMP/labib.log" 2>&1 &
+          pid=$!
+          sleep 25
+          kill -0 "$pid" || { cat "$RUNNER_TEMP/labib.log"; exit 1; }
+          kill "$pid"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: labib-mac-${{ matrix.arch }}
+          retention-days: 5
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
