@@ -100,11 +100,11 @@ describe('whatsNew', () => {
         return Date.UTC(d.year, d.month - 1, d.day);
       });
       for (let i = 1; i < days.length; i++) expect(days[i - 1]!, RELEASES[i]!.version).toBeGreaterThanOrEqual(days[i]!);
-      // the only day so far whose later releases had news of their own
-      expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2026.1225.3', '2026.1225.2']);
+      // the days so far whose later releases had news of their own
+      expect(RELEASES.map((r) => r.version).filter((v) => !v.endsWith('.1'))).toEqual(['2026.1227.2', '2026.1225.3', '2026.1225.2']);
       // from the day Labib began to the newest day of work
       expect(RELEASES.at(-1)!.version).toBe('2026.1125.1');
-      expect(RELEASES[0]!.version).toBe('2026.1227.1');
+      expect(RELEASES[0]!.version).toBe('2026.1227.2');
     });
 
     it('tell someone on an earlier release of the day what the later one brought', () => {
