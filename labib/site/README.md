@@ -19,17 +19,21 @@ pnpm dev                          # http://localhost:3000 while editing
 
 The output is **`labib/site/out/`** (git-ignored): one `index.html` per page (`/pricing/index.html`,
 `/en/legal/terms/index.html`…), `404.html`, `sitemap.xml`, `robots.txt`, `_next/` (scripts and CSS), `faces/` (each ready agent's face, `app/faces`),
-`social/` (the picture a shared link shows) and `brand/` (the favicons, the emails' mark and IBM Plex Sans Arabic, copied
-from `labib/packages/brand` by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
+`social/` (the picture a shared link shows) and `brand/` (the favicons, the emails' mark and the two fonts, copied by `scripts/brand-assets.mjs`). Copy the whole folder to the web root.
 
 ## The look
 
-The design is `docs/design/website-2027/`. The colours, the font (`WEB_FONT`) and the moving mark come from
-`@labib/brand` (`webLook.ts`, `mark.css`), as on the sign-in pages; `components/Root.tsx` puts them in every page's head.
+The site has its own look, drawn from Saudi craft: a Sadu cloth (`lib/sadu.ts`, `components/Sadu.tsx`) and a Najdi house
+with painted doors (`House.tsx`, `Door.tsx`). Its colours, light and dark, are in `lib/palette.ts`. Headings are in
+Alexandria (`fonts/`, Open Font License), the rest in `WEB_FONT` from `@labib/brand`, as is the moving mark. Pieces of the
+app keep the app's own colours (`.kit-look`). `components/Root.tsx` puts it all in every page's head. The design before
+this one is `docs/design/website-2027/`.
+
 `app/site.css` has the frame, the legal pages and the account and admin pages; `app/pages.css` has the pages about
-Labib, all inside `.lb`. A page whose `<main>` has `data-look="auto"` follows the device's light or dark; the account page
-stays light. The pages read well without a script: choosing a tab, a plan or yearly payment is radio buttons
-and CSS, and a script only adds the offer, the team's size, the example's buttons and the closing computer.
+Labib, all inside `.lb`. A page whose `<main>` has `data-look="auto"` follows the device's light or dark until the reader
+presses the header's button (`ThemeButton.tsx`); the account page stays light. The pages read well without a script:
+choosing a plan or yearly payment is radio buttons and CSS, and a script adds the offer, the team's size, the title's
+changing word (`Cast.tsx`), the example's buttons and the closing computer.
 
 ## Words that wait
 

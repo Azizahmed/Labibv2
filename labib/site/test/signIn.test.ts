@@ -23,6 +23,8 @@ describe('signing in on the website', () => {
     refuse(400, 'invalid_request');
     expect(await askSignInCode('a@b', 'ar')).toEqual({ sent: false, said: 'email' });
     vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
+    expect(await askSignInCode('a@b.co', 'ar')).toEqual({ sent: false, said: 'unreachable' });
+    vi.stubGlobal('navigator', { onLine: false });
     expect(await askSignInCode('a@b.co', 'ar')).toEqual({ sent: false, said: 'offline' });
   });
 

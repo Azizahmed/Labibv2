@@ -2,7 +2,6 @@
 import type { Lang, Key } from '@/lib/strings';
 import { t } from '@/lib/strings';
 import type { Team, TeamAgent } from '@/lib/catalogue';
-import type { AvatarState } from '@labib/avatar/core';
 import { Face } from './Face';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
@@ -43,7 +42,7 @@ export function AppWindow({ lang, team }: { lang: Lang; team: Team }) {
   const { lead, finder, writer, quoter, keeper } = roles(team);
   const again = <button className="btn sm needs-js" type="button" data-act="ask">{t(lang, 'demo.again')}</button>;
   return (
-    <div className="app" role="group" aria-label={t(lang, 'demo.label')}>
+    <div className="app kit-look" role="group" aria-label={t(lang, 'demo.label')}>
       <Rail />
       <div className="roster">
         <div className="ws">{t(lang, 'demo.workspace')}<Icon name="down" size={16} /></div>
@@ -71,26 +70,11 @@ export function AppWindow({ lang, team }: { lang: Lang; team: Team }) {
   );
 }
 
-/** the team looking over the window; the one who asks winks once it has its answer */
-export function Peek({ team }: { team: Team }) {
-  const states: AvatarState[] = ['idle', 'thinking', 'notification', 'wink', 'idle'];
-  return (
-    <div className="peek" aria-hidden="true">
-      {team.agents.map((a, i) => (
-        <span key={a.id} className={i === 2 ? 'p asker' : 'p'}>
-          <Face face={a.face} id={`peek-${i}`} size={122} state={states[i]} animate={i === 1 || i === 2} className={i === 2 ? 'base' : undefined} />
-          {i === 2 ? <Face face={a.face} id="peek-done" size={122} state="wink" className="alt" /> : null}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** a small window, for the download page */
 export function MiniApp({ lang, team }: { lang: Lang; team: Team }) {
   const { lead, quoter } = roles(team);
   return (
-    <div className="app mini">
+    <div className="app mini kit-look">
       <Rail few />
       <div className="chat">
         <div className="tabs"><b><FaceImg agent={lead} size={18} />{team.title[lang]}</b></div>
@@ -103,7 +87,7 @@ export function MiniApp({ lang, team }: { lang: Lang; team: Team }) {
 export function Phone({ lang, team }: { lang: Lang; team: Team }) {
   const { lead, finder, writer, quoter, keeper } = roles(team);
   return (
-    <div className="phone" role="img" aria-label={t(lang, 'devices.phoneLabel', { name: writer.name[lang] })}>
+    <div className="phone kit-look" role="img" aria-label={t(lang, 'devices.phoneLabel', { name: writer.name[lang] })}>
       <div className="scr" aria-hidden="true">
         <div className="bar"><span>{t(lang, 'devices.chats')}</span><Mark /></div>
         <div className="ask"><p><FaceImg agent={writer} size={30} /><span><Bold lang={lang} text="demo.ask" agent={writer} /></span></p><div className="acts"><span className="btn sm main">{t(lang, 'demo.allow')}</span><span className="btn sm no">{t(lang, 'demo.reject')}</span></div></div>

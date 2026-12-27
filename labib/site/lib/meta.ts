@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { LABIB_TOKENS } from '@labib/brand';
+import { PAGE_COLOR } from './palette';
 import { href, ORIGIN } from './site';
 import { t, type Lang } from './strings';
 
@@ -38,6 +38,6 @@ export function pageMeta(lang: Lang, path: string, title: string, description: s
 /** the browser's own bar takes the page's colour; the account page stays light */
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1,
-  themeColor: [{ media: '(prefers-color-scheme: light)', color: LABIB_TOKENS.light.surface }, { media: '(prefers-color-scheme: dark)', color: LABIB_TOKENS.dark.surface }],
+  themeColor: [{ media: '(prefers-color-scheme: light)', color: PAGE_COLOR.light }, { media: '(prefers-color-scheme: dark)', color: PAGE_COLOR.dark }],
 };
-export const lightViewport: Viewport = { ...viewport, themeColor: LABIB_TOKENS.light.surface };
+export const lightViewport: Viewport = { ...viewport, themeColor: PAGE_COLOR.light };

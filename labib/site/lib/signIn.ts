@@ -6,7 +6,7 @@ import { apiFetch, ApiClientError } from './api';
 import type { Lang } from './strings';
 
 /** what a refusal means for the person: `recent`, the code asked for moments ago still works */
-export type SignInSaid = 'email' | 'recent' | 'rate' | 'closed' | 'send' | 'offline' | 'digits' | 'code' | 'expired' | 'stopped' | 'undeliverable' | 'failed';
+export type SignInSaid = 'email' | 'recent' | 'rate' | 'closed' | 'send' | 'offline' | 'unreachable' | 'digits' | 'code' | 'expired' | 'stopped' | 'undeliverable' | 'failed';
 
 /** `{support}` in a line is the address to write to */
 export const SIGN_IN_WORDS = {
@@ -25,6 +25,7 @@ export const SIGN_IN_WORDS = {
       closed: 'إنشاء الحسابات متوقف الآن. إذا كان لديك حساب، فادخل بالبريد المسجّل فيه.',
       send: 'تعذّر إرسال الرمز. أعد المحاولة بعد نصف دقيقة. وإذا تكرر ذلك فراسل الدعم: {support}',
       offline: 'لا يوجد اتصال. تحقق من الإنترنت ثم أعد المحاولة.',
+      unreachable: 'تعذّر الاتصال بخادم لبيب. أعد المحاولة بعد قليل. وإذا تكرر ذلك فراسل الدعم: {support}',
       digits: 'اكتب الأرقام الستة كاملة.',
       code: 'الرمز غير صحيح. تحقق من الأرقام، أو اطلب رمزا جديدا.',
       expired: 'انتهت صلاحية الرمز. اطلب رمزا جديدا.',
@@ -48,6 +49,7 @@ export const SIGN_IN_WORDS = {
       closed: 'New accounts are closed for now. If you have one already, use the email on it.',
       send: 'Couldn’t send the code. Try again in half a minute. If it keeps happening, write to support: {support}',
       offline: 'There’s no connection. Check your internet, then try again.',
+      unreachable: 'Couldn’t reach Labib’s server. Try again in a little while. If it keeps happening, write to support: {support}',
       digits: 'Type all six digits.',
       code: 'That code isn’t right. Check the numbers, or ask for a new one.',
       expired: 'That code has expired. Ask for a new one.',
@@ -65,7 +67,7 @@ export const codeDigits = (raw: string): string => raw
 
 /** the server's refusal, as something to say; `wait`: seconds before the same thing is worth trying again */
 function refused(e: unknown): { said: SignInSaid; wait?: number } {
-  if (!(e instanceof ApiClientError)) return { said: 'offline' };
+  if (!(e instanceof ApiClientError)) return { said: typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'unreachable' };
   if (e.reason === 'code' || e.reason === 'expired' || e.reason === 'undeliverable') return { said: e.reason };
   if (e.status === 429) return { said: 'rate', wait: e.retryAfter ?? 30 };
   if (e.code === 'signups_closed') return { said: 'closed' };

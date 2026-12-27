@@ -4,7 +4,10 @@
  */
 import { Icon } from './Icon';
 import { Mark } from './Mark';
+import { Sadu } from './Sadu';
+import { ThemeButton } from './ThemeButton';
 import { Support } from './Words';
+import { STRIP } from '@/lib/sadu';
 import { href, LEGAL_DOCS, otherHref } from '@/lib/site';
 import { t, type Lang } from '@/lib/strings';
 
@@ -16,6 +19,7 @@ const Brand = ({ lang }: { lang: Lang }) => <a className="brand" href={href(lang
 export function Header({ lang, path }: { lang: Lang; path: string }) {
   const links = [
     { to: '/#work', label: t(lang, 'nav.work') },
+    { to: '/#teams', label: t(lang, 'nav.teams') },
     { to: '/pricing/', label: t(lang, 'nav.plans') },
     { to: '/download/', label: t(lang, 'nav.download') },
     { to: '/#faq', label: t(lang, 'nav.questions') },
@@ -29,17 +33,20 @@ export function Header({ lang, path }: { lang: Lang; path: string }) {
         <div className="wrap">
           <Brand lang={lang} />
           <nav className="wide" aria-label={t(lang, 'nav.main')}>{links}</nav>
-          <a className="lang" href={otherHref(lang, path)} lang={other} hrefLang={other} title={t(lang, 'lang.otherLabel')}>{t(lang, 'lang.other')}</a>
-          <a className="enter-link" href={account}>{t(lang, 'nav.account')}</a>
-          <a className="btn sm main get" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
-          <details>
-            <summary aria-label={t(lang, 'nav.menu')}><Icon name="menu" size={22} /></summary>
-            <nav className="menu" aria-label={t(lang, 'nav.menu')}>
-              {links}
-              <a href={account}>{t(lang, 'nav.account')}</a>
-              <a href={otherHref(lang, path)} lang={other} hrefLang={other}>{t(lang, 'lang.other')}</a>
-            </nav>
-          </details>
+          <div className="ends">
+            <ThemeButton label={t(lang, 'nav.look')} />
+            <a className="lang" href={otherHref(lang, path)} lang={other} hrefLang={other} title={t(lang, 'lang.otherLabel')}>{t(lang, 'lang.other')}</a>
+            <a className="enter-link" href={account}>{t(lang, 'nav.account')}</a>
+            <a className="btn sm main get" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
+            <details>
+              <summary aria-label={t(lang, 'nav.menu')}><Icon name="menu" size={22} /></summary>
+              <nav className="menu" aria-label={t(lang, 'nav.menu')}>
+                {links}
+                <a href={account}>{t(lang, 'nav.account')}</a>
+                <a href={otherHref(lang, path)} lang={other} hrefLang={other}>{t(lang, 'lang.other')}</a>
+              </nav>
+            </details>
+          </div>
         </div>
       </header>
     </>
@@ -49,6 +56,7 @@ export function Header({ lang, path }: { lang: Lang; path: string }) {
 export function Footer({ lang }: { lang: Lang }) {
   return (
     <footer className="foot-site">
+      <Sadu grid={STRIP} cell={3} id="foot-strip" />
       <div className="wrap">
         <Brand lang={lang} />
         <nav aria-label={t(lang, 'footer.label')}>
@@ -61,8 +69,6 @@ export function Footer({ lang }: { lang: Lang }) {
         <Support />
         <div className="legal-line">
           <span>{t(lang, 'footer.copyright', { year: String(YEAR) })}</span>
-          <span>{t(lang, 'footer.attribution')}</span>
-          <a href="/brand/IBMPlexSansArabic-OFL.txt">{t(lang, 'footer.font')}</a>
         </div>
       </div>
     </footer>

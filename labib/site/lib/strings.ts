@@ -20,16 +20,18 @@ export const STRINGS = {
   'nav.menu': { en: 'Menu', ar: 'القائمة' },
   'nav.skip': { en: 'Skip to content', ar: 'تجاوز إلى المحتوى' },
   'nav.work': { en: 'What agents do', ar: 'أعمال الوكلاء' },
+  'nav.teams': { en: 'Teams', ar: 'الفرق' },
   'nav.plans': { en: 'Plans', ar: 'الباقات' },
   'nav.download': { en: 'Download', ar: 'التنزيل' },
   'nav.questions': { en: 'Common questions', ar: 'الأسئلة الشائعة' },
   'nav.account': { en: 'Sign in', ar: 'تسجيل الدخول' },
   'nav.cta': { en: 'Download Labib', ar: 'تنزيل لبيب' },
+  'nav.look': { en: 'Switch between light and dark', ar: 'التبديل بين الفاتح والداكن' },
 
   'meta.home.title': { en: 'Labib: AI agents for work', ar: 'لبيب: وكلاء ذكاء اصطناعي للعمل' },
   'meta.home.description': {
-    en: 'AI agents that prepare quotations, write to customers and organise meetings, in Arabic and English. Free on your own computer.',
-    ar: 'وكلاء ذكاء اصطناعي يجهّزون عروض الأسعار ويكتبون رسائل العملاء وينظّمون الاجتماعات، بالعربية والإنجليزية. مجاني على كمبيوترك.',
+    en: 'AI agents that prepare quotations, meeting minutes and customer messages, in Arabic and English. Free on your own computer.',
+    ar: 'وكلاء ذكاء اصطناعي يجهّزون عروض الأسعار ومحاضر الاجتماعات ورسائل العملاء، بالعربية والإنجليزية. مجاني على كمبيوترك.',
   },
   'meta.pricing.title': { en: 'Plans and prices · Labib', ar: 'الباقات والأسعار · لبيب' },
   'meta.pricing.description': {
@@ -62,17 +64,34 @@ export const STRINGS = {
 
   // ---------- home: the first screen ----------
   'hero.title': { en: 'AI agents for work', ar: 'وكلاء ذكاء اصطناعي للعمل' },
+  // the title as it is seen: this line, then the kind of work, which changes (components/Cast.tsx). Read aloud, it is hero.title
+  'hero.line': { en: 'AI agents', ar: 'وكلاء ذكاء اصطناعي' },
+  'hero.work.1': { en: 'for accounting', ar: 'للمحاسبة' },
+  'hero.work.2': { en: 'for contracts', ar: 'للعقود' },
+  'hero.work.3': { en: 'for hiring', ar: 'للتوظيف' },
+  'hero.work.4': { en: 'for finance', ar: 'للتمويل' },
+  'hero.work.6': { en: 'for marketing', ar: 'للتسويق' },
+  'hero.work.7': { en: 'for sales', ar: 'للمبيعات' },
+  // what each of the Founding team's eight says beside the title, in the catalogue's order: examples
+  'hero.say.0': { en: 'Next step: the commercial registration.', ar: 'الخطوة التالية: إصدار السجل التجاري.' },
+  'hero.say.1': { en: 'I checked the VAT return. Two invoices are missing.', ar: 'راجعت إقرار الضريبة. تنقصه فاتورتان.' },
+  'hero.say.2': { en: 'One clause in the contract needs changing.', ar: 'في العقد بند يحتاج إلى تعديل.' },
+  'hero.say.3': { en: 'Three interviews on Thursday.', ar: 'ثلاث مقابلات يوم الخميس.' },
+  'hero.say.4': { en: 'The cash plan is ready to review.', ar: 'جدول النقد جاهز للمراجعة.' },
+  'hero.say.5': { en: 'Customer notes are sorted in a table.', ar: 'ملاحظات العملاء مرتبة في جدول.' },
+  'hero.say.6': { en: 'The opening post is ready to review.', ar: 'منشور الافتتاح جاهز للمراجعة.' },
+  'hero.say.7': { en: 'Two new tenders on Etimad.', ar: 'منافستان جديدتان في منصة اعتماد.' },
   'hero.sub': {
-    en: 'Agents prepare quotations, write to customers, and organise appointments and minutes. Message them and review their work from your computer or phone.',
-    ar: 'يجهّز الوكلاء عروض الأسعار، ويكتبون رسائل العملاء، وينظّمون المواعيد ومحاضر الاجتماعات. تراسلهم وتراجع عملهم من الكمبيوتر أو الجوال.',
+    en: 'For business owners and their staff. An agent prepares the quotation, the minutes or the customer message, and you review it before it goes out.',
+    ar: 'لأصحاب المنشآت وموظفيها. يجهّز الوكيل عرض السعر أو محضر الاجتماع أو رسالة العميل، وتراجعه قبل إرساله.',
   },
   'hero.cta': { en: 'Download for Windows', ar: 'تنزيل لنظام Windows' },
   'hero.plans': { en: 'Plans and prices', ar: 'الباقات والأسعار' },
-  'hero.free': { en: 'Free on your own computer. No account or card needed.', ar: 'مجاني على كمبيوترك، ولا يحتاج إلى حساب أو بطاقة.' },
+  'hero.free': { en: 'Free on your own computer. No account or card needed.', ar: 'مجاني على كمبيوترك، بلا حساب أو بطاقة.' },
 
   // the app's window in the first screen: a sales team on one job, waiting for a decision. The buttons work
   'demo.label': { en: 'An example from inside Labib', ar: 'مثال من داخل لبيب' },
-  'demo.hint': { en: 'An example from inside Labib. Try allowing or rejecting it.', ar: 'مثال من داخل لبيب. جرّب السماح أو الرفض.' },
+  'demo.hint': { en: 'An example from inside Labib. Allow and reject both work here.', ar: 'مثال من داخل لبيب. زر السماح وزر الرفض يعملان هنا.' },
   'demo.workspace': { en: 'Work', ar: 'العمل' },
   'demo.lead.line': { en: 'Hands out the work', ar: 'يوزّع العمل' },
   'demo.finder.line': { en: 'Looking for buyers', ar: 'تبحث عن عملاء' },
@@ -95,12 +114,47 @@ export const STRINGS = {
   'demo.sent': { en: 'Sent. {name} is watching for the reply.', ar: 'أُرسل العرض. {name} يتابع الرد.' },
   'demo.rejected': { en: 'Nothing was sent. Tell {name} what to change.', ar: 'لم يُرسل شيء. أخبر {name} بما تريد تغييره.' },
   'demo.again': { en: 'Replay the example', ar: 'إعادة المثال' },
+  // ---------- home: how it works, one step beside its picture ----------
+  'how.title': { en: 'How it works', ar: 'طريقة العمل' },
+  'how.sub': {
+    en: 'From one message to an agent, to a team that shares out the work and waits for your approval.',
+    ar: 'من رسالة إلى وكيل واحد، إلى فريق يوزّع العمل وينتظر موافقتك.',
+  },
+  'how.1': { en: 'Messaging an agent', ar: 'مراسلة وكيل' },
+  'how.1.body': {
+    en: 'Each agent has a name, a job and a memory. Write the request the way you would to a colleague.',
+    ar: 'لكل وكيل اسم وعمل وذاكرة. اكتب له الطلب كما تكتبه لزميل في العمل.',
+  },
+  'how.1.me': { en: 'Check my VAT return before I file it.', ar: 'راجع إقرار الضريبة قبل أن أرفعه.' },
+  'how.1.says': { en: 'Checked. Two purchase invoices have no VAT number:', ar: 'راجعته. فاتورتان من المشتريات بلا رقم ضريبي:' },
+  'how.1.row1': { en: 'Printing invoice', ar: 'فاتورة المطبوعات' },
+  'how.1.row2': { en: 'Office furniture invoice', ar: 'فاتورة الأثاث المكتبي' },
+  'how.1.state': { en: 'VAT number missing', ar: 'الرقم الضريبي ناقص' },
+  'how.2': { en: 'Setting up a team', ar: 'تكوين فريق' },
+  'how.2.body': {
+    en: 'A team is one chat with several agents in it. One of them leads. Add a ready-made team, or choose the members.',
+    ar: 'الفريق محادثة واحدة فيها أكثر من وكيل، ويقودها أحدهم. أضف فريقا جاهزا، أو اختر الأعضاء.',
+  },
+  'how.2.lead': { en: 'Leads', ar: 'القائد' },
+  'how.3': { en: 'Sharing out the work', ar: 'توزيع العمل' },
+  'how.3.body': {
+    en: 'The lead gives each member a part of the request. Their status shows beside their name.',
+    ar: 'يعطي القائد كل عضو جزءا من الطلب. وتظهر حالة العضو بجانب اسمه.',
+  },
+  'how.3.me': { en: 'A supplier sent a contract and three invoices. Review them.', ar: 'أرسل المورّد عقدا وثلاث فواتير. راجعوها.' },
+  'how.3.says': { en: '{lawyer} will review the contract, and {books} will review the invoices.', ar: '{lawyer} يراجع العقد، و{books} يراجع الفواتير.' },
+  'how.3.done': { en: 'Finished', ar: 'انتهى' },
+  'how.4': { en: 'Approving from your phone', ar: 'الموافقة من الجوال' },
+  'how.4.body': {
+    en: 'What needs your approval appears on your phone and your computer. Allow it, or reject it and say what to change.',
+    ar: 'يظهر ما ينتظر موافقتك على الجوال والكمبيوتر. وافق عليه، أو ارفضه واكتب التعديل المطلوب.',
+  },
 
   // ---------- home: work to hand over ----------
   'work.title': { en: 'What agents do', ar: 'أعمال الوكلاء' },
   'work.sub': {
-    en: 'Agents ready to add, each with an example of what to ask. Message them the way you’d message a colleague.',
-    ar: 'وكلاء جاهزون للإضافة، ومع كل وكيل مثال على ما يمكن طلبه منه. تراسلهم كما تراسل زميلا.',
+    en: 'Examples of requests, each with the agent that handles it. All of these agents are ready to add.',
+    ar: 'أمثلة على طلبات، ومع كل طلب الوكيل الذي ينفّذه. هؤلاء الوكلاء جاهزون للإضافة.',
   },
   'work.business': { en: 'Small businesses', ar: 'المنشآت الصغيرة' },
   'work.office': { en: 'Meetings and files', ar: 'الاجتماعات والملفات' },
@@ -124,18 +178,18 @@ export const STRINGS = {
   'work.founding.7': { en: 'First customers', ar: 'أول العملاء' },
   // the counts come from the catalogue itself (lib/catalogue.ts `counts`)
   'work.counts': {
-    en: 'Labib has {teams} ready-made teams, {starters} agents that work on their own, and {skills} skills. You can also create an agent from scratch.',
-    ar: 'في لبيب {teams} فريقا جاهزا، و{starters} وكيلا يعمل كل منهم وحده، و{skills} مهارة. ويمكن إنشاء وكيل من البداية.',
+    en: '{teams} teams, {starters} agents that work on their own, and {skills} skills. You can also create an agent from scratch.',
+    ar: '{teams} فريقا، و{starters} وكيلا يعمل كل منهم وحده، و{skills} مهارة. ويمكن إنشاء وكيل من البداية.',
   },
   'work.cta': { en: 'Download Labib', ar: 'تنزيل لبيب' },
 
   // ---------- home: who decides ----------
   'ask.title': { en: 'Agent permissions', ar: 'أذونات الوكلاء' },
   'ask.sub': {
-    en: 'Each agent has a setting for when it asks you. Start with “{first}”, then allow more once you trust its work.',
-    ar: 'لكل وكيل إعداد يحدد متى يستأذنك. ابدأ بـ «{first}»، ثم وسّع أذوناته عندما تثق بعمله.',
+    en: 'Each agent has a setting for when it asks you. The suggested one to start with is “{first}”.',
+    ar: 'لكل وكيل إعداد يحدد متى يستأذنك. الإعداد المقترح للبداية هو «{first}».',
   },
-  'ask.start': { en: 'Suggested to start', ar: 'الإعداد المقترح للبداية' },
+  'ask.start': { en: 'Suggested', ar: 'المقترح' },
   // the four choices, in the app's own words (labib/packages/ui/src/appWords/strings.ts; test/facts.test.ts holds them to it)
   'mode.default': { en: 'Ask first', ar: 'يستأذن أولا' },
   'mode.default.desc': { en: 'Asks before changing files or running commands.', ar: 'يستأذنك قبل أن يغيّر الملفات أو يشغّل الأوامر.' },
@@ -145,10 +199,11 @@ export const STRINGS = {
   'mode.auto.desc': { en: 'Goes ahead with safe actions on its own and asks you about the rest.', ar: 'يمضي في الخطوات الآمنة وحده، ويسألك عن الباقي.' },
   'mode.bypassPermissions': { en: 'Full access', ar: 'وصول كامل' },
   'mode.bypassPermissions.desc': { en: 'Runs everything without asking.', ar: 'ينفّذ كل شيء دون أن يسأل.' },
+  'undo.title': { en: 'Time to undo', ar: 'مهلة التراجع' },
   // the countdown (labib/packages/outward): what it holds, and what it doesn't
   'undo.body': {
-    en: 'Before an agent sends, posts, pays or deletes in a connected app, it waits {seconds} seconds and shows Undo on your computer and phone. You can set the wait from {min} to {max} seconds.',
-    ar: 'قبل أن يرسل الوكيل أو ينشر أو يدفع أو يحذف في تطبيق مربوط، ينتظر {seconds} ثوان ويظهر زر التراجع على الكمبيوتر والجوال. يمكن ضبط المدة من {min} إلى {max} ثانية.',
+    en: 'Before an agent sends, posts, pays or deletes in a connected app, it waits {seconds} seconds and shows Undo. You can set the wait from {min} to {max} seconds.',
+    ar: 'قبل الإرسال أو النشر أو الدفع أو الحذف في تطبيق مربوط، ينتظر الوكيل {seconds} ثوان ويظهر زر «تراجع». يمكن ضبط المدة من {min} إلى {max} ثانية.',
   },
   'undo.limit': {
     en: 'With “{full}”, some commands on the computer itself run without this wait.',
@@ -160,10 +215,10 @@ export const STRINGS = {
   'kit.title': { en: 'Labib’s tools', ar: 'أدوات لبيب' },
   'kit.label': { en: 'Labib’s tools', ar: 'أدوات لبيب' },
   'kit.office': { en: 'Office manager', ar: 'مدير المكتب' },
-  'kit.office.title': { en: 'Agent status', ar: 'متابعة عمل الوكلاء' },
+  'kit.office.title': { en: 'Agent status', ar: 'متابعة الوكلاء' },
   'kit.office.body': {
-    en: 'An agent that comes with Labib. It tells you what each agent is working on and what needs your approval, and passes requests to the right agent. It can’t approve anything for you.',
-    ar: 'وكيل موجود في لبيب من البداية. يخبرك بما يعمل عليه كل وكيل وما ينتظر موافقتك، ويحوّل طلبك إلى الوكيل المناسب. لا يمكنه الموافقة بدلا منك.',
+    en: 'An agent that comes with Labib. It shows what each agent is doing and what needs your approval, and passes requests to the right agent. It can’t approve for you.',
+    ar: 'وكيل موجود في لبيب من البداية. يعرض عمل كل وكيل وما ينتظر موافقتك، ويحوّل الطلب إلى الوكيل المناسب. ولا يوافق بدلا منك.',
   },
   'kit.office.q': { en: 'What’s going on?', ar: 'ما الذي يجري الآن؟' },
   'kit.office.a': { en: 'One thing is waiting for you.', ar: 'أمر واحد ينتظر قرارك.' },
@@ -173,15 +228,18 @@ export const STRINGS = {
   'kit.learn': { en: 'Learning', ar: 'التعلّم' },
   'kit.learn.title': { en: 'Agent memory', ar: 'ذاكرة الوكيل' },
   'kit.learn.body': {
-    en: 'When you correct an agent or tell it how you like things done, it saves that to its memory and tells you. If it misunderstood, press Undo.',
-    ar: 'عندما تصحّح للوكيل أو تخبره بطريقة العمل التي تفضلها، يحفظها في ذاكرته ويخبرك. إذا أخطأ الفهم، فاضغط «تراجع».',
+    en: 'An agent saves your corrections and how you like the work done, and tells you what it saved. If it got it wrong, press Undo.',
+    ar: 'يحفظ الوكيل تصحيحاتك وطريقة العمل التي تفضلها، ويخبرك بما حفظ. إذا أخطأ، فاضغط «تراجع».',
   },
   'kit.learn.me': { en: 'Always write amounts in riyals, with VAT on its own line.', ar: 'اكتب المبالغ بالريال دائما، والضريبة في سطر مستقل.' },
   'kit.learn.says': { en: 'I’ve changed the quotation.', ar: 'عدّلت العرض.' },
   'kit.learn.line': { en: 'Learned: amounts in riyals, VAT on its own line', ar: 'تعلّمتُ: المبالغ بالريال، والضريبة في سطر مستقل' },
   'kit.tasks': { en: 'Tasks', ar: 'المهام' },
-  'kit.tasks.title': { en: 'Tasks suggested from chats', ar: 'المهام المقترحة من المحادثات' },
-  'kit.tasks.body': { en: 'Agents suggest tasks from what is said in a chat. Add each one to your list or delete it.', ar: 'يقترح الوكلاء مهام مما يرد في المحادثة. تضيف المهمة إلى قائمتك أو تحذفها.' },
+  'kit.tasks.title': { en: 'Suggested tasks', ar: 'المهام المقترحة' },
+  'kit.tasks.body': {
+    en: 'Agents suggest tasks from what is said in chats. Add each one to your list or delete it.',
+    ar: 'يقترح الوكلاء مهام مما يرد في المحادثات. أضف المهمة إلى القائمة أو احذفها.',
+  },
   'kit.tasks.one': { en: 'Send the signed contract', ar: 'إرسال العقد الموقّع' },
   'kit.tasks.from': { en: 'Suggested by {name} from a chat', ar: 'اقترحها {name} من المحادثة' },
   'kit.tasks.keep': { en: 'Add', ar: 'إضافة' },
@@ -194,8 +252,8 @@ export const STRINGS = {
   'kit.routines': { en: 'Routines', ar: 'الروتينات' },
   'kit.routines.title': { en: 'Scheduled work', ar: 'الأعمال المجدولة' },
   'kit.routines.body': {
-    en: 'Work that repeats at a set time. On your own computer, routines run while it’s on. With a subscription they run at any hour.',
-    ar: 'عمل يتكرر في موعد محدد. على كمبيوترك تعمل الروتينات ما دام مفتوحا، ومع الاشتراك تعمل في أي ساعة.',
+    en: 'Work that repeats at a set time. In the free version your computer has to be on. With a subscription it runs at any hour.',
+    ar: 'عمل يتكرر في موعد محدد. في النسخة المجانية يجب أن يكون كمبيوترك مفتوحا، ومع الاشتراك يعمل في أي ساعة.',
   },
   'kit.routines.brief': { en: 'Morning brief', ar: 'موجز الصباح' },
   'kit.routines.briefWhen': { en: 'Workdays, 7:00 AM', ar: 'أيام العمل 7:00 ص' },
@@ -204,47 +262,66 @@ export const STRINGS = {
   'kit.routines.open': { en: 'Open items', ar: 'البنود المفتوحة' },
   'kit.routines.openWhen': { en: 'Thursdays, 1:00 PM', ar: 'كل خميس 1:00 م' },
   'kit.flows': { en: 'Workflows', ar: 'سير العمل' },
-  'kit.flows.title': { en: 'Work in steps', ar: 'خطوات العمل بالترتيب' },
-  'kit.flows.body': { en: 'For work that passes through several agents in the same order. Any step can wait for your approval.', ar: 'للعمل الذي يمر على أكثر من وكيل بالترتيب نفسه. ويمكن أن تنتظر أي خطوة موافقتك.' },
+  'kit.flows.title': { en: 'Workflows', ar: 'سير العمل' },
+  'kit.flows.body': {
+    en: 'Work that passes through several agents in the same order. Any step can wait for your approval.',
+    ar: 'عمل يمر على أكثر من وكيل بالترتيب نفسه. ويمكن أن تنتظر أي خطوة موافقتك.',
+  },
   'kit.flows.one': { en: 'New request', ar: 'طلب جديد' },
   'kit.flows.two': { en: '{name} prepares it', ar: '{name} تجهّز العرض' },
   'kit.flows.three': { en: 'You approve', ar: 'توافق أنت' },
   'kit.flows.four': { en: '{name} sends it', ar: '{name} يرسله' },
   'kit.notes': { en: 'Notes', ar: 'الملاحظات' },
-  'kit.notes.title': { en: 'Notes agents can read', ar: 'الملاحظات المتاحة للوكلاء' },
-  'kit.notes.body': { en: 'Write a note, then ask an agent to summarise or finish it.', ar: 'اكتب ملاحظة، ثم اطلب من وكيل تلخيصها أو إكمالها.' },
+  'kit.notes.title': { en: 'Notes', ar: 'الملاحظات' },
+  'kit.notes.body': { en: 'Agents can read a note, and summarise or finish it when you ask.', ar: 'يقرأ الوكيل الملاحظة، ويلخصها أو يكملها عند الطلب.' },
   'kit.notes.name': { en: 'Supplier meeting', ar: 'اجتماع المورّد' },
   'kit.notes.text': { en: 'Agreed on delivery on Sunday. Still need the account number and a copy of the registration.', ar: 'اتفقنا على التسليم يوم الأحد. ينقصنا رقم الحساب وصورة السجل.' },
   'kit.pages': { en: 'Pages', ar: 'الصفحات' },
   'kit.pages.title': { en: 'Reports and dashboards', ar: 'التقارير واللوحات' },
-  'kit.pages.body': { en: 'Ask for a report or a dashboard and the agent makes it as a page. Then ask it for any change.', ar: 'اطلب تقريرا أو لوحة، فينشئها الوكيل صفحة. ثم اطلب منه أي تعديل عليها.' },
+  'kit.pages.body': { en: 'The agent makes the report as a page, and changes it when you ask.', ar: 'ينشئ الوكيل التقرير في صفحة، ويعدّله عند الطلب.' },
   'kit.pages.name': { en: 'This month’s sales', ar: 'مبيعات الشهر' },
+  'kit.apps.title': { en: 'Connected apps', ar: 'التطبيقات المربوطة' },
+  'kit.apps.body': {
+    en: 'Over 1,500 apps. You sign in to each one, and can turn it off for any agent.',
+    ar: 'أكثر من 1,500 تطبيق. تسجّل الدخول إلى كل تطبيق، ويمكن إيقافه عن أي وكيل.',
+  },
+  'kit.models.title': { en: 'AI models', ar: 'نماذج الذكاء الاصطناعي' },
+  'kit.models.body': {
+    en: 'Free models that need no account, or your own account with a provider.',
+    ar: 'نماذج مجانية لا تحتاج إلى حساب، أو حسابك لدى أحد المزوّدين.',
+  },
+  'kit.models.free': { en: 'Free models', ar: 'نماذج مجانية' },
 
   // ---------- home: what a subscription is for ----------
-  'cloud.title': { en: 'Cloud computer', ar: 'الكمبيوتر السحابي' },
+  'cloud.title': { en: 'Free and subscription', ar: 'النسخة المجانية والاشتراك' },
   'cloud.sub': {
-    en: 'In the free version, agents work while your computer is on. With a subscription they work on a cloud computer, even after you close yours.',
-    ar: 'في النسخة المجانية يعمل الوكلاء ما دام كمبيوترك مفتوحا. ومع الاشتراك يعملون على كمبيوتر سحابي، حتى بعد إغلاق كمبيوترك.',
+    en: 'The free version works on your own computer while it is on. A subscription adds a cloud computer that carries on after you close yours.',
+    ar: 'تعمل النسخة المجانية على كمبيوترك ما دام مفتوحا. ويضيف الاشتراك كمبيوترا سحابيا يستمر في العمل بعد إغلاق كمبيوترك.',
   },
   'cloud.own': { en: 'Your computer', ar: 'كمبيوترك' },
-  'cloud.own.on': { en: 'It’s on, and the agents on it are working.', ar: 'مفتوح، والوكلاء عليه يعملون.' },
-  'cloud.own.off': { en: 'It’s off. The agents on it wait until you open it.', ar: 'مغلق، والوكلاء عليه ينتظرون حتى تفتحه.' },
+  'cloud.own.on': { en: 'Your computer is on, and the agents on it are working.', ar: 'كمبيوترك مفتوح، والوكلاء يعملون عليه.' },
+  'cloud.own.off': { en: 'Your computer is off. The agents on it wait until you open it.', ar: 'كمبيوترك مغلق، والوكلاء ينتظرون حتى تفتحه.' },
   'cloud.theirs': { en: 'Cloud computer', ar: 'الكمبيوتر السحابي' },
-  'cloud.theirs.line': { en: 'Works at any hour, and sleeps when there is nothing to do. Comes with a subscription.', ar: 'يعمل في أي ساعة، ويدخل في السكون عندما لا يوجد عمل. متاح مع الاشتراك.' },
+  'cloud.theirs.line': { en: 'A cloud computer works at any hour.', ar: 'كمبيوتر سحابي يعمل في أي ساعة.' },
   'cloud.close': { en: 'Close your computer', ar: 'إغلاق كمبيوترك' },
   'cloud.open': { en: 'Open your computer', ar: 'فتح كمبيوترك' },
   'cloud.get.computer': { en: 'A cloud computer of your own', ar: 'كمبيوتر سحابي مستقل' },
-  'cloud.get.computer.body': { en: 'It isn’t shared with other customers, and agents can work on it day or night.', ar: 'لا يشاركك فيه عميل آخر، ويعمل عليه الوكلاء ليلا ونهارا.' },
+  'cloud.get.computer.body': { en: 'It isn’t shared with other customers.', ar: 'لا يشاركك فيه عميل آخر.' },
   'cloud.get.open': { en: 'Open it from any device', ar: 'الفتح من أي جهاز' },
   'cloud.get.open.body': { en: 'Your computer, your phone or a browser.', ar: 'من الكمبيوتر أو الجوال أو المتصفح.' },
   'cloud.get.channels': { en: 'WhatsApp and Microsoft Teams', ar: 'WhatsApp وMicrosoft Teams' },
-  'cloud.get.channels.body': { en: 'Message agents there, as well as in Telegram, Slack and Discord from the free version.', ar: 'مراسلة الوكلاء منهما، إضافة إلى Telegram وSlack وDiscord المتاحة في النسخة المجانية.' },
+  'cloud.get.channels.body': {
+    en: 'For messaging agents, as well as Telegram, Slack and Discord from the free version.',
+    ar: 'لمراسلة الوكلاء، إضافة إلى Telegram وSlack وDiscord المتاحة في النسخة المجانية.',
+  },
   'cloud.get.voice': { en: 'Monthly voice hours', ar: 'ساعات صوتية شهرية' },
   'cloud.get.voice.body': { en: 'From {min} to {max} hours of calls with agents, depending on the plan. A free account has {free} minutes to try it.', ar: 'من {min} إلى {max} ساعة من المكالمات مع الوكلاء، حسب الباقة. وفي الحساب المجاني {free} دقيقة للتجربة.' },
   'cloud.get.share': { en: 'Share an agent with a link', ar: 'مشاركة وكيل برابط' },
-  'cloud.get.share.body': { en: 'Anyone you send the link to can use the agent.', ar: 'يستخدم الوكيل كل من ترسل إليه الرابط.' },
+  'cloud.get.share.body': { en: 'Anyone with the link can use the agent.', ar: 'يستخدم الوكيل كل من لديه الرابط.' },
   'cloud.get.end': { en: 'After a plan ends', ar: 'بعد انتهاء الباقة' },
   'cloud.get.end.body': { en: 'What’s on the cloud computer is kept for {days} days. In that time you can download it or subscribe again.', ar: 'تبقى ملفات الكمبيوتر السحابي محفوظة {days} يوما. يمكن خلالها تنزيلها أو تجديد الاشتراك.' },
+  'cloud.zero': { en: '0 SAR', ar: '0 ر.س' },
+  'cloud.free.note': { en: 'For as long as you like, with no account or card.', ar: 'بلا مدة محددة، وبلا حساب أو بطاقة.' },
   // said only when WHOLE_LABIB_IN_CLOUD is on (lib/switches.ts)
   'whole.sub': {
     en: 'Free Labib works while your computer is on. With a subscription your whole Labib moves to the cloud and carries on when you close your computer.',
@@ -261,13 +338,14 @@ export const STRINGS = {
   // ---------- devices: home and download ----------
   'devices.title': { en: 'Supported devices', ar: 'الأجهزة المدعومة' },
   'devices.sub': {
-    en: 'The phone app shows your chats and what needs your approval. The connection between it and your computer is encrypted end to end.',
-    ar: 'يعرض تطبيق الجوال المحادثات وما ينتظر موافقتك. والاتصال بينه وبين كمبيوترك مشفّر من طرف إلى طرف.',
+    en: 'Labib runs on your computer, and your phone connects to it. The connection between them is encrypted end to end.',
+    ar: 'يعمل لبيب على الكمبيوتر، ويتصل به الجوال. والاتصال بينهما مشفّر من طرف إلى طرف.',
   },
   'devices.now': { en: 'Available', ar: 'متاح' },
   'devices.subscribers': { en: 'For subscribers', ar: 'للمشتركين' },
   'devices.soon': { en: 'Coming soon', ar: 'قريبا' },
-  'devices.windows': { en: 'Labib and the agents run on it. Start here.', ar: 'عليه يعمل لبيب والوكلاء. ابدأ به.' },
+  'devices.windows': { en: 'Labib and the agents run on it.', ar: 'عليه يعمل لبيب والوكلاء.' },
+  'devices.linux': { en: 'Labib and the agents run on it.', ar: 'عليه يعمل لبيب والوكلاء.' },
   'devices.android': { en: 'An app you download from this site.', ar: 'تطبيق يُنزّل من هذا الموقع.' },
   'devices.web': { en: 'Web browser', ar: 'المتصفح' },
   'devices.web.line': { en: 'Opens your cloud computer, with nothing to install.', ar: 'يفتح الكمبيوتر السحابي بلا تثبيت.' },
@@ -291,8 +369,8 @@ export const STRINGS = {
   'faq.sub': { en: 'For other questions: {email}', ar: 'للأسئلة الأخرى: {email}' },
   'faq.free.q': { en: 'Is Labib free?', ar: 'هل لبيب مجاني؟' },
   'faq.free.a': {
-    en: 'Yes, on your own computer, with as many agents as you like. You pay only for a cloud computer that works after you close yours, or for more voice time than the free {minutes} minutes.',
-    ar: 'نعم، على كمبيوترك وبأي عدد من الوكلاء. الاشتراك مطلوب فقط لكمبيوتر سحابي يعمل بعد إغلاق كمبيوترك، أو لوقت صوتي أكثر من {minutes} دقيقة المجانية.',
+    en: 'Yes, on your own computer, with as many agents as you like. A subscription is only for a cloud computer that works after you close yours, or for more voice time than the free {minutes} minutes.',
+    ar: 'نعم، على كمبيوترك وبأي عدد من الوكلاء. الاشتراك لمن يحتاج إلى كمبيوتر سحابي يعمل بعد إغلاق كمبيوتره، أو إلى وقت صوتي أكثر من {minutes} دقيقة المجانية.',
   },
   'faq.ai.q': { en: 'Which AI models can I use?', ar: 'ما نماذج الذكاء الاصطناعي المتاحة؟' },
   'faq.ai.a': {
@@ -302,7 +380,7 @@ export const STRINGS = {
   'faq.apps.q': { en: 'Which apps can agents work in?', ar: 'ما التطبيقات التي يعمل عليها الوكلاء؟' },
   'faq.apps.a': {
     en: 'Over 1,500, including Gmail, Google Sheets, Excel and Slack. You sign in to each one through a service called Composio, and some ask for a key of your own. You can turn any app off for any agent.',
-    ar: 'أكثر من 1,500 تطبيق، منها Gmail وGoogle Sheets وExcel وSlack. تسجّل الدخول إلى كل تطبيق عبر خدمة Composio، وبعض التطبيقات يطلب مفتاحا خاصا بك. ويمكن إيقاف أي تطبيق عن أي وكيل.',
+    ar: 'أكثر من 1,500 تطبيق، منها Gmail وGoogle Sheets وExcel وSlack. تسجّل الدخول إلى كل تطبيق عبر خدمة Composio، وبعضها يطلب مفتاحا من حسابك فيه. ويمكن إيقاف أي تطبيق عن أي وكيل.',
   },
   'faq.data.q': { en: 'Where are chats and files kept?', ar: 'أين تُحفظ المحادثات والملفات؟' },
   'faq.data.a': {
@@ -321,8 +399,8 @@ export const STRINGS = {
   },
   'faq.os.q': { en: 'Is there a version for Mac or iPhone?', ar: 'هل توجد نسخة لـ Mac أو iPhone؟' },
   'faq.os.a': {
-    en: 'Not now. Labib runs on Windows, on Android phones and, for subscribers, in a web browser. The iPhone app is in testing.',
-    ar: 'ليس الآن. يعمل لبيب على Windows وجوالات Android، ومن المتصفح للمشتركين. تطبيق iPhone قيد التجربة.',
+    en: 'Not now. Labib runs on Windows and Linux, on Android phones and, for subscribers, in a web browser. The iPhone app is in testing.',
+    ar: 'ليس الآن. يعمل لبيب على Windows وLinux وجوالات Android، ومن المتصفح للمشتركين. تطبيق iPhone قيد التجربة.',
   },
   'faq.cancel.q': { en: 'Can I cancel a subscription?', ar: 'هل يمكن إلغاء الاشتراك؟' },
   'faq.cancel.a': {
@@ -335,6 +413,8 @@ export const STRINGS = {
 
   // ---------- pricing ----------
   'pricing.title': { en: 'Plans and prices, from {price} SAR a month', ar: 'الباقات والأسعار، من {price} ر.س شهريا' },
+  // the title as it is seen, its second line on a colour; the whole of it is 'pricing.title'
+  'pricing.from': { en: 'from {price} SAR a month', ar: 'من {price} ر.س شهريا' },
   'pricing.sub': {
     en: 'Prices include VAT. You can cancel at any time, and your first payment is refunded in full if you ask within {days} days.',
     ar: 'الأسعار شاملة ضريبة القيمة المضافة. يمكن الإلغاء في أي وقت، وتُعاد أول دفعة كاملة إذا طلبتها خلال {days} يوما.',
@@ -484,6 +564,11 @@ export const STRINGS = {
     en: 'Windows may ask whether you trust the file, because it isn’t digitally signed yet. If you downloaded it from this page, choose “More info”, then “Run anyway”.',
     ar: 'قد يسألك Windows هل تثق بالملف، لأنه غير موقّع رقميا بعد. إذا نزّلته من هذه الصفحة، فاختر «مزيد من المعلومات» (More info) ثم «التشغيل على أي حال» (Run anyway).',
   },
+  'download.linux.body': { en: 'Labib and the agents run here, as on Windows. The deb package is for Ubuntu and Debian, and AppImage is for other distributions.', ar: 'عليه يعمل لبيب والوكلاء كما في Windows. حزمة deb لنظامي Ubuntu وDebian، وملف AppImage لبقية التوزيعات.' },
+  'download.linux.cta': { en: 'Download for Ubuntu and Debian', ar: 'تنزيل لنظامي Ubuntu وDebian' },
+  'download.linux.other': { en: 'AppImage', ar: 'ملف AppImage' },
+  'download.linux.needs': { en: '64-bit Linux (x64) with a desktop', ar: 'Linux بمعالج 64 بت (x64) وواجهة رسومية' },
+  'download.linux.how': { en: 'Before opening the AppImage, allow it to run in the file’s properties. It needs FUSE 2 on the computer.', ar: 'قبل فتح ملف AppImage، فعّل السماح بتشغيله من خصائص الملف. ويحتاج إلى وجود FUSE 2 على الكمبيوتر.' },
   'download.android.body': { en: 'Chats, approvals and voice calls with agents. Connect it once by scanning the code Labib shows on your computer.', ar: 'المحادثات والموافقات والمكالمات الصوتية مع الوكلاء. يُربط مرة واحدة بمسح الرمز الظاهر في لبيب على الكمبيوتر.' },
   'download.android.cta': { en: 'Download for Android', ar: 'تنزيل لنظام Android' },
   'download.android.needs': { en: 'A recent Android phone (arm64), and Labib on a computer', ar: 'جوال Android حديث (arm64)، ولبيب على كمبيوتر' },
@@ -497,8 +582,8 @@ export const STRINGS = {
   'download.iphone.body': { en: 'The app is being tested before release. Until then you can message agents from an iPhone in Telegram.', ar: 'التطبيق قيد التجربة قبل نشره. وحتى ذلك الوقت يمكن مراسلة الوكلاء من iPhone عبر Telegram.' },
   'download.mini.me': { en: 'Where is the chairs quotation?', ar: 'أين وصل عرض الكراسي؟' },
   'download.mini.says': { en: 'It’s ready, and waiting for your OK to send.', ar: 'جاهز، وينتظر موافقتك على الإرسال.' },
-  'download.others': { en: 'Mac and Linux', ar: 'Mac وLinux' },
-  'download.others.body': { en: 'There’s no version for either right now. With a subscription you can use Labib on them in a browser.', ar: 'لا توجد نسخة لأي منهما الآن. ومع الاشتراك يمكن استخدام لبيب عليهما من المتصفح.' },
+  'download.others': { en: 'Mac', ar: 'أجهزة Mac' },
+  'download.others.body': { en: 'There’s no Mac version right now. With a subscription you can use Labib on a Mac in a browser.', ar: 'لا توجد نسخة لـ Mac الآن. ومع الاشتراك يمكن استخدام لبيب عليها من المتصفح.' },
   'download.next': { en: 'First steps', ar: 'خطوات البداية' },
   'download.next.1': { en: 'Open Labib and add a ready-made team, or create an agent.', ar: 'افتح لبيب وأضف فريقا جاهزا، أو أنشئ وكيلا.' },
   'download.next.2': { en: 'Choose a free AI model, or connect your account with a provider.', ar: 'اختر نموذجا مجانيا، أو اربط حسابك لدى مزوّد ذكاء اصطناعي.' },
@@ -514,11 +599,6 @@ export const STRINGS = {
 
   // ---------- footer ----------
   'footer.label': { en: 'Site links', ar: 'روابط الموقع' },
-  'footer.attribution': {
-    en: 'Labib is based on AppuBot (Apache-2.0). It is not made or endorsed by AppuBot’s maker.',
-    ar: 'لبيب مبني على AppuBot (رخصة Apache 2.0)، وليس من صنع صانعه ولا يمثله.',
-  },
-  'footer.font': { en: 'Font: IBM Plex Sans Arabic', ar: 'الخط: IBM Plex Sans Arabic' },
   'footer.copyright': { en: '© {year} Labib', ar: '© {year} لبيب' },
 
   // ---------- not found ----------
