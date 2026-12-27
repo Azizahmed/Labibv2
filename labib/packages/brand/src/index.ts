@@ -11,4 +11,4 @@ export {
   type LabibFontId,
 } from './fonts';
 export { markArt, markParts, type MarkEyes, type MarkKind } from './mark';
-export { WEB_FONT, webFontCss, webVars } from './webLook';
+export { WEB_FONT, WEB_TITLE, webFontCss, webTitleCss, webVars } from './webLook';

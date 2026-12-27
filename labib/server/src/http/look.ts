@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Hono } from 'hono';
-import { WEB_FONT, markArt, markSvg, webFontCss, webVars, type MarkEyes } from '@labib/brand';
+import { WEB_FONT, WEB_TITLE, markArt, markSvg, webFontCss, webTitleCss, webVars, type MarkEyes } from '@labib/brand';
 
 export type Lang = 'ar' | 'en';
 export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -29,8 +29,8 @@ export interface Shown {
 const asset = createRequire(import.meta.url).resolve;
 const MARK_CSS = readFileSync(asset('@labib/brand/mark.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
 
-/* the font's files, at addresses that carry their content's hash: a browser keeps them for good */
-const FONTS: ReadonlyMap<string, Uint8Array<ArrayBuffer>> = new Map(WEB_FONT.files.map(({ file }) => {
+/* the fonts' files, at addresses that carry their content's hash: a browser keeps them for good */
+const FONTS: ReadonlyMap<string, Uint8Array<ArrayBuffer>> = new Map([...WEB_FONT.files.map((f) => f.file), WEB_TITLE.file].map((file) => {
   const bytes = new Uint8Array(readFileSync(asset(`@labib/brand/assets/fonts/${file}`)));
   return [`${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}-${file}`, bytes] as const;
 }));
@@ -44,11 +44,14 @@ export function mountFonts(app: Hono<any>): void {
   });
 }
 
-const CSS = `${webFontCss(fontUrl)}
+/** fetched with the page, so a title is not first drawn in another font */
+const TITLE_FIRST = `<link rel="preload" as="font" type="font/woff2" href="${fontUrl(WEB_TITLE.file)}" crossorigin>`;
+
+const CSS = `${webFontCss(fontUrl)}${webTitleCss(fontUrl)}
 :root{${webVars('light')}}@media (prefers-color-scheme:dark){:root{${webVars('dark')}}}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;background:var(--page);color:var(--ink);font:400 17px/1.65 ${WEB_FONT.stack};-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
-h1,h2,p,dl,dd,ul{margin:0;padding:0}h1{font-weight:700;font-size:clamp(25px,5vw,31px);line-height:1.3;text-wrap:balance}h1:focus{outline:0}h2{font-size:19px;line-height:1.4}p{text-wrap:pretty;overflow-wrap:anywhere}:lang(en) h1{letter-spacing:-.015em}
+h1,h2,p,dl,dd,ul{margin:0;padding:0}h1,h2,.bar b{font-family:${WEB_TITLE.stack};font-weight:700}h1{font-weight:700;font-size:clamp(25px,5vw,31px);line-height:1.3;text-wrap:balance}h1:focus{outline:0}h2{font-size:19px;line-height:1.4}p{text-wrap:pretty;overflow-wrap:anywhere}:lang(en) h1{letter-spacing:-.015em}
 a{color:var(--deep);text-underline-offset:.25em;text-decoration-thickness:1px}button,input{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid var(--deep);outline-offset:3px;border-radius:6px}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:74px;padding:14px clamp(16px,4vw,40px)}.bar a{color:var(--ink);text-decoration:none;padding:9px 0}.bar b{font-size:21px}.bar a:hover{text-decoration:underline}
 .end{display:flex;flex-wrap:wrap;justify-content:center;gap:0 24px;padding:18px 16px 24px;font-size:14.5px}.end a{color:var(--muted);text-decoration:none;padding:10px 0}.end a:hover{text-decoration:underline}
@@ -111,7 +114,7 @@ export function layout(at: Shown, p: PageParts): string {
   const site = `${at.webUrl}${lang === 'ar' ? '' : '/en'}`;
   const brand = WORDS.brand[lang];
   return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark"><title>${esc(p.title === brand ? brand : `${p.title} · ${brand}`)}</title><link rel="icon" type="image/svg+xml" href="${FAVICON}"><style nonce="${at.nonce}">${CSS}</style></head>
+<meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark"><title>${esc(p.title === brand ? brand : `${p.title} · ${brand}`)}</title><link rel="icon" type="image/svg+xml" href="${FAVICON}">${TITLE_FIRST}<style nonce="${at.nonce}">${CSS}</style></head>
 <body><header class="bar"><b>${brand}</b>${at.other ? `<a href="${esc(at.other)}" lang="${o}" hreflang="${o}">${o === 'ar' ? 'العربية' : 'English'}</a>` : ''}</header>
 <main><div class="top">${markArt('labib', p.eyes ?? 'open', 'face')}</div><div class="sheet">${p.body}</div></main>
 <footer class="end"><a href="${esc(`${site}/legal/terms`)}">${WORDS.terms[lang]}</a><a href="${esc(`${site}/legal/privacy`)}">${WORDS.privacy[lang]}</a>${mailLink(at.support)}</footer>${p.script ? `<script nonce="${at.nonce}">${p.script}</script>` : ''}</body></html>`;
