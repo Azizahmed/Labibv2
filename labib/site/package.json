@@ -6,7 +6,7 @@
   "description": "Labib's website (labib.bot): Arabic at /, English at /en/, built as static files for nginx.",
   "scripts": {
     "assets": "node scripts/brand-assets.mjs",
-    "dev": "node scripts/brand-assets.mjs && next dev",
+    "dev": "node scripts/brand-assets.mjs && next dev -p 3000",
     "build": "node scripts/brand-assets.mjs && next build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

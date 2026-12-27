@@ -30,6 +30,8 @@ for (const [, f] of readFileSync(join(brand, '..', 'src', 'webLook.ts'), 'utf8')
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (const [from, to] of Object.entries(FILES)) copyFileSync(join(brand, from), join(out, to));
+// the headings' font is the site's own (fonts/, Open Font License), so it goes beside them with its licence
+for (const f of ['Alexandria-arabic.woff2', 'Alexandria-latin.woff2', 'Alexandria-OFL.txt']) copyFileSync(join(site, 'fonts', f), join(out, f));
 // at the root too: browsers and feed readers ask for /favicon.ico whatever the page says (git-ignored as well)
 copyFileSync(join(brand, 'icons/icon.ico'), join(site, 'public', 'favicon.ico'));
 console.log(`brand assets copied to ${out}`);

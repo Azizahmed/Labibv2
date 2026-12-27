@@ -37,17 +37,23 @@ export function DownloadPage({ lang }: { lang: Lang }) {
           <p className="small">{t(lang, 'download.windows.how')}</p>
         </Get>
 
-        <Get lang={lang} id="android" turn state="devices.now" name="Android" body="download.android.body" pic={<Phone lang={lang} team={sales} />}>
+        <Get lang={lang} id="linux" turn state="devices.now" name="Linux" body="download.linux.body" pic={<Mark kind="computer" />}>
+          <div className="acts"><a className="btn main" href={DOWNLOADS.linux.url}><Icon name="download" size={19} />{t(lang, 'download.linux.cta')}</a><a className="link" href={DOWNLOADS.appImage.url}>{t(lang, 'download.linux.other')}</a></div>
+          <File lang={lang} {...DOWNLOADS.linux} needs="download.linux.needs" />
+          <p className="small">{t(lang, 'download.linux.how')}</p>
+        </Get>
+
+        <Get lang={lang} id="android" state="devices.now" name="Android" body="download.android.body" pic={<Phone lang={lang} team={sales} />}>
           <a className="btn main" href={DOWNLOADS.android.url}><Icon name="download" size={19} />{t(lang, 'download.android.cta')}</a>
           <File lang={lang} {...DOWNLOADS.android} needs="download.android.needs" />
           <p className="small">{t(lang, 'download.android.how')}</p>
         </Get>
 
-        <Get lang={lang} id="web" state="devices.subscribers" name={t(lang, 'devices.web')} body="download.web.body" pic={<div className="browser"><Address>{WEB_APP.label}</Address><MiniApp lang={lang} team={sales} /></div>}>
+        <Get lang={lang} id="web" turn state="devices.subscribers" name={t(lang, 'devices.web')} body="download.web.body" pic={<div className="browser"><Address>{WEB_APP.label}</Address><MiniApp lang={lang} team={sales} /></div>}>
           <div className="acts"><a className="btn main" href={WEB_APP.url}>{t(lang, 'download.web.cta')}</a><a className="link" href={href(lang, '/pricing/')}>{t(lang, 'download.web.needs')}</a></div>
         </Get>
 
-        <Get lang={lang} id="chrome" turn on={false} state="devices.soon" name={t(lang, 'devices.chrome')} body="download.chrome.body" pic={(
+        <Get lang={lang} id="chrome" on={false} state="devices.soon" name={t(lang, 'devices.chrome')} body="download.chrome.body" pic={(
           <div className="browser">
             <Address>supplier.example</Address>
             <div className="withside">
@@ -57,7 +63,7 @@ export function DownloadPage({ lang }: { lang: Lang }) {
           </div>
         )} />
 
-        <Get lang={lang} id="iphone" on={false} state="devices.soon" name="iPhone" body="download.iphone.body" pic={<Mark kind="phone" eyes="closed" />}>
+        <Get lang={lang} id="iphone" turn on={false} state="devices.soon" name="iPhone" body="download.iphone.body" pic={<Mark kind="phone" eyes="closed" />}>
           <div><h3>{t(lang, 'download.others')}</h3><p>{t(lang, 'download.others.body')}</p></div>
         </Get>
 
