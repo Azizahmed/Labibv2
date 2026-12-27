@@ -10,6 +10,23 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1227.3',
+    features: [
+      {
+        id: 'sunday-to-thursday',
+        title: 'Routines for the Saudi working week',
+        description: 'A routine can run Sunday to Thursday in one choice. Routines already set for Monday to Friday keep their days.',
+        ar: { title: 'روتين لأسبوع العمل السعودي', description: 'يعمل الروتين من الأحد إلى الخميس باختيار واحد. الروتين المضبوط من الاثنين إلى الجمعة يبقى على أيامه.' },
+      },
+      {
+        id: 'clearer-arabic',
+        title: 'Clearer Arabic across the app',
+        description: 'Titles, buttons, errors and empty pages are shorter and say plainly what they do.',
+        ar: { title: 'نصوص عربية أوضح', description: 'صارت العناوين والأزرار ورسائل الخطأ والصفحات الفارغة أقصر، وتقول وظيفتها مباشرة.' },
+      },
+    ],
+  },
+  {
     version: '2026.1227.2',
     features: [
       {

@@ -12,6 +12,7 @@ const light: Look = {
   wash: 'rgba(18, 21, 18, .06)', pop: '0 1px 2px rgba(18, 21, 18, .08), 0 24px 60px -18px rgba(18, 21, 18, .28)',
   'sadu-r': '#b3262a', 'sadu-o': '#eb9d2c', 'sadu-g': '#2f7f57', 'sadu-b': '#2f5fa8', 'sadu-w': '#f6f1e4', 'sadu-k': '#1b1512',
   mud: '#dcb583', 'mud-2': '#cda06a', 'on-mud': '#33200f', plaster: '#fbf6ea', hollow: '#2a1c12', ground: '#c08f58',
+  sky: '#a9dcef', sun: '#f3c04a',
 };
 const dark: Look = {
   page: '#0b0d0b', raised: '#161916', sunken: '#1c201c', card: '#141714',
@@ -20,6 +21,7 @@ const dark: Look = {
   wash: 'rgba(244, 246, 242, .08)', pop: '0 1px 2px rgba(0, 0, 0, .5), 0 30px 80px -20px rgba(0, 0, 0, .85)',
   'sadu-r': '#a92428', 'sadu-o': '#dd922a', 'sadu-g': '#2c7651', 'sadu-b': '#2e5a9c', 'sadu-w': '#ece5d5', 'sadu-k': '#0f0c0a',
   mud: '#8a603a', 'mud-2': '#764f2e', 'on-mud': '#fbf1e2', plaster: '#ead9bf', hollow: '#160e08', ground: '#5d3d22',
+  sky: '#2f6f8c', sun: '#e2b948',
 };
 const css = (look: Look) => Object.entries(look).map(([k, v]) => `--${k}:${v}`).join(';');
 
