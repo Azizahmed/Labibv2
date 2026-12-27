@@ -185,4 +185,6 @@ deb:
   # electron-builder's own list, plus what teach mode's input hooks (uiohook-napi: libXt, libXrandr) load
   # LABIB: and what Electron itself loads at start that a minimal system may lack: ALSA (libasound2t64 on Ubuntu 24.04
   # and later), GBM and DRM; without them the installed app does not start ("libasound.so.2: cannot open shared object")
-  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxt6, libxrandr2, "libasound2 | libasound2t64", libgbm1, libdrm2]
+  # LABIB: libasound2t64 comes first: on Ubuntu 24.04 and later "libasound2" alone is also answered by liboss4-salsa-asound2,
+  # which lacks a symbol Electron needs, and the app does not start (seen 2026-12-27 on a clean 24.04)
+  depends: [libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0, libxt6, libxrandr2, "libasound2t64 | libasound2", libgbm1, libdrm2]
