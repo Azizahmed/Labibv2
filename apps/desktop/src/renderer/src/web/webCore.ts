@@ -191,8 +191,8 @@ export class WebCore implements GatewayLike {
 
   private slotKey(team?: string): string { return team ?? ''; }
 
-  /** LABIB: the account page (a team's, or `page`: where the person deletes their account), in the app's language */
-  private accountUrl(team?: string, page?: 'delete'): string { return `${this.origin}/account${page ? `/${page}` : team ? `/teams/${encodeURIComponent(team)}` : ''}?lang=${getLocale()}`; }
+  /** LABIB: the person's plan on the website (`/account/plan` leads there, signed in), a team's page, or `page`: where they delete their account; in the app's language */
+  private accountUrl(team?: string, page?: 'delete'): string { return `${this.origin}/account${page ? `/${page}` : team ? `/teams/${encodeURIComponent(team)}` : '/plan'}?lang=${getLocale()}`; }
 
   private publish(next: Partial<CloudAccountView>): CloudAccountView {
     const merged = { ...this.view, ...next };
@@ -337,6 +337,8 @@ export class WebCore implements GatewayLike {
       if (account) { this.publish({ account }); void Promise.resolve(this.reading).then(() => this.refresh()); }
       return r;
     },
+    'cloudAccount.extras': () => this.act(() => this.api.extras()), // LABIB
+    'cloudAccount.buyExtra': (p) => this.act(() => this.api.buyExtra(p.extra)), // LABIB
     'cloudAccount.accountPage': (p) => ({ url: this.accountUrl(p.team, p.page) }), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },
     'cloudAccount.changePlan': (p) => { const { team, ...b } = p; return this.act(() => this.api.changePlan(b, team), true); },

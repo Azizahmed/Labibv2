@@ -70,6 +70,8 @@ export const SERVER_WORDS_EN: Table = {
   // spoken replies (items 76 and 77)
   'labib.server.error.voice_allowance_ended': 'Your spoken replies are used up. Replies arrive as text; you can buy another hour.',
   'labib.server.error.voice_unavailable': 'Spoken replies can’t be reached right now.',
+  'labib.server.error.photo_allowance_ended': 'Your photos are used up. You can buy more.',
+  'labib.server.error.photo_unavailable': 'Photos can’t be made right now.',
   'labib.server.error.last_admin': 'A team always keeps one admin: make someone else an admin first.',
   'labib.server.error.invite_invalid': 'This invite is gone or has expired. Ask an admin to send a new one.',
   'labib.server.error.member_suspended': 'An admin has suspended you on this team. Ask an admin to let you back in.',
@@ -179,6 +181,8 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.error.plan_limit': 'عدد أعضاء الفريق أكبر من حد الباقة. اختر باقة أكبر.',
   'labib.server.error.voice_allowance_ended': 'انتهت دقائق الردود الصوتية. تصل الردود نصا، ويمكن شراء ساعة إضافية.',
   'labib.server.error.voice_unavailable': 'تعذّر الوصول إلى الردود الصوتية الآن.',
+  'labib.server.error.photo_allowance_ended': 'انتهى رصيد الصور. يمكن شراء المزيد.',
+  'labib.server.error.photo_unavailable': 'صنع الصور غير متاح الآن.',
   'labib.server.error.last_admin': 'يحتاج الفريق إلى مشرف واحد على الأقل. عيّن مشرفا آخر أولا.',
   'labib.server.error.invite_invalid': 'الدعوة غير متاحة أو انتهت صلاحيتها. اطلب دعوة جديدة من مشرف الفريق.',
   'labib.server.error.member_suspended': 'أوقف أحد المشرفين عضويتك في هذا الفريق مؤقتا. اطلب من مشرف إعادة تفعيلها.',

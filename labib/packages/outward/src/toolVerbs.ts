@@ -45,6 +45,7 @@ export const TOOL_VERBS: [string, string][] = [
   ['Asked you to connect', 'طلب منك ربط'], ['Asking you to connect', 'يطلب منك ربط'],
   ['Sent you a message', 'أرسل إليك رسالة'], ['Sending you a message', 'يرسل إليك رسالة'],
   ['Sent you a voice message', 'أرسل إليك رسالة صوتية'], ['Sending you a voice message', 'يرسل إليك رسالة صوتية'],
+  ['Made a photo', 'صنع صورة'], ['Making a photo', 'يصنع صورة'],
   ['Messaged', 'راسل'], ['Messaging', 'يراسل'],
   ['Messaged every bot', 'راسل كل الوكلاء'], ['Messaging every bot', 'يراسل كل الوكلاء'],
   ['Posted to', 'نشر في'], ['Posting to', 'ينشر في'],

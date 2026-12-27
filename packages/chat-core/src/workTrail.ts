@@ -491,6 +491,7 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'apps_request': return { verb: v('Asked you to connect', 'Asking you to connect'), object: str('slug') };
     case 'send_message': return { verb: v('Sent you a message', 'Sending you a message') };
     case 'send_voice': return { verb: v('Sent you a voice message', 'Sending you a voice message') };
+    case 'generate_photo': return { verb: v('Made a photo', 'Making a photo') }; // LABIB: photos by API
     case 'message_bot': return { verb: v('Messaged', 'Messaging'), object: str('bot') ?? 'a bot' };
     case 'message_bots': return { verb: v('Messaged every bot', 'Messaging every bot') };
     case 'post_to_group': return { verb: v('Posted to', 'Posting to'), object: str('group') ?? 'a group' };

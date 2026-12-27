@@ -104,7 +104,7 @@ export interface MockOptions {
 }
 
 const PANELS: readonly RightTab[] = ['threads', 'bot', 'skills', 'memory', 'routines', 'files', 'computer', 'browser' /* LABIB: the Browser tab */];
-const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'usage', 'instructions', 'storage', 'about', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'shares', 'folders']; // LABIB: `?settings=shares`, Settings › Shared pages; `?settings=folders`, the folders agents may use
+const SECTIONS: readonly SettingsSection[] = ['general', 'vault', 'apps', 'appearance', 'providers', 'devices', 'computer', 'channels', 'voice', 'photos', 'usage', 'instructions', 'storage', 'about', 'permissions', 'account', 'billing', 'team', 'transfer', 'import', 'shares', 'folders']; // LABIB: `?settings=shares`, Settings › Shared pages; `?settings=folders`, the folders agents may use
 
 export function readOptions(): MockOptions {
   const q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);

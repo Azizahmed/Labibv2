@@ -124,6 +124,7 @@ const T = {
   paidTitle: { ar: 'تم استلام الدفعة', en: 'Payment received' },
   paymentOk: { ar: 'يجري إعداد الكمبيوتر السحابي، ويستغرق بضع دقائق. تعود إلى لبيب بعد لحظات.', en: 'We’re setting up your cloud computer, which takes a few minutes. You’ll be back in Labib in a moment.' },
   paymentOkVoice: { ar: 'أُضيف وقت المحادثة الصوتية إلى الحساب. تعود إلى لبيب بعد لحظات.', en: 'The extra voice time is on your account. You’ll be back in Labib in a moment.' },
+  paymentOkPhotos: { ar: 'أُضيفت الصور إلى الحساب. تعود إلى لبيب بعد لحظات.', en: 'The extra photos are on your account. You’ll be back in Labib in a moment.' },
   // paid, and what it was for can't be used by this person any more: all of it goes back
   backTitle: { ar: 'إعادة المبلغ', en: 'We’re refunding this payment' },
   paymentBack: { ar: 'لا يمكن استخدام هذه الدفعة، لأن الحساب أو الفريق تغيّر بعد فتح صفحة الدفع. سيُعاد المبلغ كاملا إلى وسيلة الدفع نفسها، ومدة ظهوره في حسابك تعتمد على البنك.', en: 'Your account or the team changed after the payment page was opened, so this payment can’t be used. We’re sending all of it back to the payment method you used. How long it takes to appear depends on your bank.' },
@@ -131,6 +132,7 @@ const T = {
   waitingTitle: { ar: 'تأكيد الدفعة', en: 'We’re confirming your payment' },
   waiting: { ar: 'بانتظار تأكيد خدمة الدفع. تبدأ الباقة تلقائيا بعد نجاح الدفعة، فلا تدفع مرة أخرى. إذا لم تبدأ خلال ساعة فراسل الدعم: {support}', en: 'We’re waiting for the payment service to confirm it. If the payment went through, your plan starts by itself, so don’t pay again. If it hasn’t started within an hour, write to us: {support}' },
   waitingVoice: { ar: 'بانتظار تأكيد خدمة الدفع. يُضاف وقت المحادثة الصوتية تلقائيا بعد نجاح الدفعة، فلا تدفع مرة أخرى. إذا لم يُضف خلال ساعة فراسل الدعم: {support}', en: 'We’re waiting for the payment service to confirm it. If the payment went through, the extra voice time is added by itself, so don’t pay again. If it isn’t there within an hour, write to us: {support}' },
+  waitingPhotos: { ar: 'بانتظار تأكيد خدمة الدفع. تُضاف الصور تلقائيا بعد نجاح الدفعة، فلا تدفع مرة أخرى. إذا لم تُضف خلال ساعة فراسل الدعم: {support}', en: 'We’re waiting for the payment service to confirm it. If the payment went through, the photos are added by themselves, so don’t pay again. If they aren’t there within an hour, write to us: {support}' },
   unpaidTitle: { ar: 'لم تكتمل الدفعة', en: 'The payment didn’t go through' },
   paymentFail: { ar: 'لم يُخصم أي مبلغ. ارجع إلى لبيب وأعد المحاولة، أو استخدم بطاقة أخرى.', en: 'Nothing was charged. Go back to Labib and try again, or use another card.' },
   back: { ar: 'العودة إلى لبيب', en: 'Back to Labib' },

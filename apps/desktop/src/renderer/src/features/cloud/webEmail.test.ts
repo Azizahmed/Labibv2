@@ -42,12 +42,12 @@ describe('the web version and the account’s email', () => {
   it('opens the account’s pages and the sign-in page in the app’s language', async () => {
     const { core } = await web({});
     const url = async (p: { team?: string; page?: 'delete' }) => ((await core.call('cloudAccount.accountPage', p)) as { url: string }).url;
-    expect(await url({})).toBe('https://run.labib.test/account?lang=en');
+    expect(await url({})).toBe('https://run.labib.test/account/plan?lang=en');
     expect(await url({ team: 'team_1' })).toBe('https://run.labib.test/account/teams/team_1?lang=en');
     expect(await url({ page: 'delete' })).toBe('https://run.labib.test/account/delete?lang=en');
     setLocale('ar');
     try {
-      expect(await url({})).toBe('https://run.labib.test/account?lang=ar');
+      expect(await url({})).toBe('https://run.labib.test/account/plan?lang=ar');
       expect(signInUrl()).toMatch(/^\/sign-in\?next=[^&]*&lang=ar$/);
     } finally { setLocale('en'); }
   });

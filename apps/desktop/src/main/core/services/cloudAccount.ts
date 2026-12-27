@@ -26,6 +26,7 @@ import {
 import type { CloudPhonePairing, CloudTakeout as CloudTakeoutState } from '@appubot/protocol'; // LABIB
 import type { CloudEmailCode, CloudEmailConfirm, CloudEmailConfirmRequest } from '@appubot/protocol'; // LABIB: confirming the account's email
 import type { CloudHomeRequest, CloudHomeResponse } from '@appubot/protocol'; // LABIB: where Labib works
+import type { CloudCheckoutResponse, CloudExtra, CloudExtras } from '@appubot/protocol'; // LABIB: photos and minutes bought on top
 import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB: the runner lease, the sealed shelf
 import type { CloudJoinCode, CloudJoinRequests, CloudJoinResponse, CloudTeamWorkspaceRequest, CloudTeamWorkspaceResponse } from '@appubot/protocol'; // LABIB: team workspaces
 import { PHONE_ID_RE, phonePairLink } from './phonePairing'; // LABIB
@@ -666,6 +667,7 @@ export class CloudAccountService {
     this.ctx.log.info('cloud: signed in'); // LABIB: never the address
     this.publish({ account: r.session.account, error: undefined });
     this.ctx.s.home?.accountChanged(); // LABIB
+    this.ctx.s.photos?.accountChanged(); // LABIB: the photos the account includes
     this.startPolling();
     // startPolling's read is running: joined, not doubled
     return this.readIfOlder(0);
@@ -698,6 +700,7 @@ export class CloudAccountService {
     this.expectUntil = 0;
     this.publish({ account: undefined, computer: undefined, teams: undefined, readAt: undefined, error });
     this.ctx.s.home?.accountChanged(); // LABIB
+    this.ctx.s.photos?.accountChanged(); // LABIB: the photos the account includes
   }
 
   /* ------------------------------------------------------------ the API */
@@ -746,12 +749,20 @@ export class CloudAccountService {
     return r;
   }
 
+  /** LABIB: what is left of the account's photos and spoken minutes, and a payment page for more of one, opened in the browser */
+  extras(): Promise<CloudExtras> { return this.call(() => this.api.extras()); }
+  async buyExtra(extra: CloudExtra): Promise<CloudCheckoutResponse> {
+    const r = await this.call(() => this.api.buyExtra(extra));
+    if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(r.checkoutUrl)).catch(() => undefined);
+    return r;
+  }
+
   /** The web account page (the plan picker, Change plan, billing; a team's: its members, seats and plan), opened in the browser; the user signs in there with the same account. */
   async accountPage(team?: string, page?: 'delete'): Promise<{ url: string }> {
     this.signedIn();
     // LABIB: each in the window's language, and `page`: where the person deletes their account
     const url = inWindowLanguage(page ? `${this.backendUrl}/account/${page}`
-      : team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account`);
+      : team ? `${this.backendUrl}/account/teams/${encodeURIComponent(team)}` : `${this.backendUrl}/account/plan`); // `plan`: on to the website's account page (labib.bot/account/#plan)
     if (!this.fake) await Promise.resolve(this.ctx.deps.openExternal(url)).catch(() => undefined);
     return { url };
   }

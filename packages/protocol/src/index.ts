@@ -30,6 +30,7 @@ export * from './voiceModels';
 export * from './voiceModelFiles';
 // LABIB: cloud voice by API (contract 3): the providers, a bot's own voice
 export * from './voiceCloud';
+export * from './photos'; // LABIB: photos by API
 // LABIB: the account pool (contract 4): an agent's accounts and Claude Code's cache and context settings
 export * from './accounts';
 export * from './cloud';

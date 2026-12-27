@@ -4,6 +4,7 @@ import { computerFromBackendToken, type Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, VoiceUsageRow } from '../db/tables';
 import { E } from '../errors';
+import { extraCheckout } from './extras';
 import { refuseLeaving } from './leaving';
 import { PLANS, priceOf } from '../plans';
 import { DAY, newId } from '../util';
@@ -350,26 +351,13 @@ export class VoiceService {
   }
 
   /** `POST /v1/voice/checkout`: a hosted checkout for one more hour (the same gateway and return page as a plan's) */
-  async checkout(account: AccountRow): Promise<CloudVoiceCheckoutResponse> {
+  async checkout(account: AccountRow, web = false): Promise<CloudVoiceCheckoutResponse> {
     if (!account.emailVerified) throw E.emailUnverified();
     await refuseLeaving(this.ctx, account.id);
     const now = this.ctx.clock();
-    const order: PaymentRow = {
+    return extraCheckout(this.ctx, account, {
       id: newId('ord'), subscriptionId: null, ownerKind: 'account', ownerId: account.id, accountId: account.id, purpose: 'voice_hour', amount: this.ctx.config.VOICE_HOUR_HALALAS, currency: 'SAR',
-      status: 'pending', providerTxnId: null, meta: { voiceSeconds: VOICE_HOUR_SECONDS }, createdAt: now, updatedAt: now,
-    };
-    await this.ctx.repo.payments.insert(order);
-    const back = (status: 'success' | 'failure') => `${this.ctx.config.publicUrl}/checkout/return?order=${encodeURIComponent(order.id)}&status=${status}`;
-    try {
-      const s = await this.ctx.payments.createCheckout({
-        orderId: order.id, amountHalalas: order.amount, currency: 'SAR', saveCard: false,
-        customer: { name: account.name ?? account.email.split('@')[0]!, email: account.email, ...(account.phone ? { phone: account.phone } : {}) },
-        successUrl: back('success'), failureUrl: back('failure'),
-      });
-      return { checkoutUrl: s.redirectUrl, sessionId: order.id };
-    } catch (e) {
-      await this.ctx.repo.payments.update(order.id, { status: 'declined', updatedAt: this.ctx.clock() });
-      throw e;
-    }
+      status: 'pending', providerTxnId: null, meta: { voiceSeconds: VOICE_HOUR_SECONDS, ...(web ? { web: true } : {}) }, createdAt: now, updatedAt: now,
+    });
   }
 }

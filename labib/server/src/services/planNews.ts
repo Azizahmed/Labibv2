@@ -191,7 +191,7 @@ export class PlanNews {
     const to = await this.reachable(await refundGoesTo(this.ctx, pay));
     if (!to) return null;
     const team = await this.teamOf(pay);
-    const sub = pay.subscriptionId && pay.purpose !== 'voice_hour' ? await this.ctx.repo.subscriptions.get(pay.subscriptionId) : undefined;
+    const sub = pay.subscriptionId && pay.purpose !== 'voice_hour' && pay.purpose !== 'photo_pack' ? await this.ctx.repo.subscriptions.get(pay.subscriptionId) : undefined;
     const mine = !team || !!(await this.ctx.repo.teamMembers.get(`${team.id}:${to.id}`));
     // it ended the plan, and nothing was bought since
     const over = !!sub && mine && pay.meta.ended !== undefined;

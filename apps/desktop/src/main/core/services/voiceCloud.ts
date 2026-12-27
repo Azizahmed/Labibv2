@@ -45,8 +45,13 @@ export function envNameOf(id: string): string {
   return `LABIB_VOICE_${word ? `${word}_` : ''}${createHash('sha256').update(id).digest('hex').slice(0, 6).toUpperCase()}`;
 }
 
-/** `settings.update` never touches the providers: they change through `voice.cloud.*` alone (a key, its address) */
-export function withoutCloud<T>(patch: T): T {
+/**
+ * `settings.update` never touches the providers: they change through `voice.cloud.*` alone (a key, its address). Nor
+ * photos by API, which change through `photos.*` (labib/packages/photos).
+ */
+export function withoutCloud<T>(given: T): T {
+  let patch = given;
+  if (patch && typeof patch === 'object' && 'photos' in patch) { const { photos: _, ...rest } = patch; patch = rest as T; }
   const voice = (patch as { voice?: Record<string, unknown> } | undefined)?.voice;
   if (!voice || typeof voice !== 'object' || !('cloud' in voice)) return patch;
   const { cloud: _, ...rest } = voice;

@@ -6,6 +6,7 @@
  *   APPUBOT_THREAD_ID, APPUBOT_BOT_ID, APPUBOT_BOT_NAME, APPUBOT_COMPUTER_USE=1|0, APPUBOT_APPS=1|0, APPUBOT_CLOUD=1 (an AppuBot Cloud computer),
  *   APPUBOT_MAC_FILES=<name> (one of the user's own computers lends this one its files),
  *   APPUBOT_CONNECTORS=1 (the bot may use some custom connector's tools),
+ *   APPUBOT_PHOTOS=1 (LABIB: the person set up photos by API: generate_photo)
  *   APPUBOT_KNOWLEDGE=1 (LABIB: the bot has reference files: file_search, file_outline, file_read_section)
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -25,6 +26,7 @@ import { addWebTools } from '@labib/webmcp/bridge'; // LABIB: WebMCP's tools (la
 import { registerTaskTools } from '@labib/tasks/bridge'; // LABIB: My tasks' tools (task_capture, task_list, task_update)
 import { registerNoteTools } from '@labib/notes/bridge'; // LABIB: Notes' tools (note_list, note_read, note_create, note_update)
 import { registerShareTools } from '@labib/share/bridge'; // LABIB: Share links, on a cloud computer
+import { registerPhotoTool } from '@labib/photos/bridge'; // LABIB: photos by API (generate_photo)
 import { registerKnowledgeTools } from '@labib/knowledge/bridge'; // LABIB: reference files (file_search, file_outline, file_read_section)
 
 const url = process.env.APPUBOT_GATEWAY_URL ?? 'http://127.0.0.1:7890';
@@ -144,6 +146,8 @@ registerNoteTools((name, def, run) => { server.registerTool(name, def, run); }, 
 // LABIB: an agent's reference files (labib/packages/knowledge), only for an agent that has some: each tool one
 // `agent.knowledge.*` call; the core reaches only this session's bot's files
 if (process.env.APPUBOT_KNOWLEDGE === '1') registerKnowledgeTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
+// LABIB: photos by API (labib/packages/photos), once the person set them up: one `agent.photos.make` call
+if (process.env.APPUBOT_PHOTOS === '1') registerPhotoTool((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 server.registerTool('start_goal', { description: U.start_goal.description, inputSchema: U.start_goal.input.shape, _meta: { 'anthropic/alwaysLoad': true } }, async ({ objective, max_turns, hours }) => {
   try {
     await waitConnected();

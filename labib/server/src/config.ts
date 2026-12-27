@@ -75,6 +75,20 @@ const EnvSchema = z.object({
   /** what one more hour of spoken replies costs, in halalas, VAT included (SAR 10) */
   VOICE_HOUR_HALALAS: int(1_000),
 
+  /**
+   * Included photos: who makes them. `openrouter`: PHOTO_MODEL through OpenRouter with OPENROUTER_API_KEY (the key stays
+   * here; the apps never hold it). `fake`: a small grey picture (development and tests). `none`: no included photos.
+   */
+  PHOTO_PROVIDER: z.enum(['openrouter', 'fake', 'none']).default('none'),
+  OPENROUTER_API_KEY: z.string().optional(),
+  /** USD 0.01 a photo (2026-12-27). A dearer model costs more than a pack brings in: Nano Banana 2 is about USD 0.067 */
+  PHOTO_MODEL: z.string().default('meta/muse-image-2'),
+  /** the photos every account gets once */
+  PHOTO_FREE_COUNT: int(10),
+  /** a pack bought on top: its photos, and its price in halalas, VAT included (100 for SAR 10) */
+  PHOTO_PACK_COUNT: int(100),
+  PHOTO_PACK_HALALAS: int(1_000),
+
   COMPUTE_PROVIDER: z.enum(['cranl', 'host', 'fake']).default('fake'),
   /** COMPUTE_PROVIDER=host: the hosts running labib-hostd, a JSON array of {"name","url","token"} (the tokens are secrets) */
   COMPUTE_HOSTS: z.string().optional(),
@@ -217,8 +231,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     if (e.OTP_SENDER === 'dev') problems.push('OTP_SENDER=dev logs sign-in codes: for development only');
     if (!canEmail) problems.push('SNDR_API_KEY or EMAIL_API_KEY is required: sign-in codes and team invites go by email');
     if (e.SPEECH_PROVIDER === 'fake') problems.push('SPEECH_PROVIDER=fake is for development only');
+    if (e.PHOTO_PROVIDER === 'fake') problems.push('PHOTO_PROVIDER=fake is for development only');
   }
   if (e.SPEECH_PROVIDER === 'gemini' && !e.GEMINI_API_KEY) problems.push('GEMINI_API_KEY is required for SPEECH_PROVIDER=gemini');
+  if (e.PHOTO_PROVIDER === 'openrouter' && !e.OPENROUTER_API_KEY) problems.push('OPENROUTER_API_KEY is required for PHOTO_PROVIDER=openrouter');
   if (!!e.GOOGLE_CLIENT_ID !== !!e.GOOGLE_CLIENT_SECRET) problems.push('GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   // customers have no password: without codes (and without Google) nobody could sign in, so production sends them unless told not to
   const otpSender = e.OTP_SENDER ?? (production ? 'email' : 'dev');

@@ -335,6 +335,14 @@ const ROWS: Row[] = [
   ['title.connectivity', 'Connectivity', 'التواصل'],
   ['connectivity.desc', 'Reach your agents from Telegram, Slack, Discord, WhatsApp and Microsoft Teams.', 'مراسلة الوكلاء من Telegram وSlack وDiscord وWhatsApp وMicrosoft Teams.'],
   ['title.telegram', 'Telegram', 'Telegram'],
+  /* ---------- its dropdowns: the agent, then the channel (sections/ChannelPick.tsx) ---------- */
+  ['ch.agent', 'Agent', 'الوكيل'],
+  ['ch.agentDesc', 'Telegram and the other channels below are for this agent.', 'Telegram والقنوات الأخرى أدناه تخص هذا الوكيل.'],
+  ['title.other-channels', 'Other channels', 'قنوات أخرى'],
+  ['ch.channel', 'Channel', 'القناة'],
+  ['ch.channelDesc', 'Pick a channel to connect {name} to it, or to open its settings.', 'اختيار قناة لربط {name} بها، أو لفتح إعداداتها.'],
+  ['ch.pick', 'Pick a channel', 'اختيار قناة'],
+  ['ch.on', 'Connected', 'مربوطة'],
   /* ---------- Settings › Telegram (sections/Channels.tsx) ---------- */
   ['tg.couldNotUpdate', 'Could not update Telegram', 'تعذّر تحديث Telegram'],
   ['tg.notSetUp', 'Not set up', 'غير مُعدّ'],
@@ -357,8 +365,8 @@ const ROWS: Row[] = [
   ['tg.pairTitle', 'Pair your Telegram account', 'ربط حساب Telegram'],
   ['tg.pairBody', 'Send {command} to {who} to add yourself to its allowed users.', 'أرسل {command} إلى {who} لإضافتك إلى المسموح لهم.'],
   ['tg.noBots', 'No agents yet', 'لا وكلاء بعد'],
-  ['tg.noBotsBody', 'Each agent you make gets a card here to connect it to Telegram.', 'لا يوجد وكلاء. تظهر هنا بطاقة لكل وكيل لربطه بـ Telegram.'],
-  ['tg.desc', 'Give each of your agents its own Telegram handle: make one with {botfather} and paste its token on that agent’s card.', 'لكل وكيل حساب مستقل في Telegram. أنشئه عبر {botfather}، ثم الصق رمزه في بطاقة الوكيل.'],
+  ['tg.noBotsBody', 'Once you make an agent, you connect it to Telegram here.', 'بعد إنشاء وكيل، يُربط بـ Telegram من هنا.'],
+  ['tg.desc', 'Give each of your agents its own Telegram handle: make one with {botfather} and paste its token here.', 'لكل وكيل حساب مستقل في Telegram. أنشئه عبر {botfather}، ثم الصق رمزه هنا.'],
 
   /* ---------- Settings › Voice (sections/Voice.tsx, voiceChoices.ts) ---------- */
   ['voice.couldNotDownload', 'Couldn’t download it', 'تعذّر تنزيله'],

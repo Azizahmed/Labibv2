@@ -83,7 +83,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
     const base: NodeJS.ProcessEnv = withPath(hostEnv(), PATH);
     const runtimeEnv = await providerRuntimeEnv(spec, base);
     const quirks = quirksFor(spec);
-    const ctx = quirks && quirkCtx(spec, dataDir);
+    const ctx = quirks && quirkCtx(spec, dataDir, opts.own); // LABIB: its folders handed to the agents' user
     if (quirks && ctx && !scratched.has(spec.id)) {
       scratched.add(spec.id);
       clearScratch(quirks, ctx);
@@ -103,7 +103,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       patchStatus(spec.id, { installed: false, authStatus: 'not_installed' });
       throw new ProviderNotInstalledError(spec.id, spec.command, spec.installHint);
     }
-    return { command: resolved, args: [...spec.args], env };
+    return { command: resolved, args: [...spec.args, ...(quirks?.args?.(spec, env) ?? [])], env }; // LABIB: a quirk's own args (`--gemini-dir`)
   }
 
   function onInitialized(providerId: string, init: InitializeResponse): void {
@@ -301,7 +301,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       // never opened here
       const session = await handshakeSession(spec, login, onAuthUrl ? { env: { BROWSER: captureBrowser(dataDir) }, openAuthUrl: onAuthUrl } : undefined);
       hooks.log('info', `[${spec.id}] signing in with ${methodId}${login?.loginScope ? ` (${login.loginScope})` : ''}`);
-      quirksFor(spec)?.beforeLogin?.(quirkCtx(spec, dataDir), methodId, hooks.secretEnv?.(spec.id, login?.loginScope) ?? {});
+      quirksFor(spec)?.beforeLogin?.(quirkCtx(spec, dataDir, opts.own), methodId, hooks.secretEnv?.(spec.id, login?.loginScope) ?? {});
       await session.login(methodId, timeoutMs);
       patchStatus(spec.id, { installed: true, authStatus: 'authenticated', lastError: undefined });
     },
@@ -331,6 +331,15 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
         }
         const resolved = (await resolveExecutable(spec.command)) ?? spec.command;
         return { command: resolved, args: [...spec.args, ...(method.args ?? [])], env };
+      }
+
+      // LABIB: Antigravity prints its sign-in link and takes a code back (`AgentQuirks.loginArgs`), in the folder it starts with
+      const quirks = quirksFor(spec);
+      if (quirks?.loginArgs) {
+        const env = loginVars({ ...(quirks.env(quirkCtx(spec, dataDir, opts.own))), ...spec.env });
+        const args = quirks.loginArgs(spec, methodId, env);
+        const command = args && (await resolveExecutable(spec.command));
+        if (args && command) return { command, args, env };
       }
 
       const fallback = DEFAULT_AUTH_COMMANDS[providerBase(providerId)];

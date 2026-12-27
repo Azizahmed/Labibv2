@@ -397,6 +397,25 @@ export interface NotesHost {
   remove(p: MethodParams<'notes.remove'>, who: TaskCaller): MethodResult<'notes.remove'>;
 }
 
+// LABIB: photos by API (labib/packages/photos), given by the app (`CoreDeps.photos`): the person's own key for a photo
+// service, and the `generate_photo` tool it gives the agents with no photo maker of their own. Absent (tests, an app that
+// gave none): `photos.*` answers `unavailable` and no agent gets the tool.
+export interface PhotosHost {
+  get(refresh?: boolean): Promise<MethodResult<'photos.get'>>;
+  /** signed in or out: the account may include photos */
+  accountChanged(): void;
+  save(p: MethodParams<'photos.save'>): MethodResult<'photos.save'>;
+  remove(p: MethodParams<'photos.delete'>): MethodResult<'photos.delete'>;
+  use(p: MethodParams<'photos.use'>): MethodResult<'photos.use'>;
+  test(p: MethodParams<'photos.test'>): Promise<MethodResult<'photos.test'>>;
+  models(p: MethodParams<'photos.models'>): Promise<MethodResult<'photos.models'>>;
+  make(who: { botId: string; threadId: string }, p: MethodParams<'agent.photos.make'>): Promise<MethodResult<'agent.photos.make'>>;
+  /** an agent on this provider gets the tool now */
+  offered(providerId: string): boolean;
+  /** the saved keys, for the Inspector to hide */
+  keys(): string[];
+}
+
 // LABIB: an agent's reference files (labib/packages/knowledge), given by the app (`CoreDeps.knowledge`): the files the
 // person added for an agent, read on this computer and searchable by that agent alone. The window's calls name the agent
 // (`botId`, checked in handlers.ts against the caller's team member); an agent's calls take its session's bot id, never a
@@ -480,6 +499,8 @@ export interface CoreDeps {
   share?: (ctx: CoreCtx) => ShareHost;
   // LABIB: an agent's reference files (`KnowledgeHost`), made once the core's services stand
   knowledge?: (ctx: CoreCtx) => KnowledgeHost;
+  // LABIB: photos by API (`PhotosHost`), made once the core's services stand
+  photos?: (ctx: CoreCtx) => PhotosHost;
   // LABIB: the network hold on a cloud computer (apps/headless `netHold.ts`), made once the core's services stand
   netHold?: (ctx: CoreCtx) => NetHoldHost;
   /** Factory: the core owns the hooks, so it constructs the runtime itself. */
@@ -805,6 +826,8 @@ export interface Services {
   share?: ShareHost;
   // LABIB: an agent's reference files (`CoreDeps.knowledge`); absent where the app gave none
   knowledge?: KnowledgeHost;
+  // LABIB: photos by API (`CoreDeps.photos`); absent where the app gave none
+  photos?: PhotosHost;
   // LABIB: the countdown with Undo a bot's outward actions wait through (labib/packages/outward); always there
   outward: OutwardGate;
   // LABIB: Labib in Chrome (labib/packages/bridge): sign-in requests waiting for an answer, tabs shared from the browser; always there

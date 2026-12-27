@@ -79,6 +79,18 @@ export function saveCustomerToken(token: string | null): void {
   } catch { /* ignore */ }
 }
 
+/**
+ * The app's and the emails' links come here signed in: `/account/#plan&t=<pass>`, a pass good once and for two minutes
+ * (`GET /account/plan` on the server), traded for this browser's own session. Null when there is none or it is too late.
+ */
+export async function sessionFromPass(hash: string): Promise<string | null> {
+  const pass = new URLSearchParams(hash.replace(/^#/, '')).get('t');
+  if (!pass) return null;
+  return apiFetch<{ token: string }>('/v1/auth/site', { method: 'POST', body: { t: pass } }).then((r) => r.token, () => null);
+}
+/** the section an address names, before anything else it carries ("plan" of `#plan&t=…`) */
+export const partOf = (hash: string): string => hash.replace(/^#/, '').split('&')[0]!;
+
 export function loadAdminSession(): AdminSession | null {
   if (typeof window === 'undefined') return null;
   try {

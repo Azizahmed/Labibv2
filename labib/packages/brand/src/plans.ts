@@ -32,6 +32,12 @@ export const PLAN_VOICE_HOURS = {
   team: 5, business: 10, scale: 20,
 } as const;
 
+/** the photos each plan includes a month (the backend's `photosMonthly`, which is what counts; held equal by plans.test.ts) */
+export const PLAN_PHOTOS = {
+  starter: 100, pro: 200, max: 400, ultra: 1000,
+  team: 200, business: 400, scale: 1000,
+} as const;
+
 /** what each member after the first adds a month to a Work plan */
 export const MEMBER_MONTHLY_HALALAS = 7_500;
 

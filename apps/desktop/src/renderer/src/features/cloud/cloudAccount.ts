@@ -5,7 +5,7 @@
  * delete). The browser does the paying and signing in; the app only opens the links the Mac's core hands it.
  */
 import { create } from 'zustand';
-import type { CloudAccountView, CloudBackupList, CloudConnection, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudAccessLog, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
+import type { CloudAccountView, CloudBackupList, CloudConnection, CloudExtra, CloudExtras, CloudRepairKind, CloudRepairResponse, CloudDesktopLink, CloudAccessLog, CloudGatewayMethods, CloudInterval, CloudPlanChangePreview, CloudPlanChangeResponse, CloudPlanId, CloudTeam, CloudTeamLogins, CloudTeamRole, MethodParams, MethodResult } from '@appubot/protocol';
 import { GatewayError, errorMessage, localGateway, type CallOptions } from '../../lib/gateway';
 import { native } from '../../lib/native';
 import { IS_WEB } from '../../lib/platform'; // LABIB
@@ -142,6 +142,18 @@ export async function buyCloud(plan: CloudPlanId, interval: CloudInterval, membe
   if (!r) return;
   // LABIB: the web version goes to the payment page in this tab (a new one would be blocked after the wait) and comes back to /app
   if (IS_WEB) location.assign(r.checkoutUrl);
+}
+
+/** LABIB: what the account has left of its photos and voice minutes; undefined when it couldn't be read */
+export function loadExtras(): Promise<CloudExtras | undefined> {
+  return cloudCall('cloudAccount.extras', {}, { timeoutMs: 25_000 }).catch(() => undefined);
+}
+
+/** LABIB: a payment page for one more pack of photos or hour of voice; opened by the computer's core, or gone to in the web version */
+export async function buyExtra(extra: CloudExtra): Promise<boolean> {
+  const r = await act('buyExtra', tr('labib.extras.buyFailed'), () => cloudCall('cloudAccount.buyExtra', { extra }));
+  if (r && IS_WEB) location.assign(r.checkoutUrl);
+  return !!r;
 }
 
 /** a plan picked while signed out waits this long for the browser sign-in to come back */

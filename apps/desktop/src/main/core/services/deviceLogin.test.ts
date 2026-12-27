@@ -35,6 +35,14 @@ describe('readLoginOutput', () => {
     const r = readLoginOutput(CLAUDE, 0);
     expect(r).toEqual({ url: 'https://claude.ai/oauth/authorize?code=true&client_id=abc&state=xyz', prompt: 'Paste code here if prompted >' });
   });
+  // LABIB: what `antigravity acp --login` (1.6.2) prints
+  it('reads Antigravity’s link and its prompt for the code', () => {
+    const r = readLoginOutput('Open this link in a browser to log in with Google:\n\n  https://accounts.google.com/o/oauth2/auth?client_id=1&code_challenge=htlsi8436I9&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=s1\n\nThen paste the authorization code, or the full URL of the page you land on, and press Enter:\n', 0);
+    expect(r).toEqual({
+      url: 'https://accounts.google.com/o/oauth2/auth?client_id=1&code_challenge=htlsi8436I9&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code&state=s1',
+      prompt: 'Then paste the authorization code, or the full URL of the page you land on, and press Enter:',
+    });
+  });
   it('wraps a tty login in script where there is one', () => {
     const cmd = { command: '/usr/bin/claude', args: ['setup-token'], env: {}, pty: true };
     expect(withPty(cmd, 'linux')).toMatchObject({ command: 'script', args: ['-qfec', '/usr/bin/claude setup-token', '/dev/null'] });

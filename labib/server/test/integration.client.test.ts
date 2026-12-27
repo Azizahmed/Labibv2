@@ -241,7 +241,7 @@ describe('CloudAccountService (the desktop’s account service) against the serv
       expect(await acc.previewPlanChange({ plan: 'pro', interval: 'monthly' })).toMatchObject({ kind: 'upgrade' });
       expect((await acc.changePlan({ plan: 'pro', interval: 'monthly' })).subscription.plan).toBe('pro');
       expect((await acc.portal()).url).toContain('/portal?t=');
-      expect((await acc.accountPage()).url).toBe(`${base}/account`);
+      expect((await acc.accountPage()).url).toBe(`${base}/account/plan`);
       expect((await acc.accessLog()).items.length).toBeGreaterThan(0);
       expect((await acc.desktopLink()).websocketUrl).toContain('websockify');
       expect(await acc.backups()).toMatchObject({ backups: expect.any(Array) });

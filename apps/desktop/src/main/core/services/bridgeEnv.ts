@@ -26,6 +26,8 @@ export interface BridgeOptions {
   connectors?: boolean;
   /** LABIB: the bot has reference files: the bridge offers file_search, file_outline and file_read_section (`APPUBOT_KNOWLEDGE=1`) */
   knowledge?: boolean;
+  /** LABIB: photos by API are set up for its agent: the bridge offers generate_photo (`APPUBOT_PHOTOS=1`) */
+  photos?: boolean;
   /** one of the user's own computers lends this one its files: the bridge offers the `mac_files_*` tools (`APPUBOT_MAC_FILES`: its name) */
   macFiles?: string;
   /** an AppuBot Cloud computer: the computer tools name the apps its image has (`APPUBOT_CLOUD=1`) */
@@ -180,6 +182,7 @@ export function buildBridgeServer(o: BridgeOptions): McpServerStdio {
       APPUBOT_APPS: o.apps ? '1' : '0',
       ...(o.connectors ? { APPUBOT_CONNECTORS: '1' } : {}),
       ...(o.knowledge ? { APPUBOT_KNOWLEDGE: '1' } : {}), // LABIB: reference files
+      ...(o.photos ? { APPUBOT_PHOTOS: '1' } : {}), // LABIB: photos by API
       ...(o.cloud ? { APPUBOT_CLOUD: '1' } : {}),
       ...(o.macFiles ? { APPUBOT_MAC_FILES: o.macFiles } : {}),
     },

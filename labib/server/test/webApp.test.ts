@@ -166,10 +166,20 @@ describe('the web app: its API', () => {
     const posts = [
       '/app/v1/computer/heartbeat', '/app/v1/computer/runner', '/app/v1/computer/sealed', '/app/v1/connect/ticket', '/app/v1/relay/wake', '/app/v1/runner', '/app/v1/home', '/app/v1/sealed',
       '/app/v1/webhooks/edfapay', '/app/v1/webhooks/cranl', '/app/v1/hosts/enrol', '/app/v1/admin/servers', '/app/v1/auth/token', '/app/v1/auth/password/sign-in',
-      '/app/v1/voice/speak', '/app/v1/voice/checkout',
+      '/app/v1/voice/speak', '/app/v1/photos/make', '/app/v1/auth/site', '/app/v1/billing/portal',
     ];
     for (const path of gets) expect((await h.call('GET', path, { headers: fromApp(cookie) })).status, path).toBe(404);
     for (const path of posts) expect((await h.call('POST', path, { body: {}, headers: fromApp(cookie) })).status, path).toBe(404);
+  });
+
+  it('says what is left of the photos and minutes, and sells more, coming back to /app', async () => {
+    const h = await web({ PHOTO_PROVIDER: 'fake' });
+    const { cookie } = await webSignIn(h, 'web@example.com');
+    for (const what of ['photos', 'voice']) {
+      expect((await h.call('GET', `/app/v1/${what}/allowance`, { headers: fromApp(cookie) })).status, what).toBe(200);
+      const r = await h.call('POST', `/app/v1/${what}/checkout`, { body: {}, headers: fromApp(cookie) });
+      expect((await h.ctx.repo.payments.get(r.json.sessionId))?.meta.web, what).toBe(true);
+    }
   });
 
   it('does what the window does: the catalog, a checkout that comes back to /app, the computer and its devices', async () => {

@@ -27,11 +27,12 @@ import { GatewayError } from '../lib/gateway';
 import { fixStart, paywallStart } from '../features/cloud/cloudAccount';
 import type { Handlers } from './mockHandlers';
 import type { MockGateway } from './MockGateway';
+import { mockBuyExtra, mockExtras } from './mockExtras'; // LABIB
 import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/ui/cloudPromo'; // LABIB: Labib's SAR prices
 
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
-  | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' // LABIB
+  | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' | 'cloudAccount.extras' | 'cloudAccount.buyExtra' // LABIB
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange' | 'cloudAccount.startTeamAgain'
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.phonesChanged' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
@@ -455,6 +456,8 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     'cloudAccount.signIn': () => { move('no-plan', 1800); return { url: 'https://run.labib.bot/sign-in?mock=1', state: 'mock-state' }; },
     'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
+    'cloudAccount.extras': () => (state === 'signed-out' ? {} : mockExtras(!!view.account?.subscription)), // LABIB
+    'cloudAccount.buyExtra': (p) => { g.later(() => mockBuyExtra(p.extra), 1200); return { checkoutUrl: `https://pay.example.test/checkout/mock-${p.extra}`, sessionId: 'mock' }; }, // LABIB
     'cloudAccount.checkout': (p) => {
       if (workPlan(p.plan)) {
         // a Work plan: the buyer becomes the first admin of a new team, set up a few seconds later
@@ -483,7 +486,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return { state: 'verified' as const };
     },
     'cloudAccount.portal': (p) => { if (p.team) needAdmin(p.team); return { url: 'https://customer.dodopayments.com/mock', expiresAt: Date.now() + 600_000 }; },
-    'cloudAccount.accountPage': (p) => { if (p.page) return { url: `https://run.labib.bot/account/${p.page}` }; /* LABIB */ if (p.team) needAdmin(p.team); return { url: p.team ? `https://run.labib.bot/account/teams/${p.team}` : 'https://run.labib.bot/account' }; },
+    'cloudAccount.accountPage': (p) => { if (p.page) return { url: `https://run.labib.bot/account/${p.page}` }; /* LABIB */ if (p.team) needAdmin(p.team); return { url: p.team ? `https://run.labib.bot/account/teams/${p.team}` : 'https://labib.bot/account/#plan' }; }, // LABIB: the website's account page
     'cloudAccount.previewPlanChange': (p) => (p.team ? teamChange(needAdmin(p.team), p) : preview(p)),
     'cloudAccount.changePlan': (p) => {
       if (p.team) {

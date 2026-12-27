@@ -19,6 +19,8 @@ export interface QuirkCtx {
   dataDir: string;
   platform: string;
   home: string;
+  /** LABIB: hands a folder made here to the user the agents run as (`RuntimeOptions.own`) */
+  own?: (path: string) => void;
 }
 
 export interface AgentQuirks {
@@ -30,6 +32,12 @@ export interface AgentQuirks {
   beforeLogin?(ctx: QuirkCtx, methodId: string, keys: Record<string, string>): void;
   /** a permission request that is really a question, its options the answers (never approved for the user) */
   isQuestion?(toolCallId: string): boolean;
+  /** LABIB: what follows the spec's args, from the environment the agent really starts with (a member's logins included) */
+  args?(spec: ProviderSpec, env: NodeJS.ProcessEnv): string[];
+  /** LABIB: the args of a sign-in that prints a link and takes a code back, for a login with no browser here; undefined: none */
+  loginArgs?(spec: ProviderSpec, methodId: string | undefined, env: NodeJS.ProcessEnv): string[] | undefined;
+  /** LABIB: where the agent saves the photos it makes in a conversation, when it doesn't send them (`madePhotos.ts`) */
+  photoFolder?(spec: ProviderSpec, env: NodeJS.ProcessEnv, sessionId: string): { dir: string; root: string } | undefined;
   /** folders of throwaway files, emptied the first time the agent starts in a run of the app */
   scratch?(ctx: QuirkCtx): string[];
 }
@@ -68,6 +76,29 @@ function antigravityHome(ctx: QuirkCtx): string {
 }
 
 /**
+ * LABIB: whether this is Antigravity's newer agent, one program run as `antigravity acp` (1.6 on), rather than the older
+ * `agy_acp_server`. It pays no attention to `GEMINI_HOME`: its folder is a flag, `--gemini-dir`.
+ */
+const isAntigravityCli = (spec: ProviderSpec): boolean => spec.args.includes('acp');
+
+/** LABIB: the folder the newer agent is told to use; none for a member's own logins, whose home folder is theirs already */
+const geminiDir = (env: NodeJS.ProcessEnv): string[] => (env.GEMINI_HOME && isAbsolute(env.GEMINI_HOME) ? [`--gemini-dir=${env.GEMINI_HOME}`] : []);
+
+/**
+ * LABIB: make `dir` and hand it to the agents' user, with every folder made on the way: on a cloud computer the core
+ * makes these as a user of its own, and the agent was refused its own folder ("permission denied").
+ */
+function ownDir(ctx: QuirkCtx, dir: string, mode?: number): void {
+  const first = mkdirSync(dir, { recursive: true, ...(mode ? { mode } : {}) });
+  if (!ctx.own) return;
+  const give = (p: string) => { try { ctx.own!(p); } catch { /* it stays the core's */ } };
+  give(dir);
+  // `agent-homes` and `agent-tmp` themselves, which an earlier version may have made
+  if (dirname(dirname(dir)) === ctx.dataDir) give(dirname(dir));
+  if (first) for (let d = dirname(dir); d.length >= first.length; d = dirname(d)) give(d);
+}
+
+/**
  * Google Antigravity's ACP agent (`agy_acp_server`, the registry's `antigravity-acp`):
  * - its login, settings and conversations in a folder of AppuBot's (`GEMINI_HOME`), the login in a file there rather
  *   than the Keychain (`AGY_ACP_FORCE_FILE_STORAGE`); the user's own global skills are linked in;
@@ -76,21 +107,23 @@ function antigravityHome(ctx: QuirkCtx): string {
  * - which login it uses is `auth.type` in `antigravity-acp/settings.json` (with the Google Cloud project and location
  *   of a Gemini Enterprise or Agent Platform login): without it a session is refused until `authenticate`;
  * - a multiple-choice question comes as a permission request whose tool call id starts with `interaction_`;
- * - its temp files in a folder of AppuBot's, emptied at the first start of each app run.
+ * - its temp files in a folder of AppuBot's, emptied at the first start of each app run;
+ * - LABIB: the newer agent (`isAntigravityCli`) keeps to that folder through `--gemini-dir`, signs in without a browser with
+ *   `acp --login` (a link, then a code pasted back), and saves the photos it makes there without sending them.
  */
 const ANTIGRAVITY: AgentQuirks = {
   env(ctx) {
     const home = antigravityHome(ctx);
     const tmp = join(ctx.dataDir, 'agent-tmp', providerBase(ctx.spec.id));
-    mkdirSync(home, { recursive: true, mode: 0o700 });
-    mkdirSync(tmp, { recursive: true });
+    ownDir(ctx, home, 0o700); // LABIB
+    ownDir(ctx, tmp);
     // the user's own skills for every project (Antigravity doesn't read ~/.agents/skills)
     for (const rel of [['config', 'skills'], ['antigravity-cli', 'skills']]) {
       const target = join(ctx.home, '.gemini', ...rel);
       const link = join(home, ...rel);
       if (!existsSync(target) || existsSync(link)) continue;
       try {
-        mkdirSync(dirname(link), { recursive: true });
+        if (!existsSync(dirname(link))) ownDir(ctx, dirname(link)); // LABIB
         symlinkSync(target, link, ctx.platform === 'win32' ? 'junction' : 'dir');
       } catch { /* its own folder then */ }
     }
@@ -107,6 +140,7 @@ const ANTIGRAVITY: AgentQuirks = {
   },
   authUrl: /^https:\/\/accounts\.google\.com\//,
   beforeLogin(ctx, methodId, keys) {
+    if (isAntigravityCli(ctx.spec)) return; // LABIB: it keeps the login it was given itself
     const file = join(antigravityHome(ctx), 'antigravity-acp', 'settings.json');
     let settings: Record<string, unknown> = {};
     try { settings = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>; } catch { /* none yet */ }
@@ -119,6 +153,15 @@ const ANTIGRAVITY: AgentQuirks = {
   },
   isQuestion: (toolCallId) => toolCallId.startsWith('interaction_'),
   scratch: (ctx) => [join(ctx.dataDir, 'agent-tmp', providerBase(ctx.spec.id))],
+  // LABIB: the newer agent's folder, its sign-in with a code, and its photos
+  args: (spec, env) => (isAntigravityCli(spec) ? geminiDir(env) : []),
+  loginArgs: (spec, methodId, env) => (isAntigravityCli(spec) && (!methodId || methodId === 'oauth-personal') ? ['acp', '--login', ...geminiDir(env)] : undefined),
+  photoFolder(spec, env, sessionId) {
+    const home = env.HOME || env.USERPROFILE;
+    const root = env.GEMINI_HOME || (home && join(home, '.gemini'));
+    if (!isAntigravityCli(spec) || !root || !/^[\w-]+$/.test(sessionId)) return undefined;
+    return { dir: join(root, 'antigravity-cli', 'brain', sessionId), root };
+  },
 };
 
 /**
@@ -143,8 +186,8 @@ export function quirksFor(spec: ProviderSpec): AgentQuirks | undefined {
   return QUIRKS[providerBase(spec.id)] ?? (spec.registry ? QUIRKS[spec.registry.id] : undefined);
 }
 
-export function quirkCtx(spec: ProviderSpec, dataDir: string): QuirkCtx {
-  return { spec, dataDir, platform: process.platform, home: homedir() };
+export function quirkCtx(spec: ProviderSpec, dataDir: string, own?: (path: string) => void): QuirkCtx {
+  return { spec, dataDir, platform: process.platform, home: homedir(), ...(own ? { own } : {}) };
 }
 
 /** Empty an agent's throwaway folders (`AgentQuirks.scratch`): its first start in this run, so none of its files are in use. */

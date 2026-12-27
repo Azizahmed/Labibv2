@@ -113,17 +113,17 @@ describe('what each plan gives, as a person reads it', () => {
     await say('en');
     const free = freeCardWords();
     expect(free).toMatchObject({ name: 'Free', price: 'SAR 0' });
-    expect(free.rows.map((r) => r.text)).toEqual(['Your own computer', 'As many agents as you like', 'Routines, Telegram, Slack and Discord', 'AI models included, or use your own account', '15 minutes of voice']);
+    expect(free.rows.map((r) => r.text)).toEqual(['Your own computer', 'As many agents as you like', 'Routines, Telegram, Slack and Discord', 'AI models included, or use your own account', '15 minutes of voice', '10 photos']);
     expect(cards('personal').map((c) => [c.name, c.over, c.rows])).toEqual([
-      ['Starter', 'Everything in Free, plus', ['A cloud computer of your own, working around the clock', 'Up to 2 agents at the same time', '2 hours of voice a month', 'WhatsApp and Microsoft Teams', 'Your agents on your phone, even with your computer off', 'Share an agent with a link', '12 GB of storage']],
-      ['Pro', 'Everything in Starter, plus', ['Up to 5 agents at the same time', '5 hours of voice a month', 'Enough capacity for busy websites all day', '20 GB of storage']],
-      ['Max', 'Everything in Pro, plus', ['Up to 11 agents at the same time', '10 hours of voice a month', 'Enough capacity for heavy websites and long jobs', '40 GB of storage']],
-      ['Ultra', 'Everything in Max, plus', ['Up to 25 agents at the same time', '20 hours of voice a month', '80 GB of storage']],
+      ['Starter', 'Everything in Free, plus', ['A cloud computer of your own, working around the clock', 'Up to 2 agents at the same time', '2 hours of voice a month', '100 photos a month', 'WhatsApp and Microsoft Teams', 'Your agents on your phone, even with your computer off', 'Share an agent with a link', '12 GB of storage']],
+      ['Pro', 'Everything in Starter, plus', ['Up to 5 agents at the same time', '5 hours of voice a month', '200 photos a month', 'Enough capacity for busy websites all day', '20 GB of storage']],
+      ['Max', 'Everything in Pro, plus', ['Up to 11 agents at the same time', '10 hours of voice a month', '400 photos a month', 'Enough capacity for heavy websites and long jobs', '40 GB of storage']],
+      ['Ultra', 'Everything in Max, plus', ['Up to 25 agents at the same time', '20 hours of voice a month', '1000 photos a month', '80 GB of storage']],
     ]);
     expect(cards('work').map((c) => [c.name, c.over, c.rows])).toEqual([
-      ['Team', 'Your team’s Labib computer in the cloud', ['Up to 5 members', 'Up to 5 agents at the same time', '5 hours of voice a month', '20 GB of storage', 'SAR 199 + SAR 49 per extra member', 'Shared agents, routines and apps', 'Each member signs in with their own account', 'Admin and member roles']],
-      ['Business', 'Everything in Team, plus', ['Up to 15 members', 'Up to 11 agents at the same time', '10 hours of voice a month', '40 GB of storage', 'SAR 299 + SAR 49 per extra member']],
-      ['Scale', 'Everything in Business, plus', ['Up to 30 members', 'Up to 25 agents at the same time', '20 hours of voice a month', '80 GB of storage', 'SAR 409 + SAR 49 per extra member']],
+      ['Team', 'Your team’s Labib computer in the cloud', ['Up to 5 members', 'Up to 5 agents at the same time', '5 hours of voice a month', '200 photos a month', '20 GB of storage', 'SAR 199 + SAR 49 per extra member', 'Shared agents, routines and apps', 'Each member signs in with their own account', 'Admin and member roles']],
+      ['Business', 'Everything in Team, plus', ['Up to 15 members', 'Up to 11 agents at the same time', '10 hours of voice a month', '400 photos a month', '40 GB of storage', 'SAR 299 + SAR 49 per extra member']],
+      ['Scale', 'Everything in Business, plus', ['Up to 30 members', 'Up to 25 agents at the same time', '20 hours of voice a month', '1000 photos a month', '80 GB of storage', 'SAR 409 + SAR 49 per extra member']],
     ]);
     const custom = customCardWords();
     expect(custom.blurb).toBe('More than 30 members? Contact us at support@labib.bot.');
@@ -132,20 +132,20 @@ describe('what each plan gives, as a person reads it', () => {
   });
 
   it('in Arabic: «حتى N وكلاء في الوقت نفسه» with the count agreeing, قصوى for Ultra, and the teams فريق، مؤسسة، شركة', () => {
-    expect(freeCardWords().rows.map((r) => r.text)).toEqual(['يعمل على جهازك', 'أي عدد من الوكلاء', 'الروتينات، وTelegram وSlack وDiscord', 'نماذج ذكاء اصطناعي جاهزة، أو استخدم حسابك', '15 دقيقة من المحادثة الصوتية']);
+    expect(freeCardWords().rows.map((r) => r.text)).toEqual(['يعمل على جهازك', 'أي عدد من الوكلاء', 'الروتينات، وTelegram وSlack وDiscord', 'نماذج ذكاء اصطناعي جاهزة، أو استخدم حسابك', '15 دقيقة من المحادثة الصوتية', '10 صور']);
     expect(cards('personal').map((c) => [c.name, c.over, c.rows])).toEqual([
-      ['أساسي', 'كل ما في «مجاني»، ومعه', ['كمبيوتر سحابي مستقل يعمل حتى بعد إيقاف كمبيوترك', 'حتى وكيلين في الوقت نفسه', 'ساعتان من المحادثة الصوتية شهريا', 'WhatsApp وMicrosoft Teams', 'الوكلاء على جوالك، حتى أثناء إغلاق كمبيوترك', 'مشاركة وكيل برابط', 'مساحة تخزين 12 GB']],
-      ['احترافي', 'كل ما في «أساسي»، ومعه', ['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'سعة تكفي للعمل في المواقع المزدحمة طوال اليوم', 'مساحة تخزين 20 GB']],
-      ['متقدم', 'كل ما في «احترافي»، ومعه', ['حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', 'سعة تكفي للمواقع الثقيلة والمهام الطويلة', 'مساحة تخزين 40 GB']],
-      ['قصوى', 'كل ما في «متقدم»، ومعه', ['حتى 25 وكيلا في الوقت نفسه', '20 ساعة من المحادثة الصوتية شهريا', 'مساحة تخزين 80 GB']],
+      ['أساسي', 'كل ما في «مجاني»، ومعه', ['كمبيوتر سحابي مستقل يعمل حتى بعد إيقاف كمبيوترك', 'حتى وكيلين في الوقت نفسه', 'ساعتان من المحادثة الصوتية شهريا', '100 صورة شهريا', 'WhatsApp وMicrosoft Teams', 'الوكلاء على جوالك، حتى أثناء إغلاق كمبيوترك', 'مشاركة وكيل برابط', 'مساحة تخزين 12 GB']],
+      ['احترافي', 'كل ما في «أساسي»، ومعه', ['حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', '200 صورة شهريا', 'سعة تكفي للعمل في المواقع المزدحمة طوال اليوم', 'مساحة تخزين 20 GB']],
+      ['متقدم', 'كل ما في «احترافي»، ومعه', ['حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', '400 صورة شهريا', 'سعة تكفي للمواقع الثقيلة والمهام الطويلة', 'مساحة تخزين 40 GB']],
+      ['قصوى', 'كل ما في «متقدم»، ومعه', ['حتى 25 وكيلا في الوقت نفسه', '20 ساعة من المحادثة الصوتية شهريا', '1000 صورة شهريا', 'مساحة تخزين 80 GB']],
     ]);
     const work = cards('work');
-    expect(work.map((c) => [c.name, c.over, c.rows.slice(0, 4)])).toEqual([
-      ['فريق', 'كمبيوتر سحابي مشترك للفريق', ['حتى 5 أعضاء', 'حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', 'مساحة تخزين 20 GB']],
-      ['مؤسسة', 'كل ما في «فريق»، ومعه', ['حتى 15 عضوا', 'حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', 'مساحة تخزين 40 GB']],
-      ['شركة', 'كل ما في «مؤسسة»، ومعه', ['حتى 30 عضوا', 'حتى 25 وكيلا في الوقت نفسه', '20 ساعة من المحادثة الصوتية شهريا', 'مساحة تخزين 80 GB']],
+    expect(work.map((c) => [c.name, c.over, c.rows.slice(0, 5)])).toEqual([
+      ['فريق', 'كمبيوتر سحابي مشترك للفريق', ['حتى 5 أعضاء', 'حتى 5 وكلاء في الوقت نفسه', '5 ساعات من المحادثة الصوتية شهريا', '200 صورة شهريا', 'مساحة تخزين 20 GB']],
+      ['مؤسسة', 'كل ما في «فريق»، ومعه', ['حتى 15 عضوا', 'حتى 11 وكيلا في الوقت نفسه', '10 ساعات من المحادثة الصوتية شهريا', '400 صورة شهريا', 'مساحة تخزين 40 GB']],
+      ['شركة', 'كل ما في «مؤسسة»، ومعه', ['حتى 30 عضوا', 'حتى 25 وكيلا في الوقت نفسه', '20 ساعة من المحادثة الصوتية شهريا', '1000 صورة شهريا', 'مساحة تخزين 80 GB']],
     ]);
-    expect(work[0]!.rows.slice(5)).toEqual(['وكلاء وروتينات وتطبيقات مشتركة', 'دخول كل عضو بحسابه', 'صلاحيات للمشرف وللعضو']);
+    expect(work[0]!.rows.slice(6)).toEqual(['وكلاء وروتينات وتطبيقات مشتركة', 'دخول كل عضو بحسابه', 'صلاحيات للمشرف وللعضو']);
     expect(customCardWords().blurb).toBe(`للفرق الأكبر من ${FSI}30${PDI} عضوا، راسل ${FSI}support@labib.bot${PDI}.`);
     expect(everyArabicLine().filter(spec)).toEqual([]);
   });

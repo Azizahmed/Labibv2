@@ -304,6 +304,9 @@ importers:
       '@labib/outward':
         specifier: workspace:*
         version: link:../../labib/packages/outward
+      '@labib/photos':
+        specifier: workspace:*
+        version: link:../../labib/packages/photos
       '@labib/share':
         specifier: workspace:*
         version: link:../../labib/packages/share
@@ -978,6 +981,34 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
+  labib/packages/photos:
+    dependencies:
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@appubot/client':
+        specifier: workspace:*
+        version: link:../../../packages/client
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+      ws:
+        specifier: ^8.23.4
+        version: 8.23.4
+
   labib/packages/share:
     dependencies:
       '@appubot/protocol':
@@ -1219,6 +1250,9 @@ importers:
       '@labib/office-mcp':
         specifier: workspace:*
         version: link:../office-mcp
+      '@labib/photos':
+        specifier: workspace:*
+        version: link:../photos
       '@labib/tasks':
         specifier: workspace:*
         version: link:../tasks
@@ -1315,6 +1349,9 @@ importers:
       '@labib/bridge':
         specifier: workspace:*
         version: link:../packages/bridge
+      '@labib/photos':
+        specifier: workspace:*
+        version: link:../packages/photos
       hono:
         specifier: ^4.13.23
         version: 4.13.28
@@ -1418,6 +1455,9 @@ importers:
       '@labib/notes':
         specifier: workspace:*
         version: link:../../labib/packages/notes
+      '@labib/photos':
+        specifier: workspace:*
+        version: link:../../labib/packages/photos
       '@labib/share':
         specifier: workspace:*
         version: link:../../labib/packages/share

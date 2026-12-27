@@ -16,7 +16,9 @@ function serverPlan(id: string) {
   assert.ok(agents, `plans.ts has no agentsAtOnce for ${id}`);
   const voice = new RegExp(`\\b${id}: \\{[^}]*shape: \\{[^}]*\\}[^}]*voiceHoursMonthly: (\\d+)`).exec(src);
   assert.ok(voice, `plans.ts has no voiceHoursMonthly for ${id}`);
-  return { shape: { cpu: +m[1]!, memory: +m[2]!, disk: +m[3]! }, monthly: halalas(m[4]!), maxMembers: m[5] ? +m[5] : undefined, agents: +agents[1]!, voiceHours: +voice[1]! };
+  const photos = new RegExp(`\\b${id}: \\{[^}]*shape: \\{[^}]*\\}[^}]*photosMonthly: (\\d+)`).exec(src);
+  assert.ok(photos, `plans.ts has no photosMonthly for ${id}`);
+  return { shape: { cpu: +m[1]!, memory: +m[2]!, disk: +m[3]! }, monthly: halalas(m[4]!), maxMembers: m[5] ? +m[5] : undefined, agents: +agents[1]!, voiceHours: +voice[1]!, photos: +photos[1]! };
 }
 
 test('personal plans match the server', () => {
@@ -26,6 +28,7 @@ test('personal plans match the server', () => {
     assert.deepEqual(p.shape, s.shape, `${p.id} shape`);
     assert.equal(p.agents, s.agents, `${p.id} agents at the same time`);
     assert.equal(p.voiceHours, s.voiceHours, `${p.id} hours of voice a month`);
+    assert.equal(p.photos, s.photos, `${p.id} photos a month`);
   }
 });
 
@@ -35,6 +38,7 @@ test('team plans match the server', () => {
     assert.equal(p.monthly, s.monthly, `${p.id} price`);
     assert.deepEqual(p.shape, s.shape, `${p.id} shape`);
     assert.equal(p.maxMembers, s.maxMembers, `${p.id} members`);
+    assert.equal(p.photos, s.photos, `${p.id} photos a month`);
     assert.equal(p.agents, s.agents, `${p.id} agents at the same time`);
     assert.equal(p.voiceHours, s.voiceHours, `${p.id} hours of voice a month`);
   }
@@ -57,6 +61,13 @@ test('each paid plan says its hours of voice a month, as the owner decided: 2, 5
   assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.voice', p.voiceHours)), ['ساعتان من المحادثة الصوتية شهريا', '5 ساعات من المحادثة الصوتية شهريا', '10 ساعات من المحادثة الصوتية شهريا', '20 ساعة من المحادثة الصوتية شهريا']);
   assert.deepEqual(PERSONAL.map((p) => tn('en', 'plan.voice', p.voiceHours)), ['2 hours of voice a month', '5 hours of voice a month', '10 hours of voice a month', '20 hours of voice a month']);
   assert.equal(tn('en', 'plan.voice', 1), '1 hour of voice a month');
+});
+
+test('each paid plan says its photos a month, as the owner decided: 100, 200, 400, 1000 by price', () => {
+  assert.deepEqual(PERSONAL.map((p) => [p.id, p.photos]), [['starter', 100], ['pro', 200], ['max', 400], ['ultra', 1000]]);
+  assert.deepEqual(WORK.map((p) => [p.id, p.photos]), [['team', 200], ['business', 400], ['scale', 1000]]);
+  assert.deepEqual(PERSONAL.map((p) => tn('ar', 'plan.photos', p.photos)), ['100 صورة شهريا', '200 صورة شهريا', '400 صورة شهريا', '1,000 صورة شهريا']);
+  assert.equal(tn('en', 'plan.photos', 200), '200 photos a month');
 });
 
 test('each paid plan builds on the one before it, and the team names run فريق، مؤسسة، شركة', () => {

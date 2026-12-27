@@ -14,8 +14,8 @@ import { EmailStatus } from './VerifyEmail';
 import { Words } from './Words';
 import { fmtDate, fmtDateTime, fmtSar } from '@/lib/api';
 import {
-  computerState, paymentState, planName, planState, purposeName, say, voiceLeft, voiceLength,
-  type AccountPart, type AccountWord, type Tone, type VoiceAllowance,
+  computerState, paymentState, planName, photosLeft, planState, purposeName, say, voiceLeft, voiceLength,
+  type AccountPart, type AccountWord, type PhotoAllowance, type Tone, type VoiceAllowance,
 } from '@/lib/accountWords';
 import type { AccountEmail } from '@/lib/verifyEmail';
 import { PERSONAL, yearly } from '@/lib/plans';
@@ -172,13 +172,14 @@ function Care({ lang, icon, color, title, line, go, ask, done, busy, onGo }: {
   );
 }
 
-export function OverviewView({ lang, data, voice, faces, backups, busy, heading, onPart, onStart, onRepair, onBackups }: {
-  lang: Lang; data: Overview; voice: VoiceAllowance | null; faces: string[]; backups: Backup[] | null; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
+export function OverviewView({ lang, data, voice, photos, faces, backups, busy, heading, onPart, onStart, onRepair, onBackups }: {
+  lang: Lang; data: Overview; voice: VoiceAllowance | null; photos: PhotoAllowance | null; faces: string[]; backups: Backup[] | null; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
   onPart: (p: AccountPart) => void; onStart: () => void; onRepair: (kind: 'update' | 'recover') => void; onBackups: () => void;
 }) {
   const sub = data.account.subscription;
   const teams = data.teams ?? [];
   const spoken = voice ? voiceLeft(voice) : null;
+  const made = photos?.available ? photosLeft(photos) : null;
   return (
     <>
       <House lang={lang} computer={data.computer} plan={sub?.plan} faces={faces} busy={busy} onStart={onStart} onPlans={() => onPart('plan')} heading={heading} />
@@ -196,6 +197,17 @@ export function OverviewView({ lang, data, voice, faces, backups, busy, heading,
             <p className="nums">{say(lang, 'voiceOf', { total: voiceLength(spoken.total, lang) })}</p>
             <div className="woven" aria-hidden="true"><span style={{ width: `${Math.round(spoken.share * 100)}%` }}><Sadu grid={STRIP} cell={1.5} id="voice-strip" /></span></div>
             {voice?.plan ? <p className="fine">{say(lang, 'voiceRenews', { date: fmtDate(voice.plan.renewsAt, lang) })}</p> : null}
+            {voice?.available && voice.extraHour ? <button type="button" className="link" onClick={() => onPart('plan')}>{say(lang, 'buyMore')}</button> : null}
+          </section>
+        ) : null}
+        {made ? (
+          <section aria-labelledby="sum-photos">
+            <h2 id="sum-photos">{say(lang, 'photos')}</h2>
+            <p className="big nums">{num(made.left)}</p>
+            <p className="nums">{say(lang, 'photosOf', { total: num(made.total) })}</p>
+            <div className="woven" aria-hidden="true"><span style={{ width: `${Math.round(made.share * 100)}%` }}><Sadu grid={STRIP} cell={1.5} id="photos-strip" /></span></div>
+            {photos?.plan ? <p className="fine">{say(lang, 'renewsLeft', { date: fmtDate(photos.plan.renewsAt, lang) })}</p> : null}
+            <button type="button" className="link" onClick={() => onPart('plan')}>{say(lang, 'buyMore')}</button>
           </section>
         ) : null}
         <section aria-labelledby="sum-teams">
@@ -238,13 +250,47 @@ export function OverviewView({ lang, data, voice, faces, backups, busy, heading,
 
 /* ----------------------------------------------------------------------------------------------------- the plan */
 
-export function PlanView({ lang, sub, faces, interval, preview, busy, heading, onInterval, onPick, onConfirm, onBack, onRenewal }: {
-  lang: Lang; sub?: Subscription | null; faces: string[]; interval: Interval; preview: { plan: string; data: PlanPreview } | null; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
+/** the photos and the voice time that are left, and buying more of either; one the server doesn't offer isn't shown */
+function Extras({ lang, voice, photos, busy, onBuy }: { lang: Lang; voice: VoiceAllowance | null; photos: PhotoAllowance | null; busy: boolean; onBuy: (what: 'photos' | 'voice') => void }) {
+  const row = (what: 'photos' | 'voice', icon: IconName, color: string, left: string, share: number, renewsAt: number | undefined, buy: string) => (
+    <li>
+      <Badge icon={icon} color={color} />
+      <div>
+        <h3>{say(lang, what)}</h3>
+        <p className="nums">{left}</p>
+        <div className="woven" aria-hidden="true"><span style={{ width: `${Math.round(share * 100)}%` }}><Sadu grid={STRIP} cell={1.5} id={`${what}-left`} /></span></div>
+        {renewsAt ? <p className="nums">{say(lang, 'renewsLeft', { date: fmtDate(renewsAt, lang) })}</p> : null}
+      </div>
+      <button type="button" className="btn sm" disabled={busy} onClick={() => onBuy(what)}>{buy}</button>
+    </li>
+  );
+  const p = photos?.available ? photosLeft(photos) : null;
+  const v = voice?.available && voice.extraHour ? voiceLeft(voice) : null;
+  if (!p && !v) return null;
+  return (
+    <section className="box" aria-labelledby="extras-title">
+      <h2 id="extras-title">{say(lang, 'extras')}</h2>
+      <p>{say(lang, 'extrasLine')}</p>
+      <ul className="care">
+        {p ? row('photos', 'image', '#7ba7e6', say(lang, 'photosLeft', { left: num(p.left), total: num(p.total) }), p.share, photos!.plan?.renewsAt, say(lang, 'buyPhotos', { n: num(photos!.pack.photos), price: fmtSar(photos!.pack.price.amount, lang) })) : null}
+        {v ? row('voice', 'voice', '#a894e0', say(lang, 'voiceLeft', { left: voiceLength(v.left, lang), total: voiceLength(v.total, lang) }), v.share, voice!.plan?.renewsAt, say(lang, 'buyVoice', { price: fmtSar(voice!.extraHour!.amount, lang) })) : null}
+      </ul>
+    </section>
+  );
+}
+
+export function PlanView({ lang, sub, voice, photos, faces, interval, preview, busy, heading, onInterval, onPick, onConfirm, onBack, onRenewal, onOwed, onBuy }: {
+  lang: Lang; sub?: Subscription | null; voice: VoiceAllowance | null; photos: PhotoAllowance | null; faces: string[]; interval: Interval; preview: { plan: string; data: PlanPreview } | null; busy: boolean; heading: React.Ref<HTMLHeadingElement>;
   onInterval: (i: Interval) => void; onPick: (plan: string) => void; onConfirm: () => void; onBack: () => void; onRenewal: (cancel: boolean) => void;
+  onOwed: () => void; onBuy: (what: 'photos' | 'voice') => void;
 }) {
   const free = !!sub?.free && sub.status === 'active';
   const status = sub ? planState(sub.cancelAtPeriodEnd ? 'cancelling' : sub.status, lang) : null;
   const owed = sub?.status === 'past_due' && sub.pastDueEndsAt ? sub.pastDueEndsAt : undefined;
+  /** a plan that ended is not theirs any more: they are on the free one */
+  const ended = !sub || ['expired', 'cancelled', 'failed', 'pending'].includes(sub.status);
+  const mustPay = !!sub && !free && ['past_due', 'on_hold'].includes(sub.status);
+  const holds = PERSONAL.find((p) => p.id === sub?.plan);
   const cell = (label: AccountWord, value: React.ReactNode) => <div><dt>{say(lang, label)}</dt><dd>{value}</dd></div>;
   return (
     <>
@@ -254,19 +300,27 @@ export function PlanView({ lang, sub, faces, interval, preview, busy, heading, o
           <div className="top-row"><h2 id="now-title">{say(lang, 'current')}</h2><State {...status!} /></div>
           <dl className="cells">
             {cell('plan', planName(sub.plan, lang))}
+            {holds && !ended ? cell('atOnce', tn(lang, 'plan.agents', holds.agents)) : null}
             {free ? cell('price', say(lang, 'noPlan')) : cell('billed', say(lang, sub.interval))}
             {!free || sub.cancelAtPeriodEnd ? cell(sub.cancelAtPeriodEnd ? 'endsOn' : 'renewsOn', fmtDate((sub.cancelAtPeriodEnd && owed) || sub.periodEnd, lang)) : null}
             {sub.offer ? cell('offerPrice', fmtSar(sub.offer.price.amount, lang)) : null}
           </dl>
           {sub.scheduledChange ? <p>{say(lang, 'scheduled', { plan: planName(sub.scheduledChange.plan, lang), date: fmtDate(sub.scheduledChange.at, lang) })}</p> : null}
-          {free ? <p><Words text={say(lang, 'freeHelp')} /></p> : (
+          {mustPay ? <div className="renewal"><button type="button" className="btn sm main" disabled={busy} onClick={onOwed}>{say(lang, 'payOwed')}</button><p>{say(lang, 'owedLine')}</p></div> : null}
+          {ended ? null : free ? <p><Words text={say(lang, 'freeHelp')} /></p> : (
             <div className="renewal">
               <button type="button" className={sub.cancelAtPeriodEnd ? 'btn sm main' : 'btn sm'} disabled={busy} onClick={() => onRenewal(!sub.cancelAtPeriodEnd)}>{say(lang, sub.cancelAtPeriodEnd ? 'keepPlan' : 'cancelRenewal')}</button>
               {sub.cancelAtPeriodEnd ? null : <p>{owed ? say(lang, 'cancelOwed', { date: fmtDate(owed, lang) }) : say(lang, 'cancelLine')}</p>}
             </div>
           )}
         </section>
-      ) : null}
+      ) : (
+        <section className="box now" aria-labelledby="now-title">
+          <div className="top-row"><h2 id="now-title">{say(lang, 'current')}</h2><State words={say(lang, 'noPlan')} tone="ok" /></div>
+          <p>{say(lang, 'freeNow')}</p>
+        </section>
+      )}
+      <Extras lang={lang} voice={voice} photos={photos} busy={busy} onBuy={onBuy} />
       {preview ? (
         <section className="box agree" aria-labelledby="agree-title">
           <h2 id="agree-title" tabIndex={-1} ref={focusIt}>{say(lang, 'confirmTitle', { plan: planName(preview.plan, lang) })}</h2>
@@ -286,15 +340,17 @@ export function PlanView({ lang, sub, faces, interval, preview, busy, heading, o
         </div>
         <ul className="plans">
           {PERSONAL.map((p) => {
-            const mine = sub?.plan === p.id && (free || sub.interval === interval);
+            const held = !ended && sub?.plan === p.id;
+            const mine = held && (free || sub.interval === interval);
             return (
-              <li key={p.id} className={mine ? 'plan pick' : 'plan'}>
+              <li key={p.id} className={held ? 'plan pick held' : 'plan'} aria-current={held || undefined}>
                 <Windows id={p.id} count={p.agents} faces={faces} />
-                <h3>{t(lang, `plan.${p.id}`)}{mine ? <span className="chip">{say(lang, 'yours')}</span> : null}</h3>
+                <h3>{t(lang, `plan.${p.id}`)}{held ? <span className="chip">{say(lang, 'yours')}</span> : null}</h3>
                 <p className="price nums"><b>{num(interval === 'yearly' ? yearly(p.monthly) : p.monthly)}</b><span>{t(lang, 'price.currency')}</span><small>{t(lang, interval === 'yearly' ? 'price.perYear' : 'price.perMonth')}</small></p>
                 <ul>
                   <li><Icon name="user" size={17} /><span>{tn(lang, 'plan.agents', p.agents)}</span></li>
                   <li><Icon name="voice" size={17} /><span>{tn(lang, 'plan.voice', p.voiceHours)}</span></li>
+                  <li><Icon name="image" size={17} /><span>{tn(lang, 'plan.photos', p.photos)}</span></li>
                   <li><Icon name="disk" size={17} /><span>{t(lang, 'plan.storage', { disk: p.shape.disk })}</span></li>
                 </ul>
                 {mine || free ? null : <button type="button" className={p.recommended ? 'btn main' : 'btn'} disabled={busy} onClick={() => onPick(p.id)} aria-label={`${say(lang, sub ? 'switchTo' : 'subscribe')}: ${t(lang, `plan.${p.id}`)}`}>{say(lang, sub ? 'switchTo' : 'subscribe')}</button>}

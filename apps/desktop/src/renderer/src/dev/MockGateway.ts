@@ -15,6 +15,7 @@
  *               switch refused while two bots work: dev/mockHandlers.ts)
  *               LABIB: ?learning=1&approval=0 (Appu learned things and suggests more, in the chat and with &panel=memory)
  *               LABIB: ?folders=1|rules (Settings › Agent capabilities › Folders: two folders allowed; rules: agents not sandboxed here)
+ *               LABIB: ?photos=1 (Settings › Agent capabilities › Photos: an OpenRouter key saved and in use)
  *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds),
  *               ?outward=shell|web|click|telegram (the same for a shell command, a page's tool or button, a Telegram group), ?outward=all
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)

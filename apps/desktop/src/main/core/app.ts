@@ -347,6 +347,8 @@ export function createCore(deps: CoreDeps): Core {
       // their instructions, written before this host stood
       s.knowledge = deps.knowledge?.(ctx);
       for (const b of s.bots.list()) if (s.knowledge?.hasReferences(b.id)) s.bots.scaffold(b, false);
+      s.photos = deps.photos?.(ctx); // LABIB: photos by API (labib/packages/photos); the agents it is for are told of its tool, as above
+      for (const b of s.bots.list()) if (s.photos?.offered(b.providerId)) s.bots.scaffold(b, false);
       s.netHold = deps.netHold?.(ctx); // LABIB: the network hold (apps/headless netHold.ts), before any turn runs
       joinServices(); // LABIB: one synced Labib (docs/SYNC-PLAN.md)
       traceMark('core:stores');

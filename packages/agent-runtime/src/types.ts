@@ -282,6 +282,8 @@ export interface RuntimeOptions {
   /** extra PATH entries (login-shell PATH is auto-detected on macOS) */
   extraPath?: string[];
   dataDir?: string;
+  /** LABIB: hands a folder the runtime made for an agent to the user agents run as (a cloud computer: `CoreDeps.agentOwn`) */
+  own?: (path: string) => void;
   /**
    * Variables of this process's environment that no agent (nor a login or logout it runs) may inherit: an AppuBot
    * Cloud computer's control and backend tokens. Dropped from the base environment of every spawn.

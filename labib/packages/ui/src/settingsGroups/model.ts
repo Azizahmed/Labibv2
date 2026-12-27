@@ -21,8 +21,8 @@ export interface SettingsGroup {
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   // About sits alone under the groups (SETTINGS_FOOT_PAGE), and What's new is a part of it (wave 5, #7 and #11)
   { id: 'general', pages: ['general', 'appearance', 'keyboard'] },
-  // "Agents" is the page whose id is `providers`; "Computer use" is `computer`; Folders: the folders agents may open
-  { id: 'agents', pages: ['providers', 'instructions', 'voice', 'computer', 'folders'] },
+  // "Agents" is the page whose id is `providers`; Photos: photos by API; "Computer use" is `computer`; Folders: the folders agents may open
+  { id: 'agents', pages: ['providers', 'instructions', 'voice', 'photos', 'computer', 'folders'] },
   // "Connectivity" is `channels`; Shared pages (a cloud computer's alone) after Import as he listed them, then Transfer
   // (bots from this Mac to the cloud computer on screen)
   { id: 'integrations', pages: ['apps', 'channels', 'devices', 'vault', 'storage', 'backups', 'api', 'import', 'shares', 'transfer'] },

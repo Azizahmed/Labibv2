@@ -46,6 +46,7 @@ function Card({ lang, plan, faces, price, children }: { lang: Lang; plan: CloudP
         {'maxMembers' in plan ? line('team', tn(lang, 'price.upTo', plan.maxMembers)) : null}
         {line('user', tn(lang, 'plan.agents', plan.agents))}
         {line('voice', tn(lang, 'plan.voice', plan.voiceHours))}
+        {line('image', tn(lang, 'plan.photos', plan.photos))}
         {line('disk', t(lang, 'plan.storage', { disk: plan.shape.disk }))}
         {(ADDS[plan.id] ?? []).map(([icon, k]) => line(icon, t(lang, k)))}
       </ul>
@@ -54,12 +55,12 @@ function Card({ lang, plan, faces, price, children }: { lang: Lang; plan: CloudP
 }
 
 /** each row's picture and its colour */
-const ROWS = { when: ['routine', '#e2b948'], where: ['laptop', '#6cb7d8'], channels: ['chat', '#74bd83'], agents: ['user', '#ef9a55'], voice: ['voice', '#a894e0'], ai: ['brain', '#4bb5a8'], whole: ['disk', '#e98390'] } as const satisfies Record<string, readonly [IconName, string]>;
+const ROWS = { when: ['routine', '#e2b948'], where: ['laptop', '#6cb7d8'], channels: ['chat', '#74bd83'], agents: ['user', '#ef9a55'], voice: ['voice', '#a894e0'], photos: ['image', '#7ba7e6'], ai: ['brain', '#4bb5a8'], whole: ['disk', '#e98390'] } as const satisfies Record<string, readonly [IconName, string]>;
 
 function Compare({ lang }: { lang: Lang }) {
   const [least, most] = [PERSONAL[0]!, PERSONAL.at(-1)!];
-  const rows = ['when', 'where', 'channels', 'agents', 'voice', 'ai', ...(WHOLE_LABIB_IN_CLOUD ? ['whole' as const] : [])] as const;
-  const params = { agents: { min: least.agents, max: most.agents }, voice: { min: least.voiceHours, max: most.voiceHours, free: FACTS.freeVoiceMinutes } } as Record<string, Record<string, number>>;
+  const rows = ['when', 'where', 'channels', 'agents', 'voice', 'photos', 'ai', ...(WHOLE_LABIB_IN_CLOUD ? ['whole' as const] : [])] as const;
+  const params = { agents: { min: least.agents, max: most.agents }, voice: { min: least.voiceHours, max: most.voiceHours, free: FACTS.freeVoiceMinutes }, photos: { min: least.photos, max: most.photos, free: FACTS.freePhotos, pack: FACTS.photoPack.photos, sar: FACTS.photoPack.sar } } as Record<string, Record<string, number>>;
   return (
     <section aria-labelledby="compare-title">
       <div className="wrap">

@@ -566,6 +566,17 @@ export class CloudFakeBackend {
       this.voice.boughtSeconds += 3600;
       return this.json(200, { checkoutUrl: 'https://cloud.test/checkout/voice-hour', sessionId: `ord_fake_${randomBytes(4).toString('hex')}` });
     }
+    // LABIB: included photos: a one-dot PNG, counted as the real server counts
+    if (path === '/photos/allowance' && method === 'GET') return this.json(200, this.photoAllowance());
+    if (path === '/photos/make' && method === 'POST') {
+      if (this.photoAllowance().remaining <= 0) return this.error(402, 'photo_allowance_ended', 'Your photos are used up. You can buy more.');
+      this.photos.used++;
+      return this.json(200, { photo: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', model: 'fake', allowance: this.photoAllowance() });
+    }
+    if (path === '/photos/checkout' && method === 'POST') {
+      this.photos.bought += 100;
+      return this.json(200, { checkoutUrl: 'https://cloud.test/checkout/photo-pack', sessionId: `ord_fake_${randomBytes(4).toString('hex')}` });
+    }
     if (path === '/home' && method === 'POST') return this.moveHome(body as CloudHomeRequest); // LABIB
     // LABIB: the computer's paired devices; the stand-in keeps none, so a removal is taken at once
     if (path === '/computer/devices' || path === '/computer/devices/remove') return this.json(200, { devices: [], max: PAIRED_DEVICES_MAX });
@@ -857,6 +868,17 @@ export class CloudFakeBackend {
       available: v.available, remainingSeconds: round(v.freeSeconds - freeUsed + v.boughtSeconds - boughtUsed),
       free: { seconds: v.freeSeconds, usedSeconds: round(freeUsed) }, bought: { seconds: v.boughtSeconds, usedSeconds: round(boughtUsed) },
       extraHour: { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once' as const, taxInclusive: true },
+    };
+  }
+
+  /** LABIB: `GET /photos/allowance`: 10 free photos, then bought ones */
+  private photos = { bought: 0, used: 0 };
+  private photoAllowance() {
+    const { bought, used } = this.photos;
+    const free = Math.min(10, used);
+    return {
+      available: true, remaining: Math.max(0, 10 + bought - used), free: { photos: 10, used: free }, bought: { photos: bought, used: used - free },
+      pack: { photos: 100, price: { amount: 1000, currency: 'SAR', display: 'SAR 10', interval: 'once' as const, taxInclusive: true } },
     };
   }
 

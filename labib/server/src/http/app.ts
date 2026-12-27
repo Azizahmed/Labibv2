@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudHomeRequestSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
-  CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
+  CLOUD_PHOTO_PICTURES_MAX_CHARS, CloudPhotoMakeRequestSchema, CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
 import { AnswerRequestSchema, CreateConnectSchema, CreateRequestSchema, PendingQuerySchema, PollRequestSchema, RedeemRequestSchema } from '@labib/bridge';
@@ -20,7 +21,7 @@ import type { Services } from '../services';
 import type { Target } from '../services/computers';
 import type { VoicePayer } from '../services/voice';
 import { accountStatus, accountView, cardMissing, computerOf, confirmEmailOf, computerView, subOf, teamView, teamsOf, type Owner } from '../services/views';
-import { errMessage, hmacHex, openPayload, safeEqual, signPayload } from '../util';
+import { DAY, errMessage, hmacHex, newId, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { mountFonts, type Shown } from './look';
 import { accountPage, badLinkPage, errorPage, invitePage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
@@ -193,7 +194,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path.replace(/^\/app\/v1\//, '/v1/');
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm'];
+    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/site', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm', '/v1/photos/allowance', '/v1/photos/make'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -211,6 +212,16 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   /* ------------------------------------------------------------- sign-in */
 
+  // the website's account page, opened from the app: its pass (`toSitePlan`) for a session, once
+  v1.post('/auth/site', async (c) => {
+    const gate = signInLimit.hit(`site:${clientIp(c)}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const p = openPayload<{ k: string; a: string; v: boolean; n: string; e: number }>(ctx.config.serverSecret, (await body(c, z.object({ t: z.string().max(2000) }))).t);
+    const account = p?.k === 'site' && p.e > ctx.clock() ? await ctx.repo.accounts.get(p.a) : undefined;
+    // `v`: as with the app's link below
+    if (!p || !account || account.deletedAt || account.suspended || (p.v === false && account.emailVerified) || !(await ctx.repo.beat(`site:${p.n}`, ctx.clock(), DAY))) throw E.invalid('That link has been used or is too old. Sign in again.');
+    return c.json({ token: (await s.auth.createSession(account, { name: 'Web', platform: 'web' })).token });
+  });
   v1.post('/auth/token', async (c) => {
     const gate = signInLimit.hit(`tok:${clientIp(c)}`);
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
@@ -454,6 +465,9 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   });
   billingRoutes(v1, '/teams/:id', async (c) => (await s.teams.target(A(c).account, c.req.param('id')!, true)).owner, (c) => c.req.param('id'));
 
+  // what a personal plan owes, paid on the payment page (the website's account page; a team's is on its own page here)
+  v1.post('/billing/pay', async (c) => c.json(await s.billing.payOwed(A(c).account, { kind: 'account', id: A(c).account.id })));
+
   /* ------------------------------------------------------ spoken replies */
 
   // a signed-in app, or a cloud computer speaking for its owner (its backend token): the owner's minutes either way.
@@ -488,7 +502,15 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return new Response(lines, { status: 200, headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
   });
   v1.post('/voice/warm', async (c) => c.json(await s.voice.warm(await speaker(c), await body(c, CloudVoiceWarmRequestSchema))));
-  v1.post('/voice/checkout', async (c) => c.json(await s.voice.checkout(A(c).account)));
+  v1.post('/voice/checkout', async (c) => c.json(await s.voice.checkout(A(c).account, !!c.get('webToken'))));
+
+  /* ----------------------------------------------------- included photos */
+
+  // counted against the same payer as the spoken replies: a signed-in app, or a cloud computer for its owner
+  v1.get('/photos/allowance', async (c) => c.json(await s.photos.allowance(await speaker(c))));
+  v1.post('/photos/make', bodyLimit({ maxSize: CLOUD_PHOTO_PICTURES_MAX_CHARS + 64_000, onError: () => { throw E.invalid('Those pictures are too large together.'); } }),
+    async (c) => { const p = await speaker(c); return c.json(await s.photos.make(p, await body(c, CloudPhotoMakeRequestSchema))); });
+  v1.post('/photos/checkout', async (c) => c.json(await s.photos.checkout(A(c).account, !!c.get('webToken'))));
 
   /* --------------------------------------------------------------- teams */
 
@@ -689,6 +711,15 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   // the operators' panel is on the website now: its old address here leads there
   mountOldPanel(app, s, { lang: (c) => shown(c).lang });
 
+  /**
+   * The person's own plan is on the website now (`/account/#plan`, labib/site AccountPortal), which keeps a session of its
+   * own. They arrive signed in: with a pass in the address's fragment (which no server and no log is sent), good once and
+   * for two minutes, that the page trades for its session (`POST /v1/auth/site`).
+   */
+  const toSitePlan = (c: Ctx0, account: AccountRow) => {
+    const t = signPayload(ctx.config.serverSecret, { k: 'site', a: account.id, v: account.emailVerified, n: newId('p'), e: ctx.clock() + 2 * 60_000 });
+    return c.redirect(`${ctx.config.webUrl}${shown(c).lang === 'ar' ? '' : '/en'}/account/#plan&t=${encodeURIComponent(t)}`);
+  };
   // the portal link the app opens: a signed, expiring link that becomes a web session
   app.get('/portal', async (c) => {
     const p = openPayload<{ k: string; a: string; v?: boolean; t?: string; e: number }>(ctx.config.serverSecret, c.req.query('t') ?? '');
@@ -698,7 +729,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (!account || account.deletedAt || (p.v === false && account.emailVerified)) return html(c, badLinkPage(shown(c)), 400);
     const web = await s.auth.createSession(account, { name: 'Web', platform: 'web' });
     setCookie(c, WEB_COOKIE, web.token, { httpOnly: true, secure: ctx.config.secureCookies, sameSite: 'Strict', path: '/', maxAge: WEB_SESSION_MS / 1000 });
-    return c.redirect(p.t ? `/account/teams/${encodeURIComponent(p.t)}` : '/account');
+    return p.t ? c.redirect(`/account/teams/${encodeURIComponent(p.t)}`) : toSitePlan(c, account);
   });
 
   const accountScope = async (c: Ctx0): Promise<{ auth: Auth; owner: Owner; heading: string; canManage: boolean; action: string; self: string } | null> => {
@@ -776,6 +807,11 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return startGoogle(c, shown(c).lang, { connect: { account: auth.account.id, session: auth.session.id } });
   });
   app.get('/account', renderAccount);
+  // the way to the plan on the website, from the web version and the app
+  app.get('/account/plan', async (c) => {
+    const auth = await webAuth(c);
+    return auth ? toSitePlan(c, auth.account) : c.redirect(`/sign-in?next=%2Faccount%2Fplan&lang=${shown(c).lang}`);
+  });
   app.get('/account/teams/:id', renderAccount);
   const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };
   app.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, await webAccount(c))));
@@ -809,12 +845,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     // nothing was started, and the money goes back: said here, whichever way they go on
     if (said === 'back') return html(c, messagePage(at, { title: tr('backTitle', l), text: tr('paymentBack', l), eyes: 'end', link: { href: c.req.query('to') === 'web' ? '/app' : `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=refunded&order=${encodeURIComponent(order)}`, label: tr('back', l) } }));
     const status = said === 'failed' ? 'failure' : 'success';
-    // paid from the web version: back into it, which reads the account again
-    if (c.req.query('to') === 'web') return c.redirect(`/app?checkout=${status}${said === 'waiting' ? '&confirming=1' : ''}`, 303);
-    const link = `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=${status}&order=${encodeURIComponent(order)}`;
-    const voice = pay?.purpose === 'voice_hour';
-    const [title, text] = said === 'paid' ? ['paidTitle', voice ? 'paymentOkVoice' : 'paymentOk'] as const
-      : said === 'waiting' ? ['waitingTitle', voice ? 'waitingVoice' : 'waiting'] as const : ['unpaidTitle', 'paymentFail'] as const;
+    const extra = pay?.purpose === 'voice_hour' ? 'voice' : pay?.purpose === 'photo_pack' ? 'photos' : null;
+    // paid from the web version: back into it, which reads the account again (something extra starts no computer: said on this page)
+    if (c.req.query('to') === 'web' && !extra) return c.redirect(`/app?checkout=${status}${said === 'waiting' ? '&confirming=1' : ''}`, 303);
+    const link = c.req.query('to') === 'web' ? '/app' : `${ctx.config.APP_SCHEME}://cloud/checkout-done?status=${status}&order=${encodeURIComponent(order)}`;
+    const [title, text] = said === 'paid' ? ['paidTitle', extra === 'voice' ? 'paymentOkVoice' : extra ? 'paymentOkPhotos' : 'paymentOk'] as const
+      : said === 'waiting' ? ['waitingTitle', extra === 'voice' ? 'waitingVoice' : extra ? 'waitingPhotos' : 'waiting'] as const : ['unpaidTitle', 'paymentFail'] as const;
     return html(c, messagePage(at, { title: tr(title, l), text: tr(text, l), eyes: said === 'paid' ? 'happy' : said === 'waiting' ? 'open' : 'end', link: { href: link, label: tr('back', l) }, auto: true }));
   });
   // the test checkout (docs/DEV-PLAN.md, phase B.3): the fake gateway sends the browser here instead of a payment page

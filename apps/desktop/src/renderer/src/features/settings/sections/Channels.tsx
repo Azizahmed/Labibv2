@@ -9,8 +9,9 @@ import { byId, setState, upsertBy, useStore } from '../../../lib/store';
 import { optimisticCall } from '../../../lib/optimistic';
 import { TelegramMark } from '../brandLogos';
 import { settingAnchorId } from '../nav';
-import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsGroup } from './shared';
+import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingRow, SettingsCard, SettingsGroup } from './shared';
 import { MessengersPanel } from './MessengersPanel';
+import { AgentPick, firstAgent, telegramOf } from './ChannelPick'; // LABIB: one agent at a time, picked from a dropdown
 // LABIB: Slack, Discord, WhatsApp and Teams below Telegram (labib/packages/ui), drawn with these same settings parts
 import { ChatChannelsSettings, type ChatChannelsBridge, type ChatChannelsKit } from '@labib/ui/ChatChannels';
 import { Copy } from '../../../components/ui/icons';
@@ -101,10 +102,10 @@ function AllowedUsers({ channel, first }: { channel: Channel; first: boolean }) 
 const NOT_CONNECTED: Channel = { id: '', enabled: false, status: 'stopped', allowedUsers: [] };
 
 /**
- * One of your bots on Telegram: a header row (folded by default), its setup below when opened. A bot without a
+ * One of your bots on Telegram: a header row, its setup below when opened. A bot without a
  * Telegram bot yet gets one (`channels.add`) when its token is first saved.
  */
-function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }: { bot: Bot; channel?: Channel; first: boolean; open: boolean; onToggle: () => void }) {
+function TelegramCard({ bot: linkedBot, channel: linked, first, open, focus, onToggle }: { bot: Bot; channel?: Channel; first: boolean; open: boolean; /** LABIB: opened by a press, so the token field takes the keyboard */ focus: boolean; onToggle: () => void }) {
   const computer = useThisComputer();
   const channel = linked ?? NOT_CONNECTED;
   const [token, setToken] = useState('');
@@ -204,7 +205,7 @@ function TelegramCard({ bot: linkedBot, channel: linked, first, open, onToggle }
                   id={`${bodyId}-token`} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false}
                   placeholder={channel.botUsername ? st('tg.tokenPlaceholder') : '123456789:AA...' /* LABIB: in the interface's language */}
                   className="font-mono text-copy"
-                  autoFocus={!channel.botUsername}
+                  autoFocus={focus && !channel.botUsername}
                 />
                 {/* LABIB: in the interface's language */}
                 <Button type="submit" variant="primary" icon={KeyRound} loading={saving} disabled={!token.trim()}>{st('save')}</Button>
@@ -251,24 +252,33 @@ export function ChannelsSection() {
   const computer = useThisComputer(); // LABIB: its name, for the chat channels' sections
   const channels = useStore((s) => s.channels);
   const bots = useStore((s) => s.bots);
-  // folded by default
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
-  // every bot gets a card; its Telegram bot is the channel that answers as it (one without a pick answers as the first bot)
-  const answersAs = (c: Channel) => (c.botId && bots.some((b) => b.id === c.botId) ? c.botId : bots[0]?.id);
-  const channelOf = (botId: string) => channels.find((c) => answersAs(c) === botId);
+  const messengers = useStore((s) => s.messengers);
+  // LABIB: one agent at a time, picked from a dropdown; its Telegram setup is open until folded
+  const [picked, setPicked] = useState<string | null>(null);
+  const [fold, setFold] = useState<{ open: boolean; pressed: boolean }>({ open: true, pressed: false });
+  // the agent it opens on stays while channels come and go
+  const [opensOn, setOpensOn] = useState<string | undefined>(undefined);
+  const first = bots.some((b) => b.id === opensOn) ? opensOn : firstAgent(bots, channels, messengers);
+  if (first !== opensOn) setOpensOn(first);
+  const bot = bots.find((b) => b.id === picked) ?? bots.find((b) => b.id === first);
+  const pick = (id: string) => { setPicked(id); setFold({ open: true, pressed: false }); };
 
   return (
     <div className="space-y-6">
+      {bot ? (
+        <SettingsCard>
+          <SettingRow title={st('ch.agent')} description={st('ch.agentDesc')}>
+            <AgentPick bots={bots} channels={channels} messengers={messengers} value={bot.id} onPick={pick} />
+          </SettingRow>
+        </SettingsCard>
+      ) : null}
       <SettingsGroup
         title="Telegram"
         description={rich('tg.desc', { botfather: <bdi>@BotFather</bdi> }) /* LABIB: in the interface's language */}
         bare
       >
-        {bots.length ? (
-          <div className="flex flex-col gap-2">
-            {bots.map((b, i) => <TelegramCard key={b.id} bot={b} channel={channelOf(b.id)} first={i === 0} open={open.has(b.id)} onToggle={() => toggle(b.id)} />)}
-          </div>
+        {bot ? (
+          <TelegramCard key={bot.id} bot={bot} channel={telegramOf(bots, channels, bot.id)} first open={fold.open} focus={fold.pressed} onToggle={() => setFold((f) => ({ open: !f.open, pressed: true }))} />
         ) : (
           <SettingsCard>
             <div id={settingAnchorId('Telegram bot')} className={cn(SETTINGS_ROW, 'flex scroll-mt-24 items-center gap-3')}>
@@ -283,7 +293,7 @@ export function ChannelsSection() {
         )}
       </SettingsGroup>
       {/* Direct linked messengers (WhatsApp QR/pairing, iMessage Photon + vCard, Slack Socket Mode, Discord) */}
-      <MessengersPanel />
+      {bot ? <MessengersPanel key={bot.id} bot={bot} /> : null}
       {/* LABIB: Slack, Discord, WhatsApp and Teams beside Telegram (@labib/ui) */}
       <ChatChannelsSettings kit={LABIB_KIT} bridge={LABIB_BRIDGE} bots={bots} computerName={computerName(computer)} /* LABIB: in the interface's language */ />
     </div>

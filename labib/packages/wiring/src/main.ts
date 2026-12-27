@@ -33,7 +33,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pinWindowsIdentity, WINDOWS_APP_ID } from './winIdentity';
 export { devAppId } from './winIdentity';
 import { join } from 'node:path';
-import type { CoreCtx, GatewayEdge, InspectorHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
+import type { CoreCtx, GatewayEdge, InspectorHost, PhotosHost, ScreenSource } from '../../../../apps/desktop/src/main/core/context';
 import { createMcpAppsHost, type McpAppsCore, type McpAppsHostApi } from '@labib/mcp-apps/host';
 import { VmService, type DoorHandler, type LocateOptions } from '@labib/vm-client';
 import { createOfficeHost, MANAGER_JOB, MANAGER_ROLE_LINE, managerInstructions, type OfficeHostApi } from '@labib/office-mcp';
@@ -48,6 +48,7 @@ import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@la
 import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
 import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes/host';
 import { createKnowledgeHost, type KnowledgeCore, type KnowledgeHostApi } from '@labib/knowledge/host'; // LABIB: an agent's reference files
+import { createPhotosHost, labibServer } from '@labib/photos/host'; // LABIB: photos by API
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
@@ -92,6 +93,8 @@ export interface LabibMainOverrides {
   notes?: (ctx: NotesCore) => NotesHostApi;
   /** an agent's reference files (`CoreDeps.knowledge`, @labib/knowledge): `knowledge.*` and its search tools */
   knowledge?: (ctx: KnowledgeCore) => KnowledgeHostApi;
+  /** photos by API (`CoreDeps.photos`, @labib/photos): the person's own key for a photo service or the photos their account includes, `photos.*` and generate_photo */
+  photos?: (ctx: CoreCtx) => PhotosHost;
 }
 
 export interface LabibVmOptions {
@@ -166,6 +169,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     // an agent's reference files, searched by its file_search / file_outline / file_read_section (@labib/knowledge); the
     // desktop reads Word, PowerPoint, Excel, OpenDocument, HTML, RTF and text with Labib's own readers, PDFs not yet
     knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'desktop' }),
+    photos: (ctx) => createPhotosHost(ctx, { fail: (code, message) => new RpcError(code, message), server: labibServer(ctx.s.voice.speech) }),
     ...(o.vm ? { computerBackends: o.vm.computerBackends, liveScreen: o.vm.liveScreen } : {}),
   };
 }
@@ -193,6 +197,7 @@ export function knownSecrets(ctx: CoreCtx): string[] {
   // the cloud voice providers' keys (contract 3): Vault items already, named here too, so they stay covered should
   // they ever be kept elsewhere
   try { out.push(...ctx.s.voice.cloud.keys()); } catch { /* no cloud voice */ }
+  try { out.push(...(ctx.s.photos?.keys() ?? [])); } catch { /* no photos by API */ }
   try {
     const dir = join(ctx.paths.dataDir, 'vault-keys');
     for (const f of readdirSync(dir)) {

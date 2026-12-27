@@ -16,6 +16,7 @@ import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_M
 import { PlanNews } from './planNews';
 import { canStartAgain, computerOf, isCustomer, subOf, subscriptionView, teamOwnerId, type Owner } from './views';
 import { creditVoiceHour } from './voice';
+import { creditPhotoPack } from './photos';
 import { activateSpace } from './workspaces';
 
 const PORTAL_TTL_MS = DAY;
@@ -302,7 +303,7 @@ export class BillingService {
     if (pay.status === 'declined') pay = (await this.ctx.repo.changePayment(pay.id, (p) => (p.status === 'declined' ? { status: 'pending', updatedAt: now } : null))) ?? pay;
     // its buyer asked for their account to be deleted meanwhile, isn't on the team any more, or the team was deleted: nothing
     // starts, the money goes back. (One that began the plan already, in a step that stopped halfway, is finished instead)
-    const leaving = (pay.purpose === 'checkout' || pay.purpose === 'voice_hour') && (await isLeaving(this.ctx, pay.accountId));
+    const leaving = (pay.purpose === 'checkout' || pay.purpose === 'voice_hour' || pay.purpose === 'photo_pack') && (await isLeaving(this.ctx, pay.accountId));
     const forTeam = leaving || pay.meta.settled ? null : await cantPayTeam(this.ctx, pay);
     if (leaving || forTeam) {
       const owed = await giveBack(this.ctx, pay.id, ev.transactionId, forTeam);
@@ -313,8 +314,8 @@ export class BillingService {
     // activation first, the order is marked paid last: a failure halfway leaves it pending, and the gateway's retry redoes the
     // (repeatable) steps instead of finding an approved order and skipping the work the customer paid for
     if (pay.purpose === 'checkout') await this.activate(pay, ev);
-    // an hour of spoken replies: written down first (once per order), the order marked paid after
-    else { await creditVoiceHour(this.ctx, pay); await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now }); }
+    // an hour of spoken replies, or a pack of photos: written down first (once per order), the order marked paid after
+    else { await (pay.purpose === 'photo_pack' ? creditPhotoPack : creditVoiceHour)(this.ctx, pay); await this.ctx.repo.payments.update(pay.id, { status: 'approved', providerTxnId: ev.transactionId, updatedAt: now }); }
     return 'ok';
   }
 
@@ -445,7 +446,7 @@ export class BillingService {
   /** each round: the pages whose look is due, a few at a time, those known to be paid and those their person came back from first */
   private async lookAtPages(): Promise<void> {
     const now = this.ctx.clock();
-    const due = (await this.ctx.repo.payments.find({ status: { in: ['pending', 'declined'] }, purpose: { in: ['checkout', 'voice_hour'] }, createdAt: { gt: now - PAGE_OLD_MS } }, { orderBy: ['createdAt', 'desc'] }))
+    const due = (await this.ctx.repo.payments.find({ status: { in: ['pending', 'declined'] }, purpose: { in: ['checkout', 'voice_hour', 'photo_pack'] }, createdAt: { gt: now - PAGE_OLD_MS } }, { orderBy: ['createdAt', 'desc'] }))
       .filter((p) => canLook(p, now) && lookDue(p, now));
     const rank = (p: PaymentRow): number => (p.meta.paidThere ? 0 : p.meta.returnedAt ? 1 : 2);
     // (then whoever waits longest since the last look; the sort keeps an account's newest first among those never looked at)
@@ -1048,6 +1049,7 @@ export class BillingService {
     const p = await this.ctx.repo.payments.get(orderId);
     if (!p || p.status !== 'approved' || p.meta.refund) return null;
     if (p.purpose === 'voice_hour') return 'It paid for extra voice time. No plan changes.';
+    if (p.purpose === 'photo_pack') return 'It paid for extra photos. No plan changes.';
     const sub = p.subscriptionId ? await this.ctx.repo.subscriptions.get(p.subscriptionId) : undefined;
     if (!sub || p.meta.leaving) return 'No plan was started with it. No plan changes.';
     if (!goesOn(sub)) return sub.free ? 'The plan is a free one now. It stays as it is.' : 'Its plan has ended already.';

@@ -51,6 +51,7 @@ import { useCloud } from '../cloud/cloudAccount';
 import { WorkspaceSettingsSection, useWorkspaceSettingsShown } from '../workspaces/WorkspacesHost';
 import { SharesSection } from './sections/Shares'; // LABIB: Settings › Shared pages (@labib/ui/shares)
 import { FoldersSection } from './sections/Folders'; // LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders)
+import { PhotosSection } from './sections/Photos'; // LABIB: photos by API
 
 /*
  * LABIB: whole file reworked (wave 3, #4, the owner's reference 2026-12-07). Settings is a page in the main area beside
@@ -86,6 +87,7 @@ const PAGES: Record<SettingsSection, ComponentType> = {
   import: ImportSection,
   workspace: WorkspaceSettingsSection, // LABIB
   shares: SharesSection, // LABIB: the links bots shared on a cloud computer
+  photos: PhotosSection, // LABIB: photos by API
   folders: FoldersSection, // LABIB: the folders agents may use on this computer
 };
 

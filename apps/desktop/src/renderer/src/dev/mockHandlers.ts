@@ -9,7 +9,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type SyncStatus /* LABIB */, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { PhotoSettingsSchema /* LABIB */, type PhotoSettings /* LABIB */, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { readSkillPackage, SkillPackageError } from '@labib/ui/skillPackage'; // LABIB: Marketplace › Upload skill
 import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
@@ -38,6 +38,7 @@ import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures 
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockTakeBack } from './mockPlaces'; // LABIB: a message that waits for a free place
 import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
+import { mockPhotoAllowance } from './mockExtras'; // LABIB: the included photos in the preview
 import { createKnowledgeHandlers } from './mockKnowledge'; // LABIB: an agent's reference files in the preview
 
 /** AppuBot Connect in the mock: up, with an address of its own. */
@@ -315,6 +316,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'files.folders': () => ({ rev: 0, folders: [], stats: {} }),
     'files.folderChange': () => ({ rev: 0, folders: [], stats: {} }),
     'agent.library.folders': () => ({ text: 'No folders yet.' }),
+    'agent.photos.make': () => ({ paths: ['/home/labib/outbox/photo.png'], model: 'google/gemini-3.1-flash-image', left: 25 }), // LABIB: photos by API
     'agent.library.organize': () => ({ text: 'Done.' }),
     'routines.runs': () => [],
     'workflows.list': () => [],
@@ -1171,6 +1173,38 @@ export function createHandlers(g: MockGateway): Handlers {
           if (p.noticeSeen !== undefined) c.noticeSeen = p.noticeSeen;
           return put(c);
         },
+      };
+    })(),
+    // LABIB: photos by API (Settings › Photos): `?photos=1` starts with an OpenRouter key saved and in use. A key is only
+    // remembered as `hasKey`; one with "bad" in it fails its check.
+    ...((): Pick<Handlers, 'photos.get' | 'photos.save' | 'photos.delete' | 'photos.use' | 'photos.test' | 'photos.models'> => {
+      const put = (next: PhotoSettings): PhotoSettings => { g.db.settings = { ...g.db.settings, photos: next }; g.emit('settings.updated', g.db.settings); return next; };
+      const now = (): PhotoSettings => g.db.settings.photos ?? PhotoSettingsSchema.parse(new URLSearchParams(location.search).get('photos') === '1' ? { use: 'openrouter', openrouter: { hasKey: true } } : {});
+      const bad = new Set<string>();
+      return {
+        'photos.get': () => ({ ...now(), today: now().use ? 4 : 0, signedIn: true, included: mockPhotoAllowance() }),
+        'photos.save': (p) => {
+          const { model, ...mine } = now()[p.service];
+          const next = p.model === null ? undefined : p.model ?? model;
+          if (p.key) { if (p.key.includes('bad')) bad.add(p.service); else bad.delete(p.service); }
+          return put({ ...now(), [p.service]: { ...mine, ...(next ? { model: next } : {}), hasKey: mine.hasKey || !!p.key }, ...(p.key && !now().use ? { use: p.service } : {}) });
+        },
+        'photos.delete': (p) => {
+          const { use, ...rest } = now();
+          const other = p.service === 'muse' ? 'openrouter' as const : 'muse' as const;
+          const next = use === p.service ? (rest[other].hasKey ? other : undefined) : use;
+          return put({ ...rest, [p.service]: { ...rest[p.service], hasKey: false }, ...(next ? { use: next } : {}) });
+        },
+        'photos.use': (p) => {
+          const { use, ...rest } = now();
+          const next = p.service === undefined ? use : p.service ?? undefined;
+          return put({ ...rest, ...(next ? { use: next } : {}), ...(p.perDay ? { perDay: p.perDay } : {}) });
+        },
+        'photos.test': async (p) => { await new Promise((r) => setTimeout(r, 500)); return bad.has(p.service) ? { ok: false, why: 'auth' as const } : { ok: true }; },
+        'photos.models': (p) => ({
+          models: p.service === 'muse' ? [{ id: 'muse-image-2.0', name: 'Muse Image 2' }, { id: 'muse-image-1.0', name: 'Muse Image 1' }]
+            : [{ id: 'google/gemini-3.1-flash-image', name: 'Google: Nano Banana 2 (Gemini 3.1 Flash Image)' }, { id: 'meta/muse-image-2', name: 'Meta: Muse Image 2' }, { id: 'openai/gpt-image-2.6-sunburst', name: 'OpenAI: GPT Image 2.6 Sunburst' }, { id: 'black-forest-labs/flux-3-image', name: 'Black Forest Labs: FLUX 3 Image' }],
+        }),
       };
     })(),
     // LABIB: (the core's stand-ins for `voice.cloud.*` that stood here came after the block above and overrode it: gone, so the preview's voices list)

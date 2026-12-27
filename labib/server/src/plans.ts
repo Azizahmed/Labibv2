@@ -28,6 +28,11 @@ export interface PlanDef {
    * a team plan's as the personal plan of the same price. Cost basis: about USD 1.08 per spoken hour on Gemini 4 Live.
    */
   voiceHoursMonthly: number;
+  /**
+   * photos the plan includes each month (the owner's decision, 2026-12-27): 100, 200, 400 and 1000 by price, a team plan's
+   * as the personal plan of the same price. Cost basis: USD 0.01 a photo on Muse Image 2 (config.ts `PHOTO_MODEL`).
+   */
+  photosMonthly: number;
   /** the monthly price, VAT included, in halalas (a Work plan's: the base, the first member included) */
   monthly: number;
   /** the most agents working at the same time on the plan's computer */
@@ -38,13 +43,13 @@ export interface PlanDef {
 }
 
 export const PLANS: Record<CloudPlanId, PlanDef> = {
-  starter: { id: 'starter', name: 'Starter', nameAr: 'أساسي', blurb: 'Your agents keep working in the cloud while your computer is off.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: 8_900, agentsAtOnce: 2, voiceHoursMonthly: 2, rank: 1 },
-  pro: { id: 'pro', name: 'Pro', nameAr: 'احترافي', blurb: 'For agents that spend the day in a browser and your apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, rank: 2 },
-  max: { id: 'max', name: 'Max', nameAr: 'متقدم', blurb: 'For many agents at once, heavy websites and long jobs.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, rank: 3 },
-  ultra: { id: 'ultra', name: 'Ultra', nameAr: 'قصوى', blurb: 'Our largest plan, for a whole team of agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, rank: 4 },
-  team: { id: 'team', name: 'Team', nameAr: 'فريق', blurb: 'A small team sharing agents, routines and apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, rank: 1, maxMembers: 5 },
-  business: { id: 'business', name: 'Business', nameAr: 'مؤسسة', blurb: 'A growing team whose agents are busy all day.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, rank: 2, maxMembers: 15 },
-  scale: { id: 'scale', name: 'Scale', nameAr: 'شركة', blurb: 'Our largest team plan, for a company with many agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, rank: 3, maxMembers: 30 },
+  starter: { id: 'starter', name: 'Starter', nameAr: 'أساسي', blurb: 'Your agents keep working in the cloud while your computer is off.', shape: { cpu: 2, memory: 4, disk: 12 }, monthly: 8_900, agentsAtOnce: 2, voiceHoursMonthly: 2, photosMonthly: 100, rank: 1 },
+  pro: { id: 'pro', name: 'Pro', nameAr: 'احترافي', blurb: 'For agents that spend the day in a browser and your apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, photosMonthly: 200, rank: 2 },
+  max: { id: 'max', name: 'Max', nameAr: 'متقدم', blurb: 'For many agents at once, heavy websites and long jobs.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, photosMonthly: 400, rank: 3 },
+  ultra: { id: 'ultra', name: 'Ultra', nameAr: 'قصوى', blurb: 'Our largest plan, for a whole team of agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, photosMonthly: 1000, rank: 4 },
+  team: { id: 'team', name: 'Team', nameAr: 'فريق', blurb: 'A small team sharing agents, routines and apps.', shape: { cpu: 4, memory: 8, disk: 20 }, monthly: 19_900, agentsAtOnce: 5, voiceHoursMonthly: 5, photosMonthly: 200, rank: 1, maxMembers: 5 },
+  business: { id: 'business', name: 'Business', nameAr: 'مؤسسة', blurb: 'A growing team whose agents are busy all day.', shape: { cpu: 4, memory: 16, disk: 40 }, monthly: 29_900, agentsAtOnce: 11, voiceHoursMonthly: 10, photosMonthly: 400, rank: 2, maxMembers: 15 },
+  scale: { id: 'scale', name: 'Scale', nameAr: 'شركة', blurb: 'Our largest team plan, for a company with many agents at work.', shape: { cpu: 4, memory: 32, disk: 80 }, monthly: 40_900, agentsAtOnce: 25, voiceHoursMonthly: 20, photosMonthly: 1000, rank: 3, maxMembers: 30 },
 };
 export const PERSONAL_ORDER: CloudPlanId[] = ['starter', 'pro', 'max', 'ultra'];
 export const WORK_ORDER: CloudWorkPlanId[] = ['team', 'business', 'scale'];

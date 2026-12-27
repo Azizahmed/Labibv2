@@ -39,6 +39,8 @@ const OWN_TOOLS = new Set(['apps_search', 'apps_tool_schemas', 'ask_user', 'ask_
   'task_capture', 'task_list', 'task_update',
   'note_list', 'note_read', 'note_create', 'note_update',
   'file_search', 'file_outline', 'file_read_section',
+  // LABIB: photos by API (labib/packages/photos): the person's own key and their limit for the day already say yes
+  'generate_photo',
   'run_routine']);
 const SETUP_TOOLS = new Set([...OWN_TOOLS, 'save_skill']);
 

@@ -12,7 +12,9 @@
  *   are sockets there, so a pseudo-terminal only works on Linux).
  * - `token`: Claude Code's `claude setup-token` (methodId `setup-token`), which saves nothing itself and prints a
  *   long-lived token, kept as the `claude-token` key login (`ProvidersService.setKeys`).
- * - `agent`: an ACP agent's own login (`authenticate`: Google Antigravity, Gemini…), through `runtime.login` with its
+ * - LABIB: Google Antigravity's newer agent opens a page only this computer can show, so for another device its own
+ *   `acp --login` runs instead (`cli`: a link, then a code pasted back; `AgentQuirks.loginArgs`).
+ * - `agent`: an ACP agent's own login (`authenticate`: Gemini, an older Antigravity…), through `runtime.login` with its
  *   sign-in page handed here instead of opened in this computer's browser.
  *
  * Every page a login opens is caught, never shown on this computer: a CLI's `BROWSER` is a script that writes the link
@@ -164,7 +166,9 @@ export class DeviceLoginService {
 
     // an ACP agent that signs in by itself (in the browser it opens): its page is handed here
     const agentMethod = this.ctx.deps.deviceLoginCommand ? undefined : this.agentLoginOf(id, methodId, scope);
-    if (agentMethod) {
+    // LABIB: Antigravity's page opens on this computer's own screen: away from it, its login with a link and a code
+    const coded = agentMethod && !here && providerBase(id) === 'antigravity-acp' ? await deviceLoginCommand(this.ctx, id, agentMethod, scope) : null;
+    if (agentMethod && !coded) {
       const run = blank('agent');
       this.runs.set(id, run);
       this.armTimeout(run);
@@ -176,7 +180,7 @@ export class DeviceLoginService {
       return run.login;
     }
 
-    const cmd = await (this.ctx.deps.deviceLoginCommand ? this.ctx.deps.deviceLoginCommand(id, methodId) : deviceLoginCommand(this.ctx, id, methodId, scope));
+    const cmd = coded ?? await (this.ctx.deps.deviceLoginCommand ? this.ctx.deps.deviceLoginCommand(id, methodId) : deviceLoginCommand(this.ctx, id, methodId, scope));
     if (!cmd) throw new RpcError('unsupported', `${spec.name} has no login that works from here. Paste a key or token instead, or sign in from its desktop.`);
     const run = blank(cmd.token ? 'token' : 'cli');
     this.runs.set(id, run);

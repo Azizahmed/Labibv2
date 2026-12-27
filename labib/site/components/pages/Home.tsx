@@ -24,6 +24,7 @@ import { t, type Key, type Lang } from '@/lib/strings';
 import { WHOLE_LABIB_IN_CLOUD } from '@/lib/switches';
 
 const HOURS = { min: PERSONAL[0]!.voiceHours, max: PERSONAL.at(-1)!.voiceHours };
+const PHOTOS = { min: PERSONAL[0]!.photos, max: PERSONAL.at(-1)!.photos };
 
 /** the way in: Windows' installer on a computer, and on a phone, which can't run it, the page with every download */
 const GetLabib = ({ lang }: { lang: Lang }) => (
@@ -228,10 +229,11 @@ function Cloud({ lang }: { lang: Lang }) {
     ['cloud.get.open', t(lang, 'cloud.get.open.body'), 'laptop', '#6cb7d8'],
     ['cloud.get.channels', t(lang, 'cloud.get.channels.body'), 'chat', '#4bb5a8'],
     ['cloud.get.voice', t(lang, 'cloud.get.voice.body', { ...HOURS, free: FACTS.freeVoiceMinutes }), 'voice', '#a894e0'],
+    ['cloud.get.photos', t(lang, 'cloud.get.photos.body', { ...PHOTOS, free: FACTS.freePhotos }), 'image', '#7ba7e6'],
     ['cloud.get.share', t(lang, 'cloud.get.share.body'), 'share', '#ef9a55'],
     ['cloud.get.end', t(lang, WHOLE_LABIB_IN_CLOUD ? 'whole.end.body' : 'cloud.get.end.body', { days: FACTS.keepDays }), 'disk', '#e98390'],
   ];
-  const free = ([['when', 'routine', '#e2b948'], ['agents', 'user', '#ef9a55'], ['channels', 'chat', '#4bb5a8'], ['voice', 'voice', '#a894e0'], ['ai', 'brain', '#7ba7e6']] as const).map(([r, icon, color]): Row => [`row.${r}`, t(lang, `row.${r}.free`, { free: FACTS.freeVoiceMinutes }), icon, color]);
+  const free = ([['when', 'routine', '#e2b948'], ['agents', 'user', '#ef9a55'], ['channels', 'chat', '#4bb5a8'], ['voice', 'voice', '#a894e0'], ['photos', 'image', '#e98390'], ['ai', 'brain', '#7ba7e6']] as const).map(([r, icon, color]): Row => [`row.${r}`, t(lang, `row.${r}.free`, { free: r === 'photos' ? FACTS.freePhotos : FACTS.freeVoiceMinutes }), icon, color]);
   const list = (rows: Row[]) => <ul className="gets">{rows.map(([name, body, icon, color]) => <li key={name}><Badge icon={icon} color={color} /><span><b>{t(lang, name)}</b>{body}</span></li>)}</ul>;
   return (
     <section id="cloud" aria-labelledby="cloud-title">

@@ -49,6 +49,9 @@ test('numbers set elsewhere: the countdown, free voice, how long data is kept, t
   const outward = 'labib/packages/outward/src/index.ts', config = 'labib/server/src/config.ts';
   assert.deepEqual(FACTS.undo, { usual: number(outward, /UNDO_SECONDS_DEFAULT = (\d+)/), min: number(outward, /UNDO_SECONDS_MIN = (\d+)/), max: number(outward, /UNDO_SECONDS_MAX = (\d+)/) });
   assert.equal(FACTS.freeVoiceMinutes * 60, number(config, /VOICE_FREE_SECONDS: int\((\d+)\)/));
+  assert.equal(FACTS.freePhotos, number(config, /PHOTO_FREE_COUNT: int\(([\d_]+)\)/));
+  assert.equal(FACTS.photoPack.photos, number(config, /PHOTO_PACK_COUNT: int\(([\d_]+)\)/));
+  assert.equal(FACTS.photoPack.sar * 100, Number(/PHOTO_PACK_HALALAS: int\(([\d_]+)\)/.exec(read(config))![1]!.replace(/_/g, '')));
   assert.equal(FACTS.keepDays, number(config, /KEEP_DAYS_AFTER_END: int\((\d+)\)/));
   const refunds = read('docs/legal/refunds.md');
   assert.ok(refunds.includes(`within ${FACTS.refundDays} days`) && refunds.includes(`خلال ${FACTS.refundDays} يوما`));

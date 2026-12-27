@@ -16,7 +16,7 @@ import { EndpointKind, ModelEndpointSchema } from './endpoints';
 import { BotExportIncludeSchema, BotExportIncludedSchema, ExportableSchema, SharedSkillTextSchema } from './transfer';
 import { AgentShareContentsSchema, AgentSharePreviewSchema } from './agentShare'; // LABIB: sharing an agent
 import { PasswordManagerId, PasswordManagerStateSchema, VAULT_SAVE_MANY_MAX, VaultItemFieldsSchema, VaultItemSchema, VaultKind, VaultSecretField } from './vault';
-import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, VoiceAllowanceSchema } from './cloud';
+import { CloudGatewayEvents, CloudGatewayMethods, CloudVoiceTimingSchema, PhotosNowSchema, VoiceAllowanceSchema } from './cloud';
 import { BackupEvents, BackupMethods } from './backup';
 import { OneLabibEvents, OneLabibMethods } from './oneLabib'; // LABIB
 import { LabibBridgeEvents, LabibBridgeMethods } from '@labib/bridge/wire'; // LABIB: Labib in Chrome
@@ -32,6 +32,7 @@ import {
 import { GROUP_HOPS_LIMIT, GROUP_RESTORE_CHATS_MAX, GroupMessageSchema, GroupRestoreChatSchema, GroupSchema } from './groups';
 import { ConnectorAgentToolSchema, ConnectorBots, ConnectorContentSchema, ConnectorSaveSchema, ConnectorSchema } from './connectors';
 import { CloudVoiceFailure, CloudVoiceInfoSchema, CloudVoiceProviderSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { PHOTO_CALL_LIMITS, PHOTO_DAY_LIMIT, PhotoFailure, PhotoModelId, PhotoModelSchema, PhotoServiceId, PhotoSettingsSchema, PhotoShape } from './photos'; // LABIB: photos by API
 import { AccountsMemberSchema, AccountsNoticeSchema, AgentAccountSchema, AgentTuningSchema } from './accounts'; // LABIB: the account pool (contract 4)
 
 /**
@@ -1807,6 +1808,25 @@ export const Methods = {
   'voice.cloud.use':    { params: z.object({ stt: z.string().nullable().optional(), tts: z.string().nullable().optional(), noticeSeen: z.boolean().optional() }), result: CloudVoiceSettingsSchema },
   // LABIB: a voice heard before it is picked: a short phrase read by a saved provider in `voice` (WAV), for a voice with no preview of its own (Google Live's)
   'voice.cloud.preview': { params: z.object({ id: z.string(), voice: z.string().max(200).optional(), language: SpeechLanguage.optional() }), result: z.object({ audio: z.string(), mimeType: z.literal('audio/wav'), durationMs: z.number() }) },
+
+  // LABIB: photos by API (labib/packages/photos): the person's own key for a photo service (it goes to the Vault, never
+  // back), its model, which service the agents use, and how many photos a day. `photos.test` only asks the service about
+  // the key: it makes nothing and costs nothing. The owner's; a key is typed on the computer only.
+  'photos.get':    { params: z.object({ /** the included photos read from the server now */ refresh: z.boolean().optional() }), result: PhotosNowSchema },
+  'photos.save':   { params: z.object({ service: PhotoServiceId, key: z.string().min(1).max(500).optional(), /** null: the service's default again */ model: PhotoModelId.nullable().optional() }), result: PhotoSettingsSchema },
+  'photos.delete': { params: z.object({ service: PhotoServiceId }), result: PhotoSettingsSchema },
+  'photos.use':    { params: z.object({ /** null: none, and no agent has the tool */ service: PhotoServiceId.nullable().optional(), perDay: z.number().int().min(1).max(PHOTO_DAY_LIMIT.max).optional() }), result: PhotoSettingsSchema },
+  'photos.test':   { params: z.object({ service: PhotoServiceId }), result: z.object({ ok: z.boolean(), why: PhotoFailure.optional(), error: z.string().optional() }) },
+  'photos.models': { params: z.object({ service: PhotoServiceId }), result: z.object({ models: z.array(PhotoModelSchema) }) },
+  // LABIB: an agent's `generate_photo`: made by the service in use, shown in its chat, saved in its outbox
+  'agent.photos.make': {
+    params: z.object({
+      prompt: z.string().trim().min(1).max(PHOTO_CALL_LIMITS.promptChars), shape: PhotoShape.optional(), count: z.number().int().min(1).max(PHOTO_CALL_LIMITS.count).default(1),
+      /** pictures to work from: absolute paths the agent may use */ pictures: z.array(z.string().min(1).max(4000)).max(PHOTO_CALL_LIMITS.pictures).default([]),
+      name: z.string().max(80).optional(), caption: z.string().max(500).optional(),
+    }),
+    result: z.object({ paths: z.array(z.string()), model: z.string(), left: z.number().int().nonnegative(), /** made from Labib's included photos (`left` of those), not with the person's own key (`left` today) */ included: z.boolean().optional(), /** some of them failed, and why */ missed: z.string().optional() }),
+  },
 
   /* settings & system */
   'settings.get': { params: Empty, result: SettingsSchema },

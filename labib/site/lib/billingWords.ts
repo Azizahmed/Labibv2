@@ -34,11 +34,14 @@ export const COMPUTER_AR: Record<string, string> = {
   'Your cloud computer is already on the newest version ({v}). If it isn’t working, try Recover.': 'الكمبيوتر السحابي على أحدث إصدار ({v}). إذا كان لا يعمل فجرّب الاستعادة.',
 };
 
+/** and for buying photos */
+export const PHOTOS_AR: Record<string, string> = { 'Photos can’t be made right now.': 'صنع الصور غير متاح الآن.' };
+
 /** a refusal as the page says it: in Arabic where the line is known, else as it came */
 export function refusalText(e: unknown, lang: Lang): string {
   const text = e instanceof Error ? e.message : String(e);
   if (lang !== 'ar') return text;
   const version = /\((\d+)\)/.exec(text)?.[1];
   const line = text.replace(/\(\d+\)/, '({v})');
-  return REFUSALS_AR[text] ?? COMPUTER_AR[text] ?? COMPUTER_AR[line]?.replace('{v}', version ?? '') ?? text;
+  return REFUSALS_AR[text] ?? PHOTOS_AR[text] ?? COMPUTER_AR[text] ?? COMPUTER_AR[line]?.replace('{v}', version ?? '') ?? text;
 }

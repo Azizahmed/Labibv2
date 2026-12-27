@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { lenient } from '@labib/avatar/style'; // LABIB: a saved face is read with the avatar package's rules
 import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
 import { BotVoiceSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
+import { PhotoSettingsSchema } from './photos'; // LABIB: photos by API
 
 /**
  * The wire protocol this build speaks, and the oldest peer it still speaks to. Bump PROTOCOL_VERSION for any wire change
@@ -1435,6 +1436,8 @@ export const SettingsSchema = z.object({
      */
     cloud: CloudVoiceSettingsSchema.unwrap().optional(),
   }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel: DEFAULT_VOICE_TTS_MODEL, voice: 'F1', telegramVoiceReplies: true }),
+  /** LABIB: photos by API (Settings › Photos, labib/packages/photos); absent until the first `photos.*` change, read as `PhotoSettingsSchema.parse({})` */
+  photos: PhotoSettingsSchema.optional(),
   /**
    * Clearing out what AppuBot keeps (Settings › Storage, `StorageService`): files in chats (attachments, files bots
    * sent, pages, voice recordings) older than `filesDays` days are deleted (0: kept for good), and its own log files
