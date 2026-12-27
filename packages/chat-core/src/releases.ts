@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1227.2',
+    features: [
+      {
+        id: 'faster-web-answers',
+        title: 'Faster answers from the web',
+        description: 'An agent now opens a page, reads it and closes it in one step, and gets ready as soon as you open its chat. Simple questions need fewer steps.',
+        ar: { title: 'إجابات أسرع من الويب', description: 'صار الوكيل يفتح الصفحة ويقرؤها ويغلقها في خطوة واحدة، ويستعد حين تفتح محادثته. الأسئلة البسيطة تحتاج إلى خطوات أقل.' },
+      },
+      {
+        id: 'web-asks-once',
+        title: 'Web research stops asking again and again',
+        description: 'On Auto, an agent searches and reads the web without asking. If you chose to be asked first, you approve once and the rest of that chat follows.',
+        ar: { title: 'البحث في الويب لا يكرر السؤال', description: 'في الوضع التلقائي يبحث الوكيل في الويب ويقرأ دون أن يسألك. وإذا اخترت أن يسألك أولا، فموافقة واحدة تكفي للمحادثة كلها.' },
+      },
+      {
+        id: 'details-before-adding',
+        title: 'Read the details before you add a team or an agent',
+        description: 'Press Details on a card to see what it does, who is in the team and which skills it has.',
+        ar: { title: 'اقرأ التفاصيل قبل أن تضيف فريقا أو وكيلا', description: 'اضغط «التفاصيل» على البطاقة لترى ما يعمله، ومن في الفريق، وما عنده من مهارات.' },
+      },
+      {
+        id: 'sections-in-the-list',
+        title: 'Sections in the chat list',
+        description: 'The folders in the chat list are now called sections. Right-click the list to add a section, an agent or a team.',
+        ar: { title: 'فواصل في قائمة المحادثات', description: 'مجلدات قائمة المحادثات صار اسمها فواصل. اضغط على القائمة بالزر الأيمن لتضيف فاصلا أو وكيلا أو فريقا.' },
+      },
+    ],
+  },
+  {
     version: '2026.1227.1',
     features: [
       {
