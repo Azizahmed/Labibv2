@@ -35,9 +35,8 @@ export function pageMeta(lang: Lang, path: string, title: string, description: s
   };
 }
 
-/** the browser's own bar takes the page's colour; the account page stays light */
+/** the browser's own bar takes the page's colour */
 export const viewport: Viewport = {
   width: 'device-width', initialScale: 1,
   themeColor: [{ media: '(prefers-color-scheme: light)', color: PAGE_COLOR.light }, { media: '(prefers-color-scheme: dark)', color: PAGE_COLOR.dark }],
 };
-export const lightViewport: Viewport = { ...viewport, themeColor: PAGE_COLOR.light };

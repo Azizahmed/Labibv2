@@ -53,18 +53,17 @@ export function fmtSar(halalas: number, lang: Lang): string {
   return lang === 'ar' ? `${n} ر.س` : `${n} SAR`;
 }
 
+/** the month by its name: "7 يناير 2027" can't be read as another date, as "2027/01/07" can */
+const DATES: Record<Lang, string> = { ar: 'ar-SA-u-ca-gregory-nu-latn', en: 'en-GB' };
+const DAY = { day: 'numeric', month: 'long', year: 'numeric' } as const;
 export function fmtDate(ms: number | null | undefined, lang: Lang): string {
   if (!ms) return '—';
-  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {
-    dateStyle: 'medium', timeZone: 'Asia/Riyadh',
-  }).format(ms);
+  return new Intl.DateTimeFormat(DATES[lang], { ...DAY, timeZone: 'Asia/Riyadh' }).format(ms);
 }
 
 export function fmtDateTime(ms: number | null | undefined, lang: Lang): string {
   if (!ms) return '—';
-  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-nu-latn' : 'en-GB', {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Riyadh',
-  }).format(ms);
+  return new Intl.DateTimeFormat(DATES[lang], { ...DAY, hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Riyadh' }).format(ms);
 }
 
 export function loadCustomerToken(): string | null {

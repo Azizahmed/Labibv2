@@ -47,7 +47,7 @@ describe('signing in on the website', () => {
   });
 
   it('has no password field on the account page', () => {
-    for (const f of ['components/pages/AccountPortal.tsx', 'components/SignIn.tsx', 'components/VerifyEmail.tsx']) {
+    for (const f of ['components/pages/AccountPortal.tsx', 'components/AccountParts.tsx', 'components/SignIn.tsx', 'components/VerifyEmail.tsx']) {
       const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
       expect(src, f).not.toMatch(/type="password"|auth\/password|account\/password|reset-password/);
     }

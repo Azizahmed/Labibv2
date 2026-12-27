@@ -31,9 +31,9 @@
   --shadow: 0 2px 4px #171e1714, 0 14px 32px -14px #171e1738;
   --col: 1152px;
 }
-/* the account page has one look, so no button to change it */
+/* a page without `data-look` has one look, so no button to change it */
 :root:not(:has([data-look='auto'])) .theme { display: none; }
-/* a page that follows the device's light or dark (`data-look`); the account page stays light */
+/* a page that follows the device's light or dark */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):has([data-look='auto']) {
     --attention: #e0b55e;
@@ -132,6 +132,13 @@ img { max-width: 100%; }
   .top details { display: block; }
   .top .wrap { height: 64px; gap: 10px; }
 }
+@media (max-width: 380px) {
+  .top .wrap { gap: 4px; padding-inline: 12px; }
+  .top .brand { gap: 8px; font-size: 20px; }
+  .top .brand .mark { width: 30px; }
+  .top .ends { gap: 0; }
+  .top .get { margin-inline-start: 0; padding-inline: 11px; }
+}
 
 .sadu { display: block; }
 .foot-site { margin-top: 0; padding-bottom: 56px; font-size: 15.5px; }
@@ -139,8 +146,7 @@ img { max-width: 100%; }
 .foot-site ul { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 .foot-site a:not(.brand) { display: inline-block; padding: 5px 0; color: var(--ink-2); }
 .foot-site a:not(.brand):hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
-.foot-site .legal-line { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px 24px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-.foot-site .legal-line a { color: inherit; text-decoration: underline; text-underline-offset: .25em; padding: 0; }
+.foot-site .rights { margin-inline-start: auto; color: var(--muted); font-size: 14.5px; }
 
 /* ---- legal pages ---- */
 .legal-wrap { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 56px; padding-block: clamp(36px, 5vw, 72px) 64px; font-size: 17px; line-height: 1.75; }
@@ -182,7 +188,7 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* ======== the account and admin pages (components/pages/AccountPortal.tsx, AdminConsole.tsx) ======== */
+/* ======== the account and admin pages (app/account.css has what is the account page's alone; components/pages/AdminConsole.tsx) ======== */
 .kicker { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 10px; padding: 4px 12px; border-radius: 999px; background: var(--sage-soft); color: var(--moss-deep); font-size: 13.5px; font-weight: 700; }
 .arrow-link { display: inline-flex; align-items: center; gap: 6px; border-block-end: 1px solid currentColor; color: var(--moss-deep); font-weight: 600; }
 .button {
@@ -206,17 +212,8 @@ mark.todo { padding: 0 4px; border-radius: 4px; background: var(--gold-soft); co
 .button-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .button-danger:hover:not(:disabled) { background: #893320; border-color: #893320; }
 
-.portal-shell .plan { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 22px 18px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
-.portal-shell .plan-pop { border-color: var(--moss); box-shadow: 0 0 0 1px var(--moss), var(--shadow); }
-.portal-shell .plan h3 { font-size: 18px; font-weight: 700; }
-.portal-shell .price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.portal-shell .price b { font-size: 34px; font-weight: 700; color: var(--forest); line-height: 1.2; }
-.portal-shell .price span { font-weight: 600; color: var(--moss-deep); }
-.portal-shell .price small { width: 100%; color: var(--muted); font-size: 13px; }
-.portal-shell .price s { font-size: 20px; font-weight: 600; color: var(--muted); margin-inline-end: 4px; }
-.portal-shell .plan-cta { margin-top: auto; padding-top: 14px; }
 
-/* ---- the account page (/account/) and the panel for operators (/admin/) ---- */
+/* ---- the panel for operators (/admin/) ---- */
 .portal-shell { max-width: var(--col); margin: 0 auto; padding: 44px 24px 72px; }
 .portal-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-block-end: 28px; padding-block-end: 20px; border-block-end: 1px solid var(--line); }
 .portal-hero h1 { font-size: clamp(26px, 3.6vw, 38px); line-height: 1.2; }
