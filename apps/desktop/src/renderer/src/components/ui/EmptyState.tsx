@@ -11,7 +11,8 @@ export function EmptyState({ icon, title, body, action, className }: { icon?: Lu
           <Icon icon={icon} />
         </div>
       ) : null}
-      <div className="text-title font-semibold tracking-ui text-fg">{title}</div>
+      {/* LABIB: a title, in the titles' face */}
+      <div className="lb-title text-[19px] leading-7 text-fg">{title}</div>
       {body ? <div className="max-w-[300px] text-copy leading-relaxed text-muted">{body}</div> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>

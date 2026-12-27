@@ -62,6 +62,7 @@ const OFFER = '.pw-offer{display:block;margin-top:6px;font-size:12.5px;line-heig
 /** LABIB: match the Billing plan grid, cards, badges and buttons to the active Labib font and Labib theme palette. */
 const LABIB_THEME_PW = `
 .pw{font-family:var(--font-sans)}
+.pw .pw-head h3{font-family:var(--font-heading);font-size:22px;line-height:30px;font-weight:500;letter-spacing:normal}
 html[data-labib-theme="labib"] .pw,
 html[data-labib-theme="labib"].dark .pw{
   --pw-bg:var(--ab-tone-page);

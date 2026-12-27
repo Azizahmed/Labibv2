@@ -3,9 +3,10 @@
  */
 .lb-tw { max-inline-size: 880px; }
 .lb-tw .lb-card h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.lb-tw .lb-card h2.lb-title { font-size: 19px; }
 .lb-tw .lb-card p { color: var(--ab-fg-2, var(--ab-fg)); }
 .lb-tw .lb-card .lb-meta, .lb-tw p.lb-meta { color: var(--ab-muted); }
-.lb-tw .lb-tw-hero h2 { font-size: 20px; letter-spacing: -0.01em; }
+.lb-tw .lb-tw-hero h2.lb-title { font-size: 24px; }
 .lb-tw .lb-tw-hero p { font-size: 14px; }
 .lb-tw-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .lb-tw-person { display: flex; align-items: center; gap: 10px; min-width: 0; }

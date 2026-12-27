@@ -190,7 +190,7 @@ export function TeamPanel({ remote }: { remote: boolean }) {
               max={NAME_MAX}
               required
               onSave={(name) => void updateGroup(group.id, { name })}
-              className="font-display text-title font-medium tracking-heading text-fg"
+              className="lb-title text-[19px] leading-7 text-fg"
             />
             {/* LABIB: the team's role line (wave 2 item 3): its lead writes it, the person may change it */}
             <RoleField id={group.id} value={group.role} placeholder={t('labib.role.addTeam')} onSave={(role) => void updateGroup(group.id, { role })} />

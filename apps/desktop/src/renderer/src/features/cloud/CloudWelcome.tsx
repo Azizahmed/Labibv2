@@ -247,7 +247,8 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
         <TaskCheck checked={on} />
       </div>
       <div>
-        <div className="text-title font-semibold text-fg">{title}</div>
+        {/* LABIB: a title, in the titles' face */}
+        <div className="lb-title text-[19px] leading-7 text-fg">{title}</div>
         <div className="mt-1 text-copy leading-snug text-fg-2">{line}</div>
       </div>
     </button>

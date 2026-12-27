@@ -138,7 +138,7 @@ export function HirePage({ bridge, initial, fromGallery = false, initialBrief }:
       <div className="lb-bar">
         {/* the one close (CloseButton.tsx) */}
         <CloseButton place="away" onClose={closeHire} disabled={busy} />
-        <h1>{t('labib.agent.title')}</h1>
+        <h1 className="lb-title">{t('labib.agent.title')}</h1>
         {inSteps ? (
           <nav className="lb-steps" aria-label={t('labib.agent.steps')}>
             {STEPS.map((s, i) => (
@@ -277,7 +277,7 @@ function Library({ page, cards, shelf, setShelf, update, available, onInspect }:
   const counts = useMemo(() => categoryCounts(cards), [cards]);
   return (
     <>
-      <h2 className="lb-section" style={{ margin: 0, fontSize: 16 }}>{t('labib.library.heading')}</h2>
+      <h2 className="lb-section lb-title" style={{ margin: 0, fontSize: 19 }}>{t('labib.library.heading')}</h2>
       <input
         className="lb-field lb-search" type="search" value={page.query} autoFocus
         placeholder={t('labib.library.search')} aria-label={t('labib.library.search')}

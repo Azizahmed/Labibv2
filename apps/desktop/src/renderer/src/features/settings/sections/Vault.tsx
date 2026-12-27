@@ -112,7 +112,7 @@ export function VaultSection() {
                 <Icon icon={encrypted ? ShieldCheck : ShieldAlert} size={20} />
               </span>
               <div className="min-w-0">
-                <h3 className="text-lead leading-snug font-semibold text-fg">{st('vault.safe.title')}</h3>
+                <h3 className="lb-title text-[19px] leading-snug text-fg">{st('vault.safe.title')}</h3>
               </div>
             </div>
             <Badge tone={encrypted ? 'success' : 'warning'}>

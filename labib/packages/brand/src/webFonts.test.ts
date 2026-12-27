@@ -1,4 +1,4 @@
-/** what a browser gets of the app's stylesheets: no Thmanyah, Plex in its place, and Arabic in code still joined */
+/** what a browser gets of the app's stylesheets: Thmanyah's title face, Plex in place of its others, and Arabic in code still joined */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -10,13 +10,20 @@ const web = Object.fromEntries(sheets.map((f) => [f, webFontsCss(readFileSync(jo
 const prop = (css: string, name: string) => css.match(new RegExp(`${name}: ([^;]+);`))?.[1]?.split(',').map((f) => f.trim().replace(/"/g, '')) ?? [];
 
 describe('the web version’s fonts', () => {
-  it('leave Thmanyah out of every stylesheet, and every file they name is in the package', () => {
+  it('leave the text faces of Thmanyah out of every stylesheet, and every file they name is in the package', () => {
     expect(sheets).toEqual(expect.arrayContaining(['theme.css', 'labib-theme.css', 'fonts.css']));
     for (const [name, css] of Object.entries(web)) {
-      expect(css, name).not.toMatch(/thmanyah/i);
+      expect(css.replace(/thmanyah ?serif ?display/gi, ''), name).not.toMatch(/thmanyah/i);
       expect(css, name).not.toMatch(/IBMPlex[\w-]+\.ttf/);
       for (const m of css.matchAll(/url\('\.\.\/([^']+)'\)/g)) expect(existsSync(join(__dirname, '..', m[1]!)), m[1]).toBe(true);
     }
+  });
+
+  it('draw the titles in Thmanyah Serif Display, as the desktop does', () => {
+    expect(prop(web['fonts.css']!, '--font-heading')[0]).toBe('Thmanyah Serif Display');
+    expect(web['fonts.css']!.match(/@font-face \{ font-family: 'Thmanyah Serif Display'/g)).toHaveLength(5);
+    expect(servesThmanyah('web/assets/thmanyahserifdisplay-Medium-BawbtKH-.woff2', '')).toBeNull();
+    expect(servesThmanyah('web/assets/main.css', '@font-face{font-family:Thmanyah Serif Display;src:url(./thmanyahserifdisplay-Medium-BawbtKH-.woff2)}')).toBeNull();
   });
 
   it('lead with Plex, before any choice is painted too', () => {
@@ -40,6 +47,7 @@ describe('the web version’s fonts', () => {
   it('are refused by the build when one comes back', () => {
     expect(() => webFontsCss("a { font-family: 'Thmanyah Sans'; }")).toThrow(/Thmanyah/);
     expect(servesThmanyah('web/assets/thmanyahsans-Bold-0Nuz4xF3.woff2', '')).toBeTruthy();
+    expect(servesThmanyah('web/assets/thmanyahseriftext-Bold-DBO24BpB.woff2', '')).toBeTruthy();
     expect(servesThmanyah('web/assets/main.css', '@font-face{font-family:Thmanyah Sans}')).toBeTruthy();
     expect(servesThmanyah('web/assets/main.js', 'const u="/app/web/assets/thmanyahsans-Bold.woff2"')).toBeTruthy();
     expect(servesThmanyah('web/assets/main.js', '"labib.font.thmanyah":"Thmanyah Sans"')).toBeNull();

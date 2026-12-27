@@ -65,7 +65,7 @@ export function TeamWizard({ bridge, teamId, initial }: { bridge: HireBridge; te
       <div className="lb-bar">
         {/* the one close, on the side away from the window's own buttons (CloseButton.tsx) */}
         <CloseButton place="away" onClose={closeHire} disabled={busy} />
-        <h1>{title}</h1>
+        <h1 className="lb-title">{title}</h1>
         <nav className="lb-steps" aria-label={t('labib.team.steps')}>
           {WIZARD_STEPS.map((s, i) => (
             <button key={s} type="button" className="lb-step" aria-current={w.step === s ? 'step' : undefined} disabled={busy} onClick={() => update((x) => goToStep(x, s))}>
@@ -132,13 +132,13 @@ function TeamStep({ w }: { w: Wizard }) {
     <>
       <section className="lb-card lb-tw-hero">
         <div className="lb-faces-row">{w.members.map((m) => <Face key={m.key} m={m} size={44} />)}</div>
-        <Words w={w}><h2>{w.plan.title}</h2></Words>
+        <Words w={w}><h2 className="lb-title">{w.plan.title}</h2></Words>
         <span className="lb-label">{t('labib.team.about')}</span>
         <Words w={w}><p>{w.plan.description}</p></Words>
       </section>
       <div className="lb-tw-two">
         <section className="lb-card">
-          <h2>{t('labib.team.leads')}</h2>
+          <h2 className="lb-title">{t('labib.team.leads')}</h2>
           {lead && leader ? (
             <div className="lb-tw-person">
               <Face m={leader} size={40} />
@@ -151,14 +151,14 @@ function TeamStep({ w }: { w: Wizard }) {
           <p>{lead ? t('labib.team.leadsText', { name: lead }) : t('labib.team.noLead')}</p>
         </section>
         <section className="lb-card">
-          <h2>{t('labib.team.rules')}</h2>
+          <h2 className="lb-title">{t('labib.team.rules')}</h2>
           <p>{t('labib.team.roomName', { room: w.room })}</p>
           <p className="lb-tw-rule" data-rule="hops"><span className="lb-tw-num">{wizardHops(w)}</span>{t('labib.team.hops', { hops: wizardHops(w) })}</p>
           <p>{t('labib.team.mention')}</p>
         </section>
       </div>
       <section className="lb-card">
-        <h2>{t('labib.team.who')}</h2>
+        <h2 className="lb-title">{t('labib.team.who')}</h2>
         <ul className="lb-tw-who">
           {w.members.map((m) => (
             <li key={m.key} className="lb-tw-person">
@@ -253,7 +253,7 @@ function AgentsStep({ w, agents, update }: { w: Wizard; agents: readonly Existin
       ) : null}
       <section className="lb-card">
         <div className="lb-section">
-          <h2>{t('labib.team.add')}</h2>
+          <h2 className="lb-title">{t('labib.team.add')}</h2>
           <button type="button" className="lb-btn" aria-expanded={picking === 'add'} disabled={free.length === 0 || full} onClick={() => setPicking(picking === 'add' ? null : 'add')}>
             {t('labib.team.pick')}
           </button>
@@ -313,7 +313,7 @@ function ReviewStep({ w }: { w: Wizard }) {
     <>
       <p className="lb-lede">{t('labib.team.reviewLede')}</p>
       <section className="lb-card">
-        <Words w={w}><h2>{w.plan.title}</h2></Words>
+        <Words w={w}><h2 className="lb-title">{w.plan.title}</h2></Words>
         <span className="lb-label">{t('labib.team.reviewMakes')}</span>
         <ul className="lb-tw-list">
           {made ? <li>{tn('labib.team.makes', made)}</li> : null}
@@ -325,7 +325,7 @@ function ReviewStep({ w }: { w: Wizard }) {
         <code className="lb-tw-path" dir="ltr">{w.folder.trim()}</code>
       </section>
       <section className="lb-card">
-        <h2>{t('labib.team.members')}</h2>
+        <h2 className="lb-title">{t('labib.team.members')}</h2>
         <ul className="lb-tw-who">
           {w.members.map((m) => (
             <li key={m.key} className="lb-tw-person">

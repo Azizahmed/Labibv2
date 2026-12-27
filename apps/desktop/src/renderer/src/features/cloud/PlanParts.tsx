@@ -137,7 +137,7 @@ export function PlanCardBox({ band, tile, title, badges, line, actions, facts, c
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
           {tile}
           <div className="min-w-0">
-            <h3 className="flex flex-wrap items-center gap-2 text-lead leading-5 font-semibold text-fg">{title}{badges}</h3>
+            <h3 className="flex flex-wrap items-center gap-2 lb-title text-[19px] leading-6 text-fg">{title}{badges}</h3>
             {line ? <p className="mt-0.5 text-copy leading-5 text-muted">{line}</p> : null}
           </div>
         </div>

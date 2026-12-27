@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { pureProtocol } from './scripts/pureProtocol.mjs';
 import { mockPages } from './scripts/mockPages.mjs';
 import { firstPaint } from '../../labib/packages/ui/src/webFront/firstPaint'; // LABIB
-import { webFonts } from '../../labib/packages/brand/src/webFonts'; // LABIB: no Thmanyah in what a browser gets
+import { webFonts } from '../../labib/packages/brand/src/webFonts'; // LABIB: of Thmanyah, a browser gets the title face only
 
 const BACKEND = (process.env.LABIB_WEB_BACKEND ?? process.env.APPUBOT_WEB_BACKEND ?? 'https://run.labib.bot').replace(/\/+$/, '');
 const mock = process.env.VITE_APPUBOT_MOCK === '1';

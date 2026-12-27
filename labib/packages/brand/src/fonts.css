@@ -17,8 +17,8 @@
 @font-face { font-family: 'Thmanyah Serif Display'; font-style: normal; font-weight: 900; font-display: swap; src: url('../assets/fonts/thmanyahserifdisplay-Black.woff2') format('woff2'); }
 
 /* The app's titles and headings (Settings, tasks, apps, calendar, workflows, dialogs), whichever font the rest reads in
-   (the owner, 2026-12-26). The web version reads this file through webFonts.ts, which puts Plex in Thmanyah's place, so
-   a title anywhere asks for --font-heading and never names the font. Spacing stays normal: any other breaks Arabic's
+   (the owner, 2026-12-26). The web version reads this file through webFonts.ts, which serves this face too and Plex in place
+   of Thmanyah's others. A title anywhere asks for --font-heading and never names the font. Spacing stays normal: any other breaks Arabic's
    joins and a heading's مدة (@labib/ui/kashida). */
 :root { --font-heading: "Thmanyah Serif Display", "Geist Variable", Georgia, serif; }
 .lb-title.lb-title { font-family: var(--font-heading); font-weight: 500; letter-spacing: normal; }

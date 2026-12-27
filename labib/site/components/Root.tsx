@@ -38,7 +38,7 @@ const CHOSEN = `try{var t=localStorage.getItem('labib:look');if(t==='light'||t==
 
 /** what the site's `<head>` needs before anything shows */
 export function LookHead() {
-  preload(at('thmanyahseriftext-Regular.woff2'), { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  for (const file of ['thmanyahseriftext-Regular.woff2', 'thmanyahserifdisplay-Bold.woff2']) preload(at(file), { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <head>
       <style dangerouslySetInnerHTML={{ __html: FONTS + THEMES }} />
