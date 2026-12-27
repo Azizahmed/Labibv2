@@ -16,7 +16,8 @@ const YEAR = new Date().getFullYear();
 
 const Brand = ({ lang }: { lang: Lang }) => <a className="brand" href={href(lang, '/')} aria-label={t(lang, 'brand.home')}><Mark /><span>{t(lang, 'brand.name')}</span></a>;
 
-export function Header({ lang, path }: { lang: Lang; path: string }) {
+/** `mine`: the reader is signed in, so the link to the account says so */
+export function Header({ lang, path, mine = false }: { lang: Lang; path: string; mine?: boolean }) {
   const links = [
     { to: '/#work', label: t(lang, 'nav.work') },
     { to: '/#teams', label: t(lang, 'nav.teams') },
@@ -26,6 +27,7 @@ export function Header({ lang, path }: { lang: Lang; path: string }) {
   ].map((l) => <a key={l.to} href={href(lang, l.to)} aria-current={l.to === path ? 'page' : undefined}>{l.label}</a>);
   const other = lang === 'ar' ? 'en' : 'ar';
   const account = href(lang, '/account/');
+  const enter = t(lang, mine ? 'nav.mine' : 'nav.account');
   return (
     <>
       <a className="skip" href="#main">{t(lang, 'nav.skip')}</a>
@@ -36,13 +38,13 @@ export function Header({ lang, path }: { lang: Lang; path: string }) {
           <div className="ends">
             <ThemeButton label={t(lang, 'nav.look')} />
             <a className="lang" href={otherHref(lang, path)} lang={other} hrefLang={other} title={t(lang, 'lang.otherLabel')}>{t(lang, 'lang.other')}</a>
-            <a className="enter-link" href={account}>{t(lang, 'nav.account')}</a>
+            <a className="enter-link" href={account} aria-current={mine ? 'page' : undefined}>{enter}</a>
             <a className="btn sm main get" href={href(lang, '/download/')}>{t(lang, 'nav.cta')}</a>
             <details>
               <summary aria-label={t(lang, 'nav.menu')}><Icon name="menu" size={22} /></summary>
               <nav className="menu" aria-label={t(lang, 'nav.menu')}>
                 {links}
-                <a href={account}>{t(lang, 'nav.account')}</a>
+                <a href={account} aria-current={mine ? 'page' : undefined}>{enter}</a>
                 <a href={otherHref(lang, path)} lang={other} hrefLang={other}>{t(lang, 'lang.other')}</a>
               </nav>
             </details>
@@ -67,9 +69,7 @@ export function Footer({ lang }: { lang: Lang }) {
           </ul>
         </nav>
         <Support />
-        <div className="legal-line">
-          <span>{t(lang, 'footer.copyright', { year: String(YEAR) })}</span>
-        </div>
+        <span className="rights">{t(lang, 'footer.copyright', { year: String(YEAR) })}</span>
       </div>
     </footer>
   );

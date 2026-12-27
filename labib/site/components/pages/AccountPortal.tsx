@@ -1,304 +1,64 @@
 'use client';
+/**
+ * The subscriber's page (/account/): signing in, then the account in four sections. It asks the server and does what is
+ * pressed; what it shows is in components/AccountParts.tsx and its words in lib/accountWords.ts. `faces`: the ready
+ * agents' pictures, read from the catalogue when the site is built.
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { OverviewView, PaymentsView, PlanView, ProfileView, Side, type Backup, type Interval, type Overview, type Payment, type PlanPreview } from '../AccountParts';
 import { Footer, Header } from '../Chrome';
+import { Mark } from '../Mark';
 import { SignIn } from '../SignIn';
-import { EmailStatus, VerifyEmail } from '../VerifyEmail';
-import { EMAIL_WORDS, type AccountEmail } from '@/lib/verifyEmail';
+import { VerifyEmail } from '../VerifyEmail';
+import { say, type AccountPart, type AccountWord, type VoiceAllowance } from '@/lib/accountWords';
+import { apiFetch, ApiClientError, loadCustomerToken, saveCustomerToken } from '@/lib/api';
 import { refusalText } from '@/lib/billingWords';
-import { PERSONAL, yearly } from '@/lib/plans';
-import {
-  apiFetch, ApiClientError, fmtDate, fmtDateTime, fmtSar, loadCustomerToken, saveCustomerToken,
-} from '@/lib/api';
-import { href } from '@/lib/site';
-import { num, type Lang } from '@/lib/strings';
+import type { Lang } from '@/lib/strings';
+import { EMAIL_WORDS } from '@/lib/verifyEmail';
 
-interface OverviewResponse {
-  account: AccountEmail & {
-    id: string;
-    name?: string | null;
-    phone?: string | null;
-    plan?: string | null;
-    status?: string;
-    subscription?: {
-      plan: string;
-      interval: 'monthly' | 'yearly';
-      status: string;
-      periodEnd?: number;
-      cancelAtPeriodEnd?: boolean;
-      /** its last renewal wasn't paid: the day it stops */
-      pastDueEndsAt?: number;
-      trialEndsAt?: number;
-      /** given for nothing by Labib's owner: nothing to pay, cancel or change */
-      free?: boolean;
-      offer?: { priceHalalas: number; regularHalalas: number; monthsLeft: number | null };
-    } | null;
-  };
-  computer?: {
-    state: string;
-    plan?: { id: string; name: string };
-    computer?: {
-      id: string;
-      region?: string;
-      shape?: { cpu: number; memory: number; disk: number };
-      publicUrl?: string;
-      version?: string;
-    };
-  };
-  teams?: Array<{
-    team: { id: string; name: string; role: string; members?: number; plan?: string };
-    computer?: { state: string; computer?: { id: string; region?: string; shape?: { cpu: number; memory: number; disk: number } } };
-  }>;
-}
+const PARTS: AccountPart[] = ['overview', 'plan', 'billing', 'profile'];
+/** coming back to the page (from the payment, say) reads the account again, at most this often */
+const STALE_MS = 20_000;
 
-interface PaymentItem {
-  id: string;
-  at: number;
-  purpose: string;
-  amount: number;
-  currency: string;
-  status: string;
-  plan: string | null;
-  refundedHalalas: number;
-}
-
-interface VoiceAllowance {
-  remainingSeconds?: number;
-  freeRemainingSeconds?: number;
-  planRemainingSeconds?: number;
-  boughtRemainingSeconds?: number;
-}
-
-interface BackupItem {
-  id: string;
-  kind: string;
-  createdAt: number;
-  sizeBytes?: number;
-}
-
-interface PlanPreview {
-  immediate?: boolean;
-  amountDueHalalas?: number;
-  amountDue?: number;
-  effectiveAt?: number;
-  message?: string;
-}
-
-const COPY = {
-  ar: {
-    kicker: 'حساب المشترك',
-    title: 'الحساب',
-    subtitle: 'إدارة الاشتراك والكمبيوتر السحابي والفواتير وبيانات الحساب.',
-    name: 'الاسم الكامل',
-    email: 'البريد الإلكتروني',
-    phone: 'رقم الجوال (اختياري)',
-    signOut: 'تسجيل الخروج',
-    tabOverview: 'الكمبيوترات والملخص',
-    tabPlan: 'الباقة والترقية',
-    tabBilling: 'سجل الفواتير',
-    tabSecurity: 'بيانات الحساب',
-    kpiPlan: 'الباقة الحالية',
-    kpiComputer: 'الكمبيوتر السحابي',
-    kpiVoice: 'رصيد الصوت المتبقي',
-    kpiTeams: 'مساحات الفِرق',
-    noPlan: 'مجاني (على كمبيوترك)',
-    minutes: 'دقيقة',
-    personalComputer: 'الكمبيوتر السحابي الشخصي',
-    teamComputers: 'كمبيوترات الفِرق',
-    noComputer: 'لا يوجد كمبيوتر سحابي بعد. اختر باقة من تبويب «الباقة والترقية» لإنشائه.',
-    cpu: 'المعالج',
-    ram: 'الذاكرة',
-    disk: 'التخزين',
-    region: 'المنطقة',
-    wake: 'إيقاظ الكمبيوتر',
-    waking: 'يجري الإيقاظ…',
-    repairUpdate: 'تحديث النظام',
-    repairRecover: 'استعادة سريعة',
-    loadBackups: 'عرض النسخ الاحتياطية',
-    backupsTitle: 'النسخ الاحتياطية',
-    noBackups: 'لا توجد نسخ احتياطية بعد.',
-    currentSub: 'الاشتراك الحالي',
-    renewsOn: 'يتجدد في',
-    endsOn: 'ينتهي في',
-    cancelRenewal: 'إلغاء التجديد التلقائي',
-    keepPlan: 'استمرار التجديد التلقائي',
-    cancelConfirm: 'يستمر الكمبيوتر والباقة حتى نهاية المدة المدفوعة.',
-    cancelOwed: 'بعد الإلغاء لن يُخصم مبلغ من بطاقتك، ويستمر الكمبيوتر والباقة حتى {date}.',
-    choosePlan: 'تغيير الباقة',
-    monthly: 'شهري',
-    yearly: 'سنوي (شهران مجانا)',
-    currentTag: 'الباقة الحالية',
-    previewBtn: 'معاينة الترقية',
-    subscribeBtn: 'اشتراك',
-    confirmChange: 'تأكيد تغيير الباقة',
-    cancelPreview: 'إلغاء',
-    billingTitle: 'المدفوعات والفواتير',
-    billingEmpty: 'لا توجد مدفوعات بعد. تظهر هنا بعد أول دفعة.',
-    colDate: 'التاريخ',
-    colOrder: 'رقم الطلب',
-    colPurpose: 'الوصف',
-    colPlan: 'الباقة',
-    colAmount: 'المبلغ',
-    colStatus: 'الحالة',
-    profileTitle: 'المعلومات الشخصية',
-    saveProfile: 'حفظ التغييرات',
-    profileSaved: 'تم حفظ البيانات.',
-    refresh: 'تحديث',
-    states: {
-      running: 'يعمل الآن',
-      asleep: 'في السكون (يستيقظ تلقائيا)',
-      stopped: 'متوقف',
-      provisioning: 'يجري التجهيز',
-      waking: 'يجري الاستيقاظ',
-      none: 'غير مفعّل',
-      active: 'فعّالة',
-      approved: 'مقبول',
-      pending: 'قيد الانتظار',
-      declined: 'مرفوض',
-      checkout: 'اشتراك جديد',
-      renewal: 'تجديد',
-      upgrade: 'ترقية',
-      past_due: 'متأخر الدفع',
-      on_hold: 'معلّق',
-      cancelling: 'ملغي بنهاية الفترة',
-    } as Record<string, string>,
-  },
-  en: {
-    kicker: 'Subscriber account',
-    title: 'Account',
-    subtitle: 'Your subscription, cloud computer, invoices and account details.',
-    name: 'Full name',
-    email: 'Email address',
-    phone: 'Mobile number (optional)',
-    signOut: 'Sign out',
-    tabOverview: 'Overview & Computers',
-    tabPlan: 'Plan & Upgrades',
-    tabBilling: 'Billing History',
-    tabSecurity: 'Account details',
-    kpiPlan: 'Current plan',
-    kpiComputer: 'Cloud computer',
-    kpiVoice: 'Voice remaining',
-    kpiTeams: 'Team workspaces',
-    noPlan: 'Free (on your computer)',
-    minutes: 'min',
-    personalComputer: 'Personal cloud computer',
-    teamComputers: 'Team Cloud Computers',
-    noComputer: 'No cloud computer yet. Choose a plan in the Plan & Upgrades tab to create one.',
-    cpu: 'CPU',
-    ram: 'Memory',
-    disk: 'Storage',
-    region: 'Region',
-    wake: 'Wake computer',
-    waking: 'Waking…',
-    repairUpdate: 'Update image',
-    repairRecover: 'Quick recover',
-    loadBackups: 'View backups',
-    backupsTitle: 'Backups',
-    noBackups: 'No backups yet.',
-    currentSub: 'Current subscription',
-    renewsOn: 'Renews on',
-    endsOn: 'Ends on',
-    cancelRenewal: 'Cancel auto-renewal',
-    keepPlan: 'Resume auto-renewal',
-    cancelConfirm: 'Your computer and plan work until the end of the time you paid for.',
-    cancelOwed: 'Once you cancel, your card isn’t charged again. Your computer and plan work until {date}.',
-    choosePlan: 'Change plan',
-    monthly: 'Monthly',
-    yearly: 'Yearly (2 months free)',
-    currentTag: 'Current plan',
-    previewBtn: 'Preview change',
-    subscribeBtn: 'Subscribe',
-    confirmChange: 'Confirm plan change',
-    cancelPreview: 'Cancel',
-    billingTitle: 'Payments and invoices',
-    billingEmpty: 'No payments yet. They show here after the first one.',
-    colDate: 'Date',
-    colOrder: 'Order ID',
-    colPurpose: 'Purpose',
-    colPlan: 'Plan',
-    colAmount: 'Amount',
-    colStatus: 'Status',
-    profileTitle: 'Personal Information',
-    saveProfile: 'Save changes',
-    profileSaved: 'Your details were saved.',
-    refresh: 'Refresh',
-    states: {
-      running: 'Running',
-      asleep: 'Asleep (wakes automatically)',
-      stopped: 'Stopped',
-      provisioning: 'Being set up',
-      waking: 'Waking',
-      none: 'Not active',
-      active: 'Active',
-      approved: 'Approved',
-      pending: 'Pending',
-      declined: 'Declined',
-      checkout: 'New subscription',
-      renewal: 'Renewal',
-      upgrade: 'Upgrade',
-      past_due: 'Past due',
-      on_hold: 'On hold',
-      cancelling: 'Cancelling',
-    } as Record<string, string>,
-  },
-};
-
-function pillClass(state?: string): string {
-  if (!state) return 'pill pill-neutral';
-  if (['running', 'active', 'approved'].includes(state)) return 'pill pill-ok';
-  if (['waking', 'provisioning', 'asleep', 'pending', 'cancelling'].includes(state)) return 'pill pill-warn';
-  if (['declined', 'past_due', 'on_hold', 'suspended'].includes(state)) return 'pill pill-danger';
-  return 'pill pill-neutral';
-}
-
-export function AccountPortal({ lang }: { lang: Lang }) {
-  const c = COPY[lang];
+export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) {
   const [token, setToken] = useState<string | null>(null);
   const [booting, setBooting] = useState(true);
-
-  const [tab, setTab] = useState<'overview' | 'plan' | 'billing' | 'security'>('overview');
-  const [overview, setOverview] = useState<OverviewResponse | null>(null);
-  const [payments, setPayments] = useState<PaymentItem[]>([]);
+  const [part, setPart] = useState<AccountPart>('overview');
+  const [data, setData] = useState<Overview | null>(null);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [voice, setVoice] = useState<VoiceAllowance | null>(null);
-  const [backups, setBackups] = useState<BackupItem[] | null>(null);
+  const [backups, setBackups] = useState<Backup[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [banner, setBanner] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  /** what the plans' prices are for: what they pay now, until they pick the other */
+  const [picked, setInterval] = useState<Interval | null>(null);
+  const interval = picked ?? data?.account.subscription?.interval ?? 'monthly';
+  const [preview, setPreview] = useState<{ plan: string; interval: Interval; data: PlanPreview } | null>(null);
 
-  // Plan change state
-  const [interval, setInterval] = useState<'monthly' | 'yearly'>('monthly');
-  const [preview, setPreview] = useState<{ plan: string; interval: 'monthly' | 'yearly'; data: PlanPreview } | null>(null);
-  const [actionBusy, setActionBusy] = useState(false);
-
-  // Profile state
-  const [profName, setProfName] = useState('');
-  const [profPhone, setProfPhone] = useState('');
-
-  // the page changed under a person who just typed a code: say where they are
+  // the page changed under a person who just typed a code or picked a section: say where they are
   const heading = useRef<HTMLHeadingElement>(null);
-  const entered = useRef(false);
-  useEffect(() => { if (overview && entered.current) { entered.current = false; heading.current?.focus(); } }, [overview]);
-
-  const labelState = (s?: string) => (s ? c.states[s] ?? s : '—');
+  const moved = useRef(false);
+  const readAt = useRef(0);
+  useEffect(() => { if (data && moved.current) { moved.current = false; heading.current?.focus({ preventScroll: true }); } }, [data, part]);
 
   const refresh = useCallback(async (tok: string) => {
     setLoading(true);
+    readAt.current = Date.now();
     try {
       const [ov, pay, vc] = await Promise.all([
-        apiFetch<OverviewResponse>('/v1/overview', { token: tok }),
-        apiFetch<{ items: PaymentItem[] }>('/v1/billing/payments', { token: tok }).catch(() => ({ items: [] })),
+        apiFetch<Overview>('/v1/overview', { token: tok }),
+        apiFetch<{ items: Payment[] }>('/v1/billing/payments', { token: tok }).catch(() => ({ items: [] })),
         apiFetch<VoiceAllowance>('/v1/voice/allowance', { token: tok }).catch(() => null),
       ]);
-      setOverview(ov);
+      setData(ov);
       setPayments(pay.items ?? []);
       setVoice(vc);
-      setProfName(ov.account.name ?? '');
-      setProfPhone(ov.account.phone ?? '');
     } catch (e) {
       if (e instanceof ApiClientError && e.status === 401) {
         saveCustomerToken(null);
         setToken(null);
-        setOverview(null);
-      } else {
-        setBanner({ kind: 'err', text: e instanceof Error ? e.message : String(e) });
+        setData(null);
       }
     } finally {
       setLoading(false);
@@ -307,441 +67,140 @@ export function AccountPortal({ lang }: { lang: Lang }) {
   }, []);
 
   useEffect(() => {
+    const at = location.hash.slice(1) as AccountPart;
+    if (PARTS.includes(at)) setPart(at);
     const saved = loadCustomerToken();
-    if (saved) {
-      setToken(saved);
-      void refresh(saved);
-    } else {
-      setBooting(false);
-    }
+    if (!saved) { setBooting(false); return; }
+    setToken(saved);
+    void refresh(saved);
   }, [refresh]);
 
-  /** signed in here, or signed in again after the email was confirmed */
-  const enter = (t: string) => {
-    entered.current = true;
-    setLoading(true);
-    saveCustomerToken(t);
-    setToken(t);
-    setBanner(null);
-    void refresh(t);
-  };
+  useEffect(() => {
+    if (!token) return;
+    const back = () => { if (!document.hidden && Date.now() - readAt.current > STALE_MS) void refresh(token); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [token, refresh]);
 
-  const handleSignOut = async () => {
+  /** signed in here, or signed in again after the email was confirmed */
+  const enter = (tok: string) => {
+    moved.current = true;
+    saveCustomerToken(tok);
+    setToken(tok);
+    setNote(null);
+    void refresh(tok);
+  };
+  const go = (to: AccountPart) => {
+    if (to === part) return;
+    moved.current = true;
+    setPart(to);
+    setNote(null);
+    setPreview(null);
+    history.replaceState(null, '', to === 'overview' ? location.pathname : `#${to}`);
+    scrollTo({ top: 0 });
+  };
+  const signOut = async () => {
     if (token) await apiFetch('/v1/auth/signout', { method: 'POST', token }).catch(() => undefined);
     saveCustomerToken(null);
     setToken(null);
-    setOverview(null);
+    setData(null);
     setPayments([]);
+    setVoice(null);
     setBackups(null);
-    setBanner(null);
+    setPreview(null);
+    setNote(null);
+    setPart('overview');
+    history.replaceState(null, '', location.pathname);
   };
 
-  const handleWake = async () => {
-    if (!token) return;
-    setActionBusy(true);
-    setBanner(null);
+  /** one request at a time; what it says when it worked, or why it didn't */
+  const run = async (work: (tok: string) => Promise<AccountWord | { text: string } | void>, again = true) => {
+    if (!token || busy) return;
+    setBusy(true);
+    setNote(null);
     try {
-      await apiFetch('/v1/computer/start', { method: 'POST', token });
-      setBanner({ kind: 'ok', text: lang === 'ar' ? 'أُرسل أمر تشغيل الكمبيوتر السحابي.' : 'Wake command sent to your cloud computer.' });
-      await refresh(token);
+      const said = await work(token);
+      if (said) setNote({ ok: true, text: typeof said === 'string' ? say(lang, said) : said.text });
+      if (again) await refresh(token);
     } catch (e) {
-      setBanner({ kind: 'err', text: refusalText(e, lang) });
+      const unverified = e instanceof ApiClientError && e.code === 'email_unverified' && !!data?.account.confirmEmail;
+      setNote({ ok: false, text: unverified ? EMAIL_WORDS[lang].said.needed : refusalText(e, lang) });
     } finally {
-      setActionBusy(false);
+      setBusy(false);
     }
   };
 
-  const handleRepair = async (kind: 'update' | 'recover') => {
-    if (!token) return;
-    setActionBusy(true);
-    setBanner(null);
-    try {
-      const r = await apiFetch<{ repair: unknown; message?: string }>('/v1/computer/repair', { method: 'POST', token, body: { kind } });
-      // nothing to update: the backend says so in place of a repair
-      setBanner({ kind: 'ok', text: !r.repair && r.message ? refusalText(r.message, lang) : lang === 'ar' ? 'أُضيف الإصلاح إلى قائمة الانتظار.' : 'The repair is in the queue.' });
-      await refresh(token);
-    } catch (e) {
-      setBanner({ kind: 'err', text: refusalText(e, lang) });
-    } finally {
-      setActionBusy(false);
-    }
+  const start = () => run(async (tok) => { await apiFetch('/v1/computer/start', { method: 'POST', token: tok }); return 'startSent'; });
+  const repair = (kind: 'update' | 'recover') => run(async (tok) => {
+    const r = await apiFetch<{ repair: unknown; message?: string }>('/v1/computer/repair', { method: 'POST', token: tok, body: { kind } });
+    // nothing to update: the server says so in place of a repair
+    return !r.repair && r.message ? { text: refusalText(r.message, lang) } : 'repairSent';
+  });
+  const showBackups = () => {
+    if (backups) return setBackups(null);
+    void run(async (tok) => { setBackups((await apiFetch<{ backups?: Backup[] }>('/v1/computer/backups', { token: tok })).backups ?? []); }, false);
   };
-
-  const handleLoadBackups = async () => {
-    if (!token) return;
-    setActionBusy(true);
-    try {
-      const r = await apiFetch<{ backups?: BackupItem[]; items?: BackupItem[] }>('/v1/computer/backups', { token });
-      setBackups(r.backups ?? r.items ?? []);
-    } catch (e) {
-      setBanner({ kind: 'err', text: refusalText(e, lang) });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const handlePlanAction = async (planId: string) => {
-    if (!token) return;
-    setActionBusy(true);
-    setBanner(null);
-    const hasSub = !!overview?.account.subscription && overview.account.subscription.status !== 'expired' && overview.account.subscription.status !== 'cancelled';
-    try {
-      if (!hasSub) {
-        const r = await apiFetch<{ checkoutUrl: string }>('/v1/billing/checkout', {
-          method: 'POST', token, body: { plan: planId, interval },
-        });
-        window.open(r.checkoutUrl, '_blank', 'noopener,noreferrer');
-        setBanner({ kind: 'ok', text: lang === 'ar' ? 'فُتحت صفحة الدفع في تبويب جديد.' : 'Checkout opened in a new tab.' });
-      } else {
-        const data = await apiFetch<PlanPreview>('/v1/billing/change-plan/preview', {
-          method: 'POST', token, body: { plan: planId, interval },
-        });
-        setPreview({ plan: planId, interval, data });
+  const pick = (plan: string) => {
+    const sub = data?.account.subscription;
+    const live = !!sub && !['expired', 'cancelled'].includes(sub.status);
+    void run(async (tok) => {
+      if (live) {
+        setPreview({ plan, interval, data: await apiFetch<PlanPreview>('/v1/billing/change-plan/preview', { method: 'POST', token: tok, body: { plan, interval } }) });
+        return;
       }
-    } catch (e) {
-      const unverified = e instanceof ApiClientError && e.code === 'email_unverified' && !!overview?.account.confirmEmail;
-      setBanner({ kind: 'err', text: unverified ? EMAIL_WORDS[lang].said.needed : refusalText(e, lang) });
-    } finally {
-      setActionBusy(false);
-    }
+      const r = await apiFetch<{ checkoutUrl: string }>('/v1/billing/checkout', { method: 'POST', token: tok, body: { plan, interval } });
+      window.open(r.checkoutUrl, '_blank', 'noopener,noreferrer');
+      return 'checkout';
+    }, false);
   };
+  const confirmChange = () => preview && run(async (tok) => {
+    await apiFetch('/v1/billing/change-plan', { method: 'POST', token: tok, body: { plan: preview.plan, interval: preview.interval } });
+    setPreview(null);
+    return preview.data.when === 'scheduled' ? 'changeSet' : 'changed';
+  });
+  const renewal = (cancel: boolean) => run(async (tok) => {
+    await apiFetch('/v1/billing/subscription', { method: 'POST', token: tok, body: { cancelAtPeriodEnd: cancel } });
+    return cancel ? 'cancelled' : 'kept';
+  });
+  const save = (name: string, phone: string) => run(async (tok) => {
+    await apiFetch('/v1/account/profile', { method: 'PATCH', token: tok, body: { name, phone: phone || null } });
+    return 'saved';
+  });
 
-  const handleConfirmPlanChange = async () => {
-    if (!token || !preview) return;
-    setActionBusy(true);
-    setBanner(null);
-    try {
-      await apiFetch('/v1/billing/change-plan', {
-        method: 'POST', token, body: { plan: preview.plan, interval: preview.interval },
-      });
-      setPreview(null);
-      setBanner({ kind: 'ok', text: lang === 'ar' ? 'تم تغيير الباقة.' : 'The plan was changed.' });
-      await refresh(token);
-    } catch (e) {
-      setBanner({ kind: 'err', text: refusalText(e, lang) });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  // with a renewal owed the paid period is over: the plan works until the day it would have been put on hold
-  const cancelWords = (): string => {
-    const s = overview?.account.subscription;
-    return s?.status === 'past_due' && s.pastDueEndsAt ? c.cancelOwed.replace('{date}', fmtDate(s.pastDueEndsAt, lang)) : c.cancelConfirm;
-  };
-  const handleToggleRenewal = async (cancel: boolean) => {
-    if (!token) return;
-    setActionBusy(true);
-    setBanner(null);
-    try {
-      await apiFetch('/v1/billing/subscription', { method: 'POST', token, body: { cancelAtPeriodEnd: cancel } });
-      setBanner({ kind: 'ok', text: cancel ? cancelWords() : (lang === 'ar' ? 'عاد التجديد التلقائي.' : 'Auto-renewal resumed.') });
-      await refresh(token);
-    } catch (e) {
-      setBanner({ kind: 'err', text: refusalText(e, lang) });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!token) return;
-    setActionBusy(true);
-    setBanner(null);
-    try {
-      await apiFetch('/v1/account/profile', { method: 'PATCH', token, body: { name: profName.trim(), phone: profPhone.trim() || null } });
-      setBanner({ kind: 'ok', text: c.profileSaved });
-      await refresh(token);
-    } catch (err) {
-      setBanner({ kind: 'err', text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
-  const sub = overview?.account.subscription;
-  const freeNow = !!sub?.free && sub.status === 'active';
-  const comp = overview?.computer;
-  const voiceSec = voice?.remainingSeconds ?? ((voice?.freeRemainingSeconds ?? 0) + (voice?.planRemainingSeconds ?? 0) + (voice?.boughtRemainingSeconds ?? 0));
-  const voiceMins = Math.max(0, Math.round(voiceSec / 60));
-
+  const sub = data?.account.subscription;
   return (
     <>
-      <Header lang={lang} path="/account/" />
-      <main id="main" className="portal-shell">
-        {booting || token ? <div className="portal-hero">
-          <div>
-            <p className="kicker">{c.kicker}</p>
-            <h1 ref={heading} tabIndex={-1}>{overview ? (overview.account.name || overview.account.email) : c.title}</h1>
-            <p>{overview ? <><bdi dir="ltr">{overview.account.email}</bdi> <EmailStatus lang={lang} account={overview.account} /></> : c.subtitle}</p>
-          </div>
-          {token ? (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="button button-outline button-sm" disabled={loading} onClick={() => void refresh(token)}>{c.refresh}</button>
-              <button type="button" className="button button-outline button-sm" onClick={() => void handleSignOut()}>{c.signOut}</button>
+      <Header lang={lang} path="/account/" mine={!!token} />
+      <main id="main" className="acct" data-look="auto">
+        <div className="wrap">
+          {!booting && !token ? <SignIn lang={lang} onToken={enter} /> : !data ? (
+            <div className="opening" role="status">
+              <h1 className="sr">{say(lang, 'title')}</h1>
+              <Mark eyes={booting || loading ? 'end' : 'closed'} />
+              <p>{say(lang, booting || loading ? 'opening' : 'failed')}</p>
+              {booting || loading ? null : <button type="button" className="btn" onClick={() => token && void refresh(token)}>{say(lang, 'retry')}</button>}
             </div>
-          ) : null}
-        </div> : null}
-
-        {banner ? <div className={`alert ${banner.kind === 'ok' ? 'alert-ok' : 'alert-err'}`} role="status">{banner.text}</div> : null}
-
-        {booting || (token && !overview && loading) ? (
-          <div className="panel-card center" style={{ padding: 48 }}><p>{lang === 'ar' ? 'يجري فتح الحساب…' : 'Loading your account…'}</p></div>
-        ) : !token ? (
-          <SignIn lang={lang} onToken={enter} />
-        ) : !overview ? null : (
-          <>
-            <VerifyEmail
-              key={overview.account.id}
-              lang={lang}
-              token={token}
-              account={overview.account}
-              onVerified={(fresh) => { enter(fresh ?? token); setBanner({ kind: 'ok', text: EMAIL_WORDS[lang].said.verified }); }}
-              onEnded={() => void refresh(token)}
-            />
-            <div className="kpi-grid">
-              <div className="kpi">
-                <span className="kpi-label">{c.kpiPlan}</span>
-                <div className="kpi-val">{sub?.plan ? sub.plan.toUpperCase() : c.noPlan}</div>
-                <div className="kpi-sub">{sub ? labelState(sub.cancelAtPeriodEnd ? 'cancelling' : sub.status) : '—'}</div>
-              </div>
-              <div className="kpi">
-                <span className="kpi-label">{c.kpiComputer}</span>
-                <div className="kpi-val">{labelState(comp?.state ?? 'none')}</div>
-                <div className="kpi-sub">{comp?.computer?.region ?? '—'}</div>
-              </div>
-              <div className="kpi">
-                <span className="kpi-label">{c.kpiVoice}</span>
-                <div className="kpi-val">{num(voiceMins)} {c.minutes}</div>
-                <div className="kpi-sub">{lang === 'ar' ? 'مكالمات صوتية بالعربية والإنجليزية' : 'Arabic & English voice'}</div>
-              </div>
-              <div className="kpi">
-                <span className="kpi-label">{c.kpiTeams}</span>
-                <div className="kpi-val">{num(overview.teams?.length ?? 0)}</div>
-                <div className="kpi-sub">{lang === 'ar' ? 'فِرق مشتركة' : 'Shared workspaces'}</div>
+          ) : (
+            <div className="acct-grid">
+              <Side lang={lang} account={data.account} part={part} onPart={go} onSignOut={() => void signOut()} />
+              <div className="view">
+                {note ? <div className={note.ok ? 'alert alert-ok' : 'alert alert-err'} role="status">{note.text}</div> : null}
+                <VerifyEmail
+                  key={data.account.id}
+                  lang={lang}
+                  token={token!}
+                  account={data.account}
+                  onVerified={(fresh) => { enter(fresh ?? token!); setNote({ ok: true, text: EMAIL_WORDS[lang].said.verified }); }}
+                  onEnded={() => void refresh(token!)}
+                />
+                {part === 'overview' ? <OverviewView lang={lang} data={data} voice={voice} faces={faces} backups={backups} busy={busy} heading={heading} onPart={go} onStart={() => void start()} onRepair={(k) => void repair(k)} onBackups={showBackups} />
+                  : part === 'plan' ? <PlanView lang={lang} sub={sub} faces={faces} interval={interval} preview={preview} busy={busy} heading={heading} onInterval={(i) => { setInterval(i); setPreview(null); }} onPick={pick} onConfirm={() => void confirmChange()} onBack={() => setPreview(null)} onRenewal={(c) => void renewal(c)} />
+                    : part === 'billing' ? <PaymentsView lang={lang} payments={payments} heading={heading} />
+                      : <ProfileView lang={lang} account={data.account} busy={busy} heading={heading} onSave={(n, p) => void save(n, p)} />}
               </div>
             </div>
-
-            <div className="tabs-bar" role="tablist">
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>{c.tabOverview}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'plan'} onClick={() => setTab('plan')}>{c.tabPlan}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'billing'} onClick={() => setTab('billing')}>{c.tabBilling}</button>
-              <button type="button" role="tab" className="tab-btn" aria-selected={tab === 'security'} onClick={() => setTab('security')}>{c.tabSecurity}</button>
-            </div>
-
-            {tab === 'overview' ? (
-              <div>
-                <div className="panel-card">
-                  <div className="panel-card-head">
-                    <h2>{c.personalComputer}</h2>
-                    <span className={pillClass(comp?.state)}>{labelState(comp?.state ?? 'none')}</span>
-                  </div>
-                  {comp?.computer ? (
-                    <>
-                      <div className="spec-list">
-                        <div className="spec-item"><small>{c.cpu}</small><strong>{num(comp.computer.shape?.cpu ?? 0)} vCPU</strong></div>
-                        <div className="spec-item"><small>{c.ram}</small><strong>{num(comp.computer.shape?.memory ?? 0)} GB</strong></div>
-                        <div className="spec-item"><small>{c.disk}</small><strong>{num(comp.computer.shape?.disk ?? 0)} GB</strong></div>
-                        <div className="spec-item"><small>{c.region}</small><strong>{comp.computer.region ?? 'riyadh-1'}</strong></div>
-                      </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
-                        <button type="button" className="button button-sm" disabled={actionBusy} onClick={() => void handleWake()}>{actionBusy ? c.waking : c.wake}</button>
-                        <button type="button" className="button button-outline button-sm" disabled={actionBusy} onClick={() => void handleRepair('update')}>{c.repairUpdate}</button>
-                        <button type="button" className="button button-outline button-sm" disabled={actionBusy} onClick={() => void handleRepair('recover')}>{c.repairRecover}</button>
-                        <button type="button" className="button button-outline button-sm" disabled={actionBusy} onClick={() => void handleLoadBackups()}>{c.loadBackups}</button>
-                      </div>
-                      {backups ? (
-                        <div style={{ marginTop: 18 }}>
-                          <h3 style={{ fontSize: 16, marginBottom: 8 }}>{c.backupsTitle}</h3>
-                          {backups.length === 0 ? <p className="field-hint">{c.noBackups}</p> : (
-                            <div className="data-table-wrap">
-                              <table className="data-table">
-                                <thead><tr><th>ID</th><th>{c.colPurpose}</th><th>{c.colDate}</th></tr></thead>
-                                <tbody>
-                                  {backups.map((b) => (
-                                    <tr key={b.id}><td className="mono">{b.id}</td><td>{b.kind}</td><td>{fmtDateTime(b.createdAt, lang)}</td></tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </div>
-                      ) : null}
-                    </>
-                  ) : (
-                    <div>
-                      <p style={{ color: 'var(--muted)', marginBottom: 14 }}>{c.noComputer}</p>
-                      <button type="button" className="button button-sm" onClick={() => setTab('plan')}>{c.choosePlan}</button>
-                    </div>
-                  )}
-                </div>
-
-                {overview.teams && overview.teams.length > 0 ? (
-                  <div className="panel-card">
-                    <div className="panel-card-head"><h2>{c.teamComputers}</h2></div>
-                    <div className="data-table-wrap">
-                      <table className="data-table">
-                        <thead><tr><th>{c.name}</th><th>{c.colPlan}</th><th>{c.colStatus}</th></tr></thead>
-                        <tbody>
-                          {overview.teams.map((tm) => (
-                            <tr key={tm.team.id}>
-                              <td><strong>{tm.team.name}</strong></td>
-                              <td>{tm.team.plan ?? '—'}</td>
-                              <td><span className={pillClass(tm.computer?.state)}>{labelState(tm.computer?.state ?? 'none')}</span></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {tab === 'plan' ? (
-              <div>
-                {sub ? (
-                  <div className="panel-card">
-                    <div className="panel-card-head">
-                      <h2>{c.currentSub}</h2>
-                      <span className={pillClass(sub.cancelAtPeriodEnd ? 'cancelling' : sub.status)}>{labelState(sub.cancelAtPeriodEnd ? 'cancelling' : sub.status)}</span>
-                    </div>
-                    <div className="spec-list">
-                      <div className="spec-item"><small>{c.colPlan}</small><strong>{sub.plan.toUpperCase()} ({sub.interval === 'yearly' ? c.yearly : c.monthly})</strong></div>
-                      {freeNow ? <div className="spec-item"><small>{lang === 'ar' ? 'السعر' : 'Price'}</small><strong>{lang === 'ar' ? 'مجانا' : 'Free'}</strong></div> : null}
-                      {!freeNow || sub.cancelAtPeriodEnd ? <div className="spec-item"><small>{sub.cancelAtPeriodEnd ? c.endsOn : c.renewsOn}</small><strong>{fmtDate((sub.cancelAtPeriodEnd && sub.status === 'past_due' && sub.pastDueEndsAt) || sub.periodEnd, lang)}</strong></div> : null}
-                      {sub.offer ? <div className="spec-item"><small>{lang === 'ar' ? 'سعر العرض' : 'Offer price'}</small><strong>{fmtSar(sub.offer.priceHalalas, lang)}</strong></div> : null}
-                    </div>
-                    {freeNow ? <p className="field-hint" style={{ marginTop: 12 }}>{lang === 'ar' ? 'الباقة مجانية، ولا يوجد ما يُدفع أو يُلغى. لتغييرها راسل الدعم.' : 'Your plan is free, so there’s nothing to pay or cancel. Write to support to change it.'}</p> : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginTop: 12 }}>
-                      <button type="button" className={sub.cancelAtPeriodEnd ? 'button button-sm' : 'button button-outline button-sm'} disabled={actionBusy} onClick={() => void handleToggleRenewal(!sub.cancelAtPeriodEnd)}>
-                        {sub.cancelAtPeriodEnd ? c.keepPlan : c.cancelRenewal}
-                      </button>
-                      <span className="field-hint">{cancelWords()}</span>
-                    </div>}
-                  </div>
-                ) : null}
-
-                {preview ? (
-                  <div className="panel-card" style={{ borderColor: 'var(--moss)' }}>
-                    <div className="panel-card-head">
-                      <h2>{c.confirmChange}: {preview.plan.toUpperCase()}</h2>
-                    </div>
-                    <p style={{ marginBottom: 14, color: 'var(--ink-2)' }}>
-                      {preview.data.message || (preview.data.amountDueHalalas !== undefined
-                        ? `${lang === 'ar' ? 'المبلغ المستحق الآن:' : 'Amount due now:'} ${fmtSar(preview.data.amountDueHalalas, lang)}`
-                        : lang === 'ar' ? 'سيُطبّق تغيير الباقة على الاشتراك.' : 'The plan change will be applied to your subscription.')}
-                    </p>
-                    <div style={{ display: 'flex', gap: 10 }}>
-                      <button type="button" className="button button-sm" disabled={actionBusy} onClick={() => void handleConfirmPlanChange()}>{c.confirmChange}</button>
-                      <button type="button" className="button button-outline button-sm" onClick={() => setPreview(null)}>{c.cancelPreview}</button>
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="panel-card">
-                  <div className="panel-card-head">
-                    <h2>{c.choosePlan}</h2>
-                    <div className="auth-tabs" style={{ margin: 0, minWidth: 260 }}>
-                      <button type="button" className="auth-tab" aria-selected={interval === 'monthly'} onClick={() => setInterval('monthly')}>{c.monthly}</button>
-                      <button type="button" className="auth-tab" aria-selected={interval === 'yearly'} onClick={() => setInterval('yearly')}>{c.yearly}</button>
-                    </div>
-                  </div>
-                  <div className="kpi-grid" style={{ marginBottom: 0 }}>
-                    {PERSONAL.map((p) => {
-                      const isCur = sub?.plan === p.id && sub?.interval === interval;
-                      const priceSar = interval === 'yearly' ? yearly(p.monthly) : p.monthly;
-                      return (
-                        <div key={p.id} className={p.recommended ? 'plan plan-pop' : 'plan'}>
-                          <h3>{p.id.toUpperCase()}</h3>
-                          <p className="price">
-                            <b>{num(priceSar)}</b>
-                            <span>{lang === 'ar' ? 'ر.س' : 'SAR'}</span>
-                            <small>{interval === 'yearly' ? (lang === 'ar' ? 'سنويا' : 'per year') : (lang === 'ar' ? 'شهريا' : 'per month')}</small>
-                          </p>
-                          <p className="field-hint">{p.shape.cpu} vCPU · {p.shape.memory} GB · {p.shape.disk} GB</p>
-                          <p className="field-hint">{num(p.voiceHours)} {lang === 'ar' ? 'ساعات صوت شهريا' : 'voice hrs/mo'}</p>
-                          <div className="plan-cta">
-                            {isCur ? (
-                              <span className="pill pill-ok">{c.currentTag}</span>
-                            ) : freeNow ? null : (
-                              <button type="button" className={p.recommended ? 'button button-sm' : 'button button-outline button-sm'} style={{ width: '100%' }} disabled={actionBusy} onClick={() => void handlePlanAction(p.id)}>
-                                {sub ? c.previewBtn : c.subscribeBtn}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className="field-hint" style={{ marginTop: 14 }}>
-                    <a href={href(lang, '/pricing/')} className="arrow-link">{lang === 'ar' ? 'مقارنة الباقات' : 'Compare plans'}</a>
-                  </p>
-                </div>
-              </div>
-            ) : null}
-
-            {tab === 'billing' ? (
-              <div className="panel-card">
-                <div className="panel-card-head"><h2>{c.billingTitle}</h2></div>
-                {payments.length === 0 ? (
-                  <p style={{ color: 'var(--muted)' }}>{c.billingEmpty}</p>
-                ) : (
-                  <div className="data-table-wrap">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>{c.colDate}</th>
-                          <th>{c.colOrder}</th>
-                          <th>{c.colPurpose}</th>
-                          <th>{c.colPlan}</th>
-                          <th>{c.colAmount}</th>
-                          <th>{c.colStatus}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {payments.map((p) => (
-                          <tr key={p.id}>
-                            <td>{fmtDateTime(p.at, lang)}</td>
-                            <td className="mono">{p.id}</td>
-                            <td>{labelState(p.purpose)}</td>
-                            <td>{p.plan ? p.plan.toUpperCase() : '—'}</td>
-                            <td>
-                              <strong>{fmtSar(p.amount, lang)}</strong>
-                              {p.refundedHalalas > 0 ? <div className="field-hint">-{fmtSar(p.refundedHalalas, lang)}</div> : null}
-                            </td>
-                            <td><span className={pillClass(p.status)}>{labelState(p.status)}</span></td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            ) : null}
-
-            {tab === 'security' ? (
-              <div className="panel-grid-2">
-                <form className="panel-card" onSubmit={(e) => void handleSaveProfile(e)}>
-                  <div className="panel-card-head"><h2>{c.profileTitle}</h2></div>
-                  <div className="field">
-                    <label htmlFor="prof-email">{c.email}</label>
-                    <input id="prof-email" dir="ltr" value={overview.account.email} disabled />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="prof-name">{c.name}</label>
-                    <input id="prof-name" value={profName} onChange={(e) => setProfName(e.target.value)} maxLength={120} />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="prof-phone">{c.phone}</label>
-                    <input id="prof-phone" dir="ltr" placeholder="05xxxxxxxx" value={profPhone} onChange={(e) => setProfPhone(e.target.value)} maxLength={40} />
-                  </div>
-                  <button type="submit" className="button button-sm" disabled={actionBusy}>{c.saveProfile}</button>
-                </form>
-              </div>
-            ) : null}
-          </>
-        )}
+          )}
+        </div>
       </main>
       <Footer lang={lang} />
     </>

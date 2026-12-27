@@ -8,6 +8,7 @@ import '../../packages/avatar/src/avatar.css';
 import '../../packages/brand/src/mark.css';
 import '@/app/site.css';
 import '@/app/pages.css';
+import '@/app/account.css';
 import { siteVars } from '@/lib/palette';
 import type { Lang } from '@/lib/strings';
 
