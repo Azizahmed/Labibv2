@@ -3,7 +3,7 @@
  * (app/(ar) and app/(en)), so the static HTML carries the right `lang` and `dir` before any script runs.
  */
 import { preload } from 'react-dom';
-import { WEB_FONT, webFontCss, webVars } from '@labib/brand';
+import { webVars } from '@labib/brand';
 import '../../packages/avatar/src/avatar.css';
 import '../../packages/brand/src/mark.css';
 import '@/app/site.css';
@@ -13,9 +13,14 @@ import { siteVars } from '@/lib/palette';
 import type { Lang } from '@/lib/strings';
 
 const at = (file: string) => `/brand/${file}`;
-/** headings: Alexandria (Open Font License, fonts/Alexandria-OFL.txt), every weight in one file for each script */
-const HEAD_FONT = ([['arabic', 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC'], ['latin', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-200B,U+2012-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD']] as const)
-  .map(([script, range]) => `@font-face{font-family:"Labib Head";font-weight:100 900;font-style:normal;font-display:swap;src:url("${at(`Alexandria-${script}.woff2`)}") format("woff2");unicode-range:${range}}`).join('');
+/**
+ * Thmanyah, the app's own font (the owner, 2026-12-27). Titles: Serif Display, drawn small, so a tenth larger. The rest: Serif
+ * Text. Its licence asks for Thmanyah's written yes before a website serves the files; the owner asked them, was told yes by
+ * phone, and chose to publish while the written answer is on its way. If it is refused, revert the commit that added this.
+ */
+const FONTS = ([['Labib Head', 'serifdisplay', '110%', [['Medium', 500], ['Bold', 700], ['Black', 900]]], ['Labib Text', 'seriftext', '100%', [['Regular', 400], ['Medium', 500], ['Bold', 700]]]] as const)
+  .flatMap(([family, cut, size, weights]) => weights.map(([name, weight]) => `@font-face{font-family:"${family}";font-weight:${weight};size-adjust:${size};font-style:normal;font-display:swap;src:url("${at(`thmanyah${cut}-${name}.woff2`)}") format("woff2")}`)).join('');
+const STACK = '"Labib Text", "Segoe UI", Tahoma, system-ui, serif';
 
 /**
  * The fonts and the colours. A page with `data-look='auto'` is dark when the device is, unless the reader chose otherwise
@@ -25,7 +30,7 @@ const HEAD_FONT = ([['arabic', 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,
 const THEMES = (() => {
   const page = (theme: 'light' | 'dark') => `${webVars(theme)};${siteVars[theme]}`;
   const dark = (when: string) => `:root${when}:has([data-look='auto']){${page('dark')}}:root${when}:has([data-look='auto']) .kit-look{${webVars('dark')};--ink-2:#d6d5c6;--card:var(--raised)}`;
-  return `:root{${page('light')};--font:${WEB_FONT.stack};--head:"Labib Head",${WEB_FONT.stack}}.kit-look{${webVars('light')};--ink-2:#3d453a;--card:var(--raised)}@media (prefers-color-scheme:dark){${dark(":not([data-theme='light'])")}}${dark("[data-theme='dark']")}`;
+  return `:root{${page('light')};--font:${STACK};--head:"Labib Head",${STACK}}.kit-look{${webVars('light')};--ink-2:#3d453a;--card:var(--raised)}@media (prefers-color-scheme:dark){${dark(":not([data-theme='light'])")}}${dark("[data-theme='dark']")}`;
 })();
 
 /** before the first paint, so a chosen look never flashes the other one */
@@ -33,10 +38,10 @@ const CHOSEN = `try{var t=localStorage.getItem('labib:look');if(t==='light'||t==
 
 /** what the site's `<head>` needs before anything shows */
 export function LookHead() {
-  preload(at(WEB_FONT.files[0].file), { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
+  preload(at('thmanyahseriftext-Regular.woff2'), { as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' });
   return (
     <head>
-      <style dangerouslySetInnerHTML={{ __html: webFontCss(at) + HEAD_FONT + THEMES }} />
+      <style dangerouslySetInnerHTML={{ __html: FONTS + THEMES }} />
       <script dangerouslySetInnerHTML={{ __html: CHOSEN }} />
       <noscript><style>{'.needs-js{display:none!important}'}</style></noscript>
     </head>
