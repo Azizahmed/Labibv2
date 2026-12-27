@@ -18,6 +18,7 @@
     "@labib/genui": "workspace:*",
     "@labib/knowledge": "workspace:*",
     "@labib/notes": "workspace:*",
+    "@labib/photos": "workspace:*",
     "@labib/share": "workspace:*",
     "@labib/tasks": "workspace:*",
     "@labib/webmcp": "workspace:*",

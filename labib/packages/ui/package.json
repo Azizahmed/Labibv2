@@ -55,6 +55,7 @@
     "./shares": "./src/shares/index.tsx",
     "./agentShare": "./src/agentShare/index.tsx",
     "./folders": "./src/folders/index.tsx",
+    "./photos": "./src/photos/index.tsx",
     "./chatLook": "./src/chatLook/index.ts",
     "./theme": "./src/theme/index.ts",
     "./segmented": "./src/segmented/index.ts",

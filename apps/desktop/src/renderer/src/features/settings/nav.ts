@@ -1,7 +1,7 @@
 import { AppsAdd, type LucideIcon } from '../../components/ui/icons';
 import {
   SettingsBlocks, SettingsCard, SettingsChart, SettingsDevices, SettingsDownload, SettingsDrive, SettingsFileText, SettingsGear, SettingsInfo,
-  SettingsLink /* LABIB: Shared pages */, SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
+  SettingsImage /* LABIB: Photos */, SettingsLink /* LABIB: Shared pages */, SettingsMic, SettingsMonitor, SettingsSend, SettingsShield, SettingsSun, SettingsUpload, SettingsUser, SettingsUsers, SettingsVault,
 } from './settingsIcons';
 import type { SettingsSection } from '../../lib/store';
 import { ACP_REGISTRY } from '@appubot/protocol';
@@ -116,6 +116,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   { id: 'shares', icon: SettingsLink, get label() { return t('labib.shares.nav'); }, get description() { return t('labib.shares.desc'); } },
   // LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders), its words Labib's (`labib.folders.*`)
   { id: 'folders', icon: SettingsDrive, get label() { return t('labib.folders.nav'); }, get description() { return t('labib.folders.desc'); } },
+  // LABIB: Settings › Agent capabilities › Photos (@labib/ui/photos), its words Labib's (`labib.photos.*`)
+  { id: 'photos', icon: SettingsImage, get label() { return t('labib.photos.nav'); }, get description() { return t('labib.photos.desc'); } },
 ];
 
 export function settingsPage(id: SettingsSection): SettingsPage {
@@ -139,6 +141,7 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   row('ai', 'usage'),
   row('ai', 'instructions'),
   row('ai', 'voice'),
+  row('ai', 'photos'), // LABIB: photos by API
   row('ai', 'folders'), // LABIB: the folders agents may use
   // what bots reach and what reaches them: apps and the Vault's saved logins beside them first
   row('connections', 'apps'),
@@ -343,6 +346,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'transfer', title: TRANSFER_FILES_TITLE, keywords: 'transfer files folders mac read write save changes access documents desktop link lend' },
   // LABIB: the page itself, found by the systems it connects
   { section: 'channels', title: CONNECTIVITY_TITLE, keywords: 'telegram slack discord whatsapp microsoft teams messaging chat channels connect تيليجرام واتساب' },
+  tr('photos', 'labib.photos.group', 'photo photos image images picture generate create make openrouter muse meta nano banana gpt image flux api key claude صور صورة توليد مفتاح نانو بنانا'), // LABIB: photos by API
   { section: 'channels', title: 'Telegram bot', keywords: 'channel messaging enable' },
   { section: 'channels', title: 'Bot token', keywords: 'telegram botfather' },
   { section: 'channels', title: 'Allowed users', keywords: 'telegram username pair' },

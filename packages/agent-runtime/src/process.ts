@@ -61,6 +61,7 @@ import { APPUBOT_AI_PROVIDER_ID, CREDIT_MODELS_TEXT, creditModelAllowed, hasPerm
 import { TerminalManager } from './terminals';
 import { killGroup, killTree, processGroup, spawnCommand } from './spawn';
 import { capturedUrl, quirksFor } from './quirks';
+import { PhotoFolder } from './madePhotos'; // LABIB
 import { elicitationFields } from './elicitation';
 import type {
   AcpTrace, // LABIB: the Inspector's tap
@@ -235,6 +236,8 @@ export class AgentSession {
   private signingIn = false;
   /** the sign-in page the agent opened; outside `login` it means this session needs a login */
   private authUrl?: string;
+  /** LABIB: where the agent saves the photos it makes, when it doesn't send them (`AgentQuirks.photoFolder`) */
+  private photos?: PhotoFolder;
   init?: InitializeResponse;
 
   constructor(
@@ -487,6 +490,7 @@ export class AgentSession {
 
       this.applyModes(modes);
       this.applyConfigOptions(configOptions);
+      this.watchPhotos(); // LABIB
       this.started = true;
       this.info.state = 'ready';
 
@@ -512,6 +516,19 @@ export class AgentSession {
       await this.close(false);
       throw this.loginNeeded(err);
     }
+  }
+
+  /** LABIB: photos the agent saves in a folder of its own show in the reply; those of a conversation taken up again are old. */
+  private watchPhotos(): void {
+    const at = quirksFor(this.spec)?.photoFolder?.(this.spec, this.spawnSpec.env, this.info.id);
+    if (!at) return;
+    this.photos = new PhotoFolder(at.dir, at.root);
+    if (this.opts.resumeSessionId) this.photos.skip();
+  }
+
+  /** LABIB: the photos made since the last look, each a picture of its own in the reply (`settled`: the turn is over) */
+  private showPhotos(settled: boolean): void {
+    for (const p of this.photos?.fresh(settled) ?? []) this.emitOp(this.assembler.image(p.mimeType, p.data));
   }
 
   private stderrSuffix(): string {
@@ -691,6 +708,7 @@ export class AgentSession {
       }
       this.emitOp(op);
     }
+    if (update.sessionUpdate === 'tool_call_update' && update.status === 'completed' && !this.replaying) this.showPhotos(false); // LABIB
     if (update.sessionUpdate === 'config_option_update') {
       const cfg = extractConfig(update.configOptions);
       if (cfg.modelConfigId) this.modelConfigId = cfg.modelConfigId;
@@ -858,6 +876,7 @@ export class AgentSession {
       }
       throw err;
     } finally {
+      this.showPhotos(true); // LABIB: before the turn is reported over
       if (this.info.state === 'prompting') {
         this.info.state = 'ready';
         this.emitState();

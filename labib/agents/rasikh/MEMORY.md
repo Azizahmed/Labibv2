@@ -60,7 +60,7 @@ These are durable facts the code and the git log don't state. Each line is dated
 - The VM is not wired into the desktop app: `createLabibVm` is never called from `index.ts`.
 - There is no real OTP sender (SMS or email), and no EdfaPay or CranL keys yet.
 - `safety_rule_*` and hidden work during calls (PLAN 4.4) are not built.
-- Antigravity won't run on a cloud computer, because of its home folder's mode 0700.
+- Antigravity on a cloud computer: fixed 2026-12-27 (its home folder goes to the agents' user); works from the next computer image on.
 - `scripts/stamp-version.mjs`, `scripts/version-policy.mjs` and `version-policy.json` still point at AppuBot's release repo.
 - As of 2026-11-25 (PLAN §10, check it again before relying on it): GitHub Actions was not yet enabled for this private repo, though `labib-ci.yml` is ready.
 - As of 2026-11-25 (PLAN §7 and §10): the logo still needed a dark-lettered version for light backgrounds and an icon at 1024 px or larger.

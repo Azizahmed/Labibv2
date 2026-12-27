@@ -60,7 +60,7 @@ describe('Settings, a page in the main area', () => {
     expect(listed(draw('general'))).toEqual([
       // About sits alone under the groups, and What's new is a part of it (wave 5 #7, #11: aboutPage.test.ts)
       ['General settings & info', ['General', 'Appearance', 'Keyboard']],
-      ['Agent capabilities', ['Engines', 'Instructions', 'Voice', ...(SHOW_COMPUTER_SETTINGS ? ['Computer use'] : []), 'Folders']],
+      ['Agent capabilities', ['Engines', 'Instructions', 'Voice', 'Photos', ...(SHOW_COMPUTER_SETTINGS ? ['Computer use'] : []), 'Folders']],
       ['Integrations & data', ['Apps', 'Connectivity', 'Devices', 'Vault', 'Storage', 'Backups', 'API', 'Import']],
       ['Account & administration', ['Account', 'Billing', 'Usage', 'Permissions']],
     ]);
@@ -69,7 +69,7 @@ describe('Settings, a page in the main area', () => {
   it('gives each page its icon, and marks the open one', () => {
     const nav = column(draw('voice'));
     const rows = [...nav.matchAll(/<button type="button"[^>]*data-settings-page="([a-z-]+)"[^>]*>(.*?)<\/button>/gs)];
-    expect(rows.length).toBe(SHOW_COMPUTER_SETTINGS ? 21 : 20);
+    expect(rows.length).toBe(SHOW_COMPUTER_SETTINGS ? 22 : 21);
     for (const [, id, inner] of rows) expect(inner, id).toMatch(/^<svg/);
     expect(nav).toMatch(/aria-current="page" data-settings-page="voice"/);
     expect(nav.match(/aria-current="page"/g)).toHaveLength(1);

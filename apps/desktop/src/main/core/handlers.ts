@@ -122,6 +122,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   // LABIB: an agent's reference files (file_search, file_outline, file_read_section): only its own, by the bot id of its
   // session in the core (labib/packages/knowledge); adding, pinning and removing stay with the person
   'agent.knowledge.search', 'agent.knowledge.outline', 'agent.knowledge.read',
+  // LABIB: photos by API (generate_photo), into the calling session's own chat (labib/packages/photos); the key, the
+  // service and the day's limit stay with the person
+  'agent.photos.make',
   'computer.act', 'computer.batch', 'computer.screenshot', 'computer.status', 'files.sendToDevices', 'system.ping',
 ]);
 
@@ -237,6 +240,9 @@ export function checkRole(method: MethodName, params: unknown, cx: CallCtx): voi
       if (cx.member && method.startsWith('voice.cloud.') && method !== 'voice.cloud.voices') deny();
       // LABIB: and a cloud voice provider's key is typed on the computer only (the owner's phone may still pick, test and rename one)
       if (method === 'voice.cloud.save' && carriesSecret(params, 'key')) deny();
+      // LABIB: and so for photos by API: the key, the service and the limit are the computer's owner's, a key typed on it only
+      if (cx.member && method.startsWith('photos.') && method !== 'photos.get') deny();
+      if (method === 'photos.save' && carriesSecret(params, 'key')) deny();
       if (method === 'settings.update' && params && typeof params === 'object' && 'gateway' in params) deny();
       if (method.startsWith('backup.') && cx.member) deny();
       if (method === 'dashboard.allow' || method === 'dashboard.allowNetwork') deny();
@@ -342,6 +348,11 @@ async function withKnowledgeBot<T>(s: CoreCtx['s'], botId: string, cx: CallCtx, 
   const out = await change();
   if (k.hasReferences(botId) !== had) s.bots.scaffold(s.bots.get(botId) ?? bot, false);
   return out;
+}
+// LABIB: photos by API are Labib's (`CoreDeps.photos`); a core without them says so
+function photosOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['photos']> {
+  if (!s.photos) throw new RpcError('unavailable', 'Photos by API aren’t on this computer.');
+  return s.photos;
 }
 /** LABIB: the calling agent's own bot id, from its session (an agent's `knowledge` calls never name one) */
 function agentBotId(cx: CallCtx): string {
@@ -587,6 +598,17 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.knowledge.search': (p, cx) => knowledgeOf(s).search(agentBotId(cx), p),
     'agent.knowledge.outline': (p, cx) => knowledgeOf(s).outline(agentBotId(cx), p),
     'agent.knowledge.read': (p, cx) => knowledgeOf(s).read(agentBotId(cx), p),
+    // LABIB: photos by API (labib/packages/photos); a key is typed on the computer only (`checkRole`)
+    'photos.get': () => photosOf(s).get(),
+    'photos.save': (p) => photosOf(s).save(p),
+    'photos.delete': (p) => photosOf(s).remove(p),
+    'photos.use': (p) => photosOf(s).use(p),
+    'photos.test': (p) => photosOf(s).test(p),
+    'photos.models': (p) => photosOf(s).models(p),
+    'agent.photos.make': (p, cx) => {
+      if (!cx.agent?.botId || !cx.agent.threadId) throw new RpcError('forbidden', 'Only an agent session may make a photo.');
+      return photosOf(s).make({ botId: cx.agent.botId, threadId: cx.agent.threadId }, p);
+    },
     'agent.share.create': (p, cx) => shareOf(s).create(p, taskCaller(cx)),
     'agent.share.list': (_p, cx) => shareOf(s).list(taskCaller(cx)),
     'agent.share.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),
@@ -941,7 +963,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     },
 
     'settings.get': () => s.settings.get(),
-    // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses)
+    // LABIB: the cloud voice providers change through `voice.cloud.*` alone (their keys, their addresses), and photos by
+    // API through `photos.*`
     'settings.update': (p) => s.settings.update(withoutCloud(p)),
     'fileAccess.status': () => s.fileAccess.status(), // LABIB: Settings › Agent capabilities › Folders
     // LABIB: the person's own screens: this computer's window, and their devices on a cloud computer. A phone paired with

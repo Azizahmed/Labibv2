@@ -1886,7 +1886,8 @@ export class ChatService {
     const connectorsKey = this.ctx.s.connectors.signature(bot.id);
     // LABIB: and its reference-file tools, offered only while it has reference files (labib/packages/knowledge)
     const knowledge = !!this.ctx.s.knowledge?.hasReferences(bot.id);
-    const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}${knowledge ? '\nknowledge' : ''}`;
+    const photos = !!this.ctx.s.photos?.offered(thread.providerId); // LABIB: and generate_photo, once photos by API are set up (labib/packages/photos)
+    const appsKey = `${apps ? 'apps' : ''}\n${connectorsKey}${knowledge ? '\nknowledge' : ''}${photos ? '\nphotos' : ''}`;
     // macOS, Windows and Linux (computerUseSupported): elsewhere the bridge offers no computer tools
     const computerUse = bot.computerUse && this.ctx.s.settings.get().computer.enabled && computerUseSupported(process.platform);
     // a change of logins (the team's setting, the bot's person) restarts the agent with its conversation resumed
@@ -1921,6 +1922,7 @@ export class ChatService {
       apps,
       connectors: !!connectorsKey,
       knowledge, // LABIB: file_search, file_outline, file_read_section
+      photos, // LABIB: generate_photo
       cloud: !!this.ctx.deps.cloud,
       // a linked computer's files (its name is in the instructions too, so linking restarts the agent: the profile key)
       macFiles: this.ctx.s.macFiles.linkedName(),
@@ -2338,9 +2340,12 @@ export class ChatService {
       if (!idxMap.has(op.partIndex)) this.settleTail(run);
       const idx = this.mapIdx(idxMap, msg, op.partIndex, op.part);
       let part = this.mergeTerminalOutput(msg.parts[idx], structuredClone(op.part));
-      if (part.type === 'image' && part.data) part = this.externalizeImage({ mimeType: part.mimeType, data: part.data }, threadId).part;
+      if (part.type === 'image' && part.data) part = this.externalizeImage({ mimeType: part.mimeType, data: part.data }, threadId, true).part; // LABIB: a photo it made, as it made it
       setPart(msg, idx, part);
       this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex: idx, part });
+      // LABIB: a photo in the reply goes to the messenger the turn came from too, as a file it sends does
+      const photo = part.type === 'image' && part.fileId ? this.ctx.s.files.getRecord(part.fileId) : undefined;
+      if (photo) this.ctx.s.channels.fileSent(msg.id, this.ctx.s.files.toAttachment(photo));
       threads.touchMessage(threadId);
       this.backstopFloor(threadId, part);
       if (part.type === 'tool_call' && msg === run.agentMsg) this.armOpeningNote(run, msg, idx);
@@ -2488,6 +2493,36 @@ export class ChatService {
     threads.addMessage(m);
     threads.flush(threadId);
     return { messageId: m.id, partIndex: 0 };
+  }
+
+  /** LABIB: the photo of these bytes that the reply being written shows as a picture, if it does */
+  shownPhoto(threadId: string, sha256: string): FileRecord | undefined {
+    for (const msg of this.openReplies(threadId)) {
+      for (const p of msg.parts) {
+        const rec = p.type === 'image' && p.fileId ? this.ctx.s.files.getRecord(p.fileId) : undefined;
+        if (rec?.sha256 === sha256) return rec;
+      }
+    }
+    return undefined;
+  }
+
+  /** LABIB: that photo (`shownPhoto`), sent as a file too: the file takes the picture's place in the reply */
+  sendShownPhoto(threadId: string, fileId: string, part: Part): void {
+    for (const msg of this.openReplies(threadId)) {
+      const partIndex = msg.parts.findIndex((p) => p.type === 'image' && p.fileId === fileId);
+      if (partIndex < 0) continue;
+      setPart(msg, partIndex, part);
+      msg.updatedAt = Date.now();
+      this.ctx.bus.emit('message.part', { threadId, messageId: msg.id, partIndex, part: structuredClone(part) });
+      this.ctx.s.threads.touchMessage(threadId);
+      return;
+    }
+  }
+
+  /** LABIB: the reply being written, and those before it in the same turn */
+  private openReplies(threadId: string): Message[] {
+    const run = this.runs.get(threadId);
+    return run?.agentMsg ? [run.agentMsg, ...(run.earlier ?? []).map((e) => e.msg)] : [];
   }
 
   /**
@@ -2734,6 +2769,7 @@ export class ChatService {
   private externalizeImage(
     img: { mimeType: string; data: string },
     threadId: string,
+    asIs = false, // LABIB: a photo an agent made keeps its quality
   ): { part: Extract<Part, { type: 'image' }>; promptImage: { mimeType: string; data: string } } {
     const PNG_COMPRESS_MIN_BYTES = 500 * 1024;
     let buf: Buffer;
@@ -2742,7 +2778,7 @@ export class ChatService {
     let storeBuf = buf;
     let storeMime = img.mimeType;
     let storeData = img.data;
-    if (img.mimeType === 'image/png' && buf.byteLength > PNG_COMPRESS_MIN_BYTES && this.ctx.deps.imageCodec) {
+    if (!asIs && img.mimeType === 'image/png' && buf.byteLength > PNG_COMPRESS_MIN_BYTES && this.ctx.deps.imageCodec) {
       try {
         const encoded = this.ctx.deps.imageCodec.encode(img.data, { maxDim: 4096, quality: 0.9 });
         if (encoded) {

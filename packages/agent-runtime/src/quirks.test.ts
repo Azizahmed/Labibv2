@@ -64,6 +64,43 @@ describe('quirks', () => {
       expect(existsSync(join(root, 'data', 'agent-tmp', 'antigravity-acp', 'cacerts.txt'))).toBe(false);
       expect(q.isQuestion!('interaction_42')).toBe(true);
       expect(q.isQuestion!('tool_1')).toBe(false);
+      // LABIB: the older agent takes none of the newer one's flags
+      expect(q.args!(ctx.spec, { GEMINI_HOME: agyHome })).toEqual([]);
+      expect(q.loginArgs!(ctx.spec, 'oauth-personal', { GEMINI_HOME: agyHome })).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  // LABIB: Antigravity 1.6 on (`antigravity acp`), and a cloud computer, where the core and the agents are two users
+  it("keep Antigravity's newer agent in its own folder, handed to the agents' user", () => {
+    const root = mkdtempSync(join(tmpdir(), 'appubot-quirks-'));
+    try {
+      const dataDir = join(root, 'data');
+      mkdirSync(dataDir);
+      const owned: string[] = [];
+      const cli = spec({ command: '/x/antigravity', args: ['acp', '--process-per-session'] });
+      const ctx: QuirkCtx = { spec: cli, dataDir, platform: 'linux', home: join(root, 'home'), own: (p) => { owned.push(p); } };
+      const q = quirksFor(cli)!;
+      const env = q.env(ctx);
+      const home = join(dataDir, 'agent-homes', 'antigravity-acp');
+      expect(new Set(owned)).toEqual(new Set([home, join(dataDir, 'agent-homes'), join(dataDir, 'agent-tmp', 'antigravity-acp'), join(dataDir, 'agent-tmp')]));
+      expect(q.args!(cli, env)).toEqual([`--gemini-dir=${home}`]);
+      expect(q.loginArgs!(cli, 'oauth-personal', env)).toEqual(['acp', '--login', `--gemini-dir=${home}`]);
+      expect(q.loginArgs!(cli, 'gemini-api-key', env)).toBeUndefined();
+      // a member's own logins: their home folder, no flag
+      expect(q.args!(cli, { HOME: '/homes/bo' })).toEqual([]);
+      expect(q.photoFolder!(cli, env, 'abc-123')).toEqual({ dir: join(home, 'antigravity-cli', 'brain', 'abc-123'), root: home });
+      expect(q.photoFolder!(cli, { HOME: '/homes/bo' }, 'abc')).toEqual({ dir: join('/homes/bo', '.gemini', 'antigravity-cli', 'brain', 'abc'), root: join('/homes/bo', '.gemini') });
+      expect(q.photoFolder!(cli, env, '../x')).toBeUndefined();
+      // it keeps its login itself: nothing written into its folder for it
+      q.beforeLogin!(ctx, 'oauth-personal', {});
+      expect(existsSync(join(home, 'antigravity-acp'))).toBe(false);
+      // the folders an earlier version made are handed over too
+      owned.length = 0;
+      q.env(ctx);
+      expect(owned).toContain(home);
+      expect(owned).toContain(join(dataDir, 'agent-homes'));
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

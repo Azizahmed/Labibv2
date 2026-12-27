@@ -27,7 +27,7 @@ describe('the four groups', () => {
     expect(pages('general')).toEqual(['general', 'appearance', 'keyboard']);
     // Account, Billing, Usage, Permissions, Workspace as he listed them; Team (only on a team) after
     expect(pages('account')).toEqual(['account', 'billing', 'usage', 'permissions', 'workspace', 'team']);
-    expect(pages('agents')).toEqual(['providers', 'instructions', 'voice', 'computer', 'folders']);
+    expect(pages('agents')).toEqual(['providers', 'instructions', 'voice', 'photos', 'computer', 'folders']);
     // Apps, Connectivity, Devices, Vault, Storage, Import, Shared pages as he listed them; Backups and API after Storage
     // (waves 4A, 4C); Transfer after
     expect(pages('integrations')).toEqual(['apps', 'channels', 'devices', 'vault', 'storage', 'backups', 'api', 'import', 'shares', 'transfer']);
@@ -49,7 +49,7 @@ describe('the four groups', () => {
 
   it('list only the pages that show here', () => {
     expect(settingsGroupPages('account', (p) => p !== 'team' && p !== 'workspace')).toEqual(['account', 'billing', 'usage', 'permissions']);
-    expect(settingsGroupPages('agents', (p) => p !== 'computer' && p !== 'folders')).toEqual(['providers', 'instructions', 'voice']);
+    expect(settingsGroupPages('agents', (p) => p !== 'computer' && p !== 'folders')).toEqual(['providers', 'instructions', 'voice', 'photos']);
   });
 
   it('have no tabs left: no tab row, no tab keys, no tab kept per section', () => {

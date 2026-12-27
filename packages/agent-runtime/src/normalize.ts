@@ -4,6 +4,7 @@
  */
 import type { ContentBlock, SessionConfigOption, SessionUpdate, ToolCallContent, ToolCallUpdate } from '@agentclientprotocol/sdk/unstable';
 import { tidyModels, type Part, type SessionMode, type SessionModel, type SlashCommand, type ToolContent } from '@appubot/protocol';
+import { isPhotoTool, withoutData } from './madePhotos'; // LABIB: a photo an agent made shows in the reply
 import type { ClaudeRateLimitInfo, TurnOp } from './types';
 
 export type ToolCallPart = Extract<Part, { type: 'tool_call' }>;
@@ -262,6 +263,10 @@ export class TurnAssembler {
   /** the next text or thought starts a part of its own (a message was steered into the turn) */
   private split = false;
 
+  // LABIB: the pictures of a photo step already put in the reply (by tool call), and each step's raw tool name
+  private shownPhotos = new Map<string, Set<string>>();
+  private toolNames = new Map<string, string>();
+
   /** What the agent says next starts a new part, whatever came last. */
   cut(): void {
     this.split = true;
@@ -270,6 +275,8 @@ export class TurnAssembler {
   reset(): void {
     this.split = false;
     this.bridgeTools.clear();
+    this.shownPhotos.clear();
+    this.toolNames.clear();
     this.parts = [];
     this.toolIndex.clear();
     this.planIndex = undefined;
@@ -407,10 +414,7 @@ export class TurnAssembler {
       const res = block.resource as { text?: string };
       if (typeof res.text === 'string') text = res.text;
     } else if (block.type === 'image') {
-      const part: Part = { type: 'image', mimeType: block.mimeType, data: block.data };
-      const partIndex = this.parts.length;
-      this.parts.push(part);
-      return [{ op: 'part', partIndex, part: structuredClone(part) }];
+      return [this.image(block.mimeType, block.data)];
     }
     if (text === undefined || text === '') return [];
     const lastIndex = this.parts.length - 1;
@@ -424,6 +428,35 @@ export class TurnAssembler {
     const partIndex = this.parts.length;
     this.parts.push({ type: kind, text });
     return [{ op: 'delta', partIndex, partType: kind, delta: text }];
+  }
+
+  /** LABIB: a picture of its own in the reply (also for one the runtime found itself: `PhotoFolder`). */
+  image(mimeType: string, data: string): TurnOp {
+    const part: Part = { type: 'image', mimeType, data };
+    const partIndex = this.parts.length;
+    this.parts.push(part);
+    return { op: 'part', partIndex, part: structuredClone(part) };
+  }
+
+  /**
+   * LABIB: a finished step that made pictures (Codex's "Image generation", an app's `generate_image`) hands them to the
+   * reply, each once, and keeps only its words: they showed nowhere but in the step's details before.
+   */
+  private liftPhotos(part: ToolCallPart): TurnOp[] {
+    if (part.status !== 'completed') return [];
+    const pictures = part.content.filter((c): c is Extract<ToolContent, { type: 'image' }> => c.type === 'image' && !!c.data);
+    if (!pictures.length || !isPhotoTool([this.toolNames.get(part.toolCallId), part.title], part.kind)) return [];
+    const shown = this.shownPhotos.get(part.toolCallId) ?? new Set<string>();
+    this.shownPhotos.set(part.toolCallId, shown);
+    part.content = part.content.filter((c) => c.type !== 'image');
+    if (part.rawOutput !== undefined) part.rawOutput = withoutData(part.rawOutput, pictures.map((p) => p.data));
+    const ops: TurnOp[] = [];
+    for (const p of pictures) {
+      if (shown.has(p.data)) continue;
+      shown.add(p.data);
+      ops.push(this.image(p.mimeType, p.data));
+    }
+    return ops;
   }
 
   private convertContent(content: ToolCallContent[] | null | undefined): ToolContent[] {
@@ -471,7 +504,9 @@ export class TurnAssembler {
     this.toolIndex.set(update.toolCallId, partIndex);
     const bridge = bridgeToolName(update.title);
     if (bridge) this.bridgeTools.set(update.toolCallId, bridge);
-    return [{ op: 'part', partIndex, part: structuredClone(part) }];
+    if (update.name) this.toolNames.set(update.toolCallId, update.name);
+    const photos = this.liftPhotos(part); // LABIB
+    return [{ op: 'part', partIndex, part: structuredClone(part) }, ...photos];
   }
 
   /** Merge a (partial) tool call update. Creates the part if the toolCallId is unknown. */
@@ -513,6 +548,8 @@ export class TurnAssembler {
       part.locations = update.locations.map((l) => ({ path: l.path, ...(typeof l.line === 'number' ? { line: l.line } : {}) }));
     }
     this.fillTerminals(part);
-    return [{ op: 'part', partIndex: idx, part: structuredClone(part) }];
+    if (update.name) this.toolNames.set(update.toolCallId, update.name);
+    const photos = this.liftPhotos(part); // LABIB
+    return [{ op: 'part', partIndex: idx, part: structuredClone(part) }, ...photos];
   }
 }

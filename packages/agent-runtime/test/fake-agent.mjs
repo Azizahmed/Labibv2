@@ -2,6 +2,7 @@
 // Minimal ACP agent over stdio for tests. Uses the SDK's AgentSideConnection.
 import { AGENT_METHODS, CLIENT_METHODS, PROTOCOL_VERSION, RequestError, agent, ndJsonStream } from '@agentclientprotocol/sdk/unstable';
 import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs'; // LABIB
 import { Readable, Writable } from 'node:stream';
 
 const SIGN_IN = 'https://accounts.google.com/o/oauth2/v2/auth?response_type=code&state=abc&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2F';
@@ -169,6 +170,20 @@ class FakeAgent {
 
     if (text.startsWith('env:')) {
       await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${process.env[text.slice(4)] ?? '(unset)'}${s.resumed ? ' resumed' : ''}` } });
+      return { stopReason: 'end_turn' };
+    }
+
+    // LABIB: a photo made as Antigravity makes one: saved in its own folder, never sent
+    if (text === 'photo') {
+      const dir = `${process.env.GEMINI_HOME}/antigravity-cli/brain/${sid}`;
+      const png = (s) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]), Buffer.from(s.repeat(40)), Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82])]);
+      mkdirSync(dir, { recursive: true });
+      await this.update(sid, { sessionUpdate: 'tool_call', toolCallId: 'g1', title: 'invoke_subagent', kind: 'other', status: 'in_progress' });
+      writeFileSync(`${dir}/cat_1.png`, png('cat'));
+      await this.update(sid, { sessionUpdate: 'tool_call_update', toolCallId: 'g1', status: 'completed' });
+      await new Promise((r) => setTimeout(r, 100));
+      await this.update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Here it is. ' + process.argv.slice(2).join(' ') } });
+      writeFileSync(`${dir}/dog_2.png`, png('dog'));
       return { stopReason: 'end_turn' };
     }
 

@@ -67,6 +67,28 @@ describe('runtime against fake ACP agent', () => {
     await runtime?.shutdown();
   });
 
+  // LABIB: Antigravity saves the photos it makes in its own folder and sends none of them
+  it("shows the photos Antigravity saved in its folder, each once, and starts it on that folder", async () => {
+    ops = [];
+    runtime = createAgentRuntime({ hooks: { requestPermission: async () => null, onTurnOp: (sessionId, op) => ops.push({ sessionId, op }), onSessionState: () => {}, log: () => {} }, dataDir: join(dir, 'agy') });
+    // the older kind runs the fake on "$node" (the newer one's flags are the quirk's own: quirks.test.ts)
+    runtime.setProviders([{ id: 'antigravity-acp', name: 'Antigravity', command: process.execPath, args: [FAKE, 'acp'], env: {} }]);
+    const s = await runtime.createSession({ providerId: 'antigravity-acp', cwd: dir });
+    const photos = () => ops.flatMap((o) => (o.op.op === 'part' && o.op.part.type === 'image' ? [Buffer.from(o.op.part.data ?? '', 'base64').toString('latin1').match(/cat|dog/)?.[0]] : []));
+    await runtime.prompt(s.id, [{ type: 'text', text: 'photo' }]);
+    // the first as its step ended (before the words), the second at the turn's end
+    expect(photos()).toEqual(['cat', 'dog']);
+    const kinds = ops.map((o) => (o.op.op === 'part' ? o.op.part.type : o.op.op)).filter((k) => ['tool_call', 'image', 'delta'].includes(k));
+    expect(kinds).toEqual(['tool_call', 'tool_call', 'image', 'delta', 'image']);
+    const said = ops.flatMap((o) => (o.op.op === 'delta' ? [o.op.delta] : [])).join('');
+    expect(said).toContain(`--gemini-dir=${join(dir, 'agy', 'agent-homes', 'antigravity-acp')}`);
+    // the login with a code runs the same program on the same folder
+    expect(await runtime.authCommand('antigravity-acp', 'oauth-personal')).toMatchObject({ args: ['acp', '--login', `--gemini-dir=${join(dir, 'agy', 'agent-homes', 'antigravity-acp')}`] });
+    ops = [];
+    await runtime.prompt(s.id, [{ type: 'text', text: 'env:NOPE' }]);
+    expect(photos()).toEqual([]);
+  });
+
   it('detects the fake provider and builtins', async () => {
     runtime = makeRuntime();
     const [fake] = await runtime.detectProviders(['fake']);

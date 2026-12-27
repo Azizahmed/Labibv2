@@ -21,6 +21,7 @@ import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
 import { createKnowledgeHost } from '@labib/knowledge/host';
+import { createPhotosHost } from '@labib/photos/host';
 import { createLearningHost } from '@labib/learning';
 import { createShareHost, type ShareHostApi } from '@labib/share/host';
 import { createWebMcpHost } from '@labib/webmcp';
@@ -68,7 +69,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
     runtime: (hooks) => {
-      const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV] });
+      const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV], ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) });
       return pool ? (leased = leaseSessions(rt, pool, o.log, netTrust(cfg.netHold!.caDir), () => hold?.on() ?? false, () => hold?.waitReady() ?? Promise.resolve())) : rt;
     },
     homeDir: cfg.home,
@@ -107,6 +108,8 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     // an agent's reference files (@labib/knowledge): read with the image's `labib-doc read` and `pdftotext`, which run as
     // the agents' user on a copy given to it
     knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'cloud', ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) }),
+    // photos by API (@labib/photos), as on the desktop: the person's own key, and generate_photo for the agents that need it
+    photos: (ctx) => createPhotosHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // learning from conversations (@labib/learning), as on the desktop: lessons and skills wait for the person. Not once the
     // plan is over and only the last work finishes
     learning: (ctx) => createLearningHost(ctx, { runs: () => !ctx.s.system.finishing(), fail: (code, message) => new RpcError(code, message) }),

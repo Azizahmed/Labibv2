@@ -27,7 +27,7 @@ export type MainPage = SideView;
 /** True when running inside a detached view window (e.g. ?view=dashboard), not the main window. */
 export const isSideView = (): boolean => new URLSearchParams(globalThis.location?.search ?? '').get('view') === 'dashboard';
 
-export type SettingsSection = 'general' | 'vault' | 'appearance' | 'keyboard' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'backups' | 'api' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */;
+export type SettingsSection = 'general' | 'vault' | 'appearance' | 'keyboard' | 'providers' | 'instructions' | 'apps' | 'devices' | 'computer' | 'channels' | 'voice' | 'usage' | 'storage' | 'backups' | 'api' | 'about' | 'permissions' | 'account' | 'billing' | 'team' | 'transfer' | 'import' | 'workspace' /* LABIB: Settings › Workspace › General (@labib/ui/workspaces) */ | 'shares' /* LABIB: Settings › Shared pages (@labib/ui/shares) */ | 'folders' /* LABIB: Settings › Agent capabilities › Folders (@labib/ui/folders) */ | 'photos' /* LABIB: Settings › Agent capabilities › Photos (@labib/ui/photos) */;
 /**
  * Old names still sent: `cloud` (main's `appubot:navigate {id: 'cloud'}` after a sign-in or checkout) opens Billing;
  * LABIB: `whats-new` (the tray's What's New, old links) opens About at its What's new part (wave 5 #7: one About page)

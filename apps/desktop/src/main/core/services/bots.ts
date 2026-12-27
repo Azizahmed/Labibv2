@@ -62,6 +62,8 @@ export interface InstructionsOptions {
   folders?: string[];
   /** LABIB: the bot has reference files the person added (labib/packages/knowledge): it is told of its search tools */
   knowledge?: boolean;
+  /** LABIB: photos by API are set up for its agent (labib/packages/photos): it is told of `generate_photo` */
+  photos?: boolean;
 }
 
 /** A language tag's language by name, in English ("hi-IN" → "Hindi"); undefined for an unreadable tag. */
@@ -187,6 +189,8 @@ export const ARABIC_WRITING_LINE = '- When you write Arabic, write it with no ta
  */
 export const RESTATE_LINE = '- Before a big job (many steps, or a lot to redo if you got it wrong: a report, a plan, a site, many files to change) and after a long message that wanders, as dictated ones do, check that you understood before you start. Ask once with `ask_user`: in the question, a few short lines in your own words with the result they want, how you will go about it, and what you don\'t know yet; as the answers, "Go" and "Change", in their language (in Arabic «ابدأ» and «غيّر»). On "Change", ask what to change, then go on. If nobody answers, leave the job unstarted and say in your reply what you are waiting for. Never do this for a small or clear request (just do it), in a routine, a workflow, a group or for another bot (nobody is there to answer), or beside a goal: `start_goal` shows its own card, so put the result and the plan there, and don\'t ask again once they allowed it.';
 const KNOWLEDGE_INSTRUCTION ='- `file_search` / `file_outline` / `file_read_section` - your reference files, which the user added for you (listed at the start of each chat): search inside them, in Arabic or English, see a file\'s headings, slides or sheets, and read only the lines you need, instead of opening whole files. When a search finds nothing, try 2-3 other words: synonyms, and the same thing in the other language.\n';
+/** LABIB: photos by API (labib/packages/photos) */
+const PHOTOS_INSTRUCTION = '- `generate_photo` - make a photo or picture from words, or a new one from pictures the user sent, with the image service they set up. Use it whenever they ask for a photo, a picture, a poster or an ad, or for a change to one: never draw it in HTML or SVG instead, or say you can\'t make photos. It shows in the chat by itself, so don\'t send it again. Each one costs the user a little: make one unless they ask for choices.\n';
 
 export function renderAgentInstructions(bot: Bot, o: InstructionsOptions = {}): string {
   // LABIB: a bot working in a folder the user chose is told where it is, and where its own things stay (absolute paths:
@@ -227,7 +231,7 @@ ${CARDS_INSTRUCTION /* LABIB: cards are the default (item 75) */}${WEB_TOOLS_INS
 - \`save_skill\` - save a reusable, step-by-step skill for a repeatable task, or a skill's new text under its name. ${SKILL_WAITS /* LABIB: labib/packages/learning */}
 - \`vault_list\` / ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` / ' : ''}\`vault_key\` - the user's Vault: saved logins, cards, contact info and API keys. Check it before asking for any of those, and never ask the user to type a password, card number or key into the chat. ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` types a password or card detail into a field for you, without you seeing it; ' : ''}\`vault_key\` puts an API key in a private file you load from. The first use of an item in a chat waits for the user's "Allow". Something the Vault lacks, ask for with \`vault_request\`: a card in the chat the user fills in, straight into the Vault.
 ${TASKS_INSTRUCTION}
-${o.knowledge ? KNOWLEDGE_INSTRUCTION /* LABIB: reference files */ : ''}${roleInstruction(bot) /* LABIB: the role line */}
+${o.knowledge ? KNOWLEDGE_INSTRUCTION /* LABIB: reference files */ : ''}${o.photos ? PHOTOS_INSTRUCTION /* LABIB: photos by API */ : ''}${roleInstruction(bot) /* LABIB: the role line */}
 - \`create_routine\` / \`list_routines\` / \`update_routine\` / \`delete_routine\` - when the user wants something done on a schedule ("every morning…", "remind me on Fridays"), set it up as a routine: a prompt you receive on schedule in your chat, as if they sent it. It shows them a card with the schedule to adjust and waits for their "Allow". Tell them when it first runs. \`run_routine\` runs one now, when they ask to see it without waiting (never from the routine's own run).
 - \`react\` - react to the user's latest message with an emoji (👍 ❤️ 😂 🎉…), sparingly and alongside a reply, never instead of one. They can react to your replies too: you hear about it a moment later and decide whether it needs an answer (most don't).
 - \`list_bots\` - every bot on this ${MACHINE} (you included) with its id, job, agent and what it's doing.
@@ -382,7 +386,7 @@ export class BotsService {
 
   /** What `renderAgentInstructions` needs beyond the bot: where it runs, and the user's instructions for every bot. */
   // LABIB: `id`, for the folders that bot may use
-  instructionsOptions(bot?: Pick<Bot, 'memberId'> & { id?: string }): InstructionsOptions {
+  instructionsOptions(bot?: Pick<Bot, 'memberId'> & { id?: string; providerId?: string }): InstructionsOptions {
     const language = languageName(this.ctx.deps.systemLanguage?.());
     // a cloud computer whose git was signed in to GitHub from the user's own computer: its bots are told (a team member's own home)
     const github = this.ctx.deps.cloud ? this.ctx.s.github?.signedInAs(bot ? this.ctx.s.logins.scopeOfBot(bot) : '') : undefined;
@@ -392,7 +396,8 @@ export class BotsService {
     const folders = bot?.id && !this.ctx.deps.cloud ? allowedFoldersFor(this.ctx.store.settings.get().fileAccess?.folders, bot.id) : undefined;
     // LABIB: it has reference files (labib/packages/knowledge): told of their tools
     const knowledge = bot?.id ? !!this.ctx.s.knowledge?.hasReferences(bot.id) : false;
-    return { ...(knowledge ? { knowledge } : {}), ...(github ? { github } : {}), cloud: !!this.ctx.deps.cloud, global: this.ctx.store.settings.get().globalInstructions, ...(language ? { language } : {}), ...(mac ? { mac } : {}), ...(folders ? { folders } : {}) };
+    const photos = bot?.providerId ? !!this.ctx.s.photos?.offered(bot.providerId) : false; // LABIB: photos by API (labib/packages/photos)
+    return { ...(knowledge ? { knowledge } : {}), ...(photos ? { photos } : {}), ...(github ? { github } : {}), cloud: !!this.ctx.deps.cloud, global: this.ctx.store.settings.get().globalInstructions, ...(language ? { language } : {}), ...(mac ? { mac } : {}), ...(folders ? { folders } : {}) };
   }
 
   /** Every bot's generated instructions written again (something they say changed: a computer linked or unlinked). */

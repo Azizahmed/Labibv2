@@ -307,6 +307,13 @@ export class FilesService {
     return rp;
   }
 
+  /** LABIB: a photo stored as "image.png" takes the name, place and caption of the file its agent sent it as */
+  private renamePhoto(rec: FileRecord, as: Pick<FileRecord, 'name' | 'path' | 'caption'>): FileRecord {
+    const next = { ...rec, ...as };
+    this.ctx.store.files.update((l) => l.map((f) => (f.id === rec.id ? next : f)));
+    return next;
+  }
+
   /** Agent → user: copy the file into the files store, attach it to the chat, notify devices. */
   // LABIB: `fromBot`: a bot's own call, held to its folders
   sendToDevices(path: string, caption: string | undefined, threadId: string | undefined, fromBot = false): FileAttachment {
@@ -317,7 +324,11 @@ export class FilesService {
     mkdirSync(dir, { recursive: true });
     const storedPath = join(dir, name);
     const sha256 = this.storeBlobFromFile(rp, storedPath, false);
-    const rec = this.register({
+    // LABIB: a photo the reply shows already (Codex shows the one it made, then may send it too) becomes this file, under
+    // its own id: nobody sees it twice, and the messenger it went to isn't sent it again
+    const shown = sha256 && threadId ? this.ctx.s.chat.shownPhoto(threadId, sha256) : undefined;
+    if (shown) rmSync(dir, { recursive: true, force: true });
+    const rec = shown ? this.renamePhoto(shown, { name, path: rp, ...(caption ? { caption } : {}) }) : this.register({
       id, name, mimeType: mimeFromName(name), size: statSync(storedPath).size, url: `/files/${id}`, path: rp, caption,
       storedPath, threadId, createdAt: Date.now(), sha256,
     });
@@ -325,9 +336,12 @@ export class FilesService {
     this.ctx.bus.emit('file.created', att);
     let botName = 'Labib';
     if (threadId && this.ctx.s.threads.get(threadId)) {
-      const { messageId } = this.ctx.s.chat.appendPart(threadId, { type: 'file', file: att });
-      // a turn Telegram started gets the file there at once
-      this.ctx.s.channels.fileSent(messageId, att);
+      if (shown) this.ctx.s.chat.sendShownPhoto(threadId, shown.id, { type: 'file', file: att }); // LABIB
+      else {
+        const { messageId } = this.ctx.s.chat.appendPart(threadId, { type: 'file', file: att });
+        // a turn Telegram started gets the file there at once
+        this.ctx.s.channels.fileSent(messageId, att);
+      }
       botName = this.ctx.s.bots.get(this.ctx.s.threads.get(threadId)!.botId)?.name ?? botName;
     }
     this.ctx.s.notifications.notify({ title: `${botName} sent a file`, body: caption ? `${name} - ${caption}` : name, threadId, level: 'success' });
