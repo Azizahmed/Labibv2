@@ -6,7 +6,7 @@
  * flip with the theme. Paths from Synara's Icons.tsx (MIT) and Simple Icons (CC0).
  */
 // LABIB: four permission choices
-import { FREE_MODELS_ACCOUNT, permissionChoiceOf, providerBase, type PermissionChoice, type Provider } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, isOpenCodeSignIn, permissionChoiceOf, providerBase, type PermissionChoice, type Provider } from '@appubot/protocol';
 
 export interface ProviderMarkPath {
   d: string;
@@ -160,6 +160,8 @@ const DEVICE_SIGN_IN_AGENTS = ['claude-code', 'codex', 'copilot', 'cursor', 'gro
  */
 export function signsInHere(p: { id: string; builtin?: boolean; profile?: unknown }, m?: { id: string; vars?: readonly unknown[] }): boolean {
   if (m?.vars?.length || m?.id === 'claude-token') return false;
+  // LABIB: OpenCode's logins that name their plan show a link and a code; its own menu needs a terminal
+  if (providerBase(p.id) === 'opencode') return !!p.builtin && isOpenCodeSignIn(m?.id);
   return (!!p.builtin || !!p.profile) && DEVICE_SIGN_IN_AGENTS.includes(providerBase(p.id));
 }
 
@@ -167,7 +169,8 @@ export function signsInHere(p: { id: string; builtin?: boolean; profile?: unknow
  * How an agent signs in from another device, with its login run on the computer (`providers.deviceLogin.start`):
  * `code` (Codex: a link and a one-time code to approve anywhere) or `browser` (a page opened in the device's browser,
  * which comes back to the computer: the desktop app catches it, a phone pastes a code or the last page's address).
- * Null where it can't: OpenCode's login asks which provider in a menu of its own, key logins are typed instead.
+ * Null where it can't: OpenCode has several plans to choose from first (LABIB: `signsInHere` says which of them sign in
+ * this way, on a cloud computer too), key logins are typed instead.
  * An added agent's terminal login counts: its printed link or code is read on the computer and shown on the device.
  */
 export function deviceSignIn(p: { id: string; builtin?: boolean; authMethods?: readonly { kind?: string; vars?: readonly unknown[] }[] }): 'code' | 'browser' | null {

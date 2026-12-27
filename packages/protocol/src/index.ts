@@ -14,6 +14,7 @@ export * from './wire';
 export * from './util';
 export * from './net';
 export * from './connect';
+export * from './openCodeLogins'; // LABIB: the plans OpenCode signs in to inside the app
 export * from './connectTicket';
 export * from './signIn';
 export * from './channelCipher';

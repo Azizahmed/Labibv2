@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Download, Globe, KeyRound, LogIn, LogOut, MoreHorizontal, RefreshCw, Terminal } from '../../components/ui/icons';
-import type { AuthMethod, Provider } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, providerBase, type AuthMethod, type Provider } from '@appubot/protocol';
 import { deviceSignIn, providerLogin, signsInHere } from '@appubot/chat-core';
 import { Badge, Button, Menu, cn, type MenuItem } from '../../components/ui';
 import { call, confirm } from '../../lib/actions';
@@ -9,7 +9,7 @@ import { computerPhrase, thisMachineWords, useThisComputer } from '../cloud/this
 import { pushToast, setState } from '../../lib/store';
 
 import { KeysDialog } from './KeysDialog';
-import { CloudLoginButton, CloudSignInDialog, SignInDialog } from '../cloud/CloudAgentLogin';
+import { CloudLoginButton, CloudSignInDialog, SignInDialog, signInOnDesktop } from '../cloud/CloudAgentLogin';
 import { useCloudLink } from '../cloud/cloudClient';
 // LABIB: an agent's Install and Log in in the window's language (labib.agent.*: setup's AI step shows them too)
 import { t } from '@appubot/chat-core';
@@ -78,6 +78,7 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   const login = async (m: AuthMethod | undefined = methods[0]) => {
     if (m?.vars?.length) return setKeysFor(m);
     if (signsInHere(p, m)) return setHereFor({ method: m });
+    if (onCloud) return void signInOnDesktop(p, m); // LABIB: OpenCode's own menu, on the cloud computer's screen
     setBusy('auth');
     const r = await call('providers.authenticate', { id: p.id, methodId: m?.id }, { errorTitle: t('labib.agent.logInFailed', { name: iso(p.name) }) });
     if (r) pushToast({ title: r.ok ? t('labib.agent.logInTitle', { name: iso(p.name) }) : t('labib.agent.finishLogIn'), body: r.message ?? t('labib.agent.logInSteps', { terminal: iso(TERMINAL) }), level: 'info' });
@@ -127,6 +128,17 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
     <Button size="sm" variant={variant} icon={LogIn} loading={busy === 'auth'} onClick={() => void login()}>{t('labib.agent.logIn')}</Button>
   );
 
+  // LABIB: OpenCode reads as ready with nobody signed in (its free models), so its plans are offered here, on a cloud
+  // computer too; and an account menu with nothing in it isn't shown (it opened as an empty box)
+  const manyPlans = providerBase(p.id) === 'opencode' && loginItems.length > 0;
+  const onFree = manyPlans && p.auth?.account === FREE_MODELS_ACCOUNT && !p.keysSaved.length;
+  const accountItems: MenuItem[] = [
+    ...(onCloud && !manyPlans ? [] : manyPlans || methods.length > 1 ? loginItems.map((it) => ({ ...it, label: t('labib.agentLogin.menu.logInWith', { method: iso(it.label) }) })) : [{ label: t('labib.agentLogin.menu.logInAgain'), icon: LogIn, onSelect: () => void login() }]),
+    // some CLIs (Copilot, OpenCode) have no sign-out command we can run
+    ...(p.canLogOut ? [{ label: t('labib.agentLogin.menu.logOut'), icon: LogOut, danger: true, onSelect: logout }] : []),
+    ...(p.keysSaved.length ? [{ label: t('labib.agentLogin.menu.removeKey'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
+  ];
+
   return (
     <div className={cn('flex min-w-0 items-center gap-1.5', className)}>
       {signIn ? <CloudSignInDialog provider={p} onClose={() => setSignIn(false)} /> : null}
@@ -134,15 +146,16 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
         <Button size="sm" variant="secondary" icon={Download} loading={busy === 'install' || !!p.installing} onClick={() => void install()}>{t(p.installing ? 'labib.agent.installing' : onCloud && deviceSignIn(p) ? 'labib.agent.installAndLogIn' : 'labib.agent.install')}</Button>
       ) : v.login === 'primary' ? loginButton('secondary') : null}
       {v.login === 'secondary' ? loginButton('ghost') : null}
-      {v.kind === 'logged_in' && !compact ? (
+      {v.kind === 'logged_in' && !compact && onFree ? (
+        <Menu
+          className="min-w-[260px]"
+          items={loginItems}
+          trigger={(tr) => <Button {...tr} size="sm" variant="secondary" icon={LogIn} loading={busy === 'auth'}>{t('labib.agent.logIn')}</Button>}
+        />
+      ) : v.kind === 'logged_in' && !compact && accountItems.length ? (
         <Menu
           className="min-w-[200px]"
-          items={[
-            ...(onCloud ? [] : methods.length > 1 ? loginItems.map((it) => ({ ...it, label: t('labib.agentLogin.menu.logInWith', { method: iso(it.label) }) })) : [{ label: t('labib.agentLogin.menu.logInAgain'), icon: LogIn, onSelect: () => void login() }]),
-            // some CLIs (Copilot, OpenCode) have no sign-out command we can run
-            ...(p.canLogOut ? [{ label: t('labib.agentLogin.menu.logOut'), icon: LogOut, danger: true, onSelect: logout }] : []),
-            ...(p.keysSaved.length ? [{ label: t('labib.agentLogin.menu.removeKey'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
-          ]}
+          items={accountItems}
           trigger={(tr) => <Button {...tr} size="icon-sm" variant="ghost" icon={MoreHorizontal} aria-label={t('labib.agentLogin.menu.account', { name: p.name })} title={t('labib.agentLogin.menu.accountTitle')} loading={busy === 'auth'} />}
         />
       ) : null}

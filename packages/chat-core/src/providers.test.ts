@@ -121,6 +121,11 @@ describe('signsInHere', () => {
     expect(signsInHere({ id: 'claude-code@work', profile: { of: 'claude-code' } }, { id: 'claude-ai-login' })).toBe(true);
     expect(signsInHere(claude, { id: 'claude-token', vars: [{}] })).toBe(false);
     expect(signsInHere(claude, { id: 'anthropic-api-key', vars: [{}] })).toBe(false);
+    // LABIB: OpenCode's logins that name their plan show a link and a code; its own menu and its key don't
+    const oc = { id: 'opencode', builtin: true };
+    for (const id of ['opencode-account', 'opencode-chatgpt', 'opencode-copilot', 'opencode-grok']) expect(signsInHere(oc, { id }), id).toBe(true);
+    expect(signsInHere(oc, undefined)).toBe(false);
+    expect(signsInHere(oc, { id: 'opencode-api-key', vars: [{}] })).toBe(false);
     // OpenCode asks which provider in a menu of its own; an added agent keeps its own login
     expect(signsInHere({ id: 'opencode', builtin: true }, { id: 'opencode-login' })).toBe(false);
     expect(signsInHere({ id: 'antigravity-acp' }, { id: 'oauth' })).toBe(false);

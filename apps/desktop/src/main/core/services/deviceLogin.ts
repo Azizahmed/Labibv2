@@ -356,7 +356,14 @@ export class DeviceLoginService {
 
   private settle(run: Run, state: 'done' | 'failed', message: string): void {
     this.end(run, state, message);
-    if (state === 'done') void this.ctx.s.providers.refreshQuiet(run.login.id);
+    if (state === 'done') {
+      // LABIB: OpenCode's chats already run on its free models: they start again to see the new plan's
+      if (providerBase(run.login.id) === 'opencode') {
+        this.ctx.s.providers.forgetChoices(run.login.id);
+        this.ctx.s.chat.restartAgents((pid) => pid === run.login.id);
+      }
+      void this.ctx.s.providers.refreshQuiet(run.login.id);
+    }
     this.ctx.log.info(`device login: ${run.login.id} ${state}`);
   }
 
@@ -365,6 +372,8 @@ export class DeviceLoginService {
   }
 }
 
-function lastLines(output: string): string {
-  return output.replace(ANSI, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(-3).join(' ').slice(0, 300);
+export function lastLines(output: string): string {
+  // LABIB: without the frame OpenCode draws around its words ("│", "■  Expired", "└  Failed")
+  const bare = (l: string) => l.trim().replace(/^(?:[|│┌└■▲●•◇◆—]|x(?=\s{2}))\s*/, '');
+  return output.replace(ANSI, '').split(/\r?\n/).map(bare).filter((l) => l && l !== 'Failed').slice(-3).join(' ').slice(0, 300);
 }

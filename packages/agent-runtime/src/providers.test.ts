@@ -214,6 +214,15 @@ describe('logins every built-in agent offers', () => {
     expect(withBuiltinLogins('antigravity-acp', [{ id: 'oauth', name: 'Sign in', kind: 'agent' }])).toEqual([{ id: 'oauth', name: 'Sign in', kind: 'agent' }]);
   });
 
+  // LABIB: OpenCode's plans, each a login of its own
+  it('offers OpenCode’s plans by name, its own menu and a key, none twice', () => {
+    const all = ['opencode-account', 'opencode-chatgpt', 'opencode-copilot', 'opencode-grok', 'opencode-login', 'opencode-api-key'];
+    expect(ids(withBuiltinLogins('opencode', []))).toEqual(all);
+    // what its handshake advertises is its own menu
+    expect(ids(withBuiltinLogins('opencode', [{ id: 'opencode-login', name: 'Login with opencode', kind: 'terminal' }]))).toEqual(all);
+    expect(ids(emptyStatus(BUILTIN_PROVIDERS.find((p) => p.id === 'opencode')!).authMethods)).toEqual(all);
+  });
+
   it('knows how each built-in installs on each platform, Grok on Windows included', () => {
     for (const platform of ['win32', 'darwin', 'linux'] as const) {
       for (const spec of BUILTIN_PROVIDERS) expect(builtinInstallHint(spec.id, platform), `${spec.id} on ${platform}`).toBeTruthy();

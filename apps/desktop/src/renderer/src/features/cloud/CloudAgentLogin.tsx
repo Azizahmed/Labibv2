@@ -292,11 +292,13 @@ async function signInInTerminal(p: Provider, m: AuthMethod | undefined): Promise
  * and a one-time code), Cursor's and Grok's account (their page). chat-core's `signsInHere` says which logins go this way.
  */
 export function SignInDialog({ provider, method, onClose }: { provider: Provider; method: AuthMethod | undefined; onClose: () => void }) {
-  return <DeviceLoginDialog provider={provider} method={method} onClose={onClose} here />;
+  // LABIB: on a cloud computer the same dialog, its login run there (OpenCode's plans, picked from its menu)
+  const onCloud = useCloudLink((s) => s.computer === 'cloud');
+  return <DeviceLoginDialog provider={provider} method={method} onClose={onClose} here={!onCloud} />;
 }
 
 /** The agent's login run on the cloud, shown through Open desktop (a terminal there, or the cloud's browser). */
-async function signInOnDesktop(p: Provider, m: AuthMethod | undefined): Promise<void> {
+export async function signInOnDesktop(p: Provider, m: AuthMethod | undefined): Promise<void> {
   // in control at once: the agent's terminal or browser on the screen is waiting for the person's keys
   openCloudDesktop(useCloudLink.getState().team, { signIn: p.name });
   try {
