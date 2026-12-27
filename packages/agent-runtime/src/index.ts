@@ -9,7 +9,7 @@ import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from '
 import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
 import { applyLoginHome, mergeEnv, restoreHostXdg, withPath, withoutEnv } from './spawn';
 import { LOGOUT_ARGS, checkLogin, logoutCli } from './login';
-import { PROFILE_HOME_ENV, providerBase } from '@appubot/protocol';
+import { PROFILE_HOME_ENV, openCodeSignInArgs, providerBase } from '@appubot/protocol';
 import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins } from './providers';
 import { captureBrowser, clearScratch, quirkCtx, quirksFor } from './quirks';
 import type { AgentRuntime, CreateSessionOptions, LoginEnv, ProviderSpec, ProviderStatus, RuntimeOptions, SessionInfo } from './types';
@@ -346,7 +346,9 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
       if (!fallback) return null;
       const resolved = await resolveExecutable(fallback.command);
       if (!resolved) return null;
-      return { command: resolved, args: [...fallback.args], env: loginVars({ ...spec.env }) };
+      // LABIB: a plan OpenCode signs in to by name, with a link and a code (protocol `openCodeLogins.ts`)
+      const named = providerBase(providerId) === 'opencode' ? openCodeSignInArgs(methodId) : undefined;
+      return { command: resolved, args: named ?? [...fallback.args], env: loginVars({ ...spec.env }) };
     },
 
     async loginState(providerId, login) {

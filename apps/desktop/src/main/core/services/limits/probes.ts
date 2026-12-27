@@ -252,6 +252,14 @@ export async function openCodeKeys(env: NodeJS.ProcessEnv, homeDir: string): Pro
   return [...new Set(keys.filter((k): k is string => !!k))];
 }
 
+/** LABIB: OpenCode's server doesn't know this key (401); a key with no Go plan, or no connection, isn't a refusal */
+export async function openCodeKeyRefused(key: string, fetchFn: typeof fetch): Promise<boolean> {
+  try {
+    const res = await fetchFn(OPENCODE_GO_USAGE_URL, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(GO_TIMEOUT_MS) });
+    return res.status === 401;
+  } catch { return false; }
+}
+
 export async function openCodeGoUsage(o: KeyProbeOptions): Promise<GoProbeResult | null> {
   const keys = await openCodeKeys(o.env, o.homeDir);
   if (!keys.length) return null;

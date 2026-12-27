@@ -8,7 +8,7 @@ import { LOGOUT_ARGS, checkLogin, type CliInvocation, type Login } from './login
 import { getPathString, resolveExecutable } from './path';
 import { cmdShimTarget, directExecutable, killTree, mergeEnv, processGroup, restoreHostXdg, spawnCommand, withPath } from './spawn';
 // LABIB: four permission choices
-import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, PERMISSION_CHOICES, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, engineModeId, permissionChoiceOf, providerBase, type PermissionChoice, type SessionMode } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, OPENCODE_KEY_VAR, PERMISSION_CHOICES, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, engineModeId, permissionChoiceOf, providerBase, type PermissionChoice, type SessionMode } from '@appubot/protocol';
 import type { ProviderSpec, ProviderStatus } from './types';
 
 export const NODE_COMMAND = '$node';
@@ -369,6 +369,12 @@ export function withLogin(st: ProviderStatus, login: Login | undefined, canLogOu
  * every start (`RuntimeHooks.secretEnv`). Codex signs in with its device code (`codex login --device-auth`) instead.
  */
 export function builtinKeyLogins(providerId: string): ProviderStatus['authMethods'] {
+  // LABIB: a key from OpenCode's console covers its Go plan and its Zen models (`openCodeLogins.ts`)
+  if (providerBase(providerId) === 'opencode') {
+    return [
+      { id: 'opencode-api-key', name: 'OpenCode API key', description: 'A key from your OpenCode console, for the Go plan or Zen.', kind: 'env_var', vars: [{ name: OPENCODE_KEY_VAR, label: 'OpenCode API key', secret: true, optional: false }], link: 'https://opencode.ai/console' },
+    ];
+  }
   if (providerBase(providerId) !== 'claude-code') return [];
   return [
     { id: 'claude-token', name: 'Paste a token', description: 'Run `claude setup-token` on any computer and paste what it prints (a Claude subscription).', kind: 'env_var', vars: [{ name: 'CLAUDE_CODE_OAUTH_TOKEN', label: 'Claude Code token', secret: true, optional: false }], link: 'https://docs.claude.com/en/docs/claude-code/setup' },
@@ -391,8 +397,23 @@ const ACCOUNT_LOGINS: Record<string, LoginMethod> = {
   copilot: { id: 'github-login', name: 'GitHub account', description: "Sign in with the GitHub account that has your Copilot plan.", kind: 'terminal' },
   cursor: { id: 'cursor-login', name: 'Cursor account', description: 'Sign in with your Cursor account in your browser.', kind: 'terminal' },
   grok: { id: 'grok-login', name: 'Grok account', description: 'Sign in with your Grok account in your browser.', kind: 'terminal' },
-  opencode: { id: 'opencode-login', name: 'Model provider account', description: 'Sign in to a model provider of your own (OpenCode asks which).', kind: 'terminal' },
+  // LABIB: its own account first; the other plans it signs in to are in MORE_LOGINS
+  opencode: { id: 'opencode-account', name: 'OpenCode account', description: 'Your OpenCode Go plan or Zen balance.', kind: 'terminal' },
 };
+
+/**
+ * LABIB: a built-in agent's further account logins, after its first: OpenCode signs in to several companies' plans, each
+ * with a link and a code in the app (protocol `openCodeLogins.ts`). `opencode-login` is its own menu, for the rest.
+ */
+const MORE_LOGINS: Record<string, LoginMethod[]> = {
+  opencode: [
+    { id: 'opencode-chatgpt', name: 'ChatGPT plan', description: 'Use your ChatGPT Plus or Pro plan in OpenCode.', kind: 'terminal' },
+    { id: 'opencode-copilot', name: 'GitHub Copilot plan', description: 'Use the GitHub account that has your Copilot plan.', kind: 'terminal' },
+    { id: 'opencode-grok', name: 'Grok account', description: 'Use your Grok account in OpenCode.', kind: 'terminal' },
+    { id: 'opencode-login', name: 'Another provider', description: 'Choose from OpenCode’s own list, in its window.', kind: 'terminal' },
+  ],
+};
+const moreLogins = (providerId: string): LoginMethod[] => MORE_LOGINS[providerBase(providerId)] ?? [];
 
 /** A built-in agent's account login (`ACCOUNT_LOGINS`), or undefined for one AppuBot doesn't build in. */
 export function builtinAccountLogin(providerId: string): LoginMethod | undefined {
@@ -402,7 +423,7 @@ export function builtinAccountLogin(providerId: string): LoginMethod | undefined
 /** Every login AppuBot gives a built-in agent by itself: its account first, then its key logins. */
 export function builtinLogins(providerId: string): ProviderStatus['authMethods'] {
   const account = builtinAccountLogin(providerId);
-  return [...(account ? [account] : []), ...builtinKeyLogins(providerId)];
+  return [...(account ? [account] : []), ...moreLogins(providerId), ...builtinKeyLogins(providerId)]; // LABIB: moreLogins
 }
 
 /**
@@ -411,9 +432,10 @@ export function builtinLogins(providerId: string): ProviderStatus['authMethods']
  */
 export function withBuiltinLogins(providerId: string, methods: ProviderStatus['authMethods']): ProviderStatus['authMethods'] {
   const account = builtinAccountLogin(providerId);
-  const own = account ? methods.filter((m) => m.id !== account.id) : methods;
+  const accounts = [...(account ? [account] : []), ...moreLogins(providerId)]; // LABIB: moreLogins
+  const own = methods.filter((m) => !accounts.some((a) => a.id === m.id));
   const keys = builtinKeyLogins(providerId).filter((k) => !own.some((m) => m.id === k.id));
-  return [...(account ? [account] : []), ...own, ...keys];
+  return [...accounts, ...own, ...keys];
 }
 
 export function emptyStatus(spec: ProviderSpec): ProviderStatus {

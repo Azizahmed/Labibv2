@@ -11,7 +11,7 @@ import type { DeviceLogin } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
-import { readLoginOutput, withPty } from './deviceLogin';
+import { lastLines, readLoginOutput, withPty } from './deviceLogin';
 
 const CODEX = `
 Welcome to Codex [v\u001b[90m0.166.0\u001b[0m]
@@ -190,5 +190,22 @@ describe('DeviceLoginService', () => {
     expect(svc.cancel(id)).toEqual({ ok: true });
     expect(svc.status(id)).toMatchObject({ state: 'failed', message: 'Cancelled.' });
     await expect(svc.start('nope')).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+// LABIB: what OpenCode 2.6.7 prints for its plans (`auth login <provider> --method …`, no terminal)
+describe('OpenCode’s sign-ins', () => {
+  const spin = '\x1b[?25l|\n•  Starting authorization\x1b[999D\x1b[Jo  Starting authorization\x1b[999D\x1b[Jo  Authorization started\n\x1b[?25h|\n';
+  it('show their link and code, and ask for nothing back', () => {
+    const own = readLoginOutput(`T  Connect an integration\n${spin}•  Enter code: VTNG-MMJG\n|\n•  https://opencode.ai/console/device?user_code=VTNG-MMJG&client_id=opencode-cli\n|\no  Waiting for authorization...`, 0);
+    expect(own).toEqual({ url: 'https://opencode.ai/console/device?user_code=VTNG-MMJG&client_id=opencode-cli', code: 'VTNG-MMJG' });
+    const chatgpt = readLoginOutput(`${spin}•  Enter code: PY4N-Q1TIQ\n|\n•  https://auth.openai.com/codex/device\n|\n`, 0);
+    expect(chatgpt).toEqual({ url: 'https://auth.openai.com/codex/device', code: 'PY4N-Q1TIQ' });
+    const grok = readLoginOutput(`${spin}•  Open https://accounts.x.ai/oauth2/device on any device and enter code: G3QQ-HCXE\n|\n•  https://accounts.x.ai/oauth2/device?user_code=G3QQ-HCXE\n`, 0);
+    expect(grok).toEqual({ url: 'https://accounts.x.ai/oauth2/device', code: 'G3QQ-HCXE' });
+  });
+  it('fail in words, without the frame drawn around them', () => {
+    expect(lastLines('T  Connect an integration\n|\nx  Authorization expired\n|\n—  Failed\n\n')).toMatch(/Authorization expired$/);
+    expect(lastLines('│\n■  Authorization expired\n│\n└  Failed\n')).toBe('Authorization expired');
   });
 });

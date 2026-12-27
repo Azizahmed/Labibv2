@@ -21,7 +21,7 @@ const arabic = (s: string): boolean => /[؀-ۿ]/.test(s);
 
 describe('an agent’s logins in Arabic', () => {
   it('say each login the core builds in by its id, with the core’s English kept', () => {
-    expect(LOGINS.map((l) => l.id)).toEqual(expect.arrayContaining(['claude-ai-login', 'claude-token', 'anthropic-api-key', 'chat-gpt', 'opencode-login']));
+    expect(LOGINS.map((l) => l.id)).toEqual(expect.arrayContaining(['claude-ai-login', 'claude-token', 'anthropic-api-key', 'chat-gpt', 'opencode-account', 'opencode-chatgpt', 'opencode-copilot', 'opencode-grok', 'opencode-api-key', 'opencode-login']));
     for (const m of LOGINS) {
       expect(authMethodWords(m, 'en')).toEqual({ name: m.name, hint: m.description });
       const ar = authMethodWords(m, 'ar');

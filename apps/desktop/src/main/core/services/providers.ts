@@ -6,7 +6,7 @@
 import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
+import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, OPENCODE_KEY_VAR, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
@@ -17,6 +17,7 @@ import { quietInstall } from './cloudInstall';
 import { installFreeAgent } from './freeAgentInstall';
 import { NATIVE_AGENTS, installNativeAgent, installRoute, removeNativeAgent, type InstallRoute, type NativeAgent } from './nativeInstall';
 import { defaultUpdateIo } from './providerUpdates';
+import { openCodeKeyRefused } from './limits/probes'; // LABIB: a wrong OpenCode key said at once
 import { errMsg, notFound, RpcError, shq } from '../util';
 
 /** What `deps.openTerminal` opens, as the user knows it. */
@@ -210,6 +211,11 @@ export class ProvidersService {
    * says signed in. How a phone signs it in on an AppuBot Cloud computer, where nobody can type into a terminal.
    */
   private keysLogin(id: string, st: ProviderStatus | undefined, scope = ''): Partial<Provider> {
+    // LABIB: OpenCode with a saved key of its own: signed in to OpenCode, not on its free models
+    if (isFreeAgent(id) && st?.installed && st.authStatus !== 'not_installed' && st.auth?.state !== 'logged_in' && this.readKeys(scope)[id]?.[OPENCODE_KEY_VAR]) {
+      const names = ['OpenCode', ...(this.ctx.s.endpoints?.list().map((e) => e.name) ?? [])];
+      return { authStatus: 'authenticated', auth: { state: 'logged_in', account: names.join(', '), plan: 'API key', checkedAt: st.auth?.checkedAt ?? Date.now() } };
+    }
     if (providerBase(id) !== 'claude-code' || !st || st.authStatus === 'not_installed') return {};
     // AppuBot AI needs no login: the included credit is its sign-in; a plan on hold (or ended) pauses it
     if (id === APPUBOT_AI_PROVIDER_ID && this.ctx.s.credit?.offered()) {
@@ -557,6 +563,10 @@ export class ProvidersService {
       else if (!v.optional) throw new RpcError('invalid_params', `Enter ${v.label ?? v.name}.`);
     }
     if (!Object.keys(keep).length) throw new RpcError('invalid_params', `Enter ${method.vars.map((v) => v.label ?? v.name).join(' or ')}.`);
+    // LABIB: OpenCode starts with any key (its free models need none), so a wrong one is caught by asking its server
+    if (keep[OPENCODE_KEY_VAR] && (await openCodeKeyRefused(keep[OPENCODE_KEY_VAR], this.ctx.deps.fetch ?? fetch))) {
+      return { ok: false, message: `${spec.name} didn't accept that key. Check it and try again.` };
+    }
     // this login's keys as given now (one left empty is dropped: an Agent Platform key gives way to a project), others kept
     const own = new Set(method.vars.map((v) => v.name));
     const others = Object.fromEntries(Object.entries(this.readKeys(scope)[id] ?? {}).filter(([k]) => !own.has(k)));

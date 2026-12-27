@@ -77,6 +77,27 @@ describe('OpenCode with nothing signed in', () => {
     expect(providerLogin(p)).toMatchObject({ kind: 'logged_in', label: 'Ready', detail: 'Free models · No account needed' });
   });
 
+  // LABIB: a pasted key of its own signs OpenCode in
+  it('reads as signed in to OpenCode with a key its server knows, and refuses one it doesn’t', async () => {
+    const r = await rig({ missing: false, onboarded: true });
+    const asked: string[] = [];
+    r.core.ctx.deps.fetch = (async (_url: string, init?: RequestInit) => {
+      const key = String((init?.headers as Record<string, string>).authorization);
+      asked.push(key);
+      return new Response('{}', { status: key === 'Bearer good' ? 403 : 401 });
+    }) as unknown as typeof fetch;
+    const s = r.core.services.providers;
+    expect(await s.setKeys('opencode', 'opencode-api-key', { OPENCODE_API_KEY: 'bad' })).toMatchObject({ ok: false });
+    expect(openCode(r)).toMatchObject({ keysSaved: [], auth: { account: FREE_MODELS_ACCOUNT } });
+    // no Go plan (403) is still a key of theirs
+    expect(await s.setKeys('opencode', 'opencode-api-key', { OPENCODE_API_KEY: 'good' })).toMatchObject({ ok: true });
+    expect(asked).toEqual(['Bearer bad', 'Bearer good']);
+    expect(openCode(r)).toMatchObject({ keysSaved: ['OPENCODE_API_KEY'], auth: { state: 'logged_in', account: 'OpenCode', plan: 'API key' } });
+    expect(s.secretEnv('opencode')).toMatchObject({ OPENCODE_API_KEY: 'good' });
+    await s.clearKeys('opencode');
+    expect(openCode(r).auth).toMatchObject({ account: FREE_MODELS_ACCOUNT });
+  });
+
   it('is installed by Labib itself where it is missing, with no terminal', async () => {
     const r = await rig({ onboarded: true });
     expect(openCode(r).installed).toBe(false);
