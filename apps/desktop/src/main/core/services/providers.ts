@@ -470,7 +470,23 @@ export class ProvidersService {
     }
   }
 
-  private setStatus(st: ProviderStatus): void {
+  /**
+   * LABIB: OpenCode has just said this sign-in worked: shown at once, before its own check (which takes seconds on a
+   * cloud computer) names every account.
+   */
+  signedInTo(id: string, account: string): void {
+    const st = this.statuses.get(id);
+    if (!st?.installed) return;
+    const had = st.auth?.state === 'logged_in' && st.auth.account ? st.auth.account.split(', ') : [];
+    this.setStatus({ ...st, authStatus: 'authenticated', auth: { state: 'logged_in', account: [...new Set([...had, account])].join(', '), checkedAt: Date.now() } });
+    this.ctx.bus.emit('providers.updated', this.list());
+  }
+
+  private setStatus(next: ProviderStatus): void {
+    // LABIB: an OpenCode that didn't answer in time hasn't signed out: what was known stays (it read "Free models" and
+    // offered Log in again right after a sign-in)
+    const known = isFreeAgent(next.id) && next.installed && next.auth?.state === 'unknown' ? this.statuses.get(next.id) : undefined;
+    const st = known?.auth?.state === 'logged_in' ? { ...next, auth: known.auth, authStatus: 'authenticated' as const } : next;
     const prevFp = this.choicesFingerprint(st.id);
     this.statuses.set(st.id, st);
     const nextFp = this.choicesFingerprint(st.id);

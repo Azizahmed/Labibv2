@@ -403,7 +403,8 @@ function run(cli: CliInvocation, sub: string[], env: NodeJS.ProcessEnv, timeoutM
   return runCli(cli.command, [...cli.args, ...sub], { ...env, ...cli.env, ...extraEnv }, timeoutMs);
 }
 
-const TIMEOUT = { claude: 15_000, codex: 8_000, cursor: 10_000, opencode: 10_000 } as const;
+// LABIB: OpenCode starts a server to answer: 6 to 8 s on a small cloud computer with nothing else running (it was 10 s)
+const TIMEOUT = { claude: 15_000, codex: 8_000, cursor: 10_000, opencode: 40_000 } as const;
 
 /**
  * Check one provider's login. `cli` runs its CLI (undefined when there is none to run); `env` is the agent's env
