@@ -295,7 +295,7 @@ export function BriefPanel({ briefs }: { briefs: Briefs }) {
             <span className="contents" lang={entryLang}>
               {agent ? <Faces faces={agent.faces} size={48} /> : look ? <SkillTile icon={look.icon} bg={look.bg} size={48} /> : null}
               <span className="min-w-0 flex-1">
-                <h3 className="text-[18px] leading-tight font-semibold tracking-ui text-fg" dir="auto">{name}</h3>
+                <h3 className="lb-title text-[21px] leading-tight text-fg" dir="auto">{name}</h3>
                 <p className="mt-0.5 text-ui text-muted">
                   {top.kind === 'team' ? t('labib.market.team') : top.kind === 'skill' ? t('labib.market.brief.skill') : t('labib.market.brief.agent')}
                   {' · '}{t('labib.market.by', { name: t('labib.market.labib') })}

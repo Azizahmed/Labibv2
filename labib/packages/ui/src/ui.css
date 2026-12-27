@@ -142,7 +142,7 @@ html[data-platform='darwin'] .lb-bar { padding-left: 84px; } /* physical */
 html[data-platform='win32'] .lb-bar, html[data-platform='linux'] .lb-bar { padding-inline-end: calc(var(--wco-end, 116px) + 20px); }
 .lb-bar { -webkit-app-region: drag; }
 .lb-bar > * { -webkit-app-region: no-drag; }
-.lb-bar h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.lb-bar h1 { margin: 0; font-size: 21px; }
 .lb-bar > .lb-spacer { flex: 1; }
 .lb-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 20px; }
 .lb-wrap { position: relative; margin-inline: auto; max-inline-size: 1040px; display: flex; flex-direction: column; gap: 18px; }
@@ -158,6 +158,7 @@ button.lb-card, .lb-card[data-clickable] { cursor: pointer; transition: backgrou
 button.lb-card:hover, .lb-card[data-clickable]:hover { background: var(--ab-surface-2); }
 button.lb-card[aria-pressed='true'], button.lb-card[aria-checked='true'] { box-shadow: inset 0 0 0 1.5px var(--ab-accent); }
 .lb-card h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.lb-card h2.lb-title, .lb-section h2.lb-title { font-size: 19px; line-height: 1.4; } /* a section's title, not a name: the display face reads small */
 .lb-card p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ab-muted); }
 .lb-faces-row { display: flex; align-items: center; }
 .lb-faces-row > * + * { margin-inline-start: -8px; }
@@ -182,7 +183,7 @@ button.lb-card[aria-pressed='true'], button.lb-card[aria-checked='true'] { box-s
 .lb-brief-back { align-self: flex-start; font-size: 13px; }
 .lb-brief-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .lb-brief-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
-.lb-brief-title h3 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; color: var(--ab-fg); }
+.lb-brief-title h3 { margin: 0; font-size: 21px; line-height: 1.25; color: var(--ab-fg); }
 .lb-brief-body {
   flex: 1; min-height: 0; overflow-y: auto; padding: 14px 22px 24px;
   border-block-start: 1px solid var(--ab-hairline, var(--ab-border-subtle));

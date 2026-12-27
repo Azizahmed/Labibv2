@@ -56,7 +56,7 @@ export function ComputerPromo() {
         <div className="px-6 pt-4"><Scene cheer={cheer} /></div>
         <div className="flex flex-col px-5 pt-1 pb-5">
           {/* LABIB: in the interface's language */}
-          <h2 className="text-lead leading-snug font-semibold tracking-ui text-fg">{t('labib.cloudPromo.title')}</h2>
+          <h2 className="lb-title text-[19px] leading-snug text-fg">{t('labib.cloudPromo.title')}</h2>
           <p className="mt-1 text-ui leading-snug text-muted">{t('labib.ft.cloud.promoBody', { machine: machinePhrase('your', MACHINE) })}</p>
           <ul className="mt-4 flex flex-col gap-3.5">
             {PROMO_POINTS.map((p) => {

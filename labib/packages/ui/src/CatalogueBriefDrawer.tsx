@@ -171,7 +171,7 @@ export function CatalogueBriefDrawer({ target, canGoBack, onBack, onClose, onOpe
                   <LabibAvatar style={styleOf(entry.faces[0])} size={44} />
                 ) : null
               ) : null}
-              <h3 dir="auto">{name}</h3>
+              <h3 className="lb-title" dir="auto">{name}</h3>
               <p className="lb-meta">
                 {entry?.kind === 'team' ? t('labib.market.team') : entry?.kind === 'agent' ? t('labib.market.brief.agent') : t('labib.market.brief.skill')}
                 {' · '}{t('labib.market.by', { name: t('labib.market.labib') })}

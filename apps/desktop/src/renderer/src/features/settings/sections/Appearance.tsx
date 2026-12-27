@@ -318,7 +318,7 @@ export function AppearanceSection() {
         <div className="pt-1"><ThemeTiles value={palette.id} custom={custom} dark={dark} /></div>
       </SettingsGroup>
 
-      {/* LABIB: Selectable fonts (Thmanyah Sans, Thmanyah Serif, Noto Naskh, IBM Plex, System; no Thmanyah on the web) */}
+      {/* LABIB: Selectable fonts (Thmanyah Sans, Thmanyah Serif, Noto Naskh, IBM Plex, System; on the web Thmanyah draws the titles only) */}
       <SettingsGroup title={t('labib.font.title')} description={t(IS_WEB ? 'labib.font.descWeb' : 'labib.font.desc')} bare>
         <FontTiles />
       </SettingsGroup>

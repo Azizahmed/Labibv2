@@ -241,7 +241,7 @@ function InstructionsStep({ state, update, renderEditor = plainEditor, accent }:
     <div className="lb-wz-fill">
       <div className="lb-wz-head">
         <div>
-          <h3>{t('labib.wizard.instructions.heading')}</h3>
+          <h3 className="lb-title">{t('labib.wizard.instructions.heading')}</h3>
           <p className="lb-muted">{t('labib.wizard.instructions.hint')}</p>
         </div>
         <UploadButton label={t('labib.wizard.instructions.upload')} accept={TEXT_ACCEPT} onFiles={(f) => void upload(f)} />
@@ -289,7 +289,7 @@ function SkillsStep(p: WizardBodyProps) {
     <div className="lb-wz-fill">
       <div className="lb-wz-head">
         <div>
-          <h3>{t('labib.wizard.skills.heading')}</h3>
+          <h3 className="lb-title">{t('labib.wizard.skills.heading')}</h3>
           <p className="lb-muted">{t('labib.wizard.skills.hint')}</p>
         </div>
       </div>
@@ -401,7 +401,7 @@ function FolderStep({ state, update, pickFolder, browseFolder, ownFolder }: Wiza
     <div className="lb-wz-fill lb-wz-folder">
       <div className="lb-wz-head">
         <div>
-          <h3>{t('labib.wizard.folder.heading')}</h3>
+          <h3 className="lb-title">{t('labib.wizard.folder.heading')}</h3>
           <p className="lb-muted">{t('labib.wizard.folder.hint')}</p>
         </div>
       </div>
@@ -443,7 +443,7 @@ function ReviewStep({ state, update, ownFolder }: WizardBodyProps) {
   );
   return (
     <div className="lb-wz-fill lb-wz-review">
-      <h3>{t(create ? 'labib.wizard.review.heading.create' : 'labib.wizard.review.heading.edit')}</h3>
+      <h3 className="lb-title">{t(create ? 'labib.wizard.review.heading.create' : 'labib.wizard.review.heading.edit')}</h3>
       <section className="lb-wz-card lb-wz-who">
         <LabibAvatar style={state.face} size={56} animate />
         <div className="lb-wz-who-text">

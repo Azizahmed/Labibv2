@@ -160,7 +160,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
       <div className="mt-1.5 flex w-full max-w-[20rem] flex-col items-center gap-0.5">
         {labib ? (
           // LABIB: its name as text, not a field (the core refuses a new one too)
-          <h2 className="flex min-h-7 max-w-full items-center justify-center px-2 py-0.5 font-display text-title font-medium tracking-heading text-fg" title={t('labib.labibAgent.nameFixed')}>
+          <h2 className="flex min-h-7 max-w-full items-center justify-center px-2 py-0.5 lb-title text-[19px] leading-7 text-fg" title={t('labib.labibAgent.nameFixed')}>
             <span className="truncate" dir="auto">{bot.name}</span>
           </h2>
         ) : <InlineField
@@ -170,7 +170,7 @@ export function BotHero({ bot, working }: { bot: Bot; working: boolean }) {
           max={NAME_MAX}
           required
           onSave={(name) => void updateBot(bot, { name }, { errorTitle: t('labib.ft.bot.renameFailed') }) /* LABIB: in the interface's language */}
-          className="font-display text-title font-medium tracking-heading text-fg"
+          className="lb-title text-[19px] leading-7 text-fg" // LABIB: a title, in the titles' face
         />}
         {/* LABIB: its role line, in at most five words (wave 2 item 3): Labib defaults to its localized 5-word role */}
         <RoleField

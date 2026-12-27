@@ -40,7 +40,7 @@ export function HireGallery({ bridge, initialBrief }: { bridge: HireBridge; init
       <div className="lb-bar">
         {/* the one close, on the side away from the window's own buttons (CloseButton.tsx) */}
         <CloseButton place="away" onClose={closeHire} />
-        <h1>{t('labib.hire.title')}</h1>
+        <h1 className="lb-title">{t('labib.hire.title')}</h1>
         <span className="lb-spacer" />
       </div>
       <div className="lb-body">
@@ -69,7 +69,7 @@ export function HireGallery({ bridge, initialBrief }: { bridge: HireBridge; init
           )}
           <div className="lb-section">
             <div>
-              <h2>{t('labib.hire.single')}</h2>
+              <h2 className="lb-title">{t('labib.hire.single')}</h2>
               <p className="lb-meta">{t('labib.hire.singleHint')}</p>
             </div>
             <button type="button" className="lb-btn" onClick={() => showHirePage('agent')}>{t('labib.hire.newAgent')}</button>

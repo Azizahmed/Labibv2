@@ -109,7 +109,7 @@ export function NewAgentOpening({ wish, setWish, onContinue, cards, onRole, onPe
 
       <section aria-labelledby="lb-new-roles">
         <div className="lb-new-row">
-          <h3 id="lb-new-roles">{t('labib.new.roles')}</h3>
+          <h3 id="lb-new-roles" className="lb-title">{t('labib.new.roles')}</h3>
           <button type="button" className="lb-quiet" data-way="library" onClick={onLibrary}>{tn('labib.new.allRoles', cards.length)}</button>
         </div>
         <div className="lb-roles" onPointerLeave={() => onPeek(null)}>
@@ -130,7 +130,7 @@ export function NewAgentOpening({ wish, setWish, onContinue, cards, onRole, onPe
 
       <section aria-labelledby="lb-new-team">
         <div className="lb-new-row">
-          <h3 id="lb-new-team"><People />{t('labib.new.team')}</h3>
+          <h3 id="lb-new-team" className="lb-title"><People />{t('labib.new.team')}</h3>
           <button type="button" className="lb-quiet" data-way="teams" onClick={onTeams}>{t('labib.new.showTeams')}</button>
         </div>
         <button type="button" className="lb-teambox" onClick={onTeams}>

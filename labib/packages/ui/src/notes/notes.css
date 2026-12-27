@@ -40,7 +40,7 @@ html[dir='rtl'] .lb-notes-flip { transform: scaleX(-1); }
 .lb-notes-pick { margin: auto; color: var(--ab-muted); }
 .lb-notes-doc { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .lb-notes-dochead { display: flex; align-items: center; gap: 10px; padding-inline: 32px 18px; padding-block-start: 18px; }
-.lb-notes-title { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ab-fg); font: inherit; font-size: 26px; font-weight: 700; letter-spacing: -0.01em; text-align: start; }
+.lb-notes-title { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ab-fg); font: inherit; font-family: var(--font-heading); font-size: 28px; font-weight: 500; letter-spacing: normal; text-align: start; }
 .lb-notes-title::placeholder { color: var(--ab-muted); opacity: 0.6; }
 .lb-notes-actions { display: flex; align-items: center; gap: 2px; }
 .lb-notes-save { color: var(--ab-muted); font-size: 12px; margin-inline-end: 8px; white-space: nowrap; }

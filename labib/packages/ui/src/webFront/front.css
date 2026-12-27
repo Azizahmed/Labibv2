@@ -14,7 +14,7 @@
 .wf-stage > .mark-scene { margin-bottom: -1px; padding-inline: 16px; }
 .wf-ground { height: 100%; overflow-y: auto; }
 .wf-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; min-height: 158px; padding: clamp(24px, 5vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--raised); text-align: start; }
-.wf h1 { margin: 0; font: inherit; font-weight: 700; font-size: clamp(24px, 5vw, 30px); line-height: 1.3; text-wrap: balance; }
+.wf h1 { margin: 0; font: inherit; font-family: var(--font-heading, inherit); font-weight: 700; font-size: clamp(24px, 5vw, 30px); line-height: 1.3; text-wrap: balance; }
 .wf p { margin: 8px 0 0; overflow-wrap: anywhere; text-wrap: pretty; }
 .wf p.hint { margin: 0; font-size: 14.5px; color: var(--muted); }
 .wf-acts { display: grid; gap: 12px; }
