@@ -204,7 +204,7 @@ export const LIBRARY_AR: Table = {
   'labib.library.cat.work': 'العمل',
   'labib.library.cat.study': 'الدراسة',
   'labib.library.cat.home': 'المنزل',
-  'labib.library.emptyShelf': 'لا يوجد وكلاء جاهزون هنا بعد.',
+  'labib.library.emptyShelf': 'لا يوجد وكلاء جاهزون هنا.',
   'labib.library.part.skills': 'المهارات',
   'labib.library.part.knowledge': 'المعرفة',
   'labib.library.part.routines': 'الروتينات',
@@ -316,6 +316,6 @@ export const LIBRARY_AR: Table = {
   'labib.health.routineFailed': 'فشل الروتين «{routine}» في آخر تشغيل له.',
   'labib.health.routineMissed': 'لم يعمل الروتين «{routine}» في موعده.',
   'labib.health.connect': 'ربط',
-  'labib.health.runNow': 'شغّله الآن',
+  'labib.health.runNow': 'تشغيل الآن',
   'labib.health.dismiss': 'إخفاء',
 };

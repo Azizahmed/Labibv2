@@ -100,7 +100,7 @@ export const agentShareAr: Record<keyof typeof agentShareEn, string> = {
   'agentShare.add.arrives': 'يُضاف على «{mode}»: {desc} ولا يُضاف أبدا على «{full}». يعمل بحساب النموذج الخاص بك، واستخدام الكمبيوتر متوقف حتى تفعّله.',
   'agentShare.add.add': 'إضافة إلى لبيب',
   'agentShare.add.another': 'اختيار آخر',
-  'agentShare.add.done': 'أصبح {name} أحد وكلائك.',
+  'agentShare.add.done': 'أُضيف {name} إلى الوكلاء.',
   'agentShare.add.open': 'فتح {name}',
   'agentShare.add.nameIfTaken': '{name} (نسخة)',
   'agentShare.add.offline': 'اتصل بالكمبيوتر لإضافة وكيل.',

@@ -242,7 +242,7 @@ export default {
   'prefs.backup.download': 'تنزيل',
   'prefs.backup.restore': 'استعادة',
   'prefs.backup.fromFile': 'استعادة من ملف',
-  'prefs.backup.none': 'لا توجد نسخ بعد',
+  'prefs.backup.none': 'لا توجد نسخ',
   'prefs.backup.saved': 'النسخ المحفوظة',
   'prefs.backup.folder': 'المجلد',
   'prefs.backup.keepN': 'آخر {n}',

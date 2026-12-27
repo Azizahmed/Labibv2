@@ -143,7 +143,7 @@ describe('the health check', () => {
     expect(ar).toContain('جداول غير مربوط، فلا يستطيع حصة استخدامه.');
     expect(ar).toContain('فشل الروتين «Morning research» في آخر تشغيل له.');
     expect(ar).toContain('>ربط<');
-    expect(ar).toContain('>شغّله الآن<');
+    expect(ar).toContain('>تشغيل الآن<');
     setLocale('en');
   });
 });

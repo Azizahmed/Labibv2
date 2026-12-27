@@ -651,10 +651,10 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.md.alert.caution': 'تنبيه',
 
   'labib.chat.page.cantShow': 'لا يمكن عرض هذه الصفحة هنا.',
-  'labib.chat.page.inPages': 'افتحها في الصفحات',
+  'labib.chat.page.inPages': 'فتح في الصفحات',
   'labib.chat.page.openInPages': 'فتح «{name}» في الصفحات',
   'labib.chat.mention.menu': 'اذكر وكيلا',
-  'labib.chat.mention.ask': 'اسأل {name}',
+  'labib.chat.mention.ask': 'سؤال {name}',
   'labib.chat.mention.everyone': 'الجميع',
   'labib.chat.quote': 'اقتبس',
   'labib.chat.commands': 'الأوامر',
@@ -687,7 +687,7 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.voice.female': 'صوت نسائي {n}',
   'labib.chat.voice.male': 'صوت رجالي {n}',
 
-  'labib.chat.dictate.discard': 'تجاهله',
+  'labib.chat.dictate.discard': 'تجاهل',
   'labib.chat.dictate.send': 'إرسال',
   'labib.chat.dictate.noMic': 'تعذّر فتح الميكروفون',
   'labib.chat.mic.deniedMac': 'الميكروفون غير مسموح. فعّله من إعدادات النظام › الخصوصية والأمن › الميكروفون، ثم أعد المحاولة.',

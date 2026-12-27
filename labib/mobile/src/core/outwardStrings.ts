@@ -45,5 +45,5 @@ export const outwardAr: Record<keyof typeof outwardEn, string> = {
   'outward.undone.delete': 'لم يُحذف شيء.',
   'outward.stopped': 'أُوقف قبل أن يُنفَّذ',
   'outward.tooLate': 'فات وقت التراجع، فقد نُفِّذ',
-  'outward.undoFailed': 'تعذّر الوصول إلى الكمبيوتر، ولم يتم التراجع. أعد المحاولة.',
+  'outward.undoFailed': 'تعذّر الوصول إلى الكمبيوتر، ولم يكتمل التراجع. أعد المحاولة.',
 };

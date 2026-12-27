@@ -134,7 +134,7 @@ export const VOICE_CLOUD_EN: Record<string, string> = {
 export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.group': 'الأصوات السحابية',
   'labib.voiceCloud.groupDesc': 'خدمة صوت خارجية للاستماع والقراءة بدل نماذج هذا الكمبيوتر. تعمل بمفتاحك، ويُحفظ في الخزنة.',
-  'labib.voiceCloud.empty': 'لا يوجد مزوّد بعد. أضف ElevenLabs أو Fish Audio أو Google Live أو أي خدمة متوافقة مع واجهة OpenAI للصوت.',
+  'labib.voiceCloud.empty': 'لا يوجد مزوّد. أضف ElevenLabs أو Fish Audio أو Google Live أو أي خدمة متوافقة مع واجهة OpenAI للصوت.',
   'labib.voiceCloud.add': 'إضافة مزوّد',
   'labib.voiceCloud.fallback': 'عند تعذّر الوصول إلى المزوّد أو رفض المفتاح، يُستخدم نموذج هذا الكمبيوتر تلقائيا.',
 
@@ -228,7 +228,7 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.hearing': 'السمع عبر',
   'labib.voiceCloud.hearingDesc': 'ما يحوّل كلامك إلى نص.',
   'labib.voiceCloud.speaking': 'النطق عبر',
-  'labib.voiceCloud.speakingDesc': 'ما يقرأ ردود وكلائك بصوت مسموع.',
+  'labib.voiceCloud.speakingDesc': 'المزوّد الذي يقرأ ردود الوكلاء بصوت مسموع.',
   'labib.voiceCloud.thisComputer': 'هذا الكمبيوتر',
   'labib.voiceCloud.hears': 'يسمع',
   'labib.voiceCloud.speaks': 'ينطق',

@@ -591,6 +591,8 @@
 | `apps/desktop/src/main/core/services/{bots,policy,chat}.ts`، `apps/desktop/src/renderer/src/features/chat/ThreadView.tsx` | تسريع استجابة الوكيل (قراءة ويب مباشرة، بطاقات متوازية، تسخين الجلسة، وعدم تكرار موافقات البحث في الوضع التلقائي والسؤال أولا) | تقليل زمن إجابة الوكلاء ومنع تكرار نافذة الموافقة على البحث | أداء الوكلاء، 2026-12-27 |
 | `apps/desktop/src/renderer/src/features/voice/VoiceView.tsx`، `apps/desktop/src/renderer/src/components/layout/Sidebar.tsx`، `packages/chat-core/src/i18n/upstream/core.{ar,en}.ts` | ملء خلفية صورة الوكيل في دائرة الاتصال (`framed`)، تسمية فواصل الشريط الجانبي («فاصل» / Section) وإضافة `common.save`، وقائمة الزر الأيمن في قائمة المحادثات (وكيل جديد، إضافة فريق، فاصل جديد) | تحسينات واجهة الاتصال والشريط الجانبي وإنشاء الوكلاء والفرق | تحسينات الواجهة، 2026-12-27 |
 | `packages/chat-core/src/releases.ts`، `whatsNew.test.ts` | «ما الجديد» لنسخة 2026.1227.2 | يراها الناس بعد التحديث | نسخة Windows 2026.1227.2، 2026-12-27 |
+| `packages/chat-core/src/i18n/upstream/{chat,core,main,prefs,shell}.ar.ts`، `packages/chat-core/src/i18n/translations.ts`، `packages/chat-core/src/releases.ts` | مراجعة ثانية للنصوص العربية: الأزرار مصادر («إعادة المحاولة»)، والنجاح بفعل قصير («حُفظ الرمز» بدل «تم حفظ الرمز»)، والحالة الفارغة «لا توجد…» | نبرة واحدة في كل شاشة | نصوص البرنامج، 2026-12-27 |
+| `apps/desktop/src/renderer/src/features/routines/RoutineDialog.tsx` | حُذف السطر الشارح تحت «مكان النتيجة» | كان يكرر اسم الحقل | نصوص البرنامج، 2026-12-27 |
 
 ## سجل الدمج
 

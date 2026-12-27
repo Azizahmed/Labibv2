@@ -33,7 +33,7 @@ export const sharesAr: Record<keyof typeof sharesEn | 'shares.views_two' | 'shar
   'shares.title': 'الصفحات المشتركة',
   'shares.row.hint': 'صفحات ووكلاء مشتركون برابط',
   'shares.intro': 'يستطيع أي شخص لديه الرابط فتح صفحته في المتصفح دون تسجيل دخول حتى تنتهي صلاحيته. الإلغاء يوقف الرابط فورا.',
-  'shares.empty': 'لا توجد روابط مشتركة بعد. تظهر هنا الصفحات والوكلاء بعد مشاركتهم.',
+  'shares.empty': 'لا توجد روابط مشتركة. تظهر هنا الصفحات والوكلاء بعد مشاركتهم.',
   'shares.kind.page': 'صفحة',
   'shares.kind.agent': 'وكيل',
   'shares.revoke.bodyAgent': 'سيتوقف الرابط. وتبقى النسخ التي أُضيفت منه سابقا.',

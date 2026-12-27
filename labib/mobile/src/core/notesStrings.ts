@@ -41,7 +41,7 @@ export const notesAr: Record<keyof typeof notesEn, string> = {
   'notes.search': 'البحث في الملاحظات',
   'notes.new': 'ملاحظة جديدة',
   'notes.untitled': 'بلا عنوان',
-  'notes.empty.title': 'لا ملاحظات بعد',
+  'notes.empty.title': 'لا توجد ملاحظات',
   'notes.empty.body': 'تظهر هنا ملاحظات الجوال والكمبيوتر. ابدأ من «ملاحظة جديدة».',
   'notes.noMatch': 'لا ملاحظة تطابق البحث.',
   'notes.unavailable': 'الملاحظات غير متاحة في إصدار لبيب على هذا الكمبيوتر. حدّثه لاستخدامها.',

@@ -56,7 +56,7 @@ export const GENUI_AR: Record<string, string> = {
   'labib.genui.tabs': 'الأقسام',
   'labib.genui.removeTask': 'حذف',
   'labib.genui.done': 'أُنجز {n} من {total}',
-  'labib.genui.empty': 'لا شيء هنا بعد',
+  'labib.genui.empty': 'لا يوجد محتوى',
   'labib.genui.readOnly': 'للقراءة فقط',
   'labib.genui.chosen': 'اخترت هذا',
   'labib.genui.pressed': 'أُرسل',

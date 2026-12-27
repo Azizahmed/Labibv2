@@ -153,7 +153,7 @@ export const WIZARD_AR: Table = {
   'labib.wizard.skills.write': 'كتابة مهارة',
   'labib.wizard.skills.uploadFiles': 'رفع ملفات',
   'labib.wizard.skills.uploadFolder': 'رفع مجلد',
-  'labib.wizard.skills.empty': 'لا توجد مهارات بعد. هي اختيارية، ويمكن إضافتها لاحقا.',
+  'labib.wizard.skills.empty': 'لا توجد مهارات. هي اختيارية، ويمكن إضافتها لاحقا.',
   'labib.wizard.skills.count_zero': 'لا مهارات',
   'labib.wizard.skills.count_one': 'مهارة واحدة',
   'labib.wizard.skills.count_two': 'مهارتان',
@@ -203,7 +203,7 @@ export const WIZARD_AR: Table = {
   'labib.wizard.folder.hint': 'المجلد الذي يقرأ الوكيل ملفاته ويكتب فيه.',
   'labib.wizard.folder.label': 'مجلد العمل',
   'labib.wizard.folder.useDefault': 'استخدام مجلد جديد له',
-  'labib.wizard.folder.useOwn': 'أعده إلى مجلده الخاص',
+  'labib.wizard.folder.useOwn': 'استخدام مجلده الخاص',
   'labib.wizard.folder.new': 'يُنشأ المجلد إذا لم يكن موجودا.',
   'labib.wizard.folder.keeps': 'تبقى ذاكرته ومهاراته في مجلده الخاص.',
   'labib.wizard.folder.ownNote': 'يعمل في مجلده الخاص، مع ذاكرته ومهاراته.',
@@ -232,5 +232,5 @@ export const WIZARD_AR: Table = {
 
   'labib.wizard.error.create': 'تعذّر إنشاء الوكيل: {error}',
   'labib.wizard.error.save': 'تعذّر الحفظ: {error}',
-  'labib.wizard.error.leftover': 'تعذّر التراجع عن جزء منه. راجع وكلاءك.',
+  'labib.wizard.error.leftover': 'تعذّر التراجع عن جزء منه. راجع قائمة الوكلاء.',
 };

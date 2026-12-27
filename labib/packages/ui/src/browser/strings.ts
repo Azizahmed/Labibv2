@@ -52,7 +52,7 @@ export const BROWSER_AR: Record<string, string> = {
   'labib.browser.tools_many': '{count} أداة',
   'labib.browser.tools_other': '{count} أداة',
   'labib.browser.sites': 'المواقع المسموح بها',
-  'labib.browser.sitesNone': 'لا توجد مواقع مسموحة بعد. يستأذنك {bot} عند أول استخدام لكل موقع.',
+  'labib.browser.sitesNone': 'لا توجد مواقع مسموحة. يستأذنك {bot} عند أول استخدام لكل موقع.',
   'labib.browser.inChat': 'في «{chat}»',
   'labib.browser.remove': 'إزالة',
   'labib.browser.removeSite': 'إزالة {site}',

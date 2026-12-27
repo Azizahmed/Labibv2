@@ -215,8 +215,8 @@ export function RoutineDialog({ open, onClose, routineId, botId: forBot }: { ope
         </div>
 
         <SettingsCard>
-          {/* LABIB: in the interface's language */}
-          <CardRow title={t('labib.ft.rt.deliver')} description={t('labib.ft.rt.deliverHint')}>
+          {/* LABIB: in the interface's language; no line under it, the name says it all */}
+          <CardRow title={t('labib.ft.rt.deliver')}>
             <Select fit aria-label={t('labib.ft.rt.deliver')} value={deliverTo} onChange={(e) => setDeliverTo(e.target.value === 'thread' ? 'thread' : 'notify')}>
               <option value="notify">{t('labib.ft.rt.deliverNotify')}</option>
               <option value="thread">{t('labib.ft.rt.deliverThread')}</option>

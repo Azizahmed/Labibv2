@@ -13,7 +13,7 @@ export const CLOUD_PROMO_EN: Table = {
 };
 
 export const CLOUD_PROMO_AR: Table = {
-  'labib.cloudPromo.title': 'وكلاؤك يعملون على مدار الساعة',
+  'labib.cloudPromo.title': 'عمل الوكلاء على مدار الساعة',
   'labib.cloudPromo.line': 'كمبيوتر سحابي للوكلاء، يستمر عليه العمل أثناء سكون هذا الكمبيوتر.',
   'labib.cloudPromo.seePlans': 'عرض الباقات',
   'labib.cloudPromo.try_zero': 'جرّبه مجانا',
@@ -24,5 +24,5 @@ export const CLOUD_PROMO_AR: Table = {
   'labib.cloudPromo.try_other': 'جرّبه مجانا {count} يوم',
   'labib.cloudPromo.from': 'من {price} شهريا',
   'labib.cloudPromo.thenFrom': 'ثم من {price} شهريا',
-  'labib.cloudPromo.later': 'أخفِه يوما',
+  'labib.cloudPromo.later': 'إخفاء ليوم',
 };
