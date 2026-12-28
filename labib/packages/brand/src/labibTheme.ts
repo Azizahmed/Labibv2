@@ -14,7 +14,7 @@ export const DEFAULT_LABIB_THEME: LabibThemeId = 'labib';
 export const isLabibThemeId = (v: unknown): v is LabibThemeId => v === 'default' || v === 'labib';
 
 export interface LabibTokens {
-  /** the page: the logo's cream */
+  /** the page */
   surface: string;
   /** cards, inputs, menus: what sits on the page */
   surfaceRaised: string;
@@ -24,15 +24,15 @@ export interface LabibTokens {
   ink: string;
   /** secondary text, hints, captions */
   inkMuted: string;
-  /** the wordmark's green: the primary action's fill, display headings */
+  /** the logo's charcoal: the primary action's fill, display headings */
   moss: string;
   /** words on moss */
   onMoss: string;
   /** the mark's face: decorative fills only */
   sage: string;
-  /** links, the focus ring, selected states, success text */
+  /** links, the focus ring, selected states */
   sageDeep: string;
-  /** the tint behind success badges, selected rows, highlights */
+  /** the tint behind selected rows, highlights */
   sageSoft: string;
   /** the logo's extrusion: only inside the block shadow */
   shadowInk: string;
@@ -40,6 +40,9 @@ export interface LabibTokens {
   line: string;
   /** an input's or a secondary button's border */
   lineStrong: string;
+  /** green, only for "this worked" and "available": words, and the tint behind them */
+  success: string;
+  successSoft: string;
   warning: string;
   warningSoft: string;
   danger: string;
@@ -48,30 +51,32 @@ export interface LabibTokens {
   infoSoft: string;
 }
 
-/** tokens.css `:root` (light) and `[data-theme="dark"]`, as the kit ships them. */
+/**
+ * The brand's colours since the owner's new logo (2026-12-28): the logo's charcoal on white, grays between them, and no
+ * green, which stays only for "this worked" and "available" (`success`). The names `moss` and `sage` are older than the
+ * colours they hold.
+ */
 export const LABIB_TOKENS: Record<'light' | 'dark', LabibTokens> = {
   light: {
-    surface: '#f2efe1', surfaceRaised: '#faf8f0', surfaceSunken: '#e8e4d2',
-    ink: '#262c24', inkMuted: '#56604f',
-    moss: '#627060', onMoss: '#faf8f0', sage: '#779878', sageDeep: '#486649', sageSoft: '#dce5d3', shadowInk: '#5e6d5a',
-    line: '#cfcab4', lineStrong: '#7f8878',
-    warning: '#8a5a0b', warningSoft: '#f2e6c8', danger: '#a3402b', dangerSoft: '#f5ded5', info: '#2f5f7e', infoSoft: '#dce7ee',
+    surface: '#fcfcfc', surfaceRaised: '#ffffff', surfaceSunken: '#f0f1f2',
+    ink: '#1b1d20', inkMuted: '#5a5e65',
+    moss: '#2e3136', onMoss: '#ffffff', sage: '#2e3136', sageDeep: '#2e3136', sageSoft: '#e9eaec', shadowInk: '#14161a',
+    line: '#dfe1e4', lineStrong: '#858a92',
+    success: '#2b6a3a', successSoft: '#e0f0e3',
+    warning: '#8a5a0b', warningSoft: '#f8ecd0', danger: '#a3402b', dangerSoft: '#f9e3dc', info: '#2f5f7e', infoSoft: '#e0ebf2',
   },
   dark: {
-    surface: '#1c211b', surfaceRaised: '#252b24', surfaceSunken: '#151913',
-    ink: '#eeebdd', inkMuted: '#b4baa9',
-    moss: '#a9b7a4', onMoss: '#1c211b', sage: '#8fb38f', sageDeep: '#a6c8a5', sageSoft: '#2f3d30', shadowInk: '#0e120d',
-    line: '#3e473b', lineStrong: '#7c8676',
+    surface: '#16171a', surfaceRaised: '#1f2124', surfaceSunken: '#0f1012',
+    ink: '#f3f4f5', inkMuted: '#a9adb4',
+    moss: '#f3f4f5', onMoss: '#16171a', sage: '#f3f4f5', sageDeep: '#e4e6e9', sageSoft: '#2b2d31', shadowInk: '#08090a',
+    line: '#33363b', lineStrong: '#7d828a',
+    success: '#9fd0a6', successSoft: '#21362a',
     warning: '#e0b55e', warningSoft: '#3a3020', danger: '#ee9a85', dangerSoft: '#3d2620', info: '#8dbbda', infoSoft: '#1f2e38',
   },
 };
 
-/**
- * The accent, which the app uses both as a fill under white words (a badge, a chosen chip, the accent button) and as
- * coloured text: moss in light (white on it 5.2:1, it on the cream 4.5:1); in dark a green between moss and sage that
- * keeps white words on it (3.6:1, above the app's own orange at 2.6:1) and reads as text on the dark ground (4.5:1).
- */
-export const LABIB_ACCENT = { light: '#627060', dark: '#6b8f6c' } as const;
+/** The accent: the logo's charcoal in light; in dark a gray light enough to read as text and to carry dark words. */
+export const LABIB_ACCENT = { light: '#2e3136', dark: '#c9ccd1' } as const;
 
 /** A dot that needs the person (a bot waiting, reconnecting): the warning's hue, bright enough for a dot. */
 export const LABIB_ATTENTION = { light: '#d29a2a', dark: '#e0b55e' } as const;

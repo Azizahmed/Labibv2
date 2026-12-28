@@ -13,8 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkg = join(here, '..');
 const opentype = createRequire(import.meta.url)(process.env.OPENTYPE ?? 'opentype.js');
 
-// the wordmark's colour (the kit's moss)
-const MOSS = '#627060';
+// the wordmark's colour (the logo's charcoal)
+const WORD = '#2e3136';
 const f = (n) => Number(n.toFixed(2)).toString();
 
 /* ---------- the wordmark: LABIB in Barlow Condensed Bold, cap height 132 and 10px apart, as in the kit's lockup ---------- */
@@ -42,7 +42,7 @@ const svg = (w, h, title, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${f(w)} ${f(h)}" role="img" aria-label="${title}"><title>${title}</title>${body}</svg>\n`;
 
 const wm = word('LABIB', 0, CAP);
-const wordmarkSvg = svg(wm.right, CAP, 'LABIB', `<path d="${wm.d}" fill="${MOSS}"/>`);
+const wordmarkSvg = svg(wm.right, CAP, 'LABIB', `<path d="${wm.d}" fill="${WORD}"/>`);
 
 writeFileSync(join(pkg, 'assets/logo/labib-wordmark.svg'), wordmarkSvg);
 console.log(`wordmark ${f(wm.right)}×${CAP}; now run scripts/make-mark.py`);

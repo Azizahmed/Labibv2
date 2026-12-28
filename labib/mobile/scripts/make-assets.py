@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
 Makes the phone app's icons and splash from Labib's mark (labib/packages/brand/assets/logo/labib-mark.png, the owner's
-new logo, 2026-12-15), with the
+new logo, 2026-12-28), with the
 brand's renderer (labib/packages/brand/scripts/markraster.py), so the phone's icon is the computer's, drawn for the phone:
   - icon.png: iOS and the default icon, a full-bleed opaque square (Apple refuses transparency; the phone rounds it):
-    the mark on the kit's cream
+    the mark on its charcoal
   - adaptive-icon.png: Android's foreground, the mark alone on transparent, inside the circle every launcher's mask
-    keeps (its background is the same cream, app.config.js)
+    keeps (its background is the same charcoal, app.config.js)
   - adaptive-icon-mono.png: Android 13's themed icon, the tile in white (its face and its darker side; the glasses
     cut out), inside the same circle
   - notification-icon.png: the same silhouette at 96 px (24 dp at xxxhdpi, the mark 20 dp)
@@ -21,7 +21,7 @@ from PIL import Image, ImageChops
 here = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # no __pycache__ beside the brand's scripts
 sys.path.insert(0, str(here.parent.parent / 'packages/brand/scripts'))
-from markraster import MARK, render  # noqa: E402
+from markraster import MARK, recolour, render  # noqa: E402
 
 out = here.parent / 'assets'
 (out / 'brand').mkdir(parents=True, exist_ok=True)
@@ -52,16 +52,16 @@ def largest_in_circle(**kw):
 
 
 def eyes_only(side: int) -> Image.Image:
-    """Only the cream pill eyes of the mark on transparent, so full-bleed sage backgrounds have zero corner seam."""
+    """Only the white pill eyes of the mark on transparent, so full-bleed charcoal backgrounds have zero corner seam."""
     full = render(side, side, extruded=False)
     alpha = ImageChops.subtract(full.getchannel('A'), MARK.ink().resize((side, side), Image.LANCZOS))
-    out = Image.new('RGBA', (side, side), (*MARK.cream, 255))
+    out = Image.new('RGBA', (side, side), (*MARK.eyes, 255))
     out.putalpha(alpha)
     return out
 
 
-# Full-bleed Labib sage icon for iOS & Android (no cream outer border, no rounded-corner seam)
-full_icon = Image.new('RGBA', (SIZE, SIZE), (*MARK.sage, 255))
+# Full-bleed charcoal icon for iOS & Android (no outer border, no rounded-corner seam)
+full_icon = Image.new('RGBA', (SIZE, SIZE), (*MARK.tile, 255))
 eyes_big = eyes_only(int(round(SIZE * 0.90)))
 full_icon.alpha_composite(eyes_big, ((SIZE - eyes_big.width) // 2, (SIZE - eyes_big.height) // 2))
 full_icon.convert('RGB').save(out / 'icon.png', optimize=True)
@@ -74,4 +74,6 @@ adaptive_fg.save(out / 'adaptive-icon.png', optimize=True)
 largest_in_circle(extruded=False, mono=WHITE).save(out / 'adaptive-icon-mono.png', optimize=True)
 render(96, 80, extruded=False, mono=WHITE).save(out / 'notification-icon.png', optimize=True)
 render(640, 640).save(out / 'brand' / 'splash-mark.png', optimize=True)
+# the splash on a dark page: the mark reversed
+render(640, 640, source=recolour(MARK.image, {'tile': MARK.eyes, 'eyes': MARK.tile})).save(out / 'brand' / 'splash-mark-dark.png', optimize=True)
 print('wrote', *sorted(str(p.relative_to(out)) for p in out.rglob('*.png')))

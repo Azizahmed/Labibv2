@@ -757,7 +757,7 @@ One list feeds everything: `packages/chat-core/src/credits.json` and `credits.ts
 
 Meaning: the attached logo replaces the green one in every place, and the green one is not left anywhere.
 
-The new logo, measured on the owner's full-size picture (2000 × 2000 px, sent 2026-12-28, `labib/packages/brand/assets/logo/labib-logo-source-2026-12-28.jpg`), in hundredths of the tile's side:
+The new logo, measured on the owner's full-size picture (2000 × 2000 px, sent 2026-12-28, `labib/packages/brand/assets/logo/labib-logo-source.jpg`), in hundredths of the tile's side:
 
 - A square tile, charcoal `#2e3136`, corners 23.8, with two upright white pill eyes, `#ffffff`.
 - Each eye 14.3 wide and 35.8 high, fully round ends, middles at 23.96 and 76.04 across and 46.4 down.

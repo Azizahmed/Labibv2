@@ -3,7 +3,7 @@
  * web version's first screens. The colours are the kit's own (LABIB_TOKENS), as custom properties.
  */
 import { LABIB_TOKENS } from './labibTheme';
-import { LOGO_COLORS } from './logoSvg';
+import { LOGO_COLORS, LOGO_COLORS_DARK } from './logoSvg';
 
 /**
  * The font of those pages' text, and the one place to change it. It is IBM Plex Sans Arabic (the Open Font License, its text
@@ -41,15 +41,17 @@ export const webTitleCss = (url: (file: string) => string): string => face(WEB_T
 /** the pages' custom properties, one theme's */
 export function webVars(theme: 'light' | 'dark'): string {
   const k = LABIB_TOKENS[theme];
+  const logo = theme === 'light' ? LOGO_COLORS : LOGO_COLORS_DARK;
   return [
     `--page:${k.surface}`, `--raised:${k.surfaceRaised}`, `--sunken:${k.surfaceSunken}`,
     `--ink:${k.ink}`, `--muted:${k.inkMuted}`,
     `--moss:${k.moss}`, `--on-moss:${k.onMoss}`, `--deep:${k.sageDeep}`, `--soft:${k.sageSoft}`,
-    // the hard shadow under a button: a step darker than the kit's in light, so it reads under so little moss
-    `--block:${theme === 'light' ? '#4b5a48' : k.shadowInk}`,
+    // the hard shadow under a button: in light a gray, or it would melt into the charcoal
+    `--block:${theme === 'light' ? '#a4a8ae' : k.shadowInk}`,
     `--line:${k.line}`, `--line-2:${k.lineStrong}`,
+    `--ok:${k.success}`, `--ok-soft:${k.successSoft}`,
     `--danger:${k.danger}`, `--danger-soft:${k.dangerSoft}`, `--warn:${k.warning}`, `--warn-soft:${k.warningSoft}`,
-    `--mark-tile:${LOGO_COLORS.sage}`, `--mark-eye:${LOGO_COLORS.cream}`, `--mark-asleep:${theme === 'light' ? '#8a978a' : '#465246'}`, `--mark-wire:${k.lineStrong}`,
+    `--mark-tile:${logo.tile}`, `--mark-eye:${logo.eyes}`, `--mark-asleep:${theme === 'light' ? '#8b8f96' : '#8d9199'}`, `--mark-wire:${k.lineStrong}`,
     `color-scheme:${theme}`,
   ].join(';');
 }

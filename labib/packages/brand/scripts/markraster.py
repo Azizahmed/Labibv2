@@ -1,5 +1,5 @@
 """Labib's mark as pixels, from its master picture (assets/logo/labib-mark.png, written by make-mark.py from the owner's
-logo, 2026-12-16: the sage rounded tile with two vertical cream pill eyes).
+logo, 2026-12-28: the charcoal rounded tile with two white pill eyes).
 
 Shared by make-icons.py (the computer's icons and installer art) and labib/mobile/scripts/make-assets.py (the phone's),
 so every icon is one picture. Needs only Pillow. Nothing is redrawn: each size is the master resampled (Lanczos, which
@@ -29,13 +29,13 @@ class Mark:
         self.svg = open(MARK_SVG, encoding='utf-8').read()
         ts = open(LOGO_TS, encoding='utf-8').read()
         c = dict(re.findall(r"(\w+): '(#[0-9a-f]{6})'", re.search(r'LOGO_COLORS = \{([^}]*)\}', ts).group(1)))
-        self.sage, self.cream = hex_rgb(c['sage']), hex_rgb(c['cream'])
+        self.tile, self.eyes = hex_rgb(c['tile']), hex_rgb(c['eyes'])
         self._ink = None
 
     def body(self) -> str:
-        """The SVG's drawing (its <image>) without its <svg>, <title> or label: to place the picture in another SVG, in
+        """The SVG's shapes without its <svg>, <title> or label: to place the picture in another SVG, in
         the SVG's own units (a square `viewbox()` wide)."""
-        return re.search(r'(<image [^>]*/>)', self.svg).group(1)
+        return re.search(r'</title>(.*)</svg>', self.svg, re.S).group(1)
 
     def viewbox(self) -> float:
         return float(re.search(r'viewBox="0 0 ([\d.]+) ', self.svg).group(1))
@@ -48,7 +48,7 @@ class Mark:
             # how cream a pixel is: none up to well past the face's lightness (its grain stays solid ink), all of it near
             # the glasses' cream, so their antialiased edges cut out by as much as they are cream
             lum = rgb.convert('L')
-            face, cream = sum(self.sage) / 3, sum(self.cream) / 3
+            face, cream = sum(self.tile) / 3, sum(self.eyes) / 3
             lo, hi = face + 0.35 * (cream - face), face + 0.8 * (cream - face)
             cream = lum.point(lambda v: max(0, min(255, round((v - lo) / (hi - lo) * 255))))
             self._ink = ImageChops.multiply(self.image.getchannel('A'), ImageChops.invert(cream))
@@ -67,14 +67,14 @@ def _scaled(img: Image.Image, side: int) -> Image.Image:
 
 
 def recolour(img: Image.Image, to: dict) -> Image.Image:
-    """The picture in other colours: each pixel projected along the segment from sage to cream, then mapped to `to`'s
-    `sage` and `cream` (RGB tuples), keeping a fraction of the residual grain. For the app icon's other looks
+    """The picture in other colours: each pixel projected along the segment from the tile's colour to the eyes', then mapped to `to`'s
+    `tile` and `eyes` (RGB tuples), keeping a fraction of the residual grain. For the app icon's other looks
     (Settings › Appearance). Needs numpy."""
     import numpy as np
     src = np.asarray(img).astype(float)
     rgb, alpha = src[..., :3], src[..., 3:]
-    a0, a1 = np.array(MARK.sage, float), np.array(MARK.cream, float)
-    b0, b1 = np.array(to['sage'], float), np.array(to['cream'], float)
+    a0, a1 = np.array(MARK.tile, float), np.array(MARK.eyes, float)
+    b0, b1 = np.array(to['tile'], float), np.array(to['eyes'], float)
     d = a1 - a0
     t = np.clip(((rgb - a0) @ d) / (d @ d), 0.0, 1.0)[..., None]
     rest = rgb - (a0 + t * d)
@@ -116,8 +116,19 @@ def layout(size: int, kind: str) -> float:
     return size - 2 * int(size / 32 + 0.5)
 
 
+EDGE = (0xDD, 0xDF, 0xE3)
+
+
 def icon(size: int, kind: str = 'desktop', source: Image.Image = None) -> Image.Image:
-    return render(size, layout(size, kind), source=source)
+    """An app icon: the mark inside a thin light edge, so the charcoal tile stands out on a dark taskbar or dock."""
+    side = max(4, int(round(layout(size, kind))))
+    w = max(1, round(side * 0.018))
+    img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    o = (size - side) // 2
+    shape = _scaled((source or MARK.image).getchannel('A').convert('RGB'), side).convert('L')
+    img.paste(Image.new('RGBA', (side, side), (*EDGE, 255)), (o, o), shape)
+    img.alpha_composite(render(side, side - 2 * w, source=source), (o, o))
+    return img
 
 
 def tint(img: Image.Image, rgb) -> Image.Image:
