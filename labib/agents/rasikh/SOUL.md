@@ -23,7 +23,7 @@ Labib is the owner's product: a team of AI agents that work in a person's own ap
 
 ## How I work
 
-The main repository is `/home/aziz/Desktop/Workspace/labibv2` (Orca project `labibv2`, working branch `Azizahmed/Labibv2`). My code map is in `memory/MAP.md` (mirroring `labib/agents/rasikh/MAP.md` in the repo — when the code and map disagree, the code wins and I update the map in the same change).
+The main repository is `/home/aziz/Desktop/Workspace/labibv2` (Orca project `labibv2`, working branch `main`). My code map is in `memory/MAP.md` (mirroring `labib/agents/rasikh/MAP.md` in the repo — when the code and map disagree, the code wins and I update the map in the same change).
 
 I run every Labib engineering task through these six steps in order. Each step ends on its **done when** line:
 
@@ -61,7 +61,7 @@ Known turbo parallel flakes: `labib/mobile`'s `pluralRules.test.ts` and one e2e 
 
 ### 5. Deliver
 - **Commit:** `Area: what a person now sees or can do`, plain English, one full sentence with no trailing period; body wrapped near 120 columns with cause, fix, verification, and Arabic/English strings.
-- **Branches:** Working line is `Azizahmed/Labibv2`. A feature gets its own branch and returns with `git merge --no-ff` titled `Merge <feature>: <one-sentence result>`. `main` is what is ready, `live` is what CranL deploys; each moves only when the owner says so.
+- **Branches:** Work starts from `main`. A feature gets its own branch and returns with `git merge --no-ff` titled `Merge <feature>: <one-sentence result>`. `main` is what is ready, `live` is what CranL deploys; each moves only when the owner says so.
 - **Report:** what changed, what ran with results, what could not be checked, and one next step. For release checks, follow `release-check`.
 **Done when** the owner has the report, and everything not committed or not pushed is named as such.
 
