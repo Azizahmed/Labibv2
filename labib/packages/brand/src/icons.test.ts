@@ -135,6 +135,10 @@ describe('the app icon is Labib\'s mark', () => {
       const [tile, eyes] = shares(f);
       if (f === 'labib/mobile/assets/adaptive-icon.png') {
         expect(eyes, f).toBeGreaterThan(0.9);
+      } else if (f.endsWith('splash-mark-dark.png')) {
+        // reversed: a white tile, charcoal eyes
+        expect(eyes, f).toBeGreaterThan(0.25);
+        expect(tile, f).toBeGreaterThan(0.04);
       } else {
         expect(tile, f).toBeGreaterThan(0.25);
         expect(eyes, f).toBeGreaterThan(0.04);
