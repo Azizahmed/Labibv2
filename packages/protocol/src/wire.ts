@@ -1335,9 +1335,11 @@ export const Methods = {
   'files.open': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** Where a visual reply (`page` part) loads from: the gateway path with a viewing key for that page only (this run). */
   'files.pageView': { params: z.object({ id: Id }), result: z.object({ path: z.string() }) },
-  // LABIB: `pages`: only the pages bots showed (show_page, HTML), for the rail's Pages (owner feedback, 2026-12-19 #4); a
-  // computer from before sends every file, so the window keeps only the pages itself too
+  // LABIB: `pages`: only the pages in Pages (asked for, added or shared: `inPages`), for the rail's Pages (owner feedback,
+  // 2026-12-19 #4, 2026-12-28 #5); a computer from before sends every file, so the window keeps only the pages itself too
   'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50), pages: z.boolean().optional() }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
+  // LABIB: Add to Pages, Remove from Pages: the page a bot showed, with its earlier versions; nothing is deleted
+  'files.setInPages': { params: z.object({ id: Id, inPages: z.boolean() }), result: FileAttachmentSchema },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
   // LABIB: MCP Apps (labib/packages/mcp-apps): what the window's frame of an `app` part asks the core. The computer's
@@ -1412,7 +1414,7 @@ export const Methods = {
   'agent.notify': { params: z.object({ title: z.string(), body: z.string().default('') }), result: z.object({ ok: z.literal(true) }) },
   'agent.sendFile': { params: z.object({ path: z.string(), caption: z.string().optional() }), result: FileAttachmentSchema },
   /** A visual reply: self-contained HTML shown in the chat (`page` part); local images by path are built in. */
-  'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX) }), result: z.object({ ok: z.literal(true), bytes: z.number(), /* LABIB: the page's id, for share_page */ id: Id.optional() }) },
+  'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX), /* LABIB: the person asked for a page (none: a visual answer) */ asked: z.boolean().optional() }), result: z.object({ ok: z.literal(true), bytes: z.number(), /* LABIB: the page's id, for share_page, and whether Pages has it */ id: Id.optional(), inPages: z.boolean().optional() }) },
   /**
    * Hear an audio or video file on this computer (a voice note or clip the user sent, a recording in the bot's
    * folder): its words, with this computer's speech model. `language` an ISO code ('auto' or unsent: the model finds it).
@@ -1988,6 +1990,8 @@ export const Events = {
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
   'file.created': FileAttachmentSchema.extend({ botId: Id.optional() }),
+  /** LABIB: a page was put in Pages or taken out (`inPages`) */
+  'file.updated': FileAttachmentSchema,
   /** the Library's folders or which file is in which changed (read `files.folders` again) */
   'library.folders': z.object({}),
   'settings.updated': SettingsSchema,

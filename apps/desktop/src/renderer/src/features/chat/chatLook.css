@@ -1,17 +1,7 @@
 /* LABIB: whole file. The chat's look of wave 3 (ReplyHead.tsx): your message in a solid bubble, the agent's reply as plain
    text on the page. The type is the owner's (2026-12-28): 16px on open lines, with real room between paragraphs and
-   list items, the same in a chat and a team's room; long lines stop at a width the eye can follow. */
-.chat-bubble-quiet { background: var(--ab-primary); color: var(--ab-primary-fg); }
-/* everything inside takes the bubble's ink */
-.chat-bubble-quiet > * {
-  --ab-fg: var(--ab-primary-fg); --ab-link: var(--ab-primary-fg);
-  --ab-muted: color-mix(in srgb, var(--ab-primary-fg) 74%, transparent); --ab-border: color-mix(in srgb, var(--ab-primary-fg) 35%, transparent);
-}
-.chat-bubble-quiet .chat-markdown a { text-decoration: underline; text-underline-offset: .18em; }
-/* a solid light bubble would glare on a dark page: a step above it instead */
-.dark .chat-bubble-quiet { background: var(--ab-surface-3); color: var(--ab-fg); }
-.dark .chat-bubble-quiet > * { --ab-fg: inherit; --ab-link: inherit; --ab-muted: inherit; --ab-border: inherit; }
-
+   list items, the same in a chat and a team's room; long lines stop at a width the eye can follow.
+   LABIB: what a sent bubble is filled with, and the ink of everything in it, is index.css `your message`: the theme's accent. */
 .chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown { font-size: 16px; letter-spacing: 0; }
 .chat-bubble-quiet .chat-markdown { line-height: 28px; }
 .chat-reply-flat.chat-markdown { line-height: 29px; }

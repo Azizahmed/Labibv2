@@ -156,7 +156,6 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
         // LABIB: said in the interface's language
         label={t('labib.app.bot.instructions')}
         ariaLabel={t('labib.app.bot.instructionsOf', { name: iso(bot.name) })}
-        accent={bot.color}
         lineNumbers={false}
         spellCheck
         placeholder={t('labib.app.bot.instructionsHint') /* LABIB: in the interface's language */}

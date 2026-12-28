@@ -47,6 +47,8 @@ export const ProviderAuthSchema = z.object({
   account: z.string().optional(),
   /** "Max", "ChatGPT Plus", "API key"… when the CLI says */
   plan: z.string().optional(),
+  // LABIB: OpenCode: every plan its account is signed in to, by name ("OpenCode", "GitHub Copilot"); one account holds several
+  plans: z.array(z.string()).optional(),
   checkedAt: Timestamp,
 });
 export type ProviderLoginState = z.infer<typeof ProviderLoginState>;
@@ -72,7 +74,7 @@ export const ProviderUpdateSchema = z.object({
 export type ProviderUpdate = z.infer<typeof ProviderUpdateSchema>;
 
 /**
- * A profile: one of the agents that support it (`PROFILE_HOME_ENV`: Claude Code, Codex, Google Antigravity) again,
+ * A profile: one of the agents that support it (`PROFILE_HOME_ENV`: Claude Code, Codex, OpenCode, Google Antigravity) again,
  * signed in to another account. It runs the same agent with its own config folder (`home`, as `CLAUDE_CONFIG_DIR` /
  * `CODEX_HOME` / `GEMINI_HOME`), so its login, settings and sessions are its own; its provider id is `<of>@<slug>`
  * (protocol `profileId`). Synara keeps its Claude profiles the same way, so one of its folders can be added as is and
@@ -518,6 +520,9 @@ export const FileAttachmentSchema = z.object({
   // LABIB: the rail's Pages (`files.list` with `pages`, 2026-12-19 #4): the chat it was shown in and when; nowhere else
   threadId: Id.optional(),
   createdAt: Timestamp.optional(),
+  // LABIB: a page (`show_page`): whether Pages lists it (feedback 2026-12-28 #5); none from a computer before the mark, whose
+  // Pages lists every page
+  inPages: z.boolean().optional(),
 });
 export type FileAttachment = z.infer<typeof FileAttachmentSchema>;
 
@@ -1342,7 +1347,7 @@ export const FileAccessStatusSchema = z.object({ level: z.enum(['sandboxed', 'ru
 export type FileAccessStatus = z.infer<typeof FileAccessStatusSchema>;
 
 /** Themes (Settings › Appearance › Theme): built-in palettes and user/bot-designed custom themes. */
-export const BUILT_IN_THEMES = ['appubot', 'mono', 'paper', 'slate', 'ocean', 'moss', 'cocoa', 'rose', 'plum'] as const;
+export const BUILT_IN_THEMES = ['mono', 'appubot', 'paper', 'slate', 'ocean', 'moss', 'cocoa', 'rose', 'plum'] as const;
 export const CUSTOM_THEMES_MAX = 12;
 const HexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 export const ThemeTonesSchema = z.object({ side: HexColor, page: HexColor, raised: HexColor, ink: HexColor, accent: HexColor });
@@ -1355,8 +1360,20 @@ export const APP_ICONS = ['default', 'dark', 'amber', 'midnight'] as const;
 export const AppIconSchema = z.enum(APP_ICONS);
 export type AppIcon = z.infer<typeof AppIconSchema>;
 
+/**
+ * LABIB: the app opens in light since 2026-12-28; it followed the system before, and the whole settings are saved on any
+ * change, so a saved `system` without `lightDefault` is the old default as much as a choice. Those open in light once; a
+ * `system` picked from then on is saved with the mark and stays. Run on the saved settings before `SettingsSchema`.
+ */
+export function lightByDefault(raw: unknown): unknown {
+  const r = raw as { theme?: unknown; lightDefault?: unknown } | null;
+  return r && typeof r === 'object' && r.theme === 'system' && r.lightDefault === undefined ? { ...r, theme: 'light' } : raw;
+}
+
 export const SettingsSchema = z.object({
-  theme: z.enum(['system', 'light', 'dark']).default('system'),
+  theme: z.enum(['system', 'light', 'dark']).default('light'),
+  /** LABIB: saved since light became the default (`lightByDefault`) */
+  lightDefault: z.literal(true).default(true),
   palette: z.string().max(48).optional(),
   customThemes: z.array(CustomThemeSchema).max(CUSTOM_THEMES_MAX).optional(),
   appIcon: AppIconSchema.optional().catch(undefined),

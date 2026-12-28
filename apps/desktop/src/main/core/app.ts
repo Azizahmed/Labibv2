@@ -343,6 +343,7 @@ export function createCore(deps: CoreDeps): Core {
       s.tasks = deps.tasks?.(ctx); // LABIB: My tasks (labib/packages/tasks), in this workspace's data folder
       s.notes = deps.notes?.(ctx); // LABIB: Notes (labib/packages/notes), in this workspace's data folder
       s.share = deps.share?.(ctx); // LABIB: Share links (labib/packages/share), a cloud computer's alone
+      s.files.keepOldPages(s.share?.sharedPageIds() ?? []); // LABIB: pages from before the mark (feedback 2026-12-28 #5)
       // LABIB: an agent's reference files (labib/packages/knowledge); the agents that have some are told of their tools in
       // their instructions, written before this host stood
       s.knowledge = deps.knowledge?.(ctx);

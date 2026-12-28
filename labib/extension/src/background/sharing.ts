@@ -706,7 +706,7 @@ export class Sharing {
       const groupId = await chrome.tabs.group({ tabIds: [r.tabId], ...(had ? { groupId: had.id } : { createProperties: { windowId: tab.windowId } }) });
       r.grouped = true;
       if (tab.groupId >= 0) r.groupBefore = tab.groupId;
-      if (!had) await chrome.tabGroups.update(groupId, { title, color: 'green' });
+      if (!had) await chrome.tabGroups.update(groupId, { title, color: 'grey' });
       this.changed();
     } catch { /* the person is dragging tabs, or the window has no groups: the glow and the pill still say it */ }
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EXTENSION, markSvg } from '@labib/brand';
+import { EXTENSION } from '@labib/brand';
+import { FAVICON_SVG } from '../src/http/look';
 import { loadConfig } from '../src/config';
 import { harness, subscribe } from './helpers';
 
@@ -51,8 +52,9 @@ describe('the web pages', () => {
       const page = r.json as string;
       // the mark drawn as shapes, so its eyes move; decorative (the heading names Labib)
       expect(page).toMatch(/<main><div class="top"><svg class="mark" id="face"[^>]* data-eyes="open" aria-hidden="true"[^>]*>/);
-      // the tab's icon is the owner's picture itself
-      expect(page).toContain(`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(markSvg)}">`);
+      // the tab's icon is the same mark, turned over in a dark browser
+      expect(FAVICON_SVG).toMatch(/^<svg [\s\S]*prefers-color-scheme:dark/);
+      expect(page).toContain(`<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}">`);
       expect(page).toContain(lang === 'ar' ? 'تسجيل الدخول إلى لبيب' : 'Sign in to Labib');
       // the icon loads nothing: only data: pictures are allowed
       expect(r.res.headers.get('content-security-policy')).toContain("default-src 'none'; img-src data:; font-src 'self';");

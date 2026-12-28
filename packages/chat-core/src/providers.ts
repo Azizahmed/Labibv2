@@ -161,7 +161,7 @@ const DEVICE_SIGN_IN_AGENTS = ['claude-code', 'codex', 'copilot', 'cursor', 'gro
 export function signsInHere(p: { id: string; builtin?: boolean; profile?: unknown }, m?: { id: string; vars?: readonly unknown[] }): boolean {
   if (m?.vars?.length || m?.id === 'claude-token') return false;
   // LABIB: OpenCode's logins that name their plan show a link and a code; its own menu needs a terminal
-  if (providerBase(p.id) === 'opencode') return !!p.builtin && isOpenCodeSignIn(m?.id);
+  if (providerBase(p.id) === 'opencode') return (!!p.builtin || !!p.profile) && isOpenCodeSignIn(m?.id);
   return (!!p.builtin || !!p.profile) && DEVICE_SIGN_IN_AGENTS.includes(providerBase(p.id));
 }
 
@@ -177,7 +177,7 @@ export function deviceSignIn(p: { id: string; builtin?: boolean; authMethods?: r
   const base = providerBase(p.id);
   if (base === 'codex') return 'code';
   if (DEVICE_SIGN_IN_AGENTS.includes(base)) return 'browser';
-  if (p.builtin) return null;
+  if (p.builtin || base === 'opencode') return null; // LABIB: another account of OpenCode's too
   // an added agent: its own browser login (ACP `authenticate`, its page caught), or its terminal login run on the
   // computer, whose printed link, code or "paste the code" prompt comes to the device (the owner's call, 2026-11-17:
   // every sign-in happens on the person's own device, never on the cloud computer's screen)

@@ -25,7 +25,7 @@ const OPENCODE_SESSION_TABLES = ['session', 'session_v2'] as const;
 export interface AgentSessionDirs {
   claude: string[];
   codex: string[];
-  opencode: string;
+  opencode: string[];
 }
 
 export interface PruneResult {
@@ -63,11 +63,13 @@ export async function resolveAgentSessionDirs(ctx: CoreCtx): Promise<AgentSessio
     if (p.profile?.of === 'claude-code') claudeCandidates.push(join(p.profile.home, 'projects'));
     if (p.profile?.of === 'codex') codexCandidates.push(join(p.profile.home, 'sessions'));
   }
+  // LABIB: and each OpenCode account's own folder
+  const opencodeProfiles = providers.flatMap((p) => (p.profile?.of === 'opencode' ? [join(p.profile.home, 'opencode')] : []));
   const opencode = v('OPENCODE_DATA_DIR')?.split(',')[0]?.trim() || join(v('XDG_DATA_HOME') ?? join(home, '.local', 'share'), 'opencode');
   return {
     claude: await dedupExistingDirs(claudeCandidates),
     codex: await dedupExistingDirs(codexCandidates),
-    opencode,
+    opencode: [opencode, ...opencodeProfiles],
   };
 }
 
@@ -248,7 +250,7 @@ export async function pruneIdleAgentSessions(ctx: CoreCtx, o: { days: number; no
     }
 
     // 3. OpenCode SQLite DB
-    const dbs = await openCodeDatabases(dirs.opencode);
+    const dbs = (await Promise.all(dirs.opencode.map(openCodeDatabases))).flat();
     for (const dbPath of dbs) {
       freedBytes += await pruneOpenCodeDb(dbPath, idleSessionIds, liveSessionIds, cutoff, isCloud, ctx.log);
     }
@@ -273,7 +275,7 @@ export async function measureAgentSessions(ctx: CoreCtx): Promise<{ bytes: numbe
   const isCloud = Boolean(ctx.deps?.cloud);
   const dirs = await resolveAgentSessionDirs(ctx);
   const home = ctx.deps?.homeDir ?? homedir();
-  const displayPath = dirs.claude[0] ?? dirs.codex[0] ?? dirs.opencode ?? join(home, '.claude', 'projects');
+  const displayPath = dirs.claude[0] ?? dirs.codex[0] ?? dirs.opencode[0] ?? join(home, '.claude', 'projects');
 
   const labibSessionIds = new Set<string>();
   for (const t of ctx.store.threads?.list?.() ?? []) {
@@ -302,7 +304,7 @@ export async function measureAgentSessions(ctx: CoreCtx): Promise<{ bytes: numbe
   }
 
   if (isCloud) {
-    const dbs = await openCodeDatabases(dirs.opencode);
+    const dbs = (await Promise.all(dirs.opencode.map(openCodeDatabases))).flat();
     for (const dbPath of dbs) {
       const sz = await dbTotalBytes(dbPath);
       if (sz > 0) { bytes += sz; count++; }

@@ -29,7 +29,7 @@ describe('the Office manager’s cards in Arabic', () => {
   it('a setting: Arabic title, the setting’s Arabic name and values, Arabic answers; «اسمح» applies it', async () => {
     const { card, done } = await propose('setting_suggest', { key: 'theme', value: 'dark' });
     expect(card.question).toContain('يقترح لبيب تغيير إعداد:');
-    expect(card.question).toContain('• المظهر: داكن (الآن: حسب النظام)');
+    expect(card.question).toContain('• المظهر: داكن (الآن: فاتح)');
     expect(card.question).toContain('مظهر النافذة');
     expect(card.question).not.toMatch(english);
     expect(card.options).toEqual(['السماح', 'رفض']);

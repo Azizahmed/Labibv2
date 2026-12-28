@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
 import { describe, expect, test } from 'vitest';
-import { LABIB_ACCENT, LABIB_TOKENS } from '@labib/brand';
-import { appearanceOverride, chartColor, DARK, familyFor, hasArabic, isThemeSetting, latinRuns, LABIB_DARK, LABIB_LIGHT, LIGHT, lineFor, paletteOf, resolveScheme, startsArabic, textAlignStyle } from './theme';
+import { LOGO_COLORS } from '@labib/brand';
+import { contrast, PALETTES } from '../../../../packages/theme/src/palettes';
+import { appearanceOverride, chartColor, familyFor, hasArabic, isThemeSetting, latinRuns, lineFor, MONO, paletteOf, resolveScheme, startsArabic, textAlignStyle, type Palette } from './theme';
 
 describe('light or dark', () => {
   test('a chosen scheme is itself, whatever the phone says', () => {
@@ -27,67 +27,69 @@ describe('light or dark', () => {
   });
 });
 
-describe('the desktop’s tokens', () => {
-  const css = (p: string) => readFileSync(join(__dirname, p), 'utf8');
-  const tokens = css('../../../../packages/theme/src/tokens.css');
-  const block = (src: string, selector: string) => src.slice(src.indexOf(`${selector} {`), src.indexOf('}', src.indexOf(`${selector} {`)));
-  const value = (src: string, name: string) => new RegExp(`--ab-${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim().replace(/\s/g, '');
+describe('the one look, the desktop’s Mono', () => {
+  const schemes = ['light', 'dark'] as const;
 
-  test('light: the page, ink and bubbles are AppuBot’s, the accent Labib’s green', () => {
-    const root = block(tokens, ':root');
-    expect(value(root, 'fg')).toBe(LIGHT.fg);
-    expect(value(root, 'danger')).toBe(LIGHT.danger);
-    expect(value(root, 'agent-bubble')).toBe(LIGHT.agentBubble.replace(/0\./g, '.'));
-    expect(LIGHT.accent).toBe('#6b8f73');
-    expect(LIGHT.accentStrong).toBe('#53735b');
-  });
-  test('dark: the same from `.dark`', () => {
-    const dark = block(tokens, '.dark');
-    expect(value(dark, 'fg')).toBe(DARK.fg);
-    expect(value(dark, 'danger')).toBe(DARK.danger);
-    expect(value(dark, 'success')).toBe(DARK.success);
-    expect(DARK.accent).toBe('#6b8f73');
-  });
-  test('each scheme has its palette, and charts take six colours round', () => {
-    expect(paletteOf('dark')).toBe(LABIB_DARK);
-    expect(paletteOf('dark', 'default')).toBe(DARK);
-    expect(paletteOf('light', 'default').bg).toBe('#fdfdfd');
-    expect(chartColor(LIGHT, 0)).toBe(LIGHT.chart[0]);
-    expect(chartColor(LIGHT, 7)).toBe(LIGHT.chart[1]);
-  });
-});
-
-describe('the Labib theme (finding #71)', () => {
-  const css = readFileSync(join(__dirname, '../../../packages/brand/src/labib-theme.css'), 'utf8');
-  const block = (selector: string) => css.slice(css.indexOf(`${selector} {`), css.indexOf('}', css.indexOf(`${selector} {`)));
-  const value = (src: string, name: string) => new RegExp(`--ab-${name}:\\s*([^;]+);`).exec(src)?.[1]?.trim();
-
-  test('the default look uses the Labib theme unless default is explicitly picked, in both schemes', () => {
-    expect(paletteOf('light')).toBe(LABIB_LIGHT);
-    expect(paletteOf('light', 'default')).toBe(LIGHT);
-    expect(paletteOf('dark', 'default')).toBe(DARK);
-  });
-  test('the Labib theme is the brand kit’s cream and greens, light and dark', () => {
-    expect(paletteOf('light', 'labib')).toBe(LABIB_LIGHT);
-    expect(paletteOf('dark', 'labib')).toBe(LABIB_DARK);
-    expect(LABIB_LIGHT.bg).toBe(LABIB_TOKENS.light.surface);
-    expect(LABIB_DARK.bg).toBe(LABIB_TOKENS.dark.surface);
-    expect(LABIB_LIGHT.primary).toBe('#627060');
-    expect(LABIB_DARK.statusBar).toBe('light');
-  });
-  test('the phone draws the same colours as the desktop’s Labib theme', () => {
-    for (const [p, sel] of [[LABIB_LIGHT, 'html[data-labib-theme="labib"]'], [LABIB_DARK, 'html[data-labib-theme="labib"].dark']] as const) {
-      const b = block(sel);
-      expect(value(b, 'fg')).toBe(p.fg);
-      expect(value(b, 'muted')).toBe(p.muted);
-      expect(value(b, 'accent')).toBe(p.accent);
-      expect(value(b, 'primary')).toBe(p.primary);
-      expect(value(b, 'primary-fg')).toBe(p.primaryFg);
-      expect(value(b, 'link')).toBe(p.link);
-      expect(value(b, 'danger')).toBe(p.danger);
-      expect(value(b, 'border')).toBe(p.border);
+  test('its five colours are the desktop’s, light and dark', () => {
+    const mono = PALETTES.find((p) => p.id === 'mono')!;
+    expect({ light: mono.light, dark: mono.dark }).toEqual(MONO);
+    for (const s of schemes) {
+      const c = paletteOf(s);
+      expect([c.side, c.bg, c.raised, c.fg, c.accent]).toEqual([MONO[s].side, MONO[s].page, MONO[s].raised, MONO[s].ink, MONO[s].accent]);
+      expect(c.statusBar).toBe(s === 'light' ? 'dark' : 'light');
     }
-    expect(LABIB_DARK.accent).toBe(LABIB_ACCENT.dark);
+  });
+
+  /** a colour as it shows on an opaque ground: an `rgba()` mixed into it */
+  const over = (ground: string, colour: string): string => {
+    const m = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(colour);
+    if (!m) return colour;
+    const under = [1, 3, 5].map((i) => parseInt(ground.slice(i, i + 2), 16));
+    return `#${under.map((u, i) => Math.round(u + (Number(m[i + 1]) - u) * Number(m[4])).toString(16).padStart(2, '0')).join('')}`;
+  };
+
+  test('every pair of words and ground reads, light and dark', () => {
+    const poor: string[] = [];
+    for (const s of schemes) {
+      const c = paletteOf(s);
+      const need = (words: keyof Palette, on: readonly (keyof Palette)[], ratio: number) => {
+        for (const ground of on) {
+          // a fill lies on the page or on a card
+          for (const base of [c.bg, c.raised]) {
+            const g = over(base, c[ground] as string);
+            const r = contrast(over(g, c[words] as string), g);
+            if (r < ratio) poor.push(`${s}: ${words} on ${ground} ${r.toFixed(2)}`);
+          }
+        }
+      };
+      need('fg', ['bg', 'side', 'raised', 'surface2', 'surface3', 'agentBubble', 'codeBg', 'accentSoft', 'warningSoft'], 7);
+      need('fg2', ['bg', 'side', 'raised', 'surface2', 'agentBubble', 'accentSoft', 'warningSoft'], 4.5);
+      need('muted', ['bg', 'side', 'raised', 'surface2', 'agentBubble'], 4.5);
+      need('faint', ['bg', 'side', 'raised', 'surface2'], 3);
+      need('primaryFg', ['primary'], 4.5);
+      need('onAccent', ['accent'], 4.5);
+      need('accentStrong', ['bg', 'side', 'raised', 'accentSoft', 'surface2'], 4.5);
+      need('link', ['bg', 'raised', 'surface2'], 4.5);
+      for (const [words, soft] of [['success', 'successSoft'], ['warning', 'warningSoft'], ['danger', 'dangerSoft']] as const) need(words, ['bg', 'raised', soft], 4.5);
+      // the dots and a chosen thing's edge
+      for (const dot of ['unread', 'danger', 'success', 'accent'] as const) need(dot, ['bg', 'raised'], 3);
+    }
+    expect(poor).toEqual([]);
+  });
+
+  test('charts take six colours round', () => {
+    const c = paletteOf('light');
+    expect(new Set(c.chart).size).toBe(6);
+    expect(chartColor(c, 0)).toBe(c.chart[0]);
+    expect(chartColor(c, 7)).toBe(c.chart[1]);
+  });
+
+  test('the splash and the window behind the app are the page, the mark reversed on the dark one', () => {
+    const config = createRequire(import.meta.url)('../../app.config.js') as { backgroundColor: string; android: { adaptiveIcon: { backgroundColor: string } }; plugins: (string | [string, Record<string, unknown>])[] };
+    expect(config.backgroundColor).toBe(MONO.light.page);
+    expect(config.android.adaptiveIcon.backgroundColor).toBe(LOGO_COLORS.tile);
+    const splash = config.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen')![1];
+    expect(splash).toMatchObject({ image: './assets/brand/splash-mark.png', backgroundColor: MONO.light.page, dark: { image: './assets/brand/splash-mark-dark.png', backgroundColor: MONO.dark.page } });
   });
 });
 

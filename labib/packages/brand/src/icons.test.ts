@@ -199,6 +199,6 @@ describe('the app icon is Labib\'s mark', () => {
     for (const f of ["'icons/favicon.svg': 'favicon.svg'", "'icons/icon.ico': 'favicon.ico'", "'icons/touch-180.png': 'apple-touch-icon.png'"]) expect(assets).toContain(f);
     const config = read('labib/mobile/app.config.js').toString();
     expect(config).toContain("image: './assets/brand/splash-mark.png'");
-    expect(config).toMatch(/backgroundColor: MARK_SAGE/);
+    expect(config).toMatch(/backgroundColor: MARK_TILE/);
   });
 });

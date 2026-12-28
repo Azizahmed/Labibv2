@@ -385,7 +385,7 @@ export default {
   'main.providers.keyFailed': 'لم يبدأ {name} بهذا المفتاح. تحقق منه وحاول مجددا.',
   'main.providers.commandRequired': 'الأمر مطلوب',
   'main.providers.builtinDelete': 'لا يمكن حذف المزوّدين المدمجين',
-  'main.providers.profilesOnly': 'يمكن أن تكون الملفات الشخصية لـ Claude Code وCodex وGoogle Antigravity فقط',
+  'main.providers.profilesOnly': 'يمكن أن تكون الملفات الشخصية لـ Claude Code وCodex وOpenCode وGoogle Antigravity فقط',
   'main.providers.noFolder': 'لا يوجد مجلد كهذا: {path}',
   'main.providers.folderTaken': 'هذا المجلد هو الملف الشخصي «{name}» بالفعل',
   'main.providers.noLoginCommand': 'لا يملك هذا الوكيل أمر تسجيل دخول في الطرفية. سجّل الدخول بواجهة سطر الأوامر الخاصة به، ثم اضغط تحديث.',

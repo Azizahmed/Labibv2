@@ -66,6 +66,7 @@ export function Footer({ lang }: { lang: Lang }) {
             <li><a href={href(lang, '/pricing/')}>{t(lang, 'nav.plans')}</a></li>
             <li><a href={href(lang, '/download/')}>{t(lang, 'nav.download')}</a></li>
             {LEGAL_DOCS.map((d) => <li key={d}><a href={href(lang, `/legal/${d}/`)}>{t(lang, `legal.${d}`)}</a></li>)}
+            <li><a href={href(lang, '/licences/')}>{t(lang, 'licences.title')}</a></li>
           </ul>
         </nav>
         <Support />

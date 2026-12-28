@@ -1,6 +1,7 @@
 import { Footer, Header } from '../Chrome';
+import { LegalNav } from '../LegalNav';
 import { renderLegal } from '@/lib/legal';
-import { href, LEGAL_DOCS, otherHref, type LegalDoc } from '@/lib/site';
+import { otherHref, type LegalDoc } from '@/lib/site';
 import { t, type Lang } from '@/lib/strings';
 
 export function LegalPageView({ lang, doc }: { lang: Lang; doc: LegalDoc }) {
@@ -10,13 +11,9 @@ export function LegalPageView({ lang, doc }: { lang: Lang; doc: LegalDoc }) {
   return (
     <>
       <Header lang={lang} path={path} />
-      <main id="main" data-look="auto">
+      <main id="main">
         <div className="wrap legal-wrap">
-          <nav className="legal-nav" aria-label={t(lang, 'legal.nav')}>
-            {LEGAL_DOCS.map((d) => (
-              <a key={d} href={href(lang, `/legal/${d}/`)} aria-current={d === doc ? 'page' : undefined}>{t(lang, `legal.${d}`)}</a>
-            ))}
-          </nav>
+          <LegalNav lang={lang} path={path} />
           <article className="legal">
             <h1>{page.title}</h1>
             <p><a href={otherHref(lang, path)} hrefLang={other}>{t(lang, 'legal.otherLang')}</a></p>

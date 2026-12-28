@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const OUT = join(import.meta.dirname, '..', 'out');
-const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/'];
+const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/', '/licences/'];
 const ALL = [...PAGES.map((p) => ({ lang: 'ar', path: p })), ...PAGES.map((p) => ({ lang: 'en', path: p === '/' ? '/en/' : `/en${p}` }))];
 const ALLOWED_EXTERNAL = [
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-Setup-x64.exe',
@@ -20,6 +20,11 @@ const ALLOWED_EXTERNAL = [
   'https://run.labib.bot/app',
   'mailto:support@labib.bot',
 ];
+
+/** the licences page alone links to the projects it names (test/credits.test.ts holds the page to the list) */
+const CREDITED = ['credits.json', 'origin.ts'].map((f) => readFileSync(join(import.meta.dirname, '../../../packages/chat-core/src', f), 'utf8')).join('')
+  + readFileSync(join(import.meta.dirname, '../../../packages/protocol/src/voiceModels.ts'), 'utf8');
+const allowed = (path, href) => ALLOWED_EXTERNAL.includes(href) || (/(^|\/)licences\//.test(path) && ['\'', '"'].some((q) => CREDITED.includes(q + href + q)));
 
 const fileFor = (path) => {
   const clean = decodeURI(path.split('#')[0].split('?')[0]);
@@ -55,7 +60,7 @@ for (const { lang, path } of ALL) {
     const doc = html(path);
     for (const href of attrs(doc, /<a [^>]*href="([^"]+)"/g)) {
       if (/^(https?:|mailto:)/.test(href)) {
-        assert.ok(ALLOWED_EXTERNAL.includes(href), `unexpected external link ${href}`);
+        assert.ok(allowed(path, href), `unexpected external link ${href}`);
         continue;
       }
       const [target, hash] = href.split('#');
@@ -103,10 +108,10 @@ test('legal pages: the owner fields are marked, the rest is filled', () => {
 test('nothing is loaded from another site, and no cookies or trackers', () => {
   for (const f of walk(OUT).filter((f) => /\.(html|css|js)$/.test(f))) {
     const s = readFileSync(f, 'utf8');
-    const name = relative(OUT, f);
+    const name = relative(OUT, f).replaceAll('\\', '/');
     if (f.endsWith('.html')) {
       for (const src of attrs(s, /\s(?:src|href)="(https?:[^"]+)"/g)) {
-        const ok = ALLOWED_EXTERNAL.includes(src) || src.startsWith('https://labib.bot/');
+        const ok = allowed(name, src) || src.startsWith('https://labib.bot/');
         assert.ok(ok, `${name} loads ${src}`);
       }
     }
@@ -136,6 +141,28 @@ test('nothing left of the earlier site', () => {
 
 test('the old trial address is nowhere: canonical links, the sitemap and the pages say labib.bot', () => {
   for (const f of walk(OUT).filter((f) => /\.(html|txt|xml|js)$/.test(f))) assert.doesNotMatch(readFileSync(f, 'utf8'), /labib\.azoz\.cloud/, relative(OUT, f));
+});
+
+test('the licences page is in every footer, with AppuBot’s notice and licence in full and a link to Rare UI', () => {
+  for (const { lang, path } of ALL) assert.ok(attrs(html(path), /<a [^>]*href="([^"]+)"/g).includes(`${lang === 'ar' ? '' : '/en'}/licences/`), path);
+  for (const path of ['/licences/', '/en/licences/']) {
+    const doc = html(path);
+    assert.match(doc, /<a href="https:\/\/rareui\.com"/);
+    assert.match(doc, /<pre lang="en" dir="ltr"[^>]*>AppuBot\nCopyright 2026 Sarthak Gupta/);
+    assert.match(doc, /END OF TERMS AND CONDITIONS/);
+  }
+});
+
+test('every page opens light: the look is set before the page, and only a reader’s own choice makes it dark', () => {
+  for (const { path } of ALL) {
+    const doc = html(path);
+    assert.ok(doc.indexOf('labib:look') < doc.indexOf('<body'), path);
+    assert.equal((doc.match(/<meta name="theme-color" content="#ffffff"\/>/g) ?? []).length, 1, path);
+    // the head and the site's own CSS: the body's data also carries Next's built-in error page, which is never shown
+    const css = [...doc.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => readFileSync(join(OUT, m[1]), 'utf8'));
+    assert.ok(css.length > 0, path);
+    for (const text of [doc.slice(0, doc.indexOf('<body')), ...css]) assert.doesNotMatch(text, /prefers-color-scheme/, path);
+  }
 });
 
 test('one 404 page', () => {

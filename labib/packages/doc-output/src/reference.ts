@@ -12,7 +12,7 @@
  * Colours come from `@labib/brand`. The committed files (`reference/labib-{ar,en}.docx`) are this module's output:
  * `pnpm --filter @labib/doc-output references` writes them again, and a test fails while they differ.
  */
-import { COLORS } from '@labib/brand';
+import { LABIB_TOKENS } from '@labib/brand';
 import { writeZip } from './zip.mjs';
 
 export type DocLang = 'ar' | 'en';
@@ -26,11 +26,16 @@ export const FONTS = {
 } as const;
 
 const hex = (c: string): string => c.replace('#', '').toUpperCase();
-const NAVY = hex(COLORS.navy);
-const AMBER = hex(COLORS.amber);
-const RUST = hex(COLORS.rust);
-const GOLD = hex(COLORS.gold);
-const MIST = hex(COLORS.mist);
+const L = LABIB_TOKENS.light;
+const INK = hex(L.ink);
+/** the logo's: headings, links, the table's head */
+const CHARCOAL = hex(L.moss);
+/** what stands beside the text: a subtitle, a date, a caption */
+const MUTED = hex(L.inkMuted);
+const LINE = hex(L.line);
+const SUNKEN = hex(L.surfaceSunken);
+/** a marked word's highlight */
+const MARKED = hex(L.warningSoft);
 
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -72,31 +77,31 @@ function paragraphStyles(lang: DocLang): ParaStyle[] {
     { id: 'Compact', name: 'Compact', basedOn: 'BodyText', pPr: '<w:spacing w:before="40" w:after="40"/>' },
     // a quote: shaded, indented the same on both sides, so it needs no side of its own in either direction
     { id: 'BlockText', name: 'Block Text', basedOn: 'BodyText', next: 'BodyText',
-      pPrHead: `<w:shd w:val="clear" w:color="auto" w:fill="F7F1E8"/>`,
-      pPr: '<w:spacing w:before="120" w:after="120"/><w:ind w:left="360" w:right="360"/>', rPr: `<w:color w:val="${RUST}"/>` },
+      pPrHead: `<w:shd w:val="clear" w:color="auto" w:fill="${SUNKEN}"/>`,
+      pPr: '<w:spacing w:before="120" w:after="120"/><w:ind w:left="360" w:right="360"/>', rPr: `<w:color w:val="${MUTED}"/>` },
     { id: 'Title', name: 'Title', basedOn: 'Normal', next: 'BodyText',
-      pPrHead: `<w:keepNext/><w:keepLines/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="${AMBER}"/></w:pBdr>`,
+      pPrHead: `<w:keepNext/><w:keepLines/><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="${CHARCOAL}"/></w:pBdr>`,
       pPr: '<w:spacing w:before="0" w:after="200" w:line="240" w:lineRule="auto"/>',
-      rPr: `${headingFont}<w:b/><w:bCs/><w:color w:val="${NAVY}"/><w:sz w:val="52"/><w:szCs w:val="52"/>` },
+      rPr: `${headingFont}<w:b/><w:bCs/><w:color w:val="${CHARCOAL}"/><w:sz w:val="52"/><w:szCs w:val="52"/>` },
     { id: 'Subtitle', name: 'Subtitle', basedOn: 'Normal', next: 'BodyText',
       pPrHead: '<w:keepNext/><w:keepLines/>', pPr: '<w:spacing w:before="0" w:after="200" w:line="240" w:lineRule="auto"/>',
-      rPr: `${headingFont}<w:color w:val="${RUST}"/><w:sz w:val="32"/><w:szCs w:val="32"/>` },
+      rPr: `${headingFont}<w:color w:val="${MUTED}"/><w:sz w:val="32"/><w:szCs w:val="32"/>` },
     { id: 'Author', name: 'Author', basedOn: 'Normal', next: 'BodyText', pPrHead: '<w:keepNext/>',
-      pPr: '<w:spacing w:after="40"/>', rPr: `<w:color w:val="${RUST}"/><w:sz w:val="24"/><w:szCs w:val="26"/>` },
+      pPr: '<w:spacing w:after="40"/>', rPr: `<w:color w:val="${MUTED}"/><w:sz w:val="24"/><w:szCs w:val="26"/>` },
     { id: 'Date', name: 'Date', basedOn: 'Normal', next: 'BodyText', pPrHead: '<w:keepNext/>',
-      pPr: '<w:spacing w:after="360"/>', rPr: `<w:color w:val="${RUST}"/><w:sz w:val="22"/><w:szCs w:val="24"/>` },
+      pPr: '<w:spacing w:after="360"/>', rPr: `<w:color w:val="${MUTED}"/><w:sz w:val="22"/><w:szCs w:val="24"/>` },
     { id: 'Abstract', name: 'Abstract', basedOn: 'Normal', next: 'BodyText',
-      pPr: '<w:spacing w:before="120" w:after="240"/><w:ind w:left="360" w:right="360"/>', rPr: `<w:color w:val="${NAVY}"/>` },
+      pPr: '<w:spacing w:before="120" w:after="240"/><w:ind w:left="360" w:right="360"/>', rPr: `<w:color w:val="${CHARCOAL}"/>` },
     { id: 'AbstractTitle', name: 'Abstract Title', basedOn: 'Abstract', next: 'Abstract', rPr: '<w:b/><w:bCs/>' },
-    heading(1, 34, NAVY, `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${GOLD}"/></w:pBdr>`),
-    heading(2, 28, RUST),
-    heading(3, 24, NAVY),
-    heading(4, 22, RUST),
-    heading(5, 22, NAVY),
-    heading(6, 22, NAVY),
-    heading(7, 22, NAVY),
-    heading(8, 22, NAVY),
-    heading(9, 22, NAVY),
+    heading(1, 34, CHARCOAL, `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="${LINE}"/></w:pBdr>`),
+    heading(2, 28, CHARCOAL),
+    heading(3, 24, CHARCOAL),
+    heading(4, 22, MUTED),
+    heading(5, 22, CHARCOAL),
+    heading(6, 22, CHARCOAL),
+    heading(7, 22, CHARCOAL),
+    heading(8, 22, CHARCOAL),
+    heading(9, 22, CHARCOAL),
     { id: 'TOCHeading', name: 'TOC Heading', basedOn: 'Heading1', next: 'BodyText', pPr: '<w:outlineLvl w:val="9"/>' },
     { id: 'DefinitionTerm', name: 'Definition Term', basedOn: 'Normal', next: 'Definition', pPrHead: '<w:keepNext/>', rPr: '<w:b/><w:bCs/>' },
     { id: 'Definition', name: 'Definition', basedOn: 'Normal', pPr: '<w:ind w:left="360" w:right="360"/>' },
@@ -104,13 +109,13 @@ function paragraphStyles(lang: DocLang): ParaStyle[] {
       rPr: '<w:sz w:val="18"/><w:szCs w:val="20"/>' },
     { id: 'CommentText', name: 'Comment Text', basedOn: 'Normal' },
     { id: 'SourceCode', name: 'Source Code', basedOn: 'Normal', ltr: true,
-      pPrHead: `<w:keepLines/><w:shd w:val="clear" w:color="auto" w:fill="F4F4F2"/>`,
+      pPrHead: `<w:keepLines/><w:shd w:val="clear" w:color="auto" w:fill="${SUNKEN}"/>`,
       pPr: '<w:spacing w:before="120" w:after="120" w:line="240" w:lineRule="auto"/><w:ind w:left="160" w:right="160"/>',
       rPr: `${fonts(FONTS.mono, FONTS.mono)}<w:sz w:val="19"/><w:szCs w:val="19"/>` },
     { id: 'CaptionedFigure', name: 'Captioned Figure', basedOn: 'Normal', pPrHead: '<w:keepNext/>', pPr: '<w:jc w:val="center"/>' },
     { id: 'Figure', name: 'Figure', basedOn: 'Normal', pPr: '<w:jc w:val="center"/>' },
     { id: 'Caption', name: 'caption', basedOn: 'Normal', pPr: '<w:spacing w:before="60" w:after="160"/>',
-      rPr: `<w:i/><w:iCs/><w:color w:val="${RUST}"/><w:sz w:val="19"/><w:szCs w:val="21"/>` },
+      rPr: `<w:i/><w:iCs/><w:color w:val="${MUTED}"/><w:sz w:val="19"/><w:szCs w:val="21"/>` },
     { id: 'ImageCaption', name: 'Image Caption', basedOn: 'Caption', pPr: '<w:jc w:val="center"/>' },
     { id: 'TableCaption', name: 'Table Caption', basedOn: 'Caption', pPrHead: '<w:keepNext/>' },
   ];
@@ -122,12 +127,12 @@ function characterStyles(): string {
     `<w:style w:type="character" w:styleId="${id}"><w:name w:val="${name}"/>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}</w:style>`;
   return [
     c('BodyTextChar', 'Body Text Char'),
-    c('VerbatimChar', 'Verbatim Char', `${fonts(FONTS.mono, FONTS.mono)}<w:color w:val="${RUST}"/><w:sz w:val="20"/>`),
-    c('Hyperlink', 'Hyperlink', `<w:color w:val="${RUST}"/><w:u w:val="single"/>`),
+    c('VerbatimChar', 'Verbatim Char', `${fonts(FONTS.mono, FONTS.mono)}<w:color w:val="${CHARCOAL}"/><w:sz w:val="20"/>`),
+    c('Hyperlink', 'Hyperlink', `<w:color w:val="${CHARCOAL}"/><w:u w:val="single"/>`),
     c('FootnoteReference', 'Footnote Reference', '<w:vertAlign w:val="superscript"/>'),
     c('CommentReference', 'Comment Reference'),
     c('SectionNumber', 'Section Number'),
-    c('Mark', 'Mark', `<w:shd w:val="clear" w:color="auto" w:fill="${GOLD}"/>`),
+    c('Mark', 'Mark', `<w:shd w:val="clear" w:color="auto" w:fill="${MARKED}"/>`),
   ].join('');
 }
 
@@ -150,10 +155,10 @@ function tableStyles(lang: DocLang): string {
   const cellPara = lang === 'ar' ? '<w:pPr><w:bidi/><w:spacing w:before="0" w:after="0"/></w:pPr>' : '<w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>';
   return `<w:style w:type="table" w:styleId="Table"><w:name w:val="Table"/><w:qFormat/>${cellPara}`
     + `<w:tblPr>${visual}<w:tblInd w:w="0" w:type="dxa"/>`
-    + `<w:tblBorders>${border('top', NAVY, 8)}${border('bottom', NAVY, 8)}${border('insideH', MIST)}</w:tblBorders>`
+    + `<w:tblBorders>${border('top', CHARCOAL, 8)}${border('bottom', CHARCOAL, 8)}${border('insideH', LINE)}</w:tblBorders>`
     + '<w:tblCellMar><w:top w:w="80" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="80" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar>'
     + '</w:tblPr>'
-    + `<w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:bCs/><w:color w:val="FFFFFF"/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="${NAVY}"/></w:tcPr></w:tblStylePr>`
+    + `<w:tblStylePr w:type="firstRow"><w:rPr><w:b/><w:bCs/><w:color w:val="FFFFFF"/></w:rPr><w:tcPr><w:shd w:val="clear" w:color="auto" w:fill="${CHARCOAL}"/></w:tcPr></w:tblStylePr>`
     + '</w:style>'
     + `<w:style w:type="table" w:styleId="FigureTable"><w:name w:val="Figure Table"/><w:tblPr>${visual}</w:tblPr></w:style>`;
 }
@@ -161,7 +166,7 @@ function tableStyles(lang: DocLang): string {
 export function stylesXml(lang: DocLang): string {
   const ar = lang === 'ar';
   const defaults = '<w:docDefaults>'
-    + `<w:rPrDefault><w:rPr>${fonts(FONTS.latin, FONTS.arabic)}<w:color w:val="${NAVY}"/><w:sz w:val="22"/><w:szCs w:val="${ar ? 24 : 22}"/>`
+    + `<w:rPrDefault><w:rPr>${fonts(FONTS.latin, FONTS.arabic)}<w:color w:val="${INK}"/><w:sz w:val="22"/><w:szCs w:val="${ar ? 24 : 22}"/>`
     + `<w:lang w:val="${ar ? 'ar-SA' : 'en-US'}" w:eastAsia="en-US" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>`
     + `<w:pPrDefault><w:pPr>${ar ? '<w:bidi/>' : ''}<w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault>`
     + '</w:docDefaults>';

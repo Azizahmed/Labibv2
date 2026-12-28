@@ -59,7 +59,7 @@ import { PhotosSection } from './sections/Photos'; // LABIB: photos by API
  * the search (⌘F / Ctrl F, and "/"), the computer picker and every page under its group's heading, each with its icon
  * and a dot where there is something new; the page picked fills the other side, centred at a comfortable width, with
  * its title, its one line and its cards. Esc (once a field has let go) or the column's back control returns to where
- * the person was (settingsPlace.ts). settings.css holds its colours, and the Labib theme's own (labib-theme.css).
+ * the person was (settingsPlace.ts). settings.css holds its colours, LABIB: made of the theme's (packages/theme).
  */
 
 const PAGES: Record<SettingsSection, ComponentType> = {

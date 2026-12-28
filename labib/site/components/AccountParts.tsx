@@ -65,7 +65,7 @@ const Badge = ({ icon, color, size = 18 }: { icon: IconName; color: string; size
 
 /* ------------------------------------------------------------------------------------------------ the side panel */
 
-const PARTS: [AccountPart, IconName, string][] = [['overview', 'cloud', '#6cb7d8'], ['plan', 'store', '#e2b948'], ['billing', 'note', '#74bd83'], ['profile', 'user', '#ef9a55']];
+const PARTS: [AccountPart, IconName, string][] = [['overview', 'cloud', '#6cb7d8'], ['plan', 'store', '#e2b948'], ['billing', 'note', '#a894e0'], ['profile', 'user', '#ef9a55']];
 
 export function Side({ lang, account, part, onPart, onSignOut }: {
   lang: Lang; account: Overview['account']; part: AccountPart; onPart: (p: AccountPart) => void; onSignOut: () => void;

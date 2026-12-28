@@ -21,8 +21,8 @@ import { cloudAgentsNote } from '../../cloud/CloudAgentLogin'; // LABIB: the not
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE, SettingsCard, SettingsEmptyState, SettingsGroup } from './shared';
 // LABIB: an agent's own page (contract 4B, @labib/ui accounts): its accounts and pool, key, version, cache and context
 import { AgentPage, openAgentPage, useAgentPage, type AccountsBridge, type AccountsKit } from '@labib/ui/accounts';
-import { isPoolAgent } from '@appubot/protocol';
-import { Check, Copy, ExternalLink, MoreHorizontal, ChevronLeft } from '../../../components/ui/icons';
+import { isAccountAgent } from '@appubot/protocol';
+import { Check, Copy, ExternalLink, LogIn, LogOut, MoreHorizontal, ChevronLeft, Users } from '../../../components/ui/icons';
 import { Menu, Select, Spinner } from '../../../components/ui';
 import { SettingRow, SettingsSegmented } from './shared';
 import { KeysDialog } from '../../providers/KeysDialog';
@@ -36,7 +36,7 @@ import { dateWords, here as hereWords, keep, st, stn } from '../settingsWords';
 // LABIB: what the agent's page draws with, and how it reaches the computer on screen
 const LABIB_ACCOUNTS_KIT: AccountsKit = {
   SettingsGroup, SettingsCard, SettingRow, Segmented: SettingsSegmented, Button, Input, Select, Switch, Badge, Menu, Spinner, Icon, ProviderMark, KeysDialog,
-  icons: { plus: Plus, more: MoreHorizontal, back: ChevronLeft, copy: Copy, check: Check, external: ExternalLink, update: ArrowUp, download: Download, pencil: Pencil, trash: Trash2 },
+  icons: { plus: Plus, more: MoreHorizontal, back: ChevronLeft, copy: Copy, check: Check, external: ExternalLink, update: ArrowUp, download: Download, pencil: Pencil, trash: Trash2, login: LogIn, logout: LogOut, agents: Users },
   row: SETTINGS_ROW, rowTitle: SETTINGS_ROW_TITLE, rowDescription: SETTINGS_ROW_DESCRIPTION,
 };
 const LABIB_ACCOUNTS_BRIDGE: AccountsBridge = {
@@ -191,8 +191,8 @@ function ProviderItem({ provider: p, registry }: { provider: Provider; registry:
         ) : newer ? (
           <span title={updateTooltip}><Badge tone="accent" dot>{st('prov.updateAvailable')}</Badge></span>
         ) : null}
-        {/* LABIB: Claude Code's and Codex's own page: their accounts, the pool, key, version, cache and context */}
-        {isPoolAgent(p.id) ? <Button size="xs" variant="outline" title={t('labib.accounts.openTitle', { agent: p.name })} onClick={() => openAgentPage(p.id)}>{t('labib.accounts.open')}</Button> : null}
+        {/* LABIB: Claude Code's, Codex's and OpenCode's own page: their accounts, the pool, key, version, cache and context */}
+        {isAccountAgent(p.id) ? <Button size="xs" variant="outline" title={t('labib.accounts.openTitle', { agent: p.name })} onClick={() => openAgentPage(p.id)}>{t('labib.accounts.open')}</Button> : null}
         <ProviderActions provider={p} />
         {p.profile || hasProfiles ? (
           <Button size="icon-sm" variant="ghost" icon={Pencil} aria-label={st(hasProfiles ? 'prov.renameProfile' : 'renameName', { name: keep(p.name) })} title={st('rename')} onClick={() => setRenaming(true)} />

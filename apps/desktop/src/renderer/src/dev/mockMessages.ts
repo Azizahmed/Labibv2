@@ -413,7 +413,7 @@ function mediaThread(id: string): Message[] {
     msg('m_med_2', id, 'agent', t + 40_000, [
       text('Here is October at a glance. Software is the biggest bucket again:\n\n```mermaid\npie title October spending\n  "Software" : 42310\n  "Travel" : 18900\n  "Meals" : 6240\n  "Other" : 3100\n```\n\n| Category | Sep | Oct | Change | Share | Biggest item | Card | Note |\n| --- | ---: | ---: | ---: | ---: | --- | --- | --- |\n| Software | ₹39,800 | ₹42,310 | +6% | 60% | Figma annual | HDFC | renews in March |\n| Travel | ₹9,200 | ₹18,900 | +105% | 27% | Goa flights | Amex | trip in December |\n| Meals | ₹7,100 | ₹6,240 | -12% | 9% | Toit | HDFC | |'),
       { type: 'image', mimeType: shot.mimeType, data: shot.data },
-      { type: 'page', title: 'October spending by week', file: file('f_med_page', 'october-spending.html', 'text/html', 6_200) },
+      { type: 'page', title: 'October spending by week', file: { ...file('f_med_page', 'october-spending.html', 'text/html', 6_200), caption: 'October spending by week', threadId: id, inPages: false } /* LABIB: a visual answer */ },
       { type: 'voice', file: file('f_med_voice', 'reply.ogg', 'audio/ogg', 41_000), durationMs: 14_000, kind: 'reply', transcript: 'October came to seventy thousand rupees, mostly software.' },
     ], { reactions: [{ emoji: '👍', by: 'user', at: t + 60_000 }] }),
     msg('m_med_3', id, 'user', t + 2 * MIN, [

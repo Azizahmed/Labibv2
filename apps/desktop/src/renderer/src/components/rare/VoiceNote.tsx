@@ -227,7 +227,7 @@ function VoiceNote({
   defaultPlaying = false,
   onPlayingChange,
   onEnded,
-  accent = "#FC4C01",
+  accent = "var(--ab-accent)", // LABIB: the theme's
   size = "md",
   seekable = true,
   speeds = SPEEDS,

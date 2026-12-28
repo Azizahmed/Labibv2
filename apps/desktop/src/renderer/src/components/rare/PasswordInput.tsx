@@ -204,7 +204,8 @@ export function PasswordInput({
         dir="ltr"
         data-slot="password-input-field"
         className={cn(
-          'relative flex items-center bg-[#F4F4F9] text-black shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.05)] dark:bg-[#262626] dark:text-white dark:shadow-none',
+          // LABIB: the theme's colours
+          'relative flex items-center bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-tone-raised))] text-black shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.05)] dark:text-white dark:shadow-none',
           scale.field,
           invalid && 'ring-2 ring-[#FF3B30]/70',
         )}
@@ -240,7 +241,7 @@ export function PasswordInput({
               onBlur?.(event);
             }}
             className={cn(
-              'absolute inset-0 size-full bg-transparent pr-2 font-mono text-transparent caret-transparent outline-none [-webkit-text-fill-color:transparent] selection:bg-transparent placeholder:text-transparent autofill:shadow-[inset_0_0_0_100px_#F4F4F9] dark:autofill:shadow-[inset_0_0_0_100px_#262626]',
+              'absolute inset-0 size-full bg-transparent pr-2 font-mono text-transparent caret-transparent outline-none [-webkit-text-fill-color:transparent] selection:bg-transparent placeholder:text-transparent autofill:shadow-[inset_0_0_0_100px_color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-tone-raised))]',
               scale.text,
               scale.pad,
               inputClassName,
@@ -253,7 +254,7 @@ export function PasswordInput({
             <div className="relative flex h-full items-center" style={{ transform: `translateX(${-selection.scroll}px)` }}>
               {focused && selection.end > selection.start && (
                 <span
-                  className={cn('absolute top-1/2 -translate-y-1/2 rounded bg-[#FC4C01]/25', scale.mark)}
+                  className={cn('absolute top-1/2 -translate-y-1/2 rounded bg-accent/25', scale.mark)}
                   style={{ left: `${selection.start}ch`, width: `${selection.end - selection.start}ch` }}
                 />
               )}
@@ -286,7 +287,7 @@ export function PasswordInput({
           onPointerDown={(event) => event.preventDefault()}
           onClick={toggle}
           className={cn(
-            'ab-pill grid shrink-0 place-items-center rounded-lg text-black/50 outline-none hover:text-black focus-visible:ring-2 focus-visible:ring-[#FC4C01]/50 dark:text-white/50 dark:hover:text-white',
+            'ab-pill grid shrink-0 place-items-center rounded-lg text-black/50 outline-none hover:text-black focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] dark:text-white/50 dark:hover:text-white',
             scale.toggle,
           )}
         >

@@ -503,6 +503,24 @@ describe('UsageService with every agent', () => {
   });
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
+  // LABIB: each OpenCode account keeps its messages in a folder of its own
+  it('counts every OpenCode account by itself', async () => {
+    const home = join(root, 'two', 'home');
+    const work = join(root, 'two', 'work');
+    for (const [dir, id] of [[join(home, '.local', 'share'), 'msg_a'], [work, 'msg_b']] as const) {
+      mkdirSync(join(dir, 'opencode'), { recursive: true });
+      const db = new DatabaseSync(join(dir, 'opencode', 'opencode.db'));
+      db.exec('CREATE TABLE message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT)');
+      db.prepare('INSERT INTO message VALUES (?, ?, ?, ?)').run(id, 's', NOW - 1000, openCodeMessage());
+      db.close();
+    }
+    const list = [{ id: 'opencode', name: 'OpenCode' }, { id: 'opencode@work', name: 'OpenCode · Work', profile: { of: 'opencode', name: 'Work', home: work } }];
+    const two = new UsageService({ deps: { homeDir: home }, paths: { botsRoot: bots }, log: silentLogger, s: { providers: { list: () => list } } } as unknown as CoreCtx);
+    const s = await two.summary('30d', 'all', NOW);
+    expect(s.sources.map((x) => x.name)).toEqual(['OpenCode · Main', 'OpenCode · Work']);
+    expect(Object.fromEntries(s.agents.map((a) => [a.id, a.requests]))).toEqual({ opencode: 1, 'opencode@work': 1 });
+  });
+
   it('reads Grok, OpenCode, Copilot, Gemini CLI and Pi into one summary', async () => {
     const s = await service.summary('30d', 'all', NOW);
     expect(s.sources.map((x) => x.name)).toEqual(['Grok', 'OpenCode', 'GitHub Copilot', 'Gemini CLI', 'Pi']);

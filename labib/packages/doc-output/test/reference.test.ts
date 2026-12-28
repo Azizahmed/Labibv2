@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COLORS } from '@labib/brand';
+import { LABIB_TOKENS } from '@labib/brand';
 import { FONTS, referenceDocx, referenceFileName, stylesXml, type DocLang } from '../src/reference';
 import { readZip } from '../src/zip.mjs';
 
@@ -47,7 +47,10 @@ describe('reference documents', () => {
   it('uses Labib\'s colours', () => {
     for (const lang of ['ar', 'en'] as DocLang[]) {
       const xml = stylesXml(lang);
-      for (const c of [COLORS.navy, COLORS.amber, COLORS.rust]) expect(xml).toContain(c.slice(1).toUpperCase());
+      const own = new Set(Object.values(LABIB_TOKENS.light).map((c) => c.slice(1).toUpperCase()));
+      const used = [...xml.matchAll(/w:(?:val|color|fill)="([0-9A-F]{6})"/g)].map((m) => m[1]!);
+      expect(used).toContain(LABIB_TOKENS.light.moss.slice(1).toUpperCase());
+      for (const c of used) expect(own, c).toContain(c);
     }
   });
 

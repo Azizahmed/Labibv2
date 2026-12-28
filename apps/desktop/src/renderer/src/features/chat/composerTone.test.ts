@@ -3,17 +3,14 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { sentBubble } from '@appubot/chat-core';
 import { MicSolid, VoiceWave } from '../../components/ui/icons';
 
 const composer = readFileSync(join(__dirname, 'Composer.tsx'), 'utf8');
 
 describe('the composer\'s round button', () => {
-  it('takes the bot\'s colour on send, voice mode and stop, with white ink', () => {
-    expect(composer).toMatch(/const tone = bot \? sentBubble\(bot\.color\) : null;/);
-    expect(composer).toMatch(/const roundStyle = tone \? \{ backgroundColor: tone\.fill, color: tone\.ink \} : undefined;/);
+  it('takes the theme\'s accent on send, voice mode and stop, as your bubbles do', () => {
+    expect(composer).toContain("const roundStyle = { backgroundColor: 'var(--ab-sent)', color: 'var(--ab-sent-fg)' };");
     expect(composer.match(/className=\{(?:ROUND|cn\(ROUND, 'chat-round'\))\}\s*style=\{roundStyle\}/g)).toHaveLength(5);
-    expect(sentBubble('#ff7a1a').ink).toBe('#ffffff');
   });
 
   it('draws voice mode as five bars, the 2nd and 4th tallest, the middle half as tall, the outer two short', () => {

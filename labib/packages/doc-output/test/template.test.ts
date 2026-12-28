@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COLORS } from '@labib/brand';
+import { LABIB_TOKENS } from '@labib/brand';
 import { DEFAULT_TEMPLATE } from '../src/cli.mjs';
 import { FONTS } from '../src/reference';
 
@@ -13,7 +13,11 @@ const css = /<style>([\s\S]*?)<\/style>/.exec(template)![1]!;
 
 describe('the web page template', () => {
   it('uses the brand colours of @labib/brand', () => {
-    for (const [name, value] of Object.entries(COLORS)) expect(css, name).toContain(`--${name}: ${value};`);
+    const L = LABIB_TOKENS.light;
+    const colours = { paper: L.surfaceRaised, ink: L.ink, muted: L.inkMuted, charcoal: L.moss, sunken: L.surfaceSunken, line: L.line, marked: L.warningSoft };
+    for (const [name, value] of Object.entries(colours)) expect(css, name).toContain(`--${name}: ${value};`);
+    // and no colour of its own: the last is the page's, under every second row of a table
+    expect(new Set(css.match(/#[0-9a-f]{6}\b/gi))).toEqual(new Set([...Object.values(colours), L.surface]));
   });
 
   it('uses the fonts of the Word files: Noto Sans, Noto Naskh Arabic, Noto Sans Arabic for headings, Noto Sans Mono', () => {

@@ -1,7 +1,8 @@
 /**
- * One agent's page in Settings › Agents (contract 4B), for Claude Code and Codex: its name, status and how many bots
+ * One agent's page in Settings › Agents (contract 4B), for Claude Code, Codex and OpenCode: its name, status and how many bots
  * use it; its accounts (up to 20: Add account and its sign-in, each with its name, email, the faces of the bots on it,
- * signed in or not, passed over until when, its limit bars, and a `…` menu to rename or remove it); the pool's switch;
+ * signed in or not, passed over until when, its limit bars, OpenCode's plans, and a `…` menu to rename it, use it for
+ * every bot, sign it out or remove it); the pool's switch (Claude Code and Codex, whose limits Labib reads well);
  * its API key; its version and updates; and for Claude Code the cache and context settings that are real
  * (`agents.tuning.*`), each with its Default. On a team's computer the accounts are the viewer's own (the owner's
  * decision, 2026-12-01): a member adds, signs in, names, removes and pools theirs, and sees the computer's own settings
@@ -11,19 +12,22 @@
  */
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { t, tn } from '@appubot/chat-core';
+import { isPoolAgent } from '@appubot/protocol';
 import type { AccountsMember, AgentAccount, AgentTuning, AuthMethod, Bot, DeviceLogin, MethodParams, MethodResult, Provider } from '@appubot/protocol';
 import { BotAvatar } from '../BotAvatar';
 import { useLang } from '../lang';
+import { authMethodWords } from '../onboarding/agentLogin';
 import './accounts.css';
 import {
-  COMPACT_SIZES, accountMenu, accountName, addState, agentStatus, agentUse, apiKeyMethod, facesOf, hasTuning, isReturnAddress, keySaved,
-  limitBars, runtimeOf, signInStep, sizeText, skippedText, ttlPatch, tuningPatch, tuningView,
-  type AccountsList, type LimitBar, type Tr, type TuningPatch, type TuningView,
+  COMPACT_SIZES, accountMenu, accountName, addState, agentStatus, agentUse, apiKeyMethod, botsElsewhere, facesOf, hasTuning, isReturnAddress, keySaved,
+  limitBars, onFreeModels, planLogins, runtimeOf, signInStep, sizeText, skippedText, ttlPatch, tuningPatch, tuningView,
+  type AccountAction, type AccountsList, type LimitBar, type Tr, type TuningPatch, type TuningView,
 } from './model';
 
 type AccountsMethod =
   | 'accounts.list' | 'accounts.dismissNotice' | 'accounts.add' | 'accounts.remove' | 'accounts.rename' | 'accounts.pool' | 'agents.tuning.get' | 'agents.tuning.set'
-  | 'providers.deviceLogin.start' | 'providers.deviceLogin.code' | 'providers.deviceLogin.finish' | 'providers.deviceLogin.cancel' | 'providers.clearKeys';
+  | 'providers.deviceLogin.start' | 'providers.deviceLogin.code' | 'providers.deviceLogin.finish' | 'providers.deviceLogin.cancel' | 'providers.clearKeys'
+  | 'providers.logout' | 'bots.update';
 
 export interface AccountsBridge {
   /** a call with the app's error toast (undefined when it failed) */
@@ -59,7 +63,7 @@ export interface AccountsKit {
   ProviderMark: ComponentType<{ provider: Pick<Provider, 'id' | 'name'>; size?: number }>;
   /** the agent's existing key dialog (`providers.setKeys`) */
   KeysDialog: ComponentType<{ provider: Provider; method: AuthMethod; onClose: () => void }>;
-  icons: { plus: unknown; more: unknown; back: unknown; copy: unknown; check: unknown; external: unknown; update: unknown; download: unknown; pencil: unknown; trash: unknown };
+  icons: { plus: unknown; more: unknown; back: unknown; copy: unknown; check: unknown; external: unknown; update: unknown; download: unknown; pencil: unknown; trash: unknown; login: unknown; logout: unknown; agents: unknown };
   row: string;
   rowTitle: string;
   rowDescription: string;
@@ -69,7 +73,7 @@ export interface AccountsKit {
 export interface AgentPageProps {
   kit: AccountsKit;
   bridge: AccountsBridge;
-  /** the agent (`claude-code`, `codex`), as the window holds it */
+  /** the agent (`claude-code`, `codex`, `opencode`), as the window holds it */
   provider: Provider;
   bots: readonly Bot[];
   defaultProviderId?: string;
@@ -204,15 +208,28 @@ function RenameField({ kit, value, onSave, onCancel }: { kit: AccountsKit; value
   );
 }
 
-/** One account: its name, default or not, signed in or not, passed over until when, its email, its bars; faces and `…`. */
-function AccountRow({ kit, account: a, bots, readOnly, now, lang, renaming, signingNow, onRename, onRenameDone, onRemove, onSignIn }: {
-  kit: AccountsKit; account: AgentAccount; bots: readonly Bot[]; readOnly: boolean; now: number; lang: 'en' | 'ar';
-  renaming: boolean; signingNow: boolean; onRename: () => void; onRenameDone: (label?: string) => void; onRemove: () => void; onSignIn: () => void;
+/** One account: its name, default or not, signed in or not, passed over until when, its email, its plans, its bars; faces and `…`. */
+function AccountRow({ kit, account: a, provider, bots, readOnly, others, now, lang, renaming, signingNow, onAction, onRenameDone, onSignIn }: {
+  kit: AccountsKit; account: AgentAccount; provider: Provider; bots: readonly Bot[]; readOnly: boolean; others: boolean; now: number; lang: 'en' | 'ar';
+  renaming: boolean; signingNow: boolean; onAction: (action: AccountAction) => void; onRenameDone: (label?: string) => void; onSignIn: (methodId?: string) => void;
 }) {
   const name = accountName(tr, a);
   const skipped = skippedText(tr, a, now, lang);
   const bars = limitBars(tr, a.limit, now, lang);
-  const menu = accountMenu(a, readOnly);
+  const free = onFreeModels(a);
+  const plans = signingNow ? [] : planLogins(provider, a).map((m) => {
+    const w = authMethodWords(m, lang);
+    return { label: tr('labib.agentLogin.menu.logInWith', { method: `\u2068${w.name}\u2069` }), icon: kit.icons.login, ...(w.hint ? { hint: w.hint } : {}), onSelect: () => onSignIn(m.id) };
+  });
+  const ACTIONS: Record<AccountAction, { label: string; icon: unknown; danger?: boolean }> = {
+    rename: { label: tr('labib.accounts.rename'), icon: kit.icons.pencil },
+    useForAll: { label: tr('labib.accounts.useForAll'), icon: kit.icons.agents },
+    signOut: { label: tr('labib.accounts.signOut'), icon: kit.icons.logout, danger: true },
+    remove: { label: tr('labib.accounts.remove'), icon: kit.icons.trash, danger: true },
+  };
+  const items = accountMenu(a, readOnly, others).map((m) => ({ ...ACTIONS[m], onSelect: () => onAction(m) }));
+  // a signed-in OpenCode account can take one more plan
+  const menu = a.signedIn && items.length ? [...plans, ...items] : items;
   return (
     <div className={cx(kit.row, 'flex items-start gap-3')} data-account={a.id}>
       <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-note font-semibold text-fg-2 tabular-nums">{a.n}</span>
@@ -222,21 +239,23 @@ function AccountRow({ kit, account: a, bots, readOnly, now, lang, renaming, sign
             ? <RenameField kit={kit} value={name} onSave={(v) => onRenameDone(v)} onCancel={() => onRenameDone()} />
             : <span className={cx(kit.rowTitle, 'min-w-0 truncate')} title={name}><bdi>{name}</bdi></span>}
           {a.isDefault ? <kit.Badge tone="neutral">{tr('labib.accounts.default')}</kit.Badge> : null}
-          <kit.Badge tone={a.signedIn ? 'success' : 'warning'}>{a.signedIn ? tr('labib.accounts.signedIn') : tr('labib.accounts.signedOut')}</kit.Badge>
+          <kit.Badge tone={a.signedIn ? 'success' : free ? 'neutral' : 'warning'}>{a.signedIn ? tr('labib.accounts.signedIn') : free ? tr('labib.accounts.free') : tr('labib.accounts.signedOut')}</kit.Badge>
           {skipped ? <span title={tr('labib.accounts.skippedTitle')}><kit.Badge tone="accent">{skipped}</kit.Badge></span> : null}
         </div>
         {a.email && a.email !== name ? <p className={cx(kit.rowDescription, 'mt-0.5 truncate')}><bdi dir="ltr" className="selectable">{a.email}</bdi></p> : null}
+        {a.plans?.length ? <p className={cx(kit.rowDescription, 'mt-0.5')}>{tr('labib.accounts.plans', { plans: a.plans.map((x) => `\u2068${x}\u2069`).join(lang === 'ar' ? '، ' : ', ') })}</p> : null}
+        {free ? <p className={cx(kit.rowDescription, 'mt-0.5')}>{tr('labib.accounts.freeNote')}</p> : null}
         {bars.length ? <Bars bars={bars} /> : null}
       </div>
       <div className="flex shrink-0 items-center gap-2 pt-0.5">
         <Faces account={a} bots={bots} />
-        {!readOnly && !a.signedIn && !signingNow ? <kit.Button size="xs" variant="outline" onClick={onSignIn}>{tr('labib.accounts.signIn')}</kit.Button> : null}
+        {readOnly || a.signedIn || signingNow ? null : plans.length > 1 ? (
+          <kit.Menu className="min-w-[260px]" items={plans} trigger={(p: object) => <kit.Button {...p} size="xs" variant="outline">{tr('labib.accounts.signIn')}</kit.Button>} />
+        ) : <kit.Button size="xs" variant="outline" onClick={() => onSignIn()}>{tr('labib.accounts.signIn')}</kit.Button>}
         {menu.length ? (
           <kit.Menu
             className="min-w-[200px]"
-            items={menu.map((m) => (m === 'rename'
-              ? { label: tr('labib.accounts.rename'), icon: kit.icons.pencil, onSelect: onRename }
-              : { label: tr('labib.accounts.remove'), icon: kit.icons.trash, danger: true, onSelect: onRemove }))}
+            items={menu}
             trigger={(p: object) => <kit.Button {...p} size="icon-sm" variant="ghost" icon={kit.icons.more} aria-label={tr('labib.accounts.menu', { name })} title={tr('labib.accounts.menu', { name })} />}
           />
         ) : null}
@@ -338,7 +357,9 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   /** the account being signed in, and where its sign-in stands */
-  const [signing, setSigning] = useState<{ id: string; login?: DeviceLogin; error?: string } | null>(initial?.signing ?? null);
+  const [signing, setSigning] = useState<{ id: string; methodId?: string; login?: DeviceLogin; error?: string } | null>(initial?.signing ?? null);
+  /** a sign-out the agent refused, in its words */
+  const [refused, setRefused] = useState<{ id: string; message: string } | null>(null);
   const [keysFor, setKeysFor] = useState<AuthMethod | null>(null);
   const [checking, setChecking] = useState(false);
   const [updating, setUpdating] = useState(false);
@@ -362,7 +383,7 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
     if (event === 'accounts.updated' && (payload as { providerId?: string })?.providerId === providerId) void reload();
     if (event === 'provider.login') {
       const l = payload as DeviceLogin;
-      setSigning((s) => (s && s.id === l.id ? { id: s.id, login: l } : s));
+      setSigning((s) => (s && s.id === l.id ? { ...s, login: l } : s));
       if (l.state === 'done') void reload();
     }
   }), [providerId]);
@@ -374,15 +395,16 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
     const id = signing.id;
     bridge.catchRelay(relay)
       .then((url) => bridge.call('providers.deviceLogin.finish', { id, url }, { errorTitle: tr('labib.accounts.err.signIn') }))
-      .then((l) => { if (l) setSigning((s) => (s?.id === id ? { id, login: l } : s)); })
+      .then((l) => { if (l) setSigning((s) => (s?.id === id ? { ...s, login: l } : s)); })
       .catch(() => undefined);
   }, [relay?.port]);
 
-  const startSignIn = async (id: string) => {
+  const startSignIn = async (id: string, methodId?: string) => {
     relayed.current = null;
-    setSigning({ id });
-    const l = await bridge.call('providers.deviceLogin.start', { id, ...(here ? { here: true } : {}) }, { errorTitle: tr('labib.accounts.err.signIn') });
-    setSigning((s) => (s?.id === id ? (l ? { id, login: l } : { id, error: '' }) : s));
+    const at = { id, ...(methodId ? { methodId } : {}) };
+    setSigning(at);
+    const l = await bridge.call('providers.deviceLogin.start', { ...at, ...(here ? { here: true } : {}) }, { errorTitle: tr('labib.accounts.err.signIn') });
+    setSigning((s) => (s?.id === id ? { ...at, ...(l ? { login: l } : { error: '' }) } : s));
   };
   const closeSignIn = () => {
     const l = signing?.login;
@@ -416,6 +438,28 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
         if (r) { if (signing?.id === a.id) closeSignIn(); setList((cur) => cur && { ...cur, accounts: cur.accounts.filter((x) => x.id !== a.id) }); }
       },
     });
+  };
+  const signOut = (a: AgentAccount) => {
+    bridge.confirm({
+      title: tr('labib.accounts.signOutTitle', { name: accountName(tr, a) }), confirmLabel: tr('labib.accounts.signOut'), danger: true,
+      body: tr(onFreeModels({ ...a, signedIn: false }) ? 'labib.accounts.signOutFree' : 'labib.accounts.signOutBody'),
+      onConfirm: async () => {
+        setRefused(null);
+        const r = await bridge.call('providers.logout', { id: a.id }, { errorTitle: tr('labib.accounts.err.signOut') });
+        if (r && !r.ok) setRefused({ id: a.id, message: r.message ?? '' });
+        void reload();
+      },
+    });
+  };
+  const useForAll = async (a: AgentAccount, ids: string[]) => {
+    for (const [i, id] of ids.entries()) {
+      const last = i === ids.length - 1;
+      const r = await bridge.call('bots.update', { id, patch: { providerId: a.id } }, {
+        errorTitle: tr('labib.accounts.err.move'), ...(last ? { success: tr('labib.accounts.useForAll.done', { agent: p.name, name: accountName(tr, a) }) } : {}),
+      });
+      if (!r) break;
+    }
+    void reload();
   };
   const dismissNotice = async () => {
     setList((cur) => cur && { ...cur, notice: undefined });
@@ -465,6 +509,7 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
         title={tr('labib.accounts.section')}
         description={list ? <>
           {tr('labib.accounts.count', { n: String(list.accounts.length), max: String(list.max) })}
+          {providerId === 'opencode' ? <> {tr('labib.accounts.plansNote')}</> : null}
           {addable === 'full' ? <> {tr('labib.accounts.addFull', { max: String(list.max) })}</> : null}
         </> : undefined}
         action={addable === 'hidden' ? undefined : (
@@ -481,15 +526,22 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
           ) : list.accounts.map((a) => (
             <div key={a.id}>
               <AccountRow
-                kit={kit} account={a} bots={bots} readOnly={false} now={now} lang={lang}
-                renaming={renaming === a.id} signingNow={signing?.id === a.id} onRename={() => setRenaming(a.id)} onRenameDone={(label) => void rename(a, label)}
-                onRemove={() => remove(a)} onSignIn={() => void startSignIn(a.id)}
+                kit={kit} account={a} provider={p} bots={bots} readOnly={false} others={botsElsewhere(list, a.id).length > 0} now={now} lang={lang}
+                renaming={renaming === a.id} signingNow={signing?.id === a.id} onRenameDone={(label) => void rename(a, label)}
+                onAction={(m) => {
+                  if (m === 'rename') setRenaming(a.id);
+                  else if (m === 'useForAll') void useForAll(a, botsElsewhere(list, a.id));
+                  else if (m === 'signOut') signOut(a);
+                  else remove(a);
+                }}
+                onSignIn={(methodId) => void startSignIn(a.id, methodId)}
               />
+              {refused?.id === a.id ? <p role="alert" className={cx(kit.row, 'selectable text-ui text-danger')}>{tr('labib.accounts.err.signOut')}{refused.message ? <> <bdi className="text-muted">{refused.message}</bdi></> : null}</p> : null}
               {signing?.id === a.id ? (
                 <SignInPanel
                   kit={kit} bridge={bridge} name={signingAccount ? accountName(tr, signingAccount) : ''} login={signing.login}
                   {...(signing.error !== undefined ? { error: signing.error } : {})} here={here}
-                  onRetry={() => void startSignIn(a.id)} onClose={closeSignIn} onSent={(l) => setSigning({ id: a.id, login: l })}
+                  onRetry={() => void startSignIn(a.id, signing.methodId)} onClose={closeSignIn} onSent={(l) => setSigning({ ...signing, login: l })}
                 />
               ) : null}
             </div>
@@ -497,7 +549,7 @@ export function AgentPage({ kit, bridge, provider: p, bots, defaultProviderId, r
         </kit.SettingsCard>
       </kit.SettingsGroup>
 
-      {list ? (
+      {list && isPoolAgent(providerId) ? (
         <kit.SettingsGroup>
           <kit.SettingRow title={tr('labib.accounts.pool')} description={tr('labib.accounts.pool.desc')}>
             <kit.Switch label={tr('labib.accounts.pool')} checked={list.pool} onChange={(v) => void setPool(v)} />

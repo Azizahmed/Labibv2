@@ -330,7 +330,7 @@ export function InvoiceCard({ p }: { p: InvoiceProps }) {
           <View key={i} style={[s.invRow, i < v.lines.length - 1 && s.trLine]}>
             <View style={{ flex: 1, gap: 1 }}>
               <AppText size="small" auto style={align(l.description)}>{l.description}</AppText>
-              <AppText size="note" tone="muted" style={{ writingDirection: 'ltr', textAlign: env.lang === 'ar' ? 'right' : 'left' }}>{`${l.qty} × ${l.price}`}</AppText>
+              <AppText size="note" tone="muted" style={{ writingDirection: 'ltr', textAlign: 'left' }}>{`${l.qty} × ${l.price}`}</AppText>
             </View>
             <AppText size="small" style={{ writingDirection: 'ltr' }}>{l.amount}</AppText>
           </View>

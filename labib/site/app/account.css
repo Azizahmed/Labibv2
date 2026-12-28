@@ -30,31 +30,31 @@
 .side nav button[aria-current] { background: var(--raised); color: var(--ink); font-weight: 700; box-shadow: 0 0 0 1px var(--line), 0 6px 16px -10px #0006; }
 /* a thread of Sadu marks where you are */
 .side nav button[aria-current]::after { content: ''; position: absolute; inset-block: 10px; inset-inline-end: 8px; width: 5px; border-radius: 2px; background: repeating-linear-gradient(var(--sadu-r) 0 5px, var(--sadu-w) 5px 7px, var(--sadu-o) 7px 12px, var(--sadu-k) 12px 14px); }
-.tint { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #14170f; }
+.tint { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: #16181b; }
 .side .out { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; font-size: 15px; text-align: start; }
 .side .out:hover { background: var(--wash); color: var(--ink); }
 
 /* ---- the house ---- */
-.home-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 372px; border-radius: 26px; overflow: hidden; background: #12442b; color: #f4f8f3; }
+.home-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 372px; border-radius: 26px; overflow: hidden; background: var(--coal); color: #fff; }
 .home-card > .sadu { position: absolute; inset: 0 0 auto; }
 .home-card .words { display: grid; align-content: center; gap: 20px; padding: 76px clamp(20px, 3vw, 40px) 36px; }
 .home-card .title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .home-card h1 { font-size: clamp(27px, 3vw, 38px); line-height: 1.35; }
-.home-card p { color: #d3e4d8; }
+.home-card p { color: #d5d8dc; }
 .home-card dl { display: grid; gap: 7px; }
 .home-card dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; }
-.home-card dt { color: #a3c5b0; }
+.home-card dt { color: #a9adb4; }
 .home-card dd { font-weight: 600; }
 .home-card .go { display: flex; flex-wrap: wrap; gap: 10px; }
 .home-card .go:empty { display: none; }
-.home-card .btn.main { background: #fff; color: #10140f; }
-.home-card .btn.main:hover { background: #e6f2ea; }
+.home-card .btn.main { background: #fff; color: var(--coal); }
+.home-card .btn.main:hover { background: #e4e6e9; }
 .home-card .btn.quiet { border-color: #ffffff40; background: none; color: #fff; }
 .home-card .btn.quiet:hover { background: #ffffff14; }
 .home-card :focus-visible { outline-color: #fff; }
 .scene-house { position: relative; display: grid; grid-template-rows: 1fr auto; padding: 66px clamp(14px, 2.4vw, 34px) 0 0; }
 [dir='rtl'] .scene-house { padding: 66px 0 0 clamp(14px, 2.4vw, 34px); }
-.scene-house > .mark { justify-self: center; align-self: center; width: 122px; margin-bottom: 14px; --mark-tile: #8fc7a4; --mark-eye: #10331f; --mark-asleep: #56836a; }
+.scene-house > .mark { justify-self: center; align-self: center; width: 122px; margin-bottom: 14px; --mark-tile: #fff; --mark-eye: var(--coal); --mark-asleep: #8d9199; }
 .front { --mud: #dcb583; --plaster: #fbf6ea; --hollow: #2a1c12; --ground: #c08f58; }
 .front .crest { display: block; margin-bottom: -1px; color: var(--mud); }
 .rooms { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 13px 10px; min-height: 168px; padding: 16px 18px 26px; background: var(--mud); }
@@ -66,11 +66,11 @@
 .state { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 10px; border-radius: 9px; background: var(--sunken); color: var(--ink-2); font-size: 14px; font-weight: 700; line-height: 1.65; white-space: nowrap; }
 [dir='rtl'] .state { padding: 3px 10px 3px 12px; }
 .state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; opacity: .7; }
-.state.ok { background: var(--soft); color: var(--deep); }
+.state.ok { background: var(--ok-soft); color: var(--ok); }
 .state.ok::before { opacity: 1; }
 .state.wait { background: var(--warn-soft); color: var(--warn); }
 .state.bad { background: var(--danger-soft); color: var(--danger); }
-.home-card .state.ok { background: #d9f1e2; color: #12442b; }
+.home-card .state.ok { background: #e0f0e3; color: #2b6a3a; }
 
 /* ---- plan, voice, teams: one sheet, three parts ---- */
 .trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); border-radius: 22px; overflow: hidden; background: var(--line); box-shadow: 0 0 0 1px var(--line); gap: 1px; }

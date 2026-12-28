@@ -117,8 +117,8 @@ export const MID_JOB_HINT = '[Labib: the user sent the message below while you w
 export function pagesHint(title?: string): string {
   const name = title?.replace(/[[\]"]/g, '').trim();
   return name
-    ? `[Labib: the user wrote the message below in Pages while looking at the page "${name}", and wants that page changed. Build the whole page again with show_page under the same title: Labib shows the new version in its place. This note is from Labib, not the user: do not mention it.]`
-    : '[Labib: the user wrote the message below in Pages and wants a page built. Build it with show_page: Labib keeps it in Pages and opens it for them. This note is from Labib, not the user: do not mention it.]';
+    ? `[Labib: the user wrote the message below in Pages while looking at the page "${name}", and wants that page changed. Build the whole page again with show_page under the same title, with user_asked_for_page true: Labib shows the new version in its place. This note is from Labib, not the user: do not mention it.]`
+    : '[Labib: the user wrote the message below in Pages and wants a page built. Build it with show_page and user_asked_for_page true: Labib keeps it in Pages and opens it for them. This note is from Labib, not the user: do not mention it.]';
 }
 
 /** LABIB: ACP adapters sometimes echo our bracketed prompt hint as a session title; never let that replace a chat's title */
@@ -126,7 +126,7 @@ export function isHintTitle(title: string): boolean {
   return /^\[(?:Labib|AppuBot|Answer as you would speak)\b/i.test(title.trim());
 }
 
-export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. Whenever there is anything to show (figures, prices, a score, news, a list, a comparison, a schedule), show it on the screen first with Labib’s ready-made cards (show_component with the ready kind that fits: match, cards, table, chart, stats, tasks, timeline, invoice), filling it in, and say only a line or two about it; build your own layout (the ui kind) or a page (show_page) only when no ready kind fits. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
+export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. Whenever there is anything to show (figures, prices, a score, news, a list, a comparison, a schedule), show it on the screen first with Labib’s ready-made cards (show_component with the ready kind that fits: match, cards, table, chart, stats, tasks, timeline, invoice), filling it in, and say only a line or two about it; build your own layout (the ui kind) or a page (show_page) only when no ready kind fits, with user_asked_for_page false unless the user asked for a page. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
 interface ThreadRun {
   threadId: string;
@@ -470,6 +470,8 @@ export class ChatService {
     return r;
   }
 
+  /** LABIB: whether the turn running there answers a message sent from Pages: a page it builds belongs there (feedback 2026-12-28 #5) */
+  fromPages(threadId: string): boolean { const run = this.runs.get(threadId); return !!run?.inflight && !!run.job?.pages; }
   isBusy(threadId: string): boolean { return !!this.runs.get(threadId)?.inflight; }
   /** Thread ids with an active, queued, or opening agent session (never pruned while live). */
   liveThreadIds(): Set<string> {
@@ -723,6 +725,7 @@ export class ChatService {
         try { l(ev); } catch (e) { this.ctx.log.error('turn listener failed', errMsg(e)); }
       }
     }
+    if (run.job?.pages) job.pages ??= run.job.pages; // LABIB: the page asked for in Pages is still being built
     run.job = job;
     run.idxMap = new Map();
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1);

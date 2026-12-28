@@ -1,14 +1,14 @@
-// A sent message (after Synara's user bubble, MIT): right-aligned, in the bot's colour (chat-core `sentBubble`: a
-// text-message chat with that bot), user-variant markdown in its ink; the pictures you sent (pasted or attached) right
+// A sent message (after Synara's user bubble, MIT): at the end side, in the theme's accent (LABIB: index.css,
+// `your message`), user-variant markdown in its ink; the pictures you sent (pasted or attached) right
 // over it in one box, their right edges on the bubble's, files as tiles; copy and (i) (where it was sent from, the exact time: MessageActions) show on hover to the bubble's
 // left. Under it only the bot's reaction and, for a routine's prompt, "Routine" (it reads as yours otherwise).
-// In the Messages theme (lib/appearance.ts) the bubble is the theme's own (`Bubble`: neutral, a tail, the time and
+// In the Messages theme (lib/appearance.ts) the bubble is the theme's own (`Bubble`: a tail, the time and
 // ticks inside) and the bot's reaction sits on its bottom edge.
 import { memo, useEffect, useMemo, useState } from 'react';
 import type { Message, Part } from '@appubot/protocol';
 import { AlertCircle, Bot as BotIcon, Clock, EyeOff, Repeat } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
-import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core'; // LABIB: no `sentBubble`, your bubble is the theme's quiet tone (wave 3 #1)
+import { SENDING_QUIET_MS, WAITING_QUIET_MS, linkMentions, sendLook, splitFileLines } from '@appubot/chat-core';
 import { call } from '../../lib/actions';
 import { useT, t as say, useLocale } from '../../lib/i18n'; // LABIB: `say`, the words in the interface's language (labib.app.c.*)
 import { useStore } from '../../lib/store';
@@ -122,8 +122,7 @@ function NotRead({ msg }: { msg: Message }) {
 
 /**
  * Your bubble: round all over, a text message's padding and type (a group room's are the same:
- * features/groups/GroupView.tsx); the fill and ink come from `sentBubble`, set as `backgroundColor` so the sheen over it
- * (index.css `.chat-bubble-sent`) stays.
+ * features/groups/GroupView.tsx); the fill and ink are the theme's (LABIB: index.css, `your message`).
  */
 export const SENT_BUBBLE = 'chat-bubble-sent squircle w-max min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
@@ -179,7 +178,7 @@ export const UserMessage = memo(function UserMessage({ msg, botName, waiting, pl
             {themed ? (
               <Bubble side="out" at={msg.createdAt} pending={!!pending} className={`w-max max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>{inside}</Bubble>
             ) : (
-              // LABIB: the theme's quiet surface tone and the page's ink, not the agent's colour (wave 3 #1)
+              // LABIB: the theme's accent, not the agent's colour (wave 3 #1; the owner, 2026-12-28)
               <div className={`${QUIET_BUBBLE} max-w-full transition-opacity ${dimmed ? 'opacity-70' : ''}`}>
                 {inside}
               </div>

@@ -10,7 +10,7 @@ import { BrowserWindow, app, dialog, ipcMain, nativeImage, nativeTheme, shell, s
 import type { Core } from '../core/app';
 import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
-import { browserMayOpen, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay } from './window';
+import { browserMayOpen, followSettings, keepOutOfBrowser, mainWindow, markQuitting, themeBackground, titleBarOverlay } from './window';
 import { registerVoiceBarIpc } from './voiceBar';
 // LABIB: no Crisp support chat window (support is email to Labib's own address)
 import { RemoteFiles, type RemoteFileRef } from './remoteFiles';
@@ -122,6 +122,9 @@ export async function openExternalSafe(url: string): Promise<void> {
 
 export function registerIpc(core: Core): void {
   keepOutOfBrowser(core.ownerToken);
+  followSettings(() => core.ctx.s.settings.get()); // LABIB
+  // LABIB: a theme picked: the window's own background follows it
+  core.ctx.s.settings.onChange((next, prev) => { if (process.platform !== 'darwin' && next.palette !== prev.palette) themeWindow(mainWindow()); });
   registerVoiceBarIpc();
   // LABIB: no Crisp support chat window (support is email); the folder picker can make a new folder
   ipcMain.handle('appubot:getGateway', () => ({

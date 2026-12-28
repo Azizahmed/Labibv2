@@ -24,7 +24,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { readdir, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PROFILE_HOME_ENV, providerBase, type Provider, type ProviderLimits } from '@appubot/protocol';
+import { PROFILE_HOME_ENV, profileHomeEnv, providerBase, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { adapterCli, applyLoginHome, getPathString, mergeEnv, withPath, type ClaudeRateLimitInfo, type ProviderSpec, type SessionInfo, type TurnOp } from '@appubot/agent-runtime';
 import { applyClaudeRateLimit, applyCodexRateLimits, compareVersions, heldWindow, limitsForModel, limitsFromAntigravity, limitsFromClaudeUsage, limitsFromCodex, limitsFromCredit, limitsFromCursor, limitsFromGrok, limitsFromKimi, limitsFromOpenCodeGo } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
@@ -419,7 +419,7 @@ export class LimitsService {
     const base = this.ctx.deps.homeDir ? { PATH: process.env.PATH, HOME: this.ctx.deps.homeDir } : process.env;
     const env = mergeEnv([withPath(base, await getPathString()), spec.env, this.ctx.s.providers.secretEnv(spec.id, scope)]);
     const home = this.ctx.s.logins.homeOf(scope);
-    return home ? applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), !!spec.profile) : env;
+    return home ? applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home)) : env; // LABIB: an OpenCode account has two folders
   }
 
   /** the folder of Codex rollouts for an agent in a scope (`<CODEX_HOME>/sessions`) */

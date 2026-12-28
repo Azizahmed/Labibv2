@@ -1,21 +1,20 @@
-/* Settings › Appearance › Theme's tiles (ThemeTiles.tsx), sized and ringed like the colour scheme's beside them. */
-.lb-theme-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; padding-block-start: 4px; }
-.lb-theme-tile {
+/* Settings › Appearance › Font's tiles (FontTiles.tsx), sized and ringed like the colour scheme's beside them. */
+.lb-font-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: 100%; padding-block-start: 4px; }
+.lb-font-tile {
   display: flex; flex-direction: column; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit;
   text-align: start; cursor: pointer; outline: none;
 }
-.lb-theme-frame {
+.lb-font-frame {
   position: relative; display: block; width: 100%; aspect-ratio: 5 / 3; overflow: hidden; border-radius: var(--radius-card, 16px);
   border: 1px solid color-mix(in srgb, var(--ab-fg) 10%, transparent); transition: border-color .15s, box-shadow .15s;
 }
-.lb-theme-tile:hover .lb-theme-frame:not([data-on]) { border-color: color-mix(in srgb, var(--ab-fg) 22%, transparent); }
-.lb-theme-frame[data-on] { border-color: var(--ab-accent); box-shadow: 0 0 0 1px var(--ab-accent); }
-.lb-theme-tile:focus-visible .lb-theme-frame { box-shadow: 0 0 0 2px var(--ab-ring); }
-.lb-theme-wire { display: block; width: 100%; height: 100%; }
-.lb-theme-name { font-size: var(--text-copy, 14px); color: var(--ab-fg-2); }
-.lb-theme-name[data-on] { font-weight: 500; color: var(--ab-fg); }
+.lb-font-tile:hover .lb-font-frame:not([data-on]) { border-color: color-mix(in srgb, var(--ab-fg) 22%, transparent); }
+.lb-font-frame[data-on] { border-color: var(--ab-accent); box-shadow: 0 0 0 1px var(--ab-accent); }
+.lb-font-tile:focus-visible .lb-font-frame { box-shadow: 0 0 0 2px var(--ab-ring); }
+.lb-font-name { font-size: var(--text-copy, 14px); color: var(--ab-fg-2); }
+.lb-font-name[data-on] { font-weight: 500; color: var(--ab-fg); }
 
-/* Settings › Appearance › Font's specimen tiles (FontTiles.tsx): live glyph + sample phrase inside the same card frame. */
+/* a tile's specimen: live glyph + sample phrase inside the same card frame. */
 .lb-font-specimen {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding-inline: 10px;
   background: var(--st-card, var(--ab-surface-2, rgba(128, 128, 128, .06)));

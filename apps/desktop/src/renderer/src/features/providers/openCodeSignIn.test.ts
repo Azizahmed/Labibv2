@@ -73,6 +73,13 @@ describe('OpenCode’s row', () => {
     expect(items()).toHaveLength(6);
   });
 
+  it('offers the plans on another account that is not signed in, on a cloud computer too', async () => {
+    setLocale('en');
+    const el = await draw(agent({ id: 'opencode@work', name: 'OpenCode · Work', builtin: false, profile: { of: 'opencode', name: 'Work', home: '/x', source: 'appubot' }, authStatus: 'needs_auth', auth: { state: 'logged_out', checkedAt: 1 } }), 'cloud');
+    await press([...el.querySelectorAll('button')].find((b) => b.textContent === 'Log in')!);
+    expect(items()).toHaveLength(6);
+  });
+
   it('shows no account button where there is nothing to do', async () => {
     const el = await draw(agent({ id: 'copilot', name: 'GitHub Copilot', auth: { state: 'logged_in', account: '@me', checkedAt: 1 }, authMethods: [login('github-login')], canLogOut: false }), 'cloud');
     expect(el.querySelectorAll('button')).toHaveLength(1); // check again

@@ -30,12 +30,13 @@ export const squircle = (width: number, height: number, radius: number) =>
 
 const TILE_CLIP = `path('${squircle(TOAST_TILE, TOAST_TILE, TOAST_TILE_RADIUS)}')`;
 
+// LABIB: what only tells, and the buttons, wear the chosen theme; worked, failed and careful keep their own colours
 const TONES: Record<Exclude<ToastType, 'default'>, string> = {
   success: 'bg-[#34C759] text-white dark:bg-[#30D158]',
   error: 'bg-[#FF3B30] text-white dark:bg-[#FF453A]',
   warning: 'bg-[#FF9500] text-white dark:bg-[#FF9F0A]',
-  info: 'bg-[#007AFF] text-white dark:bg-[#0A84FF]',
-  loading: 'bg-[#F4F4F9] text-[#868593] dark:bg-[#2C2C2E] dark:text-[#9B9AA7]',
+  info: 'bg-accent text-on-accent',
+  loading: 'bg-surface-2 text-muted',
 };
 
 const POP = { type: 'spring', stiffness: 520, damping: 30 } as const;
@@ -146,9 +147,9 @@ export const TOAST_TITLE = 'text-sm font-semibold leading-5 tracking-[-0.01em] t
 export const TOAST_DESCRIPTION = 'text-[13px] font-medium leading-[18px] text-[#868593]';
 /** the card's button (its radius is the tile's: `style={{ borderRadius: TOAST_TILE_RADIUS }}`) */
 export const TOAST_ACTION =
-  'h-9 shrink-0 cursor-pointer bg-[#F4F4F9] px-3.5 text-[13px] font-semibold text-black outline-none transition-[background-color,transform] hover:bg-[#EDEDF3] focus-visible:ring-2 focus-visible:ring-[#FC4C01]/60 active:scale-95 motion-reduce:transition-none dark:bg-[#2C2C2E] dark:text-white dark:hover:bg-[#3A3A3C]';
+  'h-9 shrink-0 cursor-pointer bg-surface-2 px-3.5 text-[13px] font-semibold text-fg outline-none transition-[background-color,transform] hover:bg-surface-3 focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] active:scale-95 motion-reduce:transition-none';
 export const TOAST_ACTION_PRIMARY =
-  'h-9 shrink-0 cursor-pointer bg-black px-3.5 text-[13px] font-semibold text-white outline-none transition-[background-color,transform] hover:bg-[#1c1c1e] focus-visible:ring-2 focus-visible:ring-[#FC4C01]/60 active:scale-95 motion-reduce:transition-none dark:bg-white dark:text-black dark:hover:bg-[#e9e9ee]';
+  'h-9 shrink-0 cursor-pointer bg-primary px-3.5 text-[13px] font-semibold text-primary-fg outline-none transition-[background-color,transform] hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] active:scale-95 motion-reduce:transition-none';
 
 /** The card: clipped to a squircle, a 1px hairline inside it, a soft drop shadow under it. */
 export function ToastSurface({ type = 'default', className, bodyClassName, children, ...props }: ComponentProps<'div'> & { type?: ToastType; bodyClassName?: string; children: ReactNode }) {
@@ -193,7 +194,7 @@ export function ToastClose({ className, ...props }: ComponentProps<'button'>) {
       {...props}
       // LABIB: on the corner toward the window's middle in Arabic too (the deck is on the left there)
       className={cn(
-        'absolute -start-1.5 -top-1.5 grid size-5 cursor-pointer place-items-center rounded-full bg-white text-[#868593] opacity-0 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] outline-none transition-[opacity,color] hover:text-black focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[#FC4C01]/60 group-hover/toast:opacity-100 motion-reduce:transition-none dark:bg-[#2C2C2E] dark:text-[#9B9AA7] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.1)] dark:hover:text-white',
+        'absolute -start-1.5 -top-1.5 grid size-5 cursor-pointer place-items-center rounded-full bg-white text-[#868593] opacity-0 shadow-[0_0_0_1px_rgba(0,0,0,0.08)] outline-none transition-[opacity,color] hover:text-black focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-[var(--ab-ring)] group-hover/toast:opacity-100 motion-reduce:transition-none dark:bg-[#2C2C2E] dark:text-[#9B9AA7] dark:shadow-[0_0_0_1px_rgba(255,255,255,0.1)] dark:hover:text-white',
         className,
       )}
     >

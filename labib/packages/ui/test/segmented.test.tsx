@@ -131,7 +131,7 @@ describe('its look (segmented.css)', () => {
     // dark: the block darker than the bar, as in the owner's example
     expect(css).toMatch(/\.dark \.lb-seg \{[^}]*--lb-seg-block: rgba\(0, 0, 0, \.42\)/);
   });
-  it('takes its colours from the theme\'s tokens (the original look and the Labib theme alike)', () => {
+  it('takes its colours from the theme\'s tokens (so it follows every theme)', () => {
     expect(css).toContain('var(--ab-fg)');
     expect(css).toContain('var(--ab-muted)');
     expect(css).toContain('var(--ab-tone-raised');

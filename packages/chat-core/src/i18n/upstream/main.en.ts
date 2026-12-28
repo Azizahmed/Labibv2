@@ -376,7 +376,7 @@ export const en = {
   'main.providers.keyFailed': '{name} didn\'t start with that key. Check it and try again.',
   'main.providers.commandRequired': 'Command is required',
   'main.providers.builtinDelete': 'Built-in providers cannot be deleted',
-  'main.providers.profilesOnly': 'Only Claude Code, Codex and Google Antigravity can have profiles',
+  'main.providers.profilesOnly': 'Only Claude Code, Codex, OpenCode and Google Antigravity can have profiles',
   'main.providers.noFolder': 'No such folder: {path}',
   'main.providers.folderTaken': 'That folder is already the profile “{name}”',
   'main.providers.noLoginCommand': 'This agent has no terminal login command. Log in with its own CLI, then press Refresh.',

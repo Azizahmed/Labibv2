@@ -1,10 +1,10 @@
 /**
- * The window buttons on Windows and Linux sit on the colour the window paints under them, in its ink: the Labib
- * theme's cream and its dark green-black, a tinted background, the sidebar under them in Arabic, a dialog's dimming.
+ * The window buttons on Windows and Linux sit on the colour the window paints under them, in its ink: the
+ * theme's own page, light and dark, the sidebar under them in Arabic, a dialog's dimming.
  * Main applies only checked `#rrggbb` pairs and remembers one per scheme for a new window and the next launch.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { LABIB_TOKENS } from '@labib/brand';
+import { PALETTES } from '../../../../packages/theme/src';
 import {
   blockX, cornerColors, flatten, forgetTitleBar, over, parseColor, readReport, recallTitleBar, rememberTitleBar, restoreTitleBar,
   serialiseTitleBar, toHex, type CornerPage, type Rgba,
@@ -35,24 +35,23 @@ function page(top: Box | null, opts: { ink: string; dark?: boolean; width?: numb
 afterEach(() => { forgetTitleBar(); });
 
 describe('reading the corner', () => {
-  it('puts the buttons on the Labib theme’s cream in light and its own dark tone in dark, not AppuBot’s white or grey', () => {
-    const l = LABIB_TOKENS.light;
-    const light = cornerColors(page(chain(['header', 'rgba(0, 0, 0, 0)'], ['main', l.surface], ['body', '#fdfdfd']), { ink: l.ink }));
-    expect(light).toEqual({ color: l.surface, symbolColor: l.ink, dark: false });
-
-    const d = LABIB_TOKENS.dark;
-    const dark = cornerColors(page(chain(['header', 'transparent'], ['main', d.surface]), { ink: d.ink, dark: true }));
-    expect(dark).toEqual({ color: d.surface, symbolColor: d.ink, dark: true });
+  it('puts the buttons on the page of the theme on screen, light and dark, in its ink', () => {
+    for (const p of PALETTES) {
+      const light = cornerColors(page(chain(['header', 'rgba(0, 0, 0, 0)'], ['main', p.light.page], ['body', '#808080']), { ink: p.light.ink }));
+      expect(light).toEqual({ color: p.light.page, symbolColor: p.light.ink, dark: false });
+      const dark = cornerColors(page(chain(['header', 'transparent'], ['main', p.dark.page]), { ink: p.dark.ink, dark: true }));
+      expect(dark).toEqual({ color: p.dark.page, symbolColor: p.dark.ink, dark: true });
+    }
   });
 
   it('takes the sidebar’s tone when the sidebar is under the buttons (Arabic on Windows and Linux)', () => {
-    const sunken = LABIB_TOKENS.light.surfaceSunken;
-    const r = cornerColors(page(chain(['sidebar strip', 'rgba(0,0,0,0)'], ['aside', sunken], ['main', LABIB_TOKENS.light.surface]), { ink: '#262c24' }));
-    expect(r?.color).toBe(sunken);
+    const { side, page: ground, ink } = PALETTES[0]!.light;
+    const r = cornerColors(page(chain(['sidebar strip', 'rgba(0,0,0,0)'], ['aside', side], ['main', ground]), { ink }));
+    expect(r?.color).toBe(side);
   });
 
   it('composites see-through layers onto what is under them, as a dialog’s dimming does', () => {
-    // black at 40% over the cream
+    // black at 40% over a tinted page
     const r = cornerColors(page(chain(['backdrop', 'rgba(0, 0, 0, 0.4)'], ['body', '#f2efe1']), { ink: '#262c24' }));
     expect(r?.color).toBe(toHex({ r: 0xf2 * 0.6, g: 0xef * 0.6, b: 0xe1 * 0.6, a: 1 }));
   });
@@ -63,8 +62,8 @@ describe('reading the corner', () => {
   });
 
   it('falls back to the window’s own background where nothing on the page is opaque', () => {
-    expect(cornerColors(page(null, { ink: '#1c1c1c' }))?.color).toBe('#fdfdfd');
-    expect(cornerColors(page(chain(['x', 'transparent']), { ink: '#fcfcfc', dark: true }))?.color).toBe('#121212');
+    expect(cornerColors(page(null, { ink: '#1c1c1c' }))?.color).toBe('#fcfcfc');
+    expect(cornerColors(page(chain(['x', 'transparent']), { ink: '#fcfcfc', dark: true }))?.color).toBe('#151515');
   });
 
   it('reads inside the buttons’ block at the top right, clear of the edge', () => {

@@ -57,7 +57,8 @@
 }
 .pages-chat-open:hover { background: var(--wf-hover); }
 
-/* the card a page leaves in its chat (PagePart.tsx `PageLink`): the page lives in Pages */
+/* the card a page leaves in its chat (PagePart.tsx `PageLink`): it opens the page in Pages, or a visual answer by itself
+   with a button that adds it to Pages (feedback 2026-12-28 #5) */
 .page-link-card {
   display: flex;
   align-items: center;
@@ -69,10 +70,22 @@
   border-radius: 14px;
   background: var(--ab-bubble-in, var(--color-agent-bubble));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--ab-fg) 8%, transparent);
-  text-align: start;
 }
 .page-link-card:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ab-fg) 16%, transparent); }
-.page-link-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ab-ring); }
+.page-link-card:has(.page-link-open:focus-visible) { box-shadow: 0 0 0 2px var(--ab-ring); }
+.page-link-open { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; text-align: start; outline: none; }
+.page-link-add {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ab-fg) 7%, transparent);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--ab-fg);
+}
+.page-link-add:hover { background: color-mix(in srgb, var(--ab-fg) 12%, transparent); }
+.page-link-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ab-ring); }
+.page-link-add:disabled { opacity: 0.5; }
 .page-link-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--ab-accent) 14%, transparent); color: var(--ab-accent); }
 .pages-chat-agent-btn {
   display: inline-flex;

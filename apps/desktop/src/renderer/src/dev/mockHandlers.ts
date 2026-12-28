@@ -28,7 +28,7 @@ import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
-import { createAccountsHandlers } from './mockAccounts'; // LABIB: shared agent accounts in the preview
+import { createAccountsHandlers, mockSignOut } from './mockAccounts'; // LABIB: shared agent accounts in the preview
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
 import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared pages in the preview
@@ -697,6 +697,7 @@ export function createHandlers(g: MockGateway): Handlers {
       return { ok: true, output: `$ ${prev.update.via}\nUpdated to ${to}`, message: `${prev.name} updated from ${prev.update.current} to ${to}.` };
     },
     'providers.logout': (p) => {
+      if ((p.id.includes('@') || p.id === 'opencode') && mockSignOut(p.id)) return { ok: true }; // LABIB: an account of the mock's, and OpenCode's own row
       const prev = g.db.providers.find((x) => x.id === p.id);
       if (!prev) throw notFound('Provider');
       if (!prev.canLogOut) return { ok: false, message: `${prev.name} can't be logged out from Labib.` };
@@ -1213,7 +1214,18 @@ export function createHandlers(g: MockGateway): Handlers {
     ...createAccountsHandlers(g),
     // no gateway to serve pages here: the chat says the page can't be shown and offers its file
     'files.pageView': (p) => ({ path: `/pages/${p.id}?v=mock` }),
-    'files.list': (p) => g.files.filter((f) => !p?.pages || f.mimeType === 'text/html').slice(0, p?.limit ?? 50),
+    'files.list': (p) => g.files.filter((f) => !p?.pages || f.inPages).slice(0, p?.limit ?? 50),
+    // LABIB: Add to Pages, Remove from Pages (feedback 2026-12-28 #5), for a listed page or a visual answer in a chat
+    'files.setInPages': (p) => {
+      const shown = Object.values(g.messages).flat().flatMap((m) => m.parts).flatMap((x) => (x.type === 'page' && x.file.id === p.id ? [x.file] : []))[0];
+      const page = g.files.find((f) => f.id === p.id) ?? shown;
+      if (!page) throw new GatewayError('not_found', 'Page not found');
+      const next = { ...page, inPages: p.inPages };
+      g.files = [next, ...g.files.filter((f) => f.id !== p.id)];
+      if (shown) shown.inPages = p.inPages;
+      g.emit('file.updated', next);
+      return next;
+    },
     'files.sendToDevices': (p) => addFile(p.path, p.caption),
     // LABIB: MCP Apps: no connectors in the preview, so an app card shows the tool's words
     'mcpApps.view': () => { throw new Error('Apps aren’t shown in the preview.'); },

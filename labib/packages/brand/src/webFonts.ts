@@ -1,6 +1,6 @@
 /**
  * The app's fonts as a browser gets them. The web version is the desktop app's own window, and its stylesheets
- * (theme.css, labib-theme.css, fonts.css) lead with Thmanyah. Its title face, Thmanyah Serif Display, is served as it is on
+ * (theme.css, fonts.css) lead with Thmanyah. Its title face, Thmanyah Serif Display, is served as it is on
  * the website (the owner, 2026-12-27: Thmanyah agreed by phone, their written answer is on its way). The web build reads
  * those same files through here: Thmanyah's other faces are left out, IBM Plex Sans Arabic (the Open Font License) takes
  * their place, also for Arabic inside code, and Plex comes as woff2. The desktop's build never passes here. To take the

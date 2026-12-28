@@ -16,7 +16,7 @@
  * the bot wrote it; serving shared pages from a domain of their own, apart from the computer's, is the stronger fix.
  */
 
-import { SITE } from '@labib/brand';
+import { LABIB_ACCENT, LABIB_TOKENS, SITE } from '@labib/brand';
 import { MADE_WITH, type ShareLang } from './strings';
 
 export const PUBLIC_CSP = [
@@ -51,9 +51,11 @@ export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {
   'permissions-policy': 'accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=(), clipboard-read=(), clipboard-write=()',
 };
 
-const THEME_LIGHT = '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:#ffffff;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);--accent:#C88840;'
+const THEME_LIGHT = '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:#ffffff;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);'
+  + `--accent:${LABIB_ACCENT.light};`
   + '--c1:#C88840;--c2:#2e8eff;--c3:#3f9f1f;--c4:#B06030;--c5:#8a5cf6;--c6:#e0457b;color-scheme:light;';
-const THEME_DARK = '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--bg:#192732;--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);--accent:#E8B868;'
+const THEME_DARK = `--bg:${LABIB_TOKENS.dark.surface};--accent:${LABIB_ACCENT.dark};`
+  + '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);'
   + '--c1:#E8B868;--c2:#4c9dff;--c3:#90c85b;--c4:#f58056;--c5:#b48cff;--c6:#ff6f91;color-scheme:dark;';
 const FONT = '"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
 

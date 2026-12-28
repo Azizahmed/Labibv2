@@ -15,7 +15,7 @@ import { AppText, atSide, Button, Card } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 export function ApprovalCard({ card, bot }: { card: ApprovalData; bot?: Pick<Bot, 'id' | 'color'> }) {
-  const { t } = useWords();
+  const { t, rtl } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function ApprovalCard({ card, bot }: { card: ApprovalData; bot?: Pick<Bot
             <View key={i} style={{ gap: 2 }}>
               <AppText size="note" tone="muted" auto own>{d.name}</AppText>
               {/* a command or a path reads left to right, from the left, in either language */}
-              <AppText size="small" selectable numberOfLines={8} style={[{ fontFamily: s.mono.fontFamily }, atSide('ltr')]}>{d.value}</AppText>
+              <AppText size="small" selectable numberOfLines={8} style={[{ fontFamily: s.mono.fontFamily }, atSide('ltr', rtl)]}>{d.value}</AppText>
             </View>
           ))}
         </View>

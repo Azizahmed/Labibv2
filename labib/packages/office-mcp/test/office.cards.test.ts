@@ -38,10 +38,10 @@ describe('settings', () => {
   it('a suggestion is a card, and nothing changes until the person allows it', async () => {
     const { card, done } = await propose('setting_suggest', { key: 'theme', value: 'dark' });
     expect(card.question).toContain('suggests a change to a setting');
-    expect(card.question).toContain('theme: dark (now system)');
+    expect(card.question).toContain('theme: dark (now light)');
     expect(card.options).toEqual(['Allow', "Don't allow"]);
     // it is asking: the setting has not moved
-    expect(o.core.services.settings.get().theme).toBe('system');
+    expect(o.core.services.settings.get().theme).toBe('light');
     person(card, 'Allow');
     expect((await done).text).toBe('Done: theme is now dark.');
     expect(o.core.services.settings.get().theme).toBe('dark');

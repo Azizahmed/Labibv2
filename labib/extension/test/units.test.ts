@@ -1,7 +1,7 @@
 /** The rules on their own: what always asks, X's page and queue, the words, the look, and what the manifest asks for. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LABIB_TOKENS } from '@labib/brand';
+import { LABIB_TOKENS, LOGO_COLORS, LOGO_COLORS_DARK } from '@labib/brand';
 import type { ElementLook } from '@labib/webmcp/page-tools';
 import { MDocument, MElement, parseHtml } from '../../packages/webmcp/test/miniDom';
 import { holdsCardNumber, sensitiveAct, sensitiveCall, sensitiveGo } from '../src/background/sensitive';
@@ -158,6 +158,9 @@ describe('the words and the look', () => {
     expect(of(css.split(':root {')[1]!.split('}')[0]!)).toEqual(LABIB_TOKENS.light);
     expect(of(css.split(":root:not([data-theme='light']) {")[1]!.split('}')[0]!)).toEqual(LABIB_TOKENS.dark);
     expect(of(css.split(":root[data-theme='dark'] {")[1]!.split('}')[0]!)).toEqual(LABIB_TOKENS.dark);
+    // the sign-in's mark: charcoal in light, turned over in dark, by the device's choice and by the panel's own
+    const marks = [...css.matchAll(/--mark-tile: (#\w{6}); --mark-eye: (#\w{6});/g)].map((m) => ({ tile: m[1], eyes: m[2] }));
+    expect(marks).toEqual([LOGO_COLORS, LOGO_COLORS_DARK, LOGO_COLORS_DARK].map(({ tile, eyes }) => ({ tile, eyes })));
   });
   it('is laid out by logical sides, so Arabic is the same sheet turned round', () => { const css = readFileSync(new URL('../src/panel/panel.css', import.meta.url), 'utf8'); expect(css.match(/(margin|padding|border)-(left|right)\s*:/g)).toBeNull(); });
 });

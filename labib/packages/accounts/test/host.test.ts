@@ -140,7 +140,7 @@ describe('accounts', () => {
     for (let i = n; i < 20; i++) await host.add({ providerId: 'codex' }, owner);
     expect(host.list('codex', owner).accounts).toHaveLength(20);
     await expect(host.add({ providerId: 'codex' }, owner)).rejects.toMatchObject({ code: 'limit' });
-    await expect(host.add({ providerId: 'opencode' }, owner)).rejects.toMatchObject({ code: 'invalid_params' });
+    await expect(host.add({ providerId: 'cursor' }, owner)).rejects.toMatchObject({ code: 'invalid_params' });
   });
 });
 

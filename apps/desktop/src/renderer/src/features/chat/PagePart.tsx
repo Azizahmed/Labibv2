@@ -18,6 +18,8 @@ import type { Part } from '@appubot/protocol';
 import { Icon, Spinner } from '../../components/ui';
 import { AppWindow, ChevronRight } from '../../components/ui/icons';
 import { openInPages } from '../pages/pagesNav';
+import { openInApp } from '../files/FileViewer'; // LABIB: a visual answer opens by itself
+import { call } from '../../lib/actions'; // LABIB
 import '../pages/pages.css';
 import { localGatewayUrl, rpc } from '../../lib/gateway';
 import { LruStore } from '../../lib/lruStore';
@@ -208,19 +210,33 @@ export function PagePart({ part }: { part: PagePart }) {
 /**
  * LABIB: a page in a chat is a card that opens it in Pages, where it lives and has its chat beside it (feedback
  * 2026-12-20 #5: "not wherever it's been showing in the conversations as HTML: it has to be in Pages"). A voice call's
- * canvas still draws it whole (`PagePart`).
+ * canvas still draws it whole (`PagePart`). A visual answer nobody asked to keep (`inPages` false, feedback 2026-12-28
+ * #5) isn't in Pages: it opens in the file viewer, and can be added.
  */
 export function PageLink({ part, threadId }: { part: PagePart; threadId?: string }) {
   const title = part.title || part.file.name;
+  // a computer from before the mark says nothing: its Pages lists every page
+  const inPages = part.file.inPages !== false;
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
+    setBusy(true);
+    await call('files.setInPages', { id: part.file.id, inPages: true }, { success: say('labib.chat.page.added'), errorTitle: say('labib.pages.changeFailed') });
+    setBusy(false);
+  };
   return (
-    <button type="button" className="page-link-card" onClick={() => openInPages(part.file, threadId)} aria-label={say('labib.chat.page.openInPages', { name: title })}>
-      <span className="page-link-icon" aria-hidden><Icon icon={AppWindow} size={17} /></span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span dir="auto" className="truncate text-copy font-medium text-fg">{title}</span>
-        <span className="truncate text-note text-muted">{say('labib.chat.page.inPages')}</span>
-      </span>
-      <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted rtl:-scale-x-100" />
-    </button>
+    <div className="page-link-card">
+      <button type="button" className="page-link-open" onClick={() => (inPages ? openInPages(part.file, threadId) : openInApp(part.file))} aria-label={say(inPages ? 'labib.chat.page.openInPages' : 'labib.chat.page.openNamed', { name: title })}>
+        <span className="page-link-icon" aria-hidden><Icon icon={AppWindow} size={17} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span dir="auto" className="truncate text-copy font-medium text-fg">{title}</span>
+          <span className="truncate text-note text-muted">{say(inPages ? 'labib.chat.page.inPages' : 'labib.chat.page.open')}</span>
+        </span>
+        {inPages ? <Icon icon={ChevronRight} size={15} className="shrink-0 text-muted rtl:-scale-x-100" /> : null}
+      </button>
+      {inPages ? null : (
+        <button type="button" className="page-link-add" disabled={busy} onClick={() => void add()} aria-label={say('labib.chat.page.addNamed', { name: title })}>{say('labib.chat.page.add')}</button>
+      )}
+    </div>
   );
 }
 

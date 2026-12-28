@@ -1,14 +1,14 @@
 // LABIB: Pages, a rail page of its own (owner feedback, 2026-12-19 #4: "the shareable HTML page feature is hidden"):
-// every page the agents built in a chat (`show_page`, kept as an HTML file of its chat), newest first or in the order
-// picked, each drawn small as itself (the Files tab's tile), under its title, the agent that built it and when. A press
+// the pages the person asked the agents to build, or added or shared (`show_page`, kept as an HTML file of its chat;
+// feedback 2026-12-28 #5: never a visual that only explains an answer), newest first or in the order picked, each drawn small as itself (the Files tab's tile), under its title, the agent that built it and when. A press
 // opens it in the app; under it, Copy share link (a cloud computer's public link, `shares.createPage`: the person's
-// click is the approval), Save as file and Go to the chat. On a computer without share links the button says so.
+// click is the approval), Save as file, Go to the chat and Remove from Pages (nothing is deleted). On a computer without share links the button says so.
 import { heading } from '@labib/ui/kashida'; // LABIB: titles in the display face, with their مدة
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FileAttachment } from '@appubot/protocol';
 import { fileKind, fileTitle, getLocale } from '@appubot/chat-core';
 import { shareDate } from '@labib/ui/shares';
-import { AppWindow, Copy, Download, MessageSquare, Search, X } from '../../components/ui/icons';
+import { AppWindow, Copy, Download, MessageSquare, Minus, Search, X } from '../../components/ui/icons';
 import { EmptyState, Icon, Spinner, Tooltip, cn } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { call } from '../../lib/actions';
@@ -21,7 +21,7 @@ import { saveRemoteFile, useRemoteComputer } from '../cloud/remoteFiles';
 import { useCloudFiles, useCloudLink } from '../cloud/cloudClient';
 import { PageViewerBody } from '../chat/PagePart';
 import { PageChat } from './PageChat';
-import { activePage, closeAllPageTabs, closePageTab, openInPages, showPagesTab, usePagesNav } from './pagesNav';
+import { activePage, closeAllPageTabs, closePageTab, openInPages, showPagesTab, usePagesNav, usePagesRev } from './pagesNav';
 import './pages.css';
 
 export type PagesOrder = 'newest' | 'oldest' | 'name';
@@ -32,30 +32,11 @@ export const isShownPage = (f: FileAttachment): boolean => fileKind(f) === 'page
 /** when it was built; a computer from before says nothing, and its list already comes newest first */
 const when = (f: FileAttachment): number => f.createdAt ?? 0;
 
-/** the pages to show: the listed ones and those that arrived since, once each, matching the search, in the order picked */
-export function pagesShown(lists: readonly (readonly FileAttachment[])[], query: string, order: PagesOrder, lang?: string): FileAttachment[] {
-  const byId = new Map<string, FileAttachment>();
-  const orderIds: string[] = [];
+/** the pages to show: the listed ones, matching the search, in the order picked */
+export function pagesShown(listed: readonly FileAttachment[], query: string, order: PagesOrder, lang?: string): FileAttachment[] {
   const words = query.trim().toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
-  for (const f of lists.flat()) {
-    if (!isShownPage(f)) continue;
-    const prev = byId.get(f.id);
-    if (prev) {
-      // merge metadata so a stripped `file.created` entry never hides `threadId`/`createdAt` from `files.list`
-      if ((!prev.threadId && f.threadId) || (prev.createdAt === undefined && f.createdAt !== undefined)) {
-        byId.set(f.id, {
-          ...prev,
-          ...(f.threadId && !prev.threadId ? { threadId: f.threadId } : {}),
-          ...(f.createdAt !== undefined && prev.createdAt === undefined ? { createdAt: f.createdAt } : {}),
-        });
-      }
-      continue;
-    }
-    byId.set(f.id, f);
-    orderIds.push(f.id);
-  }
-  // LABIB: a page rebuilt under the same title in the same chat replaces the old one (even when merged from `listed` and `arrived`)
-  const newestFirst = orderIds.map((id) => byId.get(id)!).sort((a, b) => when(b) - when(a));
+  // LABIB: a page rebuilt under the same title in the same chat replaces the old one
+  const newestFirst = listed.filter(isShownPage).sort((a, b) => when(b) - when(a));
   const seenTitles = new Set<string>();
   const deduped = newestFirst.filter((f) => {
     if (!f.threadId) return true;
@@ -102,6 +83,24 @@ function usePageActions(f: FileAttachment, remote: boolean) {
   return { busy, share, save };
 }
 
+/** LABIB: Remove from Pages: it stays in its chat and in Files, and Undo puts it back (its tab closes on `file.updated`) */
+async function removeFromPages(f: FileAttachment): Promise<void> {
+  const put = (inPages: boolean) => call('files.setInPages', { id: f.id, inPages }, { errorTitle: t('labib.pages.changeFailed') });
+  if (await put(false)) pushToast({ level: 'success', title: t('labib.pages.removed'), actions: [{ label: t('labib.pages.undo'), onClick: () => void put(true) }] });
+}
+
+/** not for a computer from before (`inPages` unsaid), whose Pages lists every page */
+function RemoveButton({ f, size }: { f: FileAttachment; size: number }) {
+  if (!f.inPages) return null;
+  return (
+    <Tooltip label={t('labib.pages.remove')}>
+      <button type="button" className={ACTION} aria-label={t('labib.pages.remove')} onClick={() => void removeFromPages(f)}>
+        <Icon icon={Minus} size={size} />
+      </button>
+    </Tooltip>
+  );
+}
+
 /** the open page's own buttons, in the frame's head: share, save and its chat (feedback 2026-12-20 #5) */
 function OpenPageActions({ f, remote }: { f: FileAttachment; remote: boolean }) {
   const { busy, share, save } = usePageActions(f, remote);
@@ -124,6 +123,7 @@ function OpenPageActions({ f, remote }: { f: FileAttachment; remote: boolean }) 
           </button>
         </Tooltip>
       ) : null}
+      <RemoveButton f={f} size={15} />
     </div>
   );
 }
@@ -153,6 +153,7 @@ function PageCard({ f, botName, remote }: { f: FileAttachment; botName: string |
             </button>
           </Tooltip>
         ) : null}
+        <RemoveButton f={f} size={14} />
       </div>
     </li>
   );
@@ -212,7 +213,6 @@ function PagesTabs({ tabs, active }: { tabs: readonly FileAttachment[]; active: 
 }
 
 export function PagesView() {
-  const arrived = useStore((s) => s.files);
   const threads = useStore((s) => s.threads);
   const bots = useStore((s) => s.bots);
   const lang = getLocale();
@@ -226,9 +226,11 @@ export function PagesView() {
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState<PagesOrder>('newest');
 
+  // the computer says which pages are in Pages: read again as one arrives, is added or taken out
+  const rev = usePagesRev((s) => s.rev);
+  useEffect(() => { setListed(null); }, [computer, ready]);
   useEffect(() => {
     let alive = true;
-    setListed(null);
     setFailed(false);
     if (!ready) return () => { alive = false; };
     void call('files.list', { limit: 5000, pages: true }, { errorTitle: t('labib.pages.loadFailed') }).then((list) => {
@@ -236,15 +238,15 @@ export function PagesView() {
       if (list) setListed(list); else setFailed(true);
     });
     return () => { alive = false; };
-  }, [computer, ready]);
+  }, [computer, ready, rev]);
 
   const botOf = useMemo(() => {
     const names = new Map(bots.map((b) => [b.id, b.name]));
     const byThread = new Map(threads.map((th) => [th.id, names.get(th.botId)]));
     return (f: FileAttachment) => (f.threadId ? byThread.get(f.threadId) : undefined);
   }, [bots, threads]);
-  const pages = useMemo(() => pagesShown([listed ?? [], arrived], query, order, lang), [arrived, listed, query, order, lang]);
-  const any = useMemo(() => pagesShown([listed ?? [], arrived], '', 'newest').length > 0, [arrived, listed]);
+  const pages = useMemo(() => pagesShown(listed ?? [], query, order, lang), [listed, query, order, lang]);
+  const any = useMemo(() => !!listed?.some(isShownPage), [listed]);
   const tabs = usePagesNav((s) => s.tabs);
   const active = usePagesNav((s) => s.active);
   const open = usePagesNav(activePage);

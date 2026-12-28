@@ -5,22 +5,23 @@
  */
 import type { FromTab, OverlayState, ToTab } from '../shared/types';
 
+/* the logo's charcoal, always with a light line beside it: the page under it may be of any colour */
 const CSS = `
 :host { all: initial }
-.glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; box-shadow: inset 0 0 0 2px #627060, inset 0 0 22px 2px rgba(119,152,120,.55) }
+.glow { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; box-shadow: inset 0 0 0 2px #2e3136, inset 0 0 0 3px rgba(255,255,255,.75), inset 0 0 22px 4px rgba(133,138,146,.55) }
 .on .glow { opacity: 1; animation: breathe 2.6s ease-in-out infinite }
-@keyframes breathe { 50% { box-shadow: inset 0 0 0 3px #779878, inset 0 0 40px 8px rgba(119,152,120,.7) } }
-.pill { position: fixed; inset-block-end: 16px; inset-inline-start: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 6px; border-radius: 999px; background: #262c24; color: #f2efe1; font: 500 13px/1.3 "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.28) }
+@keyframes breathe { 50% { box-shadow: inset 0 0 0 3px #2e3136, inset 0 0 0 4px rgba(255,255,255,.75), inset 0 0 40px 10px rgba(133,138,146,.7) } }
+.pill { position: fixed; inset-block-end: 16px; inset-inline-start: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 6px; border-radius: 999px; background: #2e3136; color: #fff; font: 500 13px/1.3 "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif; box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 1px 2px rgba(0,0,0,.25), 0 8px 24px rgba(0,0,0,.28) }
 .pill[dir=rtl] { transform: translateX(50%) }
-.face { flex: none; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: #dce5d3; display: grid; place-items: center; color: #262c24 }
+.face { flex: none; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; background: #e9eaec; display: grid; place-items: center; color: #2e3136 }
 .face svg { width: 100%; height: 100%; display: block }
 .words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 }
-button { all: unset; box-sizing: border-box; flex: none; cursor: pointer; padding: 7px 14px; border-radius: 999px; background: #f2efe1; color: #a3402b; font: 600 13px/1.2 "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif }
+button { all: unset; box-sizing: border-box; flex: none; cursor: pointer; padding: 7px 14px; border-radius: 999px; background: #f0f1f2; color: #a3402b; font: 600 13px/1.2 "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif }
 button:hover { background: #fff }
-button:focus-visible { outline: 2px solid #a9b7a4; outline-offset: 2px }
+button:focus-visible { outline: 2px solid #c9ccd1; outline-offset: 2px }
 .mouse { position: fixed; left: 0; top: 0; width: 26px; height: 26px; pointer-events: none; opacity: 0; transition: transform .24s cubic-bezier(.3,.7,.3,1), opacity .2s; filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)) }
 .mouse svg { display: block; width: 100%; height: 100% }
-.mouse i { position: absolute; left: -11px; top: -11px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #779878; box-sizing: border-box; opacity: 0 }
+.mouse i { position: absolute; left: -11px; top: -11px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #2e3136; box-shadow: 0 0 0 1px rgba(255,255,255,.75); box-sizing: border-box; opacity: 0 }
 .mouse.down i { animation: press .45s ease-out }
 @keyframes press { 0% { opacity: 1; transform: scale(.3) } 100% { opacity: 0; transform: scale(1.5) } }
 @media (prefers-reduced-motion: reduce) { .mouse { transition: none } .on .glow { animation: none } .glow { transition: none } }
@@ -46,7 +47,7 @@ if (!w.__labibTab) {
       const NS = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(NS, 'svg'), arrow = document.createElementNS(NS, 'path');
       svg.setAttribute('viewBox', '0 0 26 26');
-      for (const [k, v] of Object.entries({ d: 'M2 2 L9.2 21.5 L12.4 13.6 L20.4 10.6 Z', fill: '#4f6b51', stroke: '#fff', 'stroke-width': '1.8', 'stroke-linejoin': 'round' })) arrow.setAttribute(k, v);
+      for (const [k, v] of Object.entries({ d: 'M2 2 L9.2 21.5 L12.4 13.6 L20.4 10.6 Z', fill: '#2e3136', stroke: '#fff', 'stroke-width': '1.8', 'stroke-linejoin': 'round' })) arrow.setAttribute(k, v);
       svg.append(arrow);
       mouse.append(document.createElement('i'), svg);
       mouse.style.transform = `translate(${window.innerWidth / 2}px, ${window.innerHeight / 2}px)`;

@@ -8,10 +8,11 @@ import { firstPaint } from '../src/webFront/firstPaint';
 const at = (p: string): string => fileURLToPath(new URL(p, import.meta.url)).replace(/[\\/]$/, '');
 
 describe('the web version’s first screens', () => {
-  it('paints before any script: the face over the card, light and dark, with nothing the page’s policy refuses', () => {
+  it('paints before any script: the face over the card, light until the app says dark, with nothing the page’s policy refuses', () => {
     const html = firstPaint(at('../../brand'), at('..'));
     expect(html).toContain('class="wf wf-first" role="status"');
-    expect(html).toContain('prefers-color-scheme:dark');
+    expect(html).toContain('.dark .wf-first{');
+    expect(html).not.toContain('prefers-color-scheme');
     expect(html).toContain('prefers-reduced-motion');
     expect(html).not.toMatch(/<script|\son\w+=|url\((?!#)|https?:|style="/);
   });

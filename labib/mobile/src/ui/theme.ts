@@ -1,17 +1,14 @@
 /**
- * Labib's look on a phone, the desktop's own (core/theme.ts): light or dark by the phone or the person's choice, the
- * desktop's colour tokens with the brand's amber, Geist for Latin and Noto Naskh Arabic for Arabic; or the Labib
- * theme, the brand kit's cream and greens with IBM Plex Sans Arabic for Latin and Naskh for Arabic (Settings › Theme). A screen reads
- * it with `useTheme()`; its styles are made once per scheme and language with `makeStyles`.
+ * Labib's look on a phone (core/theme.ts): the desktop's Mono theme, light, dark or like the phone, with Geist for Latin
+ * and Noto Naskh Arabic for Arabic. A screen reads it with `useTheme()`; its styles are made once per scheme and
+ * language with `makeStyles`.
  */
 import { useColorScheme, StyleSheet, Platform } from 'react-native';
-import { DEFAULT_LOOK, FONT_NAMES, RADIUS, SPACE, TAP, TYPE, familyFor, paletteOf, resolveScheme, type FontFamily, type Look, type Palette, type Scheme, type Weight } from '../core/theme';
+import { FONT_NAMES, RADIUS, SPACE, TAP, TYPE, familyFor, paletteOf, resolveScheme, type FontFamily, type Palette, type Scheme, type Weight } from '../core/theme';
 import { useApp } from './hooks';
 
 export interface Theme {
   scheme: Scheme;
-  /** the app's own look or the Labib theme (Settings › Theme) */
-  look: Look;
   c: Palette;
   lang: 'ar' | 'en';
   rtl: boolean;
@@ -31,13 +28,12 @@ export function useScheme(): Scheme {
 
 const themes = new Map<string, Theme>();
 
-export function themeFor(scheme: Scheme, lang: 'ar' | 'en', look: Look = DEFAULT_LOOK): Theme {
-  const key = `${scheme}-${lang}-${look}`;
+export function themeFor(scheme: Scheme, lang: 'ar' | 'en'): Theme {
+  const key = `${scheme}-${lang}`;
   let t = themes.get(key);
   if (!t) {
-    // the Labib theme sets the app's own English in IBM Plex Sans Arabic, as the brand kit does; Arabic is Naskh in both looks
-    const family = look === 'labib' && lang === 'en' ? 'plex' : familyFor(lang);
-    t = { scheme, look, c: paletteOf(scheme, look), lang, rtl: lang === 'ar', font: { ...FONT_NAMES[family], mono: MONO }, family };
+    const family = familyFor(lang);
+    t = { scheme, c: paletteOf(scheme), lang, rtl: lang === 'ar', font: { ...FONT_NAMES[family], mono: MONO }, family };
     themes.set(key, t);
   }
   return t;
@@ -46,8 +42,7 @@ export function themeFor(scheme: Scheme, lang: 'ar' | 'en', look: Look = DEFAULT
 export function useTheme(): Theme {
   const scheme = useScheme();
   const lang = useApp((m) => m.lang);
-  const look = useApp((m) => m.settings.look);
-  return themeFor(scheme, lang, look);
+  return themeFor(scheme, lang);
 }
 
 /**

@@ -221,7 +221,7 @@ describe('a live call: who the voice is told it is', () => {
     const hint = liveTaskHint('bitcoin price today');
     expect(hint).toMatch(/show_component with the ready kind that fits \(match, cards, table, chart, stats, tasks, timeline, invoice\)/);
     expect(hint).toMatch(/never only saying it aloud/);
-    expect(hint).toMatch(/\(the ui kind\) or a page \(show_page\) only when no ready kind fits/);
+    expect(hint).toMatch(/\(the ui kind\) or a page \(show_page\) only when no ready kind fits, with user_asked_for_page false unless the user asked for a page/);
   });
 
   it('includes open, in-progress and recently completed tasks without leaking notes, and stays bounded', async () => {

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { FREE_MODELS_ACCOUNT } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, type ProviderAuth } from '@appubot/protocol';
 import { providerLogin } from '@appubot/chat-core';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -123,6 +123,55 @@ describe('OpenCode with nothing signed in', () => {
     r.runtime.logins.set('opencode', 'logged_out');
     await s.providers.refresh(['opencode']);
     expect(openCode(r).auth).toMatchObject({ account: FREE_MODELS_ACCOUNT });
+  });
+
+  // LABIB: "still asks to log in": every plan stays shown until the agent itself says it is signed out
+  describe('signed in', () => {
+    const checked = (r: Rig, auth: Omit<ProviderAuth, 'checkedAt'>) => {
+      vi.spyOn(r.runtime, 'detectProviders').mockImplementation(async (ids) => (await FakeRuntime.prototype.detectProviders.call(r.runtime, ids)).map((p) =>
+        (p.id === 'opencode' ? { ...p, authStatus: auth.state === 'logged_out' ? 'needs_auth' : 'authenticated', auth: { ...auth, checkedAt: 1 } } : p)));
+    };
+
+    it('names its email and both plans, through a slow check, until a real sign-out', async () => {
+      const r = await rig({ missing: false, onboarded: true });
+      const s = r.core.services.providers;
+      expect(openCode(r).canLogOut).toBe(false);
+      s.signedInTo('opencode', 'OpenCode');
+      s.signedInTo('opencode', 'GitHub Copilot');
+      expect(openCode(r).auth).toMatchObject({ account: 'OpenCode, GitHub Copilot', plans: ['OpenCode', 'GitHub Copilot'] });
+      checked(r, { state: 'logged_in', account: 's***@example.com', plan: 'OpenCode, GitHub Copilot', plans: ['OpenCode', 'GitHub Copilot'] });
+      await s.refresh(['opencode']);
+      checked(r, { state: 'unknown' });
+      await s.refresh(['opencode']);
+      expect(openCode(r)).toMatchObject({ canLogOut: true, auth: { state: 'logged_in', account: 's***@example.com', plans: ['OpenCode', 'GitHub Copilot'] } });
+      // one more plan keeps the email first
+      s.signedInTo('opencode', 'Grok');
+      expect(openCode(r).auth).toMatchObject({ account: 's***@example.com', plan: 'OpenCode, GitHub Copilot, Grok' });
+      vi.restoreAllMocks();
+      expect(await s.logout('opencode')).toMatchObject({ ok: true });
+      expect(r.runtime.logouts).toEqual(['opencode']);
+      await s.refresh(['opencode']);
+      expect(openCode(r)).toMatchObject({ canLogOut: false, auth: { account: FREE_MODELS_ACCOUNT } });
+      expect(await s.logout('opencode')).toMatchObject({ ok: false });
+    });
+
+    it('is a team member’s own: shown to them, not to the others, and kept through a slow check', async () => {
+      const r = await rig({ missing: false, onboarded: true });
+      const { providers: s, logins } = r.core.services;
+      vi.spyOn(logins, 'loginEnv').mockImplementation((scope) => (scope ? { loginHome: scope, loginScope: scope } : {}));
+      const seen = (scope: string) => s.list(scope).find((p) => p.id === 'opencode')!.auth;
+      s.signedInTo('opencode', 'OpenCode', 'member:a');
+      expect(seen('member:a')).toMatchObject({ state: 'logged_in', account: 'OpenCode' });
+      expect(seen('')).toMatchObject({ account: FREE_MODELS_ACCOUNT });
+      expect(seen('member:b')?.account).not.toBe('OpenCode');
+      r.runtime.scopedLogins.set('member:a', { state: 'unknown' });
+      await s.refreshSignIn(['opencode'], 'member:a');
+      expect(seen('member:a')).toMatchObject({ account: 'OpenCode' });
+      r.runtime.scopedLogins.set('member:a', { state: 'logged_out' });
+      await s.refreshSignIn(['opencode'], 'member:a');
+      expect(seen('member:a')?.account).not.toBe('OpenCode');
+      vi.restoreAllMocks();
+    });
   });
 
   it('is installed by Labib itself where it is missing, with no terminal', async () => {

@@ -7,8 +7,8 @@
  *
  * The tinted ones sit on the neutral one's own lightness steps (OKLCH), with a little chroma in one hue, so every
  * background keeps the same contrast: the sidebar a step darker than the page in both schemes, raised a step
- * lighter in dark and white in light. Desktop: tokens.css reads them through `--ab-bg-*` (lib/appearance.ts sets
- * those on <html>). The phone lays them over `light` / `dark` with `withBackground`.
+ * lighter in dark and white in light. The desktop paints whole themes instead (palettes.ts). The phone lays them
+ * over `light` / `dark` with `withBackground`.
  */
 import type { SemanticColors } from './index';
 
@@ -34,7 +34,7 @@ export interface Background {
 export const DEFAULT_BACKGROUND: BackgroundId = 'neutral';
 
 export const BACKGROUNDS: readonly Background[] = [
-  { id: 'neutral', name: 'Neutral', light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff' }, dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f' } },
+  { id: 'neutral', name: 'Neutral', light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff' }, dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c' } }, // LABIB: Mono's tones, the default theme
   { id: 'slate', name: 'Slate', light: { side: '#e9eef4', page: '#fafcff', raised: '#ffffff' }, dark: { side: '#0a0e14', page: '#13171d', raised: '#182029' } },
   { id: 'ocean', name: 'Ocean', light: { side: '#e6eff1', page: '#f9fdfe', raised: '#ffffff' }, dark: { side: '#081011', page: '#10191b', raised: '#132225' } },
   { id: 'moss', name: 'Moss', light: { side: '#e9f0ea', page: '#fafdfb', raised: '#ffffff' }, dark: { side: '#0a100b', page: '#131914', raised: '#18221a' } },

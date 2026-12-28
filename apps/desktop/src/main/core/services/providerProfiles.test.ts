@@ -111,7 +111,7 @@ describe('profiles as agents', () => {
   });
 
   it('only for agents that have profiles, and only real folders', async () => {
-    await expect(core.services.providers.addProfile({ of: 'cursor', name: 'x' })).rejects.toThrow(/Claude Code, Codex and Google Antigravity/);
+    await expect(core.services.providers.addProfile({ of: 'cursor', name: 'x' })).rejects.toThrow(/Claude Code, Codex, OpenCode and Google Antigravity/);
     await expect(core.services.providers.addProfile({ of: 'claude-code', name: 'x', home: join(root, 'nope') })).rejects.toThrow(/No such folder/);
   });
 

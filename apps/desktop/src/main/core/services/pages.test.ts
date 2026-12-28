@@ -1,18 +1,21 @@
 /**
  * Visual replies: a bot's `show_page` keeps its HTML (local images built in) as a `page` part, and the gateway serves it
  * to the chat's frame only with that page's own viewing key, themed and walled off from the network.
+ * LABIB: and which of them Pages lists: the ones the person asked for, added or shared (feedback 2026-12-28 #5).
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import type { Bot, Thread } from '@appubot/protocol';
+import type { Bot, FileAttachment, Thread } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
+import { buildHandlers, checkRole, type CallCtx } from '../handlers';
 import { pageDocument } from '../pageDocument';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 
 let core: Core;
+let runtime: FakeRuntime;
 let root: string;
 let bot: Bot;
 let thread: Thread;
@@ -23,7 +26,7 @@ beforeAll(async () => {
   root = mkdtempSync(join(homedir(), '.appubot-pages-test-'));
   core = createCore({
     paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
-    runtime: (hooks) => new FakeRuntime(hooks),
+    runtime: (hooks) => (runtime = new FakeRuntime(hooks)),
     openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: () => undefined,
     version: '0.0.0-test', hostName: 'test-mac', log: silentLogger, validate: true, port: 0, quiet: true,
   });
@@ -110,5 +113,115 @@ describe('show_page', () => {
     // another key, or none, opens nothing
     expect((await fetch(`${base}/pages/${file!.id}?v=nope`)).status).toBe(404);
     expect((await fetch(`${base}/pages/${file!.id}`)).status).toBe(404);
+  });
+});
+
+// LABIB: feedback 2026-12-28 #5: Pages holds only the pages the person asked for, like Claude's artifacts
+describe('what Pages lists', () => {
+  const show = (title: string, asked?: boolean, threadId = thread.id) => core.services.agentBridge.showPage({ threadId, botId: bot.id }, title, `<p>${title}</p>`, asked);
+  const listed = (): string[] => core.services.files.list({ pages: true, limit: 5000 }).map((f) => f.id);
+  const owner = { role: 'owner', deviceId: 'mac', via: 'desktop' } as unknown as CallCtx;
+  const call = () => buildHandlers(core.ctx);
+  /** a page as its chat's card reads it */
+  const card = async (id: string): Promise<FileAttachment | undefined> => {
+    const { messages } = await call()['threads.history']({ id: thread.id, limit: 500 } as never, owner);
+    return messages.flatMap((m) => m.parts).flatMap((p) => (p.type === 'page' && p.file.id === id ? [p.file] : []))[0];
+  };
+
+  it('is a page the person asked for; a visual answer, or one that says nothing, stays in its chat and in Files', async () => {
+    const asked = await show('School trip site', true);
+    const answer = await show('Rent by month', false);
+    const silent = await show('Fuel by month');
+    expect([asked.inPages, answer.inPages, silent.inPages]).toEqual([true, false, false]);
+    expect(listed()).toContain(asked.id);
+    expect(listed()).not.toContain(answer.id);
+    expect(listed()).not.toContain(silent.id);
+    const files = core.services.files.list({ threadId: thread.id, limit: 5000 }).map((f) => f.id);
+    expect(files).toEqual(expect.arrayContaining([asked.id, answer.id, silent.id]));
+    expect((await card(asked.id!))?.inPages).toBe(true);
+    expect((await card(answer.id!))?.inPages).toBe(false);
+  });
+
+  it('always has a page built for a message from Pages, whatever the agent says, one steered into that turn too', async () => {
+    runtime.steering = true;
+    runtime.steerThenStep = true;
+    core.services.chat.send({ threadId: thread.id, text: 'something slow', attachments: [], images: [], pages: {} });
+    await vi.waitFor(() => expect(runtime.prompts.some((p) => JSON.stringify(p.blocks).includes('wants a page built'))).toBe(true));
+    expect((await show('From Pages', false)).inPages).toBe(true);
+    core.services.chat.send({ threadId: thread.id, text: 'and make it blue', attachments: [], images: [] });
+    await vi.waitFor(() => expect(runtime.steered.length).toBeGreaterThan(0));
+    if (core.services.chat.isBusy(thread.id)) expect(core.services.chat.fromPages(thread.id)).toBe(true);
+    await core.services.chat.cancel(thread.id);
+    await vi.waitFor(() => expect(core.services.chat.isBusy(thread.id)).toBe(false));
+    // the turn over, a page is an answer again
+    expect((await show('After Pages')).inPages).toBe(false);
+  });
+
+  it('keeps a page’s place when it is built again under its title in the same chat, and only there', async () => {
+    const v1 = await show('Budget', true);
+    const v2 = await show('budget ', false);
+    expect(v2.inPages).toBe(true);
+    expect(listed()).toContain(v2.id);
+    expect(listed()).not.toContain(v1.id);
+    const other = core.services.threads.create({ botId: bot.id });
+    expect((await show('Budget', false, other.id)).inPages).toBe(false);
+    // a visual answer the person then asks to have as a page
+    await show('Weather', false);
+    expect((await show('Weather', true)).inPages).toBe(true);
+  });
+
+  it('adds a visual answer and takes a page out by hand, with its earlier versions; nothing is deleted, and it can come back', async () => {
+    const events: FileAttachment[] = [];
+    const off = core.ctx.bus.on((e) => { if (e.event === 'file.updated') events.push(e.payload as FileAttachment); });
+    const answer = await show('Water by month', false);
+    const added = await call()['files.setInPages']({ id: answer.id!, inPages: true }, owner);
+    expect(added).toMatchObject({ id: answer.id, inPages: true, threadId: thread.id });
+    expect(listed()).toContain(answer.id);
+    expect((await card(answer.id!))?.inPages).toBe(true);
+    expect(events.at(-1)).toMatchObject({ id: answer.id, inPages: true, threadId: thread.id });
+
+    const again = await show('Water by month', false);
+    await call()['files.setInPages']({ id: again.id!, inPages: false }, owner);
+    expect(listed()).not.toContain(again.id);
+    expect(listed()).not.toContain(answer.id);
+    expect((await card(again.id!))?.inPages).toBe(false);
+    expect(core.services.files.pageView(again.id!).path).toContain(again.id);
+    // it stays out when the agent builds it again, and comes back when the person says so
+    const third = await show('Water by month', true);
+    expect(third.inPages).toBe(false);
+    await call()['files.setInPages']({ id: third.id!, inPages: true }, owner);
+    expect(listed()).toContain(third.id);
+    off();
+  });
+
+  it('takes only a page an agent showed, from the person’s own devices', async () => {
+    const upload = core.services.files.upload(new TextEncoder().encode('<p>mine</p>'), 'mine.html', 'text/html', thread.id);
+    expect(() => core.services.files.setInPages(upload.id, true)).toThrow('Page not found');
+    expect(() => core.services.files.setInPages('file_nope', true)).toThrow('Page not found');
+    for (const role of ['agent', 'limited'] as const) expect(() => checkRole('files.setInPages', { id: upload.id, inPages: true }, { role } as CallCtx), role).toThrow(/not allowed/);
+    expect(() => checkRole('files.setInPages', { id: upload.id, inPages: true }, { role: 'full' } as CallCtx)).not.toThrow();
+  });
+
+  it('keeps, of the pages from before the mark, those shared by link or made in a chat Pages started', async () => {
+    const files = core.services.files;
+    const started = core.services.threads.create({ botId: bot.id, title: 'صفحة جديدة' });
+    const echoed = core.services.threads.create({ botId: bot.id, title: '[Labib: the user wrote the message below in Pages and wants a page built.' });
+    const old = {
+      shared: await show('Old shared'), plain: await show('Old plain'),
+      started: await show('Old from Pages', false, started.id), echoed: await show('Old echoed', false, echoed.id),
+    };
+    const out = await show('Old but taken out');
+    files.setInPages(out.id!, false);
+    const ids = new Set(Object.values(old).map((r) => r.id));
+    // as an older version wrote them: no mark
+    core.ctx.store.files.update((l) => l.map(({ pages, ...f }) => (ids.has(f.id) || !pages ? f : { ...f, pages })));
+    expect(listed()).not.toContain(old.shared.id);
+    files.keepOldPages([old.shared.id!, out.id!]);
+    expect(listed()).toEqual(expect.arrayContaining([old.shared.id, old.started.id, old.echoed.id]));
+    expect(listed()).not.toContain(old.plain.id);
+    expect(listed()).not.toContain(out.id);
+    // still there, without a mark, so the other computer's evidence can still count
+    expect(files.getRecord(old.plain.id!)).toMatchObject({ mimeType: 'text/html' });
+    expect(files.getRecord(old.plain.id!)?.pages).toBeUndefined();
   });
 });

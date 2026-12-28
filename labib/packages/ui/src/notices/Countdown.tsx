@@ -30,7 +30,7 @@ export function Countdown({ endsAt, totalMs, now = Date.now }: { endsAt: number;
       >
         <div
           className="absolute inset-y-0 rounded-full"
-          style={{ insetInlineStart: 0, width: `${share * 100}%`, backgroundColor: '#FC4C01', transition: still ? 'none' : `width ${TICK_MS}ms linear` }}
+          style={{ insetInlineStart: 0, width: `${share * 100}%`, backgroundColor: 'var(--ab-accent)', transition: still ? 'none' : `width ${TICK_MS}ms linear` }}
         />
       </div>
       <span aria-hidden className="shrink-0 text-[12px] font-semibold tabular-nums text-[#868593]" style={{ textAlign: 'end', whiteSpace: 'nowrap', minWidth: '2.25rem' }}>{t('labib.outward.left', { n })}</span>

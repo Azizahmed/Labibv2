@@ -1,17 +1,8 @@
 /**
- * The Labib theme («ثيم لبيب», finding #71): the owner's brand kit (2026-12) as data. One place for its tokens, read by
- * the desktop's CSS (labib-theme.css, held to these values by labibTheme.test.ts) and the phone's palette
- * (labib/mobile/src/core/theme.ts). The kit's word for the product is replaced by Labib everywhere a person sees it.
- *
- * The theme is a choice beside the app's own look, which stays the default: Settings › Appearance › Theme on the
- * desktop (`@labib/ui/theme`), Settings › Theme on the phone. Light and dark both work in each.
+ * Labib's own colours as data: one place for them, read by what Labib draws outside the desktop app's themes (the phone's
+ * palette, labib/mobile/src/core/theme.ts; the web pages and the web version's first screens, webLook.ts; shared pages;
+ * documents). The desktop app itself wears the theme the person picked (packages/theme `palettes.ts`).
  */
-
-/** The app's looks: `labib` (the brand kit's) is the default, `default` is the classic neutral look beside it. */
-export type LabibThemeId = 'default' | 'labib';
-export const LABIB_THEMES: readonly LabibThemeId[] = ['default', 'labib'];
-export const DEFAULT_LABIB_THEME: LabibThemeId = 'labib';
-export const isLabibThemeId = (v: unknown): v is LabibThemeId => v === 'default' || v === 'labib';
 
 export interface LabibTokens {
   /** the page */
@@ -80,18 +71,3 @@ export const LABIB_ACCENT = { light: '#2e3136', dark: '#c9ccd1' } as const;
 
 /** A dot that needs the person (a bot waiting, reconnecting): the warning's hue, bright enough for a dot. */
 export const LABIB_ATTENTION = { light: '#d29a2a', dark: '#e0b55e' } as const;
-
-/** The kit's shape and depth: corners 4/8/14, the hard block shadow from the logo's extrusion, a 4px spacing base. */
-export const LABIB_SHAPE = {
-  radius: { sm: 4, md: 8, lg: 14, pill: 999 },
-  /** the signature hard offset (primary buttons, one featured card); `lg` for a hero */
-  shadowBlock: 4,
-  shadowBlockLg: 8,
-  space: { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48, 16: 64 },
-} as const;
-
-/** The kit's type: Barlow Condensed for Latin display headings, Noto Naskh Arabic for Arabic, IBM Plex Sans Arabic for the rest. */
-export const LABIB_FONTS = {
-  display: '"Barlow Condensed", "Noto Naskh Arabic", "Labib Plex", "Arial Narrow", sans-serif',
-  sans: '"Noto Naskh Arabic", "Labib Plex", system-ui, -apple-system, "Segoe UI", sans-serif',
-} as const;

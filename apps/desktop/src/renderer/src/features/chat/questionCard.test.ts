@@ -9,17 +9,18 @@ describe('the question card', () => {
   const css = read('index.css');
   const card = read('features/chat/QuestionCard.tsx');
 
-  it("is a #1f1f1f card rounded 20, with rows filled #2a2a2a under the pointer and no fade", () => {
+  it("is a card rounded 20 in the theme's own ink, with rows a step more under the pointer and no fade", () => {
     expect(css).toMatch(/\.gen-q \{[^}]*border-radius: 20px/);
-    expect(css).toMatch(/\.dark \.gen-q \{ background: #1f1f1f; \}/);
-    expect(css).toMatch(/\.dark button\.gen-q-row:enabled:hover[^{]*\{ background: #2a2a2a; \}/);
+    // LABIB: no greys of its own, light or dark, so every theme carries into it (2026-12-28)
+    const card = css.match(/[^{}]*\.gen-q[^{}]*\{[^}]*\}/g)!.join('');
+    expect(card).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(css).toMatch(/\nbutton\.gen-q-row:enabled:hover[^{]*\{ background: color-mix\(in srgb, var\(--ab-fg\) 6%, transparent\); \}/);
     expect(css).not.toMatch(/\.gen-q[^{]*\{[^}]*transition/);
   });
 
-  it('letters its rows with a 22px #414141 chip that turns the accent on the chosen one', () => {
+  it('letters its rows with a 22px chip that turns the accent on the chosen one', () => {
     expect(css).toMatch(/\.gen-q-key \{[^}]*width: 22px; height: 22px/);
-    expect(css).toMatch(/\.dark \.gen-q-key \{ background: #414141;/);
-    expect(css).toMatch(/\.gen-q-key\[data-chosen\][^{]*\{ background: var\(--ab-accent\)/);
+    expect(css).toMatch(/\.gen-q-key\[data-chosen\][^{]*\{ background: var\(--ab-accent\); color: var\(--ab-on-accent\);/);
     expect(card).toContain('String.fromCharCode(65 + i)');
   });
 

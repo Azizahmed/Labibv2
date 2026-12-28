@@ -52,7 +52,7 @@ describe('sidebar foot', async () => {
     const html = render();
     const railEnd = html.indexOf('</nav>');
     const [top, foot] = html.slice(0, railEnd).split('lb-rail-space');
-    expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the theme's markSvg), not the workspace's
+    expect(top).toMatch(/class="lb-rail-mark"><img src="data:image\/svg\+xml;[^"]*" [^>]*alt="Labib"/); // LABIB: Labib's mark (the light one, then the dark), not the workspace's
     const order = [...top!.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
     // LABIB: the order since 2026-12-14 (Planning took Routines' place; Pages since 2026-12-19); usage, Settings and the avatar at the foot
     expect(order).toEqual(['Chats', expect.stringMatching(/^My tasks/), 'Marketplace', 'Dashboard', 'Library', 'Pages', 'Planning', 'Workflows', expect.stringMatching(/^Computer: /)]); // LABIB: My tasks («مهامي»), its badge's count in its name

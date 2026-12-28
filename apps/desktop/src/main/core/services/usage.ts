@@ -200,7 +200,11 @@ export class UsageService {
     for (const o of others) {
       // a database needs node:sqlite (every Electron AppuBot ships with has it)
       if (isDb(o.kind) && !sqlite) continue;
-      all.push({ ...o, name: providers.find((x) => x.id === o.id)?.name ?? o.name });
+      const own = providers.find((x) => x.id === o.id);
+      // LABIB: OpenCode's other accounts, each in a folder of its own
+      const accounts = o.kind === 'opencode' ? providers.filter((x) => x.profile?.of === o.id) : [];
+      all.push({ ...o, name: accounts.length ? `${own?.name ?? o.name} · ${own?.profileName ?? 'Main'}` : own?.name ?? o.name });
+      for (const x of accounts) all.push({ id: x.id, kind: o.kind, name: x.name, dir: join(x.profile!.home, 'opencode') });
     }
     const seen = new Set<string>();
     const out: Source[] = [];

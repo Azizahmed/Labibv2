@@ -9,10 +9,10 @@ import { join } from 'node:path';
 import type { Context, Hono } from 'hono';
 import { compress } from 'hono/compress';
 import { getCookie } from 'hono/cookie';
-import { COMPUTERS_ROOT, CRANL_SANDBOX_ROOT, markSvg } from '@labib/brand';
+import { COMPUTERS_ROOT, CRANL_SANDBOX_ROOT } from '@labib/brand';
 import type { Config } from '../config';
 import { ApiError, E } from '../errors';
-import type { Shown } from './look';
+import { FAVICON_SVG, type Shown } from './look';
 import { messagePage, tr } from './pages';
 
 /** the header the app's own requests carry (web/webCore.ts): a form or a link from elsewhere can't send it */
@@ -96,7 +96,7 @@ export function mountWebApp(app: Hono<any>, config: Config, cookie: string, show
     return c.html(html, 200, { 'content-security-policy': csp, 'cache-control': 'no-cache' });
   };
   for (const path of ['/app', '/app/', '/app/imessage/signed-in']) app.get(path, page);
-  app.get('/app/favicon.svg', (c) => { c.set('ownHeaders', true); return c.body(markSvg, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }); });
+  app.get('/app/favicon.svg', (c) => { c.set('ownHeaders', true); return c.body(FAVICON_SVG, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }); });
   app.get(`${APP_ASSETS}:file`, compress(), async (c: Context<any>) => {
     // one file name, never a path (a decoded %2F or `..` is refused); the names carry their content's hash
     const file = c.req.param('file') ?? '';

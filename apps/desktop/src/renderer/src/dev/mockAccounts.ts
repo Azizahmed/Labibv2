@@ -2,18 +2,19 @@
  * LABIB, dev-only: shared agent accounts in the mock window (contract 4, Settings › Agents › an agent's page).
  * Claude Code has three accounts with the pool on: the default sign-in near its 5-hour limit, "Work" passed over after
  * a usage-limit error until its window resets, and "Account 3" (named by Labib) that Appu's chat runs on now. Codex has
- * its default sign-in only, Ledger on it. Claude Code's cache is set to one hour and compacts before it expires.
+ * its default sign-in only, Ledger on it. OpenCode has two, the default one signed in to two plans. Claude Code's cache is set to one hour and compacts before it expires.
  * Add account starts the mock's own sign-in (`providers.deviceLogin.*`), and the new account reads as signed in once it
  * is done; rename, remove, the pool and the settings change the in-memory state and say so (`accounts.updated`).
  *   ?accounts=1|claude   opens Settings › Agents on Claude Code's page
  *   ?accounts=codex      …on Codex's
+ *   ?accounts=opencode   …on OpenCode's
  *   ?accounts=full       …on Claude Code's with 20 accounts (Add is off)
  * On a team's computer (`?cloud=team-admin&on=cloud` or `team-member`) every account is the viewer's own; an admin also
  * sees which of the other members have signed in (never their logins) and the one-time note of a computer moved off the
  * retired shared logins, until closed.
  * Every email here is an obvious fake, masked the way the computer masks them.
  */
-import { ACCOUNTS_MAX, type AccountsMember, type AgentAccount, type AgentTuning, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
+import { ACCOUNTS_MAX, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, isPoolAgent, openCodeSignInName, type AccountsMember, type AgentAccount, type AgentTuning, type LimitWindow, type ProviderLimits } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import type { MockGateway } from './MockGateway';
 import type { Handlers } from './mockHandlers';
@@ -49,13 +50,27 @@ function seed(option: string | null): Record<string, Agent> {
   return {
     'claude-code': { accounts: claude, pool: true, tuning: { promptCacheTtl: '1h', compactBeforeExpiry: true } },
     codex: { accounts: [{ id: 'codex', providerId: 'codex', label: 'Account 1', isDefault: true, signedIn: false, usedBy: [IDS.ledger], n: 1, autoLabel: true }], pool: false, tuning: {} },
+    opencode: {
+      accounts: [
+        { id: 'opencode', providerId: 'opencode', label: 's***@example.com', email: 's***@example.com', plans: ['OpenCode', 'GitHub Copilot'], isDefault: true, signedIn: true, usedBy: [], n: 1, autoLabel: false },
+        { id: 'opencode@work', providerId: 'opencode', label: 'Work', email: 'w***@example.org', plans: ['OpenCode'], isDefault: false, signedIn: true, usedBy: [], n: 2, autoLabel: false },
+      ],
+      pool: false, tuning: {},
+    },
   };
 }
+
+/** signs one of the mock's accounts out (`providers.logout`); false for an id that is none */
+export let mockSignOut: (id: string) => boolean = () => false;
 
 export function createAccountsHandlers(g: MockGateway): Pick<Handlers,
   'accounts.list' | 'accounts.dismissNotice' | 'accounts.add' | 'accounts.remove' | 'accounts.rename' | 'accounts.pool' | 'agents.tuning.get' | 'agents.tuning.set'> {
   const option = mockAccountsOption();
   const db = seed(option);
+  // nobody signed in to OpenCode (`?opencode=free`)
+  if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('opencode') === 'free') {
+    db.opencode!.accounts = [{ id: 'opencode', providerId: 'opencode', label: 'Account 1', isDefault: true, signedIn: false, usedBy: [], n: 1, autoLabel: true }];
+  }
   // the real Claude Code takes an API key as well as its subscription (agent-runtime `builtinKeyLogins`): its page's key row
   if (option) {
     g.db.providers = g.db.providers.map((p) => (p.id === 'claude-code' && !p.authMethods.some((m) => m.id === 'anthropic-api-key')
@@ -64,7 +79,7 @@ export function createAccountsHandlers(g: MockGateway): Pick<Handlers,
   }
   const agent = (providerId: string): Agent => {
     const a = db[providerId];
-    if (!a) throw new GatewayError('invalid_params', 'Only Claude Code and Codex have accounts here');
+    if (!a) throw new GatewayError('invalid_params', 'Only Claude Code, Codex and OpenCode have accounts here');
     return a;
   };
   const changed = (providerId: string) => g.emit('accounts.updated', { providerId });
@@ -79,13 +94,37 @@ export function createAccountsHandlers(g: MockGateway): Pick<Handlers,
     a.accounts = a.accounts.map((x) => (x.id === acc.id ? acc : x));
     changed(acc.providerId);
   };
+  /** the window's own row of OpenCode follows its default account */
+  const openCodeRow = (acc: AgentAccount) => {
+    const p = g.db.providers.find((x) => x.id === acc.id);
+    if (!p || acc.id !== 'opencode') return;
+    const auth = acc.signedIn
+      ? { state: 'logged_in' as const, account: acc.email, plan: acc.plans?.join(', '), plans: acc.plans, checkedAt: Date.now() }
+      : { state: 'logged_in' as const, account: FREE_MODELS_ACCOUNT, plan: FREE_MODELS_NOTE, checkedAt: Date.now() };
+    const next = { ...p, authStatus: 'authenticated' as const, auth, canLogOut: acc.signedIn };
+    g.db.providers = g.db.providers.map((x) => (x.id === p.id ? next : x));
+    g.emit('provider.updated', next);
+  };
+  mockSignOut = (id) => {
+    const acc = db[id.split('@')[0]!]?.accounts.find((x) => x.id === id);
+    if (!acc) return false;
+    const next: AgentAccount = { ...acc, signedIn: false, plans: undefined, email: undefined, ...(acc.label === acc.email ? { label: `Account ${acc.n}`, autoLabel: true } : {}) };
+    put(next);
+    openCodeRow(next);
+    return true;
+  };
   // a new account's sign-in done: it reads as signed in, with its (fake) email
   g.onAny((event, payload) => {
     if (event !== 'provider.login') return;
-    const l = payload as { id: string; state: string };
+    const l = payload as { id: string; state: string; methodId?: string };
     const base = l.id.split('@')[0]!;
     const acc = l.state === 'done' ? db[base]?.accounts.find((x) => x.id === l.id) : undefined;
-    if (acc && !acc.signedIn) put({ ...acc, signedIn: true, email: `n${acc.n}***@example.com` });
+    if (acc && base === 'opencode') {
+      const plans = [...new Set([...acc.plans ?? [], openCodeSignInName(l.methodId) ?? 'OpenCode'])];
+      const next = { ...acc, signedIn: true, email: acc.email ?? `n${acc.n}***@example.com`, plans };
+      put(next);
+      openCodeRow(next);
+    } else if (acc && !acc.signedIn) put({ ...acc, signedIn: true, email: `n${acc.n}***@example.com` });
   });
   // a team's admin, on the team's computer: the other members' sign-ins (yes or no, never the login), and the note
   let noticeOpen = true;
@@ -132,6 +171,7 @@ export function createAccountsHandlers(g: MockGateway): Pick<Handlers,
       return next;
     },
     'accounts.pool': (p) => {
+      if (!isPoolAgent(p.providerId)) throw new GatewayError('invalid_params', 'OpenCode’s accounts can’t be pooled.');
       agent(p.providerId).pool = p.on;
       changed(p.providerId);
       return { pool: p.on };

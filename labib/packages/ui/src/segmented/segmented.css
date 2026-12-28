@@ -1,9 +1,9 @@
 /*
  * Segmented (Segmented.tsx): a shaded rounded bar, the chosen entry a filled block inside it. Taken from the owner's
  * Light / Dark / System example (2026-12-08): in dark the bar is a shade lighter than the page and the block darker
- * than the bar; in light the bar is a grey shade and the block the raised white (the Labib theme's own cream), lifted a
+ * than the bar; in light the bar is a grey shade and the block the theme's raised tone, lifted a
  * hair. Always rounded rectangles, whatever the Buttons shape in Appearance (a block, not a pill). The colours are the
- * theme's tokens, so it follows the original look and the Labib theme. Unlayered: a caller's classes place it only.
+ * theme's tokens, so it follows every theme. Unlayered: a caller's classes place it only.
  */
 .lb-seg {
   --lb-seg-bar: color-mix(in srgb, var(--ab-fg) 5.5%, transparent);

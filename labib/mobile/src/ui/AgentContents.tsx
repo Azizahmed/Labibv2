@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import type { AgentShareContents, AgentSharePreview } from '@appubot/protocol';
 import { BotFace } from './BotFace';
 import { useWords } from './hooks';
-import { AppText } from './kit';
+import { AppText, atSide } from './kit';
 import { sizeText } from './Media';
 import { makeStyles, radius, space, useTheme } from './theme';
 
@@ -15,10 +15,10 @@ import { makeStyles, radius, space, useTheme } from './theme';
 export const faceOfShared = (p: Pick<AgentSharePreview, 'name' | 'avatarStyle'>) => ({ id: `shared_${p.name}`, name: p.name, color: '', avatarStyle: p.avatarStyle });
 
 export function AgentContents({ contents, sharer }: { contents: AgentSharePreview & Partial<Pick<AgentShareContents, 'leftOut'>>; sharer?: boolean }) {
-  const { t, lang } = useWords();
+  const { t, lang, rtl } = useWords();
   const s = useStyles();
   const { font } = useTheme();
-  const mono = { fontFamily: font.mono, writingDirection: 'ltr', textAlign: 'left' } as const;
+  const mono = { fontFamily: font.mono, ...atSide('ltr', rtl) };
   return (
     <View style={{ gap: space.lg }}>
       <View style={s.head}>

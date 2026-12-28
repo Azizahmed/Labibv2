@@ -9,7 +9,10 @@ import { ProviderLimitsSchema } from './limits';
  * limits pick (below 90% of every window, then the earliest reset), and its chat carries over to the new session.
  */
 
-/** the agents whose accounts can be pooled: the two whose plan limits Labib reads well */
+/** the agents with an accounts page: several sign-ins side by side, each in a folder of its own */
+export const ACCOUNT_AGENTS = ['claude-code', 'codex', 'opencode'] as const;
+export const isAccountAgent = (id: string): boolean => (ACCOUNT_AGENTS as readonly string[]).includes(id);
+/** the agents whose accounts can also be pooled: the two whose plan limits Labib reads well (OpenCode's are known for its Go plan only) */
 export const POOL_AGENTS = ['claude-code', 'codex'] as const;
 export const isPoolAgent = (id: string): boolean => (POOL_AGENTS as readonly string[]).includes(id);
 /** accounts per agent in each workspace, the default sign-in included */
@@ -20,12 +23,14 @@ export const POOL_THRESHOLD_PERCENT = 90;
 export const AgentAccountSchema = z.object({
   /** the provider id the account runs as: the agent's own id for its default sign-in, `<agent>@<slug>` for a profile */
   id: z.string(),
-  /** the agent it is an account of (`claude-code`, `codex`) */
+  /** the agent it is an account of (`claude-code`, `codex`, `opencode`) */
   providerId: Id,
   /** the name the person gave it, else its email when the agent reports one and the caller may see it, else "Account N" */
   label: z.string(),
   /** the signed-in email as the agent reports it (masked); only for the owner, a full device and a team's admin */
   email: z.string().optional(),
+  /** OpenCode: the plans the account is signed in to, by name (one account holds several) */
+  plans: z.array(z.string()).optional(),
   isDefault: z.boolean(),
   signedIn: z.boolean(),
   /** bots on it: those pinned to it, and pooled bots whose last turn ran on it */

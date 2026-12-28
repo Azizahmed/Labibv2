@@ -76,7 +76,8 @@ export function keyAnswersCard(target: EventTarget | null, card: Element | null)
  * `expired`: the turn ended without an answer, so the options no longer go anywhere. LABIB: `restarted`: Labib's
  * restart ended it (the question lived in that run only): the card says the chat box carries on (Jadawel 1171 #85).
  */
-export function QuestionCard({ part, botName, botColor: _botColor, expired, restarted = false, keys = true }: { part: QuestionPart; botName: string; botColor?: string; expired: boolean; restarted?: boolean; keys?: boolean }) {
+// LABIB: no bot colour here: an answer is the theme's accent (Answered.tsx)
+export function QuestionCard({ part, botName, expired, restarted = false, keys = true }: { part: QuestionPart; botName: string; expired: boolean; restarted?: boolean; keys?: boolean }) {
   // an answer shows as given the moment it's picked (lib/actions.ts `answerQuestion`: back, with an error, if refused)
   const pendingAnswer = usePendingAnswers((s) => s[part.questionId]);
   const own = useRef<HTMLInputElement>(null);

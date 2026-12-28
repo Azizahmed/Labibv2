@@ -6,7 +6,7 @@
 import { chmodSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, OPENCODE_KEY_VAR, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
+import { ACP_REGISTRY, APPUBOT_AI_PROVIDER_ID, DEFAULT_EFFORTS, FREE_AGENT_ID, FREE_MODELS_ACCOUNT, FREE_MODELS_NOTE, OPENCODE_KEY_VAR, creditModelAllowed, isFreeAgent, withoutRetired, PROFILE_HOME_ENV, ProviderSchema, agentChoices, profileId, providerBase, type FoundProfile, type MethodParams, type MethodResult, type Provider, type ProviderAuth } from '@appubot/protocol';
 import { RETIRED_PROVIDER_IDS, cmdLine, providerModes, resolveExecutable, type ProviderSpec, type ProviderStatus, type SessionInfo, withBuiltinLogins } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import type { SecretSource } from '../sync/secretSource'; // LABIB: one synced Labib
@@ -155,6 +155,8 @@ export class ProvidersService {
       ...this.freeLogin(spec.id, st),
       ...this.endpointsLogin(spec.id, st),
       ...this.keysLogin(spec.id, st, scope),
+      // LABIB: OpenCode signs out of what is really signed in (`st`), never of its free models, a server or a saved key
+      ...(isFreeAgent(spec.id) ? { canLogOut: st?.auth?.state === 'logged_in' } : {}),
       keysSaved: Object.keys(this.readKeys(scope)[spec.id] ?? {}),
       ...(this.ctx.s.providerUpdates?.fields(spec) ?? {}),
       ...(this.installs.has(spec.id) ? { installing: true } : {}),
@@ -188,9 +190,10 @@ export class ProvidersService {
    * OpenCode needs no login at all: with nothing signed in it runs its free models (protocol `freeModels.ts`), so
    * signed out (or not checked) it reads as ready, "Free models · No account needed". Someone signed in to their own
    * providers there keeps those names; the free models are still listed beside them.
+   * LABIB: another account of OpenCode's (a profile) with nothing signed in says so: it was added to be signed in.
    */
   private freeLogin(id: string, st: ProviderStatus | undefined): Partial<Provider> {
-    if (!isFreeAgent(id) || !st || !st.installed || st.authStatus === 'not_installed' || st.auth?.state === 'logged_in') return {};
+    if (id !== FREE_AGENT_ID || !st || !st.installed || st.authStatus === 'not_installed' || st.auth?.state === 'logged_in') return {};
     return { authStatus: 'authenticated', auth: { state: 'logged_in', account: FREE_MODELS_ACCOUNT, plan: FREE_MODELS_NOTE, checkedAt: st.auth?.checkedAt ?? Date.now() } };
   }
 
@@ -199,7 +202,7 @@ export class ProvidersService {
    * them ("Ollama, LM Studio"), so bots can run on local models alone.
    */
   private endpointsLogin(id: string, st: ProviderStatus | undefined): Partial<Provider> {
-    if (providerBase(id) !== 'opencode' || !st || st.authStatus === 'not_installed') return {};
+    if (id !== FREE_AGENT_ID || !st || st.authStatus === 'not_installed') return {}; // LABIB: not another account (`freeLogin`)
     const names = this.ctx.s.endpoints?.list().map((e) => e.name) ?? [];
     if (!names.length || st.auth?.state === 'logged_in') return {};
     return { authStatus: 'authenticated', auth: { state: 'logged_in', account: [...names, FREE_MODELS_ACCOUNT].join(', '), checkedAt: st.auth?.checkedAt ?? Date.now() } };
@@ -214,7 +217,7 @@ export class ProvidersService {
     // LABIB: OpenCode with a saved key of its own: signed in to OpenCode, not on its free models
     if (isFreeAgent(id) && st?.installed && st.authStatus !== 'not_installed' && st.auth?.state !== 'logged_in' && this.readKeys(scope)[id]?.[OPENCODE_KEY_VAR]) {
       const names = ['OpenCode', ...(this.ctx.s.endpoints?.list().map((e) => e.name) ?? [])];
-      return { authStatus: 'authenticated', auth: { state: 'logged_in', account: names.join(', '), plan: 'API key', checkedAt: st.auth?.checkedAt ?? Date.now() } };
+      return { authStatus: 'authenticated', auth: { state: 'logged_in', account: names.join(', '), plan: 'API key', plans: names, checkedAt: st.auth?.checkedAt ?? Date.now() } };
     }
     if (providerBase(id) !== 'claude-code' || !st || st.authStatus === 'not_installed') return {};
     // AppuBot AI needs no login: the included credit is its sign-in; a plan on hold (or ended) pauses it
@@ -416,6 +419,7 @@ export class ProvidersService {
     await Promise.all(targets.map(async (id) => {
       try {
         const auth = await this.ctx.runtime.loginState(id, this.ctx.s.logins.loginEnv(scope));
+        if (auth?.state === 'unknown' && isFreeAgent(id) && map.get(id)?.state === 'logged_in') return; // LABIB: as in `setStatus`
         if (auth) map.set(id, auth); else map.delete(id);
       } catch (e) { this.ctx.log.warn(`providers: ${id} login check for ${scope} failed`, errMsg(e)); }
     }));
@@ -472,13 +476,17 @@ export class ProvidersService {
 
   /**
    * LABIB: OpenCode has just said this sign-in worked: shown at once, before its own check (which takes seconds on a
-   * cloud computer) names every account.
+   * cloud computer) names every account. `scope`: a team member's own sign-in.
    */
-  signedInTo(id: string, account: string): void {
+  signedInTo(id: string, plan: string, scope = ''): void {
     const st = this.statuses.get(id);
     if (!st?.installed) return;
-    const had = st.auth?.state === 'logged_in' && st.auth.account ? st.auth.account.split(', ') : [];
-    this.setStatus({ ...st, authStatus: 'authenticated', auth: { state: 'logged_in', account: [...new Set([...had, account])].join(', '), checkedAt: Date.now() } });
+    const had = scope ? this.scopedAuth.get(scope)?.get(id) : st.auth;
+    const plans = [...new Set([...(had?.state === 'logged_in' ? had.plans ?? [] : []), plan])];
+    // an email known from before stays first, as the check itself writes it (agent-runtime `mergeOpenCode`)
+    const auth: ProviderAuth = { state: 'logged_in', ...(had?.account?.includes('@') ? { account: had.account, plan: plans.join(', ') } : { account: plans.join(', ') }), plans, checkedAt: Date.now() };
+    if (scope) this.scopedAuth.set(scope, new Map(this.scopedAuth.get(scope)).set(id, auth));
+    else this.setStatus({ ...st, authStatus: 'authenticated', auth });
     this.ctx.bus.emit('providers.updated', this.list());
   }
 
@@ -737,7 +745,7 @@ export class ProvidersService {
   async addProfile(p: MethodParams<'providers.addProfile'>): Promise<Provider> {
     // a built-in, or an agent added from the ACP registry (Antigravity)
     const builtin = this.ctx.runtime.getProviders().find((x) => x.id === p.of && !x.profile);
-    if (!builtin || !PROFILE_HOME_ENV[p.of]) throw new RpcError('invalid_params', 'Only Claude Code, Codex and Google Antigravity can have profiles');
+    if (!builtin || !PROFILE_HOME_ENV[p.of]) throw new RpcError('invalid_params', 'Only Claude Code, Codex, OpenCode and Google Antigravity can have profiles');
     const saved = this.ctx.store.providers.get();
     const taken = new Set([...saved.map((x) => x.id), ...this.ctx.runtime.getProviders().map((x) => x.id)]);
     const slug0 = profileSlug(p.name);
@@ -861,7 +869,8 @@ export class ProvidersService {
   async logout(id: string, scope = ''): Promise<{ ok: boolean; message?: string }> {
     const spec = this.ctx.runtime.getProviders().find((s) => s.id === id);
     if (!spec) throw notFound('Provider', id);
-    if (!this.statuses.get(id)?.canLogOut) return { ok: false, message: `${spec.name} can't be logged out from Labib. Use its own CLI.` };
+    // LABIB: as shown to this person: a member's own OpenCode sign-in too
+    if (!this.toProvider(spec, scope).canLogOut) return { ok: false, message: `${spec.name} can't be logged out from Labib. Use its own CLI.` };
     if (!scope) this.stopWatch(id);
     const res = await this.ctx.runtime.logout(id, this.ctx.s.logins.loginEnv(scope));
     if (!res.ok) this.ctx.log.warn(`logout of ${id} failed`, res.message ?? '');

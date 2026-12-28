@@ -7,10 +7,11 @@
 import { useRouter } from 'expo-router';
 import { Children, isValidElement, type ReactNode } from 'react';
 import {
-  ActivityIndicator, I18nManager, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
+  ActivityIndicator, KeyboardAvoidingView, Modal, Pressable, StyleSheet, Switch as RNSwitch, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets, type Edge } from 'react-native-safe-area-context';
+import { textSide } from '../core/sides';
 import { FONT_NAMES, familyFor, latinRuns, lineFor, textAlignStyle, textDir, TYPE, type TypeRole, type Weight } from '../core/theme';
 import { haptics } from '../platform/haptics';
 import { useWords } from './hooks';
@@ -49,25 +50,16 @@ function wordsOf(children: ReactNode): string | undefined {
 }
 
 /**
- * The text alignment that puts a paragraph at its own side: React Native swaps left and right when the app runs right to
- * left (I18nManager), so the physical side is asked for through that.
- */
-function alignFor(dir: 'rtl' | 'ltr'): 'left' | 'right' {
-  const physical = dir === 'rtl' ? 'right' : 'left';
-  return I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL ? (physical === 'left' ? 'right' : 'left') : physical;
-}
-
-/**
  * A text's style for its own side (what `own` does): an English line starts on the left in the Arabic app and an Arabic
  * one on the right in the English app. Words with no letters (a number) keep the app's side.
  */
-export function ownSide(words: string | undefined): TextStyle | undefined {
+function ownSide(words: string | undefined, rtl: boolean): TextStyle | undefined {
   const dir = textDir(words);
-  return dir ? atSide(dir) : undefined;
+  return dir ? atSide(dir, rtl) : undefined;
 }
 
-/** A text's style that sets it in one direction from that direction's side (a command reads left to right, from the left). */
-export const atSide = (dir: 'rtl' | 'ltr'): TextStyle => ({ textAlign: alignFor(dir), writingDirection: dir });
+/** A text's style that sets it in one direction from that direction's side (a command reads left to right, from the left); `rtl`: the app's. */
+export const atSide = (dir: 'rtl' | 'ltr', rtl: boolean) => ({ textAlign: textSide(dir, rtl), writingDirection: dir }) as const;
 
 /**
  * A row's direction for someone's words in it (a form's toggle and its label, a choice's chips): the row runs the
@@ -98,7 +90,7 @@ export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, 
   const words = auto || fontText !== undefined ? fontText ?? wordsOf(children) ?? '' : undefined;
   const family = words !== undefined ? familyFor(t.lang, words) : t.family;
   // someone's words align by their own first letter: English in the Arabic app starts on the left, and the other way round
-  const own = auto && ownSide_ && !inline ? ownSide(words) : undefined;
+  const own = auto && ownSide_ && !inline ? ownSide(words, t.rtl) : undefined;
   const base: TextStyle = {
     fontFamily: FONT_NAMES[family][weight], fontSize: TYPE[size].size, lineHeight: lineFor(size, family),
     color: t.c[tone === 'onAccent' ? 'onAccent' : tone],
@@ -106,7 +98,7 @@ export function AppText({ size = 'body', weight = 'regular', tone = 'fg', auto, 
   };
   // Naskh's own Latin letters are serif: an English word inside Arabic words keeps the Latin face
   const body = family === 'naskh' && typeof children === 'string' && /[A-Za-z]/.test(children)
-    ? latinRuns(children).map((r, i) => (r.latin ? <Text key={i} style={{ fontFamily: FONT_NAMES[t.look === 'labib' ? 'plex' : 'geist'][weight] }}>{r.text}</Text> : r.text))
+    ? latinRuns(children).map((r, i) => (r.latin ? <Text key={i} style={{ fontFamily: FONT_NAMES.geist[weight] }}>{r.text}</Text> : r.text))
     : children;
   return <Text {...rest} style={[base, style]}>{body}</Text>;
 }
@@ -158,9 +150,9 @@ export function IconButton({ icon, label, onPress, tone = 'quiet', size = 40, di
 }
 
 /** Floating circular action button (AppuBot chrome: raised surface with hairline edge, optional badge). */
-export function CircleButton({ icon, label, onPress, tone = 'surface', size = 44, badge, badgeDot, disabled }: {
+export function CircleButton({ icon, label, onPress, tone = 'surface', size = 44, badge, disabled }: {
   icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'accent'; size?: number;
-  badge?: number; badgeDot?: boolean; disabled?: boolean;
+  badge?: number; disabled?: boolean;
 }) {
   const { c } = useTheme();
   const bg = tone === 'accent' ? c.accent : c.raised;
@@ -183,8 +175,6 @@ export function CircleButton({ icon, label, onPress, tone = 'surface', size = 44
         <View style={{ position: 'absolute', top: -2, end: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: c.bg }}>
           <AppText size="note" weight="bold" style={{ color: c.onAccent, fontSize: 10, lineHeight: 12 }}>{badge > 99 ? '99+' : String(badge)}</AppText>
         </View>
-      ) : badgeDot ? (
-        <View style={{ position: 'absolute', top: 1, end: 1, width: 10, height: 10, borderRadius: 5, backgroundColor: c.attention, borderWidth: 1.5, borderColor: c.bg }} />
       ) : null}
     </Pressable>
   );
@@ -381,7 +371,7 @@ export function Switch({ value, onValueChange, disabled, label }: { value: boole
     <RNSwitch
       value={value} disabled={disabled} accessibilityLabel={label}
       onValueChange={(v) => { haptics.tick(); onValueChange(v); }}
-      trackColor={{ true: c.accent, false: c.surface3 }} thumbColor="#ffffff" ios_backgroundColor={c.surface3}
+      trackColor={{ true: c.accent, false: c.surface3 }} thumbColor={value ? c.onAccent : '#ffffff'} ios_backgroundColor={c.surface3}
     />
   );
 }

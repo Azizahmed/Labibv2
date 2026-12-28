@@ -137,7 +137,6 @@ export function MemoryPanel() {
               if (mod(e) && e.key.toLowerCase() === 's') { e.preventDefault(); flush(); }
             }}
             label="MEMORY.md"
-            accent={bot.color}
             ariaLabel={t('labib.ft.mem.aria', { name: bot.name }) /* LABIB: in the interface's language */}
             placeholder={placeholder}
             className="min-h-0 flex-1"

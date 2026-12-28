@@ -17,7 +17,7 @@
   --m-alert: #ececec;
   --m-menubar: rgba(255, 255, 255, .45);
   --m-shadow: 0 22px 44px -16px rgba(0, 0, 0, .3), 0 0 0 .5px rgba(0, 0, 0, .16);
-  --m-callout: #ee7944;
+  --m-callout: var(--ab-accent); /* LABIB: the theme's accent */
 }
 .dark .ob-mac {
   --m-wall: linear-gradient(140deg, #222a3b 0%, #2a2333 50%, #33251d 100%);
@@ -34,7 +34,7 @@
   --m-alert: #2c2c2e;
   --m-menubar: rgba(0, 0, 0, .3);
   --m-shadow: 0 22px 44px -16px rgba(0, 0, 0, .7), 0 0 0 .5px rgba(255, 255, 255, .12);
-  --m-callout: #f58056;
+  --m-callout: var(--ab-accent);
 }
 
 /* one loop: the pointer comes in, presses, the switch (or button) answers, a pause, again */

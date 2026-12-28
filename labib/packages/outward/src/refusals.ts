@@ -96,7 +96,7 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   noSelfUpdate: { en: 'This build of Labib doesn’t update itself.', ar: 'هذا الإصدار من لبيب لا يحدّث نفسه.' },
   noSelfUpdateInstall: { en: 'This build of Labib doesn’t update itself. Install it from the download page to get updates.', ar: 'هذا الإصدار لا يدعم التحديث التلقائي. ثبّت لبيب من صفحة التنزيل لتصل التحديثات.' },
   stopped: { en: 'Stopped.', ar: 'توقّف.' },
-  profilesOnly: { en: 'Only Claude Code, Codex and Google Antigravity can have profiles', ar: 'الملفات الشخصية متاحة لـ Claude Code وCodex وGoogle Antigravity فقط.' },
+  profilesOnly: { en: 'Only Claude Code, Codex, OpenCode and Google Antigravity can have profiles', ar: 'الملفات الشخصية متاحة لـ Claude Code وCodex وOpenCode وGoogle Antigravity فقط.' },
   workspacesOff: { en: 'Workspaces aren’t on this computer.', ar: 'المساحات غير متاحة على هذا الكمبيوتر.' },
   channelsOff: { en: 'Chat channels are not available on this computer.', ar: 'قنوات المحادثة غير متاحة على هذا الكمبيوتر.' },
   liveViewOff: { en: 'Live view isn’t available on this computer', ar: 'العرض المباشر غير متاح على هذا الكمبيوتر.' },

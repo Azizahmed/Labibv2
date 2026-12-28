@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { avatarForBot, styleSvg } from '@labib/avatar';
 import type { Bot } from '@appubot/protocol';
 import { describe, expect, test } from 'vitest';
-import { cutForStar, isLeader, leadsTeam, STAR_XML, starBox, teamFaces } from './leaderStar';
+import { cutForStar, isLeader, leadsTeam, STAR_XML, starBox, starPlace, starSide, teamFaces } from './leaderStar';
 import { nativeSafeSvg } from './nativeSvg';
+import { PICTURE_BOX, textSide } from './sides';
 import { teamAr, teamEn } from './teamStrings';
 
 const ROOT = join(__dirname, '../..');
@@ -52,6 +53,29 @@ describe('the star', () => {
     expect(cut).toMatch(/^<svg[^>]*><defs><mask id="f-star"[\s\S]*<g mask="url\(#f-star\)">[\s\S]*<\/g><\/svg>$/);
     expect(cut).toContain('<circle cx="84" cy="16" r="22" fill="#000000"/>');
     expect(cutForStar(face, 50, 'f-star', 'left')).toContain('<circle cx="16" cy="16" r="22"');
+  });
+
+  test('sits on its cut in both languages: top right on one face, at the free end of overlapping ones', () => {
+    /** where a style's side lands: React Native started in Arabic (`swaps`) reads left as the start, laid out by the box's direction */
+    const lands = (key: 'left' | 'right', swaps: boolean, box: 'rtl' | 'ltr') => (swaps && box === 'rtl' ? (key === 'left' ? 'right' : 'left') : key);
+    const seen: string[] = [];
+    for (const rtl of [false, true]) {
+      for (const starEnd of [false, true]) {
+        const side = starSide(rtl, starEnd);
+        const place = starPlace(50, side);
+        const cx = Number(/<circle cx="([\d.]+)"/.exec(cutForStar('<svg></svg>', 50, 'x', side))![1]);
+        // a language changed since the app started leaves React Native in the old one: the star doesn't move for it
+        for (const swaps of [false, true]) expect(lands('left' in place ? 'left' : 'right', swaps, PICTURE_BOX.direction)).toBe(cx > 50 ? 'right' : 'left');
+        seen.push(`${rtl ? 'ar' : 'en'}${starEnd ? ' row' : ''}: ${side}`);
+      }
+    }
+    expect(seen).toEqual(['en: right', 'en row: right', 'ar: right', 'ar row: left']);
+    expect(read('src/ui/BotFace.tsx')).toContain('style={[PICTURE_BOX, {');
+  });
+
+  test('a text’s own side: React Native reads left as the start, so it turns with the app', () => {
+    expect([textSide('ltr', false), textSide('rtl', false)]).toEqual(['left', 'right']);
+    expect([textSide('ltr', true), textSide('rtl', true)]).toEqual(['right', 'left']);
   });
 });
 

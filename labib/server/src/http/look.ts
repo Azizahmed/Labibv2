@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Hono } from 'hono';
-import { WEB_FONT, WEB_TITLE, markArt, markSvg, webFontCss, webTitleCss, webVars, type MarkEyes } from '@labib/brand';
+import { WEB_FONT, WEB_TITLE, markArt, webFontCss, webTitleCss, webVars, type MarkEyes } from '@labib/brand';
 
 export type Lang = 'ar' | 'en';
 export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -60,25 +60,26 @@ main{display:grid;grid-template-columns:minmax(0,440px);justify-content:center;a
 .sheet{position:relative;padding:clamp(24px,5vw,36px);border:1px solid var(--line);border-radius:14px;background:var(--raised)}
 .sheet,.sheet form,.sheet section,.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}.sheet form,.head{gap:14px}.head{display:grid;gap:8px}.hint{font-size:14.5px;color:var(--muted)}.hint:empty{display:none}
 .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;padding:10px 20px;border:1px solid var(--line-2);border-radius:8px;background:transparent;color:var(--ink);font-weight:700;font-size:16px;line-height:1.4;text-decoration:none;text-align:center;transition:transform 80ms,box-shadow 80ms,background-color .15s}.btn:hover{background:var(--sunken)}
-.btn.main{border-color:transparent;background:var(--moss);color:var(--on-moss);box-shadow:4px 4px 0 var(--block)}.btn.main:hover{filter:brightness(.96)}.btn.main:active,.btn.google:active{transform:translate(4px,4px);box-shadow:none}
-.btn.google{border-color:#747775;background:#fff;color:#1f1f1f;box-shadow:4px 4px 0 var(--block)}.btn.google:hover{background:#f4f4f1}.btn.no{border-color:transparent;background:var(--danger-soft);color:var(--danger)}.btn[disabled]{opacity:.7;cursor:default;transform:none}
+.btn.main{border-color:transparent;background:var(--moss);color:var(--on-moss);box-shadow:4px 4px 0 var(--block)}.btn.main:hover{background:color-mix(in srgb,var(--moss) 88%,var(--raised))}.btn.main:active,.btn.google:active{transform:translate(4px,4px);box-shadow:none}
+.btn.google{border-color:#747775;background:#fff;color:#1f1f1f;box-shadow:4px 4px 0 var(--block)}.btn.google:hover{background:#f0f1f2}.btn.no{border-color:transparent;background:var(--danger-soft);color:var(--danger)}.btn[disabled]{opacity:.7;cursor:default;transform:none}
 .quiet{justify-self:start;padding:9px 0;border:0;background:none;color:var(--deep);font-weight:700;font-size:15px;text-align:start;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}.quiet[disabled]{color:var(--muted);font-weight:400;text-decoration:none;cursor:default}.row{display:flex;flex-wrap:wrap;gap:0 22px}
 .or{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;color:var(--muted);font-size:14.5px}.or::before,.or::after{content:"";height:1px;background:var(--line)}
 label{font-weight:700;font-size:15.5px}.field{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}input{width:100%;min-height:50px;padding:10px 14px;border:1px solid var(--line-2);border-radius:8px;background:var(--page);font-size:17px}input:focus{outline:2px solid var(--deep);outline-offset:1px}input::placeholder{color:var(--muted);opacity:1}[aria-invalid=true]{border-color:var(--danger)}
 input.code{font-weight:700;font-size:24px;text-align:center;font-variant-numeric:tabular-nums}
 .slots{position:relative;direction:ltr}.slots>span{display:none;position:absolute;inset:0;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}.slots i{display:grid;place-items:center;border:1px solid var(--line-2);border-radius:8px;background:var(--page);font-style:normal;font-weight:700;font-size:26px;line-height:1}
 .slots.on>span{display:grid}.slots.on input{position:relative;height:60px;padding:0;border-color:transparent;background:none;color:transparent;caret-color:transparent}.slots.on input:focus{outline:0}.slots.on input::selection{background:none}.slots:focus-within i.at{outline:2px solid var(--deep);outline-offset:1px}.slots.bad i{border-color:var(--danger)}
-.err,.ok{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:8px;font-size:15.5px;line-height:1.55}.err{background:var(--danger-soft);color:var(--danger)}.ok{background:var(--soft)}.err svg,.ok svg{flex:none;margin-top:3px}.err a{color:inherit}
+.err,.ok{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:8px;font-size:15.5px;line-height:1.55}.err{background:var(--danger-soft);color:var(--danger)}.ok{background:var(--ok-soft);color:var(--ok)}.err svg,.ok svg{flex:none;margin-top:3px}.err a{color:inherit}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);border-top:1px solid var(--line)}dt,dd{padding:11px 0;border-bottom:1px solid var(--line)}dt{color:var(--muted);padding-inline-end:24px}dd{overflow-wrap:anywhere}dd small{display:block;color:var(--muted);font-size:14.5px}dd s{color:var(--muted)}
-.chip{display:inline-block;padding:1px 11px;border-radius:99px;background:var(--soft);font-size:14.5px;font-weight:700}.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip{display:inline-block;padding:1px 11px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-size:14.5px;font-weight:700}.chip.warn{background:var(--warn-soft);color:var(--warn)}
 .big{font-weight:700;font-size:clamp(25px,8vw,34px);line-height:1.3;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.05em;padding:14px 8px;border-radius:8px;background:var(--sunken)}
 .apart{padding-top:20px;border-top:1px solid var(--line)}
 ${MARK_CSS}
 @media (max-width:480px){main{align-content:start;padding-top:0}.top{height:98px}.top .mark{width:124px;margin-bottom:-30px}.bar{min-height:62px;padding-block:8px}.sheet{padding:24px 20px}.slots>span{gap:7px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}`;
 
-/** the tab's icon: the owner's own picture of the mark, inlined (`img-src data:`) */
-const FAVICON = `data:image/svg+xml,${encodeURIComponent(markSvg)}`;
+/** the tab's icon: the mark, turned over by itself in a dark browser; inlined in these pages (`img-src data:`) */
+export const FAVICON_SVG = readFileSync(asset('@labib/brand/assets/icons/favicon.svg'), 'utf8').trim();
+const FAVICON = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
 const line = (d: string): string => `<path d="${d}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"/>`;
 const icon = (inner: string): string => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true" focusable="false">${inner}</svg>`;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { ThreadSchema, type Thread } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { silentLogger } from '../util';
-import { measureAgentSessions, pruneIdleAgentSessions } from './agentSessions';
+import { measureAgentSessions, pruneIdleAgentSessions, resolveAgentSessionDirs } from './agentSessions';
 import { loadSqlite } from './usageSqlite';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -53,6 +53,15 @@ function setup(opts: { cloud?: boolean; threads: Thread[]; liveThreadIds?: strin
   } as unknown as CoreCtx;
   return { root, homeDir, ctx, threads: () => threads };
 }
+
+// LABIB: an OpenCode account of its own
+it('looks in the folder of every OpenCode account', async () => {
+  const s = setup({ threads: [] });
+  s.ctx.s.providers.list = () => [{ profile: { of: 'opencode', name: 'Work', home: join(s.root, 'work') } }] as never;
+  const { opencode } = await resolveAgentSessionDirs(s.ctx);
+  expect(opencode).toHaveLength(2);
+  expect(opencode[1]).toBe(join(s.root, 'work', 'opencode'));
+});
 
 describe('pruneIdleAgentSessions', () => {
   it('on desktop prunes only idle Labib thread sessions and never touches live, recent, or personal non-Labib sessions', async () => {

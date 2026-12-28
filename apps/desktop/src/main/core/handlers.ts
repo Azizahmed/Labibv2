@@ -1,6 +1,6 @@
 /** RPC method table + role gating + hello snapshot. */
 import type { z } from 'zod';
-import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
+import { ACP_REGISTRY, VOICE_PCM_RATE, providerBase, type Message, type MethodName, type MethodResult, type Methods, type Snapshot } from '@appubot/protocol';
 import type { AgentContext, Role } from './auth';
 import type { AccountsViewer, CoreCtx, WebHost } from './context'; // LABIB: `WebHost` (WebMCP), `AccountsViewer` (the account pool)
 import { agentKind } from './services/analytics';
@@ -60,6 +60,9 @@ export function checkOwnAccount(method: MethodName, params: unknown, cx: CallCtx
   const id = profileIdOf(params);
   if (id && !s.accounts.mayUse(id, s.logins.scopeOfCall(cx))) throw new RpcError('not_found', `Agent not found: ${id}`);
 }
+
+/** LABIB: an answer's messages, each page's card saying whether it is in Pages now (`FilesService.markPages`) */
+const withPages = <T extends { messages: Message[] }>(s: CoreCtx['s'], r: T): T => ({ ...r, messages: s.files.markPages(r.messages) });
 
 /** LABIB: who a live call is for: the device that started it (and on a team's computer, its member) */
 const liveCaller = (cx: CallCtx): LiveCaller => ({ via: cx.role === 'owner' ? 'desktop' : 'mobile', deviceId: cx.deviceId, ...(cx.member ? { member: cx.member } : {}) });
@@ -462,7 +465,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'bots.memory.set': (p) => s.bots.setMemory(p.id, p.memory),
     'user.about.get': () => s.bots.getAbout(),
     'user.about.set': (p) => s.bots.setAbout(p.about),
-    'bots.history': (p) => s.threads.history(p.id, p),
+    'bots.history': (p) => withPages(s, s.threads.history(p.id, p)),
 
     'characters.list': () => s.characters.list(),
     // drawn with the user's own agent, for whoever asks from their own devices (not bots: AGENT_ALLOWED leaves it out)
@@ -480,14 +483,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     // LABIB: a call there ended: what was said in it is remembered (wave 4)
     'threads.callEnded': (p) => { s.chat.callEnded(p.id); return { ok: true as const }; },
     'threads.start': (p, cx) => s.chat.startThread(p.botId, cx.role === 'owner' ? 'desktop' : 'mobile', p.fresh === true, p.quiet === true), // LABIB: `fresh`, `quiet` (wave 5)
-    'threads.get': (p) => s.threads.getWithMessages(p.id),
+    'threads.get': (p) => withPages(s, s.threads.getWithMessages(p.id)),
     'threads.commands': (p) => {
       const t = s.threads.get(p.id);
       if (!t) throw new RpcError('not_found', 'No such thread');
       return { commands: t.commands ?? [] };
     },
-    'threads.messages': (p) => s.threads.messages(p.id, { before: p.before, limit: p.limit }),
-    'threads.history': (p) => s.threads.threadHistory(p.id, p),
+    'threads.messages': (p) => s.files.markPages(s.threads.messages(p.id, { before: p.before, limit: p.limit })),
+    'threads.history': (p) => withPages(s, s.threads.threadHistory(p.id, p)),
     'threads.rename': (p) => s.threads.rename(p.id, p.title),
     // LABIB: `ifEmpty` (wave 5 fix): a thread with any message stays
     'threads.delete': (p) => (p.ifEmpty && !s.threads.isEmpty(p.id) ? { ok: true as const, kept: true } : s.threads.delete(p.id)),
@@ -790,6 +793,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'pairing.cancel': () => s.devices.cancelPairing(),
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit, ...(p.pages ? { pages: true } : {}) }),
+    'files.setInPages': (p) => s.files.setInPages(p.id, p.inPages), // LABIB: Add to Pages, Remove from Pages
     'files.library': (p) => s.search.library(p),
     'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
     'files.picture': (p) => s.search.picture(p.messageId, p.part),
@@ -831,7 +835,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.apps.request': (p, cx) => botApps(cx).request(agentCtx(cx), p),
     'agent.telegram.request': (p, cx) => s.channels.request(agentCtx(cx), p),
     'agent.sendFile': (p, cx) => s.agentBridge.sendFile(agentCtx(cx), p.path, p.caption),
-    'agent.showPage': (p, cx) => s.agentBridge.showPage(agentCtx(cx), p.title, p.html),
+    'agent.showPage': (p, cx) => s.agentBridge.showPage(agentCtx(cx), p.title, p.html, p.asked),
     'agent.transcribe': (p, cx) => s.agentBridge.transcribe(agentCtx(cx), p.path, p.language),
     'agent.speak': (p, cx) => s.agentBridge.speak(agentCtx(cx), p),
     'agent.remember': (p, cx) => s.agentBridge.remember(agentCtx(cx), p.text),

@@ -20,14 +20,13 @@
   background: transparent; pointer-events: none;
 }
 .lb-bot-star svg { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .18)); }
-/* unread message count pill at the avatar's bottom-right corner: the logo's sage (the owner's #6e9072, 2026-12-15) in
-   every theme, light and dark; cream digits on it read 3.35:1, dark ink 4.97:1, over the 4.5 small text needs */
-:root { --lb-unread-badge: #6e9072; --lb-unread-badge-ink: #141a13; }
+/* unread message count pill at the avatar's bottom-right corner: the chosen theme's accent, with the ink that reads on it (the
+   owner, 2026-12-28: a theme colours everything; it was the old logo's sage) */
 .lb-bot-unread {
   position: absolute; inset-block-end: -2px; inset-inline-end: -2px; z-index: 2;
   display: inline-flex; align-items: center; justify-content: center;
   padding-inline: 4px; border-radius: 9999px; pointer-events: none;
-  background: var(--lb-unread-badge); color: var(--lb-unread-badge-ink);
+  background: var(--ab-accent); color: var(--ab-on-accent);
   font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--ab-coat-solid, var(--ab-bg));
 }
@@ -36,7 +35,7 @@
 /*
  * The agent's and the team's side panel (RightPanel's `.app-panel`) wears the agents list's tone, the window's coat
  * (`--ab-coat`, painted by <body>), not the chat's `--ab-content` (the owner's item 7, 2026-12-07): a step darker in
- * light and dark and in every theme, the Labib theme too, since each sets the coat. The card lets the coat through
+ * light and dark and in every theme, since each sets the coat. The card lets the coat through
  * rather than painting it again, which would darken it twice over glass. Its one hairline faces the chat, which sits
  * on its start side: the left in English, the right in Arabic.
  */
@@ -52,7 +51,7 @@ html[dir='rtl'] .app-panel > .content-card { box-shadow: inset -.5px 0 0 var(--a
 .lb-btn:hover:not(:disabled) { background: var(--ab-surface-3); }
 .lb-btn:disabled { opacity: .45; cursor: default; }
 .lb-btn:focus-visible, .lb-tile:focus-visible, .lb-chip:focus-visible, .lb-card:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 1px; }
-.lb-btn[data-variant='primary'] { background: var(--ab-accent); color: #fff; }
+.lb-btn[data-variant='primary'] { background: var(--ab-accent); color: var(--ab-on-accent); }
 .lb-btn[data-variant='primary']:hover:not(:disabled) { background: var(--ab-accent-strong); }
 .lb-btn[data-variant='ghost'] { background: transparent; }
 .lb-btn[data-variant='ghost']:hover:not(:disabled) { background: var(--ab-surface-2); }
@@ -251,13 +250,13 @@ button.lb-card[aria-pressed='true'], button.lb-card[aria-checked='true'] { box-s
 
 /* ------------------------------------------------------------------ learning from conversations (Learning.tsx) */
 .lb-link {
-  border: 0; padding: 0; background: none; font: inherit; font-weight: 500; color: var(--ab-accent); cursor: pointer; white-space: nowrap;
+  border: 0; padding: 0; background: none; font: inherit; font-weight: 500; color: var(--ab-accent-strong); cursor: pointer; white-space: nowrap;
 }
 .lb-link:hover:not(:disabled) { text-decoration: underline; }
 .lb-link:disabled { opacity: .5; cursor: default; }
 .lb-link:focus-visible, .lb-switch:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: 2px; border-radius: 4px; }
 .lb-learned { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13px; line-height: 20px; color: var(--ab-muted); }
-.lb-learned-icon { flex-shrink: 0; align-self: center; display: inline-flex; color: var(--ab-accent); }
+.lb-learned-icon { flex-shrink: 0; align-self: center; display: inline-flex; color: var(--ab-accent-strong); }
 .lb-learned-text { min-width: 0; overflow-wrap: anywhere; }
 .lb-learned[data-undone] .lb-learned-text { text-decoration: line-through; opacity: .7; }
 .lb-learned-state { flex-shrink: 0; font-size: 12px; }

@@ -46,7 +46,7 @@ function SharedRow({ s }: { s: SharedView }) {
   const [open, setOpen] = useState(false);
   const host = (() => { try { return new URL(s.url).host; } catch { return ''; } })();
   return (
-    <li className={s.working ? 'live' : ''}>
+    <li>
       <div className="shared">
         <Face bot={data.bots.find((b) => b.id === s.botId)} size={26} working={s.working} />
         <button type="button" className="grow" aria-expanded={open} onClick={() => setOpen(!open)}><b>{t(s.working ? 'share.working' : 'share.shared', { name: s.botName })}</b><small dir="auto">{s.title || host}</small></button>

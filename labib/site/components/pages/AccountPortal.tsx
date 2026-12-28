@@ -188,7 +188,7 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
   return (
     <>
       <Header lang={lang} path="/account/" mine={!!token} />
-      <main id="main" className="acct" data-look="auto">
+      <main id="main" className="acct">
         <div className="wrap">
           {!booting && !token ? <SignIn lang={lang} onToken={enter} /> : !data ? (
             <div className="opening" role="status">

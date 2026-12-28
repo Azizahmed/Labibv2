@@ -6,7 +6,7 @@
  * person renamed before item 49 keeps their name and still wears it. Its name is fixed: the core refuses a new one.
  */
 import { t } from '@appubot/chat-core';
-import { MARK_URL } from '../rail/Mark';
+import { MarkImage } from '../rail/Mark';
 import './labibAgent.css';
 
 export { LABIB_AGENT_AR, LABIB_AGENT_EN } from './strings';
@@ -23,7 +23,7 @@ export function LabibAgentBadge({ size = BADGE_SIZE, className }: { size?: numbe
   const words = t('labib.labibAgent.badge');
   return (
     <span className={className ? `lb-agent-badge ${className}` : 'lb-agent-badge'} role="img" aria-label={words} title={words} data-labib-agent="">
-      <img src={MARK_URL} width={size} height={size} alt="" draggable={false} />
+      <MarkImage size={size} alt="" />
     </span>
   );
 }

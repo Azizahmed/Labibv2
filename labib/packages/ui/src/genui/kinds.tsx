@@ -320,7 +320,7 @@ const CLUB_THEMES: { match: RegExp; theme: ClubTheme }[] = [
 
 const FALLBACK_PALETTES: ClubTheme[] = [
   { primary: '#2F5F7E', secondary: '#1E3F54', ink: '#FFFFFF', accent: '#93C5FD', pattern: 'sash' },
-  { primary: '#627060', secondary: '#486649', ink: '#FAF8F0', accent: '#DCE5D3', pattern: 'sash' },
+  { primary: '#2E3136', secondary: '#14161A', ink: '#FFFFFF', accent: '#DFE1E4', pattern: 'sash' },
   { primary: '#8A5A0B', secondary: '#664006', ink: '#FFFBEB', accent: '#FDE68A', pattern: 'stripe' },
   { primary: '#A3402B', secondary: '#782B1B', ink: '#FFF7ED', accent: '#FDBA74', pattern: 'sash' },
   { primary: '#4F46E5', secondary: '#3730A3', ink: '#FFFFFF', accent: '#C7D2FE', pattern: 'solid' },

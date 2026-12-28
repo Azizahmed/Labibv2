@@ -12,7 +12,7 @@
 import { getLocale } from '@appubot/chat-core';
 import { CloudApi, CloudApiError, cloudDirectUrl, directSession, relayFetch } from '@appubot/client';
 import {
-  SettingsSchema, fromBase64Url, newId, setChannelCipher, webCryptoChannelCipher,
+  SettingsSchema, fromBase64Url, lightByDefault, newId, setChannelCipher, webCryptoChannelCipher,
   type CloudAccountView, type CloudComputer, type CloudConnection, type CloudDevice, type CloudOverview, type CloudTeamView,
   type EventName, type FileAttachment, type MethodName, type MethodParams, type MethodResult, type Settings, type Snapshot,
 } from '@appubot/protocol';
@@ -128,7 +128,7 @@ export class WebCore implements GatewayLike {
   private loadSettings(): Settings {
     let saved: Partial<Settings> = {};
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>; } catch { /* none */ }
-    const s = SettingsSchema.safeParse(saved);
+    const s = SettingsSchema.safeParse(lightByDefault(saved)); // LABIB: light for who never chose
     return windowOnly({ ...(s.success ? s.data : SettingsSchema.parse({})), onboarded: true });
   }
 

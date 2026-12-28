@@ -12,7 +12,7 @@ import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/u
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { call, questionWaitingIn } from '../../lib/actions';
 // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
-import { basename, firstStrongDir, mentionChoices, mentionQuery, sentBubble } from '@appubot/chat-core';
+import { basename, firstStrongDir, mentionChoices, mentionQuery } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
@@ -358,11 +358,10 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
   const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
-  // the round button (send, voice mode, stop) in the bot's colour: your bubbles' own fill and white ink
-  // (chat-core `sentBubble`). The owner's call 2026-11-27, reversing his 2026-11-17 one for the ink circle.
+  // LABIB: the round button (send, voice mode, stop) in the theme's accent: your bubbles' own fill and ink, where it was the
+  // bot's colour (the owner, 2026-12-28: a chosen theme colours everything)
   const ROUND = cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90');
-  const tone = bot ? sentBubble(bot.color) : null;
-  const roundStyle = tone ? { backgroundColor: tone.fill, color: tone.ink } : undefined;
+  const roundStyle = { backgroundColor: 'var(--ab-sent)', color: 'var(--ab-sent-fg)' };
   // ChatGPT's composer: with nothing typed, send's slot starts voice mode instead
   const voiceSlot = liveCall && !!bot && !hasDraft && !sending && !dictating;
 

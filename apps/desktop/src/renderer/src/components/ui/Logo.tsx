@@ -1,4 +1,4 @@
-// LABIB: Labib's logo inside the app is the new brand kit's mark in every look, light and dark (@labib/ui/theme
+// LABIB: Labib's logo inside the app is its mark in every theme, reversed on dark (@labib/ui/theme
 // `LabibLogo`; the owner, wave 4, 2026-12-08: the new logo replaces the owl everywhere). AppuBot's marks (its icon's
 // visor and eyes, chat-core `APP_MARK`) are its trademark and are never drawn here.
 import { LabibLogo } from '@labib/ui/theme';
@@ -9,7 +9,7 @@ export function Logo({ size = 40, className }: { size?: number; className?: stri
 }
 
 /**
- * LABIB: the logo set inside whatever fill sits behind it: a team's tile wears the mark (its own sage and cream) on the
+ * LABIB: the logo set inside whatever fill sits behind it: a team's tile wears the mark on the
  * team's colour.
  */
 export function LogoMark({ size = 40, className }: { size?: number; className?: string }) {

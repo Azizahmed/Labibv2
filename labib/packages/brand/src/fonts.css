@@ -1,7 +1,6 @@
 /*
  * Selectable system fonts (Settings › Appearance › Font, html[data-labib-font="..."]).
- * Loaded after theme.css and labib-theme.css by @labib/wiring/renderer so the user's chosen font applies consistently
- * in both the Default look and the Labib theme. Thmanyah Sans is the default main font across the system, especially
+ * Loaded after theme.css by @labib/wiring/renderer so the user's chosen font wins in every theme. Thmanyah Sans is the default main font across the system, especially
  * for Arabic; Thmanyah Serif, Noto Naskh, IBM Plex and System are selectable alternatives.
  */
 @font-face { font-family: 'Thmanyah Serif Text'; font-style: normal; font-weight: 300; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Light.woff2') format('woff2'); }
@@ -28,6 +27,11 @@
 @font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Medium.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
 @font-face { font-family: 'Thmanyah Serif Arabic'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/thmanyahseriftext-Bold.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
 
+/* IBM Plex Sans Arabic (SIL OFL 1.1, unmodified: IBMPlexSansArabic-OFL.txt) */
+@font-face { font-family: 'Labib Plex'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Labib Plex'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Labib Plex'; font-style: normal; font-weight: 600; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Labib Plex'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Bold.ttf') format('truetype'); }
 @font-face { font-family: 'Labib Plex Arabic'; font-style: normal; font-weight: 400; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Regular.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
 @font-face { font-family: 'Labib Plex Arabic'; font-style: normal; font-weight: 500; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Medium.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }
 @font-face { font-family: 'Labib Plex Arabic'; font-style: normal; font-weight: 700; font-display: swap; src: url('../assets/fonts/IBMPlexSansArabic-Bold.ttf') format('truetype'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-089F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F, U+2066-2069; }

@@ -87,7 +87,8 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
   const logout = () =>
     confirm({
       title: t('labib.agentLogin.logOut.title', { name: iso(p.name) }),
-      body: onCloud
+      // LABIB: OpenCode's default account goes on with the free models
+      body: p.id === 'opencode' ? t('labib.accounts.signOutFree') : onCloud
         ? t('labib.agentLogin.logOut.cloud', { name: iso(p.name), computer: computerPhrase(computer) })
         : t('labib.agentLogin.logOut.here', { name: iso(p.name), machine: thisMachineWords(), terminal: iso(TERMINAL) }),
       confirmLabel: t('labib.agentLogin.menu.logOut'),
@@ -116,7 +117,9 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
       onSelect: () => void login(m),
     };
   });
-  const loginButton = (variant: 'secondary' | 'ghost') => onCloud ? (
+  // LABIB: OpenCode's plans, each signed in to by name, on a cloud computer too
+  const manyPlans = providerBase(p.id) === 'opencode' && loginItems.length > 0;
+  const loginButton = (variant: 'secondary' | 'ghost') => onCloud && !manyPlans ? (
     <CloudLoginButton provider={p} variant={variant} onKeys={setKeysFor} />
   ) : methods.length > 1 ? (
     <Menu
@@ -130,11 +133,10 @@ export function ProviderActions({ provider: p, className, compact }: { provider:
 
   // LABIB: OpenCode reads as ready with nobody signed in (its free models), so its plans are offered here, on a cloud
   // computer too; and an account menu with nothing in it isn't shown (it opened as an empty box)
-  const manyPlans = providerBase(p.id) === 'opencode' && loginItems.length > 0;
   const onFree = manyPlans && p.auth?.account === FREE_MODELS_ACCOUNT && !p.keysSaved.length;
   const accountItems: MenuItem[] = [
     ...(onCloud && !manyPlans ? [] : manyPlans || methods.length > 1 ? loginItems.map((it) => ({ ...it, label: t('labib.agentLogin.menu.logInWith', { method: iso(it.label) }) })) : [{ label: t('labib.agentLogin.menu.logInAgain'), icon: LogIn, onSelect: () => void login() }]),
-    // some CLIs (Copilot, OpenCode) have no sign-out command we can run
+    // some CLIs (Copilot) have no sign-out command we can run
     ...(p.canLogOut ? [{ label: t('labib.agentLogin.menu.logOut'), icon: LogOut, danger: true, onSelect: logout }] : []),
     ...(p.keysSaved.length ? [{ label: t('labib.agentLogin.menu.removeKey'), icon: KeyRound, danger: true, onSelect: clearKeys }] : []),
   ];

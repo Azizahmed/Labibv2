@@ -9,8 +9,8 @@
  * `kind="tabs"` is a tablist of tabs (it switches what shows below it); `choice` (the default) is a radiogroup of radios
  * (it sets a value). Either way the arrows move along it and pick as they go (← is the next one in Arabic, where the
  * row runs right to left), Home and End go to the ends, and only the chosen one is in the Tab order. Logical CSS only
- * (segmented.css), so the row mirrors in Arabic; its colours are the theme's tokens, so it follows the original look and
- * the Labib theme, light and dark.
+ * (segmented.css), so the row mirrors in Arabic; its colours are the theme's tokens, so it follows every
+ * theme, light and dark.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactElement, type ReactNode } from 'react';
 import './segmented.css';

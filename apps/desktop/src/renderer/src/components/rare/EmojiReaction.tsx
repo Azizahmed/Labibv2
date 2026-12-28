@@ -17,7 +17,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '../ui/cn';
 import { t as say, useLocale } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.chat.*)
 
-export const EMOJI_SURFACE = 'bg-[#F4F4F9] dark:bg-[#262626]';
+export const EMOJI_SURFACE = 'bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-tone-raised))]'; // LABIB: the theme's colours
 
 const BURST_COUNT = 5;
 const MAX_PARTICLES = 60;

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { LABIB_TOKENS } from '@labib/brand';
+import { LABIB_TOKENS, webVars } from '@labib/brand';
 import { alertDoc, ALERT_BREAK, mailAddress, mailBodies, mailName, MAX_HTML_BYTES, type MailDoc } from '../src/adapters/messaging/template';
 import { whatToDo } from '../src/services/alertAdvice';
 import { keptMail } from '../src/services/keptMail';
@@ -69,6 +69,14 @@ describe('every email', () => {
     expect(mail.html).toContain('<meta name="color-scheme" content="light dark">');
     expect(mail.html).toContain(`.page{background-color:${LABIB_TOKENS.dark.surface}!important}`);
   }));
+
+  it('its button is charcoal with the pages’ gray shadow, and green says only that something is over', () => {
+    const { mail } = all.find((e) => e.id === 'invite')!;
+    const block = /--block:(#[0-9a-f]{6})/.exec(webVars('light'))![1]!;
+    expect(mail.html).toContain(`background-color:${LABIB_TOKENS.light.moss};box-shadow:4px 4px 0 ${block};`);
+    each(({ mail: m, alert }) => { if (!alert) expect(m.html.split('<body')[1]).not.toContain(LABIB_TOKENS.light.success); });
+    expect(mailBodies(alertDoc('[Labib] Over: A', 'A.'), 's').html.split('<body')[1]).toContain(`background-color:${LABIB_TOKENS.light.successSoft};color:${LABIB_TOKENS.light.success}`);
+  });
 
   it('the mark it shows is one the website serves', () => {
     const root = new URL('../../', import.meta.url);

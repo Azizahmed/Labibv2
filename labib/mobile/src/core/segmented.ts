@@ -2,7 +2,7 @@
  * The phone's one look for a row of choices, the desktop's (@labib/ui Segmented, wave 4, the owner's screenshots of
  * 2026-12-08): a shaded rounded bar, the chosen entry a filled block inside it, its words in the text colour and the rest
  * muted. In dark the block is darker than the bar (the owner's Light / Dark / System example); in light it is the raised
- * white (the Labib theme's own cream), lifted a hair. Pure: ui/Segmented.tsx draws it.
+ * white, lifted a hair. Pure: ui/Segmented.tsx draws it.
  */
 import type { Palette, Scheme } from './theme';
 

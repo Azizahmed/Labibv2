@@ -1,6 +1,7 @@
-import { AppWindow, Bold, FaceImg, Phone, roles, Say } from '../Demo';
+import { AppWindow, Bold, FaceImg, Has, Phone, roles, Say } from '../Demo';
 import { Cast, type Player } from '../Cast';
 import { Crest } from '../Crest';
+import { DeviceLogo } from '../DeviceLogo';
 import { Door } from '../Door';
 import { Face } from '../Face';
 import { Footer, Header } from '../Chrome';
@@ -52,7 +53,7 @@ export function Closing({ lang }: { lang: Lang }) {
 }
 
 /** where each of the Founding team's eight stands around the title (percent of the first screen, from its start), and the colour of their work */
-const PLACES = [[3, 14, 84, '#6cb7d8'], [90, 13, 80, '#74bd83'], [10, 42, 66, '#e2b948'], [84, 42, 62, '#4bb5a8'], [1, 63, 58, '#7ba7e6'], [94, 62, 60, '#a894e0'], [9, 87, 68, '#e98390'], [84, 88, 64, '#ef9a55']] as const;
+const PLACES = [[3, 14, 84, '#b9bec6'], [90, 13, 80, '#6cb7d8'], [10, 42, 66, '#e2b948'], [84, 42, 62, '#4bb5a8'], [1, 63, 58, '#7ba7e6'], [94, 62, 60, '#a894e0'], [9, 87, 68, '#e98390'], [84, 88, 64, '#ef9a55']] as const;
 
 function Hero({ lang, sales, founders }: { lang: Lang; sales: Team; founders: Team }) {
   const players = founders.agents.map((a, i): Player => {
@@ -93,7 +94,7 @@ function How({ lang, sales, founders }: { lang: Lang; sales: Team; founders: Tea
     ['cloth', <div className="win kit-look">{bar([books], books.name[lang])}<div className="talk"><p className="me">{t(lang, 'how.1.me')}</p><Say lang={lang} agent={books}>{t(lang, 'how.1.says')}<ul className="rows">{bad('how.1.row1')}{bad('how.1.row2')}</ul></Say></div></div>],
     ['wall', <div className="win kit-look">{bar([lead], founders.title[lang])}<ul className="members">{founders.agents.map(member)}</ul></div>],
     ['#6cb7d8', <div className="win kit-look">{bar([lead, books, lawyer], founders.title[lang])}<div className="talk"><p className="me">{t(lang, 'how.3.me')}</p><Say lang={lang} agent={lead}>{t(lang, 'how.3.says', { lawyer: lawyer.name[lang], books: books.name[lang] })}</Say><ul className="rows">{state(lawyer, 'kit.office.working')}{state(books, 'how.3.done', 'done')}{state(people, 'kit.office.free', 'free')}</ul></div></div>],
-    ['#74bd83', <div className="hand"><Phone lang={lang} team={sales} /></div>],
+    ['#b9bec6', <div className="hand"><Phone lang={lang} team={sales} /></div>],
   ];
   return (
     <section id="how" aria-labelledby="how-title">
@@ -118,9 +119,9 @@ function Work({ lang, sales }: { lang: Lang; sales: Team }) {
         <Head id="work-title" title={t(lang, 'work.title')}>{t(lang, 'work.sub')}</Head>
         <div className="jobs">
           <h3>{t(lang, 'work.business')}</h3>
-          <ul>{job(readStarter('zatca-books'), 'work.vat', '#74bd83')}{job(readStarter('saudi-sales'), 'work.tenders', '#6cb7d8')}{job(roles(sales).writer, 'work.followUp', '#ef9a55')}</ul>
+          <ul>{job(readStarter('zatca-books'), 'work.vat', '#e2b948')}{job(readStarter('saudi-sales'), 'work.tenders', '#6cb7d8')}{job(roles(sales).writer, 'work.followUp', '#ef9a55')}</ul>
           <h3>{t(lang, 'work.office')}</h3>
-          <ul>{job(readStarter('meeting-notes'), 'work.minutes', '#a894e0')}{job(readStarter('sheet-checker'), 'work.sheet', '#4bb5a8')}{job(readStarter('day-planner'), 'work.day', '#e2b948')}</ul>
+          <ul>{job(readStarter('meeting-notes'), 'work.minutes', '#a894e0')}{job(readStarter('sheet-checker'), 'work.sheet', '#4bb5a8')}{job(readStarter('day-planner'), 'work.day', '#7ba7e6')}</ul>
         </div>
       </div>
     </section>
@@ -170,7 +171,7 @@ function Asks({ lang, writer }: { lang: Lang; writer: TeamAgent }) {
 /** each tool: its picture, the colour it goes by, and what its example stands on */
 const TOOLS = [
   ['office', 'dash', '#dcb583', 'wall'], ['learn', 'brain', '#a894e0', '#a894e0'],
-  ['tasks', 'tasks', '#e2b948', '#e2b948'], ['routines', 'routine', '#6cb7d8', '#6cb7d8'], ['pages', 'pages', '#74bd83', '#74bd83'],
+  ['tasks', 'tasks', '#e2b948', '#e2b948'], ['routines', 'routine', '#6cb7d8', '#6cb7d8'], ['pages', 'pages', '#b9bec6', '#b9bec6'],
   ['flows', 'flow', '#e98390', 'cloth'], ['notes', 'note', '#ef9a55', '#ef9a55'],
   ['apps', 'puzzle', '#7ba7e6', '#7ba7e6'], ['models', 'brain', '#4bb5a8', 'wall'],
 ] as const satisfies readonly (readonly [string, IconName, string, Kind])[];
@@ -225,7 +226,7 @@ function Kit({ lang, sales }: { lang: Lang; sales: Team }) {
 function Cloud({ lang }: { lang: Lang }) {
   type Row = [Key, string, IconName, string];
   const gets: Row[] = [
-    WHOLE_LABIB_IN_CLOUD ? ['whole.get', t(lang, 'whole.get.body'), 'cloud', '#74bd83'] : ['cloud.get.computer', t(lang, 'cloud.get.computer.body'), 'cloud', '#74bd83'],
+    WHOLE_LABIB_IN_CLOUD ? ['whole.get', t(lang, 'whole.get.body'), 'cloud', '#e2b948'] : ['cloud.get.computer', t(lang, 'cloud.get.computer.body'), 'cloud', '#e2b948'],
     ['cloud.get.open', t(lang, 'cloud.get.open.body'), 'laptop', '#6cb7d8'],
     ['cloud.get.channels', t(lang, 'cloud.get.channels.body'), 'chat', '#4bb5a8'],
     ['cloud.get.voice', t(lang, 'cloud.get.voice.body', { ...HOURS, free: FACTS.freeVoiceMinutes }), 'voice', '#a894e0'],
@@ -249,22 +250,28 @@ function Cloud({ lang }: { lang: Lang }) {
   );
 }
 
+/** the computers Labib runs on, then what connects to them: ten equal cells, of which the two titles take three */
 function Devices({ lang }: { lang: Lang }) {
+  const cells = (runs: boolean) => DEVICES.filter((d) => d.runs === runs).map((d) => (
+    <li key={d.id} className={d.state === 'devices.soon' ? 'later' : undefined}>
+      <a href={href(lang, `/download/#${d.id}`)}>
+        <DeviceLogo id={d.id} size={40} />
+        <b>{deviceName(lang, d)}</b>
+        <small>{t(lang, d.line)}</small>
+        <Has lang={lang} state={d.state} />
+      </a>
+    </li>
+  ));
   return (
     <section id="where" aria-labelledby="devices-title">
       <div className="wrap">
         <Head id="devices-title" title={t(lang, 'devices.title')}>{t(lang, 'devices.sub')}</Head>
-        <ul className="dev-list">
-          {DEVICES.map((d) => (
-            <li key={d.id} className={d.state === 'devices.soon' ? 'later' : undefined}>
-              <a href={href(lang, `/download/#${d.id}`)}>
-                <span className="spot" style={{ '--c': d.color } as React.CSSProperties}><Mark kind={d.kind} eyes={d.state === 'devices.soon' ? 'closed' : 'open'} /></span>
-                <b>{deviceName(lang, d)}<span className={d.state === 'devices.now' ? 'chip' : 'chip warn'}>{t(lang, d.state)}</span></b>
-                <small>{t(lang, d.line)}</small>
-              </a>
-            </li>
-          ))}
-        </ul>
+        <div className="devices">
+          <div className="lead-in runs"><Mark /><div><h3 id="devices-run">{t(lang, 'devices.run')}</h3><p>{t(lang, 'devices.run.line')}</p></div></div>
+          <ul className="three" aria-labelledby="devices-run">{cells(true)}</ul>
+          <div className="lead-in"><div><h3 id="devices-join">{t(lang, 'devices.join')}</h3><p>{t(lang, 'devices.join.line')}</p></div></div>
+          <ul className="four" aria-labelledby="devices-join">{cells(false)}</ul>
+        </div>
         <p className="center after"><a className="link" href={href(lang, '/download/')}>{t(lang, 'devices.all')}</a></p>
       </div>
     </section>
@@ -294,7 +301,7 @@ export function HomePage({ lang }: { lang: Lang }) {
   return (
     <>
       <Header lang={lang} path="/" />
-      <main id="main" className="lb" data-look="auto">
+      <main id="main" className="lb">
         <Hero lang={lang} sales={sales} founders={founders} />
         <How lang={lang} sales={sales} founders={founders} />
         <Work lang={lang} sales={sales} />

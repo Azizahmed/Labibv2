@@ -8,7 +8,7 @@ import { LOGOUT_ARGS, checkLogin, type CliInvocation, type Login } from './login
 import { getPathString, resolveExecutable } from './path';
 import { cmdShimTarget, directExecutable, killTree, mergeEnv, processGroup, restoreHostXdg, spawnCommand, withPath } from './spawn';
 // LABIB: four permission choices
-import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, OPENCODE_KEY_VAR, PERMISSION_CHOICES, PROFILE_HOME_ENV, claudeSessionSettings, creditModelAllowed, engineModeId, permissionChoiceOf, providerBase, type PermissionChoice, type SessionMode } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, FREE_AGENT_DESCRIPTION, OPENCODE_KEY_VAR, PERMISSION_CHOICES, claudeSessionSettings, creditModelAllowed, engineModeId, permissionChoiceOf, profileHomeEnv, providerBase, type PermissionChoice, type SessionMode } from '@appubot/protocol';
 import type { ProviderSpec, ProviderStatus } from './types';
 
 export const NODE_COMMAND = '$node';
@@ -238,16 +238,15 @@ export function mergeBuiltin(builtin: ProviderSpec, saved: ProviderSpec): Provid
 /**
  * A saved profile as the runtime runs it: its agent's command (fresh, like `mergeBuiltin`: the bundled adapter's
  * path moves with every app version, a registry agent's with its version), its own name and switch, and its config
- * folder in the agent's `PROFILE_HOME_ENV` variable (which wins over any env of its own).
+ * folder in the agent's own variables (`profileHomeEnv`, which win over any env of its own).
  */
 export function profileSpec(builtin: ProviderSpec, saved: ProviderSpec & { profile: NonNullable<ProviderSpec['profile']> }): ProviderSpec {
-  const homeVar = PROFILE_HOME_ENV[builtin.id];
   return {
     ...builtin,
     id: saved.id,
     name: saved.name || `${builtin.name} · ${saved.profile.name}`,
     enabled: saved.enabled ?? true,
-    env: { ...builtin.env, ...(saved.env ?? {}), ...(homeVar ? { [homeVar]: saved.profile.home } : {}) },
+    env: { ...builtin.env, ...(saved.env ?? {}), ...profileHomeEnv(builtin.id, saved.profile.home) }, // LABIB: OpenCode's needs two
     builtin: false,
     profile: { ...saved.profile, of: builtin.id },
   };

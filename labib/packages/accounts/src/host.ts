@@ -2,10 +2,13 @@
  * Shared agent accounts in the main process (`CoreDeps.accounts`, from `@labib/wiring/main` and the headless computer's
  * deps), contract 4.
  *
- * An account is a sign-in of Claude Code or Codex: the agent's own default sign-in is account 1, and its profiles
+ * An account is a sign-in of Claude Code, Codex or OpenCode: the agent's own default sign-in is account 1, and its profiles
  * (`Provider.profile`, each a config folder of its own) follow, up to `ACCOUNTS_MAX`. Adding one makes a profile
  * (`providers.addProfile`) and starts its sign-in the way profiles already sign in (`providers.deviceLogin.start`).
  * Profiles made before stay as they are and show up here as accounts; bots pinned to one keep running on it.
+ *
+ * An OpenCode account holds several plans at once (`AgentAccount.plans`), and its default one runs the free models with
+ * nobody signed in, which counts as signed out here. OpenCode has no pool: only its Go plan says how much is left.
  *
  * The pool (per agent, off by default): before each turn of a bot whose provider is the agent itself, `beforeTurn`
  * asks `pickAccount` (pool.ts) which account runs it, from the live plan limits (`LimitsService`). Another account
@@ -27,7 +30,7 @@
  * "Compact before the cache expires" is Labib's own: a chat of 200K tokens or more left idle on the one-hour cache is
  * sent `/compact` (`ChatService.compactIdle`, a hidden turn) a few minutes before its cache would expire.
  */
-import { ACCOUNTS_MAX, isPoolAgent, providerBase, type AccountsMember, type AccountsNotice, type AgentAccount, type AgentTuning, type Bot, type CloudTeamLogins, type DeviceLogin, type Part, type Provider, type ProviderLimits, type Thread } from '@appubot/protocol';
+import { ACCOUNTS_MAX, ACCOUNT_AGENTS, FREE_MODELS_ACCOUNT, isAccountAgent, isPoolAgent, providerBase, type AccountsMember, type AccountsNotice, type AgentAccount, type AgentTuning, type Bot, type CloudTeamLogins, type DeviceLogin, type Part, type Provider, type ProviderLimits, type Thread } from '@appubot/protocol';
 import { failureKind } from '@appubot/chat-core';
 import { backAt, pickAccount, usedNow, type PoolAccount } from './pool';
 import { AccountsStore } from './store';
@@ -130,6 +133,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
   let emitTimer: ReturnType<typeof setTimeout> | undefined;
 
   const emit = (providerId: string) => core.bus.emit('accounts.updated', { providerId });
+  const emitAll = () => { for (const id of ACCOUNT_AGENTS) emit(id); };
 
   /* ---------- whose an account is (a team's computer) ---------- */
 
@@ -142,7 +146,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
   };
 
   const baseOf = (providerId: string): string => {
-    if (!isPoolAgent(providerId)) throw o.fail('invalid_params', 'Only Claude Code and Codex have accounts here');
+    if (!isAccountAgent(providerId)) throw o.fail('invalid_params', 'Only Claude Code, Codex and OpenCode have accounts here');
     return providerId;
   };
 
@@ -154,7 +158,8 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
     return [...(own ? [own] : []), ...list.filter((p) => p.profile?.of === base && mayUse(p.id, scope))];
   };
 
-  const signedIn = (p: Provider): boolean => (p.auth ? p.auth.state === 'logged_in' : p.authStatus === 'authenticated');
+  /** in an account of the person's: OpenCode's free models (and a model server beside them) need none */
+  const signedIn = (p: Provider): boolean => (p.auth ? p.auth.state === 'logged_in' && !p.auth.account?.split(', ').includes(FREE_MODELS_ACCOUNT) : p.authStatus === 'authenticated');
   const available = (p: Provider, lim: ProviderLimits | undefined): boolean =>
     p.installed !== false && p.enabled !== false && p.auth?.state !== 'logged_out' && lim?.status !== 'signed_out';
 
@@ -180,7 +185,8 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
     const bots = s.bots.list().filter((b) => s.logins.scopeOfBot(b) === viewer.scope);
     return list.map((p, i): AgentAccount => {
       const n = i + 1;
-      const email = signedIn(p) ? p.auth?.account : undefined;
+      // OpenCode names its plans where it knows no email
+      const email = signedIn(p) && (!p.auth?.plans || p.auth.account?.includes('@')) ? p.auth?.account : undefined;
       const given = givenName(p, base, viewer.scope);
       const shownEmail = viewer.emails ? email : undefined;
       const limit = limits.find((l) => l.providerId === p.id);
@@ -188,6 +194,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
       return {
         id: p.id, providerId: base, label: given ?? shownEmail ?? `Account ${n}`,
         ...(shownEmail ? { email: shownEmail } : {}),
+        ...(signedIn(p) && p.auth?.plans ? { plans: p.auth.plans } : {}),
         isDefault: p.id === base, signedIn: signedIn(p),
         usedBy: bots.filter((b) => accountOfBot(b, base, ids) === p.id).map((b) => b.id),
         ...(limit ? { limit } : {}),
@@ -230,7 +237,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
     const wasShared = !!s.system.loginsWereShared?.();
     if (wasShared && store.raiseNotice('movedToOwn')) {
       core.log.info('accounts: this team computer was on shared logins; every member\'s bots now run on their own sign-ins');
-      emit('claude-code'); emit('codex');
+      emitAll();
     }
     if (!store.ownersSettled()) {
       if (!wasShared) {
@@ -249,7 +256,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
 
   const find = (id: string, viewer: AccountsViewer): AgentAccount => {
     const base = providerBase(id);
-    const acc = isPoolAgent(base) ? toAccounts(base, viewer).find((a) => a.id === id) : undefined;
+    const acc = isAccountAgent(base) ? toAccounts(base, viewer).find((a) => a.id === id) : undefined;
     if (!acc) throw o.fail('not_found', `Account not found: ${id}`);
     return acc;
   };
@@ -340,7 +347,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
     if (e.event === 'system.updated') { settle(); return; }
     if (e.event !== 'providers.updated' && e.event !== 'provider.updated' && e.event !== 'providers.limits') return;
     if (emitTimer) return;
-    emitTimer = setTimeout(() => { emitTimer = undefined; emit('claude-code'); emit('codex'); }, 500);
+    emitTimer = setTimeout(() => { emitTimer = undefined; emitAll(); }, 500);
     emitTimer.unref?.();
   });
 
@@ -353,7 +360,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
       const base = baseOf(providerId);
       const notice = viewer.admin ? openNotice() : undefined;
       return {
-        accounts: toAccounts(base, viewer), pool: store.agent(base, viewer.scope).pool, max: ACCOUNTS_MAX,
+        accounts: toAccounts(base, viewer), pool: isPoolAgent(base) && store.agent(base, viewer.scope).pool, max: ACCOUNTS_MAX,
         ...(viewer.admin && team() ? { members: membersOf(base, viewer) } : {}),
         ...(notice ? { notice } : {}),
       };
@@ -381,9 +388,9 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
 
     async remove(id, viewer) {
       const p = s.providers.list('').find((x) => x.id === id);
-      if (p && isPoolAgent(p.id)) throw o.fail('invalid_params', 'The default sign-in can’t be removed. Sign it out instead.');
+      if (p && isAccountAgent(p.id)) throw o.fail('invalid_params', 'The default sign-in can’t be removed. Sign it out instead.');
       // only one's own: another member's account reads as not there
-      if (!p?.profile || !isPoolAgent(p.profile.of) || !mayUse(id, viewer.scope)) throw o.fail('not_found', `Account not found: ${id}`);
+      if (!p?.profile || !isAccountAgent(p.profile.of) || !mayUse(id, viewer.scope)) throw o.fail('not_found', `Account not found: ${id}`);
       await s.providers.delete(id);
       store.forget(id);
       emit(p.profile.of);
@@ -403,6 +410,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
 
     setPool(providerId, on, viewer) {
       const base = baseOf(providerId);
+      if (!isPoolAgent(base)) throw o.fail('invalid_params', 'Labib can’t tell how much is left on every OpenCode plan, so it doesn’t switch its accounts by itself.');
       // a member's pool is their own: it rotates their bots among their own accounts only
       store.setAgent(base, { pool: on }, viewer.scope);
       core.log.info(`accounts: the pool of ${base}${viewer.scope ? ` in ${viewer.scope}` : ''} is ${on ? 'on' : 'off'}`);
@@ -431,7 +439,7 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
 
     dismissNotice(notice) {
       store.dismissNotice(notice);
-      emit('claude-code'); emit('codex');
+      emitAll();
       return { ok: true };
     },
 
@@ -462,10 +470,10 @@ export function createAccountsHost(core: AccountsCore, o: AccountsOptions): Acco
       if (thread.fallback) return thread;
       const base = providerBase(bot.providerId);
       // only a bot on the agent itself is pooled: one pinned to an account (a profile) stays on it
-      if (!isPoolAgent(base) || bot.providerId !== base || providerBase(thread.providerId) !== base) return thread;
+      if (!isAccountAgent(base) || bot.providerId !== base || providerBase(thread.providerId) !== base) return thread;
       const scope = s.logins.scopeOfBot(bot);
       let next = thread;
-      if (!store.agent(base, scope).pool) {
+      if (!isPoolAgent(base) || !store.agent(base, scope).pool) {
         // the pool went off: the chat goes back to the default sign-in (a new session, primed like any other); a team
         // member whose own default sign-in isn't signed in runs on the first of their own accounts that is, if any
         let target = base;

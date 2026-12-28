@@ -5,8 +5,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BrowserWindow, app, nativeTheme, screen, shell, type TitleBarOverlayOptions } from 'electron';
-import { dark, light } from '@appubot/theme';
-// LABIB: the window buttons on the colour the window paints under them (the Labib theme, a tinted background, Arabic's sidebar)
+import type { Settings } from '@appubot/protocol';
+import { dark, light, paletteOf } from '@appubot/theme';
+// LABIB: the window buttons on the colour the window paints under them (the theme's, Arabic's sidebar)
 import { recallTitleBar } from '@labib/ui/titleBarColors';
 import { MIN_WINDOW_SIZE, openingBounds, parseWindowState, type WindowState } from './windowBounds';
 
@@ -81,7 +82,17 @@ export function mainWindow(): BrowserWindow | null { return win && !win.isDestro
 /** what wants to hear of each main window as it is made (electron/windowGlass.ts: its focus and full screen) */
 const windowWatchers = new Set<(w: BrowserWindow) => void>();
 export function onMainWindow(fn: (w: BrowserWindow) => void): void { windowWatchers.add(fn); }
-export const themeBackground = (): string => (nativeTheme.shouldUseDarkColors ? dark.bg : light.bg);
+/** LABIB: this computer's settings (`followSettings`), so a window opens on its theme's page colour, not the default's */
+let settings: (() => Settings) | null = null;
+/** LABIB: light, dark or the system's as saved, before the first window is made: a dark system flashed dark under a light app. */
+export function followSettings(get: () => Settings): void {
+  settings = get;
+  nativeTheme.themeSource = get().theme;
+}
+export const themeBackground = (): string => {
+  const p = paletteOf(settings?.().palette, settings?.().customThemes);
+  return (nativeTheme.shouldUseDarkColors ? p.dark : p.light).page;
+};
 /**
  * The window's top strip (the sidebar's and the chat header's, px at 100%): Windows' and Linux's window buttons are
  * centred in it (macOS's traffic lights sit higher, in the corner). 64,

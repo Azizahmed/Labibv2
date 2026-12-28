@@ -11,7 +11,7 @@ const prop = (css: string, name: string) => css.match(new RegExp(`${name}: ([^;]
 
 describe('the web version’s fonts', () => {
   it('leave the text faces of Thmanyah out of every stylesheet, and every file they name is in the package', () => {
-    expect(sheets).toEqual(expect.arrayContaining(['theme.css', 'labib-theme.css', 'fonts.css']));
+    expect(sheets).toEqual(expect.arrayContaining(['theme.css', 'fonts.css']));
     for (const [name, css] of Object.entries(web)) {
       expect(css.replace(/thmanyah ?serif ?display/gi, ''), name).not.toMatch(/thmanyah/i);
       expect(css, name).not.toMatch(/IBMPlex[\w-]+\.ttf/);

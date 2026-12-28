@@ -7,7 +7,7 @@
  *               &step=welcome|agents|permissions|pair|follow|done to open a step, &perms=granted to start granted)
  *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
- *               ?accounts=1|codex|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
+ *               ?accounts=1|codex|opencode|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
@@ -273,9 +273,9 @@ export class MockGateway implements GatewayLike {
     const call = mockCallOption(); // LABIB: a voice call and its canvas (?call=1|cards)
     if (call) this.later(() => startMockCall(this, call), 400);
     if (this.opts.settings) ui.openSettings(this.opts.settings);
-    // LABIB: ?accounts=1|claude|codex|full opens an agent's page in Settings › Agents (dev/mockAccounts.ts)
+    // LABIB: ?accounts=1|claude|codex|opencode|full opens an agent's page in Settings › Agents (dev/mockAccounts.ts)
     const accounts = mockAccountsOption();
-    if (accounts) { openAgentPage(accounts === 'codex' ? 'codex' : 'claude-code'); ui.openSettings('providers'); }
+    if (accounts) { openAgentPage(accounts === 'codex' || accounts === 'opencode' ? accounts : 'claude-code'); ui.openSettings('providers'); }
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);
       setState({ rightOpen: true, rightTab: 'threads' });

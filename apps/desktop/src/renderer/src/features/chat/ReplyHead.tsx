@@ -14,8 +14,8 @@ import { t as say } from '../../lib/i18n';
 import './chatLook.css';
 
 /**
- * Your message's bubble outside the Messages theme: solid in the theme's main colour in light, its raised surface tone in
- * dark (chatLook.css), so it never reads as an agent's words. A team's room uses it too.
+ * LABIB: your message's bubble outside the Messages theme: solid in the theme's accent with the ink that reads on it (index.css), so
+ * it never reads as an agent's words. A team's room uses it too.
  */
 export const QUIET_BUBBLE = 'chat-bubble-quiet squircle w-max min-w-9 rounded-[20px] px-[18px] py-[11px]';
 

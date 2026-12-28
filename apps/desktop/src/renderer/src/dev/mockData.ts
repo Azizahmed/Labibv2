@@ -5,7 +5,7 @@ import { mockRosterMany, rosterExtras } from './mockRoster';
 import {
   SettingsSchema,
   messagePreview,
-  type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
+  type AuthMethod, type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Message, type PermissionRequest,
   type Provider, type Routine, type Skill, type Snapshot, type SystemInfo, type Thread,
   type Group, type GroupMessage,
 } from '@appubot/protocol';
@@ -273,6 +273,16 @@ export function newThreadFor(bot: Bot, id: string, title: string, extra: Partial
 const NO_CAPS = { loadSession: false, image: false, audio: false, embeddedContext: false };
 const ACP_CAPS = { loadSession: true, image: true, audio: false, embeddedContext: true };
 const ADAPTERS = '/Applications/Labib.app/Contents/Resources/app.asar.unpacked/node_modules/@agentclientprotocol';
+/** OpenCode's logins as the core lists them (agent-runtime `builtinLogins`) */
+export const OPENCODE_LOGINS: AuthMethod[] = [
+  { id: 'opencode-account', name: 'OpenCode account', description: 'Your OpenCode Go plan or Zen balance.', kind: 'terminal' },
+  { id: 'opencode-chatgpt', name: 'ChatGPT plan', description: 'Use your ChatGPT Plus or Pro plan in OpenCode.', kind: 'terminal' },
+  { id: 'opencode-copilot', name: 'GitHub Copilot plan', description: 'Use the GitHub account that has your Copilot plan.', kind: 'terminal' },
+  { id: 'opencode-grok', name: 'Grok account', description: 'Use your Grok account in OpenCode.', kind: 'terminal' },
+  { id: 'opencode-login', name: 'Another provider', description: 'Choose from OpenCode’s own list, in its window.', kind: 'terminal' },
+  { id: 'opencode-api-key', name: 'OpenCode API key', description: 'A key from your OpenCode console, for the Go plan or Zen.', kind: 'env_var', vars: [{ name: 'OPENCODE_API_KEY', label: 'OpenCode API key', secret: true, optional: false }], link: 'https://opencode.ai/console' },
+];
+
 const providers: Provider[] = [
   {
     id: 'claude-code', name: 'Claude Code', description: "Anthropic's coding agent. Uses your Claude subscription or API key.", command: '$node', args: [`${ADAPTERS}/claude-agent-acp/dist/index.js`], env: {},
@@ -310,9 +320,10 @@ const providers: Provider[] = [
   },
   {
     id: 'opencode', name: 'OpenCode', description: 'The open source agent, with the model providers you sign in to.', command: 'opencode', args: ['acp'], env: {},
-    icon: 'terminal', builtin: true, enabled: false, installHint: 'npm i -g opencode-ai', installed: true, authStatus: 'unknown',
-    authMethods: [], capabilities: NO_CAPS, version: '2.0.22',
-    auth: { state: 'unknown', checkedAt: T0 }, canLogOut: false, keysSaved: [],
+    // LABIB: Labib's main engine, signed in to an account that holds two plans (`?opencode=free`: nobody signed in)
+    icon: 'terminal', builtin: true, enabled: true, installHint: 'npm i -g opencode-ai', installed: true, authStatus: 'authenticated',
+    authMethods: OPENCODE_LOGINS, capabilities: NO_CAPS, version: '2.6.7',
+    auth: { state: 'logged_in', account: 's***@example.com', plan: 'OpenCode, GitHub Copilot', plans: ['OpenCode', 'GitHub Copilot'], checkedAt: T0 }, canLogOut: true, keysSaved: [],
   },
   {
     // added from the ACP registry, one version behind it
@@ -422,13 +433,13 @@ export const seedFiles: FileAttachment[] = [
   { id: 'f_6', name: 'voice.wav', mimeType: 'audio/wav', size: 110_400, url: '/files/f_6', path: `${APPU_WS}/inbox/voice.wav` },
 ];
 
-// LABIB: `?pages=1`: three pages the agents built, so Pages has a list to open in tabs (feedback 2026-12-21 #1)
+// LABIB: `?pages=1`: three pages the person asked for, so Pages has a list to open in tabs (feedback 2026-12-21 #1)
 const PAGES_PREVIEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('pages') === '1';
 if (PAGES_PREVIEW) {
   seedFiles.push(
-    { id: 'f_page_1', name: 'october-spending.html', mimeType: 'text/html', size: 6_200, url: '/files/f_page_1', path: `${LEDGER_WS}/pages/october-spending.html`, caption: 'October spending by week' },
-    { id: 'f_page_2', name: 'goa-trip.html', mimeType: 'text/html', size: 8_400, url: '/files/f_page_2', path: `${APPU_WS}/pages/goa-trip.html`, caption: 'رحلة غوا: الجدول والميزانية' },
-    { id: 'f_page_3', name: 'q4-board-summary.html', mimeType: 'text/html', size: 12_900, url: '/files/f_page_3', path: `${APPU_WS}/pages/q4-board-summary.html`, caption: 'Q4 board summary with revenue, hiring and the plan for next year' },
+    { id: 'f_page_1', name: 'october-spending.html', mimeType: 'text/html', size: 6_200, url: '/files/f_page_1', path: `${LEDGER_WS}/pages/october-spending.html`, caption: 'October spending by week', inPages: true },
+    { id: 'f_page_2', name: 'goa-trip.html', mimeType: 'text/html', size: 8_400, url: '/files/f_page_2', path: `${APPU_WS}/pages/goa-trip.html`, caption: 'رحلة غوا: الجدول والميزانية', inPages: true },
+    { id: 'f_page_3', name: 'q4-board-summary.html', mimeType: 'text/html', size: 12_900, url: '/files/f_page_3', path: `${APPU_WS}/pages/q4-board-summary.html`, caption: 'Q4 board summary with revenue, hiring and the plan for next year', inPages: true },
   );
 }
 
@@ -541,7 +552,7 @@ export function buildSeed(opts: MockOptions): Seed {
   const prof = opts.profile ? withProfile(opts.profile) : null;
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   const settings = SettingsSchema.parse({
-    onboarded: opts.onboarded, theme: opts.theme ?? 'system', computer: { background }, cloudOnly: !!opts.cloudOnly,
+    onboarded: opts.onboarded, theme: opts.theme ?? 'light', computer: { background }, cloudOnly: !!opts.cloudOnly,
     ...(prof ? { defaultProviderId: prof.provider.id, defaultModelId: 'claude-sonnet-5' } : {}),
   });
   const computer: ComputerStatus = !opts.computer ? { ...computerStatus } : {
