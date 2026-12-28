@@ -10,6 +10,23 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1228.1',
+    features: [
+      {
+        id: 'clear-team-room',
+        title: 'A clear team chat',
+        description: 'Each message between agents is one line that says who told whom, and what. Press it to read all of it. What is meant for you stands in a card of its own, with its files.',
+        ar: { title: 'محادثة فريق واضحة', description: 'كل رسالة بين الوكلاء سطر واحد يبيّن من يكلم من وماذا قال، والضغط عليه يفتحها كاملة. وما يخصك يظهر في بطاقة وحده مع ملفاته.' },
+      },
+      {
+        id: 'bigger-chat-text',
+        title: 'Chats that are easier to read',
+        description: 'Bigger text, and more room between lines and messages. In Arabic, agents are on the right and your messages on the left.',
+        ar: { title: 'قراءة أسهل في المحادثات', description: 'خط أكبر ومسافات أوسع بين السطور والرسائل. وبالعربية صار الوكلاء على اليمين ورسائلك على اليسار.' },
+      },
+    ],
+  },
+  {
     version: '2026.1227.5',
     features: [
       {
