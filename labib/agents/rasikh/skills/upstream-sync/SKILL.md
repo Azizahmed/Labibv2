@@ -13,7 +13,7 @@ Needs the owner's go-ahead, because it touches hundreds of files. The source is 
 
 2. **Read what's coming.** Run `git log --oneline <last merged>..upstream` (the last merged commit is in `docs/UPSTREAM.md`, "آخر نسخة دُمجت"). For each file in the register (`docs/UPSTREAM.md`), check whether upstream changed it: `git diff <last>..upstream -- <path>`. **Done when** you have a list of the register files upstream touched. Those are where conflicts will be.
 
-3. **Merge on a sync branch.** Run `git switch -c sync/YYYY-MM-DD Azizahmed/Labibv2`, then `git merge upstream`. Resolve each conflict like this:
+3. **Merge on a sync branch.** Run `git switch -c sync/YYYY-MM-DD main`, then `git merge upstream`. Resolve each conflict like this:
    - **`pnpm-lock.yaml`:** take AppuBot's version, then run `pnpm install`.
    - **Files with `// LABIB:` markers:** keep AppuBot's new code and put each Labib seam back in. If AppuBot removed what a seam hooked onto, adapt the Labib side (for example, `FaceRing` replaced AppuBot's removed `OutlineRing`).
    - **A test that checks AppuBot's brand** (the robot, store badges, the chief's crown): make it follow Labib's behaviour, or delete it and register the deletion.
@@ -24,7 +24,7 @@ Needs the owner's go-ahead, because it touches hundreds of files. The source is 
 
 5. **Verify fully.** Run the gate from AGENTS.md step 4. Add `pnpm -C apps/desktop build`, a launch smoke (`xvfb-run node scripts/launch-smoke.mjs`), and the headless bundle booting to a healthy `/api/health`. Look at the screens upstream changed, in both languages. **Done when** every suite's count is recorded and each failure is either fixed or traced to `docs/BASELINE.md`.
 
-6. **Commit the merge** as `UPSTREAM: merge AppuBot <version> (<n> commits from <old sha>), <what stays Labib's>`. The body has four paragraphs: what it brings, what stays Labib's, the fitting-in list, and what was checked. Commit `c93933f` is the model. Fast-forward `Azizahmed/Labibv2` only with the owner's yes.
+6. **Commit the merge** as `UPSTREAM: merge AppuBot <version> (<n> commits from <old sha>), <what stays Labib's>`. The body has four paragraphs: what it brings, what stays Labib's, the fitting-in list, and what was checked. Commit `c93933f` is the model. Fast-forward `main` only with the owner's yes.
 
 ## Gotchas
 

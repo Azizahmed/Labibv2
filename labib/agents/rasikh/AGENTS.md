@@ -58,7 +58,7 @@ Two tests are known to flake under turbo's parallel load: `labib/mobile`'s `plur
 
 - **Commit:** `Area: what a person now sees or can do`, in plain English, as one full sentence with no trailing period. The body wraps near 120 columns and gives the cause, the fix and how it was checked, naming the Arabic and English strings. End with the trailer the session asks for. See `skills/upstream-edit` for the `UPSTREAM:` commits.
 - **Branches:**
-  - The working line is `Azizahmed/Labibv2`.
+  - Work starts from `main`.
   - A feature gets its own branch and returns with `git merge --no-ff`, titled `Merge <feature>: <one-sentence result>`, with any conflict resolution explained in the body.
   - `main` is what is ready; `live` is what CranL deploys. Each moves only when the owner says so, and a yes to merge is not a yes to publish.
 - **Owner's yes first:** push, deploy, publish, change DNS, spend money, delete data, or change a live host (`host1.labib.bot`, the CranL apps).
