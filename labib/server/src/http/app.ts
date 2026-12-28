@@ -194,7 +194,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path.replace(/^\/app\/v1\//, '/v1/');
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/promo', '/v1/auth/token', '/v1/auth/site', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm', '/v1/photos/allowance', '/v1/photos/make'];
+    const open = ['/v1/billing/catalog', '/v1/free-models', '/v1/promo', '/v1/auth/token', '/v1/auth/site', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm', '/v1/photos/allowance', '/v1/photos/make'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -206,6 +206,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.get('/health', (c) => c.json({ ok: true }));
   // public and the same for everyone, so the website's pricing page may read it from the browser (the pre-launch offer shows there while it is on)
   v1.get('/billing/catalog', (c) => { if (c.req.path.startsWith('/v1/')) c.header('Access-Control-Allow-Origin', '*'); return c.json(s.billing.catalog(Number(c.req.query('v') ?? 1) || 1)); });
+  // the free models agents start on, for every Labib (services/freeModels.ts): the same for everyone, so it may be kept a while
+  v1.get('/free-models', async (c) => {
+    const choice = await s.freeModels.choice();
+    c.set('ownHeaders', true);
+    return c.json(choice, 200, { 'cache-control': 'public, max-age=300' });
+  });
   // Labib has no free Claude day: the apps no longer ask (2026-12-09), and older desktops that still do hear "no"
   v1.get('/promo', (c) => c.json({ id: 'none', open: false, model: 'none' }));
   v1.post('/promo/start', (c) => c.json({ enabled: false }));

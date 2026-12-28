@@ -1,9 +1,9 @@
 /**
- * The phone's own speech (`LabibVoice`, android/src/main/java/sa/labib/voice): sherpa-onnx 2.0.0 hears and reads,
- * Silero VAD v5 tells speech, and the models' files download with resume and sha256. No espeak-ng (GPL-3.0) and no
- * piper-phonemize: Nabra Saudi, which needs their phonemes, reads through the paired computer. Android only: elsewhere
- * (iOS, Expo Go, the web) `LabibVoice` is null and the app hears and reads through the paired computer instead
- * (`voice.transcribe` / `voice.speak`).
+ * The phone's own speech (`LabibVoice`, android/src/main/java/sa/labib/voice and ios/): it hears with Cohere Transcribe
+ * 2 Nano (sherpa-onnx 2.0.0 on Android, Core ML on iOS), Silero VAD v5 tells speech, and the model's files download with
+ * resume and sha256. It reads nothing itself: replies come through the paired computer (`voice.speak`) and play here.
+ * No espeak-ng (GPL-3.0) and no piper-phonemize. Elsewhere (Expo Go, the web) `LabibVoice` is null and the app hears
+ * through the paired computer too (`voice.transcribe`).
  */
 import { requireOptionalNativeModule } from 'expo';
 
@@ -45,19 +45,14 @@ export interface LabibVoiceNative {
   download(o: { id: string; url: string; dest: string; bytes: number; sha256: string }): Promise<true>;
   cancelDownload(id: string): void;
 
-  warmStt(o: { engine: string; dir: string; language?: string }): Promise<{ ms: number }>;
-  transcribe(o: { engine: string; dir: string; language?: string; pcm: string; leadMs?: number }): Promise<Heard>;
-  transcribeWav(o: { engine: string; dir: string; language?: string; path: string; leadMs?: number }): Promise<Heard>;
+  warmStt(o: { dir: string; language?: string }): Promise<{ ms: number }>;
+  transcribe(o: { dir: string; language?: string; pcm: string }): Promise<Heard>;
+  transcribeWav(o: { dir: string; language?: string; path: string }): Promise<Heard>;
   releaseStt(): Promise<null>;
   detectLanguage?(o: { dir?: string; pcm: string; fallback?: string }): Promise<{ language: string; ms: number }>;
   releaseLid?(): Promise<null>;
 
-  warmTts(o: { engine: string; dir: string; variant?: string }): Promise<{ ms: number; sampleRate: number }>;
-  synthesize(o: { engine: string; dir: string; variant?: string; speakerId: number; text?: string; language?: string; numSteps?: number; phonemes?: string[] }): Promise<Clip>;
-  knownWords(o: { dir: string; variant?: string; words: string[] }): Promise<boolean[]>;
   clipFromWav(base64: string): Promise<Clip>;
-  saveClip(clip: number, path: string): Promise<string>;
-  releaseTts(): Promise<null>;
 
   play(clip: number): void;
   dropClip(clip: number): void;

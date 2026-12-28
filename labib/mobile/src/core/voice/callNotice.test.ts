@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { callNotices, callWaiting, type CallNoticeInput } from './callNotice';
 
-const base: CallNoticeInput = { error: null, phase: 'listening', where: { hear: 'phone', speak: 'phone' }, downloading: false, percent: '18%' };
+const base: CallNoticeInput = { error: null, phase: 'listening', where: { hear: 'phone', speak: 'computer' }, downloading: false, percent: '18%' };
 const through = { hear: 'computer', speak: 'computer', why: 'not-downloaded' };
 
 describe('what the call screen says above its canvas', () => {
@@ -16,20 +16,6 @@ describe('what the call screen says above its canvas', () => {
     const [n, ...rest] = callNotices({ ...base, where: through, downloading: true });
     expect(rest).toEqual([]);
     expect(n).toEqual({ key: 'away', words: { key: 'voice.fallback.downloading', params: { percent: '18%' } }, tone: 'muted', progress: true, actions: [] });
-  });
-
-  test('only one half through the computer: the notice says which, not that the computer hears and reads', () => {
-    // the phone hears, the computer reads while the reading voice downloads
-    expect(callNotices({ ...base, where: { hear: 'phone', speak: 'computer', why: 'not-downloaded' }, downloading: true })[0]?.words)
-      .toEqual({ key: 'voice.fallback.downloading.speak', params: { percent: '18%' } });
-    // the computer hears, the phone reads
-    expect(callNotices({ ...base, where: { hear: 'computer', speak: 'phone', why: 'not-downloaded' }, downloading: true })[0]?.words)
-      .toEqual({ key: 'voice.fallback.downloading.hear', params: { percent: '18%' } });
-    // nothing downloading: the same halves, with the button to download them
-    expect(callNotices({ ...base, where: { hear: 'phone', speak: 'computer', why: 'not-downloaded' } })).toEqual([
-      { key: 'away', words: { key: 'voice.fallback.speak' }, tone: 'muted', progress: false, actions: ['download-them'] },
-    ]);
-    expect(callNotices({ ...base, where: { hear: 'computer', speak: 'phone', why: 'not-downloaded' } })[0]?.words).toEqual({ key: 'voice.fallback.hear' });
   });
 
   test('through the computer, nothing downloading: a button to download them', () => {
@@ -47,7 +33,7 @@ describe('what the call screen says above its canvas', () => {
   });
 
   test('the computer’s cloud voice failed: the phone’s words, with the computer’s own line under them, per half', () => {
-    const speak = 'ElevenLabs couldn’t read this (the key was refused), so this computer’s voice read it.';
+    const speak = 'ElevenLabs couldn’t read this (the key was refused), so Labib’s voice read it.';
     const hear = 'تعذّر على Groq سماع هذا (لم يُجب)، فسمعه هذا الكمبيوتر.';
     expect(callNotices({ ...base, fallback: { hear: null, speak } })).toEqual([
       { key: 'cloud.speak', words: { key: 'voice.cloudFallback.speak' }, detail: speak, tone: 'muted', progress: false, actions: [] },

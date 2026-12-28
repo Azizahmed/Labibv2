@@ -123,15 +123,16 @@ export class LimitsService {
 
   private held = new Map<string, { scope: LoginScope; providerId: string; model: { id: string; name?: string }; until: number; resetsAt?: number; timer: ReturnType<typeof setTimeout> }>();
 
-  /** what is known for a scope, without reading anything (the snapshot); `held`: include models held on a limit */
+  /**
+   * what is known for a scope, without reading anything (the snapshot); `held`: include models held on a limit
+   * LABIB: in the agents' own order, never the order they answered in, and with the numbers kept from last time for an
+   * agent not looked for yet since the app started (the rail's rings were gone after a restart until the next read)
+   */
   list(scope: LoginScope = '', held = true): ProviderLimits[] {
     this.load();
-    const out: ProviderLimits[] = [];
-    const ids = new Set(this.candidates(scope).map((p) => p.id));
-    for (const [k, e] of this.entries) {
-      const { scope: s, providerId } = splitKey(k);
-      if (s === scope && ids.has(providerId)) out.push(e.limits);
-    }
+    const out = this.withLimits(scope)
+      .filter((p) => p.installed || p.authStatus !== 'not_installed')
+      .flatMap((p) => this.entries.get(keyOf(scope, p.id))?.limits ?? []);
     // the credit's numbers are always current (they come with every heartbeat)
     const list = out.map((l) => (isAppubotAi(l.providerId) ? this.creditLimits(l.providerId) ?? l : l));
     return held ? this.withHeld(scope, list) : list;
@@ -221,9 +222,14 @@ export class LimitsService {
 
   /** the agents whose limits are worth reading: installed and on, of a kind that has plan limits, or AppuBot AI */
   private candidates(scope: LoginScope): Provider[] {
+    return this.withLimits(scope).filter((p) => p.installed);
+  }
+
+  /** LABIB: the agents that are on, of a kind that has plan limits, installed or not */
+  private withLimits(scope: LoginScope): Provider[] {
     let list: Provider[] = [];
     try { list = this.ctx.s.providers.list(scope); } catch (e) { this.ctx.log.warn('limits: providers', errMsg(e)); }
-    return list.filter((p) => (p.installed && p.enabled !== false && (AGENTS.has(kindOf(p)) || isAppubotAi(p.id))));
+    return list.filter((p) => p.enabled !== false && (AGENTS.has(kindOf(p)) || isAppubotAi(p.id)));
   }
 
   /** the home the scope's agents read their files from (a member's own on a team's computer) */
@@ -288,13 +294,15 @@ export class LimitsService {
     const startedAt = Date.now();
     const fail = (message: string) => {
       this.ctx.log.warn(`limits: ${providerId}: ${message}`);
-      const kept = prev?.limits.windows.length ? prev.limits : undefined;
-      this.put(key, { limits: { ...(kept ?? { providerId, windows: [], source: 'none' as const }), status: kept ? 'error' as const : 'error' as const, message, updatedAt: kept?.updatedAt ?? startedAt }, fetchedAt: startedAt, failedAt: Date.now() });
+      const last = this.entries.get(key)?.limits; // LABIB: as it is now: a session may have said more while this read ran
+      const kept = last?.windows.length ? last : undefined;
+      this.put(key, { limits: { ...(kept ?? { providerId, windows: [], source: last?.source ?? 'none' as const }), status: kept ? 'error' as const : 'error' as const, message, updatedAt: kept?.updatedAt ?? startedAt }, fetchedAt: startedAt, failedAt: Date.now() });
     };
     try {
       const provider = this.ctx.s.providers.list(scope).find((p) => p.id === providerId);
       if (provider?.auth?.state === 'logged_out') {
-        this.put(key, { limits: { providerId, status: 'signed_out', windows: [], updatedAt: Date.now(), source: 'none' }, fetchedAt: startedAt });
+        // LABIB: `source` stays, so the rail knows it was signed in here; nothing was read (no `fetchedAt`), so signing in again is read at once
+        if (prev?.limits.status !== 'signed_out') this.put(key, { limits: { providerId, status: 'signed_out', windows: [], updatedAt: Date.now(), source: prev?.limits.source ?? 'none' } });
         return;
       }
       const spec = this.ctx.runtime.getProviders().find((s) => s.id === providerId);
@@ -311,6 +319,8 @@ export class LimitsService {
         if (!cli) return fail('Claude Code is not installed');
         const res = await this.fetch.claude({ cli, env, cwd });
         let limits = limitsFromClaudeUsage(providerId, res, now());
+        // LABIB: a plan with limits whose numbers didn't come this time is a failed read, not a plan without limits: the last ones stay
+        if (res.rate_limits_available && !limits.windows.length && !limits.extra) return fail('Claude answered without usage numbers');
         if (limits.status === 'unavailable') {
           // a long-lived token (`claude setup-token`) can't read the plan's numbers; what its sessions say still counts
           const live = prev?.limits.windows.length && prev.limits.source === 'live' ? prev.limits : undefined;
@@ -351,7 +361,7 @@ export class LimitsService {
       }
       if (base === 'cursor') {
         const res = await this.fetch.cursor({ env, homeDir: this.homeFor(scope), fetch: webFetch, keychain: !scope });
-        if (!res.ok) return res.reason === 'none' ? unavailable('Not signed in to Cursor here', 'cursor') : fail('Cursor refused its sign-in: log in to it again');
+        if (!res.ok) return res.reason === 'none' ? unavailable('Not signed in to Cursor here', 'none') : fail('Cursor refused its sign-in: log in to it again');
         const limits = limitsFromCursor(providerId, res.value.usage, res.value.planInfo, now());
         if (!limits.windows.length) return fail('Cursor answered without usage numbers');
         this.put(key, { limits, fetchedAt: startedAt });
@@ -359,7 +369,7 @@ export class LimitsService {
       }
       if (base === 'kimi') {
         const res = await this.fetch.kimi({ env, homeDir: this.homeFor(scope), fetch: webFetch });
-        if (!res.ok) return res.reason === 'none' ? unavailable('Not signed in to Kimi Code here', 'kimi') : unavailable('No Kimi Code plan for this sign-in', 'kimi');
+        if (!res.ok) return res.reason === 'none' ? unavailable('Not signed in to Kimi Code here', 'none') : unavailable('No Kimi Code plan for this sign-in', 'kimi');
         const limits = limitsFromKimi(providerId, res.value, now());
         if (!limits.windows.length) return fail('Kimi answered without usage numbers');
         this.put(key, { limits, fetchedAt: startedAt });
@@ -418,6 +428,8 @@ export class LimitsService {
   private async envFor(spec: ProviderSpec, scope: LoginScope): Promise<NodeJS.ProcessEnv> {
     const base = this.ctx.deps.homeDir ? { PATH: process.env.PATH, HOME: this.ctx.deps.homeDir } : process.env;
     const env = mergeEnv([withPath(base, await getPathString()), spec.env, this.ctx.s.providers.secretEnv(spec.id, scope)]);
+    // LABIB: another OpenCode account's sign-in is in its own folder, which this variable (from before 2.x) would override
+    if (spec.profile?.of === 'opencode') delete env.OPENCODE_DATA_DIR;
     const home = this.ctx.s.logins.homeOf(scope);
     return home ? applyLoginHome(env, home, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home)) : env; // LABIB: an OpenCode account has two folders
   }

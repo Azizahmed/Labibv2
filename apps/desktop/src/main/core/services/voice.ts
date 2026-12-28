@@ -1,25 +1,18 @@
 /**
- * Voice: speech on this computer, for every client (this window, a phone app, Telegram). Speech-to-text (the model
- * Settings › Voice picks: Parakeet, Cohere Transcribe, Whisper…) and text-to-speech (Supertonic 3 or Kokoro) run on
- * the CPU through sherpa-onnx in host processes of their own
- * (`voiceHost`), on models downloaded once into `<dataDir>/voice-models` (`VOICE_MODELS`, sha256-checked). Nothing is
- * sent anywhere. Audio comes in as 16 kHz PCM, OGG/Opus (a Telegram voice note) or anything the desktop decodes
- // LABIB: cloud voice (voiceCloud.ts) and agents' homes outside the core's data (B.4)
- * (`deps.decodeAudio`); replies go out as OGG/Opus (`audio/opus.ts`), or as WAV for a live conversation (read
- * with `TTS_LIVE_STEPS` model passes). `warm` loads both models ahead and keeps them loaded while a
- * conversation goes on (a lease the engine honours).
+ * Voice: speech for every client (this window, a phone app, Telegram). LABIB: this computer hears, with the one speech
+ * model people get (`VOICE_MODELS`), on the CPU through sherpa-onnx in a host process of its own (`voiceHost`), a model
+ * downloaded once into `<dataDir>/voice-models` and sha256-checked; what is heard here is sent nowhere. Labib's server
+ * reads replies aloud (`voiceSpeech.ts`). Audio comes in as 16 kHz PCM, OGG/Opus (a Telegram voice note) or anything
+ * the desktop decodes (`deps.decodeAudio`); replies go out as OGG/Opus (`audio/opus.ts`), or as WAV for a live
+ * conversation. `warm` loads the model ahead and keeps it loaded while a conversation goes on (a lease the engine honours).
  *
- * The models' files are `VoiceModelsStore`'s (`voiceModels.ts`), the processes `HostVoiceEngine`'s (`voiceEngine.ts`;
+ * The model's files are `VoiceModelsStore`'s (`voiceModels.ts`), the process `HostVoiceEngine`'s (`voiceEngine.ts`;
  * `deps.voiceEngine` in tests). Every change of a model's state or of what runs goes out as `voice.status`.
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceOffer, VoiceSttModelId, VoiceStatus, VoiceTtsModelId } from '@appubot/protocol';
-import {
-  VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_OFFER, VOICE_PCM_RATE, VOICE_SPEAK_MAX_CHARS, VOICE_WARM_MS,
-  sttLanguageFor, voiceFor, voiceModelInfo,
-} from '@appubot/protocol';
-import { speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
+import type { FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceStatus } from '@appubot/protocol';
+import { VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_OFFER, VOICE_PCM_RATE, VOICE_WARM_MS, sttLanguageFor, voiceModelInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 // LABIB: cloud voice (voiceCloud.ts) and agents' homes outside the core's data (B.4)
 import { agentDirOf } from '../context';
@@ -28,7 +21,6 @@ import { durationMs, pcmToWav, resample, wavDecode } from '../audio/pcm';
 import { decodeOggOpus, encodeOggOpus } from '../audio/opus';
 import { VoiceModelsStore } from './voiceModels';
 import { HostVoiceEngine, VoiceEngineError } from './voiceEngine';
-import { TTS_LIVE_STEPS } from './voiceHostCore';
 import { VoiceCloudService } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import { VoiceSpeechService, type StreamedReading } from './voiceSpeech'; // LABIB: spoken replies from Labib's server
 import { VoiceLiveService } from './voiceLive'; // LABIB: live calls (item 83)
@@ -38,7 +30,7 @@ export interface TranscribeInput {
   /** `pcm16`: 16 kHz mono 16-bit little-endian; `ogg`: OGG/Opus; `encoded`: anything `deps.decodeAudio` reads (`mimeType`) */
   format: 'pcm16' | 'ogg' | 'encoded';
   mimeType?: string;
-  /** overrides `settings.voice.language` ('auto': the model finds it) */
+  /** overrides `settings.voice.language` */
   language?: string;
 }
 export interface TranscribeResult { text: string; durationMs: number; /** LABIB: the cloud provider failed and this computer heard it */ notice?: string }
@@ -48,9 +40,9 @@ export interface SpeakInput {
   text: string;
   /** unsent: guessed from the text (chat-core `speechLanguage`) */
   language?: SpeechLanguage;
-  /** unsent: `settings.voice.voice` */
+  /** a provider's voice (Settings › Voices); Labib's server reads in the agent's own */
   voice?: SpeechVoice;
-  /** a live conversation's reading (`TTS_LIVE_STEPS` model passes) */
+  /** a live conversation's reading */
   live?: boolean;
   /** LABIB: the bot whose words these are, for its own voice (`Bot.voice`, voiceCloud.ts) */
   botId?: string;
@@ -58,15 +50,13 @@ export interface SpeakInput {
 export interface Reading { pcm16: Int16Array; sampleRate: number; durationMs: number; language: SpeechLanguage }
 export interface SpeakResult { audio: Uint8Array; mimeType: 'audio/ogg' | 'audio/wav'; durationMs: number; language: SpeechLanguage; /** LABIB: the cloud provider failed and this computer read it */ notice?: string }
 
-/** What runs the models: the sherpa-onnx host processes (the app), or a fake (tests, `deps.voiceEngine`). */
+/** What runs the model: the sherpa-onnx host process (the app), or a fake (tests, `deps.voiceEngine`). */
 export interface VoiceEngine {
   /** 16 kHz mono PCM → text */
-  transcribe(o: { pcm16: Int16Array; model: VoiceSttModelId; modelDir: string; language: string }): Promise<string>;
-  /** text in one language → PCM at the model's rate; `steps`: the voice model's passes (its default unsent) */
-  speak(o: { text: string; language: SpeechLanguage; model: VoiceTtsModelId; voice: SpeechVoice; modelDir: string; steps?: number }): Promise<{ pcm16: Int16Array; sampleRate: number }>;
-  /** loads a model ahead of its first use (optional) */
-  warm?(o: { kind: 'stt'; model: VoiceSttModelId; modelDir: string; language: string } | { kind: 'tts'; model: VoiceTtsModelId; voice: SpeechVoice; modelDir: string }): Promise<void>;
-  /** keeps the loaded models up for `ms` from now, even idle (optional) */
+  transcribe(o: { pcm16: Int16Array; modelDir: string; language: string }): Promise<string>;
+  /** loads the model ahead of its first use (optional) */
+  warm?(o: { modelDir: string; language: string }): Promise<void>;
+  /** keeps the loaded model up for `ms` from now, even idle (optional) */
   hold?(ms: number): void;
   shutdown(): Promise<void>;
 }
@@ -77,11 +67,6 @@ export type VoiceRuntime =
     addonPath: string;
     /** the Node that runs the hosts (unsent: this process's own; an AppuBot computer's gateway runs on one its children can't start) */
     nodePath?: string;
-    /**
-     * Set: this computer only reads aloud (no speech model runs here: an AppuBot computer, whose phone hears you
-     * itself), and this says so to whoever asks it to hear. `VoiceStatus.supported` stays false, `speaks` is true.
-     */
-    speakOnly?: string;
   }
   | { error: string };
 
@@ -93,19 +78,16 @@ const MAX_INPUT_BYTES = 40 * 1024 * 1024;
 const tag = (b: Uint8Array, at: number): string => (b.byteLength >= at + 4 ? String.fromCharCode(b[at]!, b[at + 1]!, b[at + 2]!, b[at + 3]!) : '');
 const isWav = (b: Uint8Array): boolean => tag(b, 0) === 'RIFF' && tag(b, 8) === 'WAVE';
 
-/** how long after launch the models the settings pick start downloading in the background (launch comes first) */
-export const VOICE_PREFETCH_DELAY_MS = 30_000;
-
 export class VoiceService {
   private store: VoiceModelsStore;
   private engineInstance: VoiceEngine | null = null;
-  private busy = { stt: 0, tts: 0 };
+  /** recordings being heard now */
+  private busy = 0;
   private lastEmit = 0;
   /** WAV copies made for `voice.convert`, by the source file's id (one per run; the file itself stays stored) */
   private converted = new Map<string, FileAttachment>();
   private lastShape = '';
   private trailing: NodeJS.Timeout | undefined;
-  private prefetchTimer: NodeJS.Timeout | undefined;
   /** LABIB: cloud voice by API (voiceCloud.ts): the providers in Settings › Voices, and the fallback to this computer */
   readonly cloud: VoiceCloudService;
   /** LABIB: spoken replies from Labib's server, within the account's minutes (voiceSpeech.ts) */
@@ -125,79 +107,20 @@ export class VoiceService {
     });
   }
 
-  /**
-   * Reads which models are on disk already, then fetches the ones the settings pick in the background
-   * (2026-11-17, the owner's call: they download once AppuBot is installed, not when the mic is first pressed; the
-   * apps only show the download to someone who asked for voice). A computer that only speaks gets its voice at once
-   * (nobody there has Settings › Voice to get it); elsewhere `VOICE_PREFETCH_DELAY_MS` after launch.
-   */
+  // LABIB (item 83, 2026-12-10): a live call needs no model here, so nothing is fetched by itself: the hearing model is
+  // for dictation and voice notes, downloaded when someone dictates or asks for it in Settings › Voice
   start(): void {
     this.store.sweep();
-    const { supported, speaks, reason } = this.runtime();
-    if (!speaks) { this.ctx.log.info(`voice: unavailable (${reason})`); return; }
-    if (!supported) { this.ctx.log.info('voice: reads aloud only'); this.prepare(); return; }
-    // LABIB (item 83, 2026-12-10): a live call needs no model here, so nothing is fetched by itself any more: the
-    // hearing model is for dictation and voice notes, downloaded when someone dictates or asks for it in Settings › Voice
-    if (this.offer().server && !this.ttsPick()) return;
-    this.prefetchTimer = setTimeout(() => this.prefetch(), VOICE_PREFETCH_DELAY_MS);
-    this.prefetchTimer.unref?.();
+    const { supported, reason } = this.runtime();
+    if (!supported) this.ctx.log.info(`voice: unavailable (${reason})`);
   }
 
-  /** LABIB: what people get of the models and providers (`VOICE_OFFER`: one hearing model, Labib's server speaks) */
-  private offer(): VoiceOffer { return this.ctx.deps.voiceOffer ?? VOICE_OFFER; }
-
-  /** LABIB: the hearing model in use: the one Settings picks when it is offered, else the first offered */
-  private sttPick(): VoiceSttModelId {
-    const { stt } = this.offer();
-    const picked = this.ctx.s.settings.get().voice.sttModel;
-    return stt.includes(picked) ? picked : stt[0]!;
-  }
-
-  /** LABIB: the local voice in use, when one is offered (none today: Labib's server speaks) */
-  private ttsPick(): VoiceTtsModelId | null {
-    const { tts } = this.offer();
-    const picked = this.ctx.s.settings.get().voice.ttsModel;
-    return picked && tts.includes(picked) ? picked : tts[0] ?? null;
-  }
-
-  /** LABIB: the models this computer fetches and keeps ready: the hearing model where it hears, and an offered voice */
-  private wanted(rt: { supported: boolean }, only?: 'voice' | 'speech'): VoiceModelId[] {
-    const tts = this.ttsPick();
-    return [...(rt.supported && only !== 'voice' ? [this.sttPick()] : []), ...(tts && only !== 'speech' ? [tts] : [])];
-  }
-
-  /** where the models fetched by themselves are written down: each only once, so one someone removed stays removed */
-  private get prefetchedFile(): string { return join(this.ctx.paths.dataDir, 'voice-prefetched.json'); }
-
-  private prefetched(): Set<string> {
-    try { return new Set((JSON.parse(readFileSync(this.prefetchedFile, 'utf8')) as { ids?: string[] }).ids ?? []); } catch { return new Set(); }
-  }
-
-  private notePrefetched(ids: Set<string>): void {
-    try { writeFileSync(this.prefetchedFile, JSON.stringify({ ids: [...ids].sort() })); } catch (e) { this.ctx.log.warn('voice: could not note prefetched models', errMsg(e)); }
-  }
-
-  /** the background download: the speech model and the voice the settings pick, each the first time only */
-  prefetch(): void {
-    const rt = this.runtime();
-    if (!rt.speaks) return;
-    const done = this.prefetched();
-    const before = done.size;
-    for (const id of this.wanted(rt)) { // LABIB: what is offered
-      const phase = this.store.state(id).phase;
-      if (phase === 'ready') { done.add(id); continue; }
-      if (done.has(id) || phase === 'downloading') continue;
-      this.ctx.log.info(`voice: downloading ${id} in the background`);
-      this.fetchModel(id);
-      // written down once it is here (the next launch's look); a failed one is tried again then
-    }
-    if (done.size !== before) this.notePrefetched(done);
-  }
+  /** LABIB: a person's own speech providers are offered (`VOICE_OFFER`: they aren't) */
+  private providers(): boolean { return (this.ctx.deps.voiceOffer ?? VOICE_OFFER).providers; }
 
   async shutdown(): Promise<void> {
     this.live.shutdown(); // LABIB
     clearTimeout(this.trailing);
-    clearTimeout(this.prefetchTimer);
     this.store.cancelAll();
     const engine = this.engineInstance;
     this.engineInstance = null;
@@ -205,35 +128,29 @@ export class VoiceService {
   }
 
   status(): VoiceStatus {
-    const { supported, speaks, reason } = this.runtime();
-    const speakOnly = speaks && !supported;
+    const { supported, reason } = this.runtime();
     return {
       supported,
       ...(reason ? { reason } : {}),
-      ...(speakOnly ? { speaks: true } : {}),
-      // a computer that only speaks lists its voices alone
-      // LABIB: only what people get (`VOICE_OFFER`): the one hearing model, and a local voice once one is offered
-      models: VOICE_MODELS.filter((m) => (m.kind === 'stt' ? this.offer().stt as readonly string[] : this.offer().tts as readonly string[]).includes(m.id)).filter((m) => !speakOnly || m.kind === 'tts').map((m) => ({ id: m.id, kind: m.kind, name: m.name, bytes: m.bytes, ...this.store.state(m.id) })),
-      busy: { stt: this.busy.stt > 0, tts: this.busy.tts > 0 },
+      models: VOICE_MODELS.map((m) => ({ id: m.id, kind: 'stt', name: m.name, bytes: m.bytes, ...this.store.state(m.id) })),
+      busy: { stt: this.busy > 0, tts: false },
     };
   }
 
-  /** the model this kind needs with the current settings is downloaded and the runtime is here */
+  /** it can hear or speak now. LABIB: speaking needs no model (a reply Labib's server can't speak is shown as text) */
   ready(kind: 'stt' | 'tts'): boolean {
-    if (this.offer().providers && this.cloud.using(kind)) return true; // LABIB: a cloud provider hears or speaks: no model needed here
-    if (kind === 'tts' && this.offer().server) return true; // LABIB: Labib's server speaks (and a reply it can't speak is shown as text)
-    const rt = this.runtime();
-    return kind === 'stt' ? rt.supported && !!this.sttModel() : rt.speaks && !!this.ttsModel();
+    if (kind === 'tts' || (this.providers() && this.cloud.using(kind))) return true;
+    return this.runtime().supported && !!this.sttModel();
   }
 
-  /** this computer can hear speech at all (false where it only reads aloud, or has no voice) */
+  /** this computer can hear speech at all */
   hears(): boolean {
     return this.runtime().supported;
   }
 
   download(id: VoiceModelId): VoiceStatus {
-    const { supported, speaks, reason } = this.runtime();
-    if (!speaks || (!supported && voiceModelInfo(id).kind === 'stt')) throw new RpcError('unsupported', reason ?? 'Voice is not available on this computer.');
+    const { supported, reason } = this.runtime();
+    if (!supported) throw new RpcError('unsupported', reason ?? 'Voice is not available on this computer.');
     this.fetchModel(id);
     return this.status();
   }
@@ -245,25 +162,21 @@ export class VoiceService {
 
   async remove(id: VoiceModelId): Promise<VoiceStatus> {
     if (this.store.downloading(id)) throw new RpcError('busy', `${voiceModelInfo(id).name} is downloading: cancel the download first.`);
-    // both hosts stop below, so nothing may be running in either
-    if (this.busy.stt || this.busy.tts) throw new RpcError('busy', 'Voice is in use. Try again in a moment.');
+    // the host stops below, so nothing may be running in it
+    if (this.busy) throw new RpcError('busy', 'Voice is in use. Try again in a moment.');
     await this.store.settled(id);
-    // the hosts keep the model's files open (Windows can't delete them then); they start again on the next use
+    // the host keeps the model's files open (Windows can't delete them then); it starts again on the next use
     const engine = this.engineInstance;
     this.engineInstance = null;
     await engine?.shutdown().catch((e: unknown) => this.ctx.log.warn('voice: engine shutdown failed', errMsg(e)));
     try { this.store.remove(id); } catch (e) { throw new RpcError('busy', errMsg(e)); }
-    // removed by hand: never fetched again by itself
-    const done = this.prefetched();
-    if (!done.has(id)) { done.add(id); this.notePrefetched(done); }
     return this.status();
   }
 
-  /** downloads what the current settings need, if missing (`only`: the voice, or the speech model, alone) */
+  /** downloads the speech model if it is missing (`only: 'voice'`: nothing, Labib's server speaks) */
   prepare(only?: 'voice' | 'speech'): VoiceStatus {
-    const rt = this.runtime();
-    if (!rt.speaks) return this.status();
-    for (const id of this.wanted(rt, only)) { // LABIB: what is offered
+    if (this.runtime().supported && only !== 'voice') {
+      const id = this.ctx.s.settings.get().voice.sttModel;
       const st = this.store.state(id).phase;
       if (st === 'missing' || st === 'error') this.fetchModel(id);
     }
@@ -273,16 +186,13 @@ export class VoiceService {
   async transcribe(o: TranscribeInput): Promise<TranscribeResult> {
     // LABIB: this computer hears (the one hearing model people get). Where a person's own providers are offered: the
     // one Settings › Voices picks hears it; with none, or when it fails, this computer does
-    if (!this.offer().providers) return this.transcribeHere(o);
+    if (!this.providers()) return this.transcribeHere(o);
     return this.cloud.transcribe(o, (x) => this.decode(x), (x) => this.transcribeHere(x));
   }
 
   /** LABIB: this computer's own hearing (`transcribe` before cloud voice) */
   private async transcribeHere(o: TranscribeInput): Promise<TranscribeResult> {
-    const rt = this.runtime();
-    // it only reads aloud: no speech model to download, so no "download it" either
-    if (rt.speaks && !rt.supported) throw new RpcError('unsupported', rt.reason ?? 'This computer doesn’t hear speech.');
-    const model = rt.supported ? this.sttModel() : null;
+    const model = this.runtime().supported ? this.sttModel() : null;
     if (!model) throw new RpcError('voice_not_ready', 'The speech model is not downloaded yet. Download it in Settings › Voice.');
     const pcm16 = await this.decode(o);
     const ms = durationMs(pcm16.length, VOICE_PCM_RATE);
@@ -290,45 +200,39 @@ export class VoiceService {
       throw new RpcError('invalid_params', `Recordings can be ${VOICE_MAX_SECONDS / 60} minutes long at most.`);
     }
     if (!pcm16.length) return { text: '', durationMs: 0 };
-    const text = await this.running('stt', () => this.engine().transcribe({ pcm16, model, modelDir: this.store.dir(model), language: this.sttLanguage(model, o.language) }));
+    const text = await this.running(() => this.engine().transcribe({ pcm16, modelDir: this.store.dir(model), language: this.sttLanguage(model, o.language) }));
     return { text: text.replace(/\s+/g, ' ').trim(), durationMs: ms };
   }
 
   /**
-   * Loads the speech model the settings pick and the voice (those on disk) and keeps them loaded `VOICE_WARM_MS`
-   * from now, so a live conversation never waits for a model to load. Says which ones are loaded.
+   * Loads the speech model (if it is on disk) and keeps it loaded `VOICE_WARM_MS` from now, so a live conversation
+   * never waits for it. Says whether it is loaded.
    */
   async warm(only?: 'voice' | 'speech', botId?: string): Promise<{ stt: boolean; tts: boolean }> {
-    const rt = this.runtime();
     // LABIB: Labib's server speaks: it gets its voice ready too while a call is on, in the language spoken here
-    if (only !== 'speech' && this.offer().server) {
+    if (only !== 'speech') {
       const said = this.ctx.s.settings.get().voice.language;
       this.speech.warm(/^[a-z]{2,3}$/.test(said) ? said : /^ar\b/i.test(this.ctx.deps.systemLanguage?.() ?? '') ? 'ar' : 'en', botId);
     }
-    if (!rt.speaks) return { stt: false, tts: false };
-    // a client that hears you itself asks for the voice alone (no 2 GB speech model loaded for nothing), and one
-    // that has the reply read elsewhere for the speech model alone
-    const model = rt.supported && only !== 'voice' ? this.sttModel() : null;
-    const tts = only !== 'speech' ? this.ttsModel() : null;
-    if (!model && !tts) return { stt: false, tts: false };
+    // a client that hears you itself asks for the voice alone (no speech model loaded for nothing)
+    const model = this.runtime().supported && only !== 'voice' ? this.sttModel() : null;
+    if (!model) return { stt: false, tts: false };
     const engine = this.engine();
     engine.hold?.(VOICE_WARM_MS);
-    const load = async (what: string, fn: (() => Promise<void>) | undefined): Promise<boolean> => {
-      if (!fn) return true;
-      try { await fn(); return true; } catch (e) { this.ctx.log.warn(`voice: warming the ${what} failed`, errMsg(e)); return false; }
-    };
-    const [stt, voice] = await Promise.all([
-      model ? load('speech model', engine.warm && (() => engine.warm!({ kind: 'stt', model, modelDir: this.store.dir(model), language: this.sttLanguage(model) }))) : false,
-      tts ? load('voice', engine.warm && (() => engine.warm!({ kind: 'tts', model: tts, voice: voiceFor(tts, this.ctx.s.settings.get().voice.voice), modelDir: this.store.dir(tts) }))) : false,
-    ]);
-    return { stt, tts: voice };
+    try {
+      await engine.warm?.({ modelDir: this.store.dir(model), language: this.sttLanguage(model) });
+      return { stt: true, tts: false };
+    } catch (e) {
+      this.ctx.log.warn('voice: warming the speech model failed', errMsg(e));
+      return { stt: false, tts: false };
+    }
   }
 
   /** LABIB: the streamed readings under way, by the id their caller made up (`voice.speak.stop` ends one) */
   private streams = new Map<string, AbortController>();
 
   /** LABIB: Labib's server reads, so a call's reading can be heard while it is made (`speakStreamed`) */
-  streamsReadings(): boolean { return this.offer().server; }
+  streamsReadings(): boolean { return !this.providers() || !this.cloud.using('tts'); }
 
   /**
    * LABIB: a call's reading heard while it is made (`voice.speak`'s `stream`): each piece of audio goes to `send`
@@ -373,45 +277,31 @@ export class VoiceService {
 
   /* ---------- internals ---------- */
 
-  /**
-   * Whether this computer runs the models (`supported`: it hears and speaks), or reads aloud only (`speaks` without
-   * `supported`), and why not.
-   */
-  private runtime(): { supported: boolean; speaks: boolean; reason?: string } {
+  /** whether this computer runs the speech model, and why not */
+  private runtime(): { supported: boolean; reason?: string } {
     const rt = this.ctx.deps.voiceRuntime;
-    const none = (reason: string) => ({ supported: false, speaks: false, reason });
+    const none = (reason: string) => ({ supported: false, reason });
     if (!rt) return none('Voice is not available in this build.');
     if ('error' in rt) return none(rt.error);
     if (!existsSync(rt.addonPath)) return none('The speech runtime is missing from this build.');
     if (!this.ctx.deps.voiceEngine && !(this.ctx.paths.voiceHostPath && existsSync(this.ctx.paths.voiceHostPath))) {
       return none('The speech runtime is missing from this build.');
     }
-    if (rt.speakOnly) return { supported: false, speaks: true, reason: rt.speakOnly };
-    return { supported: true, speaks: true };
+    return { supported: true };
   }
 
   /**
-   * The language the speech model is told to expect: one it takes ('' = it finds it), from the request or Settings;
-   * 'en-US' is 'en'. A model that takes none gets ''.
+   * The language the speech model is told to expect, from the request or Settings ('en-US' is 'en'). LABIB: the model
+   * must be told (it can't find the language itself): the computer's own when none was picked.
    */
   private sttLanguage(model: VoiceSttModelId, asked?: string): string {
-    // LABIB: a model that must be told the language (the Nano) and wasn't: the computer's own
-    const lang = sttLanguageFor(model, asked ?? this.ctx.s.settings.get().voice.language, this.ctx.deps.systemLanguage?.());
-    return lang === 'auto' ? '' : lang;
+    return sttLanguageFor(model, asked ?? this.ctx.s.settings.get().voice.language, this.ctx.deps.systemLanguage?.());
   }
 
-  /** the speech-to-text model to use: the one picked in Settings, else another one already here */
+  /** the speech model the settings pick, when it is downloaded */
   private sttModel(): VoiceSttModelId | null {
-    const picked = this.sttPick(); // LABIB: of the ones offered
-    if (this.store.onDisk(picked)) return picked;
-    return this.offer().stt.find((id) => this.store.onDisk(id)) ?? null;
-  }
-
-  /** the voice model to read with: the one picked in Settings, else another one already here */
-  private ttsModel(): VoiceTtsModelId | null {
-    const picked = this.ttsPick(); // LABIB: of the ones offered (none today)
-    if (picked && this.store.onDisk(picked)) return picked;
-    return this.offer().tts.find((id) => this.store.onDisk(id)) ?? null;
+    const picked = this.ctx.s.settings.get().voice.sttModel;
+    return this.store.onDisk(picked) ? picked : null;
   }
 
   private engine(): VoiceEngine {
@@ -428,68 +318,27 @@ export class VoiceService {
     void this.store.download(id).catch(() => { /* the store keeps the error for status; logged there */ });
   }
 
-  /** runs `fn` as busy `kind`, saying so in `voice.status`, and turns the engine's failures into RPC errors */
-  private async running<T>(kind: 'stt' | 'tts', fn: () => Promise<T>): Promise<T> {
-    this.busy[kind]++;
+  /** runs `fn` as busy, saying so in `voice.status`, and turns the engine's failures into RPC errors */
+  private async running<T>(fn: () => Promise<T>): Promise<T> {
+    this.busy++;
     this.changed();
     try {
       return await fn();
     } catch (e) {
-      throw toRpcError(e, kind);
+      throw toRpcError(e);
     } finally {
-      this.busy[kind]--;
+      this.busy--;
       this.changed();
     }
   }
 
-  /** LABIB: what `o` says: read by the cloud provider Settings › Voices picks (voiceCloud.ts), else (or when it fails, with a `notice`) here */
-  private async read(o: SpeakInput): Promise<{ reading: Reading; words: string; notice?: string }> {
-    const offer = this.offer();
-    if (!offer.server) return offer.providers ? this.cloud.read(o, (x) => this.readHere(x)) : this.readHere(o);
-    // LABIB: Labib's server reads it, within the account's minutes. When it can't, an offered local voice that is
-    // downloaded reads instead (the slot for one: `VOICE_OFFER.tts`); with none, the failure stands
-    // (`voice_unavailable`) and whoever asked shows the reply as text.
-    try { return await this.speech.read(o); } catch (e) {
-      if (!(e instanceof RpcError) || e.code !== 'voice_unavailable' || !this.runtime().speaks || !this.ttsModel()) throw e;
-      return { ...(await this.readHere(o)), notice: e.message };
-    }
-  }
-
-  /** what `o` says, as words and as samples (LABIB: this computer's own reading, `read` before cloud voice) */
-  private async readHere(o: SpeakInput): Promise<{ reading: Reading; words: string }> {
-    const rt = this.runtime();
-    const model = rt.speaks ? this.ttsModel() : null;
-    if (!model && rt.speaks && !rt.supported) {
-      // it fetches its own voice (`start`); one that failed then is asked for again now
-      this.prepare();
-      throw new RpcError('voice_not_ready', 'The voice is still being set up on this computer. Try again in a minute.');
-    }
-    if (!model) throw new RpcError('voice_not_ready', 'The voice model is not downloaded yet. Download it in Settings › Voice.');
-    const words = cutText(speechText(o.text), VOICE_SPEAK_MAX_CHARS);
-    if (!words) throw new RpcError('invalid_params', 'There are no words to read in that text.');
-    const reads = voiceModelInfo(model).reads ?? ['en'];
-    // a model that reads only some languages reads the rest as its first (Kokoro: English)
-    const asked = o.language ?? speechLanguage(words, 'en');
-    const language = reads.includes(asked) ? asked : reads[0]!;
-    const voice = voiceFor(model, o.voice ?? this.ctx.s.settings.get().voice.voice);
-    const modelDir = this.store.dir(model);
-    // all of it comes back as one recording, so nothing waits on a short first part: whole sentences, never a cut for
-    // a sooner start (a cut inside a sentence is read as a line's end, a pause, and a new line)
-    const parts = speechChunks(words, language, { after: Infinity });
-    const steps = o.live ? TTS_LIVE_STEPS : undefined;
-    const reading = await this.running('tts', async () => {
-      const pieces: Int16Array[] = [];
-      let rate = 0;
-      // the voice reads one language per request and a sentence at a time: part by part, joined
-      for (const text of parts.length ? parts : [words]) {
-        const out = await this.engine().speak({ text, language, model, voice, modelDir, ...(steps ? { steps } : {}) });
-        if (!rate) rate = out.sampleRate;
-        pieces.push(out.sampleRate === rate ? out.pcm16 : resample(out.pcm16, out.sampleRate, rate));
-      }
-      const pcm16 = joinReadings(pieces, rate);
-      return { pcm16, sampleRate: rate, durationMs: durationMs(pcm16.length, rate), language };
-    });
-    return { reading, words };
+  /**
+   * LABIB: what `o` says, read by Labib's server within the account's minutes. When it can't, the failure stands
+   * (`voice_unavailable`) and whoever asked shows the reply as text. Where a person's own providers are offered, the
+   * one Settings › Voices picks reads it, and Labib's server when that fails (with a `notice`).
+   */
+  private read(o: SpeakInput): Promise<{ reading: Reading; words: string; notice?: string }> {
+    return this.providers() ? this.cloud.read(o, (x) => this.speech.read(x)) : this.speech.read(o);
   }
 
   /**
@@ -582,56 +431,12 @@ const asWav = (r: Reading): SpeakResult => ({
 });
 
 /** an engine's failure as what the client reads */
-function toRpcError(e: unknown, kind: 'stt' | 'tts'): RpcError {
+function toRpcError(e: unknown): RpcError {
   if (e instanceof RpcError) return e;
-  const what = kind === 'stt' ? 'hear the recording' : 'read that aloud';
   if (e instanceof VoiceEngineError) {
     if (e.code === 'runtime-unavailable') return new RpcError('unavailable', 'The speech runtime could not start on this computer.', { detail: e.message });
-    if (e.code === 'model-load-failed') {
-      return new RpcError('internal', `The ${kind === 'stt' ? 'speech' : 'voice'} model could not be loaded. Remove it in Settings › Voice and download it again.`, { detail: e.message });
-    }
-    if (e.code === 'timeout') return new RpcError('internal', `It took too long to ${what}.`);
+    if (e.code === 'model-load-failed') return new RpcError('internal', 'The speech model could not be loaded. Remove it in Settings › Voice and download it again.', { detail: e.message });
+    if (e.code === 'timeout') return new RpcError('internal', 'It took too long to hear the recording.');
   }
-  return new RpcError('internal', `Could not ${what}: ${errMsg(e)}`);
-}
-
-/** at most `max` characters, cut after a sentence or a word where it can */
-function cutText(text: string, max: number): string {
-  if (text.length <= max) return text.trim();
-  const head = text.slice(0, max);
-  const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
-  if (sentence > max / 2) return head.slice(0, sentence + 1).trim();
-  const space = head.lastIndexOf(' ');
-  return (space > max / 2 ? head.slice(0, space) : head).trim();
-}
-
-/** below this a sample counts as silence (about -40 dBFS) */
-const QUIET = 330;
-/** silence kept before the first words, between parts and after the last words, in ms */
-const LEAD_MS = 100;
-const GAP_MS = 250;
-const TAIL_MS = 200;
-
-/**
- * The parts' readings as one: Supertonic pads each with ~0.4 s of silence on both sides, which between parts would be
- * a pause of most of a second; each part's silence is trimmed so parts join with a sentence's pause.
- */
-export function joinReadings(parts: Int16Array[], rate: number): Int16Array {
-  const keep = (ms: number) => Math.round((ms / 1000) * rate);
-  const spans = parts.map((p, i) => {
-    let a = 0;
-    while (a < p.length && Math.abs(p[a]!) < QUIET) a++;
-    let b = p.length;
-    while (b > a && Math.abs(p[b - 1]!) < QUIET) b--;
-    // silent through: nothing to keep
-    if (a >= b) return null;
-    const lead = i === 0 ? LEAD_MS : GAP_MS / 2;
-    const tail = i === parts.length - 1 ? TAIL_MS : GAP_MS / 2;
-    return p.subarray(Math.max(0, a - keep(lead)), Math.min(p.length, b + keep(tail)));
-  }).filter((x): x is Int16Array => !!x);
-  if (spans.length === 1) return spans[0]!.slice();
-  const out = new Int16Array(spans.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of spans) { out.set(p, at); at += p.length; }
-  return out;
+  return new RpcError('internal', `Could not hear the recording: ${errMsg(e)}`);
 }

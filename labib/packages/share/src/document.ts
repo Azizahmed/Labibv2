@@ -51,10 +51,12 @@ export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {
   'permissions-policy': 'accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=(), clipboard-read=(), clipboard-write=()',
 };
 
+// `--accent` carries white words in both looks, as the app's own page look does (apps/desktop core/pageDocument.ts); links
+// are words on the page itself, so in dark they take the lighter `--link`.
 const THEME_LIGHT = '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:#ffffff;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);'
-  + `--accent:${LABIB_ACCENT.light};`
+  + `--accent:${LABIB_ACCENT.light};--link:${LABIB_ACCENT.light};`
   + '--c1:#C88840;--c2:#2e8eff;--c3:#3f9f1f;--c4:#B06030;--c5:#8a5cf6;--c6:#e0457b;color-scheme:light;';
-const THEME_DARK = `--bg:${LABIB_TOKENS.dark.surface};--accent:${LABIB_ACCENT.dark};`
+const THEME_DARK = `--bg:${LABIB_TOKENS.dark.surface};--accent:#767b83;--link:${LABIB_ACCENT.dark};`
   + '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);'
   + '--c1:#E8B868;--c2:#4c9dff;--c3:#90c85b;--c4:#f58056;--c5:#b48cff;--c6:#ff6f91;color-scheme:dark;';
 const FONT = '"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
@@ -65,7 +67,7 @@ const BASE = [
   `@media (prefers-color-scheme:dark){:root{${THEME_DARK}}}`,
   'html{background:var(--bg);}',
   'body{margin:0 auto;max-width:960px;padding:24px 16px;background:var(--bg);color:var(--fg);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;}',
-  'a{color:var(--accent);}',
+  'a{color:var(--link);}',
   'h1,h2,h3,h4{margin:0 0 .45em;font-weight:600;line-height:1.25;}',
   'h1{font-size:22px;}h2{font-size:17px;}h3,h4{font-size:15px;}',
   'p{margin:0 0 .75em;}',

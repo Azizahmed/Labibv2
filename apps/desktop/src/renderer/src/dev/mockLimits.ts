@@ -1,13 +1,15 @@
 /**
- * Dev-only: the agents' plan limits in the browser preview (`?limits=low|out|apikey|none`, default a healthy set).
+ * Dev-only: the agents' plan limits in the browser preview (`?limits=low|out|apikey|go|failed|old|loading|none`, default a healthy set).
  * Claude Code on Max with a tight Opus week and a low Fable week; Codex on Plus running low with Codex-Spark used
  * up; OpenCode without a Go plan; a `?profile=` Claude profile on Pro with its 5-hour window used up; Grok on
+ * LABIB: `go`: OpenCode's second account ("Work") has an OpenCode Go plan, its first none; `failed`, `old` and `loading`:
+ * the last read failed, the numbers are hours old, and nothing has been read yet (the rail's rings dimmed or empty).
  * SuperGrok, Cursor on Premium (one weekly window each) and Antigravity's two quota groups, where those agents are on.
  */
 import type { Provider, ProviderLimits } from '@appubot/protocol';
 import { HOUR, MIN, ago } from './mockIds';
 
-export const MOCK_LIMITS_STATES = ['low', 'out', 'apikey', 'none'] as const;
+export const MOCK_LIMITS_STATES = ['low', 'out', 'apikey', 'go', 'failed', 'old', 'loading', 'none'] as const;
 export type MockLimitsState = (typeof MOCK_LIMITS_STATES)[number];
 
 const DAY = 24 * HOUR;
@@ -22,7 +24,8 @@ function nextThursday(): number {
 export function mockLimits(state: MockLimitsState | undefined, providers: readonly Provider[]): ProviderLimits[] {
   const now = Date.now();
   const week = nextThursday();
-  const updatedAt = ago(2 * MIN);
+  if (state === 'loading') return []; // LABIB
+  const updatedAt = ago(state === 'old' || state === 'failed' ? 3 * HOUR : 2 * MIN); // LABIB
   const claude = (providerId: string): ProviderLimits => {
     if (state === 'apikey') return { providerId, status: 'unavailable', message: 'Your own API key: pay as you go, no plan limits', windows: [], updatedAt, source: 'claude' };
     const used5h = state === 'out' ? 100 : state === 'low' ? 85 : 38;
@@ -59,6 +62,14 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
           { id: 'codex-spark:secondary', label: 'Week · GPT-5.5-Codex-Spark', minutes: 10080, usedPercent: 60, resetsAt: now + 2 * DAY + 6 * HOUR, scope: { kind: 'models', slugs: ['gpt-5.5-codex-spark'] }, models: 'GPT-5.5-Codex-Spark' },
         ],
       });
+    } else if (p.profile?.of === 'opencode') { // LABIB: another account, on OpenCode Go
+      out.push({
+        providerId: p.id, plan: 'OpenCode Go', status: 'ok', updatedAt, source: 'opencode-go',
+        windows: [
+          { id: 'go:5h', label: '5-hour', minutes: 300, usedPercent: 24, resetsAt: now + 2 * HOUR, scope: { kind: 'all' } },
+          { id: 'go:week', label: 'Week', minutes: 10080, usedPercent: 51, resetsAt: week, scope: { kind: 'all' } },
+        ],
+      });
     } else if (p.id === 'opencode') {
       out.push({ providerId: p.id, status: 'unavailable', message: 'Your own providers: no plan limits', windows: [], updatedAt, source: 'opencode-go' });
     } else if (p.id === 'grok') {
@@ -79,5 +90,6 @@ export function mockLimits(state: MockLimitsState | undefined, providers: readon
       });
     }
   }
-  return out;
+  // LABIB: the last read failed: its last numbers, or none
+  return state === 'failed' ? out.map((l) => (l.status === 'ok' ? { ...l, status: 'error', message: 'fetch failed' } : l)) : out;
 }

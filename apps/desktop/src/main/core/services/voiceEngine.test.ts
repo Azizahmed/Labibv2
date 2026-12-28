@@ -1,9 +1,7 @@
-import { VOICE_STT_MODEL_IDS } from '@appubot/protocol';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HostRequest } from './voiceHostCore';
-// LABIB: covers the voice models' quicker release and the phone's engine choice
-import { HostVoiceEngine, IDLE_MS, STT_ENGINES, STT_TIMEOUT_MS, VoiceEngineError, ttsVoice, type HostChild } from './voiceEngine';
+import { HostVoiceEngine, IDLE_MS, STT_TIMEOUT_MS, VoiceEngineError, type HostChild } from './voiceEngine';
 
 class FakeChild extends EventEmitter implements HostChild {
   sent: HostRequest[] = [];
@@ -28,41 +26,35 @@ function engine(reply?: (req: HostRequest) => unknown, idleMs?: number) {
   return { e, children };
 }
 
-const echo = (req: HostRequest) => req.type === 'transcribe' ? { id: req.id, text: `heard ${req.pcm16.length}` }
-  : req.type === 'speak' ? { id: req.id, pcm16: new Int16Array(3), sampleRate: 44_100 } : { id: req.id, ok: true };
+const echo = (req: HostRequest) => (req.type === 'transcribe' ? { id: req.id, text: `heard ${req.pcm16.length}` } : { id: req.id, ok: true });
 
 describe('HostVoiceEngine', () => {
-  it('hears and speaks in two hosts of their own, matching answers by id', async () => {
+  it('hears in one host, matching answers by id', async () => {
     const { e, children } = engine(echo);
-    const [a, b, c] = await Promise.all([
-      e.transcribe({ pcm16: new Int16Array(5), model: 'whisper-turbo', modelDir: '/m/w', language: 'hi' }),
-      e.transcribe({ pcm16: new Int16Array(7), model: 'parakeet-tdt-0.6b-v3', modelDir: '/m/p', language: '' }),
-      e.transcribe({ pcm16: new Int16Array(9), model: 'indicconformer-hi', modelDir: '/m/i', language: 'hi' }),
+    const [a, b] = await Promise.all([
+      e.transcribe({ pcm16: new Int16Array(5), modelDir: '/m/n', language: 'ar' }),
+      e.transcribe({ pcm16: new Int16Array(7), modelDir: '/m/n', language: 'en' }),
     ]);
-    expect([a, b, c]).toEqual(['heard 5', 'heard 7', 'heard 9']);
-    const spoken = await e.speak({ text: 'Hi', language: 'en', model: 'supertonic-3', voice: 'M2', modelDir: '/m/t' });
-    expect(spoken.sampleRate).toBe(44_100);
-    expect(children.length).toBe(2);
-    const [stt, tts] = children;
-    expect(stt!.sent.map((r) => r.type === 'transcribe' && r.engine)).toEqual(['whisper', 'nemo-transducer', 'nemo-ctc']);
-    expect(tts!.sent[0]).toMatchObject({ type: 'speak', engine: 'supertonic', speakerId: 6, addonPath: '/x/addon.node', language: 'en' });
+    expect([a, b]).toEqual(['heard 5', 'heard 7']);
+    expect(children.length).toBe(1);
+    expect(children[0]!.sent[0]).toMatchObject({ type: 'transcribe', addonPath: '/x/addon.node', modelDir: '/m/n', language: 'ar' });
     await e.shutdown();
-    expect(stt!.killed && tts!.killed).toBe(true);
+    expect(children[0]!.killed).toBe(true);
   });
 
   it('passes the host’s errors on with their kind', async () => {
     const { e } = engine((req) => ({ id: req.id, error: 'model-load-failed', detail: 'bad file' }));
-    const err = await e.transcribe({ pcm16: new Int16Array(1), model: 'whisper-turbo', modelDir: '/m', language: '' }).catch((x: unknown) => x);
+    const err = await e.transcribe({ pcm16: new Int16Array(1), modelDir: '/m', language: '' }).catch((x: unknown) => x);
     expect(err).toBeInstanceOf(VoiceEngineError);
     expect(err).toMatchObject({ code: 'model-load-failed', message: 'bad file' });
   });
 
   it('a host that exits fails what it was asked; the next request starts a new one', async () => {
     const { e, children } = engine();
-    const p = e.transcribe({ pcm16: new Int16Array(1), model: 'whisper-turbo', modelDir: '/m', language: '' });
+    const p = e.transcribe({ pcm16: new Int16Array(1), modelDir: '/m', language: '' });
     children[0]!.emit('exit', 1, null);
     await expect(p).rejects.toMatchObject({ code: 'host-exited' });
-    const q = e.transcribe({ pcm16: new Int16Array(1), model: 'whisper-turbo', modelDir: '/m', language: '' });
+    const q = e.transcribe({ pcm16: new Int16Array(1), modelDir: '/m', language: '' });
     expect(children.length).toBe(2);
     children[1]!.emit('message', { id: children[1]!.sent[0]!.id, text: 'ok' });
     await expect(q).resolves.toBe('ok');
@@ -71,14 +63,14 @@ describe('HostVoiceEngine', () => {
   it('times out a stuck request and lets an idle host go', async () => {
     vi.useFakeTimers();
     const stuck = engine();
-    const p = stuck.e.transcribe({ pcm16: new Int16Array(1), model: 'whisper-turbo', modelDir: '/m', language: '' });
+    const p = stuck.e.transcribe({ pcm16: new Int16Array(1), modelDir: '/m', language: '' });
     const caught = p.catch((x: unknown) => x);
     vi.advanceTimersByTime(STT_TIMEOUT_MS + 1);
     expect(await caught).toMatchObject({ code: 'timeout' });
     expect(stuck.children[0]!.killed).toBe(true);
 
     const idle = engine(echo, 1000);
-    const r = idle.e.speak({ text: 'x', language: 'en', model: 'supertonic-3', voice: 'F1', modelDir: '/m' });
+    const r = idle.e.warm({ modelDir: '/m', language: '' });
     await vi.advanceTimersByTimeAsync(0);
     await r;
     expect(idle.children[0]!.killed).toBe(false);
@@ -86,12 +78,11 @@ describe('HostVoiceEngine', () => {
     expect(idle.children[0]!.killed).toBe(false);
     vi.advanceTimersByTime(2);
     expect(idle.children[0]!.killed).toBe(true);
-    // LABIB: covers the voice models' quicker release and the phone's engine choice
 
     // default idle timeout releases the voice host after 30s
     expect(IDLE_MS).toBe(30_000);
     const defaultIdle = engine(echo);
-    const d = defaultIdle.e.speak({ text: 'x', language: 'en', model: 'supertonic-3', voice: 'F1', modelDir: '/m' });
+    const d = defaultIdle.e.warm({ modelDir: '/m', language: '' });
     await vi.advanceTimersByTimeAsync(0);
     await d;
     vi.advanceTimersByTime(IDLE_MS - 1);
@@ -104,7 +95,7 @@ describe('HostVoiceEngine', () => {
     vi.useFakeTimers();
     const { e, children } = engine(echo, 1000);
     e.hold(5000);
-    const w = e.warm({ kind: 'tts', model: 'supertonic-3', voice: 'F1', modelDir: '/m' });
+    const w = e.warm({ modelDir: '/m', language: 'ar' });
     await vi.advanceTimersByTimeAsync(0);
     await w;
     expect(children.length).toBe(1);
@@ -117,40 +108,5 @@ describe('HostVoiceEngine', () => {
     expect(children[0]!.killed).toBe(false);
     vi.advanceTimersByTime(200);
     expect(children[0]!.killed).toBe(true);
-  });
-
-  it('asks for fewer passes when told', async () => {
-    const { e, children } = engine(echo);
-    await e.speak({ text: 'Hi', language: 'en', model: 'supertonic-3', voice: 'F1', modelDir: '/m', steps: 5 });
-    await e.speak({ text: 'Hi', language: 'en', model: 'supertonic-3', voice: 'F1', modelDir: '/m' });
-    const sent = children[0]!.sent.map((r) => (r.type === 'speak' ? r.numSteps : null));
-    expect(sent).toEqual([5, undefined]);
-  });
-
-  it('runs every speech model on its engine, Underdog Bark with silence before the words', async () => {
-    const { e, children } = engine(echo);
-    for (const model of VOICE_STT_MODEL_IDS) await e.transcribe({ pcm16: new Int16Array(3), model, modelDir: `/m/${model}`, language: '' });
-    const sent = children[0]!.sent.filter((r) => r.type === 'transcribe');
-    expect(sent.map((r) => r.type === 'transcribe' && r.engine)).toEqual(VOICE_STT_MODEL_IDS.map((m) => STT_ENGINES[m].engine));
-    expect(sent.find((r) => r.modelDir === '/m/bark-3.0-plus')).toMatchObject({ leadMs: 250 });
-    expect(sent.find((r) => r.modelDir === '/m/parakeet-unified-en')).not.toHaveProperty('leadMs');
-    expect(sent.find((r) => r.modelDir === '/m/nemotron-3.5-asr')).toMatchObject({ engine: 'nemo-streaming' });
-  });
-
-  it('reads Kokoro’s voices with their own speaker ids, the British ones with the British lexicon', async () => {
-    expect(ttsVoice('kokoro-en', 'af_heart')).toEqual({ engine: 'kokoro', variant: 'us', speakerId: 3 });
-    expect(ttsVoice('kokoro-en', 'bm_george')).toEqual({ engine: 'kokoro', variant: 'gb', speakerId: 26 });
-    // LABIB: covers the voice models' quicker release and the phone's engine choice
-    expect(ttsVoice('nabra-saudi', 'F4')).toEqual({ engine: 'nabra', speakerId: 0 });
-    // a voice it no longer has reads in its own
-    expect(ttsVoice('nabra-saudi', 'george')).toEqual({ engine: 'nabra', speakerId: 0 });
-    // the small Nabra is read the same way, from its own folder
-    expect(ttsVoice('nabra-saudi-7m', 'af_msa')).toEqual({ engine: 'nabra', speakerId: 0 });
-    // a Supertonic voice on Kokoro reads in its first voice
-    expect(ttsVoice('kokoro-en', 'F1')).toEqual({ engine: 'kokoro', variant: 'us', speakerId: 3 });
-    expect(ttsVoice('supertonic-3', 'af_heart')).toEqual({ engine: 'supertonic', speakerId: 0 });
-    const { e, children } = engine(echo);
-    await e.speak({ text: 'Hi', language: 'en', model: 'kokoro-en', voice: 'bf_emma', modelDir: '/m/k' });
-    expect(children[0]!.sent[0]).toMatchObject({ type: 'speak', engine: 'kokoro', variant: 'gb', speakerId: 21 });
   });
 });

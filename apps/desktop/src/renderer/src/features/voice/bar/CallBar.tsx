@@ -1,31 +1,27 @@
 // The menu bar's voice call: one card driven by voice mode (`useVoiceConversation`). On top the bot, what the call
 // is doing and how long it has run; under it a level meter for whoever speaks; at the bottom Mute, Transcript,
 // Settings and End. Transcript and Settings open inside the card, above the buttons. Built on the app's own kit
-// (components/ui) and theme tokens. Settings: the voice (with a sample), the bot's reasoning effort, the language
-// Whisper hears and the microphone. Hanging up ends voice mode, then the window closes (`onEnd`).
+// (components/ui) and theme tokens. Settings: the bot's reasoning effort, the language it hears and the microphone
+// (LABIB: no voice to pick: Labib's server speaks). Hanging up ends voice mode, then the window closes (`onEnd`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { VOICE_OFFER, findVoiceModel, voiceFor, type Bot, type Settings, type Thread } from '@appubot/protocol';
-import { heardWith } from '../models'; // LABIB
-import { languageChoices, pickedModel } from '@appubot/chat-core';
+import { DEFAULT_VOICE_STT_MODEL, voiceModelInfo, type Bot, type Settings, type Thread } from '@appubot/protocol';
+import { heardLanguage } from '../models'; // LABIB
 import { BotAvatar, Button, FIELD_LABEL, Select, SettingsSegmented, cn } from '../../../components/ui';
-import { Mic, MicOff, PhoneOff, Play, ScrollText, Settings as SettingsIcon, Stop } from '../../../components/ui/icons';
+import { Mic, MicOff, PhoneOff, ScrollText, Settings as SettingsIcon } from '../../../components/ui/icons';
 import { setThreadEffort, updateSettings, useThreadChoices } from '../../../lib/choices';
 import { getState, useStore } from '../../../lib/store';
 import { micDeviceId } from '../audio';
-import { readingLanguage, speaker as reader, useReading } from '../speech';
+import { useReading } from '../speech';
 import { endVoice, replyText, setVoiceInput, setVoiceMuted, useVoiceState, type VoicePhase } from '../useVoiceConversation';
 import css from './CallBar.module.css';
-// LABIB: the call bar's words, its voices and efforts in the interface's language (labib.chat.call.*)
+// LABIB: the call bar's words and efforts in the interface's language (labib.chat.call.*)
 import { getLocale } from '@appubot/chat-core';
 import { effortWords } from '@labib/ui/appWords';
-import { voiceNameWords } from '@labib/ui/chatWords';
 import { t as say, useLocale } from '../../../lib/i18n';
 
 type Panel = 'transcript' | 'settings';
 type Said = { id: string; mine: boolean; text: string };
 
-/** the reader's owner for a voice sample in Settings */
-const SAMPLE = 'callbar-sample';
 const METER_BARS = 21;
 
 // LABIB: keys, said when drawn (labib.chat.call.*)
@@ -94,24 +90,6 @@ function useSaid(threadId: string | null, since: number): Said[] {
   }, [convo, heard, since]);
 }
 
-/** A sample line read in one of the voices; picking it again stops it. */
-function useSample(botName: string) {
-  const [playing, setPlaying] = useState<string | null>(null);
-  useEffect(() => {
-    const done = (owner: string) => { if (owner === SAMPLE) setPlaying(null); };
-    const off = reader.on({ idle: done, error: done });
-    return () => { off(); reader.stop(SAMPLE); };
-  }, []);
-  const toggle = (voice: string) => {
-    reader.stop(SAMPLE);
-    if (playing === voice) { setPlaying(null); return; }
-    const line = `Hi, I'm ${botName}. This is how I sound.`;
-    setPlaying(voice);
-    reader.enqueue(SAMPLE, line, readingLanguage(line), { voice });
-  };
-  return { playing, toggle };
-}
-
 /** Bars that rise from the middle with whoever speaks: the bot's reading level, or the mic's while you talk. */
 function Meter({ who }: { who: 'bot' | 'you' | null }) {
   const bars = useRef<(HTMLSpanElement | null)[]>([]);
@@ -162,43 +140,18 @@ export function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null 
   const voice = useStore((st) => st.settings?.voice);
   const mics = useMicrophones();
   const [mic, setMic] = useState(() => micDeviceId() ?? 'default');
-  const sample = useSample(bot.name);
   if (!voice) return null;
 
   const save = (patch: Partial<Settings['voice']>) => {
     const now = getState().settings;
     if (now) void updateSettings({ voice: { ...now.voice, ...patch } });
   };
-  const tts = pickedModel('tts', voice);
-  // LABIB: Labib's server speaks: a voice is picked here only once one on the device is offered again
-  const voices = VOICE_OFFER.tts.length ? findVoiceModel(tts)?.voices ?? [] : [];
-  const picked = voiceFor(tts, voice.voice);
-  const pickedName = voiceNameWords(voices.find((v) => v.id === picked)?.name ?? picked); // LABIB: «صوت نسائي 1» in Arabic
   const efforts = thread?.efforts ?? [];
-  // LABIB: the languages of the model people get; 'auto' is Labib's own language for one that can't find it itself
-  const heard = heardWith(voice, getLocale());
-  const languages = ['auto', ...languageChoices(heard.sttModel).filter((l) => l !== 'auto')];
+  // LABIB: the languages the hearing model takes; 'auto' is Labib's own language, as it can't find it itself
+  const languages = ['auto', ...voiceModelInfo(DEFAULT_VOICE_STT_MODEL).languages];
 
   return (
     <div className="flex flex-col gap-3 px-3.5 py-3">
-      {voices.length ? (
-        <Row label={say('labib.chat.call.voice')}>
-          <div className="flex items-center gap-1.5">
-            <Select className="min-w-0 flex-1" aria-label={say('labib.chat.call.voice')} value={picked} onChange={(e) => { if (e.target.value !== voice.voice) save({ voice: e.target.value }); }}>
-              {voices.map((v) => (
-                <option key={v.id} value={v.id}>{v.about ? `${voiceNameWords(v.name)} · ${v.about}` : voiceNameWords(v.name)}</option>
-              ))}
-            </Select>
-            <Button
-              size="icon"
-              icon={sample.playing === picked ? Stop : Play}
-              aria-label={sample.playing === picked ? say('labib.chat.call.stopSample', { name: pickedName }) : say('labib.chat.call.hear', { name: pickedName })}
-              title={say(sample.playing === picked ? 'labib.chat.call.stopSampleShort' : 'labib.chat.call.hearThis')}
-              onClick={() => sample.toggle(picked)}
-            />
-          </div>
-        </Row>
-      ) : null}
       {thread && efforts.length > 1 ? (
         <Row label={say('labib.chat.call.effort')}>
           <SettingsSegmented
@@ -209,13 +162,11 @@ export function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null 
           />
         </Row>
       ) : null}
-      {languages.length ? (
-        <Row label={say('labib.chat.call.language')}>
-          <Select aria-label={say('labib.chat.call.language')} value={voice.language === 'auto' ? 'auto' : heard.language} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
-            {languages.map((l) => <option key={l} value={l}>{languageLabel(l)}</option>)}
-          </Select>
-        </Row>
-      ) : null}
+      <Row label={say('labib.chat.call.language')}>
+        <Select aria-label={say('labib.chat.call.language')} value={voice.language === 'auto' ? 'auto' : heardLanguage(voice, getLocale())} onChange={(e) => { if (e.target.value !== voice.language) save({ language: e.target.value }); }}>
+          {languages.map((l) => <option key={l} value={l}>{languageLabel(l)}</option>)}
+        </Select>
+      </Row>
       {mics.length ? (
         <Row label={say('labib.chat.call.microphone')}>
           <Select aria-label={say('labib.chat.call.microphone')} value={mic} onChange={(e) => { setMic(e.target.value); setVoiceInput(e.target.value === 'default' ? null : e.target.value); }}>
@@ -286,7 +237,6 @@ export function CallBar({
     if (hungUp.current) return;
     hungUp.current = true;
     endVoice();
-    reader.stop(SAMPLE);
     setPanel(null);
     setLeaving(true);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

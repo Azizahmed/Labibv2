@@ -1,6 +1,6 @@
 // LABIB: About and What's new as one page, alone at the foot of Settings' column (wave 5, #7, #9 and #11). About keeps
-// its order (the app, Links, Developer), What's new comes after Developer and View credits is the last thing on the
-// page; no separate licence row. In the column About sits under the four groups, outside them, set apart by a hairline,
+// its order (the app, Links, Developer), What's new comes last, after Developer; View credits is hidden for now (nav.ts
+// `SHOW_CREDITS`) and there is no separate licence row. In the column About sits under the four groups, outside them, set apart by a hairline,
 // and there is no What's new entry. In English and in Arabic.
 import { createElement } from 'react';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { ORIGIN, RELEASES, TRANSLATIONS, addTranslations, creditGroups, setLocal
 import { installTranslations } from '@labib/ui/i18n';
 import { WHATS_NEW_ANCHOR, setState, ui, useStore, type SettingsSection } from '../../lib/store';
 import { SettingsPage } from './SettingsView';
-import { CREDITS_TITLE, LINKS_TITLE, settingAnchorId, settingsPage } from './nav';
+import { CREDITS_TITLE, LINKS_TITLE, SETTINGS_SEARCH_ENTRIES, SHOW_CREDITS, settingAnchorId, settingsPage } from './nav';
 import { creditGroupWords, creditUsedWords, st } from './settingsWords';
 
 beforeAll(async () => {
@@ -40,22 +40,25 @@ const page = (html: string) => html.slice(html.indexOf('</nav>'));
 const order = (html: string, marks: string[]) => marks.map((m) => page(html).indexOf(m));
 
 describe('About, one page with What’s new', () => {
-  it('keeps its order, then What’s new, with View credits the last thing on it', () => {
+  it('keeps its order, with What’s new the last thing on it', () => {
     const html = draw('about');
-    const at = order(html, ['Version ', `id="${settingAnchorId(LINKS_TITLE)}"`, '>Developer<', `id="${WHATS_NEW_ANCHOR}"`, `id="${settingAnchorId(CREDITS_TITLE)}"`]);
+    const at = order(html, ['Version ', `id="${settingAnchorId(LINKS_TITLE)}"`, '>Developer<', `id="${WHATS_NEW_ANCHOR}"`]);
     expect(at.every((i) => i > 0), JSON.stringify(at)).toBe(true);
     expect(at).toEqual([...at].sort((a, b) => a - b));
-    // What's new under its heading, with every day's first note; nothing but the credits' button after it
-    const wn = page(html).slice(at[3]!, at[4]!);
+    // What's new under its heading, with every day's first note, and no group after it
+    const wn = page(html).slice(at[3]!);
+    expect(wn.match(/<h2[^>]*>[^<]*<\/h2>/g)).toHaveLength(1);
     expect(wn).toMatch(/<h2[^>]*>What’s new<\/h2>/);
     expect(wn).toContain(RELEASES[0]!.features[0]!.title.replace(/’/g, '’'));
-    const tail = page(html).slice(at[4]!);
-    expect(tail).toContain('>View credits<');
-    expect(tail).not.toMatch(/<section|<h2/);
   });
 
-  it('shows no licence row of its own (the licences are in View credits)', () => {
-    expect(page(draw('about'))).not.toMatch(/>Licen[cs]es?</);
+  it('hides View credits for now, on the page and in the search, and shows no licence row', () => {
+    expect(SHOW_CREDITS).toBe(false);
+    const html = page(draw('about'));
+    expect(html).not.toContain('View credits');
+    expect(html).not.toContain(settingAnchorId(CREDITS_TITLE));
+    expect(SETTINGS_SEARCH_ENTRIES.some((e) => e.title === CREDITS_TITLE)).toBe(false);
+    expect(html).not.toMatch(/>Licen[cs]es?</);
   });
 
   it('says what it holds in its line', () => {
@@ -88,14 +91,14 @@ describe('Settings’ column', () => {
 });
 
 describe('in Arabic', () => {
-  it('says About, its What’s new and the credits in Arabic, the notes in Arabic too', () => {
+  it('says About, its What’s new in Arabic, the notes in Arabic too, and no View credits', () => {
     setLocale('ar', false);
     const html = draw('about');
     expect(column(html)).toMatch(/data-settings-page="about"[^>]*>.*حول لبيب<\/span>/s);
     // drawn with its مدة, read out without it
     expect(page(html)).toMatch(/<h2 aria-label="ما الجديد"[^>]*>ما الجديــد<\/h2>/);
     expect(page(html)).toContain(RELEASES[0]!.features[0]!.ar!.title);
-    expect(page(html)).toContain('>عرض الشكر والتقدير<');
+    expect(page(html)).not.toContain('عرض الشكر والتقدير');
   });
 });
 

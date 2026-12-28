@@ -731,6 +731,8 @@ To build:
 - Update the tests that expect it: `aboutPage.test.ts`, and any search test that finds "Credits".
 - Put the credits on a small "Licences" page on the website, Arabic and English, linked quietly from the footer. It goes live before the button is hidden.
 
+**Built on `final-touches`, 2026-12-28.** The button and its search row are behind one name, `SHOW_CREDITS` in `apps/desktop/src/renderer/src/features/settings/nav.ts` (`false`; `true` brings both back). **Release order: the website's Licences page must be live before any release of the app or the web app with the button hidden**, because it becomes the only place a person can find the link Rare UI's licence asks for.
+
 #### 10b. Clean the credits list first
 
 > Yeah, go with that, but the credits, some of them, they are not used anymore, like the voices and many, many things, it's not be used at all. I removed them as it's been part of the appubot

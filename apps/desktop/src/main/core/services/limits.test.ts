@@ -5,10 +5,10 @@ import { delimiter, join } from 'node:path';
 import { ProviderLimitsSchema } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { checkRole } from '../handlers';
-import { FakeRuntime } from '../testing/fakeRuntime';
+import { FAKE_PROVIDERS, FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
 import { lastRateLimitsLine, newestRollout } from './limits';
-import type { LimitsFetch } from './limits/probes';
+import { openCodeGoUsage, type LimitsFetch } from './limits/probes';
 import { codexRateLimitsOf } from './usageLogs';
 
 const NOW = Date.now();
@@ -96,7 +96,7 @@ describe('LimitsService', () => {
     expect(fake.extCalls).toEqual([{ providerId: 'grok', method: '_x.ai/billing', params: {} }]);
     expect(limits.find((l) => l.providerId === 'cursor')).toMatchObject({ plan: 'Premium', status: 'ok', source: 'cursor', windows: [expect.objectContaining({ id: 'cursor:total', label: 'Week', usedPercent: 6.7 })] });
     // no Kimi sign-in on this computer: nothing to show, not an error
-    expect(limits.find((l) => l.providerId === 'kimi')).toMatchObject({ status: 'unavailable', source: 'kimi', message: 'Not signed in to Kimi Code here' });
+    expect(limits.find((l) => l.providerId === 'kimi')).toMatchObject({ status: 'unavailable', source: 'none', message: 'Not signed in to Kimi Code here' });
     const agy = limits.find((l) => l.providerId === 'antigravity-acp')!;
     expect(agy).toMatchObject({ status: 'ok', source: 'antigravity' });
     expect(agy.windows.map((w) => [w.id, w.usedPercent])).toEqual([['agy:gemini-models:5h', 0], ['agy:gemini-models:week', 0], ['agy:claude-and-gpt-models:5h', 0], ['agy:claude-and-gpt-models:week', 60]]);
@@ -202,5 +202,102 @@ describe('LimitsService', () => {
     const codex = s().limits.list().find((l) => l.providerId === 'codex')!;
     expect(codex.windows.find((w) => w.id === 'codex:primary')!.usedPercent).toBe(55);
     expect(codex.windows.find((w) => w.id === 'codex:secondary')!.usedPercent).toBe(40);
+  });
+});
+
+/** LABIB: what the rail's rings stand on (the owner, 2026-12-28 #7): one order, kept numbers, each account its own */
+describe('LimitsService, for the rail’s rings', () => {
+  let root: string; let core: Core; let fake: FakeRuntime;
+  const pathBefore = process.env.PATH;
+  let claudeAnswer: () => unknown;
+  const good = () => ({ subscription_type: 'max', rate_limits_available: true, rate_limits: { five_hour: { utilization: 38, resets_at: iso(NOW + 3_600_000) } } });
+  /** the keys with an OpenCode Go plan */
+  const goKeys: Record<string, number> = { 'go-work': 20 };
+  const go = { id: 'opencode', name: 'OpenCode', command: 'fake-opencode', args: ['acp'], env: {}, builtin: true, enabled: true };
+  const start = async () => {
+    core = createCore({
+      paths: { dataDir: join(root, 'data'), botsRoot: join(root, 'bots'), filesDir: join(root, 'data', 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
+      runtime: (hooks) => { fake = new FakeRuntime(hooks); return fake; },
+      openExternal: () => undefined, openTerminal: () => undefined, nativeNotify: async () => ({ shown: false, error: 'test' }),
+      version: '2026.11.06', hostName: 'Test Mac', log: silentLogger, validate: true, port: 0, quiet: true, homeDir: join(root, 'home'),
+      computerBackends: () => [], helperTransport: () => null, freeAgentInstall: async () => ({ ok: true, output: '' }),
+      fetch: (async (_url: unknown, init?: RequestInit) => {
+        const key = new Headers(init?.headers).get('authorization')?.replace('Bearer ', '') ?? '';
+        return key in goKeys ? Response.json({ usage: { rolling: { status: 'ok', percent: goKeys[key], resetsAt: iso(NOW + 3_600_000) } } }) : Response.json({}, { status: 403 });
+      }) as typeof fetch,
+      limitsFetch: { claude: async () => claudeAnswer() as never, codex: () => Promise.reject(new Error('no')), opencodeGo: openCodeGoUsage },
+    });
+    await core.start();
+  };
+  const list = () => core.services.limits.list();
+  const of = (id: string) => list().find((l) => l.providerId === id);
+  const read = async (id: string) => {
+    const e = (core.services.limits as unknown as { entries: Map<string, { fetchedAt?: number; failedAt?: number }> }).entries.get(id);
+    if (e) { e.fetchedAt = undefined; e.failedAt = undefined; }
+    await core.services.limits.request('', [id], 'force');
+    return of(id);
+  };
+  beforeAll(async () => {
+    root = mkdtempSync(join(tmpdir(), 'labib-rings-'));
+    mkdirSync(join(root, 'bin')); mkdirSync(join(root, 'home'));
+    for (const cli of ['claude', 'codex']) {
+      if (process.platform === 'win32') writeFileSync(join(root, 'bin', `${cli}.cmd`), '@exit /b 0\r\n');
+      else writeFileSync(join(root, 'bin', cli), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    }
+    process.env.PATH = `${join(root, 'bin')}${delimiter}${pathBefore ?? ''}`;
+    FAKE_PROVIDERS.push(go);
+    claudeAnswer = good;
+    await start();
+    await core.services.providers.refresh();
+  });
+  afterAll(async () => {
+    await core.stop();
+    FAKE_PROVIDERS.splice(FAKE_PROVIDERS.indexOf(go), 1);
+    process.env.PATH = pathBefore;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('reads each OpenCode account’s own Go plan, from its own folder: numbers with one, no limits without', async () => {
+    const keyIn = (dir: string, key: string) => { mkdirSync(join(dir, 'opencode'), { recursive: true }); writeFileSync(join(dir, 'opencode', 'auth.json'), JSON.stringify({ 'opencode-go': { type: 'api', key } })); };
+    keyIn(join(root, 'home', '.local', 'share'), 'zen-only');
+    for (const name of ['Work', 'Empty']) await core.services.providers.addProfile({ of: 'opencode', name });
+    keyIn(join(root, 'data', 'profiles', 'opencode', 'work'), 'go-work');
+    // the Mac's older place, account 1's, is no other account's sign-in
+    keyIn(join(root, 'home', 'Library', 'Application Support'), 'go-work');
+    await core.services.providers.refresh();
+    expect(await read('opencode@work')).toMatchObject({ status: 'ok', source: 'opencode-go', windows: [{ usedPercent: 20 }] });
+    expect(await read('opencode')).toMatchObject({ status: 'unavailable', message: 'No OpenCode Go subscription', windows: [] });
+    expect(await read('opencode@empty')).toMatchObject({ status: 'unavailable', message: 'Your own providers: no plan limits', windows: [] });
+  });
+
+  it('lists them in the agents’ order, not the order they answered in', async () => {
+    await read('claude-code');
+    const order = core.services.providers.list().map((p) => p.id);
+    const ids = list().map((l) => l.providerId);
+    expect(ids).toContain('claude-code');
+    expect(ids).toEqual(order.filter((id) => ids.includes(id)));
+  });
+
+  it('keeps Claude’s last numbers when an answer comes without any', async () => {
+    claudeAnswer = () => ({ subscription_type: 'max', rate_limits_available: true, rate_limits: null });
+    expect(await read('claude-code')).toMatchObject({ status: 'error', message: 'Claude answered without usage numbers', windows: [{ usedPercent: 38 }] });
+    claudeAnswer = good;
+    expect(await read('claude-code')).toMatchObject({ status: 'ok' });
+  });
+
+  it('has the last numbers right after a restart, before the agents are looked for', async () => {
+    const before = list();
+    await core.stop();
+    let seen: unknown;
+    const detect = FakeRuntime.prototype.detectProviders;
+    FakeRuntime.prototype.detectProviders = () => new Promise(() => undefined);
+    try {
+      await start();
+      expect(core.services.providers.list().find((p) => p.id === 'claude-code')!.installed).toBe(false);
+      seen = list();
+    } finally { FakeRuntime.prototype.detectProviders = detect; }
+    expect(seen).toEqual(before);
+    await core.services.providers.refresh();
+    expect(list()).toEqual(before);
   });
 });

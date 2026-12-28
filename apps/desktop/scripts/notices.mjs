@@ -63,26 +63,9 @@ const ORIGIN = (() => {
   return { name: field('name'), url: field('url'), used: field('used'), notice: texts.notice.trim(), license: texts.license.trim() };
 })();
 
-/** The speech models Settings › Voice downloads on first use (from Hugging Face; not part of the app). */
+/** The speech model dictation downloads on first use (from Hugging Face; not part of the app). LABIB: the one people get. */
 const MODELS = [
-  { name: 'Parakeet Unified English 0.6B', by: 'NVIDIA', license: 'NVIDIA Open Model License', url: 'https://huggingface.co/nvidia/parakeet-unified-en-0.6b', note: 'Converted for sherpa-onnx by csukuangfj (int8). License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/' },
-  { name: 'Cohere Transcribe 03-2026', by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-03-2026', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
-  // LABIB: the licences of the Arabic voice models (Cohere Transcribe Arabic, Nabra Saudi) and Kokoro fp32
-  { name: 'Cohere Transcribe Arabic 07-2026', by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026', note: 'Converted for sherpa-onnx by alkaoudabdullah (int8).' },
-  { name: 'Whisper large-v3 turbo', by: 'OpenAI', license: 'MIT', url: 'https://huggingface.co/openai/whisper-large-v3-turbo', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
-  { name: 'Parakeet TDT 0.6B v2', by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
-  { name: 'Parakeet TDT 0.6B v3', by: 'NVIDIA', license: 'CC BY 4.0', url: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3', note: 'Converted for sherpa-onnx by csukuangfj (int8).' },
-  { name: 'Qwen3-ASR 0.6B', by: 'Qwen (Alibaba Cloud)', license: 'Apache 2.0', url: 'https://huggingface.co/Qwen/Qwen3-ASR-0.6B', note: 'Exported to ONNX by Wasser1462 (int8), packaged for sherpa-onnx by csukuangfj.' },
-  { name: 'SenseVoice Small', by: 'FunAudioLLM (Alibaba)', license: 'FunASR Model License', url: 'https://huggingface.co/FunAudioLLM/SenseVoiceSmall', note: 'Converted for sherpa-onnx by csukuangfj (int8). License: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE' },
-  { name: 'Underdog Bark 3.0 Plus', by: 'Conway Research', license: 'CC BY 4.0', url: 'https://huggingface.co/ConwayResearch/Underdog-Bark-3.0-Plus', note: 'Derived from NVIDIA Parakeet TDT 0.6B v3 and Moondream parakeet-ultra (CC BY 4.0). Converted for sherpa-onnx by velddev (int8): https://huggingface.co/velddev/Underdog-Bark-3.0-Plus-sherpa-onnx' },
-  { name: 'Underdog Bark 3.0 Clean', by: 'Conway Research', license: 'CC BY 4.0', url: 'https://huggingface.co/ConwayResearch/Underdog-Bark-3.0-Clean', note: 'Derived from NVIDIA Parakeet TDT 0.6B v3 and Moondream parakeet-ultra (CC BY 4.0). Converted for sherpa-onnx by velddev (int8): https://huggingface.co/velddev/Underdog-Bark-3.0-Clean-sherpa-onnx' },
-  { name: 'Nemotron 3.5 ASR streaming 0.6B', by: 'NVIDIA', license: 'OpenMDW 1.1', url: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b', note: 'Converted for sherpa-onnx by csukuangfj (int8, 1.12 s chunks). License: https://openmdw.ai/license/1-1/' },
-  { name: 'IndicConformer (Hindi)', by: 'AI4Bharat', license: 'MIT', url: 'https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual', note: 'Converted for sherpa-onnx by Parismita Global Solutions (Apache 2.0).' },
-  { name: 'Supertonic 3', by: 'Supertone Inc.', license: 'OpenRAIL-M', url: 'https://huggingface.co/Supertone/supertonic-3', note: 'Its license limits how the model may be used: https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE' },
-  // LABIB: the licences of the Arabic voice models (Cohere Transcribe Arabic, Nabra Saudi) and Kokoro fp32
-  { name: 'Kokoro 82M v1.0', by: 'hexgrad', license: 'Apache 2.0', url: 'https://huggingface.co/hexgrad/Kokoro-82M', note: 'Converted for sherpa-onnx by csukuangfj (fp32), with its English lexicons.' },
-  { name: 'Nabra-Saudi-82M', by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-82M', note: 'nabra_saudi_82m_v0.pth exported for sherpa-onnx (fp32); its voice pack and symbols are Nabra-82M’s. Downloaded on first use, with piper-phonemize (espeak-ng 1.52, GPL-3.0-or-later, https://github.com/csukuangfj/piper-phonemize), which is not part of this app.' },
-  { name: 'Nabra-Saudi-7M', by: 'oddadmix', license: 'Apache 2.0', url: 'https://huggingface.co/oddadmix/Nabra-Saudi-7M', note: 'nabra_saudi_7m.pth (distilled from Nabra-Saudi-82M) exported for sherpa-onnx (fp32); its voice pack and symbols are Nabra-Saudi-82M’s. Downloaded on first use, with piper-phonemize (espeak-ng 1.52, GPL-3.0-or-later, https://github.com/csukuangfj/piper-phonemize), which is not part of this app.' },
+  { name: 'Cohere Transcribe 2 Nano', by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano', note: 'Converted to ONNX (int4) by whisperian, laid out for sherpa-onnx by Sporer and choppli.' },
 ];
 
 /* ---------- collecting packages ---------- */

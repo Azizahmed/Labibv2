@@ -1,15 +1,14 @@
 /**
- * The phone's own voice, downloaded after install (core/voice/phonePack.ts). `useVoiceSetup` gives a voice use (a
- * call, the composer's mic) the sheet that asks first: what downloads and why (no speech model is in the app), each
- * model and its size, the total, whether the phone is on Wi-Fi, the room free; then Download (on Wi-Fi now, or
+ * The phone's own hearing, downloaded after install (core/voice/phonePack.ts). `useVoiceSetup` gives a voice use (a
+ * call, the composer's mic) the sheet that asks first: what downloads and why (no speech model is in the app), its
+ * size, the total, whether the phone is on Wi-Fi, the room free; then Download (on Wi-Fi now, or
  * "when on Wi-Fi" from mobile data), Use my computer for now, or Not now. `PackStatus` is the download as one line
  * with its bar and its buttons (pause, resume, continue on mobile data), for Settings › Voice and the call.
  */
 import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { findVoiceModel, type VoiceModelId } from '@appubot/protocol';
 import { modelSize } from '../../core/voice/phoneModels';
-import { netHint, type PackItem, type PackState } from '../../core/voice/phonePack';
+import { netHint, type PackState } from '../../core/voice/phonePack';
 import {
   chooseComputerVoice, currentPack, currentPackState, downloadPack, isWaitingForWifi, networkNow, pausePack, refreshSpace,
   voiceStore,
@@ -26,13 +25,6 @@ const share = (x: number) => Math.floor(Math.max(0, Math.min(1, x)) * 100);
 export const pct = (x: number) => `\u2066${share(x)}%\u2069`;
 
 export const useVoiceModel = () => useSyncExternalStore(voiceStore.subscribe, voiceStore.get, voiceStore.get);
-
-/** What a model does in the pack, in words: the main voice by the language it reads. */
-export function roleKey(it: PackItem): string {
-  if (it.role !== 'voice') return `vsetup.role.${it.role}`;
-  const reads = findVoiceModel(it.id)?.reads ?? [];
-  return reads.length === 1 && (reads[0] === 'ar' || reads[0] === 'en') ? `vsetup.role.reader-${reads[0]}` : 'vsetup.role.voice';
-}
 
 export type SetupChoice = 'download' | 'computer' | 'later';
 
@@ -69,7 +61,7 @@ function SetupSheet({ visible, canComputer, onDone }: { visible: boolean; canCom
               <View key={it.id} style={[styles.item, i > 0 && styles.line]}>
                 <View style={{ flex: 1, gap: 2 }}>
                   {/* what it does, never which model it is: nobody picks it (item 76) */}
-                  <AppText weight="semibold">{t(roleKey(it) as never)}</AppText>
+                  <AppText weight="semibold">{t('vsetup.role.hearing')}</AppText>
                 </View>
                 {v.models[it.id]?.phase === 'ready' ? <Icon name="check" size={18} color={c.success} /> : <AppText size="small" tone="muted">{sizeLtr(it.bytes)}</AppText>}
               </View>
@@ -168,9 +160,6 @@ export function PackStatus({ onStart, compact }: { onStart: () => void; compact?
     </View>
   );
 }
-
-/** the ids of the pack (for a screen's list of rows) */
-export const packIds = (): VoiceModelId[] => currentPack().map((x) => x.id);
 
 const useStyles = makeStyles(({ c }) => ({
   scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },

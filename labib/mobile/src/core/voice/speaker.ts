@@ -1,6 +1,6 @@
 /**
  * Reading aloud on the phone: the desktop's `Speaker` (features/voice/speech.ts) with its sound made by whatever reads
- * (the phone's own voice model, or the paired computer's `voice.speak`) and played by the native player. Texts queue
+ * (the paired computer's `voice.speak`, Labib's server behind it) and played by the native player. Texts queue
  * by owner (a reply's message id, or a sample); each part is made while the one before plays (a pipeline of one), small
  * parts queued meanwhile join into one, no more than `SPEECH_PART_GROWTH` times the part before it, so the voice runs
  * on without gaps. A part that fails to be made is asked for once more, then skipped (an `error`, never a stalled
@@ -16,7 +16,7 @@ export const SPEAK_TRIES = 2;
 export const STALL_MS = 3000;
 
 /** `botId`: the bot whose reply it is, so the computer reads it in that bot's own voice (`voice.speak`'s `botId`) */
-export interface Part { owner: string; text: string; language: SpeechLanguage; live?: boolean; voice?: string; botId?: string }
+export interface Part { owner: string; text: string; language: SpeechLanguage; live?: boolean; botId?: string }
 
 /** What makes and plays the sound. */
 export interface StreamedSpeech {
@@ -115,13 +115,13 @@ export class Speaker {
   }
 
   /** Queue words to read (plain text, as `speechText` gives). */
-  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: string; botId?: string } = {}): void {
+  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; botId?: string } = {}): void {
     const t = text.trim();
     if (!t) return;
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
     for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) {
-      this.queue.push({ owner, text: part, language, ...(o.live ? { live: true } : {}), ...(o.voice ? { voice: o.voice } : {}), ...(o.botId ? { botId: o.botId } : {}) });
+      this.queue.push({ owner, text: part, language, ...(o.live ? { live: true } : {}), ...(o.botId ? { botId: o.botId } : {}) });
     }
     this.prefetch();
     void this.pump();

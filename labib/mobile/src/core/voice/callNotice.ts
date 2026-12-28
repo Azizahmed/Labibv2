@@ -1,7 +1,6 @@
 /**
  * What the call screen says above its canvas (app/voice/[id].tsx): that the computer hears for this phone while its
- * voice downloads (both hearing and reading, or only the half whose model isn't here yet), that the call waits for that
- * download, or what went wrong, each with what can be done about it.
+ * hearing downloads, that the call waits for that download, or what went wrong, each with what can be done about it.
  * Pure: the screen draws it.
  *
  * The download's progress (`progress`) is a line of its own, never one of the small buttons in `actions`: in that row
@@ -39,7 +38,7 @@ export interface CallNoticeInput {
   /** how far, as the words show it ("18%") */
   percent: string;
   /**
-   * the computer's cloud voice provider failed and its own model heard or read instead: the computer's line for each
+   * the computer's cloud voice provider failed and its own model heard, or Labib's voice read, instead: the computer's line for each
    * half (`voice.transcribe` / `voice.speak`'s `notice`), null when that half went as picked
    */
   fallback?: { hear: string | null; speak: string | null };
@@ -52,18 +51,13 @@ export const callWaiting = (i: Pick<CallNoticeInput, 'error' | 'downloading'>): 
 export function callNotices(i: CallNoticeInput): CallNotice[] {
   const out: CallNotice[] = [];
   const percent = { percent: i.percent };
-  // through the computer only because the phone's models aren't there yet (not when the person chose the computer)
-  const hear = i.where.hear === 'computer';
-  const speak = i.where.speak === 'computer';
-  if ((hear || speak) && i.where.why === 'not-downloaded') {
-    // what the computer does for the phone: only hearing while the phone reads, only reading while the phone hears,
-    // else both (the words for both)
-    const half = hear && i.where.speak === 'phone' ? '.hear' : speak && i.where.hear === 'phone' ? '.speak' : '';
+  // through the computer only because the phone's hearing isn't there yet (not when the person chose the computer)
+  if (i.where.hear === 'computer' && i.where.why === 'not-downloaded') {
     out.push(i.downloading
-      ? { key: 'away', words: { key: `voice.fallback.downloading${half}`, params: percent }, tone: 'muted', progress: true, actions: [] }
-      : { key: 'away', words: { key: `voice.fallback${half}` }, tone: 'muted', progress: false, actions: ['download-them'] });
+      ? { key: 'away', words: { key: 'voice.fallback.downloading', params: percent }, tone: 'muted', progress: true, actions: [] }
+      : { key: 'away', words: { key: 'voice.fallback' }, tone: 'muted', progress: false, actions: ['download-them'] });
   }
-  // the computer's cloud voice failed, so its own model stood in: the phone's words, with the computer's line under them
+  // the computer's cloud voice failed, so Labib's own stood in: the phone's words, with the computer's line under them
   for (const half of ['hear', 'speak'] as const) {
     const line = i.fallback?.[half];
     if (line) out.push({ key: `cloud.${half}`, words: { key: `voice.cloudFallback.${half}` }, detail: line, tone: 'muted', progress: false, actions: [] });

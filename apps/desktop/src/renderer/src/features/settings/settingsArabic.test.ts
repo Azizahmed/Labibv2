@@ -1,15 +1,14 @@
 // LABIB: whole file (العربية 6): Settings and the Vault say nothing in English inline any more, every title they show
-// has its Arabic, and what chat-core hands them in English (a voice model's line, an import's notes, a password
+// has its Arabic, and what chat-core hands them in English (an import's notes, a password
 // file's refusal) reads in Arabic in an Arabic window and exactly as it came in an English one.
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
-import { VOICE_MODELS } from '@appubot/protocol';
 import { installTranslations } from '@labib/ui/i18n';
 import {
-  importNoteWords, importSummaryWords, passwordErrorWords, st, stn, titleWords, voiceFactsWords, voiceOptionWords, voiceSpeaksWords,
+  importNoteWords, importSummaryWords, passwordErrorWords, st, stn, titleWords,
 } from './settingsWords';
 
 const ROOT = join(__dirname, '../../../../../../..');
@@ -110,14 +109,7 @@ describe('Settings and the Vault in Arabic', () => {
     expect(importSummaryWords({ memory: ['a', 'b'], routines: [], skills: [{} as never] })).toBe('ذكريان · مهارة واحدة');
   });
 
-  it('say chat-core’s English about voice models, imports and password files in Arabic', () => {
-    expect(voiceSpeaksWords('14 languages')).toBe(stn('voice.langs', 14));
-    expect(voiceSpeaksWords('14 languages')).not.toMatch(/languages/);
-    for (const m of VOICE_MODELS) {
-      expect(voiceFactsWords(m), m.id).not.toMatch(/\b(languages|voices?|wrong|Under)\b/);
-      expect(st(`voice.about.${m.id}`), m.id).toMatch(/[؀-ۿ]/);
-    }
-    expect(voiceOptionWords({ name: 'Female 1' })).toBe(st('voice.who.Female', { n: '1' }));
+  it('say chat-core’s English about imports and password files in Arabic', () => {
     expect(importNoteWords('Bot 2 has no name, so it was left out.')).toBe('الوكيل 2 بلا اسم، فتُرك.');
     expect(importNoteWords('Something new from chat-core.')).toBe('Something new from chat-core.');
     expect(passwordErrorWords('This file has 6,000 rows, more than Labib brings in at once (5,000).')).toMatch(/6,000/);
@@ -129,7 +121,6 @@ describe('Settings and the Vault in Arabic', () => {
     try {
       expect(stn('imp.import', 1)).toBe('Import 1 agent');
       expect(stn('imp.import', 3)).toBe('Import 3 agents');
-      expect(voiceSpeaksWords('14 languages')).toBe('14 languages');
       expect(importNoteWords('Bot 2 has no name, so it was left out.')).toBe('Bot 2 has no name, so it was left out.');
       expect(titleWords('Speech')).toBe('Speech');
       expect(importSummaryWords({ memory: ['a'], routines: [{} as never, {} as never], skills: [] })).toBe('1 memory · 2 routines');

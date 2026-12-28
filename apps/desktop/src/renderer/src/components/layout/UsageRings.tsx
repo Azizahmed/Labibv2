@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { LimitWindow, Provider, ProviderLimits } from '@appubot/protocol';
-import { agentDisplayName, extraUsageText, intlLocale, limitsStatusText, providerMark, resetText } from '@appubot/chat-core';
+import { agentDisplayName, extraUsageText, intlLocale, providerMark, resetText } from '@appubot/chat-core';
+import { limitsMessageWords, limitsStatusWords, updatedAgoWords } from '@labib/ui/accountPages'; // LABIB: why a ring has no numbers, in both languages
 import { providerBase } from '@appubot/protocol';
 import { create } from 'zustand';
 import { Eye, EyeOff, Gauge, SquareTerminal } from '../ui/icons';
@@ -13,20 +14,15 @@ import { refreshLimits, useNow } from '../../features/providers/useLimits';
 import { openUsage } from '../../features/rail/RailHost';
 import { togglePace, useUsagePace } from './usagePace';
 import './usageRings.css';
-import { agentTexts, countdownParts, fitRings, leftOf, ringSlots, timeLeftOf, toneOf, usageRing, usageRings, windowName, type AgentText, type RingEntry, type RingTone, type UsageRing } from './usageRingModel';
-
-/** Only Claude, Codex, and Antigravity appear as live usage rings in Labib's rail. */
-const RAIL_RING_AGENTS = new Set(['claude-code', 'codex', 'antigravity-acp']);
-export const isRailRingProvider = (p: Provider): boolean =>
-  RAIL_RING_AGENTS.has(providerBase(p.id))
-  || p.registry?.id === 'antigravity-acp'
-  || /antigravity/i.test(p.id);
+import { agentTexts, countdownParts, fitRings, leftOf, ringAgentOf, ringSlots, timeLeftOf, toneOf, usageRings, windowName, type AgentText, type RingEntry, type RingTone, type UsageRing } from './usageRingModel';
 
 /*
- * The rail's plan-limit rings, above its foot: one per signed-in account with numbers, two arcs of what is left (the
- * longer window outside, the shorter inside), the agent's mark in the middle. Hovering one (or focusing it) opens a
- * card of its windows beside it; a click opens Usage. With too little room an agent's accounts fold into one ring,
- * then the rings with the most left go behind "+N".
+ * The rail's plan-limit rings, above its foot: one per signed-in account, two arcs of what is left (the longer window
+ * outside, the shorter inside), the agent's mark in the middle. Hovering one (or focusing it) opens a card of its
+ * windows beside it; a click opens Usage.
+ * LABIB: which ones are there is the person's choice (Settings › Usage, all on by default), in a fixed order. One
+ * without numbers right now stays, dimmed or empty, its card saying why. With too little room the last ones go behind
+ * "+N" (the owner, 2026-12-28 #7: "make sure this will be stable").
  */
 
 const SIZE = 34;
@@ -58,6 +54,16 @@ function cardOut() {
 }
 const cardStay = () => clear();
 
+/** LABIB: why a ring is dimmed or empty, and how old the numbers it shows are; nothing for one read lately */
+function whyWords(t: T, { ring, limits }: RingEntry, now: number): string {
+  if (!ring.why) return '';
+  if (ring.why === 'loading') return t('labib.usage.rail.loading');
+  if (ring.why === 'none') return limits?.message && limits.status === 'unavailable' ? limitsMessageWords(limits.message) : t('labib.usage.status.none');
+  const ago = limits && ring.arcs.length ? updatedAgoWords(limits.updatedAt, now).replace(/^updated/, 'Updated') : '';
+  if (ring.why === 'old') return ago;
+  return [ring.why === 'signed_out' || !limits ? t('labib.usage.status.signedOut') : limitsStatusWords(limits, now), ago].filter(Boolean).join(' · ');
+}
+
 /* ---------- the ring ---------- */
 
 /** the agent's mark in its brand colour (else the text's), a registry agent's own icon, else a terminal prompt */
@@ -71,9 +77,10 @@ function Mark({ p, size = 12 }: { p: Provider; size?: number }) {
 function Gauge2({ ring, pace }: { ring: UsageRing; pace: boolean }) {
   const c = SIZE / 2;
   return (
-    <svg aria-hidden width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="pointer-events-none absolute inset-px">
-      {ring.failed ? (
-        <circle cx={c} cy={c} r={c - STROKE / 2} fill="none" strokeWidth={STROKE} stroke="currentColor" strokeDasharray="2 4" className="opacity-35" />
+    <svg aria-hidden width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className={cn('pointer-events-none absolute inset-px', ring.why && ring.arcs.length > 0 && 'opacity-40')}>
+      {!ring.arcs.length ? (
+        // LABIB: no numbers: dashed where something is wrong (a failed read, signed out), a plain faint circle otherwise
+        <circle cx={c} cy={c} r={c - STROKE / 2} fill="none" strokeWidth={STROKE} stroke="currentColor" {...(ring.why === 'failed' || ring.why === 'signed_out' ? { strokeDasharray: '2 4', className: 'opacity-35' } : { className: 'opacity-15' })} />
       ) : ring.arcs.map((a, i) => {
         const r = c - STROKE / 2 - i * INSET;
         const len = 2 * Math.PI * r;
@@ -102,17 +109,15 @@ function Gauge2({ ring, pace }: { ring: UsageRing; pace: boolean }) {
   );
 }
 
-/** what a screen reader hears: each account and its windows' percent left, then that a click opens Usage */
+/** what a screen reader hears: the account, its windows' percent left, why they are dimmed or missing, then that a click opens Usage */
 function useRingLabel(entry: RingEntry): string {
   const t = useT();
   const providers = useStore((s) => s.providers);
   const now = useNow(30_000);
-  const parts = entry.accounts.map(({ provider, limits }) => {
-    const name = agentDisplayName(provider, providers);
-    const windows = limits.windows.map((w) => `${windowLabel(t, w)} ${t('prefs.usage.rail.left', { percent: leftOf(w, limits, now) })}`).join(', ');
-    return windows ? `${name}: ${windows}` : name;
-  });
-  return `${parts.join('; ')}. ${t('prefs.usage.rail.opens')}`;
+  const { provider, limits, ring } = entry;
+  const windows = limits && ring.arcs.length ? limits.windows.map((w) => `${windowLabel(t, w)} ${t('prefs.usage.rail.left', { percent: leftOf(w, limits, now) })}`).join(', ') : '';
+  const said = [windows, whyWords(t, entry, now)].filter(Boolean).join('. ');
+  return `${agentDisplayName(provider, providers)}: ${said}. ${t('prefs.usage.rail.opens')}`;
 }
 
 function RingButton({ entry }: { entry: RingEntry }) {
@@ -131,16 +136,17 @@ function RingButton({ entry }: { entry: RingEntry }) {
       onBlur={cardOut}
       className="ab-press no-drag relative grid size-9 shrink-0 place-items-center rounded-full text-fg outline-none hover:bg-[color-mix(in_srgb,var(--ab-fg)_7.5%,transparent)] active:bg-[color-mix(in_srgb,var(--ab-fg)_12%,transparent)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]"
       data-provider={entry.key}
+      data-ring={entry.ring.why ?? 'ok'}
     >
       <Gauge2 ring={entry.ring} pace={pace} />
-      <Mark p={entry.accounts[0]!.provider} />
+      <Mark p={entry.provider} />
     </button>
   );
 }
 
 function MoreButton({ hidden }: { hidden: RingEntry[] }) {
   const t = useT();
-  const count = hidden.reduce((n, e) => n + e.accounts.length, 0);
+  const count = hidden.length;
   return (
     <button
       type="button"
@@ -227,30 +233,26 @@ function WindowLine({ w, l, pace, now, label }: { w: LimitWindow; l: ProviderLim
 }
 
 /** one account's windows as the rail's card lists them (its name, each window's meter, left and countdown, the pace switch) */
-export function AccountBlock({ provider, limits }: { provider: Provider; limits: ProviderLimits }) {
+function AccountBlock({ entry }: { entry: RingEntry }) {
+  const { provider, limits, ring } = entry;
   const t = useT();
   const providers = useStore((s) => s.providers);
   const now = useNow(30_000);
   const pace = useUsagePace((s) => !!s.on[provider.id]);
   const name = agentDisplayName(provider, providers);
-  const canPace = limits.windows.some((w) => w.minutes && w.resetsAt);
-  const windows = [...limits.windows].sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity));
+  // LABIB: only the numbers the ring itself shows (not a signed-out account's, nor a hold on an agent without a plan)
+  const windows = [...(limits && ring.arcs.length ? limits.windows : [])].sort((a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity));
+  const canPace = windows.some((w) => w.minutes && w.resetsAt);
   const groups = new Map<string, LimitWindow[]>();
   for (const w of windows) groups.set(groupOf(w), [...(groups.get(groupOf(w)) ?? []), w]);
   const rows: ReactNode[] = [];
   for (const [g, ws] of [...groups.entries()].sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : 0))) {
     if (g && ws.length > 1) rows.push(<span key={`g:${g}`} className="col-start-2 col-end-6 truncate text-ui text-fg-2">{g}</span>);
-    for (const w of ws) rows.push(<WindowLine key={w.id} w={w} l={limits} pace={pace} now={now} label={g && ws.length === 1 ? g : windowLabel(t, w)} />);
+    for (const w of ws) rows.push(<WindowLine key={w.id} w={w} l={limits!} pace={pace} now={now} label={g && ws.length === 1 ? g : windowLabel(t, w)} />);
   }
-  const status = !limits.windows.length
-    ? limits.status === 'error'
-      ? [limits.message ?? t('prefs.usage.rail.st.failed'), t('prefs.usage.unavailable')]
-      : [limitsStatusText(limits, now) || t('prefs.usage.rail.st.none'), t('prefs.usage.unavailable')]
-    : null;
+  const why = whyWords(t, entry, now);
   // what a screen reader hears for the account: each window, what is left and when it resets
-  const label = status
-    ? `${name}: ${status[0]}`
-    : [name, ...windows.flatMap((w) => [`${windowLabel(t, w)} ${t('prefs.usage.rail.left', { percent: leftOf(w, limits, now) })}`, resetText(w.resetsAt, now)].filter(Boolean))].join(', ');
+  const label = [name, ...windows.flatMap((w) => [`${windowLabel(t, w)} ${t('prefs.usage.rail.left', { percent: leftOf(w, limits!, now) })}`, resetText(w.resetsAt, now)]), why].filter(Boolean).join(', ');
   return (
     <div role="group" aria-label={label} className="group/acct grid grid-cols-[16px_auto_minmax(32px,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-control-sm p-1">
       <span className="grid size-4 place-items-center"><Mark p={provider} size={16} /></span>
@@ -270,17 +272,18 @@ export function AccountBlock({ provider, limits }: { provider: Provider; limits:
           </Tooltip>
         ) : null}
       </span>
-      {status ? (
+      {/* LABIB: why the numbers are dimmed or missing, whole: it is the only place that says so */}
+      {why ? (
         <>
           <span aria-hidden />
-          <span className="col-span-3 min-w-0 truncate text-ui text-muted">{status[0]}</span>
-          <span className="text-end text-ui font-semibold text-fg">{status[1]}</span>
+          <span className="col-span-4 min-w-0 text-ui text-muted [overflow-wrap:anywhere]">{why}</span>
         </>
-      ) : rows}
-      {limits.extra?.inUse || limits.extra?.usedUsd !== undefined ? (
+      ) : null}
+      {rows}
+      {windows.length && (limits?.extra?.inUse || limits?.extra?.usedUsd !== undefined) ? (
         <>
           <span aria-hidden />
-          <span className="col-span-4 min-w-0 truncate text-ui text-muted">{t('shared.limit.extraUsage')} · {extraUsageText(limits.extra)}</span>
+          <span className="col-span-4 min-w-0 truncate text-ui text-muted">{t('shared.limit.extraUsage')} · {extraUsageText(limits.extra!)}</span>
         </>
       ) : null}
     </div>
@@ -336,7 +339,7 @@ function RailCard({ entries, texts }: { entries: RingEntry[]; texts: AgentText[]
         <span className="text-copy font-semibold">{t('settings.page.usage')}</span>
       </div>
       <div ref={panel} onScroll={measure} className="flex min-h-0 flex-col gap-2 overflow-y-auto [scrollbar-width:none]" style={mask ? { maskImage: mask } : undefined}>
-        {list.flatMap((e) => e.accounts).map((a) => <AccountBlock key={a.provider.id} provider={a.provider} limits={a.limits} />)}
+        {list.map((e) => <AccountBlock key={e.key} entry={e} />)}
       </div>
     </div>,
     document.body,
@@ -350,34 +353,38 @@ export function UsageRings() {
   const limitsSupported = useStore((s) => s.limitsSupported);
   const conn = useStore((s) => s.conn);
   const providers = useStore((s) => s.providers);
-  const allowed = providers.filter(isRailRingProvider);
-  const allowedIds = allowed.map((p) => p.id).join(',');
+  const off = useStore((s) => s.settings?.usageRailOff); // LABIB: the switches in Settings › Usage
   const now = useNow(30_000);
   const box = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | undefined>(undefined);
-  // Proactively refresh limits for Claude, Codex, and Antigravity once connected so rings appear right away
+  const rings = limitsSupported ? usageRings(limits, providers, off, now) : []; // LABIB: a computer from before plan limits never has any
+  // LABIB: the installed agents with a ring: read once connected, and again when one is installed or signed in to
+  const askIds = rings.filter((r) => r.provider.installed && r.provider.auth?.state !== 'logged_out').map((r) => r.key).join(',');
   useEffect(() => {
-    if (conn !== 'connected' || !limitsSupported || !allowedIds) return;
-    void refreshLimits('stale', allowedIds.split(','));
-  }, [conn, limitsSupported, allowedIds]);
+    if (conn !== 'connected' || !askIds) return;
+    void refreshLimits('stale', askIds.split(','));
+  }, [conn, askIds]);
+  const texts = agentTexts(limits, providers.filter((p) => !off?.includes(ringAgentOf(p))));
+  const any = texts.length + rings.length > 0;
   // the room: the rail's free space above (its spacer) and the rings' own
-  useEffect(() => {
+  // LABIB: measured before the first paint, and once there is something to measure (it never was when the agents came
+  // after the rail, so a short rail counted room for five)
+  useLayoutEffect(() => {
     const el = box.current;
     const spacer = el?.previousElementSibling as HTMLElement | null;
     if (!el || !spacer) return;
     const measure = () => setHeight(spacer.clientHeight + el.clientHeight - 8);
+    measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     ro.observe(spacer);
     return () => ro.disconnect();
-  }, []);
+  }, [any]);
   useEffect(() => () => clear(), []);
-  const texts = agentTexts(limits, allowed);
-  const rings = usageRings(limits, allowed.filter((p) => !(p as Provider & { usageCommand?: string }).usageCommand), now);
   const { shown, hidden } = fitRings(rings, Math.max(1, ringSlots(height) - texts.length));
   const key = useRailCard((s) => s.key);
   const cardEntries = key === '+more' ? hidden : shown;
-  if (!texts.length && !shown.length) return null;
+  if (!any) return null;
   return (
     <div ref={box} className="mb-1.5 flex shrink-0 flex-col items-center gap-1.5 empty:mb-0">
       {texts.map((x) => <AgentTextButton key={x.provider.id} p={x.provider} />)}
@@ -387,5 +394,3 @@ export function UsageRings() {
     </div>
   );
 }
-
-export { usageRing, usageRings };

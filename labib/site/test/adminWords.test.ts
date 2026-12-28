@@ -16,7 +16,7 @@ test('every refusal of the panel has words here, and no other', () => {
 });
 test('every action the server writes in the audit log has words', () => {
   const code = ['api.ts', 'moves.ts', 'service.ts'].map((f) => src(`panel/${f}`)).join('\n');
-  const said = new Set([...code.matchAll(/'((?:sign_in|sign_out|customer|server|operator|computer)(?:\.[a-z_]+)?)'/g)].map((m) => m[1]!).filter((a) => a.includes('.') || a.startsWith('sign_')));
+  const said = new Set([...code.matchAll(/'((?:sign_in|sign_out|customer|server|operator|computer|models)(?:\.[a-z_]+)?)'/g)].map((m) => m[1]!).filter((a) => a.includes('.') || a.startsWith('sign_')));
   for (const state of ['active', 'draining', 'removed']) said.add(`server.${state}`);
   assert.ok(said.size > 15, 'the actions were not found in the server');
   for (const a of said) assert.ok(Object.hasOwn(AUDIT_ACTIONS, a), `${a} has no words`);

@@ -12,7 +12,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { lstat, readdir, rm, stat, statfs } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { DEFAULT_VOICE_TTS_MODEL, providerBase, type DiskInfo, type MethodResult, type Settings, type StorageEntry, type StorageItem, type StoragePartId, type StorageSummary, type VoiceModelId } from '@appubot/protocol';
+import { VOICE_MODEL_SPECS, providerBase, type DiskInfo, type MethodResult, type Settings, type StorageEntry, type StorageItem, type StoragePartId, type StorageSummary, type VoiceModelId } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
@@ -235,7 +235,7 @@ export class StorageService {
   /** What one part holds, each with its size: files and logs newest first, voice models and agents biggest first. */
   async list(part: StoragePartId, caller: Caller = { role: 'owner' }): Promise<StorageEntry[]> {
     const out = part === 'files' ? this.fileEntries(caller)
-      : part === 'voice' ? this.voiceEntries()
+      : part === 'voice' ? await this.voiceEntries()
         : part === 'agents' ? await this.agentEntries()
           : await this.logEntries();
     return part === 'files' || part === 'logs' ? out.sort((a, b) => (b.at ?? 0) - (a.at ?? 0)) : out.sort((a, b) => b.bytes - a.bytes);
@@ -262,9 +262,14 @@ export class StorageService {
       }
     } else if (part === 'voice') {
       const known = new Set(this.ctx.s.voice.status().models.map((m) => m.id as string));
+      const old = new Set(await this.oldVoiceFolders()); // LABIB
       for (const id of ids) {
-        if (!known.has(id)) { fail(id); continue; }
-        try { await this.ctx.s.voice.remove(id as VoiceModelId); removed.push(id); } catch (e) { fail(id, e); }
+        if (!known.has(id) && !old.has(id)) { fail(id); continue; }
+        try {
+          if (known.has(id)) await this.ctx.s.voice.remove(id as VoiceModelId);
+          else await rm(join(this.voiceRoot(), id), { recursive: true, force: true });
+          removed.push(id);
+        } catch (e) { fail(id, e); }
       }
       this.ctx.bus.emit('voice.status', this.ctx.s.voice.status());
     } else if (part === 'agents') {
@@ -304,16 +309,28 @@ export class StorageService {
     return out;
   }
 
-  /** the voice models downloaded here; the ones voice hears or reads with now are in use */
-  private voiceEntries(): StorageEntry[] {
+  private voiceRoot(): string { return join(agentDirOf(this.ctx.paths), 'voice-models'); }
+
+  /** LABIB: folders of speech models this version no longer has: never deleted by itself, listed so a person can */
+  private async oldVoiceFolders(): Promise<string[]> {
+    const mine = new Set(Object.values(VOICE_MODEL_SPECS).map((s) => s.dir));
+    try { return (await readdir(this.voiceRoot(), { withFileTypes: true })).filter((d) => d.isDirectory() && !mine.has(d.name)).map((d) => d.name); } catch { return []; }
+  }
+
+  /** the speech model downloaded here (in use unless a speech service hears instead), and the ones left behind */
+  private async voiceEntries(): Promise<StorageEntry[]> {
     const st = this.ctx.s.voice.status();
     const v = this.ctx.s.settings.get().voice;
-    const used = new Set<string>([
-      // LABIB: a speech service by API (voice.cloud's stt/tts, a provider id) in place of this computer's model
-      ...(st.supported && !v.cloud?.stt ? [v.sttModel] : []),
-      ...(!v.cloud?.tts ? [v.ttsModel ?? DEFAULT_VOICE_TTS_MODEL] : []),
-    ]);
-    return st.models.filter((m) => m.phase === 'ready').map((m) => ({ id: m.id, name: m.name, bytes: m.bytes, ...(used.has(m.id) ? { inUse: true } : {}) }));
+    // LABIB: a speech service by API (voice.cloud's stt, a provider id) in place of this computer's model
+    const used = st.supported && !v.cloud?.stt ? v.sttModel : undefined;
+    const out: StorageEntry[] = st.models.filter((m) => m.phase === 'ready').map((m) => ({ id: m.id, name: m.name, bytes: m.bytes, ...(m.id === used ? { inUse: true } : {}) }));
+    for (const name of await this.oldVoiceFolders()) {
+      const dir = join(this.voiceRoot(), name);
+      let at: number | undefined;
+      try { at = (await stat(dir)).mtimeMs; } catch { continue; }
+      out.push({ id: name, name, bytes: (await folderSize(dir)).bytes, at });
+    }
+    return out;
   }
 
   /** an agent added from the registry whose download is `<dataDir>/agents/<name>` */

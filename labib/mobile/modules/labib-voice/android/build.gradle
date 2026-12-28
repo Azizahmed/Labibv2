@@ -3,9 +3,9 @@
 // (gitignored) when Gradle first configures this project. Only its classes and JNI libraries are taken: its C and C++
 // API libraries aren't used. sherpa-onnx 2 has no espeak-ng.
 //
-// No espeak-ng (GPL-3.0) and no piper-phonemize in the APK (the owner's decision, 2026-12-01, Jadawel 1171 #37): Nabra
-// Saudi, which needs espeak-ng's phonemes, reads through the paired computer. `checkNoEspeak` below fails the build if
-// a JNI library with espeak-ng's functions comes back; src/core/voice/noEspeak.test.ts checks these sources.
+// No espeak-ng (GPL-3.0) and no piper-phonemize in the APK (the owner's decision, 2026-12-01, Jadawel 1171 #37): the
+// phone only hears, and the paired computer reads. `checkNoEspeak` below fails the build if a JNI library with
+// espeak-ng's functions comes back; src/core/voice/noEspeak.test.ts checks these sources.
 import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 

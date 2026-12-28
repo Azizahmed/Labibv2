@@ -306,11 +306,6 @@ export const CHAT_WORDS_EN: Table = {
   'labib.chat.plan': 'Plan · {done} of {total} done',
 
   // the call bar (features/voice/bar/CallBar.tsx)
-  'labib.chat.call.voice': 'Voice',
-  'labib.chat.call.hear': 'Hear {name}',
-  'labib.chat.call.stopSample': 'Stop {name}’s sample',
-  'labib.chat.call.hearThis': 'Hear this voice',
-  'labib.chat.call.stopSampleShort': 'Stop sample',
   'labib.chat.call.effort': 'Reasoning effort',
   'labib.chat.call.language': 'Language',
   'labib.chat.call.autoDetect': 'Auto-detect',
@@ -330,8 +325,6 @@ export const CHAT_WORDS_EN: Table = {
   'labib.chat.call.reconnecting': 'Reconnecting…',
   'labib.chat.call.trouble': 'Call trouble',
   'labib.chat.call.muted': 'Muted',
-  'labib.chat.voice.female': 'Female {n}',
-  'labib.chat.voice.male': 'Male {n}',
 
   // dictation, voice notes and the speech models' download
   'labib.chat.dictate.discard': 'Throw it away',
@@ -674,11 +667,6 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.commands': 'الأوامر',
   'labib.chat.plan': 'الخطة · أُنجز {done} من {total}',
 
-  'labib.chat.call.voice': 'الصوت',
-  'labib.chat.call.hear': 'الاستماع إلى {name}',
-  'labib.chat.call.stopSample': 'إيقاف عيّنة {name}',
-  'labib.chat.call.hearThis': 'الاستماع إلى هذا الصوت',
-  'labib.chat.call.stopSampleShort': 'إيقاف العيّنة',
   'labib.chat.call.effort': 'جهد التفكير',
   'labib.chat.call.language': 'اللغة',
   'labib.chat.call.autoDetect': 'تعرّف تلقائي',
@@ -698,8 +686,6 @@ export const CHAT_WORDS_AR: Table = {
   'labib.chat.call.reconnecting': 'تجري إعادة الاتصال…',
   'labib.chat.call.trouble': 'تعثّرت المكالمة',
   'labib.chat.call.muted': 'الميكروفون مكتوم',
-  'labib.chat.voice.female': 'صوت نسائي {n}',
-  'labib.chat.voice.male': 'صوت رجالي {n}',
 
   'labib.chat.dictate.discard': 'تجاهل',
   'labib.chat.dictate.send': 'إرسال',

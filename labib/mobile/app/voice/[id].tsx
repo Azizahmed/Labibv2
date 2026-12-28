@@ -66,7 +66,7 @@ export default function VoiceCall() {
   }, [id]);
 
   // waiting for the phone's voice to download (the computer can't hear): the call starts once it's here
-  useEffect(() => { if (s.error === 'not-ready' && pack.core) retryCall(); }, [s.error, pack.core]);
+  useEffect(() => { if (s.error === 'not-ready' && pack.phase === 'ready') retryCall(); }, [s.error, pack.phase]);
 
   // the ring follows whoever makes a sound: your voice while listening, the bot's while it reads
   const level = s.phase === 'speaking' ? (s.live ? s.speakLevel : reading.level) : s.level;
@@ -83,7 +83,7 @@ export default function VoiceCall() {
   const where = s.live
     ? t('voice.where.live')
     : s.where.hear && s.where.speak
-      ? s.where.hear === s.where.speak ? t(s.where.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer')
+      ? s.where.hear === s.where.speak ? t('voice.where.computer')
         : t('voice.where.mixed', { hear: t(`voice.place.${s.where.hear}` as never), speak: t(`voice.place.${s.where.speak}` as never) })
       : '';
   const meta = [where, s.diag].filter(Boolean).join(' · ');

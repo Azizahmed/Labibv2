@@ -9,7 +9,7 @@ import { FOUNDER_X_HANDLE, FOUNDER_X_URL, TELEGRAM_GROUP_HANDLE, TELEGRAM_GROUP_
 import { SUPPORT_EMAIL, emailSupport } from '../../support/support'; // LABIB: support is email
 import { restartToUpdate } from '../../update/restartToUpdate';
 import { native } from '../../../lib/native';
-import { CREDITS_TITLE, LINKS_TITLE, WHATS_NEW_TITLE, settingAnchorId } from '../nav';
+import { CREDITS_TITLE, LINKS_TITLE, SHOW_CREDITS, WHATS_NEW_TITLE, settingAnchorId } from '../nav';
 import { CreditsDialog } from '../CreditsDialog';
 // LABIB: What's new is a part of About, after Developer and before the credits (wave 5 #7)
 import { WhatsNewSection } from '../../whatsNew/WhatsNew';
@@ -129,18 +129,22 @@ export function AboutSection() {
       </SettingsGroup>
 
       {/* Whose work Labib is made with, the last thing on the page: one quiet button that opens the list, the project
-          Labib started from first with its licence and notice in full (Rare UI's licence asks for a credit people can
-          find, with its link: it is in there, and Settings' search finds "Credits"; apps/desktop/scripts/licenses/RareUI.txt) */}
-      <div id={settingAnchorId(CREDITS_TITLE)} className="mt-8 flex scroll-mt-24 justify-center">
-        <button
-          type="button" onClick={() => setCredits(true)}
-          className="ab-press ab-pill rounded-control px-2.5 py-1 text-note text-muted/80 hover:text-fg focus-visible:text-fg"
-        >
-          {st('about.credits') /* LABIB: in the interface's language */}
-        </button>
-      </div>
-      <CreditsDialog open={credits} onClose={() => setCredits(false)} />
-
+          Labib started from first with its licence and notice in full. LABIB: hidden for now (`SHOW_CREDITS`): Rare UI's
+          licence asks for a credit people can find, with its link (apps/desktop/scripts/licenses/RareUI.txt), and while
+          this is hidden that place is the website's Licences page; the installed app also carries THIRD_PARTY_NOTICES.txt */}
+      {SHOW_CREDITS ? (
+        <>
+          <div id={settingAnchorId(CREDITS_TITLE)} className="mt-8 flex scroll-mt-24 justify-center">
+            <button
+              type="button" onClick={() => setCredits(true)}
+              className="ab-press ab-pill rounded-control px-2.5 py-1 text-note text-muted/80 hover:text-fg focus-visible:text-fg"
+            >
+              {st('about.credits') /* LABIB: in the interface's language */}
+            </button>
+          </div>
+          <CreditsDialog open={credits} onClose={() => setCredits(false)} />
+        </>
+      ) : null}
     </div>
   );
 }

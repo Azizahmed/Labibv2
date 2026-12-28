@@ -21,7 +21,7 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
  * states. It never returns a row whole, so a token, a card token (`recurringToken`), a computer's key (`controlKey`) or
  * its address can't ride along; chats and agent memory aren't in this database at all.
  */
-export type PanelAction = 'view' | 'suspend' | 'servers' | 'free' | 'delete';
+export type PanelAction = 'view' | 'suspend' | 'servers' | 'free' | 'models' | 'delete';
 
 /** why a free plan can't be given as asked: the website says each in the operator's language by `code`, `message` is the plain English */
 export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'unverified' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
@@ -45,14 +45,17 @@ const REFUSALS = {
   isOperator: 'This is an operator’s account. It can’t be suspended from here.',
   alreadySuspended: 'This account is suspended already.',
   notSuspended: 'This account isn’t suspended.',
+  modelNotFree: 'OpenCode doesn’t offer that model for free right now. Pick one from the list.',
+  modelTwice: 'Pick two different models.',
+  modelListDown: 'OpenCode’s list can’t be read right now, so nothing was changed. Try again in a few minutes.',
 } as const;
 export type RefusalKey = keyof typeof REFUSALS;
 export class PanelRefusal extends Error {
-  constructor(public key: RefusalKey, public status: 400 | 401 | 403 | 404 | 409 | 429 = 400, v: { email?: string } = {}) { super(REFUSALS[key].replace('{email}', v.email ?? '')); this.name = 'PanelRefusal'; }
+  constructor(public key: RefusalKey, public status: 400 | 401 | 403 | 404 | 409 | 429 | 502 = 400, v: { email?: string } = {}) { super(REFUSALS[key].replace('{email}', v.email ?? '')); this.name = 'PanelRefusal'; }
 }
 /** the panel's page on the website (WEB_URL), in one language */
 export const adminPage = (webUrl: string, lang: 'ar' | 'en'): string => `${webUrl}${lang === 'ar' ? '' : '/en'}/admin/`;
-const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers', 'free', 'delete'], viewer: ['view'] };
+const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers', 'free', 'models', 'delete'], viewer: ['view'] };
 export const can = (role: PanelRole, action: PanelAction): boolean => CAN[role].includes(action);
 
 export const PANEL_SESSION_MS = 12 * 60 * MINUTE;

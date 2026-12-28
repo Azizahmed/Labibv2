@@ -18,6 +18,7 @@
  *               LABIB: ?photos=1 (Settings › Agent capabilities › Photos: an OpenRouter key saved and in use)
  *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds),
  *               ?outward=shell|web|click|telegram (the same for a shell command, a page's tool or button, a Telegram group), ?outward=all
+ *               ?limits=low|out|apikey|go|failed|old|loading|none (plan limits, and the rail's usage rings; dev/mockLimits.ts)
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)

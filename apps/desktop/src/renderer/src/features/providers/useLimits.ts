@@ -7,30 +7,39 @@
 import { useEffect, useState } from 'react';
 import type { ProviderLimits } from '@appubot/protocol';
 import { call } from '../../lib/actions';
+import { activeComputer } from '../../lib/gateway';
 import { getState, setState, useStore } from '../../lib/store';
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
-let inflight: Promise<void> | null = null;
-let lastStaleAt = 0;
+/**
+ * LABIB: the last ask, per computer and per set of agents: one shared by all let a picker's ask for one agent swallow
+ * the rail's for the others, and one computer's hold back the next one's
+ */
+const asks = new Map<string, { at: number; running: Promise<void> | null }>();
 /** a stale read is asked at most this often from the window (the computer has its own, longer gap) */
 const STALE_ASK_MS = 30_000;
+
+/** LABIB: some agents' answer laid over the list: each in its place, new ones at the end, none dropped */
+export function withLimits(list: readonly ProviderLimits[], answer: readonly ProviderLimits[]): ProviderLimits[] {
+  const fresh = new Map(answer.map((l) => [l.providerId, l]));
+  const known = new Set(list.map((l) => l.providerId));
+  return [...list.map((l) => fresh.get(l.providerId) ?? l), ...answer.filter((l) => !known.has(l.providerId))];
+}
 
 /** Ask the computer to read the limits again; resolves once the store has the answer. */
 export function refreshLimits(mode: 'stale' | 'force' = 'stale', ids?: string[]): Promise<void> {
   if (!getState().limitsSupported) return Promise.resolve();
-  if (mode === 'stale' && Date.now() - lastStaleAt < STALE_ASK_MS) return inflight ?? Promise.resolve();
-  if (inflight && mode === 'stale') return inflight;
-  lastStaleAt = Date.now();
+  const from = activeComputer();
+  const key = `${from} ${ids ? [...ids].sort().join(',') : '*'}`;
+  const last = asks.get(key);
+  if (mode === 'stale' && last && (last.running || Date.now() - last.at < STALE_ASK_MS)) return last.running ?? Promise.resolve();
   const p = call('providers.limits', { refresh: mode, ...(ids ? { ids } : {}) }, { timeoutMs: 90_000, ...(mode === 'force' ? { errorTitle: lo('labib.lo.providers.limitsFailed') } : {}) })
     .then((res) => {
-      if (!res) return;
-      if (ids) {
-        const rest = getState().limits.filter((l) => !ids.includes(l.providerId));
-        setState({ limits: [...rest, ...res.limits] });
-      } else setState({ limits: res.limits });
+      if (!res || activeComputer() !== from) return; // LABIB: another computer is on screen by now: these are not its numbers
+      setState((s) => ({ limits: ids ? withLimits(s.limits, res.limits) : res.limits }));
     })
-    .finally(() => { if (inflight === p) inflight = null; });
-  inflight = p;
+    .finally(() => { const a = asks.get(key); if (a?.running === p) a.running = null; });
+  asks.set(key, { at: Date.now(), running: p });
   return p;
 }
 

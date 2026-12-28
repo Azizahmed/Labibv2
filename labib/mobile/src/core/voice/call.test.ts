@@ -60,7 +60,6 @@ function setup(hearText = 'What is two plus two?', over: Partial<CallDeps> = {})
     prepare: async () => undefined,
     readingLanguage: () => 'en',
     careful: () => false,
-    hearsWhole: () => false,
     readsFar: () => false,
     onState: (s) => states.push(s),
     log: (what, data) => logs.push(`${what} ${JSON.stringify(data ?? {})}`),
@@ -238,11 +237,10 @@ describe('a call on the phone (the desktop’s voice mode loop)', () => {
     expect(t.call.alive).toBe(false);
   });
 
-  test('ends a turn after OPEN_END_QUIET_MS (650 ms) or MAX_OPEN_QUIET_MS (900 ms) with careful=true and hearsWhole=false, and reports timing', async () => {
+  test('ends a turn after OPEN_END_QUIET_MS (650 ms) or MAX_OPEN_QUIET_MS (900 ms) with careful=true, and reports timing', async () => {
     const timings: { sttMs: number | null; botMs: number | null; ttsMs: number | null }[] = [];
     const t = setup('مرحبا لبيب', {
       careful: () => true,
-      hearsWhole: () => false,
       onTiming: (x) => timings.push(x),
     });
     await t.call.start();

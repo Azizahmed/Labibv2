@@ -120,13 +120,6 @@
   },
   {
     "kind": "asset",
-    "name": "Instrument Sans",
-    "by": "Instrument",
-    "url": "https://github.com/Instrument/instrument-sans",
-    "used": "The face of headings in the phone app and on the install screens. SIL Open Font License 1.1."
-  },
-  {
-    "kind": "asset",
     "name": "JetBrains Mono",
     "by": "JetBrains",
     "url": "https://github.com/JetBrains/JetBrainsMono",
@@ -134,10 +127,38 @@
   },
   {
     "kind": "asset",
-    "name": "Inter",
-    "by": "Rasmus Andersson",
-    "url": "https://github.com/rsms/inter",
-    "used": "Text where the system's own face isn't there. SIL Open Font License 1.1."
+    "name": "Thmanyah",
+    "by": "Thmanyah Publishing and Distribution",
+    "url": "https://thmanyah.com",
+    "used": "The typeface of titles everywhere and of all text in the desktop app. Used under Thmanyah’s own font licence, Copyright 2026 Thmanyah Publishing and Distribution."
+  },
+  {
+    "kind": "asset",
+    "name": "IBM Plex Sans Arabic",
+    "by": "IBM",
+    "url": "https://github.com/IBM/plex",
+    "used": "The web app’s text, shared pages and a font people can pick. SIL Open Font License 1.1, Copyright 2017 IBM Corp."
+  },
+  {
+    "kind": "asset",
+    "name": "Noto Naskh Arabic",
+    "by": "The Noto Project",
+    "url": "https://github.com/notofonts/arabic",
+    "used": "Arabic text on the phone, and a font people can pick on the computer. SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors."
+  },
+  {
+    "kind": "asset",
+    "name": "Barlow Condensed",
+    "by": "The Barlow Project",
+    "url": "https://github.com/jpt/barlow",
+    "used": "The headings of the Chrome extension, and the drawn word LABIB. SIL Open Font License 1.1, Copyright 2017 The Barlow Project Authors."
+  },
+  {
+    "kind": "asset",
+    "name": "Caveat",
+    "by": "The Caveat Project",
+    "url": "https://github.com/googlefonts/caveat",
+    "used": "The handwriting on the empty planning board. SIL Open Font License 1.1, Copyright 2014 The Caveat Project Authors."
   },
   {
     "kind": "asset",
@@ -164,7 +185,7 @@
     "name": "sherpa-onnx",
     "by": "k2-fsa",
     "url": "https://github.com/k2-fsa/sherpa-onnx",
-    "used": "Hearing and speaking on your own computer."
+    "used": "Hearing what you say, on your own computer."
   },
   {
     "kind": "service",

@@ -205,7 +205,8 @@ export async function openCodeGoKey(env: NodeJS.ProcessEnv, homeDir: string): Pr
     try { const k = fromConfig(await readFile(p, 'utf8')); if (k) return k; } catch { /* none */ }
   }
   const dataDir = v('OPENCODE_DATA_DIR')?.split(',')[0]?.trim() || join(v('XDG_DATA_HOME') ?? join(homeDir, '.local', 'share'), 'opencode');
-  for (const p of [join(dataDir, 'auth.json'), join(homeDir, 'Library', 'Application Support', 'opencode', 'auth.json')]) {
+  // LABIB: the Mac's older place is account 1's; an account with a folder of its own (XDG_DATA_HOME) never reads its key
+  for (const p of [join(dataDir, 'auth.json'), ...(v('XDG_DATA_HOME') ? [] : [join(homeDir, 'Library', 'Application Support', 'opencode', 'auth.json')])]) {
     try { return fromAuth(await readFile(p, 'utf8')); } catch { /* next */ }
   }
   return undefined;

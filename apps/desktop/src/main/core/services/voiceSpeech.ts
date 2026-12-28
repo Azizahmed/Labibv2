@@ -8,7 +8,6 @@
  *   reading fails as `voice_unavailable` with `data.why`, one line in the computer's language. Whoever asked shows the
  *   reply as text (a call: on its board, CallCanvas.tsx). What was heard has gone to the agent either way.
  * - **The allowance** (`voice.allowance`): what the server last said, sent to every app as it moves (`voice.allowance`).
- * - **A local voice** has a slot (`VOICE_OFFER.tts`, empty today): `VoiceService.read` reads with one when the server can't.
  */
 import { CloudApi } from '@appubot/client';
 import { VOICE_SPEAK_MAX_CHARS, type CloudVoiceAllowance, type CloudVoiceTiming, type SpeechLanguage, type VoiceAllowance, type VoiceSpeechWhy } from '@appubot/protocol';

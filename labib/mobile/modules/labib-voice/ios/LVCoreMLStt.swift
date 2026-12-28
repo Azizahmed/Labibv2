@@ -28,7 +28,7 @@ final class LVCoreMLStt {
     }
   }
 
-  func transcribe(dir: String, language: String, samples: [Float], leadMs: Int) throws -> String {
+  func transcribe(dir: String, language: String, samples: [Float]) throws -> String {
     try queue.sync {
       try ensureLoadedLocked(dir: dir)
       guard let vocab, let frontend, let recognizer else {
@@ -36,17 +36,9 @@ final class LVCoreMLStt {
       }
       if samples.isEmpty { return "" }
 
-      var padded = samples
-      if leadMs > 0 {
-        let leadCount = Int((Double(leadMs) / 1000.0 * 16000.0).rounded())
-        if leadCount > 0 {
-          padded = [Float](repeating: 0, count: leadCount) + padded
-        }
-      }
-
       let lang = normalizedLanguage(language)
       let prompt = try vocab.prompt(lang)
-      let chunks = splitQuiet(padded)
+      let chunks = splitQuiet(samples)
       var parts = [String]()
       parts.reserveCapacity(chunks.count)
 

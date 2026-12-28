@@ -28,54 +28,26 @@ struct LVDownloadReq: Record {
 }
 
 struct LVSttWarmReq: Record {
-  @Field var engine: String = ""
   @Field var dir: String = ""
   @Field var language: String?
 }
 
 struct LVTranscribeReq: Record {
-  @Field var engine: String = ""
   @Field var dir: String = ""
   @Field var language: String?
   @Field var pcm: String = ""
-  @Field var leadMs: Int?
 }
 
 struct LVTranscribeWavReq: Record {
-  @Field var engine: String = ""
   @Field var dir: String = ""
   @Field var language: String?
   @Field var path: String = ""
-  @Field var leadMs: Int?
 }
 
 struct LVLidReq: Record {
   @Field var dir: String?
   @Field var pcm: String = ""
   @Field var fallback: String?
-}
-
-struct LVTtsWarmReq: Record {
-  @Field var engine: String = ""
-  @Field var dir: String = ""
-  @Field var variant: String?
-}
-
-struct LVSynthesizeReq: Record {
-  @Field var engine: String = ""
-  @Field var dir: String = ""
-  @Field var variant: String?
-  @Field var speakerId: Int = 0
-  @Field var text: String?
-  @Field var language: String?
-  @Field var numSteps: Int?
-  @Field var phonemes: [String]?
-}
-
-struct LVKnownWordsReq: Record {
-  @Field var dir: String = ""
-  @Field var variant: String?
-  @Field var words: [String] = []
 }
 
 struct LVCaptureReq: Record {
@@ -320,8 +292,7 @@ public final class LabibVoiceModule: Module {
       let text = try self.stt.transcribe(
         dir: req.dir,
         language: req.language ?? "en",
-        samples: samples,
-        leadMs: req.leadMs ?? 0
+        samples: samples
       )
       return [
         "text": text,
@@ -339,8 +310,7 @@ public final class LabibVoiceModule: Module {
       let text = try self.stt.transcribe(
         dir: req.dir,
         language: req.language ?? "en",
-        samples: resampled,
-        leadMs: req.leadMs ?? 0
+        samples: resampled
       )
       return [
         "text": text,
@@ -369,19 +339,7 @@ public final class LabibVoiceModule: Module {
       return NSNull()
     }.runOnQueue(lidQueue)
 
-    // TTS runs through Labib's paired computer on iOS (same contract as Android).
-    AsyncFunction("warmTts") { (_: LVTtsWarmReq) -> [String: Any] in
-      throw LVException("ERR_TTS_UNAVAILABLE", "on-device TTS uses paired computer")
-    }
-
-    AsyncFunction("synthesize") { (_: LVSynthesizeReq) -> [String: Any] in
-      throw LVException("ERR_TTS_UNAVAILABLE", "on-device TTS uses paired computer")
-    }
-
-    AsyncFunction("knownWords") { (req: LVKnownWordsReq) -> [Bool] in
-      Array(repeating: false, count: req.words.count)
-    }
-
+    // the phone reads nothing itself: the paired computer's reading (`voice.speak`) comes as a WAV
     AsyncFunction("clipFromWav") { (b64: String) -> [String: Any] in
       guard let data = Data(base64Encoded: b64) else {
         throw LVException("ERR_AUDIO", "invalid base64 wav")
@@ -389,20 +347,6 @@ public final class LabibVoiceModule: Module {
       let clip = try LVAudioCodec.decodeWav(data)
       return self.keepClip(clip)
     }.runOnQueue(ioQueue)
-
-    AsyncFunction("saveClip") { (clipId: Int, path: String) -> String in
-      self.clipLock.lock()
-      let clip = self.clips[clipId]
-      self.clipLock.unlock()
-      guard let clip else { throw LVException("ERR_NO_CLIP", "no such clip") }
-      let data = LVAudioCodec.encodeWav(samples: clip.samples, sampleRate: clip.sampleRate)
-      try data.write(to: URL(fileURLWithPath: path), options: .atomic)
-      return path
-    }.runOnQueue(ioQueue)
-
-    AsyncFunction("releaseTts") { () -> NSNull in
-      NSNull()
-    }
 
     Function("play") { (clipId: Int) in
       self.clipLock.lock()

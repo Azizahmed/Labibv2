@@ -1,7 +1,7 @@
 // LABIB: what people get of voice (logged items 76 and 77): Cohere Transcribe 2 Nano alone hears, Labib's server reads
 // replies aloud within the account's minutes, and a reply that can't be spoken fails as `voice_unavailable` with why.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VOICE_OFFER, type VoiceModelId } from '@appubot/protocol';
@@ -24,10 +24,8 @@ function placeModel(dataDir: string, id: VoiceModelId): void {
 }
 
 class FakeEngine implements VoiceEngine {
-  heard: { model: string; language: string }[] = [];
-  said: string[] = [];
-  async transcribe(o: { pcm16: Int16Array; model: string; modelDir: string; language: string }) { this.heard.push({ model: o.model, language: o.language }); return 'مرحبا يا لبيب'; }
-  async speak(o: { text: string }) { this.said.push(o.text); return { pcm16: new Int16Array(4410).fill(900), sampleRate: 44_100 }; }
+  heard: { modelDir: string; language: string }[] = [];
+  async transcribe(o: { pcm16: Int16Array; modelDir: string; language: string }) { this.heard.push({ modelDir: o.modelDir, language: o.language }); return 'مرحبا يا لبيب'; }
   async shutdown() {}
 }
 
@@ -71,21 +69,14 @@ afterEach(async () => { await core?.stop(); fake?.close(); rmSync(root, { recurs
 describe('hearing: Cohere Transcribe 2 Nano is the one model people get', () => {
   it('lists the Nano alone, and no voice model', async () => {
     const voice = await boot({ signIn: false });
-    expect(VOICE_OFFER).toEqual({ stt: ['cohere-transcribe-2-nano'], tts: [], providers: false, server: true });
+    expect(VOICE_OFFER).toEqual({ providers: false });
     expect(voice.status().models.map((m) => [m.id, m.kind, m.phase])).toEqual([['cohere-transcribe-2-nano', 'stt', 'missing']]);
     expect(voice.ready('stt')).toBe(false);
   });
 
-  it('hears with the Nano whatever Settings picked before, and never with an older model left on disk', async () => {
-    const voice = await boot({ models: ['nemotron-3.5-asr', 'cohere-transcribe-2-nano'], signIn: false });
-    core.services.settings.update({ voice: { ...core.services.settings.get().voice, sttModel: 'nemotron-3.5-asr' } });
-    const r = await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'ar' });
-    expect(r.text).toBe('مرحبا يا لبيب');
-    expect(engine.heard).toEqual([{ model: 'cohere-transcribe-2-nano', language: 'ar' }]);
-  });
-
-  it('is not ready on an older model alone: the Nano is downloaded', async () => {
-    const voice = await boot({ models: ['nemotron-3.5-asr'], signIn: false });
+  it('hears with the Nano, and downloads it where only an older model was', async () => {
+    mkdirSync(join(root, 'data', 'voice-models', 'nemotron-3.5-asr-1120ms-int8'), { recursive: true });
+    const voice = await boot({ signIn: false });
     expect(voice.ready('stt')).toBe(false);
     await expect(voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' })).rejects.toMatchObject({ code: 'voice_not_ready' });
     const asked: string[] = [];
@@ -94,6 +85,12 @@ describe('hearing: Cohere Transcribe 2 Nano is the one model people get', () => 
     await new Promise((r) => setTimeout(r, 30));
     expect(asked.length).toBeGreaterThan(0);
     expect(asked.every((u) => u.includes('choppli-cohere-transcribe-2-nano-sherpa/resolve/9a7bd0840fd99dc24dd6191544b72938b94448f1/'))).toBe(true);
+    placeModel(join(root, 'data'), 'cohere-transcribe-2-nano');
+    const r = await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'ar' });
+    expect(r.text).toBe('مرحبا يا لبيب');
+    expect(engine.heard).toEqual([{ modelDir: join(root, 'data', 'voice-models', 'cohere-transcribe-2-nano-int4'), language: 'ar' }]);
+    // the older model's files stay: only the person deletes them (Settings › Storage)
+    expect(existsSync(join(root, 'data', 'voice-models', 'nemotron-3.5-asr-1120ms-int8'))).toBe(true);
   });
 
   it('tells the Nano the computer’s language when none is picked (it can’t find the language itself)', async () => {
@@ -104,7 +101,7 @@ describe('hearing: Cohere Transcribe 2 Nano is the one model people get', () => 
     voice = await boot({ models: ['cohere-transcribe-2-nano'], signIn: false, deps: { systemLanguage: () => 'ar-SA' } });
     await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' });
     expect(engine.heard.at(-1)!.language).toBe('ar');
-    // a language it doesn't take: Arabic, its first
+    // a language it doesn't take: the computer's
     await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'hi' });
     expect(engine.heard.at(-1)!.language).toBe('ar');
   });
@@ -133,7 +130,6 @@ describe('speaking: Labib’s server reads replies aloud', () => {
     const asked = fake.requests.filter((x) => x.path === '/voice/speak');
     // plain words (no Markdown), the language, and nothing that names a key or a provider
     expect(asked.map((x) => x.body)).toEqual([{ text: 'مرحبًا بك في لبيب.', language: 'ar' }]);
-    expect(engine.said).toEqual([]);
   });
 
   it('tells every app the allowance as it moves', async () => {
@@ -180,27 +176,12 @@ describe('speaking: Labib’s server reads replies aloud', () => {
     expect(logged.some((l) => /the reply wasn’t spoken \(failed\)/.test(l))).toBe(true);
   });
 
-  it('never reads with a voice model left on disk from before, nor with a provider a person saved', async () => {
-    const voice = await boot({ models: ['supertonic-3', 'kokoro-en'] });
+  it('never reads with a provider a person saved: it isn’t offered', async () => {
+    const voice = await boot();
     voice.cloud.save({ provider: { id: 'el', kind: 'elevenlabs', name: 'ElevenLabs', voice: 'v1' }, key: 'sk-test-0000' });
     voice.cloud.use({ tts: 'el' });
     fake.voice.fail = { status: 503, code: 'voice_unavailable' };
     await expect(voice.speak({ text: 'Hello.', format: 'wav' })).rejects.toMatchObject({ code: 'voice_unavailable' });
-    expect(engine.said).toEqual([]);
-    expect(voice.status().models.some((m) => m.kind === 'tts')).toBe(false);
-  });
-
-  it('keeps a slot for a local voice: one that is offered and downloaded reads when the server can’t, and says so', async () => {
-    const voice = await boot({ models: ['kokoro-en'], deps: { voiceOffer: { ...VOICE_OFFER, tts: ['kokoro-en'] } } });
-    expect(voice.status().models.map((m) => m.id)).toEqual(['cohere-transcribe-2-nano', 'kokoro-en']);
-    fake.voice.fail = { status: 503, code: 'voice_unavailable' };
-    const r = await voice.speak({ text: 'Hello there.', format: 'wav' });
-    expect(engine.said).toEqual(['Hello there.']);
-    expect(r.notice).toBe('The voice isn’t available right now.');
-    // the server reads when it can
-    fake.voice.fail = undefined;
-    await voice.speak({ text: 'Hello again.', format: 'wav' });
-    expect(engine.said).toEqual(['Hello there.']);
   });
 
   it('a cloud computer speaks for its owner with the token it already has', async () => {

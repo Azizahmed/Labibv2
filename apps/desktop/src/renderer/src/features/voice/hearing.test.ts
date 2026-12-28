@@ -125,23 +125,9 @@ describe('Hearing', () => {
     expect(f.asked.at(-1)).toBe(Math.round(3 * 1.65 * RATE));
   });
 
-  it('whole: hears the whole turn once at its end (Whisper), the segments only for the captions', async () => {
-    const f = fakeHear();
-    const captions: string[] = [];
-    const h = new Hearing(f.hear, (t) => captions.push(t), { whole: true });
-    h.accept();
-    feed(h, speech(3));
-    await new Promise((r) => setTimeout(r, 10));
-    expect(captions.at(-1)).toBe('Part 1. Part 2. Part 3.');
-    expect(h.lastText).toBe('Part 3.');
-    const heard = await h.finish();
-    expect(heard).toMatchObject({ text: 'All of it.', segments: 1 });
-    expect(f.asked.at(-1)).toBe(Math.round(3 * 1.65 * RATE));
-  });
-
-  it('whole after a cut-in leaves out the bot’s echo before it', async () => {
-    const f = fakeHear();
-    const h = new Hearing(f.hear, undefined, { whole: true });
+  it('the whole recording after a cut-in leaves out the bot’s echo before it', async () => {
+    const f = fakeHear({ fail: [0] });
+    const h = new Hearing(f.hear);
     feed(h, speech(1));
     feed(h, speech(1));
     h.cutIn(1500);

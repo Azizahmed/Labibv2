@@ -281,15 +281,6 @@ export function suggestionWords(id: SuggestionId, botName: string, lang: Lang = 
   return said === key ? undefined : said; // a pill Labib has no words for keeps the core's
 }
 
-/* ---------- the call bar ---------- */
-
-/** A voice's name in a voice model ("Female 1", "Male 5") in the window's language; a named voice keeps its name. */
-export function voiceNameWords(name: string, lang: Lang = getLocale()): string {
-  if (!ar(lang)) return name;
-  const m = /^(Female|Male) (\d+)$/.exec(name);
-  return m ? t(m[1] === 'Female' ? 'labib.chat.voice.female' : 'labib.chat.voice.male', { n: m[2]! }) : name;
-}
-
 /* ---------- the first bot ---------- */
 
 /** what the core makes the first bot's job (apps/desktop bots.ts `DEFAULT_BOT`) */

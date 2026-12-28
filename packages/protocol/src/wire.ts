@@ -1714,13 +1714,13 @@ export const Methods = {
   /** deletes a model's files from this computer (it downloads again on the next use) */
   'voice.models.remove': { params: z.object({ id: VoiceModelId }), result: VoiceStatusSchema },
   /**
-   * Starts downloading what voice needs with the current settings (`settings.voice.sttModel` and the voice model), if
-   * missing. `only: 'voice'`: the voice model alone, for a client that hears you itself (a phone's own recognizer,
-   * this Mac's models for another computer's chat); a computer from before it ignores the key and fetches both.
+   * Starts downloading what voice needs with the current settings (`settings.voice.sttModel`), if missing. `only:
+   * 'voice'`: for a client that hears you itself (a phone's own recognizer); LABIB: nothing to download then, Labib's
+   * server speaks.
    */
   'voice.prepare': { params: VoiceOnly, result: VoiceStatusSchema },
   /**
-   * Loads the speech model the settings pick and the voice now (those downloaded), and keeps them loaded for
+   * Loads the speech model the settings pick now (if it is downloaded), and keeps it loaded for
    * `VOICE_WARM_MS` after the last call: a client in a live conversation calls it on starting and every ~20 s, so no
    * turn waits for a model to load. Answers once both are loaded; `stt`/`tts`: which ones are. `only`: `'voice'`
    * leaves the speech model alone (the client hears you itself), `'speech'` the voice (it reads elsewhere).
@@ -1743,9 +1743,8 @@ export const Methods = {
   },
   /**
    * Text → speech on this computer: an OGG/Opus file (base64 `audio`, `audio/ogg`) any client plays. Markdown is read
-   * as words (code, tables and links' addresses are left out), by the voice model `settings.voice.ttsModel` picks.
-   * `language` unsent: guessed from the text; `voice` (one of that model's `VoiceModelInfo.voices`; another reads in
-   * its first) unsent: `settings.voice.voice`. With `threadId` and `messageId` the audio is also stored and attached to that
+   * as words (code, tables and links' addresses are left out). LABIB: Labib's server reads it (no local voice).
+   * `language` unsent: guessed from the text; `voice` is sent by older apps and left alone (LABIB). With `threadId` and `messageId` the audio is also stored and attached to that
    * message as a `voice` part (`kind: 'reply'`, always OGG), so every client can play it again. Fails with
    * `voice_not_ready` while the voice model is missing. LABIB: fails with `voice_unavailable` (`data.why`: a
    * `VoiceSpeechWhy`) when the reply can't be spoken: the caller shows its text instead. A live conversation's reading (voice mode) asks for `wav`

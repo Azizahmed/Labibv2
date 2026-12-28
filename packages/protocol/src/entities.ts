@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { lenient } from '@labib/avatar/style'; // LABIB: a saved face is read with the avatar package's rules
-import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceTtsModelId } from './voiceModels';
+import { DEFAULT_VOICE_STT_MODEL, VoiceModelId, VoiceSttModelId } from './voiceModels';
 import { BotVoiceSchema, CloudVoiceSettingsSchema } from './voiceCloud'; // LABIB: cloud voice by API (contract 3)
 import { PhotoSettingsSchema } from './photos'; // LABIB: photos by API
 
@@ -443,6 +443,11 @@ export const ThreadSchema = z.object({
   status: ThreadStatus.default('idle'),
   modeId: z.string().optional(),
   modelId: z.string().optional(),
+  /**
+   * LABIB: the free model Labib itself put this chat on (`freeModels.ts`). While it is still `modelId`, the chat follows
+   * the owner's choice of free model (`isLabibsPick`); a person's own pick clears it. Absent: not Labib's, or not known.
+   */
+  freePick: z.string().optional(),
   modes: z.array(SessionModeSchema).default([]),
   models: z.array(SessionModelSchema).default([]),
   /** the current model's reasoning efforts (empty when it has no such choice) */
@@ -1435,16 +1440,13 @@ export const SettingsSchema = z.object({
   globalInstructions: z.string().max(GLOBAL_INSTRUCTIONS_MAX).default(''),
   /**
    * Speech on this computer (voice mode, dictation, Telegram voice notes): which speech-to-text model hears you
-   * (`sttModel`, see `VOICE_MODELS`), the language it should expect (`auto`: the model finds it; it applies only to
-   * models that take one, `VoiceModelInfo.languages`), which model reads replies aloud (`ttsModel`) and in which of
-   * its voices (`voice`, one of `VoiceModelInfo.voices`), and whether a Telegram voice message is answered with a
-   * voice note too (`telegramVoiceReplies`; the text always goes). Absent `ttsModel`: Supertonic, from before.
+   * (`sttModel`, see `VOICE_MODELS`), the language it should expect (`auto`: the app's own), and whether a Telegram
+   * voice message is answered with a voice note too (`telegramVoiceReplies`; the text always goes). LABIB: `ttsModel`
+   * and `voice`, saved by older versions for the local voices, are left out: Labib's server reads replies aloud.
    */
   voice: z.object({
     sttModel: VoiceSttModelId.default(DEFAULT_VOICE_STT_MODEL),
     language: z.string().default('auto'),
-    ttsModel: VoiceTtsModelId.default(DEFAULT_VOICE_TTS_MODEL),
-    voice: SpeechVoice.default('F1'),
     telegramVoiceReplies: z.boolean().default(true),
     /**
      * LABIB: cloud voice by API (contract 3): the providers, and which one hears and which one speaks (`stt`/`tts`
@@ -1452,7 +1454,7 @@ export const SettingsSchema = z.object({
      * did; read it as `voice.cloud ?? CloudVoiceSettingsSchema.parse(undefined)` (no providers, the notice unseen).
      */
     cloud: CloudVoiceSettingsSchema.unwrap().optional(),
-  }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', ttsModel: DEFAULT_VOICE_TTS_MODEL, voice: 'F1', telegramVoiceReplies: true }),
+  }).default({ sttModel: DEFAULT_VOICE_STT_MODEL, language: 'auto', telegramVoiceReplies: true }),
   /** LABIB: photos by API (Settings › Photos, labib/packages/photos); absent until the first `photos.*` change, read as `PhotoSettingsSchema.parse({})` */
   photos: PhotoSettingsSchema.optional(),
   /**
@@ -1478,6 +1480,11 @@ export const SettingsSchema = z.object({
   defaultBackups: z.array(BackupModelSchema).max(BACKUP_MODELS_MAX).optional(),
   /** switching plan accounts at a usage limit, per base agent (`claude-code`, `codex`…) */
   accountPools: z.record(z.string(), z.object({ off: z.boolean().optional(), order: z.array(z.string()).optional() })).optional(),
+  /**
+   * LABIB: agents whose usage ring is off in the side rail (Settings › Usage), by base id (`claude-code`: all its
+   * accounts). Absent: every signed-in agent has its ring.
+   */
+  usageRailOff: z.array(Id).max(100).optional().catch(undefined),
   /** sidebar roster folders in order (`Bot.rosterFolder`, `Group.rosterFolder`) */
   rosterFolders: z.array(z.string().max(FOLDER_NAME_MAX)).max(200).optional().catch(undefined),
   /**

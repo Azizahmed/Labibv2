@@ -44,8 +44,6 @@ describe('CallBar settings voice picker (item 87)', async () => {
     ...SettingsSchema.parse({}),
     voice: {
       ...SettingsSchema.parse({}).voice,
-      ttsModel: 'supertonic-3',
-      voice: 'F1',
       language: 'auto',
     },
   };
@@ -56,7 +54,6 @@ describe('CallBar settings voice picker (item 87)', async () => {
 
   it('hides the Voice dropdown under Labib’s VOICE_OFFER while keeping effort and language', () => {
     expect(VOICE_OFFER.providers).toBe(false);
-    expect(VOICE_OFFER.tts).toEqual([]);
     setLocale('en');
     const out = renderToStaticMarkup(createElement(CallSettings, { bot, thread }));
     expect(out).not.toContain('aria-label="Voice"');

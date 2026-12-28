@@ -11,7 +11,7 @@ const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const A = body(5000, 1);
 const B = body(3000, 2);
 const spec = (bHash = sha(B)): VoiceModelSpec => ({
-  id: 'supertonic-3', dir: 'tts', base: 'https://example.test/m/',
+  id: 'cohere-transcribe-2-nano', dir: 'tts', base: 'https://example.test/m/',
   files: [{ name: 'a.onnx', bytes: A.length, sha256: sha(A) }, { name: 'b.bin', bytes: B.length, sha256: bHash }],
 });
 
@@ -52,104 +52,90 @@ describe('voice model specs', () => {
       expect(s.base).toMatch(/^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/$/);
       expect(new Set(s.files.map((f) => f.name)).size).toBe(s.files.length);
       for (const f of s.files) {
-        // LABIB: voice packs pin their files (piper-phonemize, Nabra-Saudi-7M) by version
-        // a file from outside the model's repo: a pinned npm version
-        if (f.url) expect(f.url).toMatch(/^https:\/\/(cdn\.jsdelivr\.net\/npm\/[a-z0-9-]+@\d+\.\d+\.\d+|huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40})\//);
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
         expect(f.bytes).toBeGreaterThan(0);
       }
     }
     // Cohere's encoder keeps its weights beside it, under the name the graph names them by
-    expect(VOICE_MODEL_SPECS['cohere-transcribe'].files.map((f) => f.name)).toContain('encoder.int8.onnx.data');
+    expect(VOICE_MODEL_SPECS['cohere-transcribe-2-nano'].files.map((f) => f.name)).toContain('encoder.onnx.data');
   });
 
   it('encode each part of a file’s path in its URL', () => {
-    const s: VoiceModelSpec = { id: 'qwen3-asr-0.6b', dir: 'q', base: 'https://h.test/r/resolve/abc/', files: [] };
+    const s: VoiceModelSpec = { id: 'cohere-transcribe-2-nano', dir: 'q', base: 'https://h.test/r/resolve/abc/', files: [] };
     expect(fileUrl(s, { name: 'tokenizer/vocab.json', bytes: 1, sha256: '' })).toBe('https://h.test/r/resolve/abc/tokenizer/vocab.json');
-    expect(fileUrl(s, { name: 'x', from: 'voices/!v/Mr serious', bytes: 1, sha256: '' })).toBe('https://h.test/r/resolve/abc/voices/!v/Mr%20serious');
-    // LABIB: voice packs pin their files (piper-phonemize, Nabra-Saudi-7M) by version
-    expect(fileUrl(s, { name: 'pp/index.js', url: 'https://cdn.jsdelivr.net/npm/pp@1.0.0/index.js', bytes: 1, sha256: '' })).toBe('https://cdn.jsdelivr.net/npm/pp@1.0.0/index.js');
+    expect(fileUrl(s, { name: 'voices/!v/Mr serious', bytes: 1, sha256: '' })).toBe('https://h.test/r/resolve/abc/voices/!v/Mr%20serious');
   });
 });
 
 describe('VoiceModelsStore', () => {
   it('downloads, checks and reports progress, then is ready after a restart', async () => {
     const changes: string[] = [];
-    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch(), specs: { 'supertonic-3': spec() }, onChange: () => changes.push(store.state('supertonic-3').phase) });
-    expect(store.state('supertonic-3').phase).toBe('missing');
-    const p = store.download('supertonic-3');
-    expect(store.state('supertonic-3').phase).toBe('downloading');
-    expect(store.download('supertonic-3')).toBe(p);
+    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch(), specs: { 'cohere-transcribe-2-nano': spec() }, onChange: () => changes.push(store.state('cohere-transcribe-2-nano').phase) });
+    expect(store.state('cohere-transcribe-2-nano').phase).toBe('missing');
+    const p = store.download('cohere-transcribe-2-nano');
+    expect(store.state('cohere-transcribe-2-nano').phase).toBe('downloading');
+    expect(store.download('cohere-transcribe-2-nano')).toBe(p);
     await p;
-    expect(store.state('supertonic-3')).toEqual({ phase: 'ready', progress: null, message: null });
+    expect(store.state('cohere-transcribe-2-nano')).toEqual({ phase: 'ready', progress: null, message: null });
     expect(changes[0]).toBe('downloading');
     expect(changes.at(-1)).toBe('ready');
     expect(readdirSync(join(root, 'tts')).sort()).toEqual(['.ok', 'a.onnx', 'b.bin']);
 
-    const again = new VoiceModelsStore({ root, specs: { 'supertonic-3': spec() } });
-    expect(again.state('supertonic-3').phase).toBe('ready');
+    const again = new VoiceModelsStore({ root, specs: { 'cohere-transcribe-2-nano': spec() } });
+    expect(again.state('cohere-transcribe-2-nano').phase).toBe('ready');
     // other hashes pinned: the marker no longer matches
-    expect(new VoiceModelsStore({ root, specs: { 'supertonic-3': spec('0'.repeat(64)) } }).state('supertonic-3').phase).toBe('missing');
+    expect(new VoiceModelsStore({ root, specs: { 'cohere-transcribe-2-nano': spec('0'.repeat(64)) } }).state('cohere-transcribe-2-nano').phase).toBe('missing');
   });
 
   it('a wrong hash is an error and leaves no unchecked file behind', async () => {
-    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch(), specs: { 'supertonic-3': spec('f'.repeat(64)) } });
-    await expect(store.download('supertonic-3')).rejects.toThrow(/damaged/);
-    const st = store.state('supertonic-3');
+    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch(), specs: { 'cohere-transcribe-2-nano': spec('f'.repeat(64)) } });
+    await expect(store.download('cohere-transcribe-2-nano')).rejects.toThrow(/damaged/);
+    const st = store.state('cohere-transcribe-2-nano');
     expect(st.phase).toBe('error');
-    expect(st.message).toMatch(/Supertonic/);
+    expect(st.message).toMatch(/Cohere/);
     // a.onnx checked out and stays; b.bin's part is gone; no marker
     expect(readdirSync(join(root, 'tts'))).toEqual(['a.onnx']);
     // the next try hashes a.onnx again instead of fetching it
     const calls: string[] = [];
-    const fixed = new VoiceModelsStore({ root, fetch: () => fakeFetch({ calls }), specs: { 'supertonic-3': spec() } });
-    await fixed.download('supertonic-3');
+    const fixed = new VoiceModelsStore({ root, fetch: () => fakeFetch({ calls }), specs: { 'cohere-transcribe-2-nano': spec() } });
+    await fixed.download('cohere-transcribe-2-nano');
     expect(calls).toEqual(['https://example.test/m/b.bin']);
-    expect(fixed.state('supertonic-3').phase).toBe('ready');
+    expect(fixed.state('cohere-transcribe-2-nano').phase).toBe('ready');
   });
 
   it('cancels mid-stream: back to missing, no part file', async () => {
-    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch({ hold: true }), specs: { 'supertonic-3': spec() } });
-    const p = store.download('supertonic-3');
+    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch({ hold: true }), specs: { 'cohere-transcribe-2-nano': spec() } });
+    const p = store.download('cohere-transcribe-2-nano');
     for (let i = 0; i < 100 && !existsSync(join(root, 'tts', 'b.bin.part')); i++) await new Promise((r) => setTimeout(r, 5));
-    expect(store.state('supertonic-3').progress).toBeGreaterThan(0.6);
-    expect(() => store.remove('supertonic-3')).toThrow(/cancel/);
-    store.cancel('supertonic-3');
+    expect(store.state('cohere-transcribe-2-nano').progress).toBeGreaterThan(0.6);
+    expect(() => store.remove('cohere-transcribe-2-nano')).toThrow(/cancel/);
+    store.cancel('cohere-transcribe-2-nano');
     await p;
-    expect(store.state('supertonic-3').phase).toBe('missing');
+    expect(store.state('cohere-transcribe-2-nano').phase).toBe('missing');
     expect(readdirSync(join(root, 'tts'))).toEqual(['a.onnx']);
-    store.remove('supertonic-3');
+    store.remove('cohere-transcribe-2-nano');
     expect(existsSync(join(root, 'tts'))).toBe(false);
-  });
-
-  it('fetches a file from its own path in the repo and keeps it under its name', async () => {
-    const calls: string[] = [];
-    const nested: VoiceModelSpec = { ...spec(), files: [{ name: 'model.onnx', from: 'hi/a.onnx', bytes: A.length, sha256: sha(A) }] };
-    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch({ calls }), specs: { 'supertonic-3': nested } });
-    await store.download('supertonic-3');
-    expect(calls).toEqual(['https://example.test/m/hi/a.onnx']);
-    expect(readdirSync(join(root, 'tts')).sort()).toEqual(['.ok', 'model.onnx']);
   });
 
   it('keeps files in subfolders of the model’s folder, and sweeps their leftovers', async () => {
     const calls: string[] = [];
     const nested: VoiceModelSpec = { ...spec(), files: [{ name: 'tokenizer/a.onnx', bytes: A.length, sha256: sha(A) }, { name: 'b.bin', bytes: B.length, sha256: sha(B) }] };
-    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch({ calls }), specs: { 'supertonic-3': nested } });
-    await store.download('supertonic-3');
+    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch({ calls }), specs: { 'cohere-transcribe-2-nano': nested } });
+    await store.download('cohere-transcribe-2-nano');
     expect(calls).toEqual(['https://example.test/m/tokenizer/a.onnx', 'https://example.test/m/b.bin']);
     expect(readdirSync(join(root, 'tts', 'tokenizer'))).toEqual(['a.onnx']);
-    expect(store.onDisk('supertonic-3')).toBe(true);
+    expect(store.onDisk('cohere-transcribe-2-nano')).toBe(true);
     mkdirSync(join(root, 'tts', 'tokenizer'), { recursive: true });
     writeFileSync(join(root, 'tts', 'tokenizer', 'c.json.part'), 'x');
-    new VoiceModelsStore({ root, specs: { 'supertonic-3': nested } }).sweep();
+    new VoiceModelsStore({ root, specs: { 'cohere-transcribe-2-nano': nested } }).sweep();
     expect(readdirSync(join(root, 'tts', 'tokenizer'))).toEqual(['a.onnx']);
   });
 
   it('a server error is an error with its status', async () => {
-    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch(), specs: { 'supertonic-3': { ...spec(), files: [{ name: 'gone.bin', bytes: 1, sha256: 'x' }] } } });
-    await expect(store.download('supertonic-3')).rejects.toThrow(/404/);
-    expect(store.state('supertonic-3').phase).toBe('error');
-    store.remove('supertonic-3');
-    expect(store.state('supertonic-3').phase).toBe('missing');
+    const store = new VoiceModelsStore({ root, fetch: () => fakeFetch(), specs: { 'cohere-transcribe-2-nano': { ...spec(), files: [{ name: 'gone.bin', bytes: 1, sha256: 'x' }] } } });
+    await expect(store.download('cohere-transcribe-2-nano')).rejects.toThrow(/404/);
+    expect(store.state('cohere-transcribe-2-nano').phase).toBe('error');
+    store.remove('cohere-transcribe-2-nano');
+    expect(store.state('cohere-transcribe-2-nano').phase).toBe('missing');
   });
 });

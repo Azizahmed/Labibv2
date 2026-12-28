@@ -210,22 +210,18 @@ export const chatShowsTitle = (): string => t('general.chatShows');
 /** Settings › About's links: the support chat, the site, X, email */
 export const LINKS_TITLE = 'Links';
 export const CREDITS_TITLE = 'Credits';
+/** LABIB: About's "View credits" and its search row, hidden for now (2026-12-28); true brings both back. The website's Licences page shows the same list. */
+export const SHOW_CREDITS: boolean = false;
 export const WORK_IN_BACKGROUND_TITLE = 'Work in the background';
 /** Settings › Voice's rows (the search finds them by these titles) */
-export const SPEECH_MODEL_TITLE = 'Speech model';
-export const ALL_SPEECH_MODELS_TITLE = 'All speech models';
-export const WHICH_LANGUAGE_TITLE = 'Which language?';
-export const VOICE_MODEL_TITLE = 'Voice model';
-export const ALL_VOICE_MODELS_TITLE = 'All voice models';
-export const SPEECH_VOICE_TITLE = 'Voice';
 export const TELEGRAM_VOICE_TITLE = 'Answer voice messages with voice';
-export const VOICE_STORAGE_TITLE = 'Storage';
 // LABIB: Settings › Voice as people get it (one hearing model nobody picks, replies spoken by Labib's server)
 export { HEARING_TITLE, SPOKEN_LANGUAGE_TITLE, SPOKEN_REPLIES_TITLE };
 /** Settings › Permissions: what AppuBot needs the system to allow (the chat's notices open it) */
 export const PERMISSIONS_TITLE = 'Permissions';
 /** Settings › Usage's groups */
 export const USAGE_LIMITS_TITLE = 'Plan limits';
+export const USAGE_RAIL_TITLE = 'In the side rail'; // LABIB: which engines keep a usage ring in the rail
 export const USAGE_TITLE = 'What the bots used';
 export const USAGE_ACTIVITY_TITLE = 'Activity';
 export const USAGE_BY_MODEL_TITLE = 'By model';
@@ -357,6 +353,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'vault', title: VAULT_TITLE, keywords: 'vault passwords logins cards credit debit contact address phone email api keys secrets saved' },
   { section: 'apps', title: CONNECTORS_TITLE, keywords: 'mcp server servers custom connector connectors integrations add remote local stdio sse http url command npx tools json config claude cursor' },
   { section: 'usage', title: USAGE_LIMITS_TITLE, keywords: 'usage limit limits quota remaining left reset resets 5-hour weekly plan subscription max pro plus rate limit claude chatgpt codex opencode go extra usage' },
+  { section: 'usage', title: USAGE_RAIL_TITLE, keywords: 'usage ring rings rail sidebar side bar show hide claude codex opencode limits' }, // LABIB
   { section: 'usage', title: USAGE_TITLE, keywords: 'usage tokens cost spend price money billing api claude codex grok opencode copilot gemini pi cache savings statistics' },
   { section: 'usage', title: USAGE_ACTIVITY_TITLE, keywords: 'usage activity days year calendar grid heatmap streak history tokens most used' },
   { section: 'usage', title: USAGE_BY_MODEL_TITLE, keywords: 'usage models opus sonnet haiku fable gpt gemini grok tokens cost' },
@@ -365,7 +362,7 @@ export const SETTINGS_SEARCH_ENTRIES: SettingsSearchEntry[] = [
   { section: 'about', title: LINKS_TITLE, keywords: 'website site x twitter sarthak contact email follow support help chat feedback bug question' },
   // LABIB: What's new is About's part now, before the credits (wave 5 #7)
   { section: 'about', title: WHATS_NEW_TITLE, keywords: 'whats new release notes changelog updates history features' },
-  { section: 'about', title: CREDITS_TITLE, keywords: 'credits thanks acknowledgements starting project apache rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices' },
+  ...(SHOW_CREDITS ? [{ section: 'about' as const, title: CREDITS_TITLE, keywords: 'credits thanks acknowledgements starting project apache rare ui rareui synara t3 code akeru monocode shadcn silero open source packages fonts icons models components design licence license licenses attribution third party notices' }] : []), // LABIB
   { section: 'permissions', title: PERMISSIONS_TITLE, keywords: 'accessibility screen recording input monitoring notifications allow grant access ui automation at-spi x11 wayland' },
   // last, so Channels' own rows rank first for "telegram"
   // LABIB: the rows people get; the models and voices from before aren't offered, so the search doesn't name them

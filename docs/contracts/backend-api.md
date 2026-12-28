@@ -201,6 +201,12 @@ else works as before: signing in, its own computer, a team it is already on. Two
 | `GET /v1/promo` | P | - | `{ id, open, model }` | No app asks since 2026-12-09 (the launch gift was removed); kept for older desktops. Labib has no free Claude day: answers `{ id: 'none', open: false, model: 'none' }` |
 | `POST /v1/promo/start` | S | `{}` | `{ enabled: false }` | No app asks since 2026-12-09; kept for older desktops. Answers `{ enabled: false }` |
 
+**The free model agents start on** (`src/services/freeModels.ts`, table `free_models`). `GET /v1/free-models` (P, `cache-control: public, max-age=300`,
+the address limit only) answers `{ first, second }`: ids of OpenCode's own (`opencode/muse-ember-1.1-free`), `second` null for none, both null while the owner
+has chosen nothing. Every computer asks as Labib starts and every 6 hours (`apps/desktop/src/main/core/services/freeDefault.ts`), with no header but `accept`,
+and keeps the last good answer. It trusts only ids that end in `-free`, or `opencode/big-pickle` (`freeModelChoice` in the protocol); one other id and the whole
+answer is dropped. The panel takes a model only when, besides, every price OpenCode lists for it is 0 and it is a chat model that can use tools.
+
 **Deleting the account** (`src/services/deletion.ts`, `src/http/deletion.ts`; labib/server/README.md, "Deleting an account"). No app calls these yet: an app may simply open `url`.
 
 | Method path | Auth | Request | Answer |
@@ -213,6 +219,8 @@ else works as before: signing in, its own computer, a team it is already on. Two
 | `GET /v1/admin/customers/:id` | operator | - | also `canDelete` and `deletion: { askedAt, deleteAt, by, started } \| null` |
 | `POST /v1/admin/customers/:id/delete` | operator (owner role) | `{ confirm: the customer's email, reason }` | `{ deletion }`; the same wait and refusals |
 | `POST /v1/admin/customers/:id/delete/undo` | operator (owner role) | `{ reason }` | `{ ok: true }` |
+| `GET /v1/admin/models` | operator | - | `{ models: [{ id, name }] \| null, readAt, choice: { first, second, changedBy, changedAt } \| null, builtIn, gone }`: OpenCode's free models now (`null`: its list can't be read; read by this server, kept 5 minutes), the owner's choice, and which chosen ones are no longer offered |
+| `POST /v1/admin/models` | operator (owner role) | `{ first, second: id \| null }` | the same page. `modelNotFree` (400): not among the free models OpenCode offers now; `modelTwice` (400); `modelListDown` (502): the list can't be read, nothing changed |
 
 While a deletion waits, checkouts, plan changes and voice hours answer `conflict` (409); everything else works. Once it is done every session answers 401, and the same email makes a new account.
 

@@ -841,7 +841,7 @@ export function Sidebar() {
           <span className="lb-rail-plain"><ComputerMenu /></span>
         </>}
         bottom={<>
-          {/* Live usage rings for Claude, Codex, and Antigravity */}
+          {/* LABIB: the usage rings of the agents chosen in Settings › Usage */}
           <UsageRings />
           {/* LABIB: the foot keeps Usage (Settings › Usage in one press, item 49), Settings and the account (wave 3, #5) */}
           <UsageRailSlot className={cn(STRIP_BUTTON, RAIL_BUTTON)} />

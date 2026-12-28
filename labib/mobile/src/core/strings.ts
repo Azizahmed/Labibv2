@@ -6,7 +6,6 @@
 import { oneLabibAr, oneLabibEn } from './oneLabibStrings';
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
-import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
 import { copyBotAr, copyBotEn } from './copyBotStrings';
 import { workspacesAr, workspacesEn } from './workspacesStrings';
 import { tasksAr, tasksEn } from './tasksStrings';
@@ -19,8 +18,6 @@ import { agentShareAr, agentShareEn } from './agentShareStrings';
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
   ...voiceEn,
-  // the computer's cloud voice, read only, in Settings > Voice (voiceCloudStrings.ts)
-  ...voiceCloudEn,
   // Copy to… another workspace, from a long press on a bot (copyBotStrings.ts)
   ...copyBotEn,
   // workspaces: the switcher, its sheet and Settings › Workspace (workspacesStrings.ts)
@@ -463,7 +460,6 @@ export type MessageKey = keyof typeof en;
 
 export const ar: Record<string, string> = {
   ...voiceAr,
-  ...voiceCloudAr,
   ...copyBotAr,
   ...workspacesAr,
   ...tasksAr,

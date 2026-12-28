@@ -1,14 +1,12 @@
 /**
  * No espeak-ng (GPL-3.0) in the phone app: the owner's decision, 2026-12-01 (Jadawel 1171 #37). These checks fail if it
- * comes back through the native module, its build, the build script, the JS bridge or the voice the phone downloads.
+ * comes back through the native module, its build, the build script, the JS bridge or what the phone downloads.
  * modules/labib-voice/android/build.gradle's `checkNoEspeak` checks the JNI libraries themselves at build time.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { defaultPhoneVoice, phoneModel, type PhoneEngine } from './phoneModels';
 import { phonePack } from './phonePack';
-import { VOICE_OFFER_BEFORE as BEFORE } from '@appubot/protocol'; // the models people picked from before the offer (items 76, 77), still in the code
 
 const MOBILE = join(__dirname, '..', '..', '..');
 const ANDROID = join(MOBILE, 'modules', 'labib-voice', 'android');
@@ -54,10 +52,7 @@ describe('no espeak-ng in the phone app (#37)', () => {
     expect(read('app', 'voice-test.tsx')).not.toMatch(/\.phonemize\(/);
   });
 
-  test('Nabra Saudi reads through the computer, so its espeak-ng data never downloads to the phone', () => {
-    const engine: PhoneEngine = { available: true, memoryBytes: 6e9, offer: BEFORE };
-    expect(phoneModel('nabra-saudi', engine).unavailable).toBe('computer-reads');
-    expect(phoneModel('nabra-saudi-7m', engine).unavailable).toBe('computer-reads');
-    expect(phonePack(defaultPhoneVoice(BEFORE), engine).map((x) => x.id)).toEqual(['nemotron-3.5-asr']);
+  test('the phone downloads no voice, and so none of espeak-ng’s data', () => {
+    expect(phonePack({ available: true, memoryBytes: 6e9 }).map((x) => x.id)).toEqual(['cohere-transcribe-2-nano']);
   });
 });

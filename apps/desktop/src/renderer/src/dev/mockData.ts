@@ -93,8 +93,8 @@ export interface MockOptions {
    */
   profile?: string;
   /**
-   * `?limits=low|out|apikey|none`: the agents' plan limits (dev/mockLimits.ts): Claude Code running low, Codex used up,
-   * an API-key sign-in with none, or a computer from before plan limits (no `limits` in its snapshot)
+   * `?limits=low|out|apikey|go|failed|old|loading|none`: the agents' plan limits (dev/mockLimits.ts): Claude Code running low, Codex used up,
+   * an API-key sign-in with none, LABIB: a second OpenCode account on OpenCode Go, a failed read, old numbers, none yet, or a computer from before plan limits (no `limits` in its snapshot)
    */
   limits?: MockLimitsState;
   /**
@@ -550,6 +550,9 @@ export function buildSeed(opts: MockOptions): Seed {
   const characters = mockCharacters();
   const background = !!opts.computer && opts.computer !== 'on-screen';
   const prof = opts.profile ? withProfile(opts.profile) : null;
+  // LABIB: OpenCode's second account (`?limits=go`), as Settings › Engines lists it (mockAccounts.ts)
+  const openCode = providers.find((p) => p.id === 'opencode')!;
+  const more: Provider[] = [...(prof ? [prof.provider] : []), ...(opts.limits === 'go' ? [{ ...openCode, id: 'opencode@work', builtin: false, profile: { of: 'opencode', name: 'Work', home: '/Users/sarthak/.labib/profiles/opencode/work', source: 'appubot' as const }, auth: { state: 'logged_in' as const, account: 'w***@example.org', plans: ['OpenCode Go'], checkedAt: T0 } }] : [])];
   if (prof) for (const t of threads) if (t.botId === IDS.appu) Object.assign(t, { providerId: prof.provider.id, modelId: 'claude-sonnet-5', models: CLAUDE_MODELS });
   const settings = SettingsSchema.parse({
     onboarded: opts.onboarded, theme: opts.theme ?? 'light', computer: { background }, cloudOnly: !!opts.cloudOnly,
@@ -567,7 +570,7 @@ export function buildSeed(opts: MockOptions): Seed {
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
       threads,
-      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : { ...p })), ...(prof ? [prof.provider] : [])],
+      providers: [...providers.map((p) => (opts.agents ? freshAgent(p, opts.agents) : { ...p })), ...more],
       pendingPermissions: opts.approval ? [permissionRequest()] : [],
       computer,
       settings,
@@ -579,7 +582,7 @@ export function buildSeed(opts: MockOptions): Seed {
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),
       ...(characters ? { characters } : {}),
-      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers, ...(prof ? [prof.provider] : [])]) }),
+      ...(opts.limits === 'none' ? {} : { limits: mockLimits(opts.limits, [...providers, ...more]) }),
     // LABIB: the preview's Labib switches (cards, the Office manager)
     })),
     messages,

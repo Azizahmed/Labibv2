@@ -40,9 +40,8 @@ function seed(empty: boolean): Record<StoragePartId, StorageEntry[]> {
     files: FILES.map(([name, bytes, botId, chat, age], i) => ({ id: `file_mock_${i}`, name, bytes, at: T0 - age, threadId: `th_mock_${i}`, botId, chat })),
     logs: Array.from({ length: 14 }, (_, i) => ({ id: `appubot-${day(i)}.log`, name: `appubot-${day(i)}.log`, bytes: [2_400_000, 880_000, 640_000, 1_120_000][i % 4]!, at: T0 - i * DAY })),
     voice: [
-      { id: 'whisper-turbo', name: 'Whisper large-v3 turbo', bytes: 1_036_613_791 },
-      { id: 'parakeet-unified-en', name: 'Parakeet Unified English', bytes: 663_043_117, inUse: true },
-      { id: 'supertonic-3', name: 'Supertonic 3', bytes: 145_296_838, inUse: true },
+      { id: 'cohere-transcribe-2-nano', name: 'Cohere Transcribe 2 Nano', bytes: 688_000_000, inUse: true },
+      { id: 'supertonic-3', name: 'supertonic-3', bytes: 398_863_908 }, // LABIB: a model Labib no longer has, left in the folder
     ],
     agents: [
       { id: 'codex', name: 'Codex', bytes: 168_000_000, at: T0 - 6 * DAY, inUse: true, bots: ['Ledger'] },

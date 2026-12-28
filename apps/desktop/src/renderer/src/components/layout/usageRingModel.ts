@@ -1,7 +1,8 @@
 /**
  * The rail's plan-limit rings, as numbers: per signed-in agent (each profile is its own account), up to two arcs of
- * what is left (the longer window outside, the shorter inside), toned by what is left, and how a rail with too little
- * room folds them: an agent's accounts into one, then the rest behind "+N". No React here.
+ * what is left (the longer window outside, the shorter inside), toned by what is left. No React here.
+ * LABIB: which rings there are depends only on who is signed in and the switches in Settings › Usage, in one fixed
+ * order: a ring with no numbers right now stays, dimmed or empty, and says why (the owner, 2026-12-28 #7).
  */
 import type { LimitWindow, Provider, ProviderLimits } from '@appubot/protocol';
 import { providerBase } from '@appubot/protocol';
@@ -22,14 +23,21 @@ export interface RingArc {
   timeLeft?: number;
 }
 
+/**
+ * LABIB: why a ring's numbers are dimmed or missing: not read yet, a sign-in without plan limits, the last read failed,
+ * signed out, or the numbers are old
+ */
+export type RingWhy = 'loading' | 'none' | 'failed' | 'signed_out' | 'old';
+
 export interface UsageRing {
-  /** the outer (longer) window first; none when the read failed with no numbers */
+  /** the outer (longer) window first; none without numbers */
   arcs: RingArc[];
-  /** the last read failed and there are no numbers: a dashed circle */
-  failed: boolean;
-  /** the least left of its arcs (100 when it has none) */
-  least: number;
+  /** set on an empty ring, and on one whose last known numbers are shown dimmed */
+  why?: RingWhy;
 }
+
+/** LABIB: numbers older than this are dimmed (the computer reads them every 15 min while it is in use) */
+export const RING_OLD_MS = 45 * 60_000;
 
 /** 0..1 of a window's time still to come, when its length and reset are known */
 export function timeLeftOf(w: LimitWindow, now: number): number | undefined {
@@ -52,14 +60,19 @@ function ringPool(l: ProviderLimits, now: number): LimitWindow[] {
   return own.some(general) ? own.filter(general) : own;
 }
 
-/**
- * An account's ring: the windows of `ringPool`, the longest outside and the shortest inside. Nothing when it is signed
- * out, on an API key, or has neither numbers nor a failed read.
- */
-export function usageRing(l: ProviderLimits | undefined, now = Date.now()): UsageRing | undefined {
-  if (!l || l.status === 'signed_out' || l.status === 'unavailable') return undefined;
-  const pool = ringPool(l, now);
-  if (!pool.length) return l.status === 'error' ? { arcs: [], failed: true, least: 100 } : undefined;
+/** LABIB: OpenCode's numbers count only with an OpenCode Go subscription; anything else there has no plan limits */
+const hasPlanNumbers = (l: ProviderLimits): boolean =>
+  l.status !== 'unavailable' && l.status !== 'signed_out' && (providerBase(l.providerId) !== 'opencode' || l.source === 'opencode-go');
+
+/** An account's ring: the windows of `ringPool`, the longest outside and the shortest inside, else an empty one with its reason. */
+export function usageRing(l: ProviderLimits | undefined, auth?: 'logged_in' | 'logged_out' | 'unknown', now = Date.now()): UsageRing {
+  const signedOut = auth === 'logged_out' || (l?.status === 'signed_out' && auth !== 'logged_in');
+  const pool = l && hasPlanNumbers(l) ? ringPool(l, now) : [];
+  if (!l || !pool.length) {
+    // signed in again since the last answer: its numbers are on their way
+    const why = signedOut ? 'signed_out' : !l || l.status === 'signed_out' ? 'loading' : l.status === 'error' ? 'failed' : 'none';
+    return { arcs: [], why };
+  }
   const byLength = [...pool].sort((a, b) => (b.minutes ?? Infinity) - (a.minutes ?? Infinity));
   const picked = byLength.length > 1 ? [byLength[0]!, byLength.at(-1)!] : [byLength[0]!];
   const arcs = picked.map((w) => {
@@ -67,50 +80,56 @@ export function usageRing(l: ProviderLimits | undefined, now = Date.now()): Usag
     const timeLeft = timeLeftOf(w, now);
     return { window: w, left, tone: toneOf(left), ...(timeLeft !== undefined ? { timeLeft } : {}) };
   });
-  return { arcs, failed: false, least: Math.min(...arcs.map((a) => a.left)) };
+  const why = signedOut ? 'signed_out' : l.status === 'error' ? 'failed' : now - l.updatedAt > RING_OLD_MS ? 'old' : undefined;
+  return { arcs, ...(why ? { why } : {}) };
+}
+
+/** LABIB: the agents whose plan limits the computer can read (core `services/limits.ts`): only these can have a ring, in this order */
+const RING_AGENTS: readonly string[] = ['claude-code', 'codex', 'opencode', 'antigravity-acp', 'grok', 'cursor', 'kimi'];
+/** an agent's place in the rail, -1 for one without a ring (an agent from the registry goes by its entry there) */
+const placeOf = (p: Provider): number => Math.max(RING_AGENTS.indexOf(providerBase(p.id)), RING_AGENTS.indexOf(p.registry?.id ?? ''));
+/** the agent an account belongs to, as `Settings.usageRailOff` names it */
+export const ringAgentOf = (p: Pick<Provider, 'id'>): string => providerBase(p.id);
+
+/**
+ * LABIB: signed in here, or it was when its limits were last answered: a check that didn't answer, a sign-in that ran
+ * out or a restart keeps the ring. `source: 'none'` is an agent that never answered.
+ */
+function signedInHere(p: Provider, l: ProviderLimits | undefined): boolean {
+  if (p.auth?.state === 'logged_in' || (!p.auth && p.authStatus === 'authenticated')) return true;
+  if (!l) return false;
+  return l.source !== 'none' || (l.status === 'error' && p.auth?.state !== 'logged_out');
+}
+
+/** LABIB: the accounts that can have a ring, in `RING_AGENTS`' order, an agent's accounts together as the computer lists them */
+export function ringAccounts(limits: readonly ProviderLimits[], providers: readonly Provider[]): Provider[] {
+  return providers
+    .filter((p) => p.enabled !== false && placeOf(p) >= 0 && signedInHere(p, limits.find((l) => l.providerId === p.id)))
+    .sort((a, b) => placeOf(a) - placeOf(b));
 }
 
 export interface RingEntry {
-  /** the key of the ring (its first account's id) */
+  /** the account's id */
   key: string;
-  /** the accounts behind it: one, or an agent's accounts folded together */
-  accounts: { provider: Provider; limits: ProviderLimits }[];
+  provider: Provider;
+  /** none until its first answer */
+  limits?: ProviderLimits;
   ring: UsageRing;
 }
 
-/** one ring per signed-in account that is on and has numbers or a failed read, in the agents' own order */
-export function usageRings(limits: readonly ProviderLimits[], providers: readonly Provider[], now = Date.now()): RingEntry[] {
-  return providers.flatMap((p) => {
-    if (p.enabled === false || p.auth?.state === 'logged_out') return [];
+/** LABIB: one ring per account of the agents not switched off (`off`: `Settings.usageRailOff`), always, in `ringAccounts`' order */
+export function usageRings(limits: readonly ProviderLimits[], providers: readonly Provider[], off: readonly string[] = [], now = Date.now()): RingEntry[] {
+  return ringAccounts(limits, providers).filter((p) => !off.includes(ringAgentOf(p))).map((p) => {
     const l = limits.find((x) => x.providerId === p.id);
-    const ring = usageRing(l, now);
-    return l && ring ? [{ key: p.id, accounts: [{ provider: p, limits: l }], ring }] : [];
+    return { key: p.id, provider: p, ...(l ? { limits: l } : {}), ring: usageRing(l, p.auth?.state, now) };
   });
 }
 
-/** an account's least left, failed reads last in line for "most left" */
-const leftKey = (e: RingEntry) => (e.ring.failed ? -1 : e.ring.least);
-
-/**
- * The rings a rail with room for `slots` shows: all of them; else each agent's accounts folded into one ring (showing
- * the account with the most left); else the ones with the least left, the rest behind one "+N" (N: hidden accounts).
- */
+/** LABIB: the rings a rail with room for `slots` shows: all of them, else the first ones in order and the rest behind one "+N" */
 export function fitRings(rings: readonly RingEntry[], slots: number): { shown: RingEntry[]; hidden: RingEntry[] } {
   const room = Math.max(1, slots);
   if (rings.length <= room) return { shown: [...rings], hidden: [] };
-  const byAgent = new Map<string, RingEntry[]>();
-  for (const r of rings) {
-    const k = providerBase(r.key);
-    byAgent.set(k, [...(byAgent.get(k) ?? []), r]);
-  }
-  const folded = [...byAgent.values()].map((group): RingEntry => {
-    if (group.length === 1) return group[0]!;
-    const best = [...group].sort((a, b) => leftKey(b) - leftKey(a))[0]!;
-    return { key: best.key, accounts: [...best.accounts, ...group.filter((g) => g !== best).flatMap((g) => g.accounts)], ring: best.ring };
-  });
-  if (folded.length <= room) return { shown: folded, hidden: [] };
-  const keep = new Set([...folded].sort((a, b) => (a.ring.failed ? 100 : a.ring.least) - (b.ring.failed ? 100 : b.ring.least)).slice(0, room - 1));
-  return { shown: folded.filter((r) => keep.has(r)), hidden: folded.filter((r) => !keep.has(r)) };
+  return { shown: rings.slice(0, room - 1), hidden: rings.slice(room - 1) };
 }
 
 /** how many rings fit in `height` px: 36 px each, 6 px apart, keeping 12 px of slack (5 before it is measured) */

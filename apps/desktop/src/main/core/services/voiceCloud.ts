@@ -8,10 +8,9 @@
  *   They never come back on the wire, in a log or in an error: the settings only say `hasKey`. A key goes only to the
  *   address it was typed for: changing a provider's kind or address without a new key takes the old one off.
  * - **A bot's own voice** (`Bot.voice`): the bot's when its `provider` is the one speaking, else the provider's own.
- *   One without a provider is a voice of this computer's model.
  * - **Fallback.** Any failure (no network, 401/403, 402/429, 5xx, nothing for 15 s, a reply that isn't audio, a
- *   provider set up without a key or a voice) is logged without the key, and this computer's model does the work
- *   instead. The result carries a `notice`, one line in the computer's language, that says so.
+ *   provider set up without a key or a voice) is logged without the key, and Labib does the work instead: this computer's
+ *   model hears, Labib's server speaks. The result carries a `notice`, one line in the computer's language, that says so.
  * - **Streaming.** A call's reading (`live`) asks for the provider's streaming answer (ElevenLabs' `/stream`, Fish's
  *   chunked reply at low latency) as raw PCM, read as it arrives with no decoding, and answered the moment the last
  *   piece is in. The protocol answers a `voice.speak` whole; the window already asks a call's reply sentence by
@@ -208,14 +207,12 @@ export class VoiceCloudService {
 
   /**
    * What `o` says, read by the provider Settings › Voices picks for speaking, in the bot's own voice where it has one;
-   * with no provider picked, or when it fails (with a `notice`), by `local` (this computer's model, in the bot's own
-   * local voice where it has one).
+   * with no provider picked, or when it fails (with a `notice`), by `local` (Labib's server).
    */
   async read(o: SpeakInput, local: (o: SpeakInput) => Promise<Said>): Promise<Said> {
     const bot = o.botId ? this.ctx.s.bots.get(o.botId) : undefined;
-    const here = { ...o, ...(!o.voice && bot?.voice && !bot.voice.provider ? { voice: bot.voice.voice } : {}) };
     const provider = this.active('tts');
-    if (!provider) return local(here);
+    if (!provider) return local(o);
     const words = cut(speechText(o.text), VOICE_SPEAK_MAX_CHARS);
     if (!words) throw new RpcError('invalid_params', 'There are no words to read in that text.');
     const language: SpeechLanguage = o.language ?? speechLanguage(words, 'en');
@@ -234,7 +231,7 @@ export class VoiceCloudService {
       notice = this.notice(provider, e, 'tts');
     }
     try {
-      return { ...(await local(here)), notice };
+      return { ...(await local(o)), notice };
     } catch (e) {
       throw bothFailed(e, this.notice(provider, failure, 'tts', true));
     }

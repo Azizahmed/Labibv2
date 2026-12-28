@@ -19,7 +19,7 @@ export function readCredits(lang: Lang): Group[] {
     title: (lang === 'ar' && arabic(`group.${g.kind}`)) || g.title,
     line: (lang === 'ar' && arabic(`line.${g.kind}`)) || g.line,
     credits: g.credits.map((c) => {
-      const ar = c.used === 'Hears what you say.' ? arabic('hears') : c.used === 'Reads replies aloud.' ? arabic('reads') : arabic(`used.${c.name}`);
+      const ar = c.used === 'Hears what you say.' ? arabic('hears') : arabic(`used.${c.name}`);
       return { ...c, words: lang === 'ar' && ar ? ar : c.used, en: lang === 'ar' && !ar };
     }),
   }));

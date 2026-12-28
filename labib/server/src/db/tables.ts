@@ -645,4 +645,8 @@ export const accountDeletions: TableDef<AccountDeletionRow> = {
   index: [['status', 'deleteAt']],
 };
 
-export const ALL_TABLES = [alerts, pulses, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, photoUsage, photoPurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;
+/** which of OpenCode's free models people's agents start on, as an operator chose in the panel (services/freeModels.ts): one row, `opencode` */
+export interface FreeModelsRow { id: string; first: string; second: string | null; /** the operator's email */ changedBy: string; changedAt: number }
+export const freeModels: TableDef<FreeModelsRow> = { name: 'free_models', cols: { id: t(), first: t(), second: t(true), changedBy: t(), changedAt: n() } };
+
+export const ALL_TABLES = [alerts, pulses, freeModels, accountDeletions, subscriptionOffers, voiceUsage, voicePurchases, photoUsage, photoPurchases, accounts, sessions, otps, grants, teams, teamMembers, teamInvites, subscriptions, payments, paymentEvents, computers, notices, pairings, accessLog, jobs, relayRooms, teamSpaces, joinCodes, joinRequests, identities, passwords, teamMemberStates, panelOperators, panelSessions, panelAudit, computeHosts, hostEnrolTokens, runners, sealed, appRequests, moves, offsiteCopies] as const;

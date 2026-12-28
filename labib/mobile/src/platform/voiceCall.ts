@@ -3,7 +3,7 @@
  * the native streaming player & gateway support it (matching desktop latency), and falls back seamlessly to
  * turn-by-turn (`core/voice/call.ts`) when older computers or offline-only paths require it. One call at a time.
  */
-import { findVoiceModel, type Message, type VoiceSpeechWhy } from '@appubot/protocol';
+import { type Message, type VoiceSpeechWhy } from '@appubot/protocol';
 import { newLocalId } from '@appubot/chat-core';
 import { Call, CALL_IDLE, type CallState } from '../core/voice/call';
 import { LiveCall, LIVE_CALL_IDLE, type LiveEvent } from '../core/voice/liveCall';
@@ -37,7 +37,7 @@ export type CallStoreState = CallState & {
   diag: string | null;
 };
 
-/** `fallback`: the computer's own lines while its cloud voice provider fails and its own model stands in */
+/** `fallback`: the computer's own lines while its cloud voice provider fails and Labib's own stands in */
 export const callStore = createStore<CallStoreState>({
   ...CALL_IDLE,
   botId: null,
@@ -168,13 +168,12 @@ async function startTurnCall(botId: string, threadId: string | null, liveFallbac
         if (warmTimer) clearInterval(warmTimer);
         warmTimer = setInterval(() => { void warm({ hear: route.hear === 'computer', speak: route.speak === 'computer' }); }, WARM_EVERY_MS);
       }
-      log('ready', { hear: route.hear, speak: route.speak, stt: voiceStore.get().voice.sttModel, tts: voiceStore.get().voice.ttsModel });
+      log('ready', { hear: route.hear, speak: route.speak });
     },
     readingLanguage,
     // the language hearing is told (Labib's own until one is picked), not the saved 'auto'
-    careful: () => carefulHearing({ sttModel: voiceStore.get().voice.sttModel, language: hearingLanguage(voiceStore.get().voice, model.get().lang) }),
+    careful: () => carefulHearing(hearingLanguage(voiceStore.get().voice, model.get().lang)),
     canSpeak: canSpeakNow,
-    hearsWhole: () => !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole,
     // Start speaking after the first 30-char clause rather than waiting for 60 chars even when computer reads.
     readsFar: () => false,
     onState: (s) => { if (call === c) callStore.set((cur) => ({ ...cur, ...s, threadId: c.threadId })); },

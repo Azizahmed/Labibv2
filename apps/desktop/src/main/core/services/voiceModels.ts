@@ -1,5 +1,5 @@
 /**
- * The speech models' files: where they come from (pinned Hugging Face revisions, sha256 each), where they go
+ * The speech model's files: where they come from (pinned Hugging Face revisions, sha256 each), where they go
  * (`<dataDir>/voice-models/<dir>/`) and whether they're there. A model is ready once every file has its size and the
  * `.ok` marker, written after every file's hash checked out, names the same hashes. Downloads stream to `<file>.part`,
  * hashing as they go, and are renamed only once the hash matches, so a file under its own name was checked; a failed

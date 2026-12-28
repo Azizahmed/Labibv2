@@ -72,8 +72,8 @@ describe('sidebar foot', async () => {
     expect(buttons[0]).toContain('class="lb-rail-plus');
   });
 
-  // LABIB: the computer picker's dot is the computer's status (wave 2 item 8), not the blue dot that was always there
-  it('marks the computer picker with a status dot, green while connected and gray otherwise, and says so in its name', async () => {
+  // LABIB: no dot on it, connected or not (the owner, 2026-12-28 #6); its name says which in words
+  it('says in words whether the computer is connected, with no dot on its button', async () => {
     Object.assign(cloudState, { view: mockCloudView('running'), supported: true });
     const { useStore } = await import('../../lib/store');
     // a static render reads the store's first state
@@ -82,15 +82,12 @@ describe('sidebar foot', async () => {
     try {
       Object.assign(first, { conn: 'connected' });
       let picker = /<button[^>]*data-computer-menu=""[^>]*>[\s\S]*?<\/button>/.exec(render())![0];
-      expect(picker).toContain('data-computer-dot="on"');
       expect(picker).toMatch(/aria-label="Computer: [^"]*\. Running and connected"/);
-      expect(picker).toContain('bg-success');
-      expect(picker).not.toContain('bg-unread');
+      expect(picker).not.toMatch(/rounded-full|<span aria-hidden/);
       Object.assign(first, { conn: 'reconnecting' });
       picker = /<button[^>]*data-computer-menu=""[^>]*>[\s\S]*?<\/button>/.exec(render())![0];
-      expect(picker).toContain('data-computer-dot="off"');
       expect(picker).toMatch(/aria-label="Computer: [^"]*\. Not connected"/);
-      expect(picker).not.toContain('bg-success');
+      expect(picker).not.toMatch(/rounded-full|<span aria-hidden/);
     } finally {
       Object.assign(first, { conn: was });
     }

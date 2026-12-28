@@ -8,7 +8,10 @@
  * `opencode/MiMo-V2.6-Flash Free`). A model the free tier covers has a name ending in "Free", or is one of the few
  * free ones named without it (`FREE_WITHOUT_MARK`). Anything else under `opencode/` is OpenCode's paid catalog.
  */
+import { FREE_MODELS_PREFERRED } from './freeModelsBuiltIn';
 import { providerBase } from './util';
+
+export { FREE_MODELS_PREFERRED };
 
 /** the agent that works with no account */
 export const FREE_AGENT_ID = 'opencode';
@@ -24,17 +27,42 @@ const PREFIX = 'opencode/';
 const FREE_WITHOUT_MARK: ReadonlySet<string> = new Set(['opencode/big-pickle']);
 
 /**
- * The models a chat on the free tier starts on, best first: the ones seen answering through AppuBot with no account
- * (2026-11-17: Big Pickle, GLM 5.3 Flash and DeepSeek V4.1 Flash each answered; MiniMax M3.1 Flash, on this list
- * since 2026-11-14, was gone: "model not found"; 2026-11-18 GLM 5.3 Flash was retired too: "Model glm-5.3-flash-free
- * has been deprecated. Use deepseek-v4.1-flash-free instead", while OpenCode's own catalog still listed it). OpenCode's
- * own pick isn't used, see `freeModelsToTry`. A model that leaves the free tier needs no release: see
- * `noteRetiredModel`.
+ * LABIB: a model Labib may start people on: one of OpenCode's own whose id alone says it is free (it ends in `-free`, or
+ * is one of `FREE_WITHOUT_MARK`). A name is not enough here, and neither is a likeness: OpenCode sells `muse-ember-1.1`
+ * beside `muse-ember-1.1-free`. Answers the id, or null for anything else.
  */
-export const FREE_MODELS_PREFERRED: readonly string[] = [
-  'opencode/big-pickle',
-  'opencode/deepseek-v4.1-flash-free',
-];
+export const freeModelChoice = (id: unknown): string | null =>
+  (typeof id === 'string' && /^opencode\/[a-z0-9][a-z0-9._-]{0,79}$/.test(id) && (FREE_WITHOUT_MARK.has(id) || /[a-z0-9]-free$/.test(id)) ? id : null);
+
+/**
+ * LABIB: the owner's choice as the backend gives it (`GET /v1/free-models`: `{ first, second }`), best first. Empty: the
+ * owner has chosen none, so the built-in list holds. Null: not an answer to trust, the last good one stays.
+ */
+export function readFreeModelChoices(answer: unknown): string[] | null {
+  if (!answer || typeof answer !== 'object') return null;
+  const { first, second } = answer as { first?: unknown; second?: unknown };
+  const none = second === null || second === undefined;
+  if (first === null && none) return [];
+  const one = freeModelChoice(first), two = none ? undefined : freeModelChoice(second);
+  if (!one || two === null) return null;
+  return two && two !== one ? [one, two] : [one];
+}
+
+let chosen: readonly string[] = [];
+/** LABIB: put the owner's choice ahead of the built-in list on this computer; anything that isn't free is left out */
+export function setFreeModelChoices(ids: readonly string[]): void { chosen = ids.filter((id) => freeModelChoice(id)); }
+/**
+ * LABIB: the models a chat on the free tier starts on, best first: the owner's choice, then the built-in list. OpenCode's
+ * own pick isn't used, see `freeModelsToTry`. A model that leaves the free tier needs no release: see `noteRetiredModel`.
+ */
+export const freeModelsPreferred = (): string[] => [...new Set([...chosen, ...FREE_MODELS_PREFERRED])];
+
+/**
+ * LABIB: whether Labib put this chat on its model (`Thread.freePick`), rather than a person: then it follows the owner's
+ * choice. A model picked for the chat, or for its agent (`botModelId`), is the person's and stays.
+ */
+export const isLabibsPick = (t: { providerId: string; modelId?: string; freePick?: string }, botModelId?: string): boolean =>
+  isFreeAgent(t.providerId) && !!t.modelId && t.freePick === t.modelId && botModelId !== t.modelId;
 
 /**
  * Free models OpenCode's server no longer runs while its own catalog may still name them (checked against
@@ -111,11 +139,12 @@ export const FREE_MARK = ' (Free)';
 export function labelFreeModels<T extends { id: string; name: string }>(models: T[]): T[] {
   if (!models.some((m) => m.id.toLowerCase().startsWith(PREFIX))) return models;
   models = withoutRetired(models);
+  const preferred = freeModelsPreferred();
   const rank = (m: T): number => {
     const key = m.id.toLowerCase();
-    if (!key.startsWith(PREFIX) || !freeById(key, m.name)) return FREE_MODELS_PREFERRED.length + 1;
-    const i = FREE_MODELS_PREFERRED.indexOf(key);
-    return i >= 0 ? i : FREE_MODELS_PREFERRED.length;
+    if (!key.startsWith(PREFIX) || !freeById(key, m.name)) return preferred.length + 1;
+    const i = preferred.indexOf(key);
+    return i >= 0 ? i : preferred.length;
   };
   return models
     .map((m, i) => ({ m, i, r: rank(m) }))
@@ -145,14 +174,15 @@ export function labelFreeModels<T extends { id: string; name: string }>(models: 
  */
 export function freeModelsToTry(providerId: string | undefined, current: string | undefined, models: readonly { id: string; name?: string }[]): string[] {
   if (!isFreeAgent(providerId)) return [];
+  const preferred = freeModelsPreferred();
   const own = models.filter((m) => m.id.toLowerCase().startsWith(PREFIX) && !isRetiredModel(m.id));
   const listed = new Set(own.map((m) => m.id));
   const order = own.length
     ? [
-      ...FREE_MODELS_PREFERRED.filter((id) => listed.has(id)),
-      ...own.filter((m) => freeById(m.id.toLowerCase(), m.name) && !FREE_MODELS_PREFERRED.includes(m.id)).map((m) => m.id),
+      ...preferred.filter((id) => listed.has(id)),
+      ...own.filter((m) => freeById(m.id.toLowerCase(), m.name) && !preferred.includes(m.id)).map((m) => m.id),
     ]
-    : FREE_MODELS_PREFERRED.filter((id) => !isRetiredModel(id));
+    : preferred.filter((id) => !isRetiredModel(id));
   const at = current && !isRetiredModel(current) ? order.indexOf(current) : -1;
   return at >= 0 ? order.slice(0, at) : order;
 }

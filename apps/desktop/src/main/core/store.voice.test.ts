@@ -14,15 +14,12 @@ const load = (voice: unknown) => {
 };
 
 describe('voice settings saved by another version', () => {
-  it('keeps the speech model and language from before voice models, reading with Supertonic', () => {
-    const s = load({ sttModel: 'whisper-turbo', language: 'ta', voice: 'M4', telegramVoiceReplies: false });
-    expect(s.theme).toBe('dark');
-    expect(s.voice).toEqual({ sttModel: 'whisper-turbo', language: 'ta', ttsModel: 'supertonic-3', voice: 'M4', telegramVoiceReplies: false });
-  });
-
-  it('takes a model it doesn’t know as the default instead of resetting every setting', () => {
-    const s = load({ sttModel: 'a-newer-model', language: 'auto', ttsModel: 'a-newer-voice', voice: 'nova', telegramVoiceReplies: true });
-    expect(s.theme).toBe('dark');
-    expect(s.voice).toMatchObject({ sttModel: 'cohere-transcribe-2-nano' /* LABIB: the hearing model people get */, ttsModel: 'supertonic-3', voice: 'F1' });
+  // LABIB: the older speech models and the local voices are gone
+  it('falls back quietly from a speech model that is gone or not known yet, and keeps every other setting', () => {
+    for (const sttModel of ['whisper-turbo', 'a-newer-model']) {
+      const s = load({ sttModel, language: 'en', ttsModel: 'kokoro-en', voice: 'af_heart', telegramVoiceReplies: false });
+      expect(s.theme).toBe('dark');
+      expect(s.voice).toEqual({ sttModel: 'cohere-transcribe-2-nano', language: 'en', telegramVoiceReplies: false });
+    }
   });
 });

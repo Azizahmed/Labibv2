@@ -323,7 +323,7 @@ function TabStrip<T extends string>({ active, items, onChange, label }: { active
 export function ModelPicker({
   context, providerId, modelId, effort, defaultEffort = 'medium', onChange, models: ownModels, efforts: ownEfforts, fast = false, fastAvailable = false, contextSize,
   allowAgentSwitch = true, variant = context === 'thread' ? 'chrome' : 'field', side = context === 'thread' ? 'top' : 'bottom',
-  align = context === 'thread' ? 'end' : 'start', label = 'Model', className, unset,
+  align = context === 'thread' ? 'end' : 'start', label = 'Model', className, unset, autoPicked = false,
 }: {
   /**
    * A choice of "no pick here" above every agent's models (a group's "Each bot's own"): `on` while nothing is picked,
@@ -354,6 +354,8 @@ export function ModelPicker({
   align?: 'start' | 'end';
   label?: string;
   className?: string;
+  /** LABIB: nobody picked the model shown, Labib did: choosing it too is a pick (`isLabibsPick`) */
+  autoPicked?: boolean;
 }) {
   const providers = useStore((s) => s.providers);
   const threads = useStore((s) => s.threads);
@@ -455,7 +457,7 @@ export function ModelPicker({
     // from "no pick" to a pick: the agent and model both, even on the agent shown
     if (unset?.on) { onChange({ providerId: r.providerId, modelId: r.modelId }); return; }
     if (r.providerId !== providerId) onChange({ providerId: r.providerId, modelId: r.modelId });
-    else if (r.modelId !== modelId) onChange({ modelId: r.modelId });
+    else if (r.modelId !== modelId || autoPicked) onChange({ modelId: r.modelId });
   };
 
   // ⌘1…⌘9 pick a row while the panel is open (ahead of the app's ⌘n bot shortcuts)

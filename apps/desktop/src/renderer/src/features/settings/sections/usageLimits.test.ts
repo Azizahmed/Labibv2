@@ -6,6 +6,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { SettingsSchema } from '@appubot/protocol';
 
 // server rendering reads a zustand store's initial state, so the page reads this one instead
 const state: Record<string, unknown> = {};
@@ -58,6 +59,25 @@ describe('Settings › Usage › Plan limits', async () => {
     const none = render('none');
     expect(none).not.toContain('Plan limits');
     expect(none).toContain('What the agents used');
+  });
+
+  // LABIB: which engines keep a ring in the side rail (the owner, 2026-12-28 #7)
+  it('has a switch for each signed-in engine’s ring, on until turned off, one for all its accounts', () => {
+    const switches = (usageRailOff?: string[]) => {
+      const more = { ...providers.find((p) => p.id === 'claude-code')!, id: 'claude-code@work' };
+      setState({ providers: [...providers, more], limits: [], limitsSupported: true, settings: { ...seed.snapshot.settings, usageRailOff } });
+      const html = renderToStaticMarkup(createElement(UsageSection));
+      return [...html.matchAll(/role="switch"[^>]*aria-checked="(\w+)"[^>]*aria-label="Show ([^"]+) usage in the side rail"/g)].map((m) => [m[2], m[1]]);
+    };
+    expect(switches()).toEqual([['Claude Code', 'true'], ['OpenCode', 'true']]);
+    expect(switches(['opencode'])).toEqual([['Claude Code', 'true'], ['OpenCode', 'false']]);
+    expect(render('none')).not.toContain('In the side rail');
+  });
+
+  it('keeps the choice with the settings: none before, and one Labib can’t read counts as none', () => {
+    expect(SettingsSchema.parse({}).usageRailOff).toBeUndefined();
+    expect(SettingsSchema.parse({ usageRailOff: ['codex'] }).usageRailOff).toEqual(['codex']);
+    expect(SettingsSchema.parse({ usageRailOff: 'codex' }).usageRailOff).toBeUndefined();
   });
 
   // LABIB: in Arabic the core's lines were English: "Your own … no plan limits", "على this computer" (each line of the

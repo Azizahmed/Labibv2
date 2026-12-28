@@ -40,6 +40,7 @@ import { LoginsService } from './services/logins';
 import { CreditService } from './services/credit';
 import { AgentSetupService } from './services/agentSetup';
 import { FreeAgentService } from './services/freeAgent';
+import { FreeDefaultService } from './services/freeDefault'; // LABIB
 import { JsonFile } from './store';
 import { FilesService } from './services/files';
 import { AgentBridgeService } from './services/agentBridge';
@@ -157,6 +158,7 @@ export function createCore(deps: CoreDeps): Core {
   s.credit = new CreditService(ctx);
   s.agentSetup = new AgentSetupService(ctx);
   s.freeAgent = new FreeAgentService(ctx);
+  s.freeDefault = new FreeDefaultService(ctx); // LABIB
   s.composio = new ComposioService(ctx);
   // a team member's connected apps live in their own file (`LoginsService`); made on first use, flushed with the rest
   const composios = new Map<string, ComposioService>();
@@ -374,6 +376,7 @@ export function createCore(deps: CoreDeps): Core {
       s.screens.start();
       try { s.voice.start(); } catch (e) { log.error('voice start failed', errMsg(e)); }
       s.system.startLoginItem();
+      s.freeDefault.start({ net: !deps.quiet }); // LABIB: the owner's choice of free model, before any turn starts
       // LABIB: which copy of the person's one Labib runs the routines and goals (docs/SYNC-PLAN.md, Phase 3), before they start
       shareRuns();
       s.routines.start();
@@ -478,6 +481,7 @@ export function createCore(deps: CoreDeps): Core {
       s.providerUpdates.stop();
       s.agentSetup.stop();
       s.freeAgent.stop();
+      s.freeDefault.stop(); // LABIB
       s.appUpdate.stop();
       s.storage.stop();
       s.characters.shutdown();
