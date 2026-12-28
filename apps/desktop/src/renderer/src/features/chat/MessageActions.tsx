@@ -14,8 +14,6 @@ import { CopyButton } from './Markdown';
 import { ReactionButton } from './Reactions';
 import { messageInfo, type InfoSource } from '@appubot/chat-core';
 import { t as say } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
-import { pageIsRtl } from '../../components/ui/menuKeys';
-import { SIDE_ROW, detailsAlign } from './chatSides'; // LABIB: beside a bubble that keeps its side in Arabic
 
 /** shows while its group is hovered, one of its buttons has focus, or a picker/menu of it is open */
 export const HOVER_ACTIONS = 'opacity-0 transition-opacity duration-150 group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100';
@@ -31,14 +29,14 @@ const ROW_ICONS: Record<string, IconComponent> = { Sent: Clock, Spoken: Mic, Att
 interface DetailRow { label: string; icon: IconComponent; hint?: ReactNode }
 
 /** ⋯ / (i): a message's details as rows of a menu that only reads (Esc, a click outside or the button again closes it) */
-function DetailsMenu({ label, icon, rows, side, physical, extra }: { label: string; icon: IconComponent; rows: DetailRow[]; side: 'left' | 'right'; physical?: boolean; extra?: MenuItem[] }) {
+function DetailsMenu({ label, icon, rows, side, extra }: { label: string; icon: IconComponent; rows: DetailRow[]; side: 'left' | 'right'; extra?: MenuItem[] }) {
   const items: MenuItem[] = [
     ...rows.map((r): MenuItem => ({ ...r, disabled: true, onSelect: () => undefined })),
     ...(extra ?? []),
   ];
   return (
     <Menu
-      align={physical ? detailsAlign(side, pageIsRtl()) : side === 'right' ? 'start' : 'end'}
+      align={side === 'right' ? 'start' : 'end'}
       items={items}
       trigger={(p) => (
         <Tooltip label={label}>
@@ -61,7 +59,7 @@ function sentRows(msg: Message): DetailRow[] {
   }));
 }
 
-export function MessageActions({ text, msg, sent, at, side, physical, sentLabel = 'Sent', className }: {
+export function MessageActions({ text, msg, sent, at, side, sentLabel = 'Sent', className }: {
   /** what copy copies (no copy button without it) */
   text?: string;
   /** the bot's reply, to react to */
@@ -72,9 +70,6 @@ export function MessageActions({ text, msg, sent, at, side, physical, sentLabel 
   at: number;
   /** which side of the bubble the actions sit on: the order mirrors so react stays nearest the bubble */
   side: 'left' | 'right';
-  /** LABIB: beside a bubble that keeps its physical side in Arabic (chatSides.ts): `side` is then the physical side,
-   *  and the buttons keep English's order so react stays nearest the bubble */
-  physical?: boolean;
   sentLabel?: string;
   className?: string;
 }) {
@@ -84,12 +79,12 @@ export function MessageActions({ text, msg, sent, at, side, physical, sentLabel 
     onSelect: () => deleteChatMessage(target),
   }] : undefined;
   const more = sent
-    ? <DetailsMenu label={say('labib.app.c.msgInfo') /* LABIB: Arabic */} icon={Info} rows={sentRows(sent)} side={side} physical={physical} extra={extra} />
-    : <DetailsMenu label={say('labib.app.c.more')} icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} physical={physical} extra={extra} />;
+    ? <DetailsMenu label={say('labib.app.c.msgInfo') /* LABIB: Arabic */} icon={Info} rows={sentRows(sent)} side={side} extra={extra} />
+    : <DetailsMenu label={say('labib.app.c.more')} icon={MoreHorizontal} rows={[{ label: `${sentLabel} ${fullTime(at)}`, icon: Clock }]} side={side} extra={extra} />;
   const copy = text?.trim() ? <CopyButton text={text} label={msg ? say('labib.app.c.copyReply') : say('labib.app.c.copyMessage')} iconOnly className="hover:bg-fg/5" /> : null;
   const react = msg ? <ReactionButton msg={msg} /> : null;
   return (
-    <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, physical && SIDE_ROW, className)}>
+    <div className={cn('flex shrink-0 items-center gap-0.5', HOVER_ACTIONS, className)}>
       {side === 'right' ? <>{react}{copy}{more}</> : <>{more}{copy}{react}</>}
     </div>
   );

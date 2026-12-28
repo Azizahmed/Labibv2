@@ -100,6 +100,9 @@ export const GroupAuthorSchema = z.object({
 });
 export type GroupAuthor = z.infer<typeof GroupAuthorSchema>;
 
+/** LABIB: the longest one-line version of a room message (`GroupMessage.gist`) */
+export const GROUP_GIST_MAX = 160;
+
 export const GroupMessageSchema = z.object({
   id: Id,
   groupId: Id,
@@ -113,7 +116,11 @@ export const GroupMessageSchema = z.object({
   hop: z.number().int().nonnegative().default(0),
   /** a user message's id on the device that sent it (`groups.send clientId`) */
   clientId: z.string().max(100).optional(),
-  /** LABIB: the files the person attached (`groups.send attachments`): each member gets them in its own inbox */
+  /** LABIB: the message in one line, as the bot that wrote it says it (chat-core `splitGist`): what the room shows of it until
+   *  it is opened. Absent: a message from before, or one with nothing more to open */
+  gist: z.string().max(GROUP_GIST_MAX).optional(),
+  /** LABIB: the files the person attached (`groups.send attachments`): each member gets them in its own inbox; on a bot's
+   *  message, the files it handed over in that turn (`send_file`) */
   files: z.array(FileAttachmentSchema).optional(),
   createdAt: Timestamp,
 });
@@ -128,7 +135,7 @@ export const GroupRestoreChatSchema = z.object({
   fromId: Id.optional(),
   title: z.string().max(200).default(''),
   createdAt: Timestamp,
-  messages: z.array(GroupMessageSchema.pick({ from: true, text: true, mentions: true, hop: true, createdAt: true })).max(2000),
+  messages: z.array(GroupMessageSchema.pick({ from: true, text: true, gist: true /* LABIB */, mentions: true, hop: true, createdAt: true })).max(2000),
 });
 export type GroupRestoreChat = z.infer<typeof GroupRestoreChatSchema>;
 /** threads a `groups.restore` takes at once */

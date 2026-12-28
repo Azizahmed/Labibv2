@@ -128,7 +128,7 @@ export class MockGateway implements GatewayLike {
       [IDS.appu]: { name: 'Scout', color: '#3B82F6', job: 'Always on: watches the inbox and answers on Telegram' },
       [IDS.ledger]: { name: 'Atlas', color: '#10B981', job: 'Runs the nightly reports' },
     };
-    this.db.bots = this.db.bots.filter((b) => names[b.id]).map((b) => ({ ...b, ...names[b.id]!, computerUse: true, pinned: false, workspace: `/home/node/Labib/${names[b.id]!.name.toLowerCase()}`, providerId: APPUBOT_AI_PROVIDER_ID, modelId: credit.defaultModel }));
+    this.db.bots = this.db.bots.filter((b) => names[b.id] || this.opts.groupsTalk /* LABIB */).map((b) => (!names[b.id] ? b : { ...b, ...names[b.id]!, computerUse: true, pinned: false, workspace: `/home/node/Labib/${names[b.id]!.name.toLowerCase()}`, providerId: APPUBOT_AI_PROVIDER_ID, modelId: credit.defaultModel }));
     for (const t of this.db.threads) if (names[t.botId]) { t.providerId = APPUBOT_AI_PROVIDER_ID; t.modelId = credit.defaultModel; }
     this.db.devices = [];
     this.db.pendingPermissions = [];

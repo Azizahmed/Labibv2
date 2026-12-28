@@ -1,7 +1,7 @@
 // A group's room (features/groups): the bots' conversation with each other and the user. The header is the chat's
 // (the group's picture and name; LABIB: which open the team's panel, TeamPanel, item 3), then one
-// thread's messages spaced as a chat's (yours at the right; each bot's at the left in grouped bubbles, its avatar beside
-// the run's last one, who and when behind a ⋯; AppuBot's notes centred), who is working in this thread (a row per
+// thread's messages (LABIB: outside the Messages theme what the bots say to each other folds into rows and what is meant
+// for the person is a card, RoomTalk.tsx; in it grouped bubbles; who and when behind a ⋯), who is working in this thread (a row per
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentGroupChat, groupChatOf, groupChats, type Bot, type Group, type GroupChat, type GroupMessage, type Part, type Thread } from '@appubot/protocol';
@@ -33,13 +33,12 @@ import { DitherBackground } from '../chat/DitherBackground';
 import { ChatBackground } from '../chat/ChatBackground';
 import { useAppearancePrefs, useMessagesTheme } from '../../lib/appearance';
 import { Bubble } from '../chat/Bubble';
-import { BUBBLE_CORNERS, REPLY_BUBBLE } from '../chat/AgentTurn';
 // LABIB: no SENT_BUBBLE here, your message in a room is the chat's quiet bubble (wave 3 #1)
 import { usePlaceWords } from '../chat/PlaceBar'; // LABIB
-import { AGENT_SIDE_BLOCK, AGENT_SIDE_COLUMN, AGENT_SIDE_NAME, SENT_SIDE_COLUMN, SIDE_ROW, detailsAlign } from '../chat/chatSides'; // LABIB: English's sides in Arabic too (owner, wave 2 #2)
-import { pageIsRtl } from '../../components/ui/menuKeys';
 import { CRUMB_CAPSULE, HEADER_STRIP } from '../chat/ChatHeader'; // LABIB: the capsule's look went with wave 3 #2
-import { QUIET_BUBBLE, ReplyHead } from '../chat/ReplyHead'; // LABIB: the chat's look in a team's room too (wave 3 #1)
+import { FACE, QUIET_BUBBLE } from '../chat/ReplyHead'; // LABIB: the chat's look in a team's room too (wave 3 #1)
+import { ForYou, RoomNote, Talk, useOpenRows } from './RoomTalk'; // LABIB: the room as a person reads it
+import { roomItems, type RoomItem } from '@labib/ui/chatLook'; // LABIB
 import { HeaderButtons, HeaderIdentity } from '../chat/HeaderTools'; // LABIB: the chat's header in a team's room (wave 3 #2)
 import { roleLine } from '@labib/ui/appWords'; // LABIB: the team's role line in its header (wave 3 #2)
 import { useCloudLink } from '../cloud/cloudClient'; // LABIB: the screen button on a cloud computer only
@@ -79,17 +78,17 @@ function sameRun(a: GroupMessage | undefined, b: GroupMessage | undefined): bool
 }
 
 /** who wrote it and when, behind a ⋯ that shows on hover, with Copy */
-function MessageDetails({ m }: { m: GroupMessage }) {
+function MessageDetails({ m, text = m.text }: { m: GroupMessage; /** LABIB: the row's own words, when it shows a part of the message */ text?: string }) {
   return (
     <span className="shrink-0 self-center opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100 ab-within data-expanded:opacity-100">
       <Menu
-        align={detailsAlign(m.from.kind === 'user' ? 'left' : 'right', pageIsRtl()) /* LABIB: into the room's middle, whatever the language */}
+        align={m.from.kind === 'user' ? 'end' : 'start'}
         trigger={(props) => <button {...props} type="button" aria-label={t('labib.ft.gr.details') /* LABIB: Arabic */} className="ab-pill grid size-6 place-items-center rounded-md text-muted hover:bg-fg/5 hover:text-fg"><Icon icon={MoreHorizontal} size={15} /></button>}
         items={[
           // LABIB: Arabic
           { label: m.from.kind === 'user' ? t('labib.ft.gr.you') : groupAuthorName(m.from), hint: timeOf(m.createdAt), onSelect: () => {}, disabled: true },
           'separator',
-          { label: t('labib.ft.gr.copy'), icon: Copy, onSelect: () => { void navigator.clipboard.writeText(m.text); } },
+          { label: t('labib.ft.gr.copy'), icon: Copy, onSelect: () => { void navigator.clipboard.writeText(text); } },
         ]}
       />
     </span>
@@ -97,11 +96,11 @@ function MessageDetails({ m }: { m: GroupMessage }) {
 }
 
 /**
- * One room message, in the bubbles of a chat with one bot (`SENT_BUBBLE`, `REPLY_BUBBLE` and its run corners): yours
- * at the right in the group's colour; each bot's at the left, its picture beside the first bubble of its run and its
- * name (in its colour) over it; the ⋯ beside it for who and when, and Copy. AppuBot's notes centred.
+ * One room message: yours in either theme, and in the Messages theme (LABIB: elsewhere RoomTalk.tsx draws them) each
+ * bot's bubble, its picture beside the first of its run and its name (in its colour) in it; the ⋯ beside it for who and
+ * when, and Copy. AppuBot's notes centred.
  */
-function RoomMessage({ m, prev, next, members, mine, leaderId }: { m: GroupMessage; prev: GroupMessage | undefined; next: GroupMessage | undefined; members: readonly Bot[]; mine: { fill: string; ink: string }; /** LABIB: the team leader, who wears the star in it (feedback 2026-12-20 #6) */ leaderId?: string }) {
+function RoomMessage({ m, prev, next, members, leaderId }: { m: GroupMessage; prev: GroupMessage | undefined; next: GroupMessage | undefined; members: readonly Bot[]; /** LABIB: the team leader, who wears the star in it (feedback 2026-12-20 #6) */ leaderId?: string }) {
   const labibId = useStore((s) => s.system?.officeManagerId);
   const bot = useStore((s) => (m.from.kind === 'bot' ? s.bots.find((b) => b.id === m.from.botId) : undefined));
   // files attached by path ("Files: …" lines) as the chat's path chips, the rest with @Name as the bot's chip
@@ -110,7 +109,7 @@ function RoomMessage({ m, prev, next, members, mine, leaderId }: { m: GroupMessa
   const first = !sameRun(prev, m);
   const themed = useMessagesTheme();
   // a chat's rhythm: 14px under each author's last bubble, 3px between bubbles of one run
-  const gap = sameRun(m, next) ? 'pb-[3px]' : 'pb-3.5';
+  const gap = !themed ? '' /* LABIB: the room's own gaps are around it (`RoomRows`) */ : sameRun(m, next) ? 'pb-[3px]' : 'pb-3.5';
   if (m.from.kind === 'system') {
     // LABIB: the core's note ("Goal paused: …", "Stopped.") in the interface's language (@labib/ui/groupNotes)
     return <div className="flex justify-center px-1 pb-3.5"><span dir="auto" className="ab-pill squircle rounded-control-sm bg-surface-2 px-3 py-1 text-note text-muted">{groupNoteWords(m.text, getLocale())}</span></div>;
@@ -144,49 +143,41 @@ function RoomMessage({ m, prev, next, members, mine, leaderId }: { m: GroupMessa
         </div>
         );
     return (
-      // the room's grey and ink, resolved here (a custom property's var() is read where it is set), so the bubble below
-      // can set --ab-fg for its own text without its fill following it
-      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5 px-1', SIDE_ROW, gap) /* LABIB: on the right in Arabic too */} style={{ '--ab-room-sent': 'color-mix(in srgb, var(--ab-fg) 13%, var(--ab-content))', '--ab-room-sent-ink': 'var(--ab-fg)' } as React.CSSProperties}>
+      <div className={cn('group/msg flex w-full items-center justify-end gap-1.5', themed && 'px-1', gap)}>
         <MessageDetails m={m} />
         {/* LABIB: with files, they stand over the words in one column on your side */}
-        {attached ? <div data-image-gallery className={cn('flex max-w-[80%] min-w-0 flex-col items-end gap-1', SENT_SIDE_COLUMN)}>{attached}{bubble}</div> : bubble}
+        {attached ? <div data-image-gallery className="flex max-w-[80%] min-w-0 flex-col items-end gap-1">{attached}{bubble}</div> : bubble}
       </div>
     );
   }
   const name = groupAuthorName(m.from);
-  if (!themed) {
-    // LABIB: outside the Messages theme an agent's message is plain text under a line with its picture and its name in
-    // its colour, on the first of its run (wave 3 #1, ReplyHead.tsx); ⋯ at the line's end while hovered
-    return (
-      <div className={cn('group/msg flex w-full min-w-0 flex-col px-1', gap)}>
-        {first ? <ReplyHead bot={bot} name={name} colored /> : null}
-        <div className={cn('flex w-full min-w-0 items-start gap-1.5', SIDE_ROW)}>
-          <div className="min-w-0 flex-1"><ChatMarkdown text={text} className="chat-reply-flat" /></div>
-          <MessageDetails m={m} />
-        </div>
-      </div>
-    );
-  }
   return (
-    <div className={cn('group/msg flex w-full items-start gap-2 px-1', SIDE_ROW, gap) /* LABIB: picture, name and bubble on the left in Arabic too */}>
+    <div className={cn('group/msg flex w-full items-start gap-2 px-1', gap)}>
       <span className="w-[28px] shrink-0">{first ? (bot ? <BotAvatar bot={bot} size={28} chief={bot.id === leaderId || bot.id === labibId} still /> : <span className="grid size-7 place-items-center rounded-full bg-surface-2 text-muted"><Icon icon={Users} size={13} /></span>) : null}</span>
-      {themed ? (
-        <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
-          {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
-          <ChatMarkdown text={text} />
-        </Bubble>
-      ) : ( // LABIB: an agent's reply on the agents' side (chatSides, wave 2)
-      <div className={cn('flex min-w-0 flex-1 flex-col items-start', AGENT_SIDE_COLUMN)}>
-        {first ? <div className={cn('mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold', AGENT_SIDE_NAME)} style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
-        <div className={cn('flex max-w-full min-w-0 items-center gap-1.5', SIDE_ROW)}>
-          <div className={cn(REPLY_BUBBLE, BUBBLE_CORNERS[spot])}>
-            <ChatMarkdown text={text} />
-          </div>
-          <MessageDetails m={m} />
-        </div>
-      </div>
-      )}
-      {themed ? <MessageDetails m={m} /> : null}
+      <Bubble side="in" at={m.createdAt} spot={spot} className="w-fit max-w-[80%]">
+        {first ? <div className="mb-0.5 truncate text-ui leading-5 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{name}</div> : null}
+        <ChatMarkdown text={text} />
+        {/* LABIB: the files the bot handed over with it */}
+        {m.files?.length ? <div data-image-gallery className="mt-2 flex flex-col items-start gap-1.5">{m.files.map((f) => <FileTile key={f.id} file={f} />)}</div> : null}
+      </Bubble>
+      <MessageDetails m={m} />
+    </div>
+  );
+}
+
+/** LABIB: the room outside the Messages theme (RoomTalk.tsx): the agents' talk, the cards meant for you and your own messages, well apart. */
+function RoomRows({ items, members, leaderId, open }: { items: readonly RoomItem[]; members: readonly Bot[]; leaderId?: string; open: ReturnType<typeof useOpenRows> }) {
+  return (
+    <div className="flex flex-col gap-7 pb-7">
+      {items.map((it) => {
+        switch (it.kind) {
+          case 'date': return <div key={it.key} className="-mb-3"><Separator label={it.label} /></div>;
+          case 'note': return <RoomNote key={it.key} m={it.m} />;
+          case 'mine': return <RoomMessage key={it.key} m={it.m} prev={undefined} next={undefined} members={members} />;
+          case 'card': return <ForYou key={it.key} m={it.m} members={members} leaderId={leaderId} details={<MessageDetails m={it.m} />} />;
+          case 'talk': return <Talk key={it.key} item={it} members={members} leaderId={leaderId} rows={open} details={(m, text) => <MessageDetails m={m} text={text} />} />;
+        }
+      })}
     </div>
   );
 }
@@ -200,11 +191,12 @@ function MemberWorkingRow({ groupId, botId }: { groupId: string; botId: string }
   // LABIB: its turn waits for a free place on the cloud computer
   const waits = useStore((s) => s.threads.some((x) => x.source === 'group' && x.groupId === groupId && x.botId === botId && !!x.place));
   const place = usePlaceWords();
+  const themed = useMessagesTheme(); // LABIB
   if (!bot) return null;
   return (
-    <div ref={syncAnimationsToTimelineOrigin} role="status" className={cn('flex w-fit items-center gap-2 px-1 py-1', SIDE_ROW, AGENT_SIDE_BLOCK) /* LABIB: the agents' side, the left, in Arabic too */}>
-      <BotAvatar bot={bot} size={26} mood={needsYou ? 'needs-you' : waits ? undefined /* LABIB */ : 'working'} />
-      <span className={cn('text-copy leading-normal text-muted', !needsYou && !waits && 'shimmer-group')}>
+    <div ref={syncAnimationsToTimelineOrigin} role="status" className={cn('flex w-fit items-center', themed ? 'gap-2 px-1 py-1' : 'gap-3.5 pb-4')}>
+      <BotAvatar bot={bot} size={themed ? 26 : FACE /* LABIB */} mood={needsYou ? 'needs-you' : waits ? undefined /* LABIB */ : 'working'} />
+      <span className={cn('leading-normal text-muted', themed ? 'text-copy' : 'text-lead', !needsYou && !waits && 'shimmer-group')}>
         {waits ? place.agent(bot.name) /* LABIB */ : needsYou ? t('labib.app.work.botWaiting', { bot: iso(bot.name) }) : <>{t('labib.app.work.botWorking', { bot: iso(bot.name) })} · <span className="tabular-nums"><LiveElapsed since={since} /></span></>}
       </span>
     </div>
@@ -226,6 +218,7 @@ function useMemberThreads(group: Group, chatId: string): Thread[] {
  */
 function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
   const mine = useMemberThreads(group, chatId);
+  const themed = useMessagesTheme(); // LABIB
   const busy = useMemo(() => mine.filter((t) => t.status === 'waiting' || t.status === 'running'), [mine]);
   // a member waiting on a question: read its thread (the question card's form comes with the message)
   useEffect(() => { for (const t of busy) void loadConversation(t.id); }, [busy]);
@@ -241,9 +234,9 @@ function RoomAsks({ group, chatId }: { group: Group; chatId: string }) {
   if (!asks.length) return null;
   return (
     <>
-      {asks.map(({ part, bot }) => ( // LABIB: its questions on the agents' side (chatSides, wave 2)
-        <div key={part.questionId} className={cn('flex w-full items-end gap-2 px-1 pb-3.5', SIDE_ROW)}>
-          <span className="w-[26px] shrink-0">{bot ? <BotAvatar bot={bot} size={26} mood="needs-you" /> : null}</span>
+      {asks.map(({ part, bot }) => (
+        <div key={part.questionId} className={cn('flex w-full pb-3.5', themed ? 'items-end gap-2 px-1' : 'items-start gap-3.5')}>
+          <span className={cn('shrink-0', themed ? 'w-[26px]' : 'w-10')}>{bot ? <BotAvatar bot={bot} size={themed ? 26 : FACE /* LABIB */} mood="needs-you" /> : null}</span>
           <div className="min-w-0 max-w-[88%] flex-1">
             {part.form ? <FormCard part={part} botName={bot?.name ?? 'A bot'} botId={bot?.id} expired={false} /> : <QuestionCard part={part} botName={bot?.name ?? 'A bot'} expired={false} />}
           </div>
@@ -465,10 +458,11 @@ export function GroupView() {
     setLeftAt(null);
     return sendGroupMessage(id, chatId, text, files); // LABIB: attached files go too
   }, [id, chatId]);
-  // your bubbles wear the group's colour (its lead's, else its first member's), as a chat's wear its bot's
-  // your own messages in a room are a neutral grey a step lighter than the bots' bubbles, never a bot's colour: in a
-  // room of several bots one bot's colour reads as that bot's (the owner's call, 2026-11-18)
-  const mine = { fill: 'var(--ab-room-sent)', ink: 'var(--ab-room-sent-ink)' };
+  // LABIB: outside the Messages theme: the agents' talk in rows, and cards for what is meant for the person (RoomTalk.tsx)
+  const themed = useMessagesTheme();
+  const lead = group ? groupLead(group, members) : undefined;
+  const items = useMemo(() => (themed ? [] : roomItems(rows, members, lead)), [themed, rows, members, lead]);
+  const open = useOpenRows(chatId ?? '');
   if (!group || !chat || !chatId) return null;
   const empty = !rows.length && !working.length;
   // a tap on the field ripples in a member's colour, a different one at random each time
@@ -494,10 +488,10 @@ export function GroupView() {
                 </div>
               ) : null}
               {paging ? <div className="flex justify-center pb-3 text-muted"><Spinner size={14} /></div> : null}
-              {rows.map(({ m, prev, next, label }) => (
+              {!themed ? <RoomRows items={items} members={members} leaderId={lead?.id} open={open} /> /* LABIB */ : rows.map(({ m, prev, next, label }) => (
                 <Fragment key={m.id}>
                   {label ? <Separator label={label} /> : null}
-                  <RoomMessage m={m} prev={prev} next={next} members={members} mine={mine} leaderId={groupLead(group, members)?.id} />
+                  <RoomMessage m={m} prev={prev} next={next} members={members} leaderId={lead?.id} />
                 </Fragment>
               ))}
               <RoomAsks group={group} chatId={chatId} />
@@ -506,7 +500,7 @@ export function GroupView() {
             </div>
           </div>
           <JumpButton show={!stuck} fresh={fresh} onJump={toEnd} />
-          <FindBar scope={chatId} root={() => transcript.current} onJump={() => { setStuck(false); setLeftAt((l) => l ?? latest); }} />
+          <FindBar scope={chatId} root={() => transcript.current} onOpen={open.openAll /* LABIB: folded messages are read too */} onJump={() => { setStuck(false); setLeftAt((l) => l ?? latest); }} />
           </div>
         )}
         <RoomComposer group={group} chatId={chatId} working={working.length > 0} members={members} onSend={send} />

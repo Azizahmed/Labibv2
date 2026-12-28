@@ -30,7 +30,6 @@ import { ReactionChip } from './Reactions';
 import { MessageActions } from './MessageActions';
 import { usePlaceWords } from './PlaceBar'; // LABIB
 import { botWaits } from '@appubot/chat-core'; // LABIB
-import { AGENT_SIDE_BLOCK, AGENT_SIDE_BOX, AGENT_SIDE_NAME, SIDE_ROW } from './chatSides'; // LABIB: the agents' replies on the left in Arabic too
 import { ThinkingRow, ThoughtRow, ToolGroupRow, ToolRow } from './ToolRow';
 import {
   capOpenTools, chunkWork, answerOnly, formatTurnHeaderLabel, layoutTurn, liveAnswerParts, segmentFlow, turnFileChanges, turnHeader, type Chunk, type Indexed,
@@ -69,6 +68,8 @@ interface Ctx {
   bubble?: boolean;
   /** LABIB: the answers view outside the Messages theme (wave 3 #1): the reply's text is plain on the page, no bubble */
   flat?: boolean;
+  /** LABIB: the agent's picture and name stand over this reply */
+  faced?: boolean;
   /** LABIB: the turn's words, so a voice reply's transcript shows under it only when they don't already say it */
   said?: string;
   /** a settled reply's hover actions for one of its bubbles (by part index, with that bubble's text) */
@@ -87,10 +88,9 @@ interface Ctx {
 /** A text message's corners (16px): bubbles of one run join like a messaging app's, the corners between them on the bot's side tightened to 4px. */
 export const BUBBLE_CORNERS: Record<BubbleSpot, string> = {
   only: 'squircle rounded-[16px]',
-  // LABIB: the bot's bubbles stay on the left in Arabic (chatSides.ts), so the tight corners stay on the left too
-  first: 'squircle rounded-[16px] rounded-es-[4px] rtl:rounded-es-[16px] rtl:rounded-ee-[4px]',
-  middle: 'squircle rounded-[16px] rounded-s-[4px] rtl:rounded-s-[16px] rtl:rounded-e-[4px]',
-  last: 'squircle rounded-[16px] rounded-ss-[4px] rtl:rounded-ss-[16px] rtl:rounded-se-[4px]',
+  first: 'squircle rounded-[16px] rounded-es-[4px]',
+  middle: 'squircle rounded-[16px] rounded-s-[4px]',
+  last: 'squircle rounded-[16px] rounded-ss-[4px]',
 };
 
 /** The reply's text bubbles in order, each with its place in the run (the corners of a chat's grouped messages). */
@@ -114,7 +114,7 @@ function ReplyBubble({ children, actions, spot = 'only', at }: { children: React
   const themed = useMessagesTheme();
   // each bubble with its own hover actions on its right, centred on it
   return (
-    <div className={cn('group/msg flex min-w-0 items-center justify-start gap-1.5', SIDE_ROW) /* LABIB: on the left in Arabic too */}>
+    <div className="group/msg flex min-w-0 items-center justify-start gap-1.5">
       {themed ? (
         // the theme's bubble: the run's last one carries the tail, a settled one its time
         <Bubble side="in" spot={spot} at={at} className="w-fit max-w-[88%]">{children}</Bubble>
@@ -141,7 +141,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
     }
     case 'thought': return <ThoughtRow text={part.text} />;
     case 'tool_call': return <ToolRow part={part} settled={ctx.settled} interrupted={ctx.interrupted} endedAt={ctx.endedAt} />;
-    case 'file': return ctx.bubble ? <div className={AGENT_SIDE_BOX}><FileTile file={part.file} /></div> : <FileTile file={part.file} />; // LABIB: the reply's side in Arabic
+    case 'file': return ctx.bubble ? <div className="flex"><FileTile file={part.file} /></div> : <FileTile file={part.file} />;
     case 'page': return <PageLink part={part} threadId={ctx.threadId} />; // LABIB: the page lives in Pages (feedback 2026-12-20 #5)
     // LABIB: a bot's card (show_component), the reply's width
     case 'component': return ctx.threadId && ctx.messageId ? <CardPart part={part} threadId={ctx.threadId} messageId={ctx.messageId} /> : null;
@@ -152,7 +152,7 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
       // shows only its words, and only when the reply doesn't already say them
       const words = part.transcript?.trim();
       if (!words || ctx.said?.includes(words)) return null;
-      return <p dir="auto" className={cn('max-w-full text-copy leading-5 text-fg', AGENT_SIDE_BLOCK)}>{words}</p>;
+      return <p dir="auto" className="max-w-full text-copy leading-5 text-fg">{words}</p>;
     }
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
     case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
@@ -177,7 +177,7 @@ function blocks(items: Indexed[], ctx: Ctx): ReactNode[] {
       const run: Picture[] = [first];
       let next: Picture | undefined;
       while (k + 1 < items.length && (next = pictureOf(items[k + 1]!.part))) { run.push(next); k++; }
-      out.push(ctx.bubble ? <div key={`img${item.index}`} className={AGENT_SIDE_BOX}><ImageBox pictures={run} /></div> : <ImageBox key={`img${item.index}`} pictures={run} />); // LABIB: the reply's side in Arabic
+      out.push(ctx.bubble ? <div key={`img${item.index}`} className="flex"><ImageBox pictures={run} /></div> : <ImageBox key={`img${item.index}`} pictures={run} />);
     } else if (item.part.type === 'image') {
       continue;
     } else {
@@ -289,8 +289,10 @@ const WORKING_STATES = {
  * alone with a bare clock read as nothing happening). It names no tool and shows no command (the owner's call, 2026-11-15, on
  * seeing "Running nohup google-chrome --no-…" beside it): a step with no plain words for it says "Working".
  */
-const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood }: {
+const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step, mood, faced }: {
   threadId: string; since: number;
+  /** LABIB: its picture is already over the reply (ReplyHead), so the line is its words alone */
+  faced?: boolean;
   /** what its avatar shows the bot doing (chat-core botWorkMood); unknown: `working` */
   mood?: BotMood;
   /** another bot working on a task handed to it from this chat (`Message.from`): it waits for you in its own chat */
@@ -311,7 +313,7 @@ const BotWorkingRow = memo(function BotWorkingRow({ threadId, since, botId, step
   return (
     <AiStatus
       ref={syncAnimationsToTimelineOrigin}
-      className={cn('py-1', SIDE_ROW, AGENT_SIDE_BLOCK) /* LABIB: the agent's side, the left, in Arabic too */}
+      className={faced ? 'py-1 [&>[data-slot=ai-status-icon]]:hidden' : 'py-1' /* LABIB */}
       state={needsYou ? 'needs-you' : 'working'}
       states={WORKING_STATES}
       label={label}
@@ -334,7 +336,7 @@ function LiveTurn({ msg, ctx, ended, answers, trail }: { msg: Message; ctx: Ctx;
       {ended || answers ? null : <WorkingHeader since={msg.createdAt} />}
       {list.length ? <div className="pb-1"><Flow list={list} ctx={run ? { ...ctx, bubbleRun: run } : ctx} /></div> : null}
       {/* with the work trail on, its status line above says the bot is working */}
-      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} /> : <ThinkingRow />}
+      {ended || (answers && trail && !msg.from) ? null : answers ? <BotWorkingRow threadId={msg.threadId} since={msg.createdAt} botId={msg.from?.botId} step={step} mood={mood} faced={ctx.faced /* LABIB */} /> : <ThinkingRow />}
       {ended || msg.from || isLocalId(msg.id) ? null : <QuietNotice msg={msg} />}
     </div>
   );
@@ -407,7 +409,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
   const folded = { ...ctx, folded: true };
 
   return (
-    <div className={cn('group/turn flex flex-col', answers && ctx.flat && answerText ? 'pb-1.5' /* LABIB: the actions' row under the reply takes the rest (wave 3 #1) */ : answers ? 'pb-3.5' : 'pb-2')}>
+    <div className={cn('group/turn flex flex-col', answers && ctx.flat ? (answerText ? 'pb-3' : 'pb-7') /* LABIB: the actions' row under the reply takes the rest (wave 3 #1) */ : answers ? 'pb-3.5' : 'pb-2')}>
       {fold !== 'none' && L.hasWork && !open ? (
         // the work as it read live, closing above the new header so the turn doesn't jump shut in one frame
         <div aria-hidden inert className="pointer-events-none mb-3 select-none">
@@ -435,7 +437,7 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
         // its bubbles, each with its own actions on its right (copy copies that bubble; react reacts to the reply)
         <Flow
           list={answer}
-          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" physical sentLabel="Replied" /> /* LABIB: beside a bubble that stays on the left in Arabic */ }}
+          ctx={{ ...ctx, stampAt: endAt, bubbleRun: bubbleRun(answer), bubbleActions: (_i, text) => <MessageActions text={text} msg={msg} at={endAt} side="right" sentLabel="Replied" /> }}
         />
       ) : answer.length ? <Flow list={answer} ctx={ctx} /> : null}
       {/* what went wrong and what fixes it, as a card (never a red line): FailureCard.tsx */}
@@ -444,12 +446,11 @@ function SettledTurn({ msg, ctx, cwd, endAt, fold, answers, trail }: { msg: Mess
       {msg.status === 'cancelled' && answers ? <StoppedLine /> : null}
       {changes.length && !answers ? <ChangesCard files={changes} cwd={cwd} /> : null}
       {/* your reaction stays visible under the reply; click it to take it back */}
-      {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : cn('mt-1', answers && 'rtl:text-end') /* LABIB: under the reply, on the left in Arabic too */}><ReactionChip msg={msg} by="user" /></div> : null}
+      {reactionBy(msg, 'user') ? <div className={themed && answers ? 'chat-reaction-row chat-reaction-row--in' : 'mt-1'}><ReactionChip msg={msg} by="user" /></div> : null}
       {answerText && answers && ctx.flat ? (
-        // LABIB: under the reply, small icon actions (react, copy, ⋯), shown while it is hovered (wave 3 #1); on the
-        // agent's side, the left, in Arabic too, in English's order so react stays first
-        <div className={cn('group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em] rtl:justify-end rtl:[&>div>*:first-child]:ms-0 rtl:[&>div>*:last-child]:-me-[0.4375em]')}>
-          <MessageActions text={answerText} msg={msg} at={endAt} side="right" physical sentLabel="Replied" className="group-hover/turn:opacity-100" />
+        // LABIB: under the reply, small icon actions (react, copy, ⋯), shown while it is hovered (wave 3 #1); react first
+        <div className="group/msg mt-0.5 flex h-6 items-center [&>div>*:first-child]:-ms-[0.4375em]">
+          <MessageActions text={answerText} msg={msg} at={endAt} side="right" sentLabel="Replied" className="group-hover/turn:opacity-100" />
         </div>
       ) : null}
       {answerText && !answers ? (
@@ -472,10 +473,10 @@ function HandoffAnswer({ from, children }: { from: NonNullable<Message['from']>;
   const bot = useStore((s) => s.bots.find((b) => b.id === from.botId));
   const labibId = useStore((s) => s.system?.officeManagerId);
   return (
-    <div className={cn('flex items-start gap-2', SIDE_ROW) /* LABIB: picture and name on the left in Arabic too */}>
+    <div className="flex items-start gap-2">
       <span className="w-[28px] shrink-0"><BotAvatar bot={bot} size={28} chief={!!bot && (bot.id === labibId || !!bot.chief)} still /></span>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={cn('mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold', AGENT_SIDE_NAME)} style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
+        <div className="mb-1 max-w-full truncate ps-1 text-note leading-4 font-semibold" style={{ color: bot ? `color-mix(in srgb, ${bot.color} 82%, var(--ab-fg))` : undefined }}>{from.name}</div>
         {children}
       </div>
     </div>
@@ -495,6 +496,7 @@ function TurnHead({ msg, ctx, head, live, endAt, trail }: { msg: Message; ctx: C
   const work = useMemo(() => chunkWork(L.work), [L.work]);
   const tools = useMemo(() => L.work.filter((x) => x.part.type === 'tool_call').length, [L.work]);
   const steps = !live && !trail && L.hasWork;
+  const asks = useStore((s) => live && s.threads.find((x) => x.id === msg.threadId)?.status === 'waiting');
   const meta = live || trail ? undefined : replyMetaWords(turnHeader(msg, endAt), endAt - msg.createdAt, tools);
   // a reply in a run, with nothing it ran: no line at all, like the reference's plain replies
   if (!head && !steps) return null;
@@ -503,12 +505,14 @@ function TurnHead({ msg, ctx, head, live, endAt, trail }: { msg: Message; ctx: C
       <ReplyHead
         bot={bot}
         name={head ? (msg.from?.name ?? bot?.name ?? ctx.botName) : undefined}
+        mood={live ? (asks ? 'needs-you' : botWorkMood(msg.parts) ?? 'working') : undefined}
         colored={!!msg.from}
         meta={head || steps ? meta : undefined}
         open={open}
         onToggle={steps ? () => setOpen((o) => !o) : undefined}
+        className={head ? undefined : 'chat-reply-body'}
       />
-      {steps ? <DisclosureRegion open={open} className="mb-2 space-y-1.5">{foldedRows(work, { ...ctx, folded: true })}</DisclosureRegion> : null}
+      {steps ? <DisclosureRegion open={open} className="chat-reply-body mb-3 space-y-1.5">{foldedRows(work, { ...ctx, folded: true })}</DisclosureRegion> : null}
     </>
   );
 }
@@ -584,25 +588,28 @@ function Turn({ msg, botName, cwd, head }: { msg: Message; botName: string; cwd?
     botColor: useStore.getState().bots.find((b) => b.id === botId)?.color,
     bubble: answers,
     flat, // LABIB: wave 3 #1
+    faced: flat && !!head, // LABIB
     said: flat ? msg.parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n') : undefined, // LABIB: wave 3 #1
     mentions: bots,
     threadId: msg.threadId, messageId: msg.id, // LABIB: a card's clicks
   };
   // `data-quotable`: text selected in a reply can be quoted into the next message (QuoteSelection);
   // `data-image-gallery`: opening one of its images shows them all (imageGallery.ts)
+  const reply = live
+    ? <LiveTurn msg={msg} ctx={ctx} ended={phase === 'hold'} answers={answers} trail={trail} />
+    : msg.from && !flat /* LABIB: outside the Messages theme the line over the reply names the agent (wave 3 #1) */ ? (
+      <HandoffAnswer from={msg.from}>
+        <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
+      </HandoffAnswer>
+    ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />;
   return (
     <div data-quotable data-image-gallery className="contents">
       {/* LABIB: the line over the reply, and the turn's steps it opens (wave 3 #1) */}
       {flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} endAt={endAt} trail={trail} /> : null}
       {/* one trail across the turn's live and settled layouts, so it folds its work away as the turn ends */}
       {trail && !msg.from ? <WorkTrail msg={msg} endAt={endAt} /> : null}
-      {live
-        ? <LiveTurn msg={msg} ctx={ctx} ended={phase === 'hold'} answers={answers} trail={trail} />
-        : msg.from && !flat /* LABIB: outside the Messages theme the line over the reply names the agent (wave 3 #1) */ ? (
-          <HandoffAnswer from={msg.from}>
-            <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold="none" answers={answers} trail={trail} />
-          </HandoffAnswer>
-        ) : <SettledTurn msg={msg} ctx={ctx} cwd={cwd} endAt={endAt} fold={answers ? 'none' : phase as FoldPhase} answers={answers} trail={trail} />}
+      {/* LABIB: under the agent's name, not under its picture (chatLook.css) */}
+      {flat ? <div className="chat-reply-body flex min-w-0 flex-col">{reply}</div> : reply}
     </div>
   );
 }

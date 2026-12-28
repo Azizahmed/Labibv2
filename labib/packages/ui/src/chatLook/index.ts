@@ -8,6 +8,7 @@ import { formatDuration, t, tn, type TurnHeader } from '@appubot/chat-core';
 import { turnHeaderWords } from '../appWords';
 
 export { CHAT_LOOK_AR, CHAT_LOOK_EN } from './strings';
+export * from './room';
 
 const UNIT: Record<string, string> = { d: 'labib.chatLook.day', h: 'labib.chatLook.hr', m: 'labib.chatLook.min', s: 'labib.chatLook.sec' };
 
@@ -37,14 +38,14 @@ export function replyMetaWords(h: TurnHeader, ms: number | null, tools: number):
 export type RowAuthor = { role: 'user' } | { role: 'agent'; botId?: string } | null;
 
 /**
- * Which rows start a run of one agent's replies, so its picture and name go over them: the chat's first reply, and
- * any reply from another agent than the reply before it (a task handed to another agent answers in its name). The
- * person's messages between two replies of the same agent don't start a new run: a chat with one agent names it once,
- * as the owner's reference does, and a reply that ran tools still carries its own line ("worked … · 1 tool action").
+ * Which rows start a run of one agent's replies, so its picture and name go over them: the first reply after each of the
+ * person's messages (owner, 2026-12-28: every answer says whose it is), and any reply from another agent than the reply
+ * before it (a task handed to another agent answers in its name).
  */
 export function replyGroupHeads(rows: readonly RowAuthor[]): boolean[] {
   let last: string | null = null;
   return rows.map((row) => {
+    if (row?.role === 'user') last = null;
     if (row?.role !== 'agent') return false;
     const who = row.botId ?? '';
     const head = last !== who;

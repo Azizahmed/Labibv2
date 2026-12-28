@@ -92,6 +92,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
     const tail = c?.ids.slice(-WAITING_TAIL);
     return !!c && !!tail?.includes(id) && c.byId[id]?.role === 'user' && waitingSends(tail.flatMap((x) => c.byId[x] ?? [])).includes(id);
   });
+  const themed = useMessagesTheme(); // LABIB
   if (!msg) return null;
   // a row runs edge to edge of the chat's column, so bubbles line up with the composer under them; a sent message pb-3.5,
   // the same gap a settled reply leaves under itself in the answers view, so the chat changes sides at one even step
@@ -100,7 +101,7 @@ const Row = memo(function Row({ threadId, id, botName, cwd, separator, isNew = f
     <>
       {separator ? <Separator label={separator} /> : null}
       {isNew ? <NewDivider /> : null}
-      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && 'pb-3.5')}>
+      <div data-message-id={id} className={cn('flex flex-col', msg.role === 'user' && (themed ? 'pb-3.5' : 'pb-7') /* LABIB: more air between you and the agent (owner, 2026-12-28) */)}>
         {msg.role === 'agent' ? <AgentTurn msg={msg} botName={botName} cwd={cwd} head={head} /* LABIB: wave 3 #1 */ />
           : msg.via === 'routine' ? <RoutinePromptLine msg={msg} botName={botName} /> : <UserMessage msg={msg} botName={botName} waiting={waiting} place={place /* LABIB */} notRead={notRead} />}
       </div>

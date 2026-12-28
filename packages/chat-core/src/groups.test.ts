@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GROUP_HOPS_MAX } from '@appubot/protocol';
-import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, linkMentions, MENTION_HREF, groupTileLayout, mentionedBots, renderBotMessagePreface, renderGroupPrompt, replyTextOf } from './groups';
+import { groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, linkMentions, MENTION_HREF, groupTileLayout, mentionedBots, renderBotMessagePreface, renderGroupPrompt, replyTextOf, splitGist } from './groups';
 
 const ada = { id: 'a', name: 'Ada', chief: true };
 const bo = { id: 'b', name: 'Bo' };
@@ -57,6 +57,28 @@ describe('groups', () => {
     expect(replyTextOf({ parts: [], status: 'error', error: 'boom' })).toBe('(couldn\'t answer: boom)');
     expect(groupPreview({ from: { kind: 'bot', name: 'Ada' }, text: 'On\n it' })).toBe('Ada: On it');
     expect(groupPreview({ from: { kind: 'user' }, text: 'Hi' })).toBe('You: Hi');
+  });
+});
+
+describe('a bot message\'s own line (LABIB)', () => {
+  it('asks for it with and without a goal', () => {
+    const o = { group: { name: 'Launch' }, you: ada, members, lead: ada, message: { from: { kind: 'user' as const }, text: 'Plan it', hop: 0 } };
+    expect(renderGroupPrompt(o)).toContain('"SHORT: "');
+    expect(renderGroupPrompt({ ...o, goal: { objective: 'Ship', turns: 1, maxTurns: 9 } })).toContain('"SHORT: "');
+  });
+  it('is read off the message, however it is dressed', () => {
+    expect(splitGist('SHORT: الملف جاهز\n\n@Bo راجعه.')).toEqual({ gist: 'الملف جاهز', text: '@Bo راجعه.' });
+    expect(splitGist('**SHORT:** "Venue is booked"\n\nIt is by the airport.')).toEqual({ gist: 'Venue is booked', text: 'It is by the airport.' });
+    // words said while it worked come first
+    expect(splitGist('Checking the file.\n\nSHORT: @Bo two fixes\n\n1. One\n2. Two')).toEqual({ gist: 'Bo two fixes', text: 'Checking the file.\n\n1. One\n2. Two' });
+    expect(splitGist(`SHORT: ${'word '.repeat(60)}\n\nMore`).gist!.length).toBeLessThanOrEqual(160);
+  });
+  it('is the message when there is nothing else, and is never made up', () => {
+    expect(splitGist('SHORT: Done.')).toEqual({ text: 'Done.' });
+    expect(splitGist('SHORT:\n\nDone.')).toEqual({ text: 'Done.' });
+    expect(splitGist('Done.')).toEqual({ text: 'Done.' });
+    expect(splitGist('A shortlist: three')).toEqual({ text: 'A shortlist: three' });
+    expect(splitGist('```\nSHORT: in code\n```')).toEqual({ text: '```\nSHORT: in code\n```' });
   });
 });
 

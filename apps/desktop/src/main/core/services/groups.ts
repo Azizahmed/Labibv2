@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 // LABIB: a room's own hop limit and the folder a team works in
 import { isAbsolute, join } from 'node:path';
 import { GROUP_GOAL_MESSAGES_DEFAULT, GROUP_MESSAGES_MAX, groupHopsMax, GROUP_TURNS_AT_ONCE, GroupMessageSchema, currentGroupChat, groupChatOf, groupChats, newId, type Bot, type FileAttachment, type Goal, type Group, type GroupChat, type GroupAuthor, type GroupMessage, type Message, type MethodParams, type Thread } from '@appubot/protocol';
-import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, type GroupBot } from '@appubot/chat-core';
+import { cleanFolderName, groupLead, groupPaused, groupPreview, groupRecipients, isNoReply, joinGroupMessages, mentionedBots, renderGroupPrompt, replyTextOf, splitGist, type GroupBot } from '@appubot/chat-core';
 import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
@@ -370,7 +370,7 @@ export class GroupsService {
       const messages: GroupMessage[] = c.messages.slice(-GROUP_MESSAGES_MAX).map((m) => {
         // a bot that isn't a member here keeps its name only
         const from: GroupAuthor = m.from.kind === 'bot' && m.from.botId && !known.has(m.from.botId) ? { kind: 'bot', ...(m.from.name ? { name: m.from.name } : {}) } : m.from;
-        return { id: newId('gm'), groupId: g.id, ...(id !== g.id ? { chatId: id } : {}), from, text: m.text, mentions: (m.mentions ?? []).filter((b) => known.has(b)), hop: m.hop ?? 0, createdAt: m.createdAt };
+        return { id: newId('gm'), groupId: g.id, ...(id !== g.id ? { chatId: id } : {}), from, text: m.text, ...(m.gist ? { gist: m.gist } : {}) /* LABIB */, mentions: (m.mentions ?? []).filter((b) => known.has(b)), hop: m.hop ?? 0, createdAt: m.createdAt };
       });
       const last = messages[messages.length - 1];
       this.file(g.id, id).set(messages);
@@ -409,8 +409,10 @@ export class GroupsService {
   private post(g: Group, chatId: string, from: GroupAuthor, text: string, hop: number, clientId?: string, files: FileAttachment[] = []): GroupMessage { // LABIB: `files`
     const members = this.members(g);
     const lead = groupLead(g, members);
+    // LABIB: a bot's message opens with itself in one line (`splitGist`), kept beside it; a name said only there still counts
+    const said = from.kind === 'bot' ? splitGist(text) : { text };
     const mentions = mentionedBots(text, members);
-    const msg: GroupMessage = { id: newId('gm'), groupId: g.id, ...(chatId !== g.id ? { chatId } : {}), from, text: text.trim(), mentions: mentions.map((b) => b.id), hop, ...(clientId ? { clientId } : {}), ...(files.length ? { files } : {}) /* LABIB */, createdAt: Date.now() };
+    const msg: GroupMessage = { id: newId('gm'), groupId: g.id, ...(chatId !== g.id ? { chatId } : {}), from, text: said.text.trim(), ...(said.gist ? { gist: said.gist } : {}) /* LABIB */, mentions: mentions.map((b) => b.id), hop, ...(clientId ? { clientId } : {}), ...(files.length ? { files } : {}) /* LABIB */, createdAt: Date.now() };
     const file = this.file(g.id, chatId);
     file.update((l) => { l.push(msg); if (l.length > GROUP_MESSAGES_MAX) l.splice(0, l.length - GROUP_MESSAGES_MAX); });
     this.ctx.bus.emit('group.message', msg);
@@ -596,8 +598,10 @@ export class GroupsService {
       if (status === 'cancelled') return;
       const text = replyTextOf(reply);
       if (status === 'error') { this.note(g, p.chatId, `${name} couldn't answer${reply.error ? `: ${reply.error}` : '.'}`); return; }
-      if (isNoReply(text)) return;
-      this.post(g, p.chatId, { kind: 'bot', botId: p.botId, name }, text, p.hop + 1);
+      // LABIB: the files it handed over in this turn stand on its message, so the person can open them in the room
+      const files = reply.parts.flatMap((x) => (x.type === 'file' ? [x.file] : []));
+      if (isNoReply(splitGist(text).text)) return; // LABIB: with or without its line
+      this.post(g, p.chatId, { kind: 'bot', botId: p.botId, name }, text, p.hop + 1, undefined, files);
     } finally {
       // the next member's turn; with a goal on and nothing left to do, the lead is sent on
       this.pump(p.groupId);

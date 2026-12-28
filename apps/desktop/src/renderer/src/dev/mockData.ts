@@ -44,6 +44,8 @@ export interface MockOptions {
   /** `?groups=film`: the launch film's group instead: five bots (Appu leading), a launch day's conversation with
    * @mentions, a group goal on, one member working */
   groupsFilm: boolean;
+  /** LABIB: `?groups=talk`: a team of three with a long talk in Arabic between them, a pause, and a result with a file (RoomTalk.tsx) */
+  groupsTalk?: boolean;
   /** signed in to Composio (`?apps=onboarding` starts signed out) */
   appsKey: boolean;
   /** `?apps=none`: nothing connected yet; `?apps=one`: one Gmail; `?apps=many`: fifteen apps connected; `?apps=accounts`: two Gmail accounts and three Google Calendars */
@@ -121,7 +123,8 @@ export function readOptions(): MockOptions {
     working: q.get('working') === '1',
     forms: q.get('forms') === '1',
     shareCard: q.get('share') === 'card', // LABIB: the share card's preview
-    groups: q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
+    groupsTalk: q.get('groups') === 'talk', // LABIB
+    groups: q.get('groups') === 'talk' /* LABIB */ || q.get('groups') === '1' || q.get('groups') === 'film' || q.get('groups') === 'pinned',
     groupsPinned: q.get('groups') === 'pinned',
     groupsFilm: q.get('groups') === 'film',
     appsKey: q.get('apps') !== 'onboarding',
@@ -154,7 +157,14 @@ const FILM_BOTS: { id: string; name: string; color: string; shape: Bot['shape'];
   { id: FILM_IDS.pixel, name: 'Pixel', color: '#EC4899', shape: 'cloud', job: 'Graphics and mockups' },
   { id: FILM_IDS.echo, name: 'Echo', color: '#6366F1', shape: 'drop', job: 'Posts and threads' },
 ];
-export function mockGroup(film = false): Group {
+/** LABIB: the talk's three members (`?groups=talk`), under the film's ids */
+const TALK_BOTS: typeof FILM_BOTS = [
+  { id: FILM_IDS.scout, name: 'سلطان', color: '#7a7296', shape: 'squircle', job: 'مدير المحتوى' },
+  { id: FILM_IDS.pixel, name: 'هند', color: '#4a8b8c', shape: 'squircle', job: 'كاتبة المحتوى' },
+  { id: FILM_IDS.echo, name: 'منصور', color: '#b07d5b', shape: 'squircle', job: 'مراجع الأرقام' },
+];
+export function mockGroup(film = false, talk = false): Group {
+  if (talk) return { id: GROUP_ID, name: 'فريق المحتوى', role: 'منشورات لينكدإن', botIds: [FILM_IDS.scout, FILM_IDS.pixel, FILM_IDS.echo], leadId: FILM_IDS.scout, lastMessagePreview: 'سلطان: أخذت بملاحظات منصور الثلاث.', working: [], workingIn: {}, chats: [], createdAt: ago(3 * DAY), updatedAt: ago(10 * MIN), lastActiveAt: ago(10 * MIN) }; // LABIB
   if (film) {
     const now = Date.now();
     return {
@@ -167,7 +177,28 @@ export function mockGroup(film = false): Group {
   }
   return { id: GROUP_ID, name: 'Launch team', role: 'Product launch' /* LABIB: its role line */, botIds: [IDS.appu, IDS.ledger], lastMessagePreview: 'Labib: All set: the venue is booked and the budget sheet is updated.', working: [], workingIn: {}, chats: [], createdAt: ago(3 * DAY), updatedAt: ago(10 * MIN), lastActiveAt: ago(10 * MIN) };
 }
-export function mockGroupMessages(film = false): GroupMessage[] {
+/** LABIB: `?groups=talk`: some messages bring their own line (`gist`), some (from an older computer) don't */
+function mockTalk(): GroupMessage[] {
+  const t0 = ago(42 * MIN);
+  const [sultan, hind, mansour] = TALK_BOTS.map((b) => ({ kind: 'bot' as const, botId: b.id, name: b.name })) as [GroupMessage['from'], GroupMessage['from'], GroupMessage['from']];
+  const [S, H, M] = [FILM_IDS.scout, FILM_IDS.pixel, FILM_IDS.echo];
+  const list: [GroupMessage['from'], string, string[], Partial<GroupMessage>?][] = [
+    [{ kind: 'user' }, 'اكتبوا منشورا عن سوق العمل السعودي، وراجعوا أرقامه قبل أن أنشره.', []],
+    [hind, '@منصور طبّقت في الملف الملاحظتين الأولى والثانية، أما الثالثة فلم تصلني لأن الرسالة انقطعت.\n\nاكتب الملاحظة الثالثة في رسالة قصيرة. الملف: `/home/labib/agents/hind/outbox/linkedin-post.md`', [M], { gist: 'الملف جاهز، وتنقصه ملاحظتك الثالثة' }],
+    [mansour, '@هند الملاحظة الثالثة: احذفي جملة البطالة. إذا وُثّق رقم المشتغلين السعوديين بقيت في النقطة ثلاثة أرقام لا أربعة.\n\n@سلطان ينقص قسم المصادر تاريخ قراءة النشرة.', [H, S]],
+    [{ kind: 'system' }, 'Paused: the bots have sent each other 3 messages since you last wrote. Send a message to carry on.', []],
+    [{ kind: 'user' }, 'متابعة', []],
+    [sultan, '@منصور وثّقت الخانات الثلاث الباقية:\n\n- **المقرات الإقليمية:** 780 مقرا حتى نوفمبر 2026، والمستهدف لعام 2030 هو 500 مقر. المصدر صحيفة الوطن، نقلا عن وزير الاستثمار.\n- **الإمارات:** لم أجد نسبة رسمية للمواطنين من مجمل القوى العاملة هناك، فوضعت مكانها مستهدف برنامج «نافس»: 10% بنهاية 2026، من The National.\n- **عدد المشتغلين السعوديين:** حذفت خانته، فبقيت في النقطة أرقام الهيئة العامة للإحصاء وحدها.\n\nركّز على صياغة «نافس»، ثم اكتب هنا سطرا واحدا: جاهز، أو ما يجب تغييره.', [M], { gist: 'وثّقت الخانات الثلاث الباقية، راجعها مراجعة أخيرة' }],
+    [mansour, 'غير جاهز، ثلاثة أمور يجب تغييرها:\n\n1. **رقم «نافس»:** هدف للإمارات، أما رقما الهيئة فواقع في السعودية، فالمقارنة بينهما لا تقوم.\n2. **رقم الـ780 مقرا:** ينقصه مصدر رسمي.\n3. **عنوان النقطة الأولى:** عام لا تسنده أرقامها، فالأدق «قوة عاملة وطنية».', []],
+    [sultan, 'أخذت بملاحظات منصور الثلاث.\n\n**رقم المقرات الإقليمية:** لم أجده على موقع وزارة الاستثمار، فنسبته إلى تصريح الوزير نفسه، وتأكدت منه في صحيفتين: الوطن وSaudi Gazette.', [], {
+      gist: 'النص النهائي جاهز',
+      files: [{ id: 'file_mock_post', name: 'linkedin-post-final.md', caption: 'منشور لينكدإن', mimeType: 'text/markdown', size: 2140, url: '/files/file_mock_post', createdAt: ago(20 * MIN) } as unknown as NonNullable<GroupMessage['files']>[number]],
+    }],
+  ];
+  return list.map(([from, text, mentions, extra], i) => ({ id: `gm_talk_${i}`, groupId: GROUP_ID, from, text, mentions, hop: from.kind === 'bot' ? i : 0, createdAt: t0 + i * 90_000, ...extra }));
+}
+export function mockGroupMessages(film = false, talk = false): GroupMessage[] {
+  if (talk) return mockTalk(); // LABIB
   const t0 = ago(film ? 24 * MIN : 42 * MIN);
   const m = (i: number, from: GroupMessage['from'], text: string, mentions: string[] = [], hop = 0): GroupMessage => ({ id: `gm_mock_${i}`, groupId: GROUP_ID, from, text, mentions, hop, createdAt: t0 + i * (film ? 150_000 : 90_000) });
   const appu = { kind: 'bot' as const, botId: IDS.appu, name: 'Labib' };
@@ -520,7 +551,7 @@ export function buildSeed(opts: MockOptions): Seed {
 
   return {
     snapshot: mockOffice(stressSnapshot({ // LABIB: ?office=1|2|4, the Office manager pinned (mockOffice.ts)
-      bots: [...bots, ...(opts.groupsFilm ? FILM_BOTS.map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/Labib/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
+      bots: [...bots, ...(opts.groupsFilm || opts.groupsTalk /* LABIB */ ? (opts.groupsTalk ? TALK_BOTS : FILM_BOTS).map((f, i) => ({ ...bots[1]!, ...f, slug: f.name.toLowerCase(), chief: false, pinned: false, workspace: `/Users/sarthak/Labib/${f.name.toLowerCase()}`, createdAt: ago((10 - i) * DAY), updatedAt: ago(i * HOUR) })) : []), ...(many?.bots ?? [])].map((b) => (mockCharactersWorn() && b.id === IDS.ledger && characters?.[1] ? { ...b, characterId: characters[1].id }
         : opts.longName && b.id === IDS.appu ? { ...b, name: 'Labib the Extraordinarily Thorough Bookkeeping Assistant' }
         : opts.unread && b.id === IDS.ledger ? { ...b, pinned: true }
         : prof && b.id === IDS.appu ? { ...b, providerId: prof.provider.id, modelId: 'claude-sonnet-5' } : { ...b })),
@@ -532,7 +563,7 @@ export function buildSeed(opts: MockOptions): Seed {
       system: { ...system, uptimeSec: system.uptimeSec, ...(opts.updateRequired ? { update: { state: 'up-to-date' as const, checkedAt: Date.now(), required: { message: 'This version of Labib has stopped working. Update to keep using it.' } } } : {}), ...(opts.updateState ? { update: { state: opts.updateState, version: '2026.1118.1', ...(opts.updateState === 'downloading' ? { percent: 42 } : {}) } } : {}), },
       devices: devices.map((d) => ({ ...d })),
       routines: routines.map((r) => ({ ...r })),
-      groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],
+      groups: opts.groups ? [{ ...mockGroup(opts.groupsFilm, opts.groupsTalk), ...(opts.groupsPinned ? { pinned: true } : {}) }] : [],
       channels: channels.map((c) => ({ ...c })),
       skills: skills.map((s) => ({ ...s })),
       voice: mockVoiceStatus(),

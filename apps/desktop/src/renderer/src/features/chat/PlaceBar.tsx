@@ -7,11 +7,10 @@ import type { Message, ThreadPlace } from '@appubot/protocol';
 import { placeWords } from '@labib/outward';
 import { MOST_AGENTS_AT_ONCE } from '@labib/ui/accountPages';
 import { Clock } from '../../components/ui/icons';
-import { Button, Icon, cn } from '../../components/ui';
+import { Button, Icon } from '../../components/ui';
 import { useLocale, useT } from '../../lib/i18n';
 import { ui } from '../../lib/store';
 import { BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
-import { SENT_SIDE_LINE } from './chatSides';
 import { editWaiting, editable, unsendWaiting } from './queued';
 
 /** The place words in the interface's language. */
@@ -24,7 +23,7 @@ export function WaitsForPlace({ msg }: { msg: Message }) {
   const [busy, setBusy] = useState(false);
   const act = (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); void fn().finally(() => setBusy(false)); };
   return (
-    <div className={cn('flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted', SENT_SIDE_LINE)} role="status">
+    <div className="flex min-h-6 items-center justify-end gap-2 pe-0.5 text-[11px] text-muted" role="status">
       <span className="inline-flex items-center gap-1"><Icon icon={Clock} size={11} />{w.short}</span>
       {editable(msg) ? <button type="button" disabled={busy} className="text-muted underline-offset-2 hover:underline" onClick={() => act(() => editWaiting(msg))}>{t('chat.send.edit')}</button> : null}
       <button type="button" disabled={busy} className="font-medium text-fg-2 underline-offset-2 hover:underline" onClick={() => act(() => unsendWaiting(msg))}>{w.cancel}</button>

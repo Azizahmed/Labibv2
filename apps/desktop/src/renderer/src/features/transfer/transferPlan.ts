@@ -556,7 +556,7 @@ export function roomForTarget(chats: MacRoomChat[], ids: Map<string, string>, ma
       const botId = m.from.kind === 'bot' && m.from.botId ? ids.get(m.from.botId) : undefined;
       return {
         from: m.from.kind === 'bot' ? { kind: 'bot' as const, ...(botId ? { botId } : {}), ...(m.from.name ? { name: m.from.name } : {}) } : { kind: m.from.kind },
-        text: m.text, mentions: m.mentions.flatMap((b) => (ids.has(b) ? [ids.get(b)!] : [])), hop: m.hop, createdAt: m.createdAt,
+        text: m.text, ...(m.gist ? { gist: m.gist } : {}) /* LABIB */, mentions: m.mentions.flatMap((b) => (ids.has(b) ? [ids.get(b)!] : [])), hop: m.hop, createdAt: m.createdAt,
       };
     }),
   }));

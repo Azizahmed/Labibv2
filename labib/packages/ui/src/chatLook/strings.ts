@@ -25,6 +25,19 @@ export const CHAT_LOOK_EN: Table = {
   'labib.chatLook.header.closeTeamPanel': 'Close the team panel',
   'labib.chatLook.panel.agent': 'Agent',
   'labib.chatLook.panel.team': 'Team',
+  // a team's room (RoomTalk.tsx)
+  'labib.chatLook.room.talk': 'Team discussion',
+  'labib.chatLook.room.openAll': 'Open all messages',
+  'labib.chatLook.room.foldAll': 'Fold the messages',
+  'labib.chatLook.room.open': 'Open the message from {from}',
+  'labib.chatLook.room.fold': 'Fold the message from {from}',
+  'labib.chatLook.room.to': 'to',
+  'labib.chatLook.room.everyone': 'Everyone',
+  'labib.chatLook.room.toYou': 'For you',
+  'labib.chatLook.room.paused_one': 'The team paused after {count} message',
+  'labib.chatLook.room.paused_other': 'The team paused after {count} messages',
+  'labib.chatLook.room.went': 'you asked it to go on',
+  'labib.chatLook.room.goOn': 'send a message to go on',
 };
 
 export const CHAT_LOOK_AR: Table = {
@@ -51,4 +64,21 @@ export const CHAT_LOOK_AR: Table = {
   'labib.chatLook.header.closeTeamPanel': 'إغلاق لوحة الفريق',
   'labib.chatLook.panel.agent': 'الوكيل',
   'labib.chatLook.panel.team': 'الفريق',
+  // غرفة الفريق
+  'labib.chatLook.room.talk': 'نقاش الفريق',
+  'labib.chatLook.room.openAll': 'فتح كل الرسائل',
+  'labib.chatLook.room.foldAll': 'طي الرسائل',
+  'labib.chatLook.room.open': 'فتح رسالة {from}',
+  'labib.chatLook.room.fold': 'طي رسالة {from}',
+  'labib.chatLook.room.to': 'إلى',
+  'labib.chatLook.room.everyone': 'الجميع',
+  'labib.chatLook.room.toYou': 'إليك',
+  'labib.chatLook.room.paused_zero': 'توقف الفريق',
+  'labib.chatLook.room.paused_one': 'توقف الفريق بعد رسالة واحدة',
+  'labib.chatLook.room.paused_two': 'توقف الفريق بعد رسالتين',
+  'labib.chatLook.room.paused_few': 'توقف الفريق بعد {count} رسائل',
+  'labib.chatLook.room.paused_many': 'توقف الفريق بعد {count} رسالة',
+  'labib.chatLook.room.paused_other': 'توقف الفريق بعد {count} رسالة',
+  'labib.chatLook.room.went': 'طلبت أنت المتابعة',
+  'labib.chatLook.room.goOn': 'أرسل رسالة للمتابعة',
 };
