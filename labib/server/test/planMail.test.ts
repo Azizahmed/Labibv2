@@ -95,6 +95,33 @@ describe('a plan paid for', () => {
     expect(mail.sent[0]!.text).toContain(`https://api.test/account/teams/${s.ownerId}`);
   });
 
+  it('comes again when a plan is bought after the last one had ended', async () => {
+    const { h, mail } = await start();
+    const { token } = await subscribe(h);
+    const acc = (await h.ctx.repo.accounts.one({ email: 'you@example.com' }))!;
+    await h.services.billing.setCancelAtPeriodEnd({ kind: 'account', id: acc.id }, true);
+    h.advance(31 * DAY);
+    await h.worker.schedule(); await h.work();
+    expect((await sub(h)).status).toBe('expired');
+    const co = await h.call('POST', '/v1/billing/checkout', { token, body: { plan: 'starter', interval: 'monthly' } });
+    expect(co.status).toBe(200);
+    await h.pay(co.json.sessionId); await h.work();
+    expect(about(mail, 'started')).toHaveLength(2);
+  });
+
+  it('is not written for a plan change or an hour of voice', async () => {
+    const { h, mail } = await start();
+    const { token } = await subscribe(h);
+    const changed = await h.call('POST', '/v1/billing/change-plan', { token, body: { plan: 'pro', interval: 'monthly' } });
+    expect(changed.status).toBe(200);
+    const co = await h.call('POST', '/v1/voice/checkout', { token, body: {} });
+    expect(co.status).toBe(200);
+    await h.pay(co.json.sessionId); await h.work();
+    expect(await h.ctx.repo.payments.count({ purpose: 'upgrade' })).toBe(1);
+    expect(await h.ctx.repo.voicePurchases.count({})).toBe(1);
+    expect(about(mail, 'started')).toHaveLength(1);
+  });
+
   it('is not written for a payment that was declined', async () => {
     const { h, mail } = await start();
     const token = await h.signIn('you@example.com');
@@ -285,6 +312,16 @@ describe('a cancelled renewal', () => {
 });
 
 describe('a refund', () => {
+  it('is not written when the payment service refuses the refund', async () => {
+    const { h, mail } = await start();
+    const { orderId } = await subscribe(h);
+    h.payments.refund = async () => { throw new Error('the gateway refused the refund'); };
+    await expect(h.services.billing.refund(orderId)).rejects.toThrow('the gateway refused the refund');
+    await h.work();
+    expect(about(mail, 'refund')).toHaveLength(0);
+    expect((await h.ctx.repo.payments.get(orderId))!.meta.refund).toBeUndefined();
+  });
+
   it('says how much and what for, and that the plan goes on', async () => {
     const { h, mail } = await start();
     const { orderId } = await subscribe(h); await speaks(h, 'you@example.com', 'en');

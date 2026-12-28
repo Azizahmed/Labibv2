@@ -169,6 +169,15 @@ test('each face’s address carries the mark of its own drawing', () => {
   for (const src of attrs(html('/'), /<img [^>]*src="([^"]+)"/g)) assert.ok(existsSync(fileFor(src)), `${src} is missing`);
 });
 
+test('the home example hides its script-only buttons without a script', () => {
+  for (const path of ['/', '/en/']) {
+    const doc = html(path);
+    const acts = [...doc.matchAll(/<button[^>]*\bdata-act="[^"]+"[^>]*>/g)].map((m) => m[0]);
+    assert.ok(acts.length >= 3, `${path} has no example buttons to check`);
+    for (const button of acts) assert.match(button, /\bclass="[^"]*\bneeds-js\b/, `${path}: ${button}`);
+  }
+});
+
 test('the sections the old pages linked to are still there', () => {
   for (const path of ['/', '/en/']) for (const id of ['top', 'features', 'teams', 'office', 'phone', 'where', 'faq']) assert.match(html(path), new RegExp(`id="${id}"`), `${path}#${id}`);
 });
