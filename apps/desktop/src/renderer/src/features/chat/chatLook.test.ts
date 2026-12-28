@@ -1,19 +1,21 @@
 // LABIB: the chat's look of wave 3 (owner's reference wave3-01): outside the Messages theme your messages sit in a
 // quiet bubble of the theme's surface tone, the agent's replies are plain text under a line with its picture, its name
 // and what the turn took, with small icon actions under them; a spoken message is one bubble, its waveform over its
-// transcript; a team's room reads the same with each agent's name in its colour. Wave 2's sides stay.
+// transcript. Since 2026-12-28 (owner): bigger type on open lines, a 40px face on every answer, your bubble solid, and
+// a team's room of its own (features/groups/RoomTalk.tsx).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { QUIET_BUBBLE, REPLY_HEAD } from './ReplyHead';
+import { FACE, QUIET_BUBBLE, REPLY_HEAD } from './ReplyHead';
 
 const SRC = join(__dirname, '../..');
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const classes = (s: string) => s.split(/\s+/);
 
 describe("the chat's look (wave 3 #1)", () => {
-  it('puts your message in the theme\'s quiet surface tone, never the agent\'s or the accent colour', () => {
-    expect(classes(QUIET_BUBBLE)).toEqual(expect.arrayContaining(['bg-surface-2', 'text-fg', 'rounded-[18px]']));
+  it('puts your message in a solid bubble of the theme\'s main colour, never the agent\'s or the accent colour', () => {
+    expect(classes(QUIET_BUBBLE)).toEqual(expect.arrayContaining(['chat-bubble-quiet', 'rounded-[20px]']));
+    expect(read('features/chat/chatLook.css')).toContain('.chat-bubble-quiet { background: var(--ab-primary); color: var(--ab-primary-fg); }');
     expect(QUIET_BUBBLE).not.toMatch(/accent|style=/);
     const sent = read('features/chat/UserMessage.tsx');
     expect(sent).toContain('<div className={`${QUIET_BUBBLE} max-w-full');
@@ -35,15 +37,18 @@ describe("the chat's look (wave 3 #1)", () => {
     expect(turn).toContain('return ctx.bubble && !ctx.flat');
     expect(turn).toContain("className={ctx.flat ? 'chat-reply-flat' : undefined");
     expect(turn).toContain('{flat ? <TurnHead msg={msg} ctx={ctx} head={!!head} live={live} endAt={endAt} trail={trail} /> : null}');
-    // react, copy, ⋯ under the reply, in English's order on the left in Arabic too
-    expect(turn).toMatch(/answerText && answers && ctx\.flat \? \([\s\S]*?<MessageActions text=\{answerText\} msg=\{msg\} at=\{endAt\} side="right" physical/);
+    // react, copy, ⋯ under the reply
+    expect(turn).toMatch(/answerText && answers && ctx\.flat \? \([\s\S]*?<MessageActions text=\{answerText\} msg=\{msg\} at=\{endAt\} side="right"/);
     // the line opens the turn's steps, the chat's own tool rows
-    expect(turn).toContain('<DisclosureRegion open={open} className="mb-2 space-y-1.5">{foldedRows(work, { ...ctx, folded: true })}</DisclosureRegion>');
+    expect(turn).toContain('<DisclosureRegion open={open} className="chat-reply-body mb-3 space-y-1.5">{foldedRows(work, { ...ctx, folded: true })}</DisclosureRegion>');
   });
 
-  it("keeps the line on the agent's side, the left, in Arabic too", () => {
-    const head = read('features/chat/ReplyHead.tsx');
-    expect(head).toContain('<div className={cn(REPLY_HEAD, SIDE_ROW, AGENT_SIDE_BLOCK, className)}>');
+  it('reads easily: 16px words on open lines under a 40px face, in both chats', () => {
+    const css = read('features/chat/chatLook.css');
+    expect(css).toMatch(/\.chat-bubble-quiet \.chat-markdown, \.chat-reply-flat\.chat-markdown \{ font-size: 16px;/);
+    expect(css).toContain('.chat-reply-flat.chat-markdown { line-height: 29px; }');
+    expect(FACE).toBe(40);
+    expect(read('features/chat/AgentTurn.tsx')).toContain('{flat ? <div className="chat-reply-body flex min-w-0 flex-col">{reply}</div> : reply}');
     expect(REPLY_HEAD).not.toMatch(/\b(ml|mr|pl|pr|left|right)-/);
   });
 
@@ -53,10 +58,9 @@ describe("the chat's look (wave 3 #1)", () => {
     expect(list).toContain('head={heads.has(item.id) /* LABIB: wave 3 #1 */}');
   });
 
-  it("does the same in a team's room, each agent's name in its colour", () => {
+  it("wears the same in a team's room", () => {
     const room = read('features/groups/GroupView.tsx');
     expect(room).toContain("<div className={cn(QUIET_BUBBLE, 'max-w-[80%]')}>");
-    expect(room).toContain('{first ? <ReplyHead bot={bot} name={name} colored /> : null}');
-    expect(room).toContain('<ChatMarkdown text={text} className="chat-reply-flat" />');
+    expect(read('features/groups/RoomTalk.tsx')).toContain('className="chat-reply-flat room-talk-words"');
   });
 });

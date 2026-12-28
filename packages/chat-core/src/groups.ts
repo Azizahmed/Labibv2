@@ -3,7 +3,7 @@
  * message names (@Name), who answers it, the words a bot gets with a message from another bot or a group, and how
  * a bot's reply is read back. The computer (`GroupsService`, `AgentBridgeService`) and both apps use these.
  */
-import { GROUP_HOPS_MAX, groupHopsMax, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
+import { GROUP_GIST_MAX, GROUP_HOPS_MAX, groupHopsMax, type Group, type GroupAuthor, type GroupMessage, type Message } from '@appubot/protocol';
 
 export { GROUP_HOPS_MAX };
 
@@ -35,6 +35,33 @@ export const isNoReply = (text: string): boolean => withoutNoReply(text) === '';
 const UNHAPPY_REACTIONS = new Set(['👎', '😕', '🙁', '☹️', '😞', '😢', '😭', '😡', '😠', '🤔', '😬', '💔']);
 /** What the bot puts on the user's message when it answered their reaction with nothing at all: their own, or 🙏. */
 export const reactionBack = (emoji: string): string => (UNHAPPY_REACTIONS.has(emoji) ? '🙏' : emoji);
+
+/**
+ * LABIB: what a bot is told about the line that opens its message in a room (`GroupMessage.gist`): the room shows that
+ * line, and the rest once it is opened, so a person can follow a team without reading every word of it.
+ */
+export const GIST_RULE = 'Open it with one line of its own, "SHORT: " and then the whole message in one plain sentence of at most 12 words, in the language you write in, with no @Name and no Markdown; then an empty line and the message itself, complete without that line. The user sees that line first and opens the message under it. A message of one short sentence needs no such line.';
+const GIST_LINE = /^[ \t*_`>#-]*(?:SHORT|Short)[*_`]*[ \t]*[:：][*_`]*[ \t]*(.*)$/;
+
+/**
+ * LABIB: a bot's room message with its opening line (`GIST_RULE`) read off it: the line and the rest. The line may come
+ * after words the bot said while it worked; never one inside a code block. Only the line: it is the message.
+ */
+export function splitGist(text: string): { gist?: string; text: string } {
+  const lines = text.split('\n');
+  let code = false;
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*```/.test(lines[i]!)) { code = !code; continue; }
+    const m = code ? null : GIST_LINE.exec(lines[i]!);
+    if (!m) continue;
+    const said = m[1]!.replace(/[*_`\s]+$/, '').replace(/^["“«](.*)["”»]$/, '$1').trim();
+    const rest = [lines.slice(0, i).join('\n').trim(), lines.slice(i + 1).join('\n').trim()].filter(Boolean).join('\n\n');
+    if (!said || !rest) return { text: rest || said };
+    const gist = said.replace(/(^|\s)@(?=\S)/g, '$1');
+    return { gist: gist.length > GROUP_GIST_MAX ? `${gist.slice(0, GROUP_GIST_MAX - 1).trimEnd()}…` : gist, text: rest };
+  }
+  return { text };
+}
 
 export interface GroupBot { id: string; name: string; chief?: boolean }
 
@@ -121,9 +148,9 @@ export function groupAuthorName(from: GroupAuthor, you = 'You'): string {
 }
 
 /** The room's last line for lists ("Ada: On it."). */
-export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text'>): string {
+export function groupPreview(msg: Pick<GroupMessage, 'from' | 'text' | 'gist' /* LABIB */>): string {
   const who = msg.from.kind === 'user' ? 'You' : groupAuthorName(msg.from);
-  return `${who}: ${msg.text.replace(/\s+/g, ' ').trim()}`.slice(0, 200);
+  return `${who}: ${(msg.gist ?? msg.text) /* LABIB: its own line says it in short */.replace(/\s+/g, ' ').trim()}`.slice(0, 200);
 }
 
 /**
@@ -141,8 +168,8 @@ export function renderGroupPrompt(o: { /* LABIB: its members and `hopsMax`, for 
   return [
     `[Group "${o.group.name}": you (${o.you.name}) work here with ${others.length ? others.join(', ') : 'nobody else yet'}; the user reads everything. ${role}`,
     o.goal
-      ? `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise.]\n[The group has a goal it works toward on its own, without the user: ${o.goal.objective} (${o.goal.turns} of ${o.goal.maxTurns} messages used). Keep the work moving: whoever leads hands out the next part as soon as one is done. When the goal is achieved, ${o.lead ? o.lead.name : 'whoever sees it'} calls finish_goal with status "done" and a short note; if the group can't go on without the user, call finish_goal with status "blocked" and say exactly what is needed.]`
-      : `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise. Don't ask a bot to ask you back: after ${o.group.botIds ? groupHopsMax({ botIds: o.group.botIds, hopsMax: o.group.hopsMax }) : GROUP_HOPS_MAX} messages between bots Labib pauses the room until the user writes.]`,
+      ? `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. ${GIST_RULE} Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise.]\n[The group has a goal it works toward on its own, without the user: ${o.goal.objective} (${o.goal.turns} of ${o.goal.maxTurns} messages used). Keep the work moving: whoever leads hands out the next part as soon as one is done. When the goal is achieved, ${o.lead ? o.lead.name : 'whoever sees it'} calls finish_goal with status "done" and a short note; if the group can't go on without the user, call finish_goal with status "blocked" and say exactly what is needed.]`
+      : `Your whole reply is posted to the room as your message, so write it as one: short, to the point, no greetings. ${GIST_RULE} Name a bot with @Name to hand it something or ask it; reply exactly NO_REPLY if this needs nothing from you. Do the work asked of you yourself (your tools, your files) and post the result, not a promise. Don't ask a bot to ask you back: after ${o.group.botIds ? groupHopsMax({ botIds: o.group.botIds, hopsMax: o.group.hopsMax }) : GROUP_HOPS_MAX} messages between bots Labib pauses the room until the user writes.]`,
     recent,
     ...(all.length > 1 ? [`${all.length} messages came for you; answer them in one reply:`] : []),
     ...all.map((m) => `${who(m)} wrote:\n${m.text}`),

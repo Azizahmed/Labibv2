@@ -7,7 +7,6 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { sentBubble } from '@appubot/chat-core';
 import { Check, X } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
-import { AGENT_SIDE_SELF, SENT_SIDE } from './chatSides'; // LABIB: the chat's sides in Arabic
 
 /** How a chat other than the bot's own (the workflow chat) draws what a card leaves behind, in its own bubbles. */
 export interface AnsweredLook {
@@ -27,8 +26,8 @@ export function AnsweredExchange({ ask, answer, botColor, secret }: { ask?: stri
   const bubble = sentBubble(botColor ?? '#8e8e93');
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
-      {ask?.trim() ? <div className={cn(ASKED, 'max-h-[22rem] overflow-y-auto whitespace-pre-wrap break-words', AGENT_SIDE_SELF)}>{ask.trim()}</div> : null}
-      <div className={cn('flex min-w-0 justify-end', SENT_SIDE) /* LABIB: the bot's on the left and yours on the right in Arabic too */}>
+      {ask?.trim() ? <div className={cn(ASKED, 'max-h-[22rem] overflow-y-auto whitespace-pre-wrap break-words')}>{ask.trim()}</div> : null}
+      <div className="flex min-w-0 justify-end">
         <div
           className={cn(SAID, 'whitespace-pre-wrap break-words', secret && 'tracking-widest')}
           style={{ backgroundColor: bubble.fill, color: bubble.ink }}

@@ -1,7 +1,7 @@
 /**
  * What a chat draws, as the desktop's answers view (apps/desktop/.../chat/ReplyHead.tsx, wave 3 #1): the person's
- * message in a quiet bubble of the theme's surface tone on the right, a spoken one with its waveform over the words
- * heard; the bot's reply as plain text on the left (the same sides in Arabic: core/chatSides.ts) under a line with its
+ * message in a quiet bubble opposite the bot's side, a spoken one with its waveform over the words
+ * heard; the bot's reply as plain text where reading starts (core/chatSides.ts) under a line with its
  * face, its name and what the turn took ("worked 3 s · 1 tool action ›", which opens its steps), its cards, pictures,
  * files and forms between its words in order; notes and what it learned as quiet lines.
  */
@@ -9,7 +9,7 @@ import { memo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { Bot } from '@appubot/protocol';
 import { placeWords } from '@labib/outward';
-import { chatSides } from '../core/chatSides';
+import { CHAT_SIDES as side } from '../core/chatSides';
 import { clipLength, durationText, failedWords, liveStep, stepWords, stepsTally, waveBars, type Block, type Row, type RoomRow, type Step } from '../core/chatView';
 import type { LearnedLine } from '../core/learned';
 import { retrySend, takeBack, undoLearned } from '../platform/app';
@@ -69,14 +69,13 @@ function StepText({ text }: { text: string }) {
 /**
  * The line over a reply (the desktop's ReplyHead): on the first reply of an agent's run its face and name (another
  * agent's in its colour), then what the turn took ("worked 3 s · 1 tool action ›"); live, the step it is on. When the
- * turn ran steps the line opens to them. Laid out as in English in either language, as the agent's side stays the left.
+ * turn ran steps the line opens to them.
  */
 function HeadLine({ bot, name, colored, leader, steps, live, workedMs }: { bot?: Pick<Bot, 'id' | 'color'>; name?: string; colored?: boolean; /** in a team's room: whether it leads the team; its face is big enough there for the star */ leader?: boolean; steps: Step[]; live: boolean; workedMs?: number }) {
   const [open, setOpen] = useState(false);
-  const { t, tn, lang, rtl } = useWords();
+  const { t, tn, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const side = chatSides(rtl);
   const tally = stepsTally(steps);
   const now = liveStep(steps);
   const label = live
@@ -195,10 +194,9 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from, p
   /** this message waits for a free place on the cloud computer (`Thread.place`): it can still be taken back */
   place?: boolean;
 }) {
-  const { t, lang, rtl } = useWords();
+  const { t, lang } = useWords();
   const { c } = useTheme();
   const s = useStyles();
-  const side = chatSides(rtl); // yours on the right, the agent's on the left, in Arabic too
   if (row.kind === 'notice') {
     return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level={row.level} {...(row.learned ? { learned: row.learned } : {})} /></View>;
   }
@@ -253,13 +251,12 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from, p
 });
 
 /**
- * A room's message: yours on the right in the quiet bubble; a bot's as plain text on the left, its face and its name in
+ * A room's message: yours in its bubble at the end; a bot's as plain text where reading starts, its face and its name in
  * its colour over the first of its run (`head`, core/chatView `roomHeads`); the room's own notes centred.
  */
 export const RoomView = memo(function RoomView({ row, bots, head, leader = false }: { row: RoomRow; bots: readonly Pick<Bot, 'id' | 'name' | 'color'>[]; head?: boolean; leader?: boolean }) {
   const s = useStyles();
   const { c } = useTheme();
-  const side = chatSides(useWords().rtl); // yours on the right, a bot's face, name and words on the left, in Arabic too
   if (row.author === 'system') return <View style={{ alignItems: 'center' }}><NoteLine text={row.text} level="info" /></View>;
   if (row.author === 'you') {
     return (
@@ -278,10 +275,10 @@ export const RoomView = memo(function RoomView({ row, bots, head, leader = false
 });
 
 const useStyles = makeStyles((t) => ({
-  mineWrap: { gap: space.xs }, // its side: chatSides
+  mineWrap: { gap: space.xs }, // its side: CHAT_SIDES
   // your bubble: the theme's quiet surface tone (wave 3 #1), not the bot's colour
   mine: { maxWidth: '84%', flexShrink: 1, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, gap: space.sm, backgroundColor: t.c.accent },
-  bot: { gap: space.sm, alignSelf: 'stretch' }, // its side: chatSides
+  bot: { gap: space.sm, alignSelf: 'stretch' }, // its side: CHAT_SIDES
   reply: {
     maxWidth: '92%', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12,
     backgroundColor: t.c.raised, borderWidth: StyleSheet.hairlineWidth, borderColor: t.c.borderSubtle,

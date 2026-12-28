@@ -1,13 +1,50 @@
-/* LABIB: whole file. The chat's look of wave 3 (ReplyHead.tsx): your message in the theme's quiet surface tone, the
-   agent's reply as plain text on the page; the type of a text message in either, as the bubbles had it (index.css). */
-.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown { font-size: 15px; letter-spacing: .01em; }
-.chat-bubble-quiet .chat-markdown { line-height: 20px; }
-.chat-reply-flat.chat-markdown { line-height: 22px; }
-:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) :is(p, ul, ol, blockquote, pre, .chat-markdown-table, .chat-markdown-codeblock) { margin: 10px 0; }
+/* LABIB: whole file. The chat's look of wave 3 (ReplyHead.tsx): your message in a solid bubble, the agent's reply as plain
+   text on the page. The type is the owner's (2026-12-28): 16px on open lines, with real room between paragraphs and
+   list items, the same in a chat and a team's room; long lines stop at a width the eye can follow. */
+.chat-bubble-quiet { background: var(--ab-primary); color: var(--ab-primary-fg); }
+/* everything inside takes the bubble's ink */
+.chat-bubble-quiet > * {
+  --ab-fg: var(--ab-primary-fg); --ab-link: var(--ab-primary-fg);
+  --ab-muted: color-mix(in srgb, var(--ab-primary-fg) 74%, transparent); --ab-border: color-mix(in srgb, var(--ab-primary-fg) 35%, transparent);
+}
+.chat-bubble-quiet .chat-markdown a { text-decoration: underline; text-underline-offset: .18em; }
+/* a solid light bubble would glare on a dark page: a step above it instead */
+.dark .chat-bubble-quiet { background: var(--ab-surface-3); color: var(--ab-fg); }
+.dark .chat-bubble-quiet > * { --ab-fg: inherit; --ab-link: inherit; --ab-muted: inherit; --ab-border: inherit; }
+
+.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown { font-size: 16px; letter-spacing: 0; }
+.chat-bubble-quiet .chat-markdown { line-height: 28px; }
+.chat-reply-flat.chat-markdown { line-height: 29px; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) :is(p, ul, ol, blockquote, pre, .chat-markdown-table, .chat-markdown-codeblock) { margin: 14px 0; }
+.chat-reply-flat.chat-markdown > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) { max-width: 47rem; }
+.chat-reply-flat.chat-markdown :is(ul, ol) { padding-inline-start: 22px; }
+.chat-reply-flat.chat-markdown li { padding-inline-start: 4px; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) li + li { margin-top: 8px; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) li > :is(p, ul, ol) { margin: 8px 0; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) li > p:first-child { margin-top: 0; }
+:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) :is(h1, h2, h3, h4, h5, h6) { margin: 24px 0 0; font-size: 18px; line-height: 30px; font-weight: 700; letter-spacing: 0; color: inherit; }
+.chat-reply-flat.chat-markdown :is(h1, h2) { font-size: 22px; line-height: 34px; }
+.chat-reply-flat.chat-markdown :is(h1, h2, h3, h4, h5, h6) + * { margin-top: 6px; }
+.chat-reply-flat.chat-markdown :is(strong, b) { font-weight: 700; }
 :is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) > :first-child { margin-top: 0; }
 :is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) > :last-child { margin-bottom: 0; }
-:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) li + li { margin-top: 2px; }
-:is(.chat-bubble-quiet .chat-markdown, .chat-reply-flat.chat-markdown) :is(h1, h2, h3, h4, h5, h6) { margin: 18px 0 0; font-size: 15px; line-height: 22px; letter-spacing: .01em; }
+
+/* what an agent says stands under its name: past its 40px picture and the 14px beside it */
+.chat-reply-body { padding-inline-start: 54px; }
+@media (max-width: 40rem) { .chat-reply-body { padding-inline-start: 0; } }
+
+/* a team's room (features/groups/RoomTalk.tsx) */
+/* the thin line through the faces of one stretch of talk; each face, and a line of Labib's own, stands clear of it */
+.room-rail { position: absolute; inset-inline-start: 19px; top: 30px; bottom: 34px; width: 2px; background: var(--ab-border); }
+.room-face { position: relative; border-radius: 12px; background: var(--ab-content); box-shadow: 0 0 0 5px var(--ab-content); }
+.room-line { position: relative; background: var(--ab-content); }
+.chat-over-picture :is(.room-face, .room-line) { background: transparent; box-shadow: none; }
+.room-talk-words.chat-reply-flat.chat-markdown { font-size: 15px; line-height: 27px; color: var(--ab-fg-2); }
+.room-talk-words.chat-reply-flat.chat-markdown :is(p, ul, ol, blockquote, pre, .chat-markdown-table, .chat-markdown-codeblock) { margin-block: 10px; }
+.room-talk-words.chat-reply-flat.chat-markdown > :first-child { margin-top: 0; }
+.room-talk-words.chat-reply-flat.chat-markdown > :last-child { margin-bottom: 0; }
+.room-card-words.chat-reply-flat.chat-markdown { font-size: 17px; line-height: 30px; }
+
 /* a spoken message inside your bubble: the bubble is its ground, so the player's own pill steps back */
 .chat-bubble-quiet .chat-voice-in-bubble > div:first-child { background: transparent; }
 .chat-bubble-quiet .chat-voice-in-bubble { max-width: 100%; }

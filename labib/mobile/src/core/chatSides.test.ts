@@ -1,20 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chatSides } from './chatSides';
+import { CHAT_SIDES } from './chatSides';
 
-describe("the chat's sides (owner, wave 2 #2)", () => {
-  it('keeps English as it was: yours at the end, the agent\'s at the start', () => {
-    expect(chatSides(false)).toEqual({ mine: 'flex-end', agent: 'flex-start', row: 'row', corner: 'start' });
-  });
-
-  it('puts yours on the right and the agent\'s on the left in Arabic too, where start is the right', () => {
-    expect(chatSides(true)).toEqual({ mine: 'flex-start', agent: 'flex-end', row: 'row-reverse', corner: 'end' });
+describe("the chat's sides (owner, 2026-12-28)", () => {
+  it('puts the agent where reading starts and yours opposite, in either language', () => {
+    expect(CHAT_SIDES).toEqual({ mine: 'flex-end', agent: 'flex-start', row: 'row', corner: 'start' });
   });
 
   it('is what a chat and a room draw with: your column, the agent\'s column and its face (no bubble corners since wave 3)', () => {
     const src = readFileSync(join(__dirname, '../ui/Bubbles.tsx'), 'utf8');
-    expect(src).toContain('chatSides(rtl)');
+    expect(src).toContain('CHAT_SIDES as side');
     expect(src).toMatch(/\[s\.mineWrap, \{ alignItems: side\.mine \}\]/);
     expect(src).toMatch(/\[s\.bot, \{ alignItems: side\.agent \}/);
     // wave 3 #1: the agent's words are plain text, so no joined corners are left to keep on its side

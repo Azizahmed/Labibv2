@@ -13,6 +13,8 @@ import { native } from '../../lib/native';
 // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
 import { MENTION_HREF, firstStrongDir, getLocale, normalizeMathDelimiters, repairMarkdownTableDelimiters, streamingCodeHighlightIntervalMs } from '@appubot/chat-core';
 import { MentionChip } from './MentionChip';
+import { PathChip } from './MediaParts'; // LABIB: a file's path in a team's room
+import { pathOfHref } from '@labib/ui/chatLook'; // LABIB
 import { useSmoothStreamedText, useThrottledStreamingValue } from '../../lib/streaming';
 import { cachedHighlight, highlight, resolveLang } from './highlight';
 import { remarkAlerts, type AlertKind } from './remarkAlerts';
@@ -235,7 +237,7 @@ function DirectedTable({ node, children }: { node?: HastNode; children?: ReactNo
 
 const components: Components = {
   // a group message's @Name (chat-core linkMentions): the bot's chip
-  a: ({ href, children }) => (href?.startsWith(MENTION_HREF) ? <MentionChip id={href.slice(MENTION_HREF.length)} fallback={children} /> : (
+  a: ({ href, children }) => (href?.startsWith(MENTION_HREF) ? <MentionChip id={href.slice(MENTION_HREF.length)} fallback={children} /> : pathOfHref(href) ? <PathChip path={pathOfHref(href)!} /> /* LABIB: a file's path in a team's room, as its name (@labib/ui/chatLook `linkPaths`) */ : (
     <a
       href={IS_WEB ? webHref(href) : href} // LABIB: the web version shares its origin with the account pages (webRules.ts)
       title={href}

@@ -116,6 +116,22 @@ describe('groups', () => {
     expect(core.services.groups.require(g.id).lastMessagePreview).toMatch(/^Ada: All done/);
   });
 
+  // LABIB: the room shows each message by the line its bot opened it with, and the files it handed over
+  it('keeps a message\'s own line beside it, and its words without that line', async () => {
+    const g = core.services.groups.create({ name: 'Lines', botIds: [ada.id, bo.id] });
+    script.set('Ada', (t) => (t.includes('The user wrote') ? 'SHORT: Bo writes the email\n\n@Bo write the email to the venue.' : 'SHORT: The email is ready\n\nBo wrote it; send it when you like.'));
+    script.set('Bo', () => 'SHORT: Nothing to add\n\nNO_REPLY');
+    core.services.groups.send({ id: g.id, text: 'Email the venue' } as never);
+    await until(() => core.services.groups.require(g.id).working.length === 0 && room(g.id).length >= 2);
+    expect(room(g.id)[1]).toMatchObject({ gist: 'Bo writes the email', text: '@Bo write the email to the venue.', mentions: [bo.id] });
+    // NO_REPLY under a line is still no message
+    await new Promise((r) => setTimeout(r, 100));
+    expect(room(g.id)).toHaveLength(2);
+    // a person's words are kept as typed
+    expect(core.services.groups.send({ id: g.id, text: 'SHORT: hold on\n\nwait' } as never)).toMatchObject({ text: 'SHORT: hold on\n\nwait' });
+    await core.services.groups.delete(g.id);
+  });
+
   it('pins a group to the top of the roster and takes the pin off again', () => {
     const g = core.services.groups.create({ name: 'Pinned', botIds: [ada.id, bo.id] });
     expect(g.pinned).toBeUndefined();

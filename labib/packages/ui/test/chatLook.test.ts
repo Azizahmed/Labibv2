@@ -43,12 +43,11 @@ describe('the line over a reply', () => {
 });
 
 describe('which replies carry the agent\'s picture and name', () => {
-  it('names the agent over its first reply, and again only when another agent answers', () => {
+  it('names the agent over its first reply after each message of yours, and when another agent answers', () => {
     const me = { role: 'user' } as const;
     const appu = { role: 'agent' } as const;
     const ledger = { role: 'agent', botId: 'bot_ledger' } as const;
-    // the reference: one agent answering four messages is named once
-    expect(replyGroupHeads([me, appu, me, appu, me, appu])).toEqual([false, true, false, false, false, false]);
+    expect(replyGroupHeads([me, appu, me, appu, appu])).toEqual([false, true, false, true, false]);
     // a task handed to Ledger answers in its name, and the chat's own agent is named again after it
     expect(replyGroupHeads([me, appu, ledger, me, appu])).toEqual([false, true, true, false, true]);
     expect(replyGroupHeads([null, appu])).toEqual([false, true]);
