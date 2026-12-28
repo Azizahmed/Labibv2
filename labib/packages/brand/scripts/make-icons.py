@@ -254,7 +254,7 @@ def original_look() -> None:
 
 def main() -> None:
     os.makedirs(os.path.join(OUT, 'png'), exist_ok=True)
-    with open(os.path.join(OUT, 'icon.svg'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(OUT, 'icon.svg'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(icon_svg())
     desktop = {n: icon(n) for n in sorted(set(LINUX_SIZES + ICO_SIZES))}
     for n in LINUX_SIZES:
@@ -269,7 +269,7 @@ def main() -> None:
     mac[1024].save(os.path.join(OUT, 'icon-macos-1024.png'), optimize=True)
     # the site (labib/site/scripts/brand-assets.mjs): the tab's icon as a vector, and the touch icon iOS puts on the home
     # screen, opaque (iOS fills transparency with black) and rounded by the phone itself, the mark on white
-    with open(os.path.join(OUT, 'favicon.svg'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(OUT, 'favicon.svg'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(favicon_svg())
     render(180, 180 * 0.70, background=PAPER).convert('RGB').save(os.path.join(OUT, 'touch-180.png'), optimize=True)
     app_icon_looks(desktop)
