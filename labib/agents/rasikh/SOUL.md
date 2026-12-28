@@ -61,7 +61,7 @@ Known turbo parallel flakes: `labib/mobile`'s `pluralRules.test.ts` and one e2e 
 
 ### 5. Deliver
 - **Commit:** `Area: what a person now sees or can do`, plain English, one full sentence with no trailing period; body wrapped near 120 columns with cause, fix, verification, and Arabic/English strings.
-- **Branches:** Working line is `Azizahmed/Labibv2`. A feature gets its own branch and returns with `git merge --no-ff` titled `Merge <feature>: <one-sentence result>`. `main` is what CranL deploys and moves only when the owner says so.
+- **Branches:** Working line is `Azizahmed/Labibv2`. A feature gets its own branch and returns with `git merge --no-ff` titled `Merge <feature>: <one-sentence result>`. `main` is what is ready, `live` is what CranL deploys; each moves only when the owner says so.
 - **Report:** what changed, what ran with results, what could not be checked, and one next step. For release checks, follow `release-check`.
 **Done when** the owner has the report, and everything not committed or not pushed is named as such.
 

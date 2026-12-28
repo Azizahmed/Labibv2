@@ -39,7 +39,7 @@ The repository is a pnpm 11 and turbo monorepo on Node 22 or later. The root `pa
 
 Branches:
 - `upstream` is pristine AppuBot. It is currently at `19ea88b`, v2026.1128.4. There is no upstream remote; its source is `github.com/sarthakguptadev/AppuBot`.
-- `Azizahmed/Labibv2` is the working line. `main` is what CranL deploys, and it lags behind.
+- `Azizahmed/Labibv2` is the working line. `main` is what is ready. `live` is what CranL deploys (since 2026-12-28), and it moves up to `main` only when the owner says "publish".
 - `origin` is `github.com/Azizahmed/Labibv2` (private).
 
 ## 2. Seams

@@ -365,7 +365,7 @@ website's panel, in the language asked for (`?lang=`), remembered, or the browse
 | Cloud computers | **Hostinger** `76.13.5.113` (not CranL): `labib-hostd` + `docker-socket-proxy` (compose project `labib-hostd`), image `labib-computer:latest` (with voxl), at most 1 computer of 1 CPU / 2500 MB | API `https://host1.labib.bot`; computers `https://<id>.c.labib.bot` (A records `host1`, `*.c`) |
 
 DNS for `labib.bot` is at Namecheap (BasicDNS): two CNAME records, `run` and `relay`. CranL issues the certificates.
-Both apps build from `main` of this repository. CranL builds with the Dockerfile's own folder as the context, which is why both Dockerfiles are at the root.
+Both apps build from the branch `live` of this repository, which moves up to `main` when the owner says "publish" (root `AGENTS.md`, Rules). CranL builds with the Dockerfile's own folder as the context, which is why both Dockerfiles are at the root.
 The secrets (`SERVER_SECRET`, `CONNECT_TICKET_SECRET_HEX`, `RELAY_TOKEN`; the relay's `CONNECT_TICKET_PUBLIC_KEY_HEX` and `BACKEND_TOKEN`) live only in each app's environment on CranL.
 
 **This is a test deploy**: `NODE_ENV=development`, `PAYMENT_PROVIDER=fake`, `OTP_SENDER=dev` (sign-in codes appear in the app's log on CranL), `TRUST_PROXY=1`,

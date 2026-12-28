@@ -63,7 +63,7 @@ After changing the first screen's title, the font or the mark, draw the shared l
 
 ## Serving it
 
-The site is the CranL app `labib-site`, built from `Dockerfile.site` (nginx with the same rules as below) on each push to `main`. On a
+The site is the CranL app `labib-site`, built from `Dockerfile.site` (nginx with the same rules as below) on each push to `live` (root `AGENTS.md`, Rules). On a
 server of one's own:
 
 ```nginx
