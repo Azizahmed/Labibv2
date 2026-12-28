@@ -39,7 +39,7 @@ export interface CreditGroup { kind: CreditKind | 'models' | 'origin'; title: st
 export function modelCredits(): Credit[] {
   return VOICE_MODELS.map((m) => ({
     kind: 'asset' as const, name: m.name, by: m.credit.by, url: m.credit.url, license: m.credit.license,
-    used: m.kind === 'stt' ? 'Hears what you say.' : 'Reads replies aloud.',
+    used: 'Hears what you say.', // LABIB: the voices that read aloud were taken out (10b)
   }));
 }
 

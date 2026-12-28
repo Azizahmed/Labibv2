@@ -4,7 +4,6 @@
 // card that was a decision or a setup step (a bot or routine allowed, a Vault item, an app or Telegram connected, any
 // of them declined) leaves one quiet line (`AnsweredLine`), so what was allowed stays on the record.
 import { createContext, useContext, type ReactNode } from 'react';
-import { sentBubble } from '@appubot/chat-core';
 import { Check, X } from '../../components/ui/icons';
 import { Icon, cn } from '../../components/ui';
 
@@ -20,20 +19,15 @@ const ASKED = 'chat-bubble-reply squircle w-fit max-w-[58%] min-w-9 rounded-[16p
 const SAID = 'chat-bubble-sent squircle w-fit max-w-[88%] min-w-9 rounded-[18px] px-3 py-[7px] text-lead leading-5';
 
 /** The bot's question and your answer, as two messages. `ask` left out: only what you answered. */
-export function AnsweredExchange({ ask, answer, botColor, secret }: { ask?: string; answer: string; botColor?: string; secret?: boolean }) {
+export function AnsweredExchange({ ask, answer, secret }: { ask?: string; answer: string; secret?: boolean }) {
   const look = useContext(AnsweredLookContext);
   if (look.exchange) return look.exchange(ask?.trim() || undefined, answer, secret);
-  const bubble = sentBubble(botColor ?? '#8e8e93');
   return (
     <div className="flex w-full min-w-0 flex-col gap-1.5">
       {ask?.trim() ? <div className={cn(ASKED, 'max-h-[22rem] overflow-y-auto whitespace-pre-wrap break-words')}>{ask.trim()}</div> : null}
       <div className="flex min-w-0 justify-end">
-        <div
-          className={cn(SAID, 'whitespace-pre-wrap break-words', secret && 'tracking-widest')}
-          style={{ backgroundColor: bubble.fill, color: bubble.ink }}
-        >
-          {answer}
-        </div>
+        {/* LABIB: in the theme's colours (index.css), not the bot's */}
+        <div className={cn(SAID, 'whitespace-pre-wrap break-words', secret && 'tracking-widest')}>{answer}</div>
       </div>
     </div>
   );

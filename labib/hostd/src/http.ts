@@ -85,8 +85,8 @@ export function visitorPage(waking: boolean): string {
     : ['هذه الصفحة غير متاحة الآن. حاول مرة أخرى لاحقا.', 'This page isn’t available right now. Try again later.'];
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + `<meta name="robots" content="noindex, nofollow">${waking ? '<meta http-equiv="refresh" content="3">' : ''}<title>Labib</title>`
-    + '<style>body{margin:0;padding:15vh 16px;text-align:center;font:15px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;color:#192732;background:#fff}'
-    + '@media (prefers-color-scheme:dark){body{color:#D9DCD9;background:#192732}}</style></head>'
+    + '<style>body{margin:0;padding:15vh 16px;text-align:center;font:15px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;color:#1b1d20;background:#fff}'
+    + '@media (prefers-color-scheme:dark){body{color:#f3f4f5;background:#16171a}}</style></head>'
     + `<body><p dir="rtl" lang="ar">${ar}</p><p dir="ltr" lang="en">${en}</p></body></html>`;
 }
 

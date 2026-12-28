@@ -1,13 +1,12 @@
 /**
- * Dev-only: speech for the mock gateway. Models start missing (`?voice=ready` has the default ones and Parakeet v3
- * downloaded, `?voice=off` makes
- * this computer unable to run them); a download moves to ready in about three seconds. Transcribing always hears the
+ * Dev-only: speech for the mock gateway. The hearing model starts missing (`?voice=ready` has it
+ * downloaded, `?voice=off` makes this computer unable to run it); a download moves to ready in about three seconds. Transcribing always hears the
  * same sentence; speaking returns no audio, only how long it would take (the renderer's speaker waits that long).
- * LABIB: only what people get is listed (`VOICE_OFFER`: the one hearing model, no voice on the device), and replies
+ * LABIB: only the one hearing model is listed (no voice on the device), and replies
  * are spoken by Labib's server within the account's minutes: `?speech=ended` has them used up, `?speech=out` is
  * signed out, `?speech=down` can't reach the voice (each refuses `voice.speak` as the real computer does).
  */
-import { DEFAULT_VOICE_STT_MODEL, VOICE_MODELS, VOICE_OFFER, newId, voiceThread, type EventPayload, type FileAttachment, type VoiceAllowance, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+import { DEFAULT_VOICE_STT_MODEL, VOICE_MODELS, newId, voiceThread, type EventPayload, type FileAttachment, type VoiceAllowance, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
 import { voiceSpeechWhy, type VoiceSpeechWhy } from '@labib/ui/voiceSpeech';
 import { GatewayError } from '../lib/gateway';
 import type { Handlers } from './mockHandlers';
@@ -17,10 +16,6 @@ type VoiceHandlers = Pick<Handlers, 'voice.status' | 'voice.models.download' | '
 
 const option = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('voice'));
 const speechOption = (): string | null => (typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('speech'));
-
-// LABIB: what people get (the hearing model; a voice on the device once one is offered)
-const OFFERED: readonly string[] = [...VOICE_OFFER.stt, ...VOICE_OFFER.tts];
-const READY: readonly string[] = OFFERED;
 
 /** LABIB: why the mock's voice refuses to speak (`?speech=`), if it does */
 function unspokenWhy(): VoiceSpeechWhy | null {
@@ -49,9 +44,9 @@ export function mockVoiceStatus(): VoiceStatus {
   return {
     supported: option() !== 'off',
     ...(option() === 'off' ? { reason: 'Speech needs a 64-bit Mac or PC.' } : {}),
-    models: VOICE_MODELS.filter((m) => OFFERED.includes(m.id)).map((m): VoiceModelStatus => ({
-      id: m.id, kind: m.kind, name: m.name, bytes: m.bytes,
-      phase: ready && READY.includes(m.id) ? 'ready' : 'missing', progress: null, message: null,
+    models: VOICE_MODELS.map((m): VoiceModelStatus => ({
+      id: m.id, kind: 'stt', name: m.name, bytes: m.bytes,
+      phase: ready ? 'ready' : 'missing', progress: null, message: null,
     })),
     busy: { stt: false, tts: false },
   };
@@ -93,8 +88,7 @@ export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
     return put(id, { phase: 'downloading', progress: 0, message: null });
   };
   const ready = (id: VoiceModelId) => status().models.find((m) => m.id === id)?.phase === 'ready';
-  // LABIB: everyone hears with the one model, whatever older settings name
-  const stt = (): VoiceModelId => VOICE_OFFER.stt[0] ?? DEFAULT_VOICE_STT_MODEL;
+  const stt = DEFAULT_VOICE_STT_MODEL;
   let bought = 0;
   /** LABIB: the live call under way in the preview */
   let live: string | null = null;
@@ -105,11 +99,11 @@ export function createVoiceHandlers(g: MockGateway): VoiceHandlers {
     'voice.models.remove': (p) => { stop(p.id); return put(p.id, { phase: 'missing', progress: null }); },
     'voice.prepare': () => {
       // LABIB: only the hearing model is on the device; Labib's server speaks
-      return download(stt());
+      return download(stt);
     },
-    'voice.warm': () => ({ stt: ready(stt()), tts: true }),
+    'voice.warm': () => ({ stt: ready(stt), tts: true }),
     'voice.transcribe': (p) => {
-      if (!ready(stt())) throw new GatewayError('voice_not_ready', 'The speech model is not downloaded yet.');
+      if (!ready(stt)) throw new GatewayError('voice_not_ready', 'The speech model is not downloaded yet.');
       // pcm16 is 2 bytes a sample at 16 kHz; base64 is 4 characters for 3 bytes
       const durationMs = p.format === 'pcm16' ? Math.round((p.audio.length * 3) / 4 / 2 / 16) : 3000;
       let recording: FileAttachment | undefined;

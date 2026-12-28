@@ -22,6 +22,13 @@ describe('credits', () => {
     for (const name of ['OpenBot', 'Grok Bot', 'ChatGPT', 'Amphetamine']) expect(CREDITS.some((c) => c.name === name), name).toBe(false);
   });
 
+  // LABIB: 10b (2026-12-28): fonts nothing draws with any more, and the speech models that were taken out
+  it('names the fonts in use, and no font or speech model Labib no longer has', () => {
+    for (const name of ['Thmanyah', 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', 'Barlow Condensed', 'Caveat', 'Geist', 'JetBrains Mono']) expect(CREDITS.find((c) => c.name === name)?.kind, name).toBe('asset');
+    for (const name of ['Instrument Sans', 'Inter']) expect(CREDITS.some((c) => c.name === name), name).toBe(false);
+    expect(modelCredits().map((m) => m.name)).toEqual(['Cohere Transcribe 2 Nano']);
+  });
+
   it('carries the ports the source names', () => {
     for (const name of ['Synara', 'T3 Code', 'Akeru Bot', 'MonoCode', 'shadcn/ui', 'Silero VAD', 'Rare UI']) {
       expect(CREDITS.find((c) => c.name === name)?.kind, name).toBe('code');

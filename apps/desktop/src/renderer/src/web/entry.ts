@@ -1,5 +1,6 @@
 // The web build's start (appu.bot/app, vite.web.config.ts): the browser's stand-in for the preload bridge goes in
 // before anything reads it, then the same window as the desktop app's.
+import { paintSavedScheme } from '../lib/scheme'; // LABIB
 import { createWebNative } from './webNative';
 import { handImessageBack } from './imessageReturn'; // LABIB
 
@@ -23,6 +24,7 @@ window.addEventListener('vite:preloadError', () => {
   location.reload();
 });
 
+paintSavedScheme(); // LABIB: the page's first paint is light; a dark chosen here before shows now, not once the app has loaded
 handImessageBack(); // LABIB: Photon's sign-in comes back to its own address
 window.appubot = createWebNative(import.meta.env.VITE_APPUBOT_VERSION ?? '0.0.0');
 void import('../main');

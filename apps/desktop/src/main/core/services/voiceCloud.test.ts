@@ -7,11 +7,11 @@ import type { AddressInfo } from 'node:net';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BotSchema, VOICE_OFFER_BEFORE, SettingsSchema, type Message, type MethodName, type VoiceModelId } from '@appubot/protocol';
+import { BotSchema, SettingsSchema, type Message, type MethodName, type VoiceModelId } from '@appubot/protocol';
 import { knownSecrets } from '@labib/wiring/main';
 import { createCore, type Core } from '../app';
 import { checkRole, type CallCtx } from '../handlers';
-import type { Logger } from '../util';
+import { RpcError, type Logger } from '../util';
 import { pcmToWav, wavDecode } from '../audio/pcm';
 import { VOICE_MODEL_SPECS, markerOf } from './voiceModels';
 import type { VoiceEngine } from './voice';
@@ -34,9 +34,8 @@ const pcmBytes = (n: number) => { const s = sine(n); return Buffer.from(s.buffer
 
 class FakeEngine implements VoiceEngine {
   heard = 0;
-  said: { text: string; voice: string }[] = [];
+  said: string[] = [];
   async transcribe() { this.heard++; return 'heard here'; }
-  async speak(o: { text: string; voice: string }) { this.said.push({ text: o.text, voice: o.voice }); return { pcm16: sine(4410), sampleRate: 44_100 }; }
   async shutdown() {}
 }
 
@@ -61,7 +60,7 @@ const log: Logger = {
 
 async function boot(o: { models?: VoiceModelId[]; lang?: string; timeoutMs?: number } = {}) {
   const dataDir = join(root, 'data');
-  for (const id of o.models ?? ['supertonic-3', 'parakeet-unified-en']) placeModel(dataDir, id);
+  for (const id of o.models ?? ['cohere-transcribe-2-nano']) placeModel(dataDir, id);
   engine = new FakeEngine();
   core = createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
@@ -79,10 +78,12 @@ async function boot(o: { models?: VoiceModelId[]; lang?: string; timeoutMs?: num
     helperTransport: () => null,
     voiceRuntime: { addonPath: __filename },
     voiceEngine: engine,
-    voiceOffer: VOICE_OFFER_BEFORE, // LABIB: the models and providers that stay in the code, as they were offered before 2026-12-09
+    voiceOffer: { providers: true }, // LABIB: they aren't offered to people today
     ...(o.lang ? { systemLanguage: () => o.lang } : {}),
   });
   await core.start();
+  // Labib's server, which reads when a provider fails
+  core.services.voice.speech.read = async (o) => { engine.said.push(o.text); return { reading: { pcm16: sine(4410), sampleRate: 44_100, durationMs: 100, language: o.language ?? 'en' }, words: o.text }; };
   // only a test of a provider that never answers waits less than the app does: a slow machine can take longer than that to answer
   if (o.timeoutMs) core.services.voice.cloud.timeoutMs = o.timeoutMs;
   return core.services.voice;
@@ -235,7 +236,7 @@ describe('cloud voice: each provider’s requests', () => {
   });
 });
 
-describe('cloud voice: falling back to this computer', () => {
+describe('cloud voice: falling back to Labib', () => {
   const failures: [string, Reply | 'network' | 'timeout', RegExp][] = [
     ['401', (_q, res) => { res.writeHead(401); res.end('{"detail":{"message":"invalid_api_key"}}'); }, /the key was refused/],
     ['403', (_q, res) => { res.writeHead(403); res.end(); }, /the key was refused/],
@@ -249,7 +250,7 @@ describe('cloud voice: falling back to this computer', () => {
   ];
 
   for (const [what, how, words] of failures) {
-    it(`reads and hears here after ${what}, and says so`, async () => {
+    it(`reads with Labib’s voice and hears here after ${what}, and says so`, async () => {
       const voice = await boot(how === 'timeout' ? { timeoutMs: 300 } : {});
       if (how === 'timeout') reply = () => { /* never answers */ };
       else if (typeof how === 'function') reply = how;
@@ -258,7 +259,7 @@ describe('cloud voice: falling back to this computer', () => {
       expect(engine.said).toHaveLength(1);
       expect(r.notice).toMatch(/^My voice couldn’t read this \(/);
       expect(r.notice).toMatch(words);
-      expect(r.notice).toMatch(/so this computer’s voice read it\.$/);
+      expect(r.notice).toMatch(/so Labib’s voice read it\.$/);
       if (how !== 'network' && how !== 'timeout') expect(seen.length).toBeGreaterThan(0);
       const h = await voice.transcribe({ audio: pcm16k(1), format: 'pcm16' });
       expect(h.text).toBe('heard here');
@@ -275,27 +276,28 @@ describe('cloud voice: falling back to this computer', () => {
     reply = (_q, res) => { res.writeHead(401); res.end(); };
     addProvider('fish');
     const r = await voice.speak({ text: 'مرحبا', format: 'wav' });
-    expect(r.notice).toBe('تعذّرت القراءة عبر My voice (رُفض المفتاح)، فاستُخدم صوت هذا الكمبيوتر.');
+    expect(r.notice).toBe('تعذّرت القراءة عبر My voice (رُفض المفتاح)، فاستُخدم صوت لبيب.');
   });
 
   it('a provider picked with no key, or without the voice it needs, falls back too', async () => {
     const voice = await boot();
     core.services.voice.cloud.save({ provider: { id: 'p2', kind: 'elevenlabs', name: 'Keyless', baseUrl: base } });
     core.services.voice.cloud.use({ tts: 'p2' });
-    expect(voice.ready('tts')).toBe(true); // this computer's model is here
+    expect(voice.ready('tts')).toBe(true); // Labib's server speaks
     expect((await voice.speak({ text: 'Hi.' })).notice).toMatch(/it isn’t fully set up/);
     addProvider('elevenlabs'); // a key, but no voice
     expect((await voice.speak({ text: 'Hi.' })).notice).toMatch(/it isn’t fully set up/);
     expect(seen).toHaveLength(0);
   });
 
-  it('says both when the provider fails and this computer has no model either', async () => {
+  it('says both when the provider fails and Labib can’t either', async () => {
     const voice = await boot({ models: [] });
+    voice.speech.read = async () => { throw new RpcError('voice_unavailable', 'The voice isn’t available right now.'); };
     reply = (_q, res) => { res.writeHead(503); res.end(); };
     addProvider('openai');
     expect(voice.ready('tts')).toBe(true);
     expect(voice.ready('stt')).toBe(true);
-    await expect(voice.speak({ text: 'Hi.' })).rejects.toMatchObject({ code: 'voice_not_ready', message: expect.stringMatching(/^My voice couldn’t read this \(the provider had a problem\)\. The voice model/) });
+    await expect(voice.speak({ text: 'Hi.' })).rejects.toMatchObject({ code: 'voice_unavailable', message: expect.stringMatching(/^My voice couldn’t read this \(the provider had a problem\)\. The voice isn’t/) });
     await expect(voice.transcribe({ audio: pcm16k(1), format: 'pcm16' })).rejects.toMatchObject({ code: 'voice_not_ready' });
   });
 
@@ -310,7 +312,7 @@ describe('cloud voice: falling back to this computer', () => {
     core.services.threads.addMessage(msg);
     const r = await voice.speakForMessage(thread.id, msg.id, { text: 'Hello.' });
     expect(r.file.mimeType).toBe('audio/ogg');
-    expect(r.notice).toMatch(/so this computer’s voice read it/);
+    expect(r.notice).toMatch(/so Labib’s voice read it/);
   });
 });
 
@@ -406,15 +408,6 @@ describe('cloud voice: a bot’s own voice', () => {
     expect(seen.at(-1)!.url).toMatch(/^\/v1\/text-to-speech\/provider_voice\?/);
   });
 
-  it('a local voice of the bot’s is read by this computer’s model', async () => {
-    const voice = await boot();
-    const bot = core.services.bots.list()[0]!;
-    core.services.bots.update(bot.id, { voice: { voice: 'M2' } });
-    await voice.speak({ text: 'Hi.', botId: bot.id });
-    await voice.speak({ text: 'Hi.' });
-    expect(engine.said.map((s) => s.voice)).toEqual(['M2', 'F1']);
-  });
-
   it('is read leniently, and null takes it off', async () => {
     await boot();
     expect(BotSchema.shape.voice.parse({ voice: '' })).toBeUndefined();
@@ -431,7 +424,7 @@ describe('cloud voice: a bot’s own voice', () => {
   });
 
   it('settings from before cloud voice read as they did, and as no providers', async () => {
-    expect(SettingsSchema.parse({ voice: { sttModel: 'parakeet-unified-en' } }).voice.cloud).toBeUndefined();
+    expect(SettingsSchema.parse({ voice: { sttModel: 'cohere-transcribe-2-nano' } }).voice.cloud).toBeUndefined();
     expect(SettingsSchema.parse({}).voice.cloud).toBeUndefined();
     expect(SettingsSchema.parse({ voice: { cloud: {} } }).voice.cloud).toEqual({ providers: [], noticeSeen: false });
     await boot();

@@ -1,13 +1,7 @@
-/** Settings › Appearance › Theme (`labib.theme.*`): the app's own look or the Labib theme. Spread into i18n.ts. */
+/** Settings › Appearance › Font (`labib.font.*`). Spread into i18n.ts. */
 type Table = Record<string, string>;
 
 export const THEME_EN: Table = {
-  'labib.theme.title': 'Theme',
-  'labib.theme.desc': 'How the whole app looks: its colors, type and shapes. Light and dark follow your color scheme in either one.',
-  'labib.theme.default': 'Default',
-  'labib.theme.defaultAria': 'Use the app’s default look',
-  'labib.theme.labib': 'Labib theme',
-  'labib.theme.labibAria': 'Use the Labib theme: the brand’s cream and greens',
   'labib.font.title': 'Font',
   'labib.font.desc': 'The typeface used across the interface and chats. Thmanyah Sans is the default system font, tuned for crisp Arabic and Latin reading.',
   'labib.font.descWeb': 'The typeface used across the interface and chats.',
@@ -26,12 +20,6 @@ export const THEME_EN: Table = {
 };
 
 export const THEME_AR: Table = {
-  'labib.theme.title': 'الثيم',
-  'labib.theme.desc': 'ألوان التطبيق وخطوطه وأشكاله، في الوضعين الفاتح والداكن.',
-  'labib.theme.default': 'الافتراضي',
-  'labib.theme.defaultAria': 'شكل التطبيق الافتراضي',
-  'labib.theme.labib': 'ثيم لبيب',
-  'labib.theme.labibAria': 'استخدم ثيم لبيب: ألوان العلامة الكريمية والخضراء',
   'labib.font.title': 'الخط',
   'labib.font.desc': 'خط الواجهة والمحادثات. الافتراضي خط ثمانية.',
   'labib.font.descWeb': 'الخط المستخدم في الواجهة والمحادثات.',

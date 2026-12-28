@@ -5,7 +5,7 @@ description: "Labib's default for the design of any web page you build: a show_p
 
 # Designing a page
 
-Use this for every page you build for the user. If the user names another skill, a style, a brand or an example to follow, theirs wins: follow it exactly, and use this skill only for what they left open.
+Use this for every page you build for the user, a page they asked for and a visual answer alike (`show_page` asks which: `user_asked_for_page`). If the user names another skill, a style, a brand or an example to follow, theirs wins: follow it exactly, and use this skill only for what they left open.
 
 ## 1. Start from the subject
 

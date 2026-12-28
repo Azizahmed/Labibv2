@@ -1,39 +1,35 @@
 /**
- * The phone's voice: its own speech models (modules/labib-voice) when they are downloaded, else the paired computer's
- * (`voice.transcribe` / `voice.speak`), and it says which. Holds the phone's voice picks (Settings > Voice), the model
- * downloads (core/voice/modelStore.ts over the native downloader), the one speaker that reads aloud, the microphone,
+ * The phone's voice: it hears with its own speech model (modules/labib-voice) once that is downloaded, else through the
+ * paired computer (`voice.transcribe`), and it says which; replies are read through the computer (`voice.speak`, by
+ * Labib's server). Holds the phone's voice picks (Settings > Voice), the model's
+ * download (core/voice/modelStore.ts over the native downloader), the one speaker that reads aloud, the microphone,
  * and dictation. The call itself is core/voice/call.ts, wired in platform/voiceCall.ts.
  */
-import { computerCloud } from '../core/voiceCloud';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { speechLanguage } from '@appubot/chat-core';
 import {
-  SPEECH_LANGUAGES, VOICE_MODEL_SPECS, VOICE_STT_ENGINES, findVoiceModel, voiceSpecBytes, voiceTtsVoice,
+  SPEECH_LANGUAGES, VOICE_MODEL_SPECS,
   type SpeechLanguage, type VoiceAllowance, type VoiceModelId, type VoiceStatus,
 } from '@appubot/protocol';
 import { LabibVoice, type CaptureEvent, type LivePlaybackEvent, type VoiceInfo } from '../../modules/labib-voice';
 import { createStore } from '../core/observable';
 import { ModelStore, type ModelFs, type ModelState } from '../core/voice/modelStore';
-import { defaultPhoneVoice, hearingLanguage, parsePhoneVoice, planFromComputer, type ComputerVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
-import { activeComputer } from '../core/computers';
+import { OLD_MODEL_DIRS, PHONE_HEARING, defaultPhoneVoice, downloadCheck, hearingLanguage, parsePhoneVoice, type PhoneEngine, type PhoneVoice } from '../core/voice/phoneModels';
 import { routeFor, type MicPermission, type Route } from '../core/voice/speechRoute';
-import { Hearing, kokoroText } from '../core/voice/shared';
+import { Hearing } from '../core/voice/shared';
 import { Speaker, type Part, type SpeakerVoice, type StreamedSpeech } from '../core/voice/speaker';
 import { fromBase64Pcm, toBase64Pcm } from '../core/voice/pcm';
 export { toBase64Pcm };
 import {
-  MAX_RETRIES, VAD_FILE, offerSetup, packState, parseConsent, phonePack, readerFor, retryDelay, shouldResume, waitingForWifi,
+  MAX_RETRIES, VAD_FILE, offerSetup, packState, parseConsent, phonePack, retryDelay, shouldResume, waitingForWifi,
   type Net, type PackItem, type PackState, type VoiceConsent,
 } from '../core/voice/phonePack';
-import { downloadCheck } from '../core/voice/phoneModels';
 import { IOS_COHERE_NANO_SPEC, LID_DIR, LID_FILES, OverlappedLangDetector } from '../core/voice/langDetect';
 import { AppState, Platform } from 'react-native';
 import { callComputer, model, onComputerEvent } from './app';
 
 const KEY = 'labib.voice.v1';
 const CONSENT_KEY = 'labib.voice.consent.v1';
-/** Supertonic's denoising passes, a live conversation's too (the desktop's `TTS_LIVE_STEPS`) */
-const TTS_STEPS = 8;
 
 export const native = LabibVoice;
 const info: VoiceInfo | null = (() => { try { return native?.info() ?? null; } catch { return null; } })();
@@ -69,12 +65,10 @@ export interface VoiceModel {
   space: { free: number; total: number } | null;
   /** the computer's voice (what it can do for the phone), when asked */
   computer: VoiceStatus | null;
-  /** the computer's own voice setup (its picks and the models it has), to set the phone up the same */
-  setup: ComputerVoice | null;
   /** the account's spoken minutes, as the paired computer has them (`voice.allowance`); null until asked, or from a computer without them */
   allowance: VoiceAllowance | null;
-  /** "same as my computer" is installing these, in this order */
-  installing: VoiceModelId[];
+  /** what models of earlier builds still take on the phone (`OLD_MODEL_DIRS`) */
+  oldBytes: number;
   /** what the person said about downloading voice (core/voice/phonePack.ts) */
   consent: VoiceConsent | null;
   /** the network when last looked at */
@@ -89,9 +83,8 @@ export const voiceStore = createStore<VoiceModel>({
   models: {},
   space: null,
   computer: null,
-  setup: null,
   allowance: null,
-  installing: [],
+  oldBytes: 0,
   consent: null,
   net: null,
   packRun: { running: false, attempt: 0, retryAt: null },
@@ -114,12 +107,21 @@ export function loadVoice(force = false): Promise<void> {
     voiceStore.set((v) => ({ ...v, voice, consent: parseConsent(rawConsent), loaded: true }));
     if (native) {
       await models.refreshAll(ALL_IDS).catch(() => undefined);
+      await refreshOld();
       await refreshSpace();
       watchPack();
       void resumePack();
     }
   })();
   return loading;
+}
+
+const oldDirs = (): string[] => OLD_MODEL_DIRS.map((d) => `${info!.modelsRoot}/${d}`);
+/** Looks at what models of earlier builds still take: counted with hearing, and freed by its Delete, never by themselves. */
+async function refreshOld(): Promise<void> {
+  if (!native || !info) return;
+  const sizes = await Promise.all(oldDirs().map((d) => native!.usage(d).catch(() => 0)));
+  voiceStore.set((v) => ({ ...v, oldBytes: sizes.reduce((n, x) => n + x, 0) }));
 }
 
 export async function refreshSpace(): Promise<void> {
@@ -140,24 +142,6 @@ export async function networkNow(): Promise<Net | null> {
   return net;
 }
 
-/** A model downloaded by the person's own hand: it is part of the pack again (a deleted one is left out until then). */
-export function downloadModel(id: VoiceModelId): Promise<void> {
-  const c = voiceStore.get().consent;
-  if (c?.skip?.includes(id)) void saveConsent({ ...c, skip: c.skip.filter((x) => x !== id) });
-  return models.download(id).finally(() => { void refreshSpace(); });
-}
-export const cancelModel = (id: VoiceModelId): void => models.cancel(id);
-/** Deletes a model's files; the pack doesn't download it again by itself. Once nothing is left, the next voice use asks again. */
-export async function removeModel(id: VoiceModelId): Promise<void> {
-  if (engine.stt === id || engine.tts === id) await releaseEngines();
-  await models.remove(id);
-  await refreshSpace();
-  const c = voiceStore.get().consent;
-  if (!c) return;
-  const left = phonePack(voiceStore.get().voice, phoneEngine).some((it) => it.id !== id && models.state(it.id).have > 0);
-  await saveConsent(left ? { ...c, skip: [...new Set([...(c.skip ?? []), id])] } : null);
-}
-
 /* ---------- the phone's own voice, downloaded after install (core/voice/phonePack.ts) ---------- */
 
 async function saveConsent(consent: VoiceConsent | null): Promise<void> {
@@ -165,10 +149,8 @@ async function saveConsent(consent: VoiceConsent | null): Promise<void> {
   await (consent ? AsyncStorage.setItem(CONSENT_KEY, JSON.stringify(consent)) : AsyncStorage.removeItem(CONSENT_KEY)).catch(() => undefined);
 }
 
-/** What this phone downloads to hear and read Arabic and English by itself (less what the person deleted). */
-export const currentPack = (): PackItem[] => phonePack(voiceStore.get().voice, phoneEngine, voiceStore.get().consent?.skip ?? []);
-/** Every model the phone may use for its voice, deleted ones too (Settings › Voice lists them all). */
-export const fullPack = (): PackItem[] => phonePack(voiceStore.get().voice, phoneEngine);
+/** What this phone downloads to hear by itself. */
+export const currentPack = (): PackItem[] => phonePack(phoneEngine);
 export const currentPackState = (): PackState => packState(currentPack(), (id) => voiceStore.get().models[id]);
 export const isWaitingForWifi = (): boolean => waitingForWifi({ consent: voiceStore.get().consent, pack: currentPackState(), net: voiceStore.get().net });
 
@@ -191,7 +173,7 @@ let packing: Promise<void> | null = null;
  */
 export async function downloadPack(o: { mobile?: boolean } = {}): Promise<PackStart> {
   const before = voiceStore.get().consent;
-  await saveConsent({ choice: 'download', at: Date.now(), ...(o.mobile || before?.mobile ? { mobile: true } : {}), ...(before?.choice === 'download' && before.skip?.length ? { skip: before.skip } : {}) });
+  await saveConsent({ choice: 'download', at: Date.now(), ...(o.mobile || before?.mobile ? { mobile: true } : {}) });
   await models.refreshAll(currentPack().map((x) => x.id)).catch(() => undefined);
   await refreshSpace();
   const left = currentPackState().left;
@@ -216,11 +198,13 @@ export async function pausePack(): Promise<void> {
   voiceStore.set((v) => ({ ...v, packRun: { running: false, attempt: 0, retryAt: null } }));
 }
 
-/** Deletes every voice model on the phone; the next voice use asks again. */
+/** Deletes the speech model on the phone (and what earlier builds left); the next voice use asks again. */
 export async function removeAllModels(): Promise<void> {
   await pausePack();
   await releaseEngines();
   for (const id of ALL_IDS) if (models.state(id).used > 0 || models.state(id).have > 0 || models.ready(id)) await models.remove(id).catch(() => undefined);
+  for (const d of voiceStore.get().oldBytes > 0 ? oldDirs() : []) await native?.remove(d).catch(() => undefined);
+  await refreshOld();
   await saveConsent(null);
   await refreshSpace();
 }
@@ -282,7 +266,7 @@ function watchPack(): void {
   }, 30_000);
 }
 
-/** The computer's own voice (it hears and reads for the phone while the phone's models aren't there). */
+/** The computer's voice (it hears for the phone while the phone's model isn't there, and reads the replies). */
 export async function refreshComputerVoice(): Promise<VoiceStatus | null> {
   const computer = await callComputer('voice.status', {}, { timeoutMs: 8000, background: true }).catch(() => null);
   voiceStore.set((v) => ({ ...v, computer }));
@@ -317,48 +301,6 @@ export async function voiceHourCheckout(): Promise<{ url: string } | { failed: '
   }
 }
 
-/** The paired computer's voice setup: `settings.get`'s `voice` and the models `voice.status` has ready. */
-export async function refreshComputerSetup(): Promise<ComputerVoice | null> {
-  const c = activeComputer(model.get().computers);
-  if (!c) return null;
-  const [settings, status] = await Promise.all([
-    callComputer('settings.get', {}, { timeoutMs: 8000, background: true }).catch(() => null),
-    refreshComputerVoice(),
-  ]);
-  if (!settings?.voice) return voiceStore.get().setup;
-  const setup: ComputerVoice = {
-    computerId: c.id,
-    name: c.name,
-    voice: { sttModel: settings.voice.sttModel, language: settings.voice.language, ttsModel: settings.voice.ttsModel, voice: settings.voice.voice },
-    ready: (status?.models ?? []).filter((m) => m.phase === 'ready').map((m) => m.id),
-    cloud: computerCloud(settings.voice.cloud),
-  };
-  voiceStore.set((v) => ({ ...v, setup }));
-  return setup;
-}
-
-/**
- * "Use the same voice as <computer>": the phone takes the computer's picks (same models, language and voice) and
- * downloads that pair (the speech model first), one after another. Resolves when both are in.
- */
-export async function useComputerVoice(): Promise<void> {
-  const setup = voiceStore.get().setup ?? (await refreshComputerSetup());
-  if (!setup) throw Object.assign(new Error('no computer voice'), { code: 'no-setup' });
-  const plan = planFromComputer(setup, voiceStore.get().voice, phoneEngine);
-  await setPhoneVoice(plan.voice);
-  if (!native) return;
-  const missing = plan.install.filter((id) => !models.ready(id));
-  voiceStore.set((v) => ({ ...v, installing: missing }));
-  try {
-    for (const id of missing) {
-      await downloadModel(id);
-      voiceStore.set((v) => ({ ...v, installing: v.installing.filter((x) => x !== id) }));
-    }
-  } finally {
-    voiceStore.set((v) => ({ ...v, installing: [] }));
-  }
-}
-
 /* ---------- where speech runs ---------- */
 
 export type { Place, Route } from '../core/voice/speechRoute';
@@ -368,15 +310,10 @@ export const currentRoute = (): Route => routeFor(voiceStore.get().voice, phoneE
 
 /* ---------- hearing ---------- */
 
-const engine: { stt: VoiceModelId | null; tts: VoiceModelId | null } = { stt: null, tts: null };
-
 async function releaseEngines(): Promise<void> {
   if (!native) return;
   await native.releaseStt().catch(() => undefined);
   await native.releaseLid?.().catch(() => undefined);
-  await native.releaseTts().catch(() => undefined);
-  engine.stt = null;
-  engine.tts = null;
 }
 
 let lidDirCached: string | null = null;
@@ -435,24 +372,13 @@ export function createLangDetector(): OverlappedLangDetector {
   });
 }
 
-/** Loads the speech model (and the voice) now, so the first turn doesn't wait for it. */
+/** Loads the speech model now, so the first turn doesn't wait for it. */
 export async function warm(o: { hear?: boolean; speak?: boolean } = { hear: true, speak: true }): Promise<void> {
   const v = voiceStore.get().voice;
   const route = currentRoute();
   if (o.hear && route.hear === 'phone' && native) {
     if (native.detectLanguage) void ensureLid();
-    await native.warmStt({ engine: VOICE_STT_ENGINES[v.sttModel].engine, dir: models.dir(v.sttModel), language: hearingLanguage(v, model.get().lang) });
-    engine.stt = v.sttModel;
-  }
-  if (o.speak && route.speak === 'phone' && native) {
-    // the voice for the app's language (Kokoro for an English app once it's here), its lexicon too: the first reply
-    // most likely comes in that language, and a voice loads in a second or more
-    const r = readerFor(v, model.get().lang, phoneEngine, (id) => models.ready(id));
-    const t = voiceTtsVoice(r.model, r.voice);
-    const dir = models.dir(r.model);
-    await native.warmTts({ engine: t.engine, dir, ...(t.variant ? { variant: t.variant } : {}) });
-    if (t.engine === 'kokoro') await native.knownWords({ dir, ...(t.variant ? { variant: t.variant } : {}), words: ['the'] }).catch(() => undefined);
-    engine.tts = r.model;
+    await native.warmStt({ dir: models.dir(PHONE_HEARING), language: hearingLanguage(v, model.get().lang) });
   }
   const away = (o.hear && route.hear === 'computer') || (o.speak && route.speak === 'computer');
   if (away) {
@@ -462,7 +388,7 @@ export async function warm(o: { hear?: boolean; speak?: boolean } = { hear: true
 }
 
 /**
- * The computer's own line when its cloud voice provider failed and it heard or read with its own model instead
+ * The computer's own line when its cloud voice provider failed: it heard with its own model, or Labib's voice read, instead
  * (`voice.transcribe` / `voice.speak`'s `notice`, in the computer's language); null again once a reply comes without
  * one. A call shows it (platform/voiceCall.ts, core/voice/callNotice.ts).
  */
@@ -477,9 +403,7 @@ export async function hear(pcm: Int16Array, timeoutMs = 60_000, detectedLang?: '
   const route = currentRoute();
   const lang = detectedLang ?? hearingLanguage(v, model.get().lang);
   if (route.hear === 'phone' && native) {
-    const { engine: e, leadMs } = VOICE_STT_ENGINES[v.sttModel];
-    engine.stt = v.sttModel;
-    const r = await native.transcribe({ engine: e, dir: models.dir(v.sttModel), language: lang, pcm: toBase64Pcm(pcm), ...(leadMs ? { leadMs } : {}) });
+    const r = await native.transcribe({ dir: models.dir(PHONE_HEARING), language: lang, pcm: toBase64Pcm(pcm) });
     return r.text;
   }
   if (route.hear === 'computer') {
@@ -500,48 +424,8 @@ export function readingLanguage(text: string): SpeechLanguage {
   return speechLanguage(text, isLanguage(set) ? set : 'en');
 }
 
-/**
- * Kokoro's reading of a text (the desktop's `kokoroText`): numbers as words, and the words its lexicon lacks spelled
- * or split. The lexicon lives in the native module, so the words it may be asked about are found first (every
- * lookup a reading could make), asked in one call, then the text is rewritten with the answers.
- */
-async function kokoroReading(dir: string, variant: string | undefined, text: string): Promise<string> {
-  const asked = new Set<string>();
-  kokoroText(text, (w) => { asked.add(w); return false; });
-  const words = [...asked];
-  const known = words.length ? await native!.knownWords({ dir, ...(variant ? { variant } : {}), words }) : [];
-  const have = new Set(words.filter((_, i) => known[i]));
-  return kokoroText(text, (w) => have.has(w));
-}
-
-let speakMode: 'stream' | 'wav' | 'phone' | null = null;
-export const lastSpeakMode = (): 'stream' | 'wav' | 'phone' | null => speakMode;
-
-async function makeHere(part: Part): Promise<{ clip: number; durationMs: number }> {
-  speakMode = 'phone';
-  const v = voiceStore.get().voice;
-  // a piece in Arabic or English goes to a voice that reads it when one is downloaded (core/voice/phonePack.ts)
-  const reader = readerFor(v, part.language, phoneEngine, (id) => models.ready(id));
-  const ttsModel = reader.model;
-  const voice = ttsModel === v.ttsModel ? part.voice ?? v.voice : reader.voice;
-  const t = voiceTtsVoice(ttsModel, voice);
-  const dir = models.dir(ttsModel);
-  engine.tts = ttsModel;
-  const base = { engine: t.engine, dir, ...(t.variant ? { variant: t.variant } : {}), speakerId: t.speakerId };
-  // Nabra needs espeak-ng's phonemes, which the app doesn't carry: the computer reads it (phoneModels.ts `computer-reads`)
-  if (t.engine === 'nabra') throw new Error('Nabra Saudi reads on the computer');
-  if (t.engine === 'kokoro') {
-    const text = await kokoroReading(dir, t.variant, part.text);
-    if (!text.trim()) throw new Error('nothing to read');
-    return native!.synthesize({ ...base, text, language: 'en' });
-  }
-  // Nabra (no espeak-ng in the app) and Supertonic aren't read on phones (core/voice/phoneModels.ts `PHONE_MODELS`)
-  return native!.synthesize({ ...base, text: part.text, language: part.language, numSteps: TTS_STEPS });
-}
-
-/** A reading made on the phone as a call makes it (its language's voice), kept as a clip: the voice test's. */
-export const readHere = (text: string, language: SpeechLanguage): Promise<{ clip: number; durationMs: number; ms?: number }> =>
-  makeHere({ owner: 'test', text, language });
+let speakMode: 'stream' | 'wav' | null = null;
+export const lastSpeakMode = (): 'stream' | 'wav' | null => speakMode;
 
 // a refusal (`voice_unavailable`: signed out, the minutes ran out, no way to the voice) comes through as it is: the
 // speaker reads its code and why, and the call writes the reply on its board (core/voice/speaker.ts `unspokenWhy`)
@@ -736,8 +620,8 @@ function streamAway(part: Part): StreamedSpeech | null {
 }
 
 const speakerVoice: SpeakerVoice = {
-  make: (part) => (currentRoute().speak === 'phone' ? makeHere(part) : makeAway(part)),
-  stream: (part) => streamAway(part),
+  make: makeAway,
+  stream: streamAway,
   play: (clip) => native?.play(clip),
   drop: (clip) => native?.dropClip(clip),
   stop: () => native?.stopPlayback(),
@@ -748,15 +632,8 @@ const speakerVoice: SpeakerVoice = {
   },
 };
 
-/** the one speaker of the app (a call's readings, a voice's sample) */
+/** the one speaker of the app (a call's readings) */
 export const speaker = new Speaker(speakerVoice);
-
-/** Plays a few words in a voice (Settings > Voice's "play a sample"). */
-export function playSample(text: string, voice?: string): void {
-  speaker.stop('sample');
-  native?.endSession();
-  speaker.enqueue('sample', text, readingLanguage(text), voice ? { voice } : {});
-}
 
 /* ---------- the microphone ---------- */
 
@@ -855,7 +732,6 @@ export async function startDictation(onUpdate: (d: Dictation) => void): Promise<
       return hear(pcm, 60_000, lang);
     },
     (t) => { text = t; onUpdate({ text, level }); },
-    { whole: !!findVoiceModel(voiceStore.get().voice.sttModel)?.hearsWhole },
   );
   hearing.accept();
   const loud = { floor: -60, level: 0 };
@@ -888,6 +764,5 @@ export async function startDictation(onUpdate: (d: Dictation) => void): Promise<
   };
 }
 
-/** Bytes of every model the phone keeps (Silero VAD's 2.3 MB aside). */
-export const usedBytes = (): number => models.usedBytes(ALL_IDS);
-export const totalBytes = (id: VoiceModelId): number => voiceSpecBytes(models.spec(id));
+/** Bytes of the speech model on the phone and of what earlier builds left (Silero VAD's 2.3 MB aside). */
+export const usedBytes = (): number => models.usedBytes(ALL_IDS) + voiceStore.get().oldBytes;

@@ -41,6 +41,9 @@ describe('the icon rail', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(out).toMatch(/^<nav class="lb-rail" aria-label="Quick actions">/);
     expect(out).toContain('<span class="lb-rail-line" aria-hidden="true"></span>');
+    // the usage rings find the empty room by this mark (UsageRings.tsx): without it they would all sit behind "+N"
+    expect(out).toContain('<div class="lb-rail-space" data-rail-space=""></div>');
+    expect(readFileSync(new URL('../../../../apps/desktop/src/renderer/src/components/layout/UsageRings.tsx', import.meta.url), 'utf8')).toContain("closest('.lb-rail')?.querySelector<HTMLElement>('[data-rail-space]')");
     expect(out.indexOf('lb-rail-avatar')).toBeGreaterThan(out.lastIndexOf('<button'));
   });
 
@@ -99,15 +102,14 @@ describe('Labib\'s mark at the rail\'s top', () => {
   it('is the brand kit\'s mark, a picture with no word and no button', () => {
     setLocale('en');
     const out = renderToStaticMarkup(h(LabibMark));
-    expect(out).toMatch(/^<img src="data:image\/svg\+xml;charset=utf-8,[^"]+" width="32" height="32" alt="Labib" draggable="false" class="lb-rail-logo"\/>$/);
+    expect(out).toMatch(/^<img src="data:image\/svg\+xml;charset=utf-8,[^"]+" width="32" height="32" alt="Labib" draggable="false" class="lb-on-light lb-rail-logo"\/><img /);
     expect(out).not.toContain('<button');
   });
 
-  it('is drawn from markSvg, the brand\'s logo file (the owner\'s picture, 2026-12-15)', () => {
+  it('is drawn from markSvg, the brand\'s logo file (the owner\'s logo, 2026-12-28)', () => {
     const src = decodeURIComponent(MARK_URL.slice(MARK_URL.indexOf(',') + 1));
     expect(src).toBe(markSvg);
     expect(src).toBe(readFileSync(join(__dirname, '../../brand/assets/logo/labib-mark.svg'), 'utf8').trim());
-    expect(src).toContain('<image width="256" height="256" href="data:image/png;base64,');
     expect(existsSync(join(__dirname, '../../brand/assets/labib-mark.png'))).toBe(false);
   });
 

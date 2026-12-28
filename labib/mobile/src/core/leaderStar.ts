@@ -31,6 +31,15 @@ export function starBox(size: number): { size: number; out: number; cut: number 
   return { size: star, out: 2, cut: Math.round(star * 0.54) };
 }
 
+/** The top corner it sits on: the right one in either language; at the free end of a row of overlapping faces (`starEnd`), the left one in Arabic. */
+export const starSide = (rtl: boolean, starEnd?: boolean): 'left' | 'right' => (starEnd && rtl ? 'left' : 'right');
+
+/** Its place over the face, on the same corner as its cut. The face is a `PICTURE_BOX` (core/sides.ts), or Arabic would part the two. */
+export function starPlace(size: number, side: 'left' | 'right') {
+  const { out } = starBox(size);
+  return { position: 'absolute' as const, top: -out, ...(side === 'left' ? { left: -out } : { right: -out }) };
+}
+
 /** The face's SVG (its viewBox is 100 x 100) with the star's round piece cut out of its top corner. */
 export function cutForStar(xml: string, size: number, id: string, side: 'left' | 'right' = 'right'): string {
   const { size: star, out, cut } = starBox(size);

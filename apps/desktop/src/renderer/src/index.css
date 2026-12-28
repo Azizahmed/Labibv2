@@ -279,7 +279,7 @@ html[data-glass="on"] .app-main > .content-card::before { content: ''; position:
 .chat-markdown ol ol ol { list-style-type: lower-roman; }
 .chat-markdown li + li { margin-top: .25rem; }
 .chat-markdown li > ul, .chat-markdown li > ol { margin: .25rem 0; }
-.chat-markdown li::marker { color: var(--ab-muted); }
+.chat-markdown li::marker { color: var(--ab-accent-strong); } /* LABIB: the theme's accent, as the quote's line and a table's head below */
 /* GFM task lists: the checkbox sits in the gutter where the bullet was */
 .chat-markdown li.task-list-item { list-style: none; }
 /* LABIB: #8 (Jadawel 1171): Arabic text reads right to left */
@@ -295,10 +295,11 @@ html[data-glass="on"] .app-main > .content-card::before { content: ''; position:
 .chat-markdown h5 { font-size: 1.1em; }
 .chat-markdown h6 { font-size: 1em; color: var(--ab-muted); }
 .chat-markdown :is(h1 + h2, h2 + h3, h3 + h4, h4 + h5, h5 + h6) { margin-top: .5em; }
-.chat-markdown a { color: var(--ab-link); text-decoration: none; cursor: pointer; }
-.chat-markdown a:hover, .chat-markdown a:focus-visible { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
+/* LABIB: a link wears a quiet line always: in Mono its colour alone is the text's own */
+.chat-markdown a { color: var(--ab-link); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-decoration-thickness: from-font; text-underline-offset: .18em; cursor: pointer; }
+.chat-markdown a:hover, .chat-markdown a:focus-visible { text-decoration-color: currentColor; }
 /* LABIB: #8 (Jadawel 1171): Arabic text reads right to left */
-.chat-markdown blockquote { border-inline-start: 2px solid var(--ab-border); padding-inline-start: .8rem; color: var(--ab-muted); }
+.chat-markdown blockquote { border-inline-start: 2px solid color-mix(in srgb, var(--ab-accent-strong) 55%, transparent); padding-inline-start: .8rem; color: var(--ab-muted); }
 /* GitHub `> [!NOTE]` alerts */
 .chat-markdown blockquote[data-github-alert] { --alert: #0969da; border-inline-start: 3px solid var(--alert); color: var(--ab-fg); }
 .dark .chat-markdown blockquote[data-github-alert] { --alert: #4493f8; }
@@ -328,6 +329,7 @@ html[data-glass="on"] .app-main > .content-card::before { content: ''; position:
 .chat-markdown table { width: 100%; border-collapse: collapse; }
 /* LABIB: #8 (Jadawel 1171): Arabic text reads right to left */
 .chat-markdown th, .chat-markdown td { border: 1px solid var(--ab-border); padding: .35rem .45rem; text-align: start; }
+.chat-markdown th { background: var(--ab-accent-soft); }
 /* every block takes its direction from its own text (Markdown.tsx sets `dir`); Arabic joins its letters, so no tracking */
 .chat-markdown [dir="rtl"] { letter-spacing: 0; }
 /* code, inline or fenced, is always left to right, and a fragment of it inside an Arabic line keeps its own order */
@@ -369,11 +371,28 @@ html[data-glass="on"] .app-main > .content-card::before { content: ''; position:
 .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .06), transparent); }
 .dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .03), transparent); }
 .dark .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .01), transparent); }
-/* your message in the bot's colour: everything inside takes the bubble's ink (set inline as --ab-fg/--ab-link) */
-.chat-bubble-sent { --ab-muted: color-mix(in srgb, currentColor 72%, transparent); --ab-border: color-mix(in srgb, currentColor 35%, transparent); }
-.chat-bubble-sent .chat-markdown a { text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: .18em; }
-.chat-bubble-sent ::selection { background: color-mix(in srgb, currentColor 28%, transparent); color: inherit; }
-.chat-bubble-sent ::highlight(ab-find) { background-color: rgb(255 255 255 / 0.35); }
+/* LABIB: your message, in every chat (the chat, a room, an answered card, the Dashboard, Pages and Workflows docks, the
+   Messages theme): the chosen theme's accent with the ink that reads on it (packages/theme `paletteVars`: --ab-sent,
+   --ab-sent-fg, --ab-sent-muted, --ab-sent-well). Everything inside is that ink on that fill: links, code, checkboxes, chips, rings. */
+:is(.chat-bubble-quiet, .chat-bubble-sent, .wf-chat-bubble[data-own]) { background-color: var(--ab-sent); color: var(--ab-sent-fg); }
+.chat-bubble--out { color: var(--ab-sent-fg); }
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) > * {
+  --ab-fg: var(--ab-sent-fg); --ab-fg-2: var(--ab-sent-fg); --ab-muted: var(--ab-sent-muted); --ab-link: var(--ab-sent-fg);
+  --ab-accent-strong: var(--ab-sent-fg); --ab-ring: var(--ab-sent-fg);
+  --ab-border: color-mix(in srgb, var(--ab-sent-fg) 35%, transparent);
+  --ab-surface: var(--ab-sent-well); --ab-surface-2: var(--ab-sent-well); --ab-surface-3: var(--ab-sent-well);
+  --ab-accent-soft: var(--ab-sent-well); --ab-code-bg: var(--ab-sent-well);
+  /* the utilities' names for the same: they are worked out on :root, so a bubble names them again */
+  --color-fg: var(--ab-fg); --color-fg-2: var(--ab-fg-2); --color-muted: var(--ab-muted); --color-link: var(--ab-link);
+  --color-accent-strong: var(--ab-accent-strong); --text-color-accent: var(--ab-accent-strong); --color-accent-soft: var(--ab-accent-soft);
+  --color-surface: var(--ab-surface); --color-surface-2: var(--ab-surface-2); --color-surface-3: var(--ab-surface-3); --color-border: var(--ab-border);
+  --wf-fg: var(--ab-fg); --wf-fg-2: var(--ab-fg); --wf-muted: var(--ab-muted); --wf-hover: var(--ab-surface-2);
+}
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) .chat-markdown-task-checkbox { accent-color: var(--ab-sent-fg); }
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) .chat-markdown--user :is(:not(pre) > code, :not(.rare-code) > pre) { background: var(--ab-sent-well); }
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) .chat-markdown a { text-decoration-color: currentColor; }
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) ::selection { background: color-mix(in srgb, var(--ab-sent-fg) 28%, transparent); color: inherit; }
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) ::highlight(ab-find) { background-color: color-mix(in srgb, var(--ab-sent-fg) 35%, transparent); }
 /* secondary text (a thought opened up, a tool's text output): reads as chrome. Narration folded into "Worked for"
    keeps full colour, as in Synara (its markdown sets text-foreground over the muted wrapper). */
 .chat-markdown--muted { color: var(--ab-muted); }
@@ -381,15 +400,12 @@ html[data-glass="on"] .app-main > .content-card::before { content: ''; position:
 /* streaming: no caret; text is revealed smoothly instead (Synara, see lib/streaming.ts) */
 
 /* ---------- question cards (adapted from Akeru's generative-ui.css, MIT) ---------- */
-/* QuestionCard: a #1f1f1f card rounded 20, rows filled #2a2a2a under the pointer in the frame it
-   arrives, a 22px key chip (#414141) that turns the accent on the chosen row; light uses the same steps of grey ink */
+/* QuestionCard: a card rounded 20 a step of ink off the page, rows a step more under the pointer in the frame it
+   arrives, a 22px key chip that turns the accent on the chosen row. LABIB: the theme's own ink, light and dark */
 .gen-q { border-radius: 20px; padding: 14px 8px 8px; background: color-mix(in srgb, var(--ab-fg) 5%, var(--ab-content)); }
-.dark .gen-q { background: #1f1f1f; }
 .gen-q-row { min-height: 40px; padding: 8px; border-radius: 12px; }
 button.gen-q-row:enabled:hover, label.gen-q-row:hover { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
-.dark button.gen-q-row:enabled:hover, .dark label.gen-q-row:hover { background: #2a2a2a; }
 button.gen-q-row:enabled:active, label.gen-q-row:active { background: color-mix(in srgb, var(--ab-fg) 11%, transparent); }
-.dark button.gen-q-row:enabled:active, .dark label.gen-q-row:active { background: #333; }
 button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offset: -2px; }
 .gen-q-row:disabled { cursor: default; }
 .gen-q [data-unavailable] .gen-q-row { opacity: .55; }
@@ -397,8 +413,7 @@ button.gen-q-row:focus-visible { outline: 2px solid var(--ab-ring); outline-offs
   display: inline-grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border-radius: 6px;
   font-size: 12px; line-height: 1; font-weight: 600; color: var(--ab-fg); background: color-mix(in srgb, var(--ab-fg) 12%, transparent);
 }
-.dark .gen-q-key { background: #414141; color: #fff; }
-.gen-q-key[data-chosen], .dark .gen-q-key[data-chosen] { background: var(--ab-accent); color: #fff; }
+.gen-q-key[data-chosen] { background: var(--ab-accent); color: var(--ab-on-accent); }
 /* with a picture behind the chat (Settings › Appearance › Chat background), cards wear the translucent bubble */
 .chat-over-picture :is(.gen-q, .glass-raised, .chat-approval, .chat-composer-surface:not(.chat-composer)) {
   background-color: var(--ab-agent-bubble) !important;

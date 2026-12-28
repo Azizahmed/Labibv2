@@ -101,6 +101,7 @@ describe('deviceSignIn', () => {
     expect(deviceSignIn({ id: 'copilot', builtin: true })).toBe('browser');
     // OpenCode's login is a menu of its own: on its desktop
     expect(deviceSignIn({ id: 'opencode', builtin: true })).toBeNull();
+    expect(deviceSignIn({ id: 'opencode@work', authMethods: [{ kind: 'terminal' }] })).toBeNull();
   });
   it('an added agent with a browser login of its own; one that takes keys is typed instead', () => {
     expect(deviceSignIn({ id: 'antigravity-acp', authMethods: [{ kind: 'agent' }] })).toBe('browser');
@@ -125,6 +126,7 @@ describe('signsInHere', () => {
     const oc = { id: 'opencode', builtin: true };
     for (const id of ['opencode-account', 'opencode-chatgpt', 'opencode-copilot', 'opencode-grok']) expect(signsInHere(oc, { id }), id).toBe(true);
     expect(signsInHere(oc, undefined)).toBe(false);
+    expect(signsInHere({ id: 'opencode@work', profile: { of: 'opencode' } }, { id: 'opencode-account' })).toBe(true);
     expect(signsInHere(oc, { id: 'opencode-api-key', vars: [{}] })).toBe(false);
     // OpenCode asks which provider in a menu of its own; an added agent keeps its own login
     expect(signsInHere({ id: 'opencode', builtin: true }, { id: 'opencode-login' })).toBe(false);

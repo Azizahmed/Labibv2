@@ -7,6 +7,7 @@ import {
   applyLoginHome, cmdLaunch, cmdLine, directExecutable, escapeCmdArg, executableNames, hasDir, killTree, launchSpec, mergeEnv, parseCmdShim,
   pathKey, processGroup, restoreHostXdg, taskkillCommand, whichSync, withPath, withoutEnv,
 } from './spawn';
+import { profileHomeEnv } from '@appubot/protocol';
 import { commonDirs } from './path';
 import { ghConfigDir } from './login';
 import { resolveAdapterBin } from './providers';
@@ -58,12 +59,22 @@ describe('env merging', () => {
       HOST_XDG_CACHE_HOME: '',
     });
     // team-member login home applied afterwards still wins
-    const withMember = applyLoginHome(restored, '/var/lib/labib/homes/member', [], false, 'linux');
+    const withMember = applyLoginHome(restored, '/var/lib/labib/homes/member', [], undefined, 'linux');
     expect(withMember.HOME).toBe('/var/lib/labib/homes/member');
     expect(withMember.XDG_CACHE_HOME).toBe('/var/lib/labib/homes/member/.cache');
     expect(withMember.XDG_CONFIG_HOME).toBe('/var/lib/labib/homes/member/.config');
     expect(withMember.XDG_DATA_HOME).toBe('/var/lib/labib/homes/member/.local/share');
     expect(withMember.XDG_STATE_HOME).toBe('/var/lib/labib/homes/member/.local/state');
+  });
+});
+
+// LABIB: OpenCode's folder variables are XDG ones, which a login home sets too
+describe('an OpenCode profile under a login home', () => {
+  it('keeps its own folder; the rest is under that home', () => {
+    const env = applyLoginHome({ XDG_DATA_HOME: '/data/profiles/opencode/work' }, '/members/a/home', ['XDG_DATA_HOME'], profileHomeEnv('opencode', '/data/profiles/opencode/work'), 'linux');
+    expect(env).toMatchObject({ HOME: '/members/a/home', XDG_DATA_HOME: '/data/profiles/opencode/work', XDG_STATE_HOME: '/data/profiles/opencode/work/state' });
+    expect(env.XDG_CONFIG_HOME).toMatch(/members.a.home/);
+    expect(applyLoginHome({}, '/members/a/home', ['XDG_DATA_HOME'], undefined, 'linux').XDG_DATA_HOME).toMatch(/members.a.home/);
   });
 });
 

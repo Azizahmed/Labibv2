@@ -240,9 +240,10 @@ function Choice({ on, onPick, tag, icons, title, line }: { on: boolean; onPick: 
       )}
     >
       {/* LABIB: in the interface's language */}
-      {tag ? <span className="ab-pill squircle absolute -top-2.5 end-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-white">{tag}</span> : null}
+      {/* LABIB: the ink that reads on the theme's accent */}
+      {tag ? <span className="ab-pill squircle absolute -top-2.5 end-4 rounded-[7px] bg-accent px-2.5 py-0.5 text-note font-medium text-on-accent">{tag}</span> : null}
       <div className="flex items-center gap-2">
-        <span className={cn('flex h-11 items-center gap-1.5 ab-pill squircle rounded-[12px] px-3', on ? 'bg-accent text-white' : 'bg-surface-3 text-fg-2')}>{icons}</span>
+        <span className={cn('flex h-11 items-center gap-1.5 ab-pill squircle rounded-[12px] px-3', on ? 'bg-accent text-on-accent' : 'bg-surface-3 text-fg-2')}>{icons}</span>
         <span className="flex-1" />
         <TaskCheck checked={on} />
       </div>
@@ -420,7 +421,7 @@ function Tick({ on, disabled, onChange, label }: { on: boolean; disabled?: boole
   return (
     <span className="relative flex size-5 shrink-0">
       <input type="checkbox" className="peer absolute inset-0 cursor-[inherit] opacity-0" checked={on} disabled={disabled} onChange={() => onChange(!on)} aria-label={label} />
-      <span className={cn('ab-pill flex size-5 items-center justify-center rounded-[7px] border transition-colors peer-focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', on ? 'border-accent bg-accent text-white' : 'border-[var(--ab-hairline)] bg-transparent text-transparent', disabled && 'opacity-60')}>
+      <span className={cn('ab-pill flex size-5 items-center justify-center rounded-[7px] border transition-colors peer-focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', on ? 'border-accent bg-accent text-on-accent' : 'border-[var(--ab-hairline)] bg-transparent text-transparent', disabled && 'opacity-60')}>
         <Check size={13} strokeWidth={2.4} />
       </span>
     </span>

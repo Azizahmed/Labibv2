@@ -1,17 +1,15 @@
 /**
- * Labib's one seam in the desktop app's window (docs/PLAN.md, section 8.4): Labib's look (its colours and Arabic
- * font, loaded after AppuBot's CSS), its strings, its pages (Hire a team now; later the Office manager and the Computer),
+ * Labib's one seam in the desktop app's window (docs/PLAN.md, section 8.4): Labib's Arabic
+ * font (loaded after AppuBot's CSS), its strings, its pages (Hire a team now; later the Office manager and the Computer),
  * and the components Labib draws in place of AppuBot's (the avatar: `BotAvatar.tsx` re-exports `@labib/ui`).
  * apps/desktop/src/renderer/src/main.tsx imports `@labib/wiring/renderer` with one `// LABIB:` line (registered in docs/UPSTREAM.md).
  */
 import '@labib/brand/theme.css';
-// the Labib theme (Settings › Appearance › Theme): its rules apply only under html[data-labib-theme="labib"]
-import '@labib/brand/labib-theme.css';
-// selectable system fonts (Settings › Appearance › Font): loaded after labib-theme.css so the chosen font applies in every theme
+// selectable system fonts (Settings › Appearance › Font): loaded after theme.css so the chosen font wins
 import '@labib/brand/fonts.css';
 import { installTranslations } from '@labib/ui/i18n';
 import { mountHire } from '@labib/ui/mount';
-import { applyLabibFont, applyLabibTheme } from '@labib/ui/theme';
+import { applyLabibFont } from '@labib/ui/theme';
 import { watchTitleBar } from '@labib/ui/titleBar';
 import { watchWindowLanguage } from '@labib/ui/chatWords';
 
@@ -19,10 +17,9 @@ import { watchWindowLanguage } from '@labib/ui/chatWords';
 // sidebar's button: apps/desktop/src/renderer/src/components/layout/Sidebar.tsx)
 installTranslations();
 mountHire();
-// the look and font this device chose, painted before the window's first frame (main.tsx imports this before it renders)
-applyLabibTheme();
+// the font this device chose, painted before the window's first frame (main.tsx imports this before it renders)
 applyLabibFont();
-// Windows and Linux: the window buttons sit on the colour painted under them and in its ink, in either look and scheme,
+// Windows and Linux: the window buttons sit on the colour painted under them and in its ink, in every theme and scheme,
 // and follow every change at once (macOS draws its traffic lights on the glass; a browser preview has no buttons)
 startTitleBar();
 // the window's language, for what main says by itself (a bot's question as a system notification)

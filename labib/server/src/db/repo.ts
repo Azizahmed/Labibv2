@@ -64,6 +64,7 @@ export interface Repo {
   alerts: Table<T.AlertRow>;
   accountDeletions: Table<T.AccountDeletionRow>;
   pulses: Table<T.PulseRow>;
+  freeModels: Table<T.FreeModelsRow>;
   /**
    * Change an account's runner lease by what it says now (made first as `fresh` when there is none): the row after.
    * Atomic: of two copies that ask at once, the second sees what the first got. `f` answers null to change nothing.
@@ -115,7 +116,7 @@ export function memoryRepo(): Repo {
     sealed: new MemoryTable(T.sealed),
     appRequests: new MemoryTable(T.appRequests),
     moves: new MemoryTable(T.moves), offsiteCopies: new MemoryTable(T.offsiteCopies),
-    accountDeletions: new MemoryTable(T.accountDeletions), alerts: new MemoryTable(T.alerts), pulses: new MemoryTable(T.pulses),
+    accountDeletions: new MemoryTable(T.accountDeletions), alerts: new MemoryTable(T.alerts), pulses: new MemoryTable(T.pulses), freeModels: new MemoryTable(T.freeModels),
   };
   return {
     ...tables,
@@ -255,7 +256,7 @@ export async function pgRepo(url: string): Promise<Repo & { pool: pg.Pool }> {
     sealed: new PgTable(pool, T.sealed),
     appRequests: new PgTable(pool, T.appRequests),
     moves: new PgTable(pool, T.moves), offsiteCopies: new PgTable(pool, T.offsiteCopies),
-    accountDeletions: new PgTable(pool, T.accountDeletions), alerts: new PgTable(pool, T.alerts), pulses: new PgTable(pool, T.pulses),
+    accountDeletions: new PgTable(pool, T.accountDeletions), alerts: new PgTable(pool, T.alerts), pulses: new PgTable(pool, T.pulses), freeModels: new PgTable(pool, T.freeModels),
   };
   return {
     ...tables,

@@ -4,8 +4,8 @@
 // detector heard speech wait: speech makes them count; a cut-in on the bot drops them (they were the bot's own echo),
 // all but those that end after the user began. `tail` hands out the last moment of the recording, for checking a
 // cut-in's words. The hearing itself is passed in (`voice.transcribe` in the app, a fake in tests). A segment far
-// fainter than your voice isn't heard, and silence-hallucinated words are dropped (`gate`, `endpoint.ts`); `whole`
-// (Whisper, which hears short pieces worse) hears the whole turn once at its end, the segments only for the captions.
+// fainter than your voice isn't heard, and silence-hallucinated words are dropped (`endpoint.ts`).
+// LABIB: hearing the whole turn once at its end went with Whisper, the only model that needed it.
 import { VOICE_PCM_RATE } from '@appubot/protocol';
 import { pcmPeakDb } from './endpoint';
 import { Segmenter, joinSegments } from './segmenter';
@@ -17,8 +17,6 @@ export interface HearingOptions {
   quiet?: (peakDb: number) => boolean;
   /** words heard from audio of that peak that are only the model's silence hallucination */
   junk?: (text: string, peakDb: number) => boolean;
-  /** at the end, hear the whole turn once instead of joining the segments' words */
-  whole?: boolean;
 }
 
 export interface Heard {
@@ -121,7 +119,6 @@ export class Hearing {
     const rest = this.seg.rest();
     // the rest is heard when it holds sound, or when nothing else was cut (the turn detector heard speech somewhere)
     const durationMs = this.durationMs;
-    if (this.opts.whole) return { text: await this.hearWhole(), segments: 1, durationMs };
     if (rest.voiced || (!this.texts.length && rest.pcm.length)) this.send(rest.pcm);
     await Promise.all(this.heard);
     // a part couldn't be heard: the whole recording once more, in one piece

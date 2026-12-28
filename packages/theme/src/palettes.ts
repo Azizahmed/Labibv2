@@ -3,9 +3,13 @@
  *
  * A theme is five colours for each scheme: the sidebar (`side`), the page (the chat, pages, dialogs), what is raised
  * on it (cards, the composer, menus), the ink (text) and the accent (buttons, links, rings, the chosen thing).
- * Everything else the app draws is made of those: muted text, hairlines, borders, bubbles and fills are the ink at
- * low alpha, soft fills the accent at low alpha, and the link a darker (light) or lighter (dark) accent that reads
- * on the page. `appubot` is the app as tokens.css draws it and adds no CSS.
+ * Everything else the app draws is made of those (`paletteVars`): muted text, hairlines, borders and fills are the ink
+ * at low alpha; your messages, the main buttons and what is chosen are the accent, with an ink that reads on it; soft
+ * fills, code and a reply's bubble are the accent at low alpha; and the link is a darker (light) or lighter (dark)
+ * accent that reads on all of them.
+ *
+ * LABIB: `mono` is the default and comes first (the owner, 2026-12-28). tokens.css holds its colours, for the frame
+ * before a theme is painted (lib/palettes.test.ts keeps the two the same); every theme writes all of its own.
  *
  * The built-in ones keep the default's lightness steps (the sidebar a step darker than the page, raised white in
  * light and a step lighter in dark) with a little chroma in one hue, and put the colour in the accent.
@@ -27,18 +31,18 @@ export interface Palette {
   dark: PaletteScheme;
 }
 
-export const DEFAULT_PALETTE = 'appubot';
+export const DEFAULT_PALETTE = 'mono'; // LABIB: it was 'appubot', the orange one
 
 export const PALETTES: readonly Palette[] = [
+  {
+    id: 'mono', name: 'Mono',
+    light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e' },
+    dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c', ink: '#f5f5f5', accent: '#c8c8c8' },
+  },
   {
     id: 'appubot', name: 'Orange theme', // LABIB: shown as "Orange theme" (feedback 2026-12-20 #1); the id stays so saved choices keep working
     light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff', ink: '#1c1c1c', accent: '#ee7944' },
     dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
-  },
-  {
-    id: 'mono', name: 'Mono',
-    light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e' },
-    dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c', ink: '#f5f5f5', accent: '#9a9a9a' },
   },
   {
     id: 'paper', name: 'Paper',
@@ -122,20 +126,56 @@ function mix(a: string, b: string, t: number): string {
   return hex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
 }
 
+/** LABIB: the dark ink for words on a light fill. */
+const DARK_INK = '#1a1a1a';
+
 /**
- * The accent as text on the page (links, an accent label): the accent itself when it reads there (4.5:1), else the
+ * LABIB: the accent as a fill with words on it (your messages, buttons, a chosen chip), and the ink for those words,
+ * 4.5:1 or better: white where it reads, a shade darker fill where white nearly does, else a dark ink on the accent.
+ */
+export function accentFill(accent: string): { fill: string; ink: string } {
+  if (contrast(accent, '#ffffff') < 3.6) return { fill: accent, ink: DARK_INK };
+  return { fill: readableTone(accent, ['#ffffff'], false) ?? accent, ink: '#ffffff' };
+}
+
+/** How much of the accent lies in a reply's bubble and in a soft fill (a badge, a chosen row), in percent. */
+const TINT = { light: { bubble: 10, soft: 13 }, dark: { bubble: 13, soft: 16 } } as const;
+
+/** LABIB: every ground the app sets words on: its three tones, a well, a reply's bubble and a soft fill. */
+function grounds(s: PaletteScheme, dark: boolean): string[] {
+  const { fill } = accentFill(s.accent);
+  const { bubble, soft } = TINT[dark ? 'dark' : 'light'];
+  return [s.side, s.page, s.raised, mix(s.page, s.ink, 0.056), mix(s.page, fill, bubble / 100), mix(s.page, fill, soft / 100), mix(s.raised, fill, soft / 100)];
+}
+
+/**
+ * The accent as text (links, an accent label): the accent itself when it reads on every ground (4.5:1), else the
  * smallest darker (light) or lighter (dark) step of it that does.
  */
 export function linkTone(s: PaletteScheme, dark: boolean): string {
-  return readableTone(s.accent, s.page, dark) ?? s.ink;
+  return readableTone(s.accent, grounds(s, dark), dark) ?? s.ink;
 }
 
-/** `color` as text on `ground`: itself when it reads there (4.5:1), else its smallest lighter (dark) or darker (light) step that does. */
-function readableTone(color: string, ground: string, dark: boolean): string | null {
-  const toward = dark ? '#ffffff' : '#000000';
-  for (let i = 0; i <= 20; i += 1) {
-    const c = mix(color, toward, i * 0.04);
-    if (contrast(c, ground) >= 4.5) return c;
+/** LABIB: the least of an ink, in percent and `from` or more, that still reads (4.5:1) over every ground. */
+function readableAlpha(ink: string, over: readonly string[], from: number): number {
+  let pct = from;
+  while (pct < 100 && over.some((g) => contrast(mix(g, ink, pct / 100), g) < 4.5)) pct += 1;
+  return pct;
+}
+
+/**
+ * `color` as text on `on` (each of them): itself when it reads there (4.5:1), else its smallest lighter (dark) or darker
+ * (light) step that does. LABIB: darker takes the gray out of it first, so an orange stays orange and not brown.
+ */
+function readableTone(color: string, on: readonly string[], dark: boolean): string | null {
+  const c = rgb(color);
+  const pure = hex(c.map((v) => v - Math.min(...c)) as Rgb);
+  const steps = dark ? [[color, '#ffffff']] as const : [[color, pure], [pure, '#000000']] as const;
+  for (const [from, to] of steps) {
+    for (let i = 0; i <= 50; i += 1) {
+      const step = mix(from, to, i * 0.02);
+      if (on.every((g) => contrast(step, g) >= 4.5)) return step;
+    }
   }
   return null;
 }
@@ -155,8 +195,8 @@ export function botAccent(color: string): { fill: string; ink: string; text: str
   return {
     fill,
     ink: inkOn(fill),
-    text: readableTone(fill, '#efefef', false) ?? '#000000',
-    textDark: readableTone(fill, '#1f1f1f', true) ?? '#ffffff',
+    text: readableTone(fill, ['#efefef'], false) ?? '#000000',
+    textDark: readableTone(fill, ['#1f1f1f'], true) ?? '#ffffff',
   };
 }
 
@@ -168,8 +208,8 @@ export function botAccentVars(color: string): Record<string, string> {
 
 /**
  * What keeps a theme from working, a few words each (empty: it works): a colour that isn't #rrggbb, a light scheme
- * that isn't light (or a dark one that isn't dark), text that doesn't read, an accent that doesn't show or that white
- * text doesn't read on, or tones out of order.
+ * that isn't light (or a dark one that isn't dark), text that doesn't read, an accent that doesn't show, or tones out of
+ * order.
  */
 export function paletteProblems(p: Pick<Palette, 'light' | 'dark'>): string[] {
   const out: string[] = [];
@@ -185,7 +225,6 @@ export function paletteProblems(p: Pick<Palette, 'light' | 'dark'>): string[] {
       if (c < 7) out.push(`${scheme}: ink needs more contrast with ${tone} (${c.toFixed(1)}:1, at least 7:1)`);
     }
     if (contrast(s.accent, s.page) < (scheme === 'dark' ? 3 : 2.2)) out.push(`${scheme}: accent barely shows on page`);
-    if (contrast(s.accent, '#ffffff') < 2.2) out.push(`${scheme}: accent too light for white text on it`);
     if (luminance(s.side) > page + 0.001) out.push(`${scheme}: side must be a step darker than page, or the same`);
     if (scheme === 'dark' && luminance(s.raised) < page) out.push('dark: raised must be a step lighter than page');
     if (scheme === 'light' && luminance(s.raised) < page - 0.02) out.push('light: raised must be as light as page or lighter');
@@ -193,11 +232,19 @@ export function paletteProblems(p: Pick<Palette, 'light' | 'dark'>): string[] {
   return out;
 }
 
-/** A scheme's colours as the custom properties tokens.css draws with. */
+/**
+ * A scheme's colours as the custom properties tokens.css draws with. LABIB: the one place a theme's reach is decided:
+ * a colour that should follow the theme reads one of these.
+ */
 export function paletteVars(s: PaletteScheme, dark: boolean): Record<string, string> {
   const ink = (pct: number) => `color-mix(in srgb, ${s.ink} ${pct}%, transparent)`;
-  const accent = (pct: number) => `color-mix(in srgb, ${s.accent} ${pct}%, transparent)`;
+  const { fill, ink: onFill } = accentFill(s.accent);
+  const accent = (pct: number) => `color-mix(in srgb, ${fill} ${pct}%, transparent)`;
+  const { bubble, soft } = TINT[dark ? 'dark' : 'light'];
   const link = linkTone(s, dark);
+  // a chip or a code block in your message: a step of its ink over the fill, or away from it where the words wouldn't read
+  const step = mix(fill, onFill, 0.12);
+  const well = contrast(onFill, step) >= 4.5 ? step : mix(fill, onFill === '#ffffff' ? '#000000' : '#ffffff', 0.14);
   return {
     '--ab-tone-side': s.side,
     '--ab-tone-page': s.page,
@@ -207,30 +254,39 @@ export function paletteVars(s: PaletteScheme, dark: boolean): Record<string, str
     '--ab-surface-3': ink(dark ? 10 : 9),
     '--ab-fg': s.ink,
     '--ab-fg-2': ink(dark ? 78 : 76),
-    '--ab-muted': ink(dark ? 58 : 60),
+    '--ab-muted': ink(readableAlpha(s.ink, grounds(s, dark), dark ? 58 : 60)),
     '--ab-inverse': s.page,
     '--ab-border': ink(dark ? 7.2 : 10),
     '--ab-border-subtle': ink(dark ? 4.6 : 6),
-    '--ab-primary': s.ink,
-    '--ab-primary-fg': dark ? s.page : s.raised,
-    '--ab-accent': s.accent,
-    '--ab-accent-strong': dark ? s.accent : link,
-    '--ab-accent-soft': accent(dark ? 16 : 13),
+    '--ab-surface-border': ink(dark ? 4 : 12),
+    '--ab-accent': fill,
+    '--ab-on-accent': onFill,
+    '--ab-accent-strong': link,
+    '--ab-accent-soft': accent(soft),
     '--ab-link': link,
     '--ab-ring': accent(dark ? 65 : 70),
-    '--ab-code-bg': ink(dark ? 2.6 : 4),
-    '--ab-user-bubble': ink(dark ? 2.6 : 3),
-    '--ab-agent-bubble': ink(dark ? 5.5 : 6),
-    ...(dark ? { '--ab-surface-border': ink(4) } : {}),
+    // the main buttons and switches, and the knob of a switch (a shape, not words: white wherever it shows)
+    '--ab-primary': fill,
+    '--ab-primary-fg': onFill,
+    '--ab-knob': inkOn(fill),
+    '--ab-unread': fill,
+    // your messages, and the quieter words in them
+    '--ab-sent': fill,
+    '--ab-sent-fg': onFill,
+    '--ab-sent-well': well,
+    '--ab-sent-muted': `color-mix(in srgb, ${onFill} ${readableAlpha(onFill, [fill, well], 74)}%, transparent)`,
+    // the agents': a reply's bubble, a chip in the transcript, code
+    '--ab-agent-bubble': accent(bubble),
+    '--ab-user-bubble': accent(dark ? 8 : 6),
+    '--ab-code-bg': accent(dark ? 10 : 8),
   };
 }
 
 /**
  * A theme as a stylesheet laid over tokens.css: its light colours on <html>, its dark ones on <html class="dark">,
- * both specific enough to win over tokens.css whatever the order. The default adds nothing.
+ * both specific enough to win over tokens.css whatever the order. LABIB: the default writes its own too.
  */
 export function paletteCss(p: Palette): string {
-  if (p.id === DEFAULT_PALETTE) return '';
   const block = (selector: string, vars: Record<string, string>) =>
     `${selector}{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';')}}`;
   return block(':root:root', paletteVars(p.light, false)) + '\n' + block(':root:root.dark', paletteVars(p.dark, true));

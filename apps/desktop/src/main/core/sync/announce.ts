@@ -46,7 +46,7 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
         case 'messages': {
           if (!ch.f || !first(`msg:${ch.k}:${ch.f}`)) break;
           const m = ch.gone ? undefined : store.threads.getMessages(ch.k).find((x) => x.id === ch.f);
-          if (m) bus.emit('message.created', m);
+          if (m) bus.emit('message.created', s.files.markPages([m])[0]!);
           else if (ch.gone) bus.emit('message.deleted', { threadId: ch.k, messageId: ch.f });
           break;
         }
@@ -90,6 +90,7 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
         }
         case 'files':
           if (ch.f === 'bytes') { s.knowledge?.arrived?.(ch.k); break; }
+          if (first(`f:${ch.k}`)) s.files.pageChanged(ch.k); // a page put in Pages, or taken out, there
           if (first('library')) bus.emit('library.folders', {});
           break;
         case 'libraryFolders':

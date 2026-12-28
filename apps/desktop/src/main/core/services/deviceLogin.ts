@@ -33,7 +33,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { join } from 'node:path';
 import type { DeviceLogin } from '@appubot/protocol';
 import { openCodeSignInName, providerBase } from '@appubot/protocol';
-import { spawnCommand } from '@appubot/agent-runtime';
+import { restoreHostXdg, spawnCommand } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 // LABIB: B.4: agents' folders outside the core's data, owned by their user
 import { agentDirOf } from '../context';
@@ -159,6 +159,8 @@ export class DeviceLoginService {
   async start(id: string, methodId?: string, scope = '', here = false): Promise<DeviceLogin> {
     const spec = this.ctx.runtime.getProviders().find((s) => s.id === id);
     if (!spec) throw new RpcError('not_found', `Provider not found: ${id}`);
+    // LABIB: with no plan named, OpenCode asks which in a menu only a terminal shows: its own account then
+    methodId ??= providerBase(id) === 'opencode' ? 'opencode-account' : undefined;
     const live = this.runs.get(id);
     if (live && (live.login.state === 'starting' || live.login.state === 'waiting')) return live.login;
     const startedAt = Date.now();
@@ -187,7 +189,8 @@ export class DeviceLoginService {
     const real = withPty(cmd);
     const browser = here ? {} : this.catchLinks(run);
     try {
-      run.child = spawnCommand(real.command, real.args, { env: { ...process.env, ...real.env, ...browser, NO_COLOR: '1', TERM: 'dumb' }, stdio: ['pipe', 'pipe', 'pipe'] });
+      // LABIB: the host's own XDG folders, as the agent's check and chats use (an AppImage launcher moves them)
+      run.child = spawnCommand(real.command, real.args, { env: { ...restoreHostXdg(process.env), ...real.env, ...browser, NO_COLOR: '1', TERM: 'dumb' }, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (e) {
       this.end(run, 'failed', `Couldn’t start the login: ${errMsg(e)}`);
       return run.login;
@@ -368,9 +371,10 @@ export class DeviceLoginService {
   private async openCodeSignedIn(run: Run): Promise<void> {
     const { id, methodId } = run.login;
     const s = this.ctx.s;
-    const account = openCodeSignInName(methodId);
-    if (account && !run.scope) s.providers.signedInTo(id, account);
+    const plan = openCodeSignInName(methodId);
+    if (plan) s.providers.signedInTo(id, plan, run.scope);
     await s.providers.refresh([id]).catch(() => undefined);
+    if (run.scope) await s.providers.refreshSignIn([id], run.scope).catch(() => undefined);
     s.providers.forgetChoices(id);
     s.chat.restartAgents((pid) => pid === id);
   }

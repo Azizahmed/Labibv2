@@ -3,7 +3,6 @@ import { Check, ChevronsUpDown, Cloud, Laptop, Plus } from '../../components/ui/
 import { Icon, Menu, Spinner, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { useMacName } from '../../lib/macName';
 import { ui, useStore } from '../../lib/store';
-import { DOT_CLASS, computerDot, computerDotWords } from './computerDot'; // LABIB: the rail's status dot (wave 2 item 8)
 import { ACCOUNT_COMPUTERS_TITLE, BILLING_PLANS_TITLE, settingAnchorId } from '../settings/nav';
 import { paywallStart, useCloud } from './cloudAccount';
 import { switchComputer, useCloudLink } from './cloudClient';
@@ -85,7 +84,7 @@ export function ComputerMenu({ inSettings = false }: {
   // been out of reach for a while (or refuses this one), so it is never a dead end
   const cloudOnly = useCloudOnly();
   const conn = useCloudLink((s) => s.conn);
-  // LABIB: the window's connection to the computer on screen (this computer's core, or the cloud computer's), for the dot
+  // LABIB: the window's connection to the computer on screen (this computer's core, or the cloud computer's), for the hover label
   const windowConn = useStore((s) => s.conn);
   const late = useHeldFor(onCloud && conn !== 'connected') || (onCloud && (conn === 'unauthorized' || conn === 'incompatible'));
   const listsMac = listsThisComputer({ inEffect: cloudOnly.inEffect, onThis: !onCloud, late, homeCloud }); // LABIB: `homeCloud`
@@ -148,13 +147,11 @@ export function ComputerMenu({ inSettings = false }: {
   }
 
   // the sidebar's: the computer's icon alone in a round button at its foot, beside Connect apps (its name is in the menu).
-  // LABIB: the dot on its top end edge is the computer's status (wave 2 item 8: it was a blue dot always there, meant
-  // only to make the button read as a switch): green while the computer on screen runs and this window is connected,
-  // gray otherwise; its hover label says which in words, and that a click switches computers (computerDot.ts)
+  // LABIB: no dot on it (the owner, 2026-12-28 #6: "No mean for it"); its hover label says in words whether this window is
+  // connected to the computer on screen, and that a click switches computers
   // LABIB: and where the one Labib runs now, which leads to Settings › Account (what runs it is chosen there)
   const runsRow: (MenuItem | 'separator')[] = runs && !team ? ['separator', { label: runs, onSelect: () => ui.openSettings('account', settingAnchorId(ACCOUNT_COMPUTERS_TITLE)) }] : [];
-  const dot = computerDot(windowConn);
-  const words = computerDotWords(dot);
+  const state = t(windowConn === 'connected' ? 'labib.app.computer.on' : 'labib.app.computer.off');
   return (
     <Menu
       align="end"
@@ -165,21 +162,19 @@ export function ComputerMenu({ inSettings = false }: {
         <Tooltip
           side="end"
           always // the status is said only here, so it shows even while tooltips are off (Settings › Appearance)
-          label={<span className="flex flex-col"><span><bdi>{label}</bdi>: {words.state}</span>{runs && !team ? <span>{runs}</span> : null}{items.length > 1 ? <span className="opacity-70">{words.hint}</span> : null}</span>}
+          label={<span className="flex flex-col"><span><bdi>{label}</bdi>: {state}</span>{runs && !team ? <span>{runs}</span> : null}{items.length > 1 ? <span className="opacity-70">{t('labib.app.computer.switchHint')}</span> : null}</span>}
         >
           <button
             {...p}
             type="button"
-            aria-label={/* LABIB: in the interface's language */ `${t('labib.app.computer.aria', { name: iso(label) })}. ${words.state}${runs && !team ? `. ${runs}` : ''}`}
+            aria-label={/* LABIB: in the interface's language */ `${t('labib.app.computer.aria', { name: iso(label) })}. ${state}${runs && !team ? `. ${runs}` : ''}`}
             data-computer-menu=""
-            data-computer-dot={dot}
             className={cn(
               'ab-edge ab-press ab-pill squircle no-drag relative grid size-[35px] shrink-0 place-items-center rounded-control bg-surface-2 outline-none',
               'hover:bg-surface-3 focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]', p['aria-expanded'] && 'bg-surface-3',
             )}
           >
             {mark}
-            <span aria-hidden className={cn('absolute top-px end-px size-2 rounded-full ring-2 ring-[var(--ab-coat-solid,var(--ab-bg))]', DOT_CLASS[dot])} />
           </button>
         </Tooltip>
       )}

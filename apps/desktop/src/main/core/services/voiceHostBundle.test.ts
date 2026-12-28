@@ -40,7 +40,7 @@ describe('the built voice host', () => {
       const answer = await new Promise<HostResponse>((res, rej) => {
         child.once('message', (m) => res(m as HostResponse));
         child.once('exit', (code) => rej(new Error(`voice host exited (${code}): ${stderr}`)));
-        child.send({ id: 7, type: 'warm', kind: 'tts', addonPath: join(outDir, 'no-addon.node'), modelDir: outDir });
+        child.send({ id: 7, type: 'warm', addonPath: join(outDir, 'no-addon.node'), modelDir: outDir, language: 'ar' });
       });
       // no sherpa-onnx addon here: the host is up and says so, rather than dying
       expect(answer).toMatchObject({ id: 7, error: 'runtime-unavailable' });

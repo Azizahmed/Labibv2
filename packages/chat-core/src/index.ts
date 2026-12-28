@@ -37,7 +37,6 @@ export * from './characters';
 export * from './reactions';
 export * from './telegram';
 export * from './speech';
-export * from './voiceModels';
 export * from './whatsNew';
 export * from './versionPolicy';
 export * from './cloudPromo';

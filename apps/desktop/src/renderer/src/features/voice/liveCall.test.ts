@@ -64,7 +64,7 @@ vi.mock('./audio', () => ({
 const { LIVE_CHUNK_SAMPLES, LiveSession } = await import('./liveCall');
 const { LIVE_LEAD_S, LivePlayer } = await import('./livePlayer');
 const { IDLE, useVoiceState } = await import('./voiceState');
-const { offeredModelIds, readiness } = await import('./models');
+const { readiness } = await import('./models');
 
 /** `ms` of the voice at 24 kHz, as the computer sends it */
 const voice = (seq: number, ms = 100) => ({ sessionId: 'vlive_1', type: 'audio', seq, audio: String(ms * 24), sampleRate: 24_000 });
@@ -89,7 +89,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe('a live call starts with nothing downloaded', () => {
   it('starts with the speech model missing, and never asks for it', async () => {
     // the hearing model is not on this computer: dictation would have to download it
-    expect(readiness(store.voice, store.settings, 'dictate').state).toBe('missing');
+    expect(readiness(store.voice, store.settings).state).toBe('missing');
     const s = await call();
     expect(of('voice.live.start')[0]!.params).toMatchObject({ botId: 'bot1', threadId: 'th1' });
     for (const m of ['voice.prepare', 'voice.models.download', 'voice.transcribe', 'voice.warm', 'voice.speak', 'chat.send']) expect(of(m)).toEqual([]);
@@ -102,10 +102,9 @@ describe('a live call starts with nothing downloaded', () => {
   });
 
   it('dictation still hears with the one model on the computer, and only dictation asks for it', () => {
-    expect(offeredModelIds('dictate')).toEqual(['cohere-transcribe-2-nano']);
     const src = (f: string) => readFileSync(join(__dirname, f), 'utf8');
     expect(src('Dictation.tsx')).toMatch(/voice\.prepare/);
-    expect(src('Dictation.tsx')).toMatch(/readiness\([^)]*'dictate'\)/);
+    expect(src('Dictation.tsx')).toMatch(/readiness\(/);
     for (const gone of ['voice.prepare', 'voice.transcribe', 'readiness(', 'askedForVoice']) expect(src('liveCall.ts')).not.toContain(gone);
   });
 

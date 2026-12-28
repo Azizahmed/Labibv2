@@ -1,20 +1,20 @@
 /**
- * Profile rows in Settings › Providers' agent list: more than one account of Claude Code, Codex or Google Antigravity.
+ * Profile rows in Settings › Providers' agent list: more than one account of Claude Code, Codex, OpenCode or Google Antigravity.
  * Each profile is the same agent with a config folder of its own (its own login, settings and sessions), like Synara's
  * Claude profiles. Under an agent that has them come its profiles (ProviderItem), then the folders found on this Mac
  * (Synara's, `~/.claude-*`, `~/.codex-*`) with Add, which keeps them as they are, already signed in; then "Add
- * profile", which makes an empty folder and opens its login (in Terminal, or Antigravity's own in the browser).
+ * profile", which makes an empty folder and opens its login (in Terminal, or Antigravity's own in the browser; LABIB: OpenCode's in the app, with a link and a code).
  */
 import { useEffect, useState } from 'react';
 import { Plus, X } from '../../components/ui/icons';
-import type { FoundProfile, Provider } from '@appubot/protocol';
+import { isOpenCodeSignIn, type FoundProfile, type Provider } from '@appubot/protocol';
 import { Badge, Button, Icon, Input, cn } from '../../components/ui';
 import { call } from '../../lib/actions';
 import { TERMINAL } from '../../lib/platform';
 import { byId, pushToast, setState, upsertBy, useStore } from '../../lib/store';
 import { ProviderMark } from './ProviderRow';
 import { useCloudLink } from '../cloud/cloudClient';
-import { CloudSignInDialog } from '../cloud/CloudAgentLogin';
+import { CloudSignInDialog, SignInDialog } from '../cloud/CloudAgentLogin';
 import { deviceSignIn } from '@appubot/chat-core';
 import { SETTINGS_ROW, SETTINGS_ROW_DESCRIPTION, SETTINGS_ROW_TITLE } from '../settings/sections/shared';
 // LABIB: the rows in the interface's language (labib.ft.pf.*), names kept whole, logical indent
@@ -93,7 +93,7 @@ export function AddProfileRow({ base }: { base: Provider }) {
     const p = await call('providers.addProfile', { of: base.id, name: n }, { errorTitle: t('labib.ft.pf.addProfileFailed') /* LABIB: Arabic */ });
     if (p) {
       added(p);
-      if (onCloud && deviceSignIn(p)) setSignIn(p);
+      if (base.id === 'opencode' || (onCloud && deviceSignIn(p))) setSignIn(p); // LABIB: OpenCode
       else {
         // LABIB: Arabic (the agent's sign-in words, as its row says them)
         const r = await call('providers.authenticate', { id: p.id }, { errorTitle: t('labib.ft.pf.logInFailed', { name: iso(p.name) }) });
@@ -105,7 +105,10 @@ export function AddProfileRow({ base }: { base: Provider }) {
     setBusy(false);
   };
 
-  const dialog = signIn ? <CloudSignInDialog provider={signIn} onClose={() => setSignIn(null)} /> : null;
+  // LABIB: OpenCode's own account first; its row offers the other plans
+  const dialog = !signIn ? null : base.id === 'opencode'
+    ? <SignInDialog provider={signIn} method={signIn.authMethods.find((m) => isOpenCodeSignIn(m.id))} onClose={() => setSignIn(null)} />
+    : <CloudSignInDialog provider={signIn} onClose={() => setSignIn(null)} />;
   if (!open) {
     return (
       <>
@@ -133,7 +136,7 @@ export function AddProfileRow({ base }: { base: Provider }) {
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setName(''); } }}
       />
-      <Button type="submit" size="xs" variant="secondary" icon={Plus} disabled={!name.trim()} loading={busy} title={base.builtin ? t('labib.ft.pf.addsIn', { terminal: iso(TERMINAL) }) : t('labib.ft.pf.adds')}>
+      <Button type="submit" size="xs" variant="secondary" icon={Plus} disabled={!name.trim()} loading={busy} title={base.builtin && base.id !== 'opencode' ? t('labib.ft.pf.addsIn', { terminal: iso(TERMINAL) }) : t('labib.ft.pf.adds')}>
         {t('labib.ft.pf.addLogIn') /* LABIB: Arabic */}
       </Button>
       <Button size="icon-sm" variant="ghost" icon={X} aria-label={t('labib.ft.pf.cancel')} onClick={() => { setOpen(false); setName(''); }} />

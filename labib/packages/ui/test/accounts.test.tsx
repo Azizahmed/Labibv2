@@ -13,7 +13,7 @@ import { ProviderSchema, type AgentAccount, type AgentTuning, type Bot, type Dev
 import { installTranslations } from '../src/i18n';
 import { ACCOUNTS_AR, ACCOUNTS_EN } from '../src/accounts/strings';
 import {
-  AgentPage, accountMenu, accountName, addState, agentStatus, agentUse, apiKeyMethod, clockText, facesOf, isReturnAddress, keySaved, limitBars,
+  AgentPage, accountMenu, accountName, addState, agentStatus, agentUse, apiKeyMethod, botsElsewhere, clockText, facesOf, isReturnAddress, keySaved, limitBars,
   TeamLogins, openAgentPage, runtimeOf, signInStep, sizeText, skippedText, ttlPatch, tuningPatch, tuningView,
   type AccountsBridge, type AccountsKit, type AccountsList, type Tr,
 } from '../src/accounts';
@@ -100,10 +100,18 @@ describe('the page’s model', () => {
     setLocale('en');
   });
 
-  it('gives each account a menu to rename it and, unless it is the default sign-in, to remove it; a member gets none', () => {
-    expect(accountMenu(ACCOUNTS[0]!, false)).toEqual(['rename']);
-    expect(accountMenu(ACCOUNTS[1]!, false)).toEqual(['rename', 'remove']);
+  it('gives each account a menu: rename, sign out where signed in, remove unless it is the default sign-in; a member gets none', () => {
+    expect(accountMenu(ACCOUNTS[0]!, false)).toEqual(['rename', 'signOut']);
+    expect(accountMenu(ACCOUNTS[1]!, false)).toEqual(['rename', 'signOut', 'remove']);
+    expect(accountMenu({ isDefault: false, signedIn: false }, false)).toEqual(['rename', 'remove']);
     expect(accountMenu(ACCOUNTS[1]!, true)).toEqual([]);
+  });
+
+  it('offers to move every bot to an account while others hold some, but not while the pool picks', () => {
+    expect(accountMenu(ACCOUNTS[0]!, false, true)).toEqual(['rename', 'useForAll', 'signOut']);
+    expect(botsElsewhere(list({ pool: false }), 'claude-code')).toEqual(['bot_appu', 'bot_sara']);
+    expect(botsElsewhere(list({ pool: false }), 'claude-code@account-3')).toEqual([]);
+    expect(botsElsewhere(list({ pool: true }), 'claude-code')).toEqual([]);
   });
 
   it('draws the faces of the bots on an account, the rest as a count, every name in its tooltip', () => {
@@ -199,7 +207,7 @@ const kit: AccountsKit = {
   Icon: () => null,
   ProviderMark: ({ provider }) => h('b', null, provider.id),
   KeysDialog: () => h('dialog', null),
-  icons: { plus: 0, more: 0, back: 0, copy: 0, check: 0, external: 0, update: 0, download: 0, pencil: 0, trash: 0 },
+  icons: { plus: 0, more: 0, back: 0, copy: 0, check: 0, external: 0, update: 0, download: 0, pencil: 0, trash: 0, login: 0, logout: 0, agents: 0 },
   row: 'row', rowTitle: 'title', rowDescription: 'desc',
 };
 const bridge: AccountsBridge = {
@@ -349,6 +357,54 @@ describe('Settings › Team › AI sign-ins', () => {
     expect(out).toContain('كل شخص يستخدم حساباته');
     expect(out).toContain('لا تُشارك حسابات الدخول بين الأعضاء');
     expect(out).not.toContain('labib.accounts.');
+    setLocale('en');
+  });
+});
+
+describe('Settings › Agents › OpenCode', () => {
+  const login = (id: string) => ({ id, name: id, kind: 'terminal' as const });
+  const openCode: Provider = ProviderSchema.parse({
+    id: 'opencode', name: 'OpenCode', command: 'opencode', builtin: true, installed: true, authStatus: 'authenticated',
+    auth: { state: 'logged_in', account: 's***@example.com', plans: ['OpenCode', 'GitHub Copilot'], checkedAt: NOW },
+    authMethods: ['opencode-account', 'opencode-chatgpt', 'opencode-copilot', 'opencode-grok'].map(login),
+  });
+  const two = (first: Partial<AgentAccount> = {}) => list({ pool: false, accounts: [
+    acc({ id: 'opencode', n: 1, label: 's***@example.com', autoLabel: false, plans: ['OpenCode', 'GitHub Copilot'], usedBy: ['bot_appu'], ...first }),
+    acc({ id: 'opencode@work', n: 2, label: 'Work', autoLabel: false, signedIn: false }),
+  ] });
+  const count = (out: string, s: string) => out.split(s).length - 1;
+
+  it('lists the plans of each account, offers the ones it lacks, sign out and moving every agent, and no pool', async () => {
+    setLocale('en');
+    let out = render({ provider: openCode, list: two() });
+    expect(out).toContain('Plans: \u2068OpenCode\u2069, \u2068GitHub Copilot\u2069');
+    expect(out).toContain('One account can hold several plans.');
+    expect(count(out, '<li>Sign out</li>')).toBe(1);
+    expect(count(out, '<li>Remove</li>')).toBe(1);
+    // the second account takes the first one's agents
+    expect(count(out, '<li>Use for all my agents</li>')).toBe(1);
+    // two plans left for the first account, all four for the one not signed in
+    expect(count(out, '<li>Log in with')).toBe(6);
+    expect(out).not.toContain('Pool accounts');
+    expect(out).not.toContain('labib.');
+    await arabic();
+    out = render({ provider: openCode, list: two() });
+    for (const s of ['الباقات: \u2068OpenCode\u2069، \u2068GitHub Copilot\u2069', 'يتسع الحساب الواحد لأكثر من باقة.', '<li>تسجيل الخروج</li>', '<li>استخدامه لكل وكلائي</li>']) expect(out, s).toContain(s);
+    expect(out).not.toContain('labib.');
+    setLocale('en');
+  });
+
+  it('says the default account is on the free models when nobody is signed in, and that another empty one is not signed in', async () => {
+    setLocale('en');
+    const free = two({ label: 'Account 1', autoLabel: true, plans: undefined, signedIn: false });
+    let out = render({ provider: openCode, list: free });
+    expect(count(out, '<em>Free models</em>')).toBe(1);
+    expect(out).toContain('No account. Its agents use the free models.');
+    expect(count(out, '<em>Not signed in</em>')).toBe(1);
+    expect(out).not.toContain('<li>Sign out</li>');
+    await arabic();
+    out = render({ provider: openCode, list: free });
+    expect(out).toContain('بلا حساب. يعمل وكلاؤه بالنماذج المجانية.');
     setLocale('en');
   });
 });

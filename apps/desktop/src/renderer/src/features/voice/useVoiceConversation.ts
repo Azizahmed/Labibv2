@@ -16,7 +16,6 @@
 // silence) is never sent (`endpoint.ts`). The next recording opens as soon as a turn ends: speech within `GRACE_MS` of
 // it being sent, before the reply makes a sound, continues it (the bot's turn is cancelled and both parts go as one).
 import type { Message, SpeechLanguage } from '@appubot/protocol';
-import { findVoiceModel } from '@appubot/protocol';
 import { loadConversation, questionGone, sentShown, showSending, unsentShown } from '../../lib/actions';
 import { activeComputer, errorMessage, localGateway, rpc, workHeld } from '../../lib/gateway';
 import { native } from '../../lib/native';
@@ -43,7 +42,7 @@ import { voiceNotice } from '@labib/ui/voiceCloud'; // LABIB: cloud voice's fall
 import { pushToast } from '../../lib/store'; // LABIB
 import { noteCallEnded } from './callEnded'; // LABIB: what was said in a call is remembered (wave 4)
 import { replyText } from './replyText'; // LABIB
-import { heardWith } from './models'; // LABIB
+import { heardLanguage } from './models'; // LABIB
 import { getLocale } from '@appubot/chat-core'; // LABIB
 import type { VoiceSpeechWhy } from '@labib/ui/voiceSpeech'; // LABIB: a reply the voice can't speak is written on the call board
 import { IDLE, setVoiceState, useVoiceState } from './voiceState'; // LABIB
@@ -268,13 +267,13 @@ class Session implements CallSession {
     });
   }
 
-  /** The same for this Mac's half while another computer is on screen: its speech model, and its voice when it reads. */
+  /** The same for this Mac's half while another computer is on screen: its speech model. */
   private async ensureMacModels(): Promise<void> {
     const now = () => macReadiness(this.route, useMacVoice.getState().voice, useMacVoice.getState().settings) ?? { state: 'ready' as const };
     const first = now();
     if (first.state === 'ready') return;
     if (first.state === 'unsupported') throw new Error(first.message);
-    useMacVoice.setState({ voice: await localGateway().call('voice.prepare', this.route.speak === 'mac' ? {} : { only: 'speech' }) });
+    useMacVoice.setState({ voice: await localGateway().call('voice.prepare', { only: 'speech' }) });
     followMacDownload();
     await new Promise<void>((resolve, reject) => {
       const check = () => {
@@ -353,7 +352,6 @@ class Session implements CallSession {
     this.dropCheck();
     this.rec?.discard();
     this.rec = this.stream ? createRecorder(this.stream) : null;
-    const v = getState().settings?.voice;
     const h = this.rec && this.capture
       ? new Hearing(
         (pcm) => hear(pcm).then((text) => { voiceLog('heard', { ms: pcmMs(pcm), text }); return text; }),
@@ -369,8 +367,6 @@ class Session implements CallSession {
             if (j) voiceLog('segment dropped', { why: 'silence hallucination', text, peakDb: peak });
             return j;
           },
-          // Whisper (and IndicConformer) hear a whole utterance better than its pieces: those are only the captions
-          whole: !!(v && findVoiceModel(heardWith(v, getLocale()).sttModel)?.hearsWhole), // LABIB: the model people get
         },
       )
       : null;
@@ -413,7 +409,7 @@ class Session implements CallSession {
     if (this.check) this.check.duckedPeak = Math.max(this.check.duckedPeak, level);
     this.peakDb = Math.max(this.peakDb, db);
     // a finished sentence ends the turn sooner than one left open
-    this.det.endQuietMs = endQuietMs(this.hearing?.lastText ?? null, carefulHearing(heardWith(getState().settings?.voice, getLocale()) /* LABIB: the model people get, in the language it is told */));
+    this.det.endQuietMs = endQuietMs(this.hearing?.lastText ?? null, carefulHearing(heardLanguage(getState().settings?.voice, getLocale()) /* LABIB: the language it is told */));
     const vad = this.vadFeed?.active ? this.activity.take() : undefined;
     const signal = this.det.feed(level, now, out.owner && !out.paused ? out.level : 0, db, vad);
     // your voice's level is learned from speech only while nothing plays (no echo in it)

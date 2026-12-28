@@ -202,6 +202,24 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
 
   app.get('/v1/admin/audit', wrapRefusal(async () => ({ items: await panel.auditLog() })));
 
+  /* ------------------------------------ the free model agents start on (OpenCode) */
+
+  app.get('/v1/admin/models', wrapRefusal(async () => s.freeModels.page()));
+  app.post('/v1/admin/models', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'models')) throw new PanelRefusal('readOnly', 403);
+    const b = await parseJson(c, z.object({ first: z.string().max(100), second: z.string().max(100).nullable() }));
+    if (b.first === b.second) throw new PanelRefusal('modelTwice');
+    // checked against what OpenCode offers for nothing now, never against what the page says
+    const offered = await s.freeModels.offered();
+    if (!offered) throw new PanelRefusal('modelListDown', 502);
+    for (const id of [b.first, b.second]) if (id !== null && !offered.some((x) => x.id === id)) throw new PanelRefusal('modelNotFree');
+    const was = await s.freeModels.choice();
+    await s.freeModels.save({ ...b, by: op.email });
+    await panel.audit(op.email, 'models.free_default', { targetId: [b.first, b.second].filter(Boolean).join(', '), detail: { first: b.first, second: b.second, was }, ip: m.clientIp(c) });
+    ctx.log(`panel: ${op.email} chose ${b.first}${b.second ? `, then ${b.second},` : ''} as the free model agents start on`);
+    return s.freeModels.page();
+  }));
+
   /* --------------------------------------------------- servers (VPS / hostd) */
 
   app.get('/v1/admin/servers', wrapRefusal(async () => ({

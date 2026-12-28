@@ -9,9 +9,10 @@ import { View, type ViewStyle } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { avatarForBot, hex, live, resolveStyle, safeId, styleSvg, type Activity } from '@labib/avatar';
 import type { Bot } from '@appubot/protocol';
-import { cutForStar, isLeader, STAR_FROM, STAR_XML, starBox } from '../core/leaderStar';
+import { cutForStar, isLeader, STAR_FROM, STAR_XML, starBox, starPlace, starSide } from '../core/leaderStar';
 import { nativeSafeSvg } from '../core/nativeSvg';
 import { shownManager } from '../core/rosterKept';
+import { PICTURE_BOX } from '../core/sides';
 import { useApp, useWords } from './hooks';
 
 /** The face a bot wears: its saved one (`avatarStyle`, as on the desktop), else the one derived from its id and colour. */
@@ -41,7 +42,7 @@ export function BotFace({ bot, size = 48, activity, dimmed, leader, starEnd }: {
   const managerId = useApp(shownManager);
   const { rtl } = useWords();
   const star = (leader ?? isLeader(bot, managerId)) && size >= STAR_FROM;
-  const side = starEnd && rtl ? 'left' : 'right';
+  const side = starSide(rtl, starEnd);
   const state = live(dimmed ? {} : activity ?? {}).state;
   const xml = useMemo(() => {
     const id = safeId(`f-${bot.id}-${state}`);
@@ -50,11 +51,11 @@ export function BotFace({ bot, size = 48, activity, dimmed, leader, starEnd }: {
   }, [bot.id, bot.name, bot.color, bot.avatarStyle, state, star, size, side]); // eslint-disable-line react-hooks/exhaustive-deps
   const box = starBox(size);
   return (
-    <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[PICTURE_BOX, { width: size, height: size }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={dimmed && DIMMED}><SvgXml xml={xml} width={size} height={size} /></View>
       {star ? (
         // dimmed by itself: the face's dimming would cut off what stands out over its corner
-        <View pointerEvents="none" style={[{ position: 'absolute', top: -box.out, [side]: -box.out }, dimmed && DIMMED]}>
+        <View pointerEvents="none" style={[starPlace(size, side), dimmed && DIMMED]}>
           <SvgXml xml={STAR_XML} width={box.size} height={box.size} />
         </View>
       ) : null}

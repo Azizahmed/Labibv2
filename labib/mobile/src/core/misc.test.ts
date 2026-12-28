@@ -74,18 +74,22 @@ describe('createStore', () => {
 
 describe('settings', () => {
   test('round trip, and defaults for anything missing or wrong', () => {
-    const s = { lang: 'ar' as const, theme: 'dark' as const, look: 'labib' as const, push: { on: false, previews: false, kinds: ['done' as const] } };
+    const s = { lang: 'ar' as const, theme: 'dark' as const, push: { on: false, previews: false, kinds: ['done' as const] } };
     expect(parseSettings(serializeSettings(s))).toEqual(s);
     expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('{{')).toEqual(DEFAULT_SETTINGS);
-    expect(parseSettings('{"lang":"fr","push":{"on":"yes","kinds":["done","bogus"]}}')).toEqual({ lang: 'auto', theme: 'auto', look: 'labib', push: { on: true, previews: true, kinds: ['done'] } });
+    expect(parseSettings('{"lang":"fr","push":{"on":"yes","kinds":["done","bogus"]}}')).toEqual({ lang: 'auto', theme: 'light', push: { on: true, previews: true, kinds: ['done'] } });
   });
-  test('the theme: the Labib theme by default unless default is chosen; settings saved before it fall back to default', () => {
-    expect(DEFAULT_SETTINGS.look).toBe('labib');
-    expect(parseSettings('{"lang":"ar","theme":"dark"}').look).toBe('labib');
-    expect(parseSettings('{"look":"default"}').look).toBe('default');
-    expect(parseSettings('{"look":"labib"}').look).toBe('labib');
-    expect(parseSettings('{"look":"labeeb"}').look).toBe('labib');
+  test('light by default; settings from when there was a second look open in light, unless light or dark was chosen', () => {
+    expect(DEFAULT_SETTINGS.theme).toBe('light');
+    expect(parseSettings('{"theme":"auto","look":"labib"}').theme).toBe('light');
+    expect(parseSettings('{"theme":"dark","look":"labib"}').theme).toBe('dark');
+    expect(parseSettings('{"theme":"dark","look":"default"}').theme).toBe('dark');
+    expect(parseSettings('{"theme":"dark","look":"labib"}')).not.toHaveProperty('look');
+  });
+  test('like the phone, chosen now, stays', () => {
+    const chosen = { ...parseSettings('{"theme":"auto","look":"labib"}'), theme: 'auto' as const };
+    expect(parseSettings(serializeSettings(chosen)).theme).toBe('auto');
   });
   test('the strings are complete (also checked in i18n.test.ts)', () => {
     expect(missingKeys('ar')).toEqual([]);

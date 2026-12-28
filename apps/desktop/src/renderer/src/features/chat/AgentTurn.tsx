@@ -61,7 +61,6 @@ interface Ctx {
   /** the turn's bot (a form card switching its apps) */
   botId?: string;
   /** its colour (a voice note lights up in it while it plays) */
-  botColor?: string;
   /** rows inside the folded "Worked for" region: spaced further apart, never capped */
   folded?: boolean;
   /** the answers-only chat view: reply text sits in a bubble */
@@ -155,7 +154,8 @@ function Block({ item, ctx }: { item: Indexed; ctx: Ctx }): ReactNode {
       return <p dir="auto" className="max-w-full text-copy leading-5 text-fg">{words}</p>;
     }
     case 'plan': return <PlanChecklist part={part} live={!ctx.settled} />;
-    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} botColor={ctx.botColor} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
+    // LABIB: the answered card is the theme's accent, not the bot's colour
+    case 'question': return part.form ? <FormCard part={part} botName={ctx.botName} botId={ctx.botId} expired={ctx.settled} /> : <QuestionCard part={part} botName={ctx.botName} expired={ctx.settled} restarted={ctx.restarted} />;
     case 'system': return <Notice part={part} />;
     default: return null;
   }
@@ -585,7 +585,6 @@ function Turn({ msg, botName, cwd, head }: { msg: Message; botName: string; cwd?
     lastIndex: msg.parts.length - 1,
     botName,
     botId,
-    botColor: useStore.getState().bots.find((b) => b.id === botId)?.color,
     bubble: answers,
     flat, // LABIB: wave 3 #1
     faced: flat && !!head, // LABIB

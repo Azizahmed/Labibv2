@@ -1,28 +1,23 @@
 /**
- * What runs the speech models in the app: two voice host processes (`src/main/voiceHost.ts`), one that hears and one
- * that speaks, so dictation never waits behind a reply being read. Each starts on first use (`fork` under
- * Electron-as-Node, like the MCP bridge), answers requests by id, and is let go after `IDLE_MS` without one (the
- * model's memory goes with it) and at shutdown; a lease (`hold`, voice mode's `voice.warm`) keeps it up meanwhile.
- * A host that exits or hangs fails what it was asked.
+ * What runs the speech model in the app: a voice host process (`src/main/voiceHost.ts`). It starts on first use
+ * (`fork` under Electron-as-Node, like the MCP bridge), answers requests by id, and is let go after `IDLE_MS` without
+ * one (the model's memory goes with it) and at shutdown; a lease (`hold`, voice mode's `voice.warm`) keeps it up
+ * meanwhile. A host that exits or hangs fails what it was asked. LABIB: it only hears; Labib's server speaks.
  */
 import { fork } from 'node:child_process';
 import type { EventEmitter } from 'node:events';
 import { delimiter, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
-// LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
-import { VOICE_STT_ENGINES as STT_ENGINES, voiceTtsVoice as ttsVoice, type SpeechLanguage, type SpeechVoice, type VoiceSttModelId, type VoiceTtsModelId } from '@appubot/protocol';
 import { errMsg, silentLogger, type Logger } from '../util';
 import type { VoiceEngine } from './voice';
-// LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
 import type { HostErrorCode, HostRequest, HostResponse } from './voiceHostCore';
 
 /** a host with nothing to do for this long exits */
-// LABIB: the voice models' memory is released sooner, and each model runs with the phone's engine and speaker
+// LABIB: the model's memory is released sooner
 export const IDLE_MS = 30_000;
-/** Whisper hears Hindi at about 1.4x real time on Apple silicon: 3 min of it (`VOICE_MAX_SECONDS`) takes ~4 */
+/** long enough for 3 min of speech (`VOICE_MAX_SECONDS`) on a slow computer */
 export const STT_TIMEOUT_MS = 360_000;
-export const TTS_TIMEOUT_MS = 120_000;
 
 export type VoiceEngineErrorCode = HostErrorCode | 'host-exited' | 'timeout';
 export class VoiceEngineError extends Error {
@@ -160,9 +155,6 @@ export class HostConnection {
   }
 }
 
-// LABIB: `STT_ENGINES` and `ttsVoice` moved to @appubot/protocol (`voiceModelFiles.ts`): the phone runs each model the same way
-export { VOICE_STT_ENGINES as STT_ENGINES, voiceTtsVoice as ttsVoice } from '@appubot/protocol';
-
 export interface HostVoiceEngineOptions {
   hostPath: string;
   addonPath: string;
@@ -175,46 +167,24 @@ export interface HostVoiceEngineOptions {
 }
 
 export class HostVoiceEngine implements VoiceEngine {
-  private stt: HostConnection;
-  private tts: HostConnection;
+  private host: HostConnection;
 
   constructor(private o: HostVoiceEngineOptions) {
     const spawn = o.spawn ?? (() => forkVoiceHost(o.hostPath, o.execPath, o.addonPath));
-    this.stt = new HostConnection({ name: 'stt', spawn, idleMs: o.idleMs, log: o.log });
-    this.tts = new HostConnection({ name: 'tts', spawn, idleMs: o.idleMs, log: o.log });
+    this.host = new HostConnection({ name: 'stt', spawn, idleMs: o.idleMs, log: o.log });
   }
 
-  async transcribe(o: { pcm16: Int16Array; model: VoiceSttModelId; modelDir: string; language: string }): Promise<string> {
-    const { engine, leadMs } = STT_ENGINES[o.model];
-    const res = await this.stt.request({ type: 'transcribe', addonPath: this.o.addonPath, engine, modelDir: o.modelDir, language: o.language, pcm16: o.pcm16, ...(leadMs ? { leadMs } : {}) }, STT_TIMEOUT_MS);
+  async transcribe(o: { pcm16: Int16Array; modelDir: string; language: string }): Promise<string> {
+    const res = await this.host.request({ type: 'transcribe', addonPath: this.o.addonPath, modelDir: o.modelDir, language: o.language, pcm16: o.pcm16 }, STT_TIMEOUT_MS);
     if (!('text' in res)) throw new VoiceEngineError('inference-failed', 'voice host answered without text');
     return res.text;
   }
 
-  async speak(o: { text: string; language: SpeechLanguage; model: VoiceTtsModelId; voice: SpeechVoice; modelDir: string; steps?: number }): Promise<{ pcm16: Int16Array; sampleRate: number }> {
-    const { engine, variant, speakerId } = ttsVoice(o.model, o.voice);
-    const res = await this.tts.request({ type: 'speak', addonPath: this.o.addonPath, engine, ...(variant ? { variant } : {}), modelDir: o.modelDir, text: o.text, language: o.language, speakerId, ...(o.steps ? { numSteps: o.steps } : {}) }, TTS_TIMEOUT_MS);
-    if (!('pcm16' in res)) throw new VoiceEngineError('inference-failed', 'voice host answered without audio');
-    return { pcm16: res.pcm16, sampleRate: res.sampleRate };
+  async warm(o: { modelDir: string; language: string }): Promise<void> {
+    await this.host.request({ type: 'warm', addonPath: this.o.addonPath, modelDir: o.modelDir, language: o.language }, STT_TIMEOUT_MS);
   }
 
-  async warm(o: { kind: 'stt'; model: VoiceSttModelId; modelDir: string; language: string } | { kind: 'tts'; model: VoiceTtsModelId; voice: SpeechVoice; modelDir: string }): Promise<void> {
-    if (o.kind === 'stt') {
-      await this.stt.request({ type: 'warm', kind: 'stt', addonPath: this.o.addonPath, engine: STT_ENGINES[o.model].engine, modelDir: o.modelDir, language: o.language }, STT_TIMEOUT_MS);
-    } else {
-      const { engine, variant } = ttsVoice(o.model, o.voice);
-      await this.tts.request({ type: 'warm', kind: 'tts', addonPath: this.o.addonPath, engine, ...(variant ? { variant } : {}), modelDir: o.modelDir }, TTS_TIMEOUT_MS);
-    }
-  }
+  hold(ms: number): void { this.host.hold(Date.now() + ms); }
 
-  hold(ms: number): void {
-    const until = Date.now() + ms;
-    this.stt.hold(until);
-    this.tts.hold(until);
-  }
-
-  async shutdown(): Promise<void> {
-    this.stt.stop();
-    this.tts.stop();
-  }
+  async shutdown(): Promise<void> { this.host.stop(); }
 }

@@ -36,9 +36,9 @@
   transition: background-color .15s, color .15s;
 }
 .lb-wz-step-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; }
-.lb-wz-progress [data-status='current'] .lb-wz-dot { background: var(--ab-accent); color: #fff; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ab-accent) 22%, transparent); }
+.lb-wz-progress [data-status='current'] .lb-wz-dot { background: var(--ab-accent); color: var(--ab-on-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ab-accent) 22%, transparent); }
 .lb-wz-progress [data-status='current'] .lb-wz-step-label { color: var(--ab-fg); font-weight: 600; }
-.lb-wz-progress [data-status='done'] .lb-wz-dot { background: color-mix(in srgb, var(--ab-accent) 16%, transparent); color: var(--ab-accent); box-shadow: none; }
+.lb-wz-progress [data-status='done'] .lb-wz-dot { background: color-mix(in srgb, var(--ab-accent) 16%, transparent); color: var(--ab-accent-strong); box-shadow: none; }
 .lb-wz-progress [data-status='done'] .lb-wz-step-label { color: var(--ab-fg); }
 .lb-wz-progress button:not(:disabled):hover .lb-wz-dot { background: var(--ab-surface-3); }
 .lb-wz-progress [data-status='current'] button:not(:disabled):hover .lb-wz-dot { background: var(--ab-accent); }
@@ -111,7 +111,7 @@
 .lb-wz-card-head .lb-label { flex: 1; }
 .lb-wz-who { flex-direction: row; align-items: center; gap: 12px; }
 .lb-wz-who-text { flex: 1; min-width: 0; font-size: 15px; }
-.lb-wz .lb-wz-change { height: 26px; padding-inline: 10px; font-size: 12px; color: var(--ab-accent); }
+.lb-wz .lb-wz-change { height: 26px; padding-inline: 10px; font-size: 12px; color: var(--ab-accent-strong); }
 .lb-wz-quote {
   margin: 0; font: inherit; font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ab-fg);
   text-align: start; unicode-bidi: plaintext; max-height: 7.5em; overflow: hidden;

@@ -18,7 +18,7 @@ describe('endpoint', () => {
     expect(endsSentence('I want to')).toBe(false);
   });
 
-  it('waits longer mid-sentence, and longer still for Whisper or another language', () => {
+  it('waits longer mid-sentence, and longer still for a language other than English', () => {
     expect(endQuietMs('Done.', false)).toBe(END_SENTENCE_MS);
     expect(endQuietMs('and then', false)).toBe(END_OPEN_MS);
     expect(endQuietMs(null, false)).toBe(END_OPEN_MS);
@@ -30,14 +30,8 @@ describe('endpoint', () => {
     expect(endQuietMs('ما هي عاصمة فرنسا؟', true)).toBe(500);
     expect(endQuietMs('اشرح لي كيف تعمل الطاقة الشمسية باختصار.', true)).toBe(500);
     expect(endQuietMs('ما هو الطقس اليوم في', true)).toBe(1500);
-    expect(carefulHearing({ sttModel: 'whisper-turbo', language: 'auto' })).toBe(true);
-    expect(carefulHearing({ sttModel: 'parakeet-tdt-0.6b-v3', language: 'de' })).toBe(true);
-    expect(carefulHearing({ sttModel: 'parakeet-tdt-0.6b-v3', language: 'en' })).toBe(false);
-    expect(carefulHearing({ sttModel: 'parakeet-tdt-0.6b-v3', language: 'auto' })).toBe(false);
-    expect(carefulHearing({ sttModel: 'qwen3-asr-0.6b', language: 'auto' })).toBe(true);
-    expect(carefulHearing({ sttModel: 'parakeet-unified-en', language: 'auto' })).toBe(false);
-    expect(carefulHearing({ sttModel: 'qwen3-asr-0.6b', language: 'auto' })).toBe(true);
-    expect(carefulHearing({ sttModel: 'parakeet-unified-en', language: 'auto' })).toBe(false);
+    expect(carefulHearing('ar')).toBe(true);
+    expect(carefulHearing('en')).toBe(false);
   });
 
   it('measures a peak and calls far-below-your-voice quiet', () => {

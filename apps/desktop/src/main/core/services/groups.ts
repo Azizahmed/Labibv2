@@ -526,7 +526,7 @@ export class GroupsService {
       }, false);
       return;
     }
-    if (want.modelId && thread.modelId !== want.modelId) await chat.inOrder(thread.id, () => chat.setModel(thread.id, want.modelId));
+    if (want.modelId && (thread.modelId !== want.modelId || thread.freePick /* LABIB: a person's pick now, though the same model */)) await chat.inOrder(thread.id, () => chat.setModel(thread.id, want.modelId));
     const now = this.ctx.s.threads.require(thread.id);
     if (want.effort && now.effortId !== want.effort && (!now.efforts.length || now.efforts.some((e) => e.id === want.effort))) await chat.inOrder(thread.id, () => chat.setEffort(thread.id, want.effort));
   }

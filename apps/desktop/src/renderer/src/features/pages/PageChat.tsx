@@ -8,6 +8,7 @@ import { fileTitle } from '@appubot/chat-core';
 import { AppWindow, ArrowUp, ChevronDown, ChevronUp } from '../../components/ui/icons';
 import { BotAvatar, Icon, Menu, StatusOrb, Tooltip, cn, type MenuItem } from '../../components/ui';
 import { ChatMarkdown } from '../chat/Markdown';
+import { openInApp } from '../files/FileViewer';
 import { SEND } from '../chat/Composer';
 import { BuilderMark } from '../workflows/ChatCursors';
 import { rpc } from '../../lib/gateway';
@@ -99,6 +100,7 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
       for (const f of pagesOf(m)) {
         if (f.id === page?.id || seenPages.current.has(f.id)) continue;
         seenPages.current.add(f.id);
+        if (f.inPages === false) continue; // a visual answer of the same chat (feedback 2026-12-28 #5)
         arrived.push({ f, createdAt: m.createdAt });
       }
     }
@@ -244,7 +246,7 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
                     <div className="wf-chat-bubble" data-own={own ? '' : undefined}>
                       {text ? <ChatMarkdown text={text} streaming={m.status === 'streaming'} variant={own ? 'user' : 'assistant'} className="wf-chat-md" /> : null}
                       {built.map((f) => (
-                        <button key={f.id} type="button" className="pages-chat-open" onClick={() => onPage({ ...f, ...(threadId ? { threadId } : {}) })}>
+                        <button key={f.id} type="button" className="pages-chat-open" onClick={() => (f.inPages === false ? openInApp(f) : onPage({ ...f, ...(threadId ? { threadId } : {}) }))}>
                           <Icon icon={AppWindow} size={13} />
                           <span dir="auto" className="truncate">{fileTitle(f)}</span>
                         </button>

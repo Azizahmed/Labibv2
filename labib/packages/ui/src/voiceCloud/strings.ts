@@ -111,7 +111,6 @@ export const VOICE_CLOUD_EN: Record<string, string> = {
 
   'labib.voiceCloud.bot.row': 'Voice',
   'labib.voiceCloud.bot.default': 'As in Settings',
-  'labib.voiceCloud.bot.local': 'This computer · {model}',
   'labib.voiceCloud.bot.gone': '{voice} (no longer available)',
   'labib.voiceCloud.bot.saveError': 'Couldn’t change the agent’s voice',
 
@@ -125,7 +124,7 @@ export const VOICE_CLOUD_EN: Record<string, string> = {
   'labib.voiceCloud.why.setup': 'it isn’t fully set up',
   'labib.voiceCloud.why.reply': 'its answer couldn’t be read',
   'labib.voiceCloud.why.region': 'it isn’t offered in this country or region',
-  'labib.voiceCloud.notice.tts': '{provider} couldn’t read this ({why}), so this computer’s voice read it.',
+  'labib.voiceCloud.notice.tts': '{provider} couldn’t read this ({why}), so Labib’s voice read it.',
   'labib.voiceCloud.notice.stt': '{provider} couldn’t hear this ({why}), so this computer heard it.',
   'labib.voiceCloud.failed.tts': '{provider} couldn’t read this ({why}).',
   'labib.voiceCloud.failed.stt': '{provider} couldn’t hear this ({why}).',
@@ -240,7 +239,6 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
 
   'labib.voiceCloud.bot.row': 'الصوت',
   'labib.voiceCloud.bot.default': 'كما في الإعدادات',
-  'labib.voiceCloud.bot.local': 'هذا الكمبيوتر · {model}',
   'labib.voiceCloud.bot.gone': '{voice} (لم يعد متاحا)',
   'labib.voiceCloud.bot.saveError': 'تعذّر تغيير صوت الوكيل',
 
@@ -253,7 +251,7 @@ export const VOICE_CLOUD_AR: Record<string, string> = {
   'labib.voiceCloud.why.setup': 'إعداده غير مكتمل',
   'labib.voiceCloud.why.reply': 'تعذّرت قراءة ردّه',
   'labib.voiceCloud.why.region': 'الخدمة غير متاحة في هذا البلد أو المنطقة',
-  'labib.voiceCloud.notice.tts': 'تعذّرت القراءة عبر {provider} ({why})، فاستُخدم صوت هذا الكمبيوتر.',
+  'labib.voiceCloud.notice.tts': 'تعذّرت القراءة عبر {provider} ({why})، فاستُخدم صوت لبيب.',
   'labib.voiceCloud.notice.stt': 'تعذّر الاستماع عبر {provider} ({why})، فاستُخدم نموذج هذا الكمبيوتر.',
   'labib.voiceCloud.failed.tts': 'تعذّر على {provider} قراءة هذا ({why}).',
   'labib.voiceCloud.failed.stt': 'تعذّر على {provider} سماع هذا ({why}).',

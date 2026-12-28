@@ -1,72 +1,38 @@
 /*
  * The Messages theme (html[data-theme="messages"], the default; lib/appearance.ts `AppTheme`): a messaging app's chat.
- * Warm near-black (light: warm paper) tones, a faint wallpaper of drifting lines behind the chat, bubbles with a
+ * A faint wallpaper of drifting lines behind the chat, bubbles with a
  * hairline, a tail on the sender's side and the time inside (features/chat/Bubble.tsx), and the composer as floating
- * pieces: a round +, the field, a round send. Colours were read off the owner's reference (2026-11-12): page #121110,
- * the bot's bubble #211f1b edged #37352f, yours #161513 edged #413d38, ink #f3eee7, ticks #7dcaff.
+ * pieces: a round +, the field, a round send.
  * `classic` has no rules here: it is tokens.css and index.css as they are. This file is unlayered, so its rules win
  * over Tailwind's utilities on the same element (the hook classes below: .chat-composer-field, .chat-round…).
  */
 
 /* ---------- tokens ---------- */
+/* LABIB: made of the chosen theme's own tones, ink and accent (packages/theme), where AppuBot had warm paper of its own */
 html[data-theme="messages"] {
-  --ab-coat: color-mix(in srgb, #efece6 var(--ab-glass-opacity), transparent);
-  --ab-coat-solid: #efece6;
-  --ab-content: #f7f5f0;
-  --ab-settings-nav: #efece6;
-  --ab-popover: color-mix(in srgb, #ffffff clamp(60%, calc(95% + var(--ab-solid-boost, 0) * 35%), 100%), transparent);
-  --ab-hairline: color-mix(in srgb, #1b1a17 12%, transparent);
-
-  --ab-bg:#f7f5f0; --ab-surface:#ffffff; --ab-surface-2:rgba(38,30,16,.05); --ab-surface-3:rgba(38,30,16,.088);
-  --ab-fg:#1b1a17; --ab-fg-2:rgba(27,26,23,.76); --ab-muted:rgba(27,26,23,.64); --ab-inverse:#fbfaf7;
-  --ab-border:rgba(27,26,23,.1); --ab-border-subtle:rgba(27,26,23,.06);
-  --ab-primary:#1b1a17; --ab-primary-fg:#ffffff;
-  --ab-code-bg:rgba(38,30,16,.045);
-  --ab-composer: color-mix(in srgb, #ffffff clamp(30%, calc(96% + var(--ab-solid-boost, 0) * 66%), 100%), transparent);
-  --ab-surface-border: color-mix(in srgb, #1b1a17 13%, transparent);
-  --ab-composer-shadow: 0 6px 20px -8px rgba(40,30,10,.16), 0 1px 2px rgba(40,30,10,.05);
+  --ab-coat-solid: var(--ab-tone-side);
+  --ab-composer-shadow: 0 6px 20px -8px rgba(0,0,0,.16), 0 1px 2px rgba(0,0,0,.05);
 
   /* the bubbles: opaque, since the tail is drawn over the bubble's own corner in the same fill */
-  --ab-bubble-in:#ffffff; --ab-bubble-in-line:#e2ded5;
-  --ab-bubble-out:#ebe7de; --ab-bubble-out-line:#d5cfc2;
+  --ab-bubble-in: color-mix(in srgb, var(--ab-accent) 10%, var(--ab-tone-raised)); --ab-bubble-in-line: color-mix(in srgb, var(--ab-fg) 9%, var(--ab-bubble-in));
+  --ab-bubble-out: var(--ab-sent); --ab-bubble-out-line: var(--ab-sent);
   --ab-agent-bubble: var(--ab-bubble-in);
   --ab-user-bubble: var(--ab-bubble-out);
-  --ab-tick:#2b97e3;
-  --ab-wallpaper-line:#e9e5dc;
+  --ab-tick: currentColor;
+  --ab-wallpaper-line: color-mix(in srgb, var(--ab-fg) 6%, var(--ab-tone-page));
   /* the round buttons' rim: glass catching light from above */
   --ab-round-rim: inset 0 .5px 0 rgba(255,255,255,.9);
   /* a hairline: one device pixel on a Retina screen, a whole pixel elsewhere */
   --ab-bubble-hair: 1px;
 }
 html[data-theme="messages"].dark {
-  --ab-coat: color-mix(in srgb, #0c0b0a var(--ab-glass-opacity), transparent);
-  --ab-coat-solid: #0c0b0a;
-  --ab-content: #121110;
-  --ab-settings-nav: #0c0b0a;
-  --ab-popover: color-mix(in srgb, #262421 clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
-  --ab-hairline: color-mix(in srgb, #f3eee7 10%, transparent);
-
-  --ab-bg:#121110; --ab-surface:#211f1c; --ab-surface-2:rgba(243,238,231,.06); --ab-surface-3:rgba(243,238,231,.105);
-  --ab-fg:#f3eee7; --ab-fg-2:rgba(243,238,231,.8); --ab-muted:rgba(243,238,231,.56); --ab-inverse:#121110;
-  --ab-border:rgba(243,238,231,.085); --ab-border-subtle:rgba(243,238,231,.05);
-  --ab-primary:#f3eee7; --ab-primary-fg:#121110;
-  --ab-code-bg:rgba(243,238,231,.05);
-  --ab-composer: color-mix(in srgb, #33312e clamp(30%, calc(94% + var(--ab-solid-boost, 0) * 64%), 100%), transparent);
-  --ab-surface-border: rgba(243,238,231,.1);
   --ab-composer-shadow: 0 8px 26px -10px rgba(0,0,0,.55);
-
-  --ab-bubble-in:#211f1b; --ab-bubble-in-line:#37352f;
-  --ab-bubble-out:#161513; --ab-bubble-out-line:#413d38;
-  --ab-tick:#7dcaff;
-  --ab-wallpaper-line:#1c1b18;
+  --ab-bubble-in: color-mix(in srgb, var(--ab-accent) 13%, var(--ab-tone-raised));
   --ab-round-rim: inset 0 .5px 0 rgba(255,255,255,.2);
 }
-html[data-theme="messages"][data-glass="off"] { --ab-coat: #efece6; }
-html[data-theme="messages"][data-glass="off"].dark { --ab-coat: #0c0b0a; }
 @media (min-resolution: 2dppx) {
   html[data-theme="messages"] { --ab-bubble-hair: .5px; }
 }
-html[data-theme="messages"].dark .glass-raised { background: color-mix(in srgb, #2a2825 55%, transparent); }
 
 /* ---------- the chat's wallpaper ---------- */
 /* Long, slow lines across the chat column (ThreadView, GroupView), behind the header, the messages and the composer.
@@ -86,7 +52,7 @@ html[data-theme="messages"] {
 .chat-bubble {
   position: relative; isolation: isolate; min-width: 0;
   border: var(--ab-bubble-hair) solid var(--bubble-line); border-radius: 18px;
-  background: var(--bubble-fill); color: var(--ab-fg);
+  background: var(--bubble-fill);
   padding: 7px 13px 8px; font-size: 13px; line-height: 1.625;
 }
 .chat-bubble--in { --bubble-fill: var(--ab-bubble-in); --bubble-line: var(--ab-bubble-in-line); }
@@ -134,8 +100,6 @@ html[data-theme="messages"] {
 .chat-bubble--out[data-stamp] .chat-markdown > p:last-child::after { padding-inline-end: 19px; }
 .chat-bubble[data-stamp]:not(:has(> .chat-markdown > p:last-child)) { padding-bottom: 21px; }
 /* your message's code steps off the bubble's own tone */
-.chat-bubble--out .chat-markdown--user :not(pre) > code { background: var(--ab-surface-3); }
-.chat-bubble--out .chat-markdown--user :not(.rare-code) > pre { background: var(--ab-surface-2); }
 
 /* a reaction: a chip on the bubble's bottom edge, on its sender's side */
 .chat-reaction-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: -15px; }

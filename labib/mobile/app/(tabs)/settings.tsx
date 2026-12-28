@@ -13,8 +13,8 @@ import { entryOf, shownName } from '../../src/core/oneLabib';
 import { cloudAddress } from '../../src/core/route';
 import { teamWorkspaces } from '../../src/core/members';
 import type { LangSetting } from '../../src/core/i18n';
-import { LOOKS, type ThemeSetting } from '../../src/core/theme';
-import { setLanguage, setLook, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
+import type { ThemeSetting } from '../../src/core/theme';
+import { setLanguage, setPushPrefs, setTheme, unpair } from '../../src/platform/app';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, Button, Dot, Header, Row, Screen, SearchPill, Section, Switch } from '../../src/ui/kit';
@@ -85,7 +85,6 @@ export default function Settings() {
   const showWs = shown.kind !== 'none' && match(t('ws.settings.title'), wsName);
   const matchedTeams = teams.filter((w) => match(t('members.title'), t('members.row', { name: w.name }), t('members.row.hint')));
   const matchedThemes = THEME_OPTIONS.filter((o) => match(t('settings.appearance'), t(o.value === 'auto' ? 'settings.theme.auto' : o.value === 'light' ? 'settings.theme.light' : 'settings.theme.dark')));
-  const matchedLooks = LOOKS.filter((l) => match(t('settings.look'), t(l === 'labib' ? 'settings.look.labib' : 'settings.look.default')));
   const showVoice = match(t('vs.title'), t('vs.row.hint'));
   const matchedLangs = LANG_OPTIONS.filter((o) => match(t('settings.language'), o.value === 'auto' ? t('settings.language.auto') : o.native));
   const showPushOn = match(t('settings.notifications'), t('settings.push.on'), pushNote);
@@ -95,7 +94,7 @@ export default function Settings() {
   const showUpdate = match(t('settings.about'), t('settings.update'), t('settings.update.hint'));
 
   const anyMatched = showComputer || showComputers || showShares || showTeam || showGroups || showApps || showTasks || showWs
-    || matchedTeams.length > 0 || matchedThemes.length > 0 || matchedLooks.length > 0 || showVoice || matchedLangs.length > 0
+    || matchedTeams.length > 0 || matchedThemes.length > 0 || showVoice || matchedLangs.length > 0
     || showPushOn || showPushPrev || showDelete || showVersion || showUpdate;
 
   return (
@@ -165,20 +164,6 @@ export default function Settings() {
                 onPress={() => { void setTheme(o.value); }}
                 last={i === matchedThemes.length - 1}
                 trailing={settings.theme === o.value ? check : null}
-              />
-            ))}
-          </Section>
-        ) : null}
-
-        {matchedLooks.length ? (
-          <Section title={t('settings.look')} footer={t('settings.look.footer')}>
-            {matchedLooks.map((look, i) => (
-              <Row
-                key={look} bareIcon icon={look === 'labib' ? 'sparkle' : 'grid'}
-                label={t(look === 'labib' ? 'settings.look.labib' : 'settings.look.default')}
-                onPress={() => { void setLook(look); }}
-                last={i === matchedLooks.length - 1}
-                trailing={settings.look === look ? check : null}
               />
             ))}
           </Section>

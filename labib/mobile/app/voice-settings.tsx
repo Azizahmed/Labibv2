@@ -3,15 +3,14 @@
  * named, downloaded after install (core/voice/phonePack.ts): its size, its progress, pause and resume, Wi-Fi or mobile
  * data, the language you speak, where hearing runs (this phone, or the paired computer), and Delete. Spoken replies:
  * Labib's server reads them, asked through the paired computer, within the account's minutes: how many are left, and
- * an hour to add. The models, voices and "same as my computer" from before stay in the code (core/voice) until they
- * are deleted; this screen no longer shows them.
+ * an hour to add.
  */
 import { useRouter } from 'expo-router';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { modelSize, type PhoneVoice } from '../src/core/voice/phoneModels';
 import {
-  currentRoute, engineInfo, fullPack, loadVoice, refreshAllowance, refreshComputerVoice, removeAllModels, setPhoneVoice, usedBytes, voiceHourCheckout, voiceStore,
+  currentPack, currentRoute, engineInfo, loadVoice, refreshAllowance, refreshComputerVoice, removeAllModels, setPhoneVoice, usedBytes, voiceHourCheckout, voiceStore,
 } from '../src/platform/voice';
 import { PackStatus, useVoiceSetup } from '../src/ui/voice/VoiceSetup';
 import { devScreensAllowed } from '../src/core/devOnly';
@@ -50,7 +49,7 @@ export default function VoiceSettings() {
   }, []);
 
   const route = currentRoute();
-  const pack = fullPack();
+  const pack = currentPack();
   const used = usedBytes();
   const confirmDeleteAll = () => Alert.alert(t('vpack.deleteAll'), t('vpack.deleteAll.body', { size: size(used) }), [
     { text: t('common.cancel'), style: 'cancel' },
@@ -110,7 +109,7 @@ export default function VoiceSettings() {
           <Button variant="ghost" label={t('speech.refresh')} onPress={() => { void refreshAllowance(); }} />
         </Card>
 
-        <AppText size="note" tone="faint" auto>{t('vs.now', { what: route.hear && route.speak ? (route.hear === route.speak ? t(route.hear === 'phone' ? 'voice.where.phone' : 'voice.where.computer') : t('voice.where.mixed', { hear: t(`voice.place.${route.hear}` as never), speak: t(`voice.place.${route.speak}` as never) })) : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
+        <AppText size="note" tone="faint" auto>{t('vs.now', { what: route.hear && route.speak ? (route.hear === route.speak ? t('voice.where.computer') : t('voice.where.mixed', { hear: t(`voice.place.${route.hear}` as never), speak: t(`voice.place.${route.speak}` as never) })) : route.hear || route.speak ? t('voice.where.computer') : t('vs.computer.none') })}</AppText>
 
         {v.space ? <AppText size="note" tone="faint" auto>{t('vs.space', { free: size(v.space.free), used: size(used) })}</AppText> : null}
         {used > 0 ? <Button variant="danger" label={t('vpack.deleteAll')} onPress={confirmDeleteAll} /> : null}

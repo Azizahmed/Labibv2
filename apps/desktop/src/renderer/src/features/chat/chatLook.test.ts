@@ -1,5 +1,5 @@
 // LABIB: the chat's look of wave 3 (owner's reference wave3-01): outside the Messages theme your messages sit in a
-// quiet bubble of the theme's surface tone, the agent's replies are plain text under a line with its picture, its name
+// solid bubble of the theme's accent, the agent's replies are plain text under a line with its picture, its name
 // and what the turn took, with small icon actions under them; a spoken message is one bubble, its waveform over its
 // transcript. Since 2026-12-28 (owner): bigger type on open lines, a 40px face on every answer, your bubble solid, and
 // a team's room of its own (features/groups/RoomTalk.tsx).
@@ -13,10 +13,12 @@ const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const classes = (s: string) => s.split(/\s+/);
 
 describe("the chat's look (wave 3 #1)", () => {
-  it('puts your message in a solid bubble of the theme\'s main colour, never the agent\'s or the accent colour', () => {
+  it('puts your message in a solid bubble of the chosen theme\'s accent, never the agent\'s colour', () => {
     expect(classes(QUIET_BUBBLE)).toEqual(expect.arrayContaining(['chat-bubble-quiet', 'rounded-[20px]']));
-    expect(read('features/chat/chatLook.css')).toContain('.chat-bubble-quiet { background: var(--ab-primary); color: var(--ab-primary-fg); }');
-    expect(QUIET_BUBBLE).not.toMatch(/accent|style=/);
+    const css = read('index.css');
+    expect(css).toContain(':is(.chat-bubble-quiet, .chat-bubble-sent, .wf-chat-bubble[data-own]) { background-color: var(--ab-sent); color: var(--ab-sent-fg); }');
+    // light and dark alike: no scheme takes the accent back
+    expect(css + read('features/chat/chatLook.css')).not.toMatch(/\.dark [^{}]*chat-bubble-(quiet|sent)[^{}]*\{[^}]*background(-color)?:/);
     const sent = read('features/chat/UserMessage.tsx');
     expect(sent).toContain('<div className={`${QUIET_BUBBLE} max-w-full');
     expect(sent).not.toMatch(/sentBubble\(/);

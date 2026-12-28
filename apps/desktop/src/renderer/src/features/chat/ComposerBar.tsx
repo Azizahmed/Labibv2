@@ -2,7 +2,7 @@
 // in one model picker. They sat in a row under the composer (28px chrome buttons) until 2026-11-17 and are fields of the
 // side panel's Details tab now (features/bots/BotPanel.tsx), each the value at the end of its row.
 import { memo } from 'react';
-import { APPUBOT_AI_PROVIDER_ID, offeredModels, type Thread } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, isLabibsPick, offeredModels, type Thread } from '@appubot/protocol';
 import { effortsFor } from '@appubot/chat-core';
 import { confirm } from '../../lib/actions';
 import { setThreadEffort, setThreadFast, setThreadMode, setThreadModel, switchThreadAgent, useThreadChoices } from '../../lib/choices';
@@ -68,9 +68,10 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
   if (!thread) return null;
   // no lists from the thread yet (its agent hasn't started, or failed to): the agent's own (providers.choices), so the
   // picker stays, and a broken agent can still be switched away from
+  const ours = isLabibsPick(thread); // LABIB: picking the model Labib chose makes it the person's: it stays when Labib's choice changes
   const onChange = (n: ModelPick) => {
     if (n.providerId && n.providerId !== thread.providerId) return switchAgent(thread, n.providerId, n.modelId ?? '');
-    if (n.modelId !== undefined && n.modelId !== thread.modelId) { void setThreadModel(thread, n.modelId); onModel?.(n.modelId); }
+    if (n.modelId !== undefined && (n.modelId !== thread.modelId || ours)) { void setThreadModel(thread, n.modelId); onModel?.(n.modelId); }
     if (n.effort !== undefined && n.effort !== thread.effortId) void setThreadEffort(thread, n.effort);
     if (n.fast !== undefined && n.fast !== thread.fast) void setThreadFast(thread, n.fast);
   };
@@ -83,6 +84,7 @@ export const ThreadModelPicker = memo(function ThreadModelPicker({ thread: repor
       className={className}
       providerId={thread.providerId}
       modelId={thread.modelId ?? ''}
+      autoPicked={ours}
       effort={thread.effortId ?? ''}
       defaultEffort={defaultEffort}
       models={thread.models.length ? offeredModels(thread.providerId, thread.models) : undefined}

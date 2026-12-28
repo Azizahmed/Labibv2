@@ -1,7 +1,7 @@
 # labib/site
 
 Labib's website (`labib.bot`): Arabic at `/` (right to left), English at `/en/`, with a language switch
-on every page. Home, plans, downloads, the four legal pages, the account page and the operators' panel (`/admin/`), built with Next.js as **static files** (`output:
+on every page. Home, plans, downloads, the four legal pages, the licences, the account page and the operators' panel (`/admin/`), built with Next.js as **static files** (`output:
 'export'`). No server, no cookies, no analytics, no remote fonts: nginx serves the folder as it is.
 
 It is its own small project, **not** a member of the pnpm workspace, so the app's install and CI don't pull Next.js in.
@@ -24,14 +24,15 @@ The output is **`labib/site/out/`** (git-ignored): one `index.html` per page (`/
 ## The look
 
 The site has its own look, drawn from Saudi craft: a Sadu cloth (`lib/sadu.ts`, `components/Sadu.tsx`) and a Najdi house
-with painted doors (`House.tsx`, `Door.tsx`). Its colours, light and dark, are in `lib/palette.ts`. The font is
+with painted doors (`House.tsx`, `Door.tsx`). The brand is charcoal and white: the tokens come from `@labib/brand`, the site's own grays
+are in `lib/palette.ts`, and green (`--ok`) only says that something is available or worked. The font is
 Thmanyah from `@labib/brand` (titles Serif Display, the rest Serif Text), as is the moving mark. Pieces of the
 app keep the app's own colours (`.kit-look`). `components/Root.tsx` puts it all in every page's head. The design before
 this one is `docs/design/website-2027/`.
 
 `app/site.css` has the frame, the legal pages and the account and admin pages; `app/pages.css` has the pages about
-Labib, all inside `.lb`. A page whose `<main>` has `data-look="auto"` follows the device's light or dark until the reader
-presses the header's button (`ThemeButton.tsx`); the account page stays light. The pages read well without a script:
+Labib, all inside `.lb`. Every page opens light, whatever the device prefers. The header's button (`ThemeButton.tsx`) turns it
+dark, and the browser remembers that; `lib/look.ts` sets it in the head, before anything is drawn. The pages read well without a script:
 choosing a plan or yearly payment is radio buttons and CSS, and a script adds the offer, the team's size, the title's
 changing word (`Cast.tsx`), the example's buttons and the closing computer.
 
@@ -57,9 +58,10 @@ After changing the first screen's title, the font or the mark, draw the shared l
 | The four permission choices | the app's own words, held to `labib/packages/ui/src/appWords/strings.ts` by the same test |
 | The pre-launch offer on Starter | not in the site's files: the pricing page and the home page's line are built with Starter's own price and, once open, ask the server's public catalog (`lib/useStarterOffer.ts`, `lib/offer.ts`, `components/StarterPrice.tsx`). While the owner has the offer on there (`STARTER_OFFER`), the card shows the plan's price struck through beside the offer's, the label and the price that comes after, and the line says the offer; off or out of reach, the plan's own price. Besides the account and admin pages, the site's one request to another address: Labib's own server, with no cookie |
 | The ready teams, their agents and faces | `labib/packages/catalogue/data` and `@labib/avatar`, read at build time |
+| Licences (`/licences/`) | the app's own list, `packages/chat-core/src/credits.ts` with `credits.json` and `origin.json`, read at build time by `lib/credits.ts`; what each part does is in `labib/packages/ui/src/words/settings.ts` (`credits.used.*`). `Dockerfile.site` copies these folders too. The list reads `packages/protocol`, whose one use of zod the site doesn't need: `lib/zod.ts` stands in for it |
 | Legal pages | `docs/legal/*.md` (Arabic part, `---`, English part), rendered by `lib/legal.ts` |
 | Colours, logo, font, the site's address | `labib/packages/brand` |
-| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, with every file named there: Windows (not signed yet: the page says what Windows shows), Mac for both chips (no Apple Developer ID yet: the page says how to open it the first time), the two Linux files and the Android APK. Which devices the pages show, and in which order: `lib/devices.ts`. iPhone and the Chrome extension are "coming soon", with no link to a store |
+| Download links | `lib/site.ts`: the latest release of `Azizahmed/labib-releases`, with every file named there: Windows (not signed yet: the page says what Windows shows), Mac for both chips (no Apple Developer ID yet: the page says how to open it the first time), the two Linux files and the Android APK. Which devices the pages show, in which order, and what is ready: `lib/devices.ts`. iPhone and the Chrome extension are "coming soon", with no link to a store |
 
 ## Serving it
 
@@ -90,4 +92,5 @@ The earlier one-page site's `legal/*.html` addresses now live at `/legal/<page>/
 Next.js, React and React DOM (MIT), marked (MIT) render the pages; vitest (MIT) and TypeScript (Apache-2.0) only test
 and type-check. The shipped files contain Next.js/React's runtime, Thmanyah (its own licence, `labib/packages/brand/assets/fonts/Thmanyah-LICENSE.pdf`:
 a website needs Thmanyah's written yes, see `components/Root.tsx`), and the agents' faces from `@labib/avatar` (MIT AND Apache-2.0, the
-owner's Fluffy Avatars kit), and a few icons from Hugeicons' free set (MIT; `components/icons.ts`), the app's own set.
+owner's Fluffy Avatars kit), and a few icons from Hugeicons' free set (MIT; `components/icons.ts`), the app's own set. The
+logos of the devices are from Simple Icons (CC0; `components/DeviceLogo.tsx`); each belongs to its owner.

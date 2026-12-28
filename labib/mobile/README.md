@@ -6,8 +6,8 @@ computer's bots, chats, approvals and groups over an end-to-end encrypted channe
 through the relay when the phone is elsewhere. No chat is stored anywhere but on the computer.
 
 App identity: **Labib / لبيب**, bundle id and package `sa.labib.app`, scheme `labib` (`app.config.js`). Arabic and
-English only; Arabic is right to left. It looks like the desktop app, in light and dark: the desktop's colour tokens with
-Labib's amber from `@labib/brand`, Geist for Latin and Noto Naskh Arabic for Arabic, the bots' faces from `@labib/avatar`
+English only; Arabic is right to left. It has one look, the desktop's Mono theme, light by default,
+dark or like the phone (`src/core/theme.ts`), with Labib's logo from `@labib/brand`, Geist for Latin and Noto Naskh Arabic for Arabic, the bots' faces from `@labib/avatar`
 (drawn with react-native-svg), and the bots' cards drawn natively from `@labib/genui`'s data.
 
 ## What it does (and what it does not yet)
@@ -95,7 +95,7 @@ index.js            entry: polyfills first, then expo-router
 app/                screens (expo-router): (tabs)/{index (Threads),team,groups,approvals,settings}, pair, computers, bot/[id], group/[id],
                     hire, bot-settings/[id], plugins/[id]
 src/core/           pure logic, no React and no Expo: everything the tests cover
-  theme.ts          the desktop's tokens, light and dark; which scheme; fonts by language
+  theme.ts          the desktop's Mono theme, light and dark; which scheme; fonts by language
   cards.ts          a bot's cards: state, events (@labib/genui), charts' geometry, numbers
   forms.ts          form cards: what the phone may answer, values, dates and times, open forms
   pairing.ts        the QR / link / typed address -> PairUrlInfo
@@ -157,67 +157,55 @@ never said `home` is shown as before.
 
 ## Voice
 
-The phone does voice as the desktop does (apps/desktop/src/renderer/src/features/voice, main/core/services/voice*), with
-**the same voice as its computer**: Settings > Voice > "Same voice as <computer>" reads the computer's `settings.voice`
-(`settings.get`) and installs that pair on the phone, the same files from the same pinned URLs, checked by the same
-sha256, in the same folders (`<files>/voice-models/<dir>`, and the same `.ok` marker), then uses the same model ids,
-language and voice. When the computer's picks change the screen offers to follow. Until the phone's models are there
-it hears and reads through the computer (`voice.transcribe` / `voice.speak`) and says so.
+The phone hears as the desktop does (apps/desktop/src/renderer/src/features/voice, main/core/services/voice*), with the
+same one speech model, **Cohere Transcribe 2 Nano**: the desktop's pinned files on Android, a Core ML copy on iOS
+(`IOS_COHERE_NANO_SPEC`, src/core/voice/langDetect.ts), each checked by sha256. Nobody picks it or sees it named. On Android
+a small Whisper model tells which language is spoken (`LID_FILES`). Until the model is there the phone hears through its
+computer (`voice.transcribe`) and says so.
 
-Today the phone itself runs **Nemotron 3.5 ASR** (speech to text, the "nemo-streaming" engine) and **Kokoro** (English
-voice). **Nabra Saudi** (both sizes), the Arabic voice, reads through the paired computer: it needs espeak-ng's
-phonemes, and the app carries no espeak-ng (see below). With the user's pair (Nemotron hears, Nabra reads) the phone
-hears by itself and the computer reads every reply, Arabic and English, with its own Nabra or its cloud voice; Settings ›
-Voice says "Reads through your computer". Another model picked on the computer is shown as "not supported on phones
-yet" (`PHONE_MODELS`, src/core/voice/phoneModels.ts); the native module already has the desktop's other engines,
-untested on phones.
+The phone reads nothing itself. Replies are read by Labib's server, asked through the paired computer (`voice.speak`).
+The models and voices of earlier builds (Nemotron, Kokoro, Nabra) were taken out on 2026-12-28. Their files on a phone
+(`OLD_MODEL_DIRS`, src/core/voice/phoneModels.ts) are never deleted by themselves: Settings › Voice counts their size, and
+its Delete frees them.
 
 ### No model in the app: downloaded after install
 
-The APK carries the speech engines (sherpa-onnx, onnxruntime) but no model, so it stays small. The phone's voice is one
-download (src/core/voice/phonePack.ts): the speech model, the voice when the phone reads it, and a reader for whichever
-of Arabic and English that voice doesn't read and the phone can run (`READERS`). With the default pair that is Nemotron
-alone (682 MB); with Kokoro as the voice, Nemotron and Kokoro. Every file comes from a pinned Hugging Face revision and
-is checked by sha256. No Nabra model, and so none of espeak-ng's data, is downloaded to the phone. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte) downloads the
-first time the microphone opens, whichever side hears.
+The APK carries the speech engine (sherpa-onnx, onnxruntime) but no model, so it stays small. What the phone downloads
+(src/core/voice/phonePack.ts) is the one speech model, about 688 MB. Every file comes from a pinned Hugging Face revision
+and is checked by sha256. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte)
+downloads the first time the microphone opens, whichever side hears.
 
-- **Asked first.** The first call or dictation shows a sheet (src/ui/voice/VoiceSetup.tsx): why it downloads, each model
-  and its size, the total, Wi-Fi or mobile data, the room free; then Download (on mobile data: "when on Wi-Fi", or on
+- **Asked first.** The first call or dictation shows a sheet (src/ui/voice/VoiceSetup.tsx): why it downloads,
+  its size, Wi-Fi or mobile data, the room free; then Download (on mobile data: "when on Wi-Fi", or on
   mobile data now), "Use my computer for now" (remembered; Settings › Voice still offers it), or Not now (asks again next time).
-- **Meanwhile** the paired computer hears and reads for the phone when it can; a call that has no one to hear says it
-  starts once the voice is in, and does.
+- **Meanwhile** the paired computer hears for the phone when it can; a call that has no one to hear says it
+  starts once the download is in, and does.
 - **Resume.** A download goes on from its `.part` (the bytes hashed again, the rest asked for with a Range). Once the
   person said download, a dropped connection is tried again by itself (5 s, 15 s, 45 s, then every 2 minutes, six
   tries), and when the app comes back to the front; on mobile data only if they allowed it, else it waits for Wi-Fi.
-- **Reading.** Each piece of a reply goes to the voice for its language when that is downloaded (`readerFor`), else to
-  the main voice. Kokoro's text is the desktop's `kokoroText` (numbers as words, unknown words spelled or split).
-- **Settings › Voice**: the download as one line (progress, pause, resume, continue on mobile data), a row per model
-  (size, download, cancel, resume, download again, delete), and Delete all. A deleted model isn't downloaded again by
-  itself (`skip`); once nothing is left, the next voice use asks again.
+- **Settings › Voice**: the download as one line (progress, pause, resume, continue on mobile data) and Delete. Once
+  nothing is left, the next voice use asks again.
 - Android may stop the app's process in the background; the download then goes on when the app is opened again (no
   foreground service yet).
 
 APK size (2026-11-30, with and without Silero VAD inside; nothing else in the APK changed): the debug APK of every ABI
-406.4 MB → 404.5 MB, a release APK for arm64-v8a 72.3 MB → 70.4 MB. The voice the phone downloads instead is about
-1.38 GB (+2.3 MB of VAD); in the APK it would make a 70 MB app a 1.4 GB one. What is left of the APK's size is
+406.4 MB → 404.5 MB, a release APK for arm64-v8a 72.3 MB → 70.4 MB. The model the phone downloads instead is
+about 688 MB (+2.3 MB of VAD). What is left of the APK's size is
 mostly the engines (onnxruntime 22 MB and sherpa-onnx 4.6 MB per ABI) and React Native.
 
 | Part | Where |
 |---|---|
-| The manifest (files, URLs, sha256, folders), `VOICE_STT_ENGINES`, `voiceTtsVoice` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
-| sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0; it has no espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): recognizers, voices, Silero VAD v5 (the desktop's own file, downloaded), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
-| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces, Kokoro's text | the desktop's own files, imported by path (src/core/voice/shared.ts) |
-| The pack, its consent, resume and the reader per language; Silero VAD's pinned file | src/core/voice/phonePack.ts |
+| The manifest (files, URLs, sha256, folders), `VOICE_MODEL_SPECS` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
+| sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0; it has no espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): the recognizer, Silero VAD v5 (the desktop's own file, downloaded), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
+| VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces | the desktop's own files, imported by path (src/core/voice/shared.ts) |
+| The download, its consent and resume; Silero VAD's pinned file | src/core/voice/phonePack.ts |
 | The call loop and the speaker queue | ported from the desktop (src/core/voice/call.ts, speaker.ts) |
 | The open cards rule (questions, forms, approvals on the call screen) | src/core/voice/voiceCards.ts (the desktop's `openCards`) |
-| Screens | app/voice/[id].tsx (call), app/voice-settings.tsx, ui/voice/DictateButton.tsx (the composer's mic), ui/voice/VoiceSetup.tsx (the first-use sheet, the download's line), app/voice-test.tsx (debug: also reads English and Arabic in their own voices and hears them back) |
+| Screens | app/voice/[id].tsx (call), app/voice-settings.tsx, ui/voice/DictateButton.tsx (the composer's mic), ui/voice/VoiceSetup.tsx (the first-use sheet, the download's line), app/voice-test.tsx (debug: hears the test WAVs) |
 
 **No espeak-ng in the phone app.** espeak-ng is GPL-3.0, and on Android it would be a native library inside the APK
 (piper-phonemize's JNI library). The owner decided on 2026-12-01 to leave it out (Jadawel 1171 #37), so the APK holds no
-GPL code: no piper-phonemize, no espeak-ng, no `phonemize` in the native module. What stops working on the phone itself
-is Nabra Saudi (82M and small and fast 7M), the only voices that need espeak-ng's phonemes; they read through the
-computer instead (`computer-reads`). Hearing (Nemotron) and English reading (Kokoro) are unchanged. The desktop still
-downloads espeak-ng with its Nabra model. Two guards keep it out: `checkNoEspeak` in
+GPL code: no piper-phonemize, no espeak-ng, no `phonemize` in the native module. Two guards keep it out: `checkNoEspeak` in
 modules/labib-voice/android/build.gradle fails the build when a JNI library exports espeak-ng's functions, and
 src/core/voice/noEspeak.test.ts fails when the sources, the build script or the pack bring it back.
 
@@ -246,16 +234,12 @@ An emulator has no voice to hear, so a debug build can take a WAV file as its mi
 
 ```sh
 adb push en.wav /data/local/tmp/ && adb shell "run-as sa.labib.app sh -c 'mkdir -p files/voice-test && cp /data/local/tmp/en.wav files/voice-test/'"
-adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, reads each language, prints timings
+adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, prints timings
 adb shell am start -d 'labib://voice-test?mic=en&call=<bot id>'        # a call in which en.wav is what you say
 ```
 
-Measured on the x86_64 emulator (4 cores, 6 GB, 2026-11-29): Nemotron loads in 1.4 s and hears 7.2 s of English in
-1.5 s (4.8x real time) and 6.5 s of Arabic in 1.3 s (5.2x). Both transcripts are the desktop's word for word (one
-Arabic word differs). (Nabra on the phone, measured then at 0.9 s to load and 4.6x real time, was removed with
-espeak-ng on 2026-12-01.) Nemotron (682 MB) downloads in about 55 s.
-In a call the turn goes to the computer 30 to 60 ms after it is heard, and the first words are read about 1.1 to 1.5 s
-after that (with a fake agent that answers at once).
+In a call (measured on the x86_64 emulator, 2026-11-29) the turn goes to the computer 30 to 60 ms after it is heard. The
+speech model of today has not been timed on a phone.
 
 ## Push notifications
 

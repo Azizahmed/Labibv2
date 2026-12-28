@@ -1,21 +1,38 @@
 import { Footer, Header } from '../Chrome';
-import { FaceImg, MiniApp, Phone, Ready, roles } from '../Demo';
+import { FaceImg, Has, MiniApp, Phone, roles } from '../Demo';
+import { DeviceLogo } from '../DeviceLogo';
 import { Ground, type Kind } from '../Ground';
 import { Icon } from '../Icon';
-import { Mark } from '../Mark';
 import { Sadu } from '../Sadu';
 import { Support, Words } from '../Words';
 import { readTeam } from '@/lib/catalogue';
 import { CLOTH, STRIP } from '@/lib/sadu';
-import { deviceName, DEVICES } from '@/lib/devices';
+import { device, deviceName, DEVICES, type DeviceId } from '@/lib/devices';
 import { DOWNLOADS, href, WEB_APP } from '@/lib/site';
 import { t, type Key, type Lang } from '@/lib/strings';
 
-/** one device: its words on one side, a picture of Labib on it on the other (`turn` swaps them) */
-function Get({ id, turn = false, on = true, ground, state, name, body, pic, lang, children }: {
-  ground: Kind; id: string; turn?: boolean; on?: boolean; state: Key; name: string; body: Key; pic: React.ReactNode; lang: Lang; children?: React.ReactNode;
-}) {
-  const words = <div className="words"><Ready on={on}>{t(lang, state)}</Ready><h2 id={id}>{name}</h2><p className="lead">{t(lang, body)}</p>{children}</div>;
+/** a device's logo, its name and whether you can have it today; the address `#windows` leads here */
+function Title({ lang, id, as: H = 'h2' }: { lang: Lang; id: DeviceId; as?: 'h2' | 'h3' }) {
+  const d = device(id);
+  return <div className="dev-title"><DeviceLogo id={id} size={34} /><H id={id}>{deviceName(lang, d)}</H><Has lang={lang} state={d.state} /></div>;
+}
+
+/** what a computer needs to get Labib. The three share their rows, so buttons and notes line up whatever each one says */
+function Machine({ lang, id, children, file, needs, notes }: { lang: Lang; id: 'windows' | 'mac' | 'linux'; children: React.ReactNode; file: { file: string; mb: number }; needs: Key; notes: Key[] }) {
+  return (
+    <li>
+      <Title lang={lang} id={id} as="h3" />
+      <p>{t(lang, `download.${id}.body`)}</p>
+      <div className="ways">{children}</div>
+      <File lang={lang} {...file} needs={needs} />
+      <div>{notes.map((k) => <p key={k} className="small">{t(lang, k)}</p>)}</div>
+    </li>
+  );
+}
+
+/** words on one side, a picture of Labib there on the other (`turn` swaps them) */
+function Get({ id, turn = false, ground = 'plain', pic, children }: { id: DeviceId; turn?: boolean; ground?: Kind; pic: React.ReactNode; children: React.ReactNode }) {
+  const words = <div className="words">{children}</div>;
   const picture = <Ground on={ground} id={id} className="pic">{pic}</Ground>;
   return <section aria-labelledby={id}><div className={turn ? 'wrap get-one turn' : 'wrap get-one'}>{turn ? picture : words}{turn ? words : picture}</div></section>;
 }
@@ -33,48 +50,53 @@ export function DownloadPage({ lang }: { lang: Lang }) {
   return (
     <>
       <Header lang={lang} path="/download/" />
-      <main id="main" className="lb" data-look="auto">
+      <main id="main" className="lb">
         <div className="wrap open get-open">
           <ul className="crowd" aria-hidden="true">{crowd.map((a, i) => <li key={a.id} style={{ '--d': `${-i * 0.9}s` } as React.CSSProperties}><FaceImg agent={a} size={64} /></li>)}</ul>
           <div className="page-head"><h1>{t(lang, 'download.title')}</h1><p className="lead"><Words text={t(lang, 'download.sub')} parts={{ email: <Support /> }} /></p></div>
           <nav aria-label={t(lang, 'download.pick')}>
             <ul className="shelf">
-              {DEVICES.filter((d) => d.state !== 'devices.soon').map((d) => <li key={d.id}><a href={`#${d.id}`}><span style={{ background: d.color }}><Mark kind={d.kind} /></span><b>{deviceName(lang, d)}</b></a></li>)}
+              {DEVICES.filter((d) => d.state !== 'devices.soon').map((d) => <li key={d.id}><a href={`#${d.id}`}><DeviceLogo id={d.id} size={34} /><b>{deviceName(lang, d)}</b></a></li>)}
             </ul>
           </nav>
         </div>
         <div className="band"><Sadu grid={STRIP} cell={6} id="get-strip" /></div>
 
-        <Get lang={lang} id="windows" ground="cloth" state="devices.now" name="Windows" body="download.windows.body" pic={<MiniApp lang={lang} team={sales} />}>
-          <a className="btn main" href={DOWNLOADS.windows.url}><Icon name="download" size={19} />{t(lang, 'hero.cta')}</a>
-          <File lang={lang} {...DOWNLOADS.windows} needs="download.windows.needs" />
-          <p className="small">{t(lang, 'download.windows.how')}</p>
-        </Get>
+        <section aria-labelledby="computers">
+          <div className="wrap">
+            <div className="head"><h2 id="computers">{t(lang, 'download.computers')}</h2><p className="lead">{t(lang, 'download.computers.line')}</p></div>
+            <ul className="machines">
+              <Machine lang={lang} id="windows" file={DOWNLOADS.windows} needs="download.windows.needs" notes={['download.windows.how']}>
+                <a className="btn main" href={DOWNLOADS.windows.url}><Icon name="download" size={19} />{t(lang, 'hero.cta')}</a>
+              </Machine>
+              <Machine lang={lang} id="mac" file={DOWNLOADS.mac} needs="download.mac.needs" notes={['download.mac.how', 'download.mac.updates']}>
+                <a className="btn main" href={DOWNLOADS.mac.url}><Icon name="download" size={19} />{t(lang, 'download.mac.cta')}</a>
+                <a className="link" href={DOWNLOADS.macIntel.url}>{t(lang, 'download.mac.other')}</a>
+              </Machine>
+              <Machine lang={lang} id="linux" file={DOWNLOADS.linux} needs="download.linux.needs" notes={['download.linux.how']}>
+                <a className="btn main" href={DOWNLOADS.linux.url}><Icon name="download" size={19} />{t(lang, 'download.linux.cta')}</a>
+                <a className="link" href={DOWNLOADS.appImage.url}>{t(lang, 'download.linux.other')}</a>
+              </Machine>
+            </ul>
+          </div>
+        </section>
 
-        <Get lang={lang} id="mac" ground="#4bb5a8" turn state="devices.now" name="Mac" body="download.mac.body" pic={<div className="browser mac"><i /><i /><i /><MiniApp lang={lang} team={sales} /></div>}>
-          <div className="acts"><a className="btn main" href={DOWNLOADS.mac.url}><Icon name="download" size={19} />{t(lang, 'download.mac.cta')}</a><a className="link" href={DOWNLOADS.macIntel.url}>{t(lang, 'download.mac.other')}</a></div>
-          <File lang={lang} {...DOWNLOADS.mac} needs="download.mac.needs" />
-          <p className="small">{t(lang, 'download.mac.how')}</p>
-          <p className="small">{t(lang, 'download.mac.updates')}</p>
-        </Get>
-
-        <Get lang={lang} id="linux" ground="wall" state="devices.now" name="Linux" body="download.linux.body" pic={<Mark kind="computer" />}>
-          <div className="acts"><a className="btn main" href={DOWNLOADS.linux.url}><Icon name="download" size={19} />{t(lang, 'download.linux.cta')}</a><a className="link" href={DOWNLOADS.appImage.url}>{t(lang, 'download.linux.other')}</a></div>
-          <File lang={lang} {...DOWNLOADS.linux} needs="download.linux.needs" />
-          <p className="small">{t(lang, 'download.linux.how')}</p>
-        </Get>
-
-        <Get lang={lang} id="android" ground="#e2b948" turn state="devices.now" name="Android" body="download.android.body" pic={<Phone lang={lang} team={sales} />}>
+        <Get id="android" ground="cloth" pic={<Phone lang={lang} team={sales} />}>
+          <Title lang={lang} id="android" />
+          <p className="lead">{t(lang, 'download.android.body')}</p>
           <a className="btn main" href={DOWNLOADS.android.url}><Icon name="download" size={19} />{t(lang, 'download.android.cta')}</a>
           <File lang={lang} {...DOWNLOADS.android} needs="download.android.needs" />
           <p className="small">{t(lang, 'download.android.how')}</p>
+          <div className="next-to"><Title lang={lang} id="iphone" /><p>{t(lang, 'download.iphone.body')}</p></div>
         </Get>
 
-        <Get lang={lang} id="web" ground="#74bd83" state="devices.subscribers" name={t(lang, 'devices.web')} body="download.web.body" pic={<div className="browser"><Address>{WEB_APP.label}</Address><MiniApp lang={lang} team={sales} /></div>}>
+        <Get id="web" turn pic={<div className="browser"><Address>{WEB_APP.label}</Address><MiniApp lang={lang} team={sales} /></div>}>
+          <Title lang={lang} id="web" />
+          <p className="lead">{t(lang, 'download.web.body')}</p>
           <div className="acts"><a className="btn main" href={WEB_APP.url}>{t(lang, 'download.web.cta')}</a><a className="link" href={href(lang, '/pricing/')}>{t(lang, 'download.web.needs')}</a></div>
         </Get>
 
-        <Get lang={lang} id="chrome" ground="#a894e0" turn on={false} state="devices.soon" name={t(lang, 'devices.chrome')} body="download.chrome.body" pic={(
+        <Get id="chrome" pic={(
           <div className="browser">
             <Address>supplier.example</Address>
             <div className="withside">
@@ -82,9 +104,10 @@ export function DownloadPage({ lang }: { lang: Lang }) {
               <div className="pn"><div className="who"><FaceImg agent={writer} size={32} /><b>{writer.name[lang]}</b></div><p>{t(lang, 'download.chrome.says')}</p><div className="share"><Icon name="pages" size={15} /><span>{t(lang, 'download.chrome.sees')}</span></div></div>
             </div>
           </div>
-        )} />
-
-        <Get lang={lang} id="iphone" ground="#e98390" on={false} state="devices.soon" name="iPhone" body="download.iphone.body" pic={<Mark kind="phone" eyes="closed" />} />
+        )}>
+          <Title lang={lang} id="chrome" />
+          <p className="lead">{t(lang, 'download.chrome.body')}</p>
+        </Get>
 
         <section className="closing" aria-labelledby="next-title">
           <Sadu grid={CLOTH} cell={7} id="next-cloth" fill />

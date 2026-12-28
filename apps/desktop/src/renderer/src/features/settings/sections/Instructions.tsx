@@ -64,7 +64,7 @@ export function InstructionsSection() {
         />
       </SettingsGroup>
       <AboutYouEditor title={t('settings.page.about-you')} />
-      {/* LABIB: learning from conversations, inside a SettingsCard matching the Labib theme */}
+      {/* LABIB: learning from conversations, inside a SettingsCard */}
       {activeComputer() === 'local' ? (
         <SettingsCard>
           <div className={SETTINGS_ROW}><LearningSwitch call={call} /></div>

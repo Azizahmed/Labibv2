@@ -3,7 +3,7 @@
  * so a card reads right to left in Arabic with no second set of rules. Charts keep their own left-to-right axes.
  */
 .lb-gu {
-  --lb-c1: #ee7944; --lb-c2: #2e8eff; --lb-c3: #3f9f1f; --lb-c4: #d99a1a; --lb-c5: #8a5cf6; --lb-c6: #e0457b;
+  --lb-c1: var(--ab-accent); --lb-c2: #2e8eff; --lb-c3: #3f9f1f; --lb-c4: #d99a1a; --lb-c5: #8a5cf6; --lb-c6: #e0457b;
   --lb-gu-radius: 16px;
   width: 100%; max-width: 620px; min-width: 0; box-sizing: border-box;
   margin-inline: auto;
@@ -11,7 +11,7 @@
   background: var(--ab-surface); box-shadow: inset 0 0 0 1px var(--ab-border-subtle);
   color: var(--ab-fg); font-size: 14px; line-height: 1.45; text-align: start;
 }
-.dark .lb-gu { --lb-c1: #f58056; --lb-c2: #4c9dff; --lb-c3: #90c85b; --lb-c4: #ffb94a; --lb-c5: #b48cff; --lb-c6: #ff6f91; }
+.dark .lb-gu { --lb-c1: var(--ab-accent); --lb-c2: #4c9dff; --lb-c3: #90c85b; --lb-c4: #ffb94a; --lb-c5: #b48cff; --lb-c6: #ff6f91; }
 .lb-gu *, .lb-gu *::before, .lb-gu *::after { box-sizing: border-box; }
 .lb-gu-head { display: flex; align-items: flex-start; gap: 10px; margin-block-end: 10px; }
 .lb-gu-head:only-child { margin-block-end: 0; }
@@ -53,7 +53,7 @@
 .lb-gu-task:first-child { border-block-start: 0; }
 .lb-gu-check {
   flex-shrink: 0; width: 18px; height: 18px; margin-block-start: 1px; border-radius: 6px; border: 1.5px solid var(--ab-border);
-  display: inline-flex; align-items: center; justify-content: center; background: transparent; cursor: pointer; padding: 0; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; background: transparent; cursor: pointer; padding: 0; color: var(--ab-on-accent);
 }
 .lb-gu-check[aria-checked='true'] { background: var(--ab-accent); border-color: var(--ab-accent); }
 .lb-gu-check:disabled { cursor: default; }
@@ -226,7 +226,7 @@
 .lb-a2-check input { width: 16px; height: 16px; accent-color: var(--ab-accent); margin: 0; }
 .lb-a2-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lb-a2-chip { height: 28px; padding-inline: 12px; border-radius: 999px; border: 0; font: inherit; font-size: 13px; cursor: pointer; background: var(--ab-surface-2); color: var(--ab-fg); }
-.lb-a2-chip[aria-pressed='true'] { background: var(--ab-accent); color: #fff; }
+.lb-a2-chip[aria-pressed='true'] { background: var(--ab-accent); color: var(--ab-on-accent); }
 .lb-a2-tabs { margin-block-end: 8px; }
 .lb-a2-slider { display: flex; align-items: center; gap: 10px; }
 .lb-a2-slider input { flex: 1; accent-color: var(--ab-accent); }

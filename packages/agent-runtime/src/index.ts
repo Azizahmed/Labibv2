@@ -9,7 +9,7 @@ import { getPathEntries, getPathString, resolveExecutable, setExtraPath } from '
 import { AgentSession, authMethodInfos, type SpawnSpec } from './process';
 import { applyLoginHome, mergeEnv, restoreHostXdg, withPath, withoutEnv } from './spawn';
 import { LOGOUT_ARGS, checkLogin, logoutCli } from './login';
-import { PROFILE_HOME_ENV, openCodeSignInArgs, providerBase } from '@appubot/protocol';
+import { PROFILE_HOME_ENV, openCodeSignInArgs, profileHomeEnv, providerBase } from '@appubot/protocol';
 import { BUILTIN_PROVIDERS, DEFAULT_AUTH_COMMANDS, NODE_COMMAND, adapterCli, adapterCliName, emptyStatus, mergeBuiltin, nodeRunEnv, probeProvider, profileSpec, providerCli, providerRuntimeEnv, withBuiltinLogins } from './providers';
 import { captureBrowser, clearScratch, quirkCtx, quirksFor } from './quirks';
 import type { AgentRuntime, CreateSessionOptions, LoginEnv, ProviderSpec, ProviderStatus, RuntimeOptions, SessionInfo } from './types';
@@ -19,6 +19,7 @@ export * from './errors';
 export { elicitationContent, elicitationFields, type ElicitationAnswer, type ElicitationAsk, type ElicitationField, type ElicitationOption, type ElicitationValue } from './elicitation';
 export { APPROVAL_MODES, BUILTIN_PROVIDERS, NODE_COMMAND, RETIRED_PROVIDER_IDS, adapterCli, agentModeFor, builtinAccountLogin, builtinInstallHint, builtinKeyLogins, builtinLogins, isNoAskMode, mergeBuiltin, permissionChoice, profileSpec, probeVersion, providerModes, resolveAdapterBin, toOfferedMode, withBuiltinLogins } from './providers';
 export { maskEmail } from './login';
+export { loadSqlite, openAgentDb, returnSideFiles } from './agentDb'; // LABIB
 export { resolveExecutable, getPathEntries, getPathString, getLoginShellPath } from './path';
 export { TurnAssembler, extractConfig, mapToolKind, friendlyToolTitle } from './normalize';
 export { TerminalManager } from './terminals';
@@ -75,7 +76,7 @@ export function createAgentRuntime(opts: RuntimeOptions): AgentRuntime {
   /** the process env of an agent under a person's logins (`LoginEnv`): their home, and their saved keys */
   function withLogin(env: NodeJS.ProcessEnv, spec: ProviderSpec, login: LoginEnv | undefined): NodeJS.ProcessEnv {
     if (!login?.loginHome) return env;
-    return applyLoginHome(env, login.loginHome, Object.values(PROFILE_HOME_ENV), !!spec.profile);
+    return applyLoginHome(env, login.loginHome, Object.values(PROFILE_HOME_ENV), spec.profile && profileHomeEnv(spec.profile.of, spec.profile.home));
   }
 
   async function buildSpawnSpec(spec: ProviderSpec, extraEnv: Record<string, string> | undefined, login?: LoginEnv): Promise<SpawnSpec> {

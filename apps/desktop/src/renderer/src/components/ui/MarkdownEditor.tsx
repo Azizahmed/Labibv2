@@ -1,4 +1,4 @@
-import { memo, useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useMemo, type KeyboardEvent, type ReactNode } from 'react';
 import { CodeFrame } from '../rare/CodeBlock';
 import { markdownTokens } from './markdownTokens';
 import { firstStrongDir } from '@appubot/chat-core'; // LABIB: an editor whose text sets its direction (wave 3, #3a)
@@ -31,7 +31,8 @@ export function editorDir(value: string, placeholder?: string): 'rtl' | 'ltr' | 
   return firstStrongDir(value) ?? (placeholder ? firstStrongDir(placeholder) : null) ?? undefined;
 }
 
-export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, placeholder, accent, className, lineNumbers = true, spellCheck = false, maxLength, footer, disabled, followText = false }: {
+// LABIB: the code view takes the theme's accent, not the bot's colour (codeBlock.css)
+export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, placeholder, className, lineNumbers = true, spellCheck = false, maxLength, footer, disabled, followText = false }: {
   value: string;
   onChange: (value: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -39,8 +40,6 @@ export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, p
   label: string;
   ariaLabel: string;
   placeholder?: string;
-  /** the colour the code view's theme is made from: the bot's (outside a chat nothing sets `--ab-bot`) */
-  accent?: string;
   className?: string;
   /** off for plain-language text, where a paragraph is one long wrapped line */
   lineNumbers?: boolean;
@@ -65,7 +64,6 @@ export function MarkdownEditor({ value, onChange, onKeyDown, label, ariaLabel, p
       showLineNumbers={lineNumbers}
       data-edit
       className={className}
-      style={accent ? ({ '--ab-bot': accent } as CSSProperties) : undefined}
       footer={footer}
     >
       {/* LABIB: the text's direction on both layers, so the caret stays on its words (followText) */}

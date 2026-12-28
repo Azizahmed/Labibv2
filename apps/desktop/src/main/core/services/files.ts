@@ -4,7 +4,7 @@ import { closeSync, copyFileSync, existsSync, linkSync, mkdirSync, openSync, rea
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { machineName, newId, type Bot, type FileAttachment } from '@appubot/protocol';
+import { machineName, newId, type Bot, type FileAttachment, type Message } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 import { isVoiceFile, VOICE_DIR, VOICE_KEEP_MS, type FileRecord } from '../store';
 import { mimeFromName, RpcError } from '../util';
@@ -251,6 +251,56 @@ export class FilesService {
     return { id: r.id, name: r.name, mimeType: r.mimeType, size: r.size, url: r.url, path: r.path, caption: r.caption };
   }
 
+  /** LABIB: a page as the windows get it: its chat, when it was built and whether Pages lists it (`inPages`, always said) */
+  private pageAttachment(r: FileRecord): FileAttachment {
+    return { ...this.toAttachment(r), ...(r.threadId ? { threadId: r.threadId } : {}), createdAt: r.createdAt, inPages: r.pages === 'in' };
+  }
+
+  /** LABIB: tell the windows a page's place changed (here, or on the other computer: sync/announce.ts) */
+  pageChanged(id: string): void {
+    const rec = this.getRecord(id);
+    if (rec?.pages) this.ctx.bus.emit('file.updated', this.pageAttachment(rec));
+  }
+
+  /** LABIB: messages as the windows read them: each page's card says whether it is in Pages now, not when it was built */
+  markPages<T extends Pick<Message, 'parts'>>(messages: T[]): T[] {
+    if (!messages.some((m) => m.parts.some((p) => p.type === 'page'))) return messages;
+    const listed = new Set(this.ctx.store.files.get().flatMap((f) => (f.pages === 'in' ? [f.id] : [])));
+    return messages.map((m) => (m.parts.some((p) => p.type === 'page')
+      ? { ...m, parts: m.parts.map((p) => (p.type === 'page' ? { ...p, file: { ...p.file, inPages: listed.has(p.file.id) } } : p)) }
+      : m));
+  }
+
+  /**
+   * LABIB: "Add to Pages" and "Remove from Pages" (feedback 2026-12-28 #5), and a page shared by link, which has to be in
+   * Pages to be managed. Every version of the page (its title, in its chat) goes with it, so taking out the newest never
+   * brings an older one back. Nothing is deleted.
+   */
+  setInPages(id: string, on: boolean): FileAttachment {
+    const rec = this.getRecord(id);
+    if (!rec || rec.mimeType !== 'text/html' || !rec.threadId || !this.shownPageIds(rec.threadId, new Map()).has(id)) throw new RpcError('not_found', 'Page not found');
+    const pages = on ? 'in' : 'out';
+    const key = pageKey(rec);
+    const changed = new Set(this.ctx.store.files.get().filter((f) => f.id === id || (!!f.pages && pageKey(f) === key)).flatMap((f) => (f.pages === pages ? [] : [f.id])));
+    if (changed.size) {
+      this.ctx.store.files.update((l) => l.map((f) => (changed.has(f.id) ? { ...f, pages } : f)));
+      for (const x of changed) this.pageChanged(x);
+    }
+    return this.pageAttachment(this.getRecord(id)!);
+  }
+
+  /**
+   * LABIB: the pages from before the mark (feedback 2026-12-28 #5): only those with a sign that the person wanted them as
+   * pages stay in Pages, a live share link (`shared`) or a chat started from Pages (its title). The rest leave the list
+   * and stay in their chats and in Files. Only ever puts pages in, so two synced computers never undo each other.
+   */
+  keepOldPages(shared: readonly string[]): void {
+    const links = new Set(shared);
+    const keep = new Set(this.ctx.store.files.get().flatMap((f) => (!f.pages && f.mimeType === 'text/html' && !!f.threadId
+      && (links.has(f.id) || startedInPages(this.ctx.s.threads.get(f.threadId)?.title)) ? [f.id] : [])));
+    if (keep.size) this.ctx.store.files.update((l) => l.map((f) => (keep.has(f.id) ? { ...f, pages: 'in' as const } : f)));
+  }
+
   private shownPageIds(threadId: string, cache: Map<string, Set<string>>): Set<string> {
     let ids = cache.get(threadId);
     if (ids) return ids;
@@ -272,14 +322,14 @@ export class FilesService {
     return this.ctx.store.files.get()
       .filter((f) => !o.threadId || f.threadId === o.threadId)
       .filter((f) => !!o.pages || !isVoiceFile(f)) // LABIB: voice conversations stay in their chats, not in Files (feedback 2026-12-20 #3)
-      // LABIB: the rail's Pages: only the pages bots actually showed (`show_page`, 2026-12-19 #4)
-      .filter((f) => !shown || (f.mimeType === 'text/html' && !!f.threadId && this.shownPageIds(f.threadId, shown).has(f.id)))
+      // LABIB: the rail's Pages: only the pages the person asked for, added or shared (2026-12-28 #5), still in their chat
+      .filter((f) => !shown || (f.pages === 'in' && !!f.threadId && this.shownPageIds(f.threadId, shown).has(f.id)))
       .sort((a, b) => b.createdAt - a.createdAt)
       // LABIB: a page built again under the same title in the same chat takes the old one's place in Pages (2026-12-20 #5)
       .filter(latestPage(!!o.pages))
       .slice(0, o.limit ?? 50)
       // LABIB: a page says the chat it was shown in and when, for Pages' agent and order
-      .map((f) => (o.pages ? { ...this.toAttachment(f), ...(f.threadId ? { threadId: f.threadId } : {}), createdAt: f.createdAt } : this.toAttachment(f)));
+      .map((f) => (o.pages ? this.pageAttachment(f) : this.toAttachment(f)));
   }
 
   private register(rec: FileRecord): FileRecord {
@@ -350,8 +400,12 @@ export class FilesService {
 
   /* ---------------------------------------------------------- visual replies */
 
-  /** A bot's page (`show_page`), kept as an HTML file of its thread (it shows in Files too). */
-  storePage(title: string, html: string, threadId: string): FileAttachment {
+  /**
+   * A bot's page (`show_page`), kept as an HTML file of its thread (it shows in Files too).
+   * LABIB: in Pages when the person asked for one (`asked`) or wrote from Pages (`fromPages`), or when the page it
+   * replaces is there (the same title in the same chat); one the person took out stays out, unless they ask from Pages.
+   */
+  storePage(title: string, html: string, threadId: string, o: { asked?: boolean; fromPages?: boolean } = {}): FileAttachment {
     const id = newId('file');
     const stem = title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
     const name = safeName(`${stem || 'page'}.html`);
@@ -360,10 +414,13 @@ export class FilesService {
     const storedPath = join(dir, name);
     const buf = Buffer.from(html, 'utf8');
     const sha256 = this.storeBlobFromBytes(buf, storedPath);
+    const key = pageKey({ threadId, caption: title, name });
+    const before = this.ctx.store.files.get().filter((f) => !!f.pages && pageKey(f) === key).sort((x, y) => x.createdAt - y.createdAt).at(-1)?.pages;
+    const pages = o.fromPages || before === 'in' ? 'in' : before === 'out' ? 'out' : o.asked ? 'in' : 'no';
     const rec = this.register({
-      id, name, mimeType: 'text/html', size: buf.byteLength, url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(), sha256,
+      id, name, mimeType: 'text/html', size: buf.byteLength, url: `/files/${id}`, caption: title, storedPath, threadId, createdAt: Date.now(), sha256, pages,
     });
-    const att = this.toAttachment(rec);
+    const att = this.pageAttachment(rec);
     this.ctx.bus.emit('file.created', att);
     return att;
   }
@@ -464,12 +521,21 @@ export class FilesService {
   }
 }
 
+/** LABIB: which page a file is a version of: its chat and its title */
+const pageKey = (f: Pick<FileRecord, 'threadId' | 'caption' | 'name'>): string => `${f.threadId ?? ''}\u0000${(f.caption ?? f.name).trim().toLowerCase()}`;
+
+/**
+ * LABIB: a chat Pages started, by its title: the one Pages' own chat gives it (@labib/ui `labib.pages.chat.newTitle`, in
+ * both languages), or Labib's note that came with the message, which some agents once gave back as the chat's title.
+ */
+const startedInPages = (title?: string): boolean => !!title && (/^(New page|صفحة جديدة)$/.test(title.trim()) || /^\[Labib: the user wrote the message below in Pages\b/.test(title.trim()));
+
 /** LABIB: for Pages (`on`), the newest page of each chat and title; the list must come newest first. */
 export function latestPage(on: boolean): (f: Pick<FileRecord, 'threadId' | 'caption' | 'name'>) => boolean {
   if (!on) return () => true;
   const seen = new Set<string>();
   return (f) => {
-    const key = `${f.threadId ?? ''}\u0000${(f.caption ?? f.name).trim().toLowerCase()}`;
+    const key = pageKey(f);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

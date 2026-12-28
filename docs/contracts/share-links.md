@@ -12,7 +12,8 @@ backend's bootstrap), then `/p/` and a key of 32 random bytes as base64url (256 
 
 The page stays on the computer (PLAN: the computer holds the data; the backend never stores pages):
 `<dataDir>/labib-shares/` (0700) holds `shares.json` and a copy of each shared page (`pages/<id>.html`), both 0600, the
-core's user only. A revoke or an expiry deletes the copy.
+core's user only. A revoke or an expiry deletes the copy. A shared page is listed in Pages from then on, a visual answer
+too (`FilesService.setInPages`); the person may take it out, and the link stays in Settings › Shared pages.
 
 ## Who may do what (decided in the core, `@labib/share` host)
 

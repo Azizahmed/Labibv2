@@ -10,8 +10,8 @@
 # `pnpm install` at the repository root. On Windows it also needs CMake 3.31.6 from the SDK and
 # a repository in a short folder (C:\Users\<name>\lbr works, a T3 worktree is too deep). android/ is generated (Expo's
 # prebuild, not committed). The first build downloads sherpa-onnx 2.0.0's Android library from its GitHub release (checked by sha256;
-# modules/labib-voice/android/build.gradle). No espeak-ng (GPL-3.0) or piper-phonemize goes in: Nabra Saudi reads
-# through the paired computer, and the build fails if espeak-ng comes back (`checkNoEspeak`).
+# modules/labib-voice/android/build.gradle). No espeak-ng (GPL-3.0) or piper-phonemize goes in: the phone
+# only hears, and the build fails if espeak-ng comes back (`checkNoEspeak`).
 # Notifications: with the owner's google-services.json in labib/mobile (or GOOGLE_SERVICES_JSON=its full path) the app can
 # get them; without it everything else works (README.md, "Push notifications").
 # The APK: android/app/build/outputs/apk/debug/app-debug.apk, or apk/release/app-release.apk. The release one is signed

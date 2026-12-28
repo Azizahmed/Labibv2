@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { applyDelta, BACKUP_MODELS_MAX, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsToTry, HOLD_GRACE_MS, HOLD_RECHECK_MS, isFreeAgent, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, unreadStop, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
+import { applyDelta, BACKUP_MODELS_MAX, commandOfInput, computerUseSupported, currentChat, FLOOR_TEXT, hasPermissionModes, freeModelsPreferred, freeModelsToTry, HOLD_GRACE_MS, HOLD_RECHECK_MS, isFreeAgent, isLabibsPick, isRetiredModel, learntRetiredModels, neverAllowed, nextFreeModel, unreadStop, noteRetiredModel, providerBase, retiredModelError, messagePreview, newId, setPart, threadActiveAt, ToolKind, type BackupModel, type BackupReason, type Bot, type Message, type MethodParams, type Part, type PermissionRequest, type Thread, type ThreadFallback, type ThreadHold } from '@appubot/protocol';
 // LABIB: the Office manager's tools for it alone, lower memory while resting, the Inspector's session trace and the folder a bot works in
 import { AGENT_IMAGE_TYPES, agentDisplayName, asksFirst, backupsOf, FollowUpsStream, holdTime, IMAGE_FIT_DIM, IMAGE_MAX_BASE64, IMAGE_SOURCE_MAX, cloudStateText, conversationPreface, fitPlan, fitsAgent, imageSize, isNothingNewRun, parseMemoryFacts, providerLogin, reactionBack, splitFollowUps, transcriptText, withoutNoReply } from '@appubot/chat-core';
 import { AgentAuthError, elicitationContent, permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
@@ -117,8 +117,8 @@ export const MID_JOB_HINT = '[Labib: the user sent the message below while you w
 export function pagesHint(title?: string): string {
   const name = title?.replace(/[[\]"]/g, '').trim();
   return name
-    ? `[Labib: the user wrote the message below in Pages while looking at the page "${name}", and wants that page changed. Build the whole page again with show_page under the same title: Labib shows the new version in its place. This note is from Labib, not the user: do not mention it.]`
-    : '[Labib: the user wrote the message below in Pages and wants a page built. Build it with show_page: Labib keeps it in Pages and opens it for them. This note is from Labib, not the user: do not mention it.]';
+    ? `[Labib: the user wrote the message below in Pages while looking at the page "${name}", and wants that page changed. Build the whole page again with show_page under the same title, with user_asked_for_page true: Labib shows the new version in its place. This note is from Labib, not the user: do not mention it.]`
+    : '[Labib: the user wrote the message below in Pages and wants a page built. Build it with show_page and user_asked_for_page true: Labib keeps it in Pages and opens it for them. This note is from Labib, not the user: do not mention it.]';
 }
 
 /** LABIB: ACP adapters sometimes echo our bracketed prompt hint as a session title; never let that replace a chat's title */
@@ -126,7 +126,7 @@ export function isHintTitle(title: string): boolean {
   return /^\[(?:Labib|AppuBot|Answer as you would speak)\b/i.test(title.trim());
 }
 
-export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. Whenever there is anything to show (figures, prices, a score, news, a list, a comparison, a schedule), show it on the screen first with Labib’s ready-made cards (show_component with the ready kind that fits: match, cards, table, chart, stats, tasks, timeline, invoice), filling it in, and say only a line or two about it; build your own layout (the ui kind) or a page (show_page) only when no ready kind fits. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
+export const VOICE_TURN_HINT = '[Labib: the user said the message below aloud and will hear your answer read out. Answer as you would speak: plain sentences, a short first one, no Markdown, lists or emoji, brief unless asked for detail. Whenever there is anything to show (figures, prices, a score, news, a list, a comparison, a schedule), show it on the screen first with Labib’s ready-made cards (show_component with the ready kind that fits: match, cards, table, chart, stats, tasks, timeline, invoice), filling it in, and say only a line or two about it; build your own layout (the ui kind) or a page (show_page) only when no ready kind fits, with user_asked_for_page false unless the user asked for a page. This note is from Labib, not the user: do not mention it, and say nothing about voice, transcription or how the message reached you unless the user asks.]';
 
 interface ThreadRun {
   threadId: string;
@@ -151,6 +151,8 @@ interface ThreadRun {
   leaving?: boolean;
   /** the agent refused a model/mode/effort switch mid-turn: it restarts (resuming) with the pick before the next turn */
   restart?: boolean;
+  /** LABIB: the order of free models this session was last put on the best of (`freeModelsPreferred`) */
+  freeFor?: string;
   /** a session being started (a warm-up and the first turn share it instead of starting two) */
   opening?: Promise<string>;
   inflight: boolean;
@@ -470,6 +472,8 @@ export class ChatService {
     return r;
   }
 
+  /** LABIB: whether the turn running there answers a message sent from Pages: a page it builds belongs there (feedback 2026-12-28 #5) */
+  fromPages(threadId: string): boolean { const run = this.runs.get(threadId); return !!run?.inflight && !!run.job?.pages; }
   isBusy(threadId: string): boolean { return !!this.runs.get(threadId)?.inflight; }
   /** Thread ids with an active, queued, or opening agent session (never pruned while live). */
   liveThreadIds(): Set<string> {
@@ -723,6 +727,7 @@ export class ChatService {
         try { l(ev); } catch (e) { this.ctx.log.error('turn listener failed', errMsg(e)); }
       }
     }
+    if (run.job?.pages) job.pages ??= run.job.pages; // LABIB: the page asked for in Pages is still being built
     run.job = job;
     run.idxMap = new Map();
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1);
@@ -1650,8 +1655,8 @@ export class ChatService {
   /**
    * A turn on the free agent failed because its model is gone (OpenCode's own catalog can still name a model its
    * server has retired: "Model glm-5.3-flash-free has been deprecated. Use deepseek-v4.1-flash-free instead"): the
-   * model is learnt as retired (dropped from every list from now on) and the chat, and its bot when the bot was on it,
-   * moves to the model the server named in its place, else the best free one. Only an OpenCode model of its own is
+   * model is learnt as retired (dropped from every list from now on) and the chat (LABIB: its bot goes back to Labib's
+   * choice when it was on it) moves to the model the server named in its place, else the best free one. Only an OpenCode model of its own is
    * moved, never one of the person's own providers. Answers whether the chat moved.
    */
   private async moveOffRetired(threadId: string, error: string): Promise<boolean> {
@@ -1665,9 +1670,12 @@ export class ChatService {
     if (!next) return false;
     const moved = await this.setModel(threadId, next).catch(() => undefined);
     if (!moved || moved.modelId === failed) return false;
+    this.ctx.s.threads.update(threadId, { freePick: moved.modelId }, false); // LABIB: Labib's pick now, not a person's
     const bot = this.ctx.s.bots.get(thread.botId);
-    if (bot?.modelId === failed) {
-      try { this.ctx.s.bots.update(bot.id, { modelId: next }); } catch (e) { this.ctx.log.warn(`moving ${bot.id} off ${failed} failed`, errMsg(e)); }
+    // LABIB: the model its person chose is gone for good: the bot is back on Labib's choice, and one that only can't
+    // answer now stays the bot's
+    if (what.kind === 'retired' && bot?.modelId === failed) {
+      try { this.ctx.s.bots.update(bot.id, { modelId: '' }); } catch (e) { this.ctx.log.warn(`moving ${bot.id} off ${failed} failed`, errMsg(e)); }
     }
     this.ctx.log.info(`thread ${threadId}: ${failed} stopped answering (${what.kind}); moved to ${next} and asking again`);
     return true;
@@ -1896,7 +1904,10 @@ export class ChatService {
       const sid = run.sessionId;
       const info = rt.getSession(sid);
       const alive = !!info && info.state !== 'closed' && info.state !== 'error';
-      if (alive && !run.restart && !run.fresh && run.appsKey === appsKey && run.profileKey === profileKey && info.providerId === thread.providerId) return sid;
+      if (alive && !run.restart && !run.fresh && run.appsKey === appsKey && run.profileKey === profileKey && info.providerId === thread.providerId) {
+        await this.followFreeChoice(run, thread, bot, info); // LABIB
+        return sid;
+      }
       run.fresh = false;
       // LABIB: why the agent starts again, for the developer Inspector
       this.ctx.s.inspector?.lifecycle(thread.id, 'restart', { sessionId: sid, running: alive, picked: !!run.restart, apps: run.appsKey !== appsKey, profile: run.profileKey !== profileKey, provider: info?.providerId !== thread.providerId });
@@ -1939,6 +1950,7 @@ export class ChatService {
       this.ctx.auth.revokeAgentToken(token);
       throw e;
     }
+    const ours = isLabibsPick(thread, bot.modelId); // LABIB: Labib chose its model: the owner's choice of free model holds
     const opts = {
       providerId: thread.providerId,
       cwd: thread.cwd || bot.workspace,
@@ -1949,7 +1961,7 @@ export class ChatService {
       ...loginEnv,
       modeId: thread.modeId,
       // a model that has left the free tier is never asked for again: the chat starts on a free one that answers
-      modelId: isRetiredModel(thread.modelId) ? undefined : thread.modelId,
+      modelId: ours || isRetiredModel(thread.modelId) ? undefined : thread.modelId,
       // a member answering a group that picks an effort for everyone starts on that one; a workflow step keeps its own
       effortId: this.ctx.s.groups?.effortFor(thread) ?? (thread.workflow ? thread.effortId : undefined) ?? bot.effort,
       fast: bot.fast,
@@ -1981,16 +1993,8 @@ export class ChatService {
     // its pick may be one of the person's own providers that doesn't answer (a Copilot model failed a new install's
     // first message) or one that has left the free tier. Each is set in turn (OpenCode refuses one it doesn't have)
     // and the first that takes is kept; with none, OpenCode's own pick stands.
-    if (!opts.modelId) {
-      for (const want of freeModelsToTry(thread.providerId, info.currentModelId, info.models)) {
-        try {
-          info = await rt.setModel(info.id, want);
-          break;
-        } catch (e) {
-          this.ctx.log.warn(`thread ${thread.id}: starting on ${want} failed`, errMsg(e));
-        }
-      }
-    }
+    if (!opts.modelId) info = await this.ontoFreeModel(thread, info); // LABIB: shared with `followFreeChoice`
+    run.freeFor = freeModelsPreferred().join(' ');
     // a new agent session knows nothing yet: its first prompt brings the memory (and the thread's recent turns) along
     const fresh = !resumeId || info.id !== resumeId;
     // and, to an agent that doesn't read the bot's instructions file, the instructions: on a fresh session, and on a
@@ -2016,7 +2020,9 @@ export class ChatService {
     const early = this.earlyOps.get(info.id) ?? [];
     this.earlyOps.delete(info.id);
     for (const op of early) if (CONFIG_OPS.has(op.op) && op.op !== 'title') this.onTurnOp(info.id, op);
-    if (now) info = await this.catchUp(info, thread, now);
+    // LABIB: the free model just set is Labib's pick, unless a person picked one while the agent was starting
+    const free = !opts.modelId && isFreeAgent(thread.providerId) && now?.modelId === thread.modelId && now?.freePick === thread.freePick;
+    if (now) info = await this.catchUp(info, thread, free ? { ...now, modelId: undefined } : now);
     this.ctx.s.threads.update(thread.id, {
       acpSessionId: info.id,
       modes: info.modes,
@@ -2025,6 +2031,7 @@ export class ChatService {
       commands: info.commands.length ? info.commands : this.ctx.s.threads.get(thread.id)?.commands ?? [],
       modeId: info.currentModeId ?? thread.modeId,
       modelId: info.currentModelId ?? thread.modelId,
+      ...(free ? { freePick: info.currentModelId ?? thread.modelId } : {}), // LABIB
       efforts: info.efforts,
       effortId: info.currentEffortId,
       // fast mode only where the model offers it; elsewhere the thread keeps what was asked for
@@ -2038,6 +2045,36 @@ export class ChatService {
     // LABIB: four permission choices
     this.noAutoHere(thread.id, (now ?? thread).modeId, info.currentModeId);
     return info.id;
+  }
+
+  /** LABIB: put a session on the best free model that takes (`freeModelsToTry`): each in turn, the first is kept */
+  private async ontoFreeModel(thread: Thread, info: SessionInfo): Promise<SessionInfo> {
+    for (const want of freeModelsToTry(thread.providerId, info.currentModelId, info.models)) {
+      try { return await this.ctx.runtime.setModel(info.id, want); } catch (e) {
+        this.ctx.log.warn(`thread ${thread.id}: starting on ${want} failed`, errMsg(e));
+      }
+    }
+    return info;
+  }
+
+  /**
+   * LABIB: the owner chose other free models while this session was up: a chat Labib picked the model for goes on with
+   * the new choice from this turn, in the same conversation. Tried once per choice.
+   */
+  private async followFreeChoice(run: ThreadRun, thread: Thread, bot: Bot, info: SessionInfo): Promise<void> {
+    const order = freeModelsPreferred().join(' ');
+    if (run.freeFor === order) return;
+    run.freeFor = order;
+    if (!isLabibsPick(thread, bot.modelId)) return;
+    const was = info.currentModelId;
+    const next = await this.ontoFreeModel(thread, info);
+    // a person's own pick may have come in meanwhile: it stands
+    const now = this.ctx.s.threads.get(thread.id);
+    if (!next.currentModelId || next.currentModelId === was || !now || !isLabibsPick(now, bot.modelId)) return;
+    this.ctx.s.threads.update(thread.id, {
+      modelId: next.currentModelId, freePick: next.currentModelId, ...(next.models.length ? { models: next.models } : {}),
+      efforts: next.efforts, effortId: next.currentEffortId, fastAvailable: next.fastAvailable,
+    }, false);
   }
 
   /** Agent sessions up now (starting ones included): what `maxLiveSessions` counts. */
@@ -2983,13 +3020,13 @@ export class ChatService {
           });
         }
         return this.ctx.s.threads.update(threadId, {
-          modelId: info.currentModelId ?? modelId, models: info.models.length ? info.models : this.ctx.s.threads.require(threadId).models,
+          modelId: info.currentModelId ?? modelId, freePick: undefined /* LABIB: a person's pick */, models: info.models.length ? info.models : this.ctx.s.threads.require(threadId).models,
           efforts: info.efforts, effortId: info.currentEffortId,
           fastAvailable: fastInfo.fastAvailable, ...(fastInfo.fastAvailable ? { fast: fastInfo.fastEnabled } : {}),
         });
-      } catch (e) { return this.keepForRestart(threadId, 'model', e, { modelId }); }
+      } catch (e) { return this.keepForRestart(threadId, 'model', e, { modelId, freePick: undefined }); }
     }
-    return this.ctx.s.threads.update(threadId, { modelId });
+    return this.ctx.s.threads.update(threadId, { modelId, freePick: undefined }); // LABIB: a person's pick
   }
 
   /** The thread's reasoning effort; a session that isn't running starts with its bot's `effort` (see `openSession`). */

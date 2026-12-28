@@ -13,12 +13,14 @@
  *   refreshable). Grok has no status command.
  * - GitHub Copilot: COPILOT_GITHUB_TOKEN/GH_TOKEN/GITHUB_TOKEN, else the users in `$COPILOT_HOME/config.json`, else the
  *   GitHub CLI's user in its hosts.yml (Copilot falls back to `gh auth token`).
- * - OpenCode: `opencode auth list` (any stored or environment credential counts).
+ * - OpenCode: `opencode auth list --format json`, else its table (any stored or environment credential counts), and the
+ *   names it has stored (openCodeStore.ts): nobody is signed in only when both say so.
  */
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { ProviderAuth } from '@appubot/protocol';
+import { readOpenCodeStore, type OpenCodeStored } from './openCodeStore';
 import { killTree, processGroup, spawnCommand } from './spawn';
 
 /** A login check's answer (the runtime stamps `checkedAt`). */
@@ -43,12 +45,13 @@ const UNKNOWN: Login = { state: 'unknown' };
 const LOGGED_OUT: Login = { state: 'logged_out' };
 const MAX_OUTPUT = 64 * 1024;
 
-/** Logout per CLI, where it is a plain non-interactive command (Copilot has none, OpenCode's asks which account). */
+/** Logout per CLI, where it is a non-interactive command (Copilot has none; OpenCode's is run once per plan, `logoutOpenCode`). */
 export const LOGOUT_ARGS: Record<string, string[]> = {
   'claude-code': ['auth', 'logout'],
   codex: ['logout'],
   cursor: ['logout'],
   grok: ['logout'],
+  opencode: ['auth', 'logout'], // LABIB
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -306,6 +309,49 @@ function nameList(names: string[]): string | undefined {
 }
 
 /**
+ * LABIB: one of OpenCode's sign-ins as `opencode auth list --format json` gives it (2.6). An MCP server's sign-in is an
+ * integration too (`mcp_…`) and is no account of the person's.
+ */
+interface OpenCodeIntegration { id: string; name: string; stored: string[] }
+
+/** LABIB: `opencode auth list --format json`; undefined when the output isn't that (an older version, a failure) */
+export function parseOpenCodeAuthJson(r: CliResult): OpenCodeIntegration[] | undefined {
+  if (r.timedOut || r.error || r.code !== 0) return undefined;
+  const text = stripAnsi(r.stdout);
+  let list: unknown;
+  try {
+    list = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(list)) return undefined;
+  return list.flatMap((x) => {
+    const id = isRecord(x) ? str(x.id) : undefined;
+    if (!isRecord(x) || !id || id.startsWith('mcp_') || !Array.isArray(x.connections) || !x.connections.length) return [];
+    const stored = x.connections.flatMap((c) => (isRecord(c) && c.type === 'credential' && str(c.id) ? [str(c.id)!] : []));
+    return [{ id, name: str(x.name) ?? id, stored }];
+  });
+}
+
+/** LABIB: OpenCode signed in to these plans (none: signed out) */
+export function openCodeLogin(names: string[]): Login {
+  const plans = [...new Set(names)];
+  return plans.length ? { state: 'logged_in', account: nameList(plans)!, plans } : LOGGED_OUT;
+}
+
+/**
+ * LABIB: OpenCode's list and what it has stored, as one answer. A stored sign-in counts whatever the list says (it was
+ * late, or came back empty); signed out needs both. With the account's email known it reads as Claude Code's does:
+ * the email, then the plans it holds.
+ */
+export function mergeOpenCode(list: Login, stored: OpenCodeStored | undefined): Login {
+  const login = list.state !== 'logged_in' && stored?.names.length ? openCodeLogin(stored.names) : list;
+  if (login.state === 'logged_out' && !stored) return UNKNOWN;
+  const email = login.state === 'logged_in' ? maskEmail(stored?.email) : undefined;
+  return email ? { ...login, account: email, ...(login.account ? { plan: login.account } : {}) } : login;
+}
+
+/**
  * `opencode auth list`. v2 prints a table ("GitHub Copilot  OAuth  stored", "AnyAPI  ANYAPI_API_KEY  environment"),
  * v1 a clack list ("●  Anthropic oauth" … "└  2 credentials"). Any credential counts as logged in; the account
  * shows which model providers it has.
@@ -322,10 +368,12 @@ export function parseOpenCodeAuthList(r: CliResult): Login {
       names.push(rest.includes(' ') ? rest.replace(/\s+\S+$/, '') : rest);
       continue;
     }
-    const cols = l.split(/\s{2,}/);
-    if (cols.length >= 3 && /^(stored|environment|env|config|file)$/i.test(cols[cols.length - 1]!)) names.push(cols[0]!);
+    // LABIB: the middle column is an account's workspace name, padded to 28: a longer one runs into the last word
+    // ("OpenCode  someone@example.com's workspacestored"), which read as nobody signed in
+    const row = l.match(/^(\S.*?)\s{2,}\S.*(?:stored|environment|\s{2,}(?:env|config|file))$/i);
+    if (row) names.push(row[1]!);
   }
-  if (names.length) return compact({ state: 'logged_in', account: nameList(names) });
+  if (names.length) return openCodeLogin(names);
   if (r.code === 0) return LOGGED_OUT;
   return UNKNOWN;
 }
@@ -449,20 +497,43 @@ export async function checkLogin(providerId: string, cli: CliInvocation | undefi
       return ghUser ? { state: 'logged_in', account: `@${ghUser}`, plan: 'GitHub CLI' } : own;
     }
     case 'opencode': {
-      if (!cli) return UNKNOWN;
+      const seen = (list: Login) => mergeOpenCode(list, readOpenCodeStore({ ...env, ...cli?.env })); // LABIB: read after the list, which brings old files up to date
+      if (!cli) return seen(UNKNOWN);
       // v2's CLI otherwise starts its background service (`opencode serve --service`) and leaves it running;
-      // v1 has no --standalone, so a refusal is asked again without it.
-      const r = await run(cli, ['auth', 'list', '--standalone'], env, TIMEOUT.opencode);
-      const refused = r.code !== 0 && /standalone|unknown|unrecognized|unexpected/i.test(`${r.stdout}\n${r.stderr}`);
-      return parseOpenCodeAuthList(refused ? await run(cli, ['auth', 'list'], env, TIMEOUT.opencode) : r);
+      // v1 has no --standalone, so a refusal is asked again without it. LABIB: JSON first, the table where there is none
+      const refused = (x: CliResult) => x.code !== 0 && !x.timedOut && /standalone|format|unknown|unrecognized|unexpected/i.test(`${x.stdout}\n${x.stderr}`);
+      let r = await run(cli, ['auth', 'list', '--standalone', '--format', 'json'], env, TIMEOUT.opencode);
+      const list = parseOpenCodeAuthJson(r);
+      if (list) return seen(openCodeLogin(list.map((x) => x.name)));
+      if (refused(r)) r = await run(cli, ['auth', 'list', '--standalone'], env, TIMEOUT.opencode);
+      if (refused(r)) r = await run(cli, ['auth', 'list'], env, TIMEOUT.opencode);
+      return seen(parseOpenCodeAuthList(r));
     }
     default:
       return undefined;
   }
 }
 
+/**
+ * LABIB: OpenCode signs out of one plan at a time, named with its stored credential: all of them here, so the account is
+ * signed out. A key from the environment isn't its to remove.
+ */
+async function logoutOpenCode(cli: CliInvocation, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; message?: string }> {
+  const list = parseOpenCodeAuthJson(await run(cli, ['auth', 'list', '--standalone', '--format', 'json'], env, TIMEOUT.opencode));
+  if (!list) return { ok: false, message: 'OpenCode could not list its accounts. Try again.' };
+  const failed: string[] = [];
+  for (const x of list) {
+    for (const id of x.stored) {
+      const r = await run(cli, [...LOGOUT_ARGS.opencode!, x.id, id, '--standalone'], env, TIMEOUT.opencode);
+      if (r.code !== 0) failed.push(x.name);
+    }
+  }
+  return failed.length ? { ok: false, message: `OpenCode could not sign out of ${nameList(failed)}.` } : { ok: true };
+}
+
 /** Sign the CLI out (LOGOUT_ARGS). */
 export async function logoutCli(providerId: string, cli: CliInvocation, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; message?: string }> {
+  if (providerId === 'opencode') return logoutOpenCode(cli, env); // LABIB
   const args = LOGOUT_ARGS[providerId];
   if (!args) return { ok: false, message: 'This agent has no logout command.' };
   const go = () => run(cli, args, env, 20_000, { NO_OPEN_BROWSER: '1', NO_BROWSER: 'true' });

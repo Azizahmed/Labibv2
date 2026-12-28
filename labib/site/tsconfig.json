@@ -31,6 +31,18 @@
       ],
       "@labib/brand": [
         "../packages/brand/src/index.ts"
+      ],
+      "@labib/ui/words/settings": [
+        "../packages/ui/src/words/settings.ts"
+      ],
+      "@appubot/chat-core/*": [
+        "../../packages/chat-core/src/*.ts"
+      ],
+      "@appubot/protocol": [
+        "../../packages/protocol/src/voiceModels.ts"
+      ],
+      "zod": [
+        "./lib/zod.ts"
       ]
     },
     "allowJs": true

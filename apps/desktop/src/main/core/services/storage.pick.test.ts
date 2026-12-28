@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SettingsSchema, type Bot, type VoiceModelStatus } from '@appubot/protocol';
@@ -12,7 +12,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
 
-/** a core with files in two chats (one Ben's on a team computer), logs, three voice models and three agent folders */
+/** a core with files in two chats (one Ben's on a team computer), logs, speech models and three agent folders */
 function setup(voiceSettings: Record<string, unknown> = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'appubot-storage-pick-'));
   dirs.push(dataDir);
@@ -33,11 +33,12 @@ function setup(voiceSettings: Record<string, unknown> = {}) {
     th_ada: { id: 'th_ada', botId: 'bot_ada', title: 'Trip to Goa' },
     th_ben: { id: 'th_ben', botId: 'bot_ben', title: 'Ben stuff' },
   };
-  let models: VoiceModelStatus[] = [
-    { id: 'parakeet-unified-en', kind: 'stt', name: 'Parakeet', bytes: 600, phase: 'ready', progress: null, message: null },
-    { id: 'supertonic-3', kind: 'tts', name: 'Supertonic', bytes: 200, phase: 'ready', progress: null, message: null },
-    { id: 'whisper-turbo', kind: 'stt', name: 'Whisper', bytes: 100, phase: 'ready', progress: null, message: null },
-  ] as VoiceModelStatus[];
+  let models: VoiceModelStatus[] = [{ id: 'cohere-transcribe-2-nano', kind: 'stt', name: 'Cohere Nano', bytes: 600, phase: 'ready', progress: null, message: null }];
+  // LABIB: folders of models older versions had, beside the one there is
+  for (const [name, bytes] of [['cohere-transcribe-2-nano-int4', 600], ['supertonic-3', 200], ['whisper-turbo-int8', 100]] as const) {
+    mkdirSync(join(dataDir, 'voice-models', name), { recursive: true });
+    writeFileSync(join(dataDir, 'voice-models', name, 'model.onnx'), Buffer.alloc(bytes));
+  }
   const providers = [{ id: 'kimi', name: 'Kimi CLI', command: join(agentsDir, 'kimi', '1.0', 'kimi'), registry: { id: 'kimi', version: '1.0' } }];
   for (const [name, bytes] of [['kimi', 40], ['codex', 70], ['leftover', 10]] as const) {
     mkdirSync(join(agentsDir, name, '1.0'), { recursive: true });
@@ -49,12 +50,13 @@ function setup(voiceSettings: Record<string, unknown> = {}) {
     utimesSync(p, (Date.now() - age * DAY) / 1000, (Date.now() - age * DAY) / 1000);
   }
   const emit = vi.fn();
+  const busy = { voice: false };
   const s = {
     settings: { get: () => settings, onChange: () => () => undefined },
     files: { remove: vi.fn(async (ids: string[]) => { records = records.filter((r) => !ids.includes(r.id)); return { deleted: ids, failed: [] }; }) },
     voice: {
       status: () => ({ supported: true, models, busy: { stt: false, tts: false } }),
-      remove: vi.fn(async (id: string) => { if (id === 'supertonic-3') throw new Error('Voice is in use. Try again in a moment.'); models = models.filter((m) => m.id !== id); }),
+      remove: vi.fn(async (id: string) => { if (busy.voice) throw new Error('Voice is in use. Try again in a moment.'); models = models.filter((m) => m.id !== id); }),
     },
     providers: {
       delete: vi.fn(async (id: string) => { rmSync(join(agentsDir, id), { recursive: true, force: true }); return { ok: true }; }),
@@ -72,7 +74,7 @@ function setup(voiceSettings: Record<string, unknown> = {}) {
     store: { files: { get: () => records, update: () => undefined }, providers: { get: () => providers } },
     s,
   } as unknown as CoreCtx;
-  return { ctx, s, emit, agentsDir, logsDir, svc: new StorageService(ctx) };
+  return { ctx, s, emit, busy, dataDir, agentsDir, logsDir, svc: new StorageService(ctx) };
 }
 
 describe('StorageService list and remove', () => {
@@ -96,25 +98,26 @@ describe('StorageService list and remove', () => {
     expect(r.summary.items.find((i) => i.id === 'files')).toMatchObject({ count: 2 });
   });
 
-  it('marks the voice models voice uses now, biggest first', async () => {
-    // LABIB: the speech model named, as Labib's default is another
-    const t = setup({ sttModel: 'parakeet-unified-en' });
+  it('lists the speech model in use and the folders of the ones that are gone, biggest first', async () => {
+    const t = setup();
     expect(await t.svc.list('voice')).toEqual([
-      { id: 'parakeet-unified-en', name: 'Parakeet', bytes: 600, inUse: true },
-      { id: 'supertonic-3', name: 'Supertonic', bytes: 200, inUse: true },
-      { id: 'whisper-turbo', name: 'Whisper', bytes: 100 },
+      { id: 'cohere-transcribe-2-nano', name: 'Cohere Nano', bytes: 600, inUse: true },
+      { id: 'supertonic-3', name: 'supertonic-3', bytes: 200, at: expect.any(Number) },
+      { id: 'whisper-turbo-int8', name: 'whisper-turbo-int8', bytes: 100, at: expect.any(Number) },
     ]);
     // a speech service hears instead (LABIB: voice.cloud.stt, a provider's id): the speech model isn't in use
-    const cloud = setup({ sttModel: 'parakeet-unified-en', cloud: { stt: 'deepgram' } });
-    expect((await cloud.svc.list('voice')).find((e) => e.id === 'parakeet-unified-en')?.inUse).toBeUndefined();
+    const cloud = setup({ cloud: { stt: 'deepgram' } });
+    expect((await cloud.svc.list('voice')).find((e) => e.id === 'cohere-transcribe-2-nano')?.inUse).toBeUndefined();
   });
 
-  it('removes voice models through Voice\'s remove, says why one failed, and pushes the new status', async () => {
+  it('removes the speech model through Voice\'s remove and an old one\'s folder itself, says why one failed, and pushes the new status', async () => {
     const t = setup();
-    const r = await t.svc.remove('voice', ['whisper-turbo', 'supertonic-3', 'nope']);
-    expect(r.removed).toEqual(['whisper-turbo']);
-    expect(r.failed).toEqual(['supertonic-3', 'nope']);
+    t.busy.voice = true;
+    const r = await t.svc.remove('voice', ['whisper-turbo-int8', 'cohere-transcribe-2-nano', 'cohere-transcribe-2-nano-int4', '../agents', 'nope']);
+    expect(r.removed).toEqual(['whisper-turbo-int8']);
+    expect(r.failed).toEqual(['cohere-transcribe-2-nano', 'cohere-transcribe-2-nano-int4', '../agents', 'nope']);
     expect(r.error).toBe('Voice is in use. Try again in a moment.');
+    expect(readdirSync(join(t.dataDir, 'voice-models')).sort()).toEqual(['cohere-transcribe-2-nano-int4', 'supertonic-3']);
     expect(t.emit).toHaveBeenCalledWith('voice.status', expect.objectContaining({ models: expect.any(Array) }));
   });
 

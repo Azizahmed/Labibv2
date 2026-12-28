@@ -1,6 +1,7 @@
 /** What the pages show of the app: its window with a sales team on one job, the approval card, a phone, a quotation. */
 import type { Lang, Key } from '@/lib/strings';
 import { t } from '@/lib/strings';
+import type { DeviceState } from '@/lib/devices';
 import { faceSrc, type Team, type TeamAgent } from '@/lib/catalogue';
 import { Face } from './Face';
 import { Icon } from './Icon';
@@ -101,5 +102,5 @@ export function Phone({ lang, team }: { lang: Lang; team: Team }) {
   );
 }
 
-/** whether you can have it today: open eyes for yes, closed for later */
-export const Ready = ({ on, children }: { on: boolean; children: React.ReactNode }) => <span className={on ? 'eyes-key' : 'eyes-key soon'}><Mark eyes={on ? 'open' : 'closed'} />{children}</span>;
+/** whether you can have it today, in words and with a dot: green for yes, dark for subscribers, hollow for later */
+export const Has = ({ lang, state }: { lang: Lang; state: DeviceState }) => <span className={`status ${{ 'devices.now': 'done', 'devices.subscribers': '', 'devices.soon': 'free' }[state]}`}>{t(lang, state)}</span>;

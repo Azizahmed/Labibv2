@@ -283,7 +283,7 @@ function BotCardHead({ part, botName, expired, name, setName, problem, disabled 
  * as the bot's bubble, what you sent as yours (a secret as dots). A decision or a setup step (a Vault item, an app or
  * Telegram connected, a bot, routine or goal allowed, any of them declined) leaves one quiet line.
  */
-function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent | null; botColor?: string }) {
+function AnsweredForm({ part, sent }: { part: QuestionPart; sent: Sent | null }) {
   const form = part.form!;
   const declined = part.declined ?? sent?.declined ?? false;
   const values = part.values ?? sent?.values ?? {};
@@ -291,7 +291,7 @@ function AnsweredForm({ part, sent, botColor }: { part: QuestionPart; sent: Sent
     const rows = declined ? [] : formAnswerRows(form.fields, values);
     // LABIB: in the interface's language
     const answer = declined ? declinedWords(form) : rows.length ? rows.map((r) => `${coreWords(r.label)}: ${r.value}`).join('\n') : t('labib.chat.form.sent');
-    return <AnsweredExchange ask={formTitleWords(formTitle(part), form)} answer={answer} botColor={botColor} />;
+    return <AnsweredExchange ask={formTitleWords(formTitle(part), form)} answer={answer} />;
   }
   const savedName = sent?.savedName ?? form.vault?.saved.find((s) => s.id === part.savedId)?.name;
   // what it was about: the bot, the routine, the goal, what was turned down
@@ -377,7 +377,8 @@ function AppCardBody({ part, botName, botId, expired, onDecline, busy }: { part:
 }
 
 /** `expired`: the turn ended without an answer, so the card no longer goes anywhere. `botId`: the card's bot (an app card switches its apps). */
-export function FormCard({ part, botName, botId, botColor, expired }: { part: QuestionPart; botName: string; botId?: string; botColor?: string; expired: boolean }) {
+// LABIB: no bot colour here: an answer is the theme's accent (Answered.tsx)
+export function FormCard({ part, botName, botId, expired }: { part: QuestionPart; botName: string; botId?: string; expired: boolean }) {
   useLocale(); // LABIB: drawn again in the new language
   const form = part.form!;
   const vault = form.kind === 'vault' ? form.vault : undefined;
@@ -397,7 +398,7 @@ export function FormCard({ part, botName, botId, botColor, expired }: { part: Qu
 
   const problems = useMemo(() => ({ ...formProblems(form, values), ...serverProblems }), [form, values, serverProblems]);
   const answered = part.answer !== undefined || !!sent;
-  if (answered) return <AnsweredForm part={part} sent={sent} botColor={botColor} />;
+  if (answered) return <AnsweredForm part={part} sent={sent} />;
 
   const disabled = expired || !!busy;
   const set = (id: string, v: FormValue) => {

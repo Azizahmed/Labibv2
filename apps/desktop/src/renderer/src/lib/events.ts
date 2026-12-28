@@ -13,6 +13,7 @@ import { knowledgeChanged } from '../features/files/ReferenceFiles'; // LABIB: a
 import { createOutwardNotices, heldNow, setNetHold } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
 import { rpc } from './gateway';
 import { remember } from './remembered';
+import { pagesChanged } from '../features/pages/pagesNav'; // LABIB: Pages reads its list again
 import { workflowDeleted, workflowFolders, workflowRun, workflowUpdated, workflowVersions } from '../features/workflows/workflowsClient';
 import { workflowChatEdited, workflowChatUpdated } from '../features/workflows/workflowChatClient';
 import { forgetChoices } from '../features/providers/useChoices';
@@ -393,6 +394,18 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     case 'file.created': {
       const f = payload as P<'file.created'>;
       setState((s) => ({ files: [f, ...s.files.filter((x) => x.id !== f.id)].slice(0, 100) }));
+      if (f.mimeType === 'text/html') pagesChanged(f); // LABIB
+      return;
+    }
+    case 'file.updated': { // LABIB: a page put in Pages or taken out: its card in the chat says so (feedback 2026-12-28 #5)
+      const f = payload as P<'file.updated'>;
+      setState((s) => ({ files: s.files.map((x) => (x.id === f.id ? { ...x, inPages: f.inPages } : x)) }));
+      pagesChanged(f);
+      const conv = f.threadId ? getState().convo[f.threadId] : undefined;
+      for (const m of conv ? Object.values(conv.byId) : []) {
+        if (!m.parts.some((p) => p.type === 'page' && p.file.id === f.id)) continue;
+        updateMessage(f.threadId!, m.id, (x) => { x.parts = x.parts.map((p) => (p.type === 'page' && p.file.id === f.id ? { ...p, file: { ...p.file, inPages: f.inPages } } : p)); });
+      }
       return;
     }
     case 'settings.updated':

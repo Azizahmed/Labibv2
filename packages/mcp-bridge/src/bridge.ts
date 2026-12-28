@@ -129,7 +129,8 @@ server.registerTool('send_file', { description: U.send_file.description, inputSc
 });
 server.registerTool('show_page', { description: U.show_page.description, inputSchema: U.show_page.input.shape }, async (a) => {
   // LABIB: on a cloud computer the page's id comes back, for share_page
-  try { await waitConnected(); const r = await client.call('agent.showPage', a); return text(`Shown in the chat (${r.bytes} bytes).${r.id && process.env.APPUBOT_CLOUD === '1' ? ` Its page_id, if the user wants a link to it (share_page): ${r.id}` : ''}`); } catch (e) { return err(e); }
+  // and whether it went to Pages (`user_asked_for_page`)
+  try { await waitConnected(); const r = await client.call('agent.showPage', { title: a.title, html: a.html, ...(a.user_asked_for_page ? { asked: true } : {}) }); return text(`Shown in the chat${r.inPages ? ' and kept in Pages' : ''} (${r.bytes} bytes).${r.id && process.env.APPUBOT_CLOUD === '1' ? ` Its page_id, if the user wants a link to it (share_page): ${r.id}` : ''}`); } catch (e) { return err(e); }
 });
 // LABIB: Share links (labib/packages/share), a cloud computer's alone: each tool one `agent.share.*` call; the core decides
 // by this session's bot id and the person's answer on the card

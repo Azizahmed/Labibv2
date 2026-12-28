@@ -122,8 +122,8 @@ describe('a team member reaches only their own bots and shared ones', () => {
     bo.events.length = 0;
     core.services.chat.send({ botId: boBot.id, text: 'again', attachments: [], images: [] });
     await until(() => core.services.threads.messages(boThread).filter((m) => m.role === 'agent' && m.status === 'complete').length >= 2);
-    const file = core.services.files.storePage('Bo’s page', '<p>secret</p>', boThread);
-    const shownPage = core.services.files.storePage('Bo’s shown page', '<p>shown</p>', boThread);
+    const file = core.services.files.storePage('Bo’s page', '<p>secret</p>', boThread, { asked: true });
+    const shownPage = core.services.files.storePage('Bo’s shown page', '<p>shown</p>', boThread, { asked: true });
     core.services.chat.appendPart(boThread, { type: 'page', title: 'Bo’s shown page', file: shownPage });
     await bo.call('system.ping');
     await cy.call('system.ping');
@@ -142,6 +142,11 @@ describe('a team member reaches only their own bots and shared ones', () => {
     const boPages = ((await bo.call('files.list', { limit: 5000, pages: true })).result as { id: string }[]).map((f) => f.id);
     expect(boPages).toContain(shownPage.id);
     expect(boPages).not.toContain(file.id);
+    // nor does another member take a page out of Pages
+    expect((await cy.call('files.setInPages', { id: shownPage.id, inPages: false })).error?.code).toBe('forbidden');
+    expect((await bo.call('files.setInPages', { id: shownPage.id, inPages: false })).ok).toBe(true);
+    await cy.call('system.ping');
+    expect(cy.events.filter(about)).toEqual([]);
   });
 
   it('a bot its owner shares is open to every member’s chats, on its owner’s logins, and changing it stays with its owner', async () => {

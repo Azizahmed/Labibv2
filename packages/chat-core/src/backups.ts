@@ -2,7 +2,7 @@
  * Backup models (`Bot.backups`): the ones offered to a bot that has none yet, from the agents this computer can run
  * now. Pure.
  */
-import { BACKUP_MODELS_MAX, isFreeAgent, providerBase, type BackupModel, type Bot, type Provider, type ProviderLimits, type Settings } from '@appubot/protocol';
+import { BACKUP_MODELS_MAX, FREE_MODELS_ACCOUNT, isFreeAgent, providerBase, type BackupModel, type Bot, type Provider, type ProviderLimits, type Settings } from '@appubot/protocol';
 import { limitsForModel } from './limits';
 
 /** the backups a bot's turns go to: its own list when it has one, else the default list in Settings */
@@ -72,7 +72,7 @@ export function suggestBackups(own: Pick<BackupModel, 'providerId' | 'modelId'>,
   const taken = (id: string) => id === own.providerId || have.some((h) => h.providerId === id);
   const usable = providers.filter((p) => canBackUp(p) && !taken(p.id));
   const base = providerBase(own.providerId);
-  const sameAgent = usable.filter((p) => providerBase(p.id) === base).map((p): BackupModel => ({ providerId: p.id, ...(own.modelId ? { modelId: own.modelId } : {}) }));
+  const sameAgent = usable.filter((p) => providerBase(p.id) === base).map((p): BackupModel => ({ providerId: p.id, ...(own.modelId && p.auth?.account !== FREE_MODELS_ACCOUNT ? { modelId: own.modelId } : {}) })); // LABIB: OpenCode with no account has only its free models
   const others = usable
     .filter((p) => providerBase(p.id) !== base && !isFreeAgent(p.id))
     .sort((a, b) => rank(a) - rank(b))

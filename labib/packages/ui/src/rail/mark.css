@@ -1,0 +1,2 @@
+/* The mark's two pictures (Mark.tsx): the one for the app's own light or dark (`.dark` on <html>), whatever the system's */
+html.dark .lb-on-light, html:not(.dark) .lb-on-dark { display: none; }

@@ -5,7 +5,7 @@
 // shortcut, 12/24-hour times, the empty chat's animated background, and whether a chat shows the bot's work as a trail.
 // The scheme, the theme and the app icon are this computer's settings; everything else stays on this device (lib/appearance.ts).
 import { APP_ICONS, type AppIcon, type Settings } from '@appubot/protocol';
-import { DEFAULT_PALETTE, PALETTES, isBuiltInPalette, paletteOf, type Palette, type PaletteScheme } from '@appubot/theme';
+import { DEFAULT_PALETTE, PALETTES, accentFill, isBuiltInPalette, paletteOf, type Palette, type PaletteScheme } from '@appubot/theme';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button, Icon, Select, SettingsSegmented, Switch, cn } from '../../../components/ui';
 import { ImageIcon, X } from '../../../components/ui/icons';
@@ -19,7 +19,7 @@ import { INTERFACE_SIZES, useInterfaceSize } from '../interfaceSize';
 import { Slider } from '../Slider';
 import { updateMacSettings, useMacSetting } from '../../../lib/thisMac';
 import { SectionLoading, SettingRow, SettingsCard, SettingsGroup } from './shared';
-import { FontTiles, ThemeTiles as LabibThemeTiles, labibTheme, useLabibTheme } from '@labib/ui/theme'; // LABIB: Labib theme & selectable fonts
+import { FontTiles } from '@labib/ui/theme'; // LABIB: selectable fonts
 import { DIM_MAX, DIM_MIN, WALLPAPERS, type ChatBackground, type Wallpaper } from '@appubot/chat-core';
 import { drawChatBackground, wallpaperSource } from '../../chat/chatBackgroundCanvas';
 import { clearChatPicture, pickChatPicture, useChatPictureState } from '../../../lib/chatPicture';
@@ -37,9 +37,8 @@ const NO_CUSTOM: readonly Palette[] = [];
 function Wireframe({ colors, dark }: { colors: PaletteScheme; dark: boolean }) {
   const ink = (pct: number) => ({ fill: `color-mix(in srgb, ${colors.ink} ${pct}%, transparent)` });
   const line = ink(dark ? 13 : 11);
-  const bubble = dark ? { fill: colors.raised } : ink(8);
-  // dark draws the accent a step down, so the tile doesn't glare
-  const mine = { fill: dark ? `color-mix(in srgb, ${colors.accent} 79%, #000)` : colors.accent };
+  const mine = { fill: accentFill(colors.accent).fill };
+  const bubble = { fill: `color-mix(in srgb, ${colors.accent} ${dark ? 13 : 10}%, transparent)` };
   return (
     <svg viewBox="0 0 120 72" aria-hidden className="block size-full" preserveAspectRatio="none">
       <rect width="120" height="72" fill={colors.page} />
@@ -77,11 +76,6 @@ export function withThemeBack(custom: readonly Palette[], theme: Palette, at: nu
  */
 function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly Palette[]; dark: boolean }) {
   const t = useT();
-  const activeLabibTheme = useLabibTheme();
-  const pickPalette = (id: string) => {
-    if (activeLabibTheme === 'labib') labibTheme.set('default');
-    void updateMacSettings({ palette: id });
-  };
   const nameOf = (p: Palette) => (!isBuiltInPalette(p.id) ? p.name : t(`appearance.theme.${p.id}`)); // LABIB: the default one too ("Orange theme", feedback 2026-12-20 #1)
   // gone at once, with Undo on a toast: back in its place, and on screen again if it was
   const remove = (p: Palette) => {
@@ -103,7 +97,7 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
   return (
     <div role="radiogroup" aria-label={themeTitle()} className="grid w-full grid-cols-4 gap-3">
       {[...PALETTES, ...custom].map((p) => {
-        const on = activeLabibTheme !== 'labib' && p.id === value;
+        const on = p.id === value;
         const name = nameOf(p);
         return (
           <div key={p.id} className="relative min-w-0">
@@ -112,7 +106,7 @@ function ThemeTiles({ value, custom, dark }: { value: string; custom: readonly P
               role="radio"
               aria-checked={on}
               aria-label={name}
-              onClick={() => pickPalette(p.id)}
+              onClick={() => void updateMacSettings({ palette: p.id })}
               className="group flex w-full flex-col gap-2 text-start outline-none"
             >
               <span className={tileFrame(on)}><Wireframe colors={dark ? p.dark : p.light} dark={dark} /></span>
@@ -282,7 +276,7 @@ export function AppearanceSection() {
   const t = useT();
   const loaded = useStore((s) => !!s.settings);
   // the colour scheme is this app's own (this Mac's setting), also with an AppuBot computer on screen
-  const scheme = useMacSetting((s) => s.theme, 'system' as Theme);
+  const scheme = useMacSetting((s) => s.theme, 'light' as Theme);
   const prefs = useAppearancePrefs();
   const systemSolid = useSystemSolid();
   const dark = useIsDark();
@@ -305,11 +299,6 @@ export function AppearanceSection() {
 
   return (
     <div className="space-y-6">
-      {/* LABIB: Labib brand theme (sage green / warm cream), alongside AppuBot palettes */}
-      <SettingsGroup title={t('labib.theme.title')} description={t('labib.theme.desc')} bare>
-        <LabibThemeTiles dark={dark} />
-      </SettingsGroup>
-
       <SettingsGroup title={colorSchemeTitle()} bare>
         <div className="pt-1"><SchemeTiles value={scheme} palette={palette} /></div>
       </SettingsGroup>

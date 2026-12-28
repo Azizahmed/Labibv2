@@ -75,7 +75,7 @@ function Item({ item, bot, threadId }: { item: CanvasItem; bot: Bot; threadId: s
     case 'app': return <McpAppCard part={part} bridge={mcpAppsBridge} />;
     case 'page': return <PagePart part={part} />;
     case 'question': return part.form
-      ? <FormCard part={part} botName={bot.name} botId={bot.id} botColor={bot.color} expired={!live} />
+      ? <FormCard part={part} botName={bot.name} botId={bot.id} expired={!live} />
       : <QuestionCard part={part} botName={bot.name} expired={!live} />;
   }
 }

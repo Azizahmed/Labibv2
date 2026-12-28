@@ -14,13 +14,13 @@ import { callComputer } from '../../../src/platform/app';
 import { haptics } from '../../../src/platform/haptics';
 import { AgentContents } from '../../../src/ui/AgentContents';
 import { useApp, useWords } from '../../../src/ui/hooks';
-import { AppText, Button, Header, Screen } from '../../../src/ui/kit';
+import { AppText, atSide, Button, Header, Screen } from '../../../src/ui/kit';
 import { makeStyles, radius, space, useTheme } from '../../../src/ui/theme';
 import { shareDate } from '../../shared-pages';
 
 export default function ShareAgent() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { t, lang } = useWords();
+  const { t, lang, rtl } = useWords();
   const { c } = useTheme();
   const s = useStyles();
   const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
@@ -64,7 +64,7 @@ export default function ShareAgent() {
         {share ? (
           <View style={{ gap: space.md }}>
             <View style={s.link}>
-              <AppText size="small" selectable numberOfLines={2} style={{ writingDirection: 'ltr', textAlign: 'left' }}>{share.url}</AppText>
+              <AppText size="small" selectable numberOfLines={2} style={atSide('ltr', rtl)}>{share.url}</AppText>
             </View>
             <Button icon="link" label={t('agentShare.send')} onPress={() => send(share.url)} />
             <AppText size="small" tone="fg2">{t('agentShare.linkBody', { date: shareDate(share.expiresAt, lang) })}</AppText>

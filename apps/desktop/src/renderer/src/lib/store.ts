@@ -418,7 +418,9 @@ const initial: AppState = {
   convo: {}, convoLru: [],
   selectedBotId: null, selectedGroupId: null, selectedThreadId: null, threadPick: keptTabs.picks, chatTabs: keptTabs.tabs, unread: initialUnread, unreadCount: loadUnreadCount(initialUnread),
   rightOpen: false, rightTab: 'threads', rightWidth: 380, sidebarWidth: SIDEBAR_WIDTH,
-  settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null, messengers: [], catalogs: {}, searchQuery: '', appsView: 'browse', modal: null, quitPrompt: null, toasts: [], nativeDark: false,
+  settingsSection: null, settingsTarget: null, appsOpen: false, sideView: null, mainPage: null, messengers: [], catalogs: {}, searchQuery: '', appsView: 'browse', modal: null, quitPrompt: null, toasts: [],
+  // LABIB: the system's from the start, so a dark one the person follows doesn't show a light frame until main answers
+  nativeDark: typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches,
   voiceMode: null, // LABIB: no Crisp support chat widget
 };
 

@@ -9,11 +9,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-/** Labib's mark (the owner's new logo, 2026-12-16; @labib/brand LOGO_COLORS): full-bleed sage tile with cream eyes. */
-const MARK_SAGE = '#6B8F73';
-/** the desktop's page tones (packages/theme tokens.css `--ab-tone-page`), light and dark: the splash and the window behind the app */
-const PAGE_LIGHT = '#FDFDFD';
-const PAGE_DARK = '#121212';
+/** the tile of Labib's mark (the owner's logo, 2026-12-28; @labib/brand LOGO_COLORS): charcoal, with white eyes */
+const MARK_TILE = '#2e3136';
+/** the app's page, light and dark (src/core/theme.ts MONO): the splash and the window behind the app */
+const PAGE_LIGHT = '#fcfcfc';
+const PAGE_DARK = '#151515';
 
 const fileFor = (envName, fallback) => {
   const fromEnv = process.env[envName];
@@ -31,7 +31,7 @@ module.exports = {
   version: '0.2.7',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  // light and dark like the desktop, following the phone (Settings > Appearance overrides it inside the app)
+  // light, dark or like the phone, chosen in Settings > Appearance; before the app has read it, the splash is the phone's
   userInterfaceStyle: 'automatic',
   backgroundColor: PAGE_LIGHT,
   // Arabic and English only (docs/PLAN.md, decision 12); the OS shows the app's name and the permission texts in either
@@ -58,7 +58,7 @@ module.exports = {
       // the icons are made by scripts/make-assets.py from the brand's master picture of the mark
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/adaptive-icon-mono.png',
-      backgroundColor: MARK_SAGE,
+      backgroundColor: MARK_TILE,
     },
     // RECORD_AUDIO: voice calls and dictation (modules/labib-voice); the app says why before Android asks
     permissions: ['android.permission.CAMERA', 'android.permission.POST_NOTIFICATIONS', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'],
@@ -77,18 +77,17 @@ module.exports = {
     ],
     [
       'expo-notifications',
-      { icon: './assets/notification-icon.png', color: MARK_SAGE },
+      { icon: './assets/notification-icon.png', color: MARK_TILE },
     ],
     [
       'expo-splash-screen',
       {
-        // Labib's mark (the app icon) on the desktop's page tone, light or dark: its own cream ring inside the sage reads
-        // on both (assets/brand/splash-mark.png, scripts/make-assets.py)
+        // Labib's mark on the app's page: the charcoal tile in light, reversed to a white one in dark (scripts/make-assets.py)
         image: './assets/brand/splash-mark.png',
         imageWidth: 128,
         resizeMode: 'contain',
         backgroundColor: PAGE_LIGHT,
-        dark: { image: './assets/brand/splash-mark.png', backgroundColor: PAGE_DARK },
+        dark: { image: './assets/brand/splash-mark-dark.png', backgroundColor: PAGE_DARK },
       },
     ],
     // a debug APK that carries its JS (LABIB_BUNDLE_DEBUG=1, scripts/build-android.sh)
@@ -104,7 +103,7 @@ module.exports = {
   extra: {
     // the EAS project is created by the owner (`eas init`); until then builds are local
     eas: { projectId: process.env.EAS_PROJECT_ID },
-    accent: MARK_SAGE,
-    accentLight: MARK_SAGE,
+    accent: MARK_TILE,
+    accentLight: MARK_TILE,
   },
 };

@@ -90,11 +90,12 @@ export function loginHomeEnv(home: string): Record<string, string> {
 /**
  * Put an agent process under a login home (`LoginEnv.loginHome`): `HOME` and the XDG folders there, and every agent's
  * config-folder variable (`profileVars`: protocol `PROFILE_HOME_ENV`'s values) cleared so the agent's default under
- * that home applies, unless `keepProfileVar` (a profile of the agent's: its folder is the person's own).
+ * that home applies, unless `profileEnv` (a profile of the agent's: its folder is the person's own).
+ * LABIB: `profileEnv` (protocol `profileHomeEnv`) goes in last: OpenCode's folder variables are XDG ones the home sets too.
  */
-export function applyLoginHome(env: NodeJS.ProcessEnv, home: string, profileVars: Iterable<string>, keepProfileVar = false, platform: Platform = process.platform): NodeJS.ProcessEnv {
-  const out = withoutEnv(env, keepProfileVar ? [] : profileVars, platform);
-  Object.assign(out, loginHomeEnv(home));
+export function applyLoginHome(env: NodeJS.ProcessEnv, home: string, profileVars: Iterable<string>, profileEnv?: Record<string, string>, platform: Platform = process.platform): NodeJS.ProcessEnv {
+  const out = withoutEnv(env, profileEnv ? [] : profileVars, platform);
+  Object.assign(out, loginHomeEnv(home), profileEnv);
   return out;
 }
 

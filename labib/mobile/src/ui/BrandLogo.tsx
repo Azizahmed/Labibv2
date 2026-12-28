@@ -1,7 +1,4 @@
-/**
- * Labib's logo, the new brand kit's (the mark and LABIB): the phone's welcome and pairing screens. It replaces the old owl
- * wordmark (the owner, wave 4). The letters follow light and dark (core/brandLogo.ts).
- */
+/** Labib's logo (the mark and LABIB), reversed in dark (core/brandLogo.ts). */
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import { LOGO_RATIO, brandLogoSvg } from '../core/brandLogo';

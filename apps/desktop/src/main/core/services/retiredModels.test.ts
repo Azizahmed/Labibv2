@@ -79,7 +79,7 @@ describe('a free model that has been retired', () => {
     c.services.chat.send({ threadId: thread.id, text: 'hi', attachments: [], images: [] }, 'desktop');
     await until(() => c.services.threads.messages(thread.id).some((m) => m.role === 'agent' && m.status === 'complete'));
     expect(runtime.created.at(-1)!.modelId).toBeUndefined();
-    expect(c.services.threads.get(thread.id)!.modelId).toBe('opencode/big-pickle');
+    expect(c.services.threads.get(thread.id)!.modelId).toBe('opencode/muse-ember-1.1-free');
   });
 
   it('a failure that isn’t about the model is left as it is', async () => {

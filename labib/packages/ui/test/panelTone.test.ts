@@ -29,12 +29,9 @@ describe('the side panel\'s tone', () => {
     expect(rules(ui, "html[dir='rtl'] .app-panel > .content-card")).toEqual(['box-shadow: inset -.5px 0 0 var(--ab-hairline);']);
   });
 
-  it('follows every theme, the Labib theme too: each one sets the coat from its own sidebar tone', () => {
+  it('follows every theme: the coat is made of the theme\'s own sidebar tone', () => {
     const tokens = read('packages/theme/src/tokens.css');
-    const labib = read('labib/packages/brand/src/labib-theme.css');
     expect(tokens).toMatch(/--ab-coat: color-mix\(in srgb, var\(--ab-tone-side\)/);
     expect(tokens).toContain('html[data-glass="off"] { --ab-coat: var(--ab-tone-side); }');
-    expect(labib).toContain('--ab-tone-side:');
-    expect(labib).toContain('html[data-labib-theme="labib"][data-glass="off"] { --ab-coat: var(--ab-tone-side); }');
   });
 });

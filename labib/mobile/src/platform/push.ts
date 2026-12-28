@@ -14,7 +14,7 @@
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { COLORS } from '@labib/brand';
+import { LOGO_COLORS } from '@labib/brand';
 
 export const IOS_FCM_READY = false;
 
@@ -38,7 +38,7 @@ export function setupNotifications(onScreen: (data: unknown) => boolean): void {
   });
   if (Platform.OS === 'android') {
     void Notifications.setNotificationChannelAsync('default', {
-      name: 'Labib', importance: Notifications.AndroidImportance.HIGH, lightColor: COLORS.amber,
+      name: 'Labib', importance: Notifications.AndroidImportance.HIGH, lightColor: LOGO_COLORS.eyes, // the logo's white: a light can't shine charcoal
     });
   }
 }

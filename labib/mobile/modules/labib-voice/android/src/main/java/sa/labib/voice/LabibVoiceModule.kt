@@ -28,22 +28,19 @@ private class VoiceException(code: String, message: String) : CodedException(cod
 
 /**
  * `LabibVoice`: the phone's own speech, as the desktop's voice host and voice mode do it (apps/desktop/.../voiceHostCore.ts,
- * features/voice): sherpa-onnx 2.0.0 hears (each engine of the catalogue) and reads (Supertonic, Kokoro; Nabra only from
- * phonemes it is given), Silero VAD v5 says what is speech, and the model files download here with resume and sha256.
- * The app carries no espeak-ng (GPL-3.0) and no piper-phonemize, so Nabra Saudi reads on the computer (the owner's
- * decision, 2026-12-01). Hearing and reading each run on a thread of their own (so dictation never waits behind a
- * reading), one model loaded on each. JS (src/platform/voice.ts) drives it; the logic that can be pure is there.
+ * features/voice): sherpa-onnx 2.0.0 hears (Cohere Transcribe 2 Nano), Silero VAD v5 says what is speech, and the model
+ * files download here with resume and sha256. It reads nothing itself: replies come through the paired computer as WAV
+ * or as live PCM and play here. The app carries no espeak-ng (GPL-3.0) and no piper-phonemize (the owner's decision,
+ * 2026-12-01). Hearing and telling the language each run on a thread of their own. JS (src/platform/voice.ts) drives it; the logic that can be pure is there.
  */
 class LabibVoiceModule : Module() {
   private val context: Context get() = appContext.reactContext ?: throw VoiceException("ERR_NO_CONTEXT", "no context")
   private val threads by lazy { Runtime.getRuntime().availableProcessors().coerceIn(1, 4) }
   private val sttExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-stt") }
   private val lidExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-lid") }
-  private val ttsExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-tts") }
   private val ioExec = Executors.newCachedThreadPool { Thread(it, "labib-voice-io") }
   private val stt by lazy { Stt(threads) }
   private val lid by lazy { Lid(threads) }
-  private val tts by lazy { Tts(threads) }
   private val downloads = Downloads()
   private val clips = ConcurrentHashMap<Int, Audio>()
   private val nextClip = AtomicInteger(1)
@@ -217,7 +214,7 @@ class LabibVoiceModule : Module() {
     AsyncFunction("warmStt") { o: Map<String, Any?>, promise: Promise ->
       runOn(sttExec, promise, "ERR_MODEL_LOAD") {
         val t0 = SystemClock.elapsedRealtime()
-        stt.load(o["engine"] as String, o["dir"] as String, (o["language"] as String?) ?: "")
+        stt.load(o["dir"] as String, (o["language"] as String?) ?: "")
         mapOf("ms" to (SystemClock.elapsedRealtime() - t0).toDouble())
       }
     }
@@ -227,7 +224,7 @@ class LabibVoiceModule : Module() {
       runOn(sttExec, promise, "ERR_INFERENCE") {
         val pcm = Pcm.bytesToFloat(Pcm.unb64(o["pcm"] as String))
         val t0 = SystemClock.elapsedRealtime()
-        val text = stt.transcribe(o["engine"] as String, o["dir"] as String, (o["language"] as String?) ?: "", pcm, ((o["leadMs"] as Number?) ?: 0).toInt())
+        val text = stt.transcribe(o["dir"] as String, (o["language"] as String?) ?: "", pcm)
         mapOf("text" to text, "ms" to (SystemClock.elapsedRealtime() - t0).toDouble(), "audioMs" to (pcm.size / 16.0))
       }
     }
@@ -238,7 +235,7 @@ class LabibVoiceModule : Module() {
         if (!debuggable) throw VoiceException("ERR_DEBUG_ONLY", "debug builds only")
         val a = Pcm.resample(Pcm.readWav(File(o["path"] as String)), STT_RATE)
         val t0 = SystemClock.elapsedRealtime()
-        val text = stt.transcribe(o["engine"] as String, o["dir"] as String, (o["language"] as String?) ?: "", a.samples, ((o["leadMs"] as Number?) ?: 0).toInt())
+        val text = stt.transcribe(o["dir"] as String, (o["language"] as String?) ?: "", a.samples)
         mapOf("text" to text, "ms" to (SystemClock.elapsedRealtime() - t0).toDouble(), "audioMs" to a.durationMs.toDouble())
       }
     }
@@ -257,55 +254,12 @@ class LabibVoiceModule : Module() {
 
     AsyncFunction("releaseLid") { promise: Promise -> runOn(lidExec, promise, "ERR_MODEL_LOAD") { lid.release(); null } }
 
-    /* ---------- reading ---------- */
-
-    AsyncFunction("warmTts") { o: Map<String, Any?>, promise: Promise ->
-      runOn(ttsExec, promise, "ERR_MODEL_LOAD") {
-        val t0 = SystemClock.elapsedRealtime()
-        tts.load(o["engine"] as String, o["dir"] as String, (o["variant"] as String?) ?: "")
-        mapOf("ms" to (SystemClock.elapsedRealtime() - t0).toDouble(), "sampleRate" to tts.sampleRate)
-      }
-    }
-
-    /** a reading made and kept (a clip id) until it is played or dropped */
-    AsyncFunction("synthesize") { o: Map<String, Any?>, promise: Promise ->
-      runOn(ttsExec, promise, "ERR_INFERENCE") {
-        val engine = o["engine"] as String
-        val dir = o["dir"] as String
-        val variant = (o["variant"] as String?) ?: ""
-        val speakerId = ((o["speakerId"] as Number?) ?: 0).toInt()
-        val t0 = SystemClock.elapsedRealtime()
-        @Suppress("UNCHECKED_CAST")
-        val pieces = o["phonemes"] as List<String>?
-        val audio = if (pieces != null) tts.speakPhonemes(dir, variant, pieces, speakerId)
-          else tts.speak(engine, dir, variant, o["text"] as String, (o["language"] as String?) ?: "en", speakerId, ((o["numSteps"] as Number?) ?: 8).toInt())
-        keepClip(audio) + mapOf("ms" to (SystemClock.elapsedRealtime() - t0).toDouble())
-      }
-    }
-
-    /** which of these lowercased words Kokoro's lexicon has (kokoroText.ts asks before a reading) */
-    AsyncFunction("knownWords") { o: Map<String, Any?>, promise: Promise ->
-      runOn(ttsExec, promise, "ERR_FILES") {
-        @Suppress("UNCHECKED_CAST")
-        tts.knownWords(o["dir"] as String, (o["variant"] as String?) ?: "us", o["words"] as List<String>)
-      }
-    }
+    /* ---------- the computer's readings ---------- */
 
     /** a WAV (base64: the computer's own reading, `voice.speak` as WAV) kept as a clip */
     AsyncFunction("clipFromWav") { b64: String, promise: Promise ->
       runOn(ioExec, promise, "ERR_AUDIO") { keepClip(Pcm.readWav(Pcm.unb64(b64))) }
     }
-
-    /** a clip as 16-bit PCM WAV at its rate (debug: a reading saved for a check off the phone) */
-    AsyncFunction("saveClip") { clip: Int, path: String, promise: Promise ->
-      runOn(ioExec, promise, "ERR_AUDIO") {
-        val a = clips[clip] ?: throw VoiceException("ERR_NO_CLIP", "no such clip")
-        File(path).writeBytes(Wav.encode(a))
-        path
-      }
-    }
-
-    AsyncFunction("releaseTts") { promise: Promise -> runOn(ttsExec, promise, "ERR_MODEL_LOAD") { tts.release(); null } }
 
     /* ---------- playback ---------- */
 
@@ -367,7 +321,6 @@ class LabibVoiceModule : Module() {
       livePlayer?.release()
       sttExec.execute { stt.release() }
       lidExec.execute { lid.release() }
-      ttsExec.execute { tts.release() }
     }
   }
 }

@@ -384,7 +384,7 @@ export function createDeviceLoginHandlers(g: MockGateway): DeviceLoginHandlers {
       const startedAt = Date.now();
       const claude = p.id.startsWith('claude');
       const codex = p.id.startsWith('codex');
-      const openCode = p.id === 'opencode'; // LABIB: its plans show a link and a code, as Codex's does
+      const openCode = p.id.split('@')[0] === 'opencode'; // LABIB: its plans show a link and a code, as Codex's does
       const first = put({ id: p.id, ...(p.methodId ? { methodId: p.methodId } : {}), state: 'starting', startedAt });
       const back = (host: string, port: number, path: string) => `https://${host}/oauth/authorize?response_type=code&state=mock&redirect_uri=${encodeURIComponent(`http://localhost:${port}${path}`)}`;
       g.later(() => put(claude

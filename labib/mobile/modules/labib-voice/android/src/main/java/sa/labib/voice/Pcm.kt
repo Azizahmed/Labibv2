@@ -27,15 +27,6 @@ object Pcm {
     return FloatArray(buf.remaining()) { buf.get(it) / 32768f }
   }
 
-  fun floatToInt16Bytes(f: FloatArray): ByteArray {
-    val out = ByteBuffer.allocate(f.size * 2).order(ByteOrder.LITTLE_ENDIAN)
-    for (x in f) {
-      val v = if (x >= 1f) 32767 else if (x <= -1f) -32768 else (if (x < 0) x * 32768f else x * 32767f).roundToInt()
-      out.putShort(v.toShort())
-    }
-    return out.array()
-  }
-
   fun shortsToBytes(s: ShortArray, n: Int = s.size): ByteArray {
     val out = ByteBuffer.allocate(n * 2).order(ByteOrder.LITTLE_ENDIAN)
     for (i in 0 until n) out.putShort(s[i])
@@ -117,16 +108,4 @@ object Pcm {
   }
 
   fun readWav(file: File): Audio = readWav(file.readBytes())
-}
-
-object Wav {
-  /** 16-bit PCM mono WAV */
-  fun encode(a: Audio): ByteArray {
-    val pcm = Pcm.floatToInt16Bytes(a.samples)
-    val b = ByteBuffer.allocate(44 + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
-    b.put("RIFF".toByteArray()); b.putInt(36 + pcm.size); b.put("WAVE".toByteArray())
-    b.put("fmt ".toByteArray()); b.putInt(16); b.putShort(1); b.putShort(1); b.putInt(a.sampleRate); b.putInt(a.sampleRate * 2); b.putShort(2); b.putShort(16)
-    b.put("data".toByteArray()); b.putInt(pcm.size); b.put(pcm)
-    return b.array()
-  }
 }

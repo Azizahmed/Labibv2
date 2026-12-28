@@ -6,13 +6,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TRANSLATIONS, addTranslations, setLocale } from '@appubot/chat-core';
-import { VOICE_MODELS, VOICE_OFFER, type Settings, type VoiceAllowance, type VoiceStatus } from '@appubot/protocol';
+import { VOICE_MODELS, type Settings, type VoiceAllowance, type VoiceStatus } from '@appubot/protocol';
 import { installTranslations } from '@labib/ui/i18n';
 import { useStore } from '../../../lib/store';
 import { VoiceSection } from './Voice';
 
+// a computer that wasn't updated yet still sends its old picks
 const settings = { voice: { sttModel: 'parakeet-v3', ttsModel: 'kokoro-en', voice: 'af_heart', language: 'auto', telegramVoiceReplies: false } } as unknown as Settings;
-const nano = VOICE_MODELS.find((m) => m.id === VOICE_OFFER.stt[0])!;
+const nano = VOICE_MODELS[0]!;
 const hears = (phase: 'ready' | 'missing'): VoiceStatus => ({
   supported: true, busy: { stt: false, tts: false },
   models: [{ id: nano.id, kind: 'stt', name: nano.name, bytes: nano.bytes, phase, progress: null, message: null }],

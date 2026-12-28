@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { parseAgentDeepLink } from '@appubot/protocol';
+import { LABIB_TOKENS, LOGO_COLORS, LOGO_COLORS_DARK, markSvg } from '@labib/brand';
 import { AGENT_PAGE_CSP, agentDocument, agentPackageHeaders, readerLang } from '../src/agentPage';
 
 const LINK = `https://ab12cd34ef.c.labib.bot/p/${'Z'.repeat(43)}`;
@@ -37,6 +38,14 @@ describe('a shared agent’s page', () => {
     expect(ar).toContain('ليست له مهارات');
     expect(AGENT_PAGE_CSP).toContain("default-src 'none'");
     expect(AGENT_PAGE_CSP).not.toContain('script-src');
+  });
+
+  it('wears the brand’s charcoal, and its mark turns over on a dark ground: a white tile, dark eyes', () => {
+    const page = agentDocument(CARD, { link: LINK, lang: 'en', expiresAt: Date.UTC(2027, 0, 7) });
+    expect(page).toContain(`--accent:${LABIB_TOKENS.light.moss};--accent-fg:${LABIB_TOKENS.light.onMoss}`);
+    expect(page).toContain(`.brand rect{fill:${LOGO_COLORS_DARK.tile};}.brand rect+rect{fill:${LOGO_COLORS_DARK.eyes};}`);
+    // which holds while the drawing is the tile, then its two eyes
+    expect([...markSvg.matchAll(/<(rect|path|circle|g)\b[^>]*fill="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([['rect', LOGO_COLORS.tile], ['rect', LOGO_COLORS.eyes], ['rect', LOGO_COLORS.eyes]]);
   });
 
   it('names the download safely and keeps it a file', () => {

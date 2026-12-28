@@ -52,6 +52,7 @@ describe('the web app: its page and files', () => {
     const icon = await h.call('GET', '/app/favicon.svg');
     expect(icon.status).toBe(200);
     expect(icon.res.headers.get('content-type')).toContain('image/svg+xml');
+    expect(await (await h.app.request('/app/favicon.svg')).text()).toContain('prefers-color-scheme:dark');
   });
 
   it('serves nothing but the built files', async () => {

@@ -44,6 +44,8 @@ export interface Ctx {
   sleep: (ms: number) => Promise<void>;
   /** how the operator panel asks each host for its health (`GET /v1/info`); unset: the global `fetch`. Tests pass a fake. */
   hostFetch?: typeof fetch;
+  /** how OpenCode's list of models is read (services/freeModels.ts); unset: the global `fetch`. Tests pass a fake. */
+  modelsFetch?: typeof fetch;
   /** notified when a job is queued so the in-process worker can run urgent jobs (like computer.wake) without waiting for the next poll tick */
   onEnqueue?: (kind: string) => void;
 }

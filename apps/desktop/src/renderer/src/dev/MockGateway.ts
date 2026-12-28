@@ -7,7 +7,7 @@
  *               &step=welcome|agents|permissions|pair|follow|done to open a step, &perms=granted to start granted)
  *               ?theme=dark|light  ?voice=ready|off (speech models downloaded / unsupported)  ?panel=skills|memory|routines|files|computer|browser (computer: with ?screen=asleep|waking|connecting|live|reconnecting|paused|unreachable; LABIB: browser, the bot's pages in the Labib browser)  ?page=apps|connected (the Connect apps popup, or its connected apps)
  *               ?settings=providers (or any Settings section)
- *               ?accounts=1|codex|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
+ *               ?accounts=1|codex|opencode|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
@@ -18,6 +18,7 @@
  *               LABIB: ?photos=1 (Settings › Agent capabilities › Photos: an OpenRouter key saved and in use)
  *               LABIB: ?outward=send|post|pay|delete (Appu starts an outward action: its countdown with Undo; &undo=30 sets its seconds),
  *               ?outward=shell|web|click|telegram (the same for a shell command, a page's tool or button, a Telegram group), ?outward=all
+ *               ?limits=low|out|apikey|go|failed|old|loading|none (plan limits, and the rail's usage rings; dev/mockLimits.ts)
  *               ?unread=1 (Ledger pinned, its GSTR-1 reply not seen yet: the tile's blue dot, the chat's NEW line)
  *               ?editor=1 (the bot's side panel open on Details, where it is set up)
  *               ?botscreens=1 (your AppuBot computer's bots with screens of their own: a bot's Computer tab opens its own)
@@ -273,9 +274,9 @@ export class MockGateway implements GatewayLike {
     const call = mockCallOption(); // LABIB: a voice call and its canvas (?call=1|cards)
     if (call) this.later(() => startMockCall(this, call), 400);
     if (this.opts.settings) ui.openSettings(this.opts.settings);
-    // LABIB: ?accounts=1|claude|codex|full opens an agent's page in Settings › Agents (dev/mockAccounts.ts)
+    // LABIB: ?accounts=1|claude|codex|opencode|full opens an agent's page in Settings › Agents (dev/mockAccounts.ts)
     const accounts = mockAccountsOption();
-    if (accounts) { openAgentPage(accounts === 'codex' ? 'codex' : 'claude-code'); ui.openSettings('providers'); }
+    if (accounts) { openAgentPage(accounts === 'codex' || accounts === 'opencode' ? accounts : 'claude-code'); ui.openSettings('providers'); }
     if (this.opts.threads) {
       ui.markUnread(IDS.appuScreens);
       setState({ rightOpen: true, rightTab: 'threads' });

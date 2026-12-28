@@ -5,21 +5,21 @@
  * Copyright (c) 2026 Swami Malode. MIT + Commons Clause + Attribution (apps/desktop/scripts/licenses/RareUI.txt).
  *
  * Rare UI computes the shades in JavaScript and hands them to Prism. Here they are the same hue, saturation and
- * lightness sums written as CSS relative colours of `--cb-accent-src` (the bot's colour where a chat sets `--ab-bot`,
- * else AppuBot's accent), handed to Shiki's CSS-variables theme (features/chat/highlight.ts), so one highlighted
+ * lightness sums written as CSS relative colours of `--cb-accent-src` (LABIB: the chosen
+ * theme's accent; the frame is the theme's tones and ink), handed to Shiki's CSS-variables theme (features/chat/highlight.ts), so one highlighted
  * block serves every accent and both colour schemes. Light mode flips the lightness ramp (100 - l), as Rare UI does.
  */
 .rare-code {
-  --cb-accent-src: var(--ab-bot, var(--ab-accent, #F75001));
+  --cb-accent-src: var(--ab-accent);
   --cb-accent: hsl(from var(--cb-accent-src) h s clamp(38, l, 50));
-  --cb-bg: oklch(0.985 0 0);
-  --cb-border: rgb(0 0 0 / 0.08);
-  --cb-header-bg: rgb(0 0 0 / 0.03);
-  --cb-plain: #171717;
-  --cb-muted: rgb(0 0 0 / 0.6);
-  --cb-gutter: rgb(0 0 0 / 0.32);
-  --cb-hover-wash: rgb(0 0 0 / 0.06);
-  --cb-float-bg: rgb(0 0 0 / 0.04);
+  --cb-bg: color-mix(in srgb, var(--ab-accent) 3%, var(--ab-tone-raised));
+  --cb-border: color-mix(in srgb, var(--ab-fg) 9%, transparent);
+  --cb-header-bg: color-mix(in srgb, var(--ab-accent) 6%, transparent);
+  --cb-plain: var(--ab-fg);
+  --cb-muted: var(--ab-muted);
+  --cb-gutter: color-mix(in srgb, var(--ab-fg) 34%, transparent);
+  --cb-hover-wash: color-mix(in srgb, var(--ab-fg) 7%, transparent);
+  --cb-float-bg: color-mix(in srgb, var(--ab-fg) 4%, transparent);
   --cb-selection: hsl(from var(--cb-accent-src) h s 45 / 0.25);
   --cb-line-wash: hsl(from var(--cb-accent-src) h s 45 / 0.08);
 
@@ -41,15 +41,6 @@
 }
 .dark .rare-code {
   --cb-accent: hsl(from var(--cb-accent-src) h s clamp(56, l, 70));
-  /* neutral chrome: Rare UI's preview surface */
-  --cb-bg: oklch(0.1822 0 0);
-  --cb-border: rgb(255 255 255 / 0.08);
-  --cb-header-bg: rgb(255 255 255 / 0.03);
-  --cb-plain: #ffffff;
-  --cb-muted: rgb(255 255 255 / 0.6);
-  --cb-gutter: rgb(255 255 255 / 0.28);
-  --cb-hover-wash: rgb(255 255 255 / 0.08);
-  --cb-float-bg: rgb(255 255 255 / 0.05);
   --cb-selection: hsl(from var(--cb-accent-src) h s 58 / 0.3);
   --cb-line-wash: hsl(from var(--cb-accent-src) h s 58 / 0.1);
 
@@ -63,6 +54,16 @@
   --shiki-token-inserted: #3fb950;
   --shiki-token-deleted: #f85149;
   --shiki-token-changed: #d29922;
+}
+
+/* LABIB: a block inside your own message: the bubble's ink on a step of it, with no colours of its own */
+:is(.chat-bubble-quiet, .chat-bubble-sent, .chat-bubble--out, .wf-chat-bubble[data-own]) .rare-code {
+  --cb-bg: var(--ab-sent-well); --cb-header-bg: transparent;
+  --cb-selection: color-mix(in srgb, var(--ab-sent-fg) 28%, transparent);
+  --shiki-token-comment: var(--ab-sent-muted); --shiki-token-punctuation: var(--ab-sent-muted);
+  --shiki-token-keyword: var(--ab-sent-fg); --shiki-token-string: var(--ab-sent-fg); --shiki-token-string-expression: var(--ab-sent-fg);
+  --shiki-token-function: var(--ab-sent-fg); --shiki-token-constant: var(--ab-sent-fg); --shiki-token-parameter: var(--ab-sent-fg);
+  --shiki-token-link: var(--ab-sent-fg); --shiki-token-inserted: var(--ab-sent-fg); --shiki-token-deleted: var(--ab-sent-fg); --shiki-token-changed: var(--ab-sent-fg);
 }
 
 .rare-code { color: var(--cb-plain); }

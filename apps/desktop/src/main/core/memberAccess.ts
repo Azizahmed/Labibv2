@@ -277,7 +277,7 @@ export function seesEvent(ctx: CoreCtx, event: string, payload: unknown, caller:
   if (event === 'permission.resolved') return true;
   const r = rec(payload);
   // a stored file: the chat it belongs to (one of no chat, a bot's export or an upload, goes to whoever asked for it)
-  if (event === 'file.created') return seesThread(ctx, r ? ctx.s.files.getRecord(String(r.id))?.threadId : undefined, caller);
+  if (event === 'file.created' || event === 'file.updated' /* LABIB */) return seesThread(ctx, r ? ctx.s.files.getRecord(String(r.id))?.threadId : undefined, caller);
   if (event === 'liveCall.event') return seesThread(ctx, (ctx.s as DynServices).liveCall?.threadOfCall(String(r?.callId ?? '')), caller);
   return seesItem(ctx, EVENT_KIND[event] ?? 'item', payload, caller);
 }

@@ -15,7 +15,7 @@ html[dir='rtl'] .lb-notes-flip { transform: scaleX(-1); }
 .lb-notes-filter span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-notes-filter:hover { background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
 .lb-notes-caret { color: var(--ab-muted); font-size: 11px; }
-.lb-notes-new { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; padding-block: 6px; padding-inline: 10px 12px; background: var(--ab-accent); color: var(--ab-primary-fg, #fff); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.lb-notes-new { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; padding-block: 6px; padding-inline: 10px 12px; background: var(--ab-accent); color: var(--ab-on-accent); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .lb-notes-new:hover { filter: brightness(1.06); }
 .lb-notes-search { display: flex; align-items: center; gap: 8px; margin-inline: 14px; margin-block: 4px 8px; padding-inline: 10px; height: 34px; border-radius: 8px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); color: var(--ab-muted); background: var(--ab-content); }
 .lb-notes-search:focus-within { border-color: var(--ab-ring); }
@@ -80,20 +80,20 @@ html[dir='rtl'] .lb-notes-flip { transform: scaleX(-1); }
 .lb-notes-editor .cm-em { font-style: italic; }
 .lb-notes-editor .cm-strike { text-decoration: line-through; color: var(--ab-muted); }
 .lb-notes-editor .cm-inline-code { font-family: var(--ab-font-mono, ui-monospace, monospace); font-size: 0.88em; background: color-mix(in srgb, var(--ab-fg) 7%, transparent); border-radius: 4px; padding-inline: 4px; direction: ltr; unicode-bidi: isolate; }
-.lb-notes-editor .cm-link { color: var(--ab-accent); cursor: pointer; unicode-bidi: isolate; }
+.lb-notes-editor .cm-link { color: var(--ab-accent-strong); cursor: pointer; unicode-bidi: isolate; }
 .lb-notes-editor .cm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .lb-notes-editor .cm-bullet { display: inline-block; width: 1.1em; color: var(--ab-muted); text-align: center; font-weight: 700; }
 .lb-notes-editor .cm-list-number { color: var(--ab-muted); }
 .lb-notes-editor .cm-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; margin-inline-end: 6px; border: 1.6px solid var(--ab-muted); border-radius: 5px; vertical-align: -3px; cursor: pointer; }
 .lb-notes-editor .cm-checkbox:hover { border-color: var(--ab-accent); }
-.lb-notes-editor .cm-checkbox-done { background: var(--ab-accent); border-color: var(--ab-accent); color: var(--ab-primary-fg, #fff); }
+.lb-notes-editor .cm-checkbox-done { background: var(--ab-accent); border-color: var(--ab-accent); color: var(--ab-on-accent); }
 .lb-notes-editor .cm-task-done { color: var(--ab-muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ab-muted) 60%, transparent); }
 /* Send to Tasks: a checklist line's button (shown while the pointer is over the line) and a sent line's In Tasks */
 .lb-notes-editor .cm-send-task, .lb-notes-editor .cm-in-tasks { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 10px; padding-inline: 7px; height: 20px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); border-radius: 999px; background: var(--ab-content); color: var(--ab-muted); font: inherit; font-size: 11.5px; font-weight: 500; line-height: 1; vertical-align: 1px; cursor: pointer; white-space: nowrap; }
 .lb-notes-editor .cm-send-task { opacity: 0; transition: opacity 120ms ease; }
 .lb-notes-editor .cm-task-line:hover .cm-send-task, .lb-notes-editor .cm-send-task:focus-visible { opacity: 1; }
-.lb-notes-editor .cm-send-task:hover { color: var(--ab-accent); border-color: var(--ab-accent); }
-.lb-notes-editor .cm-in-tasks { color: var(--ab-accent); border-color: color-mix(in srgb, var(--ab-accent) 35%, transparent); background: color-mix(in srgb, var(--ab-accent) 9%, transparent); }
+.lb-notes-editor .cm-send-task:hover { color: var(--ab-accent-strong); border-color: var(--ab-accent); }
+.lb-notes-editor .cm-in-tasks { color: var(--ab-accent-strong); border-color: color-mix(in srgb, var(--ab-accent) 35%, transparent); background: color-mix(in srgb, var(--ab-accent) 9%, transparent); }
 .lb-notes-editor .cm-in-tasks:hover { background: color-mix(in srgb, var(--ab-accent) 16%, transparent); }
 .lb-notes-editor .cm-task-sending { margin-inline-start: 10px; font-size: 11.5px; color: var(--ab-muted); }
 @media (hover: none) { .lb-notes-editor .cm-send-task { opacity: 1; } }

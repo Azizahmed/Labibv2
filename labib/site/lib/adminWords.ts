@@ -19,7 +19,7 @@ export const ADMIN = {
     forgot: 'نسيت كلمة المرور؟', passwordSaved: 'حفظنا كلمة المرور الجديدة. ادخل بها الآن.',
     enrolLead: 'شغل هذا الأمر على الخادم، وأضف ما يعطيك إياه إلى تطبيق المصادقة، ثم ادخل من جديد:',
     // sections
-    tabOverview: 'نظرة عامة', tabServers: 'الخوادم', tabCustomers: 'العملاء', tabTeams: 'الفرق', tabPayments: 'المدفوعات', tabAudit: 'سجل الإجراءات',
+    tabOverview: 'نظرة عامة', tabServers: 'الخوادم', tabCustomers: 'العملاء', tabTeams: 'الفرق', tabPayments: 'المدفوعات', tabModels: 'النموذج المجاني', tabAudit: 'سجل الإجراءات',
     // numbers
     kpiCustomers: 'العملاء', kpiPaying: 'العملاء الدافعون', kpiMonthly: 'الدخل الشهري', kpiServers: 'الخوادم المتصلة', kpiComputers: 'الكمبيوترات السحابية',
     kpiReceived: 'المحصل في آخر 30 يوما', receivedNote: 'المدفوعات المقبولة بعد طرح المسترد', vatIn: 'شامل الضريبة', netMonthly: 'الدخل الشهري بلا ضريبة',
@@ -53,6 +53,14 @@ export const ADMIN = {
     // payments
     date: 'التاريخ', order: 'رقم الطلب', purpose: 'مقابل', amount: 'المبلغ', refunded: 'المسترد: {amount}', notApplied: 'مدفوع ولم ينفذ', older: 'الأقدم',
     refundNote: 'رد المبالغ يتم بالأمر refund على الخادم.',
+    // the free model
+    modelsTitle: 'النموذج المجاني الذي يبدأ عليه الوكلاء',
+    modelsLead: 'يبدأ عليه كل وكيل اختار لبيب نموذجه، وينتقل إليه من هو على غيره في رسالته التالية. من اختار نموذجه بنفسه يبقى عليه.',
+    modelsNow: 'المستخدم الآن', modelFirst: 'الأول', modelSecond: 'الثاني، إذا لم يتوفر الأول', modelNoSecond: 'بلا نموذج ثان',
+    modelsBy: 'اختاره {who} في {date}', modelsBuiltIn: 'لم تختر شيئا بعد، فتستخدم الأجهزة القائمة المحفوظة في لبيب.',
+    modelGone: 'لم يعد OpenCode يقدم {name} مجانا. اختر غيره.', modelGonePill: 'لم يعد متاحا',
+    modelsDown: 'تعذرت قراءة قائمة OpenCode الآن. اختيارك الحالي باق كما هو. حاول بعد قليل.', modelsNone: 'لا يقدم OpenCode أي نموذج مجاني مناسب الآن.',
+    modelPick: 'اختر نموذجا', modelsSave: 'احفظ الاختيار', modelsSaved: 'حفظنا اختيارك. تقرؤه الأجهزة خلال 6 ساعات أو عند تشغيل لبيب.', modelsAgain: 'اقرأ القائمة من جديد', modelsRead: 'قرأنا القائمة في {date}',
     // audit log
     when: 'الوقت', who: 'من', what: 'الإجراء', target: 'على', ip: 'عنوان IP', theServer: 'أمر على الخادم',
   },
@@ -67,7 +75,7 @@ export const ADMIN = {
     totp: 'Code from your authenticator app (6 digits)', verifyBtn: 'Sign in', otherEmail: 'Use another email',
     forgot: 'Forgot the password?', passwordSaved: 'New password saved. Sign in with it now.',
     enrolLead: 'Run this on the server, add what it prints to your authenticator app, then sign in again:',
-    tabOverview: 'Overview', tabServers: 'Servers', tabCustomers: 'Customers', tabTeams: 'Teams', tabPayments: 'Payments', tabAudit: 'Audit log',
+    tabOverview: 'Overview', tabServers: 'Servers', tabCustomers: 'Customers', tabTeams: 'Teams', tabPayments: 'Payments', tabModels: 'Free model', tabAudit: 'Audit log',
     kpiCustomers: 'Customers', kpiPaying: 'Paying customers', kpiMonthly: 'Monthly income', kpiServers: 'Servers answering', kpiComputers: 'Cloud computers',
     kpiReceived: 'Received in the last 30 days', receivedNote: 'Approved payments less refunds', vatIn: 'VAT included', netMonthly: 'Monthly income without VAT',
     runningNow: 'Running now: {n}', payingNew: 'Paying: {paying} · New in 30 days: {new}', newIn30: 'New in the last 30 days',
@@ -96,6 +104,13 @@ export const ADMIN = {
     team: 'Team', members: 'Members', backTeams: 'All teams', archived: 'Archived', openInvites: 'Open invites', logins: 'Service logins', loginsOwn: 'Each member’s own', loginsShared: 'Shared by the team', role: 'Role', roleAdmin: 'Admin', roleMember: 'Member', since: 'Since',
     date: 'Date', order: 'Order', purpose: 'For', amount: 'Amount', refunded: 'Refunded: {amount}', notApplied: 'Paid, not delivered', older: 'Older',
     refundNote: 'Refunds are made with the refund command on the server.',
+    modelsTitle: 'The free model agents start on',
+    modelsLead: 'Every agent whose model Labib picked starts on it, and one on another model moves to it with its next message. Whoever picked a model themselves stays on it.',
+    modelsNow: 'In use now', modelFirst: 'First', modelSecond: 'Second, if the first isn’t available', modelNoSecond: 'No second model',
+    modelsBy: 'Chosen by {who} on {date}', modelsBuiltIn: 'You haven’t chosen yet, so computers use the list that comes with Labib.',
+    modelGone: 'OpenCode no longer offers {name} for free. Pick another.', modelGonePill: 'No longer offered',
+    modelsDown: 'OpenCode’s list can’t be read right now. Your current choice stays as it is. Try again in a moment.', modelsNone: 'OpenCode offers no suitable free model right now.',
+    modelPick: 'Pick a model', modelsSave: 'Save the choice', modelsSaved: 'Saved. Computers read it within 6 hours, or when Labib starts.', modelsAgain: 'Read the list again', modelsRead: 'List read on {date}',
     when: 'Time', who: 'Who', what: 'Action', target: 'On', ip: 'IP address', theServer: 'A command on the server',
   },
 } as const;
@@ -118,6 +133,9 @@ export const REFUSALS: Words = {
   isOperator: { ar: 'هذا حساب مشغل، فلا يمكن إيقافه من هنا.', en: 'This is an operator’s account. It can’t be suspended from here.' },
   alreadySuspended: { ar: 'الحساب موقوف من قبل.', en: 'This account is suspended already.' },
   notSuspended: { ar: 'الحساب غير موقوف.', en: 'This account isn’t suspended.' },
+  modelNotFree: { ar: 'لا يقدم OpenCode هذا النموذج مجانا الآن. اختر واحدا من القائمة.', en: 'OpenCode doesn’t offer that model for free right now. Pick one from the list.' },
+  modelTwice: { ar: 'اختر نموذجين مختلفين.', en: 'Pick two different models.' },
+  modelListDown: { ar: 'تعذرت قراءة قائمة OpenCode الآن، فلم يتغير شيء. حاول بعد دقائق.', en: 'OpenCode’s list can’t be read right now, so nothing was changed. Try again in a few minutes.' },
 };
 const FAULTS = {
   wrong: { ar: 'البريد أو كلمة المرور غير صحيحة.', en: 'That email or password isn’t right.' },
@@ -151,6 +169,7 @@ export const AUDIT_ACTIONS: Words = {
   'customer.delete_undo': { ar: 'ألغى حذف حساب', en: 'Called off a deletion' },
   'customer.free': { ar: 'أعطى باقة مجانية', en: 'Gave a free plan' },
   'customer.free_end': { ar: 'أنهى باقة مجانية', en: 'Ended a free plan' },
+  'models.free_default': { ar: 'غير النموذج المجاني', en: 'Changed the free model' },
   'operator.enrol': { ar: 'أضاف تطبيق مصادقة', en: 'Enrolled an authenticator' },
   'operator.reenrol': { ar: 'استبدل تطبيق المصادقة', en: 'Replaced an authenticator' },
   'server.add': { ar: 'أضاف خادما', en: 'Added a server' },

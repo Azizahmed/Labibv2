@@ -8,7 +8,7 @@
  * a backup instead of failing again, and the chat's own model is tried again once none of that holds.
  */
 import { agentDisplayName, failureKind, limitResetFromText, limitsForModel, poolOf } from '@appubot/chat-core';
-import { isPoolAgent, providerBase, type BackupModel, type BackupReason, type Bot, type Thread } from '@appubot/protocol'; // LABIB: isPoolAgent, providerBase
+import { isAccountAgent, isPoolAgent, providerBase, type BackupModel, type BackupReason, type Bot, type Thread } from '@appubot/protocol'; // LABIB: isPoolAgent, providerBase
 import type { CoreCtx } from '../context';
 import type { LoginScope } from './logins';
 
@@ -103,7 +103,7 @@ export class Backups {
    * the other had just left, and a turn at its limit was asked again without end.
    */
   pool(scope: LoginScope, own: BackupModel): BackupModel[] {
-    if (this.ctx.s.accounts && isPoolAgent(providerBase(own.providerId))) return []; // LABIB
+    if (this.ctx.s.accounts && isAccountAgent(providerBase(own.providerId))) return []; // LABIB
     return poolOf(own, this.ctx.s.providers.list(scope), this.ctx.s.settings.get());
   }
 

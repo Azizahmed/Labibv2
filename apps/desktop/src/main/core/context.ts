@@ -85,6 +85,7 @@ import type { LoginsService, LoginScope } from './services/logins';
 import type { CreditService } from './services/credit';
 import type { AgentSetupService } from './services/agentSetup';
 import type { FreeAgentService } from './services/freeAgent';
+import type { FreeDefaultService } from './services/freeDefault'; // LABIB
 import type { installFreeAgent } from './services/freeAgentInstall';
 import type { installNativeAgent } from './services/nativeInstall';
 import type { DeviceLoginService } from './services/deviceLogin';
@@ -458,6 +459,8 @@ export interface ShareHost {
   createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: TaskCaller): MethodResult<'shares.list'>['items'][number];
   /** LABIB: a page the person shares from the rail's Pages (`shares.createPage`): their click is the approval (2026-12-19 #4) */
   createPage(p: MethodParams<'shares.createPage'>, who: TaskCaller): MethodResult<'shares.createPage'>;
+  /** LABIB: the pages with a link that still works, by file id: they stay in Pages (`FilesService.keepOldPages`) */
+  sharedPageIds(): string[];
   stop(): void;
 }
 
@@ -657,11 +660,11 @@ export interface CoreDeps {
   bridgeLauncher?: { command: string; env: Record<string, string> };
   /** where the sherpa-onnx addon for this OS and chip is (Electron main resolves it; absent: voice unsupported) */
   voiceRuntime?: VoiceRuntime;
-  /** override what runs the speech models (tests) */
+  /** override what runs the speech model (tests) */
   voiceEngine?: VoiceEngine;
   /** LABIB: how a live call's socket to Labib's server is opened (services/voiceLive.ts); unset: Node's, the token in a header. Tests pass a fake. */
   voiceLiveConnect?: import('@appubot/client').VoiceLiveConnect;
-  // LABIB: what of the speech models and providers people get (protocol `VOICE_OFFER`); tests of the ones that stay in the code pass `VOICE_OFFER_BEFORE`
+  // LABIB: what of voice people get (protocol `VOICE_OFFER`); the tests of the providers by API key turn them on
   voiceOffer?: VoiceOffer;
   /**
    * Decodes a compressed recording (WebM/Opus, MP3, M4A, WAV…) to 16 kHz mono PCM (Electron offscreen window; absent
@@ -738,6 +741,8 @@ export interface Services {
   agentSetup: AgentSetupService;
   /** OpenCode, the agent that needs no account: installed, switched on and made the default where it should be (`services/freeAgent.ts`) */
   freeAgent: FreeAgentService;
+  /** LABIB: which of OpenCode's free models chats start on: the owner's choice, read from the backend (`services/freeDefault.ts`) */
+  freeDefault: FreeDefaultService;
   backup: BackupService;
   memory?: MemorySearchService;
   /** LABIB: whether this copy syncs, and the account's word on it (sync/switch.ts) */

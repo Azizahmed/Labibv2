@@ -11,7 +11,7 @@
 // `useReading` tells what is being read now and how loud it is, for the voice panel's waveform.
 import { create } from 'zustand';
 import { SPEECH_FIRST_PART_MAX, SPEECH_PART_GROWTH, SPEECH_PART_MAX, speechChunks, speechLanguage, speechText } from '@appubot/chat-core';
-import { SPEECH_LANGUAGES, type SpeechLanguage, type SpeechVoice } from '@appubot/protocol';
+import { SPEECH_LANGUAGES, type SpeechLanguage } from '@appubot/protocol';
 import { GatewayError, errorMessage, gateway, localGateway, rpc } from '../../lib/gateway';
 import { getState } from '../../lib/store';
 import { LEVEL_INTERVAL_MS } from './levels';
@@ -91,7 +91,6 @@ interface Job {
   owner: string;
   text: string;
   language: SpeechLanguage;
-  voice?: SpeechVoice;
   /** a live conversation's reading: sooner, a little less polish */
   live?: boolean;
   /** LABIB: the bot whose reply this is: the computer reads it in that bot's own voice (cloud voice) */
@@ -135,13 +134,7 @@ const isLanguage = (x: string): x is SpeechLanguage => (SPEECH_LANGUAGES as read
  * voice isn't there yet: macVoice.ts).
  */
 let speakCall: typeof rpc = rpc;
-// LABIB: cloud voice's fallback line, and the voice chosen for the call
-/** the voice picked for the computer that reads (`readingVoice`); unset: the one on screen's */
-let pickedVoice: () => SpeechVoice | undefined = () => getState().settings?.voice.voice;
-export function readThrough(call: typeof rpc | null, voice?: () => SpeechVoice | undefined): void {
-  speakCall = call ?? rpc;
-  pickedVoice = voice ?? (() => getState().settings?.voice.voice);
-}
+export function readThrough(call: typeof rpc | null): void { speakCall = call ?? rpc; }
 
 export function readingLanguage(text: string): SpeechLanguage {
   const set = getState().settings?.voice.language ?? 'auto';
@@ -169,16 +162,13 @@ export class Speaker {
     return () => { this.listeners.delete(events); };
   }
 
-  /** Queue words to read (already plain text, as `speechText` gives); `live`: voice mode's conversation; `voice`: another than the settings' (a sample). */
-  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; voice?: SpeechVoice; /* LABIB */ botId?: string } = {}): void {
+  /** Queue words to read (already plain text, as `speechText` gives); `live`: voice mode's conversation; LABIB: `botId`: whose reply it is, read in that bot's own voice. */
+  enqueue(owner: string, text: string, language: SpeechLanguage, o: { live?: boolean; /* LABIB */ botId?: string } = {}): void {
     const t = text.trim();
     if (!t) return;
-    // LABIB: a bot's reply names no voice, so the computer picks the bot's own (else the settings' voice, as here)
-    const voice = o.voice ?? (o.botId ? undefined : pickedVoice());
     // more of a reading under way follows on from its last part; only a reading's first words are cut short
     const last = this.queue[this.queue.length - 1];
-    // LABIB: cloud voice's fallback line, and the voice chosen for the call
-    for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, ...(voice ? { voice } : {}), ...(o.live ? { live: true } : {}), ...(o.botId ? { botId: o.botId } : {}) /* LABIB */ });
+    for (const part of speechChunks(t, language, last && last.owner === owner ? { after: last.text.length } : {})) this.queue.push({ owner, text: part, language, ...(o.live ? { live: true } : {}), ...(o.botId ? { botId: o.botId } : {}) /* LABIB */ });
     this.prefetch();
     void this.pump();
   }
@@ -341,7 +331,7 @@ export class Speaker {
         streams.set(id, (p) => add(pcmBuffer(ac, p.audio, p.sampleRate)));
         off = () => { streams.delete(id); };
       }
-      call('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(id ? { stream: id } : {}), ...(job.voice ? { voice: job.voice } : {}), ...(job.botId ? { botId: job.botId } : {}) /* LABIB */ }, { timeoutMs: job.live ? 30_000 : 60_000 })
+      call('voice.speak', { text: job.text, language: job.language, format: 'wav', ...(job.live ? { live: true } : {}), ...(id ? { stream: id } : {}), ...(job.botId ? { botId: job.botId } : {}) /* LABIB */ }, { timeoutMs: job.live ? 30_000 : 60_000 })
         .then(async (res) => {
           voiceNotice(res.notice, (t) => pushToast(t)); // LABIB: the cloud provider failed and this computer read it: one quiet line (the toast looked up only then)
           if (!res.streamed) {

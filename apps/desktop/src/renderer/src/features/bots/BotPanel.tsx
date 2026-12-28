@@ -156,7 +156,6 @@ function Instructions({ bot, onBack }: { bot: Bot; onBack: () => void }) {
         // LABIB: said in the interface's language
         label={t('labib.app.bot.instructions')}
         ariaLabel={t('labib.app.bot.instructionsOf', { name: iso(bot.name) })}
-        accent={bot.color}
         lineNumbers={false}
         spellCheck
         placeholder={t('labib.app.bot.instructionsHint') /* LABIB: in the interface's language */}
@@ -242,8 +241,8 @@ export function BotPanel() {
           <Switch checked={isLabib || !!bot.chief} disabled={isLabib} onChange={(v) => save({ chief: v })} label={t('labib.app.bot.chiefSwitch')} />
         </Row>
         <LoginsRow bot={bot} />
-        {/* LABIB (item 87): the bot's own voice: hidden while Labib's server speaks and no local/user voice providers are offered (`VOICE_OFFER`) */}
-        {VOICE_OFFER.providers || VOICE_OFFER.tts.length > 0 ? (
+        {/* LABIB (item 87): the bot's own voice: hidden while Labib's server speaks and a person's own providers aren't offered (`VOICE_OFFER`) */}
+        {VOICE_OFFER.providers ? (
           <BotVoiceRow kit={{ Row, Select }} bridge={LABIB_VOICE_BRIDGE} bot={bot} voice={voiceSettings} onSave={(voice) => save({ voice })} />
         ) : null}
         <button

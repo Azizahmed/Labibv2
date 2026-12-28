@@ -64,7 +64,7 @@ export interface ShareCore {
   deps: { systemLanguage?: () => string | undefined; cloud?: { publicUrl: string } };
   log: { info(msg: string, ...a: unknown[]): void; warn(msg: string, ...a: unknown[]): void };
   s: {
-    files: { getRecord(id: string): FileRec | undefined };
+    files: { getRecord(id: string): FileRec | undefined; setInPages(id: string, on: boolean): unknown };
     threads: {
       get(id: string): { botId: string } | undefined;
       messages(id: string, o?: { before?: number; limit?: number }): { role: string; parts: PagePartLike[]; createdAt: number }[];
@@ -113,6 +113,8 @@ export interface ShareHostApi {
   createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: ShareCaller): SharedPage;
   /** a page the person shares from the rail's Pages: its link, made or the live one */
   createPage(p: MethodParams<'shares.createPage'>, who: ShareCaller): SharedPage;
+  /** the pages with a live link, by file id */
+  sharedPageIds(): string[];
   list(who: ShareCaller): MethodResult<'shares.list'>;
   revoke(p: MethodParams<'shares.revoke'>, who: ShareCaller): MethodResult<'shares.revoke'>;
   /** the public route: true when the request was this route's (answered here) */
@@ -284,7 +286,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     sweep();
     // the same page already shared by this bot: its link, with nothing new to allow
     const already = shares.find((s) => s.pageId === p.pageId && s.botId === a.botId);
-    if (already) return { status: 'shared', share: view(already) };
+    if (already) { core.s.files.setInPages(p.pageId, true); return { status: 'shared', share: view(already) }; }
     if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared pages. Ask the person to revoke some in Settings › Shared pages.`);
     const bytes = statSync(rec.storedPath).size;
     if (bytes > SHARE_LIMITS.pageBytesMax) throw fail('too_large', `The page is ${Math.ceil(bytes / 1000)} KB; a shared page may be ${SHARE_LIMITS.pageBytesMax / 1_000_000} MB at most (smaller pictures help).`);
@@ -314,6 +316,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     shares = [...shares, s];
     save();
     audit('shared', { id: s.id, ...fields, ...(by ? { by } : {}), expiresAt: new Date(s.expiresAt).toISOString() });
+    core.s.files.setInPages(p.pageId, true); // a page anyone can open is managed in Pages, a visual answer too
     core.log.info(`share: ${s.id} shared by ${a.botId} until ${new Date(s.expiresAt).toISOString()}`);
     return { status: 'shared', share: view(s) };
   }
@@ -368,7 +371,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     if (who.member && core.s.bots.get(botId)?.memberId !== who.member) throw refuse('share_not_found');
     sweep();
     const already = shares.find((s) => s.kind !== 'agent' && s.pageId === p.pageId);
-    if (already) return view(already);
+    if (already) { core.s.files.setInPages(p.pageId, true); return view(already); }
     if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared links. Revoke some in Settings › Shared pages.`);
     const bytes = statSync(rec.storedPath).size;
     if (bytes > SHARE_LIMITS.pageBytesMax) throw fail('too_large', `The page is ${Math.ceil(bytes / 1000)} KB; a shared page may be ${SHARE_LIMITS.pageBytesMax / 1_000_000} MB at most.`);
@@ -384,6 +387,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     shares = [...shares, s];
     save();
     audit('shared', { id: s.id, botId, threadId: rec.threadId, pageId: p.pageId, bytes: s.bytes, days, by: { role: who.role, ...(who.member ? { member: who.member } : {}) }, expiresAt: new Date(s.expiresAt).toISOString() });
+    core.s.files.setInPages(p.pageId, true);
     core.log.info(`share: ${s.id} shared from Pages until ${new Date(s.expiresAt).toISOString()}`);
     return view(s);
   }
@@ -478,6 +482,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     create,
     createAgent,
     createPage,
+    sharedPageIds: () => shares.filter((s) => s.kind !== 'agent' && s.expiresAt > now()).map((s) => s.pageId),
     list: (who) => ({ items: visible(who).sort((a, b) => b.createdAt - a.createdAt).map(view) }),
     revoke,
     request,

@@ -55,7 +55,7 @@ function Card({ lang, plan, faces, price, children }: { lang: Lang; plan: CloudP
 }
 
 /** each row's picture and its colour */
-const ROWS = { when: ['routine', '#e2b948'], where: ['laptop', '#6cb7d8'], channels: ['chat', '#74bd83'], agents: ['user', '#ef9a55'], voice: ['voice', '#a894e0'], photos: ['image', '#7ba7e6'], ai: ['brain', '#4bb5a8'], whole: ['disk', '#e98390'] } as const satisfies Record<string, readonly [IconName, string]>;
+const ROWS = { when: ['routine', '#e2b948'], where: ['laptop', '#6cb7d8'], channels: ['chat', '#dcb583'], agents: ['user', '#ef9a55'], voice: ['voice', '#a894e0'], photos: ['image', '#7ba7e6'], ai: ['brain', '#4bb5a8'], whole: ['disk', '#e98390'] } as const satisfies Record<string, readonly [IconName, string]>;
 
 function Compare({ lang }: { lang: Lang }) {
   const [least, most] = [PERSONAL[0]!, PERSONAL.at(-1)!];
@@ -135,7 +135,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
   return (
     <>
       <Header lang={lang} path="/pricing/" />
-      <main id="main" className="lb" data-look="auto">
+      <main id="main" className="lb">
         <div className="wrap open">
           <ul className="crowd" aria-hidden="true">{crowd.map((a, i) => <li key={a.id} style={{ '--d': `${-i * 0.9}s` } as React.CSSProperties}><FaceImg agent={a} size={64} /></li>)}</ul>
           <div className="page-head"><h1><span className="sr">{t(lang, 'pricing.title', { price: PERSONAL[0]!.monthly })}</span><span aria-hidden="true">{t(lang, 'hero.plans')}<span className="block"><span>{t(lang, 'pricing.from', { price: PERSONAL[0]!.monthly })}</span></span></span></h1><p className="lead">{t(lang, 'pricing.sub', { days: FACTS.refundDays })}</p></div>
@@ -160,7 +160,7 @@ export function PricingPage({ lang }: { lang: Lang }) {
               {fact('refund', 'undo', '#6cb7d8', { days: FACTS.refundDays }, <> <a className="link" href={href(lang, '/legal/refunds/')}>{t(lang, 'fact.refund.link')}</a></>)}
               {fact('yearly', 'routine', '#e2b948', { months: YEARLY_MONTHS })}
               {fact('end', 'disk', '#a894e0', { days: FACTS.keepDays })}
-              {fact('pay', 'lock', '#74bd83')}
+              {fact('pay', 'lock', '#7ba7e6')}
               {fact('bigger', 'team', '#ef9a55', { count: MAX_TEAM })}
             </ul>
           </div>

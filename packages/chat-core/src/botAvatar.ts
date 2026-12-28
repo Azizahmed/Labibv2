@@ -256,18 +256,6 @@ export function botPointerInk(color: string): { edge: string; ripple: string } {
 }
 
 /**
- * Your own message's bubble: a darkened, softened shade of the bot's colour (a text-message chat with that bot), so
- * white text reads on it: first a fifth of the way to a dark grey, then darker still, step by step, until white reads
- * at least 3.4:1 (a yellow or very light bot ends up an olive or a deep tone of itself). `ink` (always white) is also
- * what links and code take.
- */
-export function sentBubble(color: string): { fill: string; ink: string } {
-  let fill = mixHex(rgb(color) ? color : '#8e8e93', '#262626', 0.2);
-  for (let i = 0; i < 12 && 1.05 / (luminance(fill) + 0.05) < 3.4; i++) fill = mixHex(fill, '#000000', 0.08);
-  return { fill, ink: '#ffffff' };
-}
-
-/**
  * The avatar at rest as a standalone SVG (`size`px square): the bot centred on a soft tint of its colour with room
  * all round, so a round crop (Telegram's profile photo) never cuts into it. No motion, no ids that could clash. A chief
  * wears its badge (chiefBadge.ts), ringed in the tint behind it.

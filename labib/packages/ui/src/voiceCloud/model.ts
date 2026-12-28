@@ -3,9 +3,9 @@
  * what Save sends), the line a Test leaves, when the one-time privacy line comes first, and the choices of a bot's Voice
  * row. The key is write-only: a form never starts with one, and only a key typed now is sent.
  */
-import { getLocale, t } from '@appubot/chat-core';
+import { t } from '@appubot/chat-core';
 import {
-  CLOUD_VOICE_KINDS, CloudVoiceSettingsSchema, findVoiceModel, voiceModelName,
+  CLOUD_VOICE_KINDS, CloudVoiceSettingsSchema,
   type Bot, type CloudVoiceProvider, type MethodParams, type MethodResult, type Settings,
 } from '@appubot/protocol';
 
@@ -206,7 +206,7 @@ export function directionChoices(cloud: CloudVoiceSettings): { value: string; la
 
 /* ---------- a bot's Voice row ---------- */
 
-/** `<select>` values: '' as in Settings, `local:<voice>` one of this computer's model's voices, `cloud:<provider>:<voice>`. */
+/** `<select>` values: '' as in Settings, `local:<voice>` a voice of a reading model Labib no longer has, `cloud:<provider>:<voice>`. */
 export function botVoiceValue(v: Bot['voice'] | undefined): string {
   if (!v || !v.voice) return '';
   return v.provider ? `cloud:${v.provider}:${v.voice}` : `local:${v.voice}`;
@@ -223,50 +223,21 @@ export function botVoiceFromValue(value: string): NonNullable<Bot['voice']> | nu
   return null;
 }
 
-/** `labib.set.<key>` in Arabic (words/settings.ts), or the English as it came where Labib has none */
-function setWord(key: string, english: string, lang: string): string {
-  if (lang !== 'ar') return english;
-  const said = t(`labib.set.${key}`);
-  return said === `labib.set.${key}` ? english : said;
-}
-
-/**
- * One of this computer's reading voices in a picker, in the window's language: "Female 1", "Heart (American, female)";
- * in Arabic «أنثى 1», «Heart (أمريكية، أنثى)». Settings › Voice and a bot's Voice row both say it so.
- */
-export function speechVoiceWords(v: { name: string; about?: string }, lang: string = getLocale()): string {
-  const who = /^(Female|Male) (\d+)$/.exec(v.name);
-  const name = lang !== 'ar' ? v.name : who ? t(`labib.set.voice.who.${who[1]}`, { n: who[2]! }) : setWord(`voice.who.${v.name}`, v.name, lang);
-  const about = v.about ? setWord(`voice.accent.${v.about}`, v.about, lang) : '';
-  return about ? `${name} (${about})` : name;
-}
-
 export interface BotVoiceGroup {
   label: string;
   options: { value: string; label: string }[];
 }
 
 /**
- * The Voice row's groups: this computer's reading model's voices, then each provider's (its list, or for one without a
- * list the voice it was set up with). A saved voice found nowhere stays at the end, marked, so a pick is never lost silently.
+ * The Voice row's groups: each provider's voices (its list, or for one without a list the voice it was set up with). A saved voice found nowhere stays at the end, marked, so a pick is never lost silently.
  */
 export function botVoiceGroups(o: {
   voice: Settings['voice'];
   bot: Bot['voice'] | undefined;
   lists: Record<string, CloudVoiceInfo[] | undefined>;
   tr: (key: string, params?: Record<string, string>) => string;
-  /** the window's language: this computer's model and its voices are named in it */
-  lang?: string;
 }): BotVoiceGroup[] {
-  const model = findVoiceModel(o.voice.ttsModel);
-  const lang = o.lang ?? getLocale();
   const groups: BotVoiceGroup[] = [];
-  if (model?.voices?.length) {
-    groups.push({
-      label: o.tr('labib.voiceCloud.bot.local', { model: voiceModelName(model, lang) }),
-      options: model.voices.map((v) => ({ value: `local:${v.id}`, label: speechVoiceWords(v, lang) })),
-    });
-  }
   for (const p of cloudOf(o.voice).providers) {
     const list = o.lists[p.id];
     const options = list?.length

@@ -1,6 +1,6 @@
 /**
  * Which agent's page Settings › Agents shows (contract 4B): none (the list of agents), or one agent's (Claude Code,
- * Codex). A row's Accounts button opens it, its back button closes it, and so does leaving Settings › Agents. The
+ * Codex, OpenCode). A row's Accounts button opens it, its back button closes it, and so does leaving Settings › Agents. The
  * preview opens it with `?accounts=1`.
  */
 import { useEffect, useSyncExternalStore } from 'react';

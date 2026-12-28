@@ -168,8 +168,20 @@ export function newId(prefix = ''): string {
 /**
  * Agents that can have profiles (other accounts of the same agent, `Provider.profile`), with the env var that points
  * the CLI at a profile's own config folder: Claude Code, Codex, and Google Antigravity once added from the ACP registry.
+ * LABIB: and OpenCode, which keeps its sign-ins and chats in `$XDG_DATA_HOME/opencode` (2.6.7 has no variable of its own
+ * for that folder). To set a profile's folder use `profileHomeEnv`, not this variable alone.
  */
-export const PROFILE_HOME_ENV: Readonly<Record<string, string>> = { 'claude-code': 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME', 'antigravity-acp': 'GEMINI_HOME' };
+export const PROFILE_HOME_ENV: Readonly<Record<string, string>> = { 'claude-code': 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME', 'antigravity-acp': 'GEMINI_HOME', opencode: 'XDG_DATA_HOME' };
+
+/**
+ * LABIB: every variable a profile's folder sets. OpenCode's state (where it writes its background service's address) goes
+ * in the folder too, so two accounts never meet in one service; its settings and downloads stay shared.
+ */
+export function profileHomeEnv(of: string, home: string): Record<string, string> {
+  const name = PROFILE_HOME_ENV[of];
+  if (!name) return {};
+  return { [name]: home, ...(of === 'opencode' ? { XDG_STATE_HOME: `${home}${home.includes('\\') ? '\\' : '/'}state` } : {}) };
+}
 
 /** A profile's provider id: `<of>@<slug>`. */
 export function profileId(of: string, slug: string): string {

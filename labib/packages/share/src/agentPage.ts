@@ -10,7 +10,7 @@
  * all, nothing fetched, its pictures inline. It isn't sandboxed, so its own two links work (a download, and the app's
  * `labib://` link, which a sandboxed document may not open).
  */
-import { markSvg } from '@labib/brand';
+import { LABIB_TOKENS, LOGO_COLORS_DARK, markSvg } from '@labib/brand';
 import { avatarForBot, styleSvg } from '@labib/avatar/core';
 import { AGENT_SHARE, agentDeepLink, type AgentSharePreview } from '@appubot/protocol';
 import { PUBLIC_HEADERS, footerHtml, siteFor } from './document';
@@ -111,9 +111,15 @@ const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;',
 /** no direction marks or controls of the sharer's own inside the page's words */
 const clean = (s: string): string => s.replace(/[\u0000-\u001f\u007f‎‏‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim();
 
+const vars = (theme: 'light' | 'dark'): string => {
+  const k = LABIB_TOKENS[theme];
+  return `--fg:${k.ink};--muted:${k.inkMuted};--bg:${k.surface};--card:${k.surfaceRaised};--border:${k.line};--accent:${k.moss};--accent-fg:${k.onMoss};color-scheme:${theme};`;
+};
 const STYLE = [
-  ':root{--font:"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;--fg:#1c1c1c;--muted:rgba(28,28,28,.62);--bg:#f7f5ee;--card:#ffffff;--border:rgba(28,28,28,.1);--accent:#C88840;--accent-fg:#ffffff;color-scheme:light;}',
-  '@media (prefers-color-scheme:dark){:root{--fg:#fcfcfc;--muted:rgba(252,252,252,.62);--bg:#192732;--card:rgba(252,252,252,.05);--border:rgba(252,252,252,.12);--accent:#E8B868;--accent-fg:#192732;color-scheme:dark;}}',
+  ':root{--font:"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;}',
+  `:root{${vars('light')}}`,
+  // on the dark ground the mark turns over: its first shape is the tile, the two after it the eyes
+  `@media (prefers-color-scheme:dark){:root{${vars('dark')}}.brand rect{fill:${LOGO_COLORS_DARK.tile};}.brand rect+rect{fill:${LOGO_COLORS_DARK.eyes};}}`,
   'html{background:var(--bg);}',
   'body{margin:0 auto;max-width:560px;padding:28px 16px;background:var(--bg);color:var(--fg);font:15px/1.6 var(--font);-webkit-font-smoothing:antialiased;}',
   '.brand{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin-block-end:20px;}',

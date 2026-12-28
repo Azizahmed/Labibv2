@@ -77,6 +77,8 @@ export const mailDate = (at: number, l: MailLang): string =>
 
 const L = LABIB_TOKENS.light;
 const D = LABIB_TOKENS.dark;
+/** the hard shadow under a button, as on the pages (webVars' `--block`): the charcoal's own would melt into it */
+const BLOCK = '#a4a8ae';
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,Arial,sans-serif";
 
 /** what a class is in the dark, where the program lets an email say it (Apple Mail, Outlook's apps). Gmail makes its own dark colours */
@@ -84,7 +86,7 @@ const DARK: Record<string, string> = {
   page: `background-color:${D.surface}`, card: `background-color:${D.surfaceRaised};border-color:${D.line}`, well: `background-color:${D.surfaceSunken}`,
   ink: `color:${D.ink}`, muted: `color:${D.inkMuted}`, rule: `border-color:${D.line}`,
   btn: `background-color:${D.moss};box-shadow:4px 4px 0 ${D.shadowInk}`, on: `color:${D.onMoss}`,
-  good: `background-color:${D.sageSoft};color:${D.sageDeep}`, bad: `background-color:${D.dangerSoft};color:${D.danger}`,
+  good: `background-color:${D.successSoft};color:${D.success}`, bad: `background-color:${D.dangerSoft};color:${D.danger}`,
 };
 const rules = (before = ''): string => Object.entries(DARK).map(([k, v]) => `${before}.${k}{${v.replace(/;|$/g, '!important$&')}}`).join('');
 
@@ -116,10 +118,10 @@ function blockHtml(b: MailBlock, top = false): string {
   if ('sub' in b) return `<h2 class="ink" style="margin:18px 0 4px;font-size:17px;line-height:1.4;font-weight:700;color:${L.ink}">${html(b.sub)}</h2>`;
   if ('state' in b) {
     const { label, title, good } = b.state;
-    return `<p style="margin:${top ? 0 : 24}px 0 8px;font-size:14px;line-height:1.5"><span class="${good ? 'good' : 'bad'}" style="padding:3px 10px;border-radius:99px;font-weight:700;background-color:${good ? L.sageSoft : L.dangerSoft};color:${good ? L.sageDeep : L.danger}">${html(label)}</span></p>${headingHtml(title, top ? 'h1' : 'h2', top ? 23 : 20)}`;
+    return `<p style="margin:${top ? 0 : 24}px 0 8px;font-size:14px;line-height:1.5"><span class="${good ? 'good' : 'bad'}" style="padding:3px 10px;border-radius:99px;font-weight:700;background-color:${good ? L.successSoft : L.dangerSoft};color:${good ? L.success : L.danger}">${html(label)}</span></p>${headingHtml(title, top ? 'h1' : 'h2', top ? 23 : 20)}`;
   }
   if (!/^https?:\/\/[^\s"'<>\\]+$/.test(b.link.href)) throw new Error('an email’s button goes to no web address');
-  return `<table ${TABLE} class="wide" style="margin:8px 0 22px;border-collapse:separate"><tr><td class="btn" align="center" bgcolor="${L.moss}" style="border-radius:8px;background-color:${L.moss};box-shadow:4px 4px 0 ${L.sageDeep};mso-padding-alt:14px 28px">`
+  return `<table ${TABLE} class="wide" style="margin:8px 0 22px;border-collapse:separate"><tr><td class="btn" align="center" bgcolor="${L.moss}" style="border-radius:8px;background-color:${L.moss};box-shadow:4px 4px 0 ${BLOCK};mso-padding-alt:14px 28px">`
     + `<a class="on" href="${esc(b.link.href)}" target="_blank" style="display:block;padding:14px 28px;font-size:16px;line-height:1.35;font-weight:700;color:${L.onMoss};text-decoration:none;mso-padding-alt:0">${html(b.link.label)}</a></td></tr></table>`;
 }
 const codeHtml = (code: string): string =>

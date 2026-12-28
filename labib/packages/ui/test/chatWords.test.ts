@@ -13,7 +13,7 @@ import type { FormChange, QuestionForm } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
   ageWords, answerLineWords, appCardWords, coreWords, cronWords, declineWords, eyebrowWords, fieldWords, firstBotJob, formTitleWords,
-  goalNoteWords, rowWords, scheduleTextWords, separatorWords, submitWords, suggestionWords, telegramStepsWords, writtenInArabic, voiceNameWords,
+  goalNoteWords, rowWords, scheduleTextWords, separatorWords, submitWords, suggestionWords, telegramStepsWords, writtenInArabic,
 } from '../src/chatWords';
 import { goalWhyWords, noticeWords, questionTitle, setWindowLanguage, windowLanguage } from '../src/chatWords/core';
 
@@ -172,10 +172,7 @@ describe('the suggestion pills', () => {
 });
 
 describe('small things', () => {
-  it('say a voice’s numbered name and the first bot’s job', () => {
-    expect(voiceNameWords('Female 1')).toBe('صوت نسائي 1');
-    expect(voiceNameWords('Male 5')).toBe('صوت رجالي 5');
-    expect(voiceNameWords('Heart')).toBe('Heart');
+  it('say the first bot’s job', () => {
     expect(firstBotJob('General assistant on this Mac')).toBe('مساعد عام على هذا الجهاز');
     expect(firstBotJob('Reads my invoices')).toBeUndefined();
     setLocale('en');

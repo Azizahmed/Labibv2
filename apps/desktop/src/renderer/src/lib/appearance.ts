@@ -3,6 +3,7 @@ import { CHAT_BACKGROUNDS, DIM_DEFAULT, DIM_MAX, DIM_MIN, setClockStyle, type Ch
 import { paletteCss, paletteOf, type Palette } from '@appubot/theme';
 import { native } from './native';
 import { IS_MAC } from './platform';
+import { paintSavedScheme } from './scheme';
 
 /*
  * Device-local appearance preferences (not synced to the gateway):
@@ -45,6 +46,8 @@ const THEME_KEY = 'appubot:app-theme';
 /** the Background picker's choice from before themes: moved into `settings.palette` once (lib/theme.ts) */
 const BACKGROUND_KEY = 'appubot:background';
 const PALETTE_CSS_KEY = 'appubot:palette-css';
+/** LABIB: the Labib theme's switch, from before it was taken out: forgotten (lib/theme.ts) */
+const LABIB_THEME_KEY = 'labib:theme';
 const SHAPE_KEY = 'appubot:shape';
 const CHAT_BACKGROUND_KEY = 'appubot:chat-background';
 const CHAT_BACKGROUND_DIM_KEY = 'appubot:chat-background-dim';
@@ -156,7 +159,7 @@ function read(): Appearance {
 /** ?palette=<id>: a theme for this page only (the mocks and screenshots) */
 const PAGE_PALETTE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('palette');
 
-/** The theme's stylesheet, last in <head>; none for the default. */
+/** The theme's stylesheet, last in <head>; none before the first is painted (tokens.css holds the default's colours). */
 function paintPaletteCss(css: string): void {
   let el = document.getElementById('ab-palette');
   if (!css) { el?.remove(); return; }
@@ -167,9 +170,9 @@ function paintPaletteCss(css: string): void {
 
 /** Paint this computer's theme (its id and the themes designed here) and keep it for the next start. */
 export function applyPalette(id: string | undefined, custom: readonly Palette[]): void {
-  const css = paletteCss(paletteOf(PAGE_PALETTE ?? id, custom));
+  const css = paletteCss(paletteOf(PAGE_PALETTE ?? id, custom)); // LABIB: always the whole theme, the default's too
   try { paintPaletteCss(css); } catch { /* no document (tests) */ }
-  try { if (css) localStorage.setItem(PALETTE_CSS_KEY, css); else localStorage.removeItem(PALETTE_CSS_KEY); } catch { /* storage unavailable */ }
+  try { localStorage.setItem(PALETTE_CSS_KEY, css); } catch { /* storage unavailable */ }
   paintedPalette += 1;
   listeners.forEach((l) => l());
 }
@@ -186,11 +189,21 @@ export function takeOldBackground(): string | null {
   } catch { return null; }
 }
 
+/** LABIB: whether this device showed the Labib theme, once (its key is forgotten here). */
+export function takeOldLabibTheme(): boolean {
+  try {
+    const on = localStorage.getItem(LABIB_THEME_KEY) === 'labib';
+    localStorage.removeItem(LABIB_THEME_KEY);
+    return on;
+  } catch { return false; }
+}
+
 let current = read();
 // before the first paint, so the window never shows a frame of the other theme or background
 try {
   document.documentElement.dataset.theme = current.theme;
   document.documentElement.dataset.shape = current.shape;
+  paintSavedScheme(); // LABIB: light for someone who never chose, never the system's by itself
   paintPaletteCss(PAGE_PALETTE ? paletteCss(paletteOf(PAGE_PALETTE)) : localStorage.getItem(PALETTE_CSS_KEY) ?? '');
   // another window (the voice bar) painted a new theme
   window.addEventListener('storage', (e) => { if (e.key === PALETTE_CSS_KEY) paintPaletteCss(e.newValue ?? ''); });

@@ -9,7 +9,7 @@ import { blockDir, FONT_NAMES, type TypeRole } from '../core/theme';
 import { arabicRuns } from '../core/monoText';
 import { useWords } from './hooks';
 import { Icon } from './Icon';
-import { AppText, ownRow } from './kit';
+import { AppText, atSide, ownRow } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 interface Look { size: TypeRole; color?: string }
@@ -88,7 +88,7 @@ function BlockView({ b, look, checks }: { b: Block; look: Look; checks?: Checkli
       return (
         // code reads left to right in any language
         <ScrollView horizontal style={s.code} showsHorizontalScrollIndicator={false}>
-          <AppText selectable size="small" style={[s.mono, { writingDirection: 'ltr', textAlign: 'left' }]}><MonoText text={b.text} /></AppText>
+          <AppText selectable size="small" style={[s.mono, atSide('ltr', rtl)]}><MonoText text={b.text} /></AppText>
         </ScrollView>
       );
   }

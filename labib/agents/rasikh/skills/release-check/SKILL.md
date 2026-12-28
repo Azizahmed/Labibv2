@@ -9,7 +9,7 @@ The model is `builds/2026-11-30-b52731b/REPORT.md`. `builds/` is excluded throug
 
 ## Steps
 
-1. **Pin the commit.** The tree must be clean. Record `git rev-parse --short HEAD`, the branch, and what was merged since the last check. Pick the version `YYYY.MMDD.n`, with `n` above the last round of the same day. **Done when** the folder `builds/<YYYY-MM-DD>-<sha>/` exists and its version is newer than every installed one.
+1. **Pin the commit.** First run `node scripts/free-models.mjs`: it writes the owner's current choice of free model (the admin panel) into the app's built-in list. If the file changed, commit it; if it couldn't read the choice, go on. The tree must be clean. Record `git rev-parse --short HEAD`, the branch, and what was merged since the last check. Pick the version `YYYY.MMDD.n`, with `n` above the last round of the same day. **Done when** the folder `builds/<YYYY-MM-DD>-<sha>/` exists and its version is newer than every installed one.
 
 2. **Tests.** Run the gate from AGENTS.md step 4 and record the pass count for each suite. Re-run a flaky test alone, and record both runs. **Done when** every suite has a number.
 

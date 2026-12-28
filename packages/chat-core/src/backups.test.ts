@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Provider, ProviderLimits } from '@appubot/protocol';
+import { FREE_MODELS_ACCOUNT, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { asksFirst, backupSkip, backupsOf, canBackUp, holdPick, poolAccounts, poolOf, suggestBackups } from './backups';
 
 const agent = (id: string, o: Partial<Provider> = {}): Provider => ({
@@ -34,6 +34,13 @@ describe('suggested backup models', () => {
       { providerId: 'grok' },
       { providerId: 'opencode' },
     ]);
+  });
+
+  // LABIB: OpenCode with nobody signed in has only its free models
+  it('names no model for an OpenCode account on its free models', () => {
+    const free = agent('opencode', { auth: { state: 'logged_in', account: FREE_MODELS_ACCOUNT, checkedAt: 0 } });
+    expect(suggestBackups({ providerId: 'opencode@work', modelId: 'opencode/x' }, [free, agent('opencode@two')], [])).toEqual(
+      [{ providerId: 'opencode' }, { providerId: 'opencode@two', modelId: 'opencode/x' }]);
   });
 
   it('leaves out agents that can’t run now, ones already listed, and stops at three', () => {

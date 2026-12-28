@@ -16,7 +16,7 @@ export const ACCOUNT_FILES = ['cloud-account.json', 'cloud-device.json', 'cloud-
 
 /** `Settings` keys that are the computer's, handed from workspace to workspace at each switch */
 export const COMPUTER_SETTINGS = [
-  'theme', 'gateway', 'connect', 'computer', 'notifications', 'launchAtLogin', 'power', 'onboarded', 'cloudOnly', 'voice', 'storage', 'rest',
+  'theme', 'gateway', 'connect', 'computer', 'notifications', 'launchAtLogin', 'power', 'onboarded', 'cloudOnly', 'voice', 'storage', 'rest', 'usageRailOff',
 ] as const;
 
 function writeAtomic(path: string, data: string | Buffer, mode: number): void {

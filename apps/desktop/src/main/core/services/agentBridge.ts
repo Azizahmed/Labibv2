@@ -272,14 +272,16 @@ export class AgentBridgeService {
   /**
    * A visual reply (`show_page`): the bot's HTML, with images it named by local path built in (the page can't load
    * anything itself), kept as a file and shown in the running message as a `page` part; a Telegram turn gets the file.
+   * LABIB: `asked`: the bot says the person asked for a page, so Pages keeps it; without it, a visual answer of this chat
+   * (feedback 2026-12-28 #5). A message sent from Pages always counts, whatever the bot says.
    */
-  async showPage(a: AgentContext, title: string, html: string): Promise<MethodResult<'agent.showPage'>> {
+  async showPage(a: AgentContext, title: string, html: string, asked = false): Promise<MethodResult<'agent.showPage'>> {
     this.ctx.s.threads.require(a.threadId);
     const page = await this.embedLocalImages(html, a.threadId); // LABIB: only pictures from its folders
-    const file = this.ctx.s.files.storePage(title.trim(), page, a.threadId);
+    const file = this.ctx.s.files.storePage(title.trim(), page, a.threadId, { asked, fromPages: this.ctx.s.chat.fromPages(a.threadId) });
     const { messageId } = this.ctx.s.chat.appendPart(a.threadId, { type: 'page', title: title.trim(), file });
     this.ctx.s.channels.fileSent(messageId, file);
-    return { ok: true, bytes: file.size, id: file.id }; // LABIB: the page's id, for share_page on a cloud computer
+    return { ok: true, bytes: file.size, id: file.id, inPages: !!file.inPages }; // LABIB: the page's id, for share_page on a cloud computer; where it is
   }
 
   /** `src="/Users/…/chart.png"` (or file://, or a CSS url()) → a data: URL, for files under home or temp, images only. */

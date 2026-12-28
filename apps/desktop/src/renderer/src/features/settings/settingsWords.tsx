@@ -1,12 +1,10 @@
 // LABIB: whole file (العربية 6): Settings' and the Vault's words in the interface's language. The strings are
-// `labib.set.*` in @labib/ui words/settings.ts; what chat-core and protocol hand these pages in English (a voice model's
-// line, a password file's summary, an import's notes, the credits) is said here: English exactly as it came, Arabic by
+// `labib.set.*` in @labib/ui words/settings.ts; what chat-core and protocol hand these pages in English (a
+// password file's summary, an import's notes, the credits) is said here: English exactly as it came, Arabic by
 // its key, and anything Labib doesn't know yet left as it is.
 import { Fragment, type ReactNode } from 'react';
-import { getLocale, voiceModelSize, type ImportBot, type LoginPlanRow, type PasswordFile } from '@appubot/chat-core';
-import { voiceModelName, wrongWords, type SpeechVoiceInfo, type VoiceModelInfo, type VoiceModelStatus } from '@appubot/protocol';
+import { getLocale, type ImportBot, type LoginPlanRow, type PasswordFile } from '@appubot/chat-core';
 import { navTitleWords, iso } from '@labib/ui/appWords';
-import { speechVoiceWords } from '@labib/ui/voiceCloud';
 import { t, tn } from '../../lib/i18n';
 import { MACHINE, THIS_MACHINE } from '../../lib/platform';
 import { computerPhrase, thisMachineWords, type ThisComputer } from '../cloud/thisComputer';
@@ -63,54 +61,6 @@ function known(key: string, english: string): string {
   const said = t(S + key);
   return said === S + key ? english : said;
 }
-
-/* ---------- Voice: chat-core's and protocol's English about the models ---------- */
-
-/** a model's name: its Arabic one where it has one (Nabra) */
-export const voiceNameWords = (info: Pick<VoiceModelInfo, 'name' | 'nameAr'>): string => voiceModelName(info as VoiceModelInfo, getLocale());
-
-/** "Recommended" and the other tags */
-export const voiceTagWords = (tag: string): string => known(`voice.tag.${tag}`, tag);
-
-/** what a model is for */
-export const voiceAboutWords = (info: Pick<VoiceModelInfo, 'id' | 'about'>): string => known(`voice.about.${info.id}`, info.about);
-
-/** which languages it speaks: "English", "14 languages" */
-export function voiceSpeaksWords(speaks: string): string {
-  if (!ar()) return speaks;
-  const n = /^(\d+) languages$/.exec(speaks);
-  if (n) return stn('voice.langs', Number(n[1]));
-  if (speaks === 'About 100 languages') return st('voice.about100');
-  return known(`voice.lang.${speaks}`, speaks);
-}
-
-/** how long the text takes: "Under 1 s", "2 s" */
-function waitWords(wait: string): string {
-  if (!ar()) return wait;
-  if (wait === 'Under 1 s') return st('voice.wait.under1');
-  const s = /^(\d+(?:\.\d+)?) s$/.exec(wait);
-  return s ? st('voice.wait.s', { n: s[1]! }) : wait;
-}
-
-/** The muted line under a model (chat-core `voiceModelFacts`): "Under 1 s · 1 in 15 words wrong · 14 languages · 2.9 GB" */
-export function voiceFactsWords(info: VoiceModelInfo, bytes = info.bytes): string {
-  const parts: string[] = [];
-  if (info.kind === 'stt') {
-    if (info.wait) parts.push(waitWords(info.wait));
-    if (info.wer) parts.push(ar() ? st('voice.wrong', { n: /^1 in (\d+)/.exec(wrongWords(info.wer))?.[1] ?? '' }) : wrongWords(info.wer));
-  }
-  if (info.speaks) parts.push(voiceSpeaksWords(info.speaks));
-  if (info.kind === 'tts' && info.voices?.length) parts.push(ar() ? stn('voice.voices', info.voices.length) : info.voices.length === 1 ? '1 voice' : `${info.voices.length} voices`);
-  parts.push(keep(voiceModelSize(bytes)));
-  return parts.join(' · ');
-}
-
-/** a voice in the picker: "Female 1", "Heart (American, female)" (one source with a bot's Voice row: @labib/ui `speechVoiceWords`) */
-export const voiceOptionWords = (v: Pick<SpeechVoiceInfo, 'name' | 'about'>): string => speechVoiceWords(v, getLocale());
-
-/** "Speech · Parakeet v3" in Settings › Voice › Storage */
-export const storedWords = (m: Pick<VoiceModelStatus, 'kind' | 'name'> & { info?: VoiceModelInfo }): string =>
-  st(m.kind === 'stt' ? 'voice.stored.stt' : 'voice.stored.tts', { name: keep(m.info ? voiceNameWords(m.info) : m.name) });
 
 /* ---------- Import passwords: chat-core passwordCsv's English ---------- */
 
@@ -186,6 +136,5 @@ export function creditGroupWords<G extends { kind: string; title: string; line: 
 export function creditUsedWords(c: { name: string; used: string }): string {
   if (!ar()) return c.used;
   if (c.used === 'Hears what you say.') return st('credits.hears');
-  if (c.used === 'Reads replies aloud.') return st('credits.reads');
   return known(`credits.used.${c.name}`, c.used);
 }

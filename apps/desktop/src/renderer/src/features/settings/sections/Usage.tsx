@@ -4,7 +4,8 @@ import { USAGE_RANGES, agentDisplayName, agentLimits, cacheHitRate, clockHours, 
 import type { ProviderLimits, UsageBucket, UsageRange, UsageSummary, UsageTotals } from '@appubot/protocol';
 import { agentChoices, providerBase } from '@appubot/protocol';
 import { RefreshCw } from '../../../components/ui/icons';
-import { Button, Tooltip, cn } from '../../../components/ui';
+import { Button, Switch, Tooltip, cn } from '../../../components/ui';
+import { ringAccounts, ringAgentOf } from '../../../components/layout/usageRingModel'; // LABIB: the rail's rings
 import { RollingText } from '../../../components/rare/AnimatedCounter';
 import { GitHubActivity, type ActivityDay } from '../../../components/rare/GitHubActivity';
 import { call } from '../../../lib/actions';
@@ -17,9 +18,9 @@ import { ProviderLogo } from '../../providers/providerLogos';
 import { LimitMeter, LimitWindowRow, TONE_TEXT } from '../../providers/LimitMeter';
 import { fetchedChoices } from '../../providers/useChoices';
 import { refreshLimits, useAllLimits, useNow } from '../../providers/useLimits';
-import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_TITLE } from '../nav';
+import { USAGE_ACTIVITY_TITLE, USAGE_BY_AGENT_TITLE, USAGE_BY_MODEL_TITLE, USAGE_LIMITS_TITLE, USAGE_RAIL_TITLE, USAGE_TITLE } from '../nav';
 import { MachineMeter } from '../../usage/MachineMeter';
-import { SETTINGS_ROW, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading } from './shared';
+import { SETTINGS_ROW, SettingRow, SettingsCard, SettingsEmptyState, SettingsGroup, SettingsSegmented, SectionLoading, updateSettings } from './shared';
 // LABIB: the page in both languages (t('labib.usage.*')); limits, dates and numbers through Labib's words
 import { extraUsageWords, iso, limitsMessageWords, limitsSourcesWords, limitsStatusWords, rangeWords, sourceNamesWords, updatedAgoWords, usageLocale } from '@labib/ui/accountPages';
 
@@ -259,6 +260,32 @@ function PlanLimitsGroup() {
   );
 }
 
+/**
+ * LABIB: which agents keep a usage ring in the side rail (the owner, 2026-12-28 #7): a switch for each one signed in, on
+ * by default, for all its accounts together. Saved in the settings (`usageRailOff`), so it follows the person.
+ */
+function RailRingsGroup() {
+  const supported = useStore((s) => s.limitsSupported);
+  const providers = useStore((s) => s.providers);
+  const limits = useStore((s) => s.limits);
+  const off = useStore((s) => s.settings?.usageRailOff) ?? [];
+  const agents = [...new Set(ringAccounts(limits, providers).map(ringAgentOf))];
+  if (!supported || !agents.length) return null;
+  const set = (id: string, on: boolean) => void updateSettings({ usageRailOff: on ? off.filter((x) => x !== id) : [...off, id] });
+  return (
+    <SettingsGroup title={t('labib.usage.rail.title')} anchor={USAGE_RAIL_TITLE} description={t('labib.usage.rail.desc')}>
+      {agents.map((id) => {
+        const agent = providers.find((p) => p.id === id) ?? { id, name: id };
+        return (
+          <SettingRow key={id} title={<span className="flex items-center gap-2.5"><AgentGlyph agent={agent} size={16} /><bdi>{agent.name}</bdi></span>}>
+            <Switch checked={!off.includes(id)} onChange={(on) => set(id, on)} label={t('labib.usage.rail.show', { name: iso(agent.name) })} />
+          </SettingRow>
+        );
+      })}
+    </SettingsGroup>
+  );
+}
+
 const dayText = (date: string): string =>
   // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
   new Date(`${date}T12:00:00`).toLocaleDateString(usageLocale(intlLocale()), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -343,6 +370,7 @@ export function UsageSection() {
     <div>
       <MachineMeter />
       <PlanLimitsGroup />
+      <RailRingsGroup />
       <SettingsGroup
         // LABIB: said in the interface's language, numbers and names set apart (billing-arabic)
         title={t('labib.usage.used')}

@@ -1,6 +1,6 @@
 # Third-party notices
 
-AppuBot contains code adapted from the projects below. Each ported file names its source in a comment at the top. The full list, with what each one was used for, is `packages/chat-core/src/credits.json` (shown in the apps under Settings › About › Credits). The licences of npm packages, fonts, icons and speech models are in the built app's THIRD_PARTY_NOTICES.txt (`apps/desktop/scripts/notices.mjs`).
+AppuBot contains code adapted from the projects below. Each ported file names its source in a comment at the top. The full list, with what each one was used for, is `packages/chat-core/src/credits.json` (shown on the website's Licences page). The licences of npm packages, fonts, icons and speech models are in the built app's THIRD_PARTY_NOTICES.txt (`apps/desktop/scripts/notices.mjs`).
 
 ## Synara
 
@@ -339,9 +339,25 @@ Licence: SIL Open Font License 1.1. Copyright © 2017 IBM Corp. with Reserved Fo
 
 https://github.com/jpt/barlow
 
-Ships in: the desktop app (`labib/packages/brand/assets/fonts`, SemiBold and Bold), the Labib theme's Latin display headings and its LABIB wordmark (drawn as outlines in `labib/packages/brand/assets/logo`).
+Ships in: the Chrome extension (`labib/packages/brand/assets/fonts`, SemiBold), its headings, and the LABIB wordmark (Bold, drawn as outlines in `labib/packages/brand/assets/logo`).
 
 Licence: SIL Open Font License 1.1. Copyright 2017 The Barlow Project Authors. Full text: `labib/packages/brand/assets/fonts/BarlowCondensed-OFL.txt`.
+
+### Caveat
+
+https://github.com/googlefonts/caveat
+
+Ships in: the desktop app and the web version (`apps/desktop/src/renderer/src/assets/fonts/caveat-latin-wght-normal.woff2`, the Latin letters), the handwriting on the empty planning board.
+
+Licence: SIL Open Font License 1.1. Copyright 2014 The Caveat Project Authors. Full text: https://github.com/googlefonts/caveat/blob/main/OFL.txt.
+
+### Thmanyah
+
+https://thmanyah.com
+
+Ships in: the desktop app (`labib/packages/brand/assets/fonts`, Sans, Serif Text and Serif Display), the website, the server's pages and the titles of the web version, unmodified.
+
+Licence: Thmanyah's own font licence, Copyright 2026 Thmanyah Publishing and Distribution, with the Reserved Font Name "thmanyah": `labib/packages/brand/assets/fonts/Thmanyah-LICENSE.pdf`. The font files may not be passed on by themselves.
 
 ### Geist
 
@@ -409,7 +425,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 https://github.com/k2-fsa/sherpa-onnx and https://github.com/microsoft/onnxruntime
 
-Ships in: the desktop app (the `sherpa-onnx-*` npm packages, whose licences are also in the built app's THIRD_PARTY_NOTICES.txt) and the phone app (`labib/mobile/modules/labib-voice`: sherpa-onnx 2.0.0's Android library, with ONNX Runtime inside it), for hearing and speaking on the device.
+Ships in: the desktop app (the `sherpa-onnx-*` npm packages, whose licences are also in the built app's THIRD_PARTY_NOTICES.txt) and the phone app (`labib/mobile/modules/labib-voice`: sherpa-onnx 2.0.0's Android library, with ONNX Runtime inside it), for hearing on the device.
 
 Licence: sherpa-onnx is Apache-2.0 (Copyright Xiaomi Corporation and the k2-fsa authors; full text https://github.com/k2-fsa/sherpa-onnx/blob/master/LICENSE). ONNX Runtime is MIT (Copyright (c) Microsoft Corporation; full text https://github.com/microsoft/onnxruntime/blob/main/LICENSE).
 

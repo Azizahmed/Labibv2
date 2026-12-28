@@ -190,7 +190,6 @@ export default function Home() {
             icon={deviceIcon}
             label={t('computers.title')}
             onPress={() => setComputersOpen(true)}
-            badgeDot={!connected}
           />
           <CircleButton icon="gear" label={t('tabs.settings')} onPress={() => router.push('/settings')} />
           <CircleButton icon="plus" label={t('newAgent.title')} onPress={() => setNewOpen(true)} />

@@ -34,7 +34,9 @@
   --color-primary: var(--ab-primary);
   --color-primary-fg: var(--ab-primary-fg);
   --color-accent: var(--ab-accent);
+  --color-on-accent: var(--ab-on-accent); /* LABIB: `text-on-accent` was used and never defined */
   --color-accent-strong: var(--ab-accent-strong);
+  --text-color-accent: var(--ab-accent-strong); /* LABIB: `text-accent` is words and icons, so the accent's readable step */
   --color-accent-soft: var(--ab-accent-soft);
   --color-link: var(--ab-link);
   --color-ring: var(--ab-ring);
@@ -108,15 +110,22 @@
 :root {
   --ab-glass-opacity: 20%;
   /*
-   * A background's three tones (packages/theme `backgrounds.ts`): the sidebar, the page (the chat, pages, dialogs)
-   * and what is raised on them. Settings › Appearance › Background sets `--ab-bg-*` on <html> (lib/appearance.ts);
-   * without them this is the neutral one. Everything below is made of these and of ink at low alpha, so a tinted
-   * background needs nothing else. Light since 2026-11-17: the sidebar a clear step darker than the page (it was
-   * #fafafa under #fcfcfc, all but the same), a softer ink, and the bot's bubble a flat grey with no outline.
+   * LABIB: the default theme's colours, Mono's (`paletteVars` in palettes.ts makes them; apps/desktop
+   * lib/palettes.test.ts keeps the two the same): what shows until a theme is painted over them (lib/appearance.ts).
+   * The three tones are the sidebar, the page (the chat, pages, dialogs) and what is raised on them.
    */
-  --ab-tone-side: var(--ab-bg-side-light, #f7f7f7);
-  --ab-tone-page: var(--ab-bg-page-light, #fdfdfd);
-  --ab-tone-raised: var(--ab-bg-raised-light, #ffffff);
+  --ab-tone-side: #ececec; --ab-tone-page: #fcfcfc; --ab-tone-raised: #ffffff; --ab-inverse: #fcfcfc;
+  --ab-fg: #141414; --ab-fg-2: color-mix(in srgb, #141414 76%, transparent); --ab-muted: color-mix(in srgb, #141414 61%, transparent);
+  --ab-hairline: color-mix(in srgb, #141414 12%, transparent); --ab-border: color-mix(in srgb, #141414 10%, transparent);
+  --ab-border-subtle: color-mix(in srgb, #141414 6%, transparent); --ab-surface-border: color-mix(in srgb, #141414 12%, transparent);
+  --ab-surface-2: color-mix(in srgb, #141414 5%, transparent); --ab-surface-3: color-mix(in srgb, #141414 9%, transparent);
+  --ab-accent: #2e2e2e; --ab-on-accent: #ffffff; --ab-accent-strong: #2e2e2e; --ab-accent-soft: color-mix(in srgb, #2e2e2e 13%, transparent);
+  --ab-link: #2e2e2e; --ab-ring: color-mix(in srgb, #2e2e2e 70%, transparent);
+  --ab-primary: #2e2e2e; --ab-primary-fg: #ffffff; --ab-knob: #ffffff; --ab-unread: #2e2e2e;
+  --ab-sent: #2e2e2e; --ab-sent-fg: #ffffff; --ab-sent-well: #474747; --ab-sent-muted: color-mix(in srgb, #ffffff 74%, transparent);
+  --ab-agent-bubble: color-mix(in srgb, #2e2e2e 10%, transparent); --ab-user-bubble: color-mix(in srgb, #2e2e2e 6%, transparent);
+  --ab-code-bg: color-mix(in srgb, #2e2e2e 8%, transparent);
+
   --ab-coat: color-mix(in srgb, var(--ab-tone-side) var(--ab-glass-opacity), transparent);
   /* the chat and side panel: solid in either look (only the sidebar shows the glass) */
   --ab-content: var(--ab-tone-page);
@@ -124,26 +133,15 @@
   --ab-settings-nav: var(--ab-tone-side);
   /* menus, popovers and the composer (dialogs are solid --ab-content): Settings › Appearance's glass opacity moves them (--ab-solid-boost, -1…1) */
   --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(60%, calc(94% + var(--ab-solid-boost, 0) * 34%), 100%), transparent);
-  --ab-hairline: color-mix(in srgb, #1c1c1c 12%, transparent);
 
-  --ab-bg: var(--ab-tone-page); --ab-surface: var(--ab-tone-raised); --ab-surface-2:rgba(28,28,28,.05); --ab-surface-3:rgba(28,28,28,.09);
-  --ab-fg:#1c1c1c; --ab-fg-2:rgba(28,28,28,.76); --ab-muted:rgba(28,28,28,.64); --ab-inverse:#fdfdfd;
-  --ab-border:rgba(28,28,28,.1); --ab-border-subtle:rgba(28,28,28,.06);
-  --ab-primary:#1c1c1c; --ab-primary-fg:#ffffff;
-  --ab-accent:#ee7944; --ab-accent-strong:#c74614; --ab-accent-soft:rgba(238,121,68,.13);
-  --ab-link:#c74614; --ab-ring:color-mix(in srgb, #ee7944 70%, transparent); --ab-on-accent:#fff;
+  --ab-bg: var(--ab-tone-page); --ab-surface: var(--ab-tone-raised);
   --ab-success:#3f7f1f; --ab-success-soft:rgba(110,163,53,.14); --ab-warning:#8a5f1a; --ab-warning-soft:rgba(254,177,43,.18);
   /* a status dot that needs you (a bot waiting, not signed in, reconnecting): --ab-warning is a text colour, a dark
      brown that reads as a muddy dot on light; dark mode's warning is already this amber */
   --ab-attention:#e8a21f;
-  --ab-danger:#b81514; --ab-danger-soft:rgba(184,21,20,.09); --ab-code-bg:rgba(28,28,28,.04);
-  --ab-user-bubble:rgba(28,28,28,.03);
-  /* the bot's reply bubble in the answers chat view: ink at 6% on the page, a flat grey with no outline (dark: a lift of ink) */
-  --ab-agent-bubble:rgba(28,28,28,.06);
+  --ab-danger:#b81514; --ab-danger-soft:rgba(184,21,20,.09);
   --ab-composer: var(--ab-popover);
-  --ab-surface-border: var(--ab-hairline);
   --ab-composer-shadow: 0 4px 18px -6px color-mix(in srgb, var(--ab-fg) 7%, transparent);
-  --ab-unread:#2e8eff;
   --ab-diff-add:#1a7f37; --ab-diff-del:#cf222e;
   --ab-shadow-pop: 0 12px 32px -8px rgba(0,0,0,.16), 0 2px 6px -1px rgba(0,0,0,.06);
   --ab-pop-edge: rgba(0,0,0,.12);
@@ -156,35 +154,32 @@
   color-scheme: light;
 }
 /*
- * Dark is three flat tones (the owner's call 2026-11-11, read off a reference app): the sidebar and Settings' nav
- * #0e0e0e, the chat, pages and dialogs #121212 (a step up, no line between the two), and everything raised on them
- * (buttons, pills, the composer, menus) #1f1f1f, with #282828 for what sits on that; ink alphas for muted text,
- * borders and the bubble (--ab-surface-2 on the chat reads as the raised tone, --ab-surface-3 as the one above it).
- * (Black cards and a black sidebar, after Rare UI's, were tried on 2026-11-14 and taken back the same evening.)
+ * Dark is three flat tones (the owner's call 2026-11-11, read off a reference app): the sidebar and Settings' nav, the
+ * chat, pages and dialogs a step up with no line between the two, and everything raised on them (buttons, pills, the
+ * composer, menus) a step up again; ink alphas for muted text and borders (--ab-surface-2 on the chat reads as the
+ * raised tone, --ab-surface-3 as the one above it).
  */
 .dark {
   --ab-glass-opacity: 20%;
-  --ab-tone-side: var(--ab-bg-side-dark, #0e0e0e);
-  --ab-tone-page: var(--ab-bg-page-dark, #171717);
-  --ab-tone-raised: var(--ab-bg-raised-dark, #1f1f1f);
-  --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
-  --ab-hairline: color-mix(in srgb, #ffffff 9%, transparent);
+  /* LABIB: Mono's, as above */
+  --ab-tone-side: #0b0b0b; --ab-tone-page: #151515; --ab-tone-raised: #1c1c1c; --ab-inverse: #151515;
+  --ab-fg: #f5f5f5; --ab-fg-2: color-mix(in srgb, #f5f5f5 78%, transparent); --ab-muted: color-mix(in srgb, #f5f5f5 58%, transparent);
+  --ab-hairline: color-mix(in srgb, #f5f5f5 9%, transparent); --ab-border: color-mix(in srgb, #f5f5f5 7.2%, transparent);
+  --ab-border-subtle: color-mix(in srgb, #f5f5f5 4.6%, transparent); --ab-surface-border: color-mix(in srgb, #f5f5f5 4%, transparent);
+  --ab-surface-2: color-mix(in srgb, #f5f5f5 5.6%, transparent); --ab-surface-3: color-mix(in srgb, #f5f5f5 10%, transparent);
+  --ab-accent: #c8c8c8; --ab-on-accent: #1a1a1a; --ab-accent-strong: #c8c8c8; --ab-accent-soft: color-mix(in srgb, #c8c8c8 16%, transparent);
+  --ab-link: #c8c8c8; --ab-ring: color-mix(in srgb, #c8c8c8 65%, transparent);
+  --ab-primary: #c8c8c8; --ab-primary-fg: #1a1a1a; --ab-knob: #000000; --ab-unread: #c8c8c8;
+  --ab-sent: #c8c8c8; --ab-sent-fg: #1a1a1a; --ab-sent-well: #b3b3b3; --ab-sent-muted: color-mix(in srgb, #1a1a1a 74%, transparent);
+  --ab-agent-bubble: color-mix(in srgb, #c8c8c8 13%, transparent); --ab-user-bubble: color-mix(in srgb, #c8c8c8 8%, transparent);
+  --ab-code-bg: color-mix(in srgb, #c8c8c8 10%, transparent);
 
-  --ab-surface-2:rgba(252,252,252,.056); --ab-surface-3:rgba(252,252,252,.1);
-  --ab-fg:#fcfcfc; --ab-fg-2:rgba(252,252,252,.78); --ab-muted:rgba(252,252,252,.58); --ab-inverse:#0d0d0d;
-  --ab-border:rgba(252,252,252,.072); --ab-border-subtle:rgba(252,252,252,.046);
-  --ab-primary:#fcfcfc; --ab-primary-fg:#0d0d0d;
-  --ab-accent:#f58056; --ab-accent-strong:#f58056; --ab-accent-soft:rgba(245,128,86,.16);
-  --ab-link:#f58056; --ab-ring:color-mix(in srgb, #f58056 65%, transparent);
+  --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
   --ab-success:#90c85b; --ab-success-soft:rgba(144,200,91,.16); --ab-warning:#ffb94a; --ab-warning-soft:rgba(255,185,74,.16); --ab-attention:#ffb94a;
-  --ab-danger:#e02e2a; --ab-danger-soft:rgba(224,46,42,.16); --ab-code-bg:rgba(252,252,252,.026);
-  --ab-user-bubble:rgba(252,252,252,.026);
-  --ab-agent-bubble:rgba(252,252,252,.055);
+  --ab-danger:#e02e2a; --ab-danger-soft:rgba(224,46,42,.16);
   /* the composer: the raised tone, all but solid (Glass opacity lets the chat through it, down to 10%) */
   --ab-composer: color-mix(in srgb, var(--ab-tone-raised) clamp(10%, calc(96% + var(--ab-solid-boost, 0) * 86%), 100%), transparent);
-  --ab-surface-border: rgba(252,252,252,.04);
   --ab-composer-shadow: 0 6px 24px -10px rgba(0,0,0,.30);
-  --ab-unread:#4c9dff;
   --ab-diff-add:#3fb950; --ab-diff-del:#f85149;
   --ab-shadow-pop: 0 12px 32px -8px rgba(0,0,0,.7), 0 2px 6px -1px rgba(0,0,0,.3);
   --ab-pop-edge: rgba(255,255,255,.16);

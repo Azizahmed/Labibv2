@@ -44,6 +44,6 @@ export function AskCard({ part, bot, expired = false }: { part: QuestionPart; bo
   const t = useT();
   const name = bot?.name ?? t('groups.aBot');
   return part.form
-    ? <FormCard part={part} botName={name} botId={bot?.id} botColor={bot?.color} expired={expired} />
-    : <QuestionCard part={part} botName={name} botColor={bot?.color} expired={expired} keys={false} />;
+    ? <FormCard part={part} botName={name} botId={bot?.id} expired={expired} />
+    : <QuestionCard part={part} botName={name} expired={expired} keys={false} />;
 }

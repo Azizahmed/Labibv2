@@ -65,7 +65,7 @@
 }
 .lb-br-tools {
   flex-shrink: 0; margin-inline-start: auto; padding: 1px 7px; border-radius: 9999px; font-size: 11px; font-weight: 500;
-  background: color-mix(in srgb, var(--ab-accent) 14%, transparent); color: var(--ab-accent);
+  background: color-mix(in srgb, var(--ab-accent) 14%, transparent); color: var(--ab-accent-strong);
 }
 
 /* ---------------------------------------------------------------- the bot at work */

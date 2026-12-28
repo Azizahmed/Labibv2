@@ -1,5 +1,5 @@
 /**
- * AppuBot design tokens: near-neutral surfaces, a warm coral-orange accent, filled squircle controls (no pills
+ * AppuBot design tokens: neutral surfaces, Mono's charcoal accent (LABIB: it was a warm coral-orange), filled squircle controls (no pills
  * since 2026-11-14), thin 1.5px line icons. Shared by desktop (via tokens.css)
  * and mobile (via these TS objects).
  */
@@ -35,44 +35,38 @@ export interface SemanticColors {
 }
 
 /*
- * Mirrors tokens.css. Desktop draws on macOS vibrancy (glass); these are the same inks over an opaque page, which is
- * what the phone and desktop's non-glass fallback show. Neutrals are ink at low alpha, as on desktop. The page and
+ * Mirrors tokens.css (LABIB: the default theme, Mono). Desktop draws on macOS vibrancy (glass); these are the same
+ * inks over an opaque page, which is what the phone and desktop's non-glass fallback show. Neutrals are ink at low alpha, as on desktop. The page and
  * the raised tone are the neutral background's (backgrounds.ts); `withBackground` swaps in a tinted one's.
  */
 export const light: SemanticColors = {
-  bg: '#fdfdfd', surface: '#ffffff', surface2: 'rgba(28,28,28,0.05)', surface3: 'rgba(28,28,28,0.09)',
-  fg: '#1c1c1c', fg2: 'rgba(28,28,28,0.76)', muted: 'rgba(28,28,28,0.64)', inverse: '#fdfdfd',
-  border: 'rgba(28,28,28,0.1)', borderSubtle: 'rgba(28,28,28,0.06)', hairline: 'rgba(28,28,28,0.12)',
-  primary: '#1c1c1c', primaryFg: '#ffffff',
-  accent: '#ee7944', accentStrong: '#c74614', accentSoft: 'rgba(238,121,68,0.13)',
-  link: '#c74614', ring: 'rgba(238,121,68,0.7)',
+  bg: '#fcfcfc', surface: '#ffffff', surface2: 'rgba(20,20,20,0.05)', surface3: 'rgba(20,20,20,0.09)',
+  fg: '#141414', fg2: 'rgba(20,20,20,0.76)', muted: 'rgba(20,20,20,0.61)', inverse: '#fcfcfc',
+  border: 'rgba(20,20,20,0.1)', borderSubtle: 'rgba(20,20,20,0.06)', hairline: 'rgba(20,20,20,0.12)',
+  primary: '#2e2e2e', primaryFg: '#ffffff',
+  accent: '#2e2e2e', accentStrong: '#2e2e2e', accentSoft: 'rgba(46,46,46,0.13)',
+  link: '#2e2e2e', ring: 'rgba(46,46,46,0.7)',
   success: '#3f7f1f', successSoft: 'rgba(110,163,53,0.14)', warning: '#8a5f1a', warningSoft: 'rgba(254,177,43,0.18)', danger: '#b81514', dangerSoft: 'rgba(184,21,20,0.09)',
-  // the bot's bubble: ink at 6% on the page, a flat grey with no outline (2026-11-17)
-  userBubble: 'rgba(28,28,28,0.03)', agentBubble: 'rgba(28,28,28,0.06)', codeBg: 'rgba(28,28,28,0.04)',
+  userBubble: 'rgba(46,46,46,0.06)', agentBubble: 'rgba(46,46,46,0.1)', codeBg: 'rgba(46,46,46,0.08)',
   popover: 'rgba(255,255,255,0.94)',
-  composer: '#ffffff', composerBorder: 'rgba(28,28,28,0.12)',
-  unread: '#2e8eff',
+  composer: '#ffffff', composerBorder: 'rgba(20,20,20,0.12)',
+  unread: '#2e2e2e',
   diffAdd: '#1a7f37', diffDel: '#cf222e',
 };
 
-/*
- * Dark is three flat tones, as tokens.css has them (the owner's call 2026-11-11): the page #171717, everything raised
- * on it (cards, buttons, the composer, menus) #1f1f1f, and #282828 for what sits on that; ink alphas for muted text,
- * borders and the bubble.
- */
+/* Dark is three flat tones, as tokens.css has them: the page, what is raised on it, and `raised2` for what sits on that. */
 export const dark: SemanticColors = {
-  bg: '#171717', surface: '#1f1f1f', surface2: 'rgba(252,252,252,0.056)', surface3: 'rgba(252,252,252,0.1)',
-  fg: '#fcfcfc', fg2: 'rgba(252,252,252,0.78)', muted: 'rgba(252,252,252,0.58)', inverse: '#0d0d0d',
-  border: 'rgba(252,252,252,0.072)', borderSubtle: 'rgba(252,252,252,0.046)', hairline: 'rgba(255,255,255,0.09)',
-  primary: '#fcfcfc', primaryFg: '#0d0d0d',
-  accent: '#f58056', accentStrong: '#f58056', accentSoft: 'rgba(245,128,86,0.16)',
-  link: '#f58056', ring: 'rgba(245,128,86,0.65)',
+  bg: '#151515', surface: '#1c1c1c', surface2: 'rgba(245,245,245,0.056)', surface3: 'rgba(245,245,245,0.1)',
+  fg: '#f5f5f5', fg2: 'rgba(245,245,245,0.78)', muted: 'rgba(245,245,245,0.58)', inverse: '#151515',
+  border: 'rgba(245,245,245,0.072)', borderSubtle: 'rgba(245,245,245,0.046)', hairline: 'rgba(245,245,245,0.09)',
+  primary: '#c8c8c8', primaryFg: '#1a1a1a',
+  accent: '#c8c8c8', accentStrong: '#c8c8c8', accentSoft: 'rgba(200,200,200,0.16)',
+  link: '#c8c8c8', ring: 'rgba(200,200,200,0.65)',
   success: '#90c85b', successSoft: 'rgba(144,200,91,0.16)', warning: '#ffb94a', warningSoft: 'rgba(255,185,74,0.16)', danger: '#e02e2a', dangerSoft: 'rgba(224,46,42,0.16)',
-  userBubble: 'rgba(252,252,252,0.026)', agentBubble: 'rgba(252,252,252,0.055)', codeBg: 'rgba(252,252,252,0.026)',
-  popover: 'rgba(31,31,31,0.95)',
-  // the composer is the raised tone, all but solid
-  composer: '#1f1f1f', composerBorder: 'rgba(252,252,252,0.04)',
-  unread: '#4c9dff',
+  userBubble: 'rgba(200,200,200,0.08)', agentBubble: 'rgba(200,200,200,0.13)', codeBg: 'rgba(200,200,200,0.1)',
+  popover: 'rgba(28,28,28,0.95)',
+  composer: '#1c1c1c', composerBorder: 'rgba(245,245,245,0.04)',
+  unread: '#c8c8c8',
   diffAdd: '#3fb950', diffDel: '#f85149',
 };
 
@@ -100,5 +94,5 @@ export const heroGlow = ['#F9730C', '#FFB053', '#A5BBFC', '#F4F7FF'] as const;
 
 export { BACKGROUNDS, DEFAULT_BACKGROUND, backgroundOf, isBackgroundId, withBackground } from './backgrounds';
 export type { Background, BackgroundId, BackgroundTones } from './backgrounds';
-export { DEFAULT_PALETTE, PALETTES, botAccent, botAccentVars, contrast, inkOn, isBuiltInPalette, linkTone, luminance, paletteCss, paletteOf, paletteProblems, paletteVars } from './palettes';
+export { DEFAULT_PALETTE, PALETTES, botAccent, botAccentVars, accentFill, contrast, inkOn, isBuiltInPalette, linkTone, luminance, paletteCss, paletteOf, paletteProblems, paletteVars } from './palettes';
 export type { Palette, PaletteScheme } from './palettes';

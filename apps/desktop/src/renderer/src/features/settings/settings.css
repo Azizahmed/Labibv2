@@ -1,29 +1,26 @@
 /*
- * Settings, drawn as the reference's Settings is (the owner's call 2026-11-27): colours and sizes measured from his 2x
- * screenshot of it. The sheet sets its own text and surface colours, and restyles the shared Settings parts it holds
+ * Settings, drawn as the reference's Settings is (the owner's call 2026-11-27): sizes measured from his 2x
+ * screenshot of it. The sheet sets its own surface colours, and restyles the shared Settings parts it holds
  * (cards, rows, switches, selects, buttons: components/ui/SettingsCard.tsx marks them) without touching them in the
  * dialogs that use them too. Hovers change in the frame they arrive (#55's instant surfaces).
  */
 .settings-sheet {
-  --ab-content: #ffffff; --ab-fg: #171717; --ab-fg-2: rgb(23 23 23 / .78); --ab-muted: #6b6b6b; --ab-hairline: #dedede;
-  --st-card: #f5f5f5; --st-card-edge: #e6e6e6; --st-card-hover: #ededed;
-  --st-selected: #ebebeb; --st-hover: #f4f4f4; --st-divider: #ebebeb; --st-field-edge: #e3e3e3;
-  --st-button: #ececec; --st-button-hover: #e4e4e4; --st-button-edge: #dedede;
-  --st-label: #737373; --st-on: #326ccb; --st-off: #e1e1e1; --st-avatar: #e9e9e9;
-  --st-row-line: #e7e7e7; --st-key: #ffffff; --st-key-edge: #dcdcdc;
-  --st-column: #fafafa; /* LABIB: the column down Settings' start side, a shade off the page (wave 3, #4) */
-}
-.dark .settings-sheet {
-  --ab-content: #121212; --ab-fg: #f5f5f5; --ab-fg-2: rgb(245 245 245 / .78); --ab-muted: #999999; --ab-hairline: #292929;
-  --st-card: #1f1f1f; --st-card-edge: #2c2c2c; --st-card-hover: #262626;
-  --st-selected: #242424; --st-hover: #1b1b1b; --st-divider: #1f1f1f; --st-field-edge: #272727;
-  --st-button: #272727; --st-button-hover: #2f2f2f; --st-button-edge: #2f2f2f;
-  --st-label: #989898; --st-on: #326ccb; --st-off: #272727; --st-avatar: #292929;
-  --st-row-line: #2a2a2a; --st-key: #2a2a2a; --st-key-edge: #353535;
-  --st-column: #171717; /* LABIB */
+  /* LABIB: the theme's own tones and ink at the reference's steps, light and dark, so every palette carries into Settings */
+  --ab-content: var(--ab-tone-page); --ab-hairline: color-mix(in srgb, var(--ab-fg) 13%, var(--ab-tone-page));
+  --st-card: color-mix(in srgb, var(--ab-fg) 4%, var(--ab-tone-page)); --st-card-edge: color-mix(in srgb, var(--ab-fg) 10%, var(--ab-tone-page));
+  --st-card-hover: color-mix(in srgb, var(--ab-fg) 7.5%, var(--ab-tone-page));
+  --st-selected: color-mix(in srgb, var(--ab-fg) 8%, transparent); --st-hover: color-mix(in srgb, var(--ab-fg) 4%, transparent);
+  --st-divider: color-mix(in srgb, var(--ab-fg) 8%, transparent); --st-field-edge: color-mix(in srgb, var(--ab-fg) 12%, transparent);
+  --st-button: color-mix(in srgb, var(--ab-fg) 8%, var(--ab-tone-page)); --st-button-hover: color-mix(in srgb, var(--ab-fg) 11%, var(--ab-tone-page));
+  --st-button-edge: color-mix(in srgb, var(--ab-fg) 13%, var(--ab-tone-page));
+  --st-label: var(--ab-muted); --st-on: var(--ab-accent); --st-off: color-mix(in srgb, var(--ab-fg) 16%, var(--ab-tone-page));
+  --st-avatar: color-mix(in srgb, var(--ab-fg) 9%, var(--ab-tone-page));
+  --st-row-line: color-mix(in srgb, var(--ab-fg) 9%, var(--ab-tone-page));
+  --st-key: var(--ab-tone-raised); --st-key-edge: color-mix(in srgb, var(--ab-fg) 14%, var(--ab-tone-raised));
+  --st-column: var(--ab-tone-side); /* the column down Settings' start side: the sidebar's tone (wave 3, #4) */
 }
 
-/* LABIB: Settings is a page in the main area (wave 3, #4): its column a shade off the page, the page its own fill */
+/* LABIB: Settings is a page in the main area (wave 3, #4): its column on the sidebar's tone */
 .settings-sheet > nav { background: var(--st-column); }
 
 /* cards: a lighter fill, a hairline inside, 16px corners, 8px above the first row and under the last; no lines between rows */
@@ -42,12 +39,12 @@
 .settings-sheet .settings-page-title { font-size: 34px; line-height: 44px; }
 .settings-sheet .settings-section-title { min-height: 32px; font-size: 23px; line-height: 32px; }
 
-/* switches: 32×20, the reference's blue when on, grey when off, a white 16px knob */
+/* switches: 32×20, the theme's accent when on (LABIB), grey when off, a 16px knob: white, or dark on a light accent */
 .settings-sheet [data-slot="switch"] { width: 32px; height: 20px; background: var(--st-off); transition: none; }
 .settings-sheet [data-slot="switch"][aria-checked="false"]:hover { background: color-mix(in srgb, var(--st-off), var(--ab-fg) 7%); }
 .settings-sheet [data-slot="switch"][aria-checked="true"] { background: var(--st-on); }
 .settings-sheet [data-slot="switch"] > span { inset-inline-start: 2px; /* LABIB: right in Arabic */ width: 16px; height: 16px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
-.settings-sheet [data-slot="switch"][aria-checked="true"] > span { --tw-translate-x: 12px; }
+.settings-sheet [data-slot="switch"][aria-checked="true"] > span { --tw-translate-x: 12px; background: var(--ab-knob); }
 .settings-sheet [data-slot="switch"]:active > span { width: 18px; }
 .settings-sheet [data-slot="switch"][aria-checked="true"]:active > span { --tw-translate-x: 10px; }
 /* LABIB: in Arabic the thumb slides left */

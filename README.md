@@ -1,7 +1,10 @@
 <!-- LABIB: whole file: Labib's own front page for the repository, naming AppuBot (docs/UPSTREAM.md) -->
 <div align="center">
 
-<img src="labib/packages/brand/assets/logo/labib-mark.png" alt="Labib" width="120">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="labib/packages/brand/assets/logo/labib-mark-dark.svg">
+  <img src="labib/packages/brand/assets/logo/labib-mark.png" alt="Labib" width="120">
+</picture>
 
 **لبيب: فريق من الوكلاء الأذكياء يعمل على جهازك، أو في السحابة على مدار الساعة**
 

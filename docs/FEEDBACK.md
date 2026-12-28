@@ -465,3 +465,341 @@ Where: `BotRow` and `GroupRow` in `labib/extension/src/panel/Home.tsx` (`Face`/`
 Also seen in the screenshot: English names («Labib», «Rasikh») sit at the left end of the name's space in the Arabic list, while Arabic names start beside the avatar. They should all start beside the avatar. Same rows, so fix it together with this.
 
 ![The agents list in Arabic, with dates and Labib pinned as a row](feedback/2026-12-23-05-agents-list.png)
+
+## 2026-12-28 · final touches, version `ef026c16`
+
+Branch `final-touches`.
+
+#### Decisions
+
+The owner answered on 2026-12-28: "go with recommendation", with changes to 7 and 9 below.
+
+| # | Question | Decision |
+|---|---|---|
+| 1b | Device logos on the installation page? | Yes, add them, as on the home page |
+| 4 | The phone app loses the Labib theme too? | Yes, with light Mono in its place |
+| 4 | Where is Mono in Arabic? | First on the right (the row is mirrored); on the left in English |
+| 5 | The pages already in Pages? | Keep those shared or built from Pages, take the rest out of the list, delete nothing |
+| 5 | "Add to Pages" and "Remove from Pages"? | Yes, both |
+| 6 | The dot on the phone's cloud button? | Remove it too |
+| 7 | How are the rail's usage rings chosen? | A switch for each agent in Settings › Usage, **on by default** ("make the default is on") |
+| 7 | OpenCode's ring? | "only if opencode go subsctiption, also show it as before "no limits"": usage numbers only with an OpenCode Go subscription; without one it says "No limits", as before. Codex keeps its ring |
+| 8 | Which OpenCode sign-in fails? | OpenCode Go is the one to get right (read from the same answer). Which computer it was on, cloud or PC, is not said: test both |
+| 9 | When does a new default model reach people? | At once, and each release carries the latest choice too |
+| 9 | Agents already on Big Pickle? | Move them where Labib picked it; a person's own choice stays |
+| 10 | Where do the credits go? | A Licences page on the website, the list cleaned first (10b) |
+| 10b | The old speech models' code? | Delete it, and keep the one that hears speech |
+| 11 | The logo on dark backgrounds? | Reversed: a white tile with dark eyes. The app icon keeps the dark tile with a thin light edge |
+| 11 | Does green go as the brand's colour too? | Yes, everywhere (website, emails, sign-in pages): the logo's charcoal takes its place. Green stays only as a sign that something worked or is available |
+
+Building started on 2026-12-28, on the owner's word: "go with the recommendation, and start the implementation. Use sub-agents."
+
+**Status, 2026-12-29:** all eleven items are built on the branch `final-touches`. Not merged, not published.
+
+| # | Built | Still to check by hand |
+|---|---|---|
+| 1, 1b, 3 | Yes, seen on screen | |
+| 2 | Yes, tests only | On a phone, in Arabic and English |
+| 4 | Yes, seen on screen | The phone's colours on a phone |
+| 5 | Yes, the list seen on screen | An agent's own choice between a page and a visual answer |
+| 6, 7 | Yes, seen on screen. The rings also measured a 1px line instead of the rail's room, so they hid behind "+N" in a tall window: fixed | OpenCode Go's numbers with a real subscription |
+| 8 | Yes, accounts seen on screen with sample data | A real OpenCode Go sign-in, on the cloud and on a PC |
+| 9 | Yes, panel seen on screen with sample data | An agent answering on Muse Ember 1.1 Free |
+| 10, 10b | Yes | Speech on a real phone. The Licences page must be live before a release with the button hidden |
+| 11 | Yes | The icons on real devices, and the emails in a mail program |
+
+Publishing order: the website (it serves the Licences page and the email picture), then the backend, then the apps.
+
+### 1. Website: the «الأجهزة المدعومة» section looks odd; redesign it, with each device's logo
+
+**Area:** the website, home page, "Supported devices"
+
+> this is look very odd from the website, i needs make it better also put the logo from each machine
+
+Meaning:
+
+- Redesign the section so it looks better.
+- Show each device's own logo: Windows, Apple (Mac and iPhone), Linux, Android, Chrome. The plain browser has no logo of its own, so it needs a neutral sign such as a globe.
+
+What likely makes it look odd (from the screenshot and the code, not the owner's words):
+
+- Windows, Mac and Linux show the same drawing, a dark box with two eyes, so only the name tells them apart. Android and iPhone share one drawing too.
+- Seven cards in two rows of different widths: three wide, then four narrow.
+- Seven strong background colours side by side, with large empty areas around small drawings.
+- The three computers repeat the same line, «عليه يعمل لبيب والوكلاء.»
+
+Where: `Devices` in `labib/site/components/pages/Home.tsx`, the list in `labib/site/lib/devices.ts`, styles `.dev-list` and `.spot` in `labib/site/app/pages.css`, words `devices.*` in `labib/site/lib/strings.ts`. The site has no device logos yet. The download page (`Download.tsx`) reads the same list, so check it in the same change.
+
+![The supported devices section in Arabic](feedback/2026-12-28-01-website-supported-devices.png)
+
+#### 1b. The installation page (`/download/`) too
+
+> btw for the previous change, for the The installation page as well, same, but no logos.
+
+Meaning: give the installation page the same improvement. **To confirm with the owner, "no logos" can be read two ways:** (a) improve it the same way but leave logos off this page, or (b) it has the same problem, that logos are missing there, so add them. **Answered: (b), add the logos there too.**
+
+Where: `labib/site/components/pages/Download.tsx`. The row of device tiles at the top (`.shelf`) repeats the same drawing for Windows, Mac and Linux, like the home page. Below it, each device has its own part (`Get`) on a strong colour or pattern; Linux and iPhone show only the plain drawing. Styles `.shelf`, `.get-one` and `.pic` in `labib/site/app/pages.css`.
+
+### 2. Phone app, in Arabic: the leader's star is stuck on the left
+
+**Area:** the phone app (Android), agents list, in Arabic
+
+> The star in the mobile application, when it is Arabic, it is, stuck in the left side. See the attached picture.
+
+Meaning: the gold star should sit in its place at the top right of the face, as in English and on the computer. In the screenshot, Labib's star is at the top left, over the hair, while the round notch cut out for it is empty at the top right.
+
+Cause (read in the code, not yet reproduced): in `labib/mobile/src/ui/BotFace.tsx` the star is placed with `[side]: -box.out`. In Arabic the app runs with `I18nManager.forceRTL`, so React Native swaps `right` to `left`. The notch is drawn inside the picture by `cutForStar`, which nothing swaps, so the two part ways. `alignFor` in `kit.tsx` (line 55) already handles this swap for text; the star does not.
+
+To fix: apply the same swap check to the side the star is placed on (`alignFor` itself takes a text direction, so share its check, not the function). Check both kinds of face: a single one (the star at the top right in both languages) and a team's overlapping faces, where `starEnd` puts it on the left in Arabic on purpose (the «غرفة الكتابة» row, `groups.tsx`, `group/[id].tsx`). Look at it on a phone in Arabic and English, also after changing the language without a restart. It reaches people only with a new Android release.
+
+![Labib's star on the left of the face, its notch empty on the right](feedback/2026-12-28-02-mobile-star-wrong-side.png)
+
+### 3. Website: light by default, not dark
+
+**Area:** the website, every page
+
+> for the website, i needs light theme is the Default, not the dark
+
+Meaning: a first-time visitor always sees the light look, even when their phone or computer is set to dark. Dark stays available from the header's button, and a visitor's own choice is still remembered.
+
+Today: the site follows the device, so a device set to dark opens it dark.
+
+Where:
+
+- `labib/site/components/Root.tsx` (line 33) and `labib/site/app/site.css` (lines 37 to 55): drop the `prefers-color-scheme: dark` rules and keep the `data-theme='dark'` ones.
+- `labib/site/components/ThemeButton.tsx` (line 6): with nothing chosen, count the page as light, or the first press does nothing.
+- `labib/site/lib/meta.ts` (line 41): the browser bar's colour, light by default.
+- `labib/site/README.md` (line 33): describes the old behaviour.
+
+The same rules cover the account and operators' pages (`AccountPortal.tsx`, `AdminConsole.tsx`), so they change too. The app itself (desktop, web app, phone) is not part of this.
+
+### 4. Themes: a theme colours the whole app; no Labib theme; light Mono is first and the default
+
+**Area:** the app, Settings › Appearance, and the chat
+
+> For the themes, when I change the themes, not reflect everything inside the applications. So when I choose the orange, the reply is not on orange and, or any colors that color inside the box. What I need from you: one, delete the Labib themes totally. Two. Make the mono is the default and the first one in the left. 3. Make the light mono themes is the default.
+
+Meaning:
+
+- **4a.** A chosen theme shows everywhere in the app. With Orange, the message boxes and the coloured parts inside them are orange too, not only the buttons.
+- **4b.** Delete the Labib theme completely, with its own row of tiles in Settings.
+- **4c.** Mono is the default theme and the first tile, on the left. (In Arabic the row is mirrored, so "first" is on the right there; to confirm if the owner wants it on the left in both.)
+- **4d.** The app opens in light by default: light Mono.
+
+Why it happens today (read in the code, not yet checked on screen):
+
+- Two theme systems lie on top of each other: Labib's own (`html[data-labib-theme]`, on by default) and AppuBot's nine palettes. A palette replaces only the colours it names; the rest stay Labib's.
+- **Orange is the worst case.** Its id, `appubot`, is `DEFAULT_PALETTE`, and `paletteCss` writes nothing for the default. So choosing Orange leaves Labib's greens on screen, and with Labib's theme off, the amber in `labib/packages/brand/src/theme.css` (lines 30 to 36) still covers the orange.
+- No palette colours the messages: `--ab-user-bubble` and `--ab-agent-bubble` are 3% to 6% of the text colour (`paletteVars`), and a sent message uses the quiet grey `QUIET_BUBBLE` (`ReplyHead.tsx`), a choice made earlier.
+
+Where:
+
+- Palettes, their order and the default: `packages/theme/src/palettes.ts`, `BUILT_IN_THEMES` in `packages/protocol/src/entities.ts` (line 1345). Changing the default means Orange must write its own colours, and Mono must hold with none saved.
+- Light by default: `SettingsSchema.theme` (`entities.ts` line 1359), now `system`.
+- The Labib theme: `labib/packages/brand/src/labib-theme.css` and `labibTheme.ts`, `labib/packages/ui/src/theme/`, `Appearance.tsx` (line 310), `Paywall.tsx`, `titleBar/watch.ts`, `labib/packages/wiring/src/renderer.ts`.
+
+Take care:
+
+- The website, the web sign-in page and the phone read their colours from `LABIB_TOKENS`. Don't delete those with the theme: #11 changes them. Do the two together.
+- The Labib theme also sets fonts, corner sizes and spacing. Decide what stays when it goes; the font choice in Settings is separate.
+- People who saved the Labib theme, or never chose one, move to light Mono. Someone who picked another theme, or dark, keeps it.
+- The phone has its own Labib look, on by default, and none of the palettes (`labib/mobile/src/core/theme.ts`, `settings.tsx` line 177). To confirm: does this item cover the phone too?
+- Check every palette in light and dark, in both languages: messages, code, tables, cards, links, buttons, readable contrast.
+
+### 5. Pages: only the pages the user asked for, like Claude's artifacts
+
+**Area:** Pages («الصفحات»)
+
+> The "pages". This one, it's supposed to be any page or HTML page. It's been requested directly from the user to be built. It's similar to the claude artifact. Now it is showing any HTML files being shown to the user, which is that I don't want it like that.
+
+Meaning: a page is in Pages only when the user directly asked for a page to be built, in a chat or from Pages itself. HTML an agent shows on its own, to explain an answer (a chart, a table, a diagram, a collage), stays in its chat and does not appear in Pages. The owner said much the same on 2026-12-20 (#5 there); that change built the cards and the page's chat, but not this rule.
+
+Why it happens today (read in the code):
+
+- Everything an agent shows with `show_page` is listed. `FileService.list({ pages: true })` in `apps/desktop/src/main/core/services/files.ts` (line 270) keeps every HTML file shown as a `page` part in a chat, and nothing records whether the user asked for it.
+- The agents are told to use `show_page` for both: "a chart, a table, a diagram, a photo collage, a page the user asked for" (`bots.ts` line 222).
+
+To build:
+
+- Mark a page when it is made: asked for by the user, or a visual answer. The agent says which when it calls `show_page` (`packages/mcp-bridge/src/bridge.ts`, `agentBridge.showPage`, `storePage`), with clear instructions. One asked for from Pages always counts (`pagesHint` in `chat.ts` already knows).
+- Pages lists the marked ones only. When unsure, leave it out of Pages.
+- A visual answer still shows in its chat, but its card should not promise it is in Pages. Changing a page keeps its mark.
+- A way to put one in by hand would help when the agent guesses wrong: "Add to Pages" on a visual answer in the chat, "Remove from Pages" in Pages (a suggestion, not asked for).
+
+To decide: the pages already in the list carry no mark. Suggested: keep the ones that were shared or built from Pages, take the rest out of the list, and delete nothing (they stay in their chats and in Files).
+
+Check on a cloud computer too (`cloudPages.ts`), on the phone's list if it has one, and that routines' pages follow the same rule.
+
+### 6. The side rail: remove the green dot on the computer button
+
+**Area:** the app, the rail at the side, the cloud or computer button
+
+> In the real bar, when it's a cloud or computer, there is a green dot. No mean for it. Remove it.
+
+("Real bar" is read as the rail.)
+
+Meaning: the button that switches between this computer and the cloud shows its icon alone, with no dot, for either one.
+
+Today: the dot is green while the window is connected to the computer on screen, and gray when it is not. It replaced an older blue dot, for the same complaint that it had no meaning. Remove it in both states; the button's hover label keeps saying in words whether it is connected.
+
+Where: `apps/desktop/src/renderer/src/features/cloud/ComputerMenu.tsx` (line 182, and `data-computer-dot` on line 175), then what is left unused in `computerDot.ts` and `computerDot.test.ts`. `computerDotWords` stays for the hover label.
+
+![The green dot on the rail's cloud button](feedback/2026-12-28-06-rail-cloud-green-dot.png)
+
+### 7. The side rail: the usage rings come and go; always show the ones chosen
+
+**Area:** the app, the rail at the side, the usage rings above Usage («الاستخدام»)
+
+> Showing the usage in this, rail bar is not stable. Sometimes it's showing only closed, sometimes it's showing open code. So I need be, make sure this will be stable to showing wherever it's been, chosen.
+
+(Dictated: "closed" is read as Claude, "open code" as OpenCode or Codex. In the screenshot there are no rings at all, only the Usage button.)
+
+Meaning: the person chooses which agents' usage is on the rail, and those are always there, in the same order. A ring never disappears by itself or gives its place to another.
+
+Why it changes today (read in the code, not reproduced; which of these the owner hit is still to be found):
+
+- There is no choice. The rail shows whatever has numbers at that moment, and only for Claude, Codex and Antigravity (`RAIL_RING_AGENTS` in `UsageRings.tsx`, line 18). OpenCode never gets a ring.
+- A ring is dropped, not kept, when a reading says signed out or unavailable, or has no windows (`usageRing` in `usageRingModel.ts`, line 59; `usageRings`, line 82). One bad reading hides it.
+- With little height the rings with the least left win the places, and the rest go behind "+N" (`fitRings`, line 98). So which ones show changes with the usage and the window's size.
+- Each computer has its own sign-ins and numbers. Switching between this computer and the cloud changes the rings.
+
+To build:
+
+- A saved choice of agents, with a fixed order.
+- A chosen agent always keeps its ring. While its numbers load or fail, show the last known ones dimmed, or an empty ring, with the reason on hover (signed out, no plan limits, could not read).
+- With little room, keep the chosen order; don't reorder by usage.
+- Tests for: a failed reading, a sign-out, a restart, switching computers, a short window.
+
+Where: `apps/desktop/src/renderer/src/components/layout/UsageRings.tsx` and `usageRingModel.ts`, `features/settings/sections/Usage.tsx`, `features/providers/useLimits.ts`, `apps/desktop/src/main/core/services/limits.ts`.
+
+![The rail's foot with no usage rings](feedback/2026-12-28-07-rail-usage.png)
+
+### 8. OpenCode: still asks to log in after signing in; give it accounts like Claude Code
+
+**Area:** Settings, the agents («engines») list and the Accounts page
+
+> When I logged in to the open code, still ask me to log in. What I need is to be same to Claude. So I could just go to the account page and see it all the agent who use it and log to another account within open code, as is the main one it's gonna be for Labib. So I'm gonna focus in it, And in next feature, it's gonna be about open code as well.
+
+Meaning:
+
+- **8a.** After signing in to OpenCode, its row says so, with the account, and stops showing "Log in". In the screenshot it still reads "Ready · Free models · No account needed" with the "Log in" button.
+- **8b.** OpenCode gets an "Accounts" button and page like Claude Code's: every account signed in there, which agents use each one, and signing in to another account.
+- OpenCode is to be Labib's main engine, so this comes high in the order. The next item is about OpenCode too.
+
+What the code says today:
+
+- 8a: a fix for this same complaint is already out (`0e8e2989`, 2026-12-28, in `live` and in host1's image `41fc73aa`), so either the owner's computer runs something older, or the fix misses a case. **Check the version on that computer first.** The row falls back to "Free models" whenever OpenCode's own list (`opencode auth list --standalone`) comes back empty: `freeLogin` in `providers.ts` (line 192), read by `parseOpenCodeAuthList` in `packages/agent-runtime/src/login.ts` (line 313). `openCodeSignedIn` in `deviceLogin.ts` (line 368) marks it signed in and then reads that list again, so an empty answer would undo it. This is a lead, not a proven cause.
+- 8b: several accounts work only for Claude Code, Codex and Google Antigravity (`addProfile` in `providers.ts`, line 737, through `PROFILE_HOME_ENV`); the accounts package turns OpenCode away (`labib/packages/accounts/src/host.ts`, and its test expects that).
+
+To build:
+
+- Find the cause of 8a with a real sign-in, for each plan OpenCode offers (OpenCode, ChatGPT, GitHub Copilot, Grok, a key), on a cloud computer and on a PC, and again after a restart.
+- A separate data folder per OpenCode account, so two accounts of one plan can live side by side. OpenCode keeps its sign-ins and its chats' database in the same data folder, so check that old chats still open after a change of account.
+- The Accounts page for OpenCode: accounts, the agents on each, add, switch, sign out. One OpenCode account can hold several plans at once, unlike Claude Code: show them under it.
+- The free models stay for a person with no account.
+- The rail's usage for OpenCode (#7) follows the account in use.
+
+![OpenCode's row still offering Log in, under Claude Code's with its Accounts button](feedback/2026-12-28-08-opencode-log-in.png)
+
+### 9. Admin panel: choose OpenCode's default free model
+
+**Area:** the admin panel on the website (`/admin/`), and the model new agents start on
+
+> I need to add for the admin for Labib in his admin panel, that one in the website, to choose the default model for open code. That will be with each new release, it will be will be a default open code. model why I'm gonna do that? Currently it is give it a big pickles which is very weak one and there is a free default models much better like, Amber that from Moose it is nice one so I will just with each release I'm gonna give it, this default if this free mo- model is been finished I will go Change it in my panel with the next version, it will be changed.
+
+(Dictated: "Amber that from Moose" is **Muse Ember**, Meta's model. OpenCode lists it today, 2026-12-28, as `opencode/muse-ember-1.1-free`, "free for a limited time".)
+
+Meaning:
+
+- The owner picks OpenCode's default model in the admin panel, and people's agents start on it.
+- The first choice is Muse Ember 1.1 Free, in place of Big Pickle, which is too weak.
+- When a free model ends, the owner picks another there, with no change to the code.
+
+Today: the default is written in the code, `FREE_MODELS_PREFERRED` in `packages/protocol/src/freeModels.ts` (line 34): Big Pickle first, then DeepSeek V4.1 Flash. The panel has no such setting, and only an app release changes the list. A model that has ended is already noticed and skipped (`retiredModelError`).
+
+To build:
+
+- Panel: a section with the free models OpenCode offers now (its public list, `https://opencode.ai/zen/v1/models`), a first choice and a second in case the first ends, and a warning when the chosen one is no longer offered. Each change goes in the panel's record of actions.
+- Backend: the choice saved, and a public address the app reads it from. The contract goes in `docs/contracts/backend-api.md`.
+- App, on PCs and cloud computers: read it at start and now and then, keep the last answer for when there is no internet, and put it ahead of the built-in list. The built-in list stays as the last resort.
+- Accept free models only. OpenCode also sells a paid `muse-ember-1.1` with nearly the same name; the default must never land on it.
+- A person's own choice of model is never changed.
+- Try Muse Ember with a real agent first: Arabic, Labib's tools, cards and pages, and how it behaves when its free use runs out.
+
+Where: `packages/protocol/src/freeModels.ts`, `chat.ts` (line 1985) and `freeAgent.ts` in `apps/desktop/src/main/core/services`, `labib/server/src/panel/`, `labib/site/components/pages/AdminConsole.tsx`.
+
+### 10. About: hide "View credits" for now
+
+**Area:** the app, Settings › About, the quiet button at the foot («عرض الشكر والتقدير»)
+
+> disable the "view credits" in the about for now
+
+Meaning: the button is not shown. "For now" means hide it, not delete it: the credits screen, its words and its list stay in the code, so it can come back.
+
+**Before hiding it, the credits need another visible place** (read from the licences in the repository):
+
+- Rare UI, some of the app's pieces (code blocks, the animated counter, the agent's status), asks for a visible link to rareui.com "where a visitor or user can find it": an about page, a credits screen, a site footer or a README. View credits is the only place that has it now.
+- AppuBot, the project Labib started from, is under Apache 2.0, which asks that its licence and notice go with every copy. The installed app also carries both in its `THIRD_PARTY_NOTICES.txt` file. The web app has no such file to show, so check it there.
+
+To build:
+
+- Hide the button in `apps/desktop/src/renderer/src/features/settings/sections/About.tsx` (lines 130 to 142), and "Credits" in Settings' search (`nav.ts`, line 368), so the search doesn't lead to nothing.
+- Update the tests that expect it: `aboutPage.test.ts`, and any search test that finds "Credits".
+- Put the credits on a small "Licences" page on the website, Arabic and English, linked quietly from the footer. It goes live before the button is hidden.
+
+**Built on `final-touches`, 2026-12-28.** The button and its search row are behind one name, `SHOW_CREDITS` in `apps/desktop/src/renderer/src/features/settings/nav.ts` (`false`; `true` brings both back). **Release order: the website's Licences page must be live before any release of the app or the web app with the button hidden**, because it becomes the only place a person can find the link Rare UI's licence asks for.
+
+#### 10b. Clean the credits list first
+
+> Yeah, go with that, but the credits, some of them, they are not used anymore, like the voices and many, many things, it's not be used at all. I removed them as it's been part of the appubot
+
+Meaning: the Licences page is agreed. It lists only what Labib really uses; what came with AppuBot and is no longer used comes off.
+
+A first look at the code (each entry is still to be checked before it is removed):
+
+- **Speech models: nearly all go.** The list credits every model in `VOICE_MODELS` (`modelCredits` in `packages/chat-core/src/credits.ts`), but people are offered one, Cohere Transcribe 2 Nano, for hearing, and no downloaded voices (`VOICE_OFFER` in `packages/protocol/src/voiceModels.ts`, line 46). Credit only the offered ones. Check the phone's own list too (`labib/mobile/src/core/voice/phoneModels.ts`).
+- **Still in the app, so they stay for now:** sherpa-onnx and Silero VAD (they run hearing on the computer), Rare UI, noVNC, Hugeicons, JetBrains Mono, Geist and Instrument Sans (still installed; whether anything draws with the last two is to be checked).
+- **Code taken from other projects** (Synara, T3 Code, Akeru Bot, MonoCode, shadcn/ui): a credit goes only when no file still carries that project's code. Search each file's header for the name.
+- **May be missing:** the fonts Labib added (Thmanyah, IBM Plex Sans Arabic, Noto Naskh Arabic, Barlow Condensed). Add those still in use after #4.
+- AppuBot's own credit stays: Labib is still built on its code.
+
+Rule for the work: something still inside the app keeps its credit, even if nobody sees it; to drop the credit, remove the thing. The unused speech models, their code and their words could be deleted in the same clean-up, which also makes the app simpler.
+
+One list feeds everything: `packages/chat-core/src/credits.json` and `credits.ts` fill the credits screen and the notices file (`apps/desktop/scripts/notices.mjs`), and should fill the website page too.
+
+### 11. A new logo everywhere; the green Labib goes
+
+**Area:** everything people see: apps, website, templates, emails
+
+> also gonna change the logo for the attached, the green labib no more part of the labib. i needs the change will be refelected everywhere, on the apps, website, templets, emails, eveywhere
+
+Meaning: the attached logo replaces the green one in every place, and the green one is not left anywhere.
+
+The new logo, measured on the owner's full-size picture (2000 × 2000 px, sent 2026-12-28, `labib/packages/brand/assets/logo/labib-logo-source.jpg`), in hundredths of the tile's side:
+
+- A square tile, charcoal `#2e3136`, corners 23.8, with two upright white pill eyes, `#ffffff`.
+- Each eye 14.3 wide and 35.8 high, fully round ends, middles at 23.96 and 76.04 across and 46.4 down.
+- Draw it as clean shapes (SVG) from these numbers, so it is sharp at any size, instead of cutting it out of the picture as `make-mark.py` does now. Show the owner the drawing beside the picture before using it.
+
+Where it goes, all from `labib/packages/brand` where possible:
+
+- **Source:** `assets/logo/` (mark, full logo with the word LABIB, email mark), `src/logoSvg.ts` (`markSvg`, `logoSvg`, `LOGO_COLORS`), `src/mark.ts` and `mark.css` (the face with moving eyes, and its computer, phone, cloud and browser shapes), `src/webLook.ts`. Then run the scripts that draw every icon: `make-icons.py`, `make-email-mark.py`, `labib/mobile/scripts/make-assets.py`.
+- **Desktop:** app icon on Windows, Mac and Linux, the tray, the installer, the rail, loading screens, About, and the other icon choices (amber, dark, midnight). Labib's own agent picture where it is the logo (`labib/packages/ui/src/labibAgent`).
+- **Phone:** app icon, Android's adaptive and one-colour icons, notification icon, splash, sign-in and loading screens.
+- **Website:** header, footer, favicon, home-screen icon, the picture a shared link shows (`social-pictures.mjs`), the drawings of devices (with #1), questions and prices, the admin and account pages.
+- **Backend pages:** sign-in, codes, password, the web app's first screen and its favicon (`labib/server/src/http/look.ts`, `webApp.ts`).
+- **Emails:** the mark on top and the colours (`adapters/messaging/template.ts`, designs in `docs/design/emails`). Emails already sent load the picture from the website, so they change too unless the new one gets a new name.
+- **Templates and shared pages:** shared agents and pages (`labib/packages/share`), documents, invoices and cards that show the logo (`doc-output`, `genui`).
+- **Chrome extension:** its icon, panel and the mark on a shared tab.
+- **The repository:** README pictures.
+
+Outside the code, to be done by the owner or with them: the store listings when they open, Google's sign-in screen, the Telegram bot's picture, Zoho mail, EdfaPay's payment page, GitHub and social accounts.
+
+Take care:
+
+- On dark backgrounds the charcoal tile nearly disappears (open question).
+- The Labib theme goes with #4, and the website's light default is #3: do #3, #4 and #11 as one change of look.
+- When done, search every colour of the old logo (`#6b8f73`, `#f4ecda`, `#627060`, `#1f4a34`, `#8fc7a4`) and look at every icon by eye. Several tests hold today's logo and colours (`icons.test.ts`, `labibTheme.test.ts`, `webLook.test.ts`, `brandLogo.test.ts`, `mark.test.ts`).
+- The website and backend change when published. The desktop, the phone, the extension and the cloud computers need new releases, so the old logo stays on people's devices until they update.
+
+![The new logo: a charcoal tile with two white eyes](feedback/2026-12-28-11-new-logo.png)

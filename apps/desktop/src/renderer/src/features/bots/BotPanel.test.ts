@@ -56,8 +56,6 @@ describe('BotPanel voice picker (item 87)', async () => {
     ...SettingsSchema.parse({}),
     voice: {
       ...SettingsSchema.parse({}).voice,
-      ttsModel: 'supertonic-3',
-      voice: 'F1',
       cloud: {
         providers: [{ id: 'google-1', kind: 'google', name: 'Google Live', voice: 'Kore', hasKey: true }],
         tts: 'google-1',
@@ -79,7 +77,6 @@ describe('BotPanel voice picker (item 87)', async () => {
 
   it('does not render the Voice picker row under Labib’s VOICE_OFFER in English', () => {
     expect(VOICE_OFFER.providers).toBe(false);
-    expect(VOICE_OFFER.tts).toEqual([]);
     setLocale('en');
     const out = renderToStaticMarkup(createElement(BotPanel));
     expect(out).toContain('Model');

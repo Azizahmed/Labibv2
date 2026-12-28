@@ -1,8 +1,8 @@
 /**
  * The window's side of the window buttons' colours (see `./colors.ts`): it reads the colour painted under the buttons'
  * corner and the ink, and tells main each time they change. It reads the page rather than a table of themes because
- * the corner is not always the page: in Arabic the sidebar sits under the buttons, the side panel can, a tinted
- * background or the Labib theme changes every tone, and a dialog dims it all. Whatever the CSS paints there is what the
+ * the corner is not always the page: in Arabic the sidebar sits under the buttons, the side panel can, the
+ * theme changes every tone, and a dialog dims it all. Whatever the CSS paints there is what the
  * buttons sit on, so a new theme or look needs nothing here.
  */
 import { flatten, parseColor, toHex, type Rgba, type TitleBarReport } from './colors';
@@ -42,12 +42,12 @@ export interface CornerPage<E> {
 }
 
 /**
- * Where nothing on the page is opaque the window's own background shows: main's `themeBackground()`, AppuBot's page
- * tone (@appubot/theme `light.bg` / `dark.bg`).
+ * Where nothing on the page is opaque the window's own background shows: main's `themeBackground()`; the default
+ * theme's page here (@appubot/theme `light.bg` / `dark.bg`).
  */
 const WINDOW_BG: Record<'light' | 'dark', Rgba> = {
-  light: { r: 0xfd, g: 0xfd, b: 0xfd, a: 1 },
-  dark: { r: 0x12, g: 0x12, b: 0x12, a: 1 },
+  light: { r: 0xfc, g: 0xfc, b: 0xfc, a: 1 },
+  dark: { r: 0x15, g: 0x15, b: 0x15, a: 1 },
 };
 
 /** The buttons' colours for the page as it is now: the block's composited background, and the ink over it. */
@@ -146,7 +146,7 @@ export function watchTitleBar(send: (report: TitleBarReport) => void): () => voi
     if (settled) clearTimeout(settled);
     settled = setTimeout(() => { settled = null; check(); }, SETTLED_MS);
   };
-  // <html> carries the scheme (.dark), the look (data-labib-theme, data-theme), the background and the language's dir;
+  // <html> carries the scheme (.dark), the look (data-theme) and the language's dir;
   // under <body>, what is mounted at the corner (a page, the side panel, a dialog) and its classes
   const watch = new MutationObserver(changed);
   watch.observe(document.documentElement, { attributes: true });

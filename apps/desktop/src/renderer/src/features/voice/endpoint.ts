@@ -4,8 +4,7 @@
 // the wait is asked again on every tick, so a transcript that comes in late ends a long-quiet turn at once. A turn (or
 // segment) far fainter than your own voice is never heard at all, and what Whisper writes for silence ("you",
 // "Thank you.", one word over and over) is dropped when the audio was quiet. Pure, so it runs in tests.
-import type { Settings } from '@appubot/protocol';
-import { VOICE_PCM_RATE, findVoiceModel } from '@appubot/protocol';
+import { VOICE_PCM_RATE } from '@appubot/protocol';
 import { isNoise, speechWords } from './bargeIn';
 
 /**
@@ -17,7 +16,7 @@ import { isNoise, speechWords } from './bargeIn';
  */
 export const END_SENTENCE_MS = 450;
 export const END_OPEN_MS = 1300;
-/** the same for Whisper or a language other than English (slower speech, slower words) */
+/** the same for a language other than English (slower speech, slower words) */
 export const END_SENTENCE_CAREFUL_MS = 500;
 export const END_OPEN_CAREFUL_MS = 1500;
 /** a turn or segment this far below your own voice (smoothed dBFS) is not speech */
@@ -36,11 +35,8 @@ export function endsSentence(text: string): boolean {
   return /[.?!।॥…。？！؟۔]["'”’»)\]]*\s*$/u.test(text);
 }
 
-/** The settings hear slowly or in another language: a slow model (Whisper, Qwen3-ASR), or a language other than English. */
-export function carefulHearing(voice: Pick<Settings['voice'], 'sttModel' | 'language'> | undefined): boolean {
-  if (!voice) return false;
-  return !!findVoiceModel(voice.sttModel)?.slow || (voice.language !== 'auto' && !/^en\b/i.test(voice.language));
-}
+/** LABIB: one speech model now, so only the language counts: other than English is slower speech, slower words. */
+export const carefulHearing = (language: string): boolean => !/^en\b/i.test(language);
 
 /** The quiet that ends the turn, given the last segment's words (null: none heard yet). */
 export function endQuietMs(last: string | null, careful: boolean): number {

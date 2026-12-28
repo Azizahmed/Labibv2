@@ -57,9 +57,10 @@ export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHav
           className="relative w-full rounded-[24px] border-[1.5px] border-accent bg-accent-soft p-5 [@media(max-height:720px)]:p-4"
         >
           {/* a tag on the card's top edge, so the title keeps its line */}
-          <span className="ab-pill squircle absolute -top-3 end-5 flex h-6 items-center rounded-[7px] bg-accent px-3 text-note font-medium text-white">{t('labib.setup.recommended')}</span>
+          {/* LABIB: the ink that reads on the theme's accent */}
+          <span className="ab-pill squircle absolute -top-3 end-5 flex h-6 items-center rounded-[7px] bg-accent px-3 text-note font-medium text-on-accent">{t('labib.setup.recommended')}</span>
           <div className="flex items-center gap-3.5">
-            <span className="ab-pill flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-accent text-white"><Icon icon={Cloud} size={24} /></span>
+            <span className="ab-pill flex size-[46px] shrink-0 items-center justify-center rounded-[14px] bg-accent text-on-accent"><Icon icon={Cloud} size={24} /></span>
             <div className="min-w-0">
               <h2 className="lb-title text-[21px] leading-snug font-semibold text-fg">{t('labib.setup.computer.cloud.title')}</h2>
               <p className="text-copy leading-snug text-fg-2">{t('labib.setup.computer.cloud.line')}</p>

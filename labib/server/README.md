@@ -350,6 +350,8 @@ website's panel, in the language asked for (`?lang=`), remembered, or the browse
   `KEEP_DAYS_AFTER_END` days. `computers.wantHost` keeps the picked server: the computer is made there or fails, never on
   another. A computer already made stays on its server (it is moved under Servers), and someone who pays needs a confirmation,
   since their card is forgotten. Tests: `test/freePlans.test.ts`.
+- **The free model** (owner role): which of OpenCode's free models people's agents start on, first and second, from the
+  list OpenCode offers now (`src/services/freeModels.ts`). Every Labib reads it at `GET /v1/free-models`. Tests: `test/freeModels.test.ts`.
 - **Deleting a customer's account** they asked support for (owner role): "Deleting an account" above. Called off with
   `POST /v1/admin/customers/:id/delete/undo`. The panel has no button for either yet, only the two routes; it says on the customer's page when a deletion waits.
 - **What it never shows**: chats and agent memory are not in this database; tokens, card tokens, computer keys and

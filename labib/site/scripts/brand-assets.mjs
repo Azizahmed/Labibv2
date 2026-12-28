@@ -12,8 +12,8 @@ const brand = join(site, '..', 'packages', 'brand', 'assets');
 const out = join(site, 'public', 'brand');
 
 const FILES = {
-  // the app icon is Labib's mark (the owner, 2026-12-04): the tab's icon, the home screen's, the share card's and the
-  // header's are all made from its master picture (the owner's new logo, 2026-12-15; scripts/make-mark.py, make-icons.py)
+  // the app icon is Labib's mark: the tab's icon and the home screen's are drawn from the same numbers as the header's
+  // (the owner's logo of 2026-12-28; scripts/make-mark.py, make-icons.py)
   'icons/favicon.svg': 'favicon.svg',
   'icons/icon.ico': 'favicon.ico',
   'icons/touch-180.png': 'apple-touch-icon.png',

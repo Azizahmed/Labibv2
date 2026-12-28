@@ -53,8 +53,8 @@ function png(buf: Buffer): { w: number; h: number; px: Uint8Array } {
 }
 
 const hex = (r: number, g: number, b: number) => `#${[r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
-/** the logo's colours (measured by make-mark.py): its sage face and its cream eyes */
-const MARK_COLOURS = [LOGO_COLORS.sage, LOGO_COLORS.cream];
+/** the logo's colours (make-mark.py): its charcoal tile and its white eyes */
+const MARK_COLOURS = [LOGO_COLORS.tile, LOGO_COLORS.eyes];
 const rgbOf = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const dot = (a: number[], b: number[]) => a.reduce((t, x, k) => t + x * b[k]!, 0);
 /** how far colour `p` is from the segment between colours `a` and `b` */
@@ -63,11 +63,10 @@ function toSegment(p: number[], a: number[], b: number[]): number {
   const t = Math.min(1, Math.max(0, dot(d, p.map((v, k) => v - a[k]!)) / dot(d, d)));
   return Math.hypot(...p.map((v, k) => v - a[k]! - t * d[k]!));
 }
-/** a colour of the logo's family: its sage, its cream and the shading between them (the picture's grain,
- *  the edges); never a hue of its own, as AppuBot's orange or the old owl's navy are */
+/** a colour of the logo: its charcoal, its white or a blend of them (the edges, the thin light rim); no green, no other hue */
 const nearMark = (c: string) => {
   const [r, g, b] = rgbOf(c) as [number, number, number];
-  return g >= Math.max(r, b) - 10 || toSegment([r, g, b], rgbOf(LOGO_COLORS.sage), rgbOf(LOGO_COLORS.cream)) <= 20;
+  return toSegment([r, g, b], rgbOf(LOGO_COLORS.tile), rgbOf(LOGO_COLORS.eyes)) <= 12 && g <= Math.max(r, b) + 3;
 };
 /** the colours an icon paints fully, the most used first */
 function solidColours(file: string): string[] {
@@ -125,19 +124,24 @@ describe('the app icon is Labib\'s mark', () => {
       'labib/mobile/assets/icon.png',
       'labib/mobile/assets/adaptive-icon.png',
       'labib/mobile/assets/brand/splash-mark.png',
+      'labib/mobile/assets/brand/splash-mark-dark.png',
     ];
     for (const f of files) {
       // fully painted pixels are the logo's colours or a blend of them (its grain, its shading), nothing else
       const off = solidColours(f).filter((c) => !nearMark(c));
       expect(off, f).toEqual([]);
-      // mostly the sage face and the cream eyes (on the phone's icon, the cream ground too):
+      // mostly the charcoal tile and the white eyes:
       // the 16 px icon still has both
-      const [sage, cream] = shares(f);
+      const [tile, eyes] = shares(f);
       if (f === 'labib/mobile/assets/adaptive-icon.png') {
-        expect(cream, f).toBeGreaterThan(0.9);
+        expect(eyes, f).toBeGreaterThan(0.9);
+      } else if (f.endsWith('splash-mark-dark.png')) {
+        // reversed: a white tile, charcoal eyes
+        expect(eyes, f).toBeGreaterThan(0.25);
+        expect(tile, f).toBeGreaterThan(0.04);
       } else {
-        expect(sage, f).toBeGreaterThan(0.25);
-        expect(cream, f).toBeGreaterThan(0.04);
+        expect(tile, f).toBeGreaterThan(0.25);
+        expect(eyes, f).toBeGreaterThan(0.04);
       }
     }
     // transparent around the desktop icon (a dock or taskbar draws it on its own ground); opaque for iOS
@@ -159,13 +163,15 @@ describe('the app icon is Labib\'s mark', () => {
     }
   });
 
-  it('the SVG icons hold the mark\'s own picture', () => {
-    const picture = /<image [^>]*\/>/.exec(markSvg)![0];
+  it('the SVG icons hold the mark\'s own shapes', () => {
+    const eyes = [...markSvg.matchAll(/<rect (x=[^>]*?) fill=/g)].map((m) => m[1]!);
+    expect(eyes).toHaveLength(2);
     for (const f of ['icons/icon.svg', 'icons/favicon.svg']) {
       const svg = readFileSync(join(BRAND, f), 'utf8');
-      expect(svg, f).toContain(picture);
-      expect(svg, f).not.toMatch(/<(rect|path)\b/); // nothing of the old vector mark
+      for (const eye of eyes) expect(svg, f).toContain(eye);
     }
+    // the tab's icon turns over in a dark browser
+    expect(readFileSync(join(BRAND, 'icons/favicon.svg'), 'utf8')).toContain('prefers-color-scheme:dark');
   });
 
   it('the app icon\'s looks in Settings › Appearance are the new logo, recoloured', () => {
@@ -173,8 +179,8 @@ describe('the app icon is Labib\'s mark', () => {
     // the default look is the app's own icon
     expect(read(tile('default')).equals(readFileSync(join(ICONS, 'app-icons/default-256.png')))).toBe(true);
     expect(png(read(tile('default'))).w).toBe(256);
-    // each other look is mostly its own face colour (dark, amber, midnight), not the sage
-    const faces: Record<string, string> = { dark: '#252b24', amber: '#c88840', midnight: '#192732' };
+    // each other look is mostly its own face colour (dark, amber, midnight)
+    const faces: Record<string, string> = { dark: '#0b0b0c', amber: '#c88840', midnight: '#192732' };
     for (const [look, face] of Object.entries(faces)) {
       const { px } = png(read(tile(look)));
       const want = rgbOf(face);
@@ -193,6 +199,6 @@ describe('the app icon is Labib\'s mark', () => {
     for (const f of ["'icons/favicon.svg': 'favicon.svg'", "'icons/icon.ico': 'favicon.ico'", "'icons/touch-180.png': 'apple-touch-icon.png'"]) expect(assets).toContain(f);
     const config = read('labib/mobile/app.config.js').toString();
     expect(config).toContain("image: './assets/brand/splash-mark.png'");
-    expect(config).toMatch(/backgroundColor: MARK_SAGE/);
+    expect(config).toMatch(/backgroundColor: MARK_TILE/);
   });
 });

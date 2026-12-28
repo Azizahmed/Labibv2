@@ -55,8 +55,9 @@ export function DictateButton({ onText, disabled, round, className, style, onAct
   const onMac = route.hear === 'mac';
   const supported = route.hear !== null;
   // `readiness` makes a new object each time: compared field by field, or the selector re-renders without end
-  const screenModels = useStore(useShallow((s) => readiness(s.voice, s.settings, 'dictate')));
-  const macModels = useMacVoice(useShallow((m) => readiness(m.voice, m.settings, 'dictate')));
+  // LABIB: one speech model, and the server reads: calls and dictation need the same
+  const screenModels = useStore(useShallow((s) => readiness(s.voice, s.settings)));
+  const macModels = useMacVoice(useShallow((m) => readiness(m.voice, m.settings)));
   const models = onMac ? macModels : screenModels;
   // the mocks show it listening with `?dictating=1` (no microphone there)
   const mockListening = !!import.meta.env.VITE_APPUBOT_MOCK && new URLSearchParams(location.search).get('dictating') === '1';

@@ -3,7 +3,7 @@
  * session (ChatService); its current one (`chatFor`: started or sent to last) takes turns that name no thread, and
  * `history` still reads all of them as one (older phones, `read_bot_history`). Telegram chats are threads of their own.
  */
-import { ThreadSchema, currentChat, messagePreview, voiceThread, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
+import { ThreadSchema, currentChat, isLabibsPick, messagePreview, voiceThread, newId, type Message, type MethodParams, type Part, type Thread } from '@appubot/protocol';
 import { NEW_THREAD_TITLE, isDefaultThreadTitle } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import { notFound, RpcError } from '../util';
@@ -131,6 +131,8 @@ export class ThreadsService {
       status: 'idle',
       modeId: bot.modeId ?? (fromBot ? known.modeId : undefined),
       modelId: o.model?.modelId ?? bot.modelId ?? (fromBot ? known.modelId : undefined),
+      // LABIB: borrowed from the bot's last chat with whose pick it was (`isLabibsPick`)
+      ...(fromBot && !o.model?.modelId && !bot.modelId && isLabibsPick(known) ? { freePick: known.freePick } : {}),
       modes: known?.modes ?? [],
       models: known?.models ?? [],
       effortId: o.model?.effort ?? bot.effort,

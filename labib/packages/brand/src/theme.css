@@ -1,5 +1,5 @@
 /*
- * Labib's look over AppuBot's tokens (packages/theme/src/tokens.css): the accent becomes the owl's amber, and Thmanyah
+ * Labib's look over AppuBot's tokens (packages/theme/src/tokens.css), its type only (the colours are the chosen theme's): Thmanyah
  * Sans (assets/fonts/thmanyahsans-*.woff2, Thmanyah-LICENSE.pdf) leads the system's typography across UI, headings and
  * chat — especially Arabic. Noto Naskh Arabic stays bundled as a selectable font option in Settings › Appearance › Font.
  * For code blocks (--font-mono), Thmanyah Sans Arabic's range is Arabic only, so Latin letters, digits and spaces stay
@@ -27,10 +27,4 @@
      --ab-font-mono is the Notes editor's name for the same face. */
   --font-mono: "Thmanyah Sans Arabic", "JetBrains Mono Variable", "JetBrains Mono", "SF Mono", SFMono-Regular, ui-monospace, Menlo, monospace;
   --ab-font-mono: var(--font-mono);
-  --ab-accent: #c88840; --ab-accent-strong: #b06030; --ab-accent-soft: rgba(200, 136, 64, .14);
-  --ab-link: #b06030; --ab-ring: color-mix(in srgb, #c88840 70%, transparent);
-}
-.dark {
-  --ab-accent: #e8b868; --ab-accent-strong: #e8b868; --ab-accent-soft: rgba(232, 184, 104, .16);
-  --ab-link: #e8b868; --ab-ring: color-mix(in srgb, #e8b868 65%, transparent);
 }

@@ -12,7 +12,7 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, linkSync, mkdirSync, op
 import { dirname, join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Bot, Channel, ChannelRequest, FileAttachment, Group, LibraryFolder, Message, Messenger, Part, Routine, Settings, Thread, Device, PushRegistration, ToolContent } from '@appubot/protocol';
-import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, LibraryFolderSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, tidyVoiceSettings } from '@appubot/protocol';
+import { APPUBOT_AI_PROVIDER_ID, BotSchema, GroupSchema, LibraryFolderSchema, SettingsSchema, ThreadSchema, MessageSchema, creditModelAllowed, lightByDefault, tidyVoiceSettings } from '@appubot/protocol';
 import { savedFace } from '@labib/avatar/core'; // LABIB: a bot's face from before the characters
 import { providerModes, toOfferedMode } from '@appubot/agent-runtime';
 import { compareMessages, diffStat, historyPage, type HistoryPageOptions } from '@appubot/chat-core';
@@ -265,6 +265,12 @@ export interface FileRecord extends FileAttachment {
   storedPath: string; threadId?: string; createdAt: number; sha256?: string;
   /** LABIB: a voice message's recording or a spoken reply: kept for replay in its chat, never listed in Files (feedback 2026-12-20 #3) */
   voice?: boolean;
+  /**
+   * LABIB: a page's place (`show_page`; feedback 2026-12-28 #5): `in` Pages (the person asked for it, or added or shared
+   * it), `no` (a visual answer: in its chat and in Files only), or `out` (the person took it out: building it again
+   * doesn't bring it back). None on a page from before the mark, which counts as `no` (files.ts `keepOldPages`).
+   */
+  pages?: 'in' | 'no' | 'out';
 }
 
 /**
@@ -775,7 +781,8 @@ export class Store {
     sweepStaleTmp(dataDir);
     if (systemDir !== dataDir) sweepStaleTmp(systemDir);
     const f = (n: string) => join(dataDir, n);
-    this.settings = new JsonFile<Settings>(f('settings.json'), () => SettingsSchema.parse({}), 150, log, (raw) => {
+    this.settings = new JsonFile<Settings>(f('settings.json'), () => SettingsSchema.parse({}), 150, log, (saved) => {
+      const raw = lightByDefault(saved); // LABIB: light unless the system's was picked since
       // a speech model or voice this version doesn't know (saved by a newer one) is the default, not a reset of everything
       const r = raw as { voice?: unknown } | null;
       const p = SettingsSchema.safeParse(r && typeof r === 'object' && r.voice ? { ...r, voice: tidyVoiceSettings(r.voice) } : raw);

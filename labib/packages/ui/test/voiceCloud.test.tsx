@@ -10,7 +10,7 @@ import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core'
 import { BotSchema, SettingsSchema, type Bot, type CloudVoiceProvider, type Settings } from '@appubot/protocol';
 import { installTranslations } from '../src/i18n';
 import {
-  BotVoiceRow, CloudVoicesSettings, EMPTY_CLOUD, createNoticeGate, botVoiceFromValue, botVoiceGroups, botVoiceValue, speechVoiceWords, cloudOf, emptyForm,
+  BotVoiceRow, CloudVoicesSettings, EMPTY_CLOUD, createNoticeGate, botVoiceFromValue, botVoiceGroups, botVoiceValue, cloudOf, emptyForm,
   formFromProvider, formOk, keyPlaceholder, needsNotice, newProviderId, saveParams, switchKind, testLine, useParams, validateForm,
   GOOGLE_VOICE_STYLES, KIND_HINTS, canListen, previewVoice, voiceLabel,
   type BotVoiceKit, type CloudVoiceSettings, type CloudVoicesBridge, type CloudVoicesKit, type ProviderForm,
@@ -29,7 +29,7 @@ const form = (o: Partial<ProviderForm> = {}): ProviderForm => ({
 });
 const voice = (c?: CloudVoiceSettings): Settings['voice'] => {
   const v = SettingsSchema.parse({}).voice;
-  return { ...v, ttsModel: 'kokoro-en', voice: 'af_heart', ...(c ? { cloud: c } : {}) };
+  return { ...v, ...(c ? { cloud: c } : {}) };
 };
 
 beforeAll(() => {
@@ -109,7 +109,7 @@ describe('a test’s line', () => {
 describe('the fallback’s line', () => {
   it('shows a provider’s failure once, not for every part of a reply, and again after a quiet minute', () => {
     const show = createNoticeGate(60_000);
-    const line = 'ElevenLabs couldn’t read this (the key was refused), so this computer’s voice read it.';
+    const line = 'ElevenLabs couldn’t read this (the key was refused), so Labib’s voice read it.';
     expect(show(undefined, 0)).toBe(false);
     expect(show('  ', 0)).toBe(false);
     expect(show(line, 1_000)).toBe(true);
@@ -141,13 +141,11 @@ describe('a bot’s voice', () => {
     expect(botVoiceFromValue('')).toBeNull();
   });
 
-  it('offers this computer’s voices, then each provider’s list or its own voice, and keeps a pick that is gone', () => {
+  it('offers each provider’s list or its own voice, and keeps a pick that is gone', () => {
     setLocale('en');
     const groups = botVoiceGroups({ voice: voice(cloud()), bot: undefined, lists: { 'eleven-1': [{ id: 'v-rachel', name: 'Rachel' }, { id: 'v-hala', name: 'Hala' }] }, tr });
-    expect(groups[0]!.label).toBe('This computer · Kokoro');
-    expect(groups[0]!.options.some((o) => o.value === 'local:af_heart')).toBe(true);
-    expect(groups[1]).toEqual({ label: 'ElevenLabs', options: [{ value: 'cloud:eleven-1:v-rachel', label: 'Rachel' }, { value: 'cloud:eleven-1:v-hala', label: 'Hala' }] });
-    expect(groups[2]).toEqual({ label: 'Studio server', options: [{ value: 'cloud:openai-1:alloy', label: 'alloy' }] });
+    expect(groups[0]).toEqual({ label: 'ElevenLabs', options: [{ value: 'cloud:eleven-1:v-rachel', label: 'Rachel' }, { value: 'cloud:eleven-1:v-hala', label: 'Hala' }] });
+    expect(groups[1]).toEqual({ label: 'Studio server', options: [{ value: 'cloud:openai-1:alloy', label: 'alloy' }] });
     const gone = botVoiceGroups({ voice: voice(cloud()), bot: { provider: 'deleted', voice: 'v-old' }, lists: {}, tr });
     expect(gone.at(-1)!.options).toEqual([{ value: 'cloud:deleted:v-old', label: 'v-old (no longer available)' }]);
     // a list still loading: the bot's pick from it shows by its id meanwhile, not as gone
@@ -155,24 +153,11 @@ describe('a bot’s voice', () => {
     expect(loading.find((g) => g.label === 'ElevenLabs')!.options).toContainEqual({ value: 'cloud:eleven-1:v-hala', label: 'v-hala' });
   });
 
-  // LABIB: this computer's voices in the window's language, as Settings › Voice says them
-  it('names this computer’s model and voices in Arabic in an Arabic window', async () => {
-    setLocale('ar');
-    await new Promise((r) => setTimeout(r, 50));
-    const on = (ttsModel: string, v: string): Settings['voice'] => ({ ...voice(), ttsModel: ttsModel as Settings['voice']['ttsModel'], voice: v as Settings['voice']['voice'] });
-    const supertonic = botVoiceGroups({ voice: on('supertonic-3', 'F1'), bot: undefined, lists: {}, tr, lang: 'ar' })[0]!;
-    expect(supertonic.options.slice(0, 2).map((o) => o.label)).toEqual(['أنثى 1', 'أنثى 2']);
-    expect(supertonic.options.find((o) => o.value === 'local:M5')!.label).toBe('ذكر 5');
-    const kokoro = botVoiceGroups({ voice: voice(), bot: undefined, lists: {}, tr, lang: 'ar' })[0]!;
-    expect(kokoro.options.find((o) => o.value === 'local:af_heart')!.label).toBe('Heart (أمريكية، أنثى)');
-    const nabra = botVoiceGroups({ voice: on('nabra-saudi', 'af_msa'), bot: undefined, lists: {}, tr, lang: 'ar' })[0]!;
-    expect(nabra.options).toEqual([{ value: 'local:af_msa', label: 'سعودي (سعودية، أنثى)' }]);
-    expect(nabra.label).toContain('نبرة سعودي');
-    // English as the core names them
+  // LABIB: the reading models are gone, so a voice of one of them that an agent still has shows as no longer there
+  it('marks a saved voice of a removed reading model', () => {
     setLocale('en');
-    const en = botVoiceGroups({ voice: on('supertonic-3', 'F1'), bot: undefined, lists: {}, tr, lang: 'en' })[0]!;
-    expect(en.options[0]!.label).toBe('Female 1');
-    expect(speechVoiceWords({ name: 'Heart', about: 'American, female' }, 'en')).toBe('Heart (American, female)');
+    const groups = botVoiceGroups({ voice: voice(), bot: { voice: 'af_heart' }, lists: {}, tr });
+    expect(groups).toEqual([{ label: '', options: [{ value: 'local:af_heart', label: 'af_heart (no longer available)' }] }]);
   });
 
   it('is read leniently from a saved bot, and a computer from before has no cloud', () => {
@@ -293,12 +278,11 @@ describe('the bot’s Voice row', () => {
     initialLists: { 'eleven-1': [{ id: 'v-rachel', name: 'Rachel' }] },
   }));
 
-  it('offers "As in Settings", this computer’s voices and the providers’ voices, the bot’s own picked', () => {
+  it('offers "As in Settings" and the providers’ voices, the bot’s own picked', () => {
     setLocale('en');
     const out = row(bot({ provider: 'eleven-1', voice: 'v-rachel' }), voice(cloud()));
     expect(out).toContain('<span>Voice</span>');
     expect(out).toContain('As in Settings');
-    expect(out).toContain('<optgroup label="This computer · Kokoro">');
     expect(out).toContain('<optgroup label="ElevenLabs"><option value="cloud:eleven-1:v-rachel" selected="">Rachel</option></optgroup>');
     expect(out).toContain('<option value="cloud:openai-1:alloy">alloy</option>');
   });
@@ -312,7 +296,6 @@ describe('the bot’s Voice row', () => {
     const out = row(bot(), voice(cloud()));
     expect(out).toContain('<span>الصوت</span>');
     expect(out).toContain('كما في الإعدادات');
-    expect(out).toContain('هذا الكمبيوتر · Kokoro');
     setLocale('en');
   });
 });
@@ -320,7 +303,7 @@ describe('the bot’s Voice row', () => {
 describe('the fallback line the core asks for (voiceCloudNotice)', () => {
   it('says what failed and who did the work, in English and Arabic, from Labib’s strings', async () => {
     const { voiceCloudNotice } = await import('../src/voiceCloud/notice');
-    expect(voiceCloudNotice('en', { provider: 'My voice', kind: 'tts', why: 'auth' })).toBe('My voice couldn’t read this (the key was refused), so this computer’s voice read it.');
+    expect(voiceCloudNotice('en', { provider: 'My voice', kind: 'tts', why: 'auth' })).toBe('My voice couldn’t read this (the key was refused), so Labib’s voice read it.');
     expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'stt', why: 'network' })).toBe('تعذّر الاستماع عبر My voice (لا اتصال)، فاستُخدم نموذج هذا الكمبيوتر.');
     expect(voiceCloudNotice('ar', { provider: 'My voice', kind: 'tts', why: 'timeout', alsoFailed: true })).toBe('تعذّر على My voice قراءة هذا (لم يُجب خلال 15 ثانية).');
   });
@@ -446,7 +429,7 @@ describe('Google Live in the window', () => {
 
   it('the fallback line names the region when Google doesn’t serve it, in English and Arabic', async () => {
     const { voiceCloudNotice } = await import('../src/voiceCloud/notice');
-    expect(voiceCloudNotice('en', { provider: 'Google Live', kind: 'tts', why: 'region' })).toBe('Google Live couldn’t read this (it isn’t offered in this country or region), so this computer’s voice read it.');
+    expect(voiceCloudNotice('en', { provider: 'Google Live', kind: 'tts', why: 'region' })).toBe('Google Live couldn’t read this (it isn’t offered in this country or region), so Labib’s voice read it.');
     expect(voiceCloudNotice('ar', { provider: 'Google Live', kind: 'stt', why: 'region' })).toBe('تعذّر الاستماع عبر Google Live (الخدمة غير متاحة في هذا البلد أو المنطقة)، فاستُخدم نموذج هذا الكمبيوتر.');
   });
 });

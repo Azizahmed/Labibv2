@@ -36,7 +36,7 @@ const SIZES = {
 } as const;
 export type PickerSize = keyof typeof SIZES;
 
-const SURFACE = 'bg-[#F4F4F9] dark:bg-[#262626]';
+const SURFACE = 'bg-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-tone-raised))]'; // LABIB: the theme's colours
 
 /** A number with a label after it, or a word that flips between its options. */
 export type PickerSegment =
@@ -405,7 +405,7 @@ export function SegmentPicker({
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width={scale.icon} height={scale.icon}>
           <motion.path fill="#868593" stroke="#868593" strokeWidth={0} strokeLinejoin="round" strokeLinecap="round" style={{ strokeWidth: iconStrokeWidth, strokeOpacity: iconStrokeOpacity }} d={iconPath} />
-          <motion.path d="M14 6L18 10" fill="none" strokeWidth={1.5} strokeLinecap="round" className="stroke-[#F4F4F9] dark:stroke-[#262626]" style={{ opacity: iconDashOpacity }} />
+          <motion.path d="M14 6L18 10" fill="none" strokeWidth={1.5} strokeLinecap="round" className="stroke-[color-mix(in_srgb,var(--ab-fg)_5%,var(--ab-tone-raised))]" style={{ opacity: iconDashOpacity }} />
         </svg>
       </SquircleSegment>
     </motion.div>

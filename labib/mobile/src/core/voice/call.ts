@@ -76,8 +76,6 @@ export interface CallDeps {
   readingLanguage(text: string): SpeechLanguage;
   /** a slow model or a language other than English: turns wait longer */
   careful(): boolean;
-  /** the speech model hears a whole turn better than its pieces (Whisper, IndicConformer) */
-  hearsWhole(): boolean;
   /** the account has spoken minutes again (after they ran out or it was signed out); none: never asked again in this call */
   canSpeak?(): boolean;
   /** the voice reads far away (the computer's): the first piece is longer */
@@ -279,7 +277,6 @@ export class Call {
         {
           quiet: (peak) => tooQuiet(peak, this.voiceLevel.db),
           junk: (text, peak) => junkHeard(text, peak, this.voiceLevel.db),
-          whole: this.d.hearsWhole(),
         },
       )
       : null;

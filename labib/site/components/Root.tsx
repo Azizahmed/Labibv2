@@ -9,6 +9,7 @@ import '../../packages/brand/src/mark.css';
 import '@/app/site.css';
 import '@/app/pages.css';
 import '@/app/account.css';
+import { LOOK_SCRIPT } from '@/lib/look';
 import { siteVars } from '@/lib/palette';
 import type { Lang } from '@/lib/strings';
 
@@ -23,18 +24,13 @@ const FONTS = ([['Labib Head', 'serifdisplay', '110%', [['Medium', 500], ['Bold'
 const STACK = '"Labib Text", "Segoe UI", Tahoma, system-ui, serif';
 
 /**
- * The fonts and the colours. A page with `data-look='auto'` is dark when the device is, unless the reader chose otherwise
- * with the header's button (`data-theme` on the document, kept in this browser). `.kit-look`: a piece of the app, in the
- * app's own colours.
+ * The fonts and the colours: light, and dark when the reader chose it with the header's button (lib/look.ts). `.kit-look`: a
+ * piece of the app, in the app's own colours.
  */
-const THEMES = (() => {
-  const page = (theme: 'light' | 'dark') => `${webVars(theme)};${siteVars[theme]}`;
-  const dark = (when: string) => `:root${when}:has([data-look='auto']){${page('dark')}}:root${when}:has([data-look='auto']) .kit-look{${webVars('dark')};--ink-2:#d6d5c6;--card:var(--raised)}`;
-  return `:root{${page('light')};--font:${STACK};--head:"Labib Head",${STACK}}.kit-look{${webVars('light')};--ink-2:#3d453a;--card:var(--raised)}@media (prefers-color-scheme:dark){${dark(":not([data-theme='light'])")}}${dark("[data-theme='dark']")}`;
-})();
-
-/** before the first paint, so a chosen look never flashes the other one */
-const CHOSEN = `try{var t=localStorage.getItem('labib:look');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}`;
+const page = (theme: 'light' | 'dark') => `${webVars(theme)};${siteVars[theme]}`;
+const kit = (theme: 'light' | 'dark', ink2: string) => `${webVars(theme)};--ink-2:${ink2};--card:var(--raised)`;
+const THEMES = `:root{${page('light')};--font:${STACK};--head:"Labib Head",${STACK}}.kit-look{${kit('light', '#43474e')}}`
+  + `:root[data-theme='dark']{${page('dark')}}:root[data-theme='dark'] .kit-look{${kit('dark', '#cfd2d6')}}`;
 
 /** what the site's `<head>` needs before anything shows */
 export function LookHead() {
@@ -42,7 +38,7 @@ export function LookHead() {
   return (
     <head>
       <style dangerouslySetInnerHTML={{ __html: FONTS + THEMES }} />
-      <script dangerouslySetInnerHTML={{ __html: CHOSEN }} />
+      <script dangerouslySetInnerHTML={{ __html: LOOK_SCRIPT }} />
       <noscript><style>{'.needs-js{display:none!important}'}</style></noscript>
     </head>
   );

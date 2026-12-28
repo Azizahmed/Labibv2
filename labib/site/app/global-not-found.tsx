@@ -14,7 +14,7 @@ export default function GlobalNotFound() {
     <html lang="ar" dir="rtl">
       <LookHead />
       <body>
-        <main className="lost" data-look="auto">
+        <main className="lost">
           <Mark eyes="closed" />
           <p>404</p>
           <h1>{t('ar', 'notFound.title')}</h1>

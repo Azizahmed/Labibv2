@@ -21,7 +21,7 @@ import { answerInWords, type AnswerOutcome } from '../core/answer'; // LABIB: an
 import { applyLanguage, isRtl, resolveLang, translate, type Lang, type LangSetting } from '../core/i18n';
 import { cardAhead, cardCall, type CardPart } from '../core/cards';
 import type { FormValues } from '../core/forms';
-import type { Look, ThemeSetting } from '../core/theme';
+import type { ThemeSetting } from '../core/theme';
 import type { UiEvent } from '@labib/genui';
 import { isOnScreen, pushRegistration, supportsPush } from '../core/push';
 import { fetchWithSignal, parsePairingText, pairingDevice, type PairInfo } from '../core/pairing';
@@ -688,13 +688,6 @@ export async function setLanguage(setting: LangSetting): Promise<{ lang: Lang; r
 /** Light, dark, or like the phone (the screens follow at once: ui/theme.ts). */
 export async function setTheme(theme: ThemeSetting): Promise<void> {
   const settings = { ...model.get().settings, theme };
-  patch(() => ({ settings }));
-  await storage.saveSettings(settings);
-}
-
-/** The Labib theme or the app's own look: the screens repaint at once, and it is kept for the next start. */
-export async function setLook(look: Look): Promise<void> {
-  const settings = { ...model.get().settings, look };
   patch(() => ({ settings }));
   await storage.saveSettings(settings);
 }

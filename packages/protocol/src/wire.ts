@@ -1335,9 +1335,11 @@ export const Methods = {
   'files.open': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   /** Where a visual reply (`page` part) loads from: the gateway path with a viewing key for that page only (this run). */
   'files.pageView': { params: z.object({ id: Id }), result: z.object({ path: z.string() }) },
-  // LABIB: `pages`: only the pages bots showed (show_page, HTML), for the rail's Pages (owner feedback, 2026-12-19 #4); a
-  // computer from before sends every file, so the window keeps only the pages itself too
+  // LABIB: `pages`: only the pages in Pages (asked for, added or shared: `inPages`), for the rail's Pages (owner feedback,
+  // 2026-12-19 #4, 2026-12-28 #5); a computer from before sends every file, so the window keeps only the pages itself too
   'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50), pages: z.boolean().optional() }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
+  // LABIB: Add to Pages, Remove from Pages: the page a bot showed, with its earlier versions; nothing is deleted
+  'files.setInPages': { params: z.object({ id: Id, inPages: z.boolean() }), result: FileAttachmentSchema },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
   // LABIB: MCP Apps (labib/packages/mcp-apps): what the window's frame of an `app` part asks the core. The computer's
@@ -1412,7 +1414,7 @@ export const Methods = {
   'agent.notify': { params: z.object({ title: z.string(), body: z.string().default('') }), result: z.object({ ok: z.literal(true) }) },
   'agent.sendFile': { params: z.object({ path: z.string(), caption: z.string().optional() }), result: FileAttachmentSchema },
   /** A visual reply: self-contained HTML shown in the chat (`page` part); local images by path are built in. */
-  'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX) }), result: z.object({ ok: z.literal(true), bytes: z.number(), /* LABIB: the page's id, for share_page */ id: Id.optional() }) },
+  'agent.showPage': { params: z.object({ title: z.string().min(1).max(120), html: z.string().min(1).max(PAGE_HTML_MAX), /* LABIB: the person asked for a page (none: a visual answer) */ asked: z.boolean().optional() }), result: z.object({ ok: z.literal(true), bytes: z.number(), /* LABIB: the page's id, for share_page, and whether Pages has it */ id: Id.optional(), inPages: z.boolean().optional() }) },
   /**
    * Hear an audio or video file on this computer (a voice note or clip the user sent, a recording in the bot's
    * folder): its words, with this computer's speech model. `language` an ISO code ('auto' or unsent: the model finds it).
@@ -1712,13 +1714,13 @@ export const Methods = {
   /** deletes a model's files from this computer (it downloads again on the next use) */
   'voice.models.remove': { params: z.object({ id: VoiceModelId }), result: VoiceStatusSchema },
   /**
-   * Starts downloading what voice needs with the current settings (`settings.voice.sttModel` and the voice model), if
-   * missing. `only: 'voice'`: the voice model alone, for a client that hears you itself (a phone's own recognizer,
-   * this Mac's models for another computer's chat); a computer from before it ignores the key and fetches both.
+   * Starts downloading what voice needs with the current settings (`settings.voice.sttModel`), if missing. `only:
+   * 'voice'`: for a client that hears you itself (a phone's own recognizer); LABIB: nothing to download then, Labib's
+   * server speaks.
    */
   'voice.prepare': { params: VoiceOnly, result: VoiceStatusSchema },
   /**
-   * Loads the speech model the settings pick and the voice now (those downloaded), and keeps them loaded for
+   * Loads the speech model the settings pick now (if it is downloaded), and keeps it loaded for
    * `VOICE_WARM_MS` after the last call: a client in a live conversation calls it on starting and every ~20 s, so no
    * turn waits for a model to load. Answers once both are loaded; `stt`/`tts`: which ones are. `only`: `'voice'`
    * leaves the speech model alone (the client hears you itself), `'speech'` the voice (it reads elsewhere).
@@ -1741,9 +1743,8 @@ export const Methods = {
   },
   /**
    * Text → speech on this computer: an OGG/Opus file (base64 `audio`, `audio/ogg`) any client plays. Markdown is read
-   * as words (code, tables and links' addresses are left out), by the voice model `settings.voice.ttsModel` picks.
-   * `language` unsent: guessed from the text; `voice` (one of that model's `VoiceModelInfo.voices`; another reads in
-   * its first) unsent: `settings.voice.voice`. With `threadId` and `messageId` the audio is also stored and attached to that
+   * as words (code, tables and links' addresses are left out). LABIB: Labib's server reads it (no local voice).
+   * `language` unsent: guessed from the text; `voice` is sent by older apps and left alone (LABIB). With `threadId` and `messageId` the audio is also stored and attached to that
    * message as a `voice` part (`kind: 'reply'`, always OGG), so every client can play it again. Fails with
    * `voice_not_ready` while the voice model is missing. LABIB: fails with `voice_unavailable` (`data.why`: a
    * `VoiceSpeechWhy`) when the reply can't be spoken: the caller shows its text instead. A live conversation's reading (voice mode) asks for `wav`
@@ -1988,6 +1989,8 @@ export const Events = {
   'pairing.updated': PairingInfoSchema.nullable(),
   'connect.status': ConnectStatusSchema,
   'file.created': FileAttachmentSchema.extend({ botId: Id.optional() }),
+  /** LABIB: a page was put in Pages or taken out (`inPages`) */
+  'file.updated': FileAttachmentSchema,
   /** the Library's folders or which file is in which changed (read `files.folders` again) */
   'library.folders': z.object({}),
   'settings.updated': SettingsSchema,

@@ -2,7 +2,7 @@
  * The window buttons' colours on Windows and Linux (Electron's titleBarOverlay): the system draws minimise, maximise
  * and close over the window's top-right corner on a block of one colour, which used to be AppuBot's neutral palette
  * fixed in main (`titleBarOverlay()` in apps/desktop/src/main/electron/window.ts). The page under them is not always
- * that colour: the Labib theme's cream, a tinted background, the sidebar (which sits under them in Arabic), the side
+ * that colour: each theme's own, the sidebar (which sits under them in Arabic), the side
  * panel or a dialog's dimming. So the window reads the colour it actually paints there (`./watch.ts`) and main puts the
  * buttons on it; this file is the part both sides share, with no DOM and no Electron, so Node tests it.
  */

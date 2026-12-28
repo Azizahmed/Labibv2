@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { VOICE_OFFER_BEFORE, type MethodName, type VoiceModelId } from '@appubot/protocol';
+import { type MethodName, type VoiceModelId } from '@appubot/protocol';
 import { createCore, type Core } from '../app';
 import { checkRole, type CallCtx } from '../handlers';
 import type { Logger } from '../util';
@@ -40,7 +40,6 @@ class FakeEngine implements VoiceEngine {
   heard = 0;
   said: string[] = [];
   async transcribe() { this.heard++; return 'heard here'; }
-  async speak(o: { text: string }) { this.said.push(o.text); return { pcm16: sine(4410), sampleRate: 44_100 }; }
   async shutdown() {}
 }
 
@@ -72,7 +71,7 @@ const log: Logger = {
 
 async function boot(o: { lang?: string; timeoutMs?: number } = {}) {
   const dataDir = join(root, 'data');
-  for (const id of ['supertonic-3', 'parakeet-unified-en'] as VoiceModelId[]) placeModel(dataDir, id);
+  for (const id of ['cohere-transcribe-2-nano'] as VoiceModelId[]) placeModel(dataDir, id);
   engine = new FakeEngine();
   core = createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
@@ -90,10 +89,12 @@ async function boot(o: { lang?: string; timeoutMs?: number } = {}) {
     helperTransport: () => null,
     voiceRuntime: { addonPath: __filename },
     voiceEngine: engine,
-    voiceOffer: VOICE_OFFER_BEFORE, // LABIB: the models and providers that stay in the code, as they were offered before 2026-12-09
+    voiceOffer: { providers: true }, // LABIB: they aren't offered to people today
     ...(o.lang ? { systemLanguage: () => o.lang } : {}),
   });
   await core.start();
+  // Labib's server, which reads when a provider fails
+  core.services.voice.speech.read = async (o) => { engine.said.push(o.text); return { reading: { pcm16: sine(4410), sampleRate: 44_100, durationMs: 100, language: o.language ?? 'en' }, words: o.text }; };
   // only a test of a session that never answers waits less than the app does: a slow machine can take longer than that to answer
   if (o.timeoutMs) core.services.voice.cloud.timeoutMs = o.timeoutMs;
   return core.services.voice;
@@ -312,7 +313,7 @@ describe('Google Live: failures fall back to this computer and say why', () => {
       expect(engine.said).toEqual(['Hello there.']);
       expect(r.notice).toMatch(/^Google Live couldn’t read this \(/);
       expect(r.notice).toMatch(words);
-      expect(r.notice).toMatch(/so this computer’s voice read it\.$/);
+      expect(r.notice).toMatch(/so Labib’s voice read it\.$/);
       const h = await voice.transcribe({ audio: pcm16k(1), format: 'pcm16' });
       expect(h.text).toBe('heard here');
       expect(engine.heard).toBe(1);
@@ -332,7 +333,7 @@ describe('Google Live: failures fall back to this computer and say why', () => {
       const ar = await boot({ lang: 'ar-SA', ...quick });
       core.services.voice.cloud.use({ stt: 'g1', tts: 'g1' });
       const r2 = await ar.speak({ text: 'مرحبا', format: 'wav' });
-      expect(r2.notice).toBe(`تعذّرت القراءة عبر Google Live (${arabic})، فاستُخدم صوت هذا الكمبيوتر.`);
+      expect(r2.notice).toBe(`تعذّرت القراءة عبر Google Live (${arabic})، فاستُخدم صوت لبيب.`);
     });
   }
 

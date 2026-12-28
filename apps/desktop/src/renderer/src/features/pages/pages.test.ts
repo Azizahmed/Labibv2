@@ -1,13 +1,19 @@
 /**
- * Pages (owner feedback, 2026-12-19 #4): every page the agents built, once each, in the order picked, matching the
- * search; never another kind of file.
+ * Pages (owner feedback, 2026-12-19 #4, 2026-12-28 #5): the pages the computer lists, once each, in the order picked,
+ * matching the search; never another kind of file. And the card a page leaves in its chat.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { FileAttachment } from '@appubot/protocol';
+import type { FileAttachment, Message } from '@appubot/protocol';
+import { PageLink } from '../chat/PagePart';
+import { applyEvent } from '../../lib/events';
+import { getState, setState } from '../../lib/store';
+import { t } from '../../lib/i18n';
 import { pagesShown } from './PagesView';
-import { withTab, withoutTab } from './pagesNav';
+import { openInPages, usePagesNav, usePagesRev, withTab, withoutTab } from './pagesNav';
 
 const page = (id: string, caption: string, createdAt?: number): FileAttachment => ({
   id, name: `${id}.html`, mimeType: 'text/html', size: 10, url: `/files/${id}`, caption, threadId: 'thr_1', ...(createdAt ? { createdAt } : {}),
@@ -19,39 +25,32 @@ describe('the pages shown', () => {
   const c = page('file_c', 'Weekly spending', 200);
   const picture: FileAttachment = { id: 'file_p', name: 'p.png', mimeType: 'image/png', size: 1, url: '/files/file_p' };
 
-  it('are the pages alone, each once (a page that just arrived and is in the list too shows once)', () => {
-    expect(pagesShown([[a], [a, b, c, picture]], '', 'newest').map((f) => f.id)).toEqual(['file_a', 'file_c', 'file_b']);
-  });
-
-  it('keeps threadId and createdAt from files.list even when a stripped file.created copy arrives first', () => {
-    const stripped: FileAttachment = { id: 'file_a', name: 'file_a.html', mimeType: 'text/html', size: 10, url: '/files/file_a', caption: 'Bitcoin, December 2026' };
-    const merged = pagesShown([[stripped], [a, b]], '', 'newest');
-    expect(merged.map((f) => f.id)).toEqual(['file_a', 'file_b']);
-    expect(merged[0]).toMatchObject({ id: 'file_a', threadId: 'thr_1', createdAt: 300 });
+  it('are the pages alone, newest first', () => {
+    expect(pagesShown([a, b, c, picture], '', 'newest').map((f) => f.id)).toEqual(['file_a', 'file_c', 'file_b']);
   });
 
   it('come newest first, oldest first or by name', () => {
-    expect(pagesShown([[a, b, c]], '', 'oldest').map((f) => f.id)).toEqual(['file_b', 'file_c', 'file_a']);
-    expect(pagesShown([[a, b, c]], '', 'name', 'en').map((f) => f.id)).toEqual(['file_b', 'file_a', 'file_c']);
+    expect(pagesShown([a, b, c], '', 'oldest').map((f) => f.id)).toEqual(['file_b', 'file_c', 'file_a']);
+    expect(pagesShown([a, b, c], '', 'name', 'en').map((f) => f.id)).toEqual(['file_b', 'file_a', 'file_c']);
   });
 
   it('match every word searched, in any case', () => {
-    expect(pagesShown([[a, b, c]], 'bitcoin DECEMBER', 'newest').map((f) => f.id)).toEqual(['file_a']);
-    expect(pagesShown([[a, b, c]], 'nothing like it', 'newest')).toEqual([]);
+    expect(pagesShown([a, b, c], 'bitcoin DECEMBER', 'newest').map((f) => f.id)).toEqual(['file_a']);
+    expect(pagesShown([a, b, c], 'nothing like it', 'newest')).toEqual([]);
   });
 
   it('keep the order a computer from before sent when it says nothing of when (newest first), reversed for Oldest', () => {
     const x = page('file_x', 'X');
     const y = page('file_y', 'Y');
-    expect(pagesShown([[x, y]], '', 'newest').map((f) => f.id)).toEqual(['file_x', 'file_y']);
-    expect(pagesShown([[x, y]], '', 'oldest').map((f) => f.id)).toEqual(['file_y', 'file_x']);
+    expect(pagesShown([x, y], '', 'newest').map((f) => f.id)).toEqual(['file_x', 'file_y']);
+    expect(pagesShown([x, y], '', 'oldest').map((f) => f.id)).toEqual(['file_y', 'file_x']);
   });
 
   it('collapses rebuilt revisions with the same threadId and title to the newest while keeping different threads separate', () => {
     const v1 = page('file_v1', 'Sales report', 100);
     const v2 = page('file_v2', 'sales report ', 250);
     const otherThread: FileAttachment = { ...page('file_other', 'Sales report', 150), threadId: 'thr_2' };
-    expect(pagesShown([[v1], [v2, otherThread]], '', 'newest').map((f) => f.id)).toEqual(['file_v2', 'file_other']);
+    expect(pagesShown([v1, v2, otherThread], '', 'newest').map((f) => f.id)).toEqual(['file_v2', 'file_other']);
   });
 
   it('wires Pages chat dock to existing workflowChat styles without overriding LTR right placement', () => {
@@ -101,5 +100,41 @@ describe('the open pages’ tabs', () => {
     const s = withTab(withTab(empty, a), b);
     expect(withoutTab(s, 'file_a')).toMatchObject({ active: 'file_b' });
     expect(withoutTab({ ...s, active: null }, 'file_a').active).toBeNull();
+  });
+});
+
+// LABIB: a visual answer isn't in Pages, and its card doesn't say it is (feedback 2026-12-28 #5)
+describe('a page’s card in its chat', () => {
+  const card = (inPages?: boolean) => renderToStaticMarkup(createElement(PageLink, {
+    part: { type: 'page', title: 'Rent by month', file: { ...page('file_card', 'Rent by month', 100), ...(inPages === undefined ? {} : { inPages }) } }, threadId: 'thr_1',
+  }));
+
+  it('opens a page of Pages there, also from a computer that says nothing of it', () => {
+    for (const html of [card(true), card()]) {
+      expect(html).toContain(t('labib.chat.page.inPages'));
+      expect(html).not.toContain(t('labib.chat.page.add'));
+    }
+  });
+
+  it('opens a visual answer by itself and offers to add it', () => {
+    const html = card(false);
+    expect(html).not.toContain(t('labib.chat.page.inPages'));
+    expect(html).toContain(t('labib.chat.page.add'));
+  });
+
+  it('follows the page as it is added or taken out, and one taken out leaves its tab', () => {
+    const f: FileAttachment = { ...page('file_ev', 'Fuel', 100), inPages: false };
+    const m: Message = { id: 'msg_ev', threadId: 'thr_1', role: 'agent', status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, parts: [{ type: 'text', text: 'Here.' }, { type: 'page', title: 'Fuel', file: f }] };
+    setState({ convo: { thr_1: { ids: [m.id], byId: { [m.id]: m }, hasMore: false, loaded: true } } } as never);
+    const shown = () => { const p = getState().convo.thr_1!.byId.msg_ev!.parts[1]!; return p.type === 'page' ? p.file.inPages : undefined; };
+    const rev = usePagesRev.getState().rev;
+    applyEvent('file.updated', { ...f, inPages: true });
+    expect(shown()).toBe(true);
+    expect(usePagesRev.getState().rev).toBe(rev + 1);
+    openInPages({ ...f, inPages: true });
+    expect(usePagesNav.getState().active).toBe('file_ev');
+    applyEvent('file.updated', { ...f, inPages: false });
+    expect(shown()).toBe(false);
+    expect(usePagesNav.getState().tabs).toEqual([]);
   });
 });

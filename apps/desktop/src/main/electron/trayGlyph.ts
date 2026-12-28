@@ -1,12 +1,11 @@
 /**
- * LABIB: the tray's pictures, Labib's mark (the owner's new logo, 2026-12-15: the sage tile with its darker side,
- * wearing round cream glasses). They are the logo's master picture resampled at each size by
+ * LABIB: the tray's pictures, Labib's mark (the owner's logo, 2026-12-28: a charcoal tile with two white eyes).
+ * They are the logo's master picture resampled at each size by
  * labib/packages/brand/scripts/make-icons.py into `trayPictures.ts`, never redrawn. Pure (no electron import): BGRA
  * pixels, premultiplied.
- * - `drawGlyph`: the macOS menu bar's template image, in black with alpha: the tile is ink and the glasses are cut out,
+ * - `drawGlyph`: the macOS menu bar's template image, in black with alpha: the tile is ink and the eyes are cut out,
  *   so it reads like the mark in black or white.
- * - `drawMark`: Windows' and Linux's tray, in the mark's own colours: its cream glasses on the sage read on a light or a
- *   dark taskbar alike, so no one-colour version is needed there.
+ * - `drawMark`: Windows' and Linux's tray, in the mark's own colours: its white eyes read on a light or a dark taskbar.
  */
 import { inflateSync } from 'node:zlib';
 import { TRAY_GLYPH, TRAY_MARK } from './trayPictures';

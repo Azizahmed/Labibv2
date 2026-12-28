@@ -193,6 +193,39 @@ describe('the person shares a page from Pages (owner feedback, 2026-12-19 #4)', 
   });
 });
 
+// LABIB: feedback 2026-12-28 #5: Pages lists what the person asked for, and what anyone with a link can open
+describe('a shared page is in Pages, to be managed there', () => {
+  const inPages = (id: string) => core.services.files.list({ pages: true, limit: 5000 }).some((f) => f.id === id);
+
+  it('a visual answer goes there once it is shared, from the card or by the person, and its link is known', async () => {
+    const card = await botWithPage('Carded');
+    expect(inPages(card.pageId)).toBe(false);
+    const asked = answerNextCard('Share');
+    await host.create({ pageId: card.pageId }, { role: 'agent', agent: agentOf(card.bot.id) });
+    await asked;
+    expect(inPages(card.pageId)).toBe(true);
+    expect(host.sharedPageIds()).toContain(card.pageId);
+
+    const own = await botWithPage('Own');
+    host.createPage({ pageId: own.pageId }, { role: 'owner' });
+    expect(inPages(own.pageId)).toBe(true);
+    // taken out while its link lives, then its link asked for again: back
+    core.services.files.setInPages(own.pageId, false);
+    expect(inPages(own.pageId)).toBe(false);
+    host.createPage({ pageId: own.pageId }, { role: 'owner' });
+    expect(inPages(own.pageId)).toBe(true);
+  });
+
+  it('a share the person turned down leaves it in its chat', async () => {
+    const { bot, pageId } = await botWithPage('Declined');
+    const asked = answerNextCard("Don't share");
+    await host.create({ pageId }, { role: 'agent', agent: agentOf(bot.id) });
+    await asked;
+    expect(inPages(pageId)).toBe(false);
+    expect(host.sharedPageIds()).not.toContain(pageId);
+  });
+});
+
 describe('only the person whose bot it is allows the share', () => {
   /** the next card's id, once asked */
   const nextCard = () => new Promise<string>((resolve) => {

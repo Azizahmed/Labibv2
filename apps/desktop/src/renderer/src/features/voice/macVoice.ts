@@ -4,14 +4,12 @@
 // screen both are the one gateway, as before.
 import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
-// LABIB: cloud voice and the computer's own voice for the call
-import { VOICE_OFFER, type Settings, type SpeechVoice, type VoiceStatus } from '@appubot/protocol';
+import type { Settings, VoiceStatus } from '@appubot/protocol';
 import { activeComputer, gateway, localGateway, type GatewayLike } from '../../lib/gateway';
 import { getState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { readThrough } from './speech';
-// LABIB: cloud voice and the computer's own voice for the call
-import { HERE, readingVoice, voiceRouteFor, type VoicePlace, type VoiceRoute } from './voiceRoute';
+import { HERE, voiceRouteFor, type VoicePlace, type VoiceRoute } from './voiceRoute';
 
 interface MacVoice { voice: VoiceStatus | null; settings: Pick<Settings, 'voice'> | null }
 
@@ -46,7 +44,7 @@ export function followMacDownload(): void {
 /** The route now, from what is known (outside React). */
 export function currentVoiceRoute(): VoiceRoute {
   const s = getState();
-  return voiceRouteFor({ remote: activeComputer() === 'cloud', screen: s.voice, screenSettings: s.settings, mac: useMacVoice.getState().voice });
+  return voiceRouteFor({ remote: activeComputer() === 'cloud', screen: s.voice, mac: useMacVoice.getState().voice });
 }
 
 /**
@@ -56,27 +54,26 @@ export function currentVoiceRoute(): VoiceRoute {
 export function useVoiceRoute(): VoiceRoute {
   const remote = useCloudLink((s) => s.computer === 'cloud');
   const screen = useStore((s) => s.voice);
-  const screenSettings = useStore((s) => s.settings);
   const mac = useMacVoice((s) => s.voice);
   useEffect(() => { if (remote) void readMacVoice().catch(() => undefined); }, [remote]);
-  return useMemo(() => voiceRouteFor({ remote, screen, screenSettings, mac }), [remote, screen, screenSettings, mac]);
+  return useMemo(() => voiceRouteFor({ remote, screen, mac }), [remote, screen, mac]);
 }
 
 /**
- * Whether a live voice call can start from this window: true whenever local speech works OR Labib's server live voice
- * is offered (which runs speech-to-speech on Gemini Live — including the 15 free minutes for free accounts — and needs
+ * LABIB: whether a live voice call can start from this window: true whenever local speech works, and through Labib's server
+ * (which runs speech-to-speech on Gemini Live — including the 15 free minutes for free accounts — and needs
  * no local sherpa-onnx runtime, so Windows on Arm and builds without sherpa-onnx can still call).
  */
 export function canLiveCall(): boolean {
   if (currentVoiceRoute().hear !== null) return true;
-  return VOICE_OFFER.server && getState().voice !== null;
+  return getState().voice !== null;
 }
 
 /** Reactive version of `canLiveCall` for voice call buttons in the header, composer and Conversation tab. */
 export function useLiveCallAvailable(): boolean {
   const route = useVoiceRoute();
   const screen = useStore((s) => s.voice);
-  return route.hear !== null || (VOICE_OFFER.server && screen !== null);
+  return route.hear !== null || screen !== null;
 }
 
 /** the route a running voice mode or dictation settled on (the speaker and the hearing follow it) */
@@ -84,12 +81,7 @@ let active: VoiceRoute = HERE;
 export function setActiveVoiceRoute(route: VoiceRoute | null): void {
   active = route ?? HERE;
   // the speaker reads through this Mac's own gateway when the route says this Mac reads
-  // LABIB: cloud voice and the computer's own voice for the call
-  // in the voice picked for the computer that reads (`readingVoice`)
-  readThrough(
-    active.speak === 'mac' ? (method, params, opts) => localGateway().call(method, params, opts) : null,
-    () => readingVoice(active, getState().settings, useMacVoice.getState().settings) as SpeechVoice | undefined,
-  );
+  readThrough(active.speak === 'mac' ? (method, params, opts) => localGateway().call(method, params, opts) : null);
 }
 export function activeVoiceRoute(): VoiceRoute { return active; }
 

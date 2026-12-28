@@ -3,7 +3,7 @@ import { voiceModelMarker, type VoiceModelSpec } from '@appubot/protocol';
 import { MARKER, ModelStore, errorCode, type ModelFs } from './modelStore';
 
 const SPEC: VoiceModelSpec = {
-  id: 'nemotron-3.5-asr', dir: 'tiny', base: 'https://example.test/r/',
+  id: 'cohere-transcribe-2-nano', dir: 'tiny', base: 'https://example.test/r/',
   files: [
     { name: 'a.onnx', bytes: 10, sha256: 'a'.repeat(64) },
     { name: 'sub/b.txt', bytes: 5, sha256: 'b'.repeat(64) },
@@ -41,69 +41,69 @@ function fakeFs() {
   return { fs, files, parts, text, fetched, cancelled, fail: (c: string) => { failNext = c; }, holdNext: () => { hold = { resolve: () => undefined }; } };
 }
 
-const store = (f: ReturnType<typeof fakeFs>) => new ModelStore('/root', f.fs, { 'nemotron-3.5-asr': SPEC });
+const store = (f: ReturnType<typeof fakeFs>) => new ModelStore('/root', f.fs, { 'cohere-transcribe-2-nano': SPEC });
 
 describe('a model’s download on the phone', () => {
   test('every file to its folder from its pinned URL, then the desktop’s marker', async () => {
     const f = fakeFs();
     const s = store(f);
-    await s.download('nemotron-3.5-asr');
+    await s.download('cohere-transcribe-2-nano');
     expect(f.fetched).toEqual(['https://example.test/r/a.onnx', 'https://example.test/r/sub/b.txt']);
     expect(f.text.get(`/root/tiny/${MARKER}`)).toBe(voiceModelMarker(SPEC));
-    expect(s.state('nemotron-3.5-asr')).toMatchObject({ phase: 'ready', have: 15, total: 15, used: 15 });
+    expect(s.state('cohere-transcribe-2-nano')).toMatchObject({ phase: 'ready', have: 15, total: 15, used: 15 });
   });
 
   test('ready is seen again from the files and the marker, without hashing', async () => {
     const f = fakeFs();
-    await store(f).download('nemotron-3.5-asr');
+    await store(f).download('cohere-transcribe-2-nano');
     const again = store(f);
-    expect((await again.refresh('nemotron-3.5-asr')).phase).toBe('ready');
+    expect((await again.refresh('cohere-transcribe-2-nano')).phase).toBe('ready');
     f.text.set(`/root/tiny/${MARKER}`, '[]');
-    expect((await again.refresh('nemotron-3.5-asr')).phase).toBe('missing');
+    expect((await again.refresh('cohere-transcribe-2-nano')).phase).toBe('missing');
   });
 
   test('a failed download keeps what was checked, says why, and the next try goes on from there', async () => {
     const f = fakeFs();
     const s = store(f);
-    await s.download('nemotron-3.5-asr').then(() => undefined, () => undefined);
+    await s.download('cohere-transcribe-2-nano').then(() => undefined, () => undefined);
     f.files.delete('/root/tiny/sub/b.txt');
     f.text.clear();
     f.fail('ERR_DOWNLOAD_NETWORK');
-    await expect(s.download('nemotron-3.5-asr')).rejects.toMatchObject({ code: 'network' });
-    expect(s.state('nemotron-3.5-asr')).toMatchObject({ phase: 'error', error: 'network' });
+    await expect(s.download('cohere-transcribe-2-nano')).rejects.toMatchObject({ code: 'network' });
+    expect(s.state('cohere-transcribe-2-nano')).toMatchObject({ phase: 'error', error: 'network' });
     // a.onnx was there: hashed, not fetched; b.txt's .part is resumed by the native downloader
-    expect((await s.refresh('nemotron-3.5-asr')).partial).toBe(true);
+    expect((await s.refresh('cohere-transcribe-2-nano')).partial).toBe(true);
     f.fetched.length = 0;
-    await s.download('nemotron-3.5-asr');
+    await s.download('cohere-transcribe-2-nano');
     expect(f.fetched).toEqual(['https://example.test/r/sub/b.txt']);
-    expect(s.ready('nemotron-3.5-asr')).toBe(true);
+    expect(s.ready('cohere-transcribe-2-nano')).toBe(true);
   });
 
   test('cancel stops it at once and keeps the part for later', async () => {
     const f = fakeFs();
     const s = store(f);
     f.holdNext();
-    const p = s.download('nemotron-3.5-asr');
+    const p = s.download('cohere-transcribe-2-nano');
     await new Promise((r) => setTimeout(r, 0));
-    expect(s.downloading('nemotron-3.5-asr')).toBe(true);
-    s.cancel('nemotron-3.5-asr');
+    expect(s.downloading('cohere-transcribe-2-nano')).toBe(true);
+    s.cancel('cohere-transcribe-2-nano');
     await p;
-    expect(f.cancelled).toEqual(['nemotron-3.5-asr']);
-    expect(s.state('nemotron-3.5-asr')).toMatchObject({ phase: 'missing', partial: true });
+    expect(f.cancelled).toEqual(['cohere-transcribe-2-nano']);
+    expect(s.state('cohere-transcribe-2-nano')).toMatchObject({ phase: 'missing', partial: true });
   });
 
   test('delete takes the whole folder, and refuses while it downloads', async () => {
     const f = fakeFs();
     const s = store(f);
-    await s.download('nemotron-3.5-asr');
-    await s.remove('nemotron-3.5-asr');
+    await s.download('cohere-transcribe-2-nano');
+    await s.remove('cohere-transcribe-2-nano');
     expect([...f.files.keys()]).toEqual([]);
-    expect(s.state('nemotron-3.5-asr')).toMatchObject({ phase: 'missing', used: 0 });
+    expect(s.state('cohere-transcribe-2-nano')).toMatchObject({ phase: 'missing', used: 0 });
     f.holdNext();
-    const p = s.download('nemotron-3.5-asr');
+    const p = s.download('cohere-transcribe-2-nano');
     await new Promise((r) => setTimeout(r, 0));
-    await expect(s.remove('nemotron-3.5-asr')).rejects.toMatchObject({ code: 'downloading' });
-    s.cancel('nemotron-3.5-asr');
+    await expect(s.remove('cohere-transcribe-2-nano')).rejects.toMatchObject({ code: 'downloading' });
+    s.cancel('cohere-transcribe-2-nano');
     await p;
   });
 
@@ -111,8 +111,8 @@ describe('a model’s download on the phone', () => {
     const f = fakeFs();
     const s = store(f);
     const seen: number[] = [];
-    s.subscribe(() => seen.push(s.state('nemotron-3.5-asr').have));
-    await s.download('nemotron-3.5-asr');
+    s.subscribe(() => seen.push(s.state('cohere-transcribe-2-nano').have));
+    await s.download('cohere-transcribe-2-nano');
     expect(seen.at(-1)).toBe(15);
     expect(seen.every((v, i) => i === 0 || v >= seen[i - 1]!)).toBe(true);
   });

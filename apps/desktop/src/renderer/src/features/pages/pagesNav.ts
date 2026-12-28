@@ -44,6 +44,15 @@ export function openInPages(file: FileAttachment, threadId?: string): void {
   ui.openPage('pages');
 }
 
+/** LABIB: one more each time a page arrives or is put in Pages or taken out, so the list is read again */
+export const usePagesRev = create<{ rev: number }>()(() => ({ rev: 0 }));
+
+/** LABIB: a page arrived (`file.created`) or moved (`file.updated`): one taken out of Pages leaves its tab too (feedback 2026-12-28 #5) */
+export function pagesChanged(file: FileAttachment): void {
+  usePagesRev.setState((s) => ({ rev: s.rev + 1 }));
+  if (file.inPages === false) closePageTab(file.id);
+}
+
 /** show a tab: a page's id, or null for the list */
 export function showPagesTab(id: string | null): void {
   usePagesNav.setState((s) => (id === null || s.tabs.some((f) => f.id === id) ? { active: id } : s));

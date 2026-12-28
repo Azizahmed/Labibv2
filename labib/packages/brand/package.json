@@ -9,7 +9,6 @@
     ".": "./src/index.ts",
     "./assets/*": "./assets/*",
     "./theme.css": "./src/theme.css",
-    "./labib-theme.css": "./src/labib-theme.css",
     "./mark.css": "./src/mark.css",
     "./fonts.css": "./src/fonts.css"
   },

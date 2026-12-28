@@ -1,39 +1,15 @@
-// What voice needs downloaded with the current settings (the speech-to-text model picked in Settings › Voice and the
-// voice), and how far their downloads are. Pure, shared by the voice panel, dictation, the chat's notice and Settings.
-import { DEFAULT_VOICE_STT_MODEL, DEFAULT_VOICE_TTS_MODEL, VOICE_OFFER, sttLanguageFor, type Settings, type VoiceModelId, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+// What voice needs downloaded (LABIB: the one hearing model people get; Labib's server speaks, so no voice is
+// downloaded), and how far its download is. Pure, shared by the voice panel, dictation, the chat's notice and Settings.
+import { DEFAULT_VOICE_STT_MODEL, sttLanguageFor, type Settings, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
 
-export type VoiceUse = 'converse' | 'dictate';
+/** LABIB: the language the hearing model is told: the one picked, else Labib's own (`ui`): it can't find it itself. */
+export const heardLanguage = (voice: Pick<Settings['voice'], 'language'> | undefined, ui: string): string => sttLanguageFor(DEFAULT_VOICE_STT_MODEL, voice?.language, ui);
 
-/** The models a use needs: dictation only hears, a conversation also speaks (the voice model Settings picks). */
-export function neededModelIds(settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): VoiceModelId[] {
-  const stt = settings?.voice.sttModel ?? DEFAULT_VOICE_STT_MODEL;
-  // a computer from before voice models had no `ttsModel`: Supertonic
-  return use === 'dictate' ? [stt] : [stt, settings?.voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL];
-}
-
-/**
- * LABIB: what people get (`VOICE_OFFER`): the one hearing model, whatever older settings name, and a voice on the
- * device only once one is offered (Labib's server speaks, so a conversation needs no voice downloaded).
- */
-export function offeredModelIds(use: VoiceUse = 'converse'): VoiceModelId[] {
-  return [...VOICE_OFFER.stt.slice(0, 1), ...(use === 'dictate' ? [] : VOICE_OFFER.tts.slice(0, 1))];
-}
-
-/**
- * LABIB: what hears, as the computer hears it: the model people get (not the one older settings name) and the language
- * it is told (a model that can't find the language itself takes Labib's, `ui`, until one is picked).
- */
-export function heardWith(voice: Pick<Settings['voice'], 'sttModel' | 'language'> | undefined, ui: string): Pick<Settings['voice'], 'sttModel' | 'language'> {
-  const sttModel = VOICE_OFFER.stt[0] ?? voice?.sttModel ?? DEFAULT_VOICE_STT_MODEL;
-  return { sttModel, language: sttLanguageFor(sttModel, voice?.language, ui) };
-}
-
-export function neededModels(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): VoiceModelStatus[] {
+/** The hearing model as this computer has it. LABIB: a computer from before it lists others, and goes by its settings. */
+export function neededModels(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null): VoiceModelStatus[] {
   if (!status) return [];
-  // LABIB: a computer lists only what it offers; one from before the offer lists every model and still goes by its settings
-  const offered = offeredModelIds(use);
-  const ids = status.models.some((m) => offered.includes(m.id)) ? offered : neededModelIds(settings, use);
-  return status.models.filter((m) => ids.includes(m.id));
+  const id = status.models.some((m) => m.id === DEFAULT_VOICE_STT_MODEL) ? DEFAULT_VOICE_STT_MODEL : settings?.voice.sttModel;
+  return status.models.filter((m) => m.id === id);
 }
 
 /** Byte-weighted progress (0..1) of models being downloaded; null when none is. */
@@ -46,29 +22,18 @@ export function downloadProgress(models: VoiceModelStatus[]): number | null {
 
 export type Readiness = { state: 'ready' } | { state: 'downloading'; progress: number } | { state: 'missing' } | { state: 'error'; message: string } | { state: 'unsupported'; message: string };
 
-/** Whether what a use needs is there. */
-export function readiness(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null, use: VoiceUse = 'converse'): Readiness {
+/** Whether what voice needs is there. */
+export function readiness(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null): Readiness {
   if (!status) return { state: 'unsupported', message: 'Voice needs a newer Labib.' };
   if (!status.supported) return { state: 'unsupported', message: status.reason ?? 'Voice doesn’t run on this computer.' };
-  const models = neededModels(status, settings, use);
+  const models = neededModels(status, settings);
   const failed = models.find((m) => m.phase === 'error');
   if (failed) return { state: 'error', message: failed.message ?? `${failed.name} couldn’t be downloaded.` };
   if (models.every((m) => m.phase === 'ready')) return { state: 'ready' };
   return models.some((m) => m.phase === 'downloading') ? { state: 'downloading', progress: weighted(models) } : { state: 'missing' };
 }
 
-/**
- * A computer's voice (the one its Settings › Voice picks) is downloaded: what one that only reads aloud needs before
- * it reads (your AppuBot computer, `VoiceStatus.speaks`; voiceRoute.ts).
- */
-export function voiceModelReady(status: VoiceStatus | null | undefined, settings: Pick<Settings, 'voice'> | null | undefined): boolean {
-  // LABIB: a computer that lists no voice of its own speaks through Labib's server: nothing to download
-  if (status && VOICE_OFFER.server && !status.models.some((m) => m.kind === 'tts')) return true;
-  const id = settings?.voice.ttsModel ?? DEFAULT_VOICE_TTS_MODEL;
-  return status?.models.find((m) => m.id === id)?.phase === 'ready';
-}
-
-/** Progress over everything a use needs (ready models count as done), so the bar never jumps back. */
+/** Progress over everything voice needs (ready models count as done), so the bar never jumps back. */
 function weighted(models: VoiceModelStatus[]): number {
   const total = models.reduce((n, m) => n + m.bytes, 0) || 1;
   return models.reduce((n, m) => n + m.bytes * (m.phase === 'ready' ? 1 : m.phase === 'downloading' ? (m.progress ?? 0) : 0), 0) / total;

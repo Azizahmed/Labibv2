@@ -32,7 +32,7 @@ export function FontTiles() {
   const glyph = t('labib.font.specimenGlyph');
   const sample = t('labib.font.specimenSample');
   return (
-    <div role="radiogroup" aria-label={t('labib.font.title')} className="lb-theme-tiles">
+    <div role="radiogroup" aria-label={t('labib.font.title')} className="lb-font-tiles">
       {FONT_IDS.map((id) => {
         const on = id === value;
         const preview = LABIB_FONT_PREVIEW[id];
@@ -45,13 +45,13 @@ export function FontTiles() {
             aria-label={t(ARIA[id])}
             data-font={id}
             onClick={() => labibFont.set(id)}
-            className="lb-theme-tile"
+            className="lb-font-tile"
           >
-            <span className="lb-theme-frame lb-font-specimen" data-on={on || undefined}>
+            <span className="lb-font-frame lb-font-specimen" data-on={on || undefined}>
               <span className="lb-font-glyph" style={{ fontFamily: preview.display }}>{glyph}</span>
               <span className="lb-font-sample" style={{ fontFamily: preview.body }}>{sample}</span>
             </span>
-            <span className="lb-theme-name" data-on={on || undefined}>{t(LABEL[id])}</span>
+            <span className="lb-font-name" data-on={on || undefined}>{t(LABEL[id])}</span>
           </button>
         );
       })}

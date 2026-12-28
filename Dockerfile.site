@@ -9,6 +9,10 @@ WORKDIR /app
 COPY labib/packages/brand ./labib/packages/brand
 COPY labib/packages/avatar ./labib/packages/avatar
 COPY labib/packages/catalogue ./labib/packages/catalogue
+# the licences page: the app's own list of credits, and its words in Arabic (labib/site/lib/credits.ts)
+COPY packages/chat-core ./packages/chat-core
+COPY packages/protocol ./packages/protocol
+COPY labib/packages/ui/src/words ./labib/packages/ui/src/words
 COPY docs/legal ./docs/legal
 COPY labib/site ./labib/site
 

@@ -4,7 +4,7 @@
  * its limit bars), what Add and each `…` menu offer, Claude Code's cache and context settings as the page shows them,
  * and the sign-in's steps. Pure: AgentPage.tsx draws it, test/accounts.test.tsx checks it.
  */
-import { ACCOUNTS_MAX, providerBase, type AccountsMember, type AccountsNotice, type AgentAccount, type AgentTuning, type AuthMethod, type Bot, type DeviceLogin, type LimitWindow, type Provider, type ProviderLimits } from '@appubot/protocol';
+import { ACCOUNTS_MAX, isOpenCodeSignIn, openCodeSignInName, providerBase, type AccountsMember, type AccountsNotice, type AgentAccount, type AgentTuning, type AuthMethod, type Bot, type DeviceLogin, type LimitWindow, type Provider, type ProviderLimits } from '@appubot/protocol';
 import { carriesOn, classifyWindowMinutes, limitTone, providerLogin, windowLeft, windowOut, type LimitTone } from '@appubot/chat-core';
 
 /** `t()` as the page uses it */
@@ -43,10 +43,26 @@ export function addState(list: AccountsList | undefined, readOnly: boolean): 'hi
 /** its name: the one given, its email, or "Account N" in the window's language */
 export const accountName = (tr: Tr, a: Pick<AgentAccount, 'label' | 'autoLabel' | 'n'>): string => (a.autoLabel ? tr('labib.accounts.accountN', { n: String(a.n) }) : a.label);
 
-/** what the `…` menu offers: Rename, and Remove for any account but the default sign-in; nothing to a team's member */
-export function accountMenu(a: Pick<AgentAccount, 'isDefault'>, readOnly: boolean): ('rename' | 'remove')[] {
+export type AccountAction = 'rename' | 'useForAll' | 'signOut' | 'remove';
+/**
+ * what the `…` menu offers: Rename; Use for all my agents where some run on another account (`others`); Sign out where
+ * signed in; Remove for any account but the default sign-in; nothing to a team's member
+ */
+export function accountMenu(a: Pick<AgentAccount, 'isDefault' | 'signedIn'>, readOnly: boolean, others = false): AccountAction[] {
   if (readOnly) return [];
-  return a.isDefault ? ['rename'] : ['rename', 'remove'];
+  return ['rename', ...(others ? ['useForAll' as const] : []), ...(a.signedIn ? ['signOut' as const] : []), ...(a.isDefault ? [] : ['remove' as const])];
+}
+
+/** the bots that run on the agent's other accounts, which "Use for all my agents" would move here (none while the pool picks) */
+export const botsElsewhere = (list: Pick<AccountsList, 'accounts' | 'pool'>, id: string): string[] =>
+  (list.pool ? [] : [...new Set(list.accounts.flatMap((a) => (a.id === id ? [] : a.usedBy)))]);
+
+/** OpenCode's own default sign-in with nobody signed in: it runs the free models, so nothing is missing */
+export const onFreeModels = (a: Pick<AgentAccount, 'id' | 'signedIn'>): boolean => a.id === 'opencode' && !a.signedIn;
+
+/** OpenCode's plans this account could still sign in to (each a link and a code); none for an agent with one kind of account */
+export function planLogins(p: Pick<Provider, 'authMethods'>, a: Pick<AgentAccount, 'plans'>): AuthMethod[] {
+  return p.authMethods.filter((m) => isOpenCodeSignIn(m.id) && !a.plans?.includes(openCodeSignInName(m.id)!));
 }
 
 /** the bots on it, as faces: the first few drawn, how many more, and every name for its tooltip */

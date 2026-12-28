@@ -6,6 +6,7 @@ import {
   type AuditRow, type CustomerDetail, type CustomerRow, type PaymentRow, type TeamDetail, type TeamRow,
 } from '../AdminRecords';
 import { FreeComputer } from '../FreeComputer';
+import { FreeModels } from '../FreeModels';
 import { MoveComputers } from '../MoveComputers';
 import { OtpPasswordReset } from '../OtpPasswordReset';
 import { ADMIN, adminErrorText, enrolCommand, fill } from '@/lib/adminWords';
@@ -36,7 +37,7 @@ interface ServerItem {
   createdAt?: number; createdBy?: string;
 }
 
-const TABS = ['servers', 'overview', 'customers', 'teams', 'payments', 'audit'] as const;
+const TABS = ['servers', 'overview', 'customers', 'teams', 'payments', 'models', 'audit'] as const;
 type Tab = (typeof TABS)[number];
 const customerPath = (id: string): string => `/v1/admin/customers/${encodeURIComponent(id)}`;
 
@@ -280,7 +281,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
 
   const isOwner = session?.role === 'owner';
   const o = ov?.overview;
-  const tabNames: Record<Tab, string> = { servers: `${c.tabServers} (${num(servers.length)})`, overview: c.tabOverview, customers: c.tabCustomers, teams: c.tabTeams, payments: c.tabPayments, audit: c.tabAudit };
+  const tabNames: Record<Tab, string> = { models: c.tabModels, servers: `${c.tabServers} (${num(servers.length)})`, overview: c.tabOverview, customers: c.tabCustomers, teams: c.tabTeams, payments: c.tabPayments, audit: c.tabAudit };
   const field = (id: string, label: string, value: string, set: (v: string) => void, more: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
     <div className="field"><label htmlFor={id}>{label}</label><input id={id} dir="ltr" value={value} onChange={(e) => set(e.target.value)} {...more} /></div>
   );
@@ -477,6 +478,7 @@ export function AdminConsole({ lang }: { lang: Lang }) {
                 </div>
               ) : null}
 
+              {tab === 'models' ? <FreeModels lang={lang} call={callMoves} isOwner={!!isOwner} onSaved={() => void loadAll(session)} /> : null}
               {tab === 'audit' ? <div className="panel-card"><div className="panel-card-head"><h2>{c.tabAudit}</h2></div><AuditTable lang={lang} rows={audit} open={openCustomer} /></div> : null}
               <p className="field-hint">{c.privacy}</p>
             </div>

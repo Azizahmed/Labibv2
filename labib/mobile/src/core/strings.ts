@@ -6,7 +6,6 @@
 import { oneLabibAr, oneLabibEn } from './oneLabibStrings';
 import { teamAr, teamEn } from './teamStrings';
 import { voiceAr, voiceEn } from './voiceStrings';
-import { voiceCloudAr, voiceCloudEn } from './voiceCloudStrings';
 import { copyBotAr, copyBotEn } from './copyBotStrings';
 import { workspacesAr, workspacesEn } from './workspacesStrings';
 import { tasksAr, tasksEn } from './tasksStrings';
@@ -19,8 +18,6 @@ import { agentShareAr, agentShareEn } from './agentShareStrings';
 export const en = {
   // voice: a call, dictation, Settings > Voice (voiceStrings.ts)
   ...voiceEn,
-  // the computer's cloud voice, read only, in Settings > Voice (voiceCloudStrings.ts)
-  ...voiceCloudEn,
   // Copy to… another workspace, from a long press on a bot (copyBotStrings.ts)
   ...copyBotEn,
   // workspaces: the switcher, its sheet and Settings › Workspace (workspacesStrings.ts)
@@ -297,10 +294,6 @@ export const en = {
   'settings.theme.auto': 'Same as the phone',
   'settings.theme.light': 'Light',
   'settings.theme.dark': 'Dark',
-  'settings.look': 'Theme',
-  'settings.look.default': 'Default',
-  'settings.look.labib': 'Labib theme',
-  'settings.look.footer': 'Light and dark follow your choice above in either theme.',
   'welcome.logo': 'Labib',
   'welcome.title': 'Your agents, in your pocket',
   'welcome.body': 'Labib runs AI agents on your computer: they work there, with your files and apps. This phone is their screen when you’re away.',
@@ -467,7 +460,6 @@ export type MessageKey = keyof typeof en;
 
 export const ar: Record<string, string> = {
   ...voiceAr,
-  ...voiceCloudAr,
   ...copyBotAr,
   ...workspacesAr,
   ...tasksAr,
@@ -742,10 +734,6 @@ export const ar: Record<string, string> = {
   'settings.theme.auto': 'مثل الجوال',
   'settings.theme.light': 'فاتح',
   'settings.theme.dark': 'داكن',
-  'settings.look': 'الثيم',
-  'settings.look.default': 'الافتراضي',
-  'settings.look.labib': 'ثيم لبيب',
-  'settings.look.footer': 'يُطبّق الوضع الفاتح أو الداكن على المظهرين.',
   'welcome.logo': 'لبيب',
   'welcome.title': 'وكلاء لبيب على الجوال',
   'welcome.body': 'وكلاء يعملون على كمبيوترك بملفاته وتطبيقاته، وتتابعهم من هذا الجوال.',
