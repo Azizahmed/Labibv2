@@ -66,8 +66,7 @@ function toSegment(p: number[], a: number[], b: number[]): number {
 /** a colour of the logo: its charcoal, its white or a blend of them (the edges, the thin light rim); no green, no other hue */
 const nearMark = (c: string) => {
   const [r, g, b] = rgbOf(c) as [number, number, number];
-  // the sharpened 16 px icon goes darker than the charcoal beside an eye
-  return toSegment([r, g, b], rgbOf(LOGO_COLORS.tile), rgbOf(LOGO_COLORS.eyes)) <= 48 && g <= Math.max(r, b) + 3;
+  return toSegment([r, g, b], rgbOf(LOGO_COLORS.tile), rgbOf(LOGO_COLORS.eyes)) <= 12 && g <= Math.max(r, b) + 3;
 };
 /** the colours an icon paints fully, the most used first */
 function solidColours(file: string): string[] {

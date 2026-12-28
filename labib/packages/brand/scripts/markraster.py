@@ -2,12 +2,11 @@
 logo, 2026-12-28: the charcoal rounded tile with two white pill eyes).
 
 Shared by make-icons.py (the computer's icons and installer art) and labib/mobile/scripts/make-assets.py (the phone's),
-so every icon is one picture. Needs only Pillow. Nothing is redrawn: each size is the master resampled (Lanczos, which
-keeps the glasses' cream edges crisp), and from 64 px down lightly sharpened so the glasses still read at 16 px.
+so every icon is one picture. Needs only Pillow. Each size is the master resampled.
 """
 import os
 import re
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MASTER_PNG = os.path.join(HERE, '..', 'assets', 'logo', 'labib-mark.png')
@@ -59,11 +58,8 @@ MARK = Mark()
 
 
 def _scaled(img: Image.Image, side: int) -> Image.Image:
-    out = img.resize((side, side), Image.LANCZOS, reducing_gap=3.0)
-    if side <= 64:
-        # a light unsharp mask: the 16 to 64 px icons keep the glasses' rims and pupils distinct from the face
-        out = out.filter(ImageFilter.UnsharpMask(radius=0.6, percent=60, threshold=0))
-    return out
+    # flat shapes: a filter that never overshoots, so no darker ring appears beside the white eyes
+    return img.resize((side, side), Image.HAMMING)
 
 
 def recolour(img: Image.Image, to: dict) -> Image.Image:
