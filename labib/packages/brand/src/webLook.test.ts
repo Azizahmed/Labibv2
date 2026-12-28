@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LABIB_TOKENS, WEB_FONT, markArt, webFontCss, webVars } from './index';
+import { LABIB_TOKENS, WEB_FONT, WEB_TITLE, markArt, webFontCss, webTitleCss, webVars } from './index';
 
 const fonts = join(__dirname, '..', 'assets', 'fonts');
 const css = readFileSync(join(__dirname, 'mark.css'), 'utf8');
@@ -13,13 +13,20 @@ const contrast = (a: string, b: string): number => {
 };
 
 describe('the web pages’ look', () => {
-  it('serves a free font whose files and licence are in the package, never Thmanyah', () => {
+  it('writes its text in a free font whose files and licence are in the package', () => {
     for (const f of WEB_FONT.files) {
       expect(readFileSync(join(fonts, f.file)).subarray(0, 4).toString('latin1')).toBe('wOF2');
       expect(f.file).toMatch(/^IBMPlexSansArabic-/);
     }
     expect(existsSync(join(fonts, 'IBMPlexSansArabic-OFL.txt'))).toBe(true);
     expect(webFontCss((f) => `/x/${f}`)).toContain('url("/x/IBMPlexSansArabic-Regular.woff2") format("woff2")');
+  });
+
+  it('writes its titles in Thmanyah Serif Display, and serves no other face of Thmanyah', () => {
+    expect(readFileSync(join(fonts, WEB_TITLE.file)).subarray(0, 4).toString('latin1')).toBe('wOF2');
+    expect(webTitleCss((f) => `/x/${f}`)).toContain('url("/x/thmanyahserifdisplay-Bold.woff2") format("woff2")');
+    expect(webFontCss((f) => f)).not.toMatch(/thmanyah/i);
+    expect(WEB_TITLE.stack.endsWith(WEB_FONT.stack)).toBe(true);
   });
 
   it('takes its colours from the kit, and its words are readable on them', () => {

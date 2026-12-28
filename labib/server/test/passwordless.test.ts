@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { WEB_FONT } from '@labib/brand';
+import { WEB_FONT, WEB_TITLE } from '@labib/brand';
 import { FakeGoogle } from '../src/adapters/google';
 import { MailError } from '../src/adapters/messaging/mailer';
 import { panelEnrolCommand } from '../src/admin/panelEnrol';
@@ -247,15 +247,19 @@ describe('the pages’ font', () => {
     const h = await harness();
     const r = await h.app.request('/sign-in');
     expect(r.headers.get('content-security-policy')).toContain("font-src 'self'");
-    const urls = [...(await r.text()).matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((m) => m[1]!);
-    expect(urls).toHaveLength(WEB_FONT.files.length);
+    const page = await r.text();
+    const urls = [...page.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((m) => m[1]!);
+    expect(urls).toHaveLength(WEB_FONT.files.length + 1);
+    const title = urls.find((u) => u.endsWith(`-${WEB_TITLE.file}`));
+    expect(page).toContain(`<link rel="preload" as="font" type="font/woff2" href="${title}" crossorigin>`);
+    expect(page).toContain('h1,h2,.bar b{font-family:"Labib Title"');
     for (const u of urls) {
       const f = await h.app.request(u);
       expect([f.status, f.headers.get('content-type'), f.headers.get('cache-control')]).toEqual([200, 'font/woff2', 'public, max-age=31536000, immutable']);
       expect(f.headers.get('x-content-type-options')).toBe('nosniff');
       expect(Buffer.from(await f.arrayBuffer()).subarray(0, 4).toString('latin1')).toBe('wOF2');
     }
-    for (const bad of ['/fonts/..%2Fpages.ts', '/fonts/Thmanyah-LICENSE.pdf', '/fonts/IBMPlexSansArabic-Regular.woff2']) expect((await h.app.request(bad)).status, bad).toBe(404);
+    for (const bad of ['/fonts/..%2Fpages.ts', '/fonts/Thmanyah-LICENSE.pdf', '/fonts/thmanyahsans-Bold.woff2', '/fonts/IBMPlexSansArabic-Regular.woff2']) expect((await h.app.request(bad)).status, bad).toBe(404);
   });
 });
 
