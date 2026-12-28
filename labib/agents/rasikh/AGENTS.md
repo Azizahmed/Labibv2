@@ -60,7 +60,7 @@ Two tests are known to flake under turbo's parallel load: `labib/mobile`'s `plur
 - **Branches:**
   - The working line is `Azizahmed/Labibv2`.
   - A feature gets its own branch and returns with `git merge --no-ff`, titled `Merge <feature>: <one-sentence result>`, with any conflict resolution explained in the body.
-  - `main` is what CranL deploys. It moves only when the owner says so.
+  - `main` is what is ready; `live` is what CranL deploys. Each moves only when the owner says so, and a yes to merge is not a yes to publish.
 - **Owner's yes first:** push, deploy, publish, change DNS, spend money, delete data, or change a live host (`host1.labib.bot`, the CranL apps).
 - **Report:** say what changed, what I ran with its results, what I could not check, and one next step. For a release check, follow `skills/release-check`.
 
