@@ -494,6 +494,22 @@ The owner answered on 2026-12-28: "go with recommendation", with changes to 7 an
 
 Building started on 2026-12-28, on the owner's word: "go with the recommendation, and start the implementation. Use sub-agents."
 
+**Status, 2026-12-29:** all eleven items are built on the branch `final-touches`. Not merged, not published.
+
+| # | Built | Still to check by hand |
+|---|---|---|
+| 1, 1b, 3 | Yes, seen on screen | |
+| 2 | Yes, tests only | On a phone, in Arabic and English |
+| 4 | Yes, seen on screen | The phone's colours on a phone |
+| 5 | Yes, the list seen on screen | An agent's own choice between a page and a visual answer |
+| 6, 7 | Yes, seen on screen. The rings also measured a 1px line instead of the rail's room, so they hid behind "+N" in a tall window: fixed | OpenCode Go's numbers with a real subscription |
+| 8 | Yes, accounts seen on screen with sample data | A real OpenCode Go sign-in, on the cloud and on a PC |
+| 9 | Yes, panel seen on screen with sample data | An agent answering on Muse Ember 1.1 Free |
+| 10, 10b | Yes | Speech on a real phone. The Licences page must be live before a release with the button hidden |
+| 11 | Yes | The icons on real devices, and the emails in a mail program |
+
+Publishing order: the website (it serves the Licences page and the email picture), then the backend, then the apps.
+
 ### 1. Website: the «الأجهزة المدعومة» section looks odd; redesign it, with each device's logo
 
 **Area:** the website, home page, "Supported devices"

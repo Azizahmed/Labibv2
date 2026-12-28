@@ -371,7 +371,9 @@ export function UsageRings() {
   // after the rail, so a short rail counted room for five)
   useLayoutEffect(() => {
     const el = box.current;
-    const spacer = el?.previousElementSibling as HTMLElement | null;
+    // LABIB: the rail's empty room itself. The element just before the rings is the foot's 1px line, and measuring that
+    // left room for a single button: every ring sat behind "+N" in a tall window too
+    const spacer = el?.closest('.lb-rail')?.querySelector<HTMLElement>('[data-rail-space]');
     if (!el || !spacer) return;
     const measure = () => setHeight(spacer.clientHeight + el.clientHeight - 8);
     measure();

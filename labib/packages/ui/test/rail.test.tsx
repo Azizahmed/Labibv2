@@ -41,6 +41,9 @@ describe('the icon rail', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(out).toMatch(/^<nav class="lb-rail" aria-label="Quick actions">/);
     expect(out).toContain('<span class="lb-rail-line" aria-hidden="true"></span>');
+    // the usage rings find the empty room by this mark (UsageRings.tsx): without it they would all sit behind "+N"
+    expect(out).toContain('<div class="lb-rail-space" data-rail-space=""></div>');
+    expect(readFileSync(new URL('../../../../apps/desktop/src/renderer/src/components/layout/UsageRings.tsx', import.meta.url), 'utf8')).toContain("closest('.lb-rail')?.querySelector<HTMLElement>('[data-rail-space]')");
     expect(out.indexOf('lb-rail-avatar')).toBeGreaterThan(out.lastIndexOf('<button'));
   });
 

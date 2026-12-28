@@ -55,7 +55,7 @@ describe('refusalWords', () => {
   it('says the core’s other refusals a person can meet in Arabic, what it put in kept whole', () => {
     expect(refusalWords('Bot name is required', 'ar')).toBe('اكتب اسما للوكيل.');
     expect(refusalWords('A group needs at least one bot', 'ar')).toBe('تحتاج المجموعة إلى وكيل واحد على الأقل.');
-    expect(refusalWords('The voice model is not downloaded yet. Download it in Settings › Voice.', 'ar')).toBe('لم يُنزَّل نموذج الصوت بعد. نزّله من الإعدادات › الصوت.');
+    expect(refusalWords('The speech model is not downloaded yet. Download it in Settings › Voice.', 'ar')).toBe('لم يُنزَّل نموذج الكلام بعد. نزّله من الإعدادات › الصوت.');
     expect(refusalWords('That provider isn\'t here any more.', 'ar')).toBe('هذا المزوّد لم يعد موجودا.');
     expect(refusalWords('Provider not found: my-llm', 'ar')).toBe('المزوّد غير موجود: \u2068my-llm\u2069');
     expect(refusalWords('Bot name is required', 'en')).toBe('Bot name is required');

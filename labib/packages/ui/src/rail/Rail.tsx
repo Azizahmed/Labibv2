@@ -34,7 +34,8 @@ export function LabibRail({ label, mark, top, bottom, mac = false }: {
     <nav className="lb-rail" aria-label={label} {...(mac ? { 'data-mac': '' } : {})}>
       {mark ? <div className="lb-rail-mark">{mark}</div> : null}
       <div className="lb-rail-group">{top}</div>
-      <div className="lb-rail-space" />
+      {/* the empty room between the two groups; the usage rings measure it to know how many of them fit */}
+      <div className="lb-rail-space" data-rail-space="" />
       <div className="lb-rail-group lb-rail-foot">
         <span className="lb-rail-line" aria-hidden="true" />
         {bottom}
