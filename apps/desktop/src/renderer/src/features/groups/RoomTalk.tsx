@@ -1,6 +1,6 @@
 // LABIB: whole file. A team's room as a person reads it (owner, 2026-12-28; outside the Messages theme): what the agents
-// say to each other is one quiet stretch, a row each (who, to whom, and the message in one line) that opens to the whole
-// message; what is meant for the person stands apart as a card, with the files that came with it. Which message is
+// say to each other is one quiet stretch, a row each (who, to whom, and the message in one line) with the whole message
+// under it, open until the person folds it (owner, 2026-12-29); what is meant for the person stands apart as a card, with the files that came with it. Which message is
 // which is @labib/ui/chatLook's (`roomItems`); the type and the thin line through the faces are chatLook.css's.
 import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import type { Bot, GroupMessage } from '@appubot/protocol';
@@ -17,13 +17,13 @@ import { ChatMarkdown } from '../chat/Markdown';
 import { FileTile, ImageBox, isPictureFile } from '../chat/MediaParts';
 import { FACE } from '../chat/ReplyHead';
 
-/** Which rows are open: each by its own press, or all of them at once (find in the room reads every word). */
+/** Which rows are open: all of them, less the ones the person folded; find in the room opens those too (it reads every word). */
 export function useOpenRows(scope: string) {
-  const [state, setState] = useState<{ all: boolean; rows: Record<string, boolean> }>({ all: false, rows: {} });
-  useEffect(() => { setState({ all: false, rows: {} }); }, [scope]);
-  const isOpen = useCallback((key: string) => state.rows[key] ?? state.all, [state]);
-  const set = useCallback((keys: readonly string[], open: boolean) => setState((s) => ({ ...s, rows: { ...s.rows, ...Object.fromEntries(keys.map((k) => [k, open])) } })), []);
-  const openAll = useCallback(() => setState({ all: true, rows: {} }), []);
+  const [state, setState] = useState<Record<string, boolean>>({});
+  useEffect(() => { setState({}); }, [scope]);
+  const isOpen = useCallback((key: string) => state[key] ?? true, [state]);
+  const set = useCallback((keys: readonly string[], open: boolean) => setState((s) => ({ ...s, ...Object.fromEntries(keys.map((k) => [k, open])) })), []);
+  const openAll = useCallback(() => setState({}), []);
   return { isOpen, set, openAll };
 }
 export type OpenRows = ReturnType<typeof useOpenRows>;
@@ -49,7 +49,7 @@ function Files({ files }: { files: NonNullable<GroupMessage['files']> }) {
   );
 }
 
-/** "Hind → Mansour" over the message in one line; a press opens the whole of it under the names. */
+/** "Hind → Mansour" over the message in one line, and the whole of it under them; a press folds that away. */
 function Row({ row, members, leaderId, open, onToggle, details }: { row: TalkRow; members: readonly Bot[]; leaderId?: string; open: boolean; onToggle: () => void; details: ReactNode }) {
   const bot = useAuthor(row.m);
   const id = useId();
@@ -58,6 +58,8 @@ function Row({ row, members, leaderId, open, onToggle, details }: { row: TalkRow
   const more = !!row.body || files.length > 0;
   const everyone = row.to.length > 2 && row.to.length >= members.length - 1;
   const body = useMemo(() => words(row.body, members), [row.body, members]);
+  // a line cut from the message's own start isn't said twice: open, the message stands alone under the names
+  const again = open && !!row.body && row.body === row.text && row.gist !== row.m.gist;
   return (
     <div className="flex flex-col">
       {/* the button lies over the row, so the words in it can still be found and read as words */}
@@ -74,7 +76,7 @@ function Row({ row, members, leaderId, open, onToggle, details }: { row: TalkRow
               </>
             ) : null}
           </span>
-          <span className="text-[16px] leading-[26px] font-medium text-fg [overflow-wrap:anywhere]"><bdi>{row.gist}</bdi></span>
+          {again ? null : <span className="text-[16px] leading-[26px] font-medium text-fg [overflow-wrap:anywhere]"><bdi>{row.gist}</bdi></span>}
         </span>
         <span className="relative z-10 flex">{details}</span>
         {more ? (

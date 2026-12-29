@@ -1002,6 +1002,15 @@ Logged first ("Log this one, don't implement it."), then built the same day on b
 | 1 | The black square in a new agent's chat | Built. An agent's own greeting no longer turns the button into Stop; Stop shows once the person has written. On a computer and on the phone, from the next app version | `onlyOpening` in `lib/actions.ts` and in the phone's `src/core/chatView.ts` |
 | 2 | A page for each ready team, with Hire the team | Built. The hire button opens `labib://hire?team=<id>`; when nothing opens, the page asks to install Labib. The computer app opens the team from its next version | `labib/site/components/pages/Team.tsx`, `components/HireTeam.tsx`, `features/apps/marketTeam.ts` |
 | 3 | The foot of the page in one line | Built, for windows 1130 pixels wide or more; narrower ones still wrap | `labib/site/app/site.css` |
+| 4 | A team's room: the agents' messages open from the start | Built on branch `open-room-replies`. Each message shows whole under its title; a press still folds it. The phone already showed them whole | `features/groups/RoomTalk.tsx` |
+
+### 4. A team's room: the replies are folded
+
+**Area:** the app, a team's room
+
+> When I in the chat team, by default the replies is disabled. So I have to click to open each one of the chats replies. I need it by default, it will be enabled so I can see the chat messages with its titles.
+
+![Three folded messages in a team's room, their arrows circled](feedback/2026-12-29-b4-room-replies.png)
 
 ### 1. A new agent's chat looks as if voice mode is on
 
