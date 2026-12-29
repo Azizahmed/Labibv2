@@ -70,6 +70,11 @@ export const DASHBOARD_TOOLS = {
     description: 'Remove a card from the user\'s Dashboard.',
     input: z.object({ id: z.string() }),
   },
+  // LABIB: the person has a list of dashboards, and an agent makes one for them (feedback 2026-12-29 #5)
+  dashboard_create: {
+    description: 'Make a new, empty dashboard on the user\'s Dashboard page, with a name of its own, and get its board_id for dashboard_set_card. Only when the user asks for a new dashboard: to add to one they have, list the cards for its board_id instead. The user alone renames or deletes a whole dashboard.',
+    input: z.object({ name: z.string().min(1).max(60).describe('A short name in the user\'s language, e.g. "Sales"') }),
+  },
 } as const;
 
 type Call = (method: MethodName, params: Record<string, unknown>) => Promise<unknown>;
@@ -102,5 +107,6 @@ export function addDashboardTools(server: McpServer, call: Call): string[] {
     return text(r.text);
   });
   add('dashboard_remove_card', async (a) => text(((await call('agent.dashboard.remove', { id: a.id })) as { text: string }).text));
+  add('dashboard_create', async (a) => text(((await call('agent.dashboard.createBoard', { name: a.name })) as { text: string }).text)); // LABIB
   return names;
 }

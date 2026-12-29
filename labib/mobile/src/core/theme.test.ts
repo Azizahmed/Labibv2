@@ -32,7 +32,7 @@ describe('the one look, the desktop’s Mono', () => {
 
   test('its five colours are the desktop’s, light and dark', () => {
     const mono = PALETTES.find((p) => p.id === 'mono')!;
-    expect({ light: mono.light, dark: mono.dark }).toEqual(MONO);
+    for (const s of schemes) expect(mono[s]).toMatchObject(MONO[s]);
     for (const s of schemes) {
       const c = paletteOf(s);
       expect([c.side, c.bg, c.raised, c.fg, c.accent]).toEqual([MONO[s].side, MONO[s].page, MONO[s].raised, MONO[s].ink, MONO[s].accent]);

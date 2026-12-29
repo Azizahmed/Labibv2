@@ -285,6 +285,8 @@ export default {
   'shared.trail.changedDashboardLive': 'يغيّر لوحة المعلومات',
   'shared.trail.removedDashboardCard': 'أزال بطاقة من لوحة المعلومات',
   'shared.trail.removedDashboardCardLive': 'يزيل بطاقة من لوحة المعلومات',
+  'shared.trail.createdDashboard': 'أنشأ لوحة معلومات',
+  'shared.trail.createdDashboardLive': 'ينشئ لوحة معلومات',
   'shared.trail.listedWorkflows': 'سرد سير العمل',
   'shared.trail.listedWorkflowsLive': 'يسرد سير العمل',
   'shared.trail.readWorkflow': 'قرأ سير عمل',

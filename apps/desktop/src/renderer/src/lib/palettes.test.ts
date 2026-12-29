@@ -85,14 +85,15 @@ describe('the themes', () => {
     }
   });
 
-  it('paint your message and a reply’s bubble visibly, in Mono charcoal with white words, light gray in dark', () => {
+  it('paint your message and a reply’s bubble visibly, in Mono charcoal with white words, a soft gray in dark', () => {
     for (const [label, scheme, isDark] of PALETTES.flatMap(schemes)) {
       const v = paletteVars(scheme, isDark);
-      expect(contrast(v['--ab-sent']!, scheme.page), `${label}: your message on the page`).toBeGreaterThanOrEqual(1.9);
+      // a gray of its own (Mono in dark) is the owner's own, softer than an accent (2026-12-29 #1)
+      expect(contrast(v['--ab-sent']!, scheme.page), `${label}: your message on the page`).toBeGreaterThanOrEqual(scheme.sent ? 1.25 : 1.9);
       expect(on(v['--ab-agent-bubble']!, scheme.page), label).not.toBe(scheme.page);
     }
     const [mono] = PALETTES;
     expect([paletteVars(mono!.light, false)['--ab-sent'], paletteVars(mono!.light, false)['--ab-sent-fg']]).toEqual(['#2e2e2e', '#ffffff']);
-    expect([paletteVars(mono!.dark, true)['--ab-sent'], paletteVars(mono!.dark, true)['--ab-sent-fg']]).toEqual(['#c8c8c8', '#1a1a1a']);
+    expect([paletteVars(mono!.dark, true)['--ab-sent'], paletteVars(mono!.dark, true)['--ab-sent-fg']]).toEqual(['#393937', '#eceae2']);
   });
 });

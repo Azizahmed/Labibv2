@@ -14,5 +14,5 @@ const css = (path: string): string => readFileSync(path, 'utf8').replace(/\/\*[\
 export function firstPaint(brand: string, ui: string): string {
   return `<style>${css(`${brand}/src/mark.css`)}${css(`${ui}/src/webFront/front.css`)}html,body,#root{height:100%;margin:0}`
     + `.wf-first{${webVars('light')}}.dark .wf-first{${webVars('dark')}}</style>`
-    + `<div class="wf wf-first" role="status" aria-label="Labib · لبيب"><div class="wf-stage"><div class="wf-top">${markArt('labib')}</div><div class="wf-card"></div></div></div>`;
+    + `<div class="wf wf-first" role="status" aria-label="Labib · لبيب"><div class="front-stage"><div class="wf-top">${markArt('labib')}</div><div class="wf-card"></div></div></div>`;
 }

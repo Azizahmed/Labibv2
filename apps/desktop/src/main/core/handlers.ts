@@ -97,7 +97,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'workflows.list', 'workflows.runs', 'workflows.places', 'workflows.roles',
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
-  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', 'agent.library.folders', 'agent.library.organize', 'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
+  'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', /* LABIB */ 'agent.dashboard.createBoard', 'agent.library.folders', 'agent.library.organize', 'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
   'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
@@ -619,6 +619,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'shares.revoke': (p, cx) => shareOf(s).revoke(p, taskCaller(cx)),
     // LABIB: the person shares a page from the rail's Pages (2026-12-19 #4); the host checks who calls and whose page it is
     'shares.createPage': (p, cx) => shareOf(s).createPage(p, taskCaller(cx)),
+    'shares.createDashboard': (p, cx) => shareOf(s).createDashboard(p, taskCaller(cx)),
+    'shares.setPassword': (p, cx) => shareOf(s).setPassword(p, taskCaller(cx)),
     'providers.profiles': () => s.providers.profiles(),
     // LABIB: a team member's new profile is their own (labib/packages/accounts): no one else's bot runs on it
     'providers.addProfile': async (p, cx) => { const made = await s.providers.addProfile(p); if (cx.member) s.accounts?.claim(made.id, cx.member); return made; },
@@ -794,6 +796,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'files.list': (p) => s.files.list({ threadId: p.threadId, limit: p.limit, ...(p.pages ? { pages: true } : {}) }),
     'files.setInPages': (p) => s.files.setInPages(p.id, p.inPages), // LABIB: Add to Pages, Remove from Pages
+    'files.deletePage': (p) => s.files.deletePage(p.id), // LABIB: Delete page, from Pages
     'files.library': (p) => s.search.library(p),
     'files.libraryPlaces': (p) => s.search.libraryPlaces(p.recentSince),
     'files.picture': (p) => s.search.picture(p.messageId, p.part),
@@ -844,6 +847,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.dashboard.list': (p, cx) => s.dashboard.agentList(agentCtx(cx), p.id, p.boardId),
     'agent.dashboard.set': (p, cx) => s.dashboard.agentSet(agentCtx(cx), p),
     'agent.dashboard.remove': (p, cx) => s.dashboard.agentRemove(agentCtx(cx), p.id),
+    'agent.dashboard.createBoard': (p, cx) => { agentCtx(cx); return s.dashboard.agentCreateBoard(p.name); }, // LABIB
     'agent.library.folders': (p, cx) => s.libraryTools.folders(agentCtx(cx), p),
     'agent.library.organize': (p, cx) => s.libraryTools.organize(agentCtx(cx), p),
     'agent.workflows.list': () => s.workflowTools.list(),

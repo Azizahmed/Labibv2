@@ -49,8 +49,8 @@ export function WebFront({ pair, eyes = 'open', title, line, hint, live, short, 
   return (
     <div className={short ? 'wf short' : 'wf'}>
       <style>{CSS}</style>
-      {head ? <header className="wf-head">{head}</header> : null}
-      <main className="wf-stage">
+      {head ? <header className="front-head">{head}</header> : null}
+      <main className="front-stage">
         {p ? (
           <div className="mark-scene" data-link={p.link}>
             <Mark kind="browser" eyes={p.browser} /><span className="mark-wire" aria-hidden="true" /><Mark kind="cloud" eyes={p.cloud} />

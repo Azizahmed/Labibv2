@@ -8,7 +8,7 @@ import { flushSync } from 'react-dom';
 import { WORKFLOW_CHAT_RUN, catalogProviderModels, type Bot, type Workflow, type WorkflowChatStep, type WorkflowNode } from '@appubot/protocol';
 import { onBoard, type WorkflowChangeItem } from '@appubot/chat-core';
 import { ArrowUp, Check, ChevronDown, ChevronUp, Paperclip, Plus, Redo2, Undo2, X } from '../../components/ui/icons';
-import { Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
+import { BotAvatar, Icon, Menu, Spinner, StatusOrb, Tooltip, cn } from '../../components/ui';
 import { pushToast, useStore } from '../../lib/store';
 import { useT } from '../../lib/i18n';
 import { ChatMarkdown } from '../chat/Markdown';
@@ -357,8 +357,10 @@ function ModelLine({ s }: { s: ChatSession }) {
 
 /* ------------------------------------------------------------ the panel */
 
-export function WorkflowChat({ s, bottomBar, onPlace }: {
+export function WorkflowChat({ s, blank, bottomBar, onPlace }: {
   s: ChatSession;
+  /** LABIB: nothing on the board yet: the closed box offers to build one (feedback 2026-12-29 #4) */
+  blank: boolean;
   /** the board's bottom bars show (the panel keeps clear of them) */
   bottomBar: boolean;
   /** where the board's tools go to make room, and whether they go compact */
@@ -371,6 +373,9 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
   const [dropping, setDropping] = useState(false);
   const depth = useRef(0);
   const minimized = !s.open;
+  // LABIB: the agent's face, as in Pages and the Dashboard; before its chat starts, the one a new chat goes to
+  const labib = useStore((st) => st.bots.find((b) => b.id === st.system?.officeManagerId) ?? st.bots[0]);
+  const face = s.bot ?? labib;
   const selected = s.selectedSteps();
 
   const latest = useRef({ s, bottomBar, onPlace });
@@ -445,9 +450,9 @@ export function WorkflowChat({ s, bottomBar, onPlace }: {
     >
       <div className="wf-chat-in">
         <header className="wf-chat-head">
-          <BuilderMark className="wf-chat-mark" />
+          {minimized && face ? <BotAvatar bot={face} size={20} still /> : <BuilderMark className="wf-chat-mark" />}
           <div className="wf-chat-title">
-            <strong>{s.name}</strong>
+            <strong dir="auto">{minimized ? t(blank ? 'labib.dock.workflow.build' : 'labib.dock.workflow.edit') : s.name}</strong>
             {s.working ? (
               <span className="wf-chat-status" role="status"><StatusOrb state="working" size={12} /><span className="truncate">{s.status}</span></span>
             ) : minimized ? null : <ModelLine s={s} />}
@@ -482,7 +487,7 @@ export function WorkflowChatDock({ workflow, blank, ensureSaved, board, handle, 
   return (
     <>
       <ChatCursors s={s} onCamera={move} />
-      <WorkflowChat s={s} bottomBar={bottomBar} onPlace={onPlace} />
+      <WorkflowChat s={s} blank={!board.doc.nodes.length} bottomBar={bottomBar} onPlace={onPlace} />
     </>
   );
 }

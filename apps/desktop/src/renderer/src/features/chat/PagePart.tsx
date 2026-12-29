@@ -211,7 +211,8 @@ export function PagePart({ part }: { part: PagePart }) {
  * LABIB: a page in a chat is a card that opens it in Pages, where it lives and has its chat beside it (feedback
  * 2026-12-20 #5: "not wherever it's been showing in the conversations as HTML: it has to be in Pages"). A voice call's
  * canvas still draws it whole (`PagePart`). A visual answer nobody asked to keep (`inPages` false, feedback 2026-12-28
- * #5) isn't in Pages: it opens in the file viewer, and can be added.
+ * #5) isn't in Pages: it opens in the file viewer, and can be added. One that was deleted says so and opens nothing
+ * (feedback 2026-12-29 #3).
  */
 export function PageLink({ part, threadId }: { part: PagePart; threadId?: string }) {
   const title = part.title || part.file.name;
@@ -223,6 +224,17 @@ export function PageLink({ part, threadId }: { part: PagePart; threadId?: string
     await call('files.setInPages', { id: part.file.id, inPages: true }, { success: say('labib.chat.page.added'), errorTitle: say('labib.pages.changeFailed') });
     setBusy(false);
   };
+  if (part.file.deleted) {
+    return (
+      <div className="page-link-card" data-deleted="">
+        <span className="page-link-icon" aria-hidden><Icon icon={AppWindow} size={17} /></span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span dir="auto" className="truncate text-copy text-muted line-through">{title}</span>
+          <span className="truncate text-note text-muted">{say('labib.chat.page.deleted')}</span>
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="page-link-card">
       <button type="button" className="page-link-open" onClick={() => (inPages ? openInPages(part.file, threadId) : openInApp(part.file))} aria-label={say(inPages ? 'labib.chat.page.openInPages' : 'labib.chat.page.openNamed', { name: title })}>

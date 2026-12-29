@@ -56,22 +56,22 @@ export const light: SemanticColors = {
 
 /* Dark is three flat tones, as tokens.css has them: the page, what is raised on it, and `raised2` for what sits on that. */
 export const dark: SemanticColors = {
-  bg: '#151515', surface: '#1c1c1c', surface2: 'rgba(245,245,245,0.056)', surface3: 'rgba(245,245,245,0.1)',
-  fg: '#f5f5f5', fg2: 'rgba(245,245,245,0.78)', muted: 'rgba(245,245,245,0.58)', inverse: '#151515',
-  border: 'rgba(245,245,245,0.072)', borderSubtle: 'rgba(245,245,245,0.046)', hairline: 'rgba(245,245,245,0.09)',
-  primary: '#c8c8c8', primaryFg: '#1a1a1a',
-  accent: '#c8c8c8', accentStrong: '#c8c8c8', accentSoft: 'rgba(200,200,200,0.16)',
-  link: '#c8c8c8', ring: 'rgba(200,200,200,0.65)',
-  success: '#90c85b', successSoft: 'rgba(144,200,91,0.16)', warning: '#ffb94a', warningSoft: 'rgba(255,185,74,0.16)', danger: '#e02e2a', dangerSoft: 'rgba(224,46,42,0.16)',
-  userBubble: 'rgba(200,200,200,0.08)', agentBubble: 'rgba(200,200,200,0.13)', codeBg: 'rgba(200,200,200,0.1)',
-  popover: 'rgba(28,28,28,0.95)',
-  composer: '#1c1c1c', composerBorder: 'rgba(245,245,245,0.04)',
-  unread: '#c8c8c8',
+  bg: '#262624', surface: '#30302e', surface2: 'rgba(236,234,226,0.056)', surface3: 'rgba(236,234,226,0.1)',
+  fg: '#eceae2', fg2: 'rgba(236,234,226,0.78)', muted: 'rgba(236,234,226,0.68)', inverse: '#262624',
+  border: 'rgba(236,234,226,0.072)', borderSubtle: 'rgba(236,234,226,0.046)', hairline: 'rgba(236,234,226,0.09)',
+  primary: '#c2c0b6', primaryFg: '#1a1a1a',
+  accent: '#c2c0b6', accentStrong: '#c2c0b6', accentSoft: 'rgba(194,192,182,0.16)',
+  link: '#c2c0b6', ring: 'rgba(194,192,182,0.65)',
+  success: '#90c85b', successSoft: 'rgba(144,200,91,0.16)', warning: '#ffb94a', warningSoft: 'rgba(255,185,74,0.16)', danger: '#f27d76', dangerSoft: 'rgba(242,125,118,0.13)',
+  userBubble: 'rgba(194,192,182,0.08)', agentBubble: 'rgba(194,192,182,0.065)', codeBg: '#1f1e1d',
+  popover: 'rgba(48,48,46,0.95)',
+  composer: '#30302e', composerBorder: 'rgba(236,234,226,0.04)',
+  unread: '#c2c0b6',
   diffAdd: '#3fb950', diffDel: '#f85149',
 };
 
-/** The tone above the raised one (dark #282828; light a faint ink on white): what sits on a card. */
-export const raised2 = { light: '#f3f3f3', dark: '#282828' } as const;
+/** The tone above the raised one (dark #393937; light a faint ink on white): what sits on a card. */
+export const raised2 = { light: '#f3f3f3', dark: '#393937' } as const;
 
 /**
  * Shapes since the 2026-11-14 overhaul (tokens.css `--radius-*`): squircle controls, cards and sheets, no pills and

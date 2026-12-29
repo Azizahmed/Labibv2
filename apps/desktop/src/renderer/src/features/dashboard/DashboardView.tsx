@@ -7,13 +7,15 @@
 // its data with Allow and Don't allow; only this computer's own window can allow it.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { DASHBOARD_PRESETS, sizeFits, type Dashboard, type DashboardBoard, type DashboardCard, type GridSize } from '@appubot/protocol';
-import { AlertTriangle, AppWindow, ArrowLeft, ArrowRight, Globe, GripVertical, LayoutDashboard, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCw, Terminal, Trash2, X } from '../../components/ui/icons';
-import { Button, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type MenuItem, type MenuItems } from '../../components/ui';
+import { shareDate } from '@labib/ui/shares';
+import { iso } from '@labib/ui/appWords';
+import { AlertTriangle, AppWindow, Globe, GripVertical, LayoutDashboard, Link, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCw, Search, Terminal, Trash2 } from '../../components/ui/icons';
+import { Button, EmptyState, Icon, Menu, Spinner, Tooltip, cn, contextMenu, type MenuItems } from '../../components/ui';
 import { PageFrame } from '../../components/layout/PageHeader';
 import { useEscapeClosesPage } from '../../components/layout/pageEscape';
 import { useThisComputer } from '../cloud/thisComputer';
 import { activeComputer, errorMessage, rpc } from '../../lib/gateway';
-import { openBot, toastCallError } from '../../lib/actions';
+import { confirm, openBot, toastCallError } from '../../lib/actions';
 import { dismissToast, getState, isSideView, pushToast, useStore } from '../../lib/store';
 import { playSound } from '../../lib/sounds';
 import { native } from '../../lib/native';
@@ -21,9 +23,14 @@ import { useWindowEntry } from './windowEntry';
 import { drafts } from '../chat/attachments';
 import { remember, useRemembered } from '../../lib/remembered';
 import { IS_WEB } from '../../lib/platform';
-import { t as tr, useLocale, useT } from '../../lib/i18n';
+import { t as tr, tn, useLocale, useT } from '../../lib/i18n';
+import { useCloudLink } from '../cloud/cloudClient';
+import { ListControls, type ListOrder } from '../share/ListControls';
+import { ListTabs, NameField } from '../share/ListTabs';
+import { openShareLink } from '../share/ShareLinkDialog';
+import { boardsOf, boardsShown, cardsOf, closeAllBoardTabs, closeBoardTab, openBoard, showBoardTab, useDashboardNav, withoutBoards, type ListedBoard } from './dashboardNav';
 import { CardBody } from './cardBodies';
-import { reloadCard } from './cardFrame';
+import { isLinkCard, reloadCard } from './cardFrame';
 import { useSize } from '../../components/charts/charts';
 import { beforeOf, columnWidth, keyedIndex, keyedSize, reorder, sizePx, smallestSize, snapSize } from './dashboardLayout';
 import { DashboardChat } from './DashboardChat';
@@ -84,229 +91,194 @@ function askBot(card: DashboardCard, text: string): void {
   drafts.set(key, typed ? `${typed}\n\n${text}` : text);
 }
 
-const ACTIVE_TAB_KEY = 'appubot:dashboard-tab';
-const readActiveTab = (): string | null => { try { return localStorage.getItem(ACTIVE_TAB_KEY); } catch { return null; } };
-const writeActiveTab = (id: string): void => { try { localStorage.setItem(ACTIVE_TAB_KEY, id); } catch { /* ignore */ } };
+/** LABIB: a board's own name; the first one, which the computer calls Dashboard, is "My dashboard" until the person names it */
+const named = (b: DashboardBoard, title: string): DashboardBoard => (b.name === 'Dashboard' ? { ...b, name: title } : b);
 
-function DashboardTabsBar({
-  boards, activeId, renamingId, onSelect, onCreate, onStartRename, onCommitRename, onCancelRename, onDelete,
-}: {
-  boards: DashboardBoard[];
-  activeId: string;
-  renamingId: string | null;
-  onSelect: (id: string) => void;
-  onCreate: () => void;
-  onStartRename: (id: string) => void;
-  onCommitRename: (id: string, name: string) => void;
-  onCancelRename: () => void;
-  onDelete: (id: string) => void;
-}) {
-  const t = useT();
-  const [draft, setDraft] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  const doneRef = useRef(false);
-
-  useEffect(() => {
-    if (!renamingId) return;
-    const b = boards.find((x) => x.id === renamingId);
-    doneRef.current = false;
-    setDraft(b?.name ?? '');
-    requestAnimationFrame(() => inputRef.current?.select());
-  }, [renamingId, boards]);
-
-  const tabAt = boards.findIndex((b) => b.id === activeId);
-  const canBack = boards.length > 1 && tabAt > 0;
-  const canForward = boards.length > 1 && tabAt >= 0 && tabAt < boards.length - 1;
-  const stepTab = (by: -1 | 1) => {
-    const target = boards[tabAt + by];
-    if (target) onSelect(target.id);
-  };
-
-  const commit = (id: string) => {
-    if (doneRef.current) return;
-    doneRef.current = true;
-    const next = draft.trim();
-    if (next) onCommitRename(id, next);
-    else onCancelRename();
-  };
-
+/** LABIB: a dashboard drawn small on its card in the list: its first cards on the grid, taking no pointer or keyboard */
+const TILE_W = 1040;
+/** kinds with a frame of their own: a mark in their place, so a list never runs them */
+const UNDRAWN = new Set<DashboardCard['kind']>(['app', 'media']);
+function BoardTile({ cards }: { cards: readonly DashboardCard[] }) {
+  const [box, { width }] = useSize<HTMLSpanElement>();
   return (
-    <div className="dash-tabs-bar no-drag">
-      {boards.length > 1 ? (
-        <div className="page-top-nav">
-          <Tooltip label={t('common.back')} side="bottom">
-            <button type="button" aria-label={t('common.back')} disabled={!canBack} onClick={() => stepTab(-1)} className="page-top-icon" data-rtl-mirror>
-              <Icon icon={ArrowLeft} size={17} />
-            </button>
-          </Tooltip>
-          <Tooltip label={t('workflows.forward')} side="bottom">
-            <button type="button" aria-label={t('workflows.forward')} disabled={!canForward} onClick={() => stepTab(1)} className="page-top-icon" data-rtl-mirror>
-              <Icon icon={ArrowRight} size={17} />
-            </button>
-          </Tooltip>
-        </div>
+    <span ref={box} className="dash-tile squircle" aria-hidden>
+      {!cards.length ? <span className="dash-tile-empty"><Icon icon={LayoutDashboard} size={22} /></span> : width ? (
+        <span className="dash-tile-in" inert style={{ width: TILE_W, transform: `scale(${width / TILE_W})` }}>
+          <span className="dash-grid">
+            {cards.slice(0, 12).map((c) => (
+              <span key={c.id} className="dash-slot" style={{ gridColumn: `span ${c.w}`, gridRow: `span ${c.h}` }}>
+                <span className="dash-card squircle flex min-w-0 flex-col gap-1">
+                  <span dir="auto" className="block w-full shrink-0 truncate text-[14px] leading-7 font-semibold text-[var(--page-fg)]">{c.title}</span>
+                  <span className="block min-h-0 flex-1 overflow-hidden">
+                    {UNDRAWN.has(c.kind) || isLinkCard(c) ? <span className="grid h-full place-items-center text-[var(--page-muted)]"><Icon icon={AppWindow} size={28} /></span> : <CardBody card={c} />}
+                  </span>
+                </span>
+              </span>
+            ))}
+          </span>
+        </span>
       ) : null}
-      <div role="tablist" aria-label={t('dashboard.tabs')} className="dash-tabs-list">
-        {boards.map((b) => {
-          const selected = b.id === activeId;
-          const renaming = b.id === renamingId;
-          const items: MenuItem[] = [
-            { label: t('dashboard.renameBoard'), icon: Pencil, onSelect: () => onStartRename(b.id) },
-            ...(boards.length > 1 ? [{ label: t('dashboard.deleteBoard'), icon: Trash2, danger: true, onSelect: () => onDelete(b.id) }] : []),
-          ];
-          return (
-            <div
-              key={b.id}
-              role="tab"
-              aria-selected={selected}
-              tabIndex={selected ? 0 : -1}
-              className="dash-tab"
-              onClick={() => { if (!renaming) onSelect(b.id); }}
-              onDoubleClick={() => onStartRename(b.id)}
-              onContextMenu={contextMenu(items)}
-              onKeyDown={(e) => {
-                if (renaming) return;
-                if (e.key === 'F2') { e.preventDefault(); onStartRename(b.id); }
-                else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(b.id); }
-              }}
-            >
-              {renaming ? (
-                <input
-                  ref={inputRef}
-                  value={draft}
-                  maxLength={60}
-                  aria-label={t('dashboard.boardName')}
-                  className="dash-tab-input"
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onBlur={() => commit(b.id)}
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === 'Enter') { e.preventDefault(); commit(b.id); }
-                    else if (e.key === 'Escape') { e.preventDefault(); doneRef.current = true; onCancelRename(); }
-                  }}
-                />
-              ) : (
-                <span dir="auto" className="dash-tab-name">{b.name}</span>
-              )}
-              {boards.length > 1 && !renaming ? (
-                <button
-                  type="button"
-                  aria-label={t('dashboard.deleteBoard')}
-                  className="dash-tab-x"
-                  onClick={(e) => { e.stopPropagation(); onDelete(b.id); }}
-                >
-                  <Icon icon={X} size={12} />
-                </button>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-      <Tooltip label={t('dashboard.newBoard')} side="bottom">
-        <button type="button" aria-label={t('dashboard.newBoard')} onClick={onCreate} className="page-top-icon self-center">
-          <Icon icon={Plus} size={16} />
-        </button>
-      </Tooltip>
-    </div>
+    </span>
   );
 }
 
+function BoardCard({ x, items, renaming, onRename }: { x: ListedBoard; items: () => MenuItems; renaming: boolean; onRename: (name: string | null) => void }) {
+  const t = useT();
+  const { board, cards, changedAt } = x;
+  const options = t('labib.dash.options', { name: iso(board.name) });
+  const meta = [tn('labib.dash.cards', cards.length), ...(changedAt ? [t('labib.dash.changed', { date: shareDate(changedAt) })] : [])].join(' · ');
+  return (
+    <li className="flex min-w-0 flex-col gap-1.5" data-board={board.id} onContextMenu={contextMenu(items)}>
+      <button type="button" className="dash-open flex w-full min-w-0 flex-col gap-1.5 text-start" aria-label={t('labib.dash.openNamed', { name: board.name })} onClick={() => openBoard(board.id)}>
+        <BoardTile cards={cards} />
+        {renaming ? null : <span dir="auto" className="block w-full truncate px-0.5 text-ui font-medium text-fg [text-align:-webkit-match-parent]">{board.name}</span>}
+      </button>
+      {renaming ? <NameField className="pages-name-field w-full" name={board.name} label={t('dashboard.boardName')} onDone={onRename} /> : null}
+      <div className="flex min-w-0 items-center gap-1 px-0.5">
+        <span className="min-w-0 flex-1 truncate text-note text-[var(--page-muted)]"><bdi>{meta}</bdi></span>
+        <Menu align="end" label={options} items={items()} trigger={(p) => <button {...p} type="button" className={ACTION} aria-label={options}><Icon icon={MoreHorizontal} size={15} /></button>} />
+      </div>
+    </li>
+  );
+}
+
+const ACTION = 'inline-flex size-7 items-center justify-center rounded-[8px] text-[var(--page-muted)] outline-none hover:bg-[var(--page-hover)] hover:text-[var(--page-fg)] focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
+
+/**
+ * LABIB: the Dashboard works like Pages (feedback 2026-12-29 #5): it opens on the list of dashboards, each opened from it in
+ * a tab beside the list's; a right click, or ⋯, opens a dashboard's menu (share, rename, delete), on its card and its tab.
+ */
 export function DashboardView() {
   const t = useT();
+  const lang = useLocale();
   const { data, failed, loading, reload } = useRemembered<Dashboard>(KEY, () => rpc('dashboard.get').catch(() => undefined));
-  const boards = useMemo<DashboardBoard[]>(() => {
-    const raw = data?.boards;
-    if (raw?.length) {
-      return raw.map((b) => (b.id === 'default' && b.name === 'Dashboard' ? { ...b, name: t('dashboard.title') } : b));
-    }
-    return [{ id: 'default', name: t('dashboard.title') }];
-  }, [data?.boards, t]);
+  const shownData = useMemo<Dashboard | undefined>(() => (data ? { ...data, boards: boardsOf(data).map((b) => named(b, t('labib.dash.first'))) } : undefined), [data, t]);
+  const boards = useMemo(() => boardsOf(shownData), [shownData]);
+  const tabs = useDashboardNav((s) => s.tabs);
+  const active = useDashboardNav((s) => s.active);
+  const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<ListOrder>('newest');
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const list = useMemo(() => boardsShown(shownData, query, order, lang), [shownData, query, order, lang]);
 
-  const [selectedBoardId, setSelectedBoardId] = useState<string>(() => readActiveTab() ?? 'default');
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const activeBoard = useMemo(
-    () => boards.find((b) => b.id === selectedBoardId) ?? boards[0]!,
-    [boards, selectedBoardId],
-  );
-  const defaultBoardId = boards[0]!.id;
-  const allCards = data?.cards ?? [];
-  const cards = useMemo(
-    () => allCards.filter((c) => (c.boardId ?? defaultBoardId) === activeBoard.id),
-    [allCards, defaultBoardId, activeBoard.id],
-  );
+  // another computer's dashboards aren't this one's; and one deleted here, by a phone or the other computer leaves its tab
+  const computer = useCloudLink((s) => `${s.computer}:${s.team ?? ''}`);
+  const seenComputer = useRef(computer);
+  useEffect(() => {
+    if (seenComputer.current !== computer) closeAllBoardTabs();
+    seenComputer.current = computer;
+  }, [computer]);
+  useEffect(() => {
+    if (!data) return;
+    const here = new Set(boards.map((b) => b.id));
+    useDashboardNav.setState((s) => withoutBoards(s, (id) => !here.has(id)));
+  }, [data, boards]);
 
-  const selectBoard = (id: string) => {
-    setSelectedBoardId(id);
-    writeActiveTab(id);
-  };
+  const board = active ? boards.find((b) => b.id === active) ?? null : null;
+  const cards = useMemo(() => (board ? cardsOf(shownData, board.id) : []), [shownData, board]);
 
-  const createBoard = async () => {
-    const name = `${t('dashboard.title')} ${boards.length + 1}`;
+  const create = async () => {
+    // a name of its own at once, typed over in its tab
+    const names = new Set(boards.map((b) => b.name));
+    let name = t('dashboard.newBoard');
+    for (let i = 2; names.has(name); i++) name = `${t('dashboard.newBoard')} ${i}`;
     try {
-      const { board, dashboard } = await rpc('dashboard.createBoard', { name });
-      remember(KEY, dashboard);
-      selectBoard(board.id);
-      setRenamingId(board.id);
+      const made = await rpc('dashboard.createBoard', { name });
+      remember(KEY, made.dashboard);
+      openBoard(made.board.id);
+      setRenaming(made.board.id);
     } catch (e) {
       toastCallError(e, t('dashboard.changeFailed'));
     }
   };
-
-  const renameBoard = async (id: string, name: string) => {
-    setRenamingId(null);
-    try {
-      const dashboard = await rpc('dashboard.renameBoard', { id, name });
-      remember(KEY, dashboard);
-    } catch (e) {
-      toastCallError(e, t('dashboard.changeFailed'));
-    }
+  const rename = async (id: string, name: string | null) => {
+    setRenaming(null);
+    if (!name) return;
+    try { remember(KEY, await rpc('dashboard.renameBoard', { id, name })); } catch (e) { toastCallError(e, t('dashboard.changeFailed')); }
   };
-
-  const deleteBoard = async (id: string) => {
-    if (boards.length <= 1) return;
-    const at = boards.findIndex((b) => b.id === id);
-    const fallback = boards[at > 0 ? at - 1 : 1]?.id ?? boards[0]!.id;
-    try {
-      const dashboard = await rpc('dashboard.deleteBoard', { id });
-      remember(KEY, dashboard);
-      if (activeBoard.id === id) selectBoard(fallback);
-    } catch (e) {
-      toastCallError(e, t('dashboard.changeFailed'));
-    }
+  const remove = (b: DashboardBoard) => confirm({
+    title: t('labib.dash.deleteTitle', { name: iso(b.name) }), body: t('labib.dash.deleteBody'), confirmLabel: t('labib.dash.delete'), danger: true,
+    onConfirm: async () => {
+      try {
+        remember(KEY, await rpc('dashboard.deleteBoard', { id: b.id }));
+        pushToast({ level: 'success', title: t('labib.dash.deleted') });
+      } catch (e) { toastCallError(e, t('labib.dash.deleteFailed')); }
+    },
+  });
+  const menuOf = (id: string): MenuItems => {
+    const b = boards.find((x) => x.id === id);
+    if (!b) return [];
+    return [
+      ...(active === id ? [] : [{ label: t('labib.pages.open'), icon: LayoutDashboard, onSelect: () => openBoard(id) }]),
+      { label: t('labib.dash.share'), icon: Link, onSelect: () => openShareLink({ kind: 'dashboard', board: b, cards: cardsOf(shownData, id) }) },
+      { label: t('labib.dash.rename'), icon: Pencil, onSelect: () => setRenaming(id) },
+      'separator',
+      { label: t('labib.dash.delete'), icon: Trash2, danger: true, onSelect: () => remove(b) },
+    ];
   };
 
   // Escape goes back to the chat in the main window (the Dashboard's own window has no chat behind it)
   useEscapeClosesPage(!isSideView());
+  const options = board ? t('labib.dash.options', { name: iso(board.name) }) : '';
   return (
     <PageFrame
-      title={t('dashboard.title')}
-      titleHidden
+      title={board?.name ?? t('dashboard.title')}
       className="dash-board"
-      lead={
-        <DashboardTabsBar
-          boards={boards}
-          activeId={activeBoard.id}
-          renamingId={renamingId}
-          onSelect={selectBoard}
-          onCreate={() => void createBoard()}
-          onStartRename={setRenamingId}
-          onCommitRename={(id, name) => void renameBoard(id, name)}
-          onCancelRename={() => setRenamingId(null)}
-          onDelete={(id) => void deleteBoard(id)}
+      tabs={
+        <ListTabs
+          label={t('dashboard.tabs')} listLabel={t('dashboard.title')} icon={LayoutDashboard}
+          tabs={tabs.flatMap((id) => { const b = boards.find((x) => x.id === id); return b ? [{ id, title: b.name }] : []; })} active={board?.id ?? null}
+          onShow={showBoardTab} onClose={closeBoardTab} closeLabel={(name) => t('labib.pages.closeTab', { name })}
+          menuOf={menuOf} renaming={board ? renaming : null} renameLabel={t('dashboard.boardName')} onRename={(id, name) => void rename(id, name)}
         />
       }
       computer={!isSideView()}
-      actions={<WindowButton />}
+      actions={(
+        <div className="flex items-center gap-1">
+          {board ? (
+            <>
+              <Tooltip label={t('labib.dash.share')} side="bottom">
+                <button type="button" className={ACTION} aria-label={t('labib.dash.share')} onClick={() => openShareLink({ kind: 'dashboard', board, cards })}><Icon icon={Link} size={15} /></button>
+              </Tooltip>
+              <Menu align="end" label={options} items={menuOf(board.id)} trigger={(p) => <button {...p} type="button" className={ACTION} aria-label={options}><Icon icon={MoreHorizontal} size={15} /></button>} />
+            </>
+          ) : (
+            <>
+              <ListControls query={query} onQuery={setQuery} searchLabel={t('labib.dash.search')} order={order} onOrder={setOrder} />
+              <Tooltip label={t('dashboard.newBoard')} side="bottom">
+                <button type="button" aria-label={t('dashboard.newBoard')} onClick={() => void create()} className={ACTION}><Icon icon={Plus} size={16} /></button>
+              </Tooltip>
+            </>
+          )}
+          <WindowButton />
+        </div>
+      )}
     >
       <div className="dash-chat-anchor">
-        <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2 pb-16">
-          {data && !cards.length ? <Notice text={t('dashboard.empty')} />
-            : !data && failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
-              : !data ? <div role="status" aria-label={t('ui.loading')} className="flex flex-1 items-center justify-center"><Spinner size={18} className="text-muted" /></div> : null}
-          {cards.length ? <Board cards={cards} allCards={allCards} boards={data?.boards} /> : null}
-        </div>
-        <DashboardChat board={activeBoard} />
+        {board ? (
+          <div className="dash-box flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2 pb-16">
+            {cards.length ? <Board key={board.id} cards={cards} allCards={data?.cards ?? []} boards={data?.boards} /> : <Notice text={t('dashboard.empty')} />}
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-24">
+            {!data ? (
+              failed && !loading ? <Notice text={t('dashboard.loadFailed')} action={<Button size="xs" variant="secondary" onClick={() => void reload()}>{t('workflows.tryAgain')}</Button>} />
+                : <div role="status" aria-label={t('ui.loading')} className="flex justify-center py-16"><Spinner size={18} className="text-muted" /></div>
+            ) : !boards.length ? (
+              <EmptyState icon={LayoutDashboard} title={t('labib.dash.none')} body={t('labib.dash.noneBody')} />
+            ) : (
+              <>
+                <p className="mb-4 text-ui text-[var(--page-muted)]">{t('labib.dash.desc')}</p>
+                {list.length ? (
+                  <ul className="grid gap-x-4 gap-y-5 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))]" aria-label={t('dashboard.tabs')}>
+                    {list.map((x) => <BoardCard key={x.board.id} x={x} items={() => menuOf(x.board.id)} renaming={renaming === x.board.id} onRename={(name) => void rename(x.board.id, name)} />)}
+                  </ul>
+                ) : <EmptyState icon={Search} title={t('labib.dash.noMatch', { query: query.trim() })} />}
+              </>
+            )}
+          </div>
+        )}
+        <DashboardChat key={board?.id ?? 'list'} board={board} boards={boards} loaded={!!data} onBoard={(id) => openBoard(id, true)} />
       </div>
     </PageFrame>
   );

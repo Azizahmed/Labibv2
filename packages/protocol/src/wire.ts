@@ -468,6 +468,11 @@ export const SHARE_LIMITS = {
   /** views per minute from one visitor's address, and from everyone on one computer */
   viewsPerMinutePerVisitor: 60,
   viewsPerMinutePerComputer: 600,
+  /** LABIB: a link's own password: its length, and how often it may be tried in a minute by one visitor and by everyone */
+  passwordMin: 6,
+  passwordMax: 128,
+  passwordTriesPerVisitor: 5,
+  passwordTriesPerLink: 30,
 } as const;
 // LABIB: an agent's reference files (labib/packages/knowledge): what one file, one agent and one tool call may hold
 export const KNOWLEDGE_LIMITS = {
@@ -529,20 +534,31 @@ export type KnowledgeOutlineItem = z.infer<typeof KnowledgeOutlineItemSchema>;
 export const SHARE_KEY_RE = /^[A-Za-z0-9_-]{43}$/;
 export const SharedPageSchema = z.object({
   id: Id,
-  /** LABIB: what the link shares: a page a bot showed, or an agent the person shared (`bots.share.link`) */
-  kind: z.enum(['page', 'agent']).default('page'),
+  /**
+   * LABIB: what the link shares: a page a bot showed, an agent the person shared (`bots.share.link`), or one dashboard,
+   * as it is each time the link is opened (`shares.createDashboard`)
+   */
+  kind: z.enum(['page', 'agent', 'dashboard']).default('page'),
   title: z.string().max(120),
   /** the public link (it carries the key: whoever has it opens the page) */
   url: z.string(),
-  botId: Id,
+  /** the agent it came from (a dashboard is nobody's) */
+  botId: Id.optional(),
   botName: z.string().optional(),
   threadId: Id.optional(),
+  /** LABIB: the page (a file) or the dashboard it shows, so its menu finds its link */
+  pageId: Id.optional(),
+  boardId: Id.optional(),
+  /** LABIB: whether it asks for a password (the password itself is never sent, nor kept) */
+  password: z.boolean().optional(),
   bytes: z.number().int().nonnegative(),
   views: z.number().int().nonnegative().default(0),
   createdAt: Timestamp,
   expiresAt: Timestamp,
 });
 export type SharedPage = z.infer<typeof SharedPageSchema>;
+/** LABIB: a link's password as the person chooses it */
+const SharePasswordSchema = z.string().min(SHARE_LIMITS.passwordMin).max(SHARE_LIMITS.passwordMax);
 export const NoteInputSchema = z.object({
   title: z.string().trim().max(300).optional(),
   body: z.string().max(NOTE_BODY_MAX).optional(),
@@ -1340,6 +1356,8 @@ export const Methods = {
   'files.list': { params: z.object({ threadId: Id.optional(), limit: z.number().default(50), pages: z.boolean().optional() }).default({ limit: 50 }), result: z.array(FileAttachmentSchema) },
   // LABIB: Add to Pages, Remove from Pages: the page a bot showed, with its earlier versions; nothing is deleted
   'files.setInPages': { params: z.object({ id: Id, inPages: z.boolean() }), result: FileAttachmentSchema },
+  /** LABIB: Delete page (feedback 2026-12-29 #3): the page with every version of it, and its share link */
+  'files.deletePage': { params: z.object({ id: Id }), result: z.object({ deleted: z.array(Id) }) },
   'files.sendToDevices': { params: z.object({ path: z.string(), caption: z.string().optional(), threadId: Id.optional() }), result: FileAttachmentSchema },
 
   // LABIB: MCP Apps (labib/packages/mcp-apps): what the window's frame of an `app` part asks the core. The computer's
@@ -1648,14 +1666,23 @@ export const Methods = {
   },
   'agent.share.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema) }) },
   'agent.share.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
-  'shares.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema) }) },
+  // `passwords`: this computer can protect a link and share a dashboard (one from before says nothing, and would drop them unsaid)
+  'shares.list': { params: z.object({}).default({}), result: z.object({ items: z.array(SharedPageSchema), passwords: z.boolean().optional() }) },
   'shares.revoke': { params: z.object({ id: Id }), result: z.object({ ok: z.literal(true) }) },
   // LABIB: a page shared by the person from the rail's Pages (2026-12-19 #4): their click is the approval, so there is no
   // card; the person's devices only (a team member their own bots' pages). The same page again: its live link.
   'shares.createPage': {
-    params: z.object({ pageId: Id, days: z.number().int().min(1).max(SHARE_LIMITS.daysMax).optional() }),
+    params: z.object({ pageId: Id, days: z.number().int().min(1).max(SHARE_LIMITS.daysMax).optional(), password: SharePasswordSchema.optional() }),
     result: SharedPageSchema,
   },
+  // LABIB: one dashboard shared by the computer's owner (owner feedback, 2026-12-29 #5): read-only, with the numbers it has
+  // each time it is opened. The same dashboard again: its live link.
+  'shares.createDashboard': {
+    params: z.object({ boardId: Id, days: z.number().int().min(1).max(SHARE_LIMITS.daysMax).optional(), password: SharePasswordSchema.optional() }),
+    result: SharedPageSchema,
+  },
+  // LABIB: a live link's password, set, changed or taken away (null)
+  'shares.setPassword': { params: z.object({ id: Id, password: SharePasswordSchema.nullable() }), result: SharedPageSchema },
 
   // LABIB: an agent's reference files (labib/packages/knowledge, `CoreDeps.knowledge`). The person's window (the owner,
   // or a full phone: a team member only for their own agents) lists, adds, pins, removes and reads again an agent's

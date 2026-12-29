@@ -494,7 +494,7 @@ function DeleteOne({ item, onClose, onDeleted }: { item: LibraryItem | null; onC
       footer={(
         <>
           <Button size="sm" variant="ghost" disabled={working} onClick={onClose}>{t('common.cancel')}</Button>
-          <Button size="sm" data-autofocus disabled={working} onClick={() => void go()} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{working ? t('library.deleteOne.working') : t('common.delete')}</Button>
+          <Button size="sm" data-autofocus disabled={working} onClick={() => void go()} className="bg-danger text-[var(--ab-inverse)] hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{working ? t('library.deleteOne.working') : t('common.delete')}</Button>
         </>
       )}
     >

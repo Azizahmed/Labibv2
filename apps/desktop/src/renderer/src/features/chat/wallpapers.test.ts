@@ -80,12 +80,12 @@ describe('the wallpapers', () => {
             const c = toneMapRgb(colour, dark, toneBound(DIM_DEFAULT, dark));
             const under = mix(c, page, scrimAt(DIM_DEFAULT));
             // replies (--ab-fg-2, the ink at 76–78%) and muted text (--ab-muted, the ink at 58–60%)
-            expect(contrast(mix(under, ink, 0.76), under), `${palette.id} ${dark ? 'dark' : 'light'} ${id} ${c}`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(mix(under, ink, dark ? 0.78 : 0.76), under), `${palette.id} ${dark ? 'dark' : 'light'} ${id} ${c}`).toBeGreaterThanOrEqual(4.5);
             expect(contrast(mix(under, ink, 0.58), under), `${palette.id} ${dark ? 'dark' : 'light'} ${id} ${c} muted`).toBeGreaterThanOrEqual(3);
             // the same over a reply bubble and the cards that wear it with a picture behind (index.css
             // .chat-over-picture): the bubble's fill (--ab-agent-bubble) and the top of its sheen
             const card = mix(mix(under, dark ? [252, 252, 252] : [28, 28, 28], dark ? 0.055 : 0.06), [255, 255, 255], dark ? 0.03 : 0.16);
-            expect(contrast(mix(card, ink, 0.76), card), `${palette.id} ${dark ? 'dark' : 'light'} ${id} ${c} card`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(mix(card, ink, dark ? 0.78 : 0.76), card), `${palette.id} ${dark ? 'dark' : 'light'} ${id} ${c} card`).toBeGreaterThanOrEqual(4.5);
             expect(contrast(mix(card, ink, 0.58), card), `${palette.id} ${dark ? 'dark' : 'light'} ${id} ${c} card muted`).toBeGreaterThanOrEqual(3);
           }
         }

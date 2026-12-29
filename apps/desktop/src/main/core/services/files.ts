@@ -151,6 +151,7 @@ export class FilesService {
   async remove(ids: string[]): Promise<{ deleted: string[]; failed: string[] }> {
     const deleted: string[] = [];
     const failed: string[] = [];
+    const pages: FileRecord[] = []; // LABIB
     for (const id of ids) {
       const rec = this.getRecord(id);
       if (!rec) { failed.push(id); continue; }
@@ -162,11 +163,30 @@ export class FilesService {
         }
         this.ctx.store.files.update((l) => l.filter((f) => f.id !== id));
         deleted.push(id);
+        if (rec.mimeType === 'text/html') pages.push(rec);
       } catch {
         failed.push(id);
       }
     }
+    // LABIB: a deleted page's link stops, and its card in the chat says it was deleted (feedback 2026-12-29 #3)
+    if (pages.length) {
+      this.ctx.s.share?.dropped({ pageIds: pages.map((f) => f.id) });
+      for (const f of pages) this.ctx.bus.emit('file.updated', { ...this.pageAttachment(f), inPages: false, deleted: true });
+    }
     return { deleted, failed };
+  }
+
+  /**
+   * LABIB: Delete page, from Pages (feedback 2026-12-29 #3): the page and every version of it (its title, in its chat), so
+   * an older one never takes its place in the list. One that couldn't be deleted is said, and what went stays gone.
+   */
+  async deletePage(id: string): Promise<{ deleted: string[] }> {
+    const rec = this.getRecord(id);
+    if (!rec || rec.mimeType !== 'text/html' || !rec.pages) throw new RpcError('not_found', 'Page not found');
+    const key = pageKey(rec);
+    const { deleted, failed } = await this.remove(this.ctx.store.files.get().flatMap((f) => (f.id === id || (!!f.pages && pageKey(f) === key) ? [f.id] : [])));
+    if (failed.length) throw new RpcError('internal', 'The page couldn’t be deleted');
+    return { deleted };
   }
 
   /** A copy of a stored file in the Downloads folder under a free name (`files.saveToDownloads`). */
@@ -262,12 +282,14 @@ export class FilesService {
     if (rec?.pages) this.ctx.bus.emit('file.updated', this.pageAttachment(rec));
   }
 
-  /** LABIB: messages as the windows read them: each page's card says whether it is in Pages now, not when it was built */
+  /** LABIB: messages as the windows read them: each page's card says whether it is in Pages now, not when it was built, and whether it was deleted */
   markPages<T extends Pick<Message, 'parts'>>(messages: T[]): T[] {
     if (!messages.some((m) => m.parts.some((p) => p.type === 'page'))) return messages;
-    const listed = new Set(this.ctx.store.files.get().flatMap((f) => (f.pages === 'in' ? [f.id] : [])));
+    const kept = this.ctx.store.files.get();
+    const listed = new Set(kept.flatMap((f) => (f.pages === 'in' ? [f.id] : [])));
+    const here = new Set(kept.map((f) => f.id));
     return messages.map((m) => (m.parts.some((p) => p.type === 'page')
-      ? { ...m, parts: m.parts.map((p) => (p.type === 'page' ? { ...p, file: { ...p.file, inPages: listed.has(p.file.id) } } : p)) }
+      ? { ...m, parts: m.parts.map((p) => (p.type === 'page' ? { ...p, file: { ...p.file, inPages: listed.has(p.file.id), ...(here.has(p.file.id) ? {} : { deleted: true }) } } : p)) }
       : m));
   }
 

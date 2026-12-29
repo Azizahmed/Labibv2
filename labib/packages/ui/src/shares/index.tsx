@@ -43,7 +43,9 @@ function ShareRow({ kit, share, onCopy, onRevoke, copied }: { kit: SharesKit; sh
   const meta = [
     // LABIB: what the link shares, in plain words (a page a bot showed, or an agent the person shared)
     t(`labib.shares.kind.${share.kind ?? 'page'}`),
-    t('labib.shares.by', { name: share.botName ?? t('labib.shares.aBot') }),
+    // a dashboard is the person's, not one agent's
+    ...(share.kind === 'dashboard' ? [] : [t('labib.shares.by', { name: share.botName ?? t('labib.shares.aBot') })]),
+    ...(share.password ? [t('labib.shares.protected')] : []),
     t('labib.shares.created', { date: shareDate(share.createdAt) }),
     t('labib.shares.expires', { date: shareDate(share.expiresAt) }),
     viewsText(share.views),
@@ -78,7 +80,7 @@ export function SharesSettings({ kit, bridge, initial }: { kit: SharesKit; bridg
 
   const revoke = (s: SharedPage) => bridge.confirm({
     title: t('labib.shares.revokeTitle', { title: s.title }),
-    body: t(s.kind === 'agent' ? 'labib.shares.revokeBodyAgent' : 'labib.shares.revokeBody'),
+    body: t(s.kind === 'agent' ? 'labib.shares.revokeBodyAgent' : s.kind === 'dashboard' ? 'labib.shares.revokeBodyDashboard' : 'labib.shares.revokeBody'),
     confirmLabel: t('labib.shares.revokeConfirm'),
     danger: true,
     onConfirm: async () => {
@@ -105,7 +107,7 @@ export function SharesSettings({ kit, bridge, initial }: { kit: SharesKit; bridg
 export function previewShares(now = Date.now(), base = 'https://c7k2m9q4x1za.c.labib.bot'): SharedPage[] {
   const day = 24 * 60 * 60 * 1000;
   return [
-    { id: 'shr_q3report', kind: 'page', title: 'Q3 sales by region', url: `${base}/p/4fN2kQ8xV1pLr7TzYc3HwB9sMdE6aJu0gK5oPnXiRtA`, botId: 'bot_ledger', botName: 'Ledger', bytes: 48_210, views: 12, createdAt: now - 2 * day, expiresAt: now + 28 * day },
+    { id: 'shr_q3report', kind: 'page', title: 'Q3 sales by region', url: `${base}/p/4fN2kQ8xV1pLr7TzYc3HwB9sMdE6aJu0gK5oPnXiRtA`, botId: 'bot_ledger', botName: 'Ledger', password: true, bytes: 48_210, views: 12, createdAt: now - 2 * day, expiresAt: now + 28 * day },
     { id: 'shr_tripplan', kind: 'page', title: 'رحلة العلا: الخطة', url: `${base}/p/Zb7Yt2Qw9Lm4Xc8Vn1Ps6Rk3Ja5Hd0Gf_Ue-TiOoWq`, botId: 'bot_appu', botName: 'Appu', bytes: 15_904, views: 1, createdAt: now - 6 * day, expiresAt: now + day },
     { id: 'shr_ledger', kind: 'agent', title: 'Ledger', url: `${base}/p/Lg4Kd7Pq2Ws9Xe1Rt6Yu3Io8Pa5Sd0Fg_Hj-KlZxCv`, botId: 'bot_ledger', botName: 'Ledger', bytes: 1_830, views: 4, createdAt: now - day, expiresAt: now + 29 * day },
     { id: 'shr_menu', kind: 'page', title: 'Café menu mockup', url: `${base}/p/Mx3Nc5Bv7Lk9Jh1Gf2Ds4Aq6Wz8Ep0Ry_Tu-IoPlKj`, botId: 'bot_studio', botName: 'Studio', bytes: 210_000, views: 0, createdAt: now - 3 * 60 * 60 * 1000, expiresAt: now + 7 * day },

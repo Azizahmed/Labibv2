@@ -342,6 +342,8 @@ export type DashboardCard = z.infer<typeof DashboardCardSchema>;
 export const DashboardBoardSchema = z.object({
   id: Id,
   name: z.string().min(1).max(60),
+  /** LABIB: when it was made; the list of dashboards says when one last changed */
+  createdAt: Timestamp.optional(),
 });
 export type DashboardBoard = z.infer<typeof DashboardBoardSchema>;
 
@@ -350,6 +352,16 @@ export const DashboardSchema = z.object({
   boards: z.array(DashboardBoardSchema).optional(),
 });
 export type Dashboard = z.infer<typeof DashboardSchema>;
+
+/**
+ * LABIB: whether a card shows on a dashboard's public page (`shares.createDashboard`). That page runs nothing and fetches
+ * nothing, so what needs a script (an interactive card, a Mermaid diagram), a video or a sound, and a picture from another
+ * site stay out, with a line in their place.
+ */
+export function inSharedDashboard(c: Pick<DashboardCard, 'kind' | 'data'>): boolean {
+  if (c.kind === 'app' || c.kind === 'media' || c.kind === 'mermaid') return false;
+  return c.kind !== 'image' || (c.data as { url: string }).url.startsWith('/files/');
+}
 
 /* ---------- the wire ---------- */
 
@@ -402,12 +414,14 @@ export const DashboardMethods = {
   'dashboard.createBoard': { params: z.object({ name: z.string().min(1).max(60) }), result: z.object({ board: DashboardBoardSchema, dashboard: DashboardSchema }) },
   /** rename a dashboard tab */
   'dashboard.renameBoard': { params: z.object({ id: Id, name: z.string().min(1).max(60) }), result: DashboardSchema },
-  /** delete a dashboard tab and its cards (cannot delete the last remaining dashboard) */
+  /** delete a dashboard and its cards. LABIB: the last one too, which leaves none (feedback 2026-12-29 #5) */
   'dashboard.deleteBoard': { params: z.object({ id: Id }), result: DashboardSchema },
   /** every card in short, or one (`id`) with all its data */
   'agent.dashboard.list': { params: z.object({ id: z.string().max(60).optional(), boardId: z.string().max(60).optional() }).default({}), result: z.object({ text: z.string() }) },
   'agent.dashboard.set': { params: DashboardSetParamsSchema, result: z.object({ id: Id, text: z.string() }) },
   'agent.dashboard.remove': { params: z.object({ id: Id }), result: z.object({ text: z.string() }) },
+  /** LABIB: a new, named, empty dashboard, when the person asks for one; an agent never deletes a whole one */
+  'agent.dashboard.createBoard': { params: z.object({ name: z.string().min(1).max(60) }), result: z.object({ id: Id, text: z.string() }) },
 } as const;
 
 export const DashboardEvents = {

@@ -247,7 +247,8 @@ function normalize(raw: unknown): DashboardFile {
   return {
     // LABIB: not cut at the most a person may make: two computers' boards joined may hold more, and what is left out here
     // would be deleted there
-    ...(boards.length ? { boards } : {}),
+    // LABIB: an empty list is kept too: the person deleted every dashboard (feedback 2026-12-29 #5)
+    ...(Array.isArray(file.boards) ? { boards } : {}),
     cards,
     allowed: keep(file.allowed),
     allowedNetwork: keep(file.allowedNetwork),
@@ -323,7 +324,7 @@ export class DashboardService {
     for (const [k, r] of changed) {
       const id = k.slice(k.indexOf(':') + 1);
       if (typeof r?.['#pos'] === 'number') pos.set(id, r['#pos']);
-      if (k.startsWith('board:')) { if (r) boards.set(id, { id, name: String(r.name ?? '') || DEFAULT_BOARD_NAME }); else boards.delete(id); continue; }
+      if (k.startsWith('board:')) { if (r) boards.set(id, { id, name: String(r.name ?? '') || DEFAULT_BOARD_NAME, ...(typeof r.createdAt === 'number' ? { createdAt: r.createdAt } : {}) }); else { boards.delete(id); this.ctx.s.share?.dropped({ boardId: id }); } continue; }
       const had = cards.get(id);
       delete allowed[id];
       delete allowedNetwork[id];
@@ -344,7 +345,7 @@ export class DashboardService {
     const inOrder = <T extends { id: string }>(l: Iterable<T>): T[] => [...l].sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || (a.id < b.id ? -1 : 1));
     const list = inOrder(boards.values());
     // through the same reading as the file's: a card that doesn't fit its shape is left out
-    this.file.set(normalize({ ...(list.length ? { boards: list } : {}), cards: inOrder(cards.values()), allowed, allowedNetwork }));
+    this.file.set(normalize({ ...(list.length || f.boards ? { boards: list } : {}), cards: inOrder(cards.values()), allowed, allowedNetwork }));
     this.file.flush();
     this.ctx.bus.emit('dashboard.updated', this.get());
   }
@@ -368,11 +369,13 @@ export class DashboardService {
 
   /* ---------- the board ---------- */
 
+  // LABIB: with no dashboard named yet, the cards there are make the first one; with no card either there is none, and the
+  // list of dashboards is empty (feedback 2026-12-29 #5)
   private boards(): DashboardBoard[] {
-    const saved = this.file.get().boards;
-    return saved?.length ? saved : [{ id: DEFAULT_BOARD_ID, name: DEFAULT_BOARD_NAME }];
+    const f = this.file.get();
+    return f.boards?.length ? f.boards : f.cards.length ? [{ id: DEFAULT_BOARD_ID, name: DEFAULT_BOARD_NAME }] : [];
   }
-  private boardIdOf(c: StoredCard): string { return c.boardId ?? this.boards()[0]!.id; }
+  private boardIdOf(c: StoredCard): string { return c.boardId ?? this.boards()[0]?.id ?? DEFAULT_BOARD_ID; }
   private cards(): StoredCard[] { return this.file.get().cards; }
   private card(id: string): StoredCard {
     const c = this.cards().find((x) => x.id === id);
@@ -430,7 +433,7 @@ export class DashboardService {
     if (!name) throw new RpcError('invalid_params', 'A dashboard needs a name.');
     const existing = this.boards();
     if (existing.length >= DASHBOARD_BOARDS_MAX) throw new RpcError('limit', `You can keep at most ${DASHBOARD_BOARDS_MAX} dashboards.`);
-    const board: DashboardBoard = { id: newId('dsh'), name };
+    const board: DashboardBoard = { id: newId('dsh'), name, createdAt: this.now() };
     const dashboard = this.save((f) => ({ ...f, boards: [...existing, board] }));
     return { board, dashboard };
   }
@@ -446,16 +449,16 @@ export class DashboardService {
   deleteBoard(id: string): Dashboard {
     const existing = this.boards();
     if (!existing.some((b) => b.id === id)) throw new RpcError('not_found', `No dashboard "${id}".`);
-    if (existing.length <= 1) throw new RpcError('invalid_params', 'Keep at least one dashboard.');
     const defaultId = existing[0]!.id;
     const goneIds = this.cards().filter((c) => (c.boardId ?? defaultId) === id).map((c) => c.id);
     for (const cid of goneIds) this.due.delete(cid);
+    this.ctx.s.share?.dropped({ boardId: id }); // LABIB: its link stops with it
     return this.save((f) => {
       const allowed = { ...f.allowed };
       const allowedNetwork = { ...f.allowedNetwork };
       for (const cid of goneIds) { delete allowed[cid]; delete allowedNetwork[cid]; }
       const nextBoards = existing.filter((b) => b.id !== id);
-      const nextDefault = nextBoards[0]!.id;
+      const nextDefault = nextBoards[0]?.id ?? DEFAULT_BOARD_ID; // LABIB: the last one leaves no card behind it either
       const cards = f.cards
         .filter((c) => !goneIds.includes(c.id))
         .map((c) => (c.boardId ? c : { ...c, boardId: defaultId === id ? nextDefault : defaultId }));
@@ -650,7 +653,8 @@ export class DashboardService {
       if (!c) throw new RpcError('not_found', `No card "${id}" on the Dashboard. List the cards first for the ids.`);
       return { text: line(c, true) };
     }
-    const header = boards.length > 1 ? `Dashboards: ${boards.map((b) => `"${b.name}" (${b.id})`).join(', ')}\n` : '';
+    const header = boards.length > 1 || !!boardId /* LABIB: which one it looked at */ ? `Dashboards: ${boards.map((b) => `"${b.name}" (${b.id})`).join(', ')}\n` : '';
+    if (!boards.length) return { text: 'There is no dashboard yet. Make one with dashboard_create when the user asks for one.' }; // LABIB
     if (!cards.length) return { text: `${header}The Dashboard has no cards.` };
     return { text: `${header}${cards.length} of ${DASHBOARD_CARDS_MAX} card(s), ${DASHBOARD_COLUMNS} columns wide:\n${cards.map((c) => line(c, false)).join('\n')}` };
   }
@@ -692,10 +696,13 @@ export class DashboardService {
     if (p.before !== undefined && !anchor) throw new RpcError('not_found', `No other card "${p.before}" to put it before`);
     const request = p.request === null ? undefined : p.request !== undefined ? p.request.trim().slice(0, DASHBOARD_REQUEST_MAX) || undefined : old?.request;
     const boards = this.boards();
-    const targetBoard = p.boardId?.trim() || old?.boardId;
+    let targetBoard = p.boardId?.trim() || old?.boardId;
     if (targetBoard && !boards.some((b) => b.id === targetBoard)) {
       throw new RpcError('not_found', `No dashboard "${targetBoard}".`);
     }
+    // LABIB: the person deleted every dashboard: this card starts a new one, never the deleted one's id
+    const started: DashboardBoard | null = !boards.length && this.file.get().boards ? { id: newId('dsh'), name: DEFAULT_BOARD_NAME, createdAt: now } : null;
+    if (started) targetBoard = started.id;
     const board = this.save((f) => {
       const base = { id, ...(targetBoard ? { boardId: targetBoard } : {}), title: p.title.trim(), w: size.w, h: size.h, botId: old?.botId ?? a.botId, ...(request ? { request } : {}), updatedAt: now };
       const keep = old && !changedSource && source ? { ...(old.refreshedAt ? { refreshedAt: old.refreshedAt } : {}), ...(old.error ? { error: old.error } : {}) } : {};
@@ -707,7 +714,7 @@ export class DashboardService {
       if (!source || changedSource) delete allowed[id];
       const allowedNetwork = { ...f.allowedNetwork };
       if (!network || changedNetwork) delete allowedNetwork[id];
-      return { ...f, cards, allowed, allowedNetwork };
+      return { ...f, ...(started ? { boards: [started] } : {}), cards, allowed, allowedNetwork };
     });
     if (!source || changedSource) this.due.delete(id);
     const card = board.cards.find((c) => c.id === id)!;
@@ -727,6 +734,12 @@ export class DashboardService {
         : ` Its internet access (${card.network.origins.join(', ')}) waits for the user's Allow on the card; until then it has no network. Tell the user to allow it on the Dashboard.`;
     }
     return { id, text };
+  }
+
+  /** LABIB: `dashboard_create`: a new, empty dashboard the person asked for; only they rename or delete a whole one */
+  agentCreateBoard(rawName: string): MethodResult<'agent.dashboard.createBoard'> {
+    const { board } = this.createBoard(rawName);
+    return { id: board.id, text: `Made the dashboard "${board.name}" (board_id ${board.id}). It is empty: add its cards with dashboard_set_card and this board_id.` };
   }
 
   /** `dashboard_remove_card` */

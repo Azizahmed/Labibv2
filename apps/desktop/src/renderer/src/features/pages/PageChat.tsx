@@ -194,7 +194,8 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
         <header className="wf-chat-head" onClick={minimized ? toggle : undefined}>
           {minimized ? (bot ? <BotAvatar bot={bot} size={20} still /> : <BuilderMark className="wf-chat-mark" />) : null}
           <div className="wf-chat-title">
-            <strong dir="auto">{heading}</strong>
+            {/* LABIB: closed, it says what it does; open, the page's name (feedback 2026-12-29 #4) */}
+            <strong dir="auto">{minimized ? t(page ? 'labib.dock.page.edit' : 'labib.dock.page.build') : heading}</strong>
             {working ? (
               <span className="wf-chat-status" role="status">
                 <StatusOrb state="working" size={12} />
@@ -223,7 +224,7 @@ export function PageChat({ page, onPage, onOpenChange }: { page: FileAttachment 
             type="button"
             className="wf-chat-chevron"
             aria-expanded={!minimized}
-            aria-label={minimized ? t('workflows.chat.expand') : t('workflows.chat.minimise')}
+            aria-label={minimized ? t(page ? 'labib.dock.page.edit' : 'labib.dock.page.build') : t('workflows.chat.minimise')}
             onClick={(e) => { e.stopPropagation(); toggle(); }}
           >
             <Icon icon={minimized ? ChevronUp : ChevronDown} size={16} />

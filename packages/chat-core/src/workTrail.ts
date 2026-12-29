@@ -506,6 +506,7 @@ export function trailSentence(t: ToolCallPart, running: boolean): Sentence {
     case 'dashboard_list_cards': return { verb: tr(k('shared.trail.readDashboard')) };
     case 'dashboard_set_card': return { verb: tr(k('shared.trail.changedDashboard')), object: str('title') };
     case 'dashboard_remove_card': return { verb: tr(k('shared.trail.removedDashboardCard')) };
+    case 'dashboard_create': return { verb: tr(k('shared.trail.createdDashboard')), object: str('name') }; // LABIB
     case 'list_workflows': return { verb: tr(k('shared.trail.listedWorkflows')) };
     case 'get_workflow': return { verb: tr(k('shared.trail.readWorkflow')) };
     case 'create_workflow': return { verb: tr(k('shared.trail.proposedWorkflow')), object: str('name') };

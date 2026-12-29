@@ -21,12 +21,12 @@ export async function runShareTool(name: ShareToolName, args: Record<string, unk
       const r = await call('agent.share.create', { pageId: a.page_id, ...(a.days ? { days: a.days } : {}) }) as { status: 'shared' | 'declined' | 'unanswered'; share?: SharedPage };
       if (r.status === 'declined') return 'The user chose not to share the page. Nothing was published; don\'t ask again unless they bring it up.';
       if (r.status === 'unanswered' || !r.share) return 'The user didn\'t answer the card, so nothing was published.';
-      return `Shared. The link: ${r.share.url}\nAnyone with it can open the page until ${day(r.share.expiresAt)}; the user can revoke it in Settings › Shared pages (id ${r.share.id}). Give the user the link.`;
+      return `Shared. The link: ${r.share.url}\n${r.share.password ? 'It asks for the password the user set for it. ' : ''}Anyone with it can open the page until ${day(r.share.expiresAt)}; the user can revoke it in Settings › Shared pages (id ${r.share.id}). Give the user the link.`;
     }
     case 'list_shared_pages': {
       const { items } = await call('agent.share.list', {}) as { items: SharedPage[] };
       if (!items.length) return 'You have no shared links.';
-      return items.map((s) => `- ${s.id}: ${s.title}\n  ${s.url}\n  shared ${day(s.createdAt)}, expires ${day(s.expiresAt)}, opened ${s.views} times`).join('\n');
+      return items.map((s) => `- ${s.id}: ${s.title}\n  ${s.url}\n  shared ${day(s.createdAt)}, expires ${day(s.expiresAt)}, opened ${s.views} times${s.password ? ', protected by the user\'s password' : ''}`).join('\n');
     }
     case 'revoke_shared_page': {
       const { id } = args as z.output<typeof SHARE_TOOLS.revoke_shared_page.input>;

@@ -47,7 +47,7 @@ export interface CornerPage<E> {
  */
 const WINDOW_BG: Record<'light' | 'dark', Rgba> = {
   light: { r: 0xfc, g: 0xfc, b: 0xfc, a: 1 },
-  dark: { r: 0x15, g: 0x15, b: 0x15, a: 1 },
+  dark: { r: 0x26, g: 0x26, b: 0x24, a: 1 },
 };
 
 /** The buttons' colours for the page as it is now: the block's composited background, and the ink over it. */

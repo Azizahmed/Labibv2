@@ -494,7 +494,7 @@ The owner answered on 2026-12-28: "go with recommendation", with changes to 7 an
 
 Building started on 2026-12-28, on the owner's word: "go with the recommendation, and start the implementation. Use sub-agents."
 
-**Status, 2026-12-29:** all eleven items are built on the branch `final-touches`. Not merged, not published.
+**Status, 2026-12-29:** all eleven items are built, merged (PR #73) and published on the website, the web app and the backend. The installed apps and the cloud computers get them with 2026.1229.1.
 
 | # | Built | Still to check by hand |
 |---|---|---|
@@ -803,3 +803,192 @@ Take care:
 - The website and backend change when published. The desktop, the phone, the extension and the cloud computers need new releases, so the old logo stays on people's devices until they update.
 
 ![The new logo: a charcoal tile with two white eyes](feedback/2026-12-28-11-new-logo.png)
+
+## 2026-12-29 · after the final touches, version 2026.1229.1
+
+Logged first ("just log them for now"), then the owner said to build, on 2026-12-29: "start building". Branch `feat/dark-pages-dashboards`.
+
+**Status, 2026-12-29:** all five are built and seen on screen with sample data. Not merged, not published. The app, the phone and the cloud computers get them in the next version, and What's new is written then.
+
+| # | Built | To know |
+|---|---|---|
+| 1 | The dark look from the owner's greys, in the app, web app, phone and website, and shared pages | The phone's look was tested in code, not seen on a phone |
+| 2 | The nine Arabic theme names | |
+| 3 | The menu on a page (right click, "…", its tab): open, share, save, go to the chat, remove, delete. One share window with a password, an end date, Copy and Stop | The password and deleting for good need the cloud computer's next image. A page changed after sharing keeps its old version at its link |
+| 4 | "Build" and "Edit this" in the three small chat boxes, with the agent's face | |
+| 5 | The list of dashboards, tabs, rename, delete, sharing with the latest numbers; agents make a dashboard when asked | Diagrams, and pictures linked from other sites, are also left out of a shared dashboard, besides interactive cards, video and sound. Sharing one needs the cloud computer's next image |
+
+Found and fixed on the way: Pages said "No pages" when the list could not be read (it now says so and reads it again); and on the web app only, the titles of workflow steps sat on top of their fields.
+
+### 1. The dark theme is too dark; use the dark colours of the owner's T3 Code theme
+
+**Area:** the app's dark look
+
+> The dark theme, I need it, not the current one, this the so dark theme. I need it same as the current in T3 that I made it actually. That which is similar or close to, cloud code, dark, theme. It is coming lighter and easy to read and enjoy to see. Can you just like give me the, the, the, the current for the, T3code that I'm choosing now?
+
+(Dictated: "cloud code" is read as Claude Code.)
+
+Meaning: replace today's near-black dark with the dark side of the theme the owner uses in T3 Code: a lighter, warm grey with soft off-white text, easier to read. The light look is not part of this.
+
+The theme is the owner's own, named "Claude" (read from T3 Code on 2026-12-29, whole file: [feedback/2026-12-29-01-t3-claude-theme.json](feedback/2026-12-29-01-t3-claude-theme.json)). Its dark colours beside Labib's dark Mono:
+
+| Part | Labib today | T3 Code, "Claude" |
+|---|---|---|
+| Side bar | `#0b0b0b` | `#1f1e1d` |
+| Page | `#151515` | `#262624` |
+| Cards, menus, the writing box | `#1c1c1c` | `#30302e` |
+| Text | `#f5f5f5` | `#eceae2` |
+| Quiet text | the text at 58% or more | `#9c9a92` |
+| Accent (buttons) | `#c8c8c8` | `#c96442` |
+| Your messages | from the accent | `#393937`, text `#eceae2` |
+| Lines | the text at 7% to 9% | `#3e3e38` |
+| Code | from the text | `#1f1e1d`, text `#e5e3d8` |
+| Chosen row in the side bar | from the text | `#30302e` |
+
+Contrast, measured: text on the page 12.6:1 (16.7:1 today), on cards 11.0:1, quiet text on the page 5.4:1. All read well, and the page's tone passes the rule for a dark theme in `paletteProblems`.
+
+Where: dark Mono in `packages/theme/src/palettes.ts` (line 40), the same values in `packages/theme/src/tokens.css` (line 165), `packages/theme/src/index.ts` (line 59) and `backgrounds.ts` (line 37), and the phone's copy in `labib/mobile/src/core/theme.ts` (line 85). A theme holds five colours and derives the rest, so the message colour, lines and code need checking against the table.
+
+**Decided on 2026-12-29** (the owner: "go with your recommendations for the dark theme"):
+
+- **The accent.** T3's greys and text; the buttons stay neutral, as Mono is. Someone who wants orange has the Orange theme.
+- **How far it reaches.** The app on every computer, the web app, the phone and the website's dark look, so they match.
+- **The other themes' dark sides** (Orange, Paper, Slate and the rest) are lifted to the same lightness, each in its own tint.
+
+### 2. Better Arabic names for the themes
+
+**Area:** Settings › Appearance («المظهر»), the themes' names in Arabic
+
+> the sconed log is the name of The themes in Arabic. Can you change them to be, something related to what it's been showing? Like, Tuhlebi, Barkuki. I mean, I need better names.
+
+("Tuhlebi" and "Barkuki" are read as «طحلبي» and «برقوقي», two of today's names, given as examples of what to change.)
+
+Meaning: each Arabic name says what the person sees. Today's are word for word from English (Moss, Plum, Slate) and few people would picture the colour from them. The new names are the plain name of the theme's colour.
+
+**Decided on 2026-12-29:** the owner went through the suggested names and changed two: «مونو خل اسمه أحادي. عاجي خله كريمي».
+
+| Theme | Its colour | Arabic today | New name |
+|---|---|---|---|
+| Mono | charcoal on white | أحادي اللون | أحادي |
+| Orange theme | orange | ثيم برتقالي | برتقالي |
+| Paper | cream page, blue buttons | ورق | كريمي |
+| Slate | blue | أردوازي | أزرق |
+| Ocean | teal | محيطي | فيروزي |
+| Moss | green | طحلبي | أخضر |
+| Cocoa | brown | كاكاو | بني |
+| Rose | pink | وردي | وردي (stays) |
+| Plum | purple | برقوقي | بنفسجي |
+
+Where: `appearance.theme.*` in `packages/chat-core/src/i18n/upstream/core.ar.ts` (lines 161 to 169), and the backgrounds with the same names, `appearance.background.*`, there (from line 153) and in `translations.ts` (from line 145). The names inside the code and the English ones do not change, so saved choices keep working. The Arabic What's new for 2026.1229.1 says «Mono الفاتحة»: use the new name there too.
+
+### 3. Pages: a menu on right click, to share a page (with a password if wanted) or delete it
+
+**Area:** Pages («الصفحات»), each page's card
+
+> In pages, I need give the ability to right click to any one of these pages and have a multi option to do. First share page "which gonna give a public link that give ability to anyone to access it, and use can choose a password for it " it already builded, i needs to link it right" second is delete the page.
+
+Meaning: a right click on a page opens a menu.
+
+- **3a. Share page.** Gives a public link that opens for anyone, and the person may set a password for it.
+- **3b. Delete page.**
+
+What the code says today:
+
+- **The link is built, the password is not.** `shares.createPage` (`labib/packages/share/src/host.ts`, line 364) makes a public link with an end date, and a small button under each card already calls it (`usePageActions` in `PagesView.tsx`). No password was found anywhere in page sharing: the request, the saved link and the public page (`/p/<key>`) have none.
+- **Links work on a cloud computer only.** On a PC the button answers that share links come with a cloud computer, because a PC has no public address.
+- A link shows the page as it was when shared: a copy is kept, and later changes do not reach it.
+- **No delete exists.** "Remove from Pages" only takes a page out of the list; the file stays in its chat and in Files.
+- The app has a ready right-click menu (`contextMenu`, used by the chats list in `Sidebar.tsx`).
+
+To build:
+
+- The menu on each card, and on an open page's tab, also from the keyboard. Share page and Delete page, beside what the small buttons do today (Open, Save as file, Go to the chat, Remove from Pages).
+- Share page opens a small window: a switch for a password, the end date, then the link with Copy. For a page already shared it shows its link, lets the password be changed or removed, and stops the link.
+- The password: only its hash is kept, on the computer; the public page asks for it in Arabic and English and shows nothing of the page before it, not even its title; tries are limited per visitor. The key and the password never go in a log.
+- Delete page asks first, then deletes the file and stops its public link. Its chat says the page was deleted, instead of a broken card.
+- A cloud computer needs its update before the password works there; on an older one, hide the password choice.
+
+**Decided on 2026-12-29** (the owner: "go with your recommendations for the pages menu"):
+
+- **On a PC with no cloud computer:** Share page is there, and says that the link comes with a cloud computer, with a button to the plans.
+- **Remove from Pages stays beside Delete.** Remove hides a page from the list, Delete deletes it for good and stops its link.
+- **The small buttons under each card go.** Everything is in the menu, with one "…" button for touch and for people who don't right-click.
+
+### 4. The small chat box in Pages, Dashboard and Workflows: one fixed name that says what it is for
+
+**Area:** the small chat box at the bottom corner of Pages («الصفحات»), Dashboard («لوحة المعلومات») and Workflows («سير العمل»)
+
+> also i needs to change the small agent on pages, dashboard and automation secions, i needs to be a one name which "build a page with your agent", ""build a dashboard with your agent", "build an automation with your agent", in arabic "أنشى صفحة مع وكليك" .. etc
+
+Meaning: the closed box always shows the same words in each section, saying what a person can do with it:
+
+| Section | Shows today | English | Arabic |
+|---|---|---|---|
+| Pages | New page, or the open page's name | Build a page with your agent | أنشئ صفحة مع وكيلك |
+| Dashboard | the board's name | Build a dashboard with your agent | أنشئ لوحة مع وكيلك |
+| Workflows | the workflow's name | Build a workflow with your agent | أنشئ سير عمل مع وكيلك |
+
+(The owner's Arabic is typed quickly, "أنشى صفحة مع وكليك"; spelled right it is «أنشئ صفحة مع وكيلك». It is an order rather than the noun the writing brief asks of buttons: the owner chose these words.)
+
+Where: the heading in `features/pages/PageChat.tsx` (`heading`), `features/dashboard/DashboardChat.tsx` (`board.name`, line 186) and `features/workflows/WorkflowChat.tsx` (`s.name`), all under `apps/desktop/src/renderer/src`. New words in Arabic and English.
+
+Take care:
+
+- The closed box cuts its name at 180px (`workflowChat.css`, line 59). The new names are longer, so it needs more room, in a narrow window too.
+- In Pages, "New page" / «صفحة جديدة» is also the title of the chat it starts, and the computer knows a chat started from Pages by it (`startedInPages` in `services/files.ts`). Change the box's heading only, not that title.
+
+**Decided on 2026-12-29:**
+
+> go with the reocmmandtion ,also  it is the workflow. Also, if it's been open, change it from build to edit, So in workflow, once it's been opened, in the in the workflow itself, say like "Edit this workflow with your agent".
+
+- **The word is "workflow"**, «سير عمل», as the section is called.
+- **"Build" becomes "Edit this" once a page, dashboard or workflow is open:**
+
+| Section | English | Arabic |
+|---|---|---|
+| Pages, a page open | Edit this page with your agent | عدّل هذه الصفحة مع وكيلك |
+| Dashboard, a dashboard open | Edit this dashboard with your agent | عدّل هذه اللوحة مع وكيلك |
+| Workflows, a workflow open | Edit this workflow with your agent | عدّل سير العمل هذا مع وكيلك |
+
+- "Build" stays where there is nothing to edit yet: the list of pages, the list of dashboards (#5 below), a blank new workflow.
+- **These words show on the closed box.** Opened to chat, the box shows the page's, board's or workflow's own name, as recommended.
+- **The agent's face in all three**, in place of the blue arrow in Workflows.
+
+![The box in Pages](feedback/2026-12-29-04-chat-box-pages.png)
+![The box in Dashboard](feedback/2026-12-29-04-chat-box-dashboard.png)
+![The box in Workflows](feedback/2026-12-29-04-chat-box-workflows.png)
+
+### 5. Dashboard: works like Pages, with a list first, right click, delete, and a link with a password
+
+**Area:** the Dashboard («لوحة المعلومات»)
+
+> Dashboard, same as pages, It's gonna be the first one, is where each dashboard and with its name, and once I click it in it, it will be accessed to this dashboard. Also, it can be created from the agents, and it has a right, right click, and it can be deleted and it can be shared with the password as well. So, same exact idea with the pages.
+
+("The first one" is read as: the first thing the Dashboard section shows is the list. It could also mean the first tab, which is the same thing in Pages.)
+
+Meaning:
+
+- **5a.** The section opens on a list of the dashboards, each a card with its name, like Pages. A press opens that dashboard in a tab beside the list's tab.
+- **5b.** An agent can create a dashboard, from the small chat box or from any chat.
+- **5c.** A right click on a dashboard opens the same menu as Pages (#3): share, with a password if wanted, and delete.
+
+What the code says today:
+
+- There is no list. The section opens on the last dashboard used, with the others as tabs (`DashboardTabsBar` in `DashboardView.tsx`).
+- A right click on a tab already offers Rename and Delete; Delete is missing when only one dashboard is left.
+- **Agents cannot create a dashboard.** Their tools list, set and remove cards (`packages/mcp-bridge/src/dashboardTools.ts`); only the person makes a new one (`dashboard.createBoard`).
+- **A dashboard cannot be shared at all.** The public links carry pages and agents only (`labib/packages/share`).
+
+To build:
+
+- The list, as Pages has it: a small picture of each dashboard, its name, when it last changed, search and order. Share the Pages code for the list, tabs and menu rather than copying it.
+- A tool for agents to create and name a dashboard, then fill it, told to do so only when the person asks for one. The new dashboard opens when it was asked for from the Dashboard.
+- Deleting the last dashboard leaves an empty list.
+- Sharing: the same window, link, end date and password as #3, built once for both. The public page is for reading only: no buttons, no refresh, no agent names, and never the command or address a card gets its numbers from. A dashboard may hold private numbers, so the share window shows what will be public.
+- Do it after #3, on the same parts. Links need a cloud computer, as for pages.
+
+**Decided on 2026-12-29** (the owner: "go with your recommendations for the dashboard, and start building"):
+
+- **A shared link shows the latest numbers** each time it is opened.
+- **Only the person deletes a whole dashboard.** An agent creates and changes them.
+- **Interactive cards and video are left out** of a shared dashboard in the first version, with a line in their place saying so.

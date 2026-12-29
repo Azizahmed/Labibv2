@@ -86,6 +86,20 @@ export const BUSY = {
   ar: 'طلبات كثيرة. أعد المحاولة بعد دقيقة.',
 };
 
+/** a protected link before its password: what it asks, in both languages, and nothing of the page behind it */
+export const LOCKED = {
+  title: 'Protected page · صفحة محمية',
+  ar: { ask: 'هذه الصفحة محمية بكلمة مرور', how: 'أدخل كلمة المرور التي وصلتك مع الرابط.', field: 'كلمة المرور', open: 'فتح الصفحة', wrong: 'كلمة المرور غير صحيحة.' },
+  en: { ask: 'This page is protected by a password', how: 'Enter the password you got with the link.', field: 'Password', open: 'Open the page', wrong: 'That password isn’t right.' },
+} as const;
+
+/** ...and when it was tried too often */
+export const TRIES = {
+  title: 'Too many tries · محاولات كثيرة',
+  en: 'Too many tries with a wrong password. Wait a minute, then open the link again.',
+  ar: 'محاولات كثيرة بكلمة مرور خاطئة. انتظر دقيقة ثم افتح الرابط من جديد.',
+};
+
 /**
  * The share host's refusals a person can meet (in a notice), by their code: the core sends the English, and the window says
  * it by the code through t() (@labib/ui serverWords `labib.server.error.<code>`, the same words; a test keeps them so).
@@ -105,6 +119,16 @@ export const SHARE_ERRORS = {
   share_answer_forbidden: {
     en: 'Only the agent’s owner can allow sharing this page, from a device with full access.',
     ar: 'يوافق على مشاركة هذه الصفحة صاحب الوكيل فقط، من جهاز له وصول كامل.',
+  },
+  // a team member asked to share a dashboard, which is the whole computer's
+  share_dashboard_owner: {
+    en: 'Only the owner of this computer can share a dashboard.',
+    ar: 'مشاركة لوحة المعلومات متاحة لصاحب الكمبيوتر فقط.',
+  },
+  // too short or too long once the spaces around it are gone
+  share_password: {
+    en: 'The password needs 6 to 128 characters.',
+    ar: 'كلمة المرور من 6 إلى 128 حرفا.',
   },
 } as const satisfies Record<string, { en: string; ar: string }>;
 export type ShareErrorCode = keyof typeof SHARE_ERRORS;

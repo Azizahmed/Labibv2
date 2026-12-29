@@ -137,4 +137,20 @@ describe('a page’s card in its chat', () => {
     expect(shown()).toBe(false);
     expect(usePagesNav.getState().tabs).toEqual([]);
   });
+
+  it('once deleted, close their tab and say so in the chat; one that arrives after its message is there again', () => {
+    const f = { ...page('file_gone', 'Gone', 5), threadId: 'thr_g', inPages: true };
+    const m = { id: 'msg_g', threadId: 'thr_g', role: 'agent', createdAt: 1, parts: [{ type: 'page', title: 'Gone', file: f }] } as unknown as Message;
+    setState({ files: [f], convo: { thr_g: { ids: [m.id], byId: { [m.id]: m }, hasMore: false, loaded: true } } } as never);
+    const card = () => { const p = getState().convo.thr_g!.byId.msg_g!.parts[0]!; return p.type === 'page' ? p : undefined; };
+    openInPages(f);
+    applyEvent('file.updated', { ...f, inPages: false, deleted: true });
+    expect(getState().files).toEqual([]);
+    expect(usePagesNav.getState().tabs).toEqual([]);
+    const html = renderToStaticMarkup(createElement(PageLink, { part: card()! }));
+    expect(html).toContain(t('labib.chat.page.deleted'));
+    expect(html).not.toContain('<button');
+    applyEvent('file.updated', f);
+    expect(renderToStaticMarkup(createElement(PageLink, { part: card()! }))).toContain('<button');
+  });
 });

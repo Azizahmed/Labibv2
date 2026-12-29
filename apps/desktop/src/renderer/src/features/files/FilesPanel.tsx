@@ -36,7 +36,7 @@ import { KeepAsReference, ReferenceFiles, useReferenceFiles } from './ReferenceF
 const TILE_BOX = 'chat-page relative block aspect-[4/3] w-full overflow-hidden rounded-[14px] bg-agent-bubble';
 const WIDE_BOX = 'chat-page relative block aspect-[2/1] w-full overflow-hidden rounded-[14px] bg-agent-bubble';
 const TILE = 'group/tile flex w-full min-w-0 flex-col gap-1.5 rounded-[14px] text-start outline-none focus-visible:shadow-[0_0_0_2px_var(--ab-ring)]';
-const TILE_NAME = 'block truncate px-0.5 text-ui font-medium text-fg';
+const TILE_NAME = 'block truncate [text-align:-webkit-match-parent] px-0.5 text-ui font-medium text-fg';
 
 /** Where the file is kept, from a tile's corner (under the pointer): Finder, or a download from a remote computer. */
 function TileActions({ f }: { f: FileAttachment }) {
@@ -101,7 +101,7 @@ export function PageTile({ f, onOpen }: { f: FileAttachment; /** LABIB: what a p
         ) : src === 'error' ? (
           <span className="absolute inset-0 grid place-items-center text-muted"><Icon icon={FileText} size={20} /></span>
         ) : null}
-        <TileActions f={f} />
+        {onOpen ? null /* LABIB: in Pages the card's menu has it (feedback 2026-12-29 #3) */ : <TileActions f={f} />}
       </span>
       <span dir="auto" className={TILE_NAME}>{title}</span>
     </button>
@@ -180,7 +180,7 @@ function AudioRow({ f }: { f: FileAttachment }) {
             <Icon icon={Music} size={16} />
           </span>
           <span className="min-w-0 flex-1">
-            <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:match-parent]">{f.name}</span>
+            <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:-webkit-match-parent]">{f.name}</span>
             <span className="block truncate text-note text-muted">
               {/* LABIB: the kind in the interface's language, the size kept whole */}
               {busy ? <span className="tabular-nums">{progressWords(busy)}</span> : <>{fileKindWords(fileKindLabel(f))} · <span className="tabular-nums">{iso(bytes(f.size))}</span></>}{f.caption ? ` · ${f.caption}` : ''}
@@ -239,7 +239,7 @@ function FileRow({ f, keep }: { f: FileAttachment; keep?: ReactNode }) {
           <Icon icon={pdf ? FileText : File} size={16} />
         </span>
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:match-parent]">{f.name}</span>
+          <span dir="auto" className="block truncate text-copy font-medium text-fg [text-align:-webkit-match-parent]">{f.name}</span>
           <span className="block truncate text-note text-muted">
             {/* LABIB: the kind in the interface's language, the size kept whole */}
             {busy ? <span className="tabular-nums">{progressWords(busy)}</span> : <>{fileKindWords(fileKindLabel(f))} · <span className="tabular-nums">{iso(bytes(f.size))}</span></>}{f.caption ? ` · ${f.caption}` : ''}
