@@ -935,13 +935,48 @@ Take care:
 | Section | English | Arabic |
 |---|---|---|
 | Pages, a page open | Edit this page with your agent | عدّل هذه الصفحة مع وكيلك |
-| Dashboard, a board with something on it | Edit this dashboard with your agent | عدّل هذه اللوحة مع وكيلك |
+| Dashboard, a dashboard open | Edit this dashboard with your agent | عدّل هذه اللوحة مع وكيلك |
 | Workflows, a workflow open | Edit this workflow with your agent | عدّل سير العمل هذا مع وكيلك |
 
-- "Build" stays where there is nothing to edit yet: the list of pages, an empty dashboard, a blank new workflow. (The Dashboard always has a board open, so whether it is empty decides; this is our reading, not the owner's words.)
+- "Build" stays where there is nothing to edit yet: the list of pages, the list of dashboards (#5 below), a blank new workflow.
 - **These words show on the closed box.** Opened to chat, the box shows the page's, board's or workflow's own name, as recommended.
 - **The agent's face in all three**, in place of the blue arrow in Workflows.
 
 ![The box in Pages](feedback/2026-12-29-04-chat-box-pages.png)
 ![The box in Dashboard](feedback/2026-12-29-04-chat-box-dashboard.png)
 ![The box in Workflows](feedback/2026-12-29-04-chat-box-workflows.png)
+
+### 5. Dashboard: works like Pages, with a list first, right click, delete, and a link with a password
+
+**Area:** the Dashboard («لوحة المعلومات»)
+
+> Dashboard, same as pages, It's gonna be the first one, is where each dashboard and with its name, and once I click it in it, it will be accessed to this dashboard. Also, it can be created from the agents, and it has a right, right click, and it can be deleted and it can be shared with the password as well. So, same exact idea with the pages.
+
+("The first one" is read as: the first thing the Dashboard section shows is the list. It could also mean the first tab, which is the same thing in Pages.)
+
+Meaning:
+
+- **5a.** The section opens on a list of the dashboards, each a card with its name, like Pages. A press opens that dashboard in a tab beside the list's tab.
+- **5b.** An agent can create a dashboard, from the small chat box or from any chat.
+- **5c.** A right click on a dashboard opens the same menu as Pages (#3): share, with a password if wanted, and delete.
+
+What the code says today:
+
+- There is no list. The section opens on the last dashboard used, with the others as tabs (`DashboardTabsBar` in `DashboardView.tsx`).
+- A right click on a tab already offers Rename and Delete; Delete is missing when only one dashboard is left.
+- **Agents cannot create a dashboard.** Their tools list, set and remove cards (`packages/mcp-bridge/src/dashboardTools.ts`); only the person makes a new one (`dashboard.createBoard`).
+- **A dashboard cannot be shared at all.** The public links carry pages and agents only (`labib/packages/share`).
+
+To build:
+
+- The list, as Pages has it: a small picture of each dashboard, its name, when it last changed, search and order. Share the Pages code for the list, tabs and menu rather than copying it.
+- A tool for agents to create and name a dashboard, then fill it, told to do so only when the person asks for one. The new dashboard opens when it was asked for from the Dashboard.
+- Deleting the last dashboard leaves an empty list.
+- Sharing: the same window, link, end date and password as #3, built once for both. The public page is for reading only: no buttons, no refresh, no agent names, and never the command or address a card gets its numbers from. A dashboard may hold private numbers, so the share window shows what will be public.
+- Do it after #3, on the same parts. Links need a cloud computer, as for pages.
+
+To decide:
+
+- **What a shared link shows.** A page's link keeps a copy from the day it was shared. For a dashboard, suggested: the latest numbers each time it is opened, since that is what a dashboard is for.
+- **Who may delete.** Suggested: an agent creates and changes dashboards, and only the person deletes a whole one.
+- **Interactive cards and video on a shared dashboard.** Suggested: left out of the first version, with a line in their place saying so.
