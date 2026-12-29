@@ -74,6 +74,7 @@ server {
   server_name labib.bot www.labib.bot;
   root /var/www/labib-site;          # the contents of out/
   index index.html;
+  absolute_redirect off;             # behind a proxy: /en goes to /en/, not to this server's own port
 
   # join and invite links belong to the backend
   location /j/ { return 302 https://run.labib.bot$request_uri; }

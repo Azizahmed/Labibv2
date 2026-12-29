@@ -22,9 +22,11 @@ RUN rm -rf test && pnpm install --frozen-lockfile && pnpm build
 
 FROM nginx:1.27-alpine
 COPY --from=builder /app/labib/site/out /usr/share/nginx/html
+# absolute_redirect off: the site is behind CranL, so a full address in a redirect (/en -> /en/) would carry http and port 8080
 RUN printf 'server {\n\
   listen 8080;\n\
   server_name _;\n\
+  absolute_redirect off;\n\
   root /usr/share/nginx/html;\n\
   index index.html;\n\
   add_header X-Content-Type-Options nosniff always;\n\
