@@ -46,10 +46,19 @@ const WEB_SESSION_MS = 30 * 86_400_000;
 /**
  * A request's body, at most (bytes). Anyone can send one; it is held in memory whole, and JSON grows many times over as it
  * is read: one of 60 MB ended a server allowed 512 MB. Two kinds of route take more: the sealed shelf's text, and a
- * photo's pictures (with a limit of its own at its route).
+ * photo's pictures (with a limit of its own at its route, which first asks who sends it).
  */
 const BODY_MAX = 1024 * 1024;
 const PHOTO_PATH = '/v1/photos/make';
+const PHOTO_BODY_MAX = CLOUD_PHOTO_PICTURES_MAX_CHARS + 64_000;
+/** the braces, brackets and commas in a photo's request, at most: its prompt may be 8,000 of them, and the rest has a few dozen */
+const PHOTO_PARTS_MAX = 10_000;
+/** more than `max` braces, brackets and commas: JSON takes memory by its parts, not its length, so 24 MB of `{},` fills hundreds */
+function hasMoreParts(text: string, max: number): boolean {
+  let n = 0;
+  for (const part of ['{', '[', ',']) for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) if (++n > max) return true;
+  return false;
+}
 const BODY_MAX_OF: Record<string, number> = { '/v1/sealed': SEALED_MAX + 64_000, '/v1/computer/sealed': SEALED_MAX + 64_000 };
 const bearer = (c: Context): string | null => {
   const h = c.req.header('authorization');
@@ -92,9 +101,10 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     const socket = (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
     return clientAddress(c.req.header('x-forwarded-for'), socket ?? 'direct', opts.trustProxy ?? 0);
   };
-  const body = async <T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> => {
+  const body = async <T extends z.ZodType>(c: Context, schema: T, maxParts?: number): Promise<z.infer<T>> => {
     let raw: unknown = {};
     const text = await c.req.text();
+    if (maxParts && hasMoreParts(text, maxParts)) throw E.invalid('That request has too many parts.');
     if (text) { try { raw = JSON.parse(text); } catch { throw E.invalid('The request body isn’t valid JSON.'); } }
     const r = schema.safeParse(raw);
     if (!r.success) throw E.invalid(`${r.error.issues[0]?.path.join('.') || 'body'}: ${r.error.issues[0]?.message ?? 'invalid'}`);
@@ -528,8 +538,20 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
 
   // counted against the same payer as the spoken replies: a signed-in app, or a cloud computer for its owner
   v1.get('/photos/allowance', async (c) => c.json(await s.photos.allowance(await speaker(c))));
-  v1.post('/photos/make', bodyLimit({ maxSize: CLOUD_PHOTO_PICTURES_MAX_CHARS + 64_000, onError: () => { throw E.invalid('Those pictures are too large together.'); } }),
-    async (c) => { const p = await speaker(c); return c.json(await s.photos.make(p, await body(c, CloudPhotoMakeRequestSchema))); });
+  // the largest body there is, so nothing of it is read until it is known who sends it and there is room (services/photos.ts)
+  const photoTooLarge = () => { throw E.invalid('Those pictures are too large together.'); };
+  const photoMax = bodyLimit({ maxSize: PHOTO_BODY_MAX, onError: photoTooLarge });
+  v1.post('/photos/make', async (c) => {
+    const payer = await speaker(c);
+    // no length said: it may be as large as any
+    const said = c.req.header('transfer-encoding') ? undefined : c.req.header('content-length');
+    const size = said ? Number(said) : PHOTO_BODY_MAX;
+    if (size > PHOTO_BODY_MAX) photoTooLarge();
+    return c.json(await s.photos.make(payer, {
+      size, signal: c.req.raw.signal,
+      read: async () => { await photoMax(c, async () => undefined); return body(c, CloudPhotoMakeRequestSchema, PHOTO_PARTS_MAX); },
+    }));
+  });
   v1.post('/photos/checkout', async (c) => c.json(await s.photos.checkout(A(c).account, !!c.get('webToken'))));
 
   /* --------------------------------------------------------------- teams */
