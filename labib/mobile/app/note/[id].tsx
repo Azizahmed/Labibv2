@@ -9,8 +9,10 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, View } from 'react-native';
 import type { Note } from '@appubot/protocol';
+import { isConnected } from '../../src/core/conn';
 import { noteTitle, sendLine } from '../../src/core/notes';
-import { addPhoneTask, openPhoneNote, removePhoneNote, savePhoneNote } from '../../src/platform/app';
+import { shownRoster } from '../../src/core/rosterKept';
+import { addPhoneTask, cachedPhoneNote, openPhoneNote, removePhoneNote, savePhoneNote } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -24,11 +26,13 @@ export default function NoteScreen() {
   const { c } = useTheme();
   const s = useStyles();
   const router = useRouter();
-  const bots = useApp((m) => m.data.bots);
-  const [note, setNote] = useState<Note | null | undefined>(undefined);
+  const bots = useApp((m) => shownRoster(m).bots);
+  const connected = useApp((m) => isConnected(m.conn));
+  const initial = id ? cachedPhoneNote(id) : undefined;
+  const [note, setNote] = useState<Note | null | undefined>(initial);
   const [editing, setEditing] = useState(edit === '1');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [body, setBody] = useState(initial?.body ?? '');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [mine, setMine] = useState<string | null>(null);
@@ -36,10 +40,22 @@ export default function NoteScreen() {
   const [sendSays, setSendSays] = useState<'sent' | 'failed' | null>(null);
 
   useEffect(() => {
+    if (!id) return;
     let live = true;
-    void openPhoneNote(id).then((n) => { if (!live) return; setNote(n); if (n) { setTitle(n.title); setBody(n.body); } });
+    // when still waking/connecting and not cached yet, wait for `connected` instead of showing "This note was deleted"
+    if (!connected && !cachedPhoneNote(id)) return;
+    void openPhoneNote(id).then((n) => {
+      if (!live) return;
+      if (n) {
+        setNote(n);
+        setTitle((cur) => (editing ? cur : n.title));
+        setBody((cur) => (editing ? cur : n.body));
+      } else if (connected) {
+        setNote(null);
+      }
+    });
     return () => { live = false; };
-  }, [id]);
+  }, [id, connected]);
 
   const save = async () => {
     if (!note) return;

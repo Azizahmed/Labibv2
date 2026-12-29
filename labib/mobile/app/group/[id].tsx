@@ -13,7 +13,7 @@ import { loadGroupHistory, sendToGroup, stopGroup } from '../../src/platform/app
 import { RoomView } from '../../src/ui/Bubbles';
 import { BotFace } from '../../src/ui/BotFace';
 import { Composer } from '../../src/ui/Composer';
-import { useApp, useWords } from '../../src/ui/hooks';
+import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { AppText, Empty, Header, KeyboardFrame, Screen } from '../../src/ui/kit';
 import { useHomeNote } from '../../src/ui/HomeNote';
 import { StatusStrip } from '../../src/ui/StatusStrip';
@@ -30,6 +30,7 @@ export default function GroupRoom() {
   const group = useApp((m) => shownRoster(m).groups.find((g) => g.id === id));
   const bots = useApp((m) => shownRoster(m).bots);
   const connected = useApp((m) => isConnected(m.conn));
+  const { dimRoster: dimmed } = useQuietConn();
   // the room's thread on screen: its own id when the group has only its first thread
   const chat = group ? currentGroupChat(group) : undefined;
   const key = chat?.id ?? id;
@@ -54,7 +55,7 @@ export default function GroupRoom() {
 
   const head = (
     <View style={s.pill} accessibilityRole="header">
-      <View style={{ flexDirection: 'row' }}>{members.map(({ bot: b, leader }, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={24} dimmed={!connected} leader={leader} starEnd /></View>)}</View>
+      <View style={{ flexDirection: 'row' }}>{members.map(({ bot: b, leader }, i) => <View key={b.id} style={i ? { marginStart: -10 } : undefined}><BotFace bot={b} size={24} dimmed={dimmed} leader={leader} starEnd /></View>)}</View>
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 0, maxWidth: '60%' }}>{group?.name ?? ''}</AppText>
       {/* its short description on the same line, the first to give way (wave 3 #2, the desktop's header) */}
       {group && roleLine(group) ? <AppText size="note" tone="muted" numberOfLines={1} auto style={{ flexShrink: 1 }}>{roleLine(group)}</AppText> : null}

@@ -9,7 +9,7 @@ import { shownRoster } from '../../src/core/rosterKept';
 import { roleLine } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace } from '../../src/ui/BotFace';
-import { useApp, useWords } from '../../src/ui/hooks';
+import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { AppText, Empty, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
@@ -23,7 +23,8 @@ export default function Groups() {
   // until the computer answers: its groups as last seen here (core/rosterKept.ts), dimmed
   const groups = useApp((m) => shownRoster(m).groups);
   const bots = useApp((m) => shownRoster(m).bots);
-  const dimmed = useApp((m) => !isConnected(m.conn));
+  const connected = useApp((m) => isConnected(m.conn));
+  const { dimRoster: dimmed } = useQuietConn();
   const [pulling, setPulling] = useState(false);
   // the latest room first
   const list = useMemo(() => [...groups].sort((a, b) => (b.lastActiveAt ?? b.createdAt) - (a.lastActiveAt ?? a.createdAt)), [groups]);
@@ -41,7 +42,7 @@ export default function Groups() {
         refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => { setPulling(true); void refresh().finally(() => setPulling(false)); }} colors={[c.accent]} tintColor={c.accent} progressBackgroundColor={c.raised} />}
         ListEmptyComponent={<Empty icon="groups" title={t('groups.empty.title')} body={t('groups.empty.body')} />}
         renderItem={({ item }) => {
-          const working = !dimmed && item.working.length > 0;
+          const working = connected && item.working.length > 0;
           return (
             <Pressable
               accessibilityRole="button" accessibilityLabel={item.name}

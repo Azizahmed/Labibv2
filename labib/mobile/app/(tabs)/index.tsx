@@ -23,7 +23,7 @@ import { haptics } from '../../src/platform/haptics';
 import { BotActionsSheet } from '../../src/ui/BotActionsSheet';
 import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { ComputersSheet } from '../../src/ui/ComputersSheet';
-import { useApp, useWords } from '../../src/ui/hooks';
+import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, CircleButton, Dot, Empty, KeyboardFrame, Screen, SearchPill } from '../../src/ui/kit';
 import { NewAgentSheet } from '../../src/ui/NewAgentSheet';
@@ -55,7 +55,7 @@ export default function Home() {
   const tasks = useApp((m) => m.tasks);
 
   const connected = isConnected(conn);
-  const dimmed = !connected;
+  const { dimRoster: dimmed } = useQuietConn();
   const coming = conn.phase === 'finding' || conn.phase === 'connecting' || conn.phase === 'reconnecting';
   const current = activeComputer(computers);
   const isCloud = !!current && !!cloudAddress(current);
@@ -94,10 +94,10 @@ export default function Home() {
 
   const deviceIcon = isCloud ? 'cloud' : 'laptop';
 
-  // what an agent does now isn't known while the line is down
+  // what an agent does now isn't known until connected
   const renderPinnedTile = (r: RosterRow) => {
-    const needs = !dimmed && r.presence === 'needs-you';
-    const working = !dimmed && r.presence === 'working';
+    const needs = connected && r.presence === 'needs-you';
+    const working = connected && r.presence === 'working';
     return (
       <Pressable
         key={r.bot.id}
@@ -119,7 +119,7 @@ export default function Home() {
   const renderItem = ({ item }: { item: HomeListItem }) => {
     if (item.kind === 'group') {
       const g = item.group;
-      const working = !dimmed && g.working.length > 0;
+      const working = connected && g.working.length > 0;
       const subtitle = working ? t('groups.working') : item.preview || tn('groups.members', g.botIds.length);
       return (
         <Pressable
@@ -149,8 +149,8 @@ export default function Home() {
     }
 
     const r = item.row;
-    const needs = !dimmed && r.presence === 'needs-you';
-    const working = !dimmed && r.presence === 'working';
+    const needs = connected && r.presence === 'needs-you';
+    const working = connected && r.presence === 'working';
     const line = botWaits(threads, r.bot.id) && !needs ? placeWords(lang).short : previewLine(item.preview, lang, (r.latest ?? r.chat)?.status === 'error') || (working ? t('bots.working') : needs ? t('bots.needsYou') : roleLine(r.bot) || t('home.sayHi'));
     return (
       <Pressable

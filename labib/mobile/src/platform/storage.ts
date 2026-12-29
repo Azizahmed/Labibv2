@@ -14,6 +14,9 @@ import { parseSettings, serializeSettings, type PhoneSettings } from '../core/se
 import { parseLists } from '../core/workspaces';
 import { rosterKeeper } from '../core/rosterKept';
 import { tasksKeeper, type KeptStore } from '../core/tasksKept';
+import { sealedCache } from './localCache';
+
+export { sealedCache };
 
 const K = { computers: 'labib.computers.v1', settings: 'labib.settings.v1', device: 'labib.device.v1', workspaces: 'labib.workspaces.v1' } as const;
 
@@ -52,16 +55,19 @@ export const keptTasks = tasksKeeper(
  * This phone as a computer sees it. The id is made once per install and kept (a computer that pairs this phone again
  * puts it in the same place); the name is what the person sees in the computer's device list.
  */
+let cachedDevice: DeviceIdentity | null = null;
 export async function deviceIdentity(): Promise<DeviceIdentity> {
+  if (cachedDevice) return cachedDevice;
   let id = await AsyncStorage.getItem(K.device);
   if (!id) {
     id = newId('ph');
     await AsyncStorage.setItem(K.device, id);
   }
-  return {
+  cachedDevice = {
     id,
     name: Device.deviceName ?? Device.modelName ?? (Platform.OS === 'ios' ? 'iPhone' : 'Android phone'),
     platform: Platform.OS === 'ios' ? 'ios' : 'android',
     appVersion: Constants.expoConfig?.version ?? '0',
   };
+  return cachedDevice;
 }

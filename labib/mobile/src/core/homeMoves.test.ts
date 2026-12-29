@@ -19,6 +19,7 @@ vi.mock('../platform/storage', () => ({
   loadWorkspaceLists: async () => ({}), saveWorkspaceLists: async () => undefined, getToken: async (id: string) => `t-${id}`, setToken: async () => undefined, deleteToken: async () => undefined,
   deviceIdentity: async () => ({ id: 'phone', name: 'Phone', platform: 'android' }), keptTasks: { load: async () => null, save: async () => undefined, clear: async () => undefined },
   keptRoster: { load: async () => null, save: async () => undefined, clear: async () => undefined },
+  sealedCache: { load: async () => null, save: async () => undefined, clear: async () => undefined },
 }));
 vi.mock('@appubot/client', async (orig) => ({
   ...(await orig<typeof import('@appubot/client')>()),

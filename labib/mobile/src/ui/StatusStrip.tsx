@@ -12,13 +12,14 @@ import type { MessageKey } from '../core/i18n';
 import { retryConnection } from '../platform/app';
 import { haptics } from '../platform/haptics';
 import { HomeNoteView, useHomeNote } from './HomeNote';
-import { useApp, useWords } from './hooks';
+import { useApp, useQuietConn, useWords } from './hooks';
 import { Icon } from './Icon';
 import { AppText, Button } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
 export function StatusStrip() {
   const conn = useApp((m) => m.conn);
+  const { showStrip } = useQuietConn();
   const router = useRouter();
   const { t } = useWords();
   const one = t('one.name');
@@ -30,7 +31,7 @@ export function StatusStrip() {
   const note = useHomeNote();
   if (note && !note.quiet) return <HomeNoteView note={note} />;
   const moving = note ? <HomeNoteView note={note} /> : null;
-  if (conn.phase === 'connected' || conn.phase === 'none') return moving;
+  if (!showStrip || conn.phase === 'connected' || conn.phase === 'none') return moving;
 
   const trouble = conn.phase === 'offline' || conn.phase === 'unauthorized' || conn.phase === 'incompatible';
   const line: string =

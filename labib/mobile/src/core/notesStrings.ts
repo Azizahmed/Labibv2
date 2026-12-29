@@ -5,7 +5,7 @@
 export const notesEn = {
   'notes.tab': 'Notes',
   'notes.title': 'Notes',
-  'notes.switch': 'Tasks or notes',
+  'notes.switch': 'Tasks, notes or files',
   'notes.search': 'Search notes',
   'notes.new': 'New note',
   'notes.untitled': 'Untitled',
@@ -32,12 +32,16 @@ export const notesEn = {
   'notes.inTasks': 'In Tasks',
   'notes.sentToTasks': 'Sent to Tasks',
   'notes.sendFailed': 'Couldn’t send it to Tasks. Try again.',
+  'files.tab': 'Files',
+  'files.title': 'Files on this phone',
+  'files.empty.title': 'No saved files yet',
+  'files.empty.body': 'Files and pages you open from agents are kept here so you can read them anytime, even before connecting.',
 };
 
 export const notesAr: Record<keyof typeof notesEn, string> = {
   'notes.tab': 'الملاحظات',
   'notes.title': 'الملاحظات',
-  'notes.switch': 'المهام أو الملاحظات',
+  'notes.switch': 'المهام أو الملاحظات أو الملفات',
   'notes.search': 'البحث في الملاحظات',
   'notes.new': 'ملاحظة جديدة',
   'notes.untitled': 'بلا عنوان',
@@ -64,4 +68,8 @@ export const notesAr: Record<keyof typeof notesEn, string> = {
   'notes.inTasks': 'في المهام',
   'notes.sentToTasks': 'أُرسلت إلى المهام',
   'notes.sendFailed': 'تعذّر الإرسال إلى المهام. أعد المحاولة.',
+  'files.tab': 'الملفات',
+  'files.title': 'الملفات على هذا الجوال',
+  'files.empty.title': 'لا توجد ملفات محفوظة',
+  'files.empty.body': 'الملفات والصفحات التي تفتحها من الوكلاء تُحفظ هنا لتصفحها في أي وقت، حتى قبل الاتصال.',
 };

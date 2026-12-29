@@ -3,10 +3,12 @@
  * New note. Read from the computer only when the person first switches to Notes; a tap opens the note (app/note/[id]).
  */
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, View } from 'react-native';
 import type { NoteSummary } from '@appubot/protocol';
+import { isConnected } from '../core/conn';
 import { noteTitle } from '../core/notes';
+import { shownRoster } from '../core/rosterKept';
 import { addPhoneNote, loadNotes } from '../platform/app';
 import { BotFace } from './BotFace';
 import { useApp, useWords } from './hooks';
@@ -20,15 +22,27 @@ export function NotesList() {
   const s = useStyles();
   const router = useRouter();
   const notes = useApp((m) => m.notes);
-  const bots = useApp((m) => m.data.bots);
+  const bots = useApp((m) => shownRoster(m).bots);
+  const connected = useApp((m) => isConnected(m.conn));
   const [query, setQuery] = useState(notes.query);
   const [pulling, setPulling] = useState(false);
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // the first time Notes opens: the list from the computer (and again on reconnect, platform/app.ts)
-  useEffect(() => { if (!notes.opened) void loadNotes(); }, [notes.opened]);
+  // the first time Notes opens, and again once connected: refresh from the computer over the cached list
+  useEffect(() => { if (!notes.opened || connected) void loadNotes(query); }, [notes.opened, connected]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  // when offline/waking, filter cached notes locally so search still works immediately
+  const shownItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || connected) return notes.items;
+    return notes.items.filter((x) =>
+      x.title.toLowerCase().includes(q)
+      || x.preview.toLowerCase().includes(q)
+      || x.tags.some((tag) => tag.toLowerCase().includes(q)),
+    );
+  }, [notes.items, query, connected]);
 
   const search = (q: string) => {
     setQuery(q);
@@ -77,7 +91,7 @@ export function NotesList() {
 
   return (
     <FlatList showsVerticalScrollIndicator={false}
-      data={notes.items}
+      data={shownItems}
       keyExtractor={(x) => x.id}
       renderItem={row}
       keyboardShouldPersistTaps="handled"

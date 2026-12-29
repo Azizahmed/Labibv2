@@ -7,32 +7,39 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import type { FileAttachment } from '@appubot/protocol';
 import type { Picture } from '../core/chatView';
-import { errorCode } from '../core/conn';
+import { errorCode, isConnected } from '../core/conn';
 import type { MessageKey } from '../core/i18n';
-import { localFile, openFile } from '../platform/files';
+import { cachedLocalUri, localFile, openFile } from '../platform/files';
 import { haptics } from '../platform/haptics';
-import { useWords } from './hooks';
+import { useApp, useWords } from './hooks';
 import { Icon } from './Icon';
 import { CloseButton } from './CloseButton';
 import { AppText } from './kit';
 import { makeStyles, radius, space, useTheme } from './theme';
 
-/** A picture's URI on the phone: its own bytes, or the file fetched through the connection. */
+/** A picture's URI on the phone: its own bytes, a cached local file (instant offline), or fetched once connected. */
 function usePictureUri(p: Picture): { uri: string | null; failed: boolean } {
-  const direct = p.kind === 'data' ? `data:${p.mimeType};base64,${p.data}` : p.kind === 'url' && /^(https?:|data:)/.test(p.url) ? p.url : null;
+  const connected = useApp((m) => isConnected(m.conn));
+  const fileSpec = p.kind === 'file' ? p.file : p.kind === 'url' ? { id: p.url.replace(/\W+/g, '_').slice(-40), name: 'picture', url: p.url } : null;
+  const direct = p.kind === 'data'
+    ? `data:${p.mimeType};base64,${p.data}`
+    : p.kind === 'url' && /^(https?:|data:)/.test(p.url)
+      ? p.url
+      : fileSpec
+        ? cachedLocalUri(fileSpec)
+        : null;
   const [uri, setUri] = useState<string | null>(direct);
   const [failed, setFailed] = useState(false);
   const fileId = p.kind === 'file' ? p.file.id : p.kind === 'url' ? p.url : '';
   useEffect(() => {
-    if (direct) { setUri(direct); return; }
+    if (direct) { setUri(direct); setFailed(false); return; }
+    if (!fileSpec || !connected) return;
     let live = true;
-    const file = p.kind === 'file' ? p.file : p.kind === 'url' ? { id: p.url.replace(/\W+/g, '_').slice(-40), name: 'picture', url: p.url } : null;
-    if (!file) return;
     setFailed(false);
-    localFile(file).then((u) => { if (live) setUri(u); }, () => { if (live) setFailed(true); });
+    localFile(fileSpec).then((u) => { if (live) setUri(u); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [direct, fileId]);
+  }, [direct, fileId, connected]);
   return { uri, failed };
 }
 

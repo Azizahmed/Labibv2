@@ -3,13 +3,17 @@
 // the repository, one per project, and CMake 3.31.6, whose ninja can, builds them. scripts/build-android.sh passes this.
 def shortHome = new File(System.getenv('LOCALAPPDATA'), 'labib-cxx')
 allprojects { project ->
+  def tag = Integer.toHexString(project.projectDir.path.hashCode())
+  if (project.projectDir.path.contains('node_modules') && project.name != 'expo') {
+    project.layout.buildDirectory.set(new File(shortHome, "b-${tag}/android"))
+  }
   ['com.android.application', 'com.android.library'].each { id ->
     project.plugins.withId(id) {
       project.extensions.getByName('androidComponents').finalizeDsl { android ->
         def cmake = android.externalNativeBuild.cmake
         if (cmake.path == null && id != 'com.android.application') return // React Native gives the app its path later
         cmake.version = '3.31.6'
-        cmake.buildStagingDirectory = new File(shortHome, Integer.toHexString(project.projectDir.path.hashCode()))
+        cmake.buildStagingDirectory = new File(shortHome, tag)
       }
     }
   }
