@@ -11,6 +11,7 @@ import { FileViewer } from '../../features/files/FileViewer';
 import { getLocale } from '@appubot/chat-core';
 import { t as say, tn as sayN, machineParams } from '../../lib/i18n'; // LABIB: the words in the interface's language (labib.app.c.*)
 
+import { ShareLinkDialog } from '../../features/share/ShareLinkDialog'; // LABIB
 import { ConfirmEmailDialog } from '../../features/cloud/ConfirmEmail'; // LABIB
 
 /*
@@ -113,6 +114,7 @@ export function ModalHost() {
       <ConfirmDialog modal={modal?.kind === 'confirm' ? modal : null} />
       <OnceOpened open={modal?.kind === 'cloud-welcome'}><CloudWelcome modal={modal?.kind === 'cloud-welcome' ? modal : null} /></OnceOpened>
       <OnceOpened open={modal?.kind === 'cloud-devices'}><CloudDevicesDialog modal={modal?.kind === 'cloud-devices' ? modal : null} /></OnceOpened>
+      <ShareLinkDialog /> {/* LABIB: Share page, Share dashboard */}
       <ConfirmEmailDialog open={modal?.kind === 'confirm-email'} onClose={close} /> {/* LABIB */}
       <WhatsNewDialog />
       <ImageGallery />

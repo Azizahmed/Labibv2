@@ -17,7 +17,7 @@
  */
 
 import { LABIB_ACCENT, LABIB_TOKENS, SITE } from '@labib/brand';
-import { MADE_WITH, type ShareLang } from './strings';
+import { LOCKED, MADE_WITH, type ShareLang } from './strings';
 
 export const PUBLIC_CSP = [
   "default-src 'none'",
@@ -62,7 +62,7 @@ const THEME_DARK = `--bg:${LABIB_TOKENS.dark.surface};--accent:#74726b;--link:${
 const FONT = '"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
 
 /** the look a page starts from (element selectors only and first in the head: the page's own styles win) */
-const BASE = [
+export const BASE = [
   `:root{${THEME_LIGHT}--font:${FONT};--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--radius:12px;--radius-sm:8px;}`,
   `@media (prefers-color-scheme:dark){:root{${THEME_DARK}}}`,
   'html{background:var(--bg);}',
@@ -92,7 +92,7 @@ export function footerHtml(lang: ShareLang): string {
     + `<a href="${escapeHtml(siteFor(lang))}" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none;font:inherit;">${escapeHtml(MADE_WITH[lang])}</a></footer>`;
 }
 
-const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** an element's opening tag by its exact name (`<head>` and `<head lang>`, never `<header>`) */
 const HEAD_OPEN = /<head(\s[^>]*)?>/i;
@@ -141,6 +141,42 @@ export function publicDocument(html: string, title: string, lang: ShareLang = 'e
   if (HEAD_OPEN.test(withFooter)) return withFooter.replace(HEAD_OPEN, (m) => m + head);
   if (HTML_OPEN.test(withFooter)) return withFooter.replace(HTML_OPEN, (m) => `${m}<head>${head}</head>`);
   return `<!doctype html><html><head>${head}</head><body>${withFooter}</body></html>`;
+}
+
+/**
+ * The page a protected link shows first. Labib writes it, so it needs no sandbox, and has no script: only its own form,
+ * which posts the password to the link itself.
+ */
+export const LOCKED_CSP = ["default-src 'none'", "style-src 'unsafe-inline'", "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'"].join('; ');
+export const LOCKED_HEADERS: Readonly<Record<string, string>> = { ...PUBLIC_HEADERS, 'content-security-policy': LOCKED_CSP };
+
+const LOCKED_STYLE = [
+  'body{max-width:380px;padding-block:14vh 24px;}',
+  'h1{font-size:19px;margin:0;}',
+  'h1+h1{font-size:15px;color:var(--muted);font-weight:500;margin-block:4px 0;}',
+  'form{margin-block:22px 0;display:grid;gap:12px;}',
+  'label{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);}',
+  'input{box-sizing:border-box;width:100%;height:46px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--fg);font-size:16px;}',
+  'input:focus-visible,button:focus-visible{outline:2px solid var(--link);outline-offset:2px;}',
+  'button{height:46px;border:0;border-radius:12px;background:var(--fg);color:var(--bg);font-weight:600;cursor:pointer;}',
+  '.how{font-size:13px;color:var(--muted);margin:0;}',
+  '.wrong{margin:0;font-size:14px;color:var(--bad);}',
+  ':root{--bad:#b3261e;}@media (prefers-color-scheme:dark){:root{--bad:#f27d76;}}',
+].join('');
+
+/** asks for the password, in both languages (Arabic first); `wrong`: the last one wasn't it */
+export function lockedDocument(wrong = false): string {
+  const { ar, en } = LOCKED;
+  const both = (a: string, e: string) => `<span dir="rtl" lang="ar">${escapeHtml(a)}</span> · <span dir="ltr" lang="en">${escapeHtml(e)}</span>`;
+  return '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + `<meta name="robots" content="noindex, nofollow"><title>${escapeHtml(LOCKED.title)}</title><style>${BASE}${LOCKED_STYLE}</style></head><body>`
+    + `<h1>${escapeHtml(ar.ask)}</h1><h1 dir="ltr" lang="en">${escapeHtml(en.ask)}</h1>`
+    + '<form method="post">'
+    + `<label for="password"><span>${escapeHtml(ar.field)}</span><span dir="ltr" lang="en">${escapeHtml(en.field)}</span></label>`
+    + `<input id="password" name="password" type="password" dir="auto" required autofocus autocomplete="off"${wrong ? ' aria-invalid="true" aria-describedby="wrong"' : ''}>`
+    + (wrong ? `<p id="wrong" class="wrong" role="alert">${both(ar.wrong, en.wrong)}</p>` : '')
+    + `<button type="submit">${both(ar.open, en.open)}</button>`
+    + `<p class="how">${escapeHtml(ar.how)}</p><p class="how" dir="ltr" lang="en">${escapeHtml(en.how)}</p></form></body></html>`;
 }
 
 /** a short page in both languages (Arabic first), for "not available" and "too many requests" */

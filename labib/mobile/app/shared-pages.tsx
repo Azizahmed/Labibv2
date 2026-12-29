@@ -35,7 +35,7 @@ export default function SharedPages() {
   useEffect(() => { void load(); }, [load]);
 
   const revoke = (p: SharedPage) =>
-    Alert.alert(t('shares.revoke.title', { title: p.title }), t(p.kind === 'agent' ? 'shares.revoke.bodyAgent' : 'shares.revoke.body'), [
+    Alert.alert(t('shares.revoke.title', { title: p.title }), t(p.kind === 'agent' ? 'shares.revoke.bodyAgent' : p.kind === 'dashboard' ? 'shares.revoke.bodyDashboard' : 'shares.revoke.body'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('shares.revoke.confirm'), style: 'destructive',
@@ -64,7 +64,7 @@ export default function SharedPages() {
           <View style={s.card}>
             <AppText weight="semibold" numberOfLines={2} auto>{item.title}</AppText>
             <AppText size="small" tone="muted">
-              {[t(item.kind === 'agent' ? 'shares.kind.agent' : 'shares.kind.page'), t('shares.by', { name: item.botName ?? t('shares.aBot') }), t('shares.expires', { date: shareDate(item.expiresAt, lang) }), item.views === 0 ? t('shares.views_zero') : tn('shares.views', item.views)].join(' · ')}
+              {[t(item.kind === 'agent' ? 'shares.kind.agent' : item.kind === 'dashboard' ? 'shares.kind.dashboard' : 'shares.kind.page'), ...(item.kind === 'dashboard' ? [] : [t('shares.by', { name: item.botName ?? t('shares.aBot') })]), ...(item.password ? [t('shares.protected')] : []), t('shares.expires', { date: shareDate(item.expiresAt, lang) }), item.views === 0 ? t('shares.views_zero') : tn('shares.views', item.views)].join(' · ')}
             </AppText>
             <AppText size="note" tone="muted" numberOfLines={1} style={{ writingDirection: 'ltr' }}>{item.url}</AppText>
             <View style={s.actions}>

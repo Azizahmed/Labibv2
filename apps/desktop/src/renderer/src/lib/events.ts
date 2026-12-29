@@ -399,12 +399,12 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     }
     case 'file.updated': { // LABIB: a page put in Pages or taken out: its card in the chat says so (feedback 2026-12-28 #5)
       const f = payload as P<'file.updated'>;
-      setState((s) => ({ files: s.files.map((x) => (x.id === f.id ? { ...x, inPages: f.inPages } : x)) }));
+      setState((s) => ({ files: f.deleted ? s.files.filter((x) => x.id !== f.id) : s.files.map((x) => (x.id === f.id ? { ...x, inPages: f.inPages } : x)) })); // a deleted page leaves the list (2026-12-29 #3)
       pagesChanged(f);
       const conv = f.threadId ? getState().convo[f.threadId] : undefined;
       for (const m of conv ? Object.values(conv.byId) : []) {
         if (!m.parts.some((p) => p.type === 'page' && p.file.id === f.id)) continue;
-        updateMessage(f.threadId!, m.id, (x) => { x.parts = x.parts.map((p) => (p.type === 'page' && p.file.id === f.id ? { ...p, file: { ...p.file, inPages: f.inPages } } : p)); });
+        updateMessage(f.threadId!, m.id, (x) => { x.parts = x.parts.map((p) => (p.type === 'page' && p.file.id === f.id ? { ...p, file: { ...p.file, inPages: f.inPages, deleted: f.deleted } } : p)); }); // one that arrives after its message is there again
       }
       return;
     }

@@ -9,7 +9,7 @@ import {
   type Bot, type Channel, type ComputerStatus, type Device, type FileAttachment, type Group, type GroupMessage, type Message, type MethodName, type MethodParams,
   type ConnectStatus, type SyncStatus /* LABIB */, type MethodResult, type NotificationAccess, type PairingInfo, type Part, type Provider, type Routine, type Skill, type TeachSession, type Thread,
 } from '@appubot/protocol';
-import { PhotoSettingsSchema /* LABIB */, type PhotoSettings /* LABIB */, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
+import { PhotoSettingsSchema /* LABIB */, type SharedPage /* LABIB */, type PhotoSettings /* LABIB */, parseAgentShareUrl /* LABIB */, VaultContactSchema, currentGroupChat, groupChats, cardBrand, type ChatChannel /* LABIB */, type Workspace /* LABIB */, type GitSetup, type MacFilesStatus, type MacLinkStatus, type ModelEndpoint, type VaultItem } from '@appubot/protocol';
 import { GatewayError } from '../lib/gateway';
 import { readSkillPackage, SkillPackageError } from '@labib/ui/skillPackage'; // LABIB: Marketplace › Upload skill
 import { CORE_ERRORS } from '@labib/outward'; // LABIB: a locked Vault item's refusal, the core's words (#81)
@@ -28,6 +28,7 @@ import { createCloudHandlers, createDeviceLoginHandlers } from './mockCloud';
 import { mockUsageSummary } from './mockUsage';
 import { mockLimits } from './mockLimits';
 import { MOCK_FOUND_PROFILES, MOCK_REGISTRY } from './mockRegistry';
+import { createDashboardHandlers, mockBoard } from './mockDashboard'; // LABIB: dashboards in the preview
 import { createAccountsHandlers, mockSignOut } from './mockAccounts'; // LABIB: shared agent accounts in the preview
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
@@ -100,6 +101,17 @@ const MOCK_NO_RECORDING = 'Recording needs an X11 (Xorg) session: on Wayland, La
 
 /** LABIB: the preview's share links (`?shares=none` starts with none) */
 const mockShares = typeof location !== 'undefined' && new URLSearchParams(location.search).get('shares') === 'none' ? [] : previewShares();
+/** a new link, or the one there is */
+const mockShare = (of: Pick<SharedPage, 'id' | 'kind' | 'title' | 'bytes' | 'pageId' | 'boardId' | 'botId' | 'botName'>, o: { days?: number; password?: string }): SharedPage => {
+  const already = mockShares.find((x) => x.id === of.id);
+  if (already) return { ...already };
+  const now = Date.now();
+  const share: SharedPage = { ...of, url: `https://preview.c.labib.bot/p/${of.pageId ?? of.boardId}`, password: !!o.password, views: 0, createdAt: now, expiresAt: now + (o.days ?? 30) * 86_400_000 };
+  mockShares.unshift(share);
+  return { ...share };
+};
+/** a deleted page's or dashboard's link stops */
+const dropShare = (of: (x: (typeof mockShares)[number]) => boolean): void => { const i = mockShares.findIndex(of); if (i >= 0) mockShares.splice(i, 1); };
 
 /* LABIB: one Labib on the person's computers in the preview: `?one=here|cloud|other|busy`; `&onemerged=1`: just now, with a backup */
 let oneSeen = false;
@@ -291,27 +303,23 @@ export function createHandlers(g: MockGateway): Handlers {
     'user.about.set': () => OK,
     'agent.memory.recall': () => ({ how: 'words' as const, results: [] }),
     'system.load': () => ({ cpu: 0.14, cores: 8, memory: { used: 4 * 1024 ** 3, total: 16 * 1024 ** 3 }, disk: { used: 42 * 1024 ** 3, total: 256 * 1024 ** 3 } }),
-    'dashboard.get': () => ({ cards: [], version: 1 }),
-    'dashboard.move': () => ({ cards: [], version: 1 }),
-    'dashboard.resize': () => ({ cards: [], version: 1 }),
-    'dashboard.remove': () => ({ cards: [], version: 1 }),
-    'dashboard.restore': () => ({ cards: [], version: 1 }),
-    'dashboard.refresh': () => ({ cards: [], version: 1 }),
-    'dashboard.allow': () => ({ cards: [], version: 1 }),
-    'dashboard.deny': () => ({ cards: [], version: 1 }),
-    'dashboard.allowNetwork': () => ({ cards: [], version: 1 }),
-    'dashboard.denyNetwork': () => ({ cards: [], version: 1 }),
-    'dashboard.createBoard': (p) => ({ board: { id: 'dsh_mock', name: p.name }, dashboard: { cards: [], boards: [{ id: 'default', name: 'Dashboard' }, { id: 'dsh_mock', name: p.name }] } }),
-    'dashboard.renameBoard': () => ({ cards: [] }),
-    'dashboard.deleteBoard': () => ({ cards: [] }),
-    'agent.dashboard.list': () => ({ text: 'No cards yet.' }),
-    'agent.dashboard.set': () => ({ id: 'card_1', text: 'Saved card.' }),
-    'agent.dashboard.remove': () => ({ text: 'Removed card.' }),
+    // LABIB: the preview's dashboards, kept and changed (dev/mockDashboard.ts; feedback 2026-12-29 #5)
+    ...createDashboardHandlers(g, (boardId) => dropShare((x) => x.boardId === boardId)),
     'search.messages': () => ({ hits: [], indexing: false }),
     'files.library': () => ({ items: [], total: 0, indexing: false }),
     'files.libraryPlaces': () => ({ total: 0, recent: 0, shared: 0, bots: [], workflows: [], indexing: false }),
     'files.picture': () => { throw new Error('Not available in mock'); },
     'files.delete': () => ({ deleted: [], failed: [] }),
+    // LABIB: Delete page (feedback 2026-12-29 #3): gone from Pages, its link stopped, and its chat says so
+    'files.deletePage': (p) => {
+      const page = g.files.find((f) => f.id === p.id);
+      if (!page) return { deleted: [] };
+      g.files = g.files.filter((f) => f.id !== p.id);
+      for (const m of Object.values(g.messages).flat()) for (const x of m.parts) if (x.type === 'page' && x.file.id === p.id) x.file = { ...x.file, deleted: true };
+      dropShare((x) => x.pageId === p.id);
+      g.emit('file.updated', { ...page, inPages: false, deleted: true });
+      return { deleted: [p.id] };
+    },
     'files.saveToDownloads': () => ({ path: '/Users/labib/Downloads/file' }),
     'files.folders': () => ({ rev: 0, folders: [], stats: {} }),
     'files.folderChange': () => ({ rev: 0, folders: [], stats: {} }),
@@ -1358,34 +1366,30 @@ export function createHandlers(g: MockGateway): Handlers {
     'inspector.set': () => ({ enabled: false, events: 0, threads: 0 }),
     'agent.web': () => ({ text: 'Web pages are not part of the preview.', isError: true }), // LABIB: WebMCP's method in the preview
     // LABIB: Share links (labib/packages/share) in the preview: three bots' links, Revoke takes one away; no bot shares here
-    'shares.list': () => ({ items: mockShares.map((x) => ({ ...x })) }),
+    'shares.list': () => ({ items: mockShares.map((x) => ({ ...x })), passwords: true }),
     'shares.revoke': (p) => {
       const i = mockShares.findIndex((x) => x.id === p.id);
       if (i < 0) throw new GatewayError('not_found', `No shared page ${p.id}.`);
       mockShares.splice(i, 1);
       return OK;
     },
-    // LABIB: a page shared from Pages in the preview: its link, a row in Settings › Shared pages (2026-12-19 #4)
+    // LABIB: a page or a dashboard shared from its menu in the preview: its link, with a password if asked for, and a row in
+    // Settings › Shared pages (2026-12-19 #4, 2026-12-29 #3, #5)
     'shares.createPage': (p) => {
       const page = g.files.find((x) => x.id === p.pageId && x.mimeType === 'text/html');
       if (!page) throw new GatewayError('share_not_found', 'That page isn’t here any more.');
-      const already = mockShares.find((x) => x.id === `shr_page_${page.id}`);
-      if (already) return { ...already };
-      const now = Date.now();
       const owner = g.db.bots[0];
-      const share = {
-        id: `shr_page_${page.id}`,
-        kind: 'page' as const,
-        title: page.caption || page.name,
-        url: `https://preview.c.labib.bot/p/${page.id}`,
-        botId: owner?.id ?? 'bot_ledger',
-        botName: owner?.name ?? 'Labib',
-        bytes: page.size,
-        views: 0,
-        createdAt: now,
-        expiresAt: now + 7 * 24 * 60 * 60 * 1000,
-      };
-      mockShares.unshift(share);
+      return mockShare({ id: `shr_page_${page.id}`, kind: 'page', pageId: page.id, title: page.caption || page.name, botId: owner?.id ?? 'bot_ledger', botName: owner?.name ?? 'Labib', bytes: page.size }, p);
+    },
+    'shares.createDashboard': (p) => {
+      const board = mockBoard(p.boardId);
+      if (!board) throw new GatewayError('share_not_found', 'That dashboard isn’t here any more.');
+      return mockShare({ id: `shr_${board.id}`, kind: 'dashboard', boardId: board.id, title: board.name, bytes: 0 }, p);
+    },
+    'shares.setPassword': (p) => {
+      const share = mockShares.find((x) => x.id === p.id);
+      if (!share) throw new GatewayError('not_found', `No shared page ${p.id}.`);
+      share.password = p.password !== null;
       return { ...share };
     },
     ...createKnowledgeHandlers(g), // LABIB: an agent's reference files (Files panel) and its search tools

@@ -56,7 +56,7 @@
 .wf-chat-title { display: flex; min-width: 0; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 18px; }
 .wf-chat-title strong { max-width: 100%; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .wf-chat[data-minimized] .wf-chat-title { flex-direction: row; align-items: center; gap: 8px; }
-.wf-chat[data-minimized] .wf-chat-title strong { flex: none; max-width: 180px; font-size: 13px; }
+.wf-chat[data-minimized] .wf-chat-title strong { flex: 0 1 auto; max-width: 280px; font-size: 13px; } /* LABIB: room for the whole of what the box does (feedback 2026-12-29 #4) */
 .wf-chat-status { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 6px; font-size: 13px; line-height: 18px; color: var(--wf-fg-2); }
 .wf-chat-badge { display: inline-grid; min-width: 18px; height: 18px; flex: none; place-items: center; padding: 0 4px; border-radius: 9999px; background: var(--wf-fg); color: var(--wf-canvas); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wf-chat-chevron { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 9999px; color: var(--wf-muted); }

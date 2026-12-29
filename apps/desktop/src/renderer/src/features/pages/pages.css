@@ -128,6 +128,22 @@
 }
 .pages-tab-close:hover { background: var(--page-hover); color: var(--page-fg); opacity: 1; }
 
+/* a deleted page's card (PagePart.tsx): nothing to press */
+.page-link-card[data-deleted]:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ab-fg) 8%, transparent); }
+.page-link-card[data-deleted] .page-link-icon { background: color-mix(in srgb, var(--ab-fg) 7%, transparent); color: var(--ab-muted); }
+/* a name typed in its tab, or on its card (features/share/ListTabs.tsx) */
+.pages-name-field {
+  width: 150px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--page-panel);
+  color: var(--page-fg);
+  font-size: 13px;
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--page-accent);
+}
+
 /* LABIB: the agent's whole name at the top of the page chat (feedback 2026-12-21 #4). It sat in a box as wide as its
    content and was allowed to shrink to nothing, so «Labib» showed as «…ib»; it now keeps its own width, up to 200px */
 .pages-chat-agent-name { flex: none; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

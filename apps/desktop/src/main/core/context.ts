@@ -459,6 +459,11 @@ export interface ShareHost {
   createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: TaskCaller): MethodResult<'shares.list'>['items'][number];
   /** LABIB: a page the person shares from the rail's Pages (`shares.createPage`): their click is the approval (2026-12-19 #4) */
   createPage(p: MethodParams<'shares.createPage'>, who: TaskCaller): MethodResult<'shares.createPage'>;
+  /** LABIB: a dashboard its owner shares, and a live link's password (feedback 2026-12-29 #3, #5) */
+  createDashboard(p: MethodParams<'shares.createDashboard'>, who: TaskCaller): MethodResult<'shares.createDashboard'>;
+  setPassword(p: MethodParams<'shares.setPassword'>, who: TaskCaller): MethodResult<'shares.setPassword'>;
+  /** LABIB: pages or a dashboard were deleted: their links stop */
+  dropped(o: { pageIds?: readonly string[]; boardId?: string }): void;
   /** LABIB: the pages with a link that still works, by file id: they stay in Pages (`FilesService.keepOldPages`) */
   sharedPageIds(): string[];
   stop(): void;

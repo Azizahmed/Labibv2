@@ -90,7 +90,10 @@ export function announceSynced(ctx: CoreCtx, changes: readonly SyncChange[]): vo
         }
         case 'files':
           if (ch.f === 'bytes') { s.knowledge?.arrived?.(ch.k); break; }
-          if (first(`f:${ch.k}`)) s.files.pageChanged(ch.k); // a page put in Pages, or taken out, there
+          if (first(`f:${ch.k}`)) {
+            if (s.files.getRecord(ch.k)) s.files.pageChanged(ch.k); // a page put in Pages, or taken out, there
+            else s.share?.dropped({ pageIds: [ch.k] }); // LABIB: deleted there: its link from this computer stops too (feedback 2026-12-29 #3)
+          }
           if (first('library')) bus.emit('library.folders', {});
           break;
         case 'libraryFolders':

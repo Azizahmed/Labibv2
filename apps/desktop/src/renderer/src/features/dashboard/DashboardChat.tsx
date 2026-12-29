@@ -1,5 +1,7 @@
 // Floating agent chat dock on the Dashboard page (mirrors Workflows' WorkflowChatDock): lets the user ask any
 // agent to build, update, or remove cards directly on the active dashboard board without leaving the Dashboard page.
+// LABIB: on the list of dashboards (`board` null) it asks for a new one, which opens as soon as the agent made it; closed,
+// it says what it does, and once open it has the dashboard's name (feedback 2026-12-29 #4, #5).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Bot, DashboardBoard, Message } from '@appubot/protocol';
 import { ArrowUp, ChevronDown, ChevronUp } from '../../components/ui/icons';
@@ -10,6 +12,7 @@ import { BuilderMark } from '../workflows/ChatCursors';
 import { rpc } from '../../lib/gateway';
 import { toastCallError } from '../../lib/actions';
 import { mergeConversation, upsertThread, useStore } from '../../lib/store';
+import { useDashboardNav } from './dashboardNav'; // LABIB
 import { useT } from '../../lib/i18n';
 import '../workflows/workflowChat.css';
 
@@ -33,13 +36,22 @@ function textOf(m: Message): string {
   return m.role === 'user' ? raw.replace(CONTEXT_RE, '') : raw;
 }
 
-export function DashboardChat({ board }: { board: DashboardBoard }) {
+/** what the chat on the list is kept under, until its dashboard is there */
+const NEW = 'new';
+
+export function DashboardChat({ board, boards, loaded, onBoard }: {
+  board: DashboardBoard | null;
+  /** the dashboards there are (once `loaded`), to see the one asked for here arrive */
+  boards: readonly DashboardBoard[]; loaded: boolean; onBoard: (id: string) => void;
+}) {
   const t = useT();
+  const key = board?.id ?? NEW;
   const bots = useStore((s) => s.bots);
   const officeManagerId = useStore((s) => s.system?.officeManagerId);
   const threads = useStore((s) => s.threads);
 
-  const [open, setOpen] = useState(false);
+  // a dashboard just built from the list's chat keeps that chat open: its agent is still at work on it
+  const [open, setOpen] = useState(() => !!board && useDashboardNav.getState().talking === board.id);
   const [pickedBotId, setPickedBotId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -57,13 +69,13 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
     return bots[0];
   }, [bots, pickedBotId, officeManagerId]);
 
-  const [threadId, setThreadId] = useState<string | null>(() => (bot ? readSavedThread(board.id, bot.id) : null));
+  const [threadId, setThreadId] = useState<string | null>(() => (bot ? readSavedThread(key, bot.id) : null));
   const convo = useStore((s) => (threadId ? s.convo[threadId] : undefined));
 
   // Sync saved thread whenever the active dashboard board or chosen agent changes
   useEffect(() => {
-    setThreadId(bot ? readSavedThread(board.id, bot.id) : null);
-  }, [board.id, bot?.id]);
+    setThreadId(bot ? readSavedThread(key, bot.id) : null);
+  }, [key, bot?.id]);
 
   const thread = useMemo(() => (threadId ? threads.find((x) => x.id === threadId) : undefined), [threads, threadId]);
   const messages = useMemo<Message[]>(
@@ -82,12 +94,28 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
         // Stale thread id (e.g. deleted): clear it cleanly so the next message starts fresh
         if (live && bot) {
           setThreadId(null);
-          try { localStorage.removeItem(`${STORAGE_PREFIX}${board.id}:${bot.id}`); } catch { /* ignore */ }
+          try { localStorage.removeItem(`${STORAGE_PREFIX}${key}:${bot.id}`); } catch { /* ignore */ }
         }
       },
     );
     return () => { live = false; };
-  }, [open, threadId, board.id, bot?.id]);
+  }, [open, threadId, key, bot?.id]);
+
+  // LABIB: a dashboard that appears after a message was sent from the list is the one asked for: it opens, with this chat
+  const known = useRef<Set<string> | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!loaded) return;
+    const before = known.current;
+    known.current = new Set(boards.map((b) => b.id));
+    if (board || !before || !asked.current || !threadId || !bot) return;
+    const made = boards.find((b) => !before.has(b.id));
+    if (!made) return;
+    asked.current = false;
+    writeSavedThread(made.id, bot.id, threadId);
+    try { localStorage.removeItem(`${STORAGE_PREFIX}${NEW}:${bot.id}`); } catch { /* ignore */ }
+    onBoard(made.id);
+  }, [boards, loaded, board, threadId, bot, onBoard]);
 
   // Unread counter while collapsed
   const assistantCount = useMemo(() => messages.filter((m) => m.role === 'agent').length, [messages]);
@@ -127,13 +155,16 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
     try {
       let tid = threadId;
       if (!tid || !threads.some((x) => x.id === tid)) {
-        const created = await rpc('threads.create', { botId: bot.id, title: `${t('dashboard.title')}: ${board.name}` });
+        const created = await rpc('threads.create', { botId: bot.id, title: board ? `${t('dashboard.title')}: ${board.name}` : t('dashboard.newBoard') });
         upsertThread(created);
         tid = created.id;
         setThreadId(tid);
-        writeSavedThread(board.id, bot.id, tid);
+        writeSavedThread(key, bot.id, tid);
       }
-      const prompt = `[Dashboard context: board "${board.name}", board_id="${board.id}". Use dashboard_list_cards(board_id="${board.id}") and dashboard_set_card(board_id="${board.id}", ...) to add, update, or remove cards on this dashboard.]\n\n${text}`;
+      if (!board) asked.current = true;
+      const prompt = !board
+        ? `[Dashboard context: the user is on the list of their dashboards and wants a new one. Make it with dashboard_create, named in the user's language, then add its cards with dashboard_set_card and the board_id it gives. Change one they already have only if they name it.]\n\n${text}`
+        : `[Dashboard context: board "${board.name}", board_id="${board.id}". Use dashboard_list_cards(board_id="${board.id}") and dashboard_set_card(board_id="${board.id}", ...) to add, update, or remove cards on this dashboard.]\n\n${text}`;
       await rpc('chat.send', { botId: bot.id, threadId: tid, text: prompt });
     } catch (e) {
       setDraft(text);
@@ -183,7 +214,7 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
         <header className="wf-chat-head" onClick={minimized ? toggle : undefined}>
           {minimized ? (bot ? <BotAvatar bot={bot} size={20} still /> : <BuilderMark className="wf-chat-mark" />) : null}
           <div className="wf-chat-title">
-            <strong dir="auto">{board.name}</strong>
+            <strong dir="auto">{minimized ? t(board ? 'labib.dock.dashboard.edit' : 'labib.dock.dashboard.build') : board?.name ?? t('dashboard.newBoard')}</strong>
             {working ? (
               <span className="wf-chat-status" role="status">
                 <StatusOrb state="working" size={12} />
@@ -208,7 +239,7 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
             type="button"
             className="wf-chat-chevron"
             aria-expanded={!minimized}
-            aria-label={minimized ? t('workflows.chat.expand') : t('workflows.chat.minimise')}
+            aria-label={minimized ? t(board ? 'labib.dock.dashboard.edit' : 'labib.dock.dashboard.build') : t('workflows.chat.minimise')}
             onClick={(e) => { e.stopPropagation(); toggle(); }}
           >
             <Icon icon={minimized ? ChevronUp : ChevronDown} size={16} />
@@ -226,7 +257,7 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
           {!bot ? (
             <p className="wf-chat-empty">{t('dashboard.chat.noAgent')}</p>
           ) : !visibleMessages.length ? (
-            <p className="wf-chat-empty">{t('dashboard.chat.empty', { name: board.name })}</p>
+            <p className="wf-chat-empty">{board ? t('dashboard.chat.empty', { name: board.name }) : t('labib.dash.chatEmpty')}</p>
           ) : (
             <div className="wf-chat-entries">
               {visibleMessages.map((m) => {
@@ -261,8 +292,8 @@ export function DashboardChat({ board }: { board: DashboardBoard }) {
               rows={1}
               value={draft}
               disabled={!bot}
-              placeholder={t('dashboard.chat.placeholder')}
-              aria-label={t('dashboard.chat.placeholder')}
+              placeholder={t(board ? 'dashboard.chat.placeholder' : 'labib.dash.chatPlaceholder')}
+              aria-label={t(board ? 'dashboard.chat.placeholder' : 'labib.dash.chatPlaceholder')}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
               className="wf-chat-field"

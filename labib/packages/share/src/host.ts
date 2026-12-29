@@ -19,8 +19,15 @@
  * the bot, the chat, sizes and times; never the key (it is the link) and never the page or its title (they may hold
  * anything the person's bot wrote).
  *
+ * A dashboard (`createDashboard`, feedback 2026-12-29 #5) keeps no copy: its link draws it as it is each time it is opened
+ * (`dashboardPage.ts`), and works no more once the dashboard is deleted.
+ *
+ * A link may ask for a password (`password.ts`; only its hash is kept): until the right one is typed the visitor sees a
+ * page that asks for it, with nothing of what is behind it, not even its title. The right one gets the page as the answer
+ * to that form (no cookie, so nothing stays in the visitor's browser); wrong ones are counted for the visitor and the link.
+ *
  * The public route (`request`, the headless gateway's edge, before the gateway itself): `GET`/`HEAD /p/<43-char key>`
- * alone, everything about it in `document.ts`. Any other path under `/p/` is a plain "not available"; any path outside
+ * alone (and a protected link's `POST` with its password), everything about it in `document.ts`. Any other path under `/p/` is a plain "not available"; any path outside
  * it is not this route's, so nothing else of the computer opens to the public through here. Each visitor has a budget
  * of their own, checked first; only a request within it and with a well-formed key counts against the computer's, so
  * one visitor can't use up everyone's.
@@ -30,9 +37,11 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { AGENT_SHARE, SHARE_KEY_RE, SHARE_LIMITS, type AgentSharePreview, type MethodParams, type MethodResult, type SharedPage } from '@appubot/protocol';
-import { BUSY, GONE, DONT_SHARE, SHARE, SHARE_ERRORS, askShareText, isShare, langOf, type ShareErrorCode } from './strings';
-import { PUBLIC_HEADERS, messageDocument, pagePreview, publicDocument } from './document';
+import { AGENT_SHARE, SHARE_KEY_RE, SHARE_LIMITS, type AgentSharePreview, type Dashboard, type MethodParams, type MethodResult, type SharedPage } from '@appubot/protocol';
+import { BUSY, GONE, DONT_SHARE, SHARE, SHARE_ERRORS, TRIES, askShareText, isShare, langOf, type ShareErrorCode } from './strings';
+import { LOCKED_HEADERS, PUBLIC_HEADERS, lockedDocument, messageDocument, pagePreview, publicDocument } from './document';
+import { DASHBOARD_PAGE_HEADERS, boardOf, dashboardDocument } from './dashboardPage';
+import { keepPassword, passwordFits, passwordIs, typedPassword, type KeptPassword } from './password';
 import { AGENT_PAGE_HEADERS, agentCardOf, agentDocument, agentPackageHeaders, readerLang, type AgentCard } from './agentPage';
 
 /** the folder in the computer's data folder */
@@ -70,6 +79,7 @@ export interface ShareCore {
       messages(id: string, o?: { before?: number; limit?: number }): { role: string; parts: PagePartLike[]; createdAt: number }[];
     };
     bots: { get(id: string): { name: string; memberId?: string } | undefined };
+    dashboard: { get(): Dashboard };
     agentBridge: {
       open(a: { botId: string; threadId: string }, q: { question: string; options: string[] }, timeoutSec: number, hooks?: AskHooks): Promise<{ answer: string; by?: ShareAnswerer } | null>;
     };
@@ -91,6 +101,7 @@ interface Kept {
   id: string;
   key: string;
   title: string;
+  /** the agent it came from; '' for a dashboard, which is nobody's */
   botId: string;
   threadId?: string;
   pageId: string;
@@ -101,10 +112,14 @@ interface Kept {
   /** the person's language when they allowed it: the footer's */
   lang?: 'en' | 'ar';
   /** LABIB: an agent the person shared (`createAgent`): its page's card; its package is `agents/<id>.zip` */
-  kind?: 'agent';
+  kind?: 'agent' | 'dashboard';
   agent?: AgentCard;
   /** the package's file name, as the download names it */
   slug?: string;
+  /** LABIB: a dashboard's link: which one */
+  boardId?: string;
+  /** LABIB: a protected link: its password's hash */
+  pw?: KeptPassword;
 }
 
 export interface ShareHostApi {
@@ -113,6 +128,12 @@ export interface ShareHostApi {
   createAgent(p: { botId: string; days?: number; pkg: Buffer; preview: AgentSharePreview; slug: string }, who: ShareCaller): SharedPage;
   /** a page the person shares from the rail's Pages: its link, made or the live one */
   createPage(p: MethodParams<'shares.createPage'>, who: ShareCaller): SharedPage;
+  /** a dashboard the computer's owner shares: its link, made or the live one */
+  createDashboard(p: MethodParams<'shares.createDashboard'>, who: ShareCaller): SharedPage;
+  /** a live link's password, set, changed or taken away */
+  setPassword(p: MethodParams<'shares.setPassword'>, who: ShareCaller): SharedPage;
+  /** what a link shows was deleted: its link stops (these pages', this dashboard's) */
+  dropped(o: { pageIds?: readonly string[]; boardId?: string }): void;
   /** the pages with a live link, by file id */
   sharedPageIds(): string[];
   list(who: ShareCaller): MethodResult<'shares.list'>;
@@ -199,7 +220,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
       core.log.warn(`share: couldn’t keep the links: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
-  const audit = (event: 'shared' | 'declined' | 'unanswered' | 'revoked' | 'expired', f: Record<string, unknown>) => {
+  const audit = (event: 'shared' | 'declined' | 'unanswered' | 'revoked' | 'expired' | 'password', f: Record<string, unknown>) => {
     try {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
       rotateShareAudit(auditFile);
@@ -216,12 +237,17 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     try { rmSync(agentFile(s.id), { force: true }); } catch { /* gone */ }
   };
 
-  /** expired links leave (their page file with them) */
+  /** a dashboard's own name now, or nothing once it is gone (deleted here, or on the person's other computer) */
+  const boardName = (s: Kept): string | undefined => {
+    try { return s.boardId ? boardOf(core.s.dashboard.get(), s.boardId)?.board.name : undefined; } catch { return s.title; }
+  };
+  const live = (s: Kept): boolean => s.expiresAt > now() && (s.kind !== 'dashboard' || boardName(s) !== undefined);
+
+  /** expired links leave (their page file with them), and those of a dashboard that is gone */
   const sweep = () => {
-    const t = now();
-    const gone = shares.filter((s) => s.expiresAt <= t);
+    const gone = shares.filter((s) => !live(s));
     if (!gone.length) return;
-    shares = shares.filter((s) => s.expiresAt > t);
+    shares = shares.filter((s) => !gone.includes(s));
     for (const s of gone) { drop(s); audit('expired', { id: s.id, botId: s.botId }); }
     save();
   };
@@ -231,24 +257,23 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
 
   const publicBase = (): string => (core.deps.cloud?.publicUrl ?? '').replace(/\/+$/, '');
   const view = (s: Kept): SharedPage => {
-    const bot = core.s.bots.get(s.botId);
+    const bot = s.botId ? core.s.bots.get(s.botId) : undefined;
     return {
-      id: s.id, kind: s.kind ?? 'page', title: s.title, url: `${publicBase()}${SHARE_PATH}${s.key}`, botId: s.botId, ...(bot ? { botName: bot.name } : {}),
-      ...(s.threadId ? { threadId: s.threadId } : {}), bytes: s.bytes, views: s.views, createdAt: s.createdAt, expiresAt: s.expiresAt,
+      id: s.id, kind: s.kind ?? 'page', title: boardName(s) ?? s.title, url: `${publicBase()}${SHARE_PATH}${s.key}`, ...(s.botId ? { botId: s.botId } : {}), ...(bot ? { botName: bot.name } : {}),
+      ...(s.threadId ? { threadId: s.threadId } : {}), ...(s.pageId ? { pageId: s.pageId } : {}), ...(s.boardId ? { boardId: s.boardId } : {}), ...(s.pw ? { password: true } : {}), bytes: s.bytes, views: s.views, createdAt: s.createdAt, expiresAt: s.expiresAt,
     };
   };
 
   /** the links a caller may see: a bot its own, a team member their own bots', the person every one */
   const visible = (who: ShareCaller): Kept[] => {
-    const t = now();
-    const live = shares.filter((s) => s.expiresAt > t);
+    const all = shares.filter(live);
     if (who.role === 'agent') {
       if (!who.agent) throw fail('forbidden', 'No agent session.');
-      return live.filter((s) => s.botId === who.agent!.botId);
+      return all.filter((s) => s.botId === who.agent!.botId);
     }
     if (who.role === 'limited') throw refuse('share_forbidden');
-    if (who.member) return live.filter((s) => core.s.bots.get(s.botId)?.memberId === who.member);
-    return live;
+    if (who.member) return all.filter((s) => !!s.botId && core.s.bots.get(s.botId)?.memberId === who.member);
+    return all;
   };
 
   /** when this bot showed that page in that chat (its message's time), or undefined when it didn't */
@@ -285,7 +310,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     }
     sweep();
     // the same page already shared by this bot: its link, with nothing new to allow
-    const already = shares.find((s) => s.pageId === p.pageId && s.botId === a.botId);
+    const already = shares.find((s) => !!s.pageId && s.pageId === p.pageId && s.botId === a.botId);
     if (already) { core.s.files.setInPages(p.pageId, true); return { status: 'shared', share: view(already) }; }
     if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared pages. Ask the person to revoke some in Settings › Shared pages.`);
     const bytes = statSync(rec.storedPath).size;
@@ -355,6 +380,65 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     return view(s);
   }
 
+  const checkPassword = (password: string | undefined): void => { if (password !== undefined && !passwordFits(password)) throw refuse('share_password'); };
+
+  /** the link with this password from now on, or with none */
+  function protect(s: Kept, password: string | null, who: ShareCaller): SharedPage {
+    const next: Kept = { ...s };
+    if (password === null) delete next.pw; else next.pw = keepPassword(password);
+    shares = shares.map((x) => (x.id === s.id ? next : x));
+    save();
+    audit('password', { id: s.id, on: password !== null, by: { role: who.role, ...(who.member ? { member: who.member } : {}) } });
+    return view(next);
+  }
+
+  function setPassword(p: MethodParams<'shares.setPassword'>, who: ShareCaller): MethodResult<'shares.setPassword'> {
+    if (who.role !== 'owner' && who.role !== 'full') throw refuse('share_forbidden');
+    checkPassword(p.password ?? undefined);
+    const s = visible(who).find((x) => x.id === p.id);
+    if (!s) throw refuse('share_not_found');
+    // an agent's link is read by Labib itself (`bots.share.preview`), which has nowhere to type a password
+    if (s.kind === 'agent') throw fail('invalid_params', 'An agent’s link takes no password.');
+    return protect(s, p.password, who);
+  }
+
+  /**
+   * One dashboard (feedback 2026-12-29 #5). The board is the whole computer's, so only its owner puts it in public, not a
+   * team member. No copy is kept: a visitor gets it as it is then. The same dashboard again: its live link.
+   */
+  function createDashboard(p: MethodParams<'shares.createDashboard'>, who: ShareCaller): SharedPage {
+    if (who.role !== 'owner' && who.role !== 'full') throw fail('forbidden', 'Only the person shares a dashboard.');
+    if (who.member) throw refuse('share_dashboard_owner');
+    if (!publicBase()) throw fail('unavailable', 'This computer doesn’t know its public address yet. Try again in a minute.');
+    checkPassword(p.password);
+    const found = boardOf(core.s.dashboard.get(), p.boardId);
+    if (!found) throw refuse('share_not_found');
+    sweep();
+    const already = shares.find((s) => s.kind === 'dashboard' && s.boardId === p.boardId);
+    if (already) return p.password ? protect(already, p.password, who) : view(already);
+    if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared links. Revoke some in Settings › Shared pages.`);
+    const days = Math.min(Math.max(1, p.days ?? SHARE_LIMITS.daysDefault), SHARE_LIMITS.daysMax);
+    const t = now();
+    const s: Kept = {
+      id: newShareId(), key: newShareKey(), kind: 'dashboard', boardId: p.boardId, title: found.board.name.slice(0, 120), botId: '', pageId: '', bytes: 0, views: 0,
+      createdAt: t, expiresAt: t + days * DAY_MS, lang: langOf(core.deps.systemLanguage?.()), ...(p.password ? { pw: keepPassword(p.password) } : {}),
+    };
+    shares = [...shares, s];
+    save();
+    audit('shared', { id: s.id, kind: 'dashboard', boardId: p.boardId, days, ...(s.pw ? { password: true } : {}), by: { role: who.role }, expiresAt: new Date(s.expiresAt).toISOString() });
+    core.log.info(`share: dashboard ${s.id} shared until ${new Date(s.expiresAt).toISOString()}`);
+    return view(s);
+  }
+
+  function dropped(o: { pageIds?: readonly string[]; boardId?: string }): void {
+    const pages = new Set(o.pageIds ?? []);
+    const gone = shares.filter((s) => (!s.kind && pages.has(s.pageId)) || (!!o.boardId && s.boardId === o.boardId));
+    if (!gone.length) return;
+    shares = shares.filter((s) => !gone.includes(s));
+    for (const s of gone) { drop(s); audit('revoked', { id: s.id, botId: s.botId, by: 'deleted' }); }
+    save();
+  }
+
   /**
    * A page the person shares from the rail's Pages (owner feedback, 2026-12-19 #4): their click is the approval, as an
    * agent's share is, so there is no card. Checked by who calls (never a bot, never a limited device; a team member
@@ -364,14 +448,15 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
   function createPage(p: MethodParams<'shares.createPage'>, who: ShareCaller): MethodResult<'shares.createPage'> {
     if (who.role !== 'owner' && who.role !== 'full') throw fail('forbidden', 'Only the person shares a page from Pages.');
     if (!publicBase()) throw fail('unavailable', 'This computer doesn’t know its public address yet. Try again in a minute.');
+    checkPassword(p.password);
     const rec = core.s.files.getRecord(p.pageId);
     const botId = rec?.threadId ? core.s.threads.get(rec.threadId)?.botId : undefined;
     const at = rec?.threadId && botId ? shownAt(rec.threadId, p.pageId) : undefined;
     if (!rec || !botId || rec.mimeType !== 'text/html' || at === undefined || !existsSync(rec.storedPath)) throw refuse('share_not_found');
     if (who.member && core.s.bots.get(botId)?.memberId !== who.member) throw refuse('share_not_found');
     sweep();
-    const already = shares.find((s) => s.kind !== 'agent' && s.pageId === p.pageId);
-    if (already) { core.s.files.setInPages(p.pageId, true); return view(already); }
+    const already = shares.find((s) => !s.kind && s.pageId === p.pageId);
+    if (already) { core.s.files.setInPages(p.pageId, true); return p.password ? protect(already, p.password, who) : view(already); }
     if (shares.length >= SHARE_LIMITS.liveMax) throw fail('limit', `This computer already has ${SHARE_LIMITS.liveMax} shared links. Revoke some in Settings › Shared pages.`);
     const bytes = statSync(rec.storedPath).size;
     if (bytes > SHARE_LIMITS.pageBytesMax) throw fail('too_large', `The page is ${Math.ceil(bytes / 1000)} KB; a shared page may be ${SHARE_LIMITS.pageBytesMax / 1_000_000} MB at most.`);
@@ -381,12 +466,13 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     const s: Kept = {
       id: newShareId(), key: newShareKey(), title: (rec.caption || rec.name).trim().slice(0, 120) || 'Page', botId, threadId: rec.threadId,
       pageId: p.pageId, bytes: Buffer.byteLength(html), views: 0, createdAt: t, expiresAt: t + days * DAY_MS, lang: langOf(core.deps.systemLanguage?.()),
+      ...(p.password ? { pw: keepPassword(p.password) } : {}),
     };
     mkdirSync(pagesDir, { recursive: true, mode: 0o700 });
     writePrivate(pageFile(s.id), html);
     shares = [...shares, s];
     save();
-    audit('shared', { id: s.id, botId, threadId: rec.threadId, pageId: p.pageId, bytes: s.bytes, days, by: { role: who.role, ...(who.member ? { member: who.member } : {}) }, expiresAt: new Date(s.expiresAt).toISOString() });
+    audit('shared', { id: s.id, botId, threadId: rec.threadId, pageId: p.pageId, bytes: s.bytes, days, ...(s.pw ? { password: true } : {}), by: { role: who.role, ...(who.member ? { member: who.member } : {}) }, expiresAt: new Date(s.expiresAt).toISOString() });
     core.s.files.setInPages(p.pageId, true);
     core.log.info(`share: ${s.id} shared from Pages until ${new Date(s.expiresAt).toISOString()}`);
     return view(s);
@@ -408,6 +494,8 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
 
   const perVisitor = new PerMinute(SHARE_LIMITS.viewsPerMinutePerVisitor, now);
   const perComputer = new PerMinute(SHARE_LIMITS.viewsPerMinutePerComputer, now);
+  const triesOfVisitor = new PerMinute(SHARE_LIMITS.passwordTriesPerVisitor, now);
+  const triesOfLink = new PerMinute(SHARE_LIMITS.passwordTriesPerLink, now);
   let viewsDirty = false;
   const viewsTimer = setInterval(() => { if (viewsDirty) { viewsDirty = false; save(); } }, 60_000);
   viewsTimer.unref?.();
@@ -434,7 +522,7 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     // encoding under /p/ reaches anything else of the computer
     const path = (req.url ?? '/').split('?')[0]!.split('#')[0]!;
     if (path !== '/p' && !path.startsWith(SHARE_PATH)) return false;
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'POST') {
       answer(req, res, 405, messageDocument(GONE), { allow: 'GET, HEAD' });
       return true;
     }
@@ -448,16 +536,54 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     if (!perComputer.hit('all')) return busy();
     const s = findByKey(key);
     // LABIB: a shared agent: its own page in the reader's language, or its package (`?get=package`, what the app fetches)
-    if (s?.kind === 'agent') return agentRequest(req, res, s);
-    let html: string | null = null;
-    if (s) { try { html = readFileSync(pageFile(s.id), 'utf8'); } catch { html = null; } }
-    if (!s || html === null) {
-      answer(req, res, 404, messageDocument(GONE));
+    if (s?.kind === 'agent' && req.method !== 'POST') return agentRequest(req, res, s);
+    if (req.method === 'POST') {
+      // only a protected link takes a post: its password, and the page is the answer
+      if (!s?.pw) { req.resume(); answer(req, res, s ? 405 : 404, messageDocument(GONE), s ? { allow: 'GET, HEAD' } : {}); return true; }
+      void unlock(req, res, s, ip);
       return true;
     }
-    if (req.method === 'GET') { s.views++; viewsDirty = true; }
-    answer(req, res, 200, publicDocument(html, s.title, s.lang ?? 'en'));
+    if (s?.pw) { answer(req, res, 200, lockedDocument(), LOCKED_HEADERS); return true; }
+    show(req, res, s);
     return true;
+  }
+
+  async function unlock(req: IncomingMessage, res: ServerResponse, s: Kept, ip: string): Promise<void> {
+    const tooMany = () => answer(req, res, 429, messageDocument(TRIES), { 'retry-after': '60' });
+    // counted before the password is looked at, so guesses sent together don't slip past
+    if (!triesOfVisitor.hit(`${s.id} ${ip}`) || !triesOfLink.hit(s.id)) { req.resume(); tooMany(); return; }
+    const typed = await typedPassword(req);
+    const right = typed !== null && typed !== '' && await passwordIs(s.pw!, typed);
+    if (res.destroyed) return;
+    // the link as it is by now: revoked, or its password changed, while this one was read
+    const still = shares.find((x) => x.id === s.id);
+    if (!still || still.pw?.hash !== s.pw!.hash) { answer(req, res, 404, messageDocument(GONE)); return; }
+    if (!right) { answer(req, res, 403, lockedDocument(true), LOCKED_HEADERS); return; }
+    show(req, res, still);
+  }
+
+  /** the page behind the link, or "not available" */
+  function show(req: IncomingMessage, res: ServerResponse, s: Kept | undefined): void {
+    let html: string | null = null;
+    const lang = s?.lang ?? 'en';
+    if (s?.kind === 'dashboard') {
+      try {
+        const found = boardOf(core.s.dashboard.get(), s.boardId!);
+        html = found ? dashboardDocument(found.board, found.cards, { lang, picture: pictureOf }) : null;
+      } catch (e) { core.log.warn(`share: ${s.id} could not be drawn: ${e instanceof Error ? e.message : String(e)}`); }
+    } else if (s) {
+      try { html = publicDocument(readFileSync(pageFile(s.id), 'utf8'), s.title, lang); } catch { html = null; }
+    }
+    if (!s || html === null) { answer(req, res, 404, messageDocument(GONE)); return; }
+    if (req.method !== 'HEAD') { s.views++; viewsDirty = true; }
+    answer(req, res, 200, html, s.kind === 'dashboard' ? DASHBOARD_PAGE_HEADERS : {});
+  }
+
+  /** a picture the computer keeps, for a dashboard's page */
+  function pictureOf(fileId: string): { mimeType: string; bytes: Buffer } | null {
+    const rec = core.s.files.getRecord(fileId);
+    if (!rec) return null;
+    try { return { mimeType: rec.mimeType, bytes: readFileSync(rec.storedPath) }; } catch { return null; }
   }
 
   function agentRequest(req: IncomingMessage, res: ServerResponse, s: Kept): boolean {
@@ -482,8 +608,11 @@ export function createShareHost(core: ShareCore, o: ShareHostOptions): ShareHost
     create,
     createAgent,
     createPage,
-    sharedPageIds: () => shares.filter((s) => s.kind !== 'agent' && s.expiresAt > now()).map((s) => s.pageId),
-    list: (who) => ({ items: visible(who).sort((a, b) => b.createdAt - a.createdAt).map(view) }),
+    createDashboard,
+    setPassword,
+    dropped,
+    sharedPageIds: () => shares.filter((s) => !s.kind && s.expiresAt > now()).map((s) => s.pageId),
+    list: (who) => ({ items: visible(who).sort((a, b) => b.createdAt - a.createdAt).map(view), passwords: true }),
     revoke,
     request,
     stop: () => { clearInterval(timer); clearInterval(viewsTimer); if (viewsDirty) save(); },

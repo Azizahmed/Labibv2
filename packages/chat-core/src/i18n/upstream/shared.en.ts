@@ -207,6 +207,8 @@ export const en = {
   'shared.trail.changedDashboardLive': 'Changing the Dashboard',
   'shared.trail.removedDashboardCard': 'Removed a Dashboard card',
   'shared.trail.removedDashboardCardLive': 'Removing a Dashboard card',
+  'shared.trail.createdDashboard': 'Made a dashboard',
+  'shared.trail.createdDashboardLive': 'Making a dashboard',
   'shared.trail.listedWorkflows': 'Listed the workflows',
   'shared.trail.listedWorkflowsLive': 'Listing the workflows',
   'shared.trail.readWorkflow': 'Read a workflow',

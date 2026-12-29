@@ -96,6 +96,8 @@ export const SERVER_WORDS_EN: Table = {
   // a cloud computer's share links (labib/packages/share strings.ts `SHARE_ERRORS`, the same words)
   'labib.server.error.share_forbidden': 'Shared pages are managed from your own devices with full access.',
   'labib.server.error.share_not_found': 'That shared page isn’t there any more.',
+  'labib.server.error.share_dashboard_owner': 'Only the owner of this computer can share a dashboard.',
+  'labib.server.error.share_password': 'The password needs 6 to 128 characters.',
   'labib.server.error.share_answer_forbidden': 'Only the agent’s owner can allow sharing this page, from a device with full access.',
   'labib.server.error.unknown_method': 'That computer doesn’t know how to do this yet. Update Labib on it.',
   'labib.server.error.busy': 'It’s busy right now. Try again in a moment.',
@@ -206,6 +208,8 @@ export const SERVER_WORDS_AR: Table = {
   'labib.server.error.update_required': 'يحتاج هذا الإجراء إلى إصدار أحدث من لبيب. حدّث التطبيق ثم أعد المحاولة.',
   'labib.server.error.share_forbidden': 'تُدار الصفحات المشتركة من الأجهزة ذات الوصول الكامل.',
   'labib.server.error.share_not_found': 'لم تعد هذه الصفحة المشتركة موجودة.',
+  'labib.server.error.share_dashboard_owner': 'مشاركة لوحة المعلومات متاحة لصاحب الكمبيوتر فقط.',
+  'labib.server.error.share_password': 'كلمة المرور من 6 إلى 128 حرفا.',
   'labib.server.error.share_answer_forbidden': 'يوافق على مشاركة هذه الصفحة صاحب الوكيل فقط، من جهاز له وصول كامل.',
   'labib.server.error.unknown_method': 'إصدار لبيب على ذلك الكمبيوتر لا يدعم هذا الإجراء. حدّثه ثم أعد المحاولة.',
   'labib.server.error.busy': 'مشغول الآن. أعد المحاولة بعد لحظة.',

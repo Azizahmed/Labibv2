@@ -528,6 +528,8 @@ export const FileAttachmentSchema = z.object({
   // LABIB: a page (`show_page`): whether Pages lists it (feedback 2026-12-28 #5); none from a computer before the mark, whose
   // Pages lists every page
   inPages: z.boolean().optional(),
+  // LABIB: a page the person deleted: its card in the chat says so (feedback 2026-12-29 #3)
+  deleted: z.boolean().optional(),
 });
 export type FileAttachment = z.infer<typeof FileAttachmentSchema>;
 

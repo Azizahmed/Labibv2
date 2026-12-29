@@ -6,12 +6,13 @@
 .wf { box-sizing: border-box; position: relative; min-height: 100%; background: var(--page); color: var(--ink); font-size: 17px; line-height: 1.65; }
 .wf *, .wf *::before { box-sizing: border-box; }
 /* a fixed distance from the top, so the faces stay where they are while the words under them change */
-.wf-stage { display: grid; grid-template-columns: minmax(0, 440px); justify-content: center; padding: max(72px, calc(50vh - 220px)) 16px 32px; }
+/* these two names are the front's own: as wf-head and wf-stage they moved the workflow steps' titles and board, on the web app only (2026-12-29) */
+.front-stage { display: grid; grid-template-columns: minmax(0, 440px); justify-content: center; padding: max(72px, calc(50vh - 220px)) 16px 32px; }
 .wf.short { min-height: 0; }
-.wf.short .wf-stage { padding-top: 72px; }
+.wf.short .front-stage { padding-top: 72px; }
 .wf-top { display: flex; justify-content: center; align-items: flex-end; height: 138px; overflow: hidden; margin-bottom: -1px; }
 .wf-top > .mark { margin-bottom: -34px; }
-.wf-stage > .mark-scene { margin-bottom: -1px; padding-inline: 16px; }
+.front-stage > .mark-scene { margin-bottom: -1px; padding-inline: 16px; }
 .wf-ground { height: 100%; overflow-y: auto; }
 .wf-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; min-height: 158px; padding: clamp(24px, 5vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--raised); text-align: start; }
 .wf h1 { margin: 0; font: inherit; font-family: var(--font-heading, inherit); font-weight: 700; font-size: clamp(24px, 5vw, 30px); line-height: 1.3; text-wrap: balance; }
@@ -24,9 +25,9 @@
 .wf-btn.main:hover { filter: brightness(.96); }
 .wf-btn.main:active { transform: translate(4px, 4px); box-shadow: none; }
 .wf-btn:focus-visible { outline: 2px solid var(--deep); outline-offset: 3px; }
-.wf-head { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 40px); }
+.front-head { position: absolute; inset-inline: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px clamp(16px, 4vw, 40px); }
 @media (max-width: 480px) {
-  .wf-stage { padding-top: max(72px, calc(42vh - 200px)); }
+  .front-stage { padding-top: max(72px, calc(42vh - 200px)); }
   .wf-top { height: 118px; }
   .wf-top > .mark { width: 124px; margin-bottom: -30px; }
   .wf-card { padding: 24px 20px; }

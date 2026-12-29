@@ -71,7 +71,8 @@ describe('the icon rail', () => {
   });
 
   it('has its words in English and in Arabic', async () => {
-    expect(Object.keys(RAIL_AR).sort()).toEqual(Object.keys(RAIL_EN).sort());
+    // Arabic counts with more forms than English (zero, two, few, many)
+    expect(Object.keys(RAIL_AR).filter((k) => !/_(zero|two|few|many)$/.test(k)).sort()).toEqual(Object.keys(RAIL_EN).sort());
     setLocale('en');
     expect(t('labib.rail.label')).toBe('Quick actions');
     expect(t('labib.rail.chats.hide')).toBe('Hide chats');

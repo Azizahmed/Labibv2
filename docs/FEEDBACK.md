@@ -808,6 +808,18 @@ Take care:
 
 Logged first ("just log them for now"), then the owner said to build, on 2026-12-29: "start building". Branch `feat/dark-pages-dashboards`.
 
+**Status, 2026-12-29:** all five are built and seen on screen with sample data. Not merged, not published. The app, the phone and the cloud computers get them in the next version, and What's new is written then.
+
+| # | Built | To know |
+|---|---|---|
+| 1 | The dark look from the owner's greys, in the app, web app, phone and website, and shared pages | The phone's look was tested in code, not seen on a phone |
+| 2 | The nine Arabic theme names | |
+| 3 | The menu on a page (right click, "…", its tab): open, share, save, go to the chat, remove, delete. One share window with a password, an end date, Copy and Stop | The password and deleting for good need the cloud computer's next image. A page changed after sharing keeps its old version at its link |
+| 4 | "Build" and "Edit this" in the three small chat boxes, with the agent's face | |
+| 5 | The list of dashboards, tabs, rename, delete, sharing with the latest numbers; agents make a dashboard when asked | Diagrams, and pictures linked from other sites, are also left out of a shared dashboard, besides interactive cards, video and sound. Sharing one needs the cloud computer's next image |
+
+Found and fixed on the way: Pages said "No pages" when the list could not be read (it now says so and reads it again); and on the web app only, the titles of workflow steps sat on top of their fields.
+
 ### 1. The dark theme is too dark; use the dark colours of the owner's T3 Code theme
 
 **Area:** the app's dark look
