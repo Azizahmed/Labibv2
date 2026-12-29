@@ -22,7 +22,7 @@ export const RELEASES: readonly ReleaseNotes[] = [
         id: 'new-logo-and-themes',
         title: 'A new logo, and themes that colour everything',
         description: 'Labib’s logo is now charcoal with two white eyes. The theme you choose also colours your messages and what is inside them. Light Mono is the default.',
-        ar: { title: 'شعار جديد وسمات تلوّن كل شيء', description: 'شعار لبيب الآن فحمي بعينين بيضاوين. والسمة المختارة تلوّن الرسائل وما بداخلها أيضا. السمة الأساسية هي Mono الفاتحة.' },
+        ar: { title: 'شعار جديد وسمات تلوّن كل شيء', description: 'شعار لبيب الآن فحمي بعينين بيضاوين. والسمة المختارة تلوّن الرسائل وما بداخلها أيضا. السمة الأساسية هي «أحادي» الفاتحة.' },
       },
       {
         id: 'pages-you-asked-for',

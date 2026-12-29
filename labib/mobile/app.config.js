@@ -13,7 +13,7 @@ const path = require('node:path');
 const MARK_TILE = '#2e3136';
 /** the app's page, light and dark (src/core/theme.ts MONO): the splash and the window behind the app */
 const PAGE_LIGHT = '#fcfcfc';
-const PAGE_DARK = '#151515';
+const PAGE_DARK = '#262624';
 
 const fileFor = (envName, fallback) => {
   const fromEnv = process.env[envName];

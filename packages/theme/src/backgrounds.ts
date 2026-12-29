@@ -34,14 +34,14 @@ export interface Background {
 export const DEFAULT_BACKGROUND: BackgroundId = 'neutral';
 
 export const BACKGROUNDS: readonly Background[] = [
-  { id: 'neutral', name: 'Neutral', light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff' }, dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c' } }, // LABIB: Mono's tones, the default theme
-  { id: 'slate', name: 'Slate', light: { side: '#e9eef4', page: '#fafcff', raised: '#ffffff' }, dark: { side: '#0a0e14', page: '#13171d', raised: '#182029' } },
-  { id: 'ocean', name: 'Ocean', light: { side: '#e6eff1', page: '#f9fdfe', raised: '#ffffff' }, dark: { side: '#081011', page: '#10191b', raised: '#132225' } },
-  { id: 'moss', name: 'Moss', light: { side: '#e9f0ea', page: '#fafdfb', raised: '#ffffff' }, dark: { side: '#0a100b', page: '#131914', raised: '#18221a' } },
-  { id: 'cocoa', name: 'Cocoa', light: { side: '#f3ece7', page: '#fefcf9', raised: '#ffffff' }, dark: { side: '#120d08', page: '#1c1611', raised: '#261d15' } },
-  { id: 'rose', name: 'Rose', light: { side: '#f4ebec', page: '#fffbfb', raised: '#ffffff' }, dark: { side: '#130c0d', page: '#1d1515', raised: '#281b1c' } },
-  { id: 'plum', name: 'Plum', light: { side: '#f0ebf2', page: '#fdfbfe', raised: '#ffffff' }, dark: { side: '#100c12', page: '#1a151b', raised: '#231c26' } },
-  { id: 'indigo', name: 'Indigo', light: { side: '#ebedf7', page: '#fbfcff', raised: '#ffffff' }, dark: { side: '#0c0d16', page: '#15161f', raised: '#1c1e2d' } },
+  { id: 'neutral', name: 'Neutral', light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff' }, dark: { side: '#1f1e1d', page: '#262624', raised: '#30302e' } }, // LABIB: Mono's tones, the default theme
+  { id: 'slate', name: 'Slate', light: { side: '#e9eef4', page: '#fafcff', raised: '#ffffff' }, dark: { side: '#1a1f25', page: '#22262d', raised: '#28313a' } },
+  { id: 'ocean', name: 'Ocean', light: { side: '#e6eff1', page: '#f9fdfe', raised: '#ffffff' }, dark: { side: '#172021', page: '#1e282a', raised: '#233336' } },
+  { id: 'moss', name: 'Moss', light: { side: '#e9f0ea', page: '#fafdfb', raised: '#ffffff' }, dark: { side: '#1a201b', page: '#212822', raised: '#29332b' } },
+  { id: 'cocoa', name: 'Cocoa', light: { side: '#f3ece7', page: '#fefcf9', raised: '#ffffff' }, dark: { side: '#231d18', page: '#2b251f', raised: '#372e25' } },
+  { id: 'rose', name: 'Rose', light: { side: '#f4ebec', page: '#fffbfb', raised: '#ffffff' }, dark: { side: '#241c1d', page: '#2c2323', raised: '#3a2c2d' } },
+  { id: 'plum', name: 'Plum', light: { side: '#f0ebf2', page: '#fdfbfe', raised: '#ffffff' }, dark: { side: '#211c23', page: '#29242a', raised: '#342d37' } },
+  { id: 'indigo', name: 'Indigo', light: { side: '#ebedf7', page: '#fbfcff', raised: '#ffffff' }, dark: { side: '#1c1d27', page: '#24252f', raised: '#2c2f3f' } },
 ];
 
 export function isBackgroundId(value: unknown): value is BackgroundId {

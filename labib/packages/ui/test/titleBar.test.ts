@@ -63,7 +63,7 @@ describe('reading the corner', () => {
 
   it('falls back to the window’s own background where nothing on the page is opaque', () => {
     expect(cornerColors(page(null, { ink: '#1c1c1c' }))?.color).toBe('#fcfcfc');
-    expect(cornerColors(page(chain(['x', 'transparent']), { ink: '#fcfcfc', dark: true }))?.color).toBe('#151515');
+    expect(cornerColors(page(chain(['x', 'transparent']), { ink: '#fcfcfc', dark: true }))?.color).toBe('#262624');
   });
 
   it('reads inside the buttons’ block at the top right, clear of the edge', () => {

@@ -82,7 +82,7 @@ export interface Palette {
 /** The desktop's Mono: the sidebar, the page, what is raised on it, the ink and the accent. */
 export const MONO = {
   light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e' },
-  dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c', ink: '#f5f5f5', accent: '#c8c8c8' },
+  dark: { side: '#1f1e1d', page: '#262624', raised: '#30302e', ink: '#eceae2', accent: '#c2c0b6' },
 } as const;
 
 const rgba = (hex: string, alpha: number): string => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;

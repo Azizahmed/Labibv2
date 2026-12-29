@@ -162,21 +162,21 @@
 .dark {
   --ab-glass-opacity: 20%;
   /* LABIB: Mono's, as above */
-  --ab-tone-side: #0b0b0b; --ab-tone-page: #151515; --ab-tone-raised: #1c1c1c; --ab-inverse: #151515;
-  --ab-fg: #f5f5f5; --ab-fg-2: color-mix(in srgb, #f5f5f5 78%, transparent); --ab-muted: color-mix(in srgb, #f5f5f5 58%, transparent);
-  --ab-hairline: color-mix(in srgb, #f5f5f5 9%, transparent); --ab-border: color-mix(in srgb, #f5f5f5 7.2%, transparent);
-  --ab-border-subtle: color-mix(in srgb, #f5f5f5 4.6%, transparent); --ab-surface-border: color-mix(in srgb, #f5f5f5 4%, transparent);
-  --ab-surface-2: color-mix(in srgb, #f5f5f5 5.6%, transparent); --ab-surface-3: color-mix(in srgb, #f5f5f5 10%, transparent);
-  --ab-accent: #c8c8c8; --ab-on-accent: #1a1a1a; --ab-accent-strong: #c8c8c8; --ab-accent-soft: color-mix(in srgb, #c8c8c8 16%, transparent);
-  --ab-link: #c8c8c8; --ab-ring: color-mix(in srgb, #c8c8c8 65%, transparent);
-  --ab-primary: #c8c8c8; --ab-primary-fg: #1a1a1a; --ab-knob: #000000; --ab-unread: #c8c8c8;
-  --ab-sent: #c8c8c8; --ab-sent-fg: #1a1a1a; --ab-sent-well: #b3b3b3; --ab-sent-muted: color-mix(in srgb, #1a1a1a 74%, transparent);
-  --ab-agent-bubble: color-mix(in srgb, #c8c8c8 13%, transparent); --ab-user-bubble: color-mix(in srgb, #c8c8c8 8%, transparent);
-  --ab-code-bg: color-mix(in srgb, #c8c8c8 10%, transparent);
+  --ab-tone-side: #1f1e1d; --ab-tone-page: #262624; --ab-tone-raised: #30302e; --ab-inverse: #262624;
+  --ab-fg: #eceae2; --ab-fg-2: color-mix(in srgb, #eceae2 78%, transparent); --ab-muted: color-mix(in srgb, #eceae2 68%, transparent);
+  --ab-hairline: color-mix(in srgb, #eceae2 9%, transparent); --ab-border: color-mix(in srgb, #eceae2 7.2%, transparent);
+  --ab-border-subtle: color-mix(in srgb, #eceae2 4.6%, transparent); --ab-surface-border: color-mix(in srgb, #eceae2 4%, transparent);
+  --ab-surface-2: color-mix(in srgb, #eceae2 5.6%, transparent); --ab-surface-3: color-mix(in srgb, #eceae2 10%, transparent);
+  --ab-accent: #c2c0b6; --ab-on-accent: #1a1a1a; --ab-accent-strong: #c2c0b6; --ab-accent-soft: color-mix(in srgb, #c2c0b6 16%, transparent);
+  --ab-link: #c2c0b6; --ab-ring: color-mix(in srgb, #c2c0b6 65%, transparent);
+  --ab-primary: #c2c0b6; --ab-primary-fg: #1a1a1a; --ab-knob: #000000; --ab-unread: #c2c0b6;
+  --ab-sent: #393937; --ab-sent-fg: #eceae2; --ab-sent-well: #4e4e4c; --ab-sent-muted: color-mix(in srgb, #eceae2 74%, transparent);
+  --ab-agent-bubble: color-mix(in srgb, #c2c0b6 6.5%, transparent); --ab-user-bubble: color-mix(in srgb, #c2c0b6 8%, transparent);
+  --ab-code-bg: #1f1e1d;
 
   --ab-popover: color-mix(in srgb, var(--ab-tone-raised) clamp(55%, calc(95% + var(--ab-solid-boost, 0) * 40%), 100%), transparent);
   --ab-success:#90c85b; --ab-success-soft:rgba(144,200,91,.16); --ab-warning:#ffb94a; --ab-warning-soft:rgba(255,185,74,.16); --ab-attention:#ffb94a;
-  --ab-danger:#e02e2a; --ab-danger-soft:rgba(224,46,42,.16);
+  --ab-danger:#f27d76; --ab-danger-soft:rgba(242,125,118,.13); /* LABIB: AppuBot's #e02e2a read 2.6 to 1 on the lighter gray */
   /* the composer: the raised tone, all but solid (Glass opacity lets the chat through it, down to 10%) */
   --ab-composer: color-mix(in srgb, var(--ab-tone-raised) clamp(10%, calc(96% + var(--ab-solid-boost, 0) * 86%), 100%), transparent);
   --ab-composer-shadow: 0 6px 24px -10px rgba(0,0,0,.30);

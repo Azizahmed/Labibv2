@@ -69,7 +69,7 @@ export function SelectionBar({ count, face, canDownload, canDelete, move, onDown
             <motion.div key="confirm" {...FADE} layout="position" className="relative flex items-center gap-1">
               <span className="pe-2 text-ui font-[620] whitespace-nowrap">{tn('library.deleteMany', count)}</span>
               <Button size="sm" variant="ghost" onClick={onCancel}>{t('common.cancel')}</Button>
-              <Button ref={confirm} size="sm" onClick={onConfirm} className="bg-danger text-white hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{t('common.delete')}</Button>
+              <Button ref={confirm} size="sm" onClick={onConfirm} className="bg-danger text-[var(--ab-inverse)] hover:bg-[color-mix(in_srgb,var(--ab-danger)_88%,black)]">{t('common.delete')}</Button>
             </motion.div>
           ) : (
             <motion.div key="working" {...FADE} layout="position" className="relative flex h-8 items-center pe-3">

@@ -56,8 +56,8 @@ export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {
 const THEME_LIGHT = '--fg:#1c1c1c;--muted:rgba(28,28,28,.6);--bg:#ffffff;--surface:rgba(28,28,28,.04);--surface-2:rgba(28,28,28,.07);--border:rgba(28,28,28,.1);'
   + `--accent:${LABIB_ACCENT.light};--link:${LABIB_ACCENT.light};`
   + '--c1:#C88840;--c2:#2e8eff;--c3:#3f9f1f;--c4:#B06030;--c5:#8a5cf6;--c6:#e0457b;color-scheme:light;';
-const THEME_DARK = `--bg:${LABIB_TOKENS.dark.surface};--accent:#767b83;--link:${LABIB_ACCENT.dark};`
-  + '--fg:#fcfcfc;--muted:rgba(252,252,252,.58);--surface:rgba(252,252,252,.05);--surface-2:rgba(252,252,252,.09);--border:rgba(252,252,252,.1);'
+const THEME_DARK = `--bg:${LABIB_TOKENS.dark.surface};--accent:#74726b;--link:${LABIB_ACCENT.dark};`
+  + '--fg:#eceae2;--muted:rgba(236,234,226,.62);--surface:rgba(236,234,226,.05);--surface-2:rgba(236,234,226,.09);--border:rgba(236,234,226,.12);'
   + '--c1:#E8B868;--c2:#4c9dff;--c3:#90c85b;--c4:#f58056;--c5:#b48cff;--c6:#ff6f91;color-scheme:dark;';
 const FONT = '"IBM Plex Sans Arabic",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif';
 

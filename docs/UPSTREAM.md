@@ -681,6 +681,10 @@
 | `apps/desktop/src/renderer/src/features/voice/*` | حذف اختيار النموذج والصوت المحلي | نموذج واحد لا يختاره أحد | final-touches (2026-12-28) |
 | `apps/desktop/src/renderer/src/features/settings/nav.ts`، `apps/desktop/src/renderer/src/features/settings/sections/About.tsx`، `apps/desktop/src/renderer/src/features/settings/sections/aboutPage.test.ts` | الثابت `SHOW_CREDITS` يخفي زر الشكر والتقدير وسطره في البحث | طلب المالك (10)، ويرجع بتغيير سطر واحد | final-touches (2026-12-28) |
 | `apps/desktop/src/renderer/src/features/settings/sections/Voice.tsx`، `apps/desktop/src/renderer/src/features/settings/settingsWords.tsx`، `apps/desktop/src/renderer/src/features/bots/BotPanel.tsx`، `apps/desktop/src/renderer/src/dev/mockVoice.ts`، `apps/desktop/src/renderer/src/dev/mockStorage.ts` | حذف صفحة الأصوات القديمة وكلماتها وخيار الصوت المحلي للوكيل | لا أصوات محلية | final-touches (2026-12-28) |
+| `packages/theme/src/palettes.ts`، `packages/theme/src/tokens.css`، `packages/theme/src/index.ts`، `packages/theme/src/backgrounds.ts` | الوجه الداكن أفتح: رمادي سمة المالك في T3 لـ«أحادي»، وبقية الثيمات بالدرجة نفسها من لونها، مع `sent` و`code` اختياريين | الداكن السابق كان شديد السواد | dark-pages-dashboards (2026-12-29) |
+| `apps/desktop/src/main/core/pageDocument.ts` | ألوان الصفحات الداكنة من الوجه الجديد | صفحة الوكيل بلون التطبيق | dark-pages-dashboards (2026-12-29) |
+| `apps/desktop/src/renderer/src/features/chat/Composer.tsx`، `features/library/LibraryView.tsx`، `features/library/SelectionBar.tsx` | زر الإرسال من `--ab-primary`، وحبر زر الحذف من `--ab-inverse` | الأزرار محايدة وتُقرأ على الأحمر الأفتح | dark-pages-dashboards (2026-12-29) |
+| `packages/chat-core/src/i18n/translations.ts`، `packages/chat-core/src/i18n/upstream/core.ar.ts`، `packages/chat-core/src/releases.ts` | أسماء الثيمات بالعربية: أحادي، برتقالي، كريمي، أزرق، فيروزي، أخضر، بني، وردي، بنفسجي | الاسم يصف اللون | dark-pages-dashboards (2026-12-29) |
 
 ## سجل الدمج
 

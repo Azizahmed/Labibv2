@@ -21,6 +21,10 @@ export interface PaletteScheme {
   raised: string;
   ink: string;
   accent: string;
+  /** LABIB: your messages' fill, with the ink on it; the accent when left out */
+  sent?: string;
+  /** LABIB: the ground of code in the chat; a tint of the accent when left out */
+  code?: string;
 }
 
 export interface Palette {
@@ -33,51 +37,55 @@ export interface Palette {
 
 export const DEFAULT_PALETTE = 'mono'; // LABIB: it was 'appubot', the orange one
 
+/**
+ * LABIB: the dark sides are a lighter, softer gray than AppuBot's near black (the owner, 2026-12-29 #1): Mono's are the dark
+ * colours of the owner's own theme, and each of the others has the same lightness (OKLab) in its own tint.
+ */
 export const PALETTES: readonly Palette[] = [
   {
     id: 'mono', name: 'Mono',
     light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e' },
-    dark: { side: '#0b0b0b', page: '#151515', raised: '#1c1c1c', ink: '#f5f5f5', accent: '#c8c8c8' },
+    dark: { side: '#1f1e1d', page: '#262624', raised: '#30302e', ink: '#eceae2', accent: '#c2c0b6', sent: '#393937', code: '#1f1e1d' },
   },
   {
     id: 'appubot', name: 'Orange theme', // LABIB: shown as "Orange theme" (feedback 2026-12-20 #1); the id stays so saved choices keep working
     light: { side: '#efeff0', page: '#fdfdfd', raised: '#ffffff', ink: '#1c1c1c', accent: '#ee7944' },
-    dark: { side: '#0e0e0e', page: '#171717', raised: '#1f1f1f', ink: '#fcfcfc', accent: '#f58056' },
+    dark: { side: '#1e1e1e', page: '#262626', raised: '#303030', ink: '#eaeaea', accent: '#f58056' },
   },
   {
     id: 'paper', name: 'Paper',
     light: { side: '#eae5db', page: '#fbf8f1', raised: '#fffdf8', ink: '#29231b', accent: '#2f5fb8' },
-    dark: { side: '#12100c', page: '#1c1914', raised: '#24201a', ink: '#f3ede2', accent: '#7c9fe4' },
+    dark: { side: '#201e1a', page: '#292520', raised: '#332f29', ink: '#efe9de', accent: '#7c9fe4' },
   },
   {
     id: 'slate', name: 'Slate',
     light: { side: '#e9eef4', page: '#fafcff', raised: '#ffffff', ink: '#18202b', accent: '#3567e0' },
-    dark: { side: '#0a0e14', page: '#13171d', raised: '#182029', ink: '#eef3fa', accent: '#6e9bff' },
+    dark: { side: '#1a1f25', page: '#22262d', raised: '#28313a', ink: '#e5eaf1', accent: '#6e9bff' },
   },
   {
     id: 'ocean', name: 'Ocean',
     light: { side: '#e6eff1', page: '#f9fdfe', raised: '#ffffff', ink: '#132326', accent: '#0f8689' },
-    dark: { side: '#081011', page: '#10191b', raised: '#132225', ink: '#eaf6f7', accent: '#2fb0b0' },
+    dark: { side: '#172021', page: '#1e282a', raised: '#233336', ink: '#e1edee', accent: '#2fb0b0' },
   },
   {
     id: 'moss', name: 'Moss',
     light: { side: '#e9f0ea', page: '#fafdfb', raised: '#ffffff', ink: '#17221a', accent: '#3d8a3d' },
-    dark: { side: '#0a100b', page: '#131914', raised: '#18221a', ink: '#edf5ee', accent: '#6aae5b' },
+    dark: { side: '#1a201b', page: '#212822', raised: '#29332b', ink: '#e4ece5', accent: '#6aae5b' },
   },
   {
     id: 'cocoa', name: 'Cocoa',
     light: { side: '#f3ece7', page: '#fefcf9', raised: '#ffffff', ink: '#2a1f17', accent: '#b2621c' },
-    dark: { side: '#120d08', page: '#1c1611', raised: '#261d15', ink: '#f7efe7', accent: '#d18f3f' },
+    dark: { side: '#231d18', page: '#2b251f', raised: '#372e25', ink: '#f4ece4', accent: '#d18f3f' },
   },
   {
     id: 'rose', name: 'Rose',
     light: { side: '#f4ebec', page: '#fffbfb', raised: '#ffffff', ink: '#2a1a1d', accent: '#d23a6a' },
-    dark: { side: '#130c0d', page: '#1d1515', raised: '#281b1c', ink: '#fbeff1', accent: '#ef6a92' },
+    dark: { side: '#241c1d', page: '#2c2323', raised: '#3a2c2d', ink: '#f6eaec', accent: '#ef6a92' },
   },
   {
     id: 'plum', name: 'Plum',
     light: { side: '#f0ebf2', page: '#fdfbfe', raised: '#ffffff', ink: '#231a28', accent: '#7a4bd8' },
-    dark: { side: '#100c12', page: '#1a151b', raised: '#231c26', ink: '#f6f0f8', accent: '#a98af2' },
+    dark: { side: '#211c23', page: '#29242a', raised: '#342d37', ink: '#f1ebf3', accent: '#a98af2' },
   },
 ];
 
@@ -242,9 +250,11 @@ export function paletteVars(s: PaletteScheme, dark: boolean): Record<string, str
   const accent = (pct: number) => `color-mix(in srgb, ${fill} ${pct}%, transparent)`;
   const { bubble, soft } = TINT[dark ? 'dark' : 'light'];
   const link = linkTone(s, dark);
+  const sent = s.sent ?? fill;
+  const onSent = s.sent ? s.ink : onFill;
   // a chip or a code block in your message: a step of its ink over the fill, or away from it where the words wouldn't read
-  const step = mix(fill, onFill, 0.12);
-  const well = contrast(onFill, step) >= 4.5 ? step : mix(fill, onFill === '#ffffff' ? '#000000' : '#ffffff', 0.14);
+  const step = mix(sent, onSent, 0.12);
+  const well = contrast(onSent, step) >= 4.5 ? step : mix(sent, onSent === '#ffffff' ? '#000000' : '#ffffff', 0.14);
   return {
     '--ab-tone-side': s.side,
     '--ab-tone-page': s.page,
@@ -271,14 +281,15 @@ export function paletteVars(s: PaletteScheme, dark: boolean): Record<string, str
     '--ab-knob': inkOn(fill),
     '--ab-unread': fill,
     // your messages, and the quieter words in them
-    '--ab-sent': fill,
-    '--ab-sent-fg': onFill,
+    '--ab-sent': sent,
+    '--ab-sent-fg': onSent,
     '--ab-sent-well': well,
-    '--ab-sent-muted': `color-mix(in srgb, ${onFill} ${readableAlpha(onFill, [fill, well], 74)}%, transparent)`,
+    '--ab-sent-muted': `color-mix(in srgb, ${onSent} ${readableAlpha(onSent, [sent, well], 74)}%, transparent)`,
     // the agents': a reply's bubble, a chip in the transcript, code
-    '--ab-agent-bubble': accent(bubble),
+    // (lighter than your messages where those are a gray of their own, or the two would look the same)
+    '--ab-agent-bubble': accent(s.sent ? bubble / 2 : bubble),
     '--ab-user-bubble': accent(dark ? 8 : 6),
-    '--ab-code-bg': accent(dark ? 10 : 8),
+    '--ab-code-bg': s.code ?? accent(dark ? 10 : 8),
   };
 }
 

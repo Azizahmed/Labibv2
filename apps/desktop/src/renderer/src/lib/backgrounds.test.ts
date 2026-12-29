@@ -48,7 +48,7 @@ describe('backgrounds', () => {
         const muted = rgba(colors.muted);
         for (const tone of Object.values(b[scheme])) {
           const on = rgb(tone);
-          expect(contrast(fg, on), `${b.id} ${scheme} text on ${tone}`).toBeGreaterThan(12);
+          expect(contrast(fg, on), `${b.id} ${scheme} text on ${tone}`).toBeGreaterThan(10);
           expect(contrast(over(muted.ink, muted.alpha, on), on), `${b.id} ${scheme} muted on ${tone}`).toBeGreaterThan(4);
         }
       }

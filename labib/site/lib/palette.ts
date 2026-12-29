@@ -17,9 +17,9 @@ const light: Look = {
   sky: '#a9dcef', sun: '#f3c04a',
 };
 const dark: Look = {
-  page: '#0e0f11', raised: '#1a1c1f', sunken: '#212327', card: '#16181a',
-  ink: '#f3f4f5', 'ink-2': '#c8cbd0', muted: '#9a9ea6', line: '#292c30', 'line-2': '#464a51',
-  wash: 'rgba(243, 244, 245, .08)', pop: '0 1px 2px rgba(0, 0, 0, .5), 0 30px 80px -20px rgba(0, 0, 0, .85)',
+  page: '#262624', raised: '#30302e', sunken: '#393937', card: '#2c2c2a',
+  ink: '#eceae2', 'ink-2': '#c2c0b6', muted: '#a9a79d', line: '#3e3e38', 'line-2': '#5a5952',
+  wash: 'rgba(236, 234, 226, .08)', pop: '0 1px 2px rgba(0, 0, 0, .5), 0 30px 80px -20px rgba(0, 0, 0, .85)',
   'sadu-r': '#a92428', 'sadu-o': '#dd922a', 'sadu-g': '#2c7651', 'sadu-b': '#2e5a9c', 'sadu-w': '#ece5d5', 'sadu-k': '#0f0c0a',
   mud: '#8a603a', 'mud-2': '#764f2e', 'on-mud': '#fbf1e2', plaster: '#ead9bf', hollow: '#160e08', ground: '#5d3d22',
   sky: '#2f6f8c', sun: '#e2b948',

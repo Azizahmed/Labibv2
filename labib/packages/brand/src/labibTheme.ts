@@ -57,17 +57,17 @@ export const LABIB_TOKENS: Record<'light' | 'dark', LabibTokens> = {
     warning: '#8a5a0b', warningSoft: '#f8ecd0', danger: '#a3402b', dangerSoft: '#f9e3dc', info: '#2f5f7e', infoSoft: '#e0ebf2',
   },
   dark: {
-    surface: '#16171a', surfaceRaised: '#1f2124', surfaceSunken: '#0f1012',
-    ink: '#f3f4f5', inkMuted: '#a9adb4',
-    moss: '#f3f4f5', onMoss: '#16171a', sage: '#f3f4f5', sageDeep: '#e4e6e9', sageSoft: '#2b2d31', shadowInk: '#08090a',
-    line: '#33363b', lineStrong: '#7d828a',
-    success: '#9fd0a6', successSoft: '#21362a',
-    warning: '#e0b55e', warningSoft: '#3a3020', danger: '#ee9a85', dangerSoft: '#3d2620', info: '#8dbbda', infoSoft: '#1f2e38',
+    surface: '#262624', surfaceRaised: '#30302e', surfaceSunken: '#1f1e1d',
+    ink: '#eceae2', inkMuted: '#b0aea5',
+    moss: '#eceae2', onMoss: '#262624', sage: '#eceae2', sageDeep: '#e5e3d8', sageSoft: '#3a3a36', shadowInk: '#141413',
+    line: '#3e3e38', lineStrong: '#8a8880',
+    success: '#9fd0a6', successSoft: '#2a3a2c',
+    warning: '#e0b55e', warningSoft: '#3d3322', danger: '#ee9a85', dangerSoft: '#42291f', info: '#8dbbda', infoSoft: '#26343d',
   },
 };
 
 /** The accent: the logo's charcoal in light; in dark a gray light enough to read as text and to carry dark words. */
-export const LABIB_ACCENT = { light: '#2e3136', dark: '#c9ccd1' } as const;
+export const LABIB_ACCENT = { light: '#2e3136', dark: '#c2c0b6' } as const;
 
 /** A dot that needs the person (a bot waiting, reconnecting): the warning's hue, bright enough for a dot. */
 export const LABIB_ATTENTION = { light: '#d29a2a', dark: '#e0b55e' } as const;
