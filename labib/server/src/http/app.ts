@@ -7,7 +7,7 @@ import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudHomeRequestSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
-  CLOUD_PHOTO_PICTURES_MAX_CHARS, CloudPhotoMakeRequestSchema, CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode,
+  CLOUD_PHOTO_PICTURES_MAX_CHARS, CloudPhotoMakeRequestSchema, CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode, SEALED_MAX,
   type CloudAccount, type CloudOverview,
 } from '@appubot/protocol';
 import { AnswerRequestSchema, CreateConnectSchema, CreateRequestSchema, PendingQuerySchema, PollRequestSchema, RedeemRequestSchema } from '@labib/bridge';
@@ -43,6 +43,14 @@ type Ctx0 = Context<Env>;
 
 const LANG_COOKIE = 'labib_lang';
 const WEB_SESSION_MS = 30 * 86_400_000;
+/**
+ * A request's body, at most (bytes). Anyone can send one; it is held in memory whole, and JSON grows many times over as it
+ * is read: one of 60 MB ended a server allowed 512 MB. Two kinds of route take more: the sealed shelf's text, and a
+ * photo's pictures (with a limit of its own at its route).
+ */
+const BODY_MAX = 1024 * 1024;
+const PHOTO_PATH = '/v1/photos/make';
+const BODY_MAX_OF: Record<string, number> = { '/v1/sealed': SEALED_MAX + 64_000, '/v1/computer/sealed': SEALED_MAX + 64_000 };
 const bearer = (c: Context): string | null => {
   const h = c.req.header('authorization');
   const m = h ? /^Bearer\s+(.+)$/i.exec(h) : null;
@@ -165,6 +173,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
       c.header('cache-control', 'no-store');
     } else c.header('cache-control', 'no-store');
   });
+
+  // before any route reads a body, and after the address's rate limit
+  const tooLarge = () => { throw E.invalid('That request is too large.'); };
+  const bodyMax = bodyLimit({ maxSize: BODY_MAX, onError: tooLarge });
+  const bodyMaxOf = new Map(Object.entries(BODY_MAX_OF).map(([path, maxSize]) => [path, bodyLimit({ maxSize, onError: tooLarge })]));
+  app.use('*', (c, next) => (c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.path === PHOTO_PATH ? next() : (bodyMaxOf.get(c.req.path) ?? bodyMax)(c, next)));
 
   app.onError((err, c) => {
     if (err instanceof ApiError) return refusal(c, err);

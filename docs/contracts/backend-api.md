@@ -63,7 +63,7 @@ Every non-2xx answer is (`CloudErrorSchema`, `cloud.ts:1028`; parsed at `cloudAp
 | code | HTTP | meaning, and what the client does |
 |---|---|---|
 | `unauthorized` | 401 | no, unknown, expired or revoked session. **The client signs out** (`onUnauthorized`, `cloudAccount.ts:531`: forgets the token, saved view and caches) |
-| `invalid_request` | 400 | body or query failed validation |
+| `invalid_request` | 400 | body or query failed validation, or the body is too large: 1 MiB at most, except the sealed shelf's (4 MiB and a little) and `POST /photos/make`'s (its pictures' limit) |
 | `not_found` | 404 | unknown route (the client then falls back: `/overview` 404 -> reads the parts, `cloudApi.ts:125`), or a team the person isn't on |
 | `rate_limited` | 429 | with `retryAfter` and `Retry-After` header |
 | `signups_closed` | 503 | "sold out for now", for new customers only; `account.signupsOpen` is `false` too. Someone who has or had a plan (or buys for a team that has one) is never refused with it, and reads `signupsOpen: true` |
