@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1229.3',
+    features: [
+      {
+        id: 'cold-message-colours',
+        title: 'New colours for your messages',
+        description: 'Each theme gives your messages a cooler colour with white words, so they are easier to read. Mono uses a lighter black.',
+        ar: { title: 'ألوان جديدة لرسائلك', description: 'لرسائلك في كل سمة لون أبرد وكلام أبيض، فالقراءة أسهل. وفي سمة «أحادي» أسود أفتح.' },
+      },
+      {
+        id: 'team-talk-open',
+        title: 'A team’s messages are open',
+        description: 'In a team’s chat, every message between the agents shows in full under its title. Press a message to fold it, or fold them all at once.',
+        ar: { title: 'رسائل الفريق مفتوحة', description: 'في محادثة الفريق تظهر كل رسالة بين الوكلاء كاملة تحت عنوانها. اضغط على الرسالة لطيّها، أو اطو الرسائل كلها مرة واحدة.' },
+      },
+      {
+        id: 'hire-from-website',
+        title: 'Hire a team from the website',
+        description: 'Each ready team has its own page on Labib’s website, with its agents, their skills and their tasks. The hire button opens that team here, in the Marketplace.',
+        ar: { title: 'توظيف فريق من الموقع', description: 'لكل فريق جاهز صفحة في موقع لبيب، فيها وكلاؤه ومهاراتهم ومهامهم. وزر التوظيف يفتح الفريق هنا في المتجر.' },
+      },
+      {
+        id: 'quiet-greeting',
+        title: 'A new agent greets you quietly',
+        description: 'The black Stop square no longer shows while a new agent says hello. It shows once you have written and the agent is working.',
+        ar: { title: 'ترحيب هادئ من الوكيل الجديد', description: 'لا يظهر مربع الإيقاف الأسود أثناء ترحيب الوكيل الجديد. يظهر بعد أن تكتب ويبدأ الوكيل العمل.' },
+      },
+    ],
+  },
+  {
     version: '2026.1229.2',
     features: [
       {
