@@ -803,3 +803,42 @@ Take care:
 - The website and backend change when published. The desktop, the phone, the extension and the cloud computers need new releases, so the old logo stays on people's devices until they update.
 
 ![The new logo: a charcoal tile with two white eyes](feedback/2026-12-28-11-new-logo.png)
+
+## 2026-12-29 · after the final touches, version 2026.1229.1
+
+Logged only. The owner: "just log them for now". Nothing here is built until they say so.
+
+### 1. The dark theme is too dark; use the dark colours of the owner's T3 Code theme
+
+**Area:** the app's dark look
+
+> The dark theme, I need it, not the current one, this the so dark theme. I need it same as the current in T3 that I made it actually. That which is similar or close to, cloud code, dark, theme. It is coming lighter and easy to read and enjoy to see. Can you just like give me the, the, the, the current for the, T3code that I'm choosing now?
+
+(Dictated: "cloud code" is read as Claude Code.)
+
+Meaning: replace today's near-black dark with the dark side of the theme the owner uses in T3 Code: a lighter, warm grey with soft off-white text, easier to read. The light look is not part of this.
+
+The theme is the owner's own, named "Claude" (read from T3 Code on 2026-12-29, whole file: [feedback/2026-12-29-01-t3-claude-theme.json](feedback/2026-12-29-01-t3-claude-theme.json)). Its dark colours beside Labib's dark Mono:
+
+| Part | Labib today | T3 Code, "Claude" |
+|---|---|---|
+| Side bar | `#0b0b0b` | `#1f1e1d` |
+| Page | `#151515` | `#262624` |
+| Cards, menus, the writing box | `#1c1c1c` | `#30302e` |
+| Text | `#f5f5f5` | `#eceae2` |
+| Quiet text | the text at 58% or more | `#9c9a92` |
+| Accent (buttons) | `#c8c8c8` | `#c96442` |
+| Your messages | from the accent | `#393937`, text `#eceae2` |
+| Lines | the text at 7% to 9% | `#3e3e38` |
+| Code | from the text | `#1f1e1d`, text `#e5e3d8` |
+| Chosen row in the side bar | from the text | `#30302e` |
+
+Contrast, measured: text on the page 12.6:1 (16.7:1 today), on cards 11.0:1, quiet text on the page 5.4:1. All read well, and the page's tone passes the rule for a dark theme in `paletteProblems`.
+
+Where: dark Mono in `packages/theme/src/palettes.ts` (line 40), the same values in `packages/theme/src/tokens.css` (line 165), `packages/theme/src/index.ts` (line 59) and `backgrounds.ts` (line 37), and the phone's copy in `labib/mobile/src/core/theme.ts` (line 85). A theme holds five colours and derives the rest, so the message colour, lines and code need checking against the table.
+
+To decide:
+
+- **The accent.** T3's is terracotta (`#c96442`); Labib's default is Mono, with no colour. Suggested: take T3's greys and text, and keep the buttons neutral. Someone who wants orange has the Orange theme.
+- **How far it reaches.** Suggested: the app, the web app, the phone and the website's dark look, so they match.
+- **The other themes' dark sides** (Orange, Paper, Slate and the rest) are as dark as Mono's was. Suggested: lift them to the same lightness, each in its own tint.
