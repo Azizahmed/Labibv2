@@ -227,7 +227,7 @@ export function DashboardChat({ board, boards, loaded, onBoard }: {
                 trigger={(p) => (
                   <button type="button" {...p} aria-label={t('dashboard.chat.agent')} className="dash-chat-agent-btn">
                     <BotAvatar bot={bot} size={15} still />
-                    <span className="truncate">{bot.name}</span>
+                    <span dir="auto" className="truncate">{bot.name}</span>
                     {bots.length > 1 ? <Icon icon={ChevronDown} size={12} className="shrink-0 opacity-70" /> : null}
                   </button>
                 )}

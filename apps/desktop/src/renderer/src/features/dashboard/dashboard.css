@@ -167,7 +167,7 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dash-window .page-frame > .
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 100%;
+  max-width: none; /* LABIB: 100% of a wrapper that the margin below makes 6px narrower cut the end of every name */
   margin: -2px 0;
   margin-inline-start: -6px;
   padding: 2px 6px;
@@ -177,6 +177,7 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dash-window .page-frame > .
   color: var(--wf-muted);
   background: transparent;
 }
+.dash-chat-agent-btn > .truncate { max-width: 200px; } /* LABIB: a long name still ends in an ellipsis */
 .dash-chat-agent-btn:hover,
 .dash-chat-agent-btn[aria-expanded='true'] { background: var(--wf-panel); color: var(--wf-fg); }
 
