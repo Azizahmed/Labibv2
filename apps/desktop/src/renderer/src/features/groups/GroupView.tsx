@@ -1,6 +1,6 @@
 // A group's room (features/groups): the bots' conversation with each other and the user. The header is the chat's
 // (the group's picture and name; LABIB: which open the team's panel, TeamPanel, item 3), then one
-// thread's messages (LABIB: outside the Messages theme what the bots say to each other folds into rows and what is meant
+// thread's messages (LABIB: outside the Messages theme what the bots say to each other is rows, open until folded, and what is meant
 // for the person is a card, RoomTalk.tsx; in it grouped bubbles; who and when behind a ⋯), who is working in this thread (a row per
 // member under the messages), and the chat's composer (Stop in Send's place while members work): @Name picks who answers, else the lead (or everyone).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
