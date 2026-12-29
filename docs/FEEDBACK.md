@@ -896,8 +896,41 @@ To build:
 - Delete page asks first, then deletes the file and stops its public link. Its chat says the page was deleted, instead of a broken card.
 - A cloud computer needs its update before the password works there; on an older one, hide the password choice.
 
+**Decided on 2026-12-29** (the owner: "go with your recommendations for the pages menu"):
+
+- **On a PC with no cloud computer:** Share page is there, and says that the link comes with a cloud computer, with a button to the plans.
+- **Remove from Pages stays beside Delete.** Remove hides a page from the list, Delete deletes it for good and stops its link.
+- **The small buttons under each card go.** Everything is in the menu, with one "…" button for touch and for people who don't right-click.
+
+### 4. The small chat box in Pages, Dashboard and Workflows: one fixed name that says what it is for
+
+**Area:** the small chat box at the bottom corner of Pages («الصفحات»), Dashboard («لوحة المعلومات») and Workflows («سير العمل»)
+
+> also i needs to change the small agent on pages, dashboard and automation secions, i needs to be a one name which "build a page with your agent", ""build a dashboard with your agent", "build an automation with your agent", in arabic "أنشى صفحة مع وكليك" .. etc
+
+Meaning: the closed box always shows the same words in each section, saying what a person can do with it:
+
+| Section | Shows today | English | Arabic |
+|---|---|---|---|
+| Pages | New page, or the open page's name | Build a page with your agent | أنشئ صفحة مع وكيلك |
+| Dashboard | the board's name | Build a dashboard with your agent | أنشئ لوحة مع وكيلك |
+| Workflows | the workflow's name | Build an automation with your agent (the owner's words) | to decide, below |
+
+(The owner's Arabic is typed quickly, "أنشى صفحة مع وكليك"; spelled right it is «أنشئ صفحة مع وكيلك». It is an order rather than the noun the writing brief asks of buttons: the owner chose these words.)
+
+Where: the heading in `features/pages/PageChat.tsx` (`heading`), `features/dashboard/DashboardChat.tsx` (`board.name`, line 186) and `features/workflows/WorkflowChat.tsx` (`s.name`), all under `apps/desktop/src/renderer/src`. New words in Arabic and English.
+
+Take care:
+
+- The closed box cuts its name at 180px (`workflowChat.css`, line 59). The new names are longer, so it needs more room, in a narrow window too.
+- In Pages, "New page" / «صفحة جديدة» is also the title of the chat it starts, and the computer knows a chat started from Pages by it (`startedInPages` in `services/files.ts`). Change the box's heading only, not that title.
+
 To decide:
 
-- **On a PC with no cloud computer:** suggested, show Share page, and say there that the link comes with a cloud computer, with a button to the plans.
-- **Remove from Pages, now that Delete is coming:** suggested, keep both. Remove hides it from the list, Delete deletes it for good.
-- **The small buttons under each card:** suggested, take them away and keep the menu, with a "…" button for touch and for people who don't right-click.
+- **The word in Workflows.** The section is called Workflows, «سير العمل», in the app. Suggested, so the box and its section match: "Build a workflow with your agent", «أنشئ سير عمل مع وكيلك».
+- **When the box is open.** Suggested: the fixed name while it is closed, and the page's, board's or workflow's own name once it is open, so a person knows which one the agent will change.
+- **The picture.** Pages and Dashboard show the agent's face, Workflows a blue arrow. Suggested: the agent's face in all three.
+
+![The box in Pages](feedback/2026-12-29-04-chat-box-pages.png)
+![The box in Dashboard](feedback/2026-12-29-04-chat-box-dashboard.png)
+![The box in Workflows](feedback/2026-12-29-04-chat-box-workflows.png)
