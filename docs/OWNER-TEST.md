@@ -59,3 +59,54 @@ test-payment list can pay with test money: yours and that one.
 | 21 | Make a team with the third email, invite the second one, and accept the invite | The new member sees the team |
 
 After number 2 works, the main thread deletes the first Google secret, which was never used.
+
+---
+
+# The final touches, one by one (2026.1229.1)
+
+Written 2026-12-29. The numbers are those of `docs/FEEDBACK.md`, "2026-12-28 · final touches". Write "ok" or what went wrong beside each test.
+
+Seen already on 2026-12-29 in the packaged Windows app, in a separate data folder on the owner’s PC: 9 (light Mono on a first start), 12 (an existing sign-in read as OpenCode Go), 17 (OpenCode Go’s numbers), 18 (a reply on Muse Ember 1.1 Free) and 22. A new sign-in, a second account and a restart are still for the owner.
+
+## 1. Website: can be tested now
+
+| Test | Item | Do this | You should see |
+|---|---|---|---|
+| 1 | 1 | Open `labib.bot` and scroll to «الأجهزة المدعومة» | Each device with its own logo |
+| 2 | 1b | Open `labib.bot/download` | The same logos; each download button starts a file |
+| 3 | 3 | Open `labib.bot` in a private window, on a device set to dark | Light. The button at the top turns it dark, and it stays dark after a reload |
+| 4 | 10b | Press the Licences link at the foot of the website | A page in Arabic and English, with no old voices in it |
+| 5 | 11 | Look at the browser tab, the header, the footer and the sign-in page | The charcoal logo with white eyes, no green logo |
+| 6 | 11 | Sign out and in with a code by email | The email has the new logo |
+| 7 | 9 | Admin panel, «النموذج المجاني» | Muse Ember 1.1 Free in use, and a list to choose from |
+
+## 2. Windows: with the 2026.1229.1 installer
+
+| Test | Item | Do this | You should see |
+|---|---|---|---|
+| 8 | 11 | Install, then look at the desktop icon, the taskbar and the opening screen | The new logo. Settings › About says 2026.1229.1 |
+| 9 | 4 | Settings › Appearance | No Labib theme. Mono is first (on the right in Arabic) |
+| 10 | 4 | Choose Orange theme, then open a chat | Your messages, links and buttons are orange. Try light and dark |
+| 11 | 6 | Look at the computer or cloud button in the side rail | No dot |
+| 12 | 8 | Settings › Engines, OpenCode, sign in with OpenCode Go | The row shows the account and stops asking you to log in |
+| 13 | 8 | Close Labib and open it again | Still signed in |
+| 14 | 8 | OpenCode › Accounts, add a second account, then move an agent to it | Both accounts, with the agents on each. Old chats still open |
+| 15 | 7 | Look at the usage rings in the side rail, make the window short, restart | The same rings in the same order |
+| 16 | 7 | Settings › Usage › In the side rail, turn one off | Only that ring goes |
+| 17 | 7 | Look at OpenCode's ring | Numbers with OpenCode Go. Without it, an empty ring that says "No plan limits" |
+| 18 | 9 | Make a new agent with no account and send it a message | It answers on Muse Ember 1.1 Free |
+| 19 | 5 | Ask an agent to explain something with a chart | The chart is in the chat, not in Pages |
+| 20 | 5 | Ask an agent to build you a page | It is in Pages |
+| 21 | 5 | Press "Add to Pages" on the chart, then "Remove from Pages" in Pages | It comes, then goes, and stays in its chat |
+| 22 | 10 | Settings › About | No "View credits" button |
+
+## 3. After the next releases
+
+| Test | Item | Do this | You should see |
+|---|---|---|---|
+| 23 | 2 | Phone, in Arabic: the agents list | The gold star at the top right of the face. Then the same in English |
+| 24 | 4, 11 | Phone: the icon, the opening screen, the colours | The new logo and light Mono |
+| 25 | 6 | Phone: the cloud button | No dot |
+| 26 | 10b | Phone: speak a message | Your words are written |
+| 27 | 8 | Cloud computer: tests 12 to 14 again | The same as on Windows |
+| 28 | 5, 9 | Cloud computer: tests 18 to 21 again | The same as on Windows |
