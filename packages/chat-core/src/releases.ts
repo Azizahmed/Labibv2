@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1229.2',
+    features: [
+      {
+        id: 'dashboards-list',
+        title: 'A list of your dashboards',
+        description: 'The Dashboard opens on a list, and each dashboard opens in its own tab. Ask an agent for a new one in the chat box below, and it opens when it is ready.',
+        ar: { title: 'قائمة بكل لوحاتك', description: 'تفتح لوحة المعلومات على قائمة، ولكل لوحة لسان. اطلب لوحة جديدة من وكيل في المحادثة أدناه، وتُفتح بعد إنشائها.' },
+      },
+      {
+        id: 'share-with-password',
+        title: 'Share a page or a dashboard by link',
+        description: 'Right click a page or a dashboard to share it, with a password if you want one. A dashboard’s link always shows the latest numbers. Links come with a cloud computer.',
+        ar: { title: 'مشاركة صفحة أو لوحة برابط', description: 'اضغط بالزر الأيمن على صفحة أو لوحة لمشاركتها، بكلمة مرور عند الحاجة. رابط اللوحة يعرض أحدث الأرقام. الروابط متاحة مع الكمبيوتر السحابي.' },
+      },
+      {
+        id: 'page-menu',
+        title: 'One menu for every page',
+        description: 'Right click a page, or press the three dots, to open, share, save or delete it. Deleting a page also stops its link.',
+        ar: { title: 'قائمة واحدة لكل صفحة', description: 'الزر الأيمن أو النقاط الثلاث تفتح قائمة الصفحة: الفتح والمشاركة والحفظ والحذف. وحذف الصفحة يوقف رابطها.' },
+      },
+      {
+        id: 'softer-dark',
+        title: 'A softer dark look',
+        description: 'The dark look is a warm grey instead of black, and easier to read. Every theme’s dark side follows.',
+        ar: { title: 'مظهر داكن أهدأ', description: 'صار المظهر الداكن رماديا دافئا بدل الأسود، والقراءة فيه أسهل. ويشمل ذلك كل السمات.' },
+      },
+    ],
+  },
+  {
     version: '2026.1229.1',
     features: [
       {
