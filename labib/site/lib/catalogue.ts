@@ -1,7 +1,7 @@
 /**
  * The ready teams and agents the pages show, read at build time from Labib's own catalogue
  * (labib/packages/catalogue/data, MIT): their titles in both languages, each agent's name, role and face, and how many
- * there are. Only what the pages need is read; the app's full reader is @labib/catalogue's `parseEntry`.
+ * there are; and for a team's own page (`readTeamPage`), its agents' skills, apps and ready tasks. Only what the pages need is read; the app's full reader is @labib/catalogue's `parseEntry`.
  */
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -61,6 +61,47 @@ export function readTeam(id: string): Team {
     about: { en: need('en', 'description'), ar: need('ar', 'description') },
     agents,
   };
+}
+
+/** a skill an agent has, or a task it comes with: its name and what it does, in both languages */
+export interface Piece { id: string; name: Record<Lang, string>; what: Record<Lang, string> }
+/** `when`: the catalogue's own line ("weekly sun 08:00", "request") */
+export interface ReadyTask extends Piece { when: string }
+export interface Member extends TeamAgent { job: Record<Lang, string>; skills: Piece[]; apps: string[]; tasks: ReadyTask[] }
+
+function readSkill(id: string): Piece {
+  const s = sections(readFileSync(path.join(DATA, 'skills', `${id}.md`), 'utf8'));
+  const need = (lang: Lang, key: string): string => {
+    const v = s.get(lang)?.[key];
+    if (!v) throw new Error(`catalogue skill ${id}: no "${key}" in ${lang}`);
+    return v;
+  };
+  return { id, name: { en: need('en', 'title'), ar: need('ar', 'title') }, what: { en: need('en', 'description'), ar: need('ar', 'description') } };
+}
+
+const listed = (line: string | undefined): string[] => (line ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+
+/** a team with all its page shows: each agent's work, skills, the apps it uses and the tasks it comes with */
+export function readTeamPage(id: string): Team & { members: Member[] } {
+  const team = readTeam(id);
+  const s = sections(readFileSync(path.join(DATA, 'teams', `${id}.md`), 'utf8'));
+  const both = (name: string, key: string): Record<Lang, string> => {
+    const [en, ar] = (['en', 'ar'] as const).map((l) => s.get(`${l} ${name}`)?.[key]);
+    if (!en || !ar) throw new Error(`catalogue team ${id}: no "${key}" in both languages of ${name}`);
+    return { en, ar };
+  };
+  const members = team.agents.map((a, i) => {
+    const me = `agent ${i + 1}`;
+    const tasks: ReadyTask[] = [];
+    for (let n = 1; s.has(`${me} routine ${n}`); n++) {
+      const name = `${me} routine ${n}`;
+      tasks.push({ id: `${a.id}-${n}`, name: both(name, 'name'), what: both(name, 'what'), when: s.get(name)?.when ?? 'request' });
+    }
+    // `site:<domain>` is a page the agent reads, not an app to connect
+    const apps = listed(s.get(me)?.apps).filter((x) => !x.startsWith('site:'));
+    return { ...a, job: both(me, 'role line'), skills: listed(s.get(me)?.skills).map(readSkill), apps, tasks };
+  });
+  return { ...team, members };
 }
 
 /** one of the ready agents that work alone; `role` is its short line ("Minutes writer") */

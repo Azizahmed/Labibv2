@@ -11,6 +11,8 @@
  *   accepted by the link alone;
  * - LABIB: `labib://agent/add?link=<https://<id>.c.labib.bot/p/<key>>`: a shared agent's page's "Add to Labib"; Add a
  *   shared agent opens on that link (protocol `parseAgentDeepLink` takes nothing else);
+ * - LABIB: `labib://hire?team=<id>`: the website's "Hire the team"; the Marketplace's Agents open on that team, and the
+ *   person hires it there (`parseTeamHireLink` takes nothing else);
  * - `appubot://apps/signed-in?code=…&state=…` (or `?error=…`, protocol `APPS_SIGNED_IN_LINK`): the Composio sign-in the
  *   window ran for the cloud computer came back. The cloud holds the sign-in, so the window (whose second gateway client
  *   reaches it) hands it over with `apps.finishSignIn` (`appubot:appsSignedIn`); this Mac's own sign-in never comes
@@ -28,7 +30,7 @@
 import { resolve } from 'node:path';
 import { app } from 'electron';
 import { handleCloudLink } from './cloudLinks';
-import { labibJoinLink } from '@labib/wiring/main'; // LABIB: a team's join link
+import { labibHireLink, labibJoinLink } from '@labib/wiring/main'; // LABIB: a team's join link, and the website's link to a ready-made team
 import { parseAgentDeepLink } from '@appubot/protocol'; // LABIB: a shared agent's link
 import { mainWindow, showMainWindow } from './window';
 
@@ -120,6 +122,13 @@ export function handle(url: string, log: (msg: string) => void): void {
   if (agent) {
     if (app.isReady()) sendToWindow('appubot:navigate', { to: 'agent', id: agent }, log);
     else void app.whenReady().then(() => sendToWindow('appubot:navigate', { to: 'agent', id: agent }, log));
+    return;
+  }
+  // LABIB: the website's "Hire the team" (`labib://hire?team=<id>`): that team in the Marketplace; nothing is hired by the link
+  const team = labibHireLink(url);
+  if (team) {
+    if (app.isReady()) sendToWindow('appubot:navigate', { to: 'team', id: team }, log);
+    else void app.whenReady().then(() => sendToWindow('appubot:navigate', { to: 'team', id: team }, log));
     return;
   }
   const apps = parseAppsLink(url);

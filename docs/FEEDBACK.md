@@ -992,3 +992,58 @@ To build:
 - **A shared link shows the latest numbers** each time it is opened.
 - **Only the person deletes a whole dashboard.** An agent creates and changes them.
 - **Interactive cards and video are left out** of a shared dashboard in the first version, with a line in their place saying so.
+
+## 2026-12-29 · second list, after version 2026.1229.2
+
+Logged first ("Log this one, don't implement it."), then built the same day on branch `cool-message-boxes`: "build them, test them then merge it the main, then publish them and make them life".
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| 1 | The black square in a new agent's chat | Built. An agent's own greeting no longer turns the button into Stop; Stop shows once the person has written. On a computer and on the phone, from the next app version | `onlyOpening` in `lib/actions.ts` and in the phone's `src/core/chatView.ts` |
+| 2 | A page for each ready team, with Hire the team | Built. The hire button opens `labib://hire?team=<id>`; when nothing opens, the page asks to install Labib. The computer app opens the team from its next version | `labib/site/components/pages/Team.tsx`, `components/HireTeam.tsx`, `features/apps/marketTeam.ts` |
+| 3 | The foot of the page in one line | Built, for windows 1130 pixels wide or more; narrower ones still wrap | `labib/site/app/site.css` |
+
+### 1. A new agent's chat looks as if voice mode is on
+
+**Area:** the app, the writing box in a new agent's chat
+
+> When I created a new agent, it is by default it give a feeling that it's been, voice mode is working. See the attached.
+
+![The writing box of a new agent, with the black square button circled](feedback/2026-12-29-b1-new-agent-stop-button.png)
+
+Meaning: right after an agent is made, the round button in the writing box is a black square beside the microphone, which reads as a recording that is running.
+
+What the code says today: the square is Stop, not voice. It shows while the agent works and nothing is typed (`features/chat/Composer.tsx`, the `running && !hasDraft` button). A new agent starts by greeting the person (`ChatService.greet`), so its chat opens on Stop although the person asked for nothing. Not reproduced yet: check whether it goes away when the greeting ends or waits for an answer.
+
+Idea: during the greeting, show the usual button instead of Stop.
+
+### 2. Website: press a team to see everything about it, and hire it from there
+
+**Area:** the website's front page, the teams part
+
+> In the website, in this page or this part, when I click to any of this team, including the founding, founding team, I need to show all the information about this team. What they does, their skills, each one of these, member, what it has to be do, and this all information is already there. So I need to just to show them up, and there is ability to click to this team to be hired from the website. Once he click it, if he install the, the Labib, it will be open to the team directory. But if it's not, it's, it's gonna ask them to install Labib.
+
+![The Founding team's house and the other teams under it](feedback/2026-12-29-b2-website-teams.png)
+
+Meaning:
+
+- **2a.** Every team can be pressed, the Founding team too. It shows what the team does, and for each member the job, the skills and what they take care of.
+- **2b.** A Hire button there. With Labib installed, it opens the app on that team in the team directory. Without it, it asks the person to install Labib.
+
+What the code says today:
+
+- The words exist in both languages in `labib/packages/catalogue/data/teams/*.md`. The website reads only names, roles and faces (`readTeam` in `labib/site/lib/catalogue.ts`). The parts to change are `components/House.tsx` and `Teams` in `components/pages/Home.tsx`.
+- The app has a link that opens a shared agent (`labib://agent/add`), but none for a team. It needs one, on the desktop and the phone, so hiring from the website works only from the next app version.
+- A website cannot ask a browser whether an app is installed. The usual way: try to open the app, and show "Install Labib" on the page if nothing opened.
+
+### 3. Website: the foot of the page in one line, Arabic and English
+
+**Area:** the website, the foot of every page
+
+> In the foot of the page in the main website, I need them. It will be in the just one line for both English and Arabic.
+
+![The foot of the page, with the copyright alone on a second line](feedback/2026-12-29-b3-website-footer.png)
+
+Meaning: the logo, the links, the support address and "© 2026 Labib" on one line in both languages. Today the copyright falls to a second line.
+
+Where: `.foot-site` in `labib/site/app/site.css` (line 107), drawn by `Footer` in `components/Chrome.tsx`. On a phone there is no room for one line, so it is read as computer screens only.

@@ -8,8 +8,8 @@ import { MicSolid, VoiceWave } from '../../components/ui/icons';
 const composer = readFileSync(join(__dirname, 'Composer.tsx'), 'utf8');
 
 describe('the composer\'s round button', () => {
-  it('takes the theme\'s accent on send, voice mode and stop, as the main buttons do', () => {
-    expect(composer).toContain("const roundStyle = { backgroundColor: 'var(--ab-primary)', color: 'var(--ab-primary-fg)' };");
+  it('takes your messages\' own colour on send, voice mode and stop', () => {
+    expect(composer).toContain("const roundStyle = { backgroundColor: 'var(--ab-sent)', color: 'var(--ab-sent-fg)' };");
     expect(composer.match(/className=\{(?:ROUND|cn\(ROUND, 'chat-round'\))\}\s*style=\{roundStyle\}/g)).toHaveLength(5);
   });
 

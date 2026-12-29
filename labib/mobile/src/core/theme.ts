@@ -57,6 +57,9 @@ export interface Palette {
   accentSoft: string;
   /** words on the accent */
   onAccent: string;
+  /** your messages and the send button, and the words on them (`--ab-sent`, `--ab-sent-fg`) */
+  sent: string;
+  onSent: string;
   link: string;
   success: string;
   successSoft: string;
@@ -79,10 +82,10 @@ export interface Palette {
   statusBar: 'dark' | 'light';
 }
 
-/** The desktop's Mono: the sidebar, the page, what is raised on it, the ink and the accent. */
+/** The desktop's Mono: the sidebar, the page, what is raised on it, the ink, the accent and your messages' fill. */
 export const MONO = {
-  light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e' },
-  dark: { side: '#1f1e1d', page: '#262624', raised: '#30302e', ink: '#eceae2', accent: '#c2c0b6' },
+  light: { side: '#ececec', page: '#fcfcfc', raised: '#ffffff', ink: '#141414', accent: '#2e2e2e', sent: '#484b50' },
+  dark: { side: '#1f1e1d', page: '#262624', raised: '#30302e', ink: '#eceae2', accent: '#c2c0b6', sent: '#55585e' },
 } as const;
 
 const rgba = (hex: string, alpha: number): string => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${alpha})`;
@@ -112,6 +115,8 @@ function palette(scheme: Scheme): Palette {
     accentSoft: rgba(m.accent, dark ? 0.16 : 0.13),
     // white is hard to read on dark mode's gray
     onAccent: dark ? m.page : m.raised,
+    sent: m.sent,
+    onSent: '#ffffff',
     link: m.accent,
     success: k.success,
     successSoft: k.successSoft,

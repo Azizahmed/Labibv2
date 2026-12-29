@@ -55,7 +55,7 @@ describe('the themes', () => {
       }
     }
     const orange = paletteVars(paletteOf('appubot').light, false);
-    expect(orange['--ab-sent']).toBe('#ee7944');
+    expect(orange['--ab-sent']).toBe('#b2503c');
     expect(orange['--ab-agent-bubble']).toContain('#ee7944');
   });
 
@@ -85,15 +85,16 @@ describe('the themes', () => {
     }
   });
 
-  it('paint your message and a reply’s bubble visibly, in Mono charcoal with white words, a soft gray in dark', () => {
+  it('paint your message and a reply’s bubble visibly, each built-in theme’s in its own cold colour with white words', () => {
     for (const [label, scheme, isDark] of PALETTES.flatMap(schemes)) {
       const v = paletteVars(scheme, isDark);
-      // a gray of its own (Mono in dark) is the owner's own, softer than an accent (2026-12-29 #1)
-      expect(contrast(v['--ab-sent']!, scheme.page), `${label}: your message on the page`).toBeGreaterThanOrEqual(scheme.sent ? 1.25 : 1.9);
+      expect(contrast(v['--ab-sent']!, scheme.page), `${label}: your message on the page`).toBeGreaterThanOrEqual(1.9);
       expect(on(v['--ab-agent-bubble']!, scheme.page), label).not.toBe(scheme.page);
+      expect(v['--ab-sent'], label).toBe(scheme.sent);
+      expect(v['--ab-sent-fg'], label).toBe('#ffffff');
     }
     const [mono] = PALETTES;
-    expect([paletteVars(mono!.light, false)['--ab-sent'], paletteVars(mono!.light, false)['--ab-sent-fg']]).toEqual(['#2e2e2e', '#ffffff']);
-    expect([paletteVars(mono!.dark, true)['--ab-sent'], paletteVars(mono!.dark, true)['--ab-sent-fg']]).toEqual(['#393937', '#eceae2']);
+    expect([paletteVars(mono!.light, false)['--ab-sent'], paletteVars(mono!.light, false)['--ab-sent-fg']]).toEqual(['#484b50', '#ffffff']);
+    expect([paletteVars(mono!.dark, true)['--ab-sent'], paletteVars(mono!.dark, true)['--ab-sent-fg']]).toEqual(['#55585e', '#ffffff']);
   });
 });

@@ -20,7 +20,7 @@ import { deviceName, DEVICES } from '@/lib/devices';
 import { FACTS } from '@/lib/facts';
 import { PERSONAL } from '@/lib/plans';
 import { CLOTH } from '@/lib/sadu';
-import { DOWNLOADS, href } from '@/lib/site';
+import { DOWNLOADS, href, teamPath } from '@/lib/site';
 import { t, type Key, type Lang } from '@/lib/strings';
 import { WHOLE_LABIB_IN_CLOUD } from '@/lib/switches';
 
@@ -133,8 +133,8 @@ function Teams({ lang, teams, founders }: { lang: Lang; teams: Team[]; founders:
     <section id="teams" aria-labelledby="teams-title">
       <div className="wrap">
         <Head id="teams-title" title={t(lang, 'work.teams')}>{t(lang, 'work.counts', { ...counts() })}</Head>
-        <House lang={lang} team={founders} />
-        <ul className="teams">{teams.filter((x) => x !== founders).map((x) => <li key={x.id}><b>{x.title[lang]}</b><span className="stack">{x.agents.map((a) => <FaceImg key={a.id} agent={a} size={34} />)}</span></li>)}</ul>
+        <House lang={lang} team={founders} page={href(lang, teamPath(founders.id))} />
+        <ul className="teams">{teams.filter((x) => x !== founders).map((x) => <li key={x.id}><a href={href(lang, teamPath(x.id))}><b>{x.title[lang]}</b><span className="stack">{x.agents.map((a) => <FaceImg key={a.id} agent={a} size={34} />)}</span></a></li>)}</ul>
       </div>
     </section>
   );

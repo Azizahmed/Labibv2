@@ -30,6 +30,9 @@ export const DOWNLOADS = {
 export const LEGAL_DOCS = ['terms', 'privacy', 'refunds', 'acceptable-use'] as const;
 export type LegalDoc = (typeof LEGAL_DOCS)[number];
 
+/** a ready-made team's own page */
+export const teamPath = (id: string): string => `/teams/${id}/`;
+
 /** Arabic lives at the root, English under /en. `path` starts and ends with a slash ('/' is home). */
 export function href(lang: Lang, path: string): string {
   return lang === 'ar' ? path : `/en${path}`;

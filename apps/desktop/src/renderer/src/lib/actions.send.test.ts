@@ -19,7 +19,7 @@ vi.mock('./gateway', async (orig) => {
 
 import { GatewayError } from './gateway';
 import { getState, mergeConversation, setState, touchConversation } from './store';
-import { answerQuestion, loadConversation, questionWaitingIn, sendMessage, usePendingAnswers } from './actions';
+import { answerQuestion, loadConversation, onlyOpening, questionWaitingIn, sendMessage, usePendingAnswers } from './actions';
 
 const asking = (threadId: string): Message => ({
   id: 'a1', threadId, role: 'agent', status: 'streaming', via: 'desktop', createdAt: 10, updatedAt: 10,
@@ -65,6 +65,15 @@ describe('words typed while a bot waits on a question', () => {
     const c = { ids: list.map((m) => m.id), byId: Object.fromEntries(list.map((m) => [m.id, m])) };
     expect(questionWaitingIn(c)).toBe('q1');
     expect(questionWaitingIn(undefined)).toBeUndefined();
+  });
+
+  it('is only the agent’s own opening until the person writes, and never while the chat isn’t read whole', () => {
+    const chat = (messages: Message[], more = false) => ({ ids: messages.map((m) => m.id), byId: Object.fromEntries(messages.map((m) => [m.id, m])), loaded: true, hasMore: more });
+    expect(onlyOpening(chat([asking('t1')]))).toBe(true);
+    expect(onlyOpening(chat([asking('t1'), said('m1', 't1', 20)]))).toBe(false);
+    expect(onlyOpening(chat([asking('t1')], true))).toBe(false);
+    expect(onlyOpening({ ...chat([asking('t1')]), loaded: false })).toBe(false);
+    expect(onlyOpening(undefined)).toBe(false);
   });
 });
 

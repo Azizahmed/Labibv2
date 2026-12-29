@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, test } from 'vitest';
 import type { GroupMessage, Message, Part } from '@appubot/protocol';
-import { blocksOf, clipLength, durationText, failedWords, isBusy, isPictureFile, liveStep, previewLine, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, workedFor, type Row, type RoomRow } from './chatView';
+import { blocksOf, clipLength, durationText, failedWords, isBusy, isPictureFile, liveStep, onlyOpening, previewLine, replyHeads, roomHeads, roomRows, rowOf, rowsOf, spotIn, stepWords, stepsTally, waveBars, workedFor, type Row, type RoomRow } from './chatView';
 
 const msg = (id: string, role: Message['role'], parts: Part[], over: Partial<Message> = {}): Message => ({ id, threadId: 't1', role, parts, status: 'complete', via: 'desktop', createdAt: 1, updatedAt: 1, ...over });
 const text = (t: string): Part => ({ type: 'text', text: t });
@@ -97,6 +97,11 @@ describe('a thread', () => {
     expect(rowsOf(list).map((r) => r.kind)).toEqual(['user', 'agent']);
     expect(isBusy(list)).toBe(true);
     expect(isBusy([msg('a', 'agent', [text('x')])])).toBe(false);
+    // a new agent's greeting, until the person writes
+    const hello = msg('a', 'agent', [text('x')]);
+    expect(onlyOpening({ messages: [hello], loaded: true, hasMore: false })).toBe(true);
+    expect(onlyOpening({ messages: [hello, msg('u', 'user', [text('y')])], loaded: true, hasMore: false })).toBe(false);
+    expect(onlyOpening({ messages: [hello], loaded: true, hasMore: true })).toBe(false);
   });
 });
 
@@ -241,10 +246,10 @@ describe("the chat's look on the phone (wave 3 #1)", () => {
     expect(Math.max(...bars)).toBeLessThanOrEqual(1);
   });
 
-  it("draws your bubble in the theme's accent tone and the agent's reply in a soft raised card", () => {
+  it("draws your bubble in your messages' own colour and the agent's reply in a soft raised card", () => {
     const src = readFileSync(join(__dirname, '../ui/Bubbles.tsx'), 'utf8');
     expect(src).not.toContain('sentBubble');
-    expect(src).toMatch(/mine: \{[^}]*backgroundColor: t\.c\.accent/);
+    expect(src).toMatch(/mine: \{[^}]*backgroundColor: t\.c\.sent/);
     expect(src).toMatch(/reply: \{[^}]*backgroundColor: t\.c\.raised/);
     expect(src).toContain("t('chat.look.worked', { time: durationText(workedMs, lang) })");
   });
