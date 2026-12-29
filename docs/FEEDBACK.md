@@ -868,3 +868,36 @@ Meaning: each Arabic name says what the person sees. Today's are word for word f
 | Plum | purple | برقوقي | بنفسجي |
 
 Where: `appearance.theme.*` in `packages/chat-core/src/i18n/upstream/core.ar.ts` (lines 161 to 169), and the backgrounds with the same names, `appearance.background.*`, there (from line 153) and in `translations.ts` (from line 145). The names inside the code and the English ones do not change, so saved choices keep working. The Arabic What's new for 2026.1229.1 says «Mono الفاتحة»: use the new name there too.
+
+### 3. Pages: a menu on right click, to share a page (with a password if wanted) or delete it
+
+**Area:** Pages («الصفحات»), each page's card
+
+> In pages, I need give the ability to right click to any one of these pages and have a multi option to do. First share page "which gonna give a public link that give ability to anyone to access it, and use can choose a password for it " it already builded, i needs to link it right" second is delete the page.
+
+Meaning: a right click on a page opens a menu.
+
+- **3a. Share page.** Gives a public link that opens for anyone, and the person may set a password for it.
+- **3b. Delete page.**
+
+What the code says today:
+
+- **The link is built, the password is not.** `shares.createPage` (`labib/packages/share/src/host.ts`, line 364) makes a public link with an end date, and a small button under each card already calls it (`usePageActions` in `PagesView.tsx`). No password was found anywhere in page sharing: the request, the saved link and the public page (`/p/<key>`) have none.
+- **Links work on a cloud computer only.** On a PC the button answers that share links come with a cloud computer, because a PC has no public address.
+- A link shows the page as it was when shared: a copy is kept, and later changes do not reach it.
+- **No delete exists.** "Remove from Pages" only takes a page out of the list; the file stays in its chat and in Files.
+- The app has a ready right-click menu (`contextMenu`, used by the chats list in `Sidebar.tsx`).
+
+To build:
+
+- The menu on each card, and on an open page's tab, also from the keyboard. Share page and Delete page, beside what the small buttons do today (Open, Save as file, Go to the chat, Remove from Pages).
+- Share page opens a small window: a switch for a password, the end date, then the link with Copy. For a page already shared it shows its link, lets the password be changed or removed, and stops the link.
+- The password: only its hash is kept, on the computer; the public page asks for it in Arabic and English and shows nothing of the page before it, not even its title; tries are limited per visitor. The key and the password never go in a log.
+- Delete page asks first, then deletes the file and stops its public link. Its chat says the page was deleted, instead of a broken card.
+- A cloud computer needs its update before the password works there; on an older one, hide the password choice.
+
+To decide:
+
+- **On a PC with no cloud computer:** suggested, show Share page, and say there that the link comes with a cloud computer, with a button to the plans.
+- **Remove from Pages, now that Delete is coming:** suggested, keep both. Remove hides it from the list, Delete deletes it for good.
+- **The small buttons under each card:** suggested, take them away and keep the menu, with a "…" button for touch and for people who don't right-click.
