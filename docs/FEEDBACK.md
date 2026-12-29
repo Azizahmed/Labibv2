@@ -837,8 +837,32 @@ Contrast, measured: text on the page 12.6:1 (16.7:1 today), on cards 11.0:1, qui
 
 Where: dark Mono in `packages/theme/src/palettes.ts` (line 40), the same values in `packages/theme/src/tokens.css` (line 165), `packages/theme/src/index.ts` (line 59) and `backgrounds.ts` (line 37), and the phone's copy in `labib/mobile/src/core/theme.ts` (line 85). A theme holds five colours and derives the rest, so the message colour, lines and code need checking against the table.
 
-To decide:
+**Decided on 2026-12-29** (the owner: "go with your recommendations for the dark theme"):
 
-- **The accent.** T3's is terracotta (`#c96442`); Labib's default is Mono, with no colour. Suggested: take T3's greys and text, and keep the buttons neutral. Someone who wants orange has the Orange theme.
-- **How far it reaches.** Suggested: the app, the web app, the phone and the website's dark look, so they match.
-- **The other themes' dark sides** (Orange, Paper, Slate and the rest) are as dark as Mono's was. Suggested: lift them to the same lightness, each in its own tint.
+- **The accent.** T3's greys and text; the buttons stay neutral, as Mono is. Someone who wants orange has the Orange theme.
+- **How far it reaches.** The app on every computer, the web app, the phone and the website's dark look, so they match.
+- **The other themes' dark sides** (Orange, Paper, Slate and the rest) are lifted to the same lightness, each in its own tint.
+
+### 2. Better Arabic names for the themes
+
+**Area:** Settings › Appearance («المظهر»), the themes' names in Arabic
+
+> the sconed log is the name of The themes in Arabic. Can you change them to be, something related to what it's been showing? Like, Tuhlebi, Barkuki. I mean, I need better names.
+
+("Tuhlebi" and "Barkuki" are read as «طحلبي» and «برقوقي», two of today's names, given as examples of what to change.)
+
+Meaning: each Arabic name says what the person sees. Today's are word for word from English (Moss, Plum, Slate) and few people would picture the colour from them. Suggested: the plain name of the theme's colour. The owner has not confirmed the names yet.
+
+| Theme | Its colour | Arabic today | Suggested |
+|---|---|---|---|
+| Mono | charcoal on white | أحادي اللون | فحمي |
+| Orange theme | orange | ثيم برتقالي | برتقالي |
+| Paper | cream page, blue buttons | ورق | عاجي |
+| Slate | blue | أردوازي | أزرق |
+| Ocean | teal | محيطي | فيروزي |
+| Moss | green | طحلبي | أخضر |
+| Cocoa | brown | كاكاو | بني |
+| Rose | pink | وردي | وردي (stays) |
+| Plum | purple | برقوقي | بنفسجي |
+
+Where: `appearance.theme.*` in `packages/chat-core/src/i18n/upstream/core.ar.ts` (lines 161 to 169), and the backgrounds with the same names, `appearance.background.*`, there (from line 153) and in `translations.ts` (from line 145). The names inside the code and the English ones do not change, so saved choices keep working. The Arabic What's new for 2026.1229.1 says «Mono الفاتحة»: use the new name there too.
