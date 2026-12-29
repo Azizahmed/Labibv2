@@ -33,11 +33,11 @@ import midnightIcon from '../../../assets/app-icons/midnight.png';
 type Theme = Settings['theme'];
 const NO_CUSTOM: readonly Palette[] = [];
 
-/** A tile's tiny window in a theme's colours: a sidebar, a header line and two chat bubbles, the sent one in the accent. */
+/** A tile's tiny window in a theme's colours: a sidebar, a header line and two chat bubbles, the sent one in your messages' colour. */
 function Wireframe({ colors, dark }: { colors: PaletteScheme; dark: boolean }) {
   const ink = (pct: number) => ({ fill: `color-mix(in srgb, ${colors.ink} ${pct}%, transparent)` });
   const line = ink(dark ? 13 : 11);
-  const mine = { fill: accentFill(colors.accent).fill };
+  const mine = { fill: colors.sent ?? accentFill(colors.accent).fill }; // LABIB: your messages' own colour (2026-12-29)
   const bubble = { fill: `color-mix(in srgb, ${colors.accent} ${dark ? 13 : 10}%, transparent)` };
   return (
     <svg viewBox="0 0 120 72" aria-hidden className="block size-full" preserveAspectRatio="none">

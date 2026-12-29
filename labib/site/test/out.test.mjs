@@ -8,7 +8,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const OUT = join(import.meta.dirname, '..', 'out');
-const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/', '/licences/'];
+const PAGES = ['/', '/pricing/', '/download/', '/account/', '/admin/', '/legal/terms/', '/legal/privacy/', '/legal/refunds/', '/legal/acceptable-use/', '/licences/',
+  ...readdirSync(join(import.meta.dirname, '../../packages/catalogue/data/teams')).map((f) => `/teams/${f.replace(/\.md$/, '')}/`)];
 const ALL = [...PAGES.map((p) => ({ lang: 'ar', path: p })), ...PAGES.map((p) => ({ lang: 'en', path: p === '/' ? '/en/' : `/en${p}` }))];
 const ALLOWED_EXTERNAL = [
   'https://github.com/Azizahmed/labib-releases/releases/latest/download/Labib-Setup-x64.exe',
@@ -24,7 +25,9 @@ const ALLOWED_EXTERNAL = [
 /** the licences page alone links to the projects it names (test/credits.test.ts holds the page to the list) */
 const CREDITED = ['credits.json', 'origin.ts'].map((f) => readFileSync(join(import.meta.dirname, '../../../packages/chat-core/src', f), 'utf8')).join('')
   + readFileSync(join(import.meta.dirname, '../../../packages/protocol/src/voiceModels.ts'), 'utf8');
-const allowed = (path, href) => ALLOWED_EXTERNAL.includes(href) || (/(^|\/)licences\//.test(path) && ['\'', '"'].some((q) => CREDITED.includes(q + href + q)));
+/** a team's page opens the app on that team, and on no other */
+const opensTeam = (path, href) => href === `labib://hire?team=${/teams\/([a-z0-9-]+)\//.exec(path)?.[1]}`;
+const allowed = (path, href) => ALLOWED_EXTERNAL.includes(href) || opensTeam(path, href) || (/(^|\/)licences\//.test(path) && ['\'', '"'].some((q) => CREDITED.includes(q + href + q)));
 
 const fileFor = (path) => {
   const clean = decodeURI(path.split('#')[0].split('?')[0]);
@@ -59,7 +62,7 @@ for (const { lang, path } of ALL) {
   test(`${path}: every internal link and anchor resolves`, () => {
     const doc = html(path);
     for (const href of attrs(doc, /<a [^>]*href="([^"]+)"/g)) {
-      if (/^(https?:|mailto:)/.test(href)) {
+      if (/^(https?:|mailto:|labib:)/.test(href)) {
         assert.ok(allowed(path, href), `unexpected external link ${href}`);
         continue;
       }
@@ -183,6 +186,20 @@ test('the pages are readable without a script: the words, every plan and price, 
   for (const [path, words] of [['/', ['وكلاء ذكاء اصطناعي للعمل', 'الفريق المؤسس', 'رائد']], ['/en/', ['AI agents for work', 'Founding team', 'Raed']], ['/pricing/', ['89', '199', '299', '409', '890', 'مقترحة']], ['/en/pricing/', ['Starter', 'Scale', '4,090', 'Recommended']]]) {
     const text = html(path).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
     for (const w of words) assert.ok(text.includes(w), `${path} lacks ${w}`);
+  }
+});
+
+test('a team’s page says everything about it without a script, and the front page leads to every team', () => {
+  const teams = PAGES.filter((p) => p.startsWith('/teams/'));
+  assert.ok(teams.length >= 15);
+  for (const [pre, words] of [['', ['توظيف الفريق', 'رائد', 'المهارات', 'قراءة عقد', 'أسبوع المؤسس', 'كل يوم الأحد الساعة 08:00', 'Google Calendar']], ['/en', ['Hire the team', 'Raed', 'Skills', 'Read a contract', 'Every Sunday at 08:00']]]) {
+    const home = attrs(html(`${pre}/`), /<a [^>]*href="([^"]+)"/g);
+    for (const p of teams) {
+      assert.ok(home.includes(pre + p), `${pre}/ has no link to ${p}`);
+      assert.ok(attrs(html(pre + p), /<a [^>]*href="([^"]+)"/g).some((h) => opensTeam(p, h)), `${pre + p} has no hire link`);
+    }
+    const text = html(`${pre}/teams/founding-team/`).replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+    for (const w of words) assert.ok(text.includes(w), `${pre}/teams/founding-team/ lacks ${w}`);
   }
 });
 

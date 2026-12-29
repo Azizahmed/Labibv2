@@ -59,6 +59,7 @@ import type { Resting } from '@labib/hibernate/electron';
 export { workspaceCore as labibWorkspaceCore, workspacePaths as labibWorkspacePaths } from '@labib/workspaces/electron';
 // a team's join link (`labib://cloud/join?code=…`): electron/deeplinks.ts opens Join a workspace with it
 export { parseJoinLink as labibJoinLink } from '@labib/workspaces';
+export { parseTeamHireLink as labibHireLink } from '@labib/brand';
 // the Office manager is the person's, not a workspace's: it sees every workspace through the switch (contract 2E)
 import { officeWorkspaces } from '@labib/workspaces/electron';
 

@@ -77,9 +77,9 @@ export function Composer({ onSend, onStop, onAttach, onVoice, busy, placeholder,
             accessibilityLabel={t('voice.call')}
             onPress={() => { haptics.press(); onVoice(); }}
             hitSlop={6}
-            style={({ pressed }) => [s.circle, { backgroundColor: c.accent, opacity: pressed ? 0.75 : 1 }]}
+            style={({ pressed }) => [s.circle, { backgroundColor: c.sent, opacity: pressed ? 0.75 : 1 }]}
           >
-            <Icon name="waveform" size={19} color={c.onAccent} />
+            <Icon name="waveform" size={19} color={c.onSent} />
           </Pressable>
         ) : (
           <Pressable
@@ -89,10 +89,10 @@ export function Composer({ onSend, onStop, onAttach, onVoice, busy, placeholder,
             onPress={send}
             disabled={!can}
             hitSlop={6}
-            style={[s.circle, { backgroundColor: can ? c.accent : c.surface2 }]}
+            style={[s.circle, { backgroundColor: can ? c.sent : c.surface2 }]}
           >
             <View style={{ transform: [{ scaleX: lang === 'ar' ? -1 : 1 }] }}>
-              <Icon name="send" size={18} color={can ? c.onAccent : c.faint} />
+              <Icon name="send" size={18} color={can ? c.onSent : c.faint} />
             </View>
           </Pressable>
         )}

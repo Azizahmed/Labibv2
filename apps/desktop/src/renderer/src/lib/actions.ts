@@ -317,6 +317,14 @@ function dropStartedThread(localId: string, before: string | null, botId: string
 export function questionWaitingIn(c: Pick<Conversation, 'ids' | 'byId'> | undefined): string | undefined {
   return c ? openQuestion(c.ids.flatMap((id) => (c.byId[id] ? [c.byId[id]!] : []))) : undefined;
 }
+/**
+ * LABIB: whether the chat holds nothing from the person yet: what runs there is the agent's own opening (a new agent's
+ * greeting, the first line of a new thread), which gives way to whatever the person writes. The chat box stays as it is
+ * at rest then: with Stop on it, a new agent looked as if it were recording (feedback 2026-12-29).
+ */
+export function onlyOpening(c: Pick<Conversation, 'ids' | 'byId' | 'hasMore' | 'loaded'> | undefined): boolean {
+  return !!c?.loaded && !c.hasMore && !c.ids.some((id) => c.byId[id]?.role === 'user');
+}
 const openQuestionIn = (threadId: string): string | undefined => questionWaitingIn(getState().convo[threadId]);
 
 /** Answers given here and still on their way (question id → answer): the question card shows them answered at once. */

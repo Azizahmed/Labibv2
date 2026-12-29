@@ -28,6 +28,7 @@ import { EmailNotice } from './features/cloud/ConfirmEmail'; // LABIB: the accou
 import { endVoice } from './features/voice/useVoiceConversation';
 import { openJoin } from '@labib/ui/workspaces'; // LABIB: a team's join link opens Join a workspace
 import { openAddSharedAgent } from './features/bots/AddSharedAgentDialog'; // LABIB: a shared agent's link
+import { askForTeam, openWantedTeam, useMarketTeam } from './features/apps/marketTeam'; // LABIB: the website's link to a ready-made team
 import { SignInAsk } from './features/cloud/SignInAsk'; // LABIB: a browser asking to sign in (Labib in Chrome)
 import { WindowButtons } from '@labib/ui/windowButtons'; // LABIB: the window's own buttons, on the left in Arabic
 
@@ -48,6 +49,8 @@ export default function App() {
     if (to === 'join') { openJoin(id); return; }
     // LABIB: a shared agent's link (`labib://agent/add?link=…`): Add a shared agent, read at once (nothing is added unasked)
     if (to === 'agent') { if (id) openAddSharedAgent(id); return; }
+    // LABIB: the website's "Hire the team" (`labib://hire?team=…`): that team in the Marketplace, once the app shows (below)
+    if (to === 'team') { if (id) askForTeam(id); return; }
     // mid-setup there are no Settings to open: the browser coming back from a sign-in or a checkout is followed by
     // setup's own screen (and Settings left open behind it would be the first thing seen after)
     if (to === 'settings') { if (getState().settings?.onboarded || useCloudLink.getState().computer === 'cloud') ui.openSettings((id as SettingsSection | 'cloud' | undefined) ?? 'general'); }
@@ -62,6 +65,10 @@ export default function App() {
   const cloudKey = useCloudLink((s) => (s.computer === 'cloud' ? `cloud:${s.team ?? ''}` : ''));
   // a launch on its way to a cloud computer shows the splash until it is there, never this computer's bots first
   const placing = useCloudLink((s) => s.placing);
+  // LABIB: a team asked for on the website opens when there is an app to open it in: not during setup or a move to a cloud computer
+  const wantedTeam = useMarketTeam((s) => s.wanted);
+  const canOpenTeam = hydrated && !placing && (onboarded || onCloud);
+  useEffect(() => { if (wantedTeam && canOpenTeam) openWantedTeam(); }, [wantedTeam, canOpenTeam]);
   const told = useRef(new Set<string>());
   useEffect(() => {
     if (!cloudReady || onboarded || told.current.has(cloudKey)) return;

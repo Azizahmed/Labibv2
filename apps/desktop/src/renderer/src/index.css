@@ -372,7 +372,7 @@ html[data-glass="on"] .app-main > .content-card::before { content: ''; position:
 .dark :is(.chat-bubble-reply, .chat-page) { background-image: linear-gradient(rgb(255 255 255 / .03), transparent); }
 .dark .chat-bubble-sent { background-image: linear-gradient(rgb(255 255 255 / .01), transparent); }
 /* LABIB: your message, in every chat (the chat, a room, an answered card, the Dashboard, Pages and Workflows docks, the
-   Messages theme): the chosen theme's accent with the ink that reads on it (packages/theme `paletteVars`: --ab-sent,
+   Messages theme): the chosen theme's own cold colour with the ink that reads on it (packages/theme `paletteVars`: --ab-sent,
    --ab-sent-fg, --ab-sent-muted, --ab-sent-well). Everything inside is that ink on that fill: links, code, checkboxes, chips, rings. */
 :is(.chat-bubble-quiet, .chat-bubble-sent, .wf-chat-bubble[data-own]) { background-color: var(--ab-sent); color: var(--ab-sent-fg); }
 .chat-bubble--out { color: var(--ab-sent-fg); }

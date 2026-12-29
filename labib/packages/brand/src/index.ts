@@ -1,4 +1,4 @@
-export { SITE, SITE_ROOT, sitePage, WEB_ROOT, APP, COMPUTERS_ROOT, CRANL_SANDBOX_ROOT, isComputerHost, X_ACCOUNT, xFollowUrl, EXTENSION } from './site';
+export { SITE, SITE_ROOT, sitePage, WEB_ROOT, APP, COMPUTERS_ROOT, CRANL_SANDBOX_ROOT, isComputerHost, X_ACCOUNT, xFollowUrl, EXTENSION, teamHireLink, parseTeamHireLink } from './site';
 export { COLORS } from './colors';
 export { MOST_AGENTS_AT_ONCE, PLAN_AGENTS_AT_ONCE, PLAN_CURRENCY, PLAN_MONTHLY_HALALAS, PLAN_VOICE_HOURS, PLAN_PHOTOS, MEMBER_MONTHLY_HALALAS, sarPrice, type PlanPriceId } from './plans';
 export { markSvg, markDarkSvg, wordmarkSvg, logoSvg, logoDarkSvg, LOGO_COLORS, LOGO_COLORS_DARK } from './logoSvg';

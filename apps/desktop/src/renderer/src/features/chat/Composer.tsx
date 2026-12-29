@@ -10,7 +10,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Bot, SlashCommand, Thread } from '@appubot/protocol';
 import { ArrowUp, File, Paperclip, Plus, VoiceWave, X } from '../../components/ui/icons';
 import { Icon, Menu, Tooltip, cn, type MenuItem } from '../../components/ui';
-import { call, questionWaitingIn } from '../../lib/actions';
+import { call, onlyOpening, questionWaitingIn } from '../../lib/actions';
 // LABIB: #8 (Jadawel 1171): Arabic text reads right to left
 import { basename, firstStrongDir, mentionChoices, mentionQuery } from '@appubot/chat-core';
 import { isSendKey } from '../../lib/appearance';
@@ -272,7 +272,9 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
   const ta = useRef<HTMLTextAreaElement>(null);
   /** T3 Code's prompt recall: which sent prompt is in the box (index into `sentPrompts`), while it is unedited */
   const recall = useRef<{ i: number; text: string } | null>(null);
-  const running = thread?.status === 'running' || thread?.status === 'waiting';
+  // LABIB: not for the agent's own opening in a chat the person hasn't written in (lib/actions.ts `onlyOpening`)
+  const opening = useStore((s) => !!thread && onlyOpening(s.convo[thread.id]));
+  const running = !opening && (thread?.status === 'running' || thread?.status === 'waiting');
   // a question waiting on an answer in this chat: what's typed answers it (lib/actions.ts `sendMessage`), so the box says so
   const asking = useStore((s) => !!thread && !!questionWaitingIn(s.convo[thread.id]));
   // speech runs on this computer where its models can (a server that predates voice offers none); with an AppuBot
@@ -358,10 +360,10 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
   const hasDraft = text.trim().length > 0 || images.length > 0 || paths.length > 0 || files.length > 0 || quotes.length > 0;
   // the bot working doesn't hold a message back: it goes into the turn (Claude Code) or right after it
   const canSend = hasDraft;
-  // LABIB: the round button (send, voice mode, stop) in the theme's accent, as the main buttons are, where it was the
-  // bot's colour (the owner, 2026-12-28: a chosen theme colours everything)
+  // LABIB: the round button (send, voice mode, stop) in your messages' own colour, where it was the bot's
+  // (the owner, 2026-12-28: a chosen theme colours everything; 2026-12-29: it matches your message's box)
   const ROUND = cn(SEND, 'size-7 transition-[filter] duration-100 hover:brightness-90');
-  const roundStyle = { backgroundColor: 'var(--ab-primary)', color: 'var(--ab-primary-fg)' };
+  const roundStyle = { backgroundColor: 'var(--ab-sent)', color: 'var(--ab-sent-fg)' };
   // ChatGPT's composer: with nothing typed, send's slot starts voice mode instead
   const voiceSlot = liveCall && !!bot && !hasDraft && !sending && !dictating;
 

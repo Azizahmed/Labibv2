@@ -68,6 +68,7 @@ describe('the one look, the desktop’s Mono', () => {
       need('faint', ['bg', 'side', 'raised', 'surface2'], 3);
       need('primaryFg', ['primary'], 4.5);
       need('onAccent', ['accent'], 4.5);
+      need('onSent', ['sent'], 4.5);
       need('accentStrong', ['bg', 'side', 'raised', 'accentSoft', 'surface2'], 4.5);
       need('link', ['bg', 'raised', 'surface2'], 4.5);
       for (const [words, soft] of [['success', 'successSoft'], ['warning', 'warningSoft'], ['danger', 'dangerSoft']] as const) need(words, ['bg', 'raised', soft], 4.5);

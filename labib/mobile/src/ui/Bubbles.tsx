@@ -33,8 +33,8 @@ function Files({ names, onAccent }: { names: string[]; onAccent?: boolean }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, justifyContent: 'flex-end' }}>
       {names.map((n, i) => (
         <View key={i} style={[s.fileChip, onAccent && { backgroundColor: 'rgba(255,255,255,0.18)' }]}>
-          <Icon name="file" size={12} color={onAccent ? c.onAccent : c.fg} />
-          <AppText size="note" numberOfLines={1} style={{ flexShrink: 1, color: onAccent ? c.onAccent : c.fg }}>{n}</AppText>
+          <Icon name="file" size={12} color={onAccent ? c.onSent : c.fg} />
+          <AppText size="note" numberOfLines={1} style={{ flexShrink: 1, color: onAccent ? c.onSent : c.fg }}>{n}</AppText>
         </View>
       ))}
     </View>
@@ -47,10 +47,10 @@ function VoiceLine({ ms, seed, onAccent }: { ms: number; seed: string; onAccent?
   const { c } = useTheme();
   const s = useStyles();
   const length = clipLength(ms);
-  const ink = onAccent ? c.onAccent : c.muted;
+  const ink = onAccent ? c.onSent : c.muted;
   return (
     <View style={s.voice} accessible accessibilityLabel={t('chat.look.voice', { length })}>
-      <View style={[s.voiceDot, onAccent && { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Icon name="play" size={12} color={onAccent ? c.onAccent : c.fg} /></View>
+      <View style={[s.voiceDot, onAccent && { backgroundColor: 'rgba(255,255,255,0.2)' }]}><Icon name="play" size={12} color={onAccent ? c.onSent : c.fg} /></View>
       <View style={s.wave}>
         {waveBars(seed).map((h, i) => <View key={i} style={[s.bar, { height: Math.round(4 + h * 14), backgroundColor: ink }]} />)}
       </View>
@@ -205,10 +205,10 @@ export const RowView = memo(function RowView({ row, bot, threadId, head, from, p
       <View style={[s.mineWrap, { alignItems: side.mine }]}>
         {row.pictures.length ? <Pictures pictures={row.pictures} /> : null}
         {row.text || row.files.length || row.voice ? (
-          // Accent-filled pill/rounded user bubble matching AppuBot screen-02
+          // Pill/rounded user bubble in your messages' colour, matching AppuBot screen-02
           <View style={[s.mine, row.state === 'sending' && { opacity: 0.7 }]}>
             {row.voice ? <VoiceLine ms={row.voice.ms} seed={row.voice.seed} onAccent /> : null}
-            {row.text ? <Markdown text={row.text} color={c.onAccent} /> : null}
+            {row.text ? <Markdown text={row.text} color={c.onSent} /> : null}
             <Files names={row.files} onAccent />
           </View>
         ) : null}
@@ -261,7 +261,7 @@ export const RoomView = memo(function RoomView({ row, bots, head, leader = false
   if (row.author === 'you') {
     return (
       <View style={[s.mineWrap, { alignItems: side.mine }]}>
-        <View style={[s.mine, row.sending && { opacity: 0.7 }]}><Markdown text={row.text} color={c.onAccent} /></View>
+        <View style={[s.mine, row.sending && { opacity: 0.7 }]}><Markdown text={row.text} color={c.onSent} /></View>
       </View>
     );
   }
@@ -276,8 +276,8 @@ export const RoomView = memo(function RoomView({ row, bots, head, leader = false
 
 const useStyles = makeStyles((t) => ({
   mineWrap: { gap: space.xs }, // its side: CHAT_SIDES
-  // your bubble: the theme's quiet surface tone (wave 3 #1), not the bot's colour
-  mine: { maxWidth: '84%', flexShrink: 1, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, gap: space.sm, backgroundColor: t.c.accent },
+  // your bubble: your messages' own colour, not the bot's
+  mine: { maxWidth: '84%', flexShrink: 1, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, gap: space.sm, backgroundColor: t.c.sent },
   bot: { gap: space.sm, alignSelf: 'stretch' }, // its side: CHAT_SIDES
   reply: {
     maxWidth: '92%', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12,

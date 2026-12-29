@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
-import { isBusy, replyHeads, rowsOf } from '../../src/core/chatView';
+import { isBusy, onlyOpening, replyHeads, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
 import { isLocalThreadId, localThreadIdFor } from '../../src/core/outbox';
 import { shownRoster } from '../../src/core/rosterKept';
@@ -212,7 +212,7 @@ export default function BotChat() {
         {blocked ? null : (
           <Composer
             placeholder={asking ? t('chat.placeholder.answer') : bot ? t('chat.placeholder.bot', { name: bot.name }) : t('chat.placeholder')}
-            busy={busy}
+            busy={busy && !(chat && onlyOpening({ messages, loaded: chat.loaded, hasMore: chat.hasMore }))}
             onAttach={() => setAttachOpen(true)}
             onVoice={bot ? () => router.push(`/voice/${bot.id}`) : undefined}
             onStop={realThreadId ? () => { void stopTurn(realThreadId); } : undefined}

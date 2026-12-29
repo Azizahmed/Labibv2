@@ -122,7 +122,7 @@
   --ab-accent: #2e2e2e; --ab-on-accent: #ffffff; --ab-accent-strong: #2e2e2e; --ab-accent-soft: color-mix(in srgb, #2e2e2e 13%, transparent);
   --ab-link: #2e2e2e; --ab-ring: color-mix(in srgb, #2e2e2e 70%, transparent);
   --ab-primary: #2e2e2e; --ab-primary-fg: #ffffff; --ab-knob: #ffffff; --ab-unread: #2e2e2e;
-  --ab-sent: #2e2e2e; --ab-sent-fg: #ffffff; --ab-sent-well: #474747; --ab-sent-muted: color-mix(in srgb, #ffffff 74%, transparent);
+  --ab-sent: #484b50; --ab-sent-fg: #ffffff; --ab-sent-well: #5e6165; --ab-sent-muted: color-mix(in srgb, #ffffff 78%, transparent);
   --ab-agent-bubble: color-mix(in srgb, #2e2e2e 10%, transparent); --ab-user-bubble: color-mix(in srgb, #2e2e2e 6%, transparent);
   --ab-code-bg: color-mix(in srgb, #2e2e2e 8%, transparent);
 
@@ -170,7 +170,7 @@
   --ab-accent: #c2c0b6; --ab-on-accent: #1a1a1a; --ab-accent-strong: #c2c0b6; --ab-accent-soft: color-mix(in srgb, #c2c0b6 16%, transparent);
   --ab-link: #c2c0b6; --ab-ring: color-mix(in srgb, #c2c0b6 65%, transparent);
   --ab-primary: #c2c0b6; --ab-primary-fg: #1a1a1a; --ab-knob: #000000; --ab-unread: #c2c0b6;
-  --ab-sent: #393937; --ab-sent-fg: #eceae2; --ab-sent-well: #4e4e4c; --ab-sent-muted: color-mix(in srgb, #eceae2 74%, transparent);
+  --ab-sent: #55585e; --ab-sent-fg: #ffffff; --ab-sent-well: #696c71; --ab-sent-muted: color-mix(in srgb, #ffffff 88%, transparent);
   --ab-agent-bubble: color-mix(in srgb, #c2c0b6 6.5%, transparent); --ab-user-bubble: color-mix(in srgb, #c2c0b6 8%, transparent);
   --ab-code-bg: #1f1e1d;
 

@@ -10,7 +10,7 @@
  * yet. An agent records no catalogue version, so there is no Update.
  */
 import { LabibAgentMark, useLabibAgent } from '../bots/LabibAgentHost'; // LABIB: Labib's own agent's badge (item 49)
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { tn } from '@appubot/chat-core';
 import type { Bot as BotRecord } from '@appubot/protocol';
 import { LabibAvatar } from '@labib/avatar';
@@ -25,6 +25,7 @@ import { openAddSharedAgent } from '../bots/AddSharedAgentDialog'; // LABIB: Add
 import { useLocale, useT } from '../../lib/i18n';
 import { ui, useStore } from '../../lib/store';
 import { AgentAction, BRIEF_FRAME, BriefPanel, Faces, useBriefs, type BriefTarget } from './MarketBrief';
+import { useMarketTeam } from './marketTeam';
 import { AddPill, BackLink, COLUMNS, FilterTabs, LIST, MarketRow, MarketSearch, PaneHead, Quiet, SCROLLER, SeeAll, Shelf, TOP } from './marketKit';
 
 /** rows on a shelf before See all */
@@ -100,6 +101,15 @@ export function MarketAgents() {
   const [query, setQuery] = useState('');
   const [shelf, setShelf] = useState<ShelfId | 'yours' | 'saudi' | null>(null);
   const briefs = useBriefs();
+  // a team asked for on the website: its brief opens over the list, once
+  const asked = useMarketTeam((s) => s.shown);
+  const { show } = briefs;
+  useEffect(() => {
+    if (!asked) return;
+    useMarketTeam.setState({ shown: null });
+    if (all.some((r) => r.kind === 'team' && r.id === asked)) show({ kind: 'team', id: asked });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
 
   const q = query.trim();
   const rows = useMemo(() => search(all.filter((r) => passes(filter, r.by)), q), [all, filter, q]);

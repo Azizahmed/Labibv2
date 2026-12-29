@@ -74,3 +74,20 @@ export const APP = {
   appId: 'sa.labib.desktop',
   scheme: 'labib',
 } as const;
+
+/**
+ * The link the website's "Hire the team" opens: the app on that team, for the person to read and hire there (nothing is
+ * hired by the link alone). The phone's own `hire` screen takes the same one.
+ */
+export const teamHireLink = (id: string): string => `${APP.scheme}://hire?team=${encodeURIComponent(id)}`;
+
+/** The team in a `labib://hire?team=<id>` link: the shape of a catalogue id and nothing else; null for any other link. */
+export function parseTeamHireLink(url: string): string | null {
+  let u: URL;
+  try { u = new URL(url.trim()); } catch { return null; }
+  if (u.protocol !== `${APP.scheme}:`) return null;
+  // host `hire`, no path (some platforms fold the host into the path)
+  if (`${u.host}${u.pathname}`.replace(/^\/+|\/+$/g, '').toLowerCase() !== 'hire') return null;
+  const id = u.searchParams.get('team') ?? '';
+  return /^[a-z0-9][a-z0-9-]{0,63}$/.test(id) ? id : null;
+}

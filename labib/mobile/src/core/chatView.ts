@@ -238,6 +238,14 @@ export function isBusy(messages: readonly Message[]): boolean {
   return messages.some((m) => m.role === 'agent' && m.status === 'streaming');
 }
 
+/**
+ * Whether what runs is the agent's own opening (a new agent's greeting), in a chat the person hasn't written in: the box
+ * keeps its usual button then, not Stop (the desktop's lib/actions.ts `onlyOpening`).
+ */
+export function onlyOpening(chat: { messages: readonly Message[]; loaded: boolean; hasMore: boolean }): boolean {
+  return chat.loaded && !chat.hasMore && !chat.messages.some((m) => m.role === 'user');
+}
+
 /** The steps' one line: how many, and how many failed or still run. Words come from the screen (it has the language). */
 export function stepsTally(steps: readonly Step[]): { count: number; running: number; failed: number } {
   return { count: steps.length, running: steps.filter((s) => s.status === 'running').length, failed: steps.filter((s) => s.status === 'failed').length };

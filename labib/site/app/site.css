@@ -110,6 +110,17 @@ img { max-width: 100%; }
 .foot-site a:not(.brand) { display: inline-block; padding: 5px 0; color: var(--ink-2); }
 .foot-site a:not(.brand):hover { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .foot-site .rights { margin-inline-start: auto; color: var(--muted); font-size: 14.5px; }
+/* everything on one line, in both languages, from the width where the longer of the two fits */
+@media (min-width: 1130px) {
+  .foot-site .wrap { flex-wrap: nowrap; gap: 16px; }
+  .foot-site ul { flex-wrap: nowrap; gap: 12px; }
+  .foot-site :is(li, .rights, .email) { font-size: 14px; white-space: nowrap; }
+}
+@media (min-width: 1250px) {
+  .foot-site .wrap { gap: 28px; }
+  .foot-site ul { gap: 20px; }
+  .foot-site :is(li, .rights, .email) { font-size: 14.5px; }
+}
 
 /* ---- legal pages ---- */
 .legal-wrap { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 56px; padding-block: clamp(36px, 5vw, 72px) 64px; font-size: 17px; line-height: 1.75; }

@@ -107,6 +107,17 @@ describe('handling a link', async () => {
     expect(h.cloudLinks).toEqual([]);
   });
 
+  // LABIB: the website's "Hire the team"
+  it('opens the Marketplace on a team’s link, and on nothing else', () => {
+    handle('labib://hire?team=founding-team', () => undefined);
+    expect(h.shown).toBe(1);
+    expect(h.sent).toEqual([{ channel: 'appubot:navigate', payload: { to: 'team', id: 'founding-team' } }]);
+    h.sent.length = 0;
+    for (const bad of ['labib://hire', 'labib://hire?team=', 'labib://hire?team=../x', 'labib://hire?team=A%20B', 'labib://hire/now?team=founding-team']) handle(bad, () => undefined);
+    expect(h.sent).toEqual([]);
+    expect(h.cloudLinks).toEqual([]);
+  });
+
   it('still takes the cloud’s own links to the core and Settings › Cloud', () => {
     handle('labib://cloud/checkout-done', () => undefined);
     expect(h.cloudLinks).toEqual(['labib://cloud/checkout-done']);
