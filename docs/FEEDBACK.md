@@ -914,7 +914,7 @@ Meaning: the closed box always shows the same words in each section, saying what
 |---|---|---|---|
 | Pages | New page, or the open page's name | Build a page with your agent | أنشئ صفحة مع وكيلك |
 | Dashboard | the board's name | Build a dashboard with your agent | أنشئ لوحة مع وكيلك |
-| Workflows | the workflow's name | Build an automation with your agent (the owner's words) | to decide, below |
+| Workflows | the workflow's name | Build a workflow with your agent | أنشئ سير عمل مع وكيلك |
 
 (The owner's Arabic is typed quickly, "أنشى صفحة مع وكليك"; spelled right it is «أنشئ صفحة مع وكيلك». It is an order rather than the noun the writing brief asks of buttons: the owner chose these words.)
 
@@ -925,11 +925,22 @@ Take care:
 - The closed box cuts its name at 180px (`workflowChat.css`, line 59). The new names are longer, so it needs more room, in a narrow window too.
 - In Pages, "New page" / «صفحة جديدة» is also the title of the chat it starts, and the computer knows a chat started from Pages by it (`startedInPages` in `services/files.ts`). Change the box's heading only, not that title.
 
-To decide:
+**Decided on 2026-12-29:**
 
-- **The word in Workflows.** The section is called Workflows, «سير العمل», in the app. Suggested, so the box and its section match: "Build a workflow with your agent", «أنشئ سير عمل مع وكيلك».
-- **When the box is open.** Suggested: the fixed name while it is closed, and the page's, board's or workflow's own name once it is open, so a person knows which one the agent will change.
-- **The picture.** Pages and Dashboard show the agent's face, Workflows a blue arrow. Suggested: the agent's face in all three.
+> go with the reocmmandtion ,also  it is the workflow. Also, if it's been open, change it from build to edit, So in workflow, once it's been opened, in the in the workflow itself, say like "Edit this workflow with your agent".
+
+- **The word is "workflow"**, «سير عمل», as the section is called.
+- **"Build" becomes "Edit this" once a page, dashboard or workflow is open:**
+
+| Section | English | Arabic |
+|---|---|---|
+| Pages, a page open | Edit this page with your agent | عدّل هذه الصفحة مع وكيلك |
+| Dashboard, a board with something on it | Edit this dashboard with your agent | عدّل هذه اللوحة مع وكيلك |
+| Workflows, a workflow open | Edit this workflow with your agent | عدّل سير العمل هذا مع وكيلك |
+
+- "Build" stays where there is nothing to edit yet: the list of pages, an empty dashboard, a blank new workflow. (The Dashboard always has a board open, so whether it is empty decides; this is our reading, not the owner's words.)
+- **These words show on the closed box.** Opened to chat, the box shows the page's, board's or workflow's own name, as recommended.
+- **The agent's face in all three**, in place of the blue arrow in Workflows.
 
 ![The box in Pages](feedback/2026-12-29-04-chat-box-pages.png)
 ![The box in Dashboard](feedback/2026-12-29-04-chat-box-dashboard.png)
