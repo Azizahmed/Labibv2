@@ -806,7 +806,7 @@ Take care:
 
 ## 2026-12-29 · after the final touches, version 2026.1229.1
 
-Logged only. The owner: "just log them for now". Nothing here is built until they say so.
+Logged first ("just log them for now"), then the owner said to build, on 2026-12-29: "start building". Branch `feat/dark-pages-dashboards`.
 
 ### 1. The dark theme is too dark; use the dark colours of the owner's T3 Code theme
 
@@ -975,8 +975,8 @@ To build:
 - Sharing: the same window, link, end date and password as #3, built once for both. The public page is for reading only: no buttons, no refresh, no agent names, and never the command or address a card gets its numbers from. A dashboard may hold private numbers, so the share window shows what will be public.
 - Do it after #3, on the same parts. Links need a cloud computer, as for pages.
 
-To decide:
+**Decided on 2026-12-29** (the owner: "go with your recommendations for the dashboard, and start building"):
 
-- **What a shared link shows.** A page's link keeps a copy from the day it was shared. For a dashboard, suggested: the latest numbers each time it is opened, since that is what a dashboard is for.
-- **Who may delete.** Suggested: an agent creates and changes dashboards, and only the person deletes a whole one.
-- **Interactive cards and video on a shared dashboard.** Suggested: left out of the first version, with a line in their place saying so.
+- **A shared link shows the latest numbers** each time it is opened.
+- **Only the person deletes a whole dashboard.** An agent creates and changes them.
+- **Interactive cards and video are left out** of a shared dashboard in the first version, with a line in their place saying so.
