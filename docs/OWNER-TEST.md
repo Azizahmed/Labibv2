@@ -125,3 +125,14 @@ Tests 32 and 33 need the cloud computer updated and the website published first.
 | 32 | Share a page with a password, open its link in a private window | It asks for the password, then shows the page |
 | 33 | Share a dashboard the same way, then delete it | The link shows live numbers, then stops working |
 | 34 | Look at the chat box in Pages, Dashboard and Workflows | Each says what it does. With a workflow open, it says Edit, not Build |
+
+## 5. With version 2026.1229.3 (Android 0.2.10)
+
+| Test | Do this | You should see |
+|---|---|---|
+| 35 | Settings › Appearance, choose each theme and look at your messages | A cool colour with white words. Mono is a lighter black |
+| 36 | Make a new agent and look at its chat before you write | The usual button beside the microphone, not a black square |
+| 37 | Open a team's chat | Every message between the agents is open under its title |
+| 38 | On `labib.bot`, press a team, then «توظيف الفريق» | Labib opens on that team in the Marketplace |
+| 39 | The same on a device without Labib | The page says Labib didn't open, and offers the download |
+| 40 | Phone: tests 35 and 36 again | The same as on the computer |
