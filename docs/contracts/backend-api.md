@@ -397,7 +397,8 @@ same payer as spoken replies. Auth: S or C, as above.
 | `POST /v1/photos/checkout` | S | | `{ checkoutUrl, sessionId }`: the hosted page for one more pack (`PHOTO_PACK_COUNT` 100 for `PHOTO_PACK_HALALAS`, SAR 10); the paid webhook adds it (`photo_purchases`, purpose `photo_pack`). 503 while no photo provider is set: nothing is sold that can't be given |
 
 Counting: `PHOTO_FREE_COUNT` (10) once for every account; a plan's month (`plans.ts` `photosMonthly`: starter 100, pro 200, max 400, ultra 1000, team 200, business 400, scale 1000) first, then the free ones, then
-bought ones, which never expire. A photo is taken before it is asked for and given back when it couldn't be made. Errors: `photo_allowance_ended` (402), `photo_unavailable` (503). At most 4 at once per account. The
+bought ones, which never expire. A photo is taken before it is asked for and given back when it couldn't be made. Errors: `photo_allowance_ended` (402), `photo_unavailable` (503). At most 4 at once per account. A request
+over 1 MiB also needs room: two of the largest (about ten with one usual picture) are held at once for everyone together, and the next waits up to 30 s, then gets `rate_limited` (429). Send `Content-Length`: a request without it counts as the largest. The
 operator is alerted when the provider refuses the key or has no credit left. Not checked live: a real photo through OpenRouter, a real payment, and the count on PostgreSQL (tested on the memory repository).
 
 ### 2.5.2 Live calls (2026-12-10, logged item 83)

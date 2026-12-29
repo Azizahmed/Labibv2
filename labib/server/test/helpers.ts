@@ -54,9 +54,11 @@ export async function harness(env: Record<string, string> = {}, repo?: Repo, ove
   const h: Harness = {
     ...b, payments, compute, control, mail, logs, advance: (ms) => { offset += ms; }, now, work,
     async call(method, path, o = {}) {
+      const sent = o.body === undefined ? undefined : JSON.stringify(o.body);
       const res = await b.app.request(path, {
-        method, headers: { ...(o.body !== undefined ? { 'content-type': 'application/json' } : {}), ...(o.token ? { authorization: `Bearer ${o.token}` } : {}), ...(o.headers ?? {}) },
-        body: o.body === undefined ? undefined : JSON.stringify(o.body),
+        // the length too, as every app sends it
+        method, headers: { ...(sent !== undefined ? { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(sent)) } : {}), ...(o.token ? { authorization: `Bearer ${o.token}` } : {}), ...(o.headers ?? {}) },
+        body: sent,
       });
       const text = await res.text();
       let json: any = null;

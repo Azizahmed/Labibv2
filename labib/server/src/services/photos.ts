@@ -1,10 +1,11 @@
-import type { CloudPhotoAllowance, CloudPhotoCheckoutResponse, CloudPhotoMakeRequest, CloudPhotoMakeResponse } from '@appubot/protocol';
+import { CLOUD_PHOTO_PICTURES_MAX_CHARS, type CloudPhotoAllowance, type CloudPhotoCheckoutResponse, type CloudPhotoMakeRequest, type CloudPhotoMakeResponse } from '@appubot/protocol';
 import { PhotoError } from '@labib/photos';
 import type { Ctx } from '../context';
 import { UniqueViolation } from '../db/table';
 import type { AccountRow, PaymentRow, PhotoUsageRow } from '../db/tables';
 import { E } from '../errors';
 import { PLANS, priceOf } from '../plans';
+import { Room } from '../room';
 import { DAY, newId } from '../util';
 import { extraCheckout } from './extras';
 import { refuseLeaving } from './leaving';
@@ -28,6 +29,16 @@ import type { VoicePayer } from './voice';
 const MONTH = 30 * DAY;
 /** photos one account may have under way at once (one `generate_photo` call asks for up to four) */
 const AT_ONCE = 4;
+/**
+ * The requests held in memory at once, everyone's together (bytes): each is there a few times over until its photo is
+ * made (as sent, taken apart, and as asked of the provider), so two of the largest, or about ten with one usual picture.
+ * One up to `SMALL` (words alone, or a small picture) never waits. The rest wait in line, within the 100 s an app waits.
+ */
+const ROOM = 2 * (CLOUD_PHOTO_PICTURES_MAX_CHARS + 64_000);
+const SMALL = 1024 * 1024;
+const ROOM_WAIT_MS = 30_000;
+/** a photo's request before it is read: its size, how to read it, and when who sent it is gone */
+export interface PhotoRequest { size: number; read: () => Promise<CloudPhotoMakeRequest>; signal?: AbortSignal }
 
 /** what an account may have made, by source */
 export interface PhotoGrants { free: number; plan: number; planWindowStart: number | null; bought: number }
@@ -51,6 +62,7 @@ export async function creditPhotoPack(ctx: Ctx, pay: PaymentRow): Promise<void> 
 
 export class PhotoService {
   private underWay = new Map<string, number>();
+  private room = new Room(ROOM, ROOM_WAIT_MS);
 
   constructor(private ctx: Ctx) {}
 
@@ -118,15 +130,18 @@ export class PhotoService {
     });
   }
 
-  /** `POST /v1/photos/make`: one photo, from words or from pictures */
-  async make(p: VoicePayer, req: CloudPhotoMakeRequest): Promise<CloudPhotoMakeResponse> {
+  /** `POST /v1/photos/make`: one photo, from words or from pictures. The request is read once it has its place */
+  async make(p: VoicePayer, asked: PhotoRequest): Promise<CloudPhotoMakeResponse> {
     const photo = this.ctx.photo;
     if (!photo) throw E.photoUnavailable('Included photos aren’t turned on.');
     const id = p.account.id;
     const n = this.underWay.get(id) ?? 0;
     if (n >= AT_ONCE) throw E.rateLimited(5, 'Too many photos at once. Try again in a moment.');
     this.underWay.set(id, n + 1);
+    let leave: (() => void) | null = null;
     try {
+      if (asked.size > SMALL && !(leave = await this.room.take(asked.size, asked.signal))) throw E.rateLimited(10, 'Many photos are being made right now. Try again in a moment.');
+      const req = await asked.read();
       const g = await this.grants(p, this.ctx.clock());
       const source = await this.take(p, g);
       if (!source) throw E.photoAllowanceEnded();
@@ -147,6 +162,7 @@ export class PhotoService {
       this.ctx.log(`photos: ${photo.name} made one from ${req.pictures?.length ?? 0} pictures in ${Date.now() - t0} ms (${bytes.byteLength} bytes, ${source})`);
       return { photo: bytes.toString('base64'), model: photo.model, allowance: await this.allowance(p) };
     } finally {
+      leave?.();
       const left = (this.underWay.get(id) ?? 1) - 1;
       if (left > 0) this.underWay.set(id, left); else this.underWay.delete(id);
     }
