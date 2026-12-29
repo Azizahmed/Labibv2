@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1229.1',
+    features: [
+      {
+        id: 'opencode-accounts',
+        title: 'Several accounts in OpenCode',
+        description: 'OpenCode has an Accounts page, as Claude Code does. See which agents use each account, add another, and switch between them. The free models still work with no account.',
+        ar: { title: 'أكثر من حساب في OpenCode', description: 'صفحة حسابات لمنصة OpenCode مثل Claude Code: الوكلاء على كل حساب، وإضافة حساب آخر، والتبديل بين الحسابات. النماذج المجانية تبقى بلا حساب.' },
+      },
+      {
+        id: 'new-logo-and-themes',
+        title: 'A new logo, and themes that colour everything',
+        description: 'Labib’s logo is now charcoal with two white eyes. The theme you choose also colours your messages and what is inside them. Light Mono is the default.',
+        ar: { title: 'شعار جديد وسمات تلوّن كل شيء', description: 'شعار لبيب الآن فحمي بعينين بيضاوين. والسمة المختارة تلوّن الرسائل وما بداخلها أيضا. السمة الأساسية هي Mono الفاتحة.' },
+      },
+      {
+        id: 'pages-you-asked-for',
+        title: 'Only your pages in Pages',
+        description: 'Pages lists the pages you asked for. A chart or table that explains an answer stays in its chat, and you can add it to Pages yourself.',
+        ar: { title: 'ما تطلبه فقط في «الصفحات»', description: 'تظهر في «الصفحات» الصفحات التي طلبتها. أما الرسم أو الجدول الذي يشرح إجابة فيبقى في محادثته، ويمكن إضافته يدويا.' },
+      },
+      {
+        id: 'steady-usage-rings',
+        title: 'Usage rings that stay in place',
+        description: 'Each engine you are signed in to keeps its usage ring in the side rail. Choose which ones show in Settings › Usage.',
+        ar: { title: 'دوائر استخدام ثابتة', description: 'لكل منصة سجّلت الدخول إليها دائرة ثابتة في الشريط الجانبي. اختيار الدوائر الظاهرة من الإعدادات › الاستخدام.' },
+      },
+    ],
+  },
+  {
     version: '2026.1228.1',
     features: [
       {

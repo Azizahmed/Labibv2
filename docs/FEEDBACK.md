@@ -494,7 +494,7 @@ The owner answered on 2026-12-28: "go with recommendation", with changes to 7 an
 
 Building started on 2026-12-28, on the owner's word: "go with the recommendation, and start the implementation. Use sub-agents."
 
-**Status, 2026-12-29:** all eleven items are built on the branch `final-touches`. Not merged, not published.
+**Status, 2026-12-29:** all eleven items are built, merged (PR #73) and published on the website, the web app and the backend. The installed apps and the cloud computers get them with 2026.1229.1.
 
 | # | Built | Still to check by hand |
 |---|---|---|
