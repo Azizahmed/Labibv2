@@ -49,7 +49,7 @@ Checked 2026-12-23 against the code, the live plans and the latest release. The 
 
 | Where | It says | True |
 |---|---|---|
-| Home, top | "44 SAR first month" | The live offer is 44 SAR for the first **3 months**, then 89 |
+| Home, top | "44 SAR first month" | The offer is 44 SAR for the **first month only**, then 89 (the owner, 2026-12-29) |
 | Home, top | "A private Saudi cloud computer" | Only the Oracle test server is known to be in Riyadh. `docs/legal` says Hostinger may be outside the Kingdom. OVH was planned for Frankfurt |
 | Download, questions | Linux today, Windows soon | Windows and Android are in the latest release. The Linux link gives "not found" |
 | Questions, "Which AI" | Only your own account | Also free models that need no account |

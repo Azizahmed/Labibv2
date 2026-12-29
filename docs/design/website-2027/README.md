@@ -31,7 +31,7 @@ Yellow notes mark these on the pages.
 | A cloud computer in Saudi Arabia | Shown as "on request", without a price. The price isn't set |
 | Company registration number, VAT number, address | Waiting for the owner |
 
-The quotation, the tasks and `sara@example.com` are examples. There are no invented customers, reviews or numbers. The offer (44 for 3 months, then 89), plan limits, 60 days and 14 days come from the launch list and the code.
+The quotation, the tasks and `sara@example.com` are examples. There are no invented customers, reviews or numbers. The offer (44 for the first month, then 89), plan limits, 60 days and 14 days come from the launch list and the code.
 
 ## How it would be built, in order
 

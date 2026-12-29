@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { CLOUD_ONBOARDING, t, trialDaysOf } from '@appubot/chat-core';
 // LABIB: said in the interface's language, from setup's own words (labib.setup.computer.*) and the sidebar card's
 // (labib.cloudPromo.*), the price as Labib says it (ar-features)
-import { cheapestMonthlyPrice, cloudPromoCta, priceText } from '@labib/ui/cloudPromo';
+import { cheapestMonthlyPrice, cloudPromoCta, planPriceLine } from '@labib/ui/cloudPromo';
 import { iso } from '@labib/ui/appWords';
 import { machinePhrase } from '@labib/ui/onboarding';
 import { ArrowRight, Clock, Cloud, Monitor, type IconComponent } from '../../components/ui/icons';
@@ -29,7 +29,7 @@ const PROMO_POINTS = CLOUD_ONBOARDING.points.filter((p) => p.id !== 'claude');
 export function ComputerPromo() {
   const view = useCloud((s) => s.view);
   const targets = cloudTargets(view);
-  const cheapest = cheapestMonthlyPrice(view?.catalog?.plans); // LABIB: reflects active launch offer (e.g. 44 SAR)
+  const cheapest = cheapestMonthlyPrice(view?.catalog?.plans); // LABIB: the active pre-launch offer's price, with its months
   const trialDays = trialDaysOf(view?.catalog, view?.signedIn ? (view.account ?? {}) : null);
   const [cheer, setCheer] = useState(0);
   const own = targets[0];
@@ -78,8 +78,8 @@ export function ComputerPromo() {
           <Button variant="primary" size="lg" className="mt-5 w-full justify-center" iconRight={ArrowRight} onClick={() => ui.openSettings('billing')}>
             {cloudPromoCta(trialDays)}
           </Button>
-          {/* LABIB: the price as Labib says it */}
-          {cheapest ? <p className="mt-2 text-center text-note text-muted">{t(trialDays > 0 ? 'labib.setup.thenFrom' : 'labib.setup.from', { price: iso(priceText(cheapest)) })}</p> : null}
+          {/* LABIB: the price as Labib says it; an offer for a number of months says what comes after */}
+          {cheapest ? <p className="mt-2 text-center text-note text-muted">{planPriceLine(trialDays, cheapest)}</p> : null}
         </div>
       </div>
     </div>

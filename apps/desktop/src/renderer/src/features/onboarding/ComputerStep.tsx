@@ -15,13 +15,13 @@ const GIVE_ICONS: Partial<Record<(typeof CLOUD_ONBOARDING.points)[number]['id'],
 const CLOUD_POINTS = CLOUD_ONBOARDING.points.filter((p) => p.id !== 'claude');
 
 /** what the card's button does and says, from where the person stands with a cloud computer */
-function cardAction(stage: CloudStage, trialDays: number, cheapest?: string): { label: string; terms: string } {
+function cardAction(stage: CloudStage, trialDays: number, priceLine?: string): { label: string; terms: string } {
   switch (stage.kind) {
     case 'ready': return { label: t('labib.setup.computer.open', { name: iso(stage.name) }), terms: t('labib.setup.computer.openTerms') };
     case 'making': return { label: t('labib.setup.computer.making'), terms: t('labib.setup.computer.makingTerms') };
     case 'held': return { label: t('labib.setup.computer.held'), terms: stage.label };
     default: {
-      const from = cheapest ? ` ${t(trialDays > 0 ? 'labib.setup.thenFrom' : 'labib.setup.from', { price: iso(cheapest) })}.` : '';
+      const from = priceLine ? ` ${priceLine}.` : ''; // LABIB: `planPriceLine`, which knows the offer
       return { label: trialDays > 0 ? tn('labib.setup.trialCta', trialDays) : t('labib.setup.seePlans'), terms: `${trialTerms(trialDays)}${from}` };
     }
   }
@@ -36,11 +36,11 @@ export const trialTerms = (trialDays: number): string => (trialDays > 0 ? tn('la
  * a subscription app lays such a choice out, and how the phone app's Home does. Someone who has a cloud computer
  * already gets it as the card's button; signed out, "I already have a cloud computer" signs in.
  */
-export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHave, onBack }: {
+export function ComputerStep({ stage, trialDays, priceLine, onCloud, onOwn, onHave, onBack }: {
   stage: CloudStage;
   trialDays: number;
-  /** the cheapest plan's monthly price, once the catalog has come */
-  cheapest?: string;
+  /** LABIB: the cheapest plan's price in a line (`planPriceLine`), once the catalog has come */
+  priceLine?: string;
   onCloud: () => void;
   onOwn: () => void;
   /** signed out: sign in to find the computer they have */
@@ -48,7 +48,7 @@ export function ComputerStep({ stage, trialDays, cheapest, onCloud, onOwn, onHav
   onBack: () => void;
 }) {
   useT(); // LABIB: drawn again when the language changes
-  const action = cardAction(stage, trialDays, cheapest);
+  const action = cardAction(stage, trialDays, priceLine);
   return (
     <StepShell title={t('labib.setup.computer.title')} body={t('labib.setup.computer.body')} width="md" onBack={onBack}>
       <div className="mx-auto flex w-full max-w-[660px] flex-col items-center">

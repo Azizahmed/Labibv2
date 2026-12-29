@@ -64,6 +64,8 @@ const T = {
   priceYear: { ar: '{amount} ر.س سنويا', en: 'SAR {amount} a year' },
   offer: { ar: 'عرض ما قبل الإطلاق', en: 'Pre-launch offer' },
   offerLeft: { ar: 'يبقى هذا السعر {months}، ثم {regular}.', en: 'This price holds for {months}, then {regular}.' },
+  offerOnce: { ar: 'هذا السعر لشهر واحد فقط، ثم {regular}.', en: 'This price is for one month only, then {regular}.' },
+  priceOnce: { ar: '{amount} ر.س لشهر واحد', en: 'SAR {amount} for one month' },
   offerKept: { ar: 'يبقى هذا السعر طوال مدة هذه الباقة.', en: 'This price holds for as long as you stay on this plan.' },
   renews: { ar: 'موعد التجديد', en: 'Renews on' },
   paidUntil: { ar: 'مدفوعة حتى', en: 'Paid until' },
@@ -382,8 +384,10 @@ export function accountPage(at: Shown, d: AccountPageData): string {
   const per = (halalas: number): string => tr(d.price?.interval === 'yearly' ? 'priceYear' : 'priceMonth', lang, { amount: sarText(halalas) });
   const o = d.price?.offer;
   // under an offer: the plan's own price struck through beside what is charged, and for how long, so the later price is known
+  // one month left at the offer's price is said as that, never as a price a month
+  const once = o?.monthsLeft === 1;
   const price = !d.price ? '' : `<dt>${t('price')}</dt><dd>${o
-    ? `<s>${esc(per(o.regular))}</s> <strong>${esc(per(d.price.amount))}</strong><small>${t('offer')}: ${esc(o.monthsLeft === null ? tr('offerKept', lang) : tr('offerLeft', lang, { months: monthsMore(o.monthsLeft, lang), regular: per(o.regular) }))}</small>`
+    ? `<s>${esc(per(o.regular))}</s> <strong>${esc(once ? tr('priceOnce', lang, { amount: sarText(d.price.amount) }) : per(d.price.amount))}</strong><small>${t('offer')}: ${esc(o.monthsLeft === null ? tr('offerKept', lang) : once ? tr('offerOnce', lang, { regular: per(o.regular) }) : tr('offerLeft', lang, { months: monthsMore(o.monthsLeft, lang), regular: per(o.regular) }))}</small>`
     : esc(d.price.free ? tr('priceFree', lang) : per(d.price.amount))}</dd>`;
   // nothing is said of an unconfirmed email where it can't be confirmed
   const email = d.email && (d.email.verified || d.email.confirm)

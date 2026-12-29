@@ -692,6 +692,7 @@
 | `apps/desktop/src/renderer/src/features/pages/PagesView.tsx`، `PageChat.tsx`، `pages.css`، `features/files/FilesPanel.tsx`، `features/chat/PagePart.tsx`، `lib/events.ts`، `components/layout/ModalHost.tsx` | قائمة الصفحة بالزر الأيمن وزر واحد بدل الأزرار، ونافذة المشاركة (`features/share`)، والبطاقة المحذوفة في المحادثة؛ وقائمة لم تُقرأ تقول ذلك وتُقرأ ثانية عند عودة الاتصال بدل «لا توجد صفحات»؛ والأسماء الإنجليزية في جهة البطاقة | طلب المالك، وخطأ ظهر أثناء الفحص | dark-pages-dashboards (2026-12-29) |
 | `apps/desktop/src/renderer/src/features/workflows/WorkflowChat.tsx`، `workflowChat.css` | الصندوق المغلق يقول «أنشئ سير عمل مع وكيلك» أو «عدّل سير العمل هذا مع وكيلك»، ومعه وجه الوكيل | كلمات المالك للأقسام الثلاثة | dark-pages-dashboards (2026-12-29) |
 | `apps/desktop/src/renderer/src/dev/mockHandlers.ts` | لوحات تجريبية (`mockDashboard.ts`) وردود المشاركة والحذف | رؤية الشاشات دون حساب | dark-pages-dashboards (2026-12-29) |
+| `apps/desktop/src/renderer/src/features/cloud/CloudPromoCard.tsx`، `ComputerPromo.tsx`، `apps/desktop/src/renderer/src/features/onboarding/Onboarding.tsx`، `ComputerStep.tsx` | سطر السعر من `planPriceLine` و`cloudPromoFrom`: عرض 44 ر.س يُذكر لأول شهر ثم 89 ر.س شهريا، ولا يُعرض سعرا شهريا دائما | العرض لأول شهر فقط | release-2026.1229.2 (2026-12-29) |
 
 ## سجل الدمج
 

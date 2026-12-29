@@ -303,7 +303,9 @@ export function PlanView({ lang, sub, voice, photos, faces, interval, preview, b
             {holds && !ended ? cell('atOnce', tn(lang, 'plan.agents', holds.agents)) : null}
             {free ? cell('price', say(lang, 'noPlan')) : cell('billed', say(lang, sub.interval))}
             {!free || sub.cancelAtPeriodEnd ? cell(sub.cancelAtPeriodEnd ? 'endsOn' : 'renewsOn', fmtDate((sub.cancelAtPeriodEnd && owed) || sub.periodEnd, lang)) : null}
-            {sub.offer ? cell('offerPrice', fmtSar(sub.offer.price.amount, lang)) : null}
+            {sub.offer ? cell('offerPrice', sub.offer.monthsLeft === 1
+              ? say(lang, 'offerOnce', { price: fmtSar(sub.offer.price.amount, lang), regular: fmtSar(sub.offer.regular.amount, lang) })
+              : fmtSar(sub.offer.price.amount, lang)) : null}
           </dl>
           {sub.scheduledChange ? <p>{say(lang, 'scheduled', { plan: planName(sub.scheduledChange.plan, lang), date: fmtDate(sub.scheduledChange.at, lang) })}</p> : null}
           {mustPay ? <div className="renewal"><button type="button" className="btn sm main" disabled={busy} onClick={onOwed}>{say(lang, 'payOwed')}</button><p>{say(lang, 'owedLine')}</p></div> : null}
