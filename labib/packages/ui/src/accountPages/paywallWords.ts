@@ -229,7 +229,9 @@ export interface PlanOfferWords {
   off: string;
   /** the offer's price and the plan's own struck through beside it, as the card writes prices */
   price: string; struck: string;
-  /** the price in a sentence, for how long, and what comes after: "SAR 44 a month for your first 3 months, then SAR 89" */
+  /** the unit beside the price when the offer is for one month only ("first month"): it is not a monthly price */
+  per?: string;
+  /** the price in a sentence, for how long, and what comes after: "SAR 44 for your first month, then SAR 89 a month" */
   line: string;
   /** "Offer ends 31 Jan", when the offer has a last day */
   until?: string;
@@ -250,6 +252,7 @@ export function planOfferWords(catalog: Pick<CloudCatalog, 'plans'> | null | und
     badge: t('labib.pw.offer.badge'),
     off: t('labib.pw.offer.off', { percent: iso(`${Math.floor((1 - offer.monthly.amount / regular.amount) * 100)}%`) }),
     price: priceWords(offer.monthly), struck: priceWords(regular),
+    ...(offer.months === 1 ? { per: t('labib.pw.offer.perFirst') } : {}),
     line: offer.months ? tn('labib.pw.offer.first', offer.months, vars) : t('labib.pw.offer.kept', vars),
     ...(offer.endsAt !== undefined ? { until: t('labib.pw.offer.until', { date: iso(dateWords(offer.endsAt, now)) }) } : {}),
   };
@@ -282,7 +285,7 @@ export function labibPaywallView(catalog: CloudCatalog | null | undefined, o: Pa
     ...v,
     cells: v.cells.map((c): LabibPaywallCell => {
       const offer = c.off ? null : planOfferWords(catalog, c.id, v.interval);
-      return offer ? { ...c, price: offer.price, struck: offer.struck, badge: { text: offer.badge, tone: 'accent' }, offer } : c;
+      return offer ? { ...c, price: offer.price, ...(offer.per ? { per: offer.per } : {}), struck: offer.struck, badge: { text: offer.badge, tone: 'accent' }, offer } : c;
     }),
   };
 }

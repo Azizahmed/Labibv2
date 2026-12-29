@@ -82,6 +82,8 @@ Seen already on 2026-12-29 in the packaged Windows app, in a separate data folde
 
 ## 2. Windows: with the 2026.1229.1 installer
 
+**Passed: the owner said so on 2026-12-29.** That version was never made public; 2026.1229.2 takes its place.
+
 | Test | Item | Do this | You should see |
 |---|---|---|---|
 | 8 | 11 | Install, then look at the desktop icon, the taskbar and the opening screen | The new logo. Settings › About says 2026.1229.1 |
@@ -110,3 +112,16 @@ Seen already on 2026-12-29 in the packaged Windows app, in a separate data folde
 | 26 | 10b | Phone: speak a message | Your words are written |
 | 27 | 8 | Cloud computer: tests 12 to 14 again | The same as on Windows |
 | 28 | 5, 9 | Cloud computer: tests 18 to 21 again | The same as on Windows |
+
+## 4. Windows: with the 2026.1229.2 installer
+
+Tests 32 and 33 need the cloud computer updated and the website published first.
+
+| Test | Do this | You should see |
+|---|---|---|
+| 29 | Settings › Appearance, choose the dark look | A warm grey, not black. In Arabic, Mono is «أحادي» and Ivory is «كريمي» |
+| 30 | Open the Dashboard | A list of dashboards. Ask for a new one in the chat box; it opens in its own tab when ready |
+| 31 | Right click a page, then a dashboard | A menu with Share and Delete. Delete asks first |
+| 32 | Share a page with a password, open its link in a private window | It asks for the password, then shows the page |
+| 33 | Share a dashboard the same way, then delete it | The link shows live numbers, then stops working |
+| 34 | Look at the chat box in Pages, Dashboard and Workflows | Each says what it does. With a workflow open, it says Edit, not Build |

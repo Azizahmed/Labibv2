@@ -83,7 +83,8 @@ export function Scene({ cheer }: { cheer: number }) {
 export function CloudPromoCard() {
   const eligible = useCloudOfferEligible();
   const loaded = useCloud((s) => !!s.view);
-  const cheapest = useCloud((s) => cheapestMonthlyPrice(s.view?.catalog?.plans)); // LABIB: prefers active pre-launch offer price (e.g. SAR 44)
+  // LABIB: the pre-launch offer's price when active, with its months (a new object each time, so worked out outside the store's selector)
+  const cheapest = cheapestMonthlyPrice(useCloud((s) => s.view?.catalog?.plans));
   // a first plan starts with the free trial: the link says so
   const trialDays = useCloud((s) => trialDaysOf(s.view?.catalog, s.view?.signedIn ? (s.view.account ?? {}) : null));
   const cta = cloudPromoCta(trialDays);
@@ -126,7 +127,7 @@ export function CloudPromoCard() {
                 {/* LABIB: the card's words through t(), and logical sides so it mirrors in Arabic */}
                 <span className="text-ui leading-[18px] font-semibold tracking-ui text-fg">{t('labib.cloudPromo.title')}</span>
                 <span className="mt-0.5 line-clamp-2 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_52%,transparent)]">{t('labib.cloudPromo.line')}</span>
-                <span className="mt-2.5 flex items-center gap-2">
+                <span className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1"> {/* LABIB: the price goes under the pill when it does not fit, so an offer's "first month" is never cut off */}
                   {/* the offer, as the app's own small secondary button (the whole card is the button): a white one
                       was the loudest thing in the sidebar */}
                   {/* LABIB: Labib's change, registered in docs/UPSTREAM.md */}
@@ -134,7 +135,7 @@ export function CloudPromoCard() {
                     {cta}
                     <Icon icon={ArrowRight} size={13} className="transition-transform duration-200 group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5" />
                   </span>
-                  {cheapest ? <span className="min-w-0 truncate text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
+                  {cheapest ? <span className="min-w-0 text-[12.5px] leading-[17px] text-[color-mix(in_srgb,var(--ab-fg)_46%,transparent)]">{cloudPromoFrom(trialDays, cheapest)}</span> : null}
                 </span>
               </span>
               {/* the card's hairline */}
