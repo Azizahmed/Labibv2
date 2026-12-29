@@ -108,7 +108,7 @@ function BoardTile({ cards }: { cards: readonly DashboardCard[] }) {
             {cards.slice(0, 12).map((c) => (
               <span key={c.id} className="dash-slot" style={{ gridColumn: `span ${c.w}`, gridRow: `span ${c.h}` }}>
                 <span className="dash-card squircle flex min-w-0 flex-col gap-1">
-                  <span dir="auto" className="block w-full shrink-0 truncate text-[14px] leading-7 font-semibold text-[var(--page-fg)]">{c.title}</span>
+                  <span dir="auto" className="block w-full shrink-0 truncate text-[14px] leading-7 font-semibold text-[var(--page-fg)] [text-align:-webkit-match-parent]">{c.title}</span>
                   <span className="block min-h-0 flex-1 overflow-hidden">
                     {UNDRAWN.has(c.kind) || isLinkCard(c) ? <span className="grid h-full place-items-center text-[var(--page-muted)]"><Icon icon={AppWindow} size={28} /></span> : <CardBody card={c} />}
                   </span>
@@ -549,8 +549,8 @@ function CardFrame({ card, size, float, moving, onMove, onMoveKey, onResize, onR
             <Icon icon={GripVertical} size={14} />
           </button>
           <div className="flex min-w-0 flex-1 flex-col items-start">
-            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--page-fg)]">{card.title}</h3>
-            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--page-muted)]">{from}</p> : null}
+            <h3 dir="auto" className="w-full truncate text-[14px] leading-5 font-semibold tracking-[-0.1px] text-[var(--page-fg)] [text-align:-webkit-match-parent]">{card.title}</h3>
+            {from ? <p dir="auto" className="w-full truncate text-[12px] leading-[18px] text-[var(--page-muted)] [text-align:-webkit-match-parent]">{from}</p> : null}
           </div>
           {card.source?.allowed ? <SelfMark failed={!!card.error} /> : null}
           <Menu
