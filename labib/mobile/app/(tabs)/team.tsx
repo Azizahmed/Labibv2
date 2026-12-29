@@ -16,7 +16,7 @@ import { hasRoster, shownManager, shownRoster } from '../../src/core/rosterKept'
 import { levelOf, roleLine, teamPinned } from '../../src/core/team';
 import { haptics } from '../../src/platform/haptics';
 import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
-import { useApp, useWords } from '../../src/ui/hooks';
+import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Dot, Header, Screen } from '../../src/ui/kit';
 import { StatusStrip } from '../../src/ui/StatusStrip';
@@ -40,7 +40,8 @@ export default function Team() {
   const managerId = useApp(shownManager);
   const hydrated = useApp((m) => m.data.hydrated);
   const known = useApp(hasRoster);
-  const dimmed = useApp((m) => !isConnected(m.conn));
+  const connected = useApp((m) => isConnected(m.conn));
+  const { dimRoster: dimmed } = useQuietConn();
   const coming = useApp((m) => m.conn.phase === 'finding' || m.conn.phase === 'connecting' || m.conn.phase === 'reconnecting');
 
   const { pinned, tiles } = useMemo(() => {
@@ -52,7 +53,7 @@ export default function Team() {
   const [held, setHeld] = useState<Bot | null>(null);
 
   const botTile = ({ bot, presence, unread: dot }: RosterRow) => {
-    const needs = !dimmed && presence === 'needs-you';
+    const needs = connected && presence === 'needs-you';
     return (
       <Pressable
         key={bot.id}

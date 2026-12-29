@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, SectionList, View } from 'react-native';
 import type { Task, TaskStatus } from '@appubot/protocol';
+import { shownRoster } from '../../src/core/rosterKept';
 import { dayKey, dueLabel, dueNowCount, statusChange, statusChoices, taskSections, tasksWaiting, type TaskLine } from '../../src/core/tasks';
 import { addPhoneTask, changePhoneTask, loadTasks } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
@@ -17,6 +18,7 @@ import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, Empty, Field, Header, Screen } from '../../src/ui/kit';
+import { LocalFilesList } from '../../src/ui/LocalFilesList';
 import { Segmented } from '../../src/ui/Segmented';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
@@ -32,12 +34,12 @@ export default function Tasks() {
   const { c } = useTheme();
   const s = useStyles();
   const tasks = useApp((m) => m.tasks);
-  const bots = useApp((m) => m.data.bots);
+  const bots = useApp((m) => shownRoster(m).bots);
   const [folded, setFolded] = useState<TaskStatus[]>([]);
   const [draft, setDraft] = useState('');
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
-  const [side, setSide] = useState<'tasks' | 'notes'>('tasks');
+  const [side, setSide] = useState<'tasks' | 'notes' | 'files'>('tasks');
   /** the task whose status sheet is open */
   const [stating, setStating] = useState<Task | null>(null);
   const today = dayKey(new Date());
@@ -116,15 +118,15 @@ export default function Tasks() {
 
   return (
     <Screen>
-      <Header back title={side === 'notes' ? t('notes.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
+      <Header back title={side === 'notes' ? t('notes.title') : side === 'files' ? t('files.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
-      {/* Tasks | Notes in the app's one bar (ui/Segmented, wave 4), as My tasks' tabs on the computer */}
+      {/* Tasks | Notes | Files in the app's one bar (ui/Segmented, wave 4): Files opens cached local files instantly offline */}
       <View style={s.switch}>
         <Segmented kind="tabs" label={t('notes.switch')} value={side} onChange={setSide}
-          items={[{ id: 'tasks', label: t('tasks.title') }, { id: 'notes', label: t('notes.tab') }]} />
+          items={[{ id: 'tasks', label: t('tasks.title') }, { id: 'notes', label: t('notes.tab') }, { id: 'files', label: t('files.tab') }]} />
       </View>
-      {side === 'notes' ? <NotesList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
+      {side === 'files' ? <LocalFilesList /> : side === 'notes' ? <NotesList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
         <SectionList showsVerticalScrollIndicator={false}
           sections={sections}
           keyExtractor={(x) => x.task.id}

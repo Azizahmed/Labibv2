@@ -9,14 +9,15 @@
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
 import { heard, OUTWARD_RESULT_MS } from '../core/outward';
-import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type LearnedItem, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type Snapshot, type SystemInfo, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
-import { isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
+import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type LearnedItem, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type SharedPage, type Snapshot, type SystemInfo, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
+import { chatsToPrefetch, isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
   EMPTY_COMPUTERS, activeComputer, addComputer, canAdd, computerFrom, noteRoute, removeComputer, setActive, sameComputer,
   type Computer, type ComputersFile,
 } from '../core/computers';
 import { codedError, errorCode, isConnected, isTransient, type Conn } from '../core/conn';
+import { isConnectingPhase } from '../core/connectQuiet';
 import { answerInWords, type AnswerOutcome } from '../core/answer'; // LABIB: an answer to a question that is gone
 import { applyLanguage, isRtl, resolveLang, translate, type Lang, type LangSetting } from '../core/i18n';
 import { cardAhead, cardCall, type CardPart } from '../core/cards';
@@ -39,8 +40,14 @@ import {
 } from '../core/workspaces';
 import type { Mark } from '@labib/workspaces/marks';
 import { emptyTasks, tasksAnswered, tasksNotRead, tasksOnArrival, withTask, type PhoneTasks } from '../core/tasks';
-import { rosterToKeep, type KeptRoster } from '../core/rosterKept';
+import { rosterToKeep, shownRoster, type KeptRoster } from '../core/rosterKept';
 import { emptyNotes, withNote, type NoteSave, type PhoneNotes } from '../core/notes';
+import { parseMobileCache, serializeMobileCache, type MobileCacheData } from '../core/localCache';
+import {
+  CLOUD_SEND_WAIT_MS, LOCAL_SEND_WAIT_MS, addOutboxItem, dropOutboxForComputer, dueOutboxItems, emptyOutbox, expireOutboxItems,
+  failOutboxForComputer, isLocalThreadId, localThreadIdFor, mergeOutboxItems, patchOutboxItem, removeOutboxItem, rethreadOutbox,
+  type Outbox, type OutboxItem, type QueuedBotSend, type QueuedGroupSend, type QueuedTaskAdd, type QueuedTaskUpdate,
+} from '../core/outbox';
 import { ComputerLink } from './link';
 import { ensurePush, forgetPushToken, type PushAvailability } from './push';
 import * as storage from './storage';
@@ -64,8 +71,17 @@ export interface Model {
   workspaces: WorkspacesModel;
   /** My tasks on the computer on screen (core/tasks.ts) */
   tasks: PhoneTasks;
-  /** Notes on the computer on screen (core/notes.ts): read once the person opens them */
+  /** Notes on the computer on screen (core/notes.ts): read once the person opens them, cached locally */
   notes: PhoneNotes;
+  /** full note bodies cached on this phone for instant offline reading */
+  noteBodies: Record<string, Note>;
+  /** shared pages & dashboards last seen on the cloud computer */
+  shares: SharedPage[];
+  sharesLoaded: boolean;
+  /** queued bot/group messages and task edits waiting for the computer to wake or reconnect (core/outbox.ts) */
+  outbox: Outbox;
+  /** when the current connecting/waking attempt began (for quiet-connect timing across screen transitions) */
+  connSince: number;
   /** where the person's Labib runs now, as the computer on screen says; null: it is on that computer alone, or not known (core/oneLabib.ts) */
   runs: Runs | null;
   /* where Labib works (core/home.ts), beside what is kept with each computer */
@@ -95,6 +111,11 @@ export const model = createStore<Model>({
   workspaces: emptyWorkspaces(),
   tasks: emptyTasks(),
   notes: emptyNotes(),
+  noteBodies: {},
+  shares: [],
+  sharesLoaded: false,
+  outbox: emptyOutbox(),
+  connSince: 0,
   runs: null,
   move: null,
   copyAt: null,
@@ -159,16 +180,136 @@ function keepRoster(): void {
 }
 const keepRosterSoon = (): void => { rosterTimer ??= setTimeout(keepRoster, KEEP_ROSTER_MS); };
 
+/** each computer's cached chats, group rooms, notes, shares and outbox (core/localCache.ts) */
+const keptCaches = new Map<string, MobileCacheData>();
+const KEEP_CACHE_MS = 2500;
+let cacheTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyLocalCache(id: string, cache: MobileCacheData): void {
+  if (linkComputer !== id) return;
+  model.set((m) => {
+    const messages = { ...m.data.messages };
+    const chats = { ...m.data.chats };
+    for (const [tid, entry] of Object.entries(cache.messages)) {
+      if (!messages[tid]?.length && entry.messages.length) {
+        messages[tid] = entry.messages;
+        chats[tid] = { hasMore: entry.hasMore, loading: false, loaded: false };
+      }
+    }
+    const groupMessages = { ...m.data.groupMessages };
+    const groupChats = { ...m.data.groupChats };
+    for (const [gid, entry] of Object.entries(cache.groupMessages)) {
+      if (!groupMessages[gid]?.length && entry.messages.length) {
+        groupMessages[gid] = entry.messages;
+        groupChats[gid] = { hasMore: entry.hasMore, loading: false, loaded: false };
+      }
+    }
+    const outbox = mergeOutboxItems(m.outbox, cache.outbox);
+    const failedSends = { ...m.failedSends };
+    let tasks = m.tasks;
+    for (const item of cache.outbox) {
+      if (item.kind === 'bot') {
+        const cur = messages[item.threadId] ?? [];
+        if (!cur.some((x) => x.id === item.localId || x.clientId === item.localId)) {
+          const last = cur.reduce((t, x) => Math.max(t, x.createdAt), 0);
+          const busy = cur.some((x) => x.role === 'agent' && x.status === 'streaming');
+          messages[item.threadId] = [...cur, ...localMessages({ localId: item.localId, threadId: item.threadId, text: item.text, images: [], via: 'mobile', at: localTime(item.sentAt, last), withReply: item.state !== 'failed' && !busy })];
+        }
+        if (item.state === 'failed') failedSends[item.localId] = { threadId: item.threadId, text: item.text };
+      } else if (item.kind === 'group') {
+        const key = item.chatId ?? item.groupId;
+        const cur = groupMessages[key] ?? [];
+        if (!cur.some((x) => x.id === item.localId || x.clientId === item.localId)) {
+          const local: GroupMessage = { id: item.localId, groupId: item.groupId, from: { kind: 'user' }, text: item.text, ...(item.chatId ? { chatId: item.chatId } : {}), mentions: [], hop: 0, clientId: item.localId, createdAt: item.sentAt };
+          groupMessages[key] = [...cur, local].sort((a, b) => a.createdAt - b.createdAt);
+        }
+      } else if (item.kind === 'task_add' && item.state !== 'failed') {
+        if (!tasks.items.some((t) => t.id === item.localId)) {
+          const localTask: Task = {
+            id: item.localId, title: item.title, notes: '', status: item.status, priority: 'normal',
+            assignee: { kind: 'person' }, shared: false, blockedBy: [], source: { kind: 'person' }, suggested: [],
+            createdAt: item.sentAt, updatedAt: item.sentAt,
+          };
+          tasks = { ...tasks, items: withTask(tasks.items, localTask), loaded: true };
+        }
+      }
+    }
+    const notes: PhoneNotes = !m.notes.loaded && cache.notes.length
+      ? { ...m.notes, items: cache.notes, loaded: true }
+      : m.notes;
+    const noteBodies = Object.keys(cache.noteBodies).length ? { ...cache.noteBodies, ...m.noteBodies } : m.noteBodies;
+    const shares = !m.sharesLoaded && cache.shares.length ? cache.shares : m.shares;
+    const sharesLoaded = m.sharesLoaded || cache.shares.length > 0;
+    return {
+      ...m,
+      data: { ...m.data, messages, chats, groupMessages, groupChats },
+      notes,
+      noteBodies,
+      shares,
+      sharesLoaded,
+      outbox,
+      failedSends,
+      tasks,
+    };
+  });
+}
+
+async function restoreLocalCache(id: string): Promise<void> {
+  const raw = await storage.sealedCache?.load(id).catch(() => null);
+  if (!raw || linkComputer !== id || keptCaches.has(id)) return;
+  const parsed = parseMobileCache(raw, id);
+  if (!parsed) return;
+  keptCaches.set(id, parsed);
+  applyLocalCache(id, parsed);
+  pumpOutbox();
+}
+
+function keepLocalCache(): void {
+  if (cacheTimer) clearTimeout(cacheTimer);
+  cacheTimer = null;
+  const id = linkComputer;
+  const m = model.get();
+  if (!id || !m.computers.computers.some((c) => c.id === id)) return;
+  const outboxForId = m.outbox.items.filter((x) => x.computerId === id);
+  const hasAny = Object.keys(m.data.messages).length > 0
+    || Object.keys(m.data.groupMessages).length > 0
+    || m.notes.items.length > 0
+    || Object.keys(m.noteBodies).length > 0
+    || m.shares.length > 0
+    || outboxForId.length > 0;
+  if (!hasAny) return;
+  const json = serializeMobileCache({
+    data: m.data,
+    notes: m.notes.items,
+    noteBodies: m.noteBodies,
+    shares: m.shares,
+    outbox: outboxForId,
+    openThreadId: m.openThreadId,
+  });
+  const parsed = parseMobileCache(json, id);
+  if (parsed) keptCaches.set(id, parsed);
+  void storage.sealedCache?.save(id, json).catch(() => undefined);
+}
+const keepLocalCacheSoon = (): void => { cacheTimer ??= setTimeout(keepLocalCache, KEEP_CACHE_MS); };
+
 /** What is kept of a computer is forgotten, here and in the secure store: unpaired, forgotten, or this phone removed there. */
 async function forgetKept(id: string): Promise<void> {
   keptTasks.delete(id);
   keptRosters.delete(id);
+  keptCaches.delete(id);
+  patch((m) => ({ outbox: dropOutboxForComputer(m.outbox, id) }));
   if (linkComputer === id) {
     if (rosterTimer) clearTimeout(rosterTimer);
     rosterTimer = null;
+    if (cacheTimer) clearTimeout(cacheTimer);
+    cacheTimer = null;
     patch((m) => (m.kept ? { kept: null } : {}));
   }
-  await Promise.all([storage.keptTasks.clear(id).catch(() => undefined), storage.keptRoster.clear(id).catch(() => undefined)]);
+  await Promise.all([
+    storage.keptTasks.clear(id).catch(() => undefined),
+    storage.keptRoster.clear(id).catch(() => undefined),
+    storage.sealedCache?.clear(id).catch(() => undefined),
+  ]);
 }
 let systemTags: readonly string[] = ['en'];
 
@@ -180,15 +321,39 @@ export function languageOf(setting: LangSetting): { lang: Lang; rtl: boolean } {
   return { lang, rtl: isRtl(lang) };
 }
 
-/** Read what was saved and connect to the active computer. `tags`: the phone's languages (expo-localization). */
+/** Max time boot waits for local cached roster/tasks/chats before revealing the first frame (never stalls launch). */
+const BOOT_CACHE_WAIT_MS = 250;
+
+/** Read what was saved, preload local cache for instant first paint, and connect to the active computer in background. */
 export async function boot(tags: readonly string[]): Promise<void> {
   systemTags = tags;
   const [computers, settings, lists] = await Promise.all([storage.loadComputers(), storage.loadSettings(), storage.loadWorkspaceLists().catch(() => ({}))]);
   const { lang } = languageOf(settings.lang);
   applyLanguage(lang);
-  patch(() => ({ booted: true, computers, settings, lang, workspaces: { lists, switching: null } }));
   const active = activeComputer(computers);
-  if (active) await connect(active);
+  if (active) {
+    // preload cached roster, tasks, and sealed chats/notes/outbox in parallel, bounded to BOOT_CACHE_WAIT_MS so the
+    // very first painted frame after splash already has full content with zero flash of empty state
+    const preload = Promise.all([
+      storage.keptRoster.load(active.id).then((k) => { if (k) keptRosters.set(active.id, k); }).catch(() => undefined),
+      storage.keptTasks.load(active.id).then((items) => { if (items) keptTasks.set(active.id, items); }).catch(() => undefined),
+      storage.sealedCache?.load(active.id).then((raw) => {
+        if (!raw) return;
+        const parsed = parseMobileCache(raw, active.id);
+        if (parsed) keptCaches.set(active.id, parsed);
+      }).catch(() => undefined),
+    ]);
+    await Promise.race([preload, new Promise<void>((r) => setTimeout(r, BOOT_CACHE_WAIT_MS))]);
+  }
+  patch(() => ({
+    booted: true,
+    computers,
+    settings,
+    lang,
+    workspaces: { lists, switching: null },
+    ...(active ? { kept: keptRosters.get(active.id) ?? null, tasks: tasksOnArrival(keptTasks.get(active.id)) } : {}),
+  }));
+  if (active) void connect(active);
 }
 
 /* ---------- connecting ---------- */
@@ -196,6 +361,9 @@ export async function boot(tags: readonly string[]): Promise<void> {
 /** `same`: the computer holds the Labib that is on screen already, so what is shown stays while it answers */
 async function connect(c: Computer, same = false): Promise<void> {
   if (rosterTimer) keepRoster();
+  if (cacheTimer) keepLocalCache();
+  stopPrefetch();
+  clearOutboxTimer();
   link?.stop();
   link = null;
   const turn = ++connects;
@@ -204,23 +372,40 @@ async function connect(c: Computer, same = false): Promise<void> {
   if (homeTimer) { clearTimeout(homeTimer); homeTimer = null; }
   if (followTimer) { clearTimeout(followTimer); followTimer = null; }
   stopLooking();
+  const now = Date.now();
   // said of one computer: nothing of it is the next one's
-  patch(() => ({ move: null, copyAt: null, unreached: false, linking: 'none' }));
+  patch(() => ({ move: null, copyAt: null, unreached: false, linking: 'none', connSince: now }));
   if (same) patch(() => ({ conn: { phase: 'finding' } }));
   else {
-    patch(() => ({ data: emptyData(), kept: keptRosters.get(c.id) ?? null, openThreadId: null, failedSends: {}, conn: { phase: 'finding' }, tasks: tasksOnArrival(keptTasks.get(c.id)), notes: emptyNotes(), runs: null }));
+    patch(() => ({
+      data: emptyData(),
+      kept: keptRosters.get(c.id) ?? null,
+      openThreadId: null,
+      failedSends: {},
+      conn: { phase: 'finding' },
+      tasks: tasksOnArrival(keptTasks.get(c.id)),
+      notes: emptyNotes(),
+      noteBodies: {},
+      shares: [],
+      sharesLoaded: false,
+      runs: null,
+    }));
+    const cached = keptCaches.get(c.id);
+    if (cached) applyLocalCache(c.id, cached);
     if (!keptTasks.has(c.id)) void restoreTasks(c.id);
     if (!keptRosters.has(c.id)) void restoreRoster(c.id);
+    if (!keptCaches.has(c.id)) void restoreLocalCache(c.id);
   }
-  const token = await storage.getToken(c.id);
+  const [token, device] = await Promise.all([storage.getToken(c.id), storage.deviceIdentity()]);
   if (turn !== connects) return; // another computer was chosen meanwhile
   if (!token) { patch(() => ({ conn: { phase: 'unauthorized' } })); void forgetKept(c.id); return; }
-  const device = await storage.deviceIdentity();
-  if (turn !== connects) return;
   const l = new ComputerLink(c, token, device, {
     onConn: (conn) => {
       if (link !== l) return;
-      patch(() => ({ conn }));
+      patch((m) => ({
+        conn,
+        connSince: conn.phase === 'connected' ? 0 : isConnectingPhase(conn.phase) ? (m.connSince || Date.now()) : m.connSince,
+      }));
       if (conn.phase === 'connected') {
         patch(() => ({ unreached: false, ...(cloudAddress(c) ? { cloudAway: false } : {}) }));
         if (cloudAddress(c)) cloudAwayAt = 0;
@@ -228,6 +413,7 @@ async function connect(c: Computer, same = false): Promise<void> {
       // the computer removed this phone: what it kept of that computer's tasks and agents goes too
       if (conn.phase === 'unauthorized') void forgetKept(c.id);
       if (conn.phase === 'unauthorized') void leaveCopy(c.id);
+      if (conn.phase === 'unauthorized' || conn.phase === 'incompatible') failPendingForComputer(c.id);
     },
     onLost: () => { if (link === l) lost(c.id); },
     onEvent: (event, payload) => {
@@ -254,6 +440,8 @@ async function connect(c: Computer, same = false): Promise<void> {
 
 /** what changes the agents' lists */
 const ROSTER_EVENTS: ReadonlySet<string> = new Set(['hello', 'bot.updated', 'bot.deleted', 'thread.updated', 'thread.deleted', 'message.created', 'message.completed', 'group.updated', 'group.removed']);
+/** what changes cached chat/group histories */
+const CACHE_EVENTS: ReadonlySet<string> = new Set(['message.created', 'message.completed', 'group.message', 'thread.deleted', 'bot.deleted', 'group.removed']);
 
 function onEvent(event: EventName | 'hello', payload: unknown): void {
   const done = finishesReply(event, payload);
@@ -261,10 +449,20 @@ function onEvent(event: EventName | 'hello', payload: unknown): void {
     let data = applyEvent(m.data, event, payload);
     // a reply finished in a chat that isn't on screen: a dot on it
     if (done && done !== m.openThreadId) data = markUnread(data, done);
-    return data === m.data ? m : { ...m, data };
+    // a message confirmed by the computer absorbs its queued outbox entry
+    let outbox = m.outbox;
+    if (event === 'message.created') {
+      const cid = (payload as Message).clientId;
+      if (cid && isLocalId(cid)) outbox = removeOutboxItem(outbox, cid);
+    } else if (event === 'group.message') {
+      const cid = (payload as GroupMessage).clientId;
+      if (cid && isLocalId(cid)) outbox = removeOutboxItem(outbox, cid);
+    }
+    return data === m.data && outbox === m.outbox ? m : { ...m, data, outbox };
   });
   if (event === 'hello') learnAddresses();
   if (ROSTER_EVENTS.has(event)) keepRosterSoon();
+  if (CACHE_EVENTS.has(event)) keepLocalCacheSoon();
   // what became of an outward action shows for a moment, then its card goes
   if (event === 'outward.settled') { const id = (payload as { id: string }).id; setTimeout(() => dropOutward(id), OUTWARD_RESULT_MS); }
 }
@@ -357,12 +555,71 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   void loadOutward(l);
   void loadSignIns(l);
   if (model.get().notes.opened) void loadNotes();
+  // flush messages & task edits queued while waking/connecting before refreshing open history
+  pumpOutbox();
   const open = model.get().openThreadId;
   // the stream broke and could not be continued: what is on screen may have missed events
-  if (!info.resumed && open) void loadHistory(open, { fresh: true });
+  if (!info.resumed && open && !isLocalThreadId(open)) void loadHistory(open, { fresh: true });
+  schedulePrefetch(l);
   const ask = askPushOnHello;
   askPushOnHello = false;
   void syncPush(ask);
+}
+
+/* ---------- background chat prefetch (desktop parity: PREFETCH_DELAY_MS = 1500) ---------- */
+
+const PREFETCH_DELAY_MS = 1500;
+const PREFETCH_LIMIT = 8;
+let prefetchTimer: ReturnType<typeof setTimeout> | null = null;
+let prefetching = false;
+
+function stopPrefetch(): void {
+  if (prefetchTimer) clearTimeout(prefetchTimer);
+  prefetchTimer = null;
+}
+
+function schedulePrefetch(l: ComputerLink): void {
+  stopPrefetch();
+  prefetchTimer = setTimeout(() => {
+    prefetchTimer = null;
+    void prefetchChats(l);
+  }, PREFETCH_DELAY_MS);
+}
+
+/** Quietly fetch the newest page of the top recent bots' chats so opening them next time (even offline) is instant. */
+async function prefetchChats(l: ComputerLink): Promise<void> {
+  if (prefetching || link !== l || !isConnected(model.get().conn)) return;
+  prefetching = true;
+  try {
+    const m = model.get();
+    const has = (id: string) => {
+      const c = model.get().data.chats[id];
+      return !!c && (c.loaded || c.loading);
+    };
+    const ids = chatsToPrefetch(m.data.threads, has).slice(0, PREFETCH_LIMIT);
+    for (const id of ids) {
+      if (link !== l || !isConnected(model.get().conn)) return;
+      if (has(id)) continue;
+      try {
+        const res = await l.call('threads.history', { id, limit: 40 }, { background: true });
+        if (link !== l) return;
+        patchData((d) => mergeHistory(d, id, res.messages, res.hasMore));
+        keepLocalCacheSoon();
+      } catch {
+        /* quiet: opening the chat will load it */
+      }
+    }
+  } finally {
+    prefetching = false;
+  }
+}
+
+/** Pre-warm an agent's session when its chat opens while connected (same as desktop ThreadView.tsx). */
+export function warmBotChat(botId: string, threadId?: string): void {
+  const l = link;
+  if (!l || !isConnected(model.get().conn) || isLocalId(botId)) return;
+  const tid = threadId && !isLocalId(threadId) ? threadId : undefined;
+  void l.call('threads.warm', { botId, ...(tid ? { threadId: tid } : {}), session: true }, { background: true }).catch(() => undefined);
 }
 
 /* ---------- one Labib on several computers (core/oneLabib.ts) ---------- */
@@ -594,6 +851,7 @@ async function leaveCopy(id: string): Promise<void> {
 export function setForeground(front: boolean): void {
   // the phone may stop the app once it is behind another
   if (!front && rosterTimer) keepRoster();
+  if (!front && cacheTimer) keepLocalCache();
   link?.setForeground(front);
 }
 
@@ -655,7 +913,7 @@ export async function unpair(id: string): Promise<void> {
   const next = activeComputer(file);
   const was = m.computers.computers.find((c) => c.id === id);
   if (next) await connect(next, !!next.labib && next.labib === was?.labib);
-  else patch(() => ({ conn: { phase: 'none' }, data: emptyData(), kept: null, openThreadId: null, runs: null, move: null, copyAt: null, unreached: false, cloudAway: false, linking: 'none' }));
+  else patch(() => ({ conn: { phase: 'none' }, connSince: 0, data: emptyData(), kept: null, openThreadId: null, tasks: emptyTasks(), notes: emptyNotes(), noteBodies: {}, shares: [], sharesLoaded: false, runs: null, move: null, copyAt: null, unreached: false, cloudAway: false, linking: 'none' }));
 }
 
 export async function switchComputer(id: string): Promise<void> {
@@ -742,7 +1000,14 @@ export async function loadHistory(threadId: string, o: { fresh?: boolean } = {})
     const oldest = !o.fresh && held.length ? held[0] : undefined;
     const res = await l.call('threads.history', { id: threadId, limit: 40, ...(oldest ? { before: { createdAt: oldest.createdAt, role: oldest.role, id: oldest.id } } : {}) });
     if (link !== l) return;
-    patchData((d) => mergeHistory(d, threadId, res.messages, res.hasMore));
+    model.set((m) => {
+      let outbox = m.outbox;
+      for (const msg of res.messages) {
+        if (msg.clientId && isLocalId(msg.clientId)) outbox = removeOutboxItem(outbox, msg.clientId);
+      }
+      return { ...m, data: mergeHistory(m.data, threadId, res.messages, res.hasMore), outbox };
+    });
+    keepLocalCacheSoon();
   } catch {
     if (link === l) patchData((d) => markLoading(d, threadId, false));
   }
@@ -760,7 +1025,14 @@ export async function loadGroupHistory(groupId: string, chatId: string | undefin
     const oldest = !o.fresh && held.length ? held[0] : undefined;
     const res = await l.call('groups.history', { id: groupId, ...(chatId ? { chatId } : {}), limit: 40, ...(oldest ? { before: oldest.createdAt } : {}) });
     if (link !== l) return;
-    patchData((d) => mergeGroupHistory(d, key, res.messages, res.hasMore));
+    model.set((m) => {
+      let outbox = m.outbox;
+      for (const msg of res.messages) {
+        if (msg.clientId && isLocalId(msg.clientId)) outbox = removeOutboxItem(outbox, msg.clientId);
+      }
+      return { ...m, data: mergeGroupHistory(m.data, key, res.messages, res.hasMore), outbox };
+    });
+    keepLocalCacheSoon();
   } catch {
     if (link === l) patchData((d) => markGroupLoading(d, key, false));
   }
@@ -807,52 +1079,256 @@ export async function voiceChatFor(botId: string): Promise<string | null> {
   }
 }
 
-/**
- * Say something to a bot. It shows at once as a local copy (chat-core's send queue), goes with that id as its
- * `clientId` (a send repeated after a dropped line is taken once), and the computer's own messages take the copy's
- * place. `retryId`: send a failed one again. While the bot waits on a question, the words answer it instead.
- */
-export async function sendToBot(botId: string, text: string, retryId?: string, inThread?: string): Promise<Sent | undefined> {
-  const l = link;
-  const body = text.trim();
-  if (!l || !body) return;
-  let thread: Thread;
-  try { thread = await chatFor(botId, inThread); } catch { return; }
-  const threadId = thread.id;
-  const list = model.get().data.messages[threadId] ?? [];
-  const question = retryId ? undefined : openQuestion(list);
-  // LABIB: a question the computer no longer has (Labib restarted since it was asked): the words go as a message below
-  if (question && (await answerInWords((questionId, answer) => l.call('chat.answer', { questionId, answer, clientId: newLocalId() }), question, body)) !== 'gone') {
-    return { threadId };
-  }
-  const localId = retryId ?? newLocalId();
-  if (!retryId) {
-    const busy = list.some((m) => m.role === 'agent' && m.status === 'streaming');
-    const last = list.reduce((t, m) => Math.max(t, m.createdAt), 0);
-    patchData((d) => putMessages(d, threadId, (cur) => [...cur, ...localMessages({ localId, threadId, text: body, images: [], via: 'mobile', at: localTime(Date.now(), last), withReply: !busy })]));
-  } else {
-    patch((m) => { const f = { ...m.failedSends }; delete f[localId]; return { failedSends: f }; });
-  }
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const res = await link!.call('chat.send', { threadId, text: body, clientId: localId });
-      patchData((d) => settleSend(d, threadId, localId, res.userMessage, res.agentMessageId));
-      return { threadId, replyId: res.agentMessageId };
-    } catch (e) {
-      // the line failed, not the computer: it may or may not have the message, so it is sent again with the same id
-      if (isTransient(e) && attempt < 2 && (await whenConnected(20_000))) continue;
-      patchData((d) => putMessages(d, threadId, (cur) => cur.filter((x) => x.id !== replyIdOf(localId))));
-      patch((m) => ({ failedSends: { ...m.failedSends, [localId]: { threadId, text: body } } }));
-      return;
-    }
+/* ---------- sending & outbox (core/outbox.ts) ---------- */
+
+let outboxTimer: ReturnType<typeof setTimeout> | null = null;
+let outboxPumping = false;
+const OUTBOX_RETRY_MS = 1000;
+
+function clearOutboxTimer(): void {
+  if (outboxTimer) clearTimeout(outboxTimer);
+  outboxTimer = null;
+}
+
+function wakeLinkForSend(): void {
+  const m = model.get();
+  if (link && !isConnected(m.conn) && m.conn.phase !== 'unauthorized' && m.conn.phase !== 'incompatible') {
+    if (m.conn.phase === 'offline') link.retryNow();
   }
 }
 
-/** Send a failed message again. */
+function markOutboxItemFailed(item: OutboxItem): void {
+  model.set((m) => {
+    const outbox = patchOutboxItem(m.outbox, item.localId, { state: 'failed' });
+    if (item.kind === 'bot') {
+      const data = putMessages(m.data, item.threadId, (cur) => cur.filter((x) => x.id !== replyIdOf(item.localId)));
+      const failedSends = { ...m.failedSends, [item.localId]: { threadId: item.threadId, text: item.text } };
+      return { ...m, data, outbox, failedSends };
+    }
+    if (item.kind === 'group') {
+      const key = item.chatId ?? item.groupId;
+      return { ...m, data: dropGroupMessage(m.data, key, item.localId), outbox: removeOutboxItem(outbox, item.localId) };
+    }
+    if (item.kind === 'task_add') {
+      return { ...m, tasks: { ...m.tasks, items: m.tasks.items.filter((t) => t.id !== item.localId) }, outbox: removeOutboxItem(outbox, item.localId) };
+    }
+    return { ...m, outbox: removeOutboxItem(outbox, item.localId) };
+  });
+  keepLocalCacheSoon();
+}
+
+function failPendingForComputer(computerId: string): void {
+  const { box, failed } = failOutboxForComputer(model.get().outbox, computerId);
+  if (!failed.length) return;
+  patch(() => ({ outbox: box }));
+  for (const item of failed) markOutboxItemFailed(item);
+}
+
+/** Moves local messages placed under a temporary `local:thread:<botId>` into the computer's real thread id. */
+function moveLocalThreadMessages(computerId: string, fromThreadId: string, toThreadId: string): void {
+  if (fromThreadId === toThreadId) return;
+  model.set((m) => {
+    const moving = (m.data.messages[fromThreadId] ?? []).map((msg) => ({ ...msg, threadId: toThreadId }));
+    const existing = m.data.messages[toThreadId] ?? [];
+    const seen = new Set(existing.map((x) => x.id));
+    const merged = [...existing, ...moving.filter((x) => !seen.has(x.id))];
+    const messages = { ...m.data.messages, [toThreadId]: merged };
+    delete messages[fromThreadId];
+    const failedSends = Object.fromEntries(
+      Object.entries(m.failedSends).map(([k, v]) => [k, v.threadId === fromThreadId ? { ...v, threadId: toThreadId } : v]),
+    );
+    return {
+      ...m,
+      data: { ...m.data, messages },
+      outbox: rethreadOutbox(m.outbox, computerId, fromThreadId, toThreadId),
+      failedSends,
+      openThreadId: m.openThreadId === fromThreadId ? toThreadId : m.openThreadId,
+    };
+  });
+}
+
+function sendWaitMsFor(computerId: string): number {
+  const c = model.get().computers.computers.find((x) => x.id === computerId);
+  return c && cloudAddress(c) ? CLOUD_SEND_WAIT_MS : LOCAL_SEND_WAIT_MS;
+}
+
+/** Pump queued messages and task edits in FIFO order once the active computer is connected and hydrated. */
+export function pumpOutbox(now = Date.now()): void {
+  clearOutboxTimer();
+  const computerId = linkComputer;
+  if (!computerId) return;
+  const m = model.get();
+  const due = dueOutboxItems(m.outbox, computerId);
+  if (!due.length) return;
+
+  const l = link;
+  const ready = !!l && isConnected(m.conn) && m.data.hydrated;
+  if (!ready) {
+    const waitMs = sendWaitMsFor(computerId);
+    const { box, expired, nextCheckMs } = expireOutboxItems(m.outbox, computerId, waitMs, now);
+    if (expired.length) {
+      patch(() => ({ outbox: box }));
+      for (const item of expired) markOutboxItemFailed(item);
+    }
+    if (nextCheckMs !== null) {
+      outboxTimer = setTimeout(() => { outboxTimer = null; pumpOutbox(); }, Math.max(250, nextCheckMs + 50));
+    }
+    return;
+  }
+
+  if (outboxPumping) return;
+  outboxPumping = true;
+  let dropped = false;
+  void (async () => {
+    try {
+      for (const queuedItem of due) {
+        const cur = model.get().outbox.items.find((x) => x.localId === queuedItem.localId);
+        if (!cur || cur.state !== 'queued' || cur.computerId !== linkComputer || link !== l || !isConnected(model.get().conn)) break;
+        patch((st) => ({ outbox: patchOutboxItem(st.outbox, cur.localId, { state: 'sending' }) }));
+        try {
+          if (cur.kind === 'bot') {
+            await flushBotSend(l, cur);
+          } else if (cur.kind === 'group') {
+            await flushGroupSend(l, cur);
+          } else if (cur.kind === 'task_add') {
+            await flushTaskAdd(l, cur);
+          } else if (cur.kind === 'task_update') {
+            await flushTaskUpdate(l, cur);
+          }
+          patch((st) => ({ outbox: removeOutboxItem(st.outbox, cur.localId) }));
+          keepLocalCacheSoon();
+        } catch (e) {
+          const still = model.get().outbox.items.find((x) => x.localId === cur.localId);
+          if (!still) continue;
+          if (isTransient(e)) {
+            patch((st) => ({ outbox: patchOutboxItem(st.outbox, cur.localId, { state: 'queued' }) }));
+            dropped = true;
+            break;
+          }
+          markOutboxItemFailed(still);
+        }
+      }
+    } finally {
+      outboxPumping = false;
+    }
+    if (linkComputer === computerId && dueOutboxItems(model.get().outbox, computerId).length) {
+      if (dropped) outboxTimer = setTimeout(() => { outboxTimer = null; pumpOutbox(); }, OUTBOX_RETRY_MS);
+      else pumpOutbox();
+    }
+  })();
+}
+
+async function flushBotSend(l: ComputerLink, item: QueuedBotSend): Promise<void> {
+  let threadId = item.threadId;
+  if (isLocalThreadId(threadId)) {
+    const real = await chatFor(item.botId);
+    moveLocalThreadMessages(item.computerId, threadId, real.id);
+    threadId = real.id;
+  } else if (!model.get().data.threads.some((t) => t.id === threadId)) {
+    // the cached thread no longer exists on the computer: move to the bot's current or new thread
+    const real = await chatFor(item.botId);
+    moveLocalThreadMessages(item.computerId, threadId, real.id);
+    threadId = real.id;
+  }
+  const res = await l.call('chat.send', { threadId, text: item.text, clientId: item.localId });
+  patchData((d) => settleSend(d, threadId, item.localId, res.userMessage, res.agentMessageId));
+}
+
+async function flushGroupSend(l: ComputerLink, item: QueuedGroupSend): Promise<void> {
+  const sent = await l.call('groups.send', { id: item.groupId, ...(item.chatId ? { chatId: item.chatId } : {}), text: item.text, clientId: item.localId });
+  patchData((d) => applyEvent(dropGroupMessage(d, item.chatId ?? item.groupId, item.localId), 'group.message', sent));
+}
+
+async function flushTaskAdd(l: ComputerLink, item: QueuedTaskAdd): Promise<void> {
+  const t = await l.call('tasks.add', { title: item.title, status: item.status, ...(item.note ? { note: item.note } : {}) });
+  patch((m) => ({
+    tasks: {
+      ...m.tasks,
+      items: withTask(m.tasks.items.filter((x) => x.id !== item.localId), t),
+    },
+  }));
+}
+
+async function flushTaskUpdate(l: ComputerLink, item: QueuedTaskUpdate): Promise<void> {
+  const t = await l.call('tasks.update', { id: item.taskId, patch: item.patch });
+  patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
+}
+
+/**
+ * Say something to a bot. Works immediately even while a cloud computer is still waking or connecting (desktop parity:
+ * core/outbox.ts): shows at once as a local copy with the bot's optimistic working indicator, persists in the sealed
+ * local cache, wakes the link if needed, and delivers in order with its `local:` id as `clientId` once `hello` arrives.
+ * While connected and waiting on an open question, the words answer it instead.
+ */
+export async function sendToBot(botId: string, text: string, retryId?: string, inThread?: string): Promise<Sent | undefined> {
+  const body = text.trim();
+  const computerId = linkComputer;
+  if (!computerId || !body) return;
+
+  const m = model.get();
+  const roster = shownRoster(m);
+  const existingThread = inThread
+    ? (roster.threads.find((t) => t.id === inThread && t.botId === botId)?.id ?? (isLocalThreadId(inThread) ? inThread : inThread))
+    : currentChat(roster.threads, botId)?.id;
+  const threadId = existingThread ?? localThreadIdFor(botId);
+
+  // if already connected and the bot is waiting on an open question, answer it immediately
+  const l = link;
+  if (l && isConnected(m.conn) && !isLocalThreadId(threadId) && !retryId) {
+    const list = m.data.messages[threadId] ?? [];
+    const question = openQuestion(list);
+    // LABIB: a question the computer no longer has (Labib restarted since it was asked): the words go as a message below
+    if (question && (await answerInWords((questionId, answer) => l.call('chat.answer', { questionId, answer, clientId: newLocalId() }), question, body)) !== 'gone') {
+      return { threadId };
+    }
+  }
+
+  const now = Date.now();
+  const localId = retryId ?? newLocalId(now);
+  const list = model.get().data.messages[threadId] ?? [];
+  const busy = list.some((msg) => msg.role === 'agent' && msg.status === 'streaming');
+  const last = list.reduce((t, msg) => Math.max(t, msg.createdAt), 0);
+
+  model.set((st) => {
+    const failedSends = { ...st.failedSends };
+    delete failedSends[localId];
+    const data = !retryId
+      ? putMessages(st.data, threadId, (cur) => [...cur, ...localMessages({ localId, threadId, text: body, images: [], via: 'mobile', at: localTime(now, last), withReply: !busy })])
+      : putMessages(st.data, threadId, (cur) => {
+        const withoutReply = cur.filter((x) => x.id !== replyIdOf(localId));
+        if (busy) return withoutReply;
+        const reply = localMessages({ localId, threadId, text: body, images: [], via: 'mobile', at: localTime(now, last), withReply: true })[1];
+        return reply ? [...withoutReply, reply] : withoutReply;
+      });
+    const cleaned = removeOutboxItem(st.outbox, localId);
+    const outbox = addOutboxItem(cleaned, {
+      kind: 'bot',
+      localId,
+      computerId,
+      botId,
+      threadId,
+      text: body,
+      sentAt: now,
+      state: 'queued',
+    });
+    return { ...st, data, failedSends, outbox };
+  });
+
+  keepLocalCacheSoon();
+  wakeLinkForSend();
+  pumpOutbox(now);
+  return { threadId };
+}
+
+/** Send a failed message again (works even while offline/waking: re-queues it). */
 export async function retrySend(localId: string): Promise<void> {
-  const f = model.get().failedSends[localId];
-  const botId = f ? model.get().data.threads.find((t) => t.id === f.threadId)?.botId : undefined;
-  if (f && botId) await sendToBot(botId, f.text, localId, f.threadId);
+  const m = model.get();
+  const f = m.failedSends[localId];
+  const queued = m.outbox.items.find((x) => x.localId === localId && x.kind === 'bot') as QueuedBotSend | undefined;
+  const threadId = f?.threadId ?? queued?.threadId;
+  const text = f?.text ?? queued?.text;
+  const botId = queued?.botId ?? (threadId ? shownRoster(m).threads.find((t) => t.id === threadId)?.botId : undefined);
+  if (text && botId) await sendToBot(botId, text, localId, threadId);
 }
 
 /** Where a message went: its chat, and the bot's reply to it (none when it answered a question). */
@@ -897,21 +1373,31 @@ export async function respond(requestId: string, optionId: string): Promise<bool
   }
 }
 
-/** Say something in a group's room. */
+/** Say something in a group's room: queues seamlessly while waking/connecting and flushes on hello. */
 export async function sendToGroup(groupId: string, chatId: string | undefined, text: string): Promise<void> {
-  const l = link;
   const body = text.trim();
-  if (!l || !body) return;
-  const clientId = newLocalId();
+  const computerId = linkComputer;
+  if (!computerId || !body) return;
   const now = Date.now();
+  const clientId = newLocalId(now);
   const local: GroupMessage = { id: clientId, groupId, from: { kind: 'user' }, text: body, ...(chatId ? { chatId } : {}), mentions: [], hop: 0, clientId, createdAt: now };
-  patchData((d) => putLocalGroupMessage(d, local));
-  try {
-    const sent = await l.call('groups.send', { id: groupId, ...(chatId ? { chatId } : {}), text: body, clientId });
-    patchData((d) => applyEvent(dropGroupMessage(d, chatId ?? groupId, clientId), 'group.message', sent));
-  } catch {
-    patchData((d) => dropGroupMessage(d, chatId ?? groupId, clientId));
-  }
+  model.set((st) => ({
+    ...st,
+    data: putLocalGroupMessage(st.data, local),
+    outbox: addOutboxItem(st.outbox, {
+      kind: 'group',
+      localId: clientId,
+      computerId,
+      groupId,
+      ...(chatId ? { chatId } : {}),
+      text: body,
+      sentAt: now,
+      state: 'queued',
+    }),
+  }));
+  keepLocalCacheSoon();
+  wakeLinkForSend();
+  pumpOutbox(now);
 }
 
 export async function stopGroup(groupId: string): Promise<void> {
@@ -1169,7 +1655,15 @@ export async function loadTasks(): Promise<void> {
       keptTasks.set(linkComputer, items);
       void storage.keptTasks.save(linkComputer, items).catch(() => undefined);
     }
-    patch(() => ({ tasks: tasksAnswered(items) }));
+    patch((m) => {
+      // keep any local tasks queued while waking/offline until pumpOutbox finishes adding them
+      const pendingAdds = m.outbox.items
+        .filter((x): x is QueuedTaskAdd => x.kind === 'task_add' && x.computerId === linkComputer && x.state !== 'failed')
+        .map((x) => m.tasks.items.find((t) => t.id === x.localId))
+        .filter((t): t is Task => !!t);
+      const merged = pendingAdds.reduce((acc, t) => withTask(acc, t), items);
+      return { tasks: tasksAnswered(merged) };
+    });
   } catch (e) {
     if (link === l) patch((m) => ({ tasks: tasksNotRead(m.tasks, errorCode(e)) }));
   }
@@ -1177,33 +1671,86 @@ export async function loadTasks(): Promise<void> {
 
 /**
  * A new task of the person's, in a group (To do by default); `note`: the note a checklist line was sent from (Send to
- * Tasks). Answers the task, or null when the computer refused.
+ * Tasks). Works immediately even while waking/connecting by showing a local optimistic task and flushing on `hello`.
  */
 export async function addPhoneTask(title: string, status: TaskStatus = 'todo', note?: string): Promise<Task | null> {
-  try {
-    const t = await callComputer('tasks.add', { title, status, ...(note ? { note } : {}) });
-    patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
-    return t;
-  } catch {
-    return null;
+  const m = model.get();
+  if (link && isConnected(m.conn)) {
+    try {
+      const t = await callComputer('tasks.add', { title, status, ...(note ? { note } : {}) });
+      patch((st) => ({ tasks: { ...st.tasks, items: withTask(st.tasks.items, t) } }));
+      return t;
+    } catch (e) {
+      if (!isTransient(e)) return null;
+    }
   }
+  const computerId = linkComputer;
+  if (!computerId) return null;
+  const now = Date.now();
+  const localId = newLocalId(now);
+  const localTask: Task = {
+    id: localId, title, notes: '', status, priority: 'normal', assignee: { kind: 'person' }, shared: false,
+    blockedBy: [], source: { kind: 'person' }, suggested: [], createdAt: now, updatedAt: now,
+  };
+  model.set((st) => ({
+    ...st,
+    tasks: { ...st.tasks, items: withTask(st.tasks.items, localTask), loaded: true },
+    outbox: addOutboxItem(st.outbox, {
+      kind: 'task_add',
+      localId,
+      computerId,
+      title,
+      status,
+      ...(note ? { note } : {}),
+      sentAt: now,
+      state: 'queued',
+    }),
+  }));
+  keepLocalCacheSoon();
+  wakeLinkForSend();
+  pumpOutbox(now);
+  return localTask;
 }
 
 /**
- * Tick a task off (or back), Keep or Dismiss a captured one: shown at once; a refusal puts it back and answers false
- * (only the person it is assigned to ticks off a person's task: the computer decides).
+ * Tick a task off (or back), Keep or Dismiss a captured one: shown at once; queues seamlessly while waking/connecting
+ * and syncs on `hello`. A real refusal puts it back and answers false.
  */
 export async function changePhoneTask(id: string, change: Pick<TaskPatch, 'status' | 'review'>): Promise<boolean> {
-  const before = model.get().tasks.items.find((x) => x.id === id);
-  if (before) patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, { ...before, ...change }) } }));
-  try {
-    const t = await callComputer('tasks.update', { id, patch: change });
-    patch((m) => ({ tasks: { ...m.tasks, items: withTask(m.tasks.items, t) } }));
-    return true;
-  } catch {
-    if (before) patch((m) => ({ tasks: { ...m.tasks, items: m.tasks.items.some((x) => x.id === id) ? m.tasks.items.map((x) => (x.id === id ? before : x)) : [...m.tasks.items, before] } }));
-    return false;
+  const m = model.get();
+  const before = m.tasks.items.find((x) => x.id === id);
+  if (before) patch((st) => ({ tasks: { ...st.tasks, items: withTask(st.tasks.items, { ...before, ...change }) } }));
+  if (isLocalId(id)) return true;
+  if (link && isConnected(m.conn)) {
+    try {
+      const t = await callComputer('tasks.update', { id, patch: change });
+      patch((st) => ({ tasks: { ...st.tasks, items: withTask(st.tasks.items, t) } }));
+      return true;
+    } catch (e) {
+      if (!isTransient(e)) {
+        if (before) patch((st) => ({ tasks: { ...st.tasks, items: st.tasks.items.some((x) => x.id === id) ? st.tasks.items.map((x) => (x.id === id ? before : x)) : [...st.tasks.items, before] } }));
+        return false;
+      }
+    }
   }
+  const computerId = linkComputer;
+  if (!computerId) return false;
+  const now = Date.now();
+  patch((st) => ({
+    outbox: addOutboxItem(st.outbox, {
+      kind: 'task_update',
+      localId: newLocalId(now),
+      computerId,
+      taskId: id,
+      patch: change,
+      sentAt: now,
+      state: 'queued',
+    }),
+  }));
+  keepLocalCacheSoon();
+  wakeLinkForSend();
+  pumpOutbox(now);
+  return true;
 }
 
 /* ---------- Notes ---------- */
@@ -1213,10 +1760,13 @@ export async function loadNotes(query: string = model.get().notes.query): Promis
   // opened even with no link yet: the reconnect (onHello) reads it then
   patch((m) => ({ notes: { ...m.notes, query, opened: true } }));
   const l = link;
-  if (!l) return;
+  if (!l || !isConnected(model.get().conn)) return;
   try {
     const { items } = await l.call('notes.list', query.trim() ? { query: query.trim() } : {});
-    if (link === l && model.get().notes.query === query) patch((m) => ({ notes: { ...m.notes, items, loaded: true, unavailable: false } }));
+    if (link === l && model.get().notes.query === query) {
+      patch((m) => ({ notes: { ...m.notes, items, loaded: true, unavailable: false } }));
+      if (!query.trim()) keepLocalCacheSoon();
+    }
   } catch (e) {
     const code = errorCode(e);
     // an older computer has no Notes; any other failure (the link dropped) keeps what was on screen, and a reconnect reads again
@@ -1224,16 +1774,31 @@ export async function loadNotes(query: string = model.get().notes.query): Promis
   }
 }
 
-/** One note in full, or null when it is gone (or the computer refused). */
+/** Cached note body on this phone (instant, never hits the network). */
+export function cachedPhoneNote(id: string): Note | undefined {
+  return model.get().noteBodies[id];
+}
+
+/** One note in full, or cached copy while waking/offline, or null when it is truly gone. */
 export async function openPhoneNote(id: string): Promise<Note | null> {
-  try { return await callComputer('notes.get', { id }); } catch { return null; }
+  const cached = model.get().noteBodies[id];
+  if (!link || !isConnected(model.get().conn)) return cached ?? null;
+  try {
+    const note = await callComputer('notes.get', { id });
+    patch((m) => ({ noteBodies: { ...m.noteBodies, [note.id]: note } }));
+    keepLocalCacheSoon();
+    return note;
+  } catch (e) {
+    return errorCode(e) === 'not_found' ? null : (cached ?? null);
+  }
 }
 
 /** A new, empty note of the person's. */
 export async function addPhoneNote(): Promise<Note | null> {
   try {
     const n = await callComputer('notes.add', { title: '', body: '' });
-    patch((m) => ({ notes: { ...m.notes, items: withNote(m.notes.items, n) } }));
+    patch((m) => ({ notes: { ...m.notes, items: withNote(m.notes.items, n) }, noteBodies: { ...m.noteBodies, [n.id]: n } }));
+    keepLocalCacheSoon();
     return n;
   } catch {
     return null;
@@ -1247,7 +1812,8 @@ export async function addPhoneNote(): Promise<Note | null> {
 export async function savePhoneNote(id: string, change: { title: string; body: string }, base: number): Promise<NoteSave> {
   try {
     const n = await callComputer('notes.update', { id, patch: change, base });
-    patch((m) => ({ notes: { ...m.notes, items: withNote(m.notes.items, n) } }));
+    patch((m) => ({ notes: { ...m.notes, items: withNote(m.notes.items, n) }, noteBodies: { ...m.noteBodies, [n.id]: n } }));
+    keepLocalCacheSoon();
     return { ok: true, note: n };
   } catch (e) {
     if (errorCode(e) === 'conflict') {
@@ -1261,7 +1827,40 @@ export async function savePhoneNote(id: string, change: { title: string; body: s
 export async function removePhoneNote(id: string): Promise<boolean> {
   try {
     await callComputer('notes.remove', { id });
-    patch((m) => ({ notes: { ...m.notes, items: m.notes.items.filter((x) => x.id !== id) } }));
+    patch((m) => {
+      const noteBodies = { ...m.noteBodies };
+      delete noteBodies[id];
+      return { notes: { ...m.notes, items: m.notes.items.filter((x) => x.id !== id) }, noteBodies };
+    });
+    keepLocalCacheSoon();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------- Shared pages & dashboards (cached locally for instant offline browsing) ---------- */
+
+export async function loadSharedPages(): Promise<'ready' | 'unavailable' | 'failed'> {
+  const l = link;
+  if (!l || !isConnected(model.get().conn)) return model.get().sharesLoaded ? 'ready' : 'failed';
+  try {
+    const { items } = await l.call('shares.list', {});
+    if (link === l) {
+      patch(() => ({ shares: items, sharesLoaded: true }));
+      keepLocalCacheSoon();
+    }
+    return 'ready';
+  } catch (e) {
+    return errorCode(e) === 'unavailable' ? 'unavailable' : 'failed';
+  }
+}
+
+export async function revokeSharedPage(id: string): Promise<boolean> {
+  try {
+    await callComputer('shares.revoke', { id });
+    patch((m) => ({ shares: m.shares.filter((x) => x.id !== id) }));
+    keepLocalCacheSoon();
     return true;
   } catch {
     return false;

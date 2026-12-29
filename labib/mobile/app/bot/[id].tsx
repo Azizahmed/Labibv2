@@ -11,8 +11,9 @@ import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 
 import { cards } from '../../src/core/approvals';
 import { isBusy, replyHeads, rowsOf } from '../../src/core/chatView';
 import { isConnected } from '../../src/core/conn';
+import { isLocalThreadId, localThreadIdFor } from '../../src/core/outbox';
 import { shownRoster } from '../../src/core/rosterKept';
-import { loadHistory, openThread, sendToBot, stopTurn } from '../../src/platform/app';
+import { loadHistory, openThread, sendToBot, stopTurn, warmBotChat } from '../../src/platform/app';
 import { haptics } from '../../src/platform/haptics';
 import { canChange, startThread, togglePinBot } from '../../src/platform/team';
 import { useHomeNote } from '../../src/ui/HomeNote';
@@ -20,7 +21,7 @@ import { ApprovalCard } from '../../src/ui/ApprovalCard';
 import { BotFace, useLeaderWords } from '../../src/ui/BotFace';
 import { RowView } from '../../src/ui/Bubbles';
 import { Composer } from '../../src/ui/Composer';
-import { useApp, useWords } from '../../src/ui/hooks';
+import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, CircleButton, Header, KeyboardFrame, PopoverMenu, Screen, SearchPill, type PopoverItem } from '../../src/ui/kit';
 import { PlaceNoteView } from '../../src/ui/PlaceNote';
@@ -44,13 +45,15 @@ export default function BotChat() {
   const bot = useApp((m) => shownRoster(m).bots.find((b) => b.id === id));
   const threads = useApp((m) => shownRoster(m).threads);
   const pending = useApp((m) => m.data.pending);
-  const bots = useApp((m) => m.data.bots);
+  const bots = useApp((m) => shownRoster(m).bots);
   const failedSends = useApp((m) => m.failedSends);
   const connected = useApp((m) => isConnected(m.conn));
+  const { dimRoster: dimmed } = useQuietConn();
   // Labib works elsewhere, or nowhere for now: nothing is started from here, and the card above says why (core/home.ts)
   const blocked = !!useHomeNote()?.blocks;
   const allowed = useApp(canChange);
-  const threadId = wanted || (id ? currentChat(threads, id)?.id : undefined);
+  const realThreadId = wanted || (id ? currentChat(threads, id)?.id : undefined);
+  const threadId = realThreadId ?? (id ? localThreadIdFor(id) : undefined);
   const messages = useApp((m) => (threadId ? m.data.messages[threadId] : undefined)) ?? NONE;
   const chat = useApp((m) => (threadId ? m.data.chats[threadId] : undefined));
   const outwardAll = useApp((m) => m.data.outward);
@@ -68,8 +71,14 @@ export default function BotChat() {
     return () => openThread(null);
   }, [threadId]);
   useEffect(() => {
-    if (threadId && connected) void loadHistory(threadId, { fresh: true });
+    if (threadId && connected && !isLocalThreadId(threadId)) void loadHistory(threadId, { fresh: true });
   }, [threadId, connected]);
+  // Pre-warm the agent's ACP session while reading/typing so the first message avoids cold-start latency (desktop parity)
+  useEffect(() => {
+    if (!id || !connected || !hydrated) return;
+    const timer = setTimeout(() => { warmBotChat(id, realThreadId); }, 350);
+    return () => clearTimeout(timer);
+  }, [id, realThreadId, connected, hydrated]);
 
   const failed = useMemo(() => new Set(Object.keys(failedSends)), [failedSends]);
   const inOrder = useMemo(() => rowsOf(messages, failed), [messages, failed]);
@@ -125,9 +134,9 @@ export default function BotChat() {
       style={({ pressed }) => [s.pill, pressed && { opacity: 0.78 }]}
       accessibilityRole="button"
       accessibilityLabel={bot ? [t('team.settings', { name: bot.name }), leaderWords(bot)].filter(Boolean).join('. ') : undefined}
-      onPress={bot && hydrated ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
+      onPress={bot ? () => { haptics.tick(); router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } : undefined}
     >
-      {bot ? <BotFace bot={bot} size={26} dimmed={!connected} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
+      {bot ? <BotFace bot={bot} size={26} dimmed={dimmed} activity={{ turn: busy ? 'thinking' : null, waiting: waiting.length > 0 }} /> : null}
       <AppText weight="semibold" size="small" numberOfLines={1} auto style={{ flexShrink: 1 }}>{bot?.name ?? ''}</AppText>
       {busy ? <ActivityIndicator size="small" color={c.muted} style={{ transform: [{ scale: 0.7 }] }} /> : null}
     </Pressable>
@@ -139,7 +148,7 @@ export default function BotChat() {
         back
         title={bot?.name ?? ''}
         center={head}
-        trailing={bot && hydrated ? (
+        trailing={bot ? (
           <CircleButton icon="more" label={t('chat.menu')} onPress={() => setMenuOpen(true)} size={42} />
         ) : undefined}
       />
@@ -154,10 +163,10 @@ export default function BotChat() {
       <StatusStrip />
 
       <KeyboardFrame>
-        {!rows.length && (chat?.loaded || !threadId) && !findQuery.trim() ? (
+        {!rows.length && (chat?.loaded || !realThreadId || !connected) && !findQuery.trim() ? (
           <View style={s.emptyWrap}>
             <View style={s.empty}>
-              {bot ? <BotFace bot={bot} size={84} dimmed={!connected} /> : null}
+              {bot ? <BotFace bot={bot} size={84} dimmed={dimmed} /> : null}
               <AppText weight="semibold" size="heading" auto style={{ textAlign: 'center' }}>{t('chat.empty.title', { name: bot?.name ?? '' })}</AppText>
               <AppText tone="muted" auto style={{ textAlign: 'center' }}>{bot?.job || t('chat.empty')}</AppText>
             </View>
@@ -167,8 +176,8 @@ export default function BotChat() {
                   key={p.label}
                   accessibilityRole="button"
                   accessibilityLabel={p.label}
-                  disabled={!connected || !id}
-                  onPress={() => { haptics.press(); if (id) void sendToBot(id, p.label, undefined, threadId); }}
+                  disabled={!id}
+                  onPress={() => { haptics.press(); if (id) void sendToBot(id, p.label, undefined, realThreadId); }}
                   style={({ pressed }) => [s.promptPill, pressed && { opacity: 0.75 }]}
                 >
                   <Icon name={p.icon} size={16} color={c.fg2} />
@@ -180,7 +189,7 @@ export default function BotChat() {
         ) : null}
 
         <FlatList showsVerticalScrollIndicator={false}
-          style={!rows.length && (chat?.loaded || !threadId) && !findQuery.trim() ? { flexGrow: 0 } : undefined}
+          style={!rows.length && (chat?.loaded || !realThreadId || !connected) && !findQuery.trim() ? { flexGrow: 0 } : undefined}
           inverted
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 120 }}
           data={rows}
@@ -206,8 +215,8 @@ export default function BotChat() {
             busy={busy}
             onAttach={() => setAttachOpen(true)}
             onVoice={bot ? () => router.push(`/voice/${bot.id}`) : undefined}
-            onStop={threadId ? () => { void stopTurn(threadId); } : undefined}
-            onSend={(text) => { if (id) void sendToBot(id, text, undefined, threadId); }}
+            onStop={realThreadId ? () => { void stopTurn(realThreadId); } : undefined}
+            onSend={(text) => { if (id) void sendToBot(id, text, undefined, realThreadId); }}
             accessory={(draft) => <DictateButton {...draft} />}
           />
         )}

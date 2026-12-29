@@ -14,6 +14,7 @@ import { activeComputer } from '../../src/core/computers';
 import { connLabel, isConnected, routeLabel } from '../../src/core/conn';
 import { hasCloud, shownName } from '../../src/core/oneLabib';
 import { cloudAddress } from '../../src/core/route';
+import { shownRoster } from '../../src/core/rosterKept';
 import { previewLine } from '../../src/core/chatView';
 import { levelOf, pluginsOf, roleLine, routineRows, scheduleWords, type Level } from '../../src/core/team';
 import { bundledCatalogue } from '../../src/platform/catalogue';
@@ -41,8 +42,8 @@ export default function BotSettings() {
   const { c } = useTheme();
   const s = useStyles();
 
-  const bot = useApp((m) => m.data.bots.find((b) => b.id === id));
-  const threads = useApp((m) => m.data.threads);
+  const bot = useApp((m) => shownRoster(m).bots.find((b) => b.id === id));
+  const threads = useApp((m) => shownRoster(m).threads);
   const computers = useApp((m) => m.computers);
   const conn = useApp((m) => m.conn);
   const connected = isConnected(conn);

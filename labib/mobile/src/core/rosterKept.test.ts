@@ -35,6 +35,7 @@ vi.mock('../platform/storage', async () => {
     loadWorkspaceLists: async () => ({}), saveWorkspaceLists: async () => undefined, getToken: async (id: string) => (h.noToken ? null : `t-${id}`), setToken: async () => undefined, deleteToken: async () => undefined,
     deviceIdentity: async () => ({ id: 'phone', name: 'Phone', platform: 'android' }), keptTasks: { load: async () => null, save: async () => undefined, clear: async () => undefined },
     keptRoster: { load: (id: string) => now().load(id), save: (id: string, v: KeptRoster) => now().save(id, v), clear: (id: string) => now().clear(id) },
+    sealedCache: { load: async () => null, save: async () => undefined, clear: async () => undefined },
   };
 });
 vi.mock('../platform/link', () => ({

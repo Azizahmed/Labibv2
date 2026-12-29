@@ -7,12 +7,14 @@
 import type { SharedPage } from '@appubot/protocol';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, FlatList, RefreshControl, Share, View } from 'react-native';
-import { callComputer } from '../src/platform/app';
-import { useWords } from '../src/ui/hooks';
+import { isConnected } from '../src/core/conn';
+import { loadSharedPages, revokeSharedPage } from '../src/platform/app';
+import { useApp, useWords } from '../src/ui/hooks';
 import { AppText, Button, Header, Screen } from '../src/ui/kit';
+import { StatusStrip } from '../src/ui/StatusStrip';
 import { makeStyles, radius, space } from '../src/ui/theme';
 
-type Shown = { kind: 'loading' } | { kind: 'unavailable' } | { kind: 'failed' } | { kind: 'ready'; items: SharedPage[] };
+type Status = 'loading' | 'unavailable' | 'failed' | 'ready';
 
 /** a date as the person reads it, Latin digits and the Gregorian calendar in Arabic too */
 export const shareDate = (ms: number, lang: 'ar' | 'en'): string =>
@@ -21,18 +23,20 @@ export const shareDate = (ms: number, lang: 'ar' | 'en'): string =>
 export default function SharedPages() {
   const { t, tn, lang } = useWords();
   const s = useStyles();
-  const [shown, setShown] = useState<Shown>({ kind: 'loading' });
+  const items = useApp((m) => m.shares);
+  const cachedLoaded = useApp((m) => m.sharesLoaded);
+  const connected = useApp((m) => isConnected(m.conn));
+  const [status, setStatus] = useState<Status>(cachedLoaded ? 'ready' : 'loading');
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    try {
-      const { items } = await callComputer('shares.list', {});
-      setShown({ kind: 'ready', items });
-    } catch (e) {
-      setShown({ kind: (e as { code?: string })?.code === 'unavailable' ? 'unavailable' : 'failed' });
-    }
+    const next = await loadSharedPages();
+    setStatus(next);
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (connected) void load();
+    else if (cachedLoaded) setStatus('ready');
+  }, [connected, cachedLoaded, load]);
 
   const revoke = (p: SharedPage) =>
     Alert.alert(t('shares.revoke.title', { title: p.title }), t(p.kind === 'agent' ? 'shares.revoke.bodyAgent' : p.kind === 'dashboard' ? 'shares.revoke.bodyDashboard' : 'shares.revoke.body'), [
@@ -40,10 +44,9 @@ export default function SharedPages() {
       {
         text: t('shares.revoke.confirm'), style: 'destructive',
         onPress: () => {
-          callComputer('shares.revoke', { id: p.id }).then(
-            () => setShown((v) => (v.kind === 'ready' ? { kind: 'ready', items: v.items.filter((x) => x.id !== p.id) } : v)),
-            () => { Alert.alert(t('shares.revoke.failed')); void load(); },
-          );
+          void revokeSharedPage(p.id).then((ok) => {
+            if (!ok) { Alert.alert(t('shares.revoke.failed')); void load(); }
+          });
         },
       },
     ]);
@@ -53,13 +56,14 @@ export default function SharedPages() {
   return (
     <Screen edges={['top', 'bottom']}>
       <Header back title={t('shares.title')} />
+      <StatusStrip />
       <FlatList showsVerticalScrollIndicator={false}
-        data={shown.kind === 'ready' ? shown.items : []}
+        data={status === 'ready' || cachedLoaded ? items : []}
         keyExtractor={(x) => x.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}
         contentContainerStyle={{ paddingHorizontal: space.lg, gap: space.sm, paddingBottom: space.xxl }}
         ListHeaderComponent={<AppText size="small" tone="muted" style={{ paddingVertical: space.sm }}>{t('shares.intro')}</AppText>}
-        ListEmptyComponent={shown.kind === 'loading' ? note('shares.loading') : shown.kind === 'unavailable' ? note('shares.unavailable') : shown.kind === 'failed' ? note('shares.failed') : note('shares.empty')}
+        ListEmptyComponent={status === 'loading' ? note('shares.loading') : status === 'unavailable' ? note('shares.unavailable') : status === 'failed' && !cachedLoaded ? note('shares.failed') : note('shares.empty')}
         renderItem={({ item }) => (
           <View style={s.card}>
             <AppText weight="semibold" numberOfLines={2} auto>{item.title}</AppText>
