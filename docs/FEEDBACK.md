@@ -851,13 +851,15 @@ Where: dark Mono in `packages/theme/src/palettes.ts` (line 40), the same values 
 
 ("Tuhlebi" and "Barkuki" are read as «طحلبي» and «برقوقي», two of today's names, given as examples of what to change.)
 
-Meaning: each Arabic name says what the person sees. Today's are word for word from English (Moss, Plum, Slate) and few people would picture the colour from them. Suggested: the plain name of the theme's colour. The owner has not confirmed the names yet.
+Meaning: each Arabic name says what the person sees. Today's are word for word from English (Moss, Plum, Slate) and few people would picture the colour from them. The new names are the plain name of the theme's colour.
 
-| Theme | Its colour | Arabic today | Suggested |
+**Decided on 2026-12-29:** the owner went through the suggested names and changed two: «مونو خل اسمه أحادي. عاجي خله كريمي».
+
+| Theme | Its colour | Arabic today | New name |
 |---|---|---|---|
-| Mono | charcoal on white | أحادي اللون | فحمي |
+| Mono | charcoal on white | أحادي اللون | أحادي |
 | Orange theme | orange | ثيم برتقالي | برتقالي |
-| Paper | cream page, blue buttons | ورق | عاجي |
+| Paper | cream page, blue buttons | ورق | كريمي |
 | Slate | blue | أردوازي | أزرق |
 | Ocean | teal | محيطي | فيروزي |
 | Moss | green | طحلبي | أخضر |
