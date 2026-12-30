@@ -97,6 +97,7 @@ mac:
     NSScreenCaptureUsageDescription: Labib takes screenshots so the agent can see your screen.
     NSAccessibilityUsageDescription: Labib controls the mouse and keyboard on your behalf.
     NSMicrophoneUsageDescription: Labib listens when you talk to a bot by voice.
+    NSAudioCaptureUsageDescription: Labib listens to meeting audio on your Mac so your agent can take notes locally.
     LSUIElement: false
   # teach mode records with the Swift helper here: the Windows/Linux recorder's hooks stay out of the Mac app
   # a platform's own list starts with what the app is (out/, package.json) again: one made only of exclusions makes

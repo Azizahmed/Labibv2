@@ -78,7 +78,7 @@ export interface TasksKit {
   }>;
 }
 
-export type TasksView = 'tasks' | 'schedule' | 'notes';
+export type TasksView = 'tasks' | 'schedule' | 'notes' | 'meetings';
 /** how the Tasks tab draws them: the board (a column per state, cards dragged between them) or the list */
 export type TasksLayout = 'board' | 'list';
 

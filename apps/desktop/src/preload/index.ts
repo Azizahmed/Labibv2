@@ -28,6 +28,10 @@ const api: AppuBotDesktopApi = {
   zoom: { get: () => webFrame.getZoomFactor(), set: (f) => ipcRenderer.send('appubot:zoom', f) },
   titleBar: (c) => ipcRenderer.send('labib:titleBar', c), // LABIB: the window buttons on the theme's colour (@labib/ui titleBar)
   language: (lang) => ipcRenderer.send('labib:language', lang), // LABIB: the window's language, for main's own notifications
+  isDesktop: true, // LABIB: distinguishes Electron desktop from web browser capture
+  setMeetingActive: (active) => ipcRenderer.send('labib:meetingActive', Boolean(active)), // LABIB: prevent suspend during live meetings
+  listScreens: () => ipcRenderer.invoke('labib:listScreens'), // LABIB: Share screen picker on desktop
+  pickScreen: (id) => ipcRenderer.send('labib:pickScreen', id), // LABIB: chosen screen/window id for next loopback capture
   // LABIB: the glass half of AppuBot's windowChrome (macOS: Settings › Appearance › Translucent sidebar, electron/windowGlass.ts)
   windowChrome: {
     windowGlass: (on) => ipcRenderer.invoke('appubot:windowGlass', on),

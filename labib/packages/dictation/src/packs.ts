@@ -12,6 +12,9 @@ const at = (name: string): string => `https://raw.githubusercontent.com/dkaraush
 
 export const VAD_FILE: PackFile = { name: 'silero_vad.onnx', url: at('silero_vad.onnx.gz'), bytes: 1_936_861, sha256: '4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13' };
 
+/** LABIB: language detector for auto Arabic/English meeting transcription (same sha256 as VOICE_MODEL_SPECS.tinyasr). */
+export const LID_FILE: PackFile = { name: 'tinylid.bin', url: at('tinylid.bin.gz'), bytes: 3_878_012, sha256: '3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79' };
+
 const PACKS: Record<string, Pack> = {
   ar: { code: 'ar', file: { name: 'ar.tzf', url: at('ar.tzf.gz'), bytes: 31_288_207, sha256: '5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4' } },
   // of the two models with English, the one that heard it better here (2026-12-30: 6.7% of words wrong, the other 8.8%)

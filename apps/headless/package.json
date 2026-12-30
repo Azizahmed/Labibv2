@@ -16,6 +16,7 @@
     "@labib/accounts": "workspace:*",
     "@labib/channels": "workspace:*",
     "@labib/genui": "workspace:*",
+    "@labib/meetings": "workspace:*",
     "@labib/notes": "workspace:*",
     "@labib/photos": "workspace:*",
     "@labib/knowledge": "workspace:*",

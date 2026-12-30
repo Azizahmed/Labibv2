@@ -12,6 +12,7 @@
 import { useEffect, useRef, type ComponentProps } from 'react';
 import { t } from '@appubot/chat-core';
 import { notesChanged, notesComputerChanged, showNote, type NotesBridge } from '@labib/ui/notes/host';
+import { meetingsComputerChanged, reloadMeetings } from '@labib/ui/meetings'; // LABIB: Meetings tab
 import { TasksPage, TasksRailButton, closeTasks, reloadTasks, setTasksUi, showComputerTasks, tickToday, todayKey, useTasksUi, type TasksBridge, type TasksKit } from '@labib/ui/tasks';
 import { shownWorkspace, useWorkspacesUi, workspaceName } from '@labib/ui/workspaces';
 import { Menu, Popover, Tooltip } from '../../components/ui';
@@ -24,6 +25,7 @@ import { native } from '../../lib/native';
 import { openFileById } from '../../lib/openFile';
 import { drafts } from '../chat/attachments';
 import { useCloudLink } from '../cloud/cloudClient';
+import { meetingsBridge } from '../meetings/controller'; // LABIB: Meetings bridge
 
 export const tasksBridge: TasksBridge = {
   call: (method, params) => rpc(method, params),
@@ -119,11 +121,12 @@ export function TasksRailSlot({ className }: { className?: string }) {
     if (now !== shown.current) { shown.current = now; showComputerTasks(tasksBridge); }
     if (conn === 'connected') void reloadTasks(tasksBridge);
   }, [conn, computer, team]);
-  // Notes, once opened: a reconnect reads them again, another computer (or team) starts them afresh
+  // Notes & Meetings, once opened: a reconnect reads them again, another computer (or team) starts them afresh
   const where = useRef(`${computer}:${team ?? ''}`);
   useEffect(() => {
     const now = `${computer}:${team ?? ''}`;
-    if (now !== where.current) { where.current = now; notesComputerChanged(); } else if (conn === 'connected') notesChanged({});
+    if (now !== where.current) { where.current = now; notesComputerChanged(); meetingsComputerChanged(); }
+    else if (conn === 'connected') { notesChanged({}); void reloadMeetings(meetingsBridge); }
   }, [conn, computer, team]);
   // the badge follows midnight
   useEffect(() => {
@@ -140,7 +143,7 @@ export const useTasksOpen = (): boolean => useTasksUi((s) => s.open);
 export function TasksMain(props: Partial<ComponentProps<typeof TasksPage>>) {
   return (
     <div className="flex min-h-0 flex-1">
-      <TasksPage bridge={tasksBridge} kit={KIT} notes={notesBridge} {...props} />
+      <TasksPage bridge={tasksBridge} kit={KIT} notes={notesBridge} meetings={meetingsBridge} {...props} />
     </div>
   );
 }

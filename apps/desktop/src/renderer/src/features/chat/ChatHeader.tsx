@@ -12,19 +12,22 @@
 // LABIB: wave 5 #1-#6: the agent's name and role line left the middle too; the tabs fill the strip up to its buttons
 // (ChatTabs: Home with the agent's picture and name, then the agent's threads open as tabs, then "+"), on a strip of two
 // columns (`AGENT_HEADER_STRIP`). A team's room keeps `HEADER_STRIP`, its tile, name and role line.
+import { useRef, useState } from 'react';
 import type { Bot, Thread } from '@appubot/protocol';
 import { PanelToggleButton } from '@labib/ui/rail';
-import { Tooltip } from '../../components/ui';
+import { StartMeetingPopover, useMeetingsUi } from '@labib/ui/meetings'; // LABIB: local meeting setup popover
+import { Popover, Tooltip } from '../../components/ui';
 import { STRIP_BUTTON } from '../../components/layout/Sidebar';
 import { IS_MAC, shortcut } from '../../lib/platform';
 import { useStore } from '../../lib/store'; // LABIB: opening the panel is HeaderTools' now (wave 3 #2)
-import { t } from '../../lib/i18n'; // LABIB: the header in the interface's language
+import { t, useLocale } from '../../lib/i18n'; // LABIB: the header in the interface's language
 import { HeaderButtons } from './HeaderTools'; // LABIB: the header's icon buttons (wave 3 #2)
 import { tabsOf } from '../../lib/chatTabs'; // LABIB: the threads open as tabs have their own unread dots (wave 5)
 import { useCloudLink } from '../cloud/cloudClient'; // LABIB: the screen on a cloud computer, the browser on this one
 import { useLiveCallAvailable } from '../voice/macVoice'; // LABIB: live calls work even without local sherpa-onnx (e.g. Windows on Arm)
 import { openConversation } from './conversationTab'; // LABIB: what the voice button does (wave 4)
 import { ChatTabs } from './ChatTabs'; // LABIB: Home and Conversation (wave 4)
+import { meetingsBridge } from '../meetings/controller'; // LABIB: Meetings bridge
 
 /**
  * the capsule's one crumb is the capsule's whole face: the raised fill of the sidebar's own controls, a shade deeper
@@ -77,6 +80,10 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
   // LABIB: wave 3 #2: the icon buttons at the end; wave 5: the tabs fill the rest
   const remote = useCloudLink((s) => s.computer === 'cloud') || MOCK_SCREEN;
   const hears = useLiveCallAvailable();
+  const [mtgOpen, setMtgOpen] = useState(false);
+  const mtgRef = useRef<HTMLButtonElement>(null);
+  const mtgLive = useMeetingsUi((s) => !!s.live);
+  const isRtl = useLocale() === 'ar';
   return (
     <header className={AGENT_HEADER_STRIP} style={panelOpen ? undefined : { paddingInlineEnd: 'calc(12px + var(--wco-end))' }} /* LABIB: the window's buttons' side */>
       {/* LABIB: sidebar toggle right before the chat tabs at the start of the conversation bar */}
@@ -89,7 +96,10 @@ export function ChatHeader({ bot, thread }: { bot: Bot; thread: Thread | undefin
       <div className="flex items-center justify-end gap-2">
         {status ? <span className="max-w-40 truncate text-note text-muted">{status}</span> : null}
         {unreadDot}
-        <HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} screen={remote} browser={!remote} />
+        <HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t('labib.meetings.buttonActive') : t('labib.meetings.buttonHint', { name: bot.name })} meetingRef={mtgRef} screen={remote} browser={!remote} />
+        <Popover open={mtgOpen} onClose={() => setMtgOpen(false)} anchor={mtgRef} side="bottom" align={isRtl ? 'start' : 'end'} label={t('labib.meetings.button')}>
+          <StartMeetingPopover bridge={meetingsBridge} bot={bot} {...(thread?.id ? { threadId: thread.id } : {})} onClose={() => setMtgOpen(false)} />
+        </Popover>
       </div>
     </header>
   );

@@ -9,7 +9,7 @@ import { homedir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { Notification, app, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron';
+import { Notification, app, desktopCapturer, nativeImage, powerMonitor, safeStorage, session, shell } from 'electron';
 import { createAgentRuntime } from '@appubot/agent-runtime';
 import { computerUseSupported } from '@appubot/protocol';
 // LABIB: the one seam of the main process (labib/packages/wiring): Labib's parts for `createCore` (the Office manager),
@@ -31,7 +31,7 @@ import { ANALYTICS, VERSION_POLICY_URL, createAppUpdaterHost } from './electron/
 import { registerDeepLinks } from './electron/deeplinks';
 import { setCloudLinksCore } from './electron/cloudLinks';
 import { createInputWatchHost } from './electron/inputWatch';
-import { openExternalSafe, openInTerminal, registerIpc } from './electron/ipc';
+import { consumePickedScreenId, isMeetingActive, openExternalSafe, openInTerminal, registerIpc, resetMeetingActive } from './electron/ipc';
 import { fileLogger } from './electron/logger';
 import { installAppMenu } from './electron/menu';
 import { createLinuxPowerHost, createPowerHost, createWindowsPowerHost } from './electron/power';
@@ -45,7 +45,7 @@ import { loginItem, notificationAccess, openedAtLogin, requestNotifications } fr
 import { createTray } from './electron/tray';
 import { computerName, onComputerName } from './electron/computerName';
 // LABIB: the main process's one Labib seam (@labib/wiring/main), resting when idle and workspaces
-import { createMainWindow, isQuitting, mainWindow, markQuitting, onFirstHide, onWindowCreated, showMainWindow } from './electron/window';
+import { createMainWindow, isQuitting, mainWindow, markQuitting, onCanSuspend, onFirstHide, onWindowCreated, showMainWindow } from './electron/window';
 import { traceMark } from './core/startupTrace';
 
 traceMark('main:module');
@@ -226,10 +226,36 @@ async function main(): Promise<void> {
   });
 
   await app.whenReady();
-  // Windows/Linux: explicitly permit microphone capture on Labib's own renderer origins so voice calls & dictation work reliably
-  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media' || permission === 'notifications');
+  // Windows/Linux: explicitly permit microphone & display capture on Labib's own renderer origins so voice calls, dictation & meetings work reliably
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media' || permission === 'display-capture' || permission === 'notifications');
   session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-    callback(permission === 'media' || permission === 'notifications');
+    callback(permission === 'media' || permission === 'display-capture' || permission === 'notifications');
+  });
+  // LABIB: system audio loopback for online meetings (macOS uses the OS system picker to avoid Electron's custom picker bug)
+  if (process.platform === 'darwin') {
+    session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+      callback({});
+    }, { useSystemPicker: true });
+  } else {
+    session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+      try {
+        const wanted = consumePickedScreenId();
+        const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+        const picked = (wanted ? sources.find((s) => s.id === wanted) : undefined)
+          ?? sources.find((s) => s.id.startsWith('screen:'))
+          ?? sources[0];
+        if (picked) callback({ video: picked, audio: 'loopback' });
+        else callback({});
+      } catch {
+        callback({});
+      }
+    });
+  }
+  // LABIB: keep a hidden main window alive while a live meeting is recording
+  onCanSuspend(() => !isMeetingActive());
+  onWindowCreated((w) => {
+    resetMeetingActive();
+    w.webContents.on('destroyed', () => resetMeetingActive());
   });
   traceMark('main:ready');
   watchSystemQuit();

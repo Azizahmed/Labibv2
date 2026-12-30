@@ -21,6 +21,7 @@
     "@labib/knowledge": "workspace:*",
     "@labib/learning": "workspace:*",
     "@labib/mcp-apps": "workspace:*",
+    "@labib/meetings": "workspace:*",
     "@labib/office-mcp": "workspace:*",
     "@labib/notes": "workspace:*",
     "@labib/photos": "workspace:*",

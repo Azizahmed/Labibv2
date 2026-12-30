@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { BrowserWindow, app, dialog, ipcMain, nativeImage, nativeTheme, shell, systemPreferences, type OpenDialogOptions } from 'electron';
+import { BrowserWindow, app, desktopCapturer, dialog, ipcMain, nativeImage, nativeTheme, shell, systemPreferences, type OpenDialogOptions } from 'electron';
 import type { Core } from '../core/app';
 import { refreshComputerName } from './computerName';
 import { imageToJpeg } from './imageConvert';
@@ -200,6 +200,23 @@ export function registerIpc(core: Core): void {
     const f = Number(factor);
     if (Number.isFinite(f)) e.sender.setZoomFactor(Math.min(2, Math.max(0.5, f)));
   });
+  // LABIB: renderer reports whether a live meeting is running so hidden-window suspend waits
+  ipcMain.on('labib:meetingActive', (_e, active: unknown) => {
+    meetingActive = Boolean(active);
+  });
+  // LABIB: list/pick shareable screens & windows for Share screen mode (Windows/Linux desktop)
+  ipcMain.handle('labib:listScreens', async () => {
+    if (process.platform === 'darwin') return [];
+    try {
+      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+      return sources.map((s) => ({ id: s.id, name: s.name }));
+    } catch {
+      return [];
+    }
+  });
+  ipcMain.on('labib:pickScreen', (_e, id: unknown) => {
+    pickedScreenId = typeof id === 'string' && id ? id : null;
+  });
   ipcMain.handle('appubot:openTerminal', (_e, command: string) => openInTerminal(String(command)));
   ipcMain.handle('appubot:openSystemSettings', (_e, pane: keyof typeof SETTINGS_PANES) => {
     // macOS's privacy panes (computer use's permissions, which only macOS has)
@@ -236,6 +253,18 @@ export function registerIpc(core: Core): void {
 
 /** Pictures and clips the window reads back from the cache to show (bigger ones are opened, not shown). */
 const REMOTE_READ_MAX = 64 * 1024 * 1024;
+
+/** LABIB: true while the renderer reports an active meeting recording (prevents hidden-window suspend). */
+let meetingActive = false;
+export const isMeetingActive = (): boolean => meetingActive;
+export const resetMeetingActive = (): void => { meetingActive = false; };
+/** LABIB: screen/window id selected by the user for the next loopback display-media request. */
+let pickedScreenId: string | null = null;
+export const consumePickedScreenId = (): string | null => {
+  const id = pickedScreenId;
+  pickedScreenId = null;
+  return id;
+};
 
 /** A remote computer's files on this Mac (remoteFiles.ts): the window brings the bytes, main keeps, opens and saves them. */
 function registerRemoteFilesIpc(dataDir: string, capMb: () => number | undefined): void {

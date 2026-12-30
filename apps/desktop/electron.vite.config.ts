@@ -13,7 +13,7 @@ import { voiceHostPlugin } from './scripts/voiceHost.mjs';
 export default defineConfig({
   main: {
     // LABIB: '@labib/wiring', '@labib/ui' (strings imported by @labib/accounts), '@labib/tasks' (bots.ts's TASKS_INSTRUCTION) and '@labib/bridge' (Labib in Chrome) are TypeScript source in the workspace, so they are bundled like the other workspace packages
-    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@labib/avatar', '@labib/genui', '@labib/ui', '@labib/wiring', '@labib/tasks', '@labib/doc-output', '@labib/notes', '@labib/knowledge', '@labib/outward', '@labib/bridge', '@labib/file-access', '@modelcontextprotocol/sdk'] /* LABIB: its TypeScript source is bundled, as the protocol that imports it */ }), noticesPlugin('main'), voiceHostPlugin()],
+    plugins: [externalizeDepsPlugin({ exclude: ['@appubot/protocol', '@appubot/agent-runtime', '@appubot/client', '@appubot/theme', '@appubot/chat-core', '@labib/avatar', '@labib/genui', '@labib/ui', '@labib/wiring', '@labib/tasks', '@labib/doc-output', '@labib/notes', '@labib/meetings', '@labib/knowledge', '@labib/outward', '@labib/bridge', '@labib/file-access', '@modelcontextprotocol/sdk'] /* LABIB: its TypeScript source is bundled, as the protocol that imports it */ }), noticesPlugin('main'), voiceHostPlugin()],
     resolve: { alias: { '@main': resolve('src/main') } },
     // voiceHost, the process that runs the speech models (core/services/voiceEngine.ts forks out/main/voiceHost.js), is
     // not an input here: it runs from app.asar.unpacked, so voiceHostPlugin builds it on its own as one self-contained

@@ -47,6 +47,7 @@ import { createChatChannels, type ChannelsCore, type ChatChannelsService } from 
 import { createAccountsHost, type AccountsCore, type AccountsHostApi } from '@labib/accounts';
 import { createTasksHost, type TasksCore, type TasksHostApi } from '@labib/tasks/host';
 import { createNotesHost, type NotesCore, type NotesHostApi } from '@labib/notes/host';
+import { createMeetingsHost, type MeetingsCore, type MeetingsHostApi } from '@labib/meetings/host'; // LABIB: Meetings
 import { createKnowledgeHost, type KnowledgeCore, type KnowledgeHostApi } from '@labib/knowledge/host'; // LABIB: an agent's reference files
 import { createPhotosHost, labibServer } from '@labib/photos/host'; // LABIB: photos by API
 import { resolve } from 'node:path';
@@ -92,6 +93,8 @@ export interface LabibMainOverrides {
   tasks?: (ctx: TasksCore) => TasksHostApi;
   /** Notes (`CoreDeps.notes`, @labib/notes): the person's notes in the workspace's data folder, `notes.*` */
   notes?: (ctx: NotesCore) => NotesHostApi;
+  /** Meetings (`CoreDeps.meetings`, @labib/meetings): plain-text meeting transcripts and minutes, `meetings.*` */
+  meetings?: (ctx: MeetingsCore) => MeetingsHostApi;
   /** an agent's reference files (`CoreDeps.knowledge`, @labib/knowledge): `knowledge.*` and its search tools */
   knowledge?: (ctx: KnowledgeCore) => KnowledgeHostApi;
   /** photos by API (`CoreDeps.photos`, @labib/photos): the person's own key for a photo service or the photos their account includes, `photos.*` and generate_photo */
@@ -167,6 +170,7 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    meetings: (ctx) => createMeetingsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // an agent's reference files, searched by its file_search / file_outline / file_read_section (@labib/knowledge); the
     // desktop reads Word, PowerPoint, Excel, OpenDocument, HTML, RTF and text with Labib's own readers, PDFs not yet
     knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'desktop' }),

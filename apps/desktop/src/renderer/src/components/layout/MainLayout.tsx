@@ -26,6 +26,7 @@ import { markOnce } from '../../lib/perfMarks';
 import { appearanceNow } from '../../lib/appearance';
 import { loadMath } from '../../features/chat/Markdown';
 import { TasksMain, useTasksOpen } from '../../features/tasks/TasksHost'; // LABIB: My tasks' page in the main area
+import { LiveMeetingSlot } from '../../features/meetings/LiveMeetingSlot'; // LABIB: slim live meeting bar
 import '../../features/settings/settingsPlace'; // LABIB: Settings returns to where the person was (wave 3, #4)
 import { useWindowGlass } from '../../lib/windowGlass';
 
@@ -162,6 +163,7 @@ export function MainLayout() {
           <ReconnectBanner />
           <CloudSyncStrip />
           <HomeStrip /> {/* LABIB */}
+          <LiveMeetingSlot /> {/* LABIB: persistent live meeting bar */}
           <TeachBanner />
           {settingsOpen ? (
             <SettingsPage /> /* LABIB: Settings, a page in the main area (wave 3, #4), there while a cloud computer wakes too */

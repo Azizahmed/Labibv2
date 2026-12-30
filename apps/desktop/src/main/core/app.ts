@@ -344,6 +344,7 @@ export function createCore(deps: CoreDeps): Core {
       s.accounts = deps.accounts?.(ctx); // LABIB: the account pool (labib/packages/accounts), before any turn runs
       s.tasks = deps.tasks?.(ctx); // LABIB: My tasks (labib/packages/tasks), in this workspace's data folder
       s.notes = deps.notes?.(ctx); // LABIB: Notes (labib/packages/notes), in this workspace's data folder
+      s.meetings = deps.meetings?.(ctx); // LABIB: Meetings (labib/packages/meetings), in this workspace's data folder
       s.share = deps.share?.(ctx); // LABIB: Share links (labib/packages/share), a cloud computer's alone
       s.files.keepOldPages(s.share?.sharedPageIds() ?? []); // LABIB: pages from before the mark (feedback 2026-12-28 #5)
       // LABIB: an agent's reference files (labib/packages/knowledge); the agents that have some are told of their tools in

@@ -21,6 +21,7 @@ import { BackupEvents, BackupMethods } from './backup';
 import { OneLabibEvents, OneLabibMethods } from './oneLabib'; // LABIB
 import { LabibBridgeEvents, LabibBridgeMethods } from '@labib/bridge/wire'; // LABIB: Labib in Chrome
 import { DashboardEvents, DashboardMethods } from './dashboard';
+import { MeetingEvents, MeetingMethods } from './meetings'; // LABIB: Meetings
 import { LibraryMethods } from './library';
 import { AgentWorkflowMethods, WorkflowEvents, WorkflowMethods } from './workflows';
 import { WorkflowChatEvents, WorkflowChatMethods } from './workflowChat';
@@ -1916,6 +1917,8 @@ export const Methods = {
   ...LabibBridgeMethods, // LABIB: Labib in Chrome (labib/packages/bridge): sign-in requests to answer, tabs shared from the browser
   /* Persistent Dashboard board (`dashboard.*`, `agent.dashboard.*`) */
   ...DashboardMethods,
+  // LABIB: Meetings (meetings.ts)
+  ...MeetingMethods,
   /** Every chat's messages searched for words (`search.messages`). */
   'search.messages': {
     params: z.object({ query: z.string().trim().min(1).max(200), botId: Id.optional(), limit: z.number().int().min(1).max(200).default(60) }),
@@ -2076,6 +2079,8 @@ export const Events = {
   ...LabibBridgeEvents, // LABIB: Labib in Chrome (labib/packages/bridge)
   /* Persistent Dashboard events */
   ...DashboardEvents,
+  // LABIB: Meetings (meetings.ts)
+  ...MeetingEvents,
   /* Visual Workflows & AI Builder events */
   ...WorkflowEvents,
   ...WorkflowChatEvents,

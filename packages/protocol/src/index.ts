@@ -6,6 +6,7 @@ export * from './dashboard';
 export * from './dashboardChartText';
 export * from './library';
 export * from './libraryFolders';
+export * from './meetings'; // LABIB: Meetings
 export * from './workflows';
 export * from './workflowChat';
 export * from './outside';

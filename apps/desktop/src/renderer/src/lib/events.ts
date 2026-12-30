@@ -9,6 +9,7 @@ import { endsNothingNewRun } from '@appubot/chat-core';
 import { t } from './i18n'; // LABIB: the operator's low-credit toast, in the window's language
 import { reloadTasks as labibTasksChanged } from '@labib/ui/tasks/host'; // LABIB: My tasks read their list again on `tasks.changed`
 import { notesChanged as labibNotesChanged } from '@labib/ui/notes/host'; // Notes read again on `notes.changed`, once their tab was opened
+import { meetingsChanged as labibMeetingsChanged } from '@labib/ui/meetings'; // LABIB: Meetings read again on `meetings.changed`
 import { knowledgeChanged } from '../features/files/ReferenceFiles'; // LABIB: an agent's reference files read again
 import { createOutwardNotices, heldNow, setNetHold } from '@labib/ui/notices'; // LABIB: a bot's outward action counting down with Undo
 import { rpc } from './gateway';
@@ -467,6 +468,10 @@ function applyServerEvent(event: EventName | 'hello', payload: unknown): void {
     // note when it is the one and nothing typed here waits (@labib/ui/notes)
     case 'notes.changed':
       labibNotesChanged(payload as P<'notes.changed'>);
+      return;
+    // LABIB: Meetings changed on the computer on screen
+    case 'meetings.changed':
+      labibMeetingsChanged(payload as P<'meetings.changed'>);
       return;
     // LABIB: an agent's reference files changed (labib/packages/knowledge): the Files tab reads them again
     case 'knowledge.changed':
