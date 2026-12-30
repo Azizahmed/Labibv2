@@ -86,6 +86,15 @@
   },
   {
     "kind": "code",
+    "name": "TinyASR",
+    "by": "Telegram Messenger",
+    "url": "https://github.com/dkaraush/tinyasr",
+    "used": "Live dictation: its speech engine runs in the app's window, and its Arabic and English models are downloaded the first time.",
+    "license": "Apache-2.0",
+    "licenseFile": "Apache-2.0.txt"
+  },
+  {
+    "kind": "code",
     "name": "Impeccable",
     "by": "Paul Bakaus",
     "url": "https://github.com/pbakaus/impeccable",

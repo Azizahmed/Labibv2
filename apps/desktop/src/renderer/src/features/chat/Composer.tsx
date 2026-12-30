@@ -17,8 +17,9 @@ import { isSendKey } from '../../lib/appearance';
 import { native } from '../../lib/native';
 import { getState, pushToast, useStore } from '../../lib/store';
 import { openConversation } from './conversationTab'; // LABIB: a call happens in the Conversation tab (wave 4)
-import { DictateButton } from '../voice/Dictation';
-import { useLiveCallAvailable, useVoiceRoute } from '../voice/macVoice';
+import { DictateButton, useCanDictate, type DictationKeys, type LiveSaid } from '../voice/Dictation'; // LABIB: live dictation
+import { placeAtEnd, placeNext, type Placed } from '@labib/dictation'; // LABIB: live dictation
+import { useLiveCallAvailable } from '../voice/macVoice';
 import { drafts, withFileLines, type PendingImage } from './attachments';
 import { pasteAsFile } from './pasteFile';
 import { fitImage, isImageFile } from './imageFit';
@@ -279,10 +280,18 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
   const asking = useStore((s) => !!thread && !!questionWaitingIn(s.convo[thread.id]));
   // speech runs on this computer where its models can (a server that predates voice offers none); with an AppuBot
   // computer on screen (no speech models there, plan §4.2) this Mac's own model hears instead (voice/voiceRoute.ts)
-  const voice = useVoiceRoute().hear !== null;
+  // LABIB: or this window by itself (live dictation), whatever the computer on screen hears
+  const voice = useCanDictate();
   const liveCall = useLiveCallAvailable();
   /** the mic is dictating (or writing down what it heard): voice mode would take the microphone from it */
   const [dictating, setDictating] = useState(false);
+  // LABIB: a live dictation writes into the box while the person speaks (null: none is on); where its words are in the
+  // draft, the draft as it is now (words can come faster than the box is drawn), and the dictation's own keys
+  const [said, setSaid] = useState<LiveSaid | null>(null);
+  const placed = useRef<Placed | null>(null);
+  const textNow = useRef(text);
+  textNow.current = text;
+  const dictation = useRef<DictationKeys | null>(null);
 
   useEffect(() => { setText(drafts.get(draftKey) ?? ''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); recall.current = null; if (autoFocus) ta.current?.focus(); }, [draftKey, autoFocus]);
   // "Quote" on text selected in one of this chat's replies (QuoteSelection)
@@ -370,7 +379,7 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
   // the message shows in the chat at once and goes in the background (lib/outbox.ts): the box is free again now, and
   // only a send that couldn't even be queued puts the draft back (if nothing new was typed meanwhile)
   const send = async () => {
-    if (!canSend) return;
+    if (!canSend || said) return; // LABIB: not while a live dictation still writes
     const draft = { text, images, paths, files, quotes };
     setText(''); setImages([]); setPaths([]); setFiles([]); setQuotes([]); drafts.delete(draftKey); recall.current = null;
     ta.current?.focus();
@@ -407,6 +416,28 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
     setText((cur) => `${cur}${cur && !/\s$/.test(cur) ? ' ' : ''}${s}`);
     requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
   }, []);
+  // LABIB: live dictation: its words replace the ones before them, at the end of the draft; whatever else is there stays
+  const place = useCallback((words: string): boolean => {
+    const next = placeNext((placed.current ??= placeAtEnd(textNow.current)), textNow.current, words);
+    if (!next) return false;
+    placed.current = next;
+    textNow.current = next.draft;
+    setText(next.draft);
+    return true;
+  }, []);
+  const onLive = useCallback((now: LiveSaid | null) => {
+    // Enter and Escape are the box's while it listens (it takes no typing then, so a phone's keyboard stays down)
+    if (!placed.current) requestAnimationFrame(() => ta.current?.focus());
+    setSaid(now);
+    place(now?.text ?? '');
+  }, [place]);
+  const onDictating = useCallback((on: boolean) => { setDictating(on); if (!on) { placed.current = null; setSaid(null); } }, []);
+  /** the text to keep: where the live words were, else at the end (the computer's model heard it) */
+  const keepHeard = useCallback((heard: string) => {
+    if (!placed.current || !place(heard)) { insert(heard); return; }
+    requestAnimationFrame(() => { const el = ta.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } });
+  }, [insert, place]);
+  useLayoutEffect(() => { const el = ta.current; if (el && said) el.scrollTop = el.scrollHeight; }, [said, text]);
   const plainItems = useMemo(() => addItems?.(insert) ?? [], [addItems, insert]);
   const pick = useCallback((c: SlashCommand) => { setText(`/${c.name} `); ta.current?.focus(); }, []);
   /** the @ being typed becomes "@Name ", the caret after it */
@@ -421,6 +452,11 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
+    // LABIB: a live dictation: Enter is its Done (the words are read before they are sent), Escape throws it away
+    if (said) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); dictation.current?.finish(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dictation.current?.discard(); }
+      return;
+    }
     if (mentions.length) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setMentionActive((a) => (a + 1) % mentions.length); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); setMentionActive((a) => (a - 1 + mentions.length) % mentions.length); return; }
@@ -558,27 +594,30 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
               // Keep Arabic messages RTL even when they start with a Latin name (e.g. "Labib ...")
               dir={/[\u0600-\u06FF]/.test(text) ? 'rtl' : (firstStrongDir(text) ?? undefined)}
               value={text}
+              readOnly={!!said} // LABIB: a live dictation is writing here
               onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
               rows={1}
               aria-label={placeholder ?? t('composer.message', { name: bot?.name ?? 'Labib' })}
-              placeholder={placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Labib' }))}
+              // LABIB: a live dictation: where its words come
+              placeholder={said ? (said.progress === null ? t('labib.chat.dictate.listening') : t('labib.chat.dictate.listeningSoon', { percent: `\u2066${Math.floor(said.progress * 100)}%\u2069` })) : placeholder ?? (asking ? t('composer.answer') : t(running ? 'composer.tellMore' : 'composer.message', { name: bot?.name ?? 'Labib' }))}
               className="block max-h-56 min-h-[1lh] w-full resize-none bg-transparent text-copy leading-[1.5] text-fg outline-none [field-sizing:content] placeholder:text-muted/50 placeholder:opacity-100"
             />
           </div>
           <div className="flex shrink-0 items-end justify-end gap-1 [grid-area:actions]">
           {/* talk to type: what you say goes into the draft (a group's room has its own speak-and-send button instead) */}
-          {voice && !onVoiceText ? <DictateButton onText={insert} onActive={setDictating} /> : null}
+          {voice && !onVoiceText ? <DictateButton onText={keepHeard} onActive={onDictating} onLive={onLive} keys={dictation} /> : null}
           {/* while the bot works and nothing is typed: Stop (typing brings Send back, and that message reaches it mid-task) */}
-          {onStop && !hasDraft ? (
+          {/* LABIB: a room's dictation keeps its button while it is on, whatever the room or the draft does meanwhile */}
+          {onStop && !hasDraft && !(dictating && onVoiceText) ? (
             <Tooltip label={t('composer.stop')} side="top">
               <button type="button" aria-label={t('composer.stop')} onClick={onStop} className={ROUND} style={roundStyle}>
                 <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
               </button>
             </Tooltip>
-          ) : running && !hasDraft && thread && !thread.id.startsWith('local:') ? (
+          ) : running && !hasDraft && !said /* LABIB: not beside a live dictation's Done, to go away at its first word */ && thread && !thread.id.startsWith('local:') ? (
             <Tooltip label={t('composer.stop')} side="top">
               <button
                 type="button"
@@ -591,15 +630,16 @@ function ComposerBox({ thread, bot, draftKey, placeholder, onSend, autoFocus = t
                 <span aria-hidden className="block size-2.5 rounded-[2px] bg-current" />
               </button>
             </Tooltip>
-          ) : onVoiceText && voice && !hasDraft && !sending ? (
-            <DictateButton round onText={(heard) => void Promise.resolve(onVoiceText(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); })} className={cn(ROUND, 'chat-round')} style={roundStyle} />
+          ) : onVoiceText && voice && (dictating || (!hasDraft && !sending)) ? (
+            // LABIB: its live words leave the box as they are sent
+            <DictateButton round onActive={onDictating} onLive={onLive} keys={dictation} onText={(heard) => { if (placed.current) place(''); void Promise.resolve(onVoiceText(heard)).then((ok) => { if (ok === false && mounted.current) insert(heard); }); }} className={cn(ROUND, 'chat-round')} style={roundStyle} />
           ) : voiceSlot && bot ? (
             <Tooltip label={t('composer.voice')} side="top">
               <button type="button" aria-label={t('composer.voice')} onClick={() => void openConversation(bot.id, { call: true })} className={cn(ROUND, 'chat-round')} style={roundStyle}>
                 <Icon icon={VoiceWave} size={16} />
               </button>
             </Tooltip>
-          ) : dictating && !hasDraft ? null /* listening: its ✓ Done is the round button for now */ : (
+          ) : dictating && (said || !hasDraft) ? null /* listening: its ✓ Done is the round button for now */ : (
             <button type="button" aria-label={t('composer.send')} disabled={!canSend} onClick={() => void send()} className={ROUND} style={roundStyle}>
               <Icon icon={ArrowUp} size={15} />
             </button>

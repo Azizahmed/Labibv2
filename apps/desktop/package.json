@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@labib/avatar": "workspace:*",
+    "@labib/dictation": "workspace:*",
     "@labib/doc-output": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/file-access": "workspace:*",

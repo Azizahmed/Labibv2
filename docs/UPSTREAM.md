@@ -696,6 +696,8 @@
 | `apps/desktop/src/main/electron/deeplinks.ts`، `apps/desktop/src/preload/api.d.ts`، `apps/desktop/src/renderer/src/App.tsx`، `features/apps/MarketAgents.tsx`، `features/apps/marketTeam.ts` (جديد) | رابط `labib://hire?team=<id>` من صفحة الفريق في الموقع يفتح المتجر على ذلك الفريق، وينتظر حتى تظهر شاشة التطبيق | طلب المالك: توظيف الفريق من الموقع | cool-message-boxes (2026-12-29) |
 | `apps/desktop/src/renderer/src/lib/actions.ts`، `features/chat/Composer.tsx` | `onlyOpening`: ترحيب الوكيل الجديد لا يحوّل زر الإرسال إلى زر الإيقاف | المربع الأسود بجانب الميكروفون يبدو تسجيلا صوتيا | cool-message-boxes (2026-12-29) |
 | `apps/desktop/src/renderer/src/features/cloud/CloudPromoCard.tsx`، `ComputerPromo.tsx`، `apps/desktop/src/renderer/src/features/onboarding/Onboarding.tsx`، `ComputerStep.tsx` | سطر السعر من `planPriceLine` و`cloudPromoFrom`: عرض 44 ر.س يُذكر لأول شهر ثم 89 ر.س شهريا، ولا يُعرض سعرا شهريا دائما | العرض لأول شهر فقط | release-2026.1229.2 (2026-12-29) |
+| `apps/desktop/src/renderer/src/features/voice/Dictation.tsx`، `features/chat/Composer.tsx`، `features/settings/sections/Voice.tsx`، `apps/desktop/package.json` | الإملاء المباشر من `@labib/dictation`: تُكتب الكلمات في المربع أثناء الكلام (`onLive`)، والمربع للقراءة فقط حتى ينتهي، وEnter ينهي الإملاء ولا يرسل، وصف جديد في الإعدادات. وNano احتياط ولبقية اللغات | طلب المالك (2026-12-30): الإملاء بـTinyASR | feat/live-dictation (2026-12-30) |
+| `packages/chat-core/src/credits.json` | إضافة TinyASR | رخصته Apache 2.0، ومحركه داخل التطبيق | feat/live-dictation (2026-12-30) |
 
 ## سجل الدمج
 

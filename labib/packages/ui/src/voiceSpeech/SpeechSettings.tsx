@@ -43,12 +43,46 @@ export interface HearingProps {
   onLanguage(code: string): void;
   onDownload(): void;
   onCancel(): void;
+  /** live dictation in this window (undefined where it can't run) */
+  live?: LiveHearing;
   /** more rows of the group (Telegram's voice replies) */
   children?: ReactNode;
 }
 
+/** Live dictation's own model: it hears in the window, so it is this device's whatever computer is on screen. */
+export interface LiveHearing {
+  state: 'looking' | 'missing' | 'downloading' | 'ready' | 'failed';
+  /** 0 to 1 while it downloads */
+  progress?: number;
+  bytes: number;
+  /** the languages it hears */
+  languages: readonly string[];
+  onDownload(): void;
+}
+
+/** Live dictation's row: ready, or a small download away (the first dictation downloads it too). */
+function LiveRow({ kit, live }: { kit: SpeechSettingsKit; live: LiveHearing }) {
+  const { SettingRow, Button, Badge } = kit;
+  const p = Math.floor((live.progress ?? 0) * 100);
+  return (
+    <SettingRow
+      title={<>{t('labib.hearing.live')}</>}
+      description={<>
+        <span className="block">{t('labib.hearing.live.about')}</span>
+        {live.state === 'missing' ? <span className="mt-1 block text-note text-muted">{t('labib.hearing.live.missing', { size: `⁨${size(live.bytes)}⁩` })}</span> : null}
+        {live.state === 'failed' ? <span role="alert" className="mt-1 block text-note text-danger">{t('labib.hearing.live.failed')}</span> : null}
+      </>}
+    >
+      {live.state === 'ready' ? <Badge tone="success">{t('labib.hearing.ready')}</Badge>
+        : live.state === 'downloading' ? <span className="text-ui text-muted tabular-nums" role="progressbar" aria-label={t('labib.hearing.live')} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}><bdi>{p}%</bdi></span>
+          : live.state === 'looking' ? null
+            : <Button size="sm" variant="secondary" aria-label={`${t('labib.hearing.download')}: ${t('labib.hearing.live')}`} onClick={live.onDownload}>{t('labib.hearing.download')}</Button>}
+    </SettingRow>
+  );
+}
+
 /** Hearing: on this device, ready or one download away, and the language you speak. No model is named or picked. */
-export function HearingSettings({ kit, model, reason, language, languages, onLanguage, onDownload, onCancel, children }: HearingProps) {
+export function HearingSettings({ kit, model, reason, language, languages, onLanguage, onDownload, onCancel, live, children }: HearingProps) {
   const lang = useLang();
   const { SettingsGroup, SettingRow, Button, Select, Badge } = kit;
   const state = (): ReactNode => {
@@ -65,21 +99,24 @@ export function HearingSettings({ kit, model, reason, language, languages, onLan
     }
     return <Button size="sm" variant="secondary" onClick={onDownload}>{t('labib.hearing.download')}</Button>;
   };
-  const shown = language === 'auto' || !languages.includes(language) ? 'auto' : language;
-  const named = languages.map((code) => ({ code, name: languageName(lang, code) })).sort((a, b) => a.name.localeCompare(b.name, lang));
+  // where only this window hears, the languages it hears
+  const heard = model || !live ? languages : live.languages;
+  const shown = language === 'auto' || !heard.includes(language) ? 'auto' : language;
+  const named = heard.map((code) => ({ code, name: languageName(lang, code) })).sort((a, b) => a.name.localeCompare(b.name, lang));
   return (
     <SettingsGroup title={HEARING_TITLE}>
+      {live ? <LiveRow kit={kit} live={live} /> : null}
       <SettingRow
-        title={<>{t('labib.hearing.title')}</>}
+        title={<>{t(live ? 'labib.hearing.notes' : 'labib.hearing.title')}</>}
         description={<>
-          <span className="block">{reason ?? t('labib.hearing.about')}</span>
-          {model && model.phase === 'missing' ? <span className="mt-1 block text-note text-muted">{t('labib.hearing.missing', { size: `⁨${size(model.bytes)}⁩` })}</span> : null}
+          <span className="block">{reason ?? t(live ? 'labib.hearing.notes.about' : 'labib.hearing.about')}</span>
+          {model && model.phase === 'missing' ? <span className="mt-1 block text-note text-muted">{t(live ? 'labib.hearing.notes.missing' : 'labib.hearing.missing', { size: `⁨${size(model.bytes)}⁩` })}</span> : null}
           {model && model.phase === 'error' ? <span role="alert" className="mt-1 block text-note text-danger">{model.message ?? t('labib.speech.why.failed')}</span> : null}
         </>}
       >
         {state()}
       </SettingRow>
-      {model ? (
+      {model || live ? (
         <SettingRow title={SPOKEN_LANGUAGE_TITLE} description={t('labib.hearing.language.about')}>
           <Select aria-label={t('labib.hearing.language')} fit value={shown} onChange={(e: { target: { value: string } }) => onLanguage(e.target.value)}>
             <option value="auto">{t('labib.hearing.language.app', { name: languageName(lang, lang) })}</option>
