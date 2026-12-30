@@ -9,6 +9,10 @@ const fallback: AppuBotDesktopApi = {
   // a browser preview can look like another OS: ?platform=win32 or ?platform=linux
   platform: (['win32', 'linux'] as const).find((p) => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('platform') === p) ?? 'darwin',
   version: '0.0.0-dev',
+  isDesktop: false, // LABIB: web browser fallback
+  setMeetingActive: () => undefined, // LABIB: no-op on web
+  listScreens: async () => [], // LABIB: web uses browser's native Share screen picker
+  pickScreen: () => undefined, // LABIB: no-op on web
   openExternal: async (url) => { window.open(url, '_blank', 'noopener'); },
   // LABIB: no Crisp support chat panel
   showInFolder: async () => undefined,

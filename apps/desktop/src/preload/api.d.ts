@@ -53,6 +53,14 @@ export interface AppuBotDesktopApi {
   titleBar?(colors: { color: string; symbolColor: string; dark: boolean }): void;
   // LABIB: the window's language (`en`, `ar`), so main says a bot's question as a notification in it. Optional: a preload from before.
   language?(lang: string): void;
+  /** LABIB: true inside the Electron desktop app, false in the web fallback. */
+  isDesktop?: boolean;
+  /** LABIB: tells Electron whether a live meeting is recording so a hidden window is kept alive. */
+  setMeetingActive?(active: boolean): void;
+  /** LABIB: list shareable screens and windows (Windows/Linux desktop picker for Share screen mode). */
+  listScreens?(): Promise<{ id: string; name: string }[]>;
+  /** LABIB: remember which screen/window the next display-media capture request should pick. */
+  pickScreen?(id: string | null): void;
   /**
    * LABIB: only the glass half of AppuBot's windowChrome (Labib places its own window buttons, @labib/ui windowButtons).
    * macOS: `windowGlass` lays Liquid Glass (macOS 26 and later) under the whole page, or takes it away; it resolves

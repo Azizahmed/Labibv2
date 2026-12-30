@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./packs": "./src/packs.ts",
+    "./meeting": "./src/meeting.ts",
     "./recording": "./src/recording.ts",
     "./words": "./src/words.ts"
   },

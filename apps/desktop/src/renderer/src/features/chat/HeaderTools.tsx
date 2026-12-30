@@ -4,10 +4,10 @@
 // (the side panel's Computer tab, on a cloud computer), the browser (its Browser tab, on this computer) and the agent
 // panel itself, opened and closed. A button with nothing behind it isn't shown (a team has no call and no browser).
 // The grid is logical, so in Arabic it mirrors: the buttons on the left, by the window's own buttons there.
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { SidebarRightIcon } from '@hugeicons/core-free-icons';
 import { Tooltip, cn } from '../../components/ui';
-import { Globe, Monitor, VoiceWave, createIcon, type IconComponent } from '../../components/ui/icons';
+import { Globe, Monitor, Video, VoiceWave, createIcon, type IconComponent } from '../../components/ui/icons';
 import { setState, ui, useStore, type RightTab } from '../../lib/store';
 import { t as say } from '../../lib/i18n';
 
@@ -42,11 +42,11 @@ export function HeaderIdentity({ picture, name, role, label, extra }: { picture:
   );
 }
 
-function HeadButton({ icon, label, pressed, onClick, mirror }: { icon: IconComponent; label: string; pressed?: boolean; onClick: () => void; mirror?: boolean }) {
+function HeadButton({ icon, label, pressed, onClick, mirror, btnRef }: { icon: IconComponent; label: string; pressed?: boolean; onClick: () => void; mirror?: boolean; btnRef?: RefObject<HTMLButtonElement | null> }) {
   const Glyph = icon;
   return (
     <Tooltip label={label}>
-      <button type="button" aria-label={label} aria-pressed={pressed} onClick={onClick} className={HEAD_BUTTON}>
+      <button ref={btnRef} type="button" aria-label={label} aria-pressed={pressed} onClick={onClick} className={HEAD_BUTTON}>
         <Glyph size={16} aria-hidden className={cn('shrink-0', mirror && 'rtl:-scale-x-100')} />
       </button>
     </Tooltip>
@@ -57,6 +57,11 @@ function HeadButton({ icon, label, pressed, onClick, mirror }: { icon: IconCompo
 export interface HeaderTools {
   /** start a voice call (useVoiceConversation `startVoice`); none where voice can't be heard */
   voice?: () => void;
+  /** LABIB: open the local meeting popover for this agent */
+  meeting?: () => void;
+  meetingActive?: boolean;
+  meetingLabel?: string;
+  meetingRef?: RefObject<HTMLButtonElement | null>;
   /** the computer's screen in the panel: a cloud computer only (this computer can't watch itself) */
   screen?: boolean;
   /** the agent's pages in the Labib browser: this computer only */
@@ -72,8 +77,8 @@ function toggleTab(tab: RightTab): void {
   else ui.openRight(tab);
 }
 
-/** The row at the header's end: voice, the screen, the browser and the panel, each only where Labib has it. */
-export function HeaderButtons({ voice, screen, browser, team }: HeaderTools) {
+/** The row at the header's end: voice, meeting, the screen, the browser and the panel, each only where Labib has it. */
+export function HeaderButtons({ voice, meeting, meetingActive, meetingLabel, meetingRef, screen, browser, team }: HeaderTools) {
   const open = useStore((s) => s.rightOpen);
   const tab = useStore((s) => s.rightTab);
   const panel = team
@@ -82,6 +87,7 @@ export function HeaderButtons({ voice, screen, browser, team }: HeaderTools) {
   return (
     <div className={HEAD_TOOLS}>
       {voice ? <HeadButton icon={VoiceWave} label={say('labib.chatLook.header.voice')} onClick={voice} /> : null}
+      {meeting ? <HeadButton icon={Video} label={meetingLabel ?? say('labib.meetings.button')} pressed={meetingActive} onClick={meeting} btnRef={meetingRef} /> : null}
       {screen ? <HeadButton icon={Monitor} label={say('labib.chatLook.header.screen')} pressed={open && tab === 'computer'} onClick={() => toggleTab('computer')} /> : null}
       {browser ? <HeadButton icon={Globe} label={say('labib.chatLook.header.browser')} pressed={open && tab === 'browser'} onClick={() => toggleTab('browser')} /> : null}
       <HeadButton icon={PanelSide} mirror label={panel} pressed={open} onClick={() => (open ? setState({ rightOpen: false }) : ui.openRight('threads'))} />

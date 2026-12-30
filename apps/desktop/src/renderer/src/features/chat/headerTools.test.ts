@@ -28,8 +28,8 @@ describe("the chat's header (wave 3 #2)", () => {
     expect(tools).toContain("onClick={() => toggleTab('browser')}");
     expect(tools).toMatch(/<HeadButton icon=\{PanelSide\} mirror label=\{panel\} pressed=\{open\}/);
     const header = read('features/chat/ChatHeader.tsx');
-    // LABIB: wave 4: the voice button opens the Conversation tab and starts the call there
-    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} screen={remote} browser={!remote} />');
+    // LABIB: wave 4: the voice button opens the Conversation tab and starts the call there; Meetings button sits beside it
+    expect(header).toContain('<HeaderButtons voice={hears ? () => void openConversation(bot.id, { call: true }) : undefined} meeting={() => setMtgOpen((v) => !v)} meetingActive={mtgOpen || mtgLive} meetingLabel={mtgLive ? t(\'labib.meetings.buttonActive\') : t(\'labib.meetings.buttonHint\', { name: bot.name })} meetingRef={mtgRef} screen={remote} browser={!remote} />');
   });
 
   it('gives a team the same header: its tile, name and role line, the screen and its panel (no call, no browser)', () => {

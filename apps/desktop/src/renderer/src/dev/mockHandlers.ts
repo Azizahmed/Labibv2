@@ -32,6 +32,7 @@ import { createDashboardHandlers, mockBoard } from './mockDashboard'; // LABIB: 
 import { createAccountsHandlers, mockSignOut } from './mockAccounts'; // LABIB: shared agent accounts in the preview
 import { previewTaskHandlers } from '@labib/ui/tasks'; // LABIB: My tasks in the preview
 import { previewNoteHandlers } from '@labib/ui/notes'; // Notes in the preview
+import { previewMeetingHandlers } from '@labib/ui/meetings'; // LABIB: Meetings in the preview
 import { previewShares } from '@labib/ui/shares'; // LABIB: Settings › Shared pages in the preview
 import { previewSharedAgent } from '@labib/ui/agentShare'; // LABIB: sharing an agent in the preview
 import { previewLearningHandlers } from '@labib/ui/learningPreview'; // LABIB: learning from conversations in the preview
@@ -1360,6 +1361,13 @@ export function createHandlers(g: MockGateway): Handlers {
       fail: (code, message) => new GatewayError(code, message),
       empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('notes') === 'empty',
       long: typeof location !== 'undefined' && new URLSearchParams(location.search).get('notes') === 'long',
+    }),
+    // LABIB: Meetings (@labib/meetings' book in memory) in the preview; `?meetings=empty` starts with none
+    ...previewMeetingHandlers({
+      botId: IDS.ledger, botChat: IDS.ledgerChat,
+      changed: (id) => g.emit('meetings.changed', { at: Date.now(), id }),
+      fail: (code, message) => new GatewayError(code, message),
+      empty: typeof location !== 'undefined' && new URLSearchParams(location.search).get('meetings') === 'empty',
     }),
     // LABIB: the developer Inspector keeps nothing in the preview
     'inspector.read': () => ({ enabled: false, seq: 0, events: [], more: false }),

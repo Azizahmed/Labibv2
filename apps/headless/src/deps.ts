@@ -20,6 +20,7 @@ import { createChatChannels } from '@labib/channels';
 import { createAccountsHost } from '@labib/accounts';
 import { createTasksHost } from '@labib/tasks/host';
 import { createNotesHost } from '@labib/notes/host';
+import { createMeetingsHost } from '@labib/meetings/host'; // LABIB: Meetings (text store only)
 import { createKnowledgeHost } from '@labib/knowledge/host';
 import { createPhotosHost, labibServer } from '@labib/photos/host';
 import { createLearningHost } from '@labib/learning';
@@ -105,6 +106,8 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
     tasks: (ctx) => createTasksHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // Notes (@labib/notes): on a team's computer each member sees their own and the shared ones, admins all
     notes: (ctx) => createNotesHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
+    // Meetings (@labib/meetings): plain-text transcripts and minutes only (zero audio/WASM load on cloud computer)
+    meetings: (ctx) => createMeetingsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
     // an agent's reference files (@labib/knowledge): read with the image's `labib-doc read` and `pdftotext`, which run as
     // the agents' user on a copy given to it
     knowledge: (ctx) => createKnowledgeHost(ctx, { fail: (code, message) => new RpcError(code, message), extractor: 'cloud', ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) }),

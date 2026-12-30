@@ -17,6 +17,7 @@ import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
 // LABIB: My tasks: where a task, a reminder or a meeting goes by default (labib/packages/tasks), told to every bot
 import { TASKS_INSTRUCTION } from '@labib/tasks';
+import { MEETINGS_INSTRUCTION } from '@labib/meetings'; // LABIB: Meetings tools (labib/packages/meetings)
 import { followName } from '@labib/avatar/core'; // LABIB: a face that suits the name
 import { REFUSAL, allowedFoldersFor } from '@labib/file-access'; // LABIB: the folders a bot may use
 // LABIB: labib-doc, the cloud computer's Word and PDF maker (labib/packages/doc-output), told to cloud bots only
@@ -231,6 +232,7 @@ ${CARDS_INSTRUCTION /* LABIB: cards are the default (item 75) */}${WEB_TOOLS_INS
 - \`save_skill\` - save a reusable, step-by-step skill for a repeatable task, or a skill's new text under its name. ${SKILL_WAITS /* LABIB: labib/packages/learning */}
 - \`vault_list\` / ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` / ' : ''}\`vault_key\` - the user's Vault: saved logins, cards, contact info and API keys. Check it before asking for any of those, and never ask the user to type a password, card number or key into the chat. ${bot.computerUse && computerUseSupported(process.platform) ? '\`vault_fill\` types a password or card detail into a field for you, without you seeing it; ' : ''}\`vault_key\` puts an API key in a private file you load from. The first use of an item in a chat waits for the user's "Allow". Something the Vault lacks, ask for with \`vault_request\`: a card in the chat the user fills in, straight into the Vault.
 ${TASKS_INSTRUCTION}
+${MEETINGS_INSTRUCTION}
 ${o.knowledge ? KNOWLEDGE_INSTRUCTION /* LABIB: reference files */ : ''}${o.photos ? PHOTOS_INSTRUCTION /* LABIB: photos by API */ : ''}${roleInstruction(bot) /* LABIB: the role line */}
 - \`create_routine\` / \`list_routines\` / \`update_routine\` / \`delete_routine\` - when the user wants something done on a schedule ("every morning…", "remind me on Fridays"), set it up as a routine: a prompt you receive on schedule in your chat, as if they sent it. It shows them a card with the schedule to adjust and waits for their "Allow". Tell them when it first runs. \`run_routine\` runs one now, when they ask to see it without waiting (never from the routine's own run).
 - \`react\` - react to the user's latest message with an emoji (👍 ❤️ 😂 🎉…), sparingly and alongside a reply, never instead of one. They can react to your replies too: you hear about it a moment later and decide whether it needs an answer (most don't).

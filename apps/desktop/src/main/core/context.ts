@@ -397,6 +397,17 @@ export interface NotesHost {
   update(p: MethodParams<'notes.update'>, who: TaskCaller): MethodResult<'notes.update'>;
   remove(p: MethodParams<'notes.remove'>, who: TaskCaller): MethodResult<'notes.remove'>;
 }
+// LABIB: Meetings (labib/packages/meetings), given by the app (`CoreDeps.meetings`): plain-text transcripts and minutes
+// in this workspace's data folder; absent (tests, an app that gave none): `meetings.*` answers `unavailable`.
+export interface MeetingsHost {
+  list(p: MethodParams<'meetings.list'>, who: TaskCaller): MethodResult<'meetings.list'>;
+  get(p: MethodParams<'meetings.get'>, who: TaskCaller): MethodResult<'meetings.get'>;
+  start(p: MethodParams<'meetings.start'>, who: TaskCaller): MethodResult<'meetings.start'>;
+  append(p: MethodParams<'meetings.append'>, who: TaskCaller): MethodResult<'meetings.append'>;
+  finish(p: MethodParams<'meetings.finish'>, who: TaskCaller): MethodResult<'meetings.finish'>;
+  update(p: MethodParams<'meetings.update'>, who: TaskCaller): MethodResult<'meetings.update'>;
+  remove(p: MethodParams<'meetings.remove'>, who: TaskCaller): MethodResult<'meetings.remove'>;
+}
 
 // LABIB: photos by API (labib/packages/photos), given by the app (`CoreDeps.photos`): the person's own key for a photo
 // service, and the `generate_photo` tool it gives the agents with no photo maker of their own. Absent (tests, an app that
@@ -503,6 +514,8 @@ export interface CoreDeps {
   undoDelayMs?: number;
   // LABIB: Notes (`NotesHost`), made once the core's services stand
   notes?: (ctx: CoreCtx) => NotesHost;
+  // LABIB: Meetings (`MeetingsHost`), made once the core's services stand
+  meetings?: (ctx: CoreCtx) => MeetingsHost;
   // LABIB: Share links (`ShareHost`), made once the core's services stand; a cloud computer's alone
   share?: (ctx: CoreCtx) => ShareHost;
   // LABIB: an agent's reference files (`KnowledgeHost`), made once the core's services stand
@@ -832,6 +845,8 @@ export interface Services {
   tasks?: TasksHost;
   // LABIB: Notes (`CoreDeps.notes`); absent where the app gave none
   notes?: NotesHost;
+  // LABIB: Meetings (`CoreDeps.meetings`); absent where the app gave none
+  meetings?: MeetingsHost;
   // LABIB: Share links (`CoreDeps.share`); absent where the app gave none (every desktop)
   share?: ShareHost;
   // LABIB: an agent's reference files (`CoreDeps.knowledge`); absent where the app gave none

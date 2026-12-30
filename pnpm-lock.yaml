@@ -77,6 +77,9 @@ importers:
       '@labib/genui':
         specifier: workspace:*
         version: link:../../labib/packages/genui
+      '@labib/meetings':
+        specifier: workspace:*
+        version: link:../../labib/packages/meetings
       '@labib/outward':
         specifier: workspace:*
         version: link:../../labib/packages/outward
@@ -301,6 +304,9 @@ importers:
       '@labib/learning':
         specifier: workspace:*
         version: link:../../labib/packages/learning
+      '@labib/meetings':
+        specifier: workspace:*
+        version: link:../../labib/packages/meetings
       '@labib/notes':
         specifier: workspace:*
         version: link:../../labib/packages/notes
@@ -916,6 +922,25 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
 
+  labib/packages/meetings:
+    dependencies:
+      '@appubot/protocol':
+        specifier: workspace:*
+        version: link:../../../packages/protocol
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(happy-dom@20.14.6)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
   labib/packages/notes:
     dependencies:
       '@appubot/protocol':
@@ -1139,6 +1164,9 @@ importers:
       '@labib/mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@labib/meetings':
+        specifier: workspace:*
+        version: link:../meetings
       '@labib/notes':
         specifier: workspace:*
         version: link:../notes
@@ -1262,6 +1290,9 @@ importers:
       '@labib/mcp-apps':
         specifier: workspace:*
         version: link:../mcp-apps
+      '@labib/meetings':
+        specifier: workspace:*
+        version: link:../meetings
       '@labib/notes':
         specifier: workspace:*
         version: link:../notes
@@ -1470,6 +1501,9 @@ importers:
       '@labib/knowledge':
         specifier: workspace:*
         version: link:../../labib/packages/knowledge
+      '@labib/meetings':
+        specifier: workspace:*
+        version: link:../../labib/packages/meetings
       '@labib/notes':
         specifier: workspace:*
         version: link:../../labib/packages/notes

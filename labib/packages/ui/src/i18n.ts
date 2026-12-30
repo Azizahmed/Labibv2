@@ -35,6 +35,7 @@ import { SUPPORT_AR, SUPPORT_EN } from './support/strings';
 import { CLOUD_PROMO_AR, CLOUD_PROMO_EN } from './cloudPromo/strings';
 import { TASKS_AR, TASKS_EN } from './tasks/strings';
 import { NOTES_AR, NOTES_EN } from './notes/strings';
+import { MEETINGS_AR, MEETINGS_EN } from './meetings/strings';
 import { SHARES_AR, SHARES_EN } from './shares/strings'; // Settings › Shared pages
 import { AGENT_SHARE_AR, AGENT_SHARE_EN } from './agentShare/strings'; // sharing an agent by link or file
 import { FOLDERS_AR, FOLDERS_EN } from './folders/strings'; // Settings › Agent capabilities › Folders
@@ -95,6 +96,7 @@ export const EN: Table = {
   ...CLOUD_PROMO_EN,
   ...TASKS_EN,
   ...NOTES_EN,
+  ...MEETINGS_EN,
   ...SHARES_EN,
   ...AGENT_SHARE_EN,
   ...FOLDERS_EN,
@@ -305,6 +307,7 @@ export const AR: Table = {
   ...CLOUD_PROMO_AR,
   ...TASKS_AR,
   ...NOTES_AR,
+  ...MEETINGS_AR,
   ...SHARES_AR,
   ...AGENT_SHARE_AR,
   ...FOLDERS_AR,

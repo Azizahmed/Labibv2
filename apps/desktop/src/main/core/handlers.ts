@@ -91,6 +91,8 @@ const LIMITED_ALLOWED = new Set<MethodName>([
   'tasks.list', 'tasks.add', 'tasks.update', 'tasks.remove',
   // LABIB: Notes: a limited member's own and the shared ones only (labib/packages/notes decides which)
   'notes.list', 'notes.get', 'notes.add', 'notes.update', 'notes.remove',
+  // LABIB: Meetings: a limited member's own and shared ones only (labib/packages/meetings decides which)
+  'meetings.list', 'meetings.get', 'meetings.start', 'meetings.append', 'meetings.finish', 'meetings.update', 'meetings.remove',
   // Dashboard: read-only board view for limited devices
   'dashboard.get',
   // Workflows: read-only view for limited devices
@@ -119,6 +121,9 @@ const AGENT_ALLOWED = new Set<MethodName>([
   // LABIB: Notes (note_list, note_read, note_create, note_update): a bot reads its member's notes, makes its own, changes
   // one only in a turn the person started, by its bot id in the core (labib/packages/notes); never removes one
   'notes.list', 'notes.get', 'notes.add', 'notes.update',
+  // LABIB: Meetings (meeting_list, meeting_read, meeting_search, meeting_import, meeting_save_summary): host restricts
+  // agent `start` to finished composio imports and `update` to person-initiated summary/link edits; no append/remove
+  'meetings.list', 'meetings.get', 'meetings.start', 'meetings.update',
   // LABIB: Share links (share_page, list_shared_pages, revoke_shared_page): a bot shares only a page of its own chats and
   // only once the person taps Share on the card; it lists and revokes its own links (labib/packages/share, by its bot id)
   'agent.share.create', 'agent.share.list', 'agent.share.revoke',
@@ -327,6 +332,11 @@ function tasksOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['tasks']> {
 function notesOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['notes']> {
   if (!s.notes) throw new RpcError('unavailable', 'Notes aren’t on this computer.');
   return s.notes;
+}
+// LABIB: Meetings are Labib's (`CoreDeps.meetings`); a core without them says so. Caller is My tasks' (`taskCaller`)
+function meetingsOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['meetings']> {
+  if (!s.meetings) throw new RpcError('unavailable', 'Meetings aren’t on this computer.');
+  return s.meetings;
 }
 // LABIB: Share links are a cloud computer's (`CoreDeps.share`, labib/packages/share); a desktop says so
 function shareOf(s: CoreCtx['s']): NonNullable<CoreCtx['s']['share']> {
@@ -590,6 +600,14 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'notes.add': (p, cx) => notesOf(s).add(p, taskCaller(cx)),
     'notes.update': (p, cx) => notesOf(s).update(p, taskCaller(cx)),
     'notes.remove': (p, cx) => notesOf(s).remove(p, taskCaller(cx)),
+    // LABIB: Meetings (labib/packages/meetings); `checkRole` lets the roles in, the host decides permissions by caller
+    'meetings.list': (p, cx) => meetingsOf(s).list(p, taskCaller(cx)),
+    'meetings.get': (p, cx) => meetingsOf(s).get(p, taskCaller(cx)),
+    'meetings.start': (p, cx) => meetingsOf(s).start(p, taskCaller(cx)),
+    'meetings.append': (p, cx) => meetingsOf(s).append(p, taskCaller(cx)),
+    'meetings.finish': (p, cx) => meetingsOf(s).finish(p, taskCaller(cx)),
+    'meetings.update': (p, cx) => meetingsOf(s).update(p, taskCaller(cx)),
+    'meetings.remove': (p, cx) => meetingsOf(s).remove(p, taskCaller(cx)),
     // LABIB: Share links (labib/packages/share): the host decides by who calls (a bot: its own links only; the person: all,
     // a team member: their own bots'); a limited device never reaches them (`LIMITED_ALLOWED` leaves them out)
     // LABIB: an agent's reference files (labib/packages/knowledge)

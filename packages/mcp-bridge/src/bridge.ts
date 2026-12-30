@@ -25,6 +25,7 @@ import { registerGenuiTools } from '@labib/genui/bridge';
 import { addWebTools } from '@labib/webmcp/bridge'; // LABIB: WebMCP's tools (labib/packages/webmcp)
 import { registerTaskTools } from '@labib/tasks/bridge'; // LABIB: My tasks' tools (task_capture, task_list, task_update)
 import { registerNoteTools } from '@labib/notes/bridge'; // LABIB: Notes' tools (note_list, note_read, note_create, note_update)
+import { registerMeetingTools } from '@labib/meetings/bridge'; // LABIB: Meetings' tools (meeting_list, meeting_read, meeting_search, meeting_import, meeting_save_summary)
 import { registerShareTools } from '@labib/share/bridge'; // LABIB: Share links, on a cloud computer
 import { registerPhotoTool } from '@labib/photos/bridge'; // LABIB: photos by API (generate_photo)
 import { registerKnowledgeTools } from '@labib/knowledge/bridge'; // LABIB: reference files (file_search, file_outline, file_read_section)
@@ -144,6 +145,8 @@ registerGenuiTools(
 registerTaskTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 // LABIB: Notes (labib/packages/notes): each tool one or two `notes.*` calls; the core decides by this session's bot id
 registerNoteTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
+// LABIB: Meetings (labib/packages/meetings): each tool calls `meetings.*`; the core enforces permissions by bot id
+registerMeetingTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });
 // LABIB: an agent's reference files (labib/packages/knowledge), only for an agent that has some: each tool one
 // `agent.knowledge.*` call; the core reaches only this session's bot's files
 if (process.env.APPUBOT_KNOWLEDGE === '1') registerKnowledgeTools((name, def, run) => { server.registerTool(name, def, run); }, async (method, params) => { await waitConnected(); return client.call(method, params as never); });

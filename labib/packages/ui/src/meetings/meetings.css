@@ -1,0 +1,87 @@
+/*
+ * Meetings UI (`labib/packages/ui/src/meetings`). Plain CSS using AppuBot tokens (`--ab-*`), logical properties only
+ * so every surface mirrors cleanly in Arabic RTL.
+ */
+.lb-mtg-popover { display: flex; flex-direction: column; gap: 14px; width: 390px; max-width: calc(100vw - 24px); padding: 16px; color: var(--ab-fg); }
+.lb-mtg-pop-head { display: flex; align-items: center; gap: 10px; }
+.lb-mtg-pop-title { font-size: 14.5px; font-weight: 600; color: var(--ab-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-mtg-field { display: flex; flex-direction: column; gap: 6px; }
+.lb-mtg-label { font-size: 12px; font-weight: 500; color: var(--ab-muted); }
+.lb-mtg-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 420px) { .lb-mtg-modes { grid-template-columns: 1fr; } }
+.lb-mtg-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: start; padding: 10px; border-radius: 10px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); background: var(--ab-content); color: var(--ab-fg); cursor: pointer; font: inherit; transition: border-color 120ms, background 120ms; }
+.lb-mtg-mode:hover { background: color-mix(in srgb, var(--ab-fg) 4%, var(--ab-content)); }
+.lb-mtg-mode[data-on] { border-color: var(--ab-accent); background: color-mix(in srgb, var(--ab-accent) 12%, var(--ab-content)); }
+.lb-mtg-mode strong { font-size: 13px; font-weight: 600; }
+.lb-mtg-mode span { font-size: 11.5px; color: var(--ab-muted); line-height: 1.3; }
+.lb-mtg-input, .lb-mtg-select { width: 100%; height: 34px; padding-inline: 10px; border-radius: 8px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); background: var(--ab-content); color: var(--ab-fg); font: inherit; font-size: 13.5px; outline: none; }
+.lb-mtg-input:focus, .lb-mtg-select:focus { border-color: var(--ab-ring); }
+.lb-mtg-consent { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ab-muted); padding-inline: 10px; padding-block: 8px; border-radius: 8px; background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
+.lb-mtg-error { margin: 0; font-size: 12px; line-height: 1.4; color: var(--ab-danger, #e5484d); }
+.lb-mtg-pop-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.lb-mtg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding-inline: 12px; border-radius: 8px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); background: var(--ab-surface-2, var(--ab-content)); color: var(--ab-fg); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.lb-mtg-btn:hover { background: color-mix(in srgb, var(--ab-fg) 6%, var(--ab-surface-2, var(--ab-content))); }
+.lb-mtg-btn:disabled { opacity: 0.55; cursor: default; }
+.lb-mtg-btn-primary { border-color: transparent; background: var(--ab-accent); color: var(--ab-on-accent); font-weight: 600; }
+.lb-mtg-btn-primary:hover { filter: brightness(1.06); background: var(--ab-accent); }
+.lb-mtg-btn-danger { border-color: transparent; background: var(--ab-danger, #e5484d); color: #fff; font-weight: 600; }
+.lb-mtg-btn-ghost { border-color: transparent; background: transparent; color: var(--ab-muted); }
+.lb-mtg-btn-ghost:hover { color: var(--ab-fg); background: color-mix(in srgb, var(--ab-fg) 6%, transparent); }
+.lb-mtg-btn-sm { height: 28px; padding-inline: 10px; font-size: 12.5px; }
+
+/* Slim live bar at top of main workspace */
+.lb-mtg-livewrap { display: flex; flex-direction: column; flex-shrink: 0; border-block-end: 1px solid var(--ab-border-subtle, var(--ab-border)); background: color-mix(in srgb, var(--ab-accent) 9%, var(--ab-surface-1, var(--ab-content))); }
+.lb-mtg-livebar { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-inline: 14px; padding-block: 6px; flex-wrap: wrap; }
+.lb-mtg-dot { width: 8px; height: 8px; border-radius: 999px; background: #e5484d; flex-shrink: 0; animation: lb-mtg-pulse 1.6s ease-in-out infinite; }
+.lb-mtg-dot[data-paused] { background: var(--ab-muted); animation: none; }
+@keyframes lb-mtg-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+.lb-mtg-timer { font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600; color: var(--ab-fg); }
+.lb-mtg-livetitle { font-size: 13px; font-weight: 600; color: var(--ab-fg); min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-mtg-livestatus { font-size: 12.5px; color: var(--ab-muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-mtg-liveactions { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; }
+.lb-mtg-echo { margin: 0; padding-inline: 14px; padding-block: 5px; font-size: 12px; color: var(--ab-warning, #d97706); border-block-start: 1px solid color-mix(in srgb, var(--ab-warning, #d97706) 25%, transparent); }
+
+/* Expandable live transcript panel */
+.lb-mtg-drawer { display: flex; flex-direction: column; max-height: 260px; border-block-start: 1px solid var(--ab-border-subtle, var(--ab-border)); background: var(--ab-content); }
+.lb-mtg-drawer-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 14px; padding-block: 8px; border-block-end: 1px solid var(--ab-border-subtle, var(--ab-border)); font-size: 12.5px; font-weight: 600; color: var(--ab-fg); }
+.lb-mtg-drawer-list { flex: 1; min-height: 80px; overflow-y: auto; padding-inline: 14px; padding-block: 10px; display: flex; flex-direction: column; gap: 10px; }
+.lb-mtg-seg { display: flex; flex-direction: column; gap: 2px; }
+.lb-mtg-seg-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ab-muted); }
+.lb-mtg-seg-speaker { font-weight: 600; color: var(--ab-fg-2, var(--ab-fg)); }
+.lb-mtg-seg-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ab-fg); white-space: pre-wrap; text-align: start; }
+.lb-mtg-seg[data-note] { padding-inline-start: 10px; border-inline-start: 2px solid var(--ab-accent); }
+.lb-mtg-seg[data-partial] .lb-mtg-seg-text { color: var(--ab-muted); font-style: italic; }
+.lb-mtg-quick { display: flex; gap: 8px; padding-inline: 14px; padding-block: 8px; border-block-start: 1px solid var(--ab-border-subtle, var(--ab-border)); }
+
+/* Master-detail Meetings tab inside My Tasks */
+.lb-mtg { display: flex; min-height: 0; height: 100%; margin-inline: -16px; margin-block: -6px -32px; }
+.lb-mtg-side { display: flex; flex-direction: column; width: 320px; flex-shrink: 0; min-height: 0; border-inline-end: 1px solid var(--ab-border-subtle, var(--ab-border)); }
+.lb-mtg-sidehead { display: flex; flex-direction: column; gap: 8px; padding-inline: 14px; padding-block: 12px 8px; }
+.lb-mtg-sidetools { display: flex; gap: 6px; flex-wrap: wrap; }
+.lb-mtg-search { display: flex; align-items: center; gap: 8px; padding-inline: 10px; height: 34px; border-radius: 8px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); color: var(--ab-muted); background: var(--ab-content); }
+.lb-mtg-search:focus-within { border-color: var(--ab-ring); }
+.lb-mtg-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ab-fg); font: inherit; font-size: 13.5px; }
+.lb-mtg-items { list-style: none; margin: 0; padding-inline: 8px; padding-block: 0 16px; overflow-y: auto; flex: 1 1 0%; min-height: 0; }
+.lb-mtg-row { display: flex; flex-direction: column; gap: 4px; width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: start; padding-block: 10px; padding-inline: 10px; border-radius: 9px; cursor: pointer; }
+.lb-mtg-row:hover { background: color-mix(in srgb, var(--ab-fg) 4%, transparent); }
+.lb-mtg-row[data-on] { background: color-mix(in srgb, var(--ab-accent) 13%, transparent); }
+.lb-mtg-rowtitle { font-weight: 600; font-size: 14px; color: var(--ab-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-mtg-rowmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 11.5px; color: var(--ab-muted); }
+.lb-mtg-badge { display: inline-flex; align-items: center; gap: 4px; padding-inline: 6px; padding-block: 1px; border-radius: 999px; font-size: 11px; font-weight: 500; background: color-mix(in srgb, var(--ab-fg) 7%, transparent); color: var(--ab-fg-2, var(--ab-muted)); }
+.lb-mtg-badge[data-live] { background: color-mix(in srgb, #e5484d 18%, transparent); color: #e5484d; }
+.lb-mtg-pane { flex: 1 1 0%; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.lb-mtg-pick { margin: auto; color: var(--ab-muted); text-align: center; padding-inline: 24px; max-width: 360px; font-size: 13.5px; line-height: 1.5; }
+.lb-mtg-detail { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-inline: 28px; padding-block: 18px 20px; gap: 14px; overflow-y: auto; }
+.lb-mtg-detail-head { display: flex; align-items: center; gap: 10px; }
+.lb-mtg-title-input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ab-fg); font: inherit; font-size: 20px; font-weight: 650; }
+.lb-mtg-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.lb-mtg-subtabs { display: flex; gap: 4px; border-block-end: 1px solid var(--ab-border-subtle, var(--ab-border)); }
+.lb-mtg-subtab { border: 0; background: none; padding-inline: 12px; padding-block: 8px; font: inherit; font-size: 13px; font-weight: 500; color: var(--ab-muted); cursor: pointer; border-block-end: 2px solid transparent; }
+.lb-mtg-subtab[data-on] { color: var(--ab-fg); border-block-end-color: var(--ab-accent); }
+.lb-mtg-minutes { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.65; color: var(--ab-fg); }
+.lb-mtg-minutes h2, .lb-mtg-minutes h3 { margin: 10px 0 4px; font-size: 15px; font-weight: 650; }
+.lb-mtg-minutes p { margin: 0; }
+.lb-mtg-minutes ul { margin: 0; padding-inline-start: 20px; }
+.lb-mtg-checklist { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); background: color-mix(in srgb, var(--ab-fg) 3%, transparent); }
+.lb-mtg-checkrow { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.lb-mtg-checkrow span { flex: 1; min-width: 0; }

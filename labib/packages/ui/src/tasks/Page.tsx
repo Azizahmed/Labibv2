@@ -11,10 +11,11 @@
 import { t } from '@appubot/chat-core';
 import { lazy, Suspense, useEffect } from 'react';
 import type { NotesBridge } from '../notes/host';
+import type { MeetingsBridge } from '../meetings/host';
 import { CloseButton } from '../CloseButton';
 import { heading } from '../kashida';
 import { closeTasks, setTasksLayout, setTasksUi, useTasksUi, type TasksBridge, type TasksKit, type TasksLayout, type TasksView } from './host';
-import { BoardIcon, CalendarIcon, ListChecks, ListIcon, NotesIcon } from './icons';
+import { BoardIcon, CalendarIcon, ListChecks, ListIcon, MeetingsIcon, NotesIcon } from './icons';
 import { TaskBoard } from './Board';
 import { TaskList } from './List';
 import { SyncButton } from './Pickers';
@@ -22,11 +23,12 @@ import { Schedule } from './Schedule';
 import { Segmented } from '../segmented';
 import './tasks.css';
 
-// Tasks, Notes, Calendar (the owner, wave 2 item 5). The calendar's id stays `schedule`: only its name changed.
+// Tasks, Notes, Calendar, Meetings. The calendar's id stays `schedule`: only its name changed.
 const VIEWS: { id: TasksView; icon: typeof ListChecks }[] = [
   { id: 'tasks', icon: ListChecks },
   { id: 'notes', icon: NotesIcon },
   { id: 'schedule', icon: CalendarIcon },
+  { id: 'meetings', icon: MeetingsIcon },
 ];
 
 const LAYOUTS: { id: TasksLayout; icon: typeof ListChecks }[] = [
@@ -35,8 +37,9 @@ const LAYOUTS: { id: TasksLayout; icon: typeof ListChecks }[] = [
 ];
 
 const NotesView = lazy(() => import('../notes/View'));
+const MeetingsView = lazy(() => import('../meetings/View'));
 
-export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: TasksKit; notes?: NotesBridge }) {
+export function TasksPage({ bridge, kit, notes, meetings }: { bridge: TasksBridge; kit: TasksKit; notes?: NotesBridge; meetings?: MeetingsBridge }) {
   const view = useTasksUi((s) => s.view);
   const layout = useTasksUi((s) => s.layout);
   const loaded = useTasksUi((s) => s.loaded);
@@ -44,7 +47,7 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
   const stale = useTasksUi((s) => s.stale);
   // a quiet word while the computer's own list is on its way: over the list kept from the last visit, or over the
   // Schedule's month before any list is here (the Tasks tab says "Loading" in its body instead)
-  const waiting = view === 'notes' || unavailable ? null : loaded ? (stale ? 'updating' : null) : view === 'schedule' ? 'loading' : null;
+  const waiting = view === 'notes' || view === 'meetings' || unavailable ? null : loaded ? (stale ? 'updating' : null) : view === 'schedule' ? 'loading' : null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -67,7 +70,7 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
         <div className="lb-tasks-tabs">
           {/* the views and the Board | List switch in the app's one bar (Segmented, wave 4), the open one a filled block */}
           <Segmented kind="tabs" label={t('labib.tasks.views')} controls="lb-tasks-panel" value={view} onChange={(id) => setTasksUi({ view: id })}
-            items={VIEWS.filter((v) => v.id !== 'notes' || notes).map(({ id, icon: Icon }) => ({ id, label: t(`labib.tasks.view.${id}`), icon: <Icon size={15} /> }))} />
+            items={VIEWS.filter((v) => (v.id !== 'notes' || notes) && (v.id !== 'meetings' || meetings)).map(({ id, icon: Icon }) => ({ id, label: t(`labib.tasks.view.${id}`), icon: <Icon size={15} /> }))} />
           {waiting ? (
             <span className="lb-tasks-waiting" role="status" {...(waiting === 'updating' ? { title: t('labib.tasks.updatingHint') } : {})}>
               <span className="lb-tasks-waitdot" aria-hidden />{t(waiting === 'updating' ? 'labib.tasks.updating' : 'labib.tasks.loading')}
@@ -77,11 +80,12 @@ export function TasksPage({ bridge, kit, notes }: { bridge: TasksBridge; kit: Ta
             <Segmented className="lb-tasks-layout" size="sm" label={t('labib.tasks.layout')} value={layout} onChange={setTasksLayout}
               items={LAYOUTS.map(({ id, icon: Icon }) => ({ id, label: t(`labib.tasks.layout.${id}`), icon: <Icon size={14} /> }))} />
           ) : null}
-          {view !== 'notes' ? <SyncButton bridge={bridge} kit={kit} /> : null}
+          {view !== 'notes' && view !== 'meetings' ? <SyncButton bridge={bridge} kit={kit} /> : null}
         </div>
       </header>
-      <div className="lb-tasks-body" id="lb-tasks-panel" role="tabpanel" aria-label={t(`labib.tasks.view.${view}`)} {...(view === 'notes' ? { 'data-view': 'notes' } : {})}>
+      <div className="lb-tasks-body" id="lb-tasks-panel" role="tabpanel" aria-label={t(`labib.tasks.view.${view}`)} {...(view === 'notes' || view === 'meetings' ? { 'data-view': view } : {})}>
         {view === 'notes' && notes ? <Suspense fallback={<p className="lb-tasks-empty">{t('labib.notes.loading')}</p>}><NotesView bridge={notes} kit={kit} /></Suspense>
+          : view === 'meetings' && meetings ? <Suspense fallback={<p className="lb-tasks-empty">{t('labib.meetings.loading')}</p>}><MeetingsView bridge={meetings} kit={kit} /></Suspense>
           : unavailable ? <p className="lb-tasks-empty">{t('labib.tasks.unavailable')}</p>
           : view === 'schedule' ? <Schedule bridge={bridge} />
           : !loaded ? <p className="lb-tasks-empty" role="status">{t('labib.tasks.loading')}</p>
