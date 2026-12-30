@@ -1056,3 +1056,22 @@ What the code says today:
 Meaning: the logo, the links, the support address and "© 2026 Labib" on one line in both languages. Today the copyright falls to a second line.
 
 Where: `.foot-site` in `labib/site/app/site.css` (line 107), drawn by `Footer` in `components/Chrome.tsx`. On a phone there is no room for one line, so it is read as computer screens only.
+
+## 2026-12-30
+
+Logged first; not built.
+
+### 1. A subscriber is not asked where the agents work: always in the cloud
+
+**Area:** the first time a cloud computer opens on a computer, and Settings › Account
+
+> How you come up with this, screen? I think we, we, remove the idea be- be- be- be- be- behind I'm gonna have two computers. The anyone he gonna buy the subscription is gonna be totally on a cloud, and, the, the current PC only will be just a normal reflection what happened in, in the cloud. So the cloud is gonna be the main computer.
+
+![The choice between the cloud only and the cloud with this computer](feedback/2026-12-30-01-cloud-or-both.png)
+
+Meaning: no choice. With a plan, everything lives and runs in the cloud, and the computer shows it. This is already the decision in `docs/HOME-PLAN.md`: "Always in the cloud. No 'run on my computer' choice".
+
+What the code says today:
+
+- "One home" is built, and an account that has it never sees this choice. It begins only for accounts named in the backend's `SYNC_ACCOUNTS`, which is the owner's account only. Every other subscriber still gets the old way: this screen (`Start` in `features/cloud/CloudWelcome.tsx`), the same choice in Settings › Account (`sections/Account.tsx`), and this computer in the list of computers (`ComputerMenu.tsx`).
+- To finish it: do the "One home" trial (step 10 in `docs/LAUNCH-LIST.md`), turn `SYNC_ACCOUNTS` on for everyone, then delete the choice from both screens. Deleting the choice alone would only hide it: without "One home" those accounts' computers would not follow the cloud.
