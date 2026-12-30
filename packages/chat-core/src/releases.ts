@@ -10,6 +10,29 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1231.1',
+    features: [
+      {
+        id: 'meetings-attendee',
+        title: 'Meetings on computer, web and phone',
+        description: 'Capture in-person meetings, online calls or shared screens locally on your device. Any agent writes minutes and turns action items into notes and tasks.',
+        ar: { title: 'اجتماعات على الكمبيوتر والويب والجوال', description: 'سجّل الاجتماعات الحضورية والمكالمات أو الشاشة المشاركة محليا على جهازك. يكتب أي وكيل المحضر ويحوّل المهام إلى ملاحظات ومهام.' },
+      },
+      {
+        id: 'live-dictation',
+        title: 'Live dictation while you speak',
+        description: 'Words show as you speak on computer, web and Android, with a second pass when you finish. Audio stays on your device.',
+        ar: { title: 'إملاء مباشر أثناء كلامك', description: 'تظهر الكلمات أثناء تحدثك على الكمبيوتر والويب وAndroid، مع مراجعة ثانية عند الانتهاء. يبقى الصوت على جهازك.' },
+      },
+      {
+        id: 'faster-local-hearing',
+        title: 'Faster Arabic and English hearing',
+        description: 'A smaller on-device speech model handles Arabic and English and tells them apart by itself, on your computer and Android.',
+        ar: { title: 'استماع أسرع للعربية والإنجليزية', description: 'نموذج صوت محلي أصغر يفهم العربية والإنجليزية ويميّز بينهما تلقائيا على جهازك وعلى Android.' },
+      },
+    ],
+  },
+  {
     version: '2026.1229.3',
     features: [
       {

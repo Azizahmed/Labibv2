@@ -9,7 +9,7 @@
  */
 import { CLOUD_READY_TIMEOUT_MS, GatewayError, pairWithCode } from '@appubot/client';
 import { heard, OUTWARD_RESULT_MS } from '../core/outward';
-import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type LearnedItem, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type SharedPage, type Snapshot, type SystemInfo, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
+import { currentChat, mergeHosts, newId, voiceThread, type EventName, type SyncStatus, type GroupMessage, type LearnedItem, type Meeting, type MeetingSegment, type MeetingStartInput, type MeetingUpdatePatch, type Message, type MethodName, type Note, type MethodParams, type MethodResult, type SharedPage, type Snapshot, type SystemInfo, type Task, type TaskPatch, type TaskStatus, type Thread, type Workspace } from '@appubot/protocol';
 import { chatsToPrefetch, isLocalId, localMessages, localTime, newLocalId, openQuestion, replyIdOf } from '@appubot/chat-core';
 import { createStore } from '../core/observable';
 import {
@@ -42,6 +42,14 @@ import type { Mark } from '@labib/workspaces/marks';
 import { emptyTasks, tasksAnswered, tasksNotRead, tasksOnArrival, withTask, type PhoneTasks } from '../core/tasks';
 import { rosterToKeep, shownRoster, type KeptRoster } from '../core/rosterKept';
 import { emptyNotes, withNote, type NoteSave, type PhoneNotes } from '../core/notes';
+import {
+  buildPhoneComposioPrompt,
+  buildPhoneMeetingNoteBody,
+  buildPhoneMinutesPrompt,
+  emptyMeetings,
+  withMeeting,
+  type PhoneMeetings,
+} from '../core/meetings';
 import { parseMobileCache, serializeMobileCache, type MobileCacheData } from '../core/localCache';
 import {
   CLOUD_SEND_WAIT_MS, LOCAL_SEND_WAIT_MS, addOutboxItem, dropOutboxForComputer, dueOutboxItems, emptyOutbox, expireOutboxItems,
@@ -75,6 +83,10 @@ export interface Model {
   notes: PhoneNotes;
   /** full note bodies cached on this phone for instant offline reading */
   noteBodies: Record<string, Note>;
+  /** Meetings on the computer on screen (core/meetings.ts): read once the person opens them */
+  meetings: PhoneMeetings;
+  /** full meeting transcripts cached on this phone */
+  meetingBodies: Record<string, Meeting>;
   /** shared pages & dashboards last seen on the cloud computer */
   shares: SharedPage[];
   sharesLoaded: boolean;
@@ -112,6 +124,8 @@ export const model = createStore<Model>({
   tasks: emptyTasks(),
   notes: emptyNotes(),
   noteBodies: {},
+  meetings: emptyMeetings(),
+  meetingBodies: {},
   shares: [],
   sharesLoaded: false,
   outbox: emptyOutbox(),
@@ -386,6 +400,8 @@ async function connect(c: Computer, same = false): Promise<void> {
       tasks: tasksOnArrival(keptTasks.get(c.id)),
       notes: emptyNotes(),
       noteBodies: {},
+      meetings: emptyMeetings(),
+      meetingBodies: {},
       shares: [],
       sharesLoaded: false,
       runs: null,
@@ -426,6 +442,8 @@ async function connect(c: Computer, same = false): Promise<void> {
       if (event === 'tasks.changed') void loadTasks();
       // Notes changed on the computer (its window, another phone, a bot): the list again, once the person opened Notes
       if (event === 'notes.changed' && model.get().notes.opened) void loadNotes();
+      // Meetings changed on the computer: refresh once the person opened Meetings
+      if (event === 'meetings.changed' && model.get().meetings.opened) void loadMeetings();
       // where the person's Labib runs moved
       if (event === 'sync.updated') heardSync(c.id, payload as SyncStatus);
       onEvent(event, payload);
@@ -555,6 +573,7 @@ async function onHello(info: { resumed: boolean; protocolVersion: number; bootId
   void loadOutward(l);
   void loadSignIns(l);
   if (model.get().notes.opened) void loadNotes();
+  if (model.get().meetings.opened) void loadMeetings();
   // flush messages & task edits queued while waking/connecting before refreshing open history
   pumpOutbox();
   const open = model.get().openThreadId;
@@ -913,7 +932,7 @@ export async function unpair(id: string): Promise<void> {
   const next = activeComputer(file);
   const was = m.computers.computers.find((c) => c.id === id);
   if (next) await connect(next, !!next.labib && next.labib === was?.labib);
-  else patch(() => ({ conn: { phase: 'none' }, connSince: 0, data: emptyData(), kept: null, openThreadId: null, tasks: emptyTasks(), notes: emptyNotes(), noteBodies: {}, shares: [], sharesLoaded: false, runs: null, move: null, copyAt: null, unreached: false, cloudAway: false, linking: 'none' }));
+  else patch(() => ({ conn: { phase: 'none' }, connSince: 0, data: emptyData(), kept: null, openThreadId: null, tasks: emptyTasks(), notes: emptyNotes(), noteBodies: {}, meetings: emptyMeetings(), meetingBodies: {}, shares: [], sharesLoaded: false, runs: null, move: null, copyAt: null, unreached: false, cloudAway: false, linking: 'none' }));
 }
 
 export async function switchComputer(id: string): Promise<void> {
@@ -1878,4 +1897,146 @@ export async function revokeSharedPage(id: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/* ---------- Meetings ---------- */
+
+export async function loadMeetings(query: string = model.get().meetings.query): Promise<void> {
+  patch((m) => ({ meetings: { ...m.meetings, query, opened: true } }));
+  const l = link;
+  if (!l || !isConnected(model.get().conn)) return;
+  try {
+    const { items } = await l.call('meetings.list', query.trim() ? { query: query.trim() } : {});
+    if (link === l && model.get().meetings.query === query) {
+      patch((m) => ({ meetings: { ...m.meetings, items, loaded: true, unavailable: false } }));
+    }
+  } catch (e) {
+    const code = errorCode(e);
+    if (link === l && (code === 'unavailable' || code === 'method_not_found')) {
+      patch((m) => ({ meetings: { ...m.meetings, loaded: true, unavailable: true, items: [] } }));
+    }
+  }
+}
+
+export function cachedPhoneMeeting(id: string): Meeting | undefined {
+  return model.get().meetingBodies[id];
+}
+
+export async function openPhoneMeeting(id: string): Promise<Meeting | null> {
+  const cached = model.get().meetingBodies[id];
+  if (!link || !isConnected(model.get().conn)) return cached ?? null;
+  try {
+    const meeting = await callComputer('meetings.get', { id });
+    patch((m) => ({ meetingBodies: { ...m.meetingBodies, [meeting.id]: meeting } }));
+    return meeting;
+  } catch (e) {
+    return errorCode(e) === 'not_found' ? null : (cached ?? null);
+  }
+}
+
+export async function startPhoneMeeting(input: MeetingStartInput): Promise<Meeting | null> {
+  try {
+    const meeting = await callComputer('meetings.start', input);
+    patch((m) => ({
+      meetings: { ...m.meetings, items: withMeeting(m.meetings.items, meeting), unavailable: false, loaded: true },
+      meetingBodies: { ...m.meetingBodies, [meeting.id]: meeting },
+    }));
+    return meeting;
+  } catch (e) {
+    const code = errorCode(e);
+    if (code === 'unavailable' || code === 'method_not_found') {
+      patch((m) => ({ meetings: { ...m.meetings, unavailable: true, loaded: true } }));
+    }
+    return null;
+  }
+}
+
+export async function appendPhoneMeeting(id: string, segments: MeetingSegment[]): Promise<boolean> {
+  if (!segments.length) return true;
+  try {
+    await callComputer('meetings.append', { id, segments });
+    patch((m) => {
+      const cur = m.meetingBodies[id];
+      if (!cur) return {};
+      const next: Meeting = { ...cur, segments: [...cur.segments, ...segments], updatedAt: Date.now() };
+      return {
+        meetingBodies: { ...m.meetingBodies, [id]: next },
+        meetings: { ...m.meetings, items: withMeeting(m.meetings.items, next) },
+      };
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function finishPhoneMeeting(id: string, durationMs?: number): Promise<Meeting | null> {
+  try {
+    const meeting = await callComputer('meetings.finish', { id, ...(durationMs !== undefined ? { durationMs } : {}) });
+    patch((m) => ({
+      meetings: { ...m.meetings, items: withMeeting(m.meetings.items, meeting) },
+      meetingBodies: { ...m.meetingBodies, [meeting.id]: meeting },
+    }));
+    return meeting;
+  } catch {
+    return null;
+  }
+}
+
+export async function updatePhoneMeeting(id: string, change: MeetingUpdatePatch): Promise<Meeting | null> {
+  try {
+    const meeting = await callComputer('meetings.update', { id, patch: change });
+    patch((m) => ({
+      meetings: { ...m.meetings, items: withMeeting(m.meetings.items, meeting) },
+      meetingBodies: { ...m.meetingBodies, [meeting.id]: meeting },
+    }));
+    return meeting;
+  } catch {
+    return null;
+  }
+}
+
+export async function removePhoneMeeting(id: string): Promise<boolean> {
+  try {
+    await callComputer('meetings.remove', { id });
+    patch((m) => {
+      const meetingBodies = { ...m.meetingBodies };
+      delete meetingBodies[id];
+      return { meetings: { ...m.meetings, items: m.meetings.items.filter((x) => x.id !== id) }, meetingBodies };
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function savePhoneMeetingToNote(meeting: Meeting, lang: 'en' | 'ar'): Promise<Note | null> {
+  try {
+    const note = await callComputer('notes.add', {
+      title: meeting.title,
+      body: buildPhoneMeetingNoteBody(meeting, lang),
+    });
+    patch((m) => ({
+      notes: { ...m.notes, items: withNote(m.notes.items, note) },
+      noteBodies: { ...m.noteBodies, [note.id]: note },
+    }));
+    keepLocalCacheSoon();
+    await updatePhoneMeeting(meeting.id, { noteId: note.id });
+    return note;
+  } catch {
+    return null;
+  }
+}
+
+export async function summarizePhoneMeeting(
+  meeting: Meeting,
+  botId: string,
+  botName: string | undefined,
+  lang: 'en' | 'ar',
+): Promise<void> {
+  await sendToBot(botId, buildPhoneMinutesPrompt(meeting, lang, botName), undefined, meeting.threadId);
+}
+
+export async function pullPhoneComposioMeetings(botId: string, lang: 'en' | 'ar'): Promise<void> {
+  await sendToBot(botId, buildPhoneComposioPrompt(lang));
 }

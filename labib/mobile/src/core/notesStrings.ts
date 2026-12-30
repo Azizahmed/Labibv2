@@ -5,7 +5,7 @@
 export const notesEn = {
   'notes.tab': 'Notes',
   'notes.title': 'Notes',
-  'notes.switch': 'Tasks, notes or files',
+  'notes.switch': 'Tasks, notes, meetings or files',
   'notes.search': 'Search notes',
   'notes.new': 'New note',
   'notes.untitled': 'Untitled',
@@ -41,7 +41,7 @@ export const notesEn = {
 export const notesAr: Record<keyof typeof notesEn, string> = {
   'notes.tab': 'الملاحظات',
   'notes.title': 'الملاحظات',
-  'notes.switch': 'المهام أو الملاحظات أو الملفات',
+  'notes.switch': 'المهام أو الملاحظات أو الاجتماعات أو الملفات',
   'notes.search': 'البحث في الملاحظات',
   'notes.new': 'ملاحظة جديدة',
   'notes.untitled': 'بلا عنوان',
