@@ -2,15 +2,16 @@
  * Debug builds only: the phone's speech checked on a phone (or an emulator, which has no voice to hear). Opened with
  * `adb shell am start -d labib://voice-test` (`?run=1` runs it at once). It hears the test WAVs in
  * `<files>/voice-test/` (en.wav, ar.wav: `run-as sa.labib.app` copies them there; scripts/voice-test.sh) with the speech
- * model, and prints every result and its time to the screen and to logcat (`[voice-test]`). `?mic=<name>` makes
+ * model, says them again as a live dictation (the microphone's own path, `startDictation`), and prints every result and its time to the screen and to logcat (`[voice-test]`). `?mic=<name>` makes
  * `<files>/voice-test/<name>.wav` the microphone (`real`: the microphone again); `&call=<bot id>` then opens a call.
  */
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { devScreensAllowed } from '../src/core/devOnly';
-import { PHONE_HEARING, hearingLanguage } from '../src/core/voice/phoneModels';
-import { engineInfo, loadVoice, models, native, setDebugWav, voiceStore } from '../src/platform/voice';
+import { wordsOf } from '../src/core/voice/liveDictation';
+import { hearingLanguage, phoneHearing, tinyLanguages } from '../src/core/voice/phoneModels';
+import { engineInfo, loadVoice, models, native, phoneEngine, setDebugWav, startDictation, voiceStore } from '../src/platform/voice';
 import { AppText, Button, Header, Screen } from '../src/ui/kit';
 import { space } from '../src/ui/theme';
 
@@ -30,19 +31,32 @@ function VoiceTest() {
     await loadVoice(true);
     const v = voiceStore.get().voice;
     say(`info ${JSON.stringify(engineInfo)}`);
-    say(`voice ${JSON.stringify(v)} stt=${models.state(PHONE_HEARING).phase}`);
+    const id = phoneHearing(phoneEngine, v);
+    const tiny = id === 'tinyasr';
+    say(`voice ${JSON.stringify(v)} stt=${id} ${models.state(id).phase}`);
     const dir = `${engineInfo.modelsRoot}/../voice-test`;
-    const model = { dir: models.dir(PHONE_HEARING), language: hearingLanguage(v) };
+    const model = { dir: models.dir(id), language: hearingLanguage(v) };
     try {
       const t0 = Date.now();
-      const w = await native.warmStt(model);
+      const w = await (tiny ? native.tinyWarm!({ dir: model.dir, language: 'ar' }) : native.warmStt(model));
       say(`stt load ${w.ms} ms (${Date.now() - t0} ms round trip)`);
     } catch (e) { say(`stt load failed: ${String(e)}`); }
     for (const l of ['en', 'ar']) {
       try {
-        const r = await native.transcribeWav({ ...model, path: `${dir}/${l}.wav` });
+        const path = `${dir}/${l}.wav`;
+        const t = tiny ? await native.tinyHear!({ dir: model.dir, languages: tinyLanguages(v), path }) : null;
+        const r = t ? { ...t, text: `[${t.language}] ${wordsOf(t.words)}` } : await native.transcribeWav({ ...model, path });
         say(`stt ${l} ${Math.round(r.ms)} ms for ${Math.round(r.audioMs)} ms of audio (x${(r.audioMs / r.ms).toFixed(1)} real time): ${r.text}`);
+        setDebugWav(path);
+        const shown: string[] = [];
+        const first = Date.now();
+        let firstAt = 0;
+        const d = await startDictation((u) => { if (u.text && u.text !== shown.at(-1)) { firstAt ||= Date.now() - first; shown.push(u.text); } });
+        await new Promise((ok) => setTimeout(ok, r.audioMs + 300));
+        const t1 = Date.now();
+        say(`live ${l}: ${await d.stop()} (first words after ${firstAt} ms, ${shown.length} updates, ${Date.now() - t1} ms after the stop; last seen: ${shown.at(-1) ?? ''})`);
       } catch (e) { say(`stt ${l} failed: ${String(e)}`); }
+      setDebugWav(null);
     }
     say('done');
   };

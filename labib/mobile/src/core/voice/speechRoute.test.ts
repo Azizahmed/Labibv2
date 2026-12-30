@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import type { VoiceStatus } from '@appubot/protocol';
 import { defaultPhoneVoice, type PhoneEngine } from './phoneModels';
-import { computerHears, computerSpeaks, readyToHear, routeFor, type MicPermission, type Route } from './speechRoute';
+import { computerHears, computerSpeaks, computerTells, readyToHear, routeFor, type MicPermission, type Route } from './speechRoute';
 
-const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9, tiny: true };
 const V = defaultPhoneVoice();
 const none = () => false;
 const here = () => true;
@@ -18,6 +18,13 @@ describe('what the computer does for the phone', () => {
     expect(computerHears(computer('missing'))).toBe(false);
     expect(computerHears({ ...computer(), supported: false })).toBe(false);
     expect(computerHears(null)).toBe(false);
+  });
+
+  test('one with the default model hears before it is downloaded: it comes by itself, and it tells the language', () => {
+    const now = (phase: string): VoiceStatus => ({ ...computer('missing'), models: [{ ...model('tinyasr', 'stt', 'missing'), phase } as VoiceStatus['models'][number], ...computer('missing').models] });
+    expect(['missing', 'downloading', 'ready', 'error'].map((p) => computerHears(now(p)))).toEqual([true, true, true, false]);
+    expect(computerHears({ ...now('missing'), supported: false })).toBe(false);
+    expect([computerTells(now('missing')), computerTells(computer()), computerTells(null)]).toEqual([true, false, false]);
   });
 
   test('it speaks through Labib’s server: nothing to download', () => {

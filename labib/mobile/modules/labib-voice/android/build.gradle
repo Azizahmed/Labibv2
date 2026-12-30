@@ -1,5 +1,6 @@
-// Labib's on-device voice (labib/mobile/modules/labib-voice): sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0)
-// runs the speech models. It comes from its official GitHub release, pinned by sha256, fetched once into `libs/`
+// Labib's on-device voice (labib/mobile/modules/labib-voice): TinyASR (Apache-2.0; tinyasr/, built by its build.sh and
+// committed, 1 MB a processor) hears Arabic and English, sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0) the rest,
+// and it runs the voice detector. It comes from its official GitHub release, pinned by sha256, fetched once into `libs/`
 // (gitignored) when Gradle first configures this project. Only its classes and JNI libraries are taken: its C and C++
 // API libraries aren't used. sherpa-onnx 2 has no espeak-ng.
 //
@@ -73,7 +74,7 @@ def ESPEAK_SYMBOLS = ['espeak_Initialize', 'espeak_ng_Initialize', 'espeak_TextT
 def checkNoEspeak = tasks.register('checkNoEspeak') {
   description = 'Fails when a JNI library in this module carries espeak-ng (GPL-3.0)'
   doLast {
-    fileTree(jniOut).matching { include '**/*.so' }.each { so ->
+    (fileTree(jniOut) + fileTree(new File(projectDir, 'tinyasr/jniLibs'))).matching { include '**/*.so' }.each { so ->
       def text = new String(so.bytes, 'ISO-8859-1')
       def found = ESPEAK_SYMBOLS.findAll { text.contains(it) }
       if (so.name.contains('piper') || found) throw new GradleException("labib-voice: ${so} carries espeak-ng (${found ?: so.name}); the APK must not")
@@ -91,7 +92,7 @@ android {
   }
   sourceSets {
     main {
-      jniLibs.srcDirs += [jniOut]
+      jniLibs.srcDirs += [jniOut, new File(projectDir, 'tinyasr/jniLibs')]
       // no model is in the APK, Silero VAD included: the app downloads them after install (src/core/voice/phonePack.ts)
     }
   }

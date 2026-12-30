@@ -116,15 +116,15 @@ async function startTurnCall(botId: string, threadId: string | null, liveFallbac
         const frames = chunk.probs?.length ?? 1;
         const size = Math.floor(chunk.pcm.length / frames);
         for (let k = 0; k < frames; k++) {
-          lid.push(chunk.pcm.subarray(k * size, (k + 1) * size), chunk.probs ? chunk.probs[k]! : null);
+          lid?.push(chunk.pcm.subarray(k * size, (k + 1) * size), chunk.probs ? chunk.probs[k]! : null);
         }
         onChunk(chunk);
       });
     },
-    closeMic: () => { lid.reset(); closeMicFn?.(); closeMicFn = null; },
+    closeMic: () => { lid?.reset(); closeMicFn?.(); closeMicFn = null; },
     hear: async (pcm, timeoutMs) => {
-      const lang = await lid.resolve(pcm);
-      lid.reset();
+      const lang = await lid?.resolve(pcm);
+      lid?.reset();
       return hear(pcm, timeoutMs, lang);
     },
     speaker,

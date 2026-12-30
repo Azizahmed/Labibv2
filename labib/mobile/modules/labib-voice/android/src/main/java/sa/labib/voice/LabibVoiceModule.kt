@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.Process
 import android.os.StatFs
 import android.os.SystemClock
 import com.k2fsa.sherpa.onnx.VersionInfo
@@ -28,19 +29,22 @@ private class VoiceException(code: String, message: String) : CodedException(cod
 
 /**
  * `LabibVoice`: the phone's own speech, as the desktop's voice host and voice mode do it (apps/desktop/.../voiceHostCore.ts,
- * features/voice): sherpa-onnx 2.0.0 hears (Cohere Transcribe 2 Nano), Silero VAD v5 says what is speech, and the model
- * files download here with resume and sha256. It reads nothing itself: replies come through the paired computer as WAV
+ * features/voice): TinyASR hears Arabic and English and tells them apart (`Tiny`), sherpa-onnx 2.0.0 the other languages
+ * (Cohere Transcribe 2 Nano, `Stt`), Silero VAD v5 says what is speech, and the model files download here with resume and sha256. It reads nothing itself: replies come through the paired computer as WAV
  * or as live PCM and play here. The app carries no espeak-ng (GPL-3.0) and no piper-phonemize (the owner's decision,
- * 2026-12-01). Hearing and telling the language each run on a thread of their own. JS (src/platform/voice.ts) drives it; the logic that can be pure is there.
+ * 2026-12-01). Each kind of hearing runs on a thread of its own. JS (src/platform/voice.ts) drives it; the logic that can be pure is there.
  */
 class LabibVoiceModule : Module() {
   private val context: Context get() = appContext.reactContext ?: throw VoiceException("ERR_NO_CONTEXT", "no context")
   private val threads by lazy { Runtime.getRuntime().availableProcessors().coerceIn(1, 4) }
   private val sttExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-stt") }
-  private val lidExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-lid") }
+  private val liveExec = Executors.newSingleThreadExecutor { Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_FOREGROUND); it.run() }, "labib-voice-live") }
+  /** recordings and a dictation's second reading: behind the live one, which someone is watching */
+  private val secondExec = Executors.newSingleThreadExecutor { Thread({ Process.setThreadPriority(4); it.run() }, "labib-voice-second") }
+  private val tellExec = Executors.newSingleThreadExecutor { Thread(it, "labib-voice-tell") }
   private val ioExec = Executors.newCachedThreadPool { Thread(it, "labib-voice-io") }
   private val stt by lazy { Stt(threads) }
-  private val lid by lazy { Lid(threads) }
+  private val tiny = Tiny()
   private val downloads = Downloads()
   private val clips = ConcurrentHashMap<Int, Audio>()
   private val nextClip = AtomicInteger(1)
@@ -63,6 +67,8 @@ class LabibVoiceModule : Module() {
       }
     }
   }
+
+  private fun names(x: Any?): List<String> = (x as List<*>).map { it as String }
 
   private val debuggable: Boolean get() = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
@@ -136,6 +142,7 @@ class LabibVoiceModule : Module() {
         "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
         "emulator" to (Build.FINGERPRINT.contains("generic") || Build.HARDWARE.contains("ranchu") || Build.PRODUCT.contains("sdk")),
         "debug" to debuggable,
+        "tinyasr" to TinyNative.here,
         "modelsRoot" to File(context.filesDir, "voice-models").path,
       )
     }
@@ -242,17 +249,52 @@ class LabibVoiceModule : Module() {
 
     AsyncFunction("releaseStt") { promise: Promise -> runOn(sttExec, promise, "ERR_MODEL_LOAD") { stt.release(); null } }
 
-    AsyncFunction("detectLanguage") { o: Map<String, Any?>, promise: Promise ->
-      runOn(lidExec, promise, "ERR_INFERENCE") {
-        val dir = (o["dir"] as String?) ?: throw VoiceException("ERR_INFERENCE", "missing LID dir")
-        val pcm = Pcm.bytesToFloat(Pcm.unb64(o["pcm"] as String))
+    /* ---------- hearing with TinyASR: `dir`, its folder; `languages`, the likeliest first ---------- */
+
+    AsyncFunction("tinyWarm") { o: Map<String, Any?>, promise: Promise ->
+      runOn(liveExec, promise, "ERR_MODEL_LOAD") {
         val t0 = SystemClock.elapsedRealtime()
-        val lang = lid.detect(dir, pcm)
-        mapOf("language" to lang, "ms" to (SystemClock.elapsedRealtime() - t0).toDouble())
+        tiny.warm(o["dir"] as String, o["language"] as String)
+        mapOf("ms" to (SystemClock.elapsedRealtime() - t0).toDouble())
       }
     }
 
-    AsyncFunction("releaseLid") { promise: Promise -> runOn(lidExec, promise, "ERR_MODEL_LOAD") { lid.release(); null } }
+    /** 16 kHz mono 16-bit PCM (base64), or in debug builds a WAV file on the phone (`path`), as the engine's words */
+    AsyncFunction("tinyHear") { o: Map<String, Any?>, promise: Promise ->
+      runOn(secondExec, promise, "ERR_INFERENCE") {
+        val path = o["path"] as String?
+        if (path != null && !debuggable) throw VoiceException("ERR_DEBUG_ONLY", "debug builds only")
+        val pcm = if (path != null) Pcm.resample(Pcm.readWav(File(path)), STT_RATE).samples else Pcm.bytesToFloat(Pcm.unb64(o["pcm"] as String))
+        val t0 = SystemClock.elapsedRealtime()
+        val heard = tiny.hear(o["dir"] as String, names(o["languages"]), pcm)
+        mapOf("language" to heard.language, "words" to heard.words, "ms" to (SystemClock.elapsedRealtime() - t0).toDouble(), "audioMs" to (pcm.size / 16.0))
+      }
+    }
+
+    AsyncFunction("tinyTell") { o: Map<String, Any?>, promise: Promise ->
+      runOn(tellExec, promise, "ERR_INFERENCE") { tiny.tell(o["dir"] as String, names(o["languages"]), Pcm.bytesToFloat(Pcm.unb64(o["pcm"] as String))) }
+    }
+
+    /** a live dictation, by a number of JS's own: open, push what the microphone gives, finish and reread, close */
+    AsyncFunction("tinyOpen") { o: Map<String, Any?>, promise: Promise ->
+      runOn(liveExec, promise, "ERR_MODEL_LOAD") { tiny.open((o["id"] as Number).toInt(), o["dir"] as String, o["language"] as String); null }
+    }
+    /** the engine's events (JSON), or null */
+    AsyncFunction("tinyPush") { id: Int, b64: String, promise: Promise ->
+      val pcm = Pcm.bytesToFloat(Pcm.unb64(b64))
+      runOn(liveExec, promise, "ERR_INFERENCE") {
+        // after the live reading has it, so the second one never starts before the dictation is open
+        val said = tiny.push(id, pcm)
+        secondExec.execute { try { tiny.pushSecond(id, pcm) } catch (_: Throwable) { /* the live words are kept then */ } }
+        said
+      }
+    }
+    AsyncFunction("tinyFinish") { id: Int, promise: Promise -> runOn(liveExec, promise, "ERR_INFERENCE") { tiny.finish(id) } }
+    /** the second reading's words, once it has read everything pushed: ask after `tinyFinish` has answered */
+    AsyncFunction("tinyReread") { id: Int, promise: Promise -> runOn(secondExec, promise, "ERR_INFERENCE") { tiny.reread(id) } }
+    Function("tinyClose") { id: Int -> liveExec.execute { tiny.close(id, secondExec) } }
+
+    AsyncFunction("tinyRelease") { promise: Promise -> runOn(liveExec, promise, "ERR_MODEL_LOAD") { tiny.release(); null } }
 
     /* ---------- the computer's readings ---------- */
 
@@ -320,7 +362,7 @@ class LabibVoiceModule : Module() {
       player?.stop()
       livePlayer?.release()
       sttExec.execute { stt.release() }
-      lidExec.execute { lid.release() }
+      liveExec.execute { tiny.release() }
     }
   }
 }

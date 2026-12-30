@@ -3,7 +3,7 @@
  * or the mic in the composer) the phone offers to download what it needs, says how big it is, whether it is on Wi-Fi
  * and how much room is free, and goes on through the paired computer meanwhile.
  *
- * - The pack: the one speech model the phone hears with. Replies are read by Labib's server, through the computer.
+ * - The pack: the one speech model the phone hears the picked language with (phoneModels.ts `phoneHearing`). Replies are read by Labib's server, through the computer.
  * - Consent: asked once; "use my computer" is remembered (Settings › Voice still offers the download), closing the
  *   sheet asks again next time.
  * - Resume: once the person said download, a stopped download goes on by itself on Wi-Fi (on mobile data only when they
@@ -13,13 +13,16 @@
  */
 import { VOICE_MODEL_SPECS, voiceSpecBytes, type VoiceModelId } from '@appubot/protocol';
 import type { ModelState } from './modelStore';
-import { PHONE_HEARING, type PhoneEngine, type PhoneVoice } from './phoneModels';
+import { phoneHearing, type PhoneEngine, type PhoneVoice } from './phoneModels';
 
 export interface PackItem { id: VoiceModelId; bytes: number }
 
 /** What the phone downloads to hear by itself; nothing on a phone without a speech engine. */
-export const phonePack = (engine: PhoneEngine | null): PackItem[] =>
-  (engine?.available ? [{ id: PHONE_HEARING, bytes: voiceSpecBytes(VOICE_MODEL_SPECS[PHONE_HEARING]) }] : []);
+export function phonePack(engine: PhoneEngine | null, voice: PhoneVoice): PackItem[] {
+  if (!engine?.available) return [];
+  const id = phoneHearing(engine, voice);
+  return [{ id, bytes: voiceSpecBytes(VOICE_MODEL_SPECS[id]) }];
+}
 
 export type PackPhase = 'none' | 'partial' | 'downloading' | 'ready' | 'error';
 export interface PackState {

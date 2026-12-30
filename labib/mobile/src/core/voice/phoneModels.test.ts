@@ -1,14 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { VOICE_MODEL_SPECS, voiceFileUrl, voiceModelMarker } from '@appubot/protocol';
+import { VOICE_MODEL_SPECS, VOICE_STT_MODEL_IDS, voiceFileUrl, voiceModelMarker } from '@appubot/protocol';
 import { VOICE_MODEL_SPECS as DESKTOP_SPECS, fileUrl as desktopFileUrl, markerOf as desktopMarker } from '../../../../../apps/desktop/src/main/core/services/voiceModels';
-import { OLD_MODEL_DIRS, PHONE_HEARING, defaultPhoneVoice, downloadCheck, hearingLanguage, modelSize, parsePhoneVoice } from './phoneModels';
+import { OLD_MODEL_DIRS, defaultPhoneVoice, downloadCheck, hearingLanguage, hearsWith, modelSize, parsePhoneVoice, phoneHearing, tinyLanguages, type PhoneEngine } from './phoneModels';
 
 test('the desktop and the phone read the same files, URLs, sha256 and folders', () => {
   expect(DESKTOP_SPECS).toBe(VOICE_MODEL_SPECS);
-  const spec = VOICE_MODEL_SPECS[PHONE_HEARING];
-  expect(spec.dir).toBe('cohere-transcribe-2-nano-int4');
-  expect(spec.files.map((f) => desktopFileUrl(spec, f))).toEqual(spec.files.map((f) => voiceFileUrl(spec, f)));
-  expect(desktopMarker(spec)).toBe(voiceModelMarker(spec));
+  expect(VOICE_STT_MODEL_IDS.map((id) => VOICE_MODEL_SPECS[id].dir)).toEqual(['tinyasr-ar-en', 'cohere-transcribe-2-nano-int4']);
+  for (const id of VOICE_STT_MODEL_IDS) {
+    const spec = VOICE_MODEL_SPECS[id];
+    expect(spec.files.map((f) => desktopFileUrl(spec, f))).toEqual(spec.files.map((f) => voiceFileUrl(spec, f)));
+    expect(desktopMarker(spec)).toBe(voiceModelMarker(spec));
+  }
+});
+
+test('Android reads the model’s files by the names they are downloaded under', () => {
+  const kotlin = readFileSync(join(__dirname, '../../../modules/labib-voice/android/src/main/java/sa/labib/voice/Tiny.kt'), 'utf8');
+  const named = [...kotlin.matchAll(/"([\w-]+\.(?:tzf|onnx|bin))"/g)].map((m) => `${m[1]}.gz`);
+  expect(named.sort()).toEqual(VOICE_MODEL_SPECS.tinyasr.files.map((f) => f.name).sort());
+});
+
+describe('which model hears', () => {
+  const ANDROID: PhoneEngine = { available: true, memoryBytes: 6e9, tiny: true };
+  const v = (language: string) => ({ ...defaultPhoneVoice(), language });
+  const has = (...ids: string[]) => (id: string) => ids.includes(id);
+
+  test('the language decides: TinyASR for Arabic and English, the other model for the rest, and for all on an iPhone', () => {
+    expect(['auto', 'ar', 'en', 'fr'].map((l) => phoneHearing(ANDROID, v(l)))).toEqual(['tinyasr', 'tinyasr', 'tinyasr', 'cohere-transcribe-2-nano']);
+    expect(['auto', 'ar', 'fr'].map((l) => phoneHearing({ ...ANDROID, tiny: false }, v(l)))).toEqual(Array(3).fill('cohere-transcribe-2-nano'));
+  });
+
+  test('the model an earlier build downloaded hears until the new one is here', () => {
+    expect(hearsWith(ANDROID, v('auto'), has('cohere-transcribe-2-nano'))).toBe('cohere-transcribe-2-nano');
+    expect(hearsWith(ANDROID, v('auto'), has('cohere-transcribe-2-nano', 'tinyasr'))).toBe('tinyasr');
+    expect(hearsWith(ANDROID, v('fr'), has('tinyasr'))).toBeNull();
+    expect(hearsWith(ANDROID, v('auto'), has())).toBeNull();
+    expect(hearsWith(null, v('auto'), has('tinyasr'))).toBeNull();
+  });
+
+  test('TinyASR tells Arabic and English apart, Labib’s own language first; a picked one is the only one', () => {
+    expect(tinyLanguages(v('auto'), 'ar')).toEqual(['ar', 'en']);
+    expect(tinyLanguages(v('auto'), 'en')).toEqual(['en', 'ar']);
+    expect(tinyLanguages(v('en'), 'ar')).toEqual(['en']);
+  });
 });
 
 describe('the phone’s voice', () => {
@@ -29,7 +64,7 @@ describe('the phone’s voice', () => {
   });
 
   test('the folders of earlier builds’ models never name the one in use', () => {
-    expect(OLD_MODEL_DIRS as readonly string[]).not.toContain(VOICE_MODEL_SPECS[PHONE_HEARING].dir);
+    for (const id of VOICE_STT_MODEL_IDS) expect(OLD_MODEL_DIRS as readonly string[]).not.toContain(VOICE_MODEL_SPECS[id].dir);
   });
 
   test('sizes for people', () => {

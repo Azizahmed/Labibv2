@@ -4,8 +4,8 @@
  * downloaded). Replies are always read through the computer, by Labib's server. A call asks for the microphone first, so Android's prompt comes before anything
  * else can stop the call, then looks at who hears. Pure.
  */
-import type { VoiceModelId, VoiceStatus } from '@appubot/protocol';
-import { PHONE_HEARING, type PhoneEngine, type PhoneVoice } from './phoneModels';
+import { DEFAULT_VOICE_STT_MODEL, type VoiceModelId, type VoiceStatus } from '@appubot/protocol';
+import { hearsWith, type PhoneEngine, type PhoneVoice } from './phoneModels';
 
 export type Place = 'phone' | 'computer';
 export interface Route {
@@ -15,10 +15,13 @@ export interface Route {
   why?: 'no-engine' | 'not-downloaded';
 }
 
-/** The computer hears for the phone: it runs the speech models and has a speech model downloaded. */
+/** The computer hears for the phone: it runs the speech models, and has one downloaded or knows the default one, which it downloads by itself when it is first needed. */
 export function computerHears(computer: VoiceStatus | null): boolean {
-  return !!computer?.supported && computer.models.some((m) => m.kind === 'stt' && m.phase === 'ready');
+  return !!computer?.supported && computer.models.some((m) => m.kind === 'stt' && (m.phase === 'ready' || (m.id === DEFAULT_VOICE_STT_MODEL && m.phase !== 'error')));
 }
+
+/** The computer tells Arabic and English apart by itself: it knows the default model (one that wasn't updated yet doesn't, and is told a language). */
+export const computerTells = (computer: VoiceStatus | null): boolean => !!computer?.models.some((m) => m.id === DEFAULT_VOICE_STT_MODEL);
 
 /**
  * The computer reads aloud for the phone: it runs a voice (or only reads, a cloud computer) and has one downloaded, or
@@ -34,7 +37,7 @@ export function computerSpeaks(computer: VoiceStatus | null): boolean {
 
 /** Hearing: on the phone when its model is there; else through the computer when that hears; else nowhere. */
 export function routeFor(v: PhoneVoice, engine: PhoneEngine | null, ready: (id: VoiceModelId) => boolean, computer: VoiceStatus | null): Route {
-  const here = !!engine?.available && ready(PHONE_HEARING);
+  const here = !!hearsWith(engine, v, ready);
   const away = v.where !== 'phone';
   const hear: Place | null = here && v.where !== 'computer' ? 'phone' : away && computerHears(computer) ? 'computer' : null;
   const speak = away && computerSpeaks(computer) ? 'computer' : null;
