@@ -1,14 +1,15 @@
 import { z } from 'zod';
 
 /*
- * LABIB: the speech model that hears you, on the computer and on the phone: Cohere Transcribe 2 Nano, alone (the owner,
- * 2026-12-09). Nobody sees or picks it by name. It runs with sherpa-onnx (CPU only), downloaded once on first use into
- * `<dataDir>/voice-models`; its files are `VOICE_MODEL_SPECS` (`voiceModelFiles.ts`). AppuBot's other models, the ones
- * that heard and the ones that read aloud, are gone (2026-12-28): Labib's server reads replies aloud
- * (`voice.allowance`). A second hearing model would be a second id here, with its files there.
+ * LABIB: the speech models that hear you. TinyASR is the one people get (the owner, 2026-12-30): Arabic and English, 70 MB
+ * together, and it tells the two apart by itself. It runs anywhere Node does (WebAssembly, `@labib/dictation`), so a cloud
+ * computer hears too. Cohere Transcribe 2 Nano, the only one before, is for the other languages someone picks in
+ * Settings › Voice (sherpa-onnx, CPU only). Nobody sees or picks a model by name: the language decides (`hearingModel`).
+ * Their files are `VOICE_MODEL_SPECS` (`voiceModelFiles.ts`), kept in `<dataDir>/voice-models`. AppuBot's other models are
+ * gone (2026-12-28): Labib's server reads replies aloud (`voice.allowance`).
  */
 
-export const VOICE_STT_MODEL_IDS = ['cohere-transcribe-2-nano'] as const;
+export const VOICE_STT_MODEL_IDS = ['tinyasr', 'cohere-transcribe-2-nano'] as const;
 export const VoiceSttModelId = z.enum(VOICE_STT_MODEL_IDS);
 export type VoiceSttModelId = z.infer<typeof VoiceSttModelId>;
 export const VoiceModelId = VoiceSttModelId;
@@ -42,21 +43,36 @@ export interface VoiceModelInfo {
 }
 
 export const VOICE_MODELS: readonly VoiceModelInfo[] = [
+  // Measured 2026-12-30 on the same computer as the one below, on one thread: formal Arabic 4.7% of words wrong, Saudi
+  // television 26.3%, English 6.7% (Nano: 3.8, 30.9 and 3.5), in about a quarter of Nano's memory
+  { id: 'tinyasr', name: 'TinyASR', bytes: 70_504_015, languages: ['ar', 'en'], credit: { by: 'Telegram Messenger', license: 'Apache 2.0', url: 'https://huggingface.co/TelegramMessenger/TinyASR', note: 'With Silero VAD (MIT)' } },
   // Measured 2026-12-09 on a Ryzen AI 9 HX 370 (4 threads, sherpa-onnx 2.0.3): it loads in 2 s and hears 100 FLEURS
   // Arabic sentences (18 minutes) at 0.054x real time, 10.2% of words wrong before any spelling is evened out (1.7% of
   // letters). Its 14 languages, Arabic first: Arabic is what it is here for
   { id: 'cohere-transcribe-2-nano', name: 'Cohere Transcribe 2 Nano', bytes: 687_670_229, languages: ['ar', 'en', 'de', 'el', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'], credit: { by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano', note: 'Converted to ONNX (int4) by whisperian, laid out for sherpa-onnx by Sporer and choppli' } },
 ];
+/** LABIB: every language some model here hears (ISO 639-1), Arabic first */
+export const HEARD_LANGUAGES: readonly string[] = [...new Set(VOICE_MODELS.flatMap((m) => m.languages))];
 export const voiceModelInfo = (id: VoiceModelId): VoiceModelInfo => VOICE_MODELS.find((m) => m.id === id)!;
 /** a model this build knows, or undefined (another version's) */
 export const findVoiceModel = (id: string): VoiceModelInfo | undefined => VOICE_MODELS.find((m) => m.id === id);
+
+const languageCode = (l: string | undefined): string => (l ?? '').trim().toLowerCase().split(/[-_]/)[0]!;
+
+/** LABIB: the model that hears the language picked in Settings › Voice: the default one, unless only another takes it. */
+export function hearingModel(language: string | undefined): VoiceSttModelId {
+  const code = languageCode(language);
+  return VOICE_MODELS.find((m) => m.languages.includes(code))?.id ?? DEFAULT_VOICE_STT_MODEL;
+}
+
+/** LABIB: whether that model takes that language ('ar-SA' is 'ar'; nothing picked is none) */
+export const hearsLanguage = (model: VoiceModelId, language: string | undefined): boolean => voiceModelInfo(model).languages.includes(languageCode(language));
 
 /** The language a speech model is told to expect: one it takes, else the app's own (`ui`), else its first ('auto' for a model this build doesn't know). */
 export function sttLanguageFor(model: VoiceModelId | string, language: string | undefined, ui?: string): string {
   const m = findVoiceModel(model);
   if (!m) return 'auto';
-  const code = (l: string | undefined) => (l ?? '').trim().toLowerCase().split(/[-_]/)[0]!;
-  return [code(language), code(ui)].find((c) => m.languages.includes(c)) ?? m.languages[0]!;
+  return [languageCode(language), languageCode(ui)].find((c) => m.languages.includes(c)) ?? m.languages[0]!;
 }
 
 /**

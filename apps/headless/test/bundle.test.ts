@@ -1,4 +1,5 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import { existsSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,6 +8,9 @@ import { build } from 'esbuild';
 import { afterAll, describe, expect, it } from 'vitest';
 // @ts-expect-error a plain .mjs module beside pack.mjs
 import { BUNDLE } from '../scripts/bundleOptions.mjs';
+// @ts-expect-error a plain .mjs module beside pack.mjs
+import { VOICE_HOST, packVoiceHost } from '../scripts/voiceHost.mjs';
+import { parseConfig } from '../src/config';
 
 /** grammy as the desktop app installs it: its own abort-controller and node-fetch resolve from there */
 const grammy = realpathSync(resolve(__dirname, '../../desktop/node_modules/grammy'));
@@ -33,6 +37,22 @@ describe('the headless bundle', () => {
     expect(m.nativeName).toBe('AbortSignal');
     expect(m.signalName).toBe('AbortSignal');
     expect(() => m.request()).not.toThrow();
+  });
+
+  it('carries the voice host with TinyASR beside it, where the core looks for it', async () => {
+    await packVoiceHost(dir);
+    for (const f of [VOICE_HOST, 'tinyasr-relaxed.wasm', 'tinyasr.wasm']) expect(existsSync(join(dir, f)), f).toBe(true);
+    const env = { LABIB_CLOUD_CONTROL_TOKEN: 'x'.repeat(16) };
+    const args = ['--data', join(dir, 'data'), '--bots', join(dir, 'bots')];
+    const { voiceHostPath } = parseConfig(args, env, dir);
+    expect(voiceHostPath).toBe(join(dir, VOICE_HOST));
+    expect(parseConfig(args, env, join(dir, 'elsewhere')).voiceHostPath).toBeUndefined();
+    const child = fork(voiceHostPath!, [], { serialization: 'advanced', stdio: ['ignore', 'ignore', 'ignore', 'ipc'] });
+    try {
+      const answer = await new Promise((ok, no) => { child.once('message', ok); child.once('exit', (code) => no(new Error(`exited (${code})`))); child.send({ id: 1, type: 'tiny.warm', modelDir: join(dir, 'no-model'), languages: ['ar', 'en'] }); });
+      // it runs; only the model isn't downloaded here
+      expect(answer).toMatchObject({ id: 1, error: 'model-load-failed' });
+    } finally { child.kill(); }
   });
 
   it('leaves the page reader able to run in a page, which has none of the bundle\'s helpers', async () => {

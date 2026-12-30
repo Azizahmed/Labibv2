@@ -78,7 +78,7 @@ describe('transcribe_audio', () => {
     try {
       writeFileSync(join(dir, 'note.ogg'), 'OggS....');
       await expect(core.services.agentBridge.transcribe(ctx(), join(dir, 'note.ogg'))).rejects.toThrow(
-        "The speech model isn't downloaded on this computer yet: ask the user to download it in Settings › Voice.",
+        "This computer couldn't get its speech model yet: try again in a minute, or ask the user to look at Settings › Voice.",
       );
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

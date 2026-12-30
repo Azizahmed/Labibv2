@@ -1441,8 +1441,9 @@ export const SettingsSchema = z.object({
    */
   globalInstructions: z.string().max(GLOBAL_INSTRUCTIONS_MAX).default(''),
   /**
-   * Speech on this computer (voice mode, dictation, Telegram voice notes): which speech-to-text model hears you
-   * (`sttModel`, see `VOICE_MODELS`), the language it should expect (`auto`: the app's own), and whether a Telegram
+   * Speech on this computer (voice mode, dictation, Telegram voice notes): the language it should expect (`auto`: LABIB:
+   * Arabic or English, told apart), which picks the model that hears it (`hearingModel`; `sttModel` only says it to a
+   * window showing a computer from before 2026-12-30), and whether a Telegram
    * voice message is answered with a voice note too (`telegramVoiceReplies`; the text always goes). LABIB: `ttsModel`
    * and `voice`, saved by older versions for the local voices, are left out: Labib's server reads replies aloud.
    */
@@ -1624,7 +1625,7 @@ export type AppUpdateStatus = z.infer<typeof AppUpdateStatusSchema>;
 
 /* ---------- voice: speech on this computer ---------- */
 /*
- * Speech-to-text and text-to-speech run on this computer with sherpa-onnx (CPU only), on models downloaded once on
+ * Speech-to-text runs on this computer (LABIB: TinyASR, or sherpa-onnx for other languages; CPU only), on models downloaded once on
  * first use into `<dataDir>/voice-models`. Any client (this window, a phone app, Telegram) sends audio to
  * `voice.transcribe` and gets text; `voice.speak` turns a reply into an OGG/Opus file every client plays.
  */

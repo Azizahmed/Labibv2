@@ -8,9 +8,14 @@
 // would have run the whole app's main code under plain Node). Built alone, it shares nothing with main, and
 // `checkVoiceHost` fails the build when the file reaches for anything but Node's own modules.
 import { builtinModules } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
+
+/** LABIB: TinyASR's builds, which the host reads from its own folder (voiceHostCore.ts `TINY_BUILDS`) */
+const TINY_BUILDS = ['tinyasr-relaxed.wasm', 'tinyasr.wasm'];
+const TINY_ASSETS = fileURLToPath(new URL('../../../labib/packages/dictation/assets/', import.meta.url));
 
 /** What the built host requires that it couldn't load from app.asar.unpacked: every specifier but Node's own modules. */
 export function voiceHostProblems(code) {
@@ -32,7 +37,7 @@ export function checkVoiceHost(file) {
   }
 }
 
-/** Builds src/main/voiceHost.ts into `<outDir>/voiceHost.js`, one CommonJS file with no chunks, and checks it. */
+/** Builds src/main/voiceHost.ts into `<outDir>/voiceHost.js`, one CommonJS file with no chunks, and checks it. LABIB: with TinyASR beside it. */
 export async function buildVoiceHost({ root, outDir, minify = true, logLevel = 'warn' }) {
   await build({
     configFile: false,
@@ -52,6 +57,7 @@ export async function buildVoiceHost({ root, outDir, minify = true, logLevel = '
   });
   const file = join(outDir, 'voiceHost.js');
   checkVoiceHost(file);
+  for (const name of TINY_BUILDS) copyFileSync(join(TINY_ASSETS, name), join(outDir, name));
   return file;
 }
 

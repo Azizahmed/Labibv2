@@ -9,7 +9,7 @@
  */
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { t } from '@appubot/chat-core';
-import type { VoiceAllowance, VoiceModelStatus } from '@appubot/protocol';
+import { DEFAULT_VOICE_STT_MODEL, type VoiceAllowance, type VoiceModelStatus } from '@appubot/protocol';
 import { useLang } from '../lang';
 import { HEARING_TITLE, SPOKEN_LANGUAGE_TITLE, SPOKEN_REPLIES_TITLE, speechMinutes, speechPrice } from './notice';
 
@@ -110,7 +110,7 @@ export function HearingSettings({ kit, model, reason, language, languages, onLan
         title={<>{t(live ? 'labib.hearing.notes' : 'labib.hearing.title')}</>}
         description={<>
           <span className="block">{reason ?? t(live ? 'labib.hearing.notes.about' : 'labib.hearing.about')}</span>
-          {model && model.phase === 'missing' ? <span className="mt-1 block text-note text-muted">{t(live ? 'labib.hearing.notes.missing' : 'labib.hearing.missing', { size: `⁨${size(model.bytes)}⁩` })}</span> : null}
+          {model && model.phase === 'missing' ? <span className="mt-1 block text-note text-muted">{t(model.id === DEFAULT_VOICE_STT_MODEL ? 'labib.hearing.notes.comes' : live ? 'labib.hearing.notes.missing' : 'labib.hearing.missing', { size: `⁨${size(model.bytes)}⁩` })}</span> : null}
           {model && model.phase === 'error' ? <span role="alert" className="mt-1 block text-note text-danger">{model.message ?? t('labib.speech.why.failed')}</span> : null}
         </>}
       >

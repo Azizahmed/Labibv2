@@ -20,6 +20,20 @@ export interface VoiceModelSpec {
 }
 
 export const VOICE_MODEL_SPECS: Record<VoiceModelId, VoiceModelSpec> = {
+  // LABIB: TinyASR's Arabic and English models, the voice detector it needs, and tinylid, which tells the two languages
+  // apart. Kept as they come (gzip), unpacked as they are loaded. The window's live dictation keeps its own copy of the
+  // first three (`labib/packages/dictation/src/packs.ts`): the same files, which a test there checks.
+  tinyasr: {
+    id: 'tinyasr',
+    dir: 'tinyasr-ar-en',
+    base: 'https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/',
+    files: [
+      { name: 'ar.tzf.gz', bytes: 31_288_207, sha256: '5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4' },
+      { name: 'en-ru-uk.tzf.gz', bytes: 33_400_935, sha256: '5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53' },
+      { name: 'silero_vad.onnx.gz', bytes: 1_936_861, sha256: '4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13' },
+      { name: 'tinylid.bin.gz', bytes: 3_878_012, sha256: '3c5a84e8ef21c8245f07a9fe1f3ea2c0bf1366b2a2db7ecc26668d491ecf8e79' },
+    ],
+  },
   // LABIB: Cohere Transcribe 2.0 Nano (Apache 2.0, 450M parameters, 14 languages), int4. No official sherpa-onnx export
   // exists yet (k2-fsa/sherpa-onnx issue 4418): this is the community package whose decoder loads on ONNX Runtime
   // 1.28.2, the one inside sherpa-onnx 2.0.x (the first layout crashed it), through the same Cohere interface. Each

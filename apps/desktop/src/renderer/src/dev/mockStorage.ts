@@ -40,7 +40,8 @@ function seed(empty: boolean): Record<StoragePartId, StorageEntry[]> {
     files: FILES.map(([name, bytes, botId, chat, age], i) => ({ id: `file_mock_${i}`, name, bytes, at: T0 - age, threadId: `th_mock_${i}`, botId, chat })),
     logs: Array.from({ length: 14 }, (_, i) => ({ id: `appubot-${day(i)}.log`, name: `appubot-${day(i)}.log`, bytes: [2_400_000, 880_000, 640_000, 1_120_000][i % 4]!, at: T0 - i * DAY })),
     voice: [
-      { id: 'cohere-transcribe-2-nano', name: 'Cohere Transcribe 2 Nano', bytes: 688_000_000, inUse: true },
+      { id: 'tinyasr', name: 'TinyASR', bytes: 70_504_015, inUse: true },
+      { id: 'cohere-transcribe-2-nano', name: 'Cohere Transcribe 2 Nano', bytes: 687_670_229 },
       { id: 'supertonic-3', name: 'supertonic-3', bytes: 398_863_908 }, // LABIB: a model Labib no longer has, left in the folder
     ],
     agents: [

@@ -1,7 +1,9 @@
 /**
- * Voice: speech for every client (this window, a phone app, Telegram). LABIB: this computer hears, with the one speech
- * model people get (`VOICE_MODELS`), on the CPU through sherpa-onnx in a host process of its own (`voiceHost`), a model
- * downloaded once into `<dataDir>/voice-models` and sha256-checked; what is heard here is sent nowhere. Labib's server
+ * Voice: speech for every client (this window, a phone app, Telegram). LABIB: this computer hears, on the CPU in a host
+ * process of its own (`voiceHost`): with TinyASR, which tells Arabic and English apart by itself and comes by itself the
+ * first time something has to be heard (70 MB; a cloud computer has nobody to press Download), or with Cohere Transcribe
+ * for another language picked in Settings › Voice (688 MB, only when asked for). Models are downloaded once into
+ * `<dataDir>/voice-models` and sha256-checked; what is heard here is sent nowhere. Labib's server
  * reads replies aloud (`voiceSpeech.ts`). Audio comes in as 16 kHz PCM, OGG/Opus (a Telegram voice note) or anything
  * the desktop decodes (`deps.decodeAudio`); replies go out as OGG/Opus (`audio/opus.ts`), or as WAV for a live
  * conversation. `warm` loads the model ahead and keeps it loaded while a conversation goes on (a lease the engine honours).
@@ -12,7 +14,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FileAttachment, SpeechLanguage, SpeechVoice, VoiceModelId, VoiceSttModelId, VoiceStatus } from '@appubot/protocol';
-import { VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_OFFER, VOICE_PCM_RATE, VOICE_WARM_MS, sttLanguageFor, voiceModelInfo } from '@appubot/protocol';
+import { DEFAULT_VOICE_STT_MODEL, VOICE_MAX_SECONDS, VOICE_MODELS, VOICE_OFFER, VOICE_PCM_RATE, VOICE_WARM_MS, hearingModel, hearsLanguage, sttLanguageFor, voiceModelInfo } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 // LABIB: cloud voice (voiceCloud.ts) and agents' homes outside the core's data (B.4)
 import { agentDirOf } from '../context';
@@ -50,12 +52,12 @@ export interface SpeakInput {
 export interface Reading { pcm16: Int16Array; sampleRate: number; durationMs: number; language: SpeechLanguage }
 export interface SpeakResult { audio: Uint8Array; mimeType: 'audio/ogg' | 'audio/wav'; durationMs: number; language: SpeechLanguage; /** LABIB: the cloud provider failed and this computer read it */ notice?: string }
 
-/** What runs the model: the sherpa-onnx host process (the app), or a fake (tests, `deps.voiceEngine`). */
+/** What runs the model: the voice host process (the app), or a fake (tests, `deps.voiceEngine`). */
 export interface VoiceEngine {
-  /** 16 kHz mono PCM → text */
-  transcribe(o: { pcm16: Int16Array; modelDir: string; language: string }): Promise<string>;
+  /** 16 kHz mono PCM → text. LABIB: `languages`: every one it may be, `language` first (TinyASR tells which) */
+  transcribe(o: { model: VoiceSttModelId; pcm16: Int16Array; modelDir: string; language: string; languages?: string[] }): Promise<string>;
   /** loads the model ahead of its first use (optional) */
-  warm?(o: { modelDir: string; language: string }): Promise<void>;
+  warm?(o: { model: VoiceSttModelId; modelDir: string; language: string; languages?: string[] }): Promise<void>;
   /** keeps the loaded model up for `ms` from now, even idle (optional) */
   hold?(ms: number): void;
   shutdown(): Promise<void>;
@@ -74,6 +76,10 @@ export type VoiceRuntime =
 const STATUS_MS = 250;
 /** recordings past this many bytes aren't decoded (180 s of WAV at 48 kHz stereo is ~35 MB) */
 const MAX_INPUT_BYTES = 40 * 1024 * 1024;
+/** LABIB: how long a recording waits for TinyASR's download before whoever asked is told to try again */
+const DOWNLOAD_WAIT_MS = 60_000;
+/** LABIB: the model a recording is heard with, and the languages it may be in, the likeliest first */
+interface Hearing { model: VoiceSttModelId; languages: string[] }
 
 const tag = (b: Uint8Array, at: number): string => (b.byteLength >= at + 4 ? String.fromCharCode(b[at]!, b[at + 1]!, b[at + 2]!, b[at + 3]!) : '');
 const isWav = (b: Uint8Array): boolean => tag(b, 0) === 'RIFF' && tag(b, 8) === 'WAVE';
@@ -107,8 +113,8 @@ export class VoiceService {
     });
   }
 
-  // LABIB (item 83, 2026-12-10): a live call needs no model here, so nothing is fetched by itself: the hearing model is
-  // for dictation and voice notes, downloaded when someone dictates or asks for it in Settings › Voice
+  // LABIB (item 83, 2026-12-10): a live call needs no model here, so nothing is fetched at the start: the hearing model is
+  // for dictation and voice notes, and comes with the first one (`modelHere`) or when asked for in Settings › Voice
   start(): void {
     this.store.sweep();
     const { supported, reason } = this.runtime();
@@ -132,15 +138,21 @@ export class VoiceService {
     return {
       supported,
       ...(reason ? { reason } : {}),
-      models: VOICE_MODELS.map((m) => ({ id: m.id, kind: 'stt', name: m.name, bytes: m.bytes, ...this.store.state(m.id) })),
+      // LABIB: a cloud computer runs TinyASR alone: it doesn't offer what it can't use
+      models: VOICE_MODELS.filter((m) => !supported || this.runtime(m.id).supported).map((m) => ({ id: m.id, kind: 'stt', name: m.name, bytes: m.bytes, ...this.store.state(m.id) })),
       busy: { stt: this.busy > 0, tts: false },
     };
   }
 
-  /** it can hear or speak now. LABIB: speaking needs no model (a reply Labib's server can't speak is shown as text) */
+  /**
+   * it can hear or speak now. LABIB: speaking needs no model (a reply Labib's server can't speak is shown as text), and
+   * TinyASR comes by itself with the first recording, so only another language's model has to be asked for first
+   */
   ready(kind: 'stt' | 'tts'): boolean {
     if (kind === 'tts' || (this.providers() && this.cloud.using(kind))) return true;
-    return this.runtime().supported && !!this.sttModel();
+    if (!this.runtime().supported) return false;
+    const { model } = this.hearing();
+    return model === DEFAULT_VOICE_STT_MODEL || (this.runtime(model).supported && this.store.onDisk(model));
   }
 
   /** this computer can hear speech at all */
@@ -149,7 +161,7 @@ export class VoiceService {
   }
 
   download(id: VoiceModelId): VoiceStatus {
-    const { supported, reason } = this.runtime();
+    const { supported, reason } = this.runtime(id);
     if (!supported) throw new RpcError('unsupported', reason ?? 'Voice is not available on this computer.');
     this.fetchModel(id);
     return this.status();
@@ -176,7 +188,7 @@ export class VoiceService {
   /** downloads the speech model if it is missing (`only: 'voice'`: nothing, Labib's server speaks) */
   prepare(only?: 'voice' | 'speech'): VoiceStatus {
     if (this.runtime().supported && only !== 'voice') {
-      const id = this.ctx.s.settings.get().voice.sttModel;
+      const id = this.hearing().model;
       const st = this.store.state(id).phase;
       if (st === 'missing' || st === 'error') this.fetchModel(id);
     }
@@ -192,15 +204,15 @@ export class VoiceService {
 
   /** LABIB: this computer's own hearing (`transcribe` before cloud voice) */
   private async transcribeHere(o: TranscribeInput): Promise<TranscribeResult> {
-    const model = this.runtime().supported ? this.sttModel() : null;
-    if (!model) throw new RpcError('voice_not_ready', 'The speech model is not downloaded yet. Download it in Settings › Voice.');
+    if (!this.runtime().supported) throw new RpcError('voice_not_ready', 'The speech model is not downloaded yet. Download it in Settings › Voice.');
     const pcm16 = await this.decode(o);
     const ms = durationMs(pcm16.length, VOICE_PCM_RATE);
     if (pcm16.length > VOICE_MAX_SECONDS * VOICE_PCM_RATE) {
       throw new RpcError('invalid_params', `Recordings can be ${VOICE_MAX_SECONDS / 60} minutes long at most.`);
     }
     if (!pcm16.length) return { text: '', durationMs: 0 };
-    const text = await this.running(() => this.engine().transcribe({ pcm16, modelDir: this.store.dir(model), language: this.sttLanguage(model, o.language) }));
+    const { model, languages } = await this.modelHere(this.hearing(o.language), o.language);
+    const text = await this.running(() => this.engine().transcribe({ model, pcm16, modelDir: this.store.dir(model), language: languages[0]!, languages }));
     return { text: text.replace(/\s+/g, ' ').trim(), durationMs: ms };
   }
 
@@ -215,12 +227,12 @@ export class VoiceService {
       this.speech.warm(/^[a-z]{2,3}$/.test(said) ? said : /^ar\b/i.test(this.ctx.deps.systemLanguage?.() ?? '') ? 'ar' : 'en', botId);
     }
     // a client that hears you itself asks for the voice alone (no speech model loaded for nothing)
-    const model = this.runtime().supported && only !== 'voice' ? this.sttModel() : null;
-    if (!model) return { stt: false, tts: false };
+    const { model, languages } = this.hearing();
+    if (only === 'voice' || !this.runtime(model).supported || !this.store.onDisk(model)) return { stt: false, tts: false };
     const engine = this.engine();
     engine.hold?.(VOICE_WARM_MS);
     try {
-      await engine.warm?.({ modelDir: this.store.dir(model), language: this.sttLanguage(model) });
+      await engine.warm?.({ model, modelDir: this.store.dir(model), language: languages[0]!, languages });
       return { stt: true, tts: false };
     } catch (e) {
       this.ctx.log.warn('voice: warming the speech model failed', errMsg(e));
@@ -277,39 +289,62 @@ export class VoiceService {
 
   /* ---------- internals ---------- */
 
-  /** whether this computer runs the speech model, and why not */
-  private runtime(): { supported: boolean; reason?: string } {
-    const rt = this.ctx.deps.voiceRuntime;
+  /**
+   * whether this computer runs a speech model, and why not. LABIB: TinyASR (the default) runs wherever the voice host
+   * does; only Cohere Transcribe needs sherpa-onnx's addon for this OS and chip
+   */
+  private runtime(id: VoiceModelId = DEFAULT_VOICE_STT_MODEL): { supported: boolean; reason?: string } {
     const none = (reason: string) => ({ supported: false, reason });
-    if (!rt) return none('Voice is not available in this build.');
-    if ('error' in rt) return none(rt.error);
-    if (!existsSync(rt.addonPath)) return none('The speech runtime is missing from this build.');
     if (!this.ctx.deps.voiceEngine && !(this.ctx.paths.voiceHostPath && existsSync(this.ctx.paths.voiceHostPath))) {
       return none('The speech runtime is missing from this build.');
     }
+    if (id === DEFAULT_VOICE_STT_MODEL) return { supported: true };
+    const rt = this.ctx.deps.voiceRuntime;
+    if (!rt) return none('Voice is not available in this build.');
+    if ('error' in rt) return none(rt.error);
+    if (!existsSync(rt.addonPath)) return none('The speech runtime is missing from this build.');
     return { supported: true };
   }
 
   /**
-   * The language the speech model is told to expect, from the request or Settings ('en-US' is 'en'). LABIB: the model
-   * must be told (it can't find the language itself): the computer's own when none was picked.
+   * LABIB: what hears a recording, by the language asked for or picked in Settings › Voice ('en-US' is 'en'). With none
+   * picked TinyASR tells which of its own it is, the computer's own language first.
    */
-  private sttLanguage(model: VoiceSttModelId, asked?: string): string {
-    return sttLanguageFor(model, asked ?? this.ctx.s.settings.get().voice.language, this.ctx.deps.systemLanguage?.());
+  private hearing(asked?: string, only?: VoiceSttModelId): Hearing {
+    const picked = asked ?? this.ctx.s.settings.get().voice.language;
+    const model = only ?? hearingModel(picked);
+    const first = sttLanguageFor(model, picked, this.ctx.deps.systemLanguage?.());
+    const sure = model !== DEFAULT_VOICE_STT_MODEL || hearsLanguage(model, picked);
+    return { model, languages: sure ? [first] : [first, ...voiceModelInfo(model).languages.filter((l) => l !== first)] };
   }
 
-  /** the speech model the settings pick, when it is downloaded */
-  private sttModel(): VoiceSttModelId | null {
-    const picked = this.ctx.s.settings.get().voice.sttModel;
-    return this.store.onDisk(picked) ? picked : null;
+  /**
+   * LABIB: `h` once its model is on this computer. TinyASR is fetched for the recording that needs it; where Cohere
+   * Transcribe is already here (from before 2026-12-30) that one hears meanwhile, so nobody waits.
+   */
+  private async modelHere(h: Hearing, asked?: string): Promise<Hearing> {
+    if (this.store.onDisk(h.model)) return h;
+    if (!this.runtime(h.model).supported) throw new RpcError('voice_not_ready', 'This computer hears Arabic and English only.');
+    if (h.model !== DEFAULT_VOICE_STT_MODEL) throw new RpcError('voice_not_ready', 'The speech model is not downloaded yet. Download it in Settings › Voice.');
+    const coming = this.store.download(h.model);
+    const before = VOICE_MODELS.find((m) => m.id !== h.model && this.runtime(m.id).supported && this.store.onDisk(m.id));
+    if (before) {
+      coming.catch(() => { /* the store keeps the error for status; logged there */ });
+      return this.hearing(asked, before.id);
+    }
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((ok) => { timer = setTimeout(ok, DOWNLOAD_WAIT_MS); });
+    try { await Promise.race([coming, late]); } catch (e) { throw new RpcError('voice_not_ready', errMsg(e)); } finally { clearTimeout(timer); }
+    if (!this.store.onDisk(h.model)) throw new RpcError('voice_not_ready', 'Labib is still downloading what it needs to hear you. Try again in a minute.');
+    return h;
   }
 
   private engine(): VoiceEngine {
     if (this.engineInstance) return this.engineInstance;
-    const rt = this.ctx.deps.voiceRuntime;
+    const rt = this.ctx.deps.voiceRuntime && 'addonPath' in this.ctx.deps.voiceRuntime ? this.ctx.deps.voiceRuntime : undefined;
     if (this.ctx.deps.voiceEngine) this.engineInstance = this.ctx.deps.voiceEngine;
-    else if (rt && 'addonPath' in rt && this.ctx.paths.voiceHostPath) {
-      this.engineInstance = new HostVoiceEngine({ hostPath: this.ctx.paths.voiceHostPath, addonPath: rt.addonPath, ...(rt.nodePath ? { execPath: rt.nodePath } : {}), log: this.ctx.log });
+    else if (this.ctx.paths.voiceHostPath) {
+      this.engineInstance = new HostVoiceEngine({ hostPath: this.ctx.paths.voiceHostPath, ...(rt ? { addonPath: rt.addonPath } : {}), ...(rt?.nodePath ? { execPath: rt.nodePath } : {}), log: this.ctx.log });
     } else throw new RpcError('unsupported', 'Voice is not available on this computer.');
     return this.engineInstance;
   }

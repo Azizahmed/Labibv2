@@ -12,7 +12,9 @@ import { pcmToWav, wavDecode } from '../audio/pcm';
 import { VOICE_MODEL_SPECS, markerOf } from './voiceModels';
 import type { VoiceEngine } from './voice';
 
-const NANO = 'cohere-transcribe-2-nano';
+const TINY = 'tinyasr'; // LABIB: what hears Arabic and English
+const NANO = 'cohere-transcribe-2-nano'; // the other languages
+const down = (async () => new Response('no', { status: 503 })) as unknown as typeof fetch;
 
 /** a model's files as they'd be after a download: sparse files of the right sizes and the marker */
 function placeModel(dataDir: string, id: VoiceModelId): void {
@@ -27,10 +29,10 @@ function placeModel(dataDir: string, id: VoiceModelId): void {
 const sine = (sec: number, rate: number, hz = 440) => Int16Array.from({ length: Math.round(sec * rate) }, (_, i) => Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 12000));
 
 class FakeEngine implements VoiceEngine {
-  heard: { pcm16: Int16Array; modelDir: string; language: string }[] = [];
+  heard: { model: string; pcm16: Int16Array; modelDir: string; language: string; languages?: string[] }[] = [];
   warmed: string[] = [];
   held: number[] = [];
-  async transcribe(o: { pcm16: Int16Array; modelDir: string; language: string }) { this.heard.push(o); return '  hello\n  world '; }
+  async transcribe(o: FakeEngine['heard'][number]) { this.heard.push(o); return '  hello\n  world '; }
   async warm(o: { modelDir: string; language: string }) { this.warmed.push(`${o.modelDir.split(/[\\/]/).pop()}:${o.language}`); }
   hold(ms: number) { this.held.push(ms); }
   async shutdown() {}
@@ -76,26 +78,65 @@ afterEach(async () => { await core?.stop(); rmSync(root, { recursive: true, forc
 
 describe('VoiceService', () => {
   it('says why it is unavailable without a runtime, and that models are missing', async () => {
-    const voice = await boot({ deps: { voiceRuntime: { error: 'Voice needs a 64-bit Mac, Windows or Linux computer.' } } });
+    const voice = await boot({ deps: { voiceEngine: undefined } });
     const st = voice.status();
     expect(st.supported).toBe(false);
-    expect(st.reason).toMatch(/64-bit/);
-    expect(st.models.map((m) => m.phase)).toEqual(['missing']);
+    expect(st.reason).toMatch(/missing from this build/);
+    expect(st.models.map((m) => m.phase)).toEqual(['missing', 'missing']);
     expect(voice.ready('stt')).toBe(false);
     expect(voice.hears()).toBe(false);
     expect(() => voice.download(NANO)).toThrow(RpcError);
     expect(voice.prepare().supported).toBe(false);
   });
 
-  it('is not ready without models', async () => {
-    const voice = await boot();
+  // LABIB: a cloud computer, or a chip sherpa-onnx has no build for
+  it('hears Arabic and English where sherpa-onnx is missing, and says so for the rest', async () => {
+    const voice = await boot({ models: [TINY], deps: { voiceRuntime: { error: 'Voice needs a 64-bit Mac, Windows or Linux computer.' } } });
+    expect(voice.status()).toMatchObject({ supported: true, models: [{ id: TINY, phase: 'ready' }] });
+    expect(voice.status().models).toHaveLength(1);
+    expect(voice.ready('stt')).toBe(true);
+    expect((await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' })).text).toBe('hello world');
+    await expect(voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'fr' })).rejects.toMatchObject({ code: 'voice_not_ready', message: expect.stringMatching(/Arabic and English only/) });
+    expect(() => voice.download(NANO)).toThrow(/64-bit/);
+  });
+
+  it('fetches TinyASR for the first recording, and says why when it can’t', async () => {
+    let asked = 0;
+    const voice = await boot({ deps: { fetch: (async () => { asked++; return new Response('no', { status: 503 }); }) as unknown as typeof fetch } });
     expect(voice.status().supported).toBe(true);
+    expect(voice.ready('stt')).toBe(true); // it comes by itself
+    expect(asked).toBe(0);
+    await expect(voice.transcribe({ audio: new Uint8Array(320), format: 'pcm16' })).rejects.toMatchObject({ code: 'voice_not_ready', message: expect.stringMatching(/503/) });
+    expect(asked).toBeGreaterThan(0);
+    expect(engine.heard).toEqual([]);
+  });
+
+  it('goes on with the model from before while TinyASR downloads', async () => {
+    const voice = await boot({ models: [NANO], deps: { fetch: down } });
+    await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'en' });
+    expect(engine.heard[0]).toMatchObject({ model: NANO, language: 'en', languages: ['en'] });
+    placeModel(join(root, 'data'), TINY);
+    await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'en' });
+    expect(engine.heard[1]).toMatchObject({ model: TINY, language: 'en', languages: ['en'] });
+  });
+
+  it('tells the languages apart only when none was picked, and leaves another language to its own model', async () => {
+    const voice = await boot({ models: [TINY] });
+    const hear = async (language?: string) => { await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', ...(language ? { language } : {}) }); return engine.heard.at(-1)!; };
+    expect(await hear()).toMatchObject({ model: TINY, languages: ['ar', 'en'] }); // the computer's own first
+    expect((await hear('ar')).languages).toEqual(['ar']);
+    core.services.settings.update({ voice: { ...core.services.settings.get().voice, language: 'en' } });
+    expect((await hear()).languages).toEqual(['en']);
+    core.services.settings.update({ voice: { ...core.services.settings.get().voice, language: 'de' } });
     expect(voice.ready('stt')).toBe(false);
-    await expect(voice.transcribe({ audio: new Uint8Array(320), format: 'pcm16' })).rejects.toMatchObject({ code: 'voice_not_ready' });
+    await expect(hear()).rejects.toMatchObject({ code: 'voice_not_ready', message: expect.stringMatching(/not downloaded yet/) });
+    placeModel(join(root, 'data'), NANO);
+    expect(voice.ready('stt')).toBe(true);
+    expect(await hear()).toMatchObject({ model: NANO, languages: ['de'] });
   });
 
   it('transcribes 16 kHz PCM, WAV and OGG/Opus', async () => {
-    const voice = await boot({ models: [NANO] });
+    const voice = await boot({ models: [TINY] });
     expect(voice.ready('stt')).toBe(true);
     expect(voice.ready('tts')).toBe(true);
     const pcm = sine(1.5, 16_000);
@@ -168,14 +209,14 @@ describe('VoiceService', () => {
   });
 
   it('warms the model on disk in the language it will hear, and holds it for a while', async () => {
-    const voice = await boot({ models: [NANO] });
+    const voice = await boot({ models: [TINY] });
     expect(await voice.warm()).toEqual({ stt: true, tts: false });
     expect(engine.held).toEqual([VOICE_WARM_MS]);
-    expect(engine.warmed).toEqual(['cohere-transcribe-2-nano-int4:ar']);
+    expect(engine.warmed).toEqual(['tinyasr-ar-en:ar']);
   });
 
   it('leaves the speech model alone for a client that hears by itself', async () => {
-    const voice = await boot({ models: [NANO] });
+    const voice = await boot({ models: [TINY] });
     expect(await voice.warm('voice')).toEqual({ stt: false, tts: false });
     expect(engine.warmed).toEqual([]);
     expect(await voice.warm('speech')).toEqual({ stt: true, tts: false });
@@ -199,7 +240,7 @@ describe('VoiceService', () => {
   });
 
   it('says it is busy while it hears', async () => {
-    const voice = await boot({ models: [NANO] });
+    const voice = await boot({ models: [TINY] });
     await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' });
     const busy = events.filter((e) => e.event === 'voice.status').map((e) => (e.payload as EventPayload<'voice.status'>).busy.stt);
     expect(busy).toEqual([true, false]);
@@ -219,23 +260,23 @@ describe('VoiceService', () => {
     }) as unknown as typeof fetch;
     const voice = await boot({ deps: { fetch: fakeFetch } });
     // a client that hears by itself needs nothing downloaded here
-    expect(voice.prepare('voice').models.map((m) => m.phase)).toEqual(['missing']);
-    expect(voice.prepare().models.map((m) => m.phase)).toEqual(['downloading']);
+    expect(voice.prepare('voice').models.map((m) => m.phase)).toEqual(['missing', 'missing']);
+    expect(voice.prepare().models.map((m) => m.phase)).toEqual(['downloading', 'missing']);
     const statuses = () => events.filter((e) => e.event === 'voice.status').map((e) => e.payload as EventPayload<'voice.status'>);
     const moving = () => statuses().some((s) => (s.models[0]!.progress ?? 0) > 0);
     for (let i = 0; i < 100 && !moving(); i++) await new Promise((r) => setTimeout(r, 20));
     expect(moving()).toBe(true);
-    await expect(voice.remove(NANO)).rejects.toMatchObject({ code: 'busy' });
-    expect(voice.cancel(NANO).models[0]!.phase).toBe('missing');
+    await expect(voice.remove(TINY)).rejects.toMatchObject({ code: 'busy' });
+    expect(voice.cancel(TINY).models[0]!.phase).toBe('missing');
     release();
     await new Promise((r) => setTimeout(r, 50));
-    expect(statuses().at(-1)!.models.map((m) => m.phase)).toEqual(['missing']);
-    expect((await voice.remove(NANO)).models[0]!.phase).toBe('missing');
+    expect(statuses().at(-1)!.models.map((m) => m.phase)).toEqual(['missing', 'missing']);
+    expect((await voice.remove(TINY)).models[0]!.phase).toBe('missing');
   });
 
   it('a failed download shows as an error', async () => {
-    const voice = await boot({ deps: { fetch: (async () => new Response('no', { status: 503 })) as unknown as typeof fetch } });
-    voice.download(NANO);
+    const voice = await boot({ deps: { fetch: down } });
+    voice.download(TINY);
     for (let i = 0; i < 50 && voice.status().models[0]!.phase !== 'error'; i++) await new Promise((r) => setTimeout(r, 10));
     const m = voice.status().models[0]!;
     expect(m.phase).toBe('error');

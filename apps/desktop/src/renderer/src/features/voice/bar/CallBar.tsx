@@ -4,8 +4,8 @@
 // (components/ui) and theme tokens. Settings: the bot's reasoning effort, the language it hears and the microphone
 // (LABIB: no voice to pick: Labib's server speaks). Hanging up ends voice mode, then the window closes (`onEnd`).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_VOICE_STT_MODEL, voiceModelInfo, type Bot, type Settings, type Thread } from '@appubot/protocol';
-import { heardLanguage } from '../models'; // LABIB
+import { type Bot, type Settings, type Thread } from '@appubot/protocol';
+import { heardLanguage, heardLanguages } from '../models'; // LABIB
 import { BotAvatar, Button, FIELD_LABEL, Select, SettingsSegmented, cn } from '../../../components/ui';
 import { Mic, MicOff, PhoneOff, ScrollText, Settings as SettingsIcon } from '../../../components/ui/icons';
 import { setThreadEffort, updateSettings, useThreadChoices } from '../../../lib/choices';
@@ -138,6 +138,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null }) {
   const voice = useStore((st) => st.settings?.voice);
+  const status = useStore((st) => st.voice); // LABIB
   const mics = useMicrophones();
   const [mic, setMic] = useState(() => micDeviceId() ?? 'default');
   if (!voice) return null;
@@ -147,8 +148,8 @@ export function CallSettings({ bot, thread }: { bot: Bot; thread: Thread | null 
     if (now) void updateSettings({ voice: { ...now.voice, ...patch } });
   };
   const efforts = thread?.efforts ?? [];
-  // LABIB: the languages the hearing model takes; 'auto' is Labib's own language, as it can't find it itself
-  const languages = ['auto', ...voiceModelInfo(DEFAULT_VOICE_STT_MODEL).languages];
+  // LABIB: the languages this computer hears; 'auto' is Labib's own language
+  const languages = ['auto', ...heardLanguages(status)];
 
   return (
     <div className="flex flex-col gap-3 px-3.5 py-3">

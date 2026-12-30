@@ -30,11 +30,12 @@ describe('the built voice host', () => {
     const outDir = mkdtempSync(join(tmpdir(), 'voice-host-'));
     dirs.push(outDir);
     const file = await buildVoiceHost({ root: DESKTOP, outDir, logLevel: 'silent' });
-    expect(readdirSync(outDir)).toEqual(['voiceHost.js']);
+    expect(readdirSync(outDir).sort()).toEqual(['tinyasr-relaxed.wasm', 'tinyasr.wasm', 'voiceHost.js']); // LABIB: TinyASR beside it
 
     // as voiceEngine.forkVoiceHost starts it, under plain Node instead of Electron-as-Node
     const child = fork(file, [], { serialization: 'advanced', stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
     let stderr = '';
+    const ask = (m: unknown) => new Promise<HostResponse>((res) => { child.once('message', (r) => res(r as HostResponse)); child.send(m as object); });
     child.stderr?.on('data', (d: Buffer) => { stderr += d.toString(); });
     try {
       const answer = await new Promise<HostResponse>((res, rej) => {
@@ -44,6 +45,8 @@ describe('the built voice host', () => {
       });
       // no sherpa-onnx addon here: the host is up and says so, rather than dying
       expect(answer).toMatchObject({ id: 7, error: 'runtime-unavailable' });
+      // LABIB: TinyASR's own code is in the file; only its model is missing here
+      expect(await ask({ id: 8, type: 'tiny.warm', modelDir: outDir, languages: ['ar'] })).toMatchObject({ id: 8, error: 'model-load-failed', detail: expect.stringMatching(/ENOENT.*\.gz/) });
     } finally {
       child.kill();
     }

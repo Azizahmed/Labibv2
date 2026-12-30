@@ -5,6 +5,7 @@
  *   <out>/bin/labib-headless      the command (`labib-headless --data … --bots …`), a shell script around node
  *   <out>/lib/headless.mjs        the core, the control API and the heartbeat, bundled (apps/desktop/src/main/core with them)
  *   <out>/lib/bridge.mjs          the MCP bridge the agents are started with (packages/mcp-bridge)
+ *   <out>/lib/voiceHost.cjs       the process that hears voice notes (voiceHost.mjs), TinyASR's .wasm files beside it
  *   <out>/package.json            what stays outside the bundle: Cua's driver (native) and the two ACP adapters, which
  *                                 the agent runtime starts as programs of their own
  *   <out>/node_modules            with --install: those, installed (npm; Cua brings its Linux driver as an optional package)
@@ -18,6 +19,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { BUNDLE } from './bundleOptions.mjs';
+import { packVoiceHost } from './voiceHost.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgDir = resolve(here, '..');
@@ -45,6 +47,8 @@ await build({
   external: [...EXTERNAL, 'bufferutil', 'utf-8-validate'],
   logLevel: 'info',
 });
+
+await packVoiceHost(join(out, 'lib'));
 
 const dependencies = Object.fromEntries(EXTERNAL.map((n) => {
   const v = desktop.dependencies[n];

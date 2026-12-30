@@ -1,4 +1,5 @@
 /**
+ * (`VOICE_MODEL_SPECS.tinyasr` in @appubot/protocol has the same files for the computer and the phone; a test compares them.)
  * The files live dictation downloads, once: TinyASR's Arabic and English models and the voice detector it needs
  * (Apache 2.0 and MIT). Each comes from one fixed commit of TinyASR's repository and is checked by its sha256.
  * raw.githubusercontent.com is the one outside address both the desktop window and the web version may already read.

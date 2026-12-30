@@ -19,7 +19,7 @@ describe('voice settings saved by another version', () => {
     for (const sttModel of ['whisper-turbo', 'a-newer-model']) {
       const s = load({ sttModel, language: 'en', ttsModel: 'kokoro-en', voice: 'af_heart', telegramVoiceReplies: false });
       expect(s.theme).toBe('dark');
-      expect(s.voice).toEqual({ sttModel: 'cohere-transcribe-2-nano', language: 'en', telegramVoiceReplies: false });
+      expect(s.voice).toEqual({ sttModel: 'tinyasr', language: 'en', telegramVoiceReplies: false });
     }
   });
 });

@@ -10,6 +10,7 @@ import { delimiter, dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { errMsg, silentLogger, type Logger } from '../util';
+import type { VoiceSttModelId } from '@appubot/protocol';
 import type { VoiceEngine } from './voice';
 import type { HostErrorCode, HostRequest, HostResponse } from './voiceHostCore';
 
@@ -157,7 +158,8 @@ export class HostConnection {
 
 export interface HostVoiceEngineOptions {
   hostPath: string;
-  addonPath: string;
+  /** LABIB: sherpa-onnx's, for the languages TinyASR doesn't hear (unsent: this computer has none) */
+  addonPath?: string;
   /** the Node that runs the hosts (unsent: this process's own) */
   execPath?: string;
   log?: Logger;
@@ -174,14 +176,23 @@ export class HostVoiceEngine implements VoiceEngine {
     this.host = new HostConnection({ name: 'stt', spawn, idleMs: o.idleMs, log: o.log });
   }
 
-  async transcribe(o: { pcm16: Int16Array; modelDir: string; language: string }): Promise<string> {
-    const res = await this.host.request({ type: 'transcribe', addonPath: this.o.addonPath, modelDir: o.modelDir, language: o.language, pcm16: o.pcm16 }, STT_TIMEOUT_MS);
+  async transcribe(o: { model: VoiceSttModelId; pcm16: Int16Array; modelDir: string; language: string; languages?: string[] }): Promise<string> {
+    const res = await this.host.request(o.model === 'tinyasr' // LABIB: TinyASR
+      ? { type: 'tiny.transcribe', modelDir: o.modelDir, languages: o.languages ?? [o.language], pcm16: o.pcm16 }
+      : { type: 'transcribe', addonPath: this.addon(), modelDir: o.modelDir, language: o.language, pcm16: o.pcm16 }, STT_TIMEOUT_MS);
     if (!('text' in res)) throw new VoiceEngineError('inference-failed', 'voice host answered without text');
     return res.text;
   }
 
-  async warm(o: { modelDir: string; language: string }): Promise<void> {
-    await this.host.request({ type: 'warm', addonPath: this.o.addonPath, modelDir: o.modelDir, language: o.language }, STT_TIMEOUT_MS);
+  async warm(o: { model: VoiceSttModelId; modelDir: string; language: string; languages?: string[] }): Promise<void> {
+    await this.host.request(o.model === 'tinyasr' // LABIB: TinyASR
+      ? { type: 'tiny.warm', modelDir: o.modelDir, languages: o.languages ?? [o.language] }
+      : { type: 'warm', addonPath: this.addon(), modelDir: o.modelDir, language: o.language }, STT_TIMEOUT_MS);
+  }
+
+  private addon(): string {
+    if (!this.o.addonPath) throw new VoiceEngineError('runtime-unavailable', 'no sherpa-onnx on this computer');
+    return this.o.addonPath;
   }
 
   hold(ms: number): void { this.host.hold(Date.now() + ms); }

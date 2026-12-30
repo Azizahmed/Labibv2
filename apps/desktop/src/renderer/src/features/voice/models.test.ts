@@ -1,19 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { VOICE_MODELS, type Settings, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
-import { clock, downloadProgress, modelSize, neededModels, readiness } from './models';
+import { clock, downloadProgress, heardLanguage, heardLanguages, modelSize, neededModels, readiness } from './models';
 
-const nano = VOICE_MODELS[0]!;
+const tiny = VOICE_MODELS[0]!;
 const status = (patch: Partial<VoiceModelStatus> = {}): VoiceStatus => ({
   supported: true,
   busy: { stt: false, tts: false },
-  models: [{ id: nano.id, kind: 'stt', name: nano.name, bytes: nano.bytes, phase: 'missing', progress: null, message: null, ...patch }],
+  models: [{ id: tiny.id, kind: 'stt', name: tiny.name, bytes: tiny.bytes, phase: 'missing', progress: null, message: null, ...patch }],
 });
-const settings = { voice: { sttModel: 'cohere-transcribe-2-nano', language: 'auto', telegramVoiceReplies: true } } as Pick<Settings, 'voice'>;
+const settings = { voice: { sttModel: 'tinyasr', language: 'auto', telegramVoiceReplies: true } } as Pick<Settings, 'voice'>;
 
 describe('voice models', () => {
   it('needs only the hearing model people get', () => {
-    expect(neededModels(status(), settings).map((m) => m.id)).toEqual(['cohere-transcribe-2-nano']);
+    expect(neededModels(status(), settings).map((m) => m.id)).toEqual(['tinyasr']);
     expect(neededModels(null, settings)).toEqual([]);
+  });
+
+  // LABIB: TinyASR for Arabic and English, the Nano for the languages only it takes
+  it('goes by the language spoken, and offers only what that computer hears', () => {
+    const both = { ...status(), models: VOICE_MODELS.map((m) => ({ id: m.id, kind: 'stt' as const, name: m.name, bytes: m.bytes, phase: 'missing' as const, progress: null, message: null })) };
+    const speaking = (language: string) => ({ voice: { ...settings.voice, language } });
+    expect(neededModels(both, speaking('en')).map((m) => m.id)).toEqual(['tinyasr']);
+    expect(neededModels(both, speaking('fr')).map((m) => m.id)).toEqual(['cohere-transcribe-2-nano']);
+    expect(heardLanguage(speaking('fr').voice, 'ar')).toBe('fr');
+    expect(heardLanguage(speaking('auto').voice, 'en')).toBe('en');
+    expect(heardLanguages(status())).toEqual(['ar', 'en']); // a cloud computer
+    expect(heardLanguages(both)).toHaveLength(14);
   });
 
   // LABIB: a computer that wasn't updated yet still lists its old models, and hears with the one its settings name

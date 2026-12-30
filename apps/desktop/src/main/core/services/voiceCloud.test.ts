@@ -60,7 +60,7 @@ const log: Logger = {
 
 async function boot(o: { models?: VoiceModelId[]; lang?: string; timeoutMs?: number } = {}) {
   const dataDir = join(root, 'data');
-  for (const id of o.models ?? ['cohere-transcribe-2-nano']) placeModel(dataDir, id);
+  for (const id of o.models ?? ['tinyasr']) placeModel(dataDir, id);
   engine = new FakeEngine();
   core = createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },
@@ -292,6 +292,7 @@ describe('cloud voice: falling back to Labib', () => {
 
   it('says both when the provider fails and Labib can’t either', async () => {
     const voice = await boot({ models: [] });
+    core.ctx.deps.fetch = (async () => new Response('no', { status: 503 })) as unknown as typeof fetch; // no download of the hearing model
     voice.speech.read = async () => { throw new RpcError('voice_unavailable', 'The voice isn’t available right now.'); };
     reply = (_q, res) => { res.writeHead(503); res.end(); };
     addProvider('openai');
