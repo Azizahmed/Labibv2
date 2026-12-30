@@ -24,6 +24,8 @@ import {
 
 /** how often the computer's models are kept loaded while a call runs through it (`VOICE_WARM_MS` is 45 s) */
 const WARM_EVERY_MS = 20_000;
+/** how long a call waits for its words to reach the computer */
+const SEND_WAIT_MS = 30_000;
 
 export type CallStoreState = CallState & {
   botId: string | null;
@@ -132,8 +134,11 @@ async function startTurnCall(botId: string, threadId: string | null, liveFallbac
     // LABIB: in the call's thread, the bot's voice conversation (wave 4), never its chat
     send: async (text, thread) => {
       const res = await sendToBot(botId, text, undefined, thread ?? undefined);
-      if (!res?.replyId) throw new Error('send');
-      return { threadId: res.threadId, replyId: res.replyId };
+      if (!res?.arrived) throw new Error('send');
+      // it goes through the queue of messages; one that isn't at the computer by then still goes, but the call says so
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('send')), SEND_WAIT_MS); });
+      return Promise.race([res.arrived, late]).finally(() => clearTimeout(timer));
     },
     // LABIB: false when the question is gone (Labib restarted since): the call sends the words as a message
     answer: async (questionId, text) => {

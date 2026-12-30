@@ -1206,6 +1206,7 @@ export function pumpOutbox(now = Date.now()): void {
             break;
           }
           markOutboxItemFailed(still);
+          arrivals.get(cur.localId)?.failed();
         }
       }
     } finally {
@@ -1232,6 +1233,15 @@ async function flushBotSend(l: ComputerLink, item: QueuedBotSend): Promise<void>
   }
   const res = await l.call('chat.send', { threadId, text: item.text, clientId: item.localId });
   patchData((d) => settleSend(d, threadId, item.localId, res.userMessage, res.agentMessageId));
+  arrivals.get(item.localId)?.ok({ threadId, replyId: res.agentMessageId });
+}
+
+/** who waits for a message to reach the computer (a call reads the reply aloud, so it needs to know which one it is) */
+const arrivals = new Map<string, { ok(at: Arrived): void; failed(): void }>();
+function arrival(localId: string): Promise<Arrived> {
+  const p = new Promise<Arrived>((ok, no) => arrivals.set(localId, { ok, failed: () => no(new Error('send')) })).finally(() => arrivals.delete(localId));
+  p.catch(() => undefined); // most senders don't wait
+  return p;
 }
 
 async function flushGroupSend(l: ComputerLink, item: QueuedGroupSend): Promise<void> {
@@ -1314,10 +1324,11 @@ export async function sendToBot(botId: string, text: string, retryId?: string, i
     return { ...st, data, failedSends, outbox };
   });
 
+  const arrived = arrival(localId);
   keepLocalCacheSoon();
   wakeLinkForSend();
   pumpOutbox(now);
-  return { threadId };
+  return { threadId, arrived };
 }
 
 /** Send a failed message again (works even while offline/waking: re-queues it). */
@@ -1331,8 +1342,10 @@ export async function retrySend(localId: string): Promise<void> {
   if (text && botId) await sendToBot(botId, text, localId, threadId);
 }
 
-/** Where a message went: its chat, and the bot's reply to it (none when it answered a question). */
-export interface Sent { threadId: string; replyId?: string }
+/** a message on the computer: its real chat (a new agent's chat is made as its first message goes), and the bot's reply to it */
+export interface Arrived { threadId: string; replyId: string }
+/** Where a message went: its chat, and when it reaches the computer (none when it answered a question). */
+export interface Sent { threadId: string; arrived?: Promise<Arrived> }
 
 /** A call to the active computer (voice mode's `voice.*`, a form's `chat.answerForm`); fails when there is no line. */
 export function callComputer<M extends MethodName>(method: M, params?: MethodParams<M>, opts?: { timeoutMs?: number; background?: boolean }): Promise<MethodResult<M>> {
