@@ -22,6 +22,7 @@
     "@labib/avatar": "workspace:*",
     "@labib/brand": "workspace:*",
     "@labib/catalogue": "workspace:*",
+    "@labib/dictation": "workspace:*",
     "@labib/genui": "workspace:*",
     "@labib/notes": "workspace:*",
     "@labib/outward": "workspace:*",

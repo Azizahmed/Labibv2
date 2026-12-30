@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { defaultPhoneVoice } from './phoneModels';
 import { phonePack } from './phonePack';
 
 const MOBILE = join(__dirname, '..', '..', '..');
@@ -53,6 +54,7 @@ describe('no espeak-ng in the phone app (#37)', () => {
   });
 
   test('the phone downloads no voice, and so none of espeak-ng’s data', () => {
-    expect(phonePack({ available: true, memoryBytes: 6e9 }).map((x) => x.id)).toEqual(['cohere-transcribe-2-nano']);
+    const ids = (language: string, tiny: boolean) => phonePack({ available: true, memoryBytes: 6e9, tiny }, { ...defaultPhoneVoice(), language }).map((x) => x.id);
+    expect([ids('auto', true), ids('fr', true), ids('auto', false)]).toEqual([['tinyasr'], ['cohere-transcribe-2-nano'], ['cohere-transcribe-2-nano']]);
   });
 });

@@ -56,6 +56,8 @@ asarUnpack:
   # self-contained file (scripts/voiceHost.mjs checks it at build time): nothing else of out/main is unpacked beside it
   - "**/node_modules/sherpa-onnx-*/**"
   - "out/main/voiceHost.js"
+  # LABIB: the hearing model's engine, read by the host from beside it
+  - "out/main/tinyasr*.wasm"
 mac:
   category: public.app-category.productivity
   # the Swift helper (computer use, teach mode) is macOS only

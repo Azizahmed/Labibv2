@@ -12,7 +12,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { lstat, readdir, rm, stat, statfs } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { VOICE_MODEL_SPECS, providerBase, type DiskInfo, type MethodResult, type Settings, type StorageEntry, type StorageItem, type StoragePartId, type StorageSummary, type VoiceModelId } from '@appubot/protocol';
+import { VOICE_MODEL_SPECS, hearingModel, providerBase, type DiskInfo, type MethodResult, type Settings, type StorageEntry, type StorageItem, type StoragePartId, type StorageSummary, type VoiceModelId } from '@appubot/protocol';
 import type { CoreCtx } from '../context';
 // LABIB: B.4: agents run as user labib with homes outside the core's data (agentDirOf)
 import { agentDirOf } from '../context';
@@ -321,8 +321,9 @@ export class StorageService {
   private async voiceEntries(): Promise<StorageEntry[]> {
     const st = this.ctx.s.voice.status();
     const v = this.ctx.s.settings.get().voice;
-    // LABIB: a speech service by API (voice.cloud's stt, a provider id) in place of this computer's model
-    const used = st.supported && !v.cloud?.stt ? v.sttModel : undefined;
+    // LABIB: a speech service by API (voice.cloud's stt, a provider id) in place of this computer's model; the model of the
+    // language spoken, or the one that hears until that one is here
+    const used = st.supported && !v.cloud?.stt ? [hearingModel(v.language), ...st.models.map((m) => m.id)].find((id) => st.models.some((m) => m.id === id && m.phase === 'ready')) : undefined;
     const out: StorageEntry[] = st.models.filter((m) => m.phase === 'ready').map((m) => ({ id: m.id, name: m.name, bytes: m.bytes, ...(m.id === used ? { inUse: true } : {}) }));
     for (const name of await this.oldVoiceFolders()) {
       const dir = join(this.voiceRoot(), name);

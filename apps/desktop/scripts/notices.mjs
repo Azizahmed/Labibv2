@@ -63,8 +63,9 @@ const ORIGIN = (() => {
   return { name: field('name'), url: field('url'), used: field('used'), notice: texts.notice.trim(), license: texts.license.trim() };
 })();
 
-/** The speech model dictation downloads on first use (from Hugging Face; not part of the app). LABIB: the one people get. */
+/** The speech models downloaded on first use (not part of the app). LABIB: TinyASR hears Arabic and English, the other one the rest. */
 const MODELS = [
+  { name: 'TinyASR', by: 'Telegram Messenger', license: 'Apache 2.0', url: 'https://huggingface.co/TelegramMessenger/TinyASR', note: 'With Silero VAD (MIT).' },
   { name: 'Cohere Transcribe 2 Nano', by: 'Cohere Labs', license: 'Apache 2.0', url: 'https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano', note: 'Converted to ONNX (int4) by whisperian, laid out for sherpa-onnx by Sporer and choppli.' },
 ];
 

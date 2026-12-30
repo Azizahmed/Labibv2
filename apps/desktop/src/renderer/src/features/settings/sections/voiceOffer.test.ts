@@ -13,10 +13,10 @@ import { VoiceSection } from './Voice';
 
 // a computer that wasn't updated yet still sends its old picks
 const settings = { voice: { sttModel: 'parakeet-v3', ttsModel: 'kokoro-en', voice: 'af_heart', language: 'auto', telegramVoiceReplies: false } } as unknown as Settings;
-const nano = VOICE_MODELS[0]!;
+const tiny = VOICE_MODELS[0]!;
 const hears = (phase: 'ready' | 'missing'): VoiceStatus => ({
   supported: true, busy: { stt: false, tts: false },
-  models: [{ id: nano.id, kind: 'stt', name: nano.name, bytes: nano.bytes, phase, progress: null, message: null }],
+  models: [{ id: tiny.id, kind: 'stt', name: tiny.name, bytes: tiny.bytes, phase, progress: null, message: null }],
 });
 const minutes = (usedSeconds: number, bought = 0): VoiceAllowance => ({
   signedIn: true,
@@ -44,14 +44,14 @@ describe('Settings › Voice', () => {
     expect(out).toContain('Dictation');
     expect(out).toContain('Ready');
     expect(out).toContain('The language you speak');
-    for (const gone of ['Cohere', 'Parakeet', 'Whisper', 'Kokoro', 'Supertonic', 'Nabra', 'Cloud voices', 'Add a provider', 'Speech model', 'Voice model', 'Storage']) expect(out).not.toContain(gone);
+    for (const gone of ['TinyASR', 'Cohere', 'Parakeet', 'Whisper', 'Kokoro', 'Supertonic', 'Nabra', 'Cloud voices', 'Add a provider', 'Speech model', 'Voice model', 'Storage']) expect(out).not.toContain(gone);
   });
 
   it('offers the one download when hearing isn’t here yet', () => {
     setLocale('en');
     const out = draw(hears('missing'));
     // LABIB (item 83): the download is for dictation, and a live call doesn't need it
-    expect(out).toContain('An optional one-time download (688 MB), for dictation only.');
+    expect(out).toContain('A one-time download (71 MB). It also starts by itself with the first voice note.');
     expect(out).toContain('Live calls don’t need this download.');
     expect(out).toContain('Download');
   });

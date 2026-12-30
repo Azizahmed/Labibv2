@@ -171,6 +171,8 @@ describe('mobile instant startup and offline/waking outbox', () => {
     expect(sendCall!.params).toMatchObject({ threadId: 't1', text: 'صباح الخير' });
     expect(r.get().outbox.items).toHaveLength(0);
     expect(r.get().data.messages['t1']?.some((m) => m.id === 'u_real')).toBe(true);
+    // a call reads the reply aloud: it is told which one it is
+    await expect(sent!.arrived).resolves.toMatchObject({ threadId: 't1', replyId: expect.any(String) });
   });
 
   test('sending to a brand-new bot with no thread yet queues under a local thread and migrates on hello', async () => {

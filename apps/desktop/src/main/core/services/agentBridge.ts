@@ -30,7 +30,8 @@ const HEAR_MAX_BYTES = 100 * 1024 * 1024;
 const OGG_EXT = new Set(['ogg', 'oga', 'opus']);
 /** what the bot is told when a voice model is missing: something only the user can fix */
 const NOT_READY = {
-  stt: "The speech model isn't downloaded on this computer yet: ask the user to download it in Settings › Voice.",
+  // LABIB: it comes by itself; what is left is a slow or missing connection, or another language's model
+  stt: "This computer couldn't get its speech model yet: try again in a minute, or ask the user to look at Settings › Voice.",
   tts: "The voice model isn't downloaded on this computer yet: ask the user to download it in Settings › Voice.",
 } as const;
 

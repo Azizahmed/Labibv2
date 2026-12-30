@@ -158,10 +158,18 @@ never said `home` is shown as before.
 ## Voice
 
 The phone hears as the desktop does (apps/desktop/src/renderer/src/features/voice, main/core/services/voice*), with the
-same one speech model, **Cohere Transcribe 2 Nano**: the desktop's pinned files on Android, a Core ML copy on iOS
-(`IOS_COHERE_NANO_SPEC`, src/core/voice/langDetect.ts), each checked by sha256. Nobody picks it or sees it named. On Android
-a small Whisper model tells which language is spoken (`LID_FILES`). Until the model is there the phone hears through its
-computer (`voice.transcribe`) and says so.
+same models by the same rule: the language decides, and nobody picks a model or sees it named (`phoneHearing`,
+src/core/voice/phoneModels.ts). On Android **TinyASR** hears Arabic and English and tells them apart by itself (70 MB), and
+**Cohere Transcribe 2 Nano** hears the other languages (688 MB), both from the desktop's pinned files. An iPhone has only
+Nano, as a Core ML copy (`IOS_COHERE_NANO_SPEC`, src/core/voice/langDetect.ts). Every file is checked by sha256. Until its
+model is there the phone hears with the one an earlier build downloaded, or through its computer (`voice.transcribe`),
+and says so.
+
+Dictation with TinyASR is live (src/core/voice/liveDictation.ts): the words show while they are said, and the text kept at
+the end is a second reading of the whole recording.
+
+TinyASR's Android library is ours and checked in (`modules/labib-voice/android/tinyasr`, about 1 MB for arm64-v8a and for
+x86_64). `tinyasr/build.sh` makes it again from the pinned commit with Rust and the NDK. Other ABIs have none and use Nano.
 
 The phone reads nothing itself. Replies are read by Labib's server, asked through the paired computer (`voice.speak`).
 The models and voices of earlier builds (Nemotron, Kokoro, Nabra) were taken out on 2026-12-28. Their files on a phone
@@ -171,8 +179,8 @@ its Delete frees them.
 ### No model in the app: downloaded after install
 
 The APK carries the speech engine (sherpa-onnx, onnxruntime) but no model, so it stays small. What the phone downloads
-(src/core/voice/phonePack.ts) is the one speech model, about 688 MB. Every file comes from a pinned Hugging Face revision
-and is checked by sha256. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte)
+(src/core/voice/phonePack.ts) is the one model of the picked language: 70 MB, or 688 MB for a language only Nano hears.
+Picking such a language asks again before it downloads. Every file comes from a pinned revision and is checked by sha256. Silero VAD (2.3 MB, Silero's own repository at its v5.1 commit, the desktop's file byte for byte)
 downloads the first time the microphone opens, whichever side hears.
 
 - **Asked first.** The first call or dictation shows a sheet (src/ui/voice/VoiceSetup.tsx): why it downloads,
@@ -190,13 +198,14 @@ downloads the first time the microphone opens, whichever side hears.
 
 APK size (2026-11-30, with and without Silero VAD inside; nothing else in the APK changed): the debug APK of every ABI
 406.4 MB → 404.5 MB, a release APK for arm64-v8a 72.3 MB → 70.4 MB. The model the phone downloads instead is
-about 688 MB (+2.3 MB of VAD). What is left of the APK's size is
+70 MB (+2.3 MB of VAD). What is left of the APK's size is
 mostly the engines (onnxruntime 22 MB and sherpa-onnx 4.6 MB per ABI) and React Native.
 
 | Part | Where |
 |---|---|
 | The manifest (files, URLs, sha256, folders), `VOICE_MODEL_SPECS` | `@appubot/protocol` `voiceModelFiles.ts`, shared with the desktop (not copied) |
 | sherpa-onnx 2.0.0 (the desktop's version, Apache-2.0; it has no espeak-ng) for Android | `modules/labib-voice` (Expo Modules, Kotlin): the recognizer, Silero VAD v5 (the desktop's own file, downloaded), 16 kHz capture with echo cancelling, playback with levels and ducking, audio focus, downloads that resume and check sha256 |
+| TinyASR for Android | `modules/labib-voice` `Tiny.kt`, `TinyNative.kt`, `android/tinyasr/jni.c`; live dictation in src/core/voice/liveDictation.ts |
 | VAD, segmenter, hearing, turn detector, end of turn, barge-in, speakable pieces | the desktop's own files, imported by path (src/core/voice/shared.ts) |
 | The download, its consent and resume; Silero VAD's pinned file | src/core/voice/phonePack.ts |
 | The call loop and the speaker queue | ported from the desktop (src/core/voice/call.ts, speaker.ts) |
@@ -234,7 +243,7 @@ An emulator has no voice to hear, so a debug build can take a WAV file as its mi
 
 ```sh
 adb push en.wav /data/local/tmp/ && adb shell "run-as sa.labib.app sh -c 'mkdir -p files/voice-test && cp /data/local/tmp/en.wav files/voice-test/'"
-adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, prints timings
+adb shell am start -d 'labib://voice-test?run=1'                       # hears en.wav/ar.wav, whole and as a live dictation, prints timings
 adb shell am start -d 'labib://voice-test?mic=en&call=<bot id>'        # a call in which en.wav is what you say
 ```
 

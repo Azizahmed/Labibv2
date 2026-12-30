@@ -1,6 +1,6 @@
 /**
  * Live calls and dictation, as people see them (logged items 76, 77 and 83): a live call talks through Labib's server
- * within the account's minutes (item 83, 2026-12-10) and needs nothing downloaded; one hearing model nobody picks
+ * within the account's minutes (item 83, 2026-12-10) and needs nothing downloaded; a hearing model nobody picks
  * hears dictation and voice notes on the device. Plain data with no
  * window, so the main process words its notices from the same table (`notice.ts`).
  */
@@ -50,6 +50,8 @@ export const VOICE_SPEECH_EN: Record<string, string> = {
   'labib.hearing.notes': 'Voice notes and other languages',
   'labib.hearing.notes.about': 'Voice notes, and dictation in other languages, are turned into text on the computer your agents work on. Live calls don’t need this download.',
   'labib.hearing.notes.missing': 'An optional one-time download ({size}).',
+  // Arabic and English: the model comes by itself
+  'labib.hearing.notes.comes': 'A one-time download ({size}). It also starts by itself with the first voice note.',
   'labib.hearing.language': 'The language you speak',
   'labib.hearing.language.about': 'Labib listens for this language when you dictate. Pick the one you speak most.',
   'labib.hearing.language.app': 'Same as Labib ({name})',
@@ -95,6 +97,7 @@ export const VOICE_SPEECH_AR: Record<string, string> = {
   'labib.hearing.notes': 'الملاحظات الصوتية واللغات الأخرى',
   'labib.hearing.notes.about': 'تتحوّل الملاحظات الصوتية والإملاء باللغات الأخرى إلى نص على الكمبيوتر الذي يعمل عليه وكلاؤك. ولا تحتاج المكالمات المباشرة إلى هذا التنزيل.',
   'labib.hearing.notes.missing': 'تنزيل اختياري لمرة واحدة ({size}).',
+  'labib.hearing.notes.comes': 'تنزيل لمرة واحدة ({size})، ويبدأ تلقائيا مع أول ملاحظة صوتية.',
   'labib.hearing.language': 'اللغة التي تتحدث بها',
   'labib.hearing.language.about': 'لغة الكلام أثناء الإملاء.',
   'labib.hearing.language.app': 'مثل لغة لبيب ({name})',

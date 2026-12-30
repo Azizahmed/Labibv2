@@ -11,8 +11,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Speech to text on the phone: the desktop's voice host (apps/desktop/.../voiceHostCore.ts `transcribe`) in Kotlin, with
- * the one model people hear with, Cohere Transcribe 2 Nano: the same config, the same cutting of long recordings at
+ * Speech to text on the phone in the languages TinyASR (`Tiny`) doesn't take: the desktop's voice host (apps/desktop/.../voiceHostCore.ts `transcribe`) in Kotlin, with
+ * Cohere Transcribe 2 Nano: the same config, the same cutting of long recordings at
  * their quietest moments and the same silence after each part (so its last words aren't dropped), and the same clean-up
  * of what comes back. One recognizer is kept loaded. Not thread-safe: the module runs it on one thread of its own.
  */

@@ -95,7 +95,7 @@ afterEach(async () => { await core?.stop(); fake?.close(); rmSync(root, { recurs
 describe('a live call: the line', () => {
   it('starts in the bot’s voice conversation as the account, with one tool, and needs no speech model', async () => {
     const c = await calling();
-    expect(core.services.voice.ready('stt')).toBe(false);
+    expect(core.services.voice.status().models.every((m) => m.phase === 'missing')).toBe(true);
     expect(core.services.threads.get(c.threadId)).toMatchObject({ botId: c.bot.id, voice: true });
     expect(c.server.url).toBe('wss://cloud.test/v1/voice/live');
     // the account's session goes as a bearer, never in the address

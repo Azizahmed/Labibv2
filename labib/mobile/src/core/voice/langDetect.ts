@@ -1,26 +1,10 @@
 /**
- * Overlapped Arabic/English spoken-language detection for Cohere Transcribe 2 Nano (both Android ONNX and iOS Core ML).
+ * Overlapped Arabic/English spoken-language detection for Cohere Transcribe 2 Nano on an iPhone, by Apple's own speech
+ * recognition (TinyASR, on Android, tells the two apart by itself).
  * Runs LID concurrently while the user is still speaking (as soon as ~1.8s of speech frames arrive) so turn end has
  * virtually zero extra wait before calling `transcribe(language: 'ar' | 'en')`.
  */
 import type { VoiceModelSpec } from '@appubot/protocol';
-
-export const LID_DIR = 'whisper-tiny-lid';
-
-export const LID_FILES = [
-  {
-    name: 'tiny-encoder.int8.onnx',
-    bytes: 12_937_772,
-    sha256: 'd24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-encoder.int8.onnx',
-  },
-  {
-    name: 'tiny-decoder.int8.onnx',
-    bytes: 89_855_401,
-    sha256: 'd2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925',
-    url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-decoder.int8.onnx',
-  },
-] as const;
 
 export const IOS_COHERE_NANO_SPEC: VoiceModelSpec = {
   id: 'cohere-transcribe-2-nano',

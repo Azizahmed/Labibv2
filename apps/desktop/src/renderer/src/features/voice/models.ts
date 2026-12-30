@@ -1,14 +1,20 @@
-// What voice needs downloaded (LABIB: the one hearing model people get; Labib's server speaks, so no voice is
+// What voice needs downloaded (LABIB: the model that hears the language spoken; Labib's server speaks, so no voice is
 // downloaded), and how far its download is. Pure, shared by the voice panel, dictation, the chat's notice and Settings.
-import { DEFAULT_VOICE_STT_MODEL, sttLanguageFor, type Settings, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
+import { HEARD_LANGUAGES, findVoiceModel, hearingModel, sttLanguageFor, type Settings, type VoiceModelStatus, type VoiceStatus } from '@appubot/protocol';
 
-/** LABIB: the language the hearing model is told: the one picked, else Labib's own (`ui`): it can't find it itself. */
-export const heardLanguage = (voice: Pick<Settings['voice'], 'language'> | undefined, ui: string): string => sttLanguageFor(DEFAULT_VOICE_STT_MODEL, voice?.language, ui);
+/** LABIB: the language people speak here: the one picked, else Labib's own (`ui`). */
+export const heardLanguage = (voice: Pick<Settings['voice'], 'language'> | undefined, ui: string): string => sttLanguageFor(hearingModel(voice?.language), voice?.language, ui);
+
+/** LABIB: the languages that computer can hear: a cloud computer hears Arabic and English only. */
+export function heardLanguages(status: VoiceStatus | null): readonly string[] {
+  const here = [...new Set((status?.models ?? []).flatMap((m) => findVoiceModel(m.id)?.languages ?? []))];
+  return here.length ? here : HEARD_LANGUAGES;
+}
 
 /** The hearing model as this computer has it. LABIB: a computer from before it lists others, and goes by its settings. */
 export function neededModels(status: VoiceStatus | null, settings: Pick<Settings, 'voice'> | null): VoiceModelStatus[] {
   if (!status) return [];
-  const id = status.models.some((m) => m.id === DEFAULT_VOICE_STT_MODEL) ? DEFAULT_VOICE_STT_MODEL : settings?.voice.sttModel;
+  const id = [hearingModel(settings?.voice.language), settings?.voice.sttModel, status.models.find((m) => m.kind === 'stt')?.id].find((x) => status.models.some((m) => m.id === x));
   return status.models.filter((m) => m.id === id);
 }
 

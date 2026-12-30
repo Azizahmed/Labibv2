@@ -4,28 +4,30 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { VOICE_MODEL_SPECS, voiceFileUrl, voiceSpecBytes } from '@appubot/protocol';
 import type { ModelState } from './modelStore';
-import type { PhoneEngine } from './phoneModels';
+import { defaultPhoneVoice, type PhoneEngine } from './phoneModels';
 import {
   MAX_RETRIES, VAD_FILE, netHint, offerSetup, packState, parseConsent, phonePack, retryDelay, shouldResume, waitingForWifi,
   type Net, type PackState,
 } from './phonePack';
 
-const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9 };
+const ENGINE: PhoneEngine = { available: true, memoryBytes: 6e9, tiny: true };
+const V = defaultPhoneVoice();
 const WIFI: Net = { connected: true, metered: false, cellular: false, wifi: true };
 const MOBILE: Net = { connected: true, metered: true, cellular: true, wifi: false };
 const st = (phase: ModelState['phase'], have: number, total: number, error?: string): ModelState => ({ phase, have, total, used: have, partial: phase !== 'ready' && have > 0, ...(error ? { error } : {}) });
 
 describe('what the phone downloads after install', () => {
-  test('the one hearing model, and nothing on a phone without an engine', () => {
-    expect(phonePack(ENGINE)).toEqual([{ id: 'cohere-transcribe-2-nano', bytes: voiceSpecBytes(VOICE_MODEL_SPECS['cohere-transcribe-2-nano']) }]);
-    expect(phonePack(null)).toEqual([]);
+  test('the one model of the picked language, and nothing on a phone without an engine', () => {
+    expect(phonePack(ENGINE, V)).toEqual([{ id: 'tinyasr', bytes: voiceSpecBytes(VOICE_MODEL_SPECS.tinyasr) }]);
+    expect(phonePack(ENGINE, { ...V, language: 'fr' })).toEqual([{ id: 'cohere-transcribe-2-nano', bytes: voiceSpecBytes(VOICE_MODEL_SPECS['cohere-transcribe-2-nano']) }]);
+    expect(phonePack(null, V)).toEqual([]);
   });
 
-  test('every file comes from a pinned Hugging Face revision and is checked by sha256', () => {
-    for (const it of phonePack(ENGINE)) {
+  test('every file comes from a pinned revision and is checked by sha256', () => {
+    for (const it of [...phonePack(ENGINE, V), ...phonePack(ENGINE, { ...V, language: 'fr' })]) {
       const spec = VOICE_MODEL_SPECS[it.id];
       for (const f of spec.files) {
-        expect(voiceFileUrl(spec, f)).toMatch(/^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\//);
+        expect(voiceFileUrl(spec, f)).toMatch(/^https:\/\/(huggingface\.co\/[^/]+\/[^/]+\/resolve|raw\.githubusercontent\.com\/[^/]+\/[^/]+)\/[0-9a-f]{40}\//);
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
       }
     }
@@ -33,7 +35,7 @@ describe('what the phone downloads after install', () => {
 });
 
 describe('the pack as one download', () => {
-  const pack = phonePack(ENGINE);
+  const pack = phonePack(ENGINE, V);
   const all = pack[0]!.bytes;
   test('nothing there, part of it, running, failed, done', () => {
     expect(packState(pack, () => undefined)).toMatchObject({ phase: 'none', have: 0, left: all });

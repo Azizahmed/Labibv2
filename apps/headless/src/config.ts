@@ -44,6 +44,8 @@ export interface HeadlessConfig {
   hostName: string;
   /** the MCP bridge the agents are started with */
   bridgePath: string;
+  /** the process that hears voice notes; unset where it wasn't packed (the sources, tests) */
+  voiceHostPath?: string;
   /** milliseconds between heartbeats */
   heartbeatMs: number;
   /** why this start happened, for the first heartbeat (`CloudWakeReason`) */
@@ -158,6 +160,7 @@ export function parseConfig(argv: string[], env: Record<string, string | undefin
     revision: int(env.LABIB_IMAGE_REVISION, 'LABIB_IMAGE_REVISION', 1),
     hostName: env.LABIB_HOST_NAME || 'Labib Cloud',
     bridgePath: resolve(flag(argv, '--bridge') ?? env.LABIB_BRIDGE_PATH ?? defaultBridge(entryDir)),
+    ...(existsSync(join(entryDir, 'voiceHost.cjs')) ? { voiceHostPath: join(entryDir, 'voiceHost.cjs') } : {}),
     heartbeatMs: int(env.LABIB_HEARTBEAT_MS, 'LABIB_HEARTBEAT_MS', 60_000, 50),
     wakeReason: env.LABIB_WAKE_REASON ?? 'boot',
     quiet: argv.includes('--quiet') || env.LABIB_QUIET === '1',

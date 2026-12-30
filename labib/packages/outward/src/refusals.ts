@@ -79,6 +79,8 @@ export const CORE_ERRORS: Record<string, { en: string; ar: string }> = {
   computerUseOff: { en: 'Computer use is turned off in Labib settings', ar: 'استخدام الكمبيوتر متوقف في إعدادات لبيب.' },
   voiceInUse: { en: 'Voice is in use. Try again in a moment.', ar: 'الصوت قيد الاستخدام. حاول بعد لحظة.' },
   speechModelMissing: { en: 'The speech model is not downloaded yet. Download it in Settings › Voice.', ar: 'لم يُنزَّل نموذج الكلام بعد. نزّله من الإعدادات › الصوت.' },
+  speechModelComing: { en: 'Labib is still downloading what it needs to hear you. Try again in a minute.', ar: 'ما زال لبيب ينزّل ما يحتاجه ليسمعك. حاول بعد دقيقة.' },
+  speechTwoLanguages: { en: 'This computer hears Arabic and English only.', ar: 'يسمع هذا الكمبيوتر العربية والإنجليزية فقط.' },
   voiceUnavailable: { en: 'Voice is not available on this computer.', ar: 'الصوت غير متاح على هذا الكمبيوتر.' },
   nothingHeard: { en: 'Nothing was heard in the recording', ar: 'لم يُسمع شيء في التسجيل.' },
   recordingTooLarge: { en: 'That recording is too large.', ar: 'هذا التسجيل كبير جدا.' },

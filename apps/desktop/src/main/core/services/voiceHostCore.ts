@@ -1,17 +1,24 @@
 /**
  * What the voice host process does (`src/main/voiceHost.ts` wires it to its IPC channel): runs sherpa-onnx's N-API
  * addon on requests from the app, one at a time, and answers every request, failures included, as a message with the
- * request's id. LABIB: it hears with Cohere Transcribe alone; AppuBot's other models, and its voices, are gone.
+ * request's id. LABIB: it hears with TinyASR (WebAssembly, @labib/dictation, needs no addon) or, for the languages only
+ * that one takes, Cohere Transcribe; AppuBot's other models, and its voices, are gone.
  *
- * Pure apart from loading the addon (`loadAddon`, injected in tests), and self-contained: the host bundle carries no
- * app code but this, so nothing here imports beyond node:*.
+ * Pure apart from loading the addon (`loadAddon`, injected in tests) and reading TinyASR's files, and self-contained: the
+ * host bundle carries no app code but this and what it hears with, so nothing here imports beyond node:* and that.
  */
+import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { RecordingEar } from '@labib/dictation/recording';
 
 export type HostRequest =
   | { id: number; type: 'transcribe'; addonPath: string; modelDir: string; language: string; pcm16: Int16Array }
-  | { id: number; type: 'warm'; addonPath: string; modelDir: string; language: string };
+  | { id: number; type: 'warm'; addonPath: string; modelDir: string; language: string }
+  // LABIB: TinyASR: `languages`, the ones it may be, the likeliest first
+  | { id: number; type: 'tiny.transcribe'; modelDir: string; languages: string[]; pcm16: Int16Array }
+  | { id: number; type: 'tiny.warm'; modelDir: string; languages: string[] };
 
 export type HostErrorCode = 'runtime-unavailable' | 'model-load-failed' | 'inference-failed';
 export type HostResponse =
@@ -94,7 +101,12 @@ export interface VoiceHostCoreOptions {
   /** default: `process.dlopen` */
   loadAddon?: (path: string) => SherpaAddon;
   numThreads?: number;
+  /** LABIB: where TinyASR's WebAssembly builds are: beside the host (`TINY_BUILDS`) */
+  wasmDir?: string;
 }
+
+/** LABIB: TinyASR's builds, copied beside the host (scripts/voiceHost.mjs, apps/headless pack.mjs): the faster one first, for a processor that has its instructions */
+export const TINY_BUILDS = ['tinyasr-relaxed.wasm', 'tinyasr.wasm'] as const;
 
 export class VoiceHostCore {
   private addons = new Map<string, SherpaAddon>();
@@ -102,10 +114,14 @@ export class VoiceHostCore {
   private queue: Promise<unknown> = Promise.resolve();
   private loadAddon: (path: string) => SherpaAddon;
   private threads: number;
+  private wasmDir: string;
+  /** LABIB: TinyASR, with the folder its files came from */
+  private tiny: { dir: string; ear: RecordingEar } | null = null;
 
   constructor(o: VoiceHostCoreOptions = {}) {
     this.loadAddon = o.loadAddon ?? dlopenAddon;
     this.threads = o.numThreads ?? Math.max(1, Math.min(4, availableParallelism()));
+    this.wasmDir = o.wasmDir ?? __dirname;
   }
 
   /** answers one request; requests run one after another in the order they came */
@@ -117,6 +133,11 @@ export class VoiceHostCore {
 
   private async run(req: HostRequest): Promise<HostResponse> {
     try {
+      if (req.type === 'tiny.transcribe') return { id: req.id, text: cleanText(await as('inference-failed', () => this.tinyEar(req.modelDir).hear(req.pcm16, req.languages))) };
+      if (req.type === 'tiny.warm') {
+        await as('model-load-failed', () => this.tinyEar(req.modelDir).warm(req.languages));
+        return { id: req.id, ok: true };
+      }
       const addon = this.addon(req.addonPath);
       if (req.type === 'transcribe') return { id: req.id, text: await this.transcribe(addon, req) };
       if (req.type === 'warm') {
@@ -129,6 +150,26 @@ export class VoiceHostCore {
         ? { id: req.id, error: e.code, detail: e.message }
         : { id: req.id, error: 'inference-failed', detail: msgOf(e) };
     }
+  }
+
+  /** LABIB: TinyASR on the files of `dir` (kept as they were downloaded, gzip) */
+  private tinyEar(dir: string): RecordingEar {
+    if (this.tiny?.dir !== dir) {
+      this.tiny = {
+        dir,
+        ear: new RecordingEar({
+          file: async (name) => gunzipSync(await readFile(join(dir, `${name}.gz`))).slice(),
+          wasm: async () => {
+            for (const name of TINY_BUILDS) {
+              const bytes = await readFile(join(this.wasmDir, name)).catch(() => null);
+              if (bytes && WebAssembly.validate(bytes)) return bytes;
+            }
+            throw new HostError('runtime-unavailable', 'TinyASR is missing from this build');
+          },
+        }),
+      };
+    }
+    return this.tiny.ear;
   }
 
   private addon(path: string): SherpaAddon {

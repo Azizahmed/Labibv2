@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VOICE_MODELS } from '@appubot/protocol';
+import { packFor, VAD_FILE } from '@labib/dictation/packs';
 import { VOICE_MODEL_SPECS, VoiceModelsStore, fileUrl, specBytes, type VoiceModelSpec } from './voiceModels';
 
 const body = (n: number, seed: number) => Buffer.from(Array.from({ length: n }, (_, i) => (i * 7 + seed) & 0xff));
@@ -41,6 +42,13 @@ beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'appubot-vm-')); });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe('voice model specs', () => {
+  // LABIB: this computer's TinyASR and the one the window keeps for live dictation
+  it('has the same files for the computer as for live dictation', () => {
+    const { base, files } = VOICE_MODEL_SPECS.tinyasr;
+    for (const f of [packFor('ar')!.file, packFor('en')!.file, VAD_FILE]) expect(files).toContainEqual({ name: `${f.name}.gz`, bytes: f.bytes, sha256: f.sha256 });
+    expect(packFor('ar')!.file.url).toBe(`${base}ar.tzf.gz`);
+  });
+
   it('add up to the sizes the protocol shows', () => {
     for (const m of VOICE_MODELS) expect(specBytes(VOICE_MODEL_SPECS[m.id])).toBe(m.bytes);
   });
@@ -49,7 +57,7 @@ describe('voice model specs', () => {
     const dirs = Object.values(VOICE_MODEL_SPECS).map((s) => s.dir);
     expect(new Set(dirs).size).toBe(dirs.length);
     for (const s of Object.values(VOICE_MODEL_SPECS)) {
-      expect(s.base).toMatch(/^https:\/\/huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}\/$/);
+      expect(s.base).toMatch(/^https:\/\/(huggingface\.co\/[^/]+\/[^/]+\/resolve\/[0-9a-f]{40}|raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\/models)\/$/);
       expect(new Set(s.files.map((f) => f.name)).size).toBe(s.files.length);
       for (const f of s.files) {
         expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);

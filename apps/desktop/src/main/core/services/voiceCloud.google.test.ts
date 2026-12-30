@@ -71,7 +71,7 @@ const log: Logger = {
 
 async function boot(o: { lang?: string; timeoutMs?: number } = {}) {
   const dataDir = join(root, 'data');
-  for (const id of ['cohere-transcribe-2-nano'] as VoiceModelId[]) placeModel(dataDir, id);
+  for (const id of ['tinyasr'] as VoiceModelId[]) placeModel(dataDir, id);
   engine = new FakeEngine();
   core = createCore({
     paths: { dataDir, botsRoot: join(root, 'bots'), filesDir: join(dataDir, 'files'), logsDir: join(root, 'logs'), bridgePath: '/nonexistent/bridge.mjs' },

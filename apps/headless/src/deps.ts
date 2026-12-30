@@ -66,7 +66,7 @@ export function buildDeps(cfg: HeadlessConfig, o: BuildOptions): CoreDeps {
   // on once the start script's network check has passed, which may be after this core started (`startNetHold`)
   let hold: ReturnType<typeof startNetHold> | undefined;
   return {
-    paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath },
+    paths: { dataDir: cfg.dataDir, systemDir: cfg.systemDir, agentDir: cfg.agentDir, botsRoot: cfg.botsRoot, filesDir: cfg.filesDir, logsDir: cfg.logsDir, bridgePath: cfg.bridgePath, ...(cfg.voiceHostPath ? { voiceHostPath: cfg.voiceHostPath } : {}) },
     // the runtime's folder holds only the agents' own (their sign-in homes, scratch, the browser catcher)
     runtime: (hooks) => {
       const rt = createAgentRuntime({ hooks, dataDir: cfg.agentDir, extraPath: [agentBin(cfg.home)], hideEnv: [...SECRET_ENV], ...(cfg.agentUser ? { own: (path: string) => giveToAgentUser(path, cfg.agentUser!) } : {}) });

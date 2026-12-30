@@ -89,7 +89,7 @@
     "name": "TinyASR",
     "by": "Telegram Messenger",
     "url": "https://github.com/dkaraush/tinyasr",
-    "used": "Live dictation: its speech engine runs in the app's window, and its Arabic and English models are downloaded the first time.",
+    "used": "Its speech engine hears dictation and voice notes on the device. Its Arabic and English models are downloaded the first time.",
     "license": "Apache-2.0",
     "licenseFile": "Apache-2.0.txt"
   },

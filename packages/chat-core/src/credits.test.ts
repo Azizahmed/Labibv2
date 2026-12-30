@@ -26,7 +26,7 @@ describe('credits', () => {
   it('names the fonts in use, and no font or speech model Labib no longer has', () => {
     for (const name of ['Thmanyah', 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', 'Barlow Condensed', 'Caveat', 'Geist', 'JetBrains Mono']) expect(CREDITS.find((c) => c.name === name)?.kind, name).toBe('asset');
     for (const name of ['Instrument Sans', 'Inter']) expect(CREDITS.some((c) => c.name === name), name).toBe(false);
-    expect(modelCredits().map((m) => m.name)).toEqual(['Cohere Transcribe 2 Nano']);
+    expect(modelCredits().map((m) => m.name)).toEqual(['TinyASR', 'Cohere Transcribe 2 Nano']);
   });
 
   it('carries the ports the source names', () => {

@@ -6,6 +6,14 @@ allprojects { project ->
   def tag = Integer.toHexString(project.projectDir.path.hashCode())
   if (project.projectDir.path.contains('node_modules') && project.name != 'expo') {
     project.layout.buildDirectory.set(new File(shortHome, "b-${tag}/android"))
+    // some libraries' CMakeLists read the generated C++ from their own android/build all the same: it is put there too
+    project.tasks.configureEach { task ->
+      if (task.name != 'generateCodegenArtifactsFromSchema') return
+      def made = 'generated/source/codegen/jni'
+      def there = new File(project.projectDir, "build/${made}")
+      task.outputs.upToDateWhen { there.isDirectory() }
+      task.doLast { project.ant.copy(todir: there, overwrite: false) { fileset(dir: new File(shortHome, "b-${tag}/android/${made}")) } }
+    }
   }
   ['com.android.application', 'com.android.library'].each { id ->
     project.plugins.withId(id) {

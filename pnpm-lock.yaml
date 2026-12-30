@@ -490,6 +490,9 @@ importers:
       '@labib/catalogue':
         specifier: workspace:*
         version: link:../packages/catalogue
+      '@labib/dictation':
+        specifier: workspace:*
+        version: link:../packages/dictation
       '@labib/genui':
         specifier: workspace:*
         version: link:../packages/genui

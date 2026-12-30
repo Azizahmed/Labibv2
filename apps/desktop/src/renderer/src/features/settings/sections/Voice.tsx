@@ -1,7 +1,7 @@
-// Settings › Voice. LABIB: hearing runs here with the one model people get (never named, never picked), and Labib's
+// Settings › Voice. LABIB: hearing runs here with the model of the language spoken (never named, never picked), and Labib's
 // server speaks the replies. AppuBot's lists of models and voices are gone (docs/FEEDBACK.md, item 10b).
 import { useEffect, useState } from 'react';
-import { DEFAULT_VOICE_STT_MODEL, voiceModelInfo, type Settings, type VoiceModelId } from '@appubot/protocol';
+import { type Settings, type VoiceModelId } from '@appubot/protocol';
 import { LIVE_LANGUAGES, dictationReady, hearsLive, packBytes, prepareDictation } from '@labib/dictation';
 import { HearingSettings, SpeechSettings, type LiveHearing, type SpeechSettingsKit } from '@labib/ui/SpeechSettings';
 import { Badge, Button, Select, Switch } from '../../../components/ui';
@@ -10,7 +10,7 @@ import { rpc } from '../../../lib/gateway';
 import { t as say, useLocale } from '../../../lib/i18n';
 import { native } from '../../../lib/native';
 import { setState, ui, useStore } from '../../../lib/store';
-import { heardLanguage } from '../../voice/models';
+import { heardLanguage, heardLanguages, neededModels } from '../../voice/models';
 import { TELEGRAM_VOICE_TITLE } from '../nav';
 import { here, st, titleWords } from '../settingsWords';
 import { SectionLoading, SettingRow, SettingsGroup, updateSettings } from './shared';
@@ -67,7 +67,7 @@ export function VoiceSection() {
 
   if (!settings) return <SectionLoading />;
   const v = settings.voice;
-  const hearing = status?.supported ? status.models.find((m) => m.id === DEFAULT_VOICE_STT_MODEL) : undefined;
+  const hearing = status?.supported ? neededModels(status, settings)[0] : undefined;
   return (
     <div className="space-y-6">
       <HearingSettings
@@ -75,7 +75,7 @@ export function VoiceSection() {
         model={hearing}
         reason={hearing ? undefined : status?.reason ?? (status ? st('voice.cantRun', here()) : st('voice.newer'))}
         language={v.language ?? 'auto'}
-        languages={voiceModelInfo(DEFAULT_VOICE_STT_MODEL).languages}
+        languages={heardLanguages(status)}
         onLanguage={(language) => updateVoice(v, { language })}
         live={live}
         onDownload={() => { if (hearing) void act('voice.models.download', hearing.id, st('voice.couldNotDownload')); }}

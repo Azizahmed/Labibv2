@@ -66,39 +66,37 @@ async function boot(o: { models?: VoiceModelId[]; deps?: Partial<CoreDeps>; sign
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'labib-voice-speech-')); events.length = 0; opened.length = 0; logged.length = 0; });
 afterEach(async () => { await core?.stop(); fake?.close(); rmSync(root, { recursive: true, force: true }); });
 
-describe('hearing: Cohere Transcribe 2 Nano is the one model people get', () => {
-  it('lists the Nano alone, and no voice model', async () => {
+describe('hearing: TinyASR is the model people get', () => {
+  it('lists it first, the Nano for other languages, and no voice model', async () => {
     const voice = await boot({ signIn: false });
     expect(VOICE_OFFER).toEqual({ providers: false });
-    expect(voice.status().models.map((m) => [m.id, m.kind, m.phase])).toEqual([['cohere-transcribe-2-nano', 'stt', 'missing']]);
-    expect(voice.ready('stt')).toBe(false);
+    expect(voice.status().models.map((m) => [m.id, m.kind, m.phase])).toEqual([['tinyasr', 'stt', 'missing'], ['cohere-transcribe-2-nano', 'stt', 'missing']]);
+    expect(voice.ready('stt')).toBe(true); // it comes by itself with the first recording
   });
 
-  it('hears with the Nano, and downloads it where only an older model was', async () => {
+  it('hears with it, and downloads it where only an older model was', async () => {
     mkdirSync(join(root, 'data', 'voice-models', 'nemotron-3.5-asr-1120ms-int8'), { recursive: true });
-    const voice = await boot({ signIn: false });
-    expect(voice.ready('stt')).toBe(false);
-    await expect(voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' })).rejects.toMatchObject({ code: 'voice_not_ready' });
     const asked: string[] = [];
-    core.ctx.deps.fetch = (async (url: string) => { asked.push(String(url)); return new Response('no', { status: 500 }); }) as unknown as typeof fetch;
+    const voice = await boot({ signIn: false, deps: { fetch: (async (url: string) => { asked.push(String(url)); return new Response('no', { status: 500 }); }) as unknown as typeof fetch } });
+    await expect(voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' })).rejects.toMatchObject({ code: 'voice_not_ready' });
     voice.prepare();
     await new Promise((r) => setTimeout(r, 30));
     expect(asked.length).toBeGreaterThan(0);
-    expect(asked.every((u) => u.includes('choppli-cohere-transcribe-2-nano-sherpa/resolve/9a7bd0840fd99dc24dd6191544b72938b94448f1/'))).toBe(true);
-    placeModel(join(root, 'data'), 'cohere-transcribe-2-nano');
+    expect(asked.every((u) => u.includes('dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/'))).toBe(true);
+    placeModel(join(root, 'data'), 'tinyasr');
     const r = await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16', language: 'ar' });
     expect(r.text).toBe('مرحبا يا لبيب');
-    expect(engine.heard).toEqual([{ modelDir: join(root, 'data', 'voice-models', 'cohere-transcribe-2-nano-int4'), language: 'ar' }]);
+    expect(engine.heard).toEqual([{ modelDir: join(root, 'data', 'voice-models', 'tinyasr-ar-en'), language: 'ar' }]);
     // the older model's files stay: only the person deletes them (Settings › Storage)
     expect(existsSync(join(root, 'data', 'voice-models', 'nemotron-3.5-asr-1120ms-int8'))).toBe(true);
   });
 
-  it('tells the Nano the computer’s language when none is picked (it can’t find the language itself)', async () => {
-    let voice = await boot({ models: ['cohere-transcribe-2-nano'], signIn: false, deps: { systemLanguage: () => 'en-US' } });
+  it('puts the computer’s language first when none is picked', async () => {
+    let voice = await boot({ models: ['tinyasr'], signIn: false, deps: { systemLanguage: () => 'en-US' } });
     await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' });
     expect(engine.heard.at(-1)!.language).toBe('en');
     await core.stop(); fake.close();
-    voice = await boot({ models: ['cohere-transcribe-2-nano'], signIn: false, deps: { systemLanguage: () => 'ar-SA' } });
+    voice = await boot({ models: ['tinyasr'], signIn: false, deps: { systemLanguage: () => 'ar-SA' } });
     await voice.transcribe({ audio: new Uint8Array(3200), format: 'pcm16' });
     expect(engine.heard.at(-1)!.language).toBe('ar');
     // a language it doesn't take: the computer's
@@ -107,7 +105,7 @@ describe('hearing: Cohere Transcribe 2 Nano is the one model people get', () => 
   });
 
   it('ignores a speech provider a person saved before: this computer hears', async () => {
-    const voice = await boot({ models: ['cohere-transcribe-2-nano'], signIn: false });
+    const voice = await boot({ models: ['tinyasr'], signIn: false });
     voice.cloud.save({ provider: { id: 'el', kind: 'elevenlabs', name: 'ElevenLabs', voice: 'v1' }, key: 'sk-test-0000' });
     voice.cloud.use({ stt: 'el', tts: 'el' });
     const before = fake.requests.length;
