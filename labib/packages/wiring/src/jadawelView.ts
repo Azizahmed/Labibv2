@@ -85,10 +85,16 @@ export function createAppView(o: AppViewOptions): { call(c: AppViewCall): void; 
     const v = view, h = host;
     view = null; host = null; path = ''; wanted = false;
     h?.removeListener('closed', drop);
+    if (h && !h.isDestroyed()) h.webContents.removeListener('did-start-navigation', reloaded);
     if (v) {
       if (h && !h.isDestroyed()) try { h.contentView.removeChildView(v); } catch { /* the window is going */ }
       if (!v.webContents.isDestroyed()) v.webContents.close();
     }
+  };
+
+  /** the window drew itself anew: whatever it had open is not on its screen any more */
+  const reloaded = (e: { isMainFrame: boolean; isSameDocument: boolean }): void => {
+    if (e.isMainFrame && !e.isSameDocument) call({ op: 'hide' });
   };
 
   const outside = (url: string): void => { if (/^https?:\/\//i.test(url)) void o.openExternal(url).catch(() => undefined); };
@@ -182,6 +188,7 @@ export function createAppView(o: AppViewOptions): { call(c: AppViewCall): void; 
     wc.on('render-process-gone', () => { if (view === v) { say('failed'); drop(); } });
     w.contentView.addChildView(v);
     w.once('closed', drop);
+    w.webContents.on('did-start-navigation', reloaded);
     host = w;
     return v;
   }

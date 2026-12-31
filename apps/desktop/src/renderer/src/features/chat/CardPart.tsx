@@ -16,9 +16,9 @@ export function CardPart({ part, threadId, messageId }: { part: CardPartType; th
   // an app an agent made opens inside this window, as from Jadawel's page
   const app = part.kind === 'app' ? String((part.props as { name?: unknown } | undefined)?.name ?? '') : '';
   const onOpenUrl = useCallback((url: string) => {
-    if (app) openApp({ url, name: app }, true);
+    if (app) openApp({ url, name: app }, threadId);
     else if (/^https?:\/\//i.test(url)) void native().openExternal(url);
-  }, [app]);
+  }, [app, threadId]);
   const markdown = useCallback((text: string) => <ChatMarkdown text={text} />, []);
   return (
     <div className="my-1.5 flex w-full justify-center">

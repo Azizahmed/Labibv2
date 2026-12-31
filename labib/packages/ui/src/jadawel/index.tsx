@@ -12,6 +12,8 @@ import { useLang } from '../lang';
 import './jadawel.css';
 
 export { JADAWEL_IDEAS, JadawelPage, type JadawelPageProps } from './JadawelPage';
+export { AppBuilding, type BuildState } from './AppBuilding';
+export { aboutApp, buildingOf, builtApps, type Building, type BuiltApp } from './building';
 export { AppFrame, type AppView, type OpenApp } from './AppFrame';
 export { APP_ICONS, appKind } from './appKind';
 export { JADAWEL_ALIAS, JADAWEL_ORIGIN, JADAWEL_SLUG, isJadawelPage } from '@labib/jadawel';
@@ -72,7 +74,7 @@ export const JadawelIcon = forwardRef<SVGSVGElement, Omit<SVGProps<SVGSVGElement
 });
 
 /** The buttons for how it is doing. */
-export function JadawelActions({ Button, state, trying, onConnect, onDisconnect, onOpen, onRetry }: JadawelPanelProps) {
+export function JadawelActions({ Button, state, trying, onConnect, onDisconnect, onOpen, onRetry }: Omit<JadawelPanelProps, 'onDisconnect'> & Partial<Pick<JadawelPanelProps, 'onDisconnect'>>) {
   return (
     <>
       {state === 'none' ? <Button variant="primary" onClick={onConnect}>{t('labib.jadawel.connect')}</Button> : null}
@@ -81,7 +83,7 @@ export function JadawelActions({ Button, state, trying, onConnect, onDisconnect,
       {state === 'ended' ? <Button variant="primary" onClick={onConnect}>{t('labib.jadawel.again')}</Button> : null}
       {state === 'away' ? <Button variant="secondary" loading={trying} onClick={onRetry}>{t('labib.jadawel.retry')}</Button> : null}
       {isLinked(state) ? <Button variant="secondary" onClick={onOpen}>{t('labib.jadawel.open')}</Button> : null}
-      {state !== 'none' && state !== 'connecting' ? <Button variant="ghost" onClick={onDisconnect}>{t('labib.jadawel.disconnect')}</Button> : null}
+      {onDisconnect && state !== 'none' && state !== 'connecting' ? <Button variant="ghost" onClick={onDisconnect}>{t('labib.jadawel.disconnect')}</Button> : null}
     </>
   );
 }

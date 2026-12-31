@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   made.views.length = made.sessions.length = 0;
   who = 'a@example.com'; language = 'ar'; states = []; outside = [];
-  window = Object.assign(new EventEmitter(), { webContents: { isDestroyed: () => false, getZoomFactor: () => 1.25, focus: vi.fn(), send: (_c: string, m: { state: string }) => { if (states.at(-1) !== m.state) states.push(m.state); } }, isDestroyed: () => false, contentView: { addChildView: vi.fn(), removeChildView: vi.fn() } });
+  window = Object.assign(new EventEmitter(), { webContents: Object.assign(new EventEmitter(), { isDestroyed: () => false, getZoomFactor: () => 1.25, focus: vi.fn(), send: (_c: string, m: { state: string }) => { if (states.at(-1) !== m.state) states.push(m.state); } }), isDestroyed: () => false, contentView: { addChildView: vi.fn(), removeChildView: vi.fn() } });
   signIn = vi.fn(async (next: string) => `${AT}/labib#pass=p&next=${next}`);
   it_ = createAppView({ origin: AT, version: '1.2.3', language: () => language, mainWindow: () => window, account: () => who, signIn, openExternal: async (u) => { outside.push(u); } });
 });
@@ -151,6 +151,21 @@ describe('an app inside the window', () => {
     it_.call({ op: 'open', url: APP, bounds });
     expect(states.at(-1)).toBe('signedOut');
     expect(view().webContents.gone).toBe(true);
+  });
+
+  it('does not stay over a window that was drawn anew', async () => {
+    it_.call({ op: 'open', url: APP, bounds });
+    await lands();
+    window.webContents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: true });
+    window.webContents.emit('did-start-navigation', { isMainFrame: false, isSameDocument: false });
+    expect(view().seen).toBe(true);
+    window.webContents.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false });
+    expect(view().seen).toBe(false);
+    it_.call({ op: 'open', url: APP, bounds });
+    await settle();
+    expect(view().seen).toBe(true);
+    it_.close();
+    expect(window.webContents.listenerCount('did-start-navigation')).toBe(0);
   });
 
   it('readies one out of sight, and lets one put away go after a while', async () => {

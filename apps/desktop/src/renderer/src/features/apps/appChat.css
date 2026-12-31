@@ -1,0 +1,14 @@
+/* LABIB: Jadawel's page with its chat dock (AppChat.tsx), in Pages' look (../pages/pages.css). An open app is a view drawn
+   over the window, so the dock never lies on it: the app gives it a column of its own, and closed it is a button on the bar. */
+.apps-anchor { --apps-chat: min(380px, 44vw); }
+.apps-anchor .pages-chat-dock:not([data-minimized]) { width: var(--apps-chat); }
+.apps-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.apps-anchor[data-over='app'][data-chat] .apps-main,
+.apps-anchor[data-over='building'][data-chat] .apps-main { margin-inline-end: calc(var(--apps-chat) + var(--wf-chat-inset) * 2); }
+.apps-anchor[data-over] .pages-chat-dock:not([data-minimized]) { height: calc(100% - var(--wf-chat-inset) * 2); }
+/* the last lines of the list clear the closed dock */
+.apps-list { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 72px; }
+.apps-chat-button { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding-inline: 6px 11px; border-radius: 9px; background: var(--page-panel); box-shadow: 0 0 0 1px var(--page-ring); font-size: 13px; line-height: 18px; color: var(--page-fg); white-space: nowrap; }
+.apps-chat-button:hover { background: var(--page-hover); }
+.apps-chat-button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--page-accent); }
+@media (max-width: 760px) { .apps-chat-button > span:last-child { display: none; } .apps-chat-button { padding-inline: 5px; } }

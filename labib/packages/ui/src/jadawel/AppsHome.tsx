@@ -49,7 +49,6 @@ export function AppsHome({ apps, onApp, ...p }: JadawelPageProps & { apps: MadeA
         </div>
         <div className="lb-ah-buttons">
           <Button variant="secondary" onClick={p.onOpen}>{t('labib.jadawel.open')}</Button>
-          <Button variant="ghost" onClick={p.onDisconnect}>{t('labib.jadawel.disconnect')}</Button>
         </div>
       </footer>
     </div>

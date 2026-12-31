@@ -14,7 +14,8 @@ import './jadawelPage.css';
 /** the apps offered once it is connected: each puts a request in the chat, for the person to send or change */
 export const JADAWEL_IDEAS = ['invoices', 'customers', 'bookings', 'stock'] as const;
 
-export interface JadawelPageProps extends JadawelPanelProps {
+// disconnecting is only on the Apps page's panel (the owner, 2026-12-31)
+export interface JadawelPageProps extends Omit<JadawelPanelProps, 'onDisconnect'> {
   /** signed out of Labib: they sign in to it first, and it goes on by itself */
   signedOut?: boolean;
   /** an app picked: its words for the chat */

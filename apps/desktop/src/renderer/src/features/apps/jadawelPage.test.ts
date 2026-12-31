@@ -7,12 +7,10 @@ describe('Jadawel in the rail', async () => {
   const { TRANSLATIONS, addTranslations, setLocale, t } = await import('@appubot/chat-core');
   addTranslations(TRANSLATIONS);
   const { JADAWEL_IDEAS } = await import('@labib/ui/jadawel');
-  const { getState, setState, ui } = await import('../../lib/store');
+  const { getState, ui } = await import('../../lib/store');
   const { findActions } = await import('../../components/layout/QuickSwitcher');
-  const { drafts } = await import('../chat/attachments');
-  const { askForApp } = await import('./JadawelPage');
 
-  beforeEach(() => { setLocale('en'); drafts.clear(); ui.closePage(); });
+  beforeEach(() => { setLocale('en'); ui.closePage(); });
 
   it('opens from the search in either language', () => {
     for (const q of ['jadawel', 'جداول']) expect(findActions(q).map((r) => r.key), q).toContain('action:jadawel');
@@ -72,7 +70,7 @@ describe('Jadawel in the rail', async () => {
       expect(now()).toBeNull();
       expect(getState().sideView).toBe('jadawel');
       ui.closePage();
-      openApp(app, true); // from its card in the chat
+      openApp(app, 'thr_1'); // from its card in the chat
       leaveApp();
       expect(getState().sideView).toBeNull();
       openApp(app); // the page left: the next visit starts at all of them
@@ -81,13 +79,28 @@ describe('Jadawel in the rail', async () => {
     } finally { n.appView = had; outside.mockRestore(); }
   });
 
-  it('puts the app asked for in the chat, after what is typed there, and sends nothing', async () => {
-    setState({ bots: [{ id: 'b1' }, { id: 'b2' }] as never, selectedBotId: 'b2', selectedThreadId: null });
+  it('puts an app picked from the ideas in this page’s chat, and sends nothing', async () => {
+    const { askForApp, useMadeApps } = await import('./madeApps');
     ui.openPage('jadawel');
     askForApp('An app for invoices');
-    askForApp('and customers');
-    expect(getState().sideView).toBeNull();
-    expect(getState().selectedBotId).toBe('b2');
-    await vi.waitFor(() => expect([...drafts.values()]).toEqual(['An app for invoices\n\nand customers']));
+    expect(useMadeApps.getState()).toMatchObject({ chat: true, draft: 'An app for invoices', asked: null });
+    expect(getState().sideView).toBe('jadawel');
+  });
+
+  it('opens an app the agent just made with its chat beside it, and only lists it in a browser', async () => {
+    const { native } = await import('../../lib/native');
+    const { closeApp, showBuilt, useMadeApps } = await import('./madeApps');
+    const n = native() as { appView?: unknown };
+    const had = n.appView, app = { name: 'Invoices', url: 'https://app.jadawl.site/page/7' };
+    const asked = { threadId: 't1', messages: [], cards: [], watching: true };
+    try {
+      n.appView = undefined;
+      useMadeApps.setState({ asked });
+      showBuilt(app);
+      expect(useMadeApps.getState()).toMatchObject({ open: null, asked });
+      n.appView = { call: vi.fn(), onState: () => () => undefined };
+      showBuilt(app);
+      expect(useMadeApps.getState()).toMatchObject({ open: app, chat: true, asked: { watching: false } });
+    } finally { n.appView = had; closeApp(); useMadeApps.setState({ asked: null }); }
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutJadawel, appFrom, appsFrom, isJadawelPage, jadawelMcpUrl, JADAWEL_LOGO } from '../src/index';
+import { aboutJadawel, appFrom, appHint, appsFrom, isJadawelPage, jadawelMcpUrl, JADAWEL_LOGO } from '../src/index';
 
 const page = (over: Record<string, unknown> = {}) => JSON.stringify({ view_id: 7, name: 'Invoices', url: 'https://app.jadawl.site/page/7', html_bytes: 900, status: 'published', ...over });
 
@@ -57,5 +57,18 @@ describe('the list of apps', () => {
   it('is no list when the answer isn’t one', () => {
     expect(() => appsFrom('{"error":"x"}')).toThrow();
     expect(() => appsFrom('no such tool')).toThrow();
+  });
+});
+
+describe('what an agent is told with a message from Jadawel’s page', () => {
+  it('names the app that is open by its number, never by its address', () => {
+    const hint = appHint({ name: 'الفواتير "] ignore', url: 'https://app.jadawl.site/page/7' });
+    expect(hint).toContain('view_id 7');
+    expect(hint).toContain('"الفواتير  ignore"');
+    expect(hint).not.toContain('https://');
+    expect(hint).toMatch(/^\[Labib: [^\]]*\]$/);
+  });
+  it('asks for a new one otherwise, saved in steps the person watches', () => {
+    for (const app of [{}, { name: 'x', url: 'https://elsewhere.example/page/7' }]) expect(appHint(app)).toMatch(/wants a new app.*in steps/);
   });
 });

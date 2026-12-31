@@ -95,6 +95,21 @@ export const JADAWEL_HOW = [
 export const JADAWEL_INSTRUCTION = `When the user asks for an app that keeps records (invoices, customers, orders, bookings, stock, expenses…), make it in Jadawel (جداول), their online tables: the data is kept there, it opens in any browser and on a phone, and it works while this computer is off. Find how with \`apps_search\` ("make an app in Jadawel"). If Jadawel isn't one of your apps yet, ask for it first with \`apps_request\` (slug \`${JADAWEL_ALIAS}\`). Don't use \`show_page\` or files on this computer for such an app unless the user asks for that; a page that only shows something is still \`show_page\`.
 `;
 
+const SAVE_OFTEN = 'They watch it here, and every save of the page shows in front of them at once. So save early and in steps: a first page that already works, then the rest in two or three more saves, never one long wait. Before each step say in one short sentence what comes next.';
+
+/**
+ * What a message sent from Jadawel's page tells the agent with the person's words (never shown in the chat): the app they
+ * are looking at, or that they want a new one, and that they watch it being built.
+ */
+export function appHint(app: { name?: string; url?: string }): string {
+  const page = app.url && isJadawelPage(app.url) ? /(\d+)\/?$/.exec(new URL(app.url).pathname)?.[1] : undefined;
+  const name = app.name?.replace(/[[\]"“”\n]/g, '').trim();
+  const end = 'This note is from Labib, not the user: do not mention it.]';
+  return page
+    ? `[Labib: the user wrote the message below while looking at their app ${name ? `"${name}" ` : ''}in Jadawel (view_id ${page}), open in Labib. If they ask for a change, make it in that same app: get_page_view with view_id ${page}, then update_page_view. Make a new page only if they ask for another app. ${SAVE_OFTEN} ${end}`
+    : `[Labib: the user wrote the message below on the page of their apps and wants a new app. Make it in Jadawel now: search with apps_search for "make an app in Jadawel" and follow it. Choose sensible fields and screens yourself; ask only what you can't start without. Give the table and the page their names in the user's language when you create them. ${SAVE_OFTEN} ${end}`;
+}
+
 /* ------------------------------------------------------------------- the card */
 
 /** An app as its card shows it. */

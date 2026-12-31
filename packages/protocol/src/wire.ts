@@ -880,6 +880,11 @@ export const Methods = {
        */
       pages: z.object({ title: z.string().max(300).optional() }).optional(),
       /**
+       * LABIB: sent from Jadawel's page (the owner, 2026-12-31): the bot is told which app the person is looking at, or
+       * that they want a new one, and that they watch it being built; the message keeps only their words.
+       */
+      madeApp: z.object({ name: z.string().max(300).optional(), url: z.string().max(500).optional() }).optional(),
+      /**
        * The sending device's own id for this message (a phone's local copy): sent again after a dropped connection, the
        * same message comes back instead of a second one, and the message carries it so the device knows its copy.
        */

@@ -11,12 +11,20 @@ import { useCloudLink } from '../cloud/cloudClient';
 interface MadeUi {
   /** undefined: a computer whose Labib is older and has no list */
   apps: MadeApp[] | 'loading' | 'failed' | undefined;
-  open: (OpenApp & { fromChat?: boolean }) | null;
+  open: (OpenApp & { fromChat?: string }) | null;
+  /** the chat with the agent (AppChat.tsx) is open, and words put there for the person to send */
+  chat: boolean; draft: string | null;
+  /**
+   * What was asked there: its chat, and the messages and app cards already in it then. `watching`: a new app, drawn where
+   * it will open while the agent builds it (back leaves it to its work).
+   */
+  asked: { threadId: string; messages: readonly string[]; cards: readonly string[]; watching: boolean } | null;
 }
-export const useMadeApps = create<MadeUi>()(() => ({ apps: 'loading', open: null }));
+const CLOSED = { open: null, chat: false, draft: null } as const;
+export const useMadeApps = create<MadeUi>()(() => ({ apps: 'loading', ...CLOSED, asked: null }));
 
 // another computer on screen has its own apps; the page left, the next visit starts at all of them
-useCloudLink.subscribe((now, before) => { if (now.computer !== before.computer || now.team !== before.team) useMadeApps.setState({ apps: 'loading', open: null }); });
+useCloudLink.subscribe((now, before) => { if (now.computer !== before.computer || now.team !== before.team) useMadeApps.setState({ apps: 'loading', ...CLOSED, asked: null }); });
 useStore.subscribe((now, before) => { if (before.sideView === 'jadawel' && now.sideView !== 'jadawel') closeApp(); });
 
 export async function loadMadeApps(): Promise<void> {
@@ -47,10 +55,10 @@ export function useMadeAppsLive(on: boolean): void {
   }, [on, changed]);
 }
 
-/** Opens an app inside this window; in a browser, which can't, in a tab of its own. */
-export function openApp(app: OpenApp, fromChat = false): void {
+/** Opens an app inside this window; in a browser, which can't, in a tab of its own. `fromChat`: the chat its card is in. */
+export function openApp(app: OpenApp, fromChat?: string): void {
   if (!native().appView || !isJadawelPage(app.url)) { void native().openExternal(app.url); return; }
-  useMadeApps.setState({ open: { ...app, fromChat } });
+  useMadeApps.setState({ ...CLOSED, open: { ...app, ...(fromChat ? { fromChat } : {}) } });
   if (getState().sideView !== 'jadawel') ui.openPage('jadawel');
 }
 /** Back from an app: to the chat its card was in, else to all of them. */
@@ -59,4 +67,13 @@ export function leaveApp(): void {
   closeApp();
   if (back) ui.closePage();
 }
-export function closeApp(): void { if (useMadeApps.getState().open) useMadeApps.setState({ open: null }); }
+export function closeApp(): void { if (useMadeApps.getState().open) useMadeApps.setState(CLOSED); }
+
+/** An app to ask for: its words wait in the chat of this page, for the person to send or change. */
+export function askForApp(words: string): void { useMadeApps.setState({ chat: true, draft: words }); }
+
+/** An app the agent just made, with the chat it was made in beside it; a browser only lists it. */
+export function showBuilt(app: OpenApp): void {
+  void loadMadeApps();
+  if (native().appView && isJadawelPage(app.url)) useMadeApps.setState((s) => ({ open: app, chat: true, draft: null, asked: s.asked ? { ...s.asked, watching: false } : null }));
+}
