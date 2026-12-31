@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
+import { JADAWEL_ACCOUNT } from '@labib/jadawel';
 import { setWindowLanguage } from '@labib/ui/chatWordsCore';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
@@ -25,6 +26,8 @@ class FakeJadawel {
   base = '';
   workspace = 'شركة النور';
   dead = false;
+  /** whether the account has a password; undefined: an older Jadawel, which doesn't say */
+  hasPassword: boolean | undefined;
   /** it answers nothing but errors */
   down = false;
   approve = true;
@@ -51,7 +54,7 @@ class FakeJadawel {
         const back = new URLSearchParams(body).get('redirect_uri');
         if (back) this.returns.push(back);
         this.n++;
-        return json(200, { access_token: `secret_at_${this.n}`, refresh_token: `secret_rt_${this.n}`, expires_in: 3600, workspace: { id: 7, name: this.workspace } });
+        return json(200, { access_token: `secret_at_${this.n}`, refresh_token: `secret_rt_${this.n}`, expires_in: 3600, workspace: { id: 7, name: this.workspace }, ...(this.hasPassword === undefined ? {} : { account: { has_password: this.hasPassword } }) });
       }
       if (req.headers.authorization !== `Bearer secret_at_${this.n}` || this.dead) return json(401, {});
       const m = JSON.parse(body) as { id?: number; method: string; params?: { name?: string; arguments?: { name?: string; html?: string } } };
@@ -89,7 +92,9 @@ const file = () => { core.ctx.store.flush(); return readFileSync(join(root, 'dat
 async function signIn(slug = JADAWEL, says = 'Labib and Jadawel are connected') {
   await owner.call('apps.connect', { slug });
   const state = new URL(opened.at(-1)!).searchParams.get('state')!;
-  expect(await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text()).toContain(`<h1>${says}</h1>`);
+  const page = await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text();
+  expect(page).toContain(`<h1>${says}</h1>`);
+  return page;
 }
 const mine = async () => (await owner.call('apps.connections')).find((c) => c.slug === JADAWEL);
 
@@ -241,6 +246,19 @@ describe('Jadawel', () => {
       await signIn();
       await vi.waitFor(async () => expect((await mine())!.readOnly).toBeUndefined());
     } finally { agent.close(); }
+  }, 20_000);
+
+  it('tells someone whose account was made for them how to sign in to it, and nothing when Jadawel doesn’t say', async () => {
+    expect(await signIn()).not.toContain('class="account"');
+    expect(await mine()).not.toHaveProperty('hasPassword');
+    jadawel.hasPassword = false;
+    expect(await signIn()).toContain(JADAWEL_ACCOUNT.en.madeHow);
+    expect(await mine()).toMatchObject({ hasPassword: false });
+    jadawel.hasPassword = true;
+    const had = await signIn();
+    expect(had).toContain(JADAWEL_ACCOUNT.en.had);
+    expect(had).not.toContain(JADAWEL_ACCOUNT.en.made);
+    expect(await mine()).toMatchObject({ hasPassword: true });
   }, 20_000);
 
   it('disconnects, and forgets the tokens', async () => {

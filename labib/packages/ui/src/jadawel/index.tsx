@@ -30,6 +30,8 @@ export interface JadawelPanelProps {
   state: JadawelState;
   /** the workspace it is connected to, when Jadawel says */
   workspace?: string;
+  /** whether their Jadawel account has a password, when Jadawel says; false: it was made for them as they connected */
+  hasPassword?: boolean;
   /** asking whether it answers again */
   trying?: boolean;
   onConnect: () => void;

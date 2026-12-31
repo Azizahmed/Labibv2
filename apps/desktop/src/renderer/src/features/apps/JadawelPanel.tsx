@@ -8,6 +8,9 @@ import { native } from '../../lib/native';
 import { useStore } from '../../lib/store';
 import { disconnect, loadConnections, startConnect, useAppsUi, useCatalog } from './appsData';
 
+/** a development run beside a copy of Jadawel on this computer (`LABIB_JADAWEL_URL`) opens that copy */
+const ORIGIN: string = (import.meta.env.DEV && import.meta.env.VITE_JADAWEL_ORIGIN) || JADAWEL_ORIGIN;
+
 /** how long Try again shows it is trying: the answer comes by itself, as a change to the connections */
 const TRYING_MS = 2500;
 
@@ -27,10 +30,10 @@ export function useJadawel(): JadawelPanelProps | 'loading' | 'missing' {
   if (conns === null) return 'loading';
   const mine = conns.filter((c) => c.slug === JADAWEL_SLUG);
   return {
-    Button, state: jadawelState(mine[0], pending || starting), workspace: mine[0]?.label, trying,
+    Button, state: jadawelState(mine[0], pending || starting), workspace: mine[0]?.label, hasPassword: mine[0]?.hasPassword, trying,
     onConnect: () => void startConnect(it),
     onDisconnect: () => disconnect({ name: t('labib.jadawel.name') }, mine),
-    onOpen: () => void native().openExternal(JADAWEL_ORIGIN),
+    onOpen: () => void native().openExternal(ORIGIN),
     onRetry: () => {
       setTrying(true);
       setTimeout(() => setTrying(false), TRYING_MS);

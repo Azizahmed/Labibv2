@@ -269,7 +269,7 @@ export class DirectApps {
       const works = this.usable(d, s);
       out.push({
         slug: d.slug, connectedAccountId: `direct:${d.slug}`, status: works ? 'ACTIVE' : 'EXPIRED',
-        ...(s.account ? { label: s.account } : {}), ...(works && this.away.has(d.slug) ? { unreachable: true } : {}), ...(works && this.reading.has(d.slug) ? { readOnly: true } : {}), // LABIB
+        ...(s.account ? { label: s.account } : {}), ...(works && this.away.has(d.slug) ? { unreachable: true } : {}), ...(works && this.reading.has(d.slug) ? { readOnly: true } : {}), ...(s.hasPassword === undefined ? {} : { hasPassword: s.hasPassword }), // LABIB
       });
     }
     return out;
@@ -305,6 +305,9 @@ export class DirectApps {
 
   /** The app whose sign-in carries this `state`, if it is one of these. */
   signingIn(state: string | undefined): string | undefined { return state ? this.signIns.get(state)?.slug : undefined; }
+
+  /** LABIB: whether the person's account at an app has a password, as it said when they signed in. */
+  hasPassword(slug: string): boolean | undefined { return this.stored(slug)?.hasPassword; }
 
   /** The apps whose sign-in page is open in the browser. */
   pendingSlugs(): string[] { return [...new Set([...this.signIns.values()].map((s) => s.slug))]; }
@@ -404,8 +407,8 @@ export class DirectApps {
       this.changed();
       return false;
     }
-    const { account, ...kept } = tokens;
-    this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}) });
+    const { account, hasPassword, ...kept } = tokens; // LABIB: hasPassword
+    this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}), ...(hasPassword === undefined ? {} : { hasPassword }) });
     this.tools.delete(s.slug);
     this.away.delete(s.slug); // LABIB
     this.ctx.s.notifications.notify({ title: `${d.name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
@@ -462,9 +465,9 @@ export class DirectApps {
             const now = this.stored(d.slug);
             // disconnected (or connected again) meanwhile: these tokens are stale
             if (now?.tokens?.refreshToken !== t.refreshToken) return;
-            const { account, ...kept } = next;
-            // LABIB: a workspace renamed since is called by its new name
-            this.save(d.slug, { ...now!, ...(account ? { account } : {}), tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
+            const { account, hasPassword, ...kept } = next;
+            // LABIB: a workspace renamed since is called by its new name, and a password may have been set since
+            this.save(d.slug, { ...now!, ...(account ? { account } : {}), ...(hasPassword === undefined ? {} : { hasPassword }), tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
           } });
         }
         catch (e) {

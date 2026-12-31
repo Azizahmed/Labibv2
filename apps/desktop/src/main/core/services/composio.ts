@@ -350,10 +350,10 @@ export class ComposioService {
   }
 
   /** The browser came back to the gateway's page: Composio's sign-in, or an app's own (`app`: its name, for the page; LABIB: `slug`: which). */
-  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string; slug?: string }> {
+  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string; slug?: string; hasPassword?: boolean }> {
     const slug = this.direct.signingIn(q.state);
     const ok = await this.finishSignIn(q);
-    return { ok, ...(slug ? { app: this.appName(slug), slug } : {}) };
+    return { ok, ...(slug ? { app: this.appName(slug), slug, hasPassword: this.direct.hasPassword(slug) } : {}) }; // LABIB: hasPassword
   }
 
   /** The browser came back to `/apps/signed-in`: trade the code for tokens. Whether the sign-in worked. */

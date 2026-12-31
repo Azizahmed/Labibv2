@@ -451,9 +451,9 @@ export class Gateway {
 
     // the browser back from Composio's sign-in (OAuth with PKCE; the state ties it to the sign-in AppuBot started)
     app.get('/apps/signed-in', async (c) => {
-      const { ok, app, slug } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
+      const { ok, app, slug, hasPassword } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
       // LABIB: Jadawel's own page shows the two coming together, in Labib's language
-      return c.html(slug === JADAWEL_SLUG ? connectedPage(ok, windowLanguage()) : SIGNED_IN_PAGE(ok, app));
+      return c.html(slug === JADAWEL_SLUG ? connectedPage(ok, windowLanguage(), hasPassword) : SIGNED_IN_PAGE(ok, app));
     });
     // the browser back from Photon's sign-in for a bot's iMessage (OAuth with PKCE, like Composio's)
     app.get(IMESSAGE_SIGNED_IN_PATH, async (c) => {

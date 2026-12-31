@@ -30,6 +30,9 @@
 .lb-jp-words p { margin: 0 auto; max-width: 54ch; font-size: 14px; line-height: 1.65; color: var(--ab-muted); text-wrap: pretty; }
 .lb-jp-words p.lb-jp-warn { margin-bottom: 4px; font-weight: 500; color: var(--ab-warning, var(--ab-fg)); }
 .lb-jp-actions { margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.lb-jp-account { margin: 24px auto 0; padding-top: 20px; max-width: 54ch; border-top: 1px solid var(--ab-hairline); font-size: 14px; line-height: 1.65; text-align: center; }
+.lb-jp-account b { display: block; margin-bottom: 2px; font-weight: 600; color: var(--ab-fg); }
+.lb-jp-account p { margin: 0; color: var(--ab-muted); text-wrap: pretty; }
 .lb-jp-note { margin: 16px auto 0; max-width: 54ch; font-size: 13px; line-height: 1.6; color: var(--ab-muted); text-wrap: pretty; }
 
 .lb-jp-ideas { width: 100%; margin-top: 44px; text-align: start; }

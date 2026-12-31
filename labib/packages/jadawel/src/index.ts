@@ -7,6 +7,7 @@
  * an agent is told about making an app there, and the card read from a tool's answer.
  */
 export { connectedPage } from './connected';
+export { JADAWEL_ACCOUNT } from './account';
 export { JADAWEL_BLOCK, JADAWEL_BLOCKS, JADAWEL_LOGO } from './logo';
 export { readFromJadawel, sentToJadawel, withMade, withoutMade } from './made';
 

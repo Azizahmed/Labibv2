@@ -55,7 +55,7 @@ function Scene({ linked, play }: { linked: boolean; play: boolean }) {
 
 export function JadawelPage({ signedOut, onIdea, ...p }: JadawelPageProps) {
   useLang(); // draws again in the other language
-  const { state, workspace } = p;
+  const { state, workspace, hasPassword } = p;
   const linked = isLinked(state);
   const joined = useJoined(state);
   const fresh = state === 'none';
@@ -71,6 +71,12 @@ export function JadawelPage({ signedOut, onIdea, ...p }: JadawelPageProps) {
       </div>
       <div className="lb-jp-actions"><JadawelActions {...p} /></div>
       {fresh ? <p className="lb-jp-note">{t(signedOut ? 'labib.jadawel.page.signIn' : 'labib.jadawel.page.setup')}</p> : null}
+      {linked && hasPassword !== undefined ? (
+        <div className="lb-jp-account">
+          {hasPassword ? null : <b>{t('labib.jadawel.page.made')}</b>}
+          <p>{t(hasPassword ? 'labib.jadawel.page.had' : 'labib.jadawel.page.madeHow')}</p>
+        </div>
+      ) : null}
       {state === 'connected' ? (
         <section className="lb-jp-ideas" aria-labelledby="lb-jp-ideas">
           <h3 id="lb-jp-ideas">{t('labib.jadawel.page.ideas')}</h3>

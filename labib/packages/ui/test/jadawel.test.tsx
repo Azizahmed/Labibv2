@@ -6,11 +6,12 @@ import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core'
 import { cardPart } from '@labib/genui';
 import { installTranslations } from '../src/i18n';
 import { ComponentCard } from '../src/genui/ComponentCard';
-import { JadawelPanel, jadawelState, type JadawelState } from '../src/jadawel';
+import { JadawelPage, JadawelPanel, jadawelState, type JadawelState } from '../src/jadawel';
 import { JADAWEL_AR, JADAWEL_EN } from '../src/jadawel/strings';
 
 const h = createElement;
 const none = () => {};
+const Plain = ({ children }: { children: ReactNode }) => h('button', null, children);
 const panel = (locale: 'en' | 'ar', state: JadawelState, workspace?: string) => {
   setLocale(locale);
   return renderToStaticMarkup(h(JadawelPanel, { Button: ({ children }: { children: ReactNode }) => h('button', null, children), state, workspace, onConnect: none, onDisconnect: none, onOpen: none, onRetry: none })).replace(/[⁦-⁩]/g, '');
@@ -49,6 +50,21 @@ describe('Jadawel on the Apps page', () => {
   it('names the workspace when Jadawel says it, and nothing in its place when not', () => {
     expect(panel('ar', 'connected', 'شركة النور')).toContain('مساحة العمل: شركة النور');
     expect(panel('ar', 'connected')).not.toContain('مساحة العمل');
+  });
+});
+
+describe('the account at Jadawel, on its page', () => {
+  const page = (locale: 'en' | 'ar', hasPassword?: boolean, state: JadawelState = 'connected') => {
+    setLocale(locale);
+    return renderToStaticMarkup(h(JadawelPage, { Button: Plain, state, workspace: 'لبيب', hasPassword, onConnect: none, onDisconnect: none, onOpen: none, onRetry: none, onIdea: none }));
+  };
+  it('says how to sign in to one made for them, in both languages', () => {
+    expect(page('ar', false)).toContain('أنشأنا لك حسابا جديدا في جداول');
+    expect(page('en', false)).toContain('enter your email and the code we send to it');
+  });
+  it('says one they had was used, and nothing when it isn’t known or not connected', () => {
+    expect(page('en', true)).toContain('the Jadawel account you already have');
+    for (const quiet of [page('en'), page('en', false, 'none')]) expect(quiet).not.toContain('lb-jp-account');
   });
 });
 

@@ -1,3 +1,5 @@
+import { JADAWEL_ACCOUNT } from '@labib/jadawel';
+
 /** Connecting Jadawel, on the Apps page and on its own page in the rail (labib/packages/jadawel) */
 export const JADAWEL_EN: Record<string, string> = {
   'labib.jadawel.name': 'Jadawel',
@@ -26,6 +28,9 @@ export const JADAWEL_EN: Record<string, string> = {
   'labib.jadawel.page.setup': 'One press sets everything up: your Jadawel account, and a workspace named “Labib” that holds all your apps. Agents can add and change in it, but they can’t delete.',
   'labib.jadawel.page.signIn': 'You sign in to Labib first, and it continues by itself. Your Jadawel account and a workspace named “Labib” for your apps are made for you.',
   'labib.jadawel.page.kept': 'Your agents’ apps are kept in your workspace “{name}”.',
+  'labib.jadawel.page.made': JADAWEL_ACCOUNT.en.made,
+  'labib.jadawel.page.madeHow': JADAWEL_ACCOUNT.en.madeHow,
+  'labib.jadawel.page.had': JADAWEL_ACCOUNT.en.had,
   'labib.jadawel.page.old': 'Update Labib on this computer to connect Jadawel.',
   'labib.jadawel.page.asking': 'I need an app for my invoices',
   'labib.jadawel.page.app': 'Invoices',
@@ -74,6 +79,9 @@ export const JADAWEL_AR: Record<string, string> = {
   'labib.jadawel.page.setup': 'بضغطة واحدة يكتمل الإعداد: حسابك في جداول، ومساحة عمل باسم «لبيب» تجمع كل تطبيقاتك. يستطيع الوكلاء الإضافة والتعديل فيها، ولا يستطيعون الحذف.',
   'labib.jadawel.page.signIn': 'تسجّل الدخول إلى لبيب أولا، ثم يكتمل الربط تلقائيا. ويُنشأ لك حساب في جداول ومساحة عمل باسم «لبيب» لتطبيقاتك.',
   'labib.jadawel.page.kept': 'تطبيقات وكلائك محفوظة في مساحة العمل «{name}».',
+  'labib.jadawel.page.made': JADAWEL_ACCOUNT.ar.made,
+  'labib.jadawel.page.madeHow': JADAWEL_ACCOUNT.ar.madeHow,
+  'labib.jadawel.page.had': JADAWEL_ACCOUNT.ar.had,
   'labib.jadawel.page.old': 'حدّث لبيب على هذا الكمبيوتر لتتمكن من ربط جداول.',
   'labib.jadawel.page.asking': 'أحتاج إلى تطبيق لفواتيري',
   'labib.jadawel.page.app': 'الفواتير',

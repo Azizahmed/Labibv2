@@ -1334,6 +1334,8 @@ export const AppConnectionSchema = z.object({
   unreachable: z.boolean().optional(),
   /** LABIB: connected, but the person let agents only read in it (Jadawel's approval page starts at that) */
   readOnly: z.boolean().optional(),
+  /** LABIB: whether the person's account there has a password. false: it was made for them as they connected (Jadawel) */
+  hasPassword: z.boolean().optional(),
 });
 export type AppConnection = z.infer<typeof AppConnectionSchema>;
 

@@ -717,6 +717,7 @@
 | `packages/protocol/src/cloud.ts`، `packages/client/src/cloudApi.ts`، `apps/desktop/src/main/core/{handlers.ts,services/directApps.ts}`، `apps/desktop/src/renderer/src/{web/webCore.ts,dev/mockCloud.ts,features/apps/cloudApps.ts}` | الطريقة `cloudAccount.jadawelPage`: عنوان صفحة جداول التي تعرف الشخص بحسابه في لبيب وتربط مباشرة، فإن تعذّر ذلك فُتحت صفحة الموافقة كما كانت | الربط بضغطة واحدة بلا أسئلة | حساب واحد مع جداول (2026-12-31) |
 | `apps/desktop/src/renderer/src/features/apps/appsData.ts`، `App.tsx` | `afterLabib`: من لم يسجّل الدخول إلى لبيب يسجّله أولا ثم يكتمل ربط جداول تلقائيا، ويبقى في الصفحة التي بدأ منها بدل الانتقال إلى الفوترة | الحساب المشترك يحتاج إلى حساب لبيب | حساب واحد مع جداول (2026-12-31) |
 | `apps/desktop/src/renderer/src/lib/store.ts` (`SideView`)، `components/layout/{MainLayout,Sidebar,QuickSwitcher}.tsx`، `features/rail/RailHost.tsx`، `dev/{MockGateway,mockData,mockApps}.ts` (والملف الجديد `features/apps/JadawelPage.tsx`) | زر جداول في الشريط الجانبي وصفحته (`@labib/ui/jadawel`)، وفي البحث، ومعاينة `&page=jadawel` | طلب صاحب المشروع أن يكون الربط جزءا من الشريط | حساب واحد مع جداول (2026-12-31) |
+| `apps/desktop/src/main/core/{gateway.ts,store.ts,services/{mcpRemote,directApps,composio}.ts}`، `packages/protocol/src/entities.ts` (`hasPassword`)، `features/apps/JadawelPanel.tsx` | يقول جداول هل لحساب الشخص كلمة مرور، فيُخبَر من أُنشئ له حساب جديد كيف يدخل إليه (`labib/packages/jadawel/src/account.ts`) | طلب صاحب المشروع جملة واضحة تحت صفحتي الربط | حساب واحد مع جداول (2026-12-31) |
 
 ## سجل الدمج
 
