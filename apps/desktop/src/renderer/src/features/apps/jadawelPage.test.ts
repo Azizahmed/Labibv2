@@ -34,6 +34,21 @@ describe('Jadawel in the rail', async () => {
     setLocale('en');
   });
 
+  it('knows the sign-in to Labib that its Connect started, before and just after it comes back', async () => {
+    const { signInIsForJadawel, startConnect } = await import('./appsData');
+    const { useCloud } = await import('../cloud/cloudAccount');
+    const { JADAWEL_SLUG } = await import('@labib/jadawel');
+    expect(signInIsForJadawel()).toBe(false);
+    useCloud.setState({ view: { signedIn: false } as never });
+    await startConnect({ slug: JADAWEL_SLUG, name: 'Jadawel', categories: [], authKind: 'other' }).catch(() => undefined);
+    expect(signInIsForJadawel()).toBe(true);
+    useCloud.setState({ view: { signedIn: true } as never });
+    expect(signInIsForJadawel()).toBe(true);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11_000);
+    expect(signInIsForJadawel()).toBe(false);
+    now.mockRestore();
+  });
+
   it('puts the app asked for in the chat, after what is typed there, and sends nothing', async () => {
     setState({ bots: [{ id: 'b1' }, { id: 'b2' }] as never, selectedBotId: 'b2', selectedThreadId: null });
     ui.openPage('jadawel');

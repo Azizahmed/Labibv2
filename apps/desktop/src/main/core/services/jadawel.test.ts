@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
+import { setWindowLanguage } from '@labib/ui/chatWordsCore';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -85,10 +86,10 @@ async function agentFor() {
   return { agent: await connectAs(core.ctx.auth.issueAgentToken({ threadId: t.id, botId: bot!.id })), threadId: t.id };
 }
 const file = () => { core.ctx.store.flush(); return readFileSync(join(root, 'data', 'apps.json'), 'utf8'); };
-async function signIn(slug = JADAWEL) {
+async function signIn(slug = JADAWEL, says = 'Labib and Jadawel are connected') {
   await owner.call('apps.connect', { slug });
   const state = new URL(opened.at(-1)!).searchParams.get('state')!;
-  expect(await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text()).toContain('<h1>Labib and Jadawel are connected</h1>');
+  expect(await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text()).toContain(`<h1>${says}</h1>`);
 }
 const mine = async () => (await owner.call('apps.connections')).find((c) => c.slug === JADAWEL);
 
@@ -219,9 +220,11 @@ describe('Jadawel', () => {
       expect(await mine()).toMatchObject({ status: 'EXPIRED' });
       jadawel.dead = false;
       jadawel.workspace = 'متجر الواحة';
-      await signIn();
+      setWindowLanguage('ar'); // the page speaks the window’s language
+      await signIn(JADAWEL, 'تم ربط لبيب وجداول');
       expect(await mine()).toMatchObject({ status: 'ACTIVE', label: 'متجر الواحة' });
-    } finally { agent.close(); }
+    } finally {
+      setWindowLanguage('en'); agent.close(); }
   }, 20_000);
 
   it('says when the person let agents only read, to them and to the agent', async () => {

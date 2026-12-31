@@ -228,10 +228,15 @@ export async function startConnect(asked: AppToolkit): Promise<boolean> {
 /** LABIB: Jadawel waits this long for the sign-in to Labib its Connect started */
 const AFTER_LABIB_MS = 15 * 60_000;
 let afterLabib: { app: AppToolkit; until: number } | null = null;
+/** LABIB: when the last such sign-in came back */
+let cameBack = 0;
+/** LABIB: whether the sign-in to Labib coming back now is the one Jadawel waits for: the window stays where it was started */
+export const signInIsForJadawel = (): boolean => (afterLabib ? Date.now() < afterLabib.until : Date.now() - cameBack < 10_000);
 useCloud.subscribe((now, before) => {
   if (!afterLabib || !now.view?.signedIn || before.view?.signedIn) return;
   const { app, until } = afterLabib;
   afterLabib = null;
+  cameBack = Date.now();
   if (Date.now() < until) void startConnect(app);
 });
 

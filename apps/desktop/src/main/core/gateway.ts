@@ -53,7 +53,7 @@ import { PAGE_HEADERS, pageDocument, pagePolicy } from './pageDocument';
 import { UploadError, readUploadForm, type UploadedForm } from './uploadForm';
 import { outsideRoutes } from './outsideRoutes';
 import { API_PATH } from '@appubot/protocol';
-import { getLocale } from '@appubot/chat-core'; // LABIB: the language of Jadawel's page
+import { windowLanguage } from '@labib/ui/chatWordsCore'; // LABIB: the language of Jadawel's page
 import { JADAWEL_SLUG, connectedPage } from '@labib/jadawel'; // LABIB
 
 interface Conn {
@@ -453,7 +453,7 @@ export class Gateway {
     app.get('/apps/signed-in', async (c) => {
       const { ok, app, slug } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
       // LABIB: Jadawel's own page shows the two coming together, in Labib's language
-      return c.html(slug === JADAWEL_SLUG ? connectedPage(ok, getLocale() === 'ar' ? 'ar' : 'en') : SIGNED_IN_PAGE(ok, app));
+      return c.html(slug === JADAWEL_SLUG ? connectedPage(ok, windowLanguage()) : SIGNED_IN_PAGE(ok, app));
     });
     // the browser back from Photon's sign-in for a bot's iMessage (OAuth with PKCE, like Composio's)
     app.get(IMESSAGE_SIGNED_IN_PATH, async (c) => {
