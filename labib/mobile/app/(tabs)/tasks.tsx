@@ -19,6 +19,7 @@ import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon } from '../../src/ui/Icon';
 import { AppText, Button, Empty, Field, Header, Screen } from '../../src/ui/kit';
 import { LocalFilesList } from '../../src/ui/LocalFilesList';
+import { MeetingsList } from '../../src/ui/MeetingsList';
 import { Segmented } from '../../src/ui/Segmented';
 import { StatusStrip } from '../../src/ui/StatusStrip';
 import { WorkspaceBar } from '../../src/ui/WorkspacePill';
@@ -39,7 +40,7 @@ export default function Tasks() {
   const [draft, setDraft] = useState('');
   const [failed, setFailed] = useState(false);
   const [pulling, setPulling] = useState(false);
-  const [side, setSide] = useState<'tasks' | 'notes' | 'files'>('tasks');
+  const [side, setSide] = useState<'tasks' | 'notes' | 'meetings' | 'files'>('tasks');
   /** the task whose status sheet is open */
   const [stating, setStating] = useState<Task | null>(null);
   const today = dayKey(new Date());
@@ -118,15 +119,15 @@ export default function Tasks() {
 
   return (
     <Screen>
-      <Header back title={side === 'notes' ? t('notes.title') : side === 'files' ? t('files.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
+      <Header back title={side === 'notes' ? t('notes.title') : side === 'meetings' ? t('meetings.title') : side === 'files' ? t('files.title') : t('tasks.title')} subtitle={side === 'tasks' && due ? tn('tasks.due', due) : undefined} />
       <WorkspaceBar />
       <StatusStrip />
-      {/* Tasks | Notes | Files in the app's one bar (ui/Segmented, wave 4): Files opens cached local files instantly offline */}
+      {/* Tasks | Notes | Meetings | Files in the app's one bar (ui/Segmented, wave 4): Files opens cached local files instantly offline */}
       <View style={s.switch}>
         <Segmented kind="tabs" label={t('notes.switch')} value={side} onChange={setSide}
-          items={[{ id: 'tasks', label: t('tasks.title') }, { id: 'notes', label: t('notes.tab') }, { id: 'files', label: t('files.tab') }]} />
+          items={[{ id: 'tasks', label: t('tasks.title') }, { id: 'notes', label: t('notes.tab') }, { id: 'meetings', label: t('meetings.tab') }, { id: 'files', label: t('files.tab') }]} />
       </View>
-      {side === 'files' ? <LocalFilesList /> : side === 'notes' ? <NotesList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
+      {side === 'files' ? <LocalFilesList /> : side === 'notes' ? <NotesList /> : side === 'meetings' ? <MeetingsList /> : tasks.unavailable ? <Empty icon="tasks" title={t('tasks.title')} body={t('tasks.unavailable')} /> : (
         <SectionList showsVerticalScrollIndicator={false}
           sections={sections}
           keyExtractor={(x) => x.task.id}

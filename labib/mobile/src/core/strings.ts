@@ -10,6 +10,7 @@ import { copyBotAr, copyBotEn } from './copyBotStrings';
 import { workspacesAr, workspacesEn } from './workspacesStrings';
 import { tasksAr, tasksEn } from './tasksStrings';
 import { notesAr, notesEn } from './notesStrings';
+import { meetingsAr, meetingsEn } from './meetingsStrings';
 import { sharesAr, sharesEn } from './sharesStrings';
 import { membersAr, membersEn } from './membersStrings';
 import { outwardAr, outwardEn } from './outwardStrings';
@@ -26,6 +27,8 @@ export const en = {
   ...tasksEn,
   // Notes: beside My tasks in the Tasks tab (notesStrings.ts)
   ...notesEn,
+  // Meetings: beside My tasks and Notes, plus live capture (meetingsStrings.ts)
+  ...meetingsEn,
   // Shared pages: Settings › Computer on a cloud computer (sharesStrings.ts)
   ...sharesEn,
   // the members panel: Settings › a team workspace › Members (membersStrings.ts)
@@ -464,6 +467,7 @@ export const ar: Record<string, string> = {
   ...workspacesAr,
   ...tasksAr,
   ...notesAr,
+  ...meetingsAr,
   ...sharesAr,
   ...membersAr,
   ...outwardAr,

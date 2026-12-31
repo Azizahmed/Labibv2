@@ -11,7 +11,7 @@ export type IconName =
   // My tasks: the tab, a priority's flag, a task's status action
   | 'tasks' | 'flag' | 'more'
   // Floating chrome, Home, Composer, and Agent sheets
-  | 'apps-plus' | 'laptop' | 'crown' | 'dice' | 'waveform' | 'pin' | 'cloud';
+  | 'apps-plus' | 'laptop' | 'crown' | 'dice' | 'waveform' | 'pin' | 'cloud' | 'video';
 
 export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, filled }: { name: IconName; size?: number; color?: ColorValue; strokeWidth?: number; /** drawn filled in its colour (a lit star) */ filled?: boolean }) {
   const p = { stroke: color, strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
@@ -119,6 +119,10 @@ export function Icon({ name, size = 22, color = '#fff', strokeWidth = 1.8, fille
         <Path {...p} d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
       </>)}
       {name === 'cloud' && <Path {...p} d="M17.5 19H7a5 5 0 0 1-.5-9.97A6.5 6.5 0 0 1 19 10.5a4.5 4.5 0 0 1-1.5 8.5z" />}
+      {name === 'video' && (<>
+        <Polygon {...p} points="23 7 16 12 23 17 23 7" />
+        <Rect {...p} x={1} y={5} width={15} height={14} rx={2} />
+      </>)}
     </Svg>
   );
 }
