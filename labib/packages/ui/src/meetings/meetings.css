@@ -7,7 +7,7 @@
 .lb-mtg-pop-title { font-size: 14.5px; font-weight: 600; color: var(--ab-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-mtg-field { display: flex; flex-direction: column; gap: 6px; }
 .lb-mtg-label { font-size: 12px; font-weight: 500; color: var(--ab-muted); }
-.lb-mtg-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lb-mtg-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 @media (max-width: 420px) { .lb-mtg-modes { grid-template-columns: 1fr; } }
 .lb-mtg-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: start; padding: 10px; border-radius: 10px; border: 1px solid var(--ab-border-subtle, var(--ab-border)); background: var(--ab-content); color: var(--ab-fg); cursor: pointer; font: inherit; transition: border-color 120ms, background 120ms; }
 .lb-mtg-mode:hover { background: color-mix(in srgb, var(--ab-fg) 4%, var(--ab-content)); }
