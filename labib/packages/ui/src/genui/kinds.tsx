@@ -287,7 +287,10 @@ export function AppCard({ p }: { p: AppProps }) {
   const env = useCardEnv();
   return (
     <div className="lb-gu-app">
-      <span className="lb-gu-app-logo"><img src={JADAWEL_LOGO} alt="" draggable={false} /></span>
+      <span className="lb-gu-app-pair" aria-hidden="true">
+        <span className="lb-gu-app-logo"><svg viewBox="0 0 256 256"><rect width="256" height="256" fill="#2e3136" /><rect x="43" y="73" width="36.6" height="91.6" rx="18.3" fill="#fff" /><rect x="176.4" y="73" width="36.6" height="91.6" rx="18.3" fill="#fff" /></svg></span>
+        <span className="lb-gu-app-logo"><img src={JADAWEL_LOGO} alt="" draggable={false} /></span>
+      </span>
       <div className="lb-gu-app-words">
         <h3 className="lb-gu-title"><bdi>{p.name}</bdi></h3>
         <p className="lb-gu-sub">{t('labib.genui.app')}</p>

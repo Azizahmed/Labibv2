@@ -24,8 +24,8 @@ function latestVersion(): string {
   return /version:\s*'([\d.]+)'/.exec(src)?.[1] ?? '0.0.0';
 }
 
-/** /app and the app's own paths load the page (web.html); everything else under /app goes to the backend */
-const APP_PAGE = /^\/app\/?(imessage\/signed-in)?(\?.*)?$/;
+/** LABIB: /app and the app's own paths, both sign-in returns too, load the page (web.html); the rest of /app goes to the backend */
+const APP_PAGE = /^\/app\/?((imessage|apps)\/signed-in)?(\?.*)?$/;
 const pageAtApp = (): Plugin => ({
   name: 'appubot-web-page',
   configureServer(server) {

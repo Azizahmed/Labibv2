@@ -12,7 +12,7 @@ import { disconnect, loadConnections, startConnect, useAppsUi, useCatalog } from
 const TRYING_MS = 2500;
 
 export function JadawelPanel() {
-  // only where this computer can connect it (its directory has it): a cloud computer doesn't yet
+  // only where this computer can connect it (its directory has it): one with an older Labib doesn't
   const it = useCatalog({ slugs: [JADAWEL_SLUG] }).toolkits.find((x) => x.slug === JADAWEL_SLUG);
   const conns = useAppsUi((s) => s.connections);
   const starting = useAppsUi((s) => !!s.starting[JADAWEL_SLUG]);

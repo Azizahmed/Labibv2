@@ -7,6 +7,7 @@
  * an agent is told about making an app there, and the card read from a tool's answer.
  */
 export { JADAWEL_LOGO } from './logo';
+export { readFromJadawel, sentToJadawel, withMade, withoutMade } from './made';
 
 export const JADAWEL_ORIGIN = 'https://app.jadawl.site';
 /** the slug of an app on its own server (protocol `isDirectApp`) */
@@ -79,7 +80,10 @@ export const JADAWEL_HOW = [
   'Look at what is there first (list_databases, list_tables). Use a database that fits, or make one with create_database. If there is no such tool and no database at all, ask the user to add an empty database in Jadawel once, and wait for them.',
   'Make the tables with all their fields at once in create_table: there may be no tool to add a field later.',
   'Make the page with create_page_view, giving only its table and name. Then read it with get_page_view: its runtime_contract says how a page gets and saves data, and a page written without it will not work. Then write it with update_page_view, asking for the tables and rights it needs in `app`.',
-  'Write the page in the user\'s language (right to left in Arabic), for a phone as well as a computer.',
+  'Make it an app someone is glad to open. Use Jadawel\'s kit ("kit": true in `app`, and jadawel.ui as the contract shows): it brings the menu, tables, forms, charts, light and dark, Arabic and phones. The first screen answers the question the user has every day: two to four figures, one chart, the latest records, and one main button to add. Give every screen a short name and a fitting icon, show money and dates with `fmt`, colour a status, and say in one friendly sentence what to do where a list is still empty.',
+  'Leave the kit\'s own colours as they are: do not set any --jd- colour unless the user asks for one. If they do, --jd-brand-ink is the text on --jd-brand-soft (the chosen menu entry), so it must be dark in light mode and light in dark mode, never the text on --jd-brand.',
+  'Write it in the user\'s language (right to left in Arabic; labels with `tr` in both). Never fill it with made-up records unless the user asks for examples.',
+  'Labib adds a small "Made with Labib and Jadawel" line and an opening to the page by itself: do not write one.',
   'If the answer says `needs_approval`, a person has to open the page in Jadawel and approve it once; no tool can. Tell the user that in one simple sentence.',
   'Labib shows the app\'s card with its Open button by itself: do not write the address out, and do not make a page of your own for it.',
   'If a tool is refused as not chosen, the user left it out when they connected Jadawel: they can change it in Jadawel, Settings, MCP server.',

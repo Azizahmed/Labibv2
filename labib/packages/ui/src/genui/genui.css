@@ -237,7 +237,9 @@
 
 /* ------------------------------------------------------------------ an app made in Jadawel */
 .lb-gu-app { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.lb-gu-app-logo { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--ab-border-subtle); display: inline-flex; align-items: center; justify-content: center; }
+.lb-gu-app-pair { flex-shrink: 0; display: inline-flex; gap: 3px; }
+.lb-gu-app-logo { width: 36px; height: 36px; border-radius: 9px; overflow: hidden; background: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.lb-gu-app-logo + .lb-gu-app-logo { box-shadow: inset 0 0 0 1px var(--ab-border-subtle); }
 .lb-gu-app-logo img { width: 66%; height: 66%; object-fit: contain; }
 .lb-gu-app-words { flex: 1; min-width: 140px; }
 .lb-gu-app-words .lb-gu-title { overflow-wrap: anywhere; }

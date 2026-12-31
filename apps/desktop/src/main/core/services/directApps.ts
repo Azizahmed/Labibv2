@@ -11,10 +11,10 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MethodParams } from '@appubot/protocol';
+import { APPS_RETURN_PAGE, APPS_RETURN_PATH, DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MethodParams } from '@appubot/protocol';
 // LABIB: apps made in Jadawel (labib/packages/jadawel)
 import {
-  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, isLoopback, jadawelMcpUrl, type JadawelApp,
+  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, isLoopback, jadawelMcpUrl, readFromJadawel, sentToJadawel, type JadawelApp,
 } from '@labib/jadawel';
 import type { CoreCtx } from '../context';
 import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
@@ -46,10 +46,15 @@ export interface DirectAppDef {
     /** the tools nothing can be made without, and what the agent says when the person didn't allow them */
     needs: readonly string[]; readOnly: string;
   };
+  /** what goes to a tool, and what an agent reads of its answer, where Labib adds something of its own (made.ts) */
+  sent?(tool: string, args: Record<string, unknown>): Record<string, unknown>;
+  read?(tool: string, answer: string): string;
   /** the app a tool's answer is about, shown as a card in the chat */
   card?(tool: string, answer: string): JadawelApp | undefined;
   /** looked at while someone has the Apps page open, so the page can say it can't be reached */
   watched?: boolean;
+  /** its sign-in can come back through Labib's own site, so a cloud computer, the web and a phone can connect it too */
+  anywhere?: boolean;
 }
 
 const app = (id: string, name: string, url: string, description: string, categories: string[], more: Partial<DirectAppDef> = {}): DirectAppDef =>
@@ -58,9 +63,9 @@ const app = (id: string, name: string, url: string, description: string, categor
 export const DIRECT_APPS: readonly DirectAppDef[] = [
   // LABIB: where the apps agents make live (invoices, customers…): labib/packages/jadawel
   {
-    slug: JADAWEL_SLUG, name: 'Jadawel', url: jadawelMcpUrl(process.env.LABIB_JADAWEL_URL), auth: 'oauth', alias: JADAWEL_ALIAS, logo: JADAWEL_LOGO, watched: true,
+    slug: JADAWEL_SLUG, name: 'Jadawel', url: jadawelMcpUrl(process.env.LABIB_JADAWEL_URL), auth: 'oauth', alias: JADAWEL_ALIAS, logo: JADAWEL_LOGO, watched: true, anywhere: true,
     description: 'The apps your agents make for you, with their tables: invoices, customers, bookings. They open in any browser.', categories: ['databases', 'productivity'],
-    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom,
+    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom, sent: sentToJadawel, read: readFromJadawel,
   },
   app('paypal', 'PayPal', 'https://mcp.paypal.com/mcp', 'PayPal for a business: invoices, orders, refunds, disputes and shipment tracking.', ['payment-processing'], { insteadOf: 'paypal' }),
   app('wordpress', 'WordPress.com', 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', 'Write and edit posts and pages on a WordPress.com site, and read its comments and traffic.', ['content-&-files', 'website-&-app-building'], { insteadOf: 'wordpress_com', logo: 'wordpress_com' }),
@@ -122,13 +127,25 @@ export function toolScore(words: readonly string[], tool: RemoteTool, appWords: 
   return score;
 }
 
-interface SignIn { slug: string; verifier: string; at: RemoteSignIn; client: NonNullable<StoredDirectApp['client']>; timer: ReturnType<typeof setTimeout> }
+interface SignIn { slug: string; verifier: string; at: RemoteSignIn; client: NonNullable<StoredDirectApp['client']>; timer: ReturnType<typeof setTimeout>; /** LABIB: another device's browser has the page */ onCaller?: boolean }
 
-const NONE: Map<string, DirectAppDef> = new Map();
+/**
+ * LABIB: whether an address is one of Labib's own pages for a sign-in to come back to: this account's backend (the page
+ * that hands it to the app on that device, or the web version's), or a web version run on this computer.
+ */
+export function isAppsReturn(uri: string, backends: readonly string[]): boolean {
+  let u: URL;
+  try { u = new URL(uri); } catch { return false; }
+  if (u.username || u.password || u.hash || u.search) return false;
+  if (u.pathname !== APPS_RETURN_PATH && u.pathname !== `/app${APPS_RETURN_PATH}`) return false;
+  return isLoopback(u) || (u.protocol === 'https:' && backends.some((b) => { try { return new URL(b).origin === u.origin; } catch { return false; } }));
+}
 
 export class DirectApps {
   private api: RemoteMcp;
   private all: Map<string, DirectAppDef>;
+  /** LABIB: those a cloud computer can connect by itself */
+  private anywhere: Map<string, DirectAppDef>;
   /** browser sign-ins under way, by their `state` */
   private signIns = new Map<string, SignIn>();
   private tools = new Map<string, { at: number; list: RemoteTool[] }>();
@@ -151,6 +168,7 @@ export class DirectApps {
     const loopback = DIRECT_APPS.some((d) => isLoopback(new URL(d.url)));
     this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch, { loopback });
     this.all = new Map(DIRECT_APPS.map((d) => [d.slug, d]));
+    this.anywhere = new Map(DIRECT_APPS.filter((d) => d.anywhere).map((d) => [d.slug, d]));
     this.sealPlain();
   }
 
@@ -189,10 +207,11 @@ export class DirectApps {
   toKeep(a: StoredDirectApp): StoredDirectApp { return sealDirect(a, this.ctx.deps.secretBox); }
 
   /**
-   * An AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there. LABIB: with one
-   * synced Labib, the ones connected on the person's computer come here with their sign-in.
+   * An AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there. LABIB: but those
+   * whose sign-in comes back through Labib's site; and with one synced Labib, the ones connected on the person's computer
+   * come here with their sign-in.
    */
-  private get bySlug(): Map<string, DirectAppDef> { return this.ctx.deps.cloud && !this.ctx.s.sync ? NONE : this.all; }
+  private get bySlug(): Map<string, DirectAppDef> { return this.ctx.deps.cloud && !this.ctx.s.sync ? this.anywhere : this.all; }
 
   /** Whether this computer connects apps on their own servers at all. */
   get offered(): boolean { return this.bySlug.size > 0; }
@@ -306,14 +325,20 @@ export class DirectApps {
 
   /**
    * Connect an app: one that needs no sign-in is added once its server answers; the others open the app's own
-   * sign-in page in this computer's browser, which comes back to the gateway's `/apps/signed-in` page.
+   * sign-in page in this computer's browser, which comes back to the gateway's `/apps/signed-in` page. LABIB: with
+   * `returnTo` (one of Labib's own pages) nothing opens here: the device that asked opens `redirectUrl`, and hands back
+   * what its browser brought with `apps.finishSignIn`. The PKCE secret and the tokens stay on this computer.
    */
-  async connect(slug: string, onCaller: boolean): Promise<{ redirectUrl?: string }> {
+  async connect(slug: string, onCaller: boolean, returnTo?: string): Promise<{ redirectUrl?: string }> {
     const d = this.def(slug);
     let at: RemoteSignIn | null = null;
     if (d.auth !== 'none') {
+      // LABIB: through Labib's own site, where the app takes that
+      if (onCaller && d.anywhere && returnTo !== undefined) {
+        if (!isAppsReturn(returnTo, [APPS_RETURN_PAGE, this.ctx.deps.cloudBackendUrl ?? APPS_RETURN_PAGE])) throw new RpcError('invalid_params', 'That return address isn’t one of Labib’s pages.');
+      }
       // the page returns to this computer's own address, which another device's browser can't reach
-      if (onCaller || this.ctx.deps.cloud) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
+      else if (onCaller || this.ctx.deps.cloud) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
       try { at = await this.api.signIn(d.url); }
       catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`); }
     }
@@ -325,7 +350,7 @@ export class DirectApps {
       this.changed();
       return {};
     }
-    const redirectUri = this.redirectUri();
+    const redirectUri = returnTo !== undefined && onCaller ? returnTo : this.redirectUri();
     const before = this.stored(slug);
     let client = before?.client?.redirectUri === redirectUri && before.at?.tokenUrl === at.tokenUrl ? before.client : undefined;
     if (!client) {
@@ -343,9 +368,9 @@ export class DirectApps {
       this.changed();
     }, SIGN_IN_TIMEOUT_MS);
     timer.unref?.();
-    this.signIns.set(state, { slug, verifier, at, client, timer });
+    this.signIns.set(state, { slug, verifier, at, client, timer, ...(onCaller ? { onCaller } : {}) });
     const url = this.api.authorizeUrl({ at, client, redirectUri, challenge, state });
-    await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
+    if (!onCaller) await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
     this.changed();
     return { redirectUrl: url };
   }
@@ -371,7 +396,7 @@ export class DirectApps {
     this.tools.delete(s.slug);
     this.away.delete(s.slug); // LABIB
     this.ctx.s.notifications.notify({ title: `${d.name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
-    this.ctx.deps.showApp?.();
+    if (!s.onCaller) this.ctx.deps.showApp?.();
     this.changed();
     // its tools are read now, so the first search doesn't wait for them
     void this.toolsOf(s.slug).catch(() => undefined);
@@ -574,12 +599,12 @@ export class DirectApps {
     const results = await Promise.all(calls.map(async (c) => {
       try {
         const { d, tool } = await this.find(c.tool_slug);
-        const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool.name, c.arguments));
+        const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool.name, d.sent?.(tool.name, c.arguments) ?? c.arguments)); // LABIB: `sent`
         if (r.isError) return { tool_slug: c.tool_slug, response: { successful: false, error: r.text.slice(0, 4000) || 'the tool reported an error' } };
         // LABIB: an app it made or changed shows in the chat as a card, by Labib itself
         const made = threadId ? d.card?.(tool.name, r.text) : undefined;
         const card = made && this.ctx.s.genui?.showApp?.({ botId, threadId: threadId! }, made) ? { shown: `Labib shows “${made.name}” in the chat as a card with an Open button.` } : {};
-        return { tool_slug: c.tool_slug, response: { successful: true, ...this.answer(botId, c.tool_slug, r.text), ...card } };
+        return { tool_slug: c.tool_slug, response: { successful: true, ...this.answer(botId, c.tool_slug, d.read?.(tool.name, r.text) ?? r.text), ...card } };
       } catch (e) { return { tool_slug: c.tool_slug, response: { successful: false, error: errMsg(e) } }; }
     }));
     return { text: JSON.stringify({ results }), isError: results.every((r) => !r.response.successful) };

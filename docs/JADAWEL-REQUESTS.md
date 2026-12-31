@@ -18,3 +18,17 @@ Labib works without these. Each one removes a step or a dead end for the person.
 3. **Say which workspace was chosen.** Add `workspace: {"id": …, "name": "…"}` to the answer of `/oauth/token/`, on the
    first exchange and on each refresh. Labib already reads `workspace.name` and shows "Workspace: …". Until then it can
    only say "Connected".
+
+4. **Approve on the app's own page.** A person who opens an app for the first time sees "waiting for approval" and has to
+   go to the table view, approve there and come back. Showing the same review panel (`PageAppApprovalPanel.vue`) above
+   the page at `/page/<id>`, for someone who may approve, makes it one step. Until then Labib's opening on the page says
+   what to press.
+
+5. **Say what `--jd-brand-ink` is for in the kit's guide** (`kit_guide.py`, "Making it good"). A real agent read it as
+   "text on the brand colour" and set it to white, so the chosen menu entry was white on pale green. One line is enough:
+   "`--jd-brand-ink` is text on `--jd-brand-soft`; `--jd-on-brand` is text on `--jd-brand`." `--jd-on-brand` is not in the
+   guide's list at all.
+
+6. **Optional: Labib beside Jadawel's logo in the page's bar.** The bar of `/page/<id>` is Jadawel's own and a page can't
+   write in it. For a page made through Labib's connection, "Made with Labib" there would be stronger than the line
+   inside the page.

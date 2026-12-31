@@ -29,15 +29,31 @@ async function webSignIn(h: Harness, email: string, next?: string): Promise<{ co
 }
 
 describe('the web app: its page and files', () => {
-  it('serves the page at /app and /app/, never cached, and at the iMessage return address', async () => {
+  it('serves the page at /app and /app/, never cached, and at the return addresses of iMessage and the apps', async () => {
     const h = await web();
-    for (const path of ['/app', '/app/', '/app?app=telegram', '/app/imessage/signed-in?code=x&state=y']) {
+    for (const path of ['/app', '/app/', '/app?app=telegram', '/app/imessage/signed-in?code=x&state=y', '/app/apps/signed-in?code=x&state=y']) {
       const r = await h.call('GET', path);
       expect(r.status, path).toBe(200);
       expect(r.res.headers.get('content-type')).toContain('text/html');
       expect(r.res.headers.get('cache-control')).toBe('no-cache');
       expect(r.json).toContain('/app/web/assets/main-abc.js');
     }
+  });
+
+  it('hands an app’s sign-in to the Labib app on that device, in the person’s language, and nothing that isn’t one', async () => {
+    const h = await web();
+    const state = 'a'.repeat(32);
+    const page = await h.call('GET', `/apps/signed-in?code=ab.c-1&state=${state}`, { headers: { 'accept-language': 'ar' } });
+    expect(page.status).toBe(200);
+    expect(page.res.headers.get('cache-control')).toBe('no-store');
+    expect(page.json).toContain('خطوة أخيرة');
+    expect(page.json).toContain(`labib://apps/signed-in?code=ab.c-1&amp;state=${state}`);
+    const no = await h.call('GET', `/apps/signed-in?error=access_denied&state=${state}`);
+    expect(no.json).toContain('Not connected');
+    expect(no.json).toContain('labib://apps/signed-in?error=access_denied');
+    const odd = await h.call('GET', '/apps/signed-in?code=%3Cscript%3Ealert(1)%3C/script%3E&state=x');
+    expect(odd.json).not.toContain('alert(1)');
+    expect(odd.json).toContain('error=refused');
   });
 
   it('serves its files with their types, cached for good', async () => {

@@ -51,6 +51,18 @@ vi.mock('../../lib/store', () => ({
 }));
 
 const { finishCloudSignIn, listenForAppsSignIn, signInEnded, startCloudConnect, startCloudSignIn } = await import('./cloudApps');
+
+// LABIB: an app on its own server (Jadawel)
+it('gives an app on its own server Labib’s own return page, and hands what comes back to the cloud', async () => {
+  h.active = 'cloud';
+  h.rpc.mockResolvedValue({ redirectUrl: 'https://app.jadawl.site/oauth/authorize/?x=1' });
+  await startCloudConnect({ slug: 'jadawel_direct', name: 'Jadawel' });
+  expect(h.rpc).toHaveBeenCalledWith('apps.connect', { slug: 'jadawel_direct', open: 'caller', redirectUri: 'https://run.labib.bot/apps/signed-in' });
+  expect(h.opened).toContain('https://app.jadawl.site/oauth/authorize/?x=1');
+  h.signedIn!({ code: 'c', state: 's' });
+  await vi.waitFor(() => expect(h.cloud.calls).toContainEqual({ method: 'apps.finishSignIn', params: { code: 'c', state: 's' } }));
+});
+
 const status = (over: Partial<AppsStatus> = {}): AppsStatus => ({ configured: false, signingIn: false, pending: [], ...over });
 
 beforeEach(() => {

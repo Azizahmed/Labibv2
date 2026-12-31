@@ -1294,6 +1294,15 @@ export type AppsStatus = z.infer<typeof AppsStatusSchema>;
  */
 export const APPS_SIGNED_IN_LINK = 'labib://apps/signed-in';
 
+/**
+ * LABIB: where the sign-in of an app on its own server (Jadawel) comes back to when the browser isn't on the computer that
+ * keeps it (`apps.connect {open: 'caller', redirectUri}`). Such an app takes only an https address, so Labib's own site has
+ * a page that hands the return to the Labib app on that device (`APPS_SIGNED_IN_LINK`); the web version has its own, under
+ * `/app`. What passes there is of no use elsewhere: the PKCE secret stays on the computer.
+ */
+export const APPS_RETURN_PATH = '/apps/signed-in';
+export const APPS_RETURN_PAGE = `https://run.labib.bot${APPS_RETURN_PATH}`;
+
 /** How a toolkit signs in: OAuth in a browser window, an API key, nothing at all, or only through Composio's page. */
 export const AppAuthKind = z.enum(['oauth', 'api_key', 'none', 'other']);
 export type AppAuthKind = z.infer<typeof AppAuthKind>;

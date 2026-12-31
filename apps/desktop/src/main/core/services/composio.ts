@@ -620,11 +620,11 @@ export class ComposioService {
   /**
    * Start connecting an app: Composio's link page in the browser; the gateway watches the account and reports the
    * outcome. `onCaller` (a phone, or any device of a cloud computer's) opens nothing here and leaves `redirectUrl` to
-   * the device that asked.
+   * the device that asked. LABIB: `returnTo`: that device's own return address, for an app on its own server.
    */
-  async connect(slug: string, onCaller = false): Promise<MethodResult<'apps.connect'>> {
+  async connect(slug: string, onCaller = false, returnTo?: string): Promise<MethodResult<'apps.connect'>> {
     slug = this.direct.aliased(slug) ?? slug; // LABIB: `jadawel`, as the ready agents name it
-    if (this.direct.has(slug)) return this.direct.connect(slug, onCaller);
+    if (this.direct.has(slug)) return this.direct.connect(slug, onCaller, returnTo);
     // LABIB: the 2046-app directory is read lazily, not into memory at start
     await loadDirectory();
     // an AppuBot Cloud computer's browser is on a desktop the user isn't looking at: the device that asked opens the

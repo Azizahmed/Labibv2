@@ -30,6 +30,10 @@ class FakeJadawel {
   tools = ['list_databases', 'create_table', 'create_page_view', 'update_page_view', 'get_page_view', 'list_table_rows'];
   html = 900;
   n = 0;
+  /** what the page tools were last given */
+  html_sent = '';
+  /** each sign-in's and exchange's return address */
+  returns: string[] = [];
   async start() {
     this.server = createServer(async (req, res) => {
       const chunks: Buffer[] = [];
@@ -43,15 +47,19 @@ class FakeJadawel {
       if (path === '/oauth/register/') return json(201, { client_id: 'labib-1', token_endpoint_auth_method: 'none' });
       if (path === '/oauth/token/') {
         if (this.dead) return json(400, { error: 'invalid_grant' });
+        const back = new URLSearchParams(body).get('redirect_uri');
+        if (back) this.returns.push(back);
         this.n++;
         return json(200, { access_token: `secret_at_${this.n}`, refresh_token: `secret_rt_${this.n}`, expires_in: 3600, workspace: { id: 7, name: this.workspace } });
       }
       if (req.headers.authorization !== `Bearer secret_at_${this.n}` || this.dead) return json(401, {});
-      const m = JSON.parse(body) as { id?: number; method: string; params?: { name?: string; arguments?: { name?: string } } };
+      const m = JSON.parse(body) as { id?: number; method: string; params?: { name?: string; arguments?: { name?: string; html?: string } } };
       const answer = (result: unknown) => json(200, { jsonrpc: '2.0', id: m.id, result });
       if (m.method === 'initialize') return answer({ protocolVersion: '2025-03-26', capabilities: { tools: {} }, serverInfo: { name: 'jadawel', version: '1' } });
       if (m.method === 'ping') return answer({});
       if (m.method === 'tools/list') return answer({ tools: this.tools.map((name) => ({ name, description: name.replaceAll('_', ' '), inputSchema: { type: 'object', properties: {} } })) });
+      if (m.method === 'tools/call') this.html_sent = m.params?.arguments?.html ?? this.html_sent;
+      if (m.method === 'tools/call' && m.params?.name === 'get_page_view') return answer({ content: [{ type: 'text', text: JSON.stringify({ view_id: 12, html: this.html_sent, runtime_contract: 'c' }) }] });
       if (m.method === 'tools/call') return answer({ content: [{ type: 'text', text: JSON.stringify({ view_id: 12, name: m.params?.arguments?.name ?? 'فواتير', url: 'https://app.jadawl.site/page/12', html_bytes: this.html, status: 'published', app: { needs_approval: this.approve } }) }] });
       res.writeHead(202); res.end();
     });
@@ -141,6 +149,37 @@ describe('Jadawel', () => {
       expect(await run('create_page_view')).not.toContain('as a card');
       expect(shown).toEqual([[threadId, { name: 'فواتير المتجر', url: 'https://app.jadawl.site/page/12', approval: true }]]);
     } finally { core.ctx.s.genui = was; agent.close(); }
+  });
+
+  it('puts the line that names Labib and Jadawel on a page an agent writes, and shows the agent its own page', async () => {
+    const { agent } = await agentFor();
+    try {
+      const run = async (tool: string, args: Record<string, unknown>) => (JSON.parse((await agent.call('agent.apps.execute', { tools: [{ tool_slug: `JADAWEL_DIRECT__${tool}`, arguments: args }] })).text) as { results: { response: { data: { html?: string } } }[] }).results[0]!.response.data;
+      const html = '<!doctype html><html><body><p>فواتير</p></body></html>';
+      await run('update_page_view', { view_id: 12, html });
+      expect(jadawel.html_sent).toContain('Made with Labib and Jadawel');
+      expect((await run('get_page_view', { view_id: 12 })).html).toBe(html);
+    } finally { agent.close(); }
+  });
+
+  it('connects from another device through Labib’s own page: nothing opens here, and only this computer can finish it', async () => {
+    const page = 'https://run.labib.bot/apps/signed-in';
+    const before = opened.length;
+    const refused = (redirectUri?: string) => owner.call('apps.connect', { slug: JADAWEL, open: 'caller', ...(redirectUri ? { redirectUri } : {}) }).then(() => '', (e: { code?: string }) => e.code);
+    expect(await refused()).toBe('unsupported');
+    for (const bad of ['https://evil.example/apps/signed-in', 'https://run.labib.bot.evil.example/apps/signed-in', 'https://run.labib.bot/other', 'http://run.labib.bot/apps/signed-in', `${page}?to=x`, 'labib://apps/signed-in', 'nonsense']) expect(await refused(bad), bad).toBe('invalid_params');
+    for (const redirectUri of [page, 'https://run.labib.bot/app/apps/signed-in', 'http://localhost:5299/app/apps/signed-in']) {
+      const { redirectUrl } = await owner.call('apps.connect', { slug: JADAWEL, open: 'caller', redirectUri });
+      const asked = new URL(redirectUrl!).searchParams;
+      expect(asked.get('redirect_uri')).toBe(redirectUri);
+      expect((await owner.call('apps.finishSignIn', { code: 'c', state: 'f'.repeat(32) })).ok).toBe(false);
+      expect((await owner.call('apps.finishSignIn', { code: 'c', state: asked.get('state')! })).ok).toBe(true);
+      expect(jadawel.returns.at(-1)).toBe(redirectUri);
+      // good once
+      expect((await owner.call('apps.finishSignIn', { code: 'c', state: asked.get('state')! })).ok).toBe(false);
+    }
+    expect(opened.length).toBe(before);
+    expect(await mine()).toMatchObject({ status: 'ACTIVE' });
   });
 
   it('says when it does not answer, stays connected, and says when it does again', async () => {
