@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { Action, AppProps, CardsProps, InvoiceProps, MatchProps, StatsProps, TableProps, TasksProps, TimelineProps } from '@labib/genui';
+import type { Action, AppProps, CardsProps, InvoiceProps, MatchProps, ScreensProps, StatsProps, TableProps, TasksProps, TimelineProps, UiEvent } from '@labib/genui';
 import { cardEvents, dirOf, formatValue, invoiceView, isNumericFormat, isPicked, matchInitial, matchLogo, numberFormat, statTrend, taskProgress } from '../../core/cards';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
@@ -361,6 +361,34 @@ export function AppCard({ p }: { p: AppProps }) {
         <Button size="sm" label={t('card.open')} accessibilityLabel={t('card.app.open', { name: p.name })} onPress={() => env.openUrl(p.url)} />
       </View>
       {p.approval ? <AppText size="small" tone="fg2" auto>{t('card.app.approval')}</AppText> : null}
+    </View>
+  );
+}
+
+/* ---------- first screens for a new app, to choose one of ---------- */
+
+/** As the desktop's `ScreensCard` without its small pictures: each idea with its live sentence and its own button. */
+export function ScreensCard({ p }: { p: ScreensProps }) {
+  const env = useCardEnv();
+  const { t } = useWords();
+  const { c } = useTheme();
+  const send = (event: UiEvent) => void env.send(event).catch(() => undefined);
+  return (
+    <View style={{ gap: space.md }}>
+      {p.items.map((it, i) => {
+        const chosen = isPicked(env.part, 'choose', it.id);
+        return (
+          <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, ...(i ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.hairline, paddingTop: space.md } : {}) }}>
+            <View style={{ flex: 1, gap: 2, alignItems: 'flex-start' }}>
+              <AppText weight="semibold" auto>{it.title}</AppText>
+              <AppText size="small" tone="muted" auto>{it.why}</AppText>
+              <AppText size="small" tone="fg2" auto>{`“${it.line}”`}</AppText>
+            </View>
+            <Button size="sm" disabled={env.busy} label={t(chosen ? 'card.screens.chosen' : 'card.screens.choose')} accessibilityLabel={`${t('card.screens.choose')}: ${it.title}`} onPress={() => send(cardEvents.choose(it.id!, t('card.screens.say', { name: it.title })))} />
+          </View>
+        );
+      })}
+      <Button size="sm" variant="secondary" disabled={env.busy} label={t('card.screens.any')} onPress={() => send(cardEvents.choose(undefined, t('card.screens.anySay')))} />
     </View>
   );
 }

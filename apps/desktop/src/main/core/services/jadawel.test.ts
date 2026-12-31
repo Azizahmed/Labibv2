@@ -182,6 +182,22 @@ describe('Jadawel', () => {
     try { await expect(agent.call('apps.made' as never, {} as never)).rejects.toThrow(); } finally { agent.close(); }
   });
 
+  it('lets an agent look at an app it made, and at no other address', async () => {
+    jadawel.pages = [{ view_id: 12, name: 'فواتير', url: 'https://app.jadawl.site/page/12', html_bytes: 900 }];
+    const { agent } = await agentFor();
+    const looked: string[] = [];
+    try {
+      // this core has no window to draw it in
+      expect(await agent.call('agent.apps.look', { url: 'https://app.jadawl.site/page/12' })).toMatchObject({ isError: true });
+      await expect(agent.call('agent.apps.look', { url: 'https://app.jadawl.site/page/13' })).rejects.toMatchObject({ code: 'not_found' });
+      await expect(agent.call('agent.apps.look', { url: 'https://elsewhere.test/page/12' })).rejects.toMatchObject({ code: 'not_found' });
+      const direct = core.ctx.s.composio;
+      const [bot] = await owner.call('bots.list');
+      looked.push(await direct.mayLook(bot!.id, 'https://app.jadawl.site/page/12/?a=1'));
+      expect(looked).toEqual(['https://app.jadawl.site/page/12']);
+    } finally { jadawel.pages = undefined; agent.close(); }
+  });
+
   it('connects from another device through Labib’s own page: nothing opens here, and only this computer can finish it', async () => {
     const page = 'https://run.labib.bot/apps/signed-in';
     const before = opened.length;

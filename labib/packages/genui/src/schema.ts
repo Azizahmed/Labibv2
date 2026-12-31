@@ -189,6 +189,32 @@ export const AppSchema = z.object({
   approval: z.boolean().optional().describe('a person has to approve it once in Jadawel before it shows or saves data'),
 });
 
+/** What a first screen can be built around: a main piece of Jadawel's kit (its `looks`), or a plain list or figures. */
+export const SCREEN_PIECES = ['day', 'tickets', 'shelf', 'building', 'amounts', 'people', 'month', 'list', 'figures'] as const;
+export type ScreenPiece = (typeof SCREEN_PIECES)[number];
+
+/**
+ * First screens for a new app, to choose one of (the owner, 2026-12-31). Labib draws each as a small picture from its
+ * main piece and the bot's own words, so the choice is there at once and nothing is built that isn't wanted. Two on the
+ * same piece would be the same idea twice: turned down.
+ */
+export const ScreensSchema = z.object({
+  title: Common.title,
+  subtitle: Common.subtitle,
+  items: z.array(z.object({
+    id: ItemId.optional(),
+    piece: z.enum(SCREEN_PIECES).describe('The main piece the screen is built around'),
+    title: Words(40).describe('The idea in two to four words ("Each doctor\'s day")'),
+    why: Words(90).describe('What it shows at a glance, in one short line'),
+    line: Words(60).describe('The live sentence at the top of the screen, as it would read on a busy day'),
+    names: z.array(Words(24)).min(3).max(6).describe('Example words for the picture: the doctors, the dishes, the products…'),
+  })).min(2).max(3),
+}).superRefine((s, ctx) => {
+  for (const [i, it] of s.items.entries()) {
+    if (s.items.findIndex((x) => x.piece === it.piece) < i) ctx.addIssue({ code: 'custom', path: ['items', i, 'piece'], message: `"${it.piece}" is there already: each screen needs a different main piece` });
+  }
+});
+
 /** Every kind, by the name the bot uses. */
 export const KINDS = {
   tasks: TasksSchema,
@@ -201,6 +227,7 @@ export const KINDS = {
   match: MatchSchema,
   ui: A2uiSurfaceSchema,
   app: AppSchema,
+  screens: ScreensSchema,
 } as const;
 export type Kind = keyof typeof KINDS;
 export const KIND_NAMES = Object.keys(KINDS) as Kind[];
@@ -217,6 +244,7 @@ export type TimelineProps = PropsOf<'timeline'>;
 export type InvoiceProps = PropsOf<'invoice'>;
 export type MatchProps = PropsOf<'match'>;
 export type AppProps = PropsOf<'app'>;
+export type ScreensProps = PropsOf<'screens'>;
 
 export const isKind = (k: string): k is Kind => Object.hasOwn(KINDS, k);
 
@@ -264,7 +292,7 @@ export function checkProps(kind: string, props: unknown): CheckResult<Record<str
       let id = typeof it.id === 'string' && it.id ? it.id : String(i + 1);
       while (seen.has(id)) id = `${id}-${i + 1}`;
       seen.add(id);
-      return 'id' in it || kind === 'tasks' || kind === 'cards' || kind === 'timeline' ? { ...it, id } : it;
+      return 'id' in it || kind === 'tasks' || kind === 'cards' || kind === 'timeline' || kind === 'screens' ? { ...it, id } : it;
     });
   }
   return { ok: true, props: out };

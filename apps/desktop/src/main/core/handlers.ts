@@ -100,7 +100,7 @@ const LIMITED_ALLOWED = new Set<MethodName>([
 ]);
 const AGENT_ALLOWED = new Set<MethodName>([
   'agent.ask', 'agent.askForm', 'agent.say', 'agent.notify', 'agent.sendFile', 'agent.showPage', 'agent.dashboard.list', 'agent.dashboard.set', 'agent.dashboard.remove', /* LABIB */ 'agent.dashboard.createBoard', 'agent.library.folders', 'agent.library.organize', 'agent.workflows.list', 'agent.workflows.get', 'agent.workflows.create', 'agent.workflows.update', 'agent.workflows.edit', 'agent.workflows.run', 'agent.workflows.runs', 'agent.transcribe', 'agent.speak', 'agent.remember', 'agent.memory.read', 'agent.memory.recall', 'agent.memory.update', 'agent.memory.forget',
-  'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', 'agent.apps.request', 'agent.telegram.request',
+  'agent.saveSkill', 'agent.context', 'agent.apps.search', 'agent.apps.schemas', 'agent.apps.execute', /* LABIB */ 'agent.apps.look', 'agent.apps.request', 'agent.telegram.request',
   'agent.bots.list', 'agent.bots.get', 'agent.bots.update', 'agent.bots.history', 'agent.bots.create', 'agent.react',
   'agent.routines.list', 'agent.routines.create', 'agent.routines.update', 'agent.routines.delete', /* LABIB: run_routine */ 'agent.routines.run',
   'agent.bots.message', 'agent.bots.broadcast', 'agent.groups.list', 'agent.groups.post', 'agent.groups.create', 'agent.goal.start', 'agent.goal.finish',
@@ -413,6 +413,8 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     if (!web) throw new RpcError('unavailable', 'The Labib browser is only on a computer with a screen.');
     return web;
   };
+  // LABIB: pictures of an app a bot made (`CoreDeps.appLook`); null: this app gives none
+  let appLook: ReturnType<NonNullable<typeof ctx.deps.appLook>> | null | undefined;
   const noTab = (id: string) => new RpcError('not_found', `There is no page ${id} in the Labib browser.`);
   return {
     'bots.list': () => s.bots.list(),
@@ -853,6 +855,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
       const a = agentCtx(cx);
       await botApps(cx).checkTools(a.botId, p);
       return s.outward.hold(a, p.tools.map((t) => t.tool_slug), () => botApps(cx).execute(a.botId, p, a.threadId), (kind, outcome, labels) => ({ text: notRunText(kind, outcome, labels), isError: true }), (r) => r.isError);
+    },
+    // LABIB: a bot looks at an app it made, as the person would see it (labib/packages/wiring/src/appLook.ts)
+    'agent.apps.look': async (p, cx) => {
+      const url = await botApps(cx).mayLook(agentCtx(cx).botId, p.url);
+      appLook ??= ctx.deps.appLook?.(ctx) ?? null;
+      return appLook ? appLook(url) : { text: 'Apps can be looked at only in the Labib app on a computer with a screen, not here. Check the page\'s code instead.', isError: true };
     },
     'agent.apps.request': (p, cx) => botApps(cx).request(agentCtx(cx), p),
     'agent.telegram.request': (p, cx) => s.channels.request(agentCtx(cx), p),

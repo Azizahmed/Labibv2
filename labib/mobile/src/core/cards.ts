@@ -49,6 +49,8 @@ export const cardEvents = {
   remove: (item: string): UiEvent => UiEventSchema.parse({ type: 'remove', item }),
   /** a card's own button, or one on an item */
   action: (action: string, item?: string): UiEvent => UiEventSchema.parse({ type: 'action', action, ...(item ? { item } : {}) }),
+  /** the first screen for a new app, or (none given) the bot's own pick, in the person's words */
+  choose: (item: string | undefined, userMessage: string): UiEvent => UiEventSchema.parse({ type: 'action', action: item ? 'choose' : 'any', ...(item ? { item } : {}), userMessage }),
   /** a declarative card's button: its event's name and context, the component that sent it, the button's words */
   uiAction: (o: { name: string; context?: Record<string, unknown>; source?: string; label?: string; userMessage?: string }): UiEvent =>
     UiEventSchema.parse({

@@ -113,6 +113,16 @@ const SAMPLE_PROPS: { id: string; kind: string; props: Record<string, unknown> }
   },
   { id: 'cmp_sample_app', kind: 'app', props: { name: 'الفواتير والعملاء', url: 'https://app.jadawl.site/page/1', approval: true } },
   {
+    id: 'cmp_sample_screens', kind: 'screens', props: {
+      title: 'ثلاث أفكار للشاشة الأولى',
+      items: [
+        { id: 'day', piece: 'day', title: 'يوم كل طبيب', why: 'من يأتي ومتى، والفراغ بين المواعيد', line: 'هند عند د. ريم الآن', names: ['د. ريم', 'د. سامي', 'د. هالة', 'هند', 'ماجد', 'نوف'] },
+        { id: 'rooms', piece: 'building', title: 'الغرف الآن', why: 'أي غرفة مشغولة، ومن ينتظر', line: 'غرفتان فارغتان الآن', names: ['غرفة 1', 'غرفة 2', 'غرفة 3', 'غرفة 4'] },
+        { id: 'calls', piece: 'list', title: 'المطلوب الآن', why: 'من تتصل بهم الاستقبال قبل موعدهم', line: 'بقي 3 مرضى للاتصال بهم', names: ['نوف المطيري', 'أمل الدوسري', 'ريان القحطاني'] },
+      ],
+    },
+  },
+  {
     id: 'cmp_sample_ui', kind: 'ui', props: {
       title: 'Book a call', sendDataModel: true,
       components: [

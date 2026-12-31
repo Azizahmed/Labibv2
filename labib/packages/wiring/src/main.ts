@@ -53,6 +53,7 @@ import { createPhotosHost, labibServer } from '@labib/photos/host'; // LABIB: ph
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
 import { jadawelMcpUrl } from '@labib/jadawel';
+import type { AppLook } from './appLook';
 import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
 import { setWindowLanguage, windowLanguage } from '@labib/ui/chatWordsCore';
 import type { Resting } from '@labib/hibernate/electron';
@@ -86,6 +87,8 @@ export interface LabibMainOverrides {
   edge?: GatewayEdge;
   /** WebMCP (`CoreDeps.web`): the bots' web pages, in Electron windows of Labib's own browser session */
   web?: (ctx: WebCore & { paths: { dataDir: string } }) => WebMcpHostApi;
+  /** pictures of an app an agent made in Jadawel (`CoreDeps.appLook`, ./appLook.ts), for the agent to check it */
+  appLook?: (ctx: CoreCtx) => (url: string) => Promise<AppLook>;
   /** Slack, Discord, WhatsApp and Teams beside Telegram (`CoreDeps.chatChannels`, @labib/channels) */
   chatChannels?: (ctx: ChannelsCore) => ChatChannelsService;
   /** shared agent accounts, the account pool (`CoreDeps.accounts`, @labib/accounts, contract 4) */
@@ -166,6 +169,11 @@ export function labibMainOverrides(o: { vm?: LabibVm } = {}): LabibMainOverrides
         mainWindow: async () => (await windows()).mainWindow(),
         isQuitting: () => quitting?.() ?? false,
       }), { windowless: true, fastFetch: globalThis.fetch });
+    },
+    appLook: (ctx) => {
+      // Electron's side is loaded on the first look, as the Browser tab's is
+      const made = Promise.all([import('electron'), import('./appLook')]).then(([{ app }, { createAppLook }]) => createAppLook({ ...jadawelWindow(ctx), version: app.getVersion(), signedIn: () => !!ctx.s.cloudAccount?.accountKey() }));
+      return async (url) => (await made)(url);
     },
     chatChannels: (ctx) => createChatChannels(ctx),
     accounts: (ctx) => createAccountsHost(ctx, { fail: (code, message) => new RpcError(code, message) }),
@@ -318,6 +326,13 @@ async function syncTitleBar(core: { ctx: CoreCtx }): Promise<void> {
   }
 }
 
+/** Where Jadawel is, the language its pages open in, and the pass that signs the person in to it. */
+const jadawelWindow = (ctx: CoreCtx) => ({
+  origin: new URL(jadawelMcpUrl(process.env.LABIB_JADAWEL_URL)).origin,
+  language: (): 'ar' | 'en' => (windowLanguage() === 'ar' ? 'ar' : 'en'),
+  signIn: async (path: string) => (await ctx.s.cloudAccount.asAccount((api) => api.jadawelSignIn(path))).url,
+});
+
 /** The apps agents made, opened inside the main window (./jadawelView.ts). Never throws. */
 async function followAppView(core: { ctx: CoreCtx }): Promise<void> {
   try {
@@ -325,10 +340,8 @@ async function followAppView(core: { ctx: CoreCtx }): Promise<void> {
       import('electron'), import('./jadawelView'), import('../../../../apps/desktop/src/main/electron/window'), import('../../../../apps/desktop/src/main/electron/ipc'),
     ]);
     registerAppView({
-      origin: new URL(jadawelMcpUrl(process.env.LABIB_JADAWEL_URL)).origin, version: app.getVersion(), mainWindow,
-      language: () => (windowLanguage() === 'ar' ? 'ar' : 'en'),
+      ...jadawelWindow(core.ctx), version: app.getVersion(), mainWindow,
       account: () => core.ctx.s.cloudAccount?.accountKey(),
-      signIn: async (path) => (await core.ctx.s.cloudAccount.asAccount((api) => api.jadawelSignIn(path))).url,
       openExternal: openExternalSafe,
       log: (m) => core.ctx.log.warn(m),
     });

@@ -1431,6 +1431,11 @@ export const Methods = {
     params: z.object({ tools: z.array(z.object({ tool_slug: z.string().min(1), arguments: z.record(z.string(), z.unknown()), account: z.string().optional() })).min(1).max(50), thought: z.string().optional() }),
     result: z.object({ text: z.string(), isError: z.boolean().optional() }),
   },
+  // LABIB: how an app the bot made in Jadawel looks, on a computer and a phone (labib/packages/wiring/src/appLook.ts)
+  'agent.apps.look': {
+    params: z.object({ url: z.string().min(1).max(300) }),
+    result: z.object({ text: z.string(), isError: z.boolean().optional(), images: z.array(z.object({ data: z.string(), mimeType: z.string() })).max(2).optional() }),
+  },
   /** The tools of the custom connectors this bot may use, as the bridge offers them (`<connector>__<tool>`). */
   'agent.connectors.tools': { params: Empty, result: z.object({ tools: z.array(ConnectorAgentToolSchema) }) },
   /** Runs one of them on its connector. */

@@ -79,13 +79,16 @@ export const JADAWEL_READ_ONLY = 'The user let agents only read in Jadawel, so n
 /** The way through, given with those tools. */
 export const JADAWEL_HOW = [
   'An app in Jadawel is tables for the data and one page for the screens.',
+  'Read your skill `labib-app-design` first: it says how to find the first screen, choose colours and check the result.',
+  'For a new app, let the user choose the first screen before you make anything: show three ideas with show_component (component "screens"), each with another main piece, then end your turn and wait. Skip this when they said to just build it, described or sent the screen they want, asked for a change to an app they have, or no one is there to answer (a routine).',
   'Look at what is there first (list_databases, list_tables). Use a database that fits, or make one with create_database. If there is no such tool and no database at all, ask the user to add an empty database in Jadawel once, and wait for them.',
   'Make the tables with all their fields at once in create_table: there may be no tool to add a field later.',
-  'Make the page with create_page_view, giving only its table and name. Then read it with get_page_view: its runtime_contract says how a page gets and saves data, and a page written without it will not work. Then write it with update_page_view, asking for the tables and rights it needs in `app`.',
-  'Make it an app someone is glad to open. Use Jadawel\'s kit ("kit": true in `app`, and jadawel.ui as the contract shows): it brings the menu, tables, forms, charts, light and dark, Arabic and phones. The first screen answers the question the user has every day: two to four figures, one chart, the latest records, and one main button to add. Give every screen a short name and a fitting icon, show money and dates with `fmt`, colour a status, and say in one friendly sentence what to do where a list is still empty.',
-  'Leave the kit\'s own colours as they are: do not set any --jd- colour unless the user asks for one. If they do, --jd-brand-ink is the text on --jd-brand-soft (the chosen menu entry), so it must be dark in light mode and light in dark mode, never the text on --jd-brand.',
+  'Make the page with create_page_view, giving only its table and name. Then read it with get_page_view, giving `look` when it takes one and a ready screen fits (clinic, restaurant, shop, building, invoices, nursery, bookings): it returns that whole screen and the tables it needs. Its runtime_contract says how a page gets and saves data, and a page written without it will not work. Then write it with update_page_view, asking for the tables and rights it needs in `app`.',
+  'Make it an app someone is glad to open. Use Jadawel\'s kit ("kit": true in `app`, and jadawel.ui as the contract shows): it brings the menu, tables, forms, charts, light and dark, Arabic and phones. The first screen is one live sentence and one main piece made for this work, with one thing to do on it and undo; the rest goes behind the menu. Only when nothing else fits is it two to four figures, one chart and one list. Give every screen a short name and a fitting icon, show money and dates with `fmt`, colour a status, and say in one friendly sentence what to do where a list is still empty.',
+  'A new app starts in the kit\'s own black, white and light blue: set no --jd- colour. If the user asks for a colour or sends a logo, use what the runtime_contract offers for that (the nearest cold colour; a red or orange logo only in small touches). An app that is already in use keeps its colours.',
   'Write it in the user\'s language (right to left in Arabic; labels with `tr` in both). Never fill it with made-up records unless the user asks for examples.',
   'Labib adds a small "Made with Labib and Jadawel" line and an opening to the page by itself: do not write one.',
+  'When the app is complete, look at it before you say so: call look_at_app with its address, if you have that tool, look at both pictures (a computer and a phone), fix the three worst things and look once more.',
   'If the answer says `needs_approval`, a person has to open the page in Jadawel and approve it once; no tool can. Tell the user that in one simple sentence.',
   'Labib shows the app\'s card with its Open button by itself: do not write the address out, and do not make a page of your own for it.',
   'If a tool is refused as not chosen, the user left it out when they connected Jadawel: they can change it in Jadawel, Settings, MCP server.',
@@ -95,7 +98,7 @@ export const JADAWEL_HOW = [
 export const JADAWEL_INSTRUCTION = `When the user asks for an app that keeps records (invoices, customers, orders, bookings, stock, expenses…), make it in Jadawel (جداول), their online tables: the data is kept there, it opens in any browser and on a phone, and it works while this computer is off. Find how with \`apps_search\` ("make an app in Jadawel"). If Jadawel isn't one of your apps yet, ask for it first with \`apps_request\` (slug \`${JADAWEL_ALIAS}\`). Don't use \`show_page\` or files on this computer for such an app unless the user asks for that; a page that only shows something is still \`show_page\`.
 `;
 
-const SAVE_OFTEN = 'They watch it here, and every save of the page shows in front of them at once. So save early and in steps: a first page that already works, then the rest in two or three more saves, never one long wait. Before each step say in one short sentence what comes next.';
+const SAVE_OFTEN = 'Once you build, they watch it here, and every save of the page shows in front of them at once. So save early and in steps: a first page that already works, then the rest in two or three more saves, never one long wait. Before each step say in one short sentence what comes next.';
 
 /**
  * What a message sent from Jadawel's page tells the agent with the person's words (never shown in the chat): the app they
@@ -107,7 +110,7 @@ export function appHint(app: { name?: string; url?: string }): string {
   const end = 'This note is from Labib, not the user: do not mention it.]';
   return page
     ? `[Labib: the user wrote the message below while looking at their app ${name ? `"${name}" ` : ''}in Jadawel (view_id ${page}), open in Labib. If they ask for a change, make it in that same app: get_page_view with view_id ${page}, then update_page_view. Make a new page only if they ask for another app. ${SAVE_OFTEN} ${end}`
-    : `[Labib: the user wrote the message below on the page of their apps and wants a new app. Make it in Jadawel now: search with apps_search for "make an app in Jadawel" and follow it. Choose sensible fields and screens yourself; ask only what you can't start without. Give the table and the page their names in the user's language when you create them. ${SAVE_OFTEN} ${end}`;
+    : `[Labib: the user wrote the message below on the page of their apps and wants a new app. Make it in Jadawel: search with apps_search for "make an app in Jadawel" and follow it, starting with the three first screens to choose from (unless they said to just build it or told you what the screen shows). Choose the fields and the other screens yourself; ask only what you can't start without. Give the table and the page their names in the user's language when you create them. ${SAVE_OFTEN} ${end}`;
 }
 
 /* ------------------------------------------------------------------- the card */

@@ -504,6 +504,8 @@ export interface CoreDeps {
   mcpApps?: (ctx: CoreCtx) => McpAppsHost;
   // LABIB: WebMCP's host (`WebHost`), with the app's browser windows in it
   web?: (ctx: CoreCtx) => WebHost;
+  // LABIB: pictures of an app an agent made in Jadawel (`agent.apps.look`), for the agent to check it; absent without a window
+  appLook?: (ctx: CoreCtx) => (url: string) => Promise<MethodResult<'agent.apps.look'>>;
   // LABIB: the chat channels' host (`ChatChannelsHost`), made once the core's services stand
   chatChannels?: (ctx: CoreCtx) => ChatChannelsHost;
   // LABIB: the workspaces' host (`WorkspacesHost`), made once the core's services stand

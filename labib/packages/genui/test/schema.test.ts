@@ -199,3 +199,36 @@ describe('componentText', () => {
     expect(t).toBe('Contact us\nEmail: a@b.sa\n☑ Subscribe\n[Send]');
   });
 });
+
+describe('first screens to choose one of', () => {
+  const item = (piece: string) => ({ piece, title: `The ${piece}`, why: 'What it shows', line: 'Hind is with Dr. Reem now', names: ['Reem', 'Sami', 'Hala'] });
+  const card = () => {
+    const c = checkProps('screens', { items: [item('day'), item('building'), item('list')] });
+    if (!c.ok) throw new Error(c.error);
+    return { id: 'c1', kind: 'screens', props: c.props };
+  };
+
+  it('takes ideas that differ in their main piece, and turns down the same one twice', () => {
+    expect(card().props.items).toMatchObject([{ id: '1' }, { id: '2' }, { id: '3' }]);
+    expect(checkProps('screens', { items: [item('day'), item('day'), item('list')] })).toMatchObject({ ok: false, error: expect.stringContaining('different main piece') as string });
+    expect(checkProps('screens', { items: [item('day')] }).ok).toBe(false);
+    expect(checkProps('screens', { items: [item('day'), item('map')] }).ok).toBe(false);
+  });
+
+  it('tells the agent which one was chosen, or that the choice is its own, in the user’s words', () => {
+    const one = applyEvent(card(), { type: 'action', action: 'choose', item: '2', userMessage: 'أريد «الغرف»' });
+    expect(one.send?.text).toBe('أريد «الغرف»');
+    expect(one.send?.preface).toContain('“The building” (item 2)');
+    expect(one.pick).toEqual({ action: 'choose', item: '2' });
+    expect(applyEvent(card(), { type: 'action', action: 'any', userMessage: 'Choose the best one' }).pick).toEqual({ action: 'any' });
+    expect(() => applyEvent(card(), { type: 'action', action: 'choose' })).toThrow();
+    expect(() => applyEvent(card(), { type: 'action', action: 'choose', item: '9' })).toThrow();
+    expect(() => applyEvent(card(), { type: 'action', action: 'delete' })).toThrow();
+  });
+
+  it('reads as a numbered list where cards are not drawn', () => {
+    const text = componentText('screens', card().props, { lang: 'ar' });
+    expect(text).toContain('2. **The building**: What it shows');
+    expect(text).toContain('اكتب رقم الشاشة');
+  });
+});
