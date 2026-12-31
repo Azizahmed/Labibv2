@@ -15,8 +15,8 @@ export const RELEASES: readonly ReleaseNotes[] = [
       {
         id: 'choose-first-screen',
         title: 'Choose your app’s first screen',
-        description: 'Ask an agent for a new app and it shows two or three first screens. Pick one, mix two, or let it choose. There are ready looks for clinics, restaurants, shops, buildings, invoices, nurseries and bookings.',
-        ar: { title: 'اختر الشاشة الأولى لتطبيقك', description: 'اطلب من وكيلك تطبيقا جديدا، فيعرض عليك شاشتين أو ثلاثا. اختر واحدة، أو اخلط بين اثنتين، أو دعه يختار. توجد أشكال جاهزة للعيادة والمطعم والمتجر والعمارة والفواتير والحضانة والحجوزات.' },
+        description: 'Ask an agent for a new app and it shows two or three first screens. Pick one, mix two, or let it choose. Ready looks cover clinics, restaurants, shops, buildings, invoices and bookings.',
+        ar: { title: 'اختر الشاشة الأولى لتطبيقك', description: 'اطلب من وكيلك تطبيقا جديدا، فيعرض عليك شاشتين أو ثلاثا. اختر واحدة، أو اخلط بين اثنتين، أو دعه يختار. توجد أشكال جاهزة للعيادة والمطعم والمتجر والعمارة والفواتير والحجوزات.' },
       },
       {
         id: 'jadawel-one-press',
