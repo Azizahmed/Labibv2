@@ -21,6 +21,8 @@ import { activeComputer, cloudGateway, errorMessage, rpc, type GatewayLike } fro
 import { native } from '../../lib/native';
 import { IS_WEB } from '../../lib/platform'; // LABIB
 import { APPS_CHANNEL } from '../../web/appsReturn'; // LABIB
+import { JADAWEL_SLUG } from '@labib/ui/jadawel'; // LABIB
+import { cloudCall } from '../cloud/cloudAccount'; // LABIB
 import { pushToast, setState, useStore } from '../../lib/store';
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
@@ -117,6 +119,15 @@ async function finishWebSignIn(back: { code?: string; state?: string; error?: st
 export const appsReturnUri = (): string => (IS_WEB ? `${location.origin}${(import.meta.env.BASE_URL || '/app/').replace(/\/+$/, '')}${APPS_RETURN_PATH}` : APPS_RETURN_PAGE);
 
 /**
+ * LABIB: the page to open for Jadawel's sign-in: the one that knows the person by the Labib account of this device, so it
+ * connects at once; else the sign-in page itself, which asks them there.
+ */
+export async function knownPage(slug: string, url: string): Promise<string> {
+  if (slug !== JADAWEL_SLUG) return url;
+  return cloudCall('cloudAccount.jadawelPage', { url }, { timeoutMs: 15_000 }).then((r) => r.url, () => url);
+}
+
+/**
  * Starts connecting an app on the cloud computer: Composio's link page in this computer's browser. The cloud watches
  * the account; once that sign-in has ended AppuBot comes back to the front, where the app shows as added (or a toast
  * says why not). Whether it started.
@@ -140,7 +151,7 @@ export async function startCloudConnect(t: Pick<AppToolkit, 'slug' | 'name'>): P
     native().showApp();
   });
   try {
-    await native().openExternal(redirectUrl);
+    await native().openExternal(await knownPage(t.slug, redirectUrl)); // LABIB
   } catch (e) {
     stop();
     clearTimeout(timer);

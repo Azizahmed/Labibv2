@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import {
   CLOUD_API_PREFIX, CLOUD_API_URL, CLOUD_CATALOG_VERSION, CLOUD_NOTICE_KINDS_ADDED, LANGUAGE_HEADER, TIME_ZONE_HEADER, knownCatalogPlans, CLOUD_SIGNED_IN_LINK, CloudAccessLogSchema, CloudBackupListSchema, CloudRepairResponseSchema, CloudAccountSchema, CloudAuthTokenResponseSchema, CloudCatalogSchema, CloudCheckoutResponseSchema, CloudComputerSchema, CloudDesktopLinkSchema, CloudErrorSchema,
-  ConnectTicketResponseSchema, type ConnectTicketResponse,
+  ConnectTicketResponseSchema, type ConnectTicketResponse, JadawelPageSchema, type JadawelPage,
   CloudNoticesSchema, CloudOverviewSchema, CloudPairResponseSchema, CloudPairedDevicesSchema, CloudPlanChangePreviewSchema, CloudPlanChangeResponseSchema, CloudPortalResponseSchema, CloudSessionSchema, CloudTeamSchema,
   type CloudBackupList, type CloudRepairRequest, type CloudRepairResponse, type CloudTeam, type CloudTeamLogins, type CloudTeamRole, type CloudAccessLog, type CloudAccount, type CloudAuthTokenResponse, type CloudCatalog, type CloudCheckoutRequest, type CloudCheckoutResponse, type CloudComputer, type CloudDesktopLink, type CloudDevice, type CloudErrorCode, type CloudPairedDevices, type CloudNotices, type CloudOverview, type CloudPairResponse, type CloudPlanChangePreview, type CloudPlanChangeRequest, type CloudPlanChangeResponse, type CloudPortalResponse, type CloudSession,
 } from '@appubot/protocol';
@@ -314,6 +314,8 @@ export class CloudApi {
   pairedDevices(team?: string): Promise<CloudPairedDevices> { return this.call('GET', `${scope(team)}/computer/devices`, CloudPairedDevicesSchema, undefined, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /** a relay pass for this computer's AppuBot Connect key (`publicKey`: base64url), protocol connectTicket.ts */
   connectTicket(publicKey: string): Promise<ConnectTicketResponse> { return this.call('POST', '/connect/ticket', ConnectTicketResponseSchema, { publicKey }); }
+  /** LABIB: Jadawel's page that connects at once (one account for both); refused as `not_ready` or `email_unverified` */
+  jadawelPage(url: string): Promise<JadawelPage> { return this.call('POST', '/jadawel/page', JadawelPageSchema, { url }); }
   removePairedDevice(id: string, team?: string): Promise<CloudPairedDevices> { return this.call('POST', `${scope(team)}/computer/devices/remove`, CloudPairedDevicesSchema, { id }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /** a 60 s signed noVNC link (counts as awake time) */
   desktopLink(team?: string): Promise<CloudDesktopLink> { return this.call('POST', `${scope(team)}/computer/desktop`, CloudDesktopLinkSchema, {}); }

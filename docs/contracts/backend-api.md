@@ -463,6 +463,17 @@ There is no presence socket: the window reads `/overview` about every two minute
 
 A checkout started there returns to `/checkout/return?...&to=web`, which answers 303 to `/app?checkout=success|failure`, with `&confirming=1` while the payment isn't confirmed. The account pages' forms (`POST /account/*`) are refused (403) when the browser says they come from another site or a neighbouring one, which SameSite alone would let through.
 
+### 2.8 Jadawel with a Labib account (2026-12-31)
+
+| Method path | Auth | Answer |
+|---|---|---|
+| `POST /v1/jadawel/page` `{ url }` | S (also under `/app/v1`) | `{ url }`: Jadawel's page that connects at once. `url` is the `/oauth/authorize/` page one of the person's computers waits on; it must be on `JADAWEL_URL` and come back to a loopback address or to this server. 400 otherwise, 403 for an unverified email, 409 without a key. A computer's `bk_` token is refused |
+| `GET /jadawel?request=` | web session | the phone's way in (`request`: that page's query, base64url): one Connect button. Signed out: sign-in first. No key or an unverified email: on to Jadawel's own approval page |
+| `POST /jadawel` | web session, own form | on to Jadawel's page; only for a request that comes back to this server |
+| `GET /jadawel?next=` | web session | "Continue with Labib" on Jadawel's sign-in page: signs in there and goes to `next` |
+
+**The pass.** `v1.<payload>.<signature>`, both base64url: Ed25519 by `JADAWEL_LINK_SECRET_HEX` over `"labib-jadawel-pass-v1\n"` and the payload's bytes. The payload is JSON: `i` a random id (used once), `s` the account's id, `m` its verified email, `n` its name if any, `l` `ar`/`en`, `c` the request's `code_challenge` (absent when only signing in), `e` when it ends (10 minutes; Jadawel takes at most 15). It travels as `<JADAWEL_URL>/labib#pass=…&request=…` or `…&next=…`, behind the `#`, so no server or log is sent it. Jadawel holds only the public key (`docs/LABIB_ACCOUNT.md` there says what it does with a pass). The app falls back to the approval page whenever this route fails.
+
 ## 3. The sign-in round trip (browser)
 
 ```

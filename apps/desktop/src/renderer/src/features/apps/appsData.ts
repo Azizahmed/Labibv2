@@ -6,6 +6,7 @@ import { call, confirm, updateBot } from '../../lib/actions';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
+import { signInToCloud, useCloud } from '../cloud/cloudAccount'; // LABIB
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
 import { JADAWEL_ALIAS, JADAWEL_SLUG } from '@labib/ui/jadawel'; // LABIB: Jadawel is on its own server
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
@@ -209,6 +210,11 @@ export async function startConnect(asked: AppToolkit): Promise<boolean> {
     await signIn();
     return false;
   }
+  // LABIB: Jadawel is opened with the person's Labib account, so signed out they sign in to Labib first and it goes on by itself
+  if (t.slug === JADAWEL_SLUG && !onCloud() && useCloud.getState().view?.signedIn === false) {
+    afterLabib = { app: t, until: Date.now() + AFTER_LABIB_MS };
+    return !!(await signInToCloud());
+  }
   setStarting(t.slug, true);
   // the cloud's link page opens here, in this computer's browser; this Mac's in its own (the gateway opens it)
   const res = onCloud()
@@ -218,6 +224,16 @@ export async function startConnect(asked: AppToolkit): Promise<boolean> {
   if (res) void loadConnections();
   return !!res;
 }
+
+/** LABIB: Jadawel waits this long for the sign-in to Labib its Connect started */
+const AFTER_LABIB_MS = 15 * 60_000;
+let afterLabib: { app: AppToolkit; until: number } | null = null;
+useCloud.subscribe((now, before) => {
+  if (!afterLabib || !now.view?.signedIn || before.view?.signedIn) return;
+  const { app, until } = afterLabib;
+  afterLabib = null;
+  if (Date.now() < until) void startConnect(app);
+});
 
 /** What an account of an app is called where they are listed: who it is, else the name it was given, else its place. */
 export function accountName(c: Pick<AppConnection, 'label' | 'alias'>, index: number): string {

@@ -1,0 +1,67 @@
+/* Jadawel's page (JadawelPage.tsx). The scene is four steps on one line, the wire between the two marks at its middle;
+   in a narrow window it is two rows of two, without the lines. */
+.lb-jp { container-type: inline-size; width: 100%; max-width: 760px; margin: auto; padding: 40px 24px 48px; display: flex; flex-direction: column; align-items: center; text-align: center; --blue: #0058fa; }
+.dark .lb-jp { --blue: #4a8bff; }
+
+.lb-jp-scene { --gap: 34px; --way: 1; list-style: none; margin: 0 0 36px; padding: 0; display: grid; grid-template-columns: 148px 108px 108px 148px; gap: var(--gap); }
+[dir='rtl'] .lb-jp-scene { --way: -1; }
+.lb-jp-scene li { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.lb-jp-art { position: relative; width: 100%; height: 100px; display: grid; place-items: center; }
+.lb-jp-step { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ab-fg-2, var(--ab-fg)); }
+.lb-jp-tile { width: 76px; height: 76px; border-radius: 19px; overflow: hidden; display: block; }
+.lb-jp-tile svg { display: block; width: 100%; height: 100%; }
+.lb-jp-blocks { background: #fff; box-shadow: inset 0 0 0 1px var(--ab-hairline); }
+.lb-jp-blocks rect { fill: #0058fa; transform-box: fill-box; }
+.lb-jp-bubble { padding: 10px 14px; border-radius: 18px; border-end-start-radius: 6px; background: var(--ab-surface-2); color: var(--ab-fg); font-size: 13px; line-height: 20px; text-align: start; text-wrap: balance; }
+.lb-jp-app { width: 100%; height: 100px; padding: 12px; border-radius: 14px; background: var(--ab-surface); box-shadow: inset 0 0 0 1px var(--ab-hairline); display: flex; flex-direction: column; gap: 9px; text-align: start; }
+.lb-jp-app b { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--ab-fg); }
+.lb-jp-row { display: flex; align-items: center; justify-content: space-between; }
+.lb-jp-row i { width: calc(64px - var(--i) * 10px); height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ab-fg) 16%, transparent); }
+.lb-jp-row u { width: 24px; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--blue) 26%, transparent); }
+
+/* the lines run between the steps' own edges: a mark is 16px narrower than its column on each side */
+.lb-jp-line { position: absolute; top: calc(50% - 1px); inset-inline-start: calc(var(--gap) * -1 + 6px); width: calc(var(--gap) + 4px); height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--ab-fg) 16%, transparent); transform-origin: left; }
+[dir='rtl'] .lb-jp-line { transform-origin: right; }
+.lb-jp-scene li:nth-child(4) .lb-jp-line { inset-inline-start: calc(var(--gap) * -1 - 10px); }
+.lb-jp-line.lb-jp-wire { top: calc(50% - 2px); inset-inline-start: calc(var(--gap) * -1 - 16px); width: calc(var(--gap) + 32px); height: 4px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ab-fg) 30%, transparent) 0 6px, transparent 6px 12px); }
+[data-linked] .lb-jp-line.lb-jp-wire { background: var(--blue); }
+
+.lb-jp-words h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.35; color: var(--ab-fg); text-wrap: balance; }
+.lb-jp-words p { margin: 0 auto; max-width: 54ch; font-size: 14px; line-height: 1.65; color: var(--ab-muted); text-wrap: pretty; }
+.lb-jp-words p.lb-jp-warn { margin-bottom: 4px; font-weight: 500; color: var(--ab-warning, var(--ab-fg)); }
+.lb-jp-actions { margin-top: 20px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.lb-jp-note { margin: 16px auto 0; max-width: 54ch; font-size: 13px; line-height: 1.6; color: var(--ab-muted); text-wrap: pretty; }
+
+.lb-jp-ideas { width: 100%; margin-top: 44px; text-align: start; }
+.lb-jp-ideas h3 { margin: 0 0 12px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ab-fg); }
+.lb-jp-ideas ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.lb-jp-ideas button { width: 100%; height: 100%; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--ab-surface); box-shadow: inset 0 0 0 1px var(--ab-hairline); color: var(--ab-fg); font: inherit; text-align: start; cursor: pointer; transition: background-color .15s ease-out; }
+.lb-jp-ideas button:hover { background: var(--ab-surface-2); }
+.lb-jp-ideas button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.lb-jp-ideas b { display: block; font-size: 14px; line-height: 20px; font-weight: 500; }
+.lb-jp-ideas span { display: block; font-size: 13px; line-height: 20px; color: var(--ab-muted); }
+
+@container (max-width: 660px) {
+  .lb-jp-scene { grid-template-columns: 148px 148px; gap: 24px 20px; }
+  .lb-jp-line { display: none; }
+}
+
+/* the story, once: the words arrive, Labib looks across, the line runs over, the blocks land, and the app fills in */
+@media (prefers-reduced-motion: no-preference) {
+  [data-play] .lb-jp-bubble { animation: lb-jp-pop .45s cubic-bezier(.22, 1, .36, 1) both; }
+  [data-play] .lb-jp-line { animation: lb-jp-run .25s .45s ease-out both; }
+  [data-play] .lb-jd-labib .lb-jd-eyes { animation: lb-jp-look 1.7s .55s cubic-bezier(.22, 1, .36, 1) both; }
+  [data-play] .lb-jp-line.lb-jp-wire { animation: lb-jp-reveal .4s .95s cubic-bezier(.4, 0, .2, 1) both; }
+  [data-play] .lb-jp-blocks rect { animation: lb-jp-land .34s calc(1.3s + var(--i) * .08s) cubic-bezier(.22, 1, .36, 1) both; }
+  [data-play] li:nth-child(4) .lb-jp-line { animation-delay: 1.9s; }
+  [data-play] .lb-jp-app { animation: lb-jp-pop .45s 2.05s cubic-bezier(.22, 1, .36, 1) both; }
+  [data-play] .lb-jp-row { animation: lb-jp-fill .35s calc(2.3s + var(--i) * .1s) ease-out both; }
+}
+.lb-jp-scene { --hidden: inset(0 100% 0 0); }
+[dir='rtl'] .lb-jp-scene { --hidden: inset(0 0 0 100%); }
+@keyframes lb-jp-pop { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+@keyframes lb-jp-run { from { transform: scaleX(0); } }
+@keyframes lb-jp-reveal { from { clip-path: var(--hidden); } to { clip-path: inset(0); } }
+@keyframes lb-jp-look { 0%, 100% { transform: none; } 25%, 80% { transform: translateX(calc(var(--way) * 16px)); } }
+@keyframes lb-jp-land { from { opacity: 0; transform: translateY(-34px); } }
+@keyframes lb-jp-fill { from { opacity: 0; } }

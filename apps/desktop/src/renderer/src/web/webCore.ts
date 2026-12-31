@@ -338,6 +338,7 @@ export class WebCore implements GatewayLike {
       return r;
     },
     'cloudAccount.extras': () => this.act(() => this.api.extras()), // LABIB
+    'cloudAccount.jadawelPage': (p) => this.act(() => this.api.jadawelPage(p.url)), // LABIB
     'cloudAccount.buyExtra': (p) => this.act(() => this.api.buyExtra(p.extra)), // LABIB
     'cloudAccount.accountPage': (p) => ({ url: this.accountUrl(p.team, p.page) }), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => { const { team, ...b } = p; return this.act(() => this.api.previewPlanChange(b, team)); },

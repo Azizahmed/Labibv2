@@ -1028,6 +1028,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.emailCode': () => s.cloudAccount.emailCode(), // LABIB
     'cloudAccount.confirmEmail': (p) => s.cloudAccount.confirmEmail(p), // LABIB
     'cloudAccount.extras': () => s.cloudAccount.extras(), // LABIB
+    'cloudAccount.jadawelPage': (p) => s.cloudAccount.asAccount((api) => api.jadawelPage(p.url)), // LABIB
     'cloudAccount.buyExtra': (p) => s.cloudAccount.buyExtra(p.extra), // LABIB
     'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team, p.page), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),

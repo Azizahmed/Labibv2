@@ -26,6 +26,7 @@ const h = vi.hoisted(() => {
     rpc: vi.fn(),
     opened: [] as string[],
     shown: 0,
+    known: null as string | null,
     signedIn: null as ((back: { code?: string; state?: string; error?: string }) => void) | null,
     toasts: [] as { title: string; level: string }[],
   };
@@ -37,6 +38,8 @@ vi.mock('../../lib/gateway', () => ({
   rpc: (...a: unknown[]) => h.rpc(...a),
   errorMessage: (e: unknown) => (e instanceof Error ? e.message : String(e)),
 }));
+// LABIB: the account of this device
+vi.mock('../cloud/cloudAccount', () => ({ cloudCall: async () => { if (!h.known) throw new Error('not_ready'); return { url: h.known }; } }));
 vi.mock('../../lib/native', () => ({
   native: () => ({
     openExternal: async (url: string) => { h.opened.push(url); },
@@ -59,6 +62,10 @@ it('gives an app on its own server Labib’s own return page, and hands what com
   await startCloudConnect({ slug: 'jadawel_direct', name: 'Jadawel' });
   expect(h.rpc).toHaveBeenCalledWith('apps.connect', { slug: 'jadawel_direct', open: 'caller', redirectUri: 'https://run.labib.bot/apps/signed-in' });
   expect(h.opened).toContain('https://app.jadawl.site/oauth/authorize/?x=1');
+  // with a Labib account Jadawel knows, its page connects at once
+  h.known = 'https://app.jadawl.site/labib#pass=p';
+  await startCloudConnect({ slug: 'jadawel_direct', name: 'Jadawel' });
+  expect(h.opened.at(-1)).toBe(h.known);
   h.signedIn!({ code: 'c', state: 's' });
   await vi.waitFor(() => expect(h.cloud.calls).toContainEqual({ method: 'apps.finishSignIn', params: { code: 'c', state: 's' } }));
 });

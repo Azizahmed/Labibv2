@@ -7,7 +7,7 @@
  * an agent is told about making an app there, and the card read from a tool's answer.
  */
 export { connectedPage } from './connected';
-export { JADAWEL_LOGO } from './logo';
+export { JADAWEL_BLOCK, JADAWEL_BLOCKS, JADAWEL_LOGO } from './logo';
 export { readFromJadawel, sentToJadawel, withMade, withoutMade } from './made';
 
 export const JADAWEL_ORIGIN = 'https://app.jadawl.site';
@@ -73,7 +73,7 @@ export const JADAWEL_BUILD_TOOLS = [
 export const JADAWEL_NEEDS = ['create_table', 'create_page_view', 'update_page_view'] as const;
 
 /** What the agent is told in place of the way through, when the person let it only read. */
-export const JADAWEL_READ_ONLY = 'The user let agents only read in Jadawel, so no app can be made or changed yet. Tell them in one or two simple sentences: open Apps in Labib, press "Let agents make apps" beside Jadawel, turn on "Change databases" and "Change pages" on Jadawel\'s page (in Arabic: «تعديل قواعد البيانات» and «تعديل الصفحات»), and press Allow. Then try again.';
+export const JADAWEL_READ_ONLY = 'The user let agents only read in Jadawel, so no app can be made or changed yet. Tell them in one or two simple sentences: open Jadawel in Labib\'s side bar and press "Let agents make apps" (in Arabic: «السماح ببناء التطبيقات»). Then try again.';
 
 /** The way through, given with those tools. */
 export const JADAWEL_HOW = [

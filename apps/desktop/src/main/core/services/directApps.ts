@@ -370,9 +370,22 @@ export class DirectApps {
     timer.unref?.();
     this.signIns.set(state, { slug, verifier, at, client, timer, ...(onCaller ? { onCaller } : {}) });
     const url = this.api.authorizeUrl({ at, client, redirectUri, challenge, state });
-    if (!onCaller) await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
+    // LABIB: in Jadawel the person is known by their Labib account, so its page connects at once
+    const page = slug === JADAWEL_SLUG && !onCaller ? await this.knownPage(url) : url;
+    if (!onCaller) await Promise.resolve(this.ctx.deps.openExternal(page)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
     this.changed();
     return { redirectUrl: url };
+  }
+
+  /**
+   * LABIB: Jadawel's page that knows the person already (labib/server services/jadawel.ts), for the sign-in `url` starts;
+   * `url` itself, which asks them there, when signed out of Labib or when Labib's server can't say who they are.
+   */
+  private async knownPage(url: string): Promise<string> {
+    const account = this.ctx.s.cloudAccount;
+    if (!account?.signedInNow()) return url;
+    try { return (await account.asAccount((api) => api.jadawelPage(url))).url; }
+    catch (e) { this.ctx.log.info('apps: Jadawel asks the person itself', errMsg(e)); return url; }
   }
 
   /** The browser came back: `undefined` when the return isn't one of these sign-ins, else whether it worked. */

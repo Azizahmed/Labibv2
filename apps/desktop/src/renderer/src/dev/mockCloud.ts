@@ -32,7 +32,7 @@ import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/u
 
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
-  | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' | 'cloudAccount.extras' | 'cloudAccount.buyExtra' // LABIB
+  | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' | 'cloudAccount.extras' | 'cloudAccount.buyExtra' | 'cloudAccount.jadawelPage' // LABIB
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange' | 'cloudAccount.startTeamAgain'
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.phonesChanged' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
@@ -460,6 +460,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
     'cloudAccount.finishSignIn': () => { state = 'no-plan'; view = mockCloudView(state); return view; },
     'cloudAccount.signOut': () => { move('signed-out'); return { ok: true as const }; },
     'cloudAccount.extras': () => (state === 'signed-out' ? {} : mockExtras(!!view.account?.subscription)), // LABIB
+    'cloudAccount.jadawelPage': () => ({ url: 'https://app.jadawl.site/labib#pass=mock' }), // LABIB
     'cloudAccount.buyExtra': (p) => { g.later(() => mockBuyExtra(p.extra), 1200); return { checkoutUrl: `https://pay.example.test/checkout/mock-${p.extra}`, sessionId: 'mock' }; }, // LABIB
     'cloudAccount.checkout': (p) => {
       if (workPlan(p.plan)) {

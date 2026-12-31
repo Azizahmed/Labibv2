@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudHomeRequestSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
-  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
+  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, JadawelPageRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
   CLOUD_PHOTO_PICTURES_MAX_CHARS, CloudPhotoMakeRequestSchema, CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode, SEALED_MAX,
   type CloudAccount, type CloudOverview,
   APPS_RETURN_PATH,
@@ -25,7 +25,7 @@ import { accountStatus, accountView, cardMissing, computerOf, confirmEmailOf, co
 import { DAY, errMessage, hmacHex, newId, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { mountFonts, type Shown } from './look';
-import { accountPage, badLinkPage, errorPage, invitePage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
+import { accountPage, badLinkPage, errorPage, invitePage, jadawelPage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
 import { randomBytes as rnd } from 'node:crypto';
 import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
@@ -392,6 +392,14 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (token?.startsWith('bk_')) return c.json(await s.computers.ticketForComputer(token, b.publicKey));
     const { account } = await authed(c);
     return c.json(s.computers.makeTicket(b.publicKey, account.id));
+  });
+  // Jadawel connected in one step: its page for the sign-in one of the person's computers waits on (a session only, never a computer's token)
+  v1.post('/jadawel/page', async (c) => {
+    const { account } = A(c);
+    const gate = signInLimit.hit(`jadawel:${account.id}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const { url } = await body(c, JadawelPageRequestSchema);
+    return c.json({ url: s.jadawel.connectPage(account, url, toldLocale(c) ?? (account.locale === 'en' ? 'en' : 'ar')) });
   });
   // the relay's own call (a shared secret, not a session): a phone joined a room whose computer isn't there
   v1.post('/relay/wake', async (c) => {
@@ -856,6 +864,37 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return auth ? toSitePlan(c, auth.account) : c.redirect(`/sign-in?next=%2Faccount%2Fplan&lang=${shown(c).lang}`);
   });
   app.get('/account/teams/:id', renderAccount);
+  /**
+   * Jadawel with a Labib account, for a browser signed in here. `request`: the phone connects it (the phone has no session of
+   * its own; without a key it goes on to Jadawel's own page, which asks). That is done with a button: another app on the phone
+   * could start one and catch what comes back. `next`: "Continue with Labib" on Jadawel's sign-in page, which goes back there.
+   */
+  app.get('/jadawel', async (c) => {
+    const at = shown(c), l = at.lang, next = safeNext(c.req.query('next'), '/'), request = c.req.query('request') ?? '';
+    const ask = request ? s.jadawel.askPage(request) : null;
+    if (request ? !ask : !s.jadawel.on) throw E.notFound();
+    if (ask && !s.jadawel.on) return c.redirect(ask);
+    const auth = await webAuth(c);
+    if (auth && ask) return auth.account.emailVerified ? html(c, jadawelPage(at, { email: auth.account.email, request })) : c.redirect(ask);
+    if (auth && !auth.account.emailVerified) return c.redirect('/account');
+    if (auth) return c.redirect(s.jadawel.signInPage(auth.account, next, l));
+    const again = `/jadawel?${new URLSearchParams({ ...(ask ? { request } : { next }), go: '1' })}`;
+    // the session's cookie isn't sent with a link from another site: this page asks once more from here
+    if (c.req.query('go') !== '1') return html(c, messagePage(at, { title: tr('jadawelTitle', l), text: tr('jadawelText', l), link: { href: again, label: tr('goOn', l) }, auto: true }));
+    return c.redirect(`/sign-in?${new URLSearchParams({ next: again, lang: l })}`);
+  });
+  app.post('/jadawel', async (c) => {
+    const own = new URL(ctx.config.publicUrl).origin;
+    if (!ownForm(c, own)) throw new ApiError(403, 'invalid_request', 'This request isn’t from Labib’s own page.');
+    const at = shown(c), l = at.lang, { request } = await c.req.parseBody();
+    const ask = typeof request === 'string' ? s.jadawel.askPage(request) : null;
+    // (this page's requests are the phone's, which come back to this site: one for a program on some computer isn't)
+    if (!ask || !new URL(ask).searchParams.get('redirect_uri')?.startsWith(`${own}/`)) throw E.invalid('That isn’t a sign-in Labib started.');
+    const auth = await webAuth(c);
+    if (!auth) return c.redirect(`/sign-in?${new URLSearchParams({ next: `/jadawel?${new URLSearchParams({ request: request as string, go: '1' })}`, lang: l })}`, 303);
+    // (a page that goes on by itself: a form's answer may not redirect to another site)
+    return html(c, messagePage(at, { title: tr('jadawelTitle', l), text: tr('jadawelText', l), link: { href: s.jadawel.connectPage(auth.account, ask, l), label: tr('goOn', l) }, auto: true }));
+  });
   const webAccount = async (c: Ctx0): Promise<AccountRow> => { const w = await webAuth(c); if (!w) throw E.unauthorized(); return w.account; };
   app.post('/account/verify-email/request', async (c) => c.json(await askEmailCode(c, await webAccount(c))));
   app.post('/account/verify-email', async (c) => {

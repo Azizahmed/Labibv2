@@ -51,6 +51,12 @@ const EnvSchema = z.object({
   SERVER_SECRET: z.string().min(32).optional(),
   /** 32-byte Ed25519 secret (hex) the relay passes are signed with; the relay is given its public key */
   CONNECT_TICKET_SECRET_HEX: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+  /**
+   * 32-byte Ed25519 secret (hex) the passes for Jadawel are signed with (services/jadawel.ts); Jadawel is given its public
+   * key. Unset: connecting Jadawel asks the person there, as before. A key of its own, not the relay's.
+   */
+  JADAWEL_LINK_SECRET_HEX: z.string().regex(/^[0-9a-fA-F]{64}$/).optional(),
+  JADAWEL_URL: z.string().url().default('https://app.jadawl.site'),
   /** the secret the relay shows when it asks `POST /v1/relay/wake` to wake a sleeping computer (>= 32 chars; unset: that route is closed) */
   RELAY_TOKEN: z.string().min(32).optional(),
 

@@ -103,7 +103,7 @@ export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status'
     { slug: 'notion', connectedAccountId: 'ca_notion', status: 'EXPIRED' },
   ];
   // LABIB: `?jadawel=`: Jadawel connected, its sign-in ended, or not answering
-  if (g.opts.jadawel) connections.push({ slug: 'jadawel_direct', connectedAccountId: 'direct:jadawel_direct', status: g.opts.jadawel === 'ended' ? 'EXPIRED' : 'ACTIVE', label: 'شركة النور', ...(g.opts.jadawel === 'away' ? { unreachable: true } : {}), ...(g.opts.jadawel === 'reading' ? { readOnly: true } : {}) });
+  if (g.opts.jadawel) connections.push({ slug: 'jadawel_direct', connectedAccountId: 'direct:jadawel_direct', status: g.opts.jadawel === 'ended' ? 'EXPIRED' : 'ACTIVE', label: 'لبيب', ...(g.opts.jadawel === 'away' ? { unreachable: true } : {}), ...(g.opts.jadawel === 'reading' ? { readOnly: true } : {}) });
   /** of an app with several accounts, the one the bots use: the user's pick, else the first that works */
   const defaults = new Map<string, string>();
   const listed = (): AppConnection[] => connections.map((c) => {

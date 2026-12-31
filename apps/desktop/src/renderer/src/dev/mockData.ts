@@ -27,7 +27,7 @@ export interface MockOptions {
   theme?: 'light' | 'dark';
   panel?: RightTab;
   /** `?page=apps` opens the Connect apps popup, `?page=connected` on its connected apps */
-  page?: 'apps' | 'connected';
+  page?: 'apps' | 'connected' | 'jadawel' /* LABIB */;
   /** `?bot=bot_ledger` opens another bot than Appu */
   bot?: string;
   approval: boolean;
@@ -119,7 +119,7 @@ export function readOptions(): MockOptions {
     cloudOnly: q.get('cloudonly') === '1',
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     panel: PANELS.find((p) => p === panel),
-    page: q.get('page') === 'apps' ? 'apps' : q.get('page') === 'connected' ? 'connected' : undefined,
+    page: q.get('page') === 'apps' ? 'apps' : q.get('page') === 'connected' ? 'connected' : q.get('page') === 'jadawel' ? 'jadawel' /* LABIB */ : undefined,
     bot: q.get('bot') ?? undefined,
     approval: q.get('approval') !== '0' && q.get('working') !== '1',
     working: q.get('working') === '1',

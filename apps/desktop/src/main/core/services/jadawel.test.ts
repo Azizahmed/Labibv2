@@ -182,6 +182,22 @@ describe('Jadawel', () => {
     expect(await mine()).toMatchObject({ status: 'ACTIVE' });
   });
 
+  it('opens the page that knows the person when signed in to Labib, else the one that asks', async () => {
+    const account = core.services.cloudAccount;
+    const was = { signedInNow: account.signedInNow, asAccount: account.asAccount };
+    const asked: string[] = [];
+    try {
+      account.signedInNow = () => true;
+      account.asAccount = (async (fn: (api: unknown) => unknown) => fn({ jadawelPage: async (url: string) => { asked.push(url); return { url: 'https://app.jadawl.site/labib#pass=p' }; } })) as typeof account.asAccount;
+      await owner.call('apps.connect', { slug: JADAWEL });
+      expect(opened.at(-1)).toBe('https://app.jadawl.site/labib#pass=p');
+      expect(new URL(asked[0]!).searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/);
+      account.asAccount = () => Promise.reject(new Error('not_ready'));
+      await owner.call('apps.connect', { slug: JADAWEL });
+      expect(opened.at(-1)).toContain('/oauth/authorize');
+    } finally { Object.assign(account, was); }
+  });
+
   it('says when it does not answer, stays connected, and says when it does again', async () => {
     jadawel.down = true;
     const { agent } = await agentFor();

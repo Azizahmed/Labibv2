@@ -33,7 +33,8 @@ Labib works without 1 to 6: each removes a step or a dead end for the person. 7 
    write in it. For a page made through Labib's connection, "Made with Labib" there would be stronger than the line
    inside the page.
 
-7. **Removing a connection must not close the apps it made. Do this one first.** Seen on the live site on 2026-12-31:
+7. **Removing a connection must not close the apps it made.** Fixed on Jadawel's branch `feat/labib-one-account`
+   (2026-12-31), not live yet. Seen on the live site on 2026-12-31:
    the "Labib" connection was removed in Jadawel's settings (MCP server, Disconnect), and three seconds later the app it
    had made answered 423, "temporarily unavailable until its protected artifact is approved". No field was protected. The
    tables and rows are untouched, but nobody can open the app, and there is nothing to approve.
