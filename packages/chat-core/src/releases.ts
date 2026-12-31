@@ -10,6 +10,35 @@ import type { ReleaseNotes } from './whatsNew';
  */
 export const RELEASES: readonly ReleaseNotes[] = [
   {
+    version: '2026.1231.2',
+    features: [
+      {
+        id: 'choose-first-screen',
+        title: 'Choose your app’s first screen',
+        description: 'Ask an agent for a new app and it shows two or three first screens. Pick one, mix two, or let it choose. There are ready looks for clinics, restaurants, shops, buildings, invoices, nurseries and bookings.',
+        ar: { title: 'اختر الشاشة الأولى لتطبيقك', description: 'اطلب من وكيلك تطبيقا جديدا، فيعرض عليك شاشتين أو ثلاثا. اختر واحدة، أو اخلط بين اثنتين، أو دعه يختار. توجد أشكال جاهزة للعيادة والمطعم والمتجر والعمارة والفواتير والحضانة والحجوزات.' },
+      },
+      {
+        id: 'jadawel-one-press',
+        title: 'Jadawel in one press',
+        description: 'Jadawel has its own button in the side bar and connects with your Labib account. The apps your agents make are kept there in a workspace named Labib.',
+        ar: { title: 'جداول بضغطة واحدة', description: 'لجداول زر في الشريط الجانبي، ويرتبط بحسابك في لبيب. والتطبيقات التي يبنيها وكلاؤك تحفظ هناك في مساحة عمل اسمها «لبيب».' },
+      },
+      {
+        id: 'apps-inside-labib',
+        title: 'Your apps, inside Labib',
+        description: 'Jadawel’s page lists all your apps. Open one in the same window, ask your agent to change it, and watch it change.',
+        ar: { title: 'تطبيقاتك داخل لبيب', description: 'صفحة جداول تجمع تطبيقاتك كلها. افتح أحدها في النافذة نفسها، واطلب من وكيلك تعديله، وشاهد التعديل وهو يحدث.' },
+      },
+      {
+        id: 'agent-checks-app',
+        title: 'Your agent checks how the app looks',
+        description: 'Before it says an app is ready, the agent looks at it as a computer and a phone show it, and fixes what looks wrong. In Labib on a computer.',
+        ar: { title: 'وكيلك يراجع شكل التطبيق', description: 'قبل أن يقول إن التطبيق جاهز، ينظر إليه الوكيل كما يظهر على الكمبيوتر والجوال ويصلح ما فيه. في لبيب على الكمبيوتر.' },
+      },
+    ],
+  },
+  {
     version: '2026.1231.1',
     features: [
       {

@@ -136,3 +136,13 @@ Tests 32 and 33 need the cloud computer updated and the website published first.
 | 38 | On `labib.bot`, press a team, then «توظيف الفريق» | Labib opens on that team in the Marketplace |
 | 39 | The same on a device without Labib | The page says Labib didn't open, and offers the download |
 | 40 | Phone: tests 35 and 36 again | The same as on the computer |
+
+## 6. With version 2026.1231.2 (Android 0.2.12)
+
+| Test | Do this | You should see |
+|---|---|---|
+| 41 | Press Jadawel in the side bar, then connect | It connects without permission questions, and says so |
+| 42 | Ask an agent for a new app for your clinic | A card with two or three first screens. Pick one |
+| 43 | Wait until the agent says it is ready, then open it | The app opens inside Labib in the look you picked |
+| 44 | On Jadawel's page, ask for a change in the box | The open app changes while you watch |
+| 45 | Phone: open the same chat | The card shows the ideas in words, and choosing works |

@@ -725,6 +725,7 @@
 | `packages/protocol/src/wire.ts` (`madeApp` في `chat.send`)، `apps/desktop/src/main/core/services/{chat,places}.ts`، `apps/desktop/src/renderer/src/features/chat/CardPart.tsx` (والملفان الجديدان `features/apps/AppChat.tsx` و`appChat.css`) | مربع «أنشئ تطبيق مع وكيلك» في صفحة جداول: يصل إلى الوكيل أن الرسالة من هذه الصفحة وعن أي تطبيق، فيحفظ على مراحل ويرى الشخص التطبيق وهو يُبنى. والبطاقة تفتح التطبيق مع محادثته | طلب صاحب المشروع أن يُبنى التطبيق من صفحته ويُرى التغيير فورا، كما في سند داخل جداول | بناء التطبيقات من صفحتها (طلب المالك، 2026-12-31) |
 | `packages/protocol/src/wire.ts` (`agent.apps.look`)، `packages/mcp-bridge/src/{tools,bridge}.ts` (`look_at_app`)، `apps/desktop/src/main/core/{context,handlers}.ts`، `services/{composio,policy}.ts`، `packages/chat-core/src/workTrail.ts`، `dev/mockHandlers.ts` | أداة ينظر بها الوكيل إلى التطبيق الذي بناه في جداول: صورة على الكمبيوتر وصورة على الجوال، ترسمهما `labib/packages/wiring/src/appLook.ts` في نافذة مخفية. ولا تفتح إلا تطبيقا من قائمة تطبيقاته | يرى الوكيل النتيجة ويصلح ما فيها قبل أن يقول إن التطبيق جاهز. لا تعمل في الكمبيوتر السحابي لأنه بلا نافذة | تصميم التطبيقات (طلب المالك، 2026-12-31) |
 | `packages/chat-core/src/credits.json` | اسم المهارة الجديدة `labib-app-design` مع مهارات التصميم | نسبة المهارات إلى أصلها | تصميم التطبيقات (2026-12-31) |
+| `packages/chat-core/src/releases.ts`، `whatsNew.test.ts` | «ما الجديد» لنسخة 2026.1231.2 | يراها الناس بعد التحديث | نسخة 2026.1231.2 لـ Windows وMac وLinux وأندرويد 0.2.12، 2026-12-31 |
 
 ## سجل الدمج
 
