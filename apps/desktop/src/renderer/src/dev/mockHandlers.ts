@@ -39,7 +39,7 @@ import { previewLearningHandlers } from '@labib/ui/learningPreview'; // LABIB: l
 import { OFFICE_ID } from './mockOffice'; // LABIB: the Office manager captures a task in the preview
 import { mockBuilderRun } from './mockLibrary'; // LABIB: the agent builder's interview in the preview
 import { mockTakeBack } from './mockPlaces'; // LABIB: a message that waits for a free place
-import { mockOutwardGate } from './mockOutward'; // LABIB: outward actions' countdown in the preview
+import { mockOutwardGate, mockOutwardRecord } from './mockOutward'; // LABIB: outward actions' countdown in the preview
 import { mockPhotoAllowance } from './mockExtras'; // LABIB: the included photos in the preview
 import { createKnowledgeHandlers } from './mockKnowledge'; // LABIB: an agent's reference files in the preview
 
@@ -581,6 +581,7 @@ export function createHandlers(g: MockGateway): Handlers {
       return { stopped: at.length };
     },
     'agents.brake': () => ({ why: g.db.settings.agentsPaused ? 'paused' as const : null, today: 12, limit: g.db.settings.dailyOwnRuns }),
+    'outward.history': () => ({ items: mockOutwardRecord(g).list() }),
     'outward.undo': (p) => ({ undone: mockOutwardGate(g).undo(p.id, 'desktop') }),
 
     /* ---------- providers ---------- */

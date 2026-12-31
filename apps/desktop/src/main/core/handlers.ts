@@ -544,11 +544,12 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
 
     'permissions.list': () => s.chat.listPermissions(),
     'permissions.respond': (p, cx) => s.chat.respondPermission(p.id, p.optionId, cx.deviceId),
-    // LABIB: outward actions counting down, and the person's Undo (labib/packages/outward); no bot reaches these
     // LABIB: Stop all agents, and what the brake holds now (labib/packages/outward `Brake`)
     'agents.stopAll': () => s.brake.stopAll(),
     'agents.brake': () => s.brake.state(),
+    // LABIB: outward actions counting down, the person's Undo, and the ones that ended (labib/packages/outward); no bot reaches these
     'outward.list': () => ({ items: s.outward.list(), ...(s.netHold && (s.netHold.on?.() ?? true) ? { netHold: true } : {}) }),
+    'outward.history': () => ({ items: s.outwardRecord.list() }),
     'outward.undo': (p, cx) => ({ undone: s.outward.undo(p.id, cx.deviceId) }),
 
     'providers.list': (_p, cx) => s.providers.list(scopeOf(cx)),

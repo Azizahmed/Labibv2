@@ -3,6 +3,7 @@ export { placeNotice, isQuick, sourceOf, announcement, NOTICES_MAX, type NoticeL
 export { createOutwardNotices, heldNow, pendingNotice, settledNotice, outwardNoticeId, secondsLeft, type OutwardNotice, type OutwardNotices, type OutwardNoticesHost } from './outward';
 export { Countdown } from './Countdown';
 export { UndoSettingRow, undoChoices, undoLabel } from './UndoSetting';
+export { RecordList, outcomeLabel, type RecordEntry } from './RecordList';
 export { BrakeRows, dailyChoices, dailyLabel } from './BrakeSetting';
 export { closesOnOpen, deckFocus, type DeckFocusEvent } from './deck';
 export { FullAccessNote, fullAccessEngine } from './FullAccessNote';

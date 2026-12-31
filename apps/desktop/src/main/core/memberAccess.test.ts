@@ -191,6 +191,22 @@ describe('a team member reaches only their own bots and shared ones', () => {
     } finally { delete core.services.learning; }
   });
 
+  // LABIB: a bot's outward actions (labib/packages/outward), as its chats are
+  it('another member neither sees nor undoes what a bot is about to send, and has no record of it', async () => {
+    const who = { threadId: boThread, botId: boBot.id };
+    core.services.settings.update({ undoSeconds: 30 });
+    const call = core.services.outward.hold(who, ['GMAIL_SEND_EMAIL'], async () => 'ok', () => 'not run');
+    const id = core.services.outward.list()[0]!.id;
+    const items = async (p: Person, m: string) => ((await p.call(m)).result as { items: { id: string }[] }).items.map((x) => x.id);
+    expect(await items(cy, 'outward.list')).toEqual([]);
+    expect((await cy.call('outward.undo', { id })).error?.code).toBe('forbidden');
+    expect(await items(bo, 'outward.list')).toEqual([id]);
+    expect((await bo.call('outward.undo', { id })).result).toEqual({ undone: true });
+    expect(await call).toBe('not run');
+    expect(await items(cy, 'outward.history')).toEqual([]);
+    expect(await items(bo, 'outward.history')).toEqual([id]);
+  });
+
   it('a bot reaches only its own person’s bots and shared ones', () => {
     const bridge = core.services.agentBridge;
     const cyChat = core.services.threads.chatFor(cyBot.id);

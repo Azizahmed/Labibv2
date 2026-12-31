@@ -8,7 +8,7 @@
  * countdown: Ledger (on Codex) switched to Full access in its panel, its permission menu open, Settings' default for new
  * agents on Codex and Full access, and the New agent page (the shots script walks it to its approvals).
  */
-import { actionSpec, clickSpec, commandSpec, createOutwardGate, toolsSpec, type OutwardGate, type OutwardSpec } from '@labib/outward';
+import { OutwardRecord, actionSpec, clickSpec, commandSpec, createOutwardGate, toolsSpec, type OutwardEntry, type OutwardGate, type OutwardSpec } from '@labib/outward';
 import { newId } from '@appubot/protocol';
 import type { MockGateway } from './MockGateway';
 import { IDS } from './mockIds';
@@ -17,14 +17,32 @@ import { openBot } from '../lib/actions';
 import { plusActions } from '../features/rail/PlusMenu';
 
 const gates = new WeakMap<MockGateway, OutwardGate>();
+const records = new WeakMap<MockGateway, OutwardRecord>();
+
+/** what the preview's agents did before the window opened, one of each ending, and what they do while it is open */
+export function mockOutwardRecord(g: MockGateway): OutwardRecord {
+  let record = records.get(g);
+  if (!record) {
+    const hour = 3_600_000, now = Date.now();
+    const past = (id: string, ago: number, botId: string, spec: OutwardSpec | null, outcome: OutwardEntry['outcome'], bot?: string): OutwardEntry =>
+      ({ id, at: now - ago * hour, threadId: IDS.main, botId, ...(bot ? { bot } : {}), kind: spec!.kind, labels: spec!.labels, actions: spec!.actions, outcome });
+    const before = [
+      past('out_5', 71, 'bot_removed', toolsSpec([TOOLS.post!]), 'done', 'Scout'), past('out_4', 49, IDS.appu, toolsSpec([TOOLS.delete!]), 'failed'),
+      past('out_3', 26, IDS.appu, PATHS.telegram!(), 'undone'), past('out_2', 20, IDS.appu, toolsSpec([TOOLS.pay!]), 'stopped'), past('out_1', 2, IDS.appu, toolsSpec([TOOLS.send!]), 'done'),
+    ];
+    record = new OutwardRecord({ load: () => before, save: () => undefined, botName: (id) => g.db.bots.find((b) => b.id === id)?.name });
+    records.set(g, record);
+  }
+  return record;
+}
 
 export function mockOutwardGate(g: MockGateway): OutwardGate {
   let gate = gates.get(g);
   if (!gate) {
     gate = createOutwardGate({
       delayMs: () => (g.db.settings.undoSeconds ?? 8) * 1000,
-      pending: (h) => g.emit('outward.pending', h),
-      settled: (e) => g.emit('outward.settled', e),
+      pending: (h) => { mockOutwardRecord(g).pending(h); g.emit('outward.pending', h); },
+      settled: (e) => { mockOutwardRecord(g).settled(e); g.emit('outward.settled', e); },
       newId: () => newId('out'),
     });
     gates.set(g, gate);

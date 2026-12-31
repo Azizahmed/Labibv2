@@ -54,6 +54,8 @@ export type Modal =
   | { kind: 'confirm-email' }
   /** LABIB: a report to Labib's support (features/support/ReportDialog.tsx) */
   | { kind: 'report' }
+  /** LABIB: what agents sent, posted, paid or deleted (features/support/RecordDialog.tsx) */
+  | { kind: 'outward-record' }
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
   | { kind: 'routine'; routineId?: string; botId?: string } // LABIB: `botId`: a new routine for that agent (the Routines page, wave 3 #5)
