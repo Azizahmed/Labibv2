@@ -6,6 +6,7 @@
  * Here is what is Jadawel's own, and pure: its addresses, how a task is known to be about it in either language, what
  * an agent is told about making an app there, and the card read from a tool's answer.
  */
+export { connectedPage } from './connected';
 export { JADAWEL_LOGO } from './logo';
 export { readFromJadawel, sentToJadawel, withMade, withoutMade } from './made';
 

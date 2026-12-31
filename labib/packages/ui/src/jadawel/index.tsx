@@ -4,11 +4,12 @@
  * not reachable). It draws what
  * it is given; the app's own flow does the connecting (apps/desktop features/apps/JadawelPanel.tsx).
  */
-import type { ComponentType } from 'react';
+import { useRef, type ComponentType } from 'react';
 import { t } from '@appubot/chat-core';
 import type { AppConnection } from '@appubot/protocol';
 import { JADAWEL_LOGO } from '@labib/jadawel';
 import { useLang } from '../lang';
+import './jadawel.css';
 
 export { JADAWEL_ALIAS, JADAWEL_ORIGIN, JADAWEL_SLUG } from '@labib/jadawel';
 
@@ -41,11 +42,20 @@ const TONE: Partial<Record<JadawelState, string>> = { connected: 'text-success',
 
 export function JadawelPanel({ Button, state, workspace, trying, onConnect, onDisconnect, onOpen, onRetry }: JadawelPanelProps) {
   useLang(); // draws again in the other language
+  // the sign-in just came back: the two marks come together, once
+  // (it may say `none` for a moment between the two, while the new connection is read)
+  const was = useRef(state), asked = useRef(false), joined = useRef(false);
+  const linked = state === 'connected' || state === 'reading';
+  if (state === 'connecting') asked.current = true;
+  if (was.current !== state) { joined.current = linked && asked.current; was.current = state; if (linked) asked.current = false; }
   const status = state === 'connected' ? t('labib.jadawel.connected') : state === 'reading' ? t('labib.jadawel.reading') : state === 'ended' ? t('labib.jadawel.ended') : state === 'away' ? t('labib.jadawel.away') : null;
   const body = t(`labib.jadawel.${state === 'connected' ? 'ask' : state === 'reading' ? 'readingBody' : state === 'ended' ? 'endedBody' : state === 'away' ? 'awayBody' : state}`);
   return (
     <section aria-label={t('labib.jadawel.name')} data-jadawel={state} className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-[var(--ab-hairline)] bg-surface px-4 py-4">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-[11px] border border-[var(--ab-hairline)] bg-white"><img src={JADAWEL_LOGO} alt="" draggable={false} className="size-[66%] object-contain" /></span>
+      <span className={`lb-jd-pair${joined.current ? ' is-joining' : ''}`} aria-hidden="true">
+        {linked ? <><span className="lb-jd-mark lb-jd-labib"><svg viewBox="0 0 256 256"><rect x="43" y="73" width="36.6" height="91.6" rx="18.3" /><rect x="176.4" y="73" width="36.6" height="91.6" rx="18.3" /></svg></span><i className="lb-jd-wire" /></> : null}
+        <span className="lb-jd-mark lb-jd-blocks"><img src={JADAWEL_LOGO} alt="" draggable={false} /></span>
+      </span>
       <div className="min-w-56 flex-1" aria-live="polite">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h3 className="text-lead leading-6 font-semibold text-fg">{t('labib.jadawel.name')}</h3>

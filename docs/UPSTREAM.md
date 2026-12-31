@@ -713,6 +713,7 @@
 | `packages/protocol/src/{entities,wire}.ts`، `apps/desktop/src/main/core/services/{directApps,composio}.ts`، `handlers.ts` | `redirectUri` اختياري في `apps.connect` (إحدى صفحات لبيب فقط: `isAppsReturn`)، والحقل `anywhere`، فيُربط جداول من الكمبيوتر السحابي والويب والجوال، ويبقى سر PKCE والرموز على الكمبيوتر | صفحة الدخول كانت تعود إلى الكمبيوتر نفسه فقط | جداول، المرحلة 4 (2026-12-31) |
 | `apps/desktop/src/renderer/src/features/apps/cloudApps.ts`، `web/entry.ts`، `apps/desktop/vite.web.config.ts`، `apps/headless/test/switch.e2e.test.ts` (والملف الجديد `web/appsReturn.ts`) | عودة تسجيل دخول جداول: من موقع لبيب إلى `labib://apps/signed-in`، وفي الويب إلى `/app/apps/signed-in` ثم إلى التبويب الذي طلبه | الربط من الويب ومن نافذة تعرض الكمبيوتر السحابي | جداول، المرحلة 4 (2026-12-31) |
 | `apps/desktop/src/main/core/services/directApps.ts` | `sent` و`read`: سطر «صُنع بلبيب وجداول» والافتتاحية يضافان إلى صفحة التطبيق عند حفظها، ويزالان قبل أن يقرأها الوكيل (`labib/packages/jadawel/src/made.ts`) | تظهر الشراكة في كل تطبيق دون أن يكتبها الوكيل | جداول، المرحلة 4 (2026-12-31) |
+| `apps/desktop/src/main/core/gateway.ts`، `services/composio.ts` (`returned`) | صفحة عودة تسجيل دخول جداول إلى هذا الكمبيوتر من `labib/packages/jadawel/src/connected.ts`: حركة يلتقي فيها لبيب وجداول، بلغة لبيب. باقي التطبيقات على صفحتها الأصلية | طلب صاحب المشروع حركة تظهر الربط بدل نص فقط | جداول، المرحلة 4 (2026-12-31) |
 
 ## سجل الدمج
 

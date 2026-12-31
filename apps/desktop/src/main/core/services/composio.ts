@@ -349,11 +349,11 @@ export class ComposioService {
     return { clientId };
   }
 
-  /** The browser came back to the gateway's page: Composio's sign-in, or an app's own (`app`: its name, for the page). */
-  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string }> {
+  /** The browser came back to the gateway's page: Composio's sign-in, or an app's own (`app`: its name, for the page; LABIB: `slug`: which). */
+  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string; slug?: string }> {
     const slug = this.direct.signingIn(q.state);
     const ok = await this.finishSignIn(q);
-    return { ok, ...(slug ? { app: this.appName(slug) } : {}) };
+    return { ok, ...(slug ? { app: this.appName(slug), slug } : {}) };
   }
 
   /** The browser came back to `/apps/signed-in`: trade the code for tokens. Whether the sign-in worked. */

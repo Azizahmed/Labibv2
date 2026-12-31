@@ -88,7 +88,7 @@ const file = () => { core.ctx.store.flush(); return readFileSync(join(root, 'dat
 async function signIn(slug = JADAWEL) {
   await owner.call('apps.connect', { slug });
   const state = new URL(opened.at(-1)!).searchParams.get('state')!;
-  expect(await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text()).toContain('Jadawel is connected');
+  expect(await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text()).toContain('<h1>Labib and Jadawel are connected</h1>');
 }
 const mine = async () => (await owner.call('apps.connections')).find((c) => c.slug === JADAWEL);
 
