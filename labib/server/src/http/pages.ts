@@ -20,6 +20,17 @@ const T = {
   webMissingTitle: { ar: 'نسخة الويب غير متاحة هنا', en: 'The web version isn’t available here' },
   webMissing: { ar: 'لبيب يعمل على كمبيوترك. نزّله لاستخدامه من هناك.', en: 'Labib runs on your computer. Download it to use it there.' },
   webDownload: { ar: 'تنزيل لبيب', en: 'Download Labib' },
+  // Jadawel, opened with the person's Labib account
+  jadawelTitle: { ar: 'إلى جداول', en: 'On to Jadawel' },
+  jadawelAsk: { ar: 'ربط لبيب بجداول', en: 'Connect Labib to Jadawel' },
+  jadawelAskText: { ar: 'يبني وكلاؤك التطبيقات في جداول ويحفظونها هناك. نستخدم حسابك {email}، وننشئ لك حسابا في جداول إن لم يكن لديك واحد.', en: 'Your agents build apps in Jadawel and keep them there. We use your account {email}, and make you one in Jadawel if you have none.' },
+  jadawelGo: { ar: 'ربط', en: 'Connect' },
+  jadawelText: { ar: 'نفتح جداول بحسابك في لبيب.', en: 'Opening Jadawel with your Labib account.' },
+  // the sign-in of an app an agent uses (Jadawel) came back
+  appsBackTitle: { ar: 'خطوة أخيرة', en: 'One last step' },
+  appsBack: { ar: 'عد إلى لبيب ليكتمل الربط. إذا لم يفتح لبيب تلقائيا فاضغط الزر.', en: 'Go back to Labib to finish connecting. If it doesn’t open by itself, press the button.' },
+  appsNotTitle: { ar: 'لم يكتمل الربط', en: 'Not connected' },
+  appsNot: { ar: 'أُلغي تسجيل الدخول أو انتهت مهلته. عد إلى لبيب وحاول مرة أخرى.', en: 'The sign-in was cancelled or ran out of time. Go back to Labib and try again.' },
   // sign-in
   signInTitle: { ar: 'تسجيل الدخول إلى لبيب', en: 'Sign in to Labib' },
   leadMail: { ar: 'يصل رمز الدخول إلى بريدك، ولا حاجة إلى كلمة مرور.', en: 'We’ll email you a sign-in code. No password needed.' },
@@ -285,6 +296,11 @@ export function messagePage(at: Shown, m: MessageParts): string {
   const body = `<div class="head"><h1>${esc(m.title)}</h1><p>${fill(m.text, { support: mailLink(at.support) })}</p></div>${m.link ? linkButton(m.link.href, m.link.label, 'main', 'open') : ''}${m.more ? `<p class="hint">${m.more}</p>` : ''}`;
   return layout(at, { title: m.title, body, ...(m.eyes ? { eyes: m.eyes } : {}), ...(m.auto && m.link ? { script: `setTimeout(function(){location.href=${js(m.link.href)}},300)` } : {}) });
 }
+/** Jadawel is about to be connected to the phone's Labib: one button */
+export const jadawelPage = (at: Shown, d: { email: string; request: string }): string => layout(at, {
+  title: tr('jadawelAsk', at.lang), eyes: 'open',
+  body: `<div class="head"><h1>${esc(tr('jadawelAsk', at.lang))}</h1><p>${fill(tr('jadawelAskText', at.lang), { email: `<bdi>${esc(d.email)}</bdi>` })}</p></div><form method="post" action="/jadawel"><input type="hidden" name="request" value="${esc(d.request)}"><button type="submit" class="btn main">${esc(tr('jadawelGo', at.lang))}</button></form>`,
+});
 export const badLinkPage = (at: Shown): string => messagePage(at, { title: tr('badLinkTitle', at.lang), text: tr('badLink', at.lang), eyes: 'closed' });
 
 /** an address that isn't there, or a form that was refused, for a browser. By its status alone: what was refused isn't told */

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
-  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
+  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, MadeAppSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
   BackupModelSchema, FOLDER_NAME_MAX, ChannelPersonSchema, MESSENGER_KINDS, MessengerSchema, WHATSAPP_MODES,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
@@ -880,6 +880,11 @@ export const Methods = {
        */
       pages: z.object({ title: z.string().max(300).optional() }).optional(),
       /**
+       * LABIB: sent from Jadawel's page (the owner, 2026-12-31): the bot is told which app the person is looking at, or
+       * that they want a new one, and that they watch it being built; the message keeps only their words.
+       */
+      madeApp: z.object({ name: z.string().max(300).optional(), url: z.string().max(500).optional() }).optional(),
+      /**
        * The sending device's own id for this message (a phone's local copy): sent again after a dropped connection, the
        * same message comes back instead of a second one, and the message carries it so the device knows its copy.
        */
@@ -1311,12 +1316,15 @@ export const Methods = {
     result: z.object({ categories: z.array(AppCategorySchema), toolkits: z.array(AppToolkitSchema), nextCursor: z.string().optional(), total: z.number().int().optional() }),
   },
   'apps.connections': { params: Empty, result: z.array(AppConnectionSchema) },
+  /** LABIB: the apps agents made in Jadawel, the last changed first (none while it isn't connected) */
+  'apps.made': { params: Empty, result: z.array(MadeAppSchema) },
   /**
    * starts connecting an app: Composio's link page in the browser; the gateway watches it and reports with
    * `apps.updated`. `open: 'caller'` opens nothing on the computer and leaves `redirectUrl` to the device that asked
-   * (the phone's own browser).
+   * (the phone's own browser). LABIB: `redirectUri` (with `caller`): the device's own return address, one of Labib's pages
+   * (`APPS_RETURN_PAGE`), for an app on its own server; what comes back goes to `apps.finishSignIn`.
    */
-  'apps.connect': { params: z.object({ slug: z.string().min(1), open: z.enum(['computer', 'caller']).optional() }), result: z.object({ redirectUrl: z.string().optional() }) },
+  'apps.connect': { params: z.object({ slug: z.string().min(1), open: z.enum(['computer', 'caller']).optional(), redirectUri: z.string().min(1).max(500).optional() }), result: z.object({ redirectUrl: z.string().optional() }) },
   'apps.disconnect': { params: z.object({ connectedAccountId: z.string().min(1), slug: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
   /** of an app with several accounts, the one the bots' calls use when they name none (`apps.updated` follows) */
   'apps.setDefault': { params: z.object({ connectedAccountId: z.string().min(1), slug: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },

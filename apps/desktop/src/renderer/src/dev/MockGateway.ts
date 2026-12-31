@@ -10,6 +10,7 @@
  *               ?accounts=1|codex|opencode|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
+ *               ?jadawel=connected|reading|ended|away (LABIB: Jadawel on the Apps page, and on its own page with &page=jadawel: connected, for reading only, its sign-in ended, not answering)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
  *               switch refused while two bots work: dev/mockHandlers.ts)
@@ -270,7 +271,8 @@ export class MockGateway implements GatewayLike {
     if (this.opts.groups && !this.opts.bot) ui.selectGroup(GROUP_ID);
     const panel = this.opts.panel;
     if (panel) setState({ rightOpen: true, rightTab: panel });
-    if (this.opts.page) ui.openApps(this.opts.page === 'connected' ? 'connected' : 'browse');
+    if (this.opts.page === 'jadawel') ui.openPage('jadawel'); // LABIB
+    else if (this.opts.page) ui.openApps(this.opts.page === 'connected' ? 'connected' : 'browse');
     const call = mockCallOption(); // LABIB: a voice call and its canvas (?call=1|cards)
     if (call) this.later(() => startMockCall(this, call), 400);
     if (this.opts.settings) ui.openSettings(this.opts.settings);

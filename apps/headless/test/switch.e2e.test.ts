@@ -23,6 +23,9 @@ const routine = (c: Copy, name: string) => {
   return c.core.services.routines.create({ botId: bot.id, name: `${name} brief`, prompt: 'Brief', schedule: '0 0 1 1 *', enabled: true, deliverTo: 'thread' });
 };
 
+/** the apps on their own servers a copy offers */
+const ownApps = async (c: Copy) => (await Promise.all(['jadawel', 'paypal'].map((search) => c.core.services.composio.catalog({ search, limit: 60 })))).flatMap((r) => r.toolkits.map((t) => t.slug)).filter((s) => s.endsWith('_direct'));
+
 describe('an account given one synced Labib', () => {
   it('has two Labibs until then, and one from then on', async () => {
     two = await twoCopies(undefined, { off: true, mac: office });
@@ -36,7 +39,8 @@ describe('an account given one synced Labib', () => {
       expect(syncStatus(c.core.ctx)).toEqual({ on: false, one: false });
       expect(existsSync(join(c.dataDir, 'sync'))).toBe(false);
     }
-    expect(cloud.core.services.composio.status().direct).toBeUndefined();
+    // LABIB: Jadawel can be connected on a cloud computer by itself; PayPal only comes with one Labib
+    expect(await ownApps(cloud)).toEqual(['jadawel_direct']);
     const manager = mac.core.ctx.s.system.info().officeManagerId!;
     const said: unknown[] = [];
     mac.core.ctx.bus.on((e) => { if (e.event === 'sync.updated') said.push(e.payload); });
@@ -53,7 +57,7 @@ describe('an account given one synced Labib', () => {
     expect(mac.core.services.bots.list().map((b) => b.name)).toContain('Cloudy');
     expect(mac.core.services.bots.list().map((b) => b.name)).toContain('Local');
     expect(cloud.core.ctx.s.system.info().officeManagerId).toBe(manager);
-    expect(cloud.core.services.composio.status().direct).toBe(true);
+    expect(await ownApps(cloud)).toEqual(expect.arrayContaining(['jadawel_direct', 'paypal_direct']));
     expect(syncStatus(mac.core.ctx)).toMatchObject({ on: true, one: true, runs: { where: 'computer', here: true } });
     expect(said.at(-1)).toMatchObject({ one: true });
 

@@ -91,6 +91,13 @@ function startMockStream(mode: 'online' | 'screen' | 'in-person'): void {
   }, 3_200);
 }
 
+function isMeetingsUnavailableError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code ?? '';
+  if (code === 'unavailable' || code === 'method_not_found') return true;
+  const msg = err instanceof Error ? err.message : String(err);
+  return /unknown method:\s*meetings\./i.test(msg);
+}
+
 function formatStartError(err: unknown): string {
   if (err instanceof MeetingCaptureError) {
     if (err.code === 'cancelled') return t('labib.meetings.error.cancelled');
@@ -98,6 +105,7 @@ function formatStartError(err: unknown): string {
     if (err.code === 'no_system_audio') return t('labib.meetings.error.noSystemAudio');
     if (err.code === 'mic_denied') return t('labib.meetings.error.micDenied');
   }
+  if (isMeetingsUnavailableError(err)) return t('labib.meetings.unavailable');
   return t('labib.meetings.error.startFailed', { detail: err instanceof Error ? err.message : String(err) });
 }
 
@@ -157,6 +165,7 @@ async function startLive(o: {
     });
   } catch (e) {
     localCapture?.stop();
+    if (isMeetingsUnavailableError(e)) setMeetingsUi({ unavailable: true });
     pushToast({ title: formatStartError(e), level: 'error' });
     return false;
   }

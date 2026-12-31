@@ -6,7 +6,9 @@ import { call, confirm, updateBot } from '../../lib/actions';
 import { errorMessage, rpc } from '../../lib/gateway';
 import { setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
+import { signInToCloud, useCloud } from '../cloud/cloudAccount'; // LABIB
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
+import { JADAWEL_ALIAS, JADAWEL_SLUG } from '@labib/ui/jadawel'; // LABIB: Jadawel is on its own server
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /* Data for the Apps directory: a catalog cache (the gateway has the whole directory, shipped with the app; a query
@@ -74,7 +76,7 @@ export function useCatalog(q: CatalogQuery | null): CatalogList {
     if (hit && shown.current.key !== key) setSt(shownPage(key, hit.page));
     if (!connected) return;
     const s = shown.current;
-    if (ran.current.key === key && ran.current.nonce === nonce && s.key === key && !s.error) return;
+    if (ran.current.key === key && ran.current.nonce === nonce && s.key === key && !s.error && !s.loading /* LABIB: one cut off by a reconnect is asked again, or it loads for ever */) return;
     ran.current = { key, nonce };
     let live = true;
     if (!hit) setSt({ key, toolkits: [], categories: [], loading: true });
@@ -199,12 +201,19 @@ export async function setAppOn(bot: Bot, slug: string, on: boolean): Promise<voi
 }
 
 /** Start connecting an app: Composio's page for it (sign-in, or the key it needs) in the browser. */
-export async function startConnect(t: AppToolkit): Promise<boolean> {
+export async function startConnect(asked: AppToolkit): Promise<boolean> {
+  // LABIB: the ready agents call it `jadawel`, which needs no Composio sign-in either
+  const t = asked.slug === JADAWEL_ALIAS ? { ...asked, slug: JADAWEL_SLUG, name: lo('labib.jadawel.name') } : asked;
   // signed out: sign in first, then this app (`useAppsLive`); an app on its own server needs no Composio sign-in
   if (!isDirectApp(t.slug) && !useStore.getState().apps?.configured) {
     useAppsUi.setState({ afterSignIn: t });
     await signIn();
     return false;
+  }
+  // LABIB: Jadawel is opened with the person's Labib account, so signed out they sign in to Labib first and it goes on by itself
+  if (t.slug === JADAWEL_SLUG && !onCloud() && useCloud.getState().view?.signedIn === false) {
+    afterLabib = { app: t, until: Date.now() + AFTER_LABIB_MS };
+    return !!(await signInToCloud());
   }
   setStarting(t.slug, true);
   // the cloud's link page opens here, in this computer's browser; this Mac's in its own (the gateway opens it)
@@ -215,6 +224,21 @@ export async function startConnect(t: AppToolkit): Promise<boolean> {
   if (res) void loadConnections();
   return !!res;
 }
+
+/** LABIB: Jadawel waits this long for the sign-in to Labib its Connect started */
+const AFTER_LABIB_MS = 15 * 60_000;
+let afterLabib: { app: AppToolkit; until: number } | null = null;
+/** LABIB: when the last such sign-in came back */
+let cameBack = 0;
+/** LABIB: whether the sign-in to Labib coming back now is the one Jadawel waits for: the window stays where it was started */
+export const signInIsForJadawel = (): boolean => (afterLabib ? Date.now() < afterLabib.until : Date.now() - cameBack < 10_000);
+useCloud.subscribe((now, before) => {
+  if (!afterLabib || !now.view?.signedIn || before.view?.signedIn) return;
+  const { app, until } = afterLabib;
+  afterLabib = null;
+  cameBack = Date.now();
+  if (Date.now() < until) void startConnect(app);
+});
 
 /** What an account of an app is called where they are listed: who it is, else the name it was given, else its place. */
 export function accountName(c: Pick<AppConnection, 'label' | 'alias'>, index: number): string {

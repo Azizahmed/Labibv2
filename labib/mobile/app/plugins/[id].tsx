@@ -14,6 +14,7 @@ import { hireables, marketplace, shelves, type Plugin } from '../../src/core/tea
 import { bundledCatalogue } from '../../src/platform/catalogue';
 import { haptics } from '../../src/platform/haptics';
 import { addPlugin, appsCatalog, appsView, botSkills, canChange, connectApp, removeSkill, type AppsView } from '../../src/platform/team';
+import { JADAWEL_SLUG } from '../../src/core/appSignIn';
 import { AppLogo } from '../../src/ui/AppLogo';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -63,7 +64,8 @@ export default function Plugins() {
       setApps(v);
       if (!v.status?.configured && !v.status?.direct) { setToolkits([]); return; }
       const list = await appsCatalog(query).catch(() => [] as AppToolkit[]);
-      if (!gone) setToolkits(list);
+      // Jadawel first: it is where the apps agents make live
+      if (!gone) setToolkits([...list.filter((a) => a.slug === JADAWEL_SLUG), ...list.filter((a) => a.slug !== JADAWEL_SLUG)]);
     });
     return () => { gone = true; };
   }, [tab, query, connected]);
@@ -228,20 +230,24 @@ export default function Plugins() {
                 <AppText size="small" weight="semibold" tone="muted" style={s.appsHeading}>{t('plugins.apps.recommended')}</AppText>
                 {toolkits.map((a, idx) => {
                   const on = connectedSlugs.has(a.slug);
+                  const conn = apps?.connections.find((x) => x.slug === a.slug);
+                  const note = conn?.unreachable ? t('plugins.apps.away') : conn?.readOnly ? t('plugins.apps.readOnly') : undefined;
+                  const mine = a.slug === JADAWEL_SLUG;
+                  const about = mine ? t('plugins.jadawel.about') : a.description;
                   return (
                     <View key={a.slug} style={[s.appRow, idx < toolkits.length - 1 && s.appLine]}>
                       <AppLogo uri={a.logo} size={42} />
                       <View style={{ flex: 1, gap: 2 }}>
-                        <AppText weight="semibold" auto numberOfLines={1}>{a.name}</AppText>
-                        {a.description ? <AppText size="small" tone="muted" auto numberOfLines={1}>{a.description}</AppText> : null}
+                        <AppText weight="semibold" auto numberOfLines={1}>{mine ? t('plugins.jadawel') : a.name}</AppText>
+                        {note ? <AppText size="small" tone="muted">{note}</AppText> : about ? <AppText size="small" tone="muted" auto numberOfLines={1}>{about}</AppText> : null}
                       </View>
-                      {on ? (
+                      {on && !conn?.readOnly ? (
                         <Pill tone="success" label={t('plugins.apps.connected')} />
                       ) : (
                         <Button
                           size="sm"
                           variant="secondary"
-                          label={t('plugins.apps.connect')}
+                          label={t(on ? 'plugins.apps.change' : 'plugins.apps.connect')}
                           busy={busy === a.slug}
                           disabled={!allowed || (busy !== null && busy !== a.slug)}
                           onPress={() => { void connect(a.slug); }}

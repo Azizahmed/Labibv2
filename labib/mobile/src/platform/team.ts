@@ -5,9 +5,10 @@
  */
 import type { AvatarStyle } from '@labib/avatar/core';
 import type { GatewayCall, Lang } from '@labib/catalogue';
-import type { AppConnection, AppToolkit, AppsStatus, Bot, Routine, Skill } from '@appubot/protocol';
+import { APPS_RETURN_PAGE, isDirectApp, type AppConnection, type AppToolkit, type AppsStatus, type Bot, type Routine, type Skill } from '@appubot/protocol';
 import { activeComputer } from '../core/computers';
 import { addPluginParams, appsOffWith, engineFor, hireStarter, hireTeam, modeFor, NoEngine, routineSlug, teachPrompt, type Engine, type Level, type TeachDraft } from '../core/team';
+import { jadawelPageFor, JADAWEL_SLUG, type AppSignInReturn } from '../core/appSignIn';
 import { callComputer, model, sendToBot, type Model } from './app';
 import { bundledCatalogue } from './catalogue';
 
@@ -92,9 +93,18 @@ export async function appsCatalog(search: string): Promise<AppToolkit[]> {
   return r.toolkits;
 }
 
-/** Starts connecting an app; the page to open on this phone (the computer opens nothing). */
+/**
+ * Starts connecting an app; the page to open on this phone (the computer opens nothing). The sign-in of an app on its own
+ * server (Jadawel) comes back through Labib's site to this app (`app/apps/signed-in.tsx`), which hands it to the computer.
+ */
 export async function connectApp(slug: string): Promise<string | undefined> {
-  return (await callComputer('apps.connect', { slug, open: 'caller' }, { timeoutMs: 20_000 })).redirectUrl;
+  const { redirectUrl } = await callComputer('apps.connect', { slug, open: 'caller', ...(isDirectApp(slug) ? { redirectUri: APPS_RETURN_PAGE } : {}) }, { timeoutMs: 20_000 });
+  return redirectUrl && slug === JADAWEL_SLUG ? jadawelPageFor(redirectUrl) : redirectUrl;
+}
+
+/** What the browser brought back goes to the computer, which keeps the sign-in; whether the app is connected now. */
+export async function finishAppSignIn(back: AppSignInReturn): Promise<boolean> {
+  return (await callComputer('apps.finishSignIn', back, { timeoutMs: 45_000 })).ok;
 }
 
 export async function setAppOn(bot: Pick<Bot, 'id' | 'appsOff'>, slug: string, on: boolean): Promise<void> {

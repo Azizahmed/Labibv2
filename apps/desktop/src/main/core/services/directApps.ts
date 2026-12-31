@@ -11,13 +11,18 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MethodParams } from '@appubot/protocol';
+import { APPS_RETURN_PAGE, APPS_RETURN_PATH, DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MadeApp, type MethodParams } from '@appubot/protocol';
+// LABIB: apps made in Jadawel (labib/packages/jadawel)
+import {
+  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LIST_TOOL, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, appsFrom, isLoopback, jadawelMcpUrl, readFromJadawel, sentToJadawel, type JadawelApp,
+} from '@labib/jadawel';
 import type { CoreCtx } from '../context';
 import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
 import type { JsonFile, StoredApps, StoredDirectApp } from '../store';
 import { errMsg, RpcError } from '../util';
 import { pkce } from './composioConnect';
-import { RemoteHttpError, remoteMcp, type RemoteMcp, type RemoteSignIn, type RemoteTool } from './mcpRemote';
+import { openDirect, sealDirect } from './directSeal'; // LABIB: sign-ins sealed in the file
+import { RemoteHttpError, RemoteRpcError, remoteMcp, type RemoteMcp, type RemoteSignIn, type RemoteTool } from './mcpRemote';
 
 export interface DirectAppDef {
   slug: string;
@@ -32,12 +37,38 @@ export interface DirectAppDef {
   logo: string;
   /** the Composio app it stands in for (one Composio can't connect), so a bot asking for that one gets this one */
   insteadOf?: string;
+  // LABIB: Jadawel (labib/packages/jadawel)
+  /** another name bots and the ready agents know it by, which no Composio app has */
+  alias?: string;
+  /** what makes something in it: which tasks those are, their tools in order, and the way through */
+  guide?: {
+    about(task: string): 'named' | 'builds' | undefined; tools: readonly string[]; how: string;
+    /** the tools nothing can be made without, and what the agent says when the person didn't allow them */
+    needs: readonly string[]; readOnly: string;
+  };
+  /** what goes to a tool, and what an agent reads of its answer, where Labib adds something of its own (made.ts) */
+  sent?(tool: string, args: Record<string, unknown>): Record<string, unknown>;
+  read?(tool: string, answer: string): string;
+  /** the app a tool's answer is about, shown as a card in the chat */
+  card?(tool: string, answer: string): JadawelApp | undefined;
+  /** the tool that lists the apps made in it, and the apps in its answer */
+  made?: { tool: string; read(answer: string): MadeApp[] };
+  /** looked at while someone has the Apps page open, so the page can say it can't be reached */
+  watched?: boolean;
+  /** its sign-in can come back through Labib's own site, so a cloud computer, the web and a phone can connect it too */
+  anywhere?: boolean;
 }
 
 const app = (id: string, name: string, url: string, description: string, categories: string[], more: Partial<DirectAppDef> = {}): DirectAppDef =>
   ({ slug: `${id}${DIRECT_APP_SUFFIX}`, name, url, auth: 'oauth', description, categories, logo: id, ...more });
 
 export const DIRECT_APPS: readonly DirectAppDef[] = [
+  // LABIB: where the apps agents make live (invoices, customers…): labib/packages/jadawel
+  {
+    slug: JADAWEL_SLUG, name: 'Jadawel', url: jadawelMcpUrl(process.env.LABIB_JADAWEL_URL), auth: 'oauth', alias: JADAWEL_ALIAS, logo: JADAWEL_LOGO, watched: true, anywhere: true,
+    description: 'The apps your agents make for you, with their tables: invoices, customers, bookings. They open in any browser.', categories: ['databases', 'productivity'],
+    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom, made: { tool: JADAWEL_LIST_TOOL, read: appsFrom }, sent: sentToJadawel, read: readFromJadawel,
+  },
   app('paypal', 'PayPal', 'https://mcp.paypal.com/mcp', 'PayPal for a business: invoices, orders, refunds, disputes and shipment tracking.', ['payment-processing'], { insteadOf: 'paypal' }),
   app('wordpress', 'WordPress.com', 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', 'Write and edit posts and pages on a WordPress.com site, and read its comments and traffic.', ['content-&-files', 'website-&-app-building'], { insteadOf: 'wordpress_com', logo: 'wordpress_com' }),
   app('helpscout', 'Help Scout', 'https://mcp.helpscout.net/mcp', 'Pull up support conversations, customer details and Docs articles from Help Scout.', ['customer-support', 'communication'], { insteadOf: 'help_scout', logo: 'help_scout' }),
@@ -59,6 +90,11 @@ const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 const REFRESH_EARLY_MS = 60_000;
 /** how long an app's list of tools is kept before it is read again */
 const TOOLS_TTL_MS = 6 * 60 * 60_000;
+/** LABIB: how often a watched app is looked at while the Apps page is open, and one that didn't answer */
+const LOOK_EVERY_MS = 60_000;
+const LOOK_AGAIN_MS = 5_000;
+/** LABIB: when no tool fits a task's words, this many are named so the bot can pick by name */
+const NAMES_LISTED = 60;
 /** tools named per task in a search, and the room their input schemas may take in one answer */
 const SEARCH_TOOLS = 6;
 const SCHEMAS_CHARS = 30_000;
@@ -76,7 +112,8 @@ export function directToolSlug(slug: string, tool: string): string { return `${s
 
 /** The meaningful words of a task. */
 export function taskWords(text: string): string[] {
-  return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w)))];
+  // LABIB: letters of any script, so a task written in Arabic has words too
+  return [...new Set(text.toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter((w) => w.length >= 3 && !STOP.has(w)))];
 }
 
 /** How well a tool fits a task: its name counts three times its description. */
@@ -92,30 +129,91 @@ export function toolScore(words: readonly string[], tool: RemoteTool, appWords: 
   return score;
 }
 
-interface SignIn { slug: string; verifier: string; at: RemoteSignIn; client: NonNullable<StoredDirectApp['client']>; timer: ReturnType<typeof setTimeout> }
+interface SignIn { slug: string; verifier: string; at: RemoteSignIn; client: NonNullable<StoredDirectApp['client']>; timer: ReturnType<typeof setTimeout>; /** LABIB: another device's browser has the page */ onCaller?: boolean }
 
-const NONE: Map<string, DirectAppDef> = new Map();
+/**
+ * LABIB: whether an address is one of Labib's own pages for a sign-in to come back to: this account's backend (the page
+ * that hands it to the app on that device, or the web version's), or a web version run on this computer.
+ */
+export function isAppsReturn(uri: string, backends: readonly string[]): boolean {
+  let u: URL;
+  try { u = new URL(uri); } catch { return false; }
+  if (u.username || u.password || u.hash || u.search) return false;
+  if (u.pathname !== APPS_RETURN_PATH && u.pathname !== `/app${APPS_RETURN_PATH}`) return false;
+  return isLoopback(u) || (u.protocol === 'https:' && backends.some((b) => { try { return new URL(b).origin === u.origin; } catch { return false; } }));
+}
 
 export class DirectApps {
   private api: RemoteMcp;
   private all: Map<string, DirectAppDef>;
+  /** LABIB: those a cloud computer can connect by itself */
+  private anywhere: Map<string, DirectAppDef>;
   /** browser sign-ins under way, by their `state` */
   private signIns = new Map<string, SignIn>();
   private tools = new Map<string, { at: number; list: RemoteTool[] }>();
   private listing = new Map<string, Promise<RemoteTool[]>>();
   private refreshing = new Map<string, Promise<string | undefined>>();
 
-  /** `changed`: an app was connected, disconnected or its sign-in ended (the service tells the bots and the apps). */
-  constructor(private ctx: CoreCtx, private file: JsonFile<StoredApps>, private changed: () => void) {
-    this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch);
-    this.all = new Map(DIRECT_APPS.map((d) => [d.slug, d]));
-  }
+  // LABIB: the sealed sign-ins opened once, by their sealed text; the apps that didn't answer last time; when each was looked at
+  private opened = new Map<string, ReturnType<typeof openDirect>>();
+  private away = new Set<string>();
+  /** the ones agents may only read in, as their last list of tools showed */
+  private reading = new Set<string>();
+  private lookedAt = new Map<string, number>();
 
   /**
-   * An AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there. LABIB: with one
-   * synced Labib, the ones connected on the person's computer come here with their sign-in.
+   * `changed`: an app was connected, disconnected or its sign-in ended (the service tells the bots and the apps).
+   * LABIB: `told`: only how an app is doing changed (it can't be reached, or can again): the windows are told.
    */
-  private get bySlug(): Map<string, DirectAppDef> { return this.ctx.deps.cloud && !this.ctx.s.sync ? NONE : this.all; }
+  constructor(private ctx: CoreCtx, private file: JsonFile<StoredApps>, private changed: () => void, private told: () => void = () => undefined) {
+    // LABIB: a copy of Jadawel on this computer to try things on (`LABIB_JADAWEL_URL`) has its sign-in there too
+    const loopback = DIRECT_APPS.some((d) => isLoopback(new URL(d.url)));
+    this.api = ctx.deps.remoteMcp?.() ?? remoteMcp(ctx.deps.fetch ?? fetch, { loopback });
+    this.all = new Map(DIRECT_APPS.map((d) => [d.slug, d]));
+    this.anywhere = new Map(DIRECT_APPS.filter((d) => d.anywhere).map((d) => [d.slug, d]));
+    this.sealPlain();
+  }
+
+  /** LABIB: sign-ins kept in the clear by an earlier version are sealed, and the file written at once without them. */
+  private sealPlain(): void {
+    const box = this.ctx.deps.secretBox;
+    const direct = this.file.get().direct;
+    if (!box || !direct || !Object.values(direct).some((a) => a.tokens || a.client?.clientSecret)) return;
+    try {
+      const next = Object.fromEntries(Object.entries(direct).map(([slug, a]) => [slug, a.tokens || a.client?.clientSecret ? sealDirect(openDirect(a, box).app, box) : a]));
+      this.file.update((f) => ({ ...f, direct: next }));
+      this.file.flush();
+    } catch (e) { this.ctx.log.warn('apps: the saved sign-ins could not be sealed; kept as they were', errMsg(e)); }
+  }
+
+  /** LABIB: an app as kept, opened (the keychain is asked once for each sealed text). */
+  private openKept(a: StoredDirectApp): ReturnType<typeof openDirect> {
+    if (!a.sealed) return openDirect(a, undefined);
+    let o = this.opened.get(a.sealed);
+    if (!o) {
+      o = openDirect(a, this.ctx.deps.secretBox);
+      if (this.opened.size > 32) this.opened.clear();
+      this.opened.set(a.sealed, o);
+    }
+    // what isn't secret is the file's as it is now
+    const { sealed: _s, ...now } = a;
+    return { locked: o.locked, app: { ...now, ...(o.app.tokens ? { tokens: o.app.tokens } : {}), ...(now.client && o.app.client?.clientSecret ? { client: { ...now.client, clientSecret: o.app.client.clientSecret } } : {}) } };
+  }
+
+  /** LABIB: every app's sign-in opened, as it goes to the person's other copy (composio.ts `synced`). */
+  exported(): { slug: string; app: StoredDirectApp; locked: boolean }[] {
+    return Object.entries(this.file.get().direct ?? {}).map(([slug, a]) => ({ slug, ...this.openKept(a) }));
+  }
+
+  /** LABIB: an app as the file keeps it. */
+  toKeep(a: StoredDirectApp): StoredDirectApp { return sealDirect(a, this.ctx.deps.secretBox); }
+
+  /**
+   * An AppuBot Cloud computer has no browser of the person's for the sign-in to come back to: none there. LABIB: but those
+   * whose sign-in comes back through Labib's site; and with one synced Labib, the ones connected on the person's computer
+   * come here with their sign-in.
+   */
+  private get bySlug(): Map<string, DirectAppDef> { return this.ctx.deps.cloud && !this.ctx.s.sync ? this.anywhere : this.all; }
 
   /** Whether this computer connects apps on their own servers at all. */
   get offered(): boolean { return this.bySlug.size > 0; }
@@ -130,16 +228,27 @@ export class DirectApps {
 
   toolkits(): AppToolkit[] {
     return [...this.bySlug.values()].map((d) => ({
-      slug: d.slug, name: d.name, logo: `https://logos.composio.dev/api/${d.logo}`, description: d.description, categories: d.categories, authKind: d.auth,
+      slug: d.slug, name: d.name, logo: d.logo.startsWith('data:') ? d.logo : `https://logos.composio.dev/api/${d.logo}`, // LABIB: or its own picture
+      description: d.description, categories: d.categories, authKind: d.auth,
     }));
   }
 
-  private stored(slug: string): StoredDirectApp | undefined { return this.file.get().direct?.[slug]; }
+  // LABIB: opened (`openKept`), and written sealed
+  private stored(slug: string): StoredDirectApp | undefined {
+    const a = this.file.get().direct?.[slug];
+    return a && this.openKept(a).app;
+  }
+
+  /** LABIB: the app another name stands for (`jadawel`, as the ready agents call it). */
+  aliased(name: string): string | undefined {
+    for (const d of this.bySlug.values()) if (d.alias === name) return d.slug;
+    return undefined;
+  }
 
   private save(slug: string, next: StoredDirectApp | undefined): void {
     this.file.update((f) => {
       const { [slug]: _old, ...rest } = f.direct ?? {};
-      return { ...f, direct: next ? { ...rest, [slug]: next } : rest };
+      return { ...f, direct: next ? { ...rest, [slug]: this.toKeep(next) } : rest };
     });
   }
 
@@ -156,14 +265,63 @@ export class DirectApps {
     const out: AppConnection[] = [];
     for (const d of this.bySlug.values()) {
       const s = this.stored(d.slug);
-      if (!s || !(s.open || d.auth === 'none' || s.tokens)) continue;
-      out.push({ slug: d.slug, connectedAccountId: `direct:${d.slug}`, status: this.usable(d, s) ? 'ACTIVE' : 'EXPIRED' });
+      // LABIB: a sign-in this computer's key doesn't open is one to make again
+      const locked = !s?.tokens && !!this.file.get().direct?.[d.slug]?.sealed && this.openKept(this.file.get().direct![d.slug]!).locked;
+      if (!s || !(s.open || d.auth === 'none' || s.tokens || locked)) continue;
+      const works = this.usable(d, s);
+      out.push({
+        slug: d.slug, connectedAccountId: `direct:${d.slug}`, status: works ? 'ACTIVE' : 'EXPIRED',
+        ...(s.account ? { label: s.account } : {}), ...(works && this.away.has(d.slug) ? { unreachable: true } : {}), ...(works && this.reading.has(d.slug) ? { readOnly: true } : {}), ...(s.hasPassword === undefined ? {} : { hasPassword: s.hasPassword }), // LABIB
+      });
     }
     return out;
   }
 
+  /** LABIB: the apps agents made (Jadawel's), the last changed first; none while it isn't connected. */
+  async made(): Promise<MadeApp[]> {
+    const d = [...this.bySlug.values()].find((x) => x.made && this.usable(x, this.stored(x.slug)));
+    if (!d?.made) return [];
+    const { tool, read } = d.made;
+    const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool, {}));
+    try {
+      if (!r.isError) return read(r.text);
+    } catch { /* not a list: as one that failed */ }
+    throw new RpcError('apps_unavailable', `${d.name}: it did not list its apps`);
+  }
+
+  /**
+   * LABIB: someone is looking at the apps: the watched ones that are connected are asked whether they answer, behind the
+   * list. The windows hear of it only when that changed.
+   */
+  look(): void {
+    for (const d of this.bySlug.values()) {
+      if (!d.watched || !this.usable(d, this.stored(d.slug))) continue;
+      if (Date.now() - (this.lookedAt.get(d.slug) ?? 0) < (this.away.has(d.slug) ? LOOK_AGAIN_MS : LOOK_EVERY_MS)) continue;
+      this.lookedAt.set(d.slug, Date.now());
+      void this.withToken(d, (token) => this.api.ping(d.url, token))
+        // what the person allows there may have changed since
+        .then(() => (d.guide ? this.toolsOf(d.slug, true) : undefined)).catch(() => undefined);
+    }
+  }
+
+  /** LABIB: the person let the agents only read in it: its list of tools lacks one that making something needs. */
+  private readsOnly(d: DirectAppDef): boolean {
+    const kept = this.tools.get(d.slug);
+    return !!kept && !!d.guide?.needs.some((name) => !kept.list.some((t) => t.name === name));
+  }
+
+  /** LABIB: whether an app answered, as the last thing done with it showed. */
+  private answered(slug: string, yes: boolean): void {
+    if (this.away.has(slug) !== yes) return;
+    if (yes) this.away.delete(slug); else this.away.add(slug);
+    this.told();
+  }
+
   /** The app whose sign-in carries this `state`, if it is one of these. */
   signingIn(state: string | undefined): string | undefined { return state ? this.signIns.get(state)?.slug : undefined; }
+
+  /** LABIB: whether the person's account at an app has a password, as it said when they signed in. */
+  hasPassword(slug: string): boolean | undefined { return this.stored(slug)?.hasPassword; }
 
   /** The apps whose sign-in page is open in the browser. */
   pendingSlugs(): string[] { return [...new Set([...this.signIns.values()].map((s) => s.slug))]; }
@@ -184,14 +342,20 @@ export class DirectApps {
 
   /**
    * Connect an app: one that needs no sign-in is added once its server answers; the others open the app's own
-   * sign-in page in this computer's browser, which comes back to the gateway's `/apps/signed-in` page.
+   * sign-in page in this computer's browser, which comes back to the gateway's `/apps/signed-in` page. LABIB: with
+   * `returnTo` (one of Labib's own pages) nothing opens here: the device that asked opens `redirectUrl`, and hands back
+   * what its browser brought with `apps.finishSignIn`. The PKCE secret and the tokens stay on this computer.
    */
-  async connect(slug: string, onCaller: boolean): Promise<{ redirectUrl?: string }> {
+  async connect(slug: string, onCaller: boolean, returnTo?: string): Promise<{ redirectUrl?: string }> {
     const d = this.def(slug);
     let at: RemoteSignIn | null = null;
     if (d.auth !== 'none') {
+      // LABIB: through Labib's own site, where the app takes that
+      if (onCaller && d.anywhere && returnTo !== undefined) {
+        if (!isAppsReturn(returnTo, [APPS_RETURN_PAGE, this.ctx.deps.cloudBackendUrl ?? APPS_RETURN_PAGE])) throw new RpcError('invalid_params', 'That return address isn’t one of Labib’s pages.');
+      }
       // the page returns to this computer's own address, which another device's browser can't reach
-      if (onCaller || this.ctx.deps.cloud) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
+      else if (onCaller || this.ctx.deps.cloud) throw new RpcError('unsupported', `Add ${d.name} in Labib on the computer itself: its sign-in page comes back to that computer.`);
       try { at = await this.api.signIn(d.url); }
       catch (e) { throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`); }
     }
@@ -203,7 +367,7 @@ export class DirectApps {
       this.changed();
       return {};
     }
-    const redirectUri = this.redirectUri();
+    const redirectUri = returnTo !== undefined && onCaller ? returnTo : this.redirectUri();
     const before = this.stored(slug);
     let client = before?.client?.redirectUri === redirectUri && before.at?.tokenUrl === at.tokenUrl ? before.client : undefined;
     if (!client) {
@@ -221,11 +385,24 @@ export class DirectApps {
       this.changed();
     }, SIGN_IN_TIMEOUT_MS);
     timer.unref?.();
-    this.signIns.set(state, { slug, verifier, at, client, timer });
+    this.signIns.set(state, { slug, verifier, at, client, timer, ...(onCaller ? { onCaller } : {}) });
     const url = this.api.authorizeUrl({ at, client, redirectUri, challenge, state });
-    await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
+    // LABIB: in Jadawel the person is known by their Labib account, so its page connects at once
+    const page = slug === JADAWEL_SLUG && !onCaller ? await this.knownPage(url) : url;
+    if (!onCaller) await Promise.resolve(this.ctx.deps.openExternal(page)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
     this.changed();
     return { redirectUrl: url };
+  }
+
+  /**
+   * LABIB: Jadawel's page that knows the person already (labib/server services/jadawel.ts), for the sign-in `url` starts;
+   * `url` itself, which asks them there, when signed out of Labib or when Labib's server can't say who they are.
+   */
+  private async knownPage(url: string): Promise<string> {
+    const account = this.ctx.s.cloudAccount;
+    if (!account?.signedInNow()) return url;
+    try { return (await account.asAccount((api) => api.jadawelPage(url))).url; }
+    catch (e) { this.ctx.log.info('apps: Jadawel asks the person itself', errMsg(e)); return url; }
   }
 
   /** The browser came back: `undefined` when the return isn't one of these sign-ins, else whether it worked. */
@@ -244,11 +421,12 @@ export class DirectApps {
       this.changed();
       return false;
     }
-    const { account, ...kept } = tokens;
-    this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}) });
+    const { account, hasPassword, ...kept } = tokens; // LABIB: hasPassword
+    this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}), ...(hasPassword === undefined ? {} : { hasPassword }) });
     this.tools.delete(s.slug);
+    this.away.delete(s.slug); // LABIB
     this.ctx.s.notifications.notify({ title: `${d.name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
-    this.ctx.deps.showApp?.();
+    if (!s.onCaller) this.ctx.deps.showApp?.();
     this.changed();
     // its tools are read now, so the first search doesn't wait for them
     void this.toolsOf(s.slug).catch(() => undefined);
@@ -262,6 +440,9 @@ export class DirectApps {
     this.dropSignIns(slug);
     this.save(slug, s?.client && s.at ? { addedAt: s.addedAt, client: s.client, at: s.at } : undefined);
     this.tools.delete(slug);
+    this.away.delete(slug); // LABIB
+    this.reading.delete(slug);
+    this.lookedAt.delete(slug);
     this.api.forget(d.url);
     this.changed();
   }
@@ -298,13 +479,15 @@ export class DirectApps {
             const now = this.stored(d.slug);
             // disconnected (or connected again) meanwhile: these tokens are stale
             if (now?.tokens?.refreshToken !== t.refreshToken) return;
-            const { account: _a, ...kept } = next;
-            this.save(d.slug, { ...now!, tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
+            const { account, hasPassword, ...kept } = next;
+            // LABIB: a workspace renamed since is called by its new name, and a password may have been set since
+            this.save(d.slug, { ...now!, ...(account ? { account } : {}), ...(hasPassword === undefined ? {} : { hasPassword }), tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
           } });
         }
         catch (e) {
           if (refused(e)) throw this.ended(d);
           if (e instanceof SignInUnsure) throw new RpcError('apps_unavailable', `${d.name}: ${e.message}`);
+          this.answered(d.slug, false); // LABIB
           throw new RpcError('apps_unavailable', `Couldn't reach ${d.name}: ${errMsg(e)}`);
         }
         const now = this.stored(d.slug)?.tokens;
@@ -320,8 +503,14 @@ export class DirectApps {
   private async withToken<T>(d: DirectAppDef, run: (token: string | undefined) => Promise<T>): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       const token = await this.token(d, attempt > 0);
-      try { return await run(token); }
+      try {
+        const r = await run(token);
+        this.answered(d.slug, true); // LABIB
+        return r;
+      }
       catch (e) {
+        // LABIB: refused or turned down is an answer; no answer, or the server's own failure, is not
+        this.answered(d.slug, e instanceof RemoteRpcError || (e instanceof RemoteHttpError && e.status < 500));
         if (e instanceof RemoteHttpError && e.status === 401 && token && attempt === 0) continue;
         if (e instanceof RemoteHttpError && e.status === 401 && token) throw this.ended(d);
         if (e instanceof RpcError) throw e;
@@ -332,14 +521,20 @@ export class DirectApps {
 
   /* -------------------------------------------------------- the bots' calls */
 
-  private toolsOf(slug: string): Promise<RemoteTool[]> {
+  private toolsOf(slug: string, fresh = false /* LABIB: read again now */): Promise<RemoteTool[]> {
     const kept = this.tools.get(slug);
-    if (kept && Date.now() - kept.at < TOOLS_TTL_MS) return Promise.resolve(kept.list);
+    // LABIB: one that may only be read is asked again soon: the person may allow more at any time
+    if (kept && !fresh && Date.now() - kept.at < (this.readsOnly(this.def(slug)) ? LOOK_EVERY_MS : TOOLS_TTL_MS)) return Promise.resolve(kept.list);
     let job = this.listing.get(slug);
     if (!job) {
       const d = this.def(slug);
       job = this.withToken(d, (token) => this.api.listTools(d.url, token))
-        .then((list) => { this.tools.set(slug, { at: Date.now(), list }); return list; })
+        .then((list) => {
+          this.tools.set(slug, { at: Date.now(), list });
+          // LABIB: the Apps page says it when agents may only read
+          if (this.readsOnly(d) !== this.reading.has(slug)) { if (!this.reading.delete(slug)) this.reading.add(slug); this.told(); }
+          return list;
+        })
         .finally(() => { this.listing.delete(slug); });
       this.listing.set(slug, job);
     }
@@ -382,6 +577,11 @@ export class DirectApps {
     let room = SCHEMAS_CHARS;
     const results = queries.map((q) => {
       const words = taskWords(`${q.use_case} ${q.known_fields ?? ''}`);
+      // LABIB: making something in an app that has a way through (Jadawel): those tools first, in order, and the way; not
+      // when the task names another of the bot's apps ("a table in Notion's page"), unless it names this one too
+      const about = lists.map(({ d }) => ({ d, how: d.guide?.about(`${q.use_case} ${q.known_fields ?? ''}`) }));
+      const other = lists.some(({ d }) => !d.guide && taskWords(d.name).some((w) => words.includes(w)));
+      const guided = about.find((x) => x.how === 'named') ?? (other ? undefined : about.find((x) => x.how === 'builds'));
       const ranked: { d: DirectAppDef; t: RemoteTool; score: number; i: number }[] = [];
       let i = 0;
       for (const { d, tools } of lists) {
@@ -390,7 +590,8 @@ export class DirectApps {
         const named = appWords.some((w) => words.includes(w)) ? 1 : 0;
         for (const t of tools) ranked.push({ d, t, score: toolScore(words, t, appWords) + named, i: i++ });
       }
-      const best = ranked.filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, SEARCH_TOOLS);
+      const steps = guided ? guided.d.guide!.tools.flatMap((name) => ranked.find((x) => x.d === guided.d && x.t.name === name) ?? []) : []; // LABIB
+      const best = [...steps, ...ranked.filter((x) => x.score > 0 && !steps.includes(x)).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, SEARCH_TOOLS)];
       for (const { d, t } of best) {
         const slug = directToolSlug(d.slug, t.name);
         if (slug in schemas) continue;
@@ -399,7 +600,12 @@ export class DirectApps {
         room -= text.length;
         schemas[slug] = { toolkit: d.slug, input_schema: t.inputSchema ?? {} };
       }
-      return { use_case: q.use_case, tools: best.map(({ d, t }) => this.described(d, t)) };
+      return {
+        use_case: q.use_case, tools: best.map(({ d, t }) => this.described(d, t)),
+        // LABIB: the way through; and with no tool by the task's words (another language, other words), all of them by name
+        ...(steps.length ? { how: this.readsOnly(guided!.d) ? guided!.d.guide!.readOnly : guided!.d.guide!.how } : {}),
+        ...(best.length ? {} : { all_tools: ranked.slice(0, NAMES_LISTED).map(({ d, t }) => directToolSlug(d.slug, t.name)) }),
+      };
     });
     return {
       note: 'Tools of the apps that run on their own servers. Run one with apps_execute, giving its tool_slug exactly as written and arguments that fit its input_schema (apps_tool_schemas has the schema of any tool not under tool_schemas).',
@@ -419,13 +625,16 @@ export class DirectApps {
   }
 
   /** Runs tools on the apps' own servers, in parallel; each answers for itself. */
-  async execute(botId: string, calls: MethodParams<'agent.apps.execute'>['tools']): Promise<{ text: string; isError: boolean }> {
+  async execute(botId: string, calls: MethodParams<'agent.apps.execute'>['tools'], threadId?: string): Promise<{ text: string; isError: boolean }> {
     const results = await Promise.all(calls.map(async (c) => {
       try {
         const { d, tool } = await this.find(c.tool_slug);
-        const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool.name, c.arguments));
+        const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool.name, d.sent?.(tool.name, c.arguments) ?? c.arguments)); // LABIB: `sent`
         if (r.isError) return { tool_slug: c.tool_slug, response: { successful: false, error: r.text.slice(0, 4000) || 'the tool reported an error' } };
-        return { tool_slug: c.tool_slug, response: { successful: true, ...this.answer(botId, c.tool_slug, r.text) } };
+        // LABIB: an app it made or changed shows in the chat as a card, by Labib itself
+        const made = threadId ? d.card?.(tool.name, r.text) : undefined;
+        const card = made && this.ctx.s.genui?.showApp?.({ botId, threadId: threadId! }, made) ? { shown: `Labib shows “${made.name}” in the chat as a card with an Open button.` } : {};
+        return { tool_slug: c.tool_slug, response: { successful: true, ...this.answer(botId, c.tool_slug, d.read?.(tool.name, r.text) ?? r.text), ...card } };
       } catch (e) { return { tool_slug: c.tool_slug, response: { successful: false, error: errMsg(e) } }; }
     }));
     return { text: JSON.stringify({ results }), isError: results.every((r) => !r.response.successful) };

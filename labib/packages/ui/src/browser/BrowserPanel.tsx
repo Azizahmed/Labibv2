@@ -191,7 +191,7 @@ function useDock(o: {
 }
 
 /** Whether a dialog, menu or popover of the window overlaps the page area now (they are drawn under the live page). */
-function useOverlayOver(area: RefObject<HTMLDivElement | null>): boolean {
+export function useOverlayOver(area: RefObject<HTMLDivElement | null>, tooltipsUnder = false): boolean {
   const [over, setOver] = useState(false);
   useEffect(() => {
     if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
@@ -204,6 +204,8 @@ function useOverlayOver(area: RefObject<HTMLDivElement | null>): boolean {
       if (bounds) {
         for (const node of document.querySelectorAll(OVERLAY_SELECTOR)) {
           if (el?.contains(node)) continue;
+          // a hint that shows on the way past would make a page that fills the window blink
+          if (tooltipsUnder && node.querySelector('[role="tooltip"]')) continue;
           for (const r of node.getClientRects()) if (r.width > 0 && r.height > 0 && overlaps(bounds, r)) { hit = true; break; }
           if (hit) break;
         }
@@ -215,12 +217,12 @@ function useOverlayOver(area: RefObject<HTMLDivElement | null>): boolean {
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['role', 'data-state', 'open', 'hidden'] });
     check();
     return () => { mo.disconnect(); if (frame) cancelAnimationFrame(frame); };
-  }, [area]);
+  }, [area, tooltipsUnder]);
   return over;
 }
 
 /** Whether an edge (a `role="separator"` resize handle: the panel's, the sidebar's) is being dragged now. */
-function useEdgeDrag(): boolean {
+export function useEdgeDrag(): boolean {
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
     if (typeof document === 'undefined') return;

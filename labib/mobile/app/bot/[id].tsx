@@ -6,7 +6,7 @@
 import { currentChat } from '@appubot/protocol';
 import { openQuestion } from '@appubot/chat-core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { cards } from '../../src/core/approvals';
 import { isBusy, onlyOpening, replyHeads, rowsOf } from '../../src/core/chatView';
@@ -14,6 +14,7 @@ import { isConnected } from '../../src/core/conn';
 import { isLocalThreadId, localThreadIdFor } from '../../src/core/outbox';
 import { shownRoster } from '../../src/core/rosterKept';
 import { loadHistory, openThread, sendToBot, stopTurn, warmBotChat } from '../../src/platform/app';
+import { liveMeetingStore } from '../../src/platform/meetings';
 import { haptics } from '../../src/platform/haptics';
 import { canChange, startThread, togglePinBot } from '../../src/platform/team';
 import { useHomeNote } from '../../src/ui/HomeNote';
@@ -23,7 +24,7 @@ import { RowView } from '../../src/ui/Bubbles';
 import { Composer } from '../../src/ui/Composer';
 import { useApp, useQuietConn, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
-import { AppText, CircleButton, Header, KeyboardFrame, PopoverMenu, Screen, SearchPill, type PopoverItem } from '../../src/ui/kit';
+import { AppText, CircleButton, Dot, Header, KeyboardFrame, PopoverMenu, Screen, SearchPill, type PopoverItem } from '../../src/ui/kit';
 import { PlaceNoteView } from '../../src/ui/PlaceNote';
 import { OutwardCard } from '../../src/ui/OutwardCard';
 import { Sheet } from '../../src/ui/Sheet';
@@ -64,6 +65,7 @@ export default function BotChat() {
   const [attachOpen, setAttachOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [findQuery, setFindQuery] = useState('');
+  const liveMeeting = useSyncExternalStore(liveMeetingStore.subscribe, liveMeetingStore.get, liveMeetingStore.get);
 
   useEffect(() => {
     if (!threadId) return;
@@ -104,7 +106,10 @@ export default function BotChat() {
     const list: PopoverItem[] = [
       { id: 'find', label: t('chat.menu.find'), icon: 'search', onPress: () => { setFinding(true); } },
       { id: 'details', label: t('bot.settings'), icon: 'gear', onPress: () => { router.push({ pathname: '/bot-settings/[id]', params: { id: bot.id } }); } },
-      ...(blocked ? [] : [{ id: 'voice', label: t('voice.call'), icon: 'waveform' as const, onPress: () => { router.push(`/voice/${bot.id}`); } }]),
+      ...(blocked ? [] : [
+        { id: 'attend', label: t('meetings.attend'), icon: 'video' as const, onPress: () => { router.push({ pathname: '/meeting/live', params: { botId: bot.id, ...(realThreadId ? { threadId: realThreadId } : {}) } }); } },
+        { id: 'voice', label: t('voice.call'), icon: 'waveform' as const, onPress: () => { router.push(`/voice/${bot.id}`); } },
+      ]),
       { id: 'new', label: t('threads.new'), icon: 'threads', onPress: () => {
         if (!connected) return;
         void startThread(bot.id).then((tid) => router.push({ pathname: '/bot/[id]', params: { id: bot.id, thread: tid } })).catch(() => undefined);
@@ -149,7 +154,17 @@ export default function BotChat() {
         title={bot?.name ?? ''}
         center={head}
         trailing={bot ? (
-          <CircleButton icon="more" label={t('chat.menu')} onPress={() => setMenuOpen(true)} size={42} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+            {!blocked ? (
+              <CircleButton
+                icon="video"
+                label={t('meetings.attend')}
+                onPress={() => router.push({ pathname: '/meeting/live', params: { botId: bot.id, ...(realThreadId ? { threadId: realThreadId } : {}) } })}
+                size={42}
+              />
+            ) : null}
+            <CircleButton icon="more" label={t('chat.menu')} onPress={() => setMenuOpen(true)} size={42} />
+          </View>
         ) : undefined}
       />
 
@@ -161,6 +176,19 @@ export default function BotChat() {
       ) : null}
 
       <StatusStrip />
+      {liveMeeting ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('meetings.live.backToLive')}
+          onPress={() => router.push('/meeting/live')}
+          style={[s.liveStrip, { backgroundColor: c.dangerSoft, borderBottomColor: c.danger }]}
+        >
+          <Dot tone="danger" size={8} />
+          <AppText size="small" weight="semibold" style={{ color: c.danger, flex: 1 }} numberOfLines={1}>
+            {t('meetings.live.backToLive')}
+          </AppText>
+        </Pressable>
+      ) : null}
 
       <KeyboardFrame>
         {!rows.length && (chat?.loaded || !realThreadId || !connected) && !findQuery.trim() ? (
@@ -265,5 +293,9 @@ const useStyles = makeStyles((t) => ({
   attachRow: {
     flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.sm,
     minHeight: 54, borderRadius: radius.card,
+  },
+  liveStrip: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm,
+    paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth,
   },
 }));

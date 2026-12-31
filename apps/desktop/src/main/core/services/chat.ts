@@ -41,6 +41,7 @@ import { checkCreditPick } from './credit';
 import { ROUTINE_NOTE_REASON, newNoteState, takeNote, type NoteState } from './notes';
 import type { Answerer } from './agentBridge'; // LABIB: who answered a card
 // LABIB: a shell command that sends, posts, pays or deletes waits the countdown with Undo (labib/packages/outward)
+import { appHint } from '@labib/jadawel'; // LABIB: a message from Jadawel's page
 import { CLAUDE_ASK_RULES, commandSpec, placeWords } from '@labib/outward';
 import { PLACE_KEPT_MS, PLACE_LOOK_MS, PLACE_TELL_MS, PlacesFile, type LaterReply, type TurnRoute, type WaitingJob } from './places'; // LABIB: waits for a free place on the cloud computer
 import type { HandoffPending } from './handoffs';
@@ -76,6 +77,8 @@ interface Job {
   spoken?: boolean;
   /** LABIB: sent from Pages: the prompt says which page and how a change reaches it (`pagesHint`, feedback 2026-12-20 #5) */
   pages?: { title?: string };
+  /** LABIB: sent from Jadawel's page: the prompt says which app and that the person watches it being built (@labib/jadawel `appHint`) */
+  madeApp?: { name?: string; url?: string };
   /** its reply goes after this moment (a turn of AppuBot's own that follows a notice it just posted) */
   after?: number;
   /** the bot's opening line in a new thread (`openThread`): it never notifies, not even when it fails */
@@ -592,7 +595,7 @@ export class ChatService {
     // a voice note from Telegram is answered in writing too: only the app's voice mode is a live conversation
     const spoken = (!!p.voice || !!p.spoken) && via !== 'channel';
     const job: Job = {
-      userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}), ...(p.pages ? { pages: p.pages } : {}),
+      userMsg, agentMessageId: newId('msg'), text, images, attachments, via, ...(via !== 'routine' && via !== 'bot' && !opts.waits ? { fresh: true } : {}), ...(opts.quiet ? { quiet: true } : {}), ...(spoken ? { spoken } : {}), ...(p.pages ? { pages: p.pages } : {}), ...(p.madeApp ? { madeApp: p.madeApp } : {}),
       ...(opts.preface ? { preface: opts.preface } : {}), ...(opts.hop !== undefined ? { hop: opts.hop } : {}),
       ...(opts.handoff ? { handoff: opts.handoff } : {}), // LABIB
     };
@@ -728,6 +731,7 @@ export class ChatService {
       }
     }
     if (run.job?.pages) job.pages ??= run.job.pages; // LABIB: the page asked for in Pages is still being built
+    if (run.job?.madeApp) job.madeApp ??= run.job.madeApp; // LABIB: so is an app
     run.job = job;
     run.idxMap = new Map();
     const now = Math.max(Date.now(), (job.userMsg?.createdAt ?? 0) + 1);
@@ -1066,7 +1070,7 @@ export class ChatService {
         return {
           ...(j.userMsg ? { messageId: j.userMsg.id } : { text: j.text }), replyId: j.agentMessageId, via: j.via,
           ...(j.after !== undefined ? { after: j.after } : {}), ...(j.preface ? { preface: j.preface } : {}), ...(j.hop !== undefined ? { hop: j.hop } : {}),
-          ...(j.quiet ? { quiet: true } : {}), ...(j.spoken ? { spoken: true } : {}), ...(j.pages ? { pages: j.pages } : {}), ...(j.stay ? { stay: true } : {}), ...(j.fresh ? { fresh: true } : {}),
+          ...(j.quiet ? { quiet: true } : {}), ...(j.spoken ? { spoken: true } : {}), ...(j.pages ? { pages: j.pages } : {}), ...(j.madeApp ? { madeApp: j.madeApp } : {}), ...(j.stay ? { stay: true } : {}), ...(j.fresh ? { fresh: true } : {}),
           ...(j.opener ? { opener: true } : {}), ...(j.intro ? { intro: true } : {}), ...(j.told ? { told: true } : {}),
           ...(j.handoff ? { handoff: j.handoff } : {}), ...(j.later ? { later: j.later } : {}), ...(route ? { route } : {}),
         };
@@ -1694,6 +1698,7 @@ export class ChatService {
     if (!text.trim() && job.images.length) text = '(see the attached image)';
     if (text && job.spoken) text = `${VOICE_TURN_HINT}\n${text}`;
     if (text && job.pages) text = `${pagesHint(job.pages.title)}\n${text}`; // LABIB: from Pages (feedback 2026-12-20 #5)
+    if (text && job.madeApp) text = `${appHint(job.madeApp)}\n${text}`; // LABIB: from Jadawel's page
     if (text && job.preface) text = `${job.preface}\n${text}`;
     if (text) blocks.push({ type: 'text', text });
     // the user's reactions to earlier replies ride along with their next message (not with AppuBot's own turns)

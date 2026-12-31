@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { cardAfterEvent, cardPart } from './card';
 import { applyOps, OpSchema } from './ops';
 import { cardLangOf, type CardLang } from './words';
-import { checkProps, IMAGE_DATA_MAX, isKind, KIND_NAMES, STATUSES, type ComponentPart, type Status } from './schema';
+import { BOT_KINDS, checkProps, IMAGE_DATA_MAX, isKind, STATUSES, type ComponentPart, type Status } from './schema';
 
 /** The core's services the host uses. */
 export interface GenuiCore {
@@ -47,6 +47,8 @@ export interface GenuiHostApi {
   event(p: { threadId: string; messageId: string; componentId: string; event: unknown }, via: 'desktop' | 'mobile', device?: string): Promise<{ ok: true; rev: number }>;
   /** what the user changed on the bot's cards since its last turn, as the line its next prompt opens with */
   takeNote(threadId: string): string | undefined;
+  /** the card of an app the bot made in Jadawel, shown by the computer itself; whether it is in the chat */
+  showApp(a: CallerContext, app: { name: string; url: string; approval?: boolean }): boolean;
 }
 
 /** how far back in a chat a card is looked for */
@@ -248,7 +250,7 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
     const r = ShowArgs.safeParse(raw);
     if (!r.success) return { text: `Not shown: ${zodLine(r.error)}`, isError: true };
     const { component: kind, status, message } = r.data;
-    if (!isKind(kind)) return { text: `Not shown: unknown component "${kind}". Use one of: ${KIND_NAMES.join(', ')}.`, isError: true };
+    if (!isKind(kind) || kind === 'app') return { text: `Not shown: unknown component "${kind}". Use one of: ${BOT_KINDS.join(', ')}.`, isError: true };
     let props: Record<string, unknown> = r.data.props;
     if (status === 'ready') {
       const c = checkProps(kind, props);
@@ -341,6 +343,26 @@ export function createGenuiHost(core: GenuiCore): GenuiHostApi {
       }
       if (out.send) core.chat.send({ threadId: p.threadId, text: out.send.text }, via, { preface: out.send.preface, ...(device ? { device } : {}) });
       return { ok: true, rev: out.part.rev };
+    },
+
+    showApp(a, app) {
+      const c = checkProps('app', app);
+      if (!c.ok) { core.log.warn('genui: an app card left out', c.error); return false; }
+      try {
+        // written again in the same reply (made, then changed): one card, as the app is now
+        const live = core.chat.currentAgentMessage(a.threadId);
+        const i = live?.parts.findIndex((p) => isComponent(p) && p.kind === 'app' && p.props.url === c.props.url) ?? -1;
+        if (live && i >= 0) {
+          const was = live.parts[i] as unknown as ComponentPart;
+          if (was.props.name !== c.props.name || !!was.props.approval !== !!c.props.approval) {
+            core.chat.updatePart(a.threadId, live.id, i, partOf({ id: was.id, kind: 'app', status: 'ready', props: c.props, rev: was.rev + 1 }) as unknown as Part);
+          }
+        } else core.chat.appendPart(a.threadId, partOf({ id: newCardId(), kind: 'app', status: 'ready', props: c.props, rev: 1 }) as unknown as Part);
+        return true;
+      } catch (e) {
+        core.log.warn('genui: an app card could not be shown', e instanceof Error ? e.message : String(e));
+        return false;
+      }
     },
 
     takeNote(threadId) {

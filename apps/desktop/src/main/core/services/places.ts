@@ -38,6 +38,7 @@ export interface WaitingJob {
   quiet?: boolean;
   spoken?: boolean;
   pages?: { title?: string };
+  madeApp?: { name?: string; url?: string };
   stay?: boolean;
   fresh?: boolean;
   opener?: boolean;

@@ -144,3 +144,25 @@ describe('the cards host', () => {
 
 // keep Part referenced: the fake core's parts are the protocol's
 export type _P = Part;
+
+describe('an app made in Jadawel', () => {
+  const app = { name: 'فواتير', url: 'https://app.jadawl.site/page/7' };
+  it('is one card a reply, kept as the app is now', () => {
+    const f = fakeCore();
+    const h = createGenuiHost(f.core);
+    expect(h.showApp(a, { ...app, approval: true })).toBe(true);
+    expect(f.card()).toMatchObject({ kind: 'app', rev: 1, props: { ...app, approval: true } });
+    expect(h.showApp(a, { ...app, name: 'فواتير المتجر' })).toBe(true);
+    expect(f.messages[0]!.parts).toHaveLength(1);
+    expect(f.card()).toMatchObject({ rev: 2, props: { name: 'فواتير المتجر' } });
+    expect(h.showApp(a, { name: 'x', url: 'https://app.jadawl.site/page/8' })).toBe(true);
+    expect(f.messages[0]!.parts).toHaveLength(2);
+  });
+  it('opens nothing but a page of Jadawel, and no bot can make one itself', async () => {
+    const f = fakeCore();
+    const h = createGenuiHost(f.core);
+    for (const url of ['https://evil.example/page/7', 'https://app.jadawl.site.evil.example/page/7', 'https://app.jadawl.site/settings', 'javascript:alert(1)']) expect(h.showApp(a, { ...app, url }), url).toBe(false);
+    expect((await h.call(a, 'show', { component: 'app', props: app })).isError).toBe(true);
+    expect(f.messages[0]!.parts).toHaveLength(0);
+  });
+});

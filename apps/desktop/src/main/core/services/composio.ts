@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 // LABIB: the 2046-app directory is read lazily, not into memory at start
-import { appOn, appsOn, type AppConnection, type AppsStatus, type AppToolkit, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
+import { appOn, appsOn, type AppConnection, type AppsStatus, type AppToolkit, type Bot, type MadeApp, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
 import { appCardState, searchApps } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -214,7 +214,7 @@ export class ComposioService {
   constructor(private ctx: CoreCtx, file?: JsonFile<StoredApps>) {
     this.file = file ?? ctx.store.apps;
     this.api = ctx.deps.composioConnect?.() ?? composioConnect();
-    this.direct = new DirectApps(ctx, this.file, () => this.signedInOrOut());
+    this.direct = new DirectApps(ctx, this.file, () => this.signedInOrOut(), () => this.emit()); // LABIB: `told`
     // LABIB: the 2046-app directory is read lazily, not into memory at start
     for (const t of this.direct.toolkits()) this.directBySlug.set(t.slug, t);
     this.file.onWrite ??= () => this.synced.onWrite?.(); // LABIB
@@ -241,17 +241,24 @@ export class ComposioService {
       const f = this.file.get();
       return [
         ...(f.auth || f.defaults ? [{ id: 'composio', fields: { ...(f.auth ? { auth: f.auth } : {}), ...(f.defaults ? { defaults: f.defaults } : {}) } }] : []),
-        ...Object.entries(f.direct ?? {}).map(([slug, app]) => ({ id: `direct:${slug}`, fields: { ...app } })),
+        // opened; a sign-in this computer's key doesn't open is said to be locked, never "gone"
+        ...this.direct.exported().map(({ slug, app, locked }) => ({ id: `direct:${slug}`, fields: { ...app }, ...(locked ? { locked: ['tokens'] } : {}) })),
       ];
     },
     write: (records) => {
       const f = this.file.get();
       const { auth: _a, defaults: _d, direct: _r, ...rest } = f;
       const own = records.find((r) => r.id === 'composio')?.fields as Pick<StoredApps, 'auth' | 'defaults'> | undefined;
-      const direct = Object.fromEntries(records.filter((r) => r.id.startsWith('direct:')).map((r) => [r.id.slice(7), r.fields as unknown as NonNullable<StoredApps['direct']>[string]]));
+      const direct = Object.fromEntries(records.filter((r) => r.id.startsWith('direct:')).map((r) => {
+        const slug = r.id.slice(7);
+        const app = r.fields as unknown as NonNullable<StoredApps['direct']>[string];
+        // sealed as the service seals them; one that can't be opened here is kept as it is
+        const kept = r.locked?.includes('tokens') ? f.direct?.[slug]?.sealed : undefined;
+        return [slug, kept ? { ...app, sealed: kept } : this.direct.toKeep(app)];
+      }));
       const next: StoredApps = { ...rest, ...own, ...(Object.keys(direct).length ? { direct } : {}) };
       const who = (x: StoredApps) => (x.auth ? `${x.auth.clientId}|${x.auth.account ?? ''}` : '');
-      const signedIn = (x: StoredApps) => JSON.stringify([who(x), Object.entries(x.direct ?? {}).map(([slug, a]) => [slug, !!a.tokens, !!a.open, !!a.expired]).sort()]);
+      const signedIn = (x: StoredApps) => JSON.stringify([who(x), Object.entries(x.direct ?? {}).map(([slug, a]) => [slug, !!(a.tokens || a.sealed), !!a.open, !!a.expired]).sort()]);
       const another = who(next) !== who(f);
       if (another) { delete next.connected; delete next.watched; delete next.sweptAt; }
       this.file.set(next);
@@ -289,7 +296,7 @@ export class ComposioService {
 
   // LABIB: the 2046-app directory is read lazily, not into memory at start
   private toolkitBySlug(slug: string): AppToolkit | undefined {
-    return this.directBySlug.get(slug) ?? directoryCache?.bySlug.get(slug);
+    return this.directBySlug.get(slug) ?? this.directBySlug.get(this.direct.aliased(slug) ?? '') ?? directoryCache?.bySlug.get(slug);
   }
 
   /** An app's name as the directory has it. */
@@ -342,11 +349,11 @@ export class ComposioService {
     return { clientId };
   }
 
-  /** The browser came back to the gateway's page: Composio's sign-in, or an app's own (`app`: its name, for the page). */
-  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string }> {
+  /** The browser came back to the gateway's page: Composio's sign-in, or an app's own (`app`: its name, for the page; LABIB: `slug`: which). */
+  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string; slug?: string; hasPassword?: boolean }> {
     const slug = this.direct.signingIn(q.state);
     const ok = await this.finishSignIn(q);
-    return { ok, ...(slug ? { app: this.appName(slug) } : {}) };
+    return { ok, ...(slug ? { app: this.appName(slug), slug, hasPassword: this.direct.hasPassword(slug) } : {}) }; // LABIB: hasPassword
   }
 
   /** The browser came back to `/apps/signed-in`: trade the code for tokens. Whether the sign-in worked. */
@@ -574,8 +581,12 @@ export class ComposioService {
     if (this.auth() && Date.now() - at > every) void this.sweep().catch((e: unknown) => this.ctx.log.warn('apps: could not look for connected apps', errMsg(e)));
   }
 
+  /** LABIB: the apps agents made (Jadawel's) */
+  made(): Promise<MadeApp[]> { return this.direct.made(); }
+
   async connections(): Promise<AppConnection[]> {
     const own = this.direct.connections();
+    this.direct.look(); // LABIB: whether the watched ones answer, behind this list
     if (!this.auth()) {
       // signed out of Composio, the apps on their own servers are still there
       if (this.direct.offered) return own;
@@ -612,10 +623,11 @@ export class ComposioService {
   /**
    * Start connecting an app: Composio's link page in the browser; the gateway watches the account and reports the
    * outcome. `onCaller` (a phone, or any device of a cloud computer's) opens nothing here and leaves `redirectUrl` to
-   * the device that asked.
+   * the device that asked. LABIB: `returnTo`: that device's own return address, for an app on its own server.
    */
-  async connect(slug: string, onCaller = false): Promise<MethodResult<'apps.connect'>> {
-    if (this.direct.has(slug)) return this.direct.connect(slug, onCaller);
+  async connect(slug: string, onCaller = false, returnTo?: string): Promise<MethodResult<'apps.connect'>> {
+    slug = this.direct.aliased(slug) ?? slug; // LABIB: `jadawel`, as the ready agents name it
+    if (this.direct.has(slug)) return this.direct.connect(slug, onCaller, returnTo);
     // LABIB: the 2046-app directory is read lazily, not into memory at start
     await loadDirectory();
     // an AppuBot Cloud computer's browser is on a desktop the user isn't looking at: the device that asked opens the
@@ -762,6 +774,7 @@ export class ComposioService {
   async request(a: AgentContext, p: MethodParams<'agent.apps.request'>): Promise<MethodResult<'agent.apps.request'>> {
     const bot = this.ctx.s.bots.require(a.botId);
     let slug = p.slug.trim().toLowerCase();
+    slug = this.direct.aliased(slug) ?? slug; // LABIB
     // one Composio can't connect whose maker runs a server of its own: that one, which can
     if (!this.direct.has(slug) && this.unavailable(slug) && !this.connectedSlugs().includes(slug)) slug = this.direct.insteadOf(slug) ?? slug;
     // LABIB: the 2046-app directory is read lazily, not into memory at start
@@ -1016,7 +1029,8 @@ export class ComposioService {
   }
 
   /** Run tools (up to 50, in parallel), each of one of this bot's apps. */
-  async execute(botId: string, p: MethodParams<'agent.apps.execute'>): Promise<{ text: string; isError: boolean }> {
+  // LABIB: `threadId`: the chat an app made in Jadawel is shown in
+  async execute(botId: string, p: MethodParams<'agent.apps.execute'>, threadId?: string): Promise<{ text: string; isError: boolean }> {
     await this.checkTools(botId, p);
     const own = p.tools.filter((t) => this.direct.appOfTool(t.tool_slug));
     // right after launch the accounts may not be listed yet: a call then would name none, and Composio would pick
@@ -1029,8 +1043,8 @@ export class ComposioService {
       return { ...r, text: ourToolNames(text) + (NEEDS_ACCOUNT.test(r.text) ? await this.accountsNote(theirs.map((t) => this.toolkitOf(t.tool_slug)).filter((s): s is string => !!s)) : '') };
     };
     if (!own.length) return viaComposio();
-    if (!theirs.length) return this.direct.execute(botId, own);
-    const [a, b] = await Promise.all([viaComposio(), this.direct.execute(botId, own)]);
+    if (!theirs.length) return this.direct.execute(botId, own, threadId);
+    const [a, b] = await Promise.all([viaComposio(), this.direct.execute(botId, own, threadId)]);
     return { text: `${a.text}\n\n${b.text}`, isError: a.isError && b.isError };
   }
 

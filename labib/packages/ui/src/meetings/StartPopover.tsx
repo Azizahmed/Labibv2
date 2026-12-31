@@ -25,7 +25,7 @@ export function StartMeetingPopover({
   const live = useMeetingsUi((s) => s.live);
   const isDesktop = !!bridge.isDesktop?.();
   const [botId, setBotId] = useState(bot?.id ?? bots[0]?.id ?? '');
-  const [mode, setMode] = useState<'online' | 'screen' | 'in-person'>(isDesktop ? 'online' : 'screen');
+  const [kind, setKind] = useState<'remote' | 'in-person'>('remote');
   const [screens, setScreens] = useState<{ id: string; name: string }[]>([]);
   const [screenId, setScreenId] = useState('');
   const [language, setLanguage] = useState<MeetingLanguage>('auto');
@@ -39,13 +39,13 @@ export function StartMeetingPopover({
   }, [bot?.id, botId, bots]);
 
   useEffect(() => {
-    if (mode !== 'screen' || !isDesktop || !bridge.listScreens) return;
+    if (kind !== 'remote' || !isDesktop || !bridge.listScreens) return;
     let alive = true;
     void bridge.listScreens().then((list) => {
       if (alive) setScreens(list);
     }, () => undefined);
     return () => { alive = false; };
-  }, [mode, isDesktop, bridge]);
+  }, [kind, isDesktop, bridge]);
 
   const pickedBot = bot ?? bots.find((b) => b.id === botId);
 
@@ -55,13 +55,15 @@ export function StartMeetingPopover({
     setBusy(true);
     setError(null);
     try {
+      const mode: 'online' | 'screen' | 'in-person' =
+        kind === 'in-person' ? 'in-person' : !isDesktop ? 'screen' : screenId ? 'screen' : 'online';
       const ok = await bridge.startLive({
         botId: pickedBot.id,
         ...(threadId ? { threadId } : {}),
         mode,
         language,
         title: title.trim(),
-        ...(mode === 'screen' && isDesktop && screenId ? { screenId } : {}),
+        ...(kind === 'remote' && isDesktop && screenId ? { screenId } : {}),
       });
       if (ok) onClose();
     } catch (e) {
@@ -99,26 +101,17 @@ export function StartMeetingPopover({
           <button
             type="button"
             className="lb-mtg-mode"
-            data-on={mode === 'screen' ? '' : undefined}
-            onClick={() => setMode('screen')}
+            data-on={kind === 'remote' ? '' : undefined}
+            onClick={() => setKind('remote')}
           >
-            <strong>{t('labib.meetings.mode.screen')}</strong>
-            <span>{t('labib.meetings.mode.screenHint')}</span>
+            <strong>{isDesktop ? t('labib.meetings.mode.online') : t('labib.meetings.mode.callScreen')}</strong>
+            <span>{isDesktop ? t('labib.meetings.mode.onlineHint') : t('labib.meetings.mode.screenHint')}</span>
           </button>
           <button
             type="button"
             className="lb-mtg-mode"
-            data-on={mode === 'online' ? '' : undefined}
-            onClick={() => setMode('online')}
-          >
-            <strong>{t('labib.meetings.mode.online')}</strong>
-            <span>{t('labib.meetings.mode.onlineHint')}</span>
-          </button>
-          <button
-            type="button"
-            className="lb-mtg-mode"
-            data-on={mode === 'in-person' ? '' : undefined}
-            onClick={() => setMode('in-person')}
+            data-on={kind === 'in-person' ? '' : undefined}
+            onClick={() => setKind('in-person')}
           >
             <strong>{t('labib.meetings.mode.in-person')}</strong>
             <span>{t('labib.meetings.mode.in-personHint')}</span>
@@ -126,7 +119,7 @@ export function StartMeetingPopover({
         </div>
       </div>
 
-      {mode === 'screen' && isDesktop && screens.length > 0 ? (
+      {kind === 'remote' && isDesktop && screens.length > 0 ? (
         <label className="lb-mtg-field">
           <span className="lb-mtg-label">{t('labib.meetings.chooseScreen')}</span>
           <select className="lb-mtg-select" value={screenId} onChange={(e) => setScreenId(e.target.value)}>

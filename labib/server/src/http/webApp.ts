@@ -42,11 +42,20 @@ export function ownForm(c: Context, own: string): boolean {
   return !origin || origin === 'null' || origin === own;
 }
 
+/** what a sign-in of an app brought back, as the Labib app on this device takes it (deeplinks.ts `parseAppsLink`); what doesn't look like one is left out */
+export function appsReturnLink(scheme: string, q: { code?: string; state?: string; error?: string }): { href: string; ok: boolean } {
+  const state = q.state && /^[\w-]{8,200}$/.test(q.state) ? q.state : undefined;
+  const code = q.code && q.code.length <= 2000 && /^[\w.~+/=-]+$/.test(q.code) ? q.code : undefined;
+  const ok = !q.error && !!state && !!code;
+  const back: Record<string, string> = ok ? { code: code!, state: state! } : { error: (q.error ?? '').replace(/[^\w.-]/g, '').slice(0, 60) || 'refused', ...(state ? { state } : {}) };
+  return { href: `${scheme}://apps/signed-in?${new URLSearchParams(back)}`, ok };
+}
+
 /** what the window asks of `/v1` (web/webCore.ts). Nothing else is under `/app/v1`: not a computer's own calls, sync, a voice or a photo, or the sign-in routes (what is left of the minutes and photos, and buying more, are) */
 const T = '(?:/teams/[^/]+)?';
 const ASKS: Record<string, RegExp> = {
   GET: new RegExp(`^(/overview|/account|/(voice|photos)/allowance|/billing/catalog|/teams/[^/]+|${T}/computer(/(devices|notices|access-log|backups))?)$`),
-  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|/(voice|photos)/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/billing/start-again|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?)$`),
+  POST: new RegExp(`^(${T}/computer/(start|pair|devices/remove|desktop|export-start|repair)|/computer/delete|/billing/checkout|/(voice|photos)/checkout|${T}/billing/change-plan(/preview|/cancel)?|/teams/[^/]+/billing/start-again|/teams/[^/]+/(rename|logins|leave|invites|invites/[^/]+/(resend|revoke)|members/[^/]+/(role|remove))|/invites/(accept|decline)|/account/verify-email(/request)?|/jadawel/page)$`),
 };
 
 const TYPES: Record<string, string> = {
@@ -95,7 +104,7 @@ export function mountWebApp(app: Hono<any>, config: Config, cookie: string, show
     c.set('ownHeaders', true);
     return c.html(html, 200, { 'content-security-policy': csp, 'cache-control': 'no-cache' });
   };
-  for (const path of ['/app', '/app/', '/app/imessage/signed-in']) app.get(path, page);
+  for (const path of ['/app', '/app/', '/app/imessage/signed-in', '/app/apps/signed-in']) app.get(path, page);
   app.get('/app/favicon.svg', (c) => { c.set('ownHeaders', true); return c.body(FAVICON_SVG, 200, { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400' }); });
   app.get(`${APP_ASSETS}:file`, compress(), async (c: Context<any>) => {
     // one file name, never a path (a decoded %2F or `..` is refused); the names carry their content's hash

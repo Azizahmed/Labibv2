@@ -9,7 +9,7 @@ import { useLang } from '../lang';
 import { A2uiCard } from './A2ui';
 import { ChartCard } from './Chart';
 import { CardEnvContext, dirOf, type CardEnv } from './context';
-import { ActionButtons, CardsCard, InvoiceCard, MatchCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
+import { ActionButtons, AppCard, CardsCard, InvoiceCard, MatchCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
 import './genui.css';
 
 export interface ComponentCardProps {
@@ -78,14 +78,16 @@ export function ComponentCard({ part, onEvent, onOpenUrl, markdown }: ComponentC
       case 'timeline': body = <TimelineCard p={props as never} />; break;
       case 'invoice': body = <InvoiceCard p={props as never} />; break;
       case 'match': body = <MatchCard p={props as never} />; break;
+      case 'app': body = <AppCard p={props as never} />; break;
       case 'ui': body = <A2uiCard p={props as never} />; break;
     }
   }
 
   return (
     <CardEnvContext.Provider value={env}>
-      {/* the card reads in its own words' direction (an English card in an Arabic window, and the other way round) */}
-      <section className="lb-gu" dir={dirOf(part.text.replace(/[*_#`[\]|-]/g, ''))} data-kind={part.kind} data-status={part.status} aria-label={title ?? part.kind}>
+      {/* the card reads in its own words' direction (an English card in an Arabic window, and the other way round); an
+          app's card has the window's words around its name */}
+      <section className="lb-gu" dir={part.kind === 'app' && checked?.ok ? (lang === 'ar' ? 'rtl' : 'ltr') : dirOf(part.text.replace(/[*_#`[\]|-]/g, ''))} data-kind={part.kind} data-status={part.status} aria-label={title ?? part.kind}>
         {(title || subtitle) && (
           <header className="lb-gu-head">
             <div className="lb-gu-titles">

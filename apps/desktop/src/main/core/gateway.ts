@@ -53,6 +53,8 @@ import { PAGE_HEADERS, pageDocument, pagePolicy } from './pageDocument';
 import { UploadError, readUploadForm, type UploadedForm } from './uploadForm';
 import { outsideRoutes } from './outsideRoutes';
 import { API_PATH } from '@appubot/protocol';
+import { windowLanguage } from '@labib/ui/chatWordsCore'; // LABIB: the language of Jadawel's page
+import { JADAWEL_SLUG, connectedPage } from '@labib/jadawel'; // LABIB
 
 interface Conn {
   ws: WebSocket;
@@ -449,8 +451,9 @@ export class Gateway {
 
     // the browser back from Composio's sign-in (OAuth with PKCE; the state ties it to the sign-in AppuBot started)
     app.get('/apps/signed-in', async (c) => {
-      const { ok, app } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
-      return c.html(SIGNED_IN_PAGE(ok, app));
+      const { ok, app, slug, hasPassword } = await this.ctx.s.composio.returned({ code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
+      // LABIB: Jadawel's own page shows the two coming together, in Labib's language
+      return c.html(slug === JADAWEL_SLUG ? connectedPage(ok, windowLanguage(), hasPassword) : SIGNED_IN_PAGE(ok, app));
     });
     // the browser back from Photon's sign-in for a bot's iMessage (OAuth with PKCE, like Composio's)
     app.get(IMESSAGE_SIGNED_IN_PATH, async (c) => {

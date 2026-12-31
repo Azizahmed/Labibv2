@@ -10,6 +10,8 @@ import { accountOf, rpcAnswer } from './composioConnect';
 
 const PROTOCOL_VERSION = '2025-06-18';
 const CALL_TIMEOUT_MS = 30_000;
+/** LABIB: someone is waiting to read whether the app answers */
+const PING_TIMEOUT_MS = 10_000;
 /** a tool may take its time (a search over a large account, a report) */
 const TOOL_TIMEOUT_MS = 3 * 60_000;
 /** the most of an answer that is read */
@@ -41,6 +43,8 @@ export interface RemoteTokens {
   /** ms since the epoch; absent when the server didn't say */
   expiresAt?: number;
   account?: string;
+  /** LABIB: whether the person's account there has a password, when it says (`hasPasswordOf`) */
+  hasPassword?: boolean;
 }
 
 export interface RemoteTool { name: string; description?: string; inputSchema?: unknown }
@@ -52,6 +56,9 @@ export class RemoteHttpError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
+/** LABIB: the server answered, and what it answered is an error of its own: it is there, so nothing says it can't be reached. */
+export class RemoteRpcError extends Error {}
+
 export interface RemoteMcp {
   /** `null`: the server needs no sign-in */
   signIn(url: string): Promise<RemoteSignIn | null>;
@@ -61,6 +68,8 @@ export interface RemoteMcp {
   refresh(p: { at: RemoteSignIn; client: RemoteClient; refreshToken: string }): Promise<RemoteTokens>;
   listTools(url: string, accessToken?: string): Promise<RemoteTool[]>;
   callTool(url: string, accessToken: string | undefined, name: string, args: Record<string, unknown>): Promise<RemoteToolResult>;
+  /** LABIB: whether the server answers this sign-in (MCP's `ping`); throws as a call would when it doesn't */
+  ping(url: string, accessToken?: string): Promise<void>;
   /** the server's sessions are dropped (signed out, or its address is no longer used) */
   forget(url: string): void;
 }
@@ -90,6 +99,18 @@ export function issuerMetadataUrls(issuer: string): string[] {
     `${base}/.well-known/openid-configuration`,
     `${base}/.well-known/oauth-authorization-server`,
   ])];
+}
+
+/** LABIB: the workspace a sign-in is for, when the token's answer names it (`workspace: {name}`, as Jadawel is asked to). */
+export function workspaceOf(v: unknown): string | undefined {
+  const name = typeof v === 'string' ? v : v && typeof v === 'object' ? (v as { name?: unknown }).name : undefined;
+  return typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 120) || undefined : undefined;
+}
+
+/** LABIB: whether the account signed in to has a password, when the token's answer says (`account: {has_password}`, as Jadawel does) */
+export function hasPasswordOf(v: unknown): boolean | undefined {
+  const said = v && typeof v === 'object' ? (v as { has_password?: unknown }).has_password : undefined;
+  return typeof said === 'boolean' ? said : undefined;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : []);
@@ -180,7 +201,7 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
       const body = await r.text();
       const msg = rpcAnswer(body.length > ANSWER_MAX_CHARS * 2 ? body.slice(0, ANSWER_MAX_CHARS * 2) : body, r.headers.get('content-type'), id);
       if (!msg) throw new Error("The app's server sent no answer");
-      if (msg.error) throw new Error(msg.error.message ?? 'the call failed');
+      if (msg.error) throw new RemoteRpcError(msg.error.message ?? 'the call failed'); // LABIB: it answered
       return msg.result ?? {};
     }
   };
@@ -192,7 +213,8 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
       accessToken: j.access_token,
       refreshToken: typeof j.refresh_token === 'string' && j.refresh_token ? j.refresh_token : undefined,
       ...(Number.isFinite(expiresIn) && expiresIn > 0 ? { expiresAt: Date.now() + expiresIn * 1000 } : {}),
-      account: accountOf(j.id_token),
+      account: accountOf(j.id_token) ?? workspaceOf(j.workspace), // LABIB: the workspace the person picked, where the app has those
+      hasPassword: hasPasswordOf(j.account), // LABIB
     };
   };
 
@@ -298,6 +320,11 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
       // a tool that answers with structured data alone
       if (!text && res.structuredContent !== undefined) text = JSON.stringify(res.structuredContent);
       return { text: text.length > ANSWER_MAX_CHARS ? text.slice(0, ANSWER_MAX_CHARS) : text, isError: !!res.isError };
+    },
+
+    async ping(url, token) {
+      try { await rpc(url, token, 'ping', {}, PING_TIMEOUT_MS); }
+      catch (e) { if (!(e instanceof RemoteRpcError)) throw e; } // one that doesn't know `ping` answered all the same
     },
 
     forget(url) {

@@ -213,6 +213,8 @@ export interface GenuiHost {
   call(a: AgentContext, op: string, args: Record<string, unknown>): Promise<{ text: string; isError?: boolean }>;
   event(p: { threadId: string; messageId: string; componentId: string; event: unknown }, via: 'desktop' | 'mobile', device?: string): Promise<{ ok: true; rev: number }>;
   takeNote(threadId: string): string | undefined;
+  /** the card of an app a bot made in Jadawel (labib/packages/jadawel), shown by the computer itself; whether it is in the chat */
+  showApp?(a: { botId: string; threadId: string }, app: { name: string; url: string; approval?: boolean }): boolean;
 }
 
 // LABIB: learning from conversations (labib/packages/learning), given by the app (`CoreDeps.learning`, from

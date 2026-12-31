@@ -8,14 +8,21 @@
  *   (`electron/deeplinks.ts` `parseAppsLink`) and hands it here (`onAppsSignedIn`), and it goes to the cloud's client
  *   with `apps.finishSignIn`, never this Mac's;
  * - connecting one app: `apps.connect {open: 'caller'}`; its link page opens here while the cloud watches the account
- *   and reports with `apps.updated`, and AppuBot comes back to the front once that sign-in has ended.
+ *   and reports with `apps.updated`, and AppuBot comes back to the front once that sign-in has ended;
+ * - LABIB: an app on its own server (Jadawel) comes back to a page of Labib's own site (`APPS_RETURN_PAGE`), which opens
+ *   the same `labib://apps/signed-in`; in the web version it comes back to the web version's page, which hands it to this
+ *   tab (`web/appsReturn.ts`). Either way it goes to the computer with `apps.finishSignIn`.
  *
  * The tokens stay on the cloud computer (its bots use them). This Mac's own Apps (local) keep the loopback sign-in and
  * the computer opening its own browser, unchanged.
  */
-import { APPS_SIGNED_IN_LINK, type AppToolkit } from '@appubot/protocol';
+import { APPS_RETURN_PAGE, APPS_RETURN_PATH, APPS_SIGNED_IN_LINK, isDirectApp, type AppToolkit } from '@appubot/protocol';
 import { activeComputer, cloudGateway, errorMessage, rpc, type GatewayLike } from '../../lib/gateway';
 import { native } from '../../lib/native';
+import { IS_WEB } from '../../lib/platform'; // LABIB
+import { APPS_CHANNEL } from '../../web/appsReturn'; // LABIB
+import { JADAWEL_SLUG } from '@labib/ui/jadawel'; // LABIB
+import { cloudCall } from '../cloud/cloudAccount'; // LABIB
 import { pushToast, setState, useStore } from '../../lib/store';
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
@@ -40,6 +47,11 @@ let listening = false;
 export function listenForAppsSignIn(): void {
   if (listening) return;
   listening = true;
+  // LABIB: the web version's own return page
+  if (IS_WEB) {
+    new BroadcastChannel(APPS_CHANNEL).onmessage = (e: MessageEvent<{ code?: string; state?: string; error?: string }>) => { if (e.data && typeof e.data === 'object') void finishWebSignIn(e.data); };
+    return;
+  }
   native().onAppsSignedIn((back) => { void finishCloudSignIn(back); });
 }
 
@@ -91,6 +103,30 @@ export async function finishCloudSignIn(back: { code?: string; state?: string; e
   }
 }
 
+/** LABIB: the same in the web version, whose one connection is the computer on screen. */
+async function finishWebSignIn(back: { code?: string; state?: string; error?: string }): Promise<void> {
+  try {
+    const r = await rpc('apps.finishSignIn', back);
+    setState({ apps: r.status });
+    if (r.ok) pushToast({ title: lo('labib.lo.apps.ready'), body: lo('labib.lo.apps.readyBody'), level: 'success' });
+    else if (!back.error) pushToast({ title: lo('labib.lo.apps.signInUnfinished'), body: lo('labib.lo.apps.tryInApps'), level: 'error' });
+  } catch (e) {
+    pushToast({ title: lo('labib.lo.apps.signInFailed'), body: errorMessage(e), level: 'error' });
+  }
+}
+
+/** LABIB: where the sign-in of an app on its own server comes back to, for a computer whose browser isn't this one. */
+export const appsReturnUri = (): string => (IS_WEB ? `${location.origin}${(import.meta.env.BASE_URL || '/app/').replace(/\/+$/, '')}${APPS_RETURN_PATH}` : APPS_RETURN_PAGE);
+
+/**
+ * LABIB: the page to open for Jadawel's sign-in: the one that knows the person by the Labib account of this device, so it
+ * connects at once; else the sign-in page itself, which asks them there.
+ */
+export async function knownPage(slug: string, url: string): Promise<string> {
+  if (slug !== JADAWEL_SLUG) return url;
+  return cloudCall('cloudAccount.jadawelPage', { url }, { timeoutMs: 15_000 }).then((r) => r.url, () => url);
+}
+
 /**
  * Starts connecting an app on the cloud computer: Composio's link page in this computer's browser. The cloud watches
  * the account; once that sign-in has ended AppuBot comes back to the front, where the app shows as added (or a toast
@@ -99,7 +135,9 @@ export async function finishCloudSignIn(back: { code?: string; state?: string; e
 export async function startCloudConnect(t: Pick<AppToolkit, 'slug' | 'name'>): Promise<boolean> {
   let redirectUrl: string | undefined;
   try {
-    ({ redirectUrl } = await rpc('apps.connect', { slug: t.slug, open: 'caller' }));
+    const own = isDirectApp(t.slug); // LABIB
+    if (own) listenForAppsSignIn();
+    ({ redirectUrl } = await rpc('apps.connect', { slug: t.slug, open: 'caller', ...(own ? { redirectUri: appsReturnUri() } : {}) }));
   } catch (e) {
     pushToast({ title: lo('labib.lo.apps.connectFailed', { app: t.name }), body: errorMessage(e), level: 'error' });
     return false;
@@ -113,7 +151,7 @@ export async function startCloudConnect(t: Pick<AppToolkit, 'slug' | 'name'>): P
     native().showApp();
   });
   try {
-    await native().openExternal(redirectUrl);
+    await native().openExternal(await knownPage(t.slug, redirectUrl)); // LABIB
   } catch (e) {
     stop();
     clearTimeout(timer);

@@ -62,6 +62,7 @@ const SEED: Seed[] = [
   // on their own servers (no Composio sign-in): one that signs in on the app's own page, one that needs no sign-in
   ['paypal_direct', 'PayPal', 'Invoices, orders, payments, refunds and disputes in your PayPal account.', ['finance'], 'oauth', ['#003087', 'P']],
   ['zapier_direct', 'Zapier', 'The actions you have set up in Zapier, across the apps Zapier connects.', ['productivity'], 'oauth', ['#FF4F00', 'Z']],
+  ['jadawel_direct', 'Jadawel', 'The apps your agents make for you, with their tables: invoices, customers, bookings. They open in any browser.', ['databases', 'productivity'], 'oauth', ['#2563EB', 'J']], // LABIB
   ['microsoftlearn_direct', 'Microsoft Learn', "Search Microsoft's official documentation and code samples.", ['developer-tools'], 'none', ['#0067B8', 'M']],
   ['1password', '1Password', 'Look up items in vaults your service account can read', ['password-managers'], 'api_key', ['#0572EC', '1']],
   ['bitwarden', 'Bitwarden', 'Secrets and collections for your organisation', ['password-managers'], 'api_key', ['#175DDC', 'B']],
@@ -86,7 +87,7 @@ const CATEGORIES: AppCategory[] = Object.entries(CATEGORY_NAMES)
   .map(([id, name]) => ({ id, name, count: TOOLKITS.filter((t) => t.categories.includes(id)).length }))
   .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status' | 'apps.signIn' | 'apps.finishSignIn' | 'apps.signOut' | 'apps.catalog' | 'apps.connections' | 'apps.connect' | 'apps.disconnect' | 'apps.setDefault'> {
+export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status' | 'apps.signIn' | 'apps.finishSignIn' | 'apps.signOut' | 'apps.catalog' | 'apps.connections' | 'apps.made' | 'apps.connect' | 'apps.disconnect' | 'apps.setDefault'> {
   let signedIn = !!g.opts.appsKey;
   let signingIn = false;
   const pending = new Set<string>();
@@ -101,6 +102,8 @@ export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status'
     ...(g.opts.appsSeed === 'many' ? MANY : ['gmail', 'github']).map((slug) => ({ slug, connectedAccountId: `ca_${slug}`, status: 'ACTIVE' })),
     { slug: 'notion', connectedAccountId: 'ca_notion', status: 'EXPIRED' },
   ];
+  // LABIB: `?jadawel=`: Jadawel connected, its sign-in ended, or not answering
+  if (g.opts.jadawel) connections.push({ slug: 'jadawel_direct', connectedAccountId: 'direct:jadawel_direct', status: g.opts.jadawel === 'ended' ? 'EXPIRED' : 'ACTIVE', label: 'لبيب', hasPassword: false, ...(g.opts.jadawel === 'away' ? { unreachable: true } : {}), ...(g.opts.jadawel === 'reading' ? { readOnly: true } : {}) });
   /** of an app with several accounts, the one the bots use: the user's pick, else the first that works */
   const defaults = new Map<string, string>();
   const listed = (): AppConnection[] => connections.map((c) => {
@@ -158,6 +161,11 @@ export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status'
     },
     // signed out of Composio, the apps on their own servers are still listed
     'apps.connections': () => (signedIn ? listed() : listed().filter((c) => isDirectApp(c.slug))),
+    // LABIB: the apps agents made in Jadawel (`?jadawel=connected`); `&made=none`: none yet
+    'apps.made': () => (connections.some((c) => c.slug === 'jadawel_direct' && c.status === 'ACTIVE') && new URLSearchParams(location.search).get('made') !== 'none'
+      ? ([['متابعة الفواتير', 'الفواتير', 0.4], ['عملاء المتجر', 'العملاء', 5], ['حجوزات العيادة', 'المواعيد', 30], ['Stock room', 'Items', 75], ['مصاريف المكتب', 'المصروفات', 260]] as const)
+        .map(([name, table, hours], i) => ({ id: String(12 + i), name, url: `https://app.jadawl.site/page/${12 + i}`, table, changedAt: Date.now() - hours * 3_600_000 }))
+      : []),
     'apps.connect': (p) => {
       if (!isDirectApp(p.slug)) need();
       const t = toolkit(p.slug);
