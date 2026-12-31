@@ -785,6 +785,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'apps.signOut': (_p, cx) => appsOf(cx).signOut(),
     'apps.catalog': (p, cx) => appsOf(cx).catalog(p),
     'apps.connections': (_p, cx) => appsOf(cx).connections(),
+    'apps.made': (_p, cx) => appsOf(cx).made(), // LABIB
     'apps.connect': (p, cx) => appsOf(cx).connect(p.slug, p.open === 'caller', p.redirectUri),
     'apps.disconnect': (p, cx) => appsOf(cx).disconnect(p.connectedAccountId, p.slug),
     'apps.setDefault': (p, cx) => appsOf(cx).setDefault(p.connectedAccountId, p.slug),
@@ -1028,6 +1029,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'cloudAccount.emailCode': () => s.cloudAccount.emailCode(), // LABIB
     'cloudAccount.confirmEmail': (p) => s.cloudAccount.confirmEmail(p), // LABIB
     'cloudAccount.extras': () => s.cloudAccount.extras(), // LABIB
+    'cloudAccount.jadawelPage': (p) => s.cloudAccount.asAccount((api) => api.jadawelPage(p.url)), // LABIB
     'cloudAccount.buyExtra': (p) => s.cloudAccount.buyExtra(p.extra), // LABIB
     'cloudAccount.accountPage': (p) => s.cloudAccount.accountPage(p.team, p.page), // LABIB: `page`
     'cloudAccount.previewPlanChange': (p) => s.cloudAccount.previewPlanChange(p),

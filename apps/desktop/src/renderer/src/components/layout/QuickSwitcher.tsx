@@ -22,6 +22,7 @@ import { plusActions } from '../../features/rail/PlusMenu'; // LABIB: New agent 
 import { openUsage } from '../../features/rail/RailHost'; // LABIB: Usage, the rail's own action (item 49)
 import { closeTasks } from '@labib/ui/tasks';
 import { SettingsChart, SettingsZap } from '../../features/settings/settingsIcons'; // LABIB: Usage's icon, Routines' lightning
+import { JadawelIcon } from '@labib/ui/jadawel'; // LABIB
 import { foldQuery, matchFields, messageMatcher, pickedFor, rankGroups, type PalettePick, type SearchField, type SearchRange } from './paletteSearch';
 import { loadPicks, recentKeys, savePick } from './paletteRecent';
 import { Marked, PALETTE_ROW, PALETTE_ROW_ON, PaletteFooter, PaletteSkeleton } from './PaletteRow';
@@ -166,6 +167,8 @@ function actions(botId: string | null, sub: Record<PageId, Page | null>): Row[] 
     a('routines', SettingsZap, t('labib.rail.routines'), () => { closeTasks(); ui.openPage('planning'); }, undefined, 'routines routine planning schedule scheduled recurring every morning daily cron automations الروتينات روتين التخطيط جدولة مواعيد'),
     // LABIB: Pages, every page the agents built, to open again and share (2026-12-19 #4)
     a('pages', AppWindow, t('labib.rail.pages'), () => { closeTasks(); ui.openPage('pages'); }, undefined, 'pages page html shared share link visual report built الصفحات صفحة مشاركة رابط'),
+    // LABIB: Jadawel, as the rail has it (2026-12-31)
+    a('jadawel', JadawelIcon, t('labib.jadawel.name'), () => { closeTasks(); ui.openPage('jadawel'); }, undefined, 'jadawel jadawl database tables build an app connect جداول ربط تطبيق بناء قاعدة بيانات'),
     a('pair', QrCode, t('labib.app.qs.pair'), () => ui.openModal({ kind: 'pair' }), undefined, 'phone iphone android mobile qr devices pair a phone'),
     // teach mode records the user's clicks and keys: where computer use runs
     // LABIB: the actions' labels in Arabic, English kept in the keywords

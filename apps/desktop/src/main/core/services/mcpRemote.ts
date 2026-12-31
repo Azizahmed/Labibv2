@@ -43,6 +43,8 @@ export interface RemoteTokens {
   /** ms since the epoch; absent when the server didn't say */
   expiresAt?: number;
   account?: string;
+  /** LABIB: whether the person's account there has a password, when it says (`hasPasswordOf`) */
+  hasPassword?: boolean;
 }
 
 export interface RemoteTool { name: string; description?: string; inputSchema?: unknown }
@@ -103,6 +105,12 @@ export function issuerMetadataUrls(issuer: string): string[] {
 export function workspaceOf(v: unknown): string | undefined {
   const name = typeof v === 'string' ? v : v && typeof v === 'object' ? (v as { name?: unknown }).name : undefined;
   return typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, 120) || undefined : undefined;
+}
+
+/** LABIB: whether the account signed in to has a password, when the token's answer says (`account: {has_password}`, as Jadawel does) */
+export function hasPasswordOf(v: unknown): boolean | undefined {
+  const said = v && typeof v === 'object' ? (v as { has_password?: unknown }).has_password : undefined;
+  return typeof said === 'boolean' ? said : undefined;
 }
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x) : []);
@@ -206,6 +214,7 @@ export function remoteMcp(fetchImpl: typeof fetch = fetch, opts: { loopback?: bo
       refreshToken: typeof j.refresh_token === 'string' && j.refresh_token ? j.refresh_token : undefined,
       ...(Number.isFinite(expiresIn) && expiresIn > 0 ? { expiresAt: Date.now() + expiresIn * 1000 } : {}),
       account: accountOf(j.id_token) ?? workspaceOf(j.workspace), // LABIB: the workspace the person picked, where the app has those
+      hasPassword: hasPasswordOf(j.account), // LABIB
     };
   };
 

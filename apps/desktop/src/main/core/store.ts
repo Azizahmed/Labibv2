@@ -256,6 +256,8 @@ export interface StoredDirectApp {
   at?: { resource: string; authorizeUrl: string; tokenUrl: string; registerUrl?: string; scopes: string[] };
   tokens?: { accessToken: string; refreshToken?: string; expiresAt?: number };
   account?: string;
+  /** LABIB: whether that account has a password, when the app says (Jadawel) */
+  hasPassword?: boolean;
   /** it needs no sign-in: added once its server answered */
   open?: boolean;
   /** the app no longer takes the sign-in: connect it again */

@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import { GatewayClient } from '@appubot/client';
+import { JADAWEL_ACCOUNT } from '@labib/jadawel';
+import { setWindowLanguage } from '@labib/ui/chatWordsCore';
 import { createCore, type Core } from '../app';
 import { FakeRuntime } from '../testing/fakeRuntime';
 import { silentLogger } from '../util';
@@ -24,12 +26,16 @@ class FakeJadawel {
   base = '';
   workspace = 'شركة النور';
   dead = false;
+  /** whether the account has a password; undefined: an older Jadawel, which doesn't say */
+  hasPassword: boolean | undefined;
   /** it answers nothing but errors */
   down = false;
   approve = true;
   tools = ['list_databases', 'create_table', 'create_page_view', 'update_page_view', 'get_page_view', 'list_table_rows'];
   html = 900;
   n = 0;
+  /** the pages of its workspace; undefined: an older Jadawel, which wants a table */
+  pages: unknown[] | undefined;
   /** what the page tools were last given */
   html_sent = '';
   /** each sign-in's and exchange's return address */
@@ -50,7 +56,7 @@ class FakeJadawel {
         const back = new URLSearchParams(body).get('redirect_uri');
         if (back) this.returns.push(back);
         this.n++;
-        return json(200, { access_token: `secret_at_${this.n}`, refresh_token: `secret_rt_${this.n}`, expires_in: 3600, workspace: { id: 7, name: this.workspace } });
+        return json(200, { access_token: `secret_at_${this.n}`, refresh_token: `secret_rt_${this.n}`, expires_in: 3600, workspace: { id: 7, name: this.workspace }, ...(this.hasPassword === undefined ? {} : { account: { has_password: this.hasPassword } }) });
       }
       if (req.headers.authorization !== `Bearer secret_at_${this.n}` || this.dead) return json(401, {});
       const m = JSON.parse(body) as { id?: number; method: string; params?: { name?: string; arguments?: { name?: string; html?: string } } };
@@ -60,6 +66,7 @@ class FakeJadawel {
       if (m.method === 'tools/list') return answer({ tools: this.tools.map((name) => ({ name, description: name.replaceAll('_', ' '), inputSchema: { type: 'object', properties: {} } })) });
       if (m.method === 'tools/call') this.html_sent = m.params?.arguments?.html ?? this.html_sent;
       if (m.method === 'tools/call' && m.params?.name === 'get_page_view') return answer({ content: [{ type: 'text', text: JSON.stringify({ view_id: 12, html: this.html_sent, runtime_contract: 'c' }) }] });
+      if (m.method === 'tools/call' && m.params?.name === 'list_page_views') return answer(this.pages ? { content: [{ type: 'text', text: JSON.stringify(this.pages) }] } : { isError: true, content: [{ type: 'text', text: 'table_id: Field required' }] });
       if (m.method === 'tools/call') return answer({ content: [{ type: 'text', text: JSON.stringify({ view_id: 12, name: m.params?.arguments?.name ?? 'فواتير', url: 'https://app.jadawl.site/page/12', html_bytes: this.html, status: 'published', app: { needs_approval: this.approve } }) }] });
       res.writeHead(202); res.end();
     });
@@ -85,10 +92,12 @@ async function agentFor() {
   return { agent: await connectAs(core.ctx.auth.issueAgentToken({ threadId: t.id, botId: bot!.id })), threadId: t.id };
 }
 const file = () => { core.ctx.store.flush(); return readFileSync(join(root, 'data', 'apps.json'), 'utf8'); };
-async function signIn(slug = JADAWEL) {
+async function signIn(slug = JADAWEL, says = 'Labib and Jadawel are connected') {
   await owner.call('apps.connect', { slug });
   const state = new URL(opened.at(-1)!).searchParams.get('state')!;
-  expect(await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text()).toContain('<h1>Labib and Jadawel are connected</h1>');
+  const page = await (await fetch(`http://127.0.0.1:${core.gateway.port}/apps/signed-in?${new URLSearchParams({ code: 'c', state })}`)).text();
+  expect(page).toContain(`<h1>${says}</h1>`);
+  return page;
 }
 const mine = async () => (await owner.call('apps.connections')).find((c) => c.slug === JADAWEL);
 
@@ -162,6 +171,17 @@ describe('Jadawel', () => {
     } finally { agent.close(); }
   });
 
+  it('lists the apps agents made, and says when it can’t', async () => {
+    const page = { view_id: 12, name: 'فواتير', url: 'https://app.jadawl.site/page/12', html_bytes: 900, table_name: 'الفواتير', updated_on: '2026-12-31T10:00:00Z' };
+    jadawel.pages = [page, { ...page, view_id: 13, html_bytes: 0 }];
+    expect(await owner.call('apps.made', {})).toEqual([{ id: '12', name: 'فواتير', url: page.url, table: 'الفواتير', changedAt: Date.parse(page.updated_on) }]);
+    jadawel.pages = undefined;
+    await expect(owner.call('apps.made', {})).rejects.toMatchObject({ code: 'apps_unavailable' });
+    // an agent has Jadawel's own tools for it
+    const { agent } = await agentFor();
+    try { await expect(agent.call('apps.made' as never, {} as never)).rejects.toThrow(); } finally { agent.close(); }
+  });
+
   it('connects from another device through Labib’s own page: nothing opens here, and only this computer can finish it', async () => {
     const page = 'https://run.labib.bot/apps/signed-in';
     const before = opened.length;
@@ -180,6 +200,22 @@ describe('Jadawel', () => {
     }
     expect(opened.length).toBe(before);
     expect(await mine()).toMatchObject({ status: 'ACTIVE' });
+  });
+
+  it('opens the page that knows the person when signed in to Labib, else the one that asks', async () => {
+    const account = core.services.cloudAccount;
+    const was = { signedInNow: account.signedInNow, asAccount: account.asAccount };
+    const asked: string[] = [];
+    try {
+      account.signedInNow = () => true;
+      account.asAccount = (async (fn: (api: unknown) => unknown) => fn({ jadawelPage: async (url: string) => { asked.push(url); return { url: 'https://app.jadawl.site/labib#pass=p' }; } })) as typeof account.asAccount;
+      await owner.call('apps.connect', { slug: JADAWEL });
+      expect(opened.at(-1)).toBe('https://app.jadawl.site/labib#pass=p');
+      expect(new URL(asked[0]!).searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/);
+      account.asAccount = () => Promise.reject(new Error('not_ready'));
+      await owner.call('apps.connect', { slug: JADAWEL });
+      expect(opened.at(-1)).toContain('/oauth/authorize');
+    } finally { Object.assign(account, was); }
   });
 
   it('says when it does not answer, stays connected, and says when it does again', async () => {
@@ -203,9 +239,11 @@ describe('Jadawel', () => {
       expect(await mine()).toMatchObject({ status: 'EXPIRED' });
       jadawel.dead = false;
       jadawel.workspace = 'متجر الواحة';
-      await signIn();
+      setWindowLanguage('ar'); // the page speaks the window’s language
+      await signIn(JADAWEL, 'تم ربط لبيب وجداول');
       expect(await mine()).toMatchObject({ status: 'ACTIVE', label: 'متجر الواحة' });
-    } finally { agent.close(); }
+    } finally {
+      setWindowLanguage('en'); agent.close(); }
   }, 20_000);
 
   it('says when the person let agents only read, to them and to the agent', async () => {
@@ -224,6 +262,19 @@ describe('Jadawel', () => {
     } finally { agent.close(); }
   }, 20_000);
 
+  it('tells someone whose account was made for them how to sign in to it, and nothing when Jadawel doesn’t say', async () => {
+    expect(await signIn()).not.toContain('class="account"');
+    expect(await mine()).not.toHaveProperty('hasPassword');
+    jadawel.hasPassword = false;
+    expect(await signIn()).toContain(JADAWEL_ACCOUNT.en.madeHow);
+    expect(await mine()).toMatchObject({ hasPassword: false });
+    jadawel.hasPassword = true;
+    const had = await signIn();
+    expect(had).toContain(JADAWEL_ACCOUNT.en.had);
+    expect(had).not.toContain(JADAWEL_ACCOUNT.en.made);
+    expect(await mine()).toMatchObject({ hasPassword: true });
+  }, 20_000);
+
   it('disconnects, and forgets the tokens', async () => {
     await owner.call('apps.disconnect', { connectedAccountId: `direct:${JADAWEL}`, slug: JADAWEL });
     expect(await mine()).toBeUndefined();
@@ -233,6 +284,10 @@ describe('Jadawel', () => {
 
 describe('sealing a sign-in', () => {
   const app = { client: { clientId: 'c', clientSecret: 's3cret', redirectUri: 'x' }, tokens: { accessToken: 'at', refreshToken: 'rt' } } as unknown as Parameters<typeof sealDirect>[0];
+  it('lists no apps while it isn’t connected', async () => {
+    expect(await owner.call('apps.made', {})).toEqual([]);
+  });
+
   it('comes back whole with its key, and reads as locked without', () => {
     const kept = sealDirect(app, box);
     expect(JSON.stringify(kept)).not.toMatch(/s3cret|"at"|"rt"/);

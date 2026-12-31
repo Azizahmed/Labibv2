@@ -8,7 +8,7 @@ import type { GatewayCall, Lang } from '@labib/catalogue';
 import { APPS_RETURN_PAGE, isDirectApp, type AppConnection, type AppToolkit, type AppsStatus, type Bot, type Routine, type Skill } from '@appubot/protocol';
 import { activeComputer } from '../core/computers';
 import { addPluginParams, appsOffWith, engineFor, hireStarter, hireTeam, modeFor, NoEngine, routineSlug, teachPrompt, type Engine, type Level, type TeachDraft } from '../core/team';
-import type { AppSignInReturn } from '../core/appSignIn';
+import { jadawelPageFor, JADAWEL_SLUG, type AppSignInReturn } from '../core/appSignIn';
 import { callComputer, model, sendToBot, type Model } from './app';
 import { bundledCatalogue } from './catalogue';
 
@@ -98,7 +98,8 @@ export async function appsCatalog(search: string): Promise<AppToolkit[]> {
  * server (Jadawel) comes back through Labib's site to this app (`app/apps/signed-in.tsx`), which hands it to the computer.
  */
 export async function connectApp(slug: string): Promise<string | undefined> {
-  return (await callComputer('apps.connect', { slug, open: 'caller', ...(isDirectApp(slug) ? { redirectUri: APPS_RETURN_PAGE } : {}) }, { timeoutMs: 20_000 })).redirectUrl;
+  const { redirectUrl } = await callComputer('apps.connect', { slug, open: 'caller', ...(isDirectApp(slug) ? { redirectUri: APPS_RETURN_PAGE } : {}) }, { timeoutMs: 20_000 });
+  return redirectUrl && slug === JADAWEL_SLUG ? jadawelPageFor(redirectUrl) : redirectUrl;
 }
 
 /** What the browser brought back goes to the computer, which keeps the sign-in; whether the app is connected now. */

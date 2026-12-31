@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectedPage } from '../src/index';
+import { JADAWEL_ACCOUNT, connectedPage } from '../src/index';
 
 describe('the page Jadawel\u2019s sign-in comes back to', () => {
   it('shows the two connected, in either language and direction', () => {
@@ -15,6 +15,19 @@ describe('the page Jadawel\u2019s sign-in comes back to', () => {
     expect(page).toContain('<h1>لم يكتمل ربط جداول</h1>');
     expect(page).toContain('<body class="not">');
     expect(page.match(/animation:/g)!.length).toBe(page.match(/\.ok [^{]+\{animation:/g)!.length);
+  });
+
+  it('says how to sign in to an account made for them, that an older one was used, or nothing when it isn’t known', () => {
+    for (const lang of ['ar', 'en'] as const) {
+      const w = JADAWEL_ACCOUNT[lang], made = connectedPage(true, lang, false), had = connectedPage(true, lang, true);
+      expect(made).toContain(w.made);
+      expect(made).toContain(w.madeHow);
+      expect(made).not.toContain(w.had);
+      expect(had).toContain(w.had);
+      expect(had).not.toContain(w.made);
+      for (const page of [connectedPage(true, lang), connectedPage(false, lang, false)]) expect(page).not.toContain('class="account"');
+    }
+    expect(Object.values(JADAWEL_ACCOUNT.ar).join('')).not.toMatch(/[\u064b-\u064d]/); // tanween is never written
   });
 
   it('loads nothing and runs nothing: it may be shown with no connection', () => {

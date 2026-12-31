@@ -566,6 +566,16 @@ export const ConnectTicketRequestSchema = z.object({ publicKey: z.string().min(4
 export const ConnectTicketResponseSchema = z.object({ ticket: z.string().min(1).max(512), expiresAt: z.number() });
 export type ConnectTicketResponse = z.infer<typeof ConnectTicketResponseSchema>;
 
+/** LABIB: `POST /v1/jadawel/page`: Jadawel's page that connects at once, for the sign-in page a computer waits on (`apps.connect`) */
+export const JadawelPageRequestSchema = z.object({ url: z.string().url().max(5000) });
+export const JadawelPageSchema = z.object({ url: z.string().url().max(12_000) });
+export type JadawelPage = z.infer<typeof JadawelPageSchema>;
+/**
+ * LABIB: `POST /v1/jadawel/sign-in`: Jadawel's page that signs the person in and goes on to one of their apps (answers
+ * `JadawelPage`). Whoever opens it is them in Jadawel, so only the desktop's main process asks for one: no gateway method.
+ */
+export const JadawelSignInRequestSchema = z.object({ next: z.string().regex(/^\/page\/\d{1,12}$/) });
+
 /**
  * `POST /v1/computer/pair`: the backend asks the computer's control API for a pairing (§6.7 step 4). `identity`: the
  * id this device pairs as (the `device.id` it then sends the computer), so the backend can tell a device coming back
@@ -1307,6 +1317,8 @@ export const CloudGatewayMethods = {
   'cloudAccount.accountPage': { params: z.object({ ...Target, page: z.literal('delete').optional() }), result: z.object({ url: z.string().url() }) },
   // LABIB: Settings › Billing: what is left of the photos and spoken minutes, and a payment page for more, opened in the browser
   'cloudAccount.extras': { params: z.object({}), result: CloudExtrasSchema },
+  /** LABIB: Jadawel's page that connects at once, for the sign-in page `apps.connect` gave this device to open */
+  'cloudAccount.jadawelPage': { params: JadawelPageRequestSchema, result: JadawelPageSchema },
   'cloudAccount.buyExtra': { params: z.object({ extra: CloudExtra }), result: CloudCheckoutResponseSchema },
   /** what a plan change would do (charge now, when it applies, the shape; a team's seats too) */
   'cloudAccount.previewPlanChange': { params: CloudPlanChangeRequestSchema.extend(Target), result: CloudPlanChangePreviewSchema },

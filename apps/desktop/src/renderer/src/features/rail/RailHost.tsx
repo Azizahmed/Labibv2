@@ -6,11 +6,13 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { ChatsRailButton, setChatsPanelOpen } from '@labib/ui/rail';
 import { closeHire, getHireUi, subscribeHire } from '@labib/ui/hire';
 import { closeTasks } from '@labib/ui/tasks';
+import { JadawelIcon } from '@labib/ui/jadawel';
 import { Icon, Tooltip } from '../../components/ui';
 import { useT } from '../../lib/i18n';
 import { SettingsChart, SettingsGear } from '../settings/settingsIcons';
 import { AppWindow, CalendarClock, FolderOpen, LayoutDashboard, Waypoints } from '../../components/ui/icons';
 import { getState, setState, ui, useStore } from '../../lib/store';
+import { closeApp, useMadeApps } from '../apps/madeApps';
 import { useTasksOpen } from '../tasks/TasksHost';
 import '../settings/settingsPlace'; // Settings opened from here returns to where the person was (wave 3, #4)
 
@@ -168,6 +170,28 @@ export function PagesRailSlot({ className }: { className?: string }) {
         className={className}
       >
         <Icon icon={AppWindow} size={17} />
+      </button>
+    </Tooltip>
+  );
+}
+
+// LABIB: Jadawel (the owner, 2026-12-31): how Labib and Jadawel make apps together, and connecting them in one press
+// (features/apps/JadawelPage.tsx); its own mark, in the rail's colour
+export function JadawelRailSlot({ className }: { className?: string }) {
+  const t = useT();
+  const open = useStore((s) => s.sideView === 'jadawel');
+  const label = t('labib.jadawel.name');
+  return (
+    <Tooltip label={label} side="end">
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={open}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); if (open && useMadeApps.getState().open) closeApp(); else ui.togglePage('jadawel'); }}
+        {...(open ? { 'data-open': '' } : {})}
+        className={className}
+      >
+        <JadawelIcon />
       </button>
     </Tooltip>
   );

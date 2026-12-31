@@ -11,10 +11,10 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPS_RETURN_PAGE, APPS_RETURN_PATH, DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MethodParams } from '@appubot/protocol';
+import { APPS_RETURN_PAGE, APPS_RETURN_PATH, DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MadeApp, type MethodParams } from '@appubot/protocol';
 // LABIB: apps made in Jadawel (labib/packages/jadawel)
 import {
-  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, isLoopback, jadawelMcpUrl, readFromJadawel, sentToJadawel, type JadawelApp,
+  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LIST_TOOL, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, appsFrom, isLoopback, jadawelMcpUrl, readFromJadawel, sentToJadawel, type JadawelApp,
 } from '@labib/jadawel';
 import type { CoreCtx } from '../context';
 import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
@@ -51,6 +51,8 @@ export interface DirectAppDef {
   read?(tool: string, answer: string): string;
   /** the app a tool's answer is about, shown as a card in the chat */
   card?(tool: string, answer: string): JadawelApp | undefined;
+  /** the tool that lists the apps made in it, and the apps in its answer */
+  made?: { tool: string; read(answer: string): MadeApp[] };
   /** looked at while someone has the Apps page open, so the page can say it can't be reached */
   watched?: boolean;
   /** its sign-in can come back through Labib's own site, so a cloud computer, the web and a phone can connect it too */
@@ -65,7 +67,7 @@ export const DIRECT_APPS: readonly DirectAppDef[] = [
   {
     slug: JADAWEL_SLUG, name: 'Jadawel', url: jadawelMcpUrl(process.env.LABIB_JADAWEL_URL), auth: 'oauth', alias: JADAWEL_ALIAS, logo: JADAWEL_LOGO, watched: true, anywhere: true,
     description: 'The apps your agents make for you, with their tables: invoices, customers, bookings. They open in any browser.', categories: ['databases', 'productivity'],
-    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom, sent: sentToJadawel, read: readFromJadawel,
+    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom, made: { tool: JADAWEL_LIST_TOOL, read: appsFrom }, sent: sentToJadawel, read: readFromJadawel,
   },
   app('paypal', 'PayPal', 'https://mcp.paypal.com/mcp', 'PayPal for a business: invoices, orders, refunds, disputes and shipment tracking.', ['payment-processing'], { insteadOf: 'paypal' }),
   app('wordpress', 'WordPress.com', 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', 'Write and edit posts and pages on a WordPress.com site, and read its comments and traffic.', ['content-&-files', 'website-&-app-building'], { insteadOf: 'wordpress_com', logo: 'wordpress_com' }),
@@ -269,10 +271,22 @@ export class DirectApps {
       const works = this.usable(d, s);
       out.push({
         slug: d.slug, connectedAccountId: `direct:${d.slug}`, status: works ? 'ACTIVE' : 'EXPIRED',
-        ...(s.account ? { label: s.account } : {}), ...(works && this.away.has(d.slug) ? { unreachable: true } : {}), ...(works && this.reading.has(d.slug) ? { readOnly: true } : {}), // LABIB
+        ...(s.account ? { label: s.account } : {}), ...(works && this.away.has(d.slug) ? { unreachable: true } : {}), ...(works && this.reading.has(d.slug) ? { readOnly: true } : {}), ...(s.hasPassword === undefined ? {} : { hasPassword: s.hasPassword }), // LABIB
       });
     }
     return out;
+  }
+
+  /** LABIB: the apps agents made (Jadawel's), the last changed first; none while it isn't connected. */
+  async made(): Promise<MadeApp[]> {
+    const d = [...this.bySlug.values()].find((x) => x.made && this.usable(x, this.stored(x.slug)));
+    if (!d?.made) return [];
+    const { tool, read } = d.made;
+    const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool, {}));
+    try {
+      if (!r.isError) return read(r.text);
+    } catch { /* not a list: as one that failed */ }
+    throw new RpcError('apps_unavailable', `${d.name}: it did not list its apps`);
   }
 
   /**
@@ -305,6 +319,9 @@ export class DirectApps {
 
   /** The app whose sign-in carries this `state`, if it is one of these. */
   signingIn(state: string | undefined): string | undefined { return state ? this.signIns.get(state)?.slug : undefined; }
+
+  /** LABIB: whether the person's account at an app has a password, as it said when they signed in. */
+  hasPassword(slug: string): boolean | undefined { return this.stored(slug)?.hasPassword; }
 
   /** The apps whose sign-in page is open in the browser. */
   pendingSlugs(): string[] { return [...new Set([...this.signIns.values()].map((s) => s.slug))]; }
@@ -370,9 +387,22 @@ export class DirectApps {
     timer.unref?.();
     this.signIns.set(state, { slug, verifier, at, client, timer, ...(onCaller ? { onCaller } : {}) });
     const url = this.api.authorizeUrl({ at, client, redirectUri, challenge, state });
-    if (!onCaller) await Promise.resolve(this.ctx.deps.openExternal(url)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
+    // LABIB: in Jadawel the person is known by their Labib account, so its page connects at once
+    const page = slug === JADAWEL_SLUG && !onCaller ? await this.knownPage(url) : url;
+    if (!onCaller) await Promise.resolve(this.ctx.deps.openExternal(page)).catch((e: unknown) => this.ctx.log.warn('apps: could not open the sign-in page', errMsg(e)));
     this.changed();
     return { redirectUrl: url };
+  }
+
+  /**
+   * LABIB: Jadawel's page that knows the person already (labib/server services/jadawel.ts), for the sign-in `url` starts;
+   * `url` itself, which asks them there, when signed out of Labib or when Labib's server can't say who they are.
+   */
+  private async knownPage(url: string): Promise<string> {
+    const account = this.ctx.s.cloudAccount;
+    if (!account?.signedInNow()) return url;
+    try { return (await account.asAccount((api) => api.jadawelPage(url))).url; }
+    catch (e) { this.ctx.log.info('apps: Jadawel asks the person itself', errMsg(e)); return url; }
   }
 
   /** The browser came back: `undefined` when the return isn't one of these sign-ins, else whether it worked. */
@@ -391,8 +421,8 @@ export class DirectApps {
       this.changed();
       return false;
     }
-    const { account, ...kept } = tokens;
-    this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}) });
+    const { account, hasPassword, ...kept } = tokens; // LABIB: hasPassword
+    this.save(s.slug, { addedAt: this.stored(s.slug)?.addedAt ?? Date.now(), client: s.client, at: s.at, tokens: kept, ...(account ? { account } : {}), ...(hasPassword === undefined ? {} : { hasPassword }) });
     this.tools.delete(s.slug);
     this.away.delete(s.slug); // LABIB
     this.ctx.s.notifications.notify({ title: `${d.name} connected`, body: 'Your bots can use it now.', level: 'success', native: false });
@@ -449,9 +479,9 @@ export class DirectApps {
             const now = this.stored(d.slug);
             // disconnected (or connected again) meanwhile: these tokens are stale
             if (now?.tokens?.refreshToken !== t.refreshToken) return;
-            const { account, ...kept } = next;
-            // LABIB: a workspace renamed since is called by its new name
-            this.save(d.slug, { ...now!, ...(account ? { account } : {}), tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
+            const { account, hasPassword, ...kept } = next;
+            // LABIB: a workspace renamed since is called by its new name, and a password may have been set since
+            this.save(d.slug, { ...now!, ...(account ? { account } : {}), ...(hasPassword === undefined ? {} : { hasPassword }), tokens: { ...kept, refreshToken: kept.refreshToken ?? t.refreshToken } });
           } });
         }
         catch (e) {

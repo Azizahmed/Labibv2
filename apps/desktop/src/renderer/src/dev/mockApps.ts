@@ -87,7 +87,7 @@ const CATEGORIES: AppCategory[] = Object.entries(CATEGORY_NAMES)
   .map(([id, name]) => ({ id, name, count: TOOLKITS.filter((t) => t.categories.includes(id)).length }))
   .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status' | 'apps.signIn' | 'apps.finishSignIn' | 'apps.signOut' | 'apps.catalog' | 'apps.connections' | 'apps.connect' | 'apps.disconnect' | 'apps.setDefault'> {
+export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status' | 'apps.signIn' | 'apps.finishSignIn' | 'apps.signOut' | 'apps.catalog' | 'apps.connections' | 'apps.made' | 'apps.connect' | 'apps.disconnect' | 'apps.setDefault'> {
   let signedIn = !!g.opts.appsKey;
   let signingIn = false;
   const pending = new Set<string>();
@@ -103,7 +103,7 @@ export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status'
     { slug: 'notion', connectedAccountId: 'ca_notion', status: 'EXPIRED' },
   ];
   // LABIB: `?jadawel=`: Jadawel connected, its sign-in ended, or not answering
-  if (g.opts.jadawel) connections.push({ slug: 'jadawel_direct', connectedAccountId: 'direct:jadawel_direct', status: g.opts.jadawel === 'ended' ? 'EXPIRED' : 'ACTIVE', label: 'شركة النور', ...(g.opts.jadawel === 'away' ? { unreachable: true } : {}), ...(g.opts.jadawel === 'reading' ? { readOnly: true } : {}) });
+  if (g.opts.jadawel) connections.push({ slug: 'jadawel_direct', connectedAccountId: 'direct:jadawel_direct', status: g.opts.jadawel === 'ended' ? 'EXPIRED' : 'ACTIVE', label: 'لبيب', hasPassword: false, ...(g.opts.jadawel === 'away' ? { unreachable: true } : {}), ...(g.opts.jadawel === 'reading' ? { readOnly: true } : {}) });
   /** of an app with several accounts, the one the bots use: the user's pick, else the first that works */
   const defaults = new Map<string, string>();
   const listed = (): AppConnection[] => connections.map((c) => {
@@ -161,6 +161,11 @@ export function createAppsHandlers(g: MockGateway): Pick<Handlers, 'apps.status'
     },
     // signed out of Composio, the apps on their own servers are still listed
     'apps.connections': () => (signedIn ? listed() : listed().filter((c) => isDirectApp(c.slug))),
+    // LABIB: the apps agents made in Jadawel (`?jadawel=connected`); `&made=none`: none yet
+    'apps.made': () => (connections.some((c) => c.slug === 'jadawel_direct' && c.status === 'ACTIVE') && new URLSearchParams(location.search).get('made') !== 'none'
+      ? ([['متابعة الفواتير', 'الفواتير', 0.4], ['عملاء المتجر', 'العملاء', 5], ['حجوزات العيادة', 'المواعيد', 30], ['Stock room', 'Items', 75], ['مصاريف المكتب', 'المصروفات', 260]] as const)
+        .map(([name, table, hours], i) => ({ id: String(12 + i), name, url: `https://app.jadawl.site/page/${12 + i}`, table, changedAt: Date.now() - hours * 3_600_000 }))
+      : []),
     'apps.connect': (p) => {
       if (!isDirectApp(p.slug)) need();
       const t = toolkit(p.slug);

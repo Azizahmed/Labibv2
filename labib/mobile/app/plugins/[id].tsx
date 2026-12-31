@@ -14,6 +14,7 @@ import { hireables, marketplace, shelves, type Plugin } from '../../src/core/tea
 import { bundledCatalogue } from '../../src/platform/catalogue';
 import { haptics } from '../../src/platform/haptics';
 import { addPlugin, appsCatalog, appsView, botSkills, canChange, connectApp, removeSkill, type AppsView } from '../../src/platform/team';
+import { JADAWEL_SLUG } from '../../src/core/appSignIn';
 import { AppLogo } from '../../src/ui/AppLogo';
 import { BotFace } from '../../src/ui/BotFace';
 import { useApp, useWords } from '../../src/ui/hooks';
@@ -22,7 +23,6 @@ import { AppText, Button, Empty, Header, KeyboardFrame, Pill, Screen, SearchPill
 import { Sheet } from '../../src/ui/Sheet';
 import { makeStyles, radius, space, useTheme } from '../../src/ui/theme';
 
-const JADAWEL = 'jadawel_direct';
 type Tab = 'apps' | 'agents' | 'skills';
 const TABS: readonly Tab[] = ['apps', 'agents', 'skills'];
 const TAB_LABEL = { apps: 'plugins.apps', agents: 'plugins.agents', skills: 'plugins.skills' } as const;
@@ -65,7 +65,7 @@ export default function Plugins() {
       if (!v.status?.configured && !v.status?.direct) { setToolkits([]); return; }
       const list = await appsCatalog(query).catch(() => [] as AppToolkit[]);
       // Jadawel first: it is where the apps agents make live
-      if (!gone) setToolkits([...list.filter((a) => a.slug === JADAWEL), ...list.filter((a) => a.slug !== JADAWEL)]);
+      if (!gone) setToolkits([...list.filter((a) => a.slug === JADAWEL_SLUG), ...list.filter((a) => a.slug !== JADAWEL_SLUG)]);
     });
     return () => { gone = true; };
   }, [tab, query, connected]);
@@ -232,7 +232,7 @@ export default function Plugins() {
                   const on = connectedSlugs.has(a.slug);
                   const conn = apps?.connections.find((x) => x.slug === a.slug);
                   const note = conn?.unreachable ? t('plugins.apps.away') : conn?.readOnly ? t('plugins.apps.readOnly') : undefined;
-                  const mine = a.slug === JADAWEL;
+                  const mine = a.slug === JADAWEL_SLUG;
                   const about = mine ? t('plugins.jadawel.about') : a.description;
                   return (
                     <View key={a.slug} style={[s.appRow, idx < toolkits.length - 1 && s.appLine]}>

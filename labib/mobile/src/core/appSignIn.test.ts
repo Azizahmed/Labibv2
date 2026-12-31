@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { appSignInFromParams } from './appSignIn';
+import { appSignInFromParams, jadawelPageFor } from './appSignIn';
 import { svgInAddress } from './nativeSvg';
 
 const state = 'a'.repeat(32);
+
+it('begins Jadawel’s sign-in on Labib’s site, with the request whole', () => {
+  const query = 'response_type=code&redirect_uri=https%3A%2F%2Frun.labib.bot%2Fapps%2Fsigned-in&state=a%2Bb';
+  const at = jadawelPageFor(`https://app.jadawl.site/oauth/authorize/?${query}`);
+  expect(at.startsWith('https://run.labib.bot/jadawel?request=')).toBe(true);
+  expect(Buffer.from(at.split('request=')[1]!, 'base64url').toString()).toBe(query);
+  expect(jadawelPageFor('https://app.jadawl.site/other?x=1')).toBe('https://app.jadawl.site/other?x=1');
+});
 
 describe('coming back from an app’s sign-in', () => {
   it('takes a code with its state, and a refusal', () => {

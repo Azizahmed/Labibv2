@@ -1334,8 +1334,23 @@ export const AppConnectionSchema = z.object({
   unreachable: z.boolean().optional(),
   /** LABIB: connected, but the person let agents only read in it (Jadawel's approval page starts at that) */
   readOnly: z.boolean().optional(),
+  /** LABIB: whether the person's account there has a password. false: it was made for them as they connected (Jadawel) */
+  hasPassword: z.boolean().optional(),
 });
 export type AppConnection = z.infer<typeof AppConnectionSchema>;
+
+/** LABIB: an app agents made, which Jadawel keeps (labib/packages/jadawel) */
+export const MadeAppSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** its own page in Jadawel */
+  url: z.string(),
+  /** the table it is about */
+  table: z.string().optional(),
+  /** when it was last changed */
+  changedAt: z.number().optional(),
+});
+export type MadeApp = z.infer<typeof MadeAppSchema>;
 
 
 /* ---------- settings ---------- */

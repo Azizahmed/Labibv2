@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 // LABIB: the 2046-app directory is read lazily, not into memory at start
-import { appOn, appsOn, type AppConnection, type AppsStatus, type AppToolkit, type Bot, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
+import { appOn, appsOn, type AppConnection, type AppsStatus, type AppToolkit, type Bot, type MadeApp, type MethodParams, type MethodResult, type QuestionForm } from '@appubot/protocol';
 import { appCardState, searchApps } from '@appubot/chat-core';
 import type { AgentContext } from '../auth';
 import type { CoreCtx } from '../context';
@@ -350,10 +350,10 @@ export class ComposioService {
   }
 
   /** The browser came back to the gateway's page: Composio's sign-in, or an app's own (`app`: its name, for the page; LABIB: `slug`: which). */
-  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string; slug?: string }> {
+  async returned(q: { code?: string; state?: string; error?: string }): Promise<{ ok: boolean; app?: string; slug?: string; hasPassword?: boolean }> {
     const slug = this.direct.signingIn(q.state);
     const ok = await this.finishSignIn(q);
-    return { ok, ...(slug ? { app: this.appName(slug), slug } : {}) };
+    return { ok, ...(slug ? { app: this.appName(slug), slug, hasPassword: this.direct.hasPassword(slug) } : {}) }; // LABIB: hasPassword
   }
 
   /** The browser came back to `/apps/signed-in`: trade the code for tokens. Whether the sign-in worked. */
@@ -580,6 +580,9 @@ export class ComposioService {
     const at = this.file.get().sweptAt ?? 0;
     if (this.auth() && Date.now() - at > every) void this.sweep().catch((e: unknown) => this.ctx.log.warn('apps: could not look for connected apps', errMsg(e)));
   }
+
+  /** LABIB: the apps agents made (Jadawel's) */
+  made(): Promise<MadeApp[]> { return this.direct.made(); }
 
   async connections(): Promise<AppConnection[]> {
     const own = this.direct.connections();

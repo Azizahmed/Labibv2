@@ -52,6 +52,7 @@ import { createKnowledgeHost, type KnowledgeCore, type KnowledgeHostApi } from '
 import { createPhotosHost, labibServer } from '@labib/photos/host'; // LABIB: photos by API
 import { resolve } from 'node:path';
 import { activity, type RestCore } from '@labib/hibernate';
+import { jadawelMcpUrl } from '@labib/jadawel';
 import { readReport, rememberTitleBar, restoreTitleBar, serialiseTitleBar } from '@labib/ui/titleBarColors';
 import { setWindowLanguage, windowLanguage } from '@labib/ui/chatWordsCore';
 import type { Resting } from '@labib/hibernate/electron';
@@ -317,6 +318,25 @@ async function syncTitleBar(core: { ctx: CoreCtx }): Promise<void> {
   }
 }
 
+/** The apps agents made, opened inside the main window (./jadawelView.ts). Never throws. */
+async function followAppView(core: { ctx: CoreCtx }): Promise<void> {
+  try {
+    const [{ app }, { registerAppView }, { mainWindow }, { openExternalSafe }] = await Promise.all([
+      import('electron'), import('./jadawelView'), import('../../../../apps/desktop/src/main/electron/window'), import('../../../../apps/desktop/src/main/electron/ipc'),
+    ]);
+    registerAppView({
+      origin: new URL(jadawelMcpUrl(process.env.LABIB_JADAWEL_URL)).origin, version: app.getVersion(), mainWindow,
+      language: () => (windowLanguage() === 'ar' ? 'ar' : 'en'),
+      account: () => core.ctx.s.cloudAccount?.accountKey(),
+      signIn: async (path) => (await core.ctx.s.cloudAccount.asAccount((api) => api.jadawelSignIn(path))).url,
+      openExternal: openExternalSafe,
+      log: (m) => core.ctx.log.warn(m),
+    });
+  } catch (e) {
+    core.ctx.log.warn('apps: could not make the view for them', e instanceof Error ? e.message : String(e));
+  }
+}
+
 /**
  * Resting when idle (labib/packages/hibernate), awaited right before `core.start()`: a sleeper still running (Labib
  * started again, or woken by it) steps aside and its port is free before the gateway takes it; then the quiet is
@@ -324,6 +344,7 @@ async function syncTitleBar(core: { ctx: CoreCtx }): Promise<void> {
  */
 export async function labibBeforeStart(core: { ctx: CoreCtx }): Promise<void> {
   await syncTitleBar(core);
+  await followAppView(core);
   await syncLanguage(core);
   // Windows: the taskbar shows Labib's logo and name, never a development Electron's (winIdentity.ts)
   if (process.platform === 'win32') {
