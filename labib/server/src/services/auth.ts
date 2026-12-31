@@ -141,7 +141,7 @@ export class AuthService {
   /* ------------------------------------------------- whose email it is */
 
   /** every way in that is open now: sessions, and grants on their way back to an app */
-  private async endSessions(accountId: string): Promise<void> {
+  async endSessions(accountId: string): Promise<void> {
     const now = this.ctx.clock();
     await this.ctx.repo.grants.deleteWhere({ accountId, usedAt: null });
     for (const s of await this.ctx.repo.sessions.find({ accountId, revokedAt: null })) await this.ctx.repo.sessions.update(s.id, { revokedAt: now });

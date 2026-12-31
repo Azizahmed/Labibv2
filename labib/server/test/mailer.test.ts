@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DevMessenger } from '../src/adapters/messaging';
 import { CranlMailer } from '../src/adapters/messaging/cranl';
-import { EmailMessenger, mailName } from '../src/adapters/messaging/mailer';
+import { BackedMailer, EmailMessenger, mailName } from '../src/adapters/messaging/mailer';
 import { SndrMailer } from '../src/adapters/messaging/sndr';
 import { build } from '../src/build';
 import { loadConfig } from '../src/config';
@@ -187,7 +187,7 @@ describe('invites, password resets and codes', () => {
     expect([on.resetMailer.configured, on.keptMailer.configured, on.messenger instanceof EmailMessenger, on.config.verifyByCode]).toEqual([true, true, true, true]);
     expect(on.keptMailer).toBeInstanceOf(CranlMailer);
     const both = await wire({ SNDR_API_KEY: 's', EMAIL_API_KEY: 'k' });
-    expect(both.keptMailer).toBeInstanceOf(SndrMailer);
+    expect(both.keptMailer).toBeInstanceOf(BackedMailer);
     expect(both.messenger).toBeInstanceOf(EmailMessenger);
   });
 });

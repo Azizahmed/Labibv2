@@ -12,6 +12,8 @@ import { PLANS, catalog, changeKind, offerAt, offerFits, periodAmount, periodLen
 import { DAY, MINUTE, errMessage, newId, signPayload } from '../util';
 import type { ComputerService } from './computers';
 import { actingAdmins, cantPayTeam, cardOwner, forgetTeamCard, giveBack, isLeaving, mayCharge, paysTeam, refuseLeaving, type CardOffWhy } from './leaving';
+import { codeOf } from '../ops/codes';
+import { declines, DECLINES_A_DAY } from '../ops/acts';
 import { clearOffer, dueAmount, grantOffer, nextCharge, offerOf, RENEWAL_RETRY_MS, setOfferMonths } from './offer';
 import { PlanNews } from './planNews';
 import { canStartAgain, computerOf, isCustomer, subOf, subscriptionView, teamOwnerId, type Owner } from './views';
@@ -174,6 +176,8 @@ export class BillingService {
     if (!this.ctx.config.SIGNUPS_OPEN && !(await isCustomer(this.ctx, account.id, extra.teamId))) throw E.signupsClosed();
     if (!account.emailVerified) throw E.emailUnverified();
     await refuseLeaving(this.ctx, account.id);
+    // a card refused again and again today: a stolen one being tried, or a bank that says no each time
+    if ((await declines(this.ctx, account.id, this.ctx.clock() - DAY)) >= DECLINES_A_DAY) throw E.rateLimited(3600, `Too many payments didn’t go through today. Try again tomorrow, or write to ${this.ctx.config.SUPPORT_EMAIL}.`);
     const work = isWorkPlan(req.plan);
     // a renewal that wasn't paid, paid here for the same plan: at the offer's price it would have been charged at, and that month counts
     let held: { priceHalalas: number; months: number } | null = null;
@@ -195,11 +199,15 @@ export class BillingService {
     const now = this.ctx.clock();
     // the pre-launch offer, when it is on and the order is for its plan: decided here from the server's settings, and kept on
     // the order, so what was promised at checkout holds even if the offer is switched off before the payment lands
-    const offer = held ?? (offerFits(req.plan, req.interval) ? offerAt(this.ctx.config.starterOffer, now) : null);
+    const open = held ?? (offerFits(req.plan, req.interval) ? offerAt(this.ctx.config.starterOffer, now) : null);
+    // a discount code they kept (src/ops/codes.ts), when it is the better price
+    const code = !held && offerFits(req.plan, req.interval) ? await codeOf(this.ctx, account.id) : null;
+    const own = code && code.priceHalalas < Math.min(open?.priceHalalas ?? Infinity, periodAmount(req.plan, req.interval)) ? code : null;
+    const offer = own ?? open;
     const amount = trial ? this.ctx.config.TRIAL_PRICE_HALALAS : offer ? offer.priceHalalas : periodAmount(req.plan, req.interval, work ? req.members : undefined);
     const order: PaymentRow = {
       id: newId('ord'), subscriptionId: null, ownerKind: null, ownerId: null, accountId: account.id, purpose: 'checkout', amount, currency: 'SAR', status: 'pending', providerTxnId: null,
-      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(offer ? { offer: { priceHalalas: offer.priceHalalas, months: offer.months } } : {}), ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}), ...(extra.web ? { web: true } : {}) }, createdAt: now, updatedAt: now,
+      meta: { plan: req.plan, interval: req.interval, ...(work ? { members: req.members, teamName: req.teamName } : {}), region: req.region ?? 'sa', trial, ...(own ? { code: own.id } : {}), ...(offer ? { offer: { priceHalalas: offer.priceHalalas, months: offer.months } } : {}), ...(extra.mark ? { mark: extra.mark } : {}), ...(extra.teamId ? { teamId: extra.teamId } : {}), ...(extra.web ? { web: true } : {}) }, createdAt: now, updatedAt: now,
     };
     await this.ctx.repo.payments.insert(order);
     return order;

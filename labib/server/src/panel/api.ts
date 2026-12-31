@@ -4,7 +4,11 @@ import { ApiError, E } from '../errors';
 import type { Services } from '../services';
 import { MoveRefusal } from '../services/moves';
 import { PanelMoves } from './moves';
-import { can, FreeRefusal, PanelRefusal, type Operator } from './service';
+import { mountOpsApi } from '../ops/api';
+import { isKind, KINDS, mayRead, mayWrite } from '../ops/kinds';
+import { allowed, can, FreeRefusal, PanelRefusal, type Operator } from './service';
+
+const KIND_NAMES = Object.keys(KINDS).filter(isKind);
 
 const bearer = (c: Context): string | null => {
   const h = c.req.header('authorization');
@@ -24,7 +28,7 @@ export interface AdminApiMount {
  *
  * Every `/v1/admin/*` route checks:
  *   1. `PANEL_OPERATORS` is non-empty;
- *   2. Valid `Authorization: Bearer <account token>` belonging to an operator in `PANEL_OPERATORS`;
+ *   2. Valid `Authorization: Bearer <account token>` belonging to an operator in `PANEL_OPERATORS`, or to staff an owner added;
  *   3. Valid `X-Panel-Token: <panel session token>` bound to that account & session, opened with an authenticator's code.
  * Non-operators never receive hints that the console exists.
  */
@@ -48,7 +52,7 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     const panelToken = c.req.header('x-panel-token')?.trim();
     if (!token || !panelToken) throw E.unauthorized('Admin authentication required.');
     const { account, session } = await s.auth.authenticate(token);
-    const op = panel.operatorOf(account, session);
+    const op = await panel.operatorOf(account, session);
     if (!op) throw E.notFound();
     const ps = await panel.session(op, panelToken);
     if (!ps) throw E.unauthorized('Admin session expired. Sign in again.');
@@ -81,10 +85,10 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     m.passwordGate(c, b.email);
     // a wrong password, an unknown email, a customer and a closed account all get one answer
     const account = await s.auth.signInPassword(b.email, b.password).catch((e) => { throw e instanceof ApiError ? E.badCredentials() : e; });
-    const who = panel.mayEnter(account);
+    const who = await panel.mayEnter(account);
     if (!who) throw E.badCredentials();
     // no way in on a password alone: whoever reads an operator's email can set a new one. The authenticator comes first,
-    // and only the server's own command makes it (admin/panelEnrol.ts)
+    // and only the server's own command makes an owner's (admin/panelEnrol.ts); staff get theirs from an owner
     if (!(await panel.enrolled(who.email))) {
       await panel.audit(who.email, 'sign_in.refused', { targetKind: 'operator', targetId: who.email, detail: { reason: 'no authenticator' }, ip: m.clientIp(c) });
       return refused(c, new PanelRefusal('notEnrolled', 403, { email: who.email }));
@@ -103,6 +107,8 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
 
   app.get('/v1/admin/me', wrapRefusal(async (_c, { op }) => ({
     email: op.email, role: op.role, totpEnrolled: await panel.enrolled(op.email),
+    // what this role may do, for the page to show no button that is refused
+    can: allowed(op.role), reads: KIND_NAMES.filter((k) => mayRead(op.role, k)), writes: KIND_NAMES.filter((k) => mayWrite(op.role, k)),
     computeProvider: ctx.config.COMPUTE_PROVIDER,
     publicUrl: ctx.config.publicUrl,
   })));
@@ -116,8 +122,10 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
 
   /* ------------------------------------------------------ overview & records */
 
-  app.get('/v1/admin/overview', wrapRefusal(async () => {
-    const [overview, hosts] = await Promise.all([panel.overview(), panel.hosts()]);
+  app.get('/v1/admin/overview', wrapRefusal(async (_c, { op }) => {
+    const [all, hosts] = await Promise.all([panel.overview(), panel.hosts()]);
+    // what Labib brings in is for who works with its money
+    const overview = can(op.role, 'money') ? all : { ...all, monthlyHalalas: null, monthlyNetHalalas: null, received30Halalas: null };
     return { overview, hostsCount: hosts.length, hostsReachable: hosts.filter((h) => h.reachable).length };
   }));
 
@@ -126,7 +134,7 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     const d = await panel.customer(c.req.param('id') ?? '');
     if (!d) throw new PanelRefusal('noCustomer', 404);
     const del = await ctx.repo.accountDeletions.get(c.req.param('id') ?? '');
-    return { ...d, canSuspend: can(op.role, 'suspend'), canDelete: can(op.role, 'delete'), deletion: del && (del.status === 'waiting' || del.status === 'running') ? { askedAt: del.askedAt, deleteAt: del.deleteAt, by: del.by, started: del.status === 'running' } : null };
+    return { ...d, canSuspend: can(op.role, 'suspend'), canDelete: can(op.role, 'delete'), canFree: can(op.role, 'free'), canEmail: can(op.role, 'email'), canCompensate: can(op.role, 'compensate'), deletion: del && (del.status === 'waiting' || del.status === 'running') ? { askedAt: del.askedAt, deleteAt: del.deleteAt, by: del.by, started: del.status === 'running' } : null };
   }));
 
   app.post('/v1/admin/customers/:id/suspend', wrapRefusal(async (c, { op }) => {
@@ -195,12 +203,18 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     return d;
   }));
 
-  app.get('/v1/admin/payments', wrapRefusal(async (c) => {
+  app.get('/v1/admin/payments', wrapRefusal(async (c, { op }) => {
+    if (!can(op.role, 'money')) throw new PanelRefusal('readOnly', 403);
     const before = Number(c.req.query('before'));
     return panel.payments(Number.isSafeInteger(before) && before > 0 ? before : undefined);
   }));
 
-  app.get('/v1/admin/audit', wrapRefusal(async () => ({ items: await panel.auditLog() })));
+  app.get('/v1/admin/audit', wrapRefusal(async (_c, { op }) => {
+    if (!can(op.role, 'audit')) throw new PanelRefusal('readOnly', 403);
+    return { items: await panel.auditLog() };
+  }));
+
+  mountOpsApi(app, s, { wrapRefusal, parseJson, clientIp: m.clientIp });
 
   /* ------------------------------------ the free model agents start on (OpenCode) */
 

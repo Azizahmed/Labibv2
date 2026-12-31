@@ -7,7 +7,7 @@ import { openSecret, sealSecret } from './panel/totp';
 import { FakeComputerProvider, FakeControl } from './adapters/compute/fake';
 import { DevMessenger, NoKeptMailer, NoResetMailer, UnconfiguredMessenger } from './adapters/messaging';
 import { CranlMailer } from './adapters/messaging/cranl';
-import { EmailMessenger } from './adapters/messaging/mailer';
+import { BackedMailer, EmailMessenger } from './adapters/messaging/mailer';
 import { SndrMailer } from './adapters/messaging/sndr';
 import { GoogleOidc } from './adapters/google';
 import { EdfaPayProvider } from './adapters/payment/edfapay';
@@ -59,7 +59,10 @@ export async function build(config: Config, over: Partial<Ctx> & { repo?: Repo; 
   if (config.COMPUTE_PROVIDER === 'host') await loadHosts().catch(() => undefined);
 
   const mail = config.email && { ...config.email, site: config.webUrl, support: config.SUPPORT_EMAIL };
-  const mailer = !mail ? null : mail.service === 'sndr' ? new SndrMailer(mail) : new CranlMailer(mail);
+  const second = config.emailSecond && new CranlMailer({ ...config.emailSecond, site: config.webUrl, support: config.SUPPORT_EMAIL });
+  const first = !mail ? null : mail.service === 'sndr' ? new SndrMailer(mail) : new CranlMailer(mail);
+  // (through `ctx.log`, once there is one: that is how the operators are told)
+  const mailer = mail && first && second ? new BackedMailer(mail, first, second, (l) => ctx.log(l)) : first;
   const signInCodes = config.OTP_SENDER === 'dev' ? new DevMessenger(log) : new UnconfiguredMessenger();
   const ctx: Ctx = {
     config, repo, log, clock: systemClock, sleep,

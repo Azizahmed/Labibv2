@@ -123,7 +123,7 @@ const EnvSchema = z.object({
   OTP_SENDER: z.enum(['dev', 'email', 'none']).optional(),
   /**
    * Email: a key that may only send, and the address it is from, on a domain verified with the service. SNDR_API_KEY is
-   * SNDR's (scope `send`); EMAIL_API_KEY is CranL's (scope `email:send`), used when there is no SNDR key. Team invites,
+   * SNDR's (scope `send`); EMAIL_API_KEY is CranL's (scope `email:send`), used when there is no SNDR key; with both, an email SNDR can't send goes through CranL. Team invites,
    * password resets, the code that confirms an email, the reminders before a kept computer is deleted and
    * (OTP_SENDER=email) sign-in codes go through it. Neither set: none is sent; production needs one.
    */
@@ -183,7 +183,7 @@ const EnvSchema = z.object({
   SYNC_ACCOUNTS: z.string().default(''),
   /**
    * who may sign in to the operators' panel (`<WEB_URL>/admin/`): emails, comma separated, each optionally `=owner`
-   * (everything; the default) or `=viewer` (reads only). Empty: there is no panel (every `/v1/admin` and `/panel` address
+   * (everything; the default) `=viewer` (reads only), `=support`, `=finance` or `=tech` (their own part). Empty: there is no panel (every `/v1/admin` and `/panel` address
    * answers 404). Being listed is not enough: its password comes first, then a code from the authenticator enrolled with
    * `panel-enrol`; without an authenticator there is no way in.
    */
@@ -192,7 +192,9 @@ const EnvSchema = z.object({
   PANEL_OPERATORS: z.string().default(''),
 });
 
-export type PanelRole = 'owner' | 'viewer';
+/** `support`, `finance` and `tech` are for staff: each sees and changes its own part (ops/kinds.ts, panel/service.ts) */
+export const PANEL_ROLES = ['owner', 'viewer', 'support', 'finance', 'tech'] as const;
+export type PanelRole = (typeof PANEL_ROLES)[number];
 export const ALERT_EMAILS_MAX = 5;
 export interface PanelOperator { email: string; role: PanelRole }
 /** parse PANEL_OPERATORS: `a@x.com,b@x.com=viewer` */
@@ -201,9 +203,9 @@ export function parsePanelOperators(raw: string): PanelOperator[] {
   for (const part of raw.split(',').map((x) => x.trim()).filter(Boolean)) {
     const [email = '', role = 'owner', ...rest] = part.toLowerCase().split('=').map((x) => x.trim());
     if (rest.length || !/^[^\s@=,]+@[^\s@=,]+\.[^\s@=,]+$/.test(email)) throw new Error(`PANEL_OPERATORS: "${part.slice(0, 60)}" is not an email (or email=role)`);
-    if (role !== 'owner' && role !== 'viewer') throw new Error(`PANEL_OPERATORS: ${email} has the role "${role.slice(0, 20)}" (owner or viewer)`);
+    if (!(PANEL_ROLES as readonly string[]).includes(role)) throw new Error(`PANEL_OPERATORS: ${email} has the role "${role.slice(0, 20)}" (${PANEL_ROLES.join(', ')})`);
     if (out.some((o) => o.email === email)) throw new Error(`PANEL_OPERATORS: ${email} is listed twice`);
-    out.push({ email, role });
+    out.push({ email, role: role as PanelRole });
   }
   return out;
 }
@@ -301,6 +303,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     verifyByCode: canEmail || (!production && otpSender === 'dev' && /^http:\/\/|^https:\/\/[^/:]+\.test(?:[/:]|$)/.test(e.PUBLIC_URL)),
     email: e.SNDR_API_KEY ? { service: 'sndr' as const, apiKey: e.SNDR_API_KEY, from: e.EMAIL_FROM, baseUrl: SNDR_BASE_URL }
       : e.EMAIL_API_KEY ? { service: 'cranl' as const, apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
+    /** the other service, when both keys are set: an email the first can't send goes through it */
+    emailSecond: e.SNDR_API_KEY && e.EMAIL_API_KEY ? { service: 'cranl' as const, apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM, baseUrl: e.CRANL_BASE_URL } : null,
     google: e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET ? { clientId: e.GOOGLE_CLIENT_ID, clientSecret: e.GOOGLE_CLIENT_SECRET } : null,
     testCheckoutEmails: e.TEST_CHECKOUT_EMAILS.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     /** the test checkout page is served (never in production, never with a real gateway) */

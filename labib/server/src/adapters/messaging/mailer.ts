@@ -64,6 +64,8 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
   constructor(private look: MailLook = {}) {}
   /** hand one email to the service; anything but its yes throws a `MailError` */
   protected abstract send(m: Mail, timeoutMs?: number): Promise<void>;
+  /** the same, for a mailer that stands before this one (`BackedMailer`) */
+  deliver(m: Mail, timeoutMs?: number): Promise<void> { return this.send(m, timeoutMs); }
 
   private go(key: string, to: string, subject: string, doc: MailDoc, timeoutMs?: number, text = bodyText(doc)): Promise<void> {
     const line = subjectLine(subject);
@@ -160,6 +162,22 @@ export abstract class Mailer implements KeptMailer, PasswordResetMailer, InviteM
  * What goes to people when the email service is set: invites, and the code that confirms an email. The sign-in code goes
  * the same way with `OTP_SENDER=email`; otherwise `signIn` has it (the dev one, or the one that refuses).
  */
+/**
+ * Two services: what the first can't send goes through the second, and the operators hear of it. Not an address whose mail
+ * came back before: the second would only spoil its own name with it. A first that never answered may have sent it all the
+ * same, so now and then an email comes twice; a sign-in code that never comes is worse.
+ */
+export class BackedMailer extends Mailer {
+  constructor(look: MailLook, private first: Mailer, private second: Mailer, private log: (line: string) => void) { super(look); }
+  protected async send(m: Mail, timeoutMs = MAIL_TIMEOUT_MS): Promise<void> {
+    try { await this.first.deliver(m, Math.round(timeoutMs * 0.6)); } catch (e) {
+      if (e instanceof MailError && e.suppressed) throw e;
+      try { await this.second.deliver(m, Math.round(timeoutMs * 0.4)); } catch { throw e; }
+      this.log(`ALERT: the first email service didn’t take an email, so the second one sent it: ${e instanceof Error ? e.message.replace(/^ALERT: /, '') : 'no reason given'}`);
+    }
+  }
+}
+
 export class EmailMessenger implements OtpSender, InviteMailer {
   constructor(private mailer: Mailer, private signIn?: OtpSender) {}
   async sendOtp(m: OtpMessage): Promise<void> {

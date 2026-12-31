@@ -286,8 +286,8 @@ describe('what the panel shows', () => {
     expect((await a.call('GET', '/v1/admin/teams')).json.items).toMatchObject([{ name: 'Acme', members: 1, archived: false }]);
     expect((await a.call('GET', `/v1/admin/teams/${team.id}`)).json).toMatchObject({ team: { name: 'Acme' }, members: [{ email: 'lead@example.com', role: 'admin' }], openInvites: 0 });
     expect((await a.call('GET', '/v1/admin/payments')).json.rows).toMatchObject([{ email: 'lead@example.com' }, { id: orderId, accountId: id, amount: 8_900, refundedHalalas: 0, notApplied: false }]);
-    // refunds stay on the server's command: there is no address for one
-    expect((await a.call('POST', `/v1/admin/payments/${orderId}/refund`, {})).status).toBe(404);
+    // a refund needs a reason, the order's number typed and a fresh code (ops.test.ts): the address alone does nothing
+    expect((await a.call('POST', `/v1/admin/payments/${orderId}/refund`, {})).status).toBe(400);
   });
 
   it('shows each server as its hostd reports it, and says when one does not answer', async () => {

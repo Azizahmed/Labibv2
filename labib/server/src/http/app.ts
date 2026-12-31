@@ -25,7 +25,7 @@ import { accountStatus, accountView, cardMissing, computerOf, confirmEmailOf, co
 import { DAY, errMessage, hmacHex, newId, openPayload, safeEqual, signPayload } from '../util';
 import { FakePaymentProvider } from '../adapters/payment/fake';
 import { mountFonts, type Shown } from './look';
-import { accountPage, badLinkPage, errorPage, invitePage, jadawelPage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
+import { accountPage, badLinkPage, changeEmailPage, errorPage, invitePage, jadawelPage, joinPage, messagePage, pickLang, signInHref, signInPage, testCheckoutPage, tr, type PageText, type SignInFlow } from './pages';
 import { randomBytes as rnd } from 'node:crypto';
 import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
@@ -35,6 +35,7 @@ import { RateLimiter } from './ratelimit';
 import { deleteLinkText, mountDeletionApi, mountDeletionPages } from './deletion';
 import { mountOldPanel } from '../panel/routes';
 import { mountAdminApi } from '../panel/api';
+import { mountPeopleOps, PUBLIC_OPS } from '../ops/api';
 import { readiness } from '../services/watch';
 
 interface Auth { account: AccountRow; session: SessionRow; token: string }
@@ -219,7 +220,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.use('*', async (c, next) => {
     const path = c.req.path.replace(/^\/app\/v1\//, '/v1/');
     // public routes and the computers' own (they carry a backend token, not a session)
-    const open = ['/v1/billing/catalog', '/v1/free-models', '/v1/promo', '/v1/auth/token', '/v1/auth/site', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm', '/v1/photos/allowance', '/v1/photos/make'];
+    const open = [...PUBLIC_OPS, '/v1/billing/catalog', '/v1/free-models', '/v1/promo', '/v1/auth/token', '/v1/auth/site', '/v1/auth/app/request', '/v1/auth/app/poll', '/v1/auth/app/redeem', '/v1/auth/app/cancel', '/v1/computer/app-requests/list', '/v1/computer/app-requests/answer', '/v1/auth/otp/request', '/v1/auth/otp/verify', '/v1/auth/otp/reset-password', '/v1/auth/password/sign-in', '/v1/auth/password/sign-up', '/v1/health', '/v1/webhooks/edfapay', '/v1/webhooks/cranl', '/v1/computer/heartbeat', '/v1/computer/standing', '/v1/computer/runner', '/v1/computer/sealed', '/v1/connect/ticket', '/v1/relay/wake', '/v1/voice/allowance', '/v1/voice/speak', '/v1/voice/speak/stream', '/v1/voice/warm', '/v1/photos/allowance', '/v1/photos/make'];
     if (open.includes(path)) return next();
     c.set('auth', await authed(c));
     return next();
@@ -362,6 +363,7 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     await s.auth.changePassword(account.id, b.currentPassword, b.newPassword);
     return c.json({ ok: true });
   });
+  mountPeopleOps(v1, s, { account: (c) => A(c as Ctx0).account, body, codeGate: passwordGate, mailGate, locale: toldLocale });
   // confirming the account's email: a code goes to it, and comes back here (with the password, when the account has one)
   const verifyBody = z.object({ code: z.string().trim().length(6), password: z.string().max(1024).nullish() });
   const askEmailCode = async (c: Context, account: AccountRow) => { mailGate(c); return s.auth.requestEmailCode(account, (await body(c, codeLocale)).locale ?? toldLocale(c)); };
@@ -476,11 +478,12 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
   v1.post('/billing/checkout', async (c) => c.json(await s.billing.checkout(A(c).account, await body(c, CloudCheckoutRequestSchema), c.get('webToken') ? { web: true } : {})));
   v1.get('/billing/payments', async (c) => {
     const rows = await ctx.repo.payments.find({ accountId: A(c).account.id }, { orderBy: ['createdAt', 'desc'], limit: 100 });
+    const invoices = await s.reports.invoicesOf(A(c).account.id);
     return c.json({
       items: rows.map((p) => ({
         id: p.id, at: p.createdAt, purpose: p.purpose, amount: p.amount, currency: p.currency, status: p.status,
         plan: p.meta.change?.plan ?? p.meta.plan ?? null,
-        refundedHalalas: p.meta.refund?.amountHalalas ?? 0,
+        refundedHalalas: p.meta.refund?.amountHalalas ?? 0, invoice: invoices.get(p.id) ?? null,
       })),
     });
   });
@@ -913,6 +916,19 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     // this browser's session went with the others: the person who proved the address gets a new one
     if (r.ended) await finish(c, r.account, {});
     return c.json({ ok: true });
+  });
+  // the link that finishes an account's move to another email (services/accountEmail.ts). Opening it changes nothing: programs
+  // that look through emails open links by themselves
+  app.get('/change-email', async (c) => {
+    const t = c.req.query('t') ?? '', r = await s.emails.read(t);
+    return r ? html(c, changeEmailPage(shown(c), { to: r.to, token: t })) : html(c, badLinkPage(shown(c)), 400);
+  });
+  app.post('/change-email', async (c) => {
+    if (!ownForm(c, new URL(ctx.config.publicUrl).origin)) throw new ApiError(403, 'invalid_request', 'This request isn’t from Labib’s own page.');
+    const { t } = await c.req.parseBody(), at = shown(c);
+    const a = typeof t === 'string' ? await s.emails.finish(t) : null;
+    if (!a) return html(c, badLinkPage(at), 400);
+    return html(c, messagePage(at, { title: tr('emailMoved', at.lang), text: tr('emailMovedText', at.lang), link: { href: '/sign-in', label: tr('emailMovedGo', at.lang) }, eyes: 'open' }));
   });
   app.post('/account/subscription', changeSubscription);
   app.post('/account/teams/:id/subscription', changeSubscription);

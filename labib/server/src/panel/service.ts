@@ -1,5 +1,5 @@
 import type { CloudPlanId, CloudShape } from '@appubot/protocol';
-import type { PanelOperator, PanelRole } from '../config';
+import { PANEL_ROLES, type PanelOperator, type PanelRole } from '../config';
 import type { Ctx } from '../context';
 import type { AccountRow, ComputeHostRow, ComputerRow, PanelAuditRow, PanelSessionRow, PaymentRow, SessionRow, SubscriptionOfferRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { UniqueViolation } from '../db/table';
@@ -21,7 +21,12 @@ import { newTotpSecret, openSecret, otpauthUri, sealSecret, totpStep } from './t
  * states. It never returns a row whole, so a token, a card token (`recurringToken`), a computer's key (`controlKey`) or
  * its address can't ride along; chats and agent memory aren't in this database at all.
  */
-export type PanelAction = 'view' | 'suspend' | 'servers' | 'free' | 'models' | 'delete';
+/**
+ * `money`: the payments and reports. `audit`: what every operator did. `refund`, `email` (a customer's address), `staff`,
+ * `compensate` (days given for nothing) and `teams` (who runs a team) are the owner's. The records the panel keeps have
+ * their own rules (src/ops/kinds.ts).
+ */
+export type PanelAction = 'view' | 'money' | 'audit' | 'suspend' | 'servers' | 'free' | 'models' | 'delete' | 'refund' | 'email' | 'staff' | 'compensate' | 'teams';
 
 /** why a free plan can't be given as asked: the website says each in the operator's language by `code`, `message` is the plain English */
 export type FreeRefusalCode = 'readOnly' | 'noCustomer' | 'closed' | 'unverified' | 'suspended' | 'badPlan' | 'badDate' | 'paysAlready' | 'settingUp' | 'setupFailed' | 'elsewhere' | 'pickServer' | 'noServer' | 'serverDraining' | 'serverDown' | 'serverNoImage' | 'serverFull' | 'tooBig' | 'notFree';
@@ -38,7 +43,7 @@ const REFUSALS = {
   notEnrolled: 'This account has no authenticator yet, so it can’t sign in here. Run this on the server first: pnpm --filter @labib/server panel-enrol {email}',
   tooManyCodes: 'Too many tries. Wait a few minutes, then try again.',
   badCode: 'That code isn’t right. Type the one your authenticator app shows now.',
-  readOnly: 'Your role is view only.',
+  readOnly: 'Your role can’t do this.',
   noCustomer: 'There is no such customer.',
   reasonNeeded: 'Write the reason (3 to 500 characters).',
   confirmMismatch: 'What you typed doesn’t match.',
@@ -48,6 +53,32 @@ const REFUSALS = {
   modelNotFree: 'OpenCode doesn’t offer that model for free right now. Pick one from the list.',
   modelTwice: 'Pick two different models.',
   modelListDown: 'OpenCode’s list can’t be read right now, so nothing was changed. Try again in a few minutes.',
+  noRecord: 'There is no such record.',
+  badField: 'Something in the form is missing or isn’t right. Check it, then save again.',
+  noAccountEmail: 'No customer has that email.',
+  noAddress: 'This record has no email to write to. Add one first.',
+  noMail: 'This server can’t send email.',
+  mailFailed: 'The email didn’t go out. Try again in a minute.',
+  emailTaken: 'That email belongs to another account.',
+  emailSame: 'That is their email already.',
+  operatorEmail: 'This is an operator’s account. Its email isn’t changed from here.',
+  noPayment: 'There is no such payment.',
+  refundNot: 'That payment can’t be refunded: it wasn’t paid, or it was refunded already.',
+  refundAsked: 'A refund of this payment was asked for and never confirmed. Look it up at the payment service, then finish it on the server.',
+  refundFailed: 'The payment service didn’t confirm the refund. Look the payment up there before you try again.',
+  refundAmount: 'The amount must be more than zero and no more than what was paid.',
+  notPaying: 'They have no paid plan to add days to.',
+  chargeOpen: 'A charge on this plan is under way. Try again in an hour.',
+  badDays: 'Pick 1 to 90 days.',
+  noMember: 'That person isn’t on this team.',
+  staffListed: 'That person is in the server’s own list. Change them there.',
+  staffTwice: 'That person is on the panel already.',
+  staffNoAccount: 'They need a Labib account with a confirmed email first.',
+  staffNone: 'That person isn’t on the panel.',
+  noticeSent: 'This notice was sent already, or is going out now.',
+  noticeEarly: 'A price change needs a start date at least 30 days from today.',
+  noticeNobody: 'Nobody matches who this notice is for.',
+  codeTaken: 'Another code has that name.',
 } as const;
 export type RefusalKey = keyof typeof REFUSALS;
 export class PanelRefusal extends Error {
@@ -55,7 +86,11 @@ export class PanelRefusal extends Error {
 }
 /** the panel's page on the website (WEB_URL), in one language */
 export const adminPage = (webUrl: string, lang: 'ar' | 'en'): string => `${webUrl}${lang === 'ar' ? '' : '/en'}/admin/`;
-const CAN: Record<PanelRole, readonly PanelAction[]> = { owner: ['view', 'suspend', 'servers', 'free', 'models', 'delete'], viewer: ['view'] };
+const CAN: Record<PanelRole, readonly PanelAction[]> = {
+  owner: ['view', 'money', 'audit', 'suspend', 'servers', 'free', 'models', 'delete', 'refund', 'email', 'staff', 'compensate', 'teams'],
+  viewer: ['view', 'money', 'audit'], support: ['view'], finance: ['view', 'money'], tech: ['view', 'servers'],
+};
+export const allowed = (role: PanelRole): readonly PanelAction[] => CAN[role];
 export const can = (role: PanelRole, action: PanelAction): boolean => CAN[role].includes(action);
 
 export const PANEL_SESSION_MS = 12 * 60 * MINUTE;
@@ -121,19 +156,29 @@ export class PanelService {
   constructor(private ctx: Ctx, private billing: BillingService, private auth: AuthService, private offsite?: OffsiteService) { this.codeLimit = new RateLimiter(5, 10 * MINUTE, ctx.clock); }
 
   get enabled(): boolean { return this.ctx.config.panelOperators.length > 0; }
-  private listed(email: string): PanelOperator | undefined { return this.ctx.config.panelOperators.find((o) => o.email === email.toLowerCase()); }
+  /** the server's own list first (PANEL_OPERATORS), then the staff an owner let in from the panel, who are never owners */
+  private async listed(email: string): Promise<PanelOperator | undefined> {
+    const id = email.trim().toLowerCase();
+    const own = this.ctx.config.panelOperators.find((o) => o.email === id);
+    if (own || !this.enabled) return own;
+    const m = await this.ctx.repo.panelMembers.get(id);
+    const role = PANEL_ROLES.find((r) => r === m?.role);
+    return m && !m.removedAt && role && role !== 'owner' ? { email: m.id, role } : undefined;
+  }
+  /** this account runs the panel: it isn't suspended, deleted or given another email from there */
+  async isOperator(a: Pick<AccountRow, 'email' | 'emailVerified'>): Promise<boolean> { return a.emailVerified && !!(await this.listed(a.email)); }
 
   /**
-   * The operator behind a signed-in account, or null: the allow-list in the environment decides. The list is of emails, so
+   * The operator behind a signed-in account, or null: the allow-list in the environment decides, with the staff an owner added. The list is of emails, so
    * the account must have proved its own: anyone can register a listed address that has no account yet.
    */
-  operatorOf(account: AccountRow, webSession: SessionRow): Operator | null {
-    const o = this.mayEnter(account);
+  async operatorOf(account: AccountRow, webSession: SessionRow): Promise<Operator | null> {
+    const o = await this.mayEnter(account);
     return o && { email: o.email, role: o.role, account, webSession };
   }
   /** the same before there is a session: its password was right, and the authenticator comes next */
-  mayEnter(account: AccountRow): PanelOperator | null {
-    const o = this.listed(account.email);
+  async mayEnter(account: AccountRow): Promise<PanelOperator | null> {
+    const o = await this.listed(account.email);
     if (o && !account.emailVerified) { this.ctx.log(`panel: account ${account.id} is listed as an operator but its email isn't confirmed: not let in`); return null; }
     return o && !account.deletedAt && !account.suspended ? o : null;
   }
@@ -155,14 +200,19 @@ export class PanelService {
    * someone with the server's settings can make a second step. The secret is returned once, to be typed or scanned.
    */
   async enrol(email: string, o: { replace?: boolean } = {}): Promise<{ secret: string; uri: string }> {
-    const op = this.listed(email.trim());
+    const op = await this.listed(email);
     if (!op) throw new Error(`${email} is not in PANEL_OPERATORS: add it to the server's settings first`);
+    return this.makeAuthenticator(op.email, 'cli', !!o.replace);
+  }
+  /** the same for someone `listed` says is an operator; `by`: who asked for it */
+  private async makeAuthenticator(email: string, by: string, replace: boolean, ip?: string): Promise<{ secret: string; uri: string }> {
+    const op = { email };
     const had = await this.ctx.repo.panelOperators.one({ email: op.email });
-    if (had && !o.replace) throw new Error(`${op.email} already has an authenticator. To replace it (the old one stops working): --replace`);
+    if (had && !replace) throw new Error(`${op.email} already has an authenticator. To replace it (the old one stops working): --replace`);
     const secret = newTotpSecret();
     const sealed = sealSecret(this.ctx.config.serverSecret, secret);
     // whoever held the old authenticator, or got in before there was one, is signed out of the panel
-    for (const s of await this.ctx.repo.panelSessions.find({ email: op.email, revokedAt: null })) await this.ctx.repo.panelSessions.update(s.id, { revokedAt: this.ctx.clock() });
+    await this.endPanelSessions(op.email);
     if (had) await this.ctx.repo.panelOperators.update(had.id, { secret: sealed, lastStep: -1, enrolledAt: this.ctx.clock() });
     else {
       try { await this.ctx.repo.panelOperators.insert({ id: newId('pop'), email: op.email, secret: sealed, lastStep: -1, enrolledAt: this.ctx.clock() }); } catch (e) {
@@ -170,12 +220,16 @@ export class PanelService {
         throw e;
       }
     }
-    await this.audit('cli', had ? 'operator.reenrol' : 'operator.enrol', { targetKind: 'operator', targetId: op.email });
+    await this.audit(by, had ? 'operator.reenrol' : 'operator.enrol', { targetKind: 'operator', targetId: op.email, ip: ip ?? null });
     return { secret, uri: otpauthUri(op.email, secret) };
   }
 
-  /** check the code and open a panel session; a wrong code, a used one and an operator with no authenticator all answer the same */
-  async verify(op: Operator, code: string, ip: string): Promise<{ token: string }> {
+  /**
+   * A code the authenticator shows now, used up: at sign-in, and again before what can't be taken back (a refund, someone's
+   * email, a place on the panel), so an unlocked computer isn't enough. A wrong code, a used one and an operator with no
+   * authenticator all answer the same.
+   */
+  async takeCode(op: { email: string }, code: string, ip: string): Promise<void> {
     const gate = this.codeLimit.hit(op.email);
     if (!gate.ok) throw new PanelRefusal('tooManyCodes', 429);
     const row = await this.ctx.repo.panelOperators.one({ email: op.email });
@@ -186,6 +240,71 @@ export class PanelService {
       throw new PanelRefusal('badCode', 401);
     }
     await this.ctx.repo.panelOperators.update(row.id, { lastStep: step });
+  }
+
+  /* ------------------------------------------------------------ staff */
+
+  async staff(): Promise<{ email: string; role: PanelRole; fixed: boolean; enrolled: boolean; password: boolean; addedBy: string | null; addedAt: number | null; lastSeenAt: number | null }[]> {
+    const members = (await this.ctx.repo.panelMembers.find({ removedAt: null })).filter((m) => !this.ctx.config.panelOperators.some((o) => o.email === m.id));
+    const all = [...this.ctx.config.panelOperators.map((o) => ({ ...o, fixed: true, addedBy: null as string | null, addedAt: null as number | null })), ...members.map((m) => ({ email: m.id, role: m.role as PanelRole, fixed: false, addedBy: m.addedBy, addedAt: m.addedAt }))];
+    return Promise.all(all.map(async (o) => {
+      const account = await this.ctx.repo.accounts.one({ email: o.email });
+      const last = (await this.ctx.repo.panelSessions.find({ email: o.email }, { orderBy: ['lastSeenAt', 'desc'], limit: 1 }))[0];
+      return { ...o, enrolled: await this.enrolled(o.email), password: !!account && !!(await this.ctx.repo.passwords.get(account.id)), lastSeenAt: last?.lastSeenAt ?? null };
+    }));
+  }
+  private async endPanelSessions(email: string): Promise<void> {
+    for (const s of await this.ctx.repo.panelSessions.find({ email, revokedAt: null })) await this.ctx.repo.panelSessions.update(s.id, { revokedAt: this.ctx.clock() });
+  }
+  /**
+   * Let a member of staff into the panel, or change what they may do. They need a Labib account with a confirmed email; the
+   * key of their authenticator is given back once, for the owner to hand over. Nobody becomes an owner this way.
+   */
+  async addStaff(op: Operator, o: { email: string; role: Exclude<PanelRole, 'owner'>; code: string; ip: string }): Promise<{ email: string; role: PanelRole; secret?: string; uri?: string }> {
+    if (!can(op.role, 'staff')) throw new PanelRefusal('readOnly', 403);
+    const email = o.email.trim().toLowerCase();
+    if (this.ctx.config.panelOperators.some((x) => x.email === email)) throw new PanelRefusal('staffListed', 409);
+    const account = await this.ctx.repo.accounts.one({ email });
+    if (!account || account.deletedAt || account.suspended || !account.emailVerified) throw new PanelRefusal('staffNoAccount', 409);
+    const had = await this.ctx.repo.panelMembers.get(email);
+    if (had && !had.removedAt && had.role === o.role) throw new PanelRefusal('staffTwice', 409);
+    await this.takeCode(op, o.code, o.ip);
+    const now = this.ctx.clock(), row = { role: o.role, addedBy: op.email, addedAt: now, removedAt: null };
+    const change = had && !had.removedAt;
+    if (had) await this.ctx.repo.panelMembers.update(email, row); else await this.ctx.repo.panelMembers.insert({ id: email, ...row });
+    await this.audit(op.email, change ? 'staff.role' : 'staff.add', { targetKind: 'operator', targetId: email, detail: { role: o.role, ...(change ? { from: had.role } : {}) }, ip: o.ip });
+    this.ctx.log(`panel: ${op.email} ${change ? 'changed the role of' : 'added'} a member of staff (${o.role})`);
+    if (change) return { email, role: o.role };
+    // someone who was here before starts with a new authenticator: the old one may be on a phone they gave back
+    return { email, role: o.role, ...(await this.makeAuthenticator(email, op.email, true, o.ip)) };
+  }
+  async removeStaff(op: Operator, rawEmail: string, o: { code: string; ip: string }): Promise<void> {
+    if (!can(op.role, 'staff')) throw new PanelRefusal('readOnly', 403);
+    const email = rawEmail.trim().toLowerCase();
+    if (this.ctx.config.panelOperators.some((x) => x.email === email)) throw new PanelRefusal('staffListed', 409);
+    const m = await this.ctx.repo.panelMembers.get(email);
+    if (!m || m.removedAt) throw new PanelRefusal('staffNone', 404);
+    await this.takeCode(op, o.code, o.ip);
+    await this.ctx.repo.panelMembers.update(email, { removedAt: this.ctx.clock() });
+    await this.endPanelSessions(email);
+    await this.ctx.repo.panelOperators.deleteWhere({ email });
+    // what was theirs to do is nobody's now, so it shows as such
+    for (const r of await this.ctx.repo.opsRecords.find({ assignee: email, closedAt: null })) await this.ctx.repo.opsRecords.update(r.id, { assignee: null });
+    await this.audit(op.email, 'staff.remove', { targetKind: 'operator', targetId: email, ip: o.ip });
+  }
+  /** a new authenticator for a member of staff who lost theirs */
+  async renewStaff(op: Operator, rawEmail: string, o: { code: string; ip: string }): Promise<{ email: string; secret: string; uri: string }> {
+    if (!can(op.role, 'staff')) throw new PanelRefusal('readOnly', 403);
+    const email = rawEmail.trim().toLowerCase();
+    if (this.ctx.config.panelOperators.some((x) => x.email === email)) throw new PanelRefusal('staffListed', 409);
+    if (!(await this.listed(email))) throw new PanelRefusal('staffNone', 404);
+    await this.takeCode(op, o.code, o.ip);
+    return { email, ...(await this.makeAuthenticator(email, op.email, true, o.ip)) };
+  }
+
+  /** check the code and open a panel session */
+  async verify(op: Operator, code: string, ip: string): Promise<{ token: string }> {
+    await this.takeCode(op, code, ip);
     const token = newToken('ps');
     const now = this.ctx.clock();
     await this.ctx.repo.panelSessions.insert({ id: sha256hex(token), email: op.email, accountId: op.account.id, webSessionId: op.webSession.id, createdAt: now, expiresAt: now + PANEL_SESSION_MS, lastSeenAt: now, revokedAt: null });
@@ -283,7 +402,7 @@ export class PanelService {
       teams,
       payments: await this.paymentLines(await r.payments.find({ accountId: a.id }, { orderBy: ['createdAt', 'desc'], limit: 50 })),
       history: await r.panelAudit.find({ targetId: a.id }, { orderBy: ['at', 'desc'], limit: 50 }),
-      isOperator: a.emailVerified && !!this.listed(a.email),
+      isOperator: await this.isOperator(a),
     };
   }
 
@@ -322,7 +441,7 @@ export class PanelService {
       refundedHalalas: p.meta.refund?.amountHalalas ?? 0, notApplied: !!p.meta.notApplied, plan: p.meta.change?.plan ?? p.meta.plan ?? null,
     }));
   }
-  /** what the backend recorded, newest first; `before` (a time) pages back. Refunds stay on the server's own command. */
+  /** what the backend recorded, newest first; `before` (a time) pages back */
   async payments(before?: number): Promise<{ rows: PaymentLine[]; next: number | null }> {
     const rows = await this.ctx.repo.payments.find(before ? { createdAt: { lt: before } } : {}, { orderBy: ['createdAt', 'desc'], limit: LIST_LIMIT + 1 });
     const page = rows.slice(0, LIST_LIMIT);
@@ -628,7 +747,7 @@ export class PanelService {
     const reason = o.reason.trim();
     if (reason.length < 3 || reason.length > 500) throw new PanelRefusal('reasonNeeded');
     if (o.confirm.trim().toLowerCase() !== a.email.toLowerCase()) throw new PanelRefusal('confirmMismatch');
-    if (suspended && a.emailVerified && this.listed(a.email)) throw new PanelRefusal('isOperator', 409);
+    if (suspended && (await this.isOperator(a))) throw new PanelRefusal('isOperator', 409);
     if (a.suspended === suspended) throw new PanelRefusal(suspended ? 'alreadySuspended' : 'notSuspended', 409);
     await this.ctx.repo.accounts.update(a.id, { suspended });
     await this.audit(op.email, suspended ? 'customer.suspend' : 'customer.unsuspend', { targetKind: 'account', targetId: a.id, detail: { reason }, ip: o.ip });

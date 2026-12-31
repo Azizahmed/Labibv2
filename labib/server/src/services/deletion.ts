@@ -14,6 +14,7 @@ import { mailDate } from '../adapters/messaging/template';
 import { enqueue, type Ctx } from '../context';
 import type { AccountDeletionRow, AccountRow, ComputerRow, SubscriptionRow, TeamRow } from '../db/tables';
 import { E } from '../errors';
+import { forgetRecords } from '../ops/service';
 import { DAY, MINUTE, errMessage } from '../util';
 import type { AuthService } from './auth';
 import type { BillingService } from './billing';
@@ -112,7 +113,8 @@ export class DeletionService {
     const account = await this.ctx.repo.accounts.get(accountId);
     if (!account || account.deletedAt) throw E.notFound('No such account.');
     if (confirm.trim().toLowerCase() !== account.email.toLowerCase()) throw E.invalid('That isn’t this account’s email.');
-    if (account.emailVerified && this.ctx.config.panelOperators.some((o) => o.email === account.email.toLowerCase())) throw E.conflict('This account runs Labib’s admin panel. Take it out of PANEL_OPERATORS first.');
+    const staff = await this.ctx.repo.panelMembers.get(account.email.toLowerCase());
+    if (account.emailVerified && ((staff && !staff.removedAt) || this.ctx.config.panelOperators.some((o) => o.email === account.email.toLowerCase()))) throw E.conflict('This account runs Labib’s admin panel. Take it off the panel first.');
     const { blocked } = await this.places(account.id);
     if (blocked.length) throw E.lastAdmin(`You are the only admin of ${blocked.map((t) => t.name).join(', ')}. Make someone else an admin, or delete the team, then ask again.`);
     const now = this.ctx.clock();
@@ -341,6 +343,8 @@ export class DeletionService {
     for (const i of await repo.teamInvites.find({ invitedBy: a.email })) await repo.teamInvites.update(i.id, { invitedBy: '' });
     // a team computer's access log names who paired a device by their email: that whole value, never a part of a longer one
     for (const l of await repo.accessLog.find({ reason: a.email })) await repo.accessLog.update(l.id, { reason: GONE_MEMBER });
+    await forgetRecords(this.ctx, a);
+    await repo.panelMembers.deleteWhere({ id: a.email, removedAt: { ne: null } });
     await repo.accounts.update(a.id, { email: tombstone(a.id), phone: null, name: null, timeZone: null, locale: null, emailVerified: false });
   }
 
