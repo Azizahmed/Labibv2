@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { OpSchema } from './ops';
-import { KIND_NAMES, STATUSES } from './schema';
+import { BOT_KINDS, STATUSES } from './schema';
 
 const KIND_GUIDE = [
   'tasks: {items: [{id?, text, done?, note?, due?}], editable? (default true: the user can tick, add and remove items)}. A checklist or to-do list; the user\'s ticks come back to you.',
@@ -62,7 +62,7 @@ export const genuiTools = {
   show_component: {
     description: 'Show the user a card in the chat, drawn by Labib from data you give: a task list, a table, a chart, key numbers, cards with a picture and a link, a timeline, an invoice, a match\'s score box, or a free A2UI layout. This is how you answer in Labib whenever the answer has a shape: rows to compare, numbers, a list of items or news with their links, steps, dates, a score. Show the card instead of writing the same thing out as markdown, in a routine\'s result as much as in a reply to the user, and use several cards when the answer has several parts (a score box, then a table, then the news). Plain text is for a short answer, a conversation or an explanation. Prefer a card to show_page when one of these kinds fits (it is faster, looks like the app in light and dark, Arabic and English, and the user can interact with it). Write a card\'s words (title, labels, notes) in the user\'s language. Every kind also takes title?, subtitle? and actions? (buttons for the whole card: [{id, label, style?}]). The user\'s clicks on buttons reach you as their next message, naming the action and the item; their ticks, additions and edits change the card itself, which you read with read_component and hear about at your next turn. For normal answers, gather your data first and emit all cards directly with status "ready" in parallel in ONE turn (only use status "loading" + update_component for a genuinely long multi-step background job). After showing it, write only a short line of your own; don\'t repeat what the card shows.\nRules:\n' + CARD_RULES + '\nKinds and their props:\n' + KIND_GUIDE,
     input: z.object({
-      component: z.enum(KIND_NAMES as [string, ...string[]]).describe('Which kind of card'),
+      component: z.enum(BOT_KINDS as [string, ...string[]]).describe('Which kind of card'),
       props: z.record(z.string(), z.unknown()).default({}).describe('The card\'s data, as its kind takes it (see the description). Give ids to items you will update or that carry buttons.'),
       status: z.enum(STATUSES).default('ready').describe('"loading" to show it while you get the data (props may hold just title), "ready" once filled in, "error" if it failed'),
       message: z.string().max(300).optional().describe('What it says while loading, or why it failed'),

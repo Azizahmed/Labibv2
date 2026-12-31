@@ -1,7 +1,8 @@
 // The fixed kinds of card, each drawn from its checked props (@labib/genui's schema.ts).
 import { useState, type FormEvent } from 'react';
 import { t } from '@appubot/chat-core';
-import { invoiceTotals, type Action, type CardsProps, type InvoiceProps, type MatchProps, type StatsProps, type TableProps, type TasksProps, type TimelineProps } from '@labib/genui';
+import { invoiceTotals, type Action, type AppProps, type CardsProps, type InvoiceProps, type MatchProps, type StatsProps, type TableProps, type TasksProps, type TimelineProps } from '@labib/genui';
+import { JADAWEL_LOGO } from '@labib/jadawel';
 import { dirOf, formatValue, numberFormat, useCardEnv } from './context';
 
 /** A row of buttons; the one pressed last shows as picked. */
@@ -277,6 +278,22 @@ export function InvoiceCard({ p }: { p: InvoiceProps }) {
         <div className="lb-gu-inv-sum" data-total="true"><span>{t('labib.genui.total')}</span><span className="lb-gu-num">{money(sums.total)}</span></div>
       </div>
       {p.notes && <div className="lb-gu-inv-notes" dir={dirOf(p.notes)}>{p.notes}</div>}
+    </div>
+  );
+}
+
+/** An app an agent made in Jadawel: its name and the way to it, in the browser. The words are the window's own. */
+export function AppCard({ p }: { p: AppProps }) {
+  const env = useCardEnv();
+  return (
+    <div className="lb-gu-app">
+      <span className="lb-gu-app-logo"><img src={JADAWEL_LOGO} alt="" draggable={false} /></span>
+      <div className="lb-gu-app-words">
+        <h3 className="lb-gu-title"><bdi>{p.name}</bdi></h3>
+        <p className="lb-gu-sub">{t('labib.genui.app')}</p>
+      </div>
+      <button type="button" className="lb-btn" data-variant="primary" aria-label={t('labib.genui.app.open', { name: p.name })} onClick={() => env.openUrl(p.url)}>{t('labib.genui.open')}</button>
+      {p.approval ? <p className="lb-gu-app-note">{t('labib.genui.app.approval')}</p> : null}
     </div>
   );
 }

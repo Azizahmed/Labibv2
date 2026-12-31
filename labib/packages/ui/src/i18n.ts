@@ -40,6 +40,7 @@ import { SHARES_AR, SHARES_EN } from './shares/strings'; // Settings › Shared 
 import { AGENT_SHARE_AR, AGENT_SHARE_EN } from './agentShare/strings'; // sharing an agent by link or file
 import { FOLDERS_AR, FOLDERS_EN } from './folders/strings'; // Settings › Agent capabilities › Folders
 import { EXTRAS_AR, EXTRAS_EN } from './extras/strings'; // the account's photos and voice minutes, and buying more
+import { JADAWEL_AR, JADAWEL_EN } from './jadawel/strings'; // connecting Jadawel, on the Apps page
 import { PHOTOS_AR, PHOTOS_EN } from './photos/strings'; // Settings › Agent capabilities › Photos
 import { CHAT_LOOK_AR, CHAT_LOOK_EN } from './chatLook/strings'; // the chat's look and the agent header (wave 3)
 import { CHAT_TABS_AR, CHAT_TABS_EN } from './chatTabs/strings'; // the chat's Home and Conversation tabs (wave 4)
@@ -66,6 +67,7 @@ export const EN: Table = {
   'labib.screen.hdHint': 'Watch and use this computer in high definition (voxl), in your browser',
   ...FEATURE_WORDS_EN,
   ...GENUI_EN,
+  ...JADAWEL_EN,
   // Settings › Channels: Slack, Discord, WhatsApp, Teams
   ...CHANNELS_EN,
   ...REST_EN,
@@ -286,6 +288,7 @@ export const AR: Table = {
   'labib.screen.hdHint': 'عرض هذا الكمبيوتر واستخدامه في المتصفح بدقة عالية (voxl)',
   ...FEATURE_WORDS_AR,
   ...GENUI_AR,
+  ...JADAWEL_AR,
   ...CHANNELS_AR,
   ...REST_AR,
   ...NOTICES_AR,

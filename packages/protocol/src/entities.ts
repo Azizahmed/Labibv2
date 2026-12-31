@@ -1321,6 +1321,10 @@ export type AppToolkit = z.infer<typeof AppToolkitSchema>;
 export const AppConnectionSchema = z.object({
   slug: z.string(), connectedAccountId: z.string(), status: z.string(),
   label: z.string().optional(), alias: z.string().optional(), isDefault: z.boolean().optional(),
+  /** LABIB: signed in, but the app didn't answer the last time (Jadawel is down, or this computer is offline) */
+  unreachable: z.boolean().optional(),
+  /** LABIB: connected, but the person let agents only read in it (Jadawel's approval page starts at that) */
+  readOnly: z.boolean().optional(),
 });
 export type AppConnection = z.infer<typeof AppConnectionSchema>;
 

@@ -22,6 +22,7 @@ export const CARD_WORDS = {
     source: 'Source',
     unconfirmed: 'Unconfirmed',
     match: { upcoming: 'Not played yet', live: 'Live', finished: 'Full time', postponed: 'Postponed' },
+    app: { made: 'An app in Jadawel', approval: 'Before it shows or saves data, open it and approve it once in Jadawel.' },
   },
   ar: {
     loading: 'يجري العمل عليها…',
@@ -39,6 +40,7 @@ export const CARD_WORDS = {
     source: 'المصدر',
     unconfirmed: 'غير مؤكد',
     match: { upcoming: 'لم تُلعب بعد', live: 'مباشر', finished: 'انتهت', postponed: 'مؤجلة' },
+    app: { made: 'تطبيق في جداول', approval: 'قبل أن يعرض البيانات أو يحفظها، افتحه ووافق عليه مرة واحدة في جداول.' },
   },
 } as const;
 

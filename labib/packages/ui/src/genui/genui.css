@@ -234,3 +234,11 @@
 .lb-a2-media { width: 100%; border-radius: 10px; }
 .lb-a2-missing { height: 14px; border-radius: 6px; background: var(--ab-surface-2); }
 .lb-btn[data-variant='borderless'] { background: transparent; color: var(--ab-link); padding-inline: 4px; }
+
+/* ------------------------------------------------------------------ an app made in Jadawel */
+.lb-gu-app { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.lb-gu-app-logo { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; background: #fff; box-shadow: inset 0 0 0 1px var(--ab-border-subtle); display: inline-flex; align-items: center; justify-content: center; }
+.lb-gu-app-logo img { width: 66%; height: 66%; object-fit: contain; }
+.lb-gu-app-words { flex: 1; min-width: 140px; }
+.lb-gu-app-words .lb-gu-title { overflow-wrap: anywhere; }
+.lb-gu-app-note { flex-basis: 100%; margin: 0; padding-block-start: 10px; border-block-start: 1px solid var(--ab-border-subtle); font-size: 13px; color: var(--ab-fg-2); }

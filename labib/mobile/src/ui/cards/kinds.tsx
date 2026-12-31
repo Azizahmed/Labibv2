@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import type { Action, CardsProps, InvoiceProps, MatchProps, StatsProps, TableProps, TasksProps, TimelineProps } from '@labib/genui';
+import type { Action, AppProps, CardsProps, InvoiceProps, MatchProps, StatsProps, TableProps, TasksProps, TimelineProps } from '@labib/genui';
 import { cardEvents, dirOf, formatValue, invoiceView, isNumericFormat, isPicked, matchInitial, matchLogo, numberFormat, statTrend, taskProgress } from '../../core/cards';
 import { haptics } from '../../platform/haptics';
 import { useWords } from '../hooks';
@@ -343,6 +343,24 @@ export function InvoiceCard({ p }: { p: InvoiceProps }) {
         <View style={[s.sum, s.total]}><AppText weight="semibold">{t('card.total')}</AppText><AppText weight="bold" style={{ writingDirection: 'ltr' }}>{v.total}</AppText></View>
       </View>
       {p.notes ? <AppText size="note" tone="muted" auto style={align(p.notes)}>{p.notes}</AppText> : null}
+    </View>
+  );
+}
+
+/** An app an agent made in Jadawel: its name and the way to it, in the phone's browser. The words are the app's own. */
+export function AppCard({ p }: { p: AppProps }) {
+  const env = useCardEnv();
+  const { t } = useWords();
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <View style={{ flex: 1, gap: 2, alignItems: 'flex-start' }}>
+          <AppText weight="semibold" size="lead" auto accessibilityRole="header">{p.name}</AppText>
+          <AppText size="small" tone="muted" auto>{t('card.app')}</AppText>
+        </View>
+        <Button size="sm" label={t('card.open')} accessibilityLabel={t('card.app.open', { name: p.name })} onPress={() => env.openUrl(p.url)} />
+      </View>
+      {p.approval ? <AppText size="small" tone="fg2" auto>{t('card.app.approval')}</AppText> : null}
     </View>
   );
 }

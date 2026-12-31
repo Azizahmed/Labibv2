@@ -10,6 +10,7 @@
  *               ?accounts=1|codex|opencode|full (LABIB: an agent's page in Settings › Agents, its accounts and settings; dev/mockAccounts.ts)
  *               ?library=agent|health (LABIB: New agent's two ways in; Ledger as a library agent with its health notice; dev/mockLibrary.ts)
  *               ?bot=bot_ledger (another bot than Appu)   ?approval=0   ?forms=1 (a form and a Vault card)   ?apps=onboarding|none|one|many|accounts (signed out of Composio, nothing connected, one Gmail, fifteen connected, apps with several accounts)
+ *               ?jadawel=connected|reading|ended|away (LABIB: Jadawel on the Apps page: connected, for reading only, its sign-in ended, not answering)
  *               ?threads=1 (the thread switcher open, one of Appu's older threads unread)
  *               LABIB: ?workspaces=1|studio|busy (Personal, Studio, Acme's team and an archived one; start in Studio; a
  *               switch refused while two bots work: dev/mockHandlers.ts)

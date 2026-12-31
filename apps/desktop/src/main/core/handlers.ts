@@ -851,7 +851,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'agent.apps.execute': async (p, cx) => {
       const a = agentCtx(cx);
       await botApps(cx).checkTools(a.botId, p);
-      return s.outward.hold(a, p.tools.map((t) => t.tool_slug), () => botApps(cx).execute(a.botId, p), (kind, outcome, labels) => ({ text: notRunText(kind, outcome, labels), isError: true }), (r) => r.isError);
+      return s.outward.hold(a, p.tools.map((t) => t.tool_slug), () => botApps(cx).execute(a.botId, p, a.threadId), (kind, outcome, labels) => ({ text: notRunText(kind, outcome, labels), isError: true }), (r) => r.isError);
     },
     'agent.apps.request': (p, cx) => botApps(cx).request(agentCtx(cx), p),
     'agent.telegram.request': (p, cx) => s.channels.request(agentCtx(cx), p),
