@@ -3,6 +3,9 @@
 Checked on 2026-12-31 against a local copy of Jadawel (image jadawel-r/all:s26b) and the code in origin/main (c789d5cd).
 Labib works without 1 to 6: each removes a step or a dead end for the person. 7 is a fault that closes finished apps.
 
+2, 3, 4 (for apps made through Labib) and 7 are done on Jadawel's branch `feat/labib-one-account` (2026-12-31): one press
+connects Labib to a workspace of its own, with building allowed, and the apps it makes open without an approval.
+
 1. **Let an AI app create a database.** `create_database` exists but has `enabled = False`
    (backend/src/jadawel/contrib/database/mcp/table/tools.py). In a workspace with no database, an agent can't make
    anything until the person adds one by hand. The comment beside its registration says it waits for people to be able
