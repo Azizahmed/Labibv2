@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutJadawel, appFrom, appHint, appsFrom, isJadawelPage, jadawelMcpUrl, JADAWEL_LOGO } from '../src/index';
+import { aboutJadawel, appFrom, appHint, appsFrom, isJadawelPage, jadawelMcpUrl, JADAWEL_HOW, JADAWEL_LOGO } from '../src/index';
 
 const page = (over: Record<string, unknown> = {}) => JSON.stringify({ view_id: 7, name: 'Invoices', url: 'https://app.jadawl.site/page/7', html_bytes: 900, status: 'published', ...over });
 
@@ -69,6 +69,14 @@ describe('what an agent is told with a message from Jadawel’s page', () => {
     expect(hint).toMatch(/^\[Labib: [^\]]*\]$/);
   });
   it('asks for a new one otherwise, saved in steps the person watches', () => {
-    for (const app of [{}, { name: 'x', url: 'https://elsewhere.example/page/7' }]) expect(appHint(app)).toMatch(/wants a new app.*in steps/);
+    for (const app of [{}, { name: 'x', url: 'https://elsewhere.example/page/7' }]) expect(appHint(app)).toMatch(/wants a new app.*three first screens to choose from.*in steps/);
+  });
+  it('a change to an open app never starts with a choice', () => {
+    expect(appHint({ name: 'x', url: 'https://app.jadawl.site/page/7' })).not.toContain('three first screens');
+  });
+  it('leads from the choice to the ready screens and the look before handing over, in that order', () => {
+    const at = ['labib-app-design', '"screens"', 'create_page_view', '`look`', 'look_at_app', 'needs_approval'].map((w) => JADAWEL_HOW.indexOf(w));
+    expect(at.every((n, i) => n > (at[i - 1] ?? -1))).toBe(true);
+    expect(JADAWEL_HOW).toContain('just build it');
   });
 });

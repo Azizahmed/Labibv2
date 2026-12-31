@@ -39,6 +39,7 @@ const CSS = `
 .jd-shell__side>.lb-made{display:flex;margin-block-start:12px;padding:14px 12px 0;border-block-start:1px solid var(--jd-line,#e2e9df)}
 .jd-shell__side>.lb-made.is-alone{margin-block-start:auto}
 .jd-shell__page>.lb-made{display:none}
+.jd-shell.is-simple .jd-shell__page>.lb-made{display:flex}
 }
 .lb-open{--lb:72px;position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:22px;background:var(--jd-bg,#f7f9f6);color:var(--jd-ink,#1e241d);font:500 17px/1.6 var(--jd-font,system-ui,sans-serif);pointer-events:none;transition:opacity .28s ease-out}
 .lb-open.is-done{opacity:0}

@@ -1,11 +1,11 @@
-Labib's design skills (labib-page-design, labib-deck-design, labib-sheet-design, labib-word-design) are Labib's own
+Labib's design skills (labib-page-design, labib-app-design, labib-deck-design, labib-sheet-design, labib-word-design) are Labib's own
 text, written for Labib's agents in December 2026. Each one is adapted from the third-party skills below: their
 guidance was condensed, reworded, and extended with Labib's rules for Arabic, right-to-left layout and Saudi formats.
 None of their scripts, schemas or assets are included.
 
 ------------------------------------------------------------------------------------------------------------------
 frontend-design, xlsx, docx and pptx (Anthropic, https://github.com/anthropics/skills)
-Used in: labib-page-design (frontend-design), labib-sheet-design (xlsx), labib-word-design (docx),
+Used in: labib-page-design and labib-app-design (frontend-design), labib-sheet-design (xlsx), labib-word-design (docx),
 labib-deck-design (pptx)
 License: Apache License 2.0, full text in LICENSE-APACHE-2.0.txt beside this file.
 Changes: adapted and shortened; Arabic and right-to-left rules, Labib's tools (labib-doc, show_page) and fonts added.
@@ -13,7 +13,8 @@ Changes: adapted and shortened; Arabic and right-to-left rules, Labib's tools (l
 ------------------------------------------------------------------------------------------------------------------
 impeccable (Paul Bakaus, https://github.com/pbakaus/impeccable)
 Copyright 2025 Paul Bakaus
-Used in: labib-page-design (its core principles, modes and craft floor)
+Used in: labib-page-design (its core principles, modes and craft floor), labib-app-design (its habit of
+looking at the result before it is handed over)
 License: Apache License 2.0, full text in LICENSE-APACHE-2.0.txt beside this file.
 Changes: a small set of its rules restated for single offline HTML pages; its commands, references, engine and hooks
 are not included.

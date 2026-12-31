@@ -23,6 +23,7 @@ export const CARD_WORDS = {
     unconfirmed: 'Unconfirmed',
     match: { upcoming: 'Not played yet', live: 'Live', finished: 'Full time', postponed: 'Postponed' },
     app: { made: 'An app from Labib and Jadawel', approval: 'Before it shows or saves data, open it and approve it once in Jadawel.' },
+    screens: 'Reply with the number of the one you want, or “you choose”.',
   },
   ar: {
     loading: 'يجري العمل عليها…',
@@ -41,6 +42,7 @@ export const CARD_WORDS = {
     unconfirmed: 'غير مؤكد',
     match: { upcoming: 'لم تُلعب بعد', live: 'مباشر', finished: 'انتهت', postponed: 'مؤجلة' },
     app: { made: 'تطبيق من لبيب وجداول', approval: 'قبل أن يعرض البيانات أو يحفظها، افتحه ووافق عليه مرة واحدة في جداول.' },
+    screens: 'اكتب رقم الشاشة التي تريدها، أو «اختر لي».',
   },
 } as const;
 

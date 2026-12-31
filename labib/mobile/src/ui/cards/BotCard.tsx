@@ -20,7 +20,7 @@ import { makeStyles, radius, space, useTheme } from '../theme';
 import { A2uiCard } from './A2ui';
 import { ChartCard } from './Chart';
 import { CardEnvContext, type CardEnv } from './context';
-import { ActionButtons, AppCard, CardsCard, InvoiceCard, MatchCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
+import { ActionButtons, AppCard, CardsCard, InvoiceCard, MatchCard, ScreensCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
 
 const ERROR_SHOWN_MS = 5000;
 
@@ -112,6 +112,7 @@ export function BotCard({ part, threadId, messageId }: { part: CardPart; threadI
       case 'invoice': body = <InvoiceCard p={p} />; break;
       case 'match': body = <MatchCard p={p} />; break;
       case 'app': body = <AppCard p={p} />; break;
+      case 'screens': body = <ScreensCard p={p} />; break;
       case 'ui': body = <A2uiCard p={p} />; break;
     }
   }

@@ -294,6 +294,11 @@ export const appsTools = {
       thought: z.string().optional().describe('One sentence: why these tools'),
     }),
   },
+  // LABIB: an app the bot made in Jadawel, as the person sees it (`agent.apps.look`)
+  look_at_app: {
+    description: 'See an app you made in Jadawel as the user would: two pictures, on a computer and on a phone. Use it when the app is complete and after a change to how it looks, before you tell the user it is ready.',
+    input: z.object({ url: z.string().min(1).max(300).describe('The app\'s address: the `url` create_page_view or update_page_view answered with') }),
+  },
 } as const;
 
 /*

@@ -41,6 +41,8 @@ const OWN_TOOLS = new Set(['apps_search', 'apps_tool_schemas', 'ask_user', 'ask_
   'file_search', 'file_outline', 'file_read_section',
   // LABIB: photos by API (labib/packages/photos): the person's own key and their limit for the day already say yes
   'generate_photo',
+  // LABIB: looking at an app it made: reads only, and the core checks the app is one of the bot's own
+  'look_at_app',
   'run_routine']);
 const SETUP_TOOLS = new Set([...OWN_TOOLS, 'save_skill']);
 

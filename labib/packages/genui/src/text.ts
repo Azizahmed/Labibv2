@@ -5,7 +5,7 @@
 import { surfaceText, type A2uiComponent } from './a2ui';
 import { invoiceTotals } from './money';
 import { CARD_WORDS, type CardLang } from './words';
-import type { AppProps, CardsProps, ChartProps, InvoiceProps, MatchProps, StatsProps, TableProps, TasksProps, TimelineProps } from './schema';
+import type { AppProps, CardsProps, ChartProps, InvoiceProps, MatchProps, ScreensProps, StatsProps, TableProps, TasksProps, TimelineProps } from './schema';
 
 const cell = (v: unknown) => (v === null || v === undefined ? '' : String(v)).replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
@@ -121,6 +121,13 @@ export function componentText(kind: string, props: Record<string, unknown>, o: {
       out.push(`**${p.name}**`, w.app.made);
       if (p.approval) out.push(w.app.approval);
       out.push(p.url);
+      break;
+    }
+    case 'screens': {
+      const p = props as ScreensProps;
+      out.push(...head(p));
+      for (const [i, it] of p.items.entries()) out.push(`${i + 1}. **${it.title}**: ${it.why}`);
+      out.push(w.screens);
       break;
     }
     case 'ui': {

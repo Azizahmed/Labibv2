@@ -1467,6 +1467,7 @@ export function createHandlers(g: MockGateway): Handlers {
     'agent.setRole': (p) => ({ ok: true as const, role: p.role }), // LABIB: a bot's role line (wave 2 item 3)
     'agent.apps.search': () => ({ text: 'Your apps: Gmail (gmail), GitHub (github).' }),
     'agent.apps.schemas': () => ({ text: '{}' }),
+    'agent.apps.look': () => ({ text: 'Apps are not opened in the preview.', isError: true }), // LABIB
     'agent.apps.execute': () => ({ text: '{"successful":true}' }),
     'agent.notify': (p) => {
       g.emit('notification', { id: newId('n'), title: p.title, body: p.body ?? '', level: 'info', ts: Date.now() });

@@ -372,6 +372,14 @@ if (apps) {
       return r.isError ? { ...text(r.text), isError: true } : text(r.text);
     } catch (e) { return err(e); }
   });
+  // LABIB: pictures of an app it made; a cloud computer has no window to draw it in
+  if (process.env.APPUBOT_CLOUD !== '1') server.registerTool('look_at_app', { description: A.look_at_app.description, inputSchema: A.look_at_app.input.shape }, async (a) => {
+    try {
+      await waitConnected();
+      const r = await client.call('agent.apps.look', a);
+      return { content: [{ type: 'text', text: r.text }, ...(r.images ?? []).map((i) => ({ type: 'image' as const, ...i }))], ...(r.isError ? { isError: true } : {}) };
+    } catch (e) { return err(e); }
+  });
 }
 
 // LABIB: WebMCP: web pages in a Labib window and the tools they offer; the gateway checks each call (`agent.web`). A

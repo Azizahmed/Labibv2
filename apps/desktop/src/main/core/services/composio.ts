@@ -30,7 +30,8 @@ import { NEEDS_ACCOUNT, accountLabel, accountNames, accountsText, defaultAccount
 import { ComposioHttpError, composioConnect, pkce, type ComposioConnect } from './composioConnect';
 // LABIB: the 2046-app directory is read lazily, not into memory at start
 import { listedDirectory, unavailableReason, type AppsDirectory, type ListedDirectory, type UnavailableReason } from './composioDirectory';
-import { DirectApps } from './directApps';
+import { DirectApps, directToolSlug } from './directApps';
+import { JADAWEL_LIST_TOOL, JADAWEL_SLUG } from '@labib/jadawel'; // LABIB
 import unavailableJson from './composioUnavailable.json';
 
 export const NEEDS_SIGN_IN = 'Sign in once in Apps to connect apps';
@@ -583,6 +584,14 @@ export class ComposioService {
 
   /** LABIB: the apps agents made (Jadawel's) */
   made(): Promise<MadeApp[]> { return this.direct.made(); }
+  /** LABIB: the address of an app this bot may look at: one its own connection to Jadawel lists, in an app that is on for it. */
+  async mayLook(botId: string, url: string): Promise<string> {
+    await this.checkTools(botId, { tools: [{ tool_slug: directToolSlug(JADAWEL_SLUG, JADAWEL_LIST_TOOL), arguments: {} }] });
+    const page = (u: string) => u.replace(/[?#].*$/, '').replace(/\/$/, '');
+    const app = (await this.made()).find((a) => page(a.url) === page(url));
+    if (!app) throw new RpcError('not_found', 'That is not one of the apps in the Jadawel workspace you are connected to. Give the `url` create_page_view or update_page_view answered with.');
+    return app.url;
+  }
 
   async connections(): Promise<AppConnection[]> {
     const own = this.direct.connections();

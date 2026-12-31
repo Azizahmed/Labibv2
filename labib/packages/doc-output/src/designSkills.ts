@@ -1,6 +1,6 @@
 /**
- * Labib's design skills (owner feedback 2026-12-21 #6): four skills every agent has by default and follows for the
- * pages, decks, spreadsheets and Word documents it makes, unless the user names another skill or style. Their text is
+ * Labib's design skills (owner feedback 2026-12-21 #6): five skills every agent has by default and follows for the
+ * pages, apps, decks, spreadsheets and Word documents it makes, unless the user names another skill or style. Their text is
  * in ../skills/<name>/SKILL.md (adapted from Anthropic's skills, Impeccable and PPT Master: ../skills/NOTICE), carried
  * here through designSkillsText.ts, which scripts/make-design-skills.ts writes from them.
  *
@@ -23,7 +23,7 @@ export const DESIGN_SKILLS: readonly DesignSkill[] = DESIGN_SKILL_TEXTS;
 
 /** what the agent's instructions say of them (in their Skills section) */
 export const DESIGN_SKILLS_INSTRUCTION =
-  "Labib's design skills are there too: `labib-page-design` (any web page, `show_page` included), `labib-deck-design` (PowerPoint), `labib-sheet-design` (Excel) and `labib-word-design` (Word). Before you make or change one of those, read the skill that fits and follow it. They are the default: when the user names another skill, a template or a style, theirs wins.";
+  "Labib's design skills are there too: `labib-page-design` (any web page, `show_page` included), `labib-app-design` (an app in Jadawel), `labib-deck-design` (PowerPoint), `labib-sheet-design` (Excel) and `labib-word-design` (Word). Before you make or change one of those, read the skill that fits and follow it. They are the default: when the user names another skill, a template or a style, theirs wins.";
 
 /** the record, in the skills folder: each skill Labib put there, with the hash of what it wrote */
 export const DESIGN_SKILLS_RECORD = '.labib-design-skills.json';

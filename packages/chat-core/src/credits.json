@@ -80,7 +80,7 @@
     "name": "Anthropic Agent Skills",
     "by": "Anthropic",
     "url": "https://github.com/anthropics/skills",
-    "used": "Labib's design skills for agents (labib-page-design, labib-sheet-design, labib-word-design, labib-deck-design) adapt the frontend-design, xlsx, docx and pptx skills, with Labib's Arabic and right-to-left rules added.",
+    "used": "Labib's design skills for agents (labib-page-design, labib-app-design, labib-sheet-design, labib-word-design, labib-deck-design) adapt the frontend-design, xlsx, docx and pptx skills, with Labib's Arabic and right-to-left rules added.",
     "license": "Apache-2.0",
     "licenseFile": "Apache-2.0.txt"
   },

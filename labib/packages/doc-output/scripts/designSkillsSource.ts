@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** the skills, in the order agents are told of them */
-export const DESIGN_SKILL_NAMES = ['labib-page-design', 'labib-deck-design', 'labib-sheet-design', 'labib-word-design'] as const;
+export const DESIGN_SKILL_NAMES = ['labib-page-design', 'labib-app-design', 'labib-deck-design', 'labib-sheet-design', 'labib-word-design'] as const;
 
 const skills = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills');
 

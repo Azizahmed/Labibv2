@@ -176,7 +176,13 @@ export function applyEvent(card: { id: string; kind: string; title?: string; pro
       let label = ev.label?.trim();
       let on = '';
       let itemName = '';
-      if (card.kind !== 'ui') {
+      if (card.kind === 'screens') {
+        // the card's own two buttons: this one, or the bot's pick
+        if (ev.action === 'choose' && ev.item) {
+          itemName = String(items(props)[find(ev.item)]!.title);
+          on = ` on ${quote(itemName)} (item ${ev.item})`;
+        } else if (ev.action !== 'any' || ev.item) throw new Error(`No button "${ev.action}" on this card`);
+      } else if (card.kind !== 'ui') {
         // a card's own button, or one on an item: check it is there, and use its own words
         const own = Array.isArray(props.actions) ? (props.actions as { id: string; label: string }[]) : [];
         if (ev.item) {
