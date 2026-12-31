@@ -136,6 +136,25 @@
 .lb.choose .plan.held .porch { background: var(--soft); margin: -24px -22px 6px; }
 .lb.choose .plan.held .chip { background: var(--moss); color: var(--raised); }
 
+/* ---- reports to support ---- */
+.act-title { font-size: 21px; line-height: 1.5; letter-spacing: 0; }
+.act-line { margin-bottom: 10px; color: var(--ink-2); font-size: 15px; }
+.act-line .email { color: var(--deep); font-weight: 600; }
+.acct .field textarea, .acct .field select { font-size: 16px; }
+.report { border-top: 1px solid var(--line); }
+.report summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding-block: 14px; cursor: pointer; }
+.report summary small { display: block; color: var(--muted); font-size: 13px; }
+.box > h2 + .report { margin-top: 12px; }
+.report form { padding-bottom: 18px; }
+.report ol { display: grid; gap: 8px; margin-bottom: 16px; }
+.report ol li { padding: 12px 16px; border-radius: 14px; background: var(--soft); }
+.report ol li[data-mine='true'] { background: var(--sunken); }
+.report ol small { color: var(--muted); font-size: 13px; }
+.report ol p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.box.code { padding-block: 6px; border-top: 0; }
+.box.code summary { font-weight: 700; }
+.box.code[open] { padding-bottom: 20px; }
+
 /* ---- the person ---- */
 .person { display: grid; gap: 4px; max-width: 560px; }
 .person .btn { justify-self: start; margin-top: 6px; min-height: 46px; padding-inline: 22px; }
@@ -151,7 +170,7 @@
 @media (max-width: 860px) {
   .acct-grid { grid-template-columns: minmax(0, 1fr); }
   .side { position: static; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; }
-  .side nav { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .side nav { grid-row: 2; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }
 @media (max-width: 700px) {
   .side nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }

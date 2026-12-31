@@ -240,6 +240,8 @@ export class PanelService {
       throw new PanelRefusal('badCode', 401);
     }
     await this.ctx.repo.panelOperators.update(row.id, { lastStep: step });
+    // only wrong codes count: a busy day's refunds never lock an operator out
+    this.codeLimit.forget(op.email);
   }
 
   /* ------------------------------------------------------------ staff */

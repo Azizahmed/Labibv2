@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmtDate, fmtDateTime, fmtSar } from '@/lib/api';
 import { ADMIN, actionText, computerState, fill, paymentStatus, planName, purposeText, standing, type AdminPlan } from '@/lib/adminWords';
+import { OPS } from '@/lib/opsWords';
 import { num, type Lang } from '@/lib/strings';
 
 /** What the operators' panel shows of customers, teams, payments and the audit log: tables, and a page for one customer or team. */
@@ -27,11 +28,11 @@ export interface TeamDetail {
 }
 type Open = (id: string) => void;
 
-const Pill = ({ text, tone }: { text: string; tone: string }) => <span className={`pill pill-${tone}`}>{text}</span>;
-const Item = ({ k, children, mono }: { k: string; children: React.ReactNode; mono?: boolean }) => <div className="spec-item"><small>{k}</small><strong className={mono ? 'mono' : undefined}>{children}</strong></div>;
-const OpenLink = ({ id, text, open }: { id: string; text: string; open: Open }) => <button type="button" className="link-btn" onClick={() => open(id)}><bdi>{text}</bdi></button>;
+export const Pill = ({ text, tone }: { text: string; tone: string }) => <span className={`pill pill-${tone}`}>{text}</span>;
+export const Item = ({ k, children, mono }: { k: string; children: React.ReactNode; mono?: boolean }) => <div className="spec-item"><small>{k}</small><strong className={mono ? 'mono' : undefined}>{children}</strong></div>;
+export const OpenLink = ({ id, text, open }: { id: string; text: string; open: Open }) => <button type="button" className="link-btn" onClick={() => open(id)}><bdi>{text}</bdi></button>;
 
-function Table({ lang, head, empty, children }: { lang: Lang; head: string[]; empty?: string; children: React.ReactNode[] }) {
+export function Table({ lang, head, empty, children }: { lang: Lang; head: string[]; empty?: string; children: React.ReactNode[] }) {
   if (children.length === 0) return <p className="field-hint">{empty ?? ADMIN[lang].none}</p>;
   return (
     <div className="data-table-wrap" tabIndex={0} role="group">
@@ -51,7 +52,7 @@ function Plan({ lang, plan }: { lang: Lang; plan: AdminPlan | null }) {
 }
 
 /** the way back to the list, and the name of who is shown: it takes the focus, since what was pressed is gone */
-function Top({ back, onBack, title, sub }: { back: string; onBack: () => void; title: string; sub: string }) {
+export function Top({ back, onBack, title, sub }: { back: string; onBack: () => void; title: string; sub: string }) {
   const h = useRef<HTMLHeadingElement>(null);
   useEffect(() => { h.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }, []);
   return (
@@ -169,7 +170,8 @@ export function TeamsTable({ lang, rows, open }: { lang: Lang; rows: TeamRow[]; 
   );
 }
 
-export function TeamPage({ lang, d, onBack, openCustomer }: { lang: Lang; d: TeamDetail; onBack: () => void; openCustomer: Open }) {
+/** `children`: what an owner can do for the team, after what is known */
+export function TeamPage({ lang, d, onBack, openCustomer, children }: { lang: Lang; d: TeamDetail; onBack: () => void; openCustomer: Open; children?: React.ReactNode }) {
   const c = ADMIN[lang];
   const x = d.team;
   return (
@@ -193,15 +195,16 @@ export function TeamPage({ lang, d, onBack, openCustomer }: { lang: Lang; d: Tea
           </tr>
         ))}
       </Table>
+      {children}
     </div>
   );
 }
 
-/** `open`: also whose payment it is, as a way to their page */
-export function PaymentsTable({ lang, rows, open }: { lang: Lang; rows: PaymentRow[]; open?: Open }) {
+/** `open`: also whose payment it is, as a way to their page; `refund`: the way to giving one back */
+export function PaymentsTable({ lang, rows, open, refund }: { lang: Lang; rows: PaymentRow[]; open?: Open; refund?: (p: PaymentRow) => void }) {
   const c = ADMIN[lang];
   return (
-    <Table lang={lang} head={[c.date, c.order, ...(open ? [c.customerEmail] : []), c.purpose, c.amount, c.status]}>
+    <Table lang={lang} head={[c.date, c.order, ...(open ? [c.customerEmail] : []), c.purpose, c.amount, c.status, ...(refund ? [OPS[lang].refund] : [])]}>
       {rows.map((p) => (
         <tr key={p.id}>
           <td>{fmtDateTime(p.at, lang)}</td>
@@ -210,6 +213,7 @@ export function PaymentsTable({ lang, rows, open }: { lang: Lang; rows: PaymentR
           <td>{purposeText(p.purpose, lang)}{p.plan ? <span className="sub">{planName(p.plan, lang)}</span> : null}</td>
           <td><strong>{fmtSar(p.amount, lang)}</strong>{p.refundedHalalas ? <span className="sub">{fill(c.refunded, { amount: fmtSar(p.refundedHalalas, lang) })}</span> : null}</td>
           <td><Pill {...paymentStatus(p.status, lang)} />{p.notApplied ? <> <Pill text={c.notApplied} tone="warn" /></> : null}</td>
+          {refund ? <td>{p.status === 'approved' && !p.refundedHalalas ? <button type="button" className="button button-outline button-sm" onClick={() => refund(p)}>{OPS[lang].refund}</button> : null}</td> : null}
         </tr>
       ))}
     </Table>

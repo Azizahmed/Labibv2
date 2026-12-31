@@ -170,7 +170,7 @@ export class OpsActs {
         x(`دخل العميل إلى حسابه ${sessions.length} مرة، وآخر نشاط ظاهر ${last ? d(last) : 'غير معروف'}`, `The customer signed in ${sessions.length} times; last seen ${last ? d(last) : 'unknown'}`),
         x(`مدفوعات أخرى ناجحة لنفس العميل: ${others}`, `Other successful payments by the same customer: ${others}`),
         p.meta.refund ? x(`أُعيد إليه ${sar(p.meta.refund.amountHalalas)} في ${d(p.meta.refund.at)}`, `${sar(p.meta.refund.amountHalalas)} was refunded on ${d(p.meta.refund.at)}`) : x('لم يُعد المبلغ من جهتنا', 'We have not refunded it'),
-        x(`شروط الاستخدام وسياسة الاسترجاع: ${this.ctx.config.webUrl}/terms/ و${this.ctx.config.webUrl}/refunds/`, `Terms and refund policy: ${this.ctx.config.webUrl}/en/terms/ and ${this.ctx.config.webUrl}/en/refunds/`),
+        x(`شروط الاستخدام وسياسة الاسترجاع: ${this.ctx.config.webUrl}/legal/terms/ و${this.ctx.config.webUrl}/legal/refunds/`, `Terms and refund policy: ${this.ctx.config.webUrl}/en/legal/terms/ and ${this.ctx.config.webUrl}/en/legal/refunds/`),
       ].join('\n');
     };
     return { ar: say('ar'), en: say('en') };

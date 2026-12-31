@@ -5,7 +5,7 @@ import type { Services } from '../services';
 import { MoveRefusal } from '../services/moves';
 import { PanelMoves } from './moves';
 import { mountOpsApi } from '../ops/api';
-import { isKind, KINDS, mayRead, mayWrite } from '../ops/kinds';
+import { isKind, KINDS, kindOf, mayRead, mayWrite } from '../ops/kinds';
 import { allowed, can, FreeRefusal, PanelRefusal, type Operator } from './service';
 
 const KIND_NAMES = Object.keys(KINDS).filter(isKind);
@@ -109,6 +109,8 @@ export function mountAdminApi(app: Hono<any>, s: Services, m: AdminApiMount): vo
     email: op.email, role: op.role, totpEnrolled: await panel.enrolled(op.email),
     // what this role may do, for the page to show no button that is refused
     can: allowed(op.role), reads: KIND_NAMES.filter((k) => mayRead(op.role, k)), writes: KIND_NAMES.filter((k) => mayWrite(op.role, k)),
+    // and what each record it reads is made of, so the page's forms are the server's own list
+    kinds: Object.fromEntries(KIND_NAMES.filter((k) => mayRead(op.role, k)).map((k) => [k, kindOf(k)])),
     computeProvider: ctx.config.COMPUTE_PROVIDER,
     publicUrl: ctx.config.publicUrl,
   })));

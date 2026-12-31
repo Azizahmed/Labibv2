@@ -233,6 +233,17 @@ describe('who gets in', () => {
     expect([r.status, r.json.error.code]).toEqual([429, 'tooManyCodes']);
   });
 
+  it('counts wrong codes only: a right one starts the count again', async () => {
+    const h = await start();
+    await withPassword(h, OWNER);
+    const code = await enrol(h, OWNER);
+    for (let i = 0; i < 4; i += 1) {
+      expect((await login(h, { code: wrongFor(code()) })).status).toBe(401);
+      expect((await login(h, { code: code() })).status).toBe(200);
+      h.advance(30_000);
+    }
+  });
+
   it('enrols only listed operators, once unless told to replace', async () => {
     const h = await start();
     await expect(panelEnrolCommand(h.services, ['stranger@example.com'])).rejects.toThrow(/PANEL_OPERATORS/);

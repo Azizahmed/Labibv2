@@ -11,7 +11,7 @@ export interface AdminSession {
   token: string;
   panelToken: string;
   email: string;
-  role: 'owner' | 'viewer';
+  role: 'owner' | 'viewer' | 'support' | 'finance' | 'tech';
   totpEnrolled: boolean;
 }
 

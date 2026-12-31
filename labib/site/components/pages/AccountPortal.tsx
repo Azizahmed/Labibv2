@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OverviewView, PaymentsView, PlanView, ProfileView, Side, type Backup, type Interval, type Overview, type Payment, type PlanPreview } from '../AccountParts';
+import { ChangeEmail, DiscountCode, SupportView } from '../AccountSupport';
 import { Footer, Header } from '../Chrome';
 import { Mark } from '../Mark';
 import { SignIn } from '../SignIn';
@@ -16,7 +17,7 @@ import { refusalText } from '@/lib/billingWords';
 import type { Lang } from '@/lib/strings';
 import { EMAIL_WORDS } from '@/lib/verifyEmail';
 
-const PARTS: AccountPart[] = ['overview', 'plan', 'billing', 'profile'];
+const PARTS: AccountPart[] = ['overview', 'plan', 'billing', 'support', 'profile'];
 /** coming back to the page (from the payment, say) reads the account again, at most this often */
 const STALE_MS = 20_000;
 
@@ -211,9 +212,10 @@ export function AccountPortal({ lang, faces }: { lang: Lang; faces: string[] }) 
                   onEnded={() => void refresh(token!)}
                 />
                 {part === 'overview' ? <OverviewView lang={lang} data={data} voice={voice} photos={photos} faces={faces} backups={backups} busy={busy} heading={heading} onPart={go} onStart={() => void start()} onRepair={(k) => void repair(k)} onBackups={showBackups} />
-                  : part === 'plan' ? <PlanView lang={lang} sub={sub} voice={voice} photos={photos} faces={faces} interval={interval} preview={preview} busy={busy} heading={heading} onInterval={(i) => { setInterval(i); setPreview(null); }} onPick={pick} onConfirm={() => void confirmChange()} onBack={() => setPreview(null)} onRenewal={(c) => void renewal(c)} onOwed={() => pay('/v1/billing/pay')} onBuy={(x) => pay(`/v1/${x}/checkout`)} />
+                  : part === 'plan' ? <PlanView code={<DiscountCode lang={lang} token={token!} />} lang={lang} sub={sub} voice={voice} photos={photos} faces={faces} interval={interval} preview={preview} busy={busy} heading={heading} onInterval={(i) => { setInterval(i); setPreview(null); }} onPick={pick} onConfirm={() => void confirmChange()} onBack={() => setPreview(null)} onRenewal={(c) => void renewal(c)} onOwed={() => pay('/v1/billing/pay')} onBuy={(x) => pay(`/v1/${x}/checkout`)} />
                     : part === 'billing' ? <PaymentsView lang={lang} payments={payments} heading={heading} />
-                      : <ProfileView lang={lang} account={data.account} busy={busy} heading={heading} onSave={(n, p) => void save(n, p)} />}
+                      : part === 'support' ? <SupportView lang={lang} token={token!} heading={heading} />
+                        : <><ProfileView lang={lang} account={data.account} busy={busy} heading={heading} onSave={(n, p) => void save(n, p)} />{data.account.emailVerified === false ? null : <ChangeEmail lang={lang} token={token!} email={data.account.email} />}</>}
               </div>
             </div>
           )}

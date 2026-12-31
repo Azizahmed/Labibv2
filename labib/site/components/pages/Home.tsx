@@ -18,6 +18,7 @@ import { Support, Words } from '../Words';
 import { counts, faceSrc, readStarter, readTeams, type Team, type TeamAgent } from '@/lib/catalogue';
 import { deviceName, DEVICES } from '@/lib/devices';
 import { FACTS } from '@/lib/facts';
+import { faqParams, QUESTIONS } from '@/lib/faq';
 import { PERSONAL } from '@/lib/plans';
 import { CLOTH } from '@/lib/sadu';
 import { DOWNLOADS, href, teamPath } from '@/lib/site';
@@ -279,7 +280,6 @@ function Devices({ lang }: { lang: Lang }) {
 }
 
 function Questions({ lang }: { lang: Lang }) {
-  const params = { minutes: FACTS.freeVoiceMinutes, days: FACTS.refundDays };
   return (
     <section id="faq" aria-labelledby="faq-title">
       <div className="wrap faq">
@@ -287,7 +287,7 @@ function Questions({ lang }: { lang: Lang }) {
           <Crest id="faq" />
           <div className="words"><h2 id="faq-title">{t(lang, 'faq.title')}</h2><p><Words text={t(lang, 'faq.sub')} parts={{ email: <Support /> }} /></p><span className="niche" aria-hidden="true"><Mark /></span></div>
         </div>
-        <div>{(['free', 'ai', 'apps', 'data', 'hosting', 'arabic', 'os', 'cancel'] as const).map((q) => <details key={q}><summary><span>{t(lang, `faq.${q}.q`)}</span><Icon name="plus" size={20} /></summary><p>{t(lang, `faq.${q}.a`, params)}</p></details>)}</div>
+        <div>{QUESTIONS.map((q) => <details key={q}><summary><span>{t(lang, `faq.${q}.q`)}</span><Icon name="plus" size={20} /></summary><p>{t(lang, `faq.${q}.a`, faqParams)}</p></details>)}</div>
       </div>
     </section>
   );

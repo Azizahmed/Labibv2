@@ -16,4 +16,6 @@ export class RateLimiter {
     if (cur.n > this.limit) return { ok: false, retryAfter: Math.max(1, Math.ceil((cur.windowStart + this.windowMs - t) / 1000)) };
     return { ok: true };
   }
+  /** What was counted for a key no longer counts (its holder has just shown who they are). */
+  forget(key: string): void { this.hits.delete(key); }
 }

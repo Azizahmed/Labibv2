@@ -8,7 +8,7 @@ import { Sadu } from './Sadu';
 import { ThemeButton } from './ThemeButton';
 import { Support } from './Words';
 import { STRIP } from '@/lib/sadu';
-import { href, LEGAL_DOCS, otherHref } from '@/lib/site';
+import { HELP_PAGES, href, LEGAL_DOCS, otherHref } from '@/lib/site';
 import { t, type Lang } from '@/lib/strings';
 
 /** the year in the footer: Gregorian, Latin digits, fixed at build time */
@@ -65,6 +65,7 @@ export function Footer({ lang }: { lang: Lang }) {
           <ul>
             <li><a href={href(lang, '/pricing/')}>{t(lang, 'nav.plans')}</a></li>
             <li><a href={href(lang, '/download/')}>{t(lang, 'nav.download')}</a></li>
+            {HELP_PAGES.map((p) => <li key={p}><a href={href(lang, `/${p}/`)}>{t(lang, `${p}.title`)}</a></li>)}
             {LEGAL_DOCS.map((d) => <li key={d}><a href={href(lang, `/legal/${d}/`)}>{t(lang, `legal.${d}`)}</a></li>)}
             <li><a href={href(lang, '/licences/')}>{t(lang, 'licences.title')}</a></li>
           </ul>
