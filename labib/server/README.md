@@ -1,6 +1,6 @@
 # @labib/server
 
-Labib's thin backend (docs/PLAN.md, phase 5): accounts and sign-in, subscriptions (EdfaPay), the cloud computers (CranL sandboxes), teams, pairing.
+Labib's thin backend (docs/PLAN.md, phase 5): accounts and sign-in, subscriptions (EdfaPay), the cloud computers (containers on our own servers, or CranL sandboxes), teams, pairing.
 **It stores no chats and no memory**: each computer is the source of truth for its own data. The contract with the apps is
 [docs/contracts/backend-api.md](../../docs/contracts/backend-api.md); read it first.
 
@@ -14,7 +14,7 @@ src/
   db/                  tables.ts (the only tables), table.ts (the repository interface), memory.ts, pg.ts, repo.ts
   adapters/
     payment/           PaymentProvider: edfapay.ts (real), fake.ts
-    compute/           ComputerProvider: cranl.ts (real), fake.ts;  ComputerControl: control.ts (HTTP to the computer), fake.ts
+    compute/           ComputerProvider: host.ts (labib-hostd, the live one), cranl.ts, fake.ts;  ComputerControl: control.ts (HTTP to the computer), fake.ts
     messaging/         codes, invites, reset links, reminders: sndr.ts and cranl.ts (email, real), template.ts (how every email looks), a dev one that logs, one that refuses
   services/            auth, billing (the subscription engine), computers, teams, views (what the apps read)
   worker/worker.ts     the provisioning worker (a job queue in Postgres)
@@ -364,25 +364,27 @@ website's panel, in the language asked for (`?lang=`), remembered, or the browse
 | API and worker | app `labib-api`, Dockerfile path `Dockerfile.server`, port 8080 | `https://run.labib.bot` (CNAME `labib-api-mr8ehr.cranl.net`) |
 | Relay | app `labib-relay`, Dockerfile path `Dockerfile.relay`, port 8080 | `wss://relay.labib.bot` (CNAME `labib-relay-qit2np.cranl.net`) |
 | Database | `labib-db`, PostgreSQL 17 | internal host only, `DATABASE_URL` of `labib-api` |
-| Cloud computers | **Hostinger** `76.13.5.113` (not CranL): `labib-hostd` + `docker-socket-proxy` (compose project `labib-hostd`), image `labib-computer:latest` (with voxl), at most 1 computer of 1 CPU / 2500 MB | API `https://host1.labib.bot`; computers `https://<id>.c.labib.bot` (A records `host1`, `*.c`) |
+| Website | app `labib-site`, Dockerfile path `Dockerfile.site` | `https://labib.bot` |
+| Cloud computers, `oci1` | **Oracle**, Riyadh (not CranL): `labib-hostd`, computers up to Pro | API `https://oci1.labib.bot`; computers `https://<id>.oci1.c.labib.bot` |
+| Cloud computers, `host1` | **Hostinger** `76.13.5.113` (not CranL): `labib-hostd` + `docker-socket-proxy` (compose project `labib-hostd`), image `labib-computer:latest` (with voxl), at most 1 computer of 1 CPU / 2500 MB | API `https://host1.labib.bot`; computers `https://<id>.c.labib.bot` (A records `host1`, `*.c`) |
 
 DNS for `labib.bot` is at Namecheap (BasicDNS): two CNAME records, `run` and `relay`. CranL issues the certificates.
-Both apps build from the branch `live` of this repository, which moves up to `main` when the owner says "publish" (root `AGENTS.md`, Rules). CranL builds with the Dockerfile's own folder as the context, which is why both Dockerfiles are at the root.
+The three apps build from the branch `live` of this repository, which moves up to `main` when the owner says "publish" (root `AGENTS.md`, Rules). CranL builds with the Dockerfile's own folder as the context, which is why their Dockerfiles are at the root.
 The secrets (`SERVER_SECRET`, `CONNECT_TICKET_SECRET_HEX`, `RELAY_TOKEN`; the relay's `CONNECT_TICKET_PUBLIC_KEY_HEX` and `BACKEND_TOKEN`) live only in each app's environment on CranL.
 
-**This is a test deploy**: `NODE_ENV=development`, `PAYMENT_PROVIDER=fake`, `OTP_SENDER=dev` (sign-in codes appear in the app's log on CranL), `TRUST_PROXY=1`,
-`COMPUTE_PROVIDER=host` with `COMPUTE_HOSTS` (host1; its token is the host's `HOSTD_TOKEN` in `/srv/labib/hostd.env`) and `TEST_CHECKOUT_EMAILS` (Aziz's
-account only): that account's checkout opens the test page (Pay (test)), which creates a real computer on host1. Everyone else's checkout goes nowhere.
+**This is a test deploy**: `NODE_ENV=development`, `PAYMENT_PROVIDER=fake`, `OTP_SENDER=email` (sign-in codes go out through SNDR), `TRUST_PROXY=1`,
+`COMPUTE_PROVIDER=host` with `COMPUTE_HOSTS` (each host's token is its `HOSTD_TOKEN` in `/srv/labib/hostd.env`) and `TEST_CHECKOUT_EMAILS` (the owner's
+accounts only): their checkout opens the test page (Pay (test)), which creates a real computer. Everyone else's checkout goes nowhere.
 On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20-labib-computers.conf` and `21-labib-hostd.conf`, certificates in
-`/etc/nginx/labib/certs` (acme.sh, renewed by the host's daily cron), `labib-nginx-sync` (OpenRC), backups in `/srv/labib/backups`; see labib/hostd/README.md. Production needs the EdfaPay keys, an email or SMS sender for the codes, a CranL key for sandboxes, and `NODE_ENV=production`.
+`/etc/nginx/labib/certs` (acme.sh, renewed by the host's daily cron), `labib-nginx-sync` (OpenRC), backups in `/srv/labib/backups`; see labib/hostd/README.md. Production needs the EdfaPay keys and `NODE_ENV=production` (docs/EDFAPAY-READY.md).
 
 ## How it works, briefly
 
 - **Sign-in**: the app opens `/sign-in?challenge&state&redirect`; the page offers Google (when its keys are set), then an email and its code; the grant goes back through the deep link; the app redeems it at `/v1/auth/token` with its PKCE verifier.
 - **Whose email it is**: a sign-up with a password proves nothing about its email (`accounts.emailVerified` is false). Whatever is meant for an address (invites, join requests, the operator list, a free plan given by email) asks for `emailVerified` before it trusts `account.email`; so must anything new. It is proved by Google or a code (`services/auth.ts`, contract 2.1; `test/verifiedEmail.test.ts`).
 - **Emails people cause** are limited per address, per sender and per client address (`auth.ts`, `teams.ts`, `http/app.ts`; the invite limits are in memory, per process), and logs never hold an address.
-- **Billing engine**: EdfaPay has hosted checkout, webhooks and a saved-card token, but no subscriptions, so `services/billing.ts` is the engine: periods, trial, renewal by charging the card token, a 3-day grace then on hold, upgrades with proration, scheduled downgrades, cancel at the period's end, one-day keep after the plan ends, refunds.
-- **Computers**: a paid plan queues `computer.create`; the worker creates the sandbox, publishes its port, and bootstraps the computer through its control API. Idle computers are paused; a request wakes them; an ended plan stops the computer and deletes it a day later.
+- **Billing engine**: EdfaPay has hosted checkout, webhooks and a saved-card token, but no subscriptions, so `services/billing.ts` is the engine: periods, trial, renewal by charging the card token, a 3-day grace then on hold, upgrades with proration, scheduled downgrades, cancel at the period's end, `KEEP_DAYS_AFTER_END` (60) days kept after the plan ends, refunds.
+- **Computers**: a paid plan queues `computer.create`; the worker creates the computer, publishes its port, and bootstraps the computer through its control API. Idle computers are paused; a request wakes them; an ended plan stops the computer and deletes it 60 days later.
 - **Worker**: `jobs` table, claimed with `FOR UPDATE SKIP LOCKED`; retries with backoff; periodic work is queued once per time slot, so several processes can run it. Run the API and worker together (default) or `RUN_WORKER=0` on API-only instances plus a separate worker process.
 - **Security**: per-address and per-account rate limits (in memory, per process: put an edge limit in front for more), one-time codes and grants stored hashed, session tokens stored as SHA-256, webhooks verified over the raw body, CSP with nonces on every page, secrets only from the environment. Computers authenticate with HMAC-derived tokens that are never stored.
 
@@ -390,5 +392,5 @@ On host1: `/srv/labib/hostd-deploy` (compose), nginx sites `/etc/nginx/http.d/20
 
 Real: every route of the contract except the ones below; the EdfaPay and CranL adapters (written from their public docs, **never run against the live services**: see the assumptions in the headers of `edfapay.ts` and `cranl.ts` and section 8 of the contract); the Postgres repository (tested against Postgres 17).
 
-Not done: SMS; an email service run against the live CranL (written from its public API document); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); an admin panel (refunds and suspensions are service methods).
+Not done: SMS; CranL's own email service run live (written from its public API document; the live one is SNDR); VAT invoices come from EdfaPay (the owner's decision), but its API returns no invoice or receipt link to show on the account page yet (`adapters/payment/edfapay.ts`, "VAT invoices"); EdfaPay's older hash-signed API (this is the v2 JSON one); refunds from the operators' panel (they are the `refund` command).
 Transactions: each repository call is atomic, a flow across several is not (a webhook that fails halfway forgets its delivery so the gateway's retry redoes it; the steps are written to be repeatable).

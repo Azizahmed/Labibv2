@@ -218,15 +218,15 @@ Each package is private ESM, run as source, and tested with `pnpm --filter @labi
 | Backend `labib-api` and its worker | `labib/server`, built from `Dockerfile.server` | CranL, `run.labib.bot` |
 | Relay `labib-relay` | `labib/relay`, built from `Dockerfile.relay` | CranL, `relay.labib.bot`. **One instance only**, because its rooms live in memory |
 | Database | Postgres 17, `labib-db` | CranL, internal |
-| `labib-hostd` | `labib/hostd`, built from `Dockerfile.hostd`, with `deploy/` | Hostinger `76.13.5.113`, `host1.labib.bot` (settings in `/srv/labib/hostd.env`) |
-| Cloud computers | `labib/images/computer` plus `apps/headless` | Containers `lc-<id>` at `<id>.c.labib.bot`, one at a time within Hostinger's memory |
+| `labib-hostd` | `labib/hostd`, built from `Dockerfile.hostd`, with `deploy/` | Oracle in Riyadh, `oci1.labib.bot`, and Hostinger `76.13.5.113`, `host1.labib.bot` (settings in `/srv/labib/hostd.env` on each) |
+| Cloud computers | `labib/images/computer` plus `apps/headless` | Containers `lc-<id>`: at `<id>.oci1.c.labib.bot` on `oci1`, at `<id>.c.labib.bot` on `host1` (one at a time within its memory) |
 
 **Backend** (`labib/server`):
 - Built with Hono, zod and `pg`, run through `tsx` with no build step. All routes are in `src/http/app.ts` (`/v1/*` plus HTML pages). The contract is `docs/contracts/backend-api.md`.
 - Adapters are chosen by setting:
   - `COMPUTE_PROVIDER=host|cranl|fake`, with `COMPUTE_HOSTS` listing the hosts.
   - `PAYMENT_PROVIDER=edfapay|fake`.
-  - `OTP_SENDER=dev|none`. **No real SMS or email sender exists yet.**
+  - `OTP_SENDER=email|dev|none`. Live, codes go out by email through SNDR (`adapters/messaging/sndr.ts`). There is no SMS.
 - Tables are created at startup (`CREATE TABLE IF NOT EXISTS`); there are no migration files.
 - Local run: `cp .env.example .env`, then either set `MEMORY_DB=1` or point at a Postgres, then `pnpm --filter @labib/server dev`. Sign-in codes are printed in the log.
 - The EdfaPay and CranL adapters have never been run against the live services.

@@ -34,8 +34,8 @@ Plurals use the six Arabic forms `_zero _one _two _few _many _other`, read with 
 
 ## Voice
 
-- Arabic speech uses Nabra Saudi (82M, or 7M for small and fast). English uses Kokoro. See `MAP.md` §7.
-- Arabic text is phonemized through `nabraText.ts`. Test new spoken strings by listening to them, not just by reading them.
+- Labib's server speaks, in Arabic and English. No voice runs on the device since 2026-12-28. See `MAP.md` §7.
+- Test new spoken strings by listening to them, not just by reading them.
 
 ## Done when
 

@@ -11,7 +11,7 @@ Per meeting under `<dataDir>/labib-meetings/<id>/` (where `<id>` matches `/^mtg_
 - `transcript.jsonl` — append-only JSON lines of `MeetingSegment` (`id`, `atMs`, `speaker`, `speakerName?`, `text`, `lang?`, `note?`), mode `0o600`. Corrupt trailing lines from crashes are ignored on reload.
 - Deleted meetings move to `<dataDir>/labib-meetings/.trash/<id>.<ts>`.
 
-## Protocol Methods & Events (`packages/protocol/src/wire.ts`)
+## Protocol Methods & Events (`packages/protocol/src/meetings.ts`, joined in `wire.ts`)
 - `meetings.list` (`{ query?, botId? }` → `{ items: MeetingSummary[] }`)
 - `meetings.get` (`{ id }` → `Meeting`)
 - `meetings.start` (`MeetingStartInput` → `Meeting`)

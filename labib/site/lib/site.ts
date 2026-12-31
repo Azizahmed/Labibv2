@@ -20,8 +20,8 @@ export const WEB_APP = { url: `${SITE.api}/app`, label: `${new URL(SITE.api).hos
 const RELEASES = 'https://github.com/Azizahmed/labib-releases/releases/latest/download';
 export const DOWNLOADS = {
   windows: { url: `${RELEASES}/Labib-Setup-x64.exe`, file: 'Labib-Setup-x64.exe', mb: 160 },
-  mac: { url: `${RELEASES}/Labib-arm64.dmg`, file: 'Labib-arm64.dmg', mb: 180 },
-  macIntel: { url: `${RELEASES}/Labib-x64.dmg`, file: 'Labib-x64.dmg', mb: 190 },
+  mac: { url: `${RELEASES}/Labib-arm64.dmg`, file: 'Labib-arm64.dmg', mb: 170 },
+  macIntel: { url: `${RELEASES}/Labib-x64.dmg`, file: 'Labib-x64.dmg', mb: 180 },
   linux: { url: `${RELEASES}/labib_amd64.deb`, file: 'labib_amd64.deb', mb: 150 },
   appImage: { url: `${RELEASES}/Labib-x86_64.AppImage`, file: 'Labib-x86_64.AppImage', mb: 190 },
   android: { url: `${RELEASES}/Labib-arm64-v8a.apk`, file: 'Labib-arm64-v8a.apk', mb: 30 },
