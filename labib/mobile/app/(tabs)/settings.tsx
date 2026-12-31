@@ -19,6 +19,7 @@ import { useApp, useWords } from '../../src/ui/hooks';
 import { Icon, type IconName } from '../../src/ui/Icon';
 import { AppText, Button, Dot, Header, Row, Screen, SearchPill, Section, Switch } from '../../src/ui/kit';
 import { useShown } from '../../src/ui/workspaceHooks';
+import { BrakeSection } from '../../src/ui/BrakeSection';
 import { MuteRow } from '../../src/ui/WorkspaceSheet';
 import { PERSONAL_ID, workspaceName } from '../../src/core/workspaces';
 import { space, useTheme } from '../../src/ui/theme';
@@ -95,7 +96,8 @@ export default function Settings() {
 
   const anyMatched = showComputer || showComputers || showShares || showTeam || showGroups || showApps || showTasks || showWs
     || matchedTeams.length > 0 || matchedThemes.length > 0 || showVoice || matchedLangs.length > 0
-    || showPushOn || showPushPrev || showDelete || showVersion || showUpdate;
+    || showPushOn || showPushPrev || showDelete || showVersion || showUpdate
+    || match(t('brake.stop'), t('brake.start'));
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -121,6 +123,8 @@ export default function Settings() {
             ) : null}
           </Section>
         ) : null}
+
+        <BrakeSection match={match} />
 
         {showTeam || showGroups || showApps || showTasks ? (
           <Section>
