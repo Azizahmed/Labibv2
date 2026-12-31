@@ -37,6 +37,7 @@ const RULES: [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Goal on hold: (.+)$/s, (m) => `الهدف معلّق: ${m[1]}`],
   [/^Goal paused: it (.+)\. Resume it to carry on\.$/s, (m) => `أُوقف الهدف مؤقتا: ${whyAr(m[1]!)}. استأنفه للمتابعة.`],
   [/^Stopped\.$/, () => 'أُوقف.'],
+  [/^Paused: today’s limit on automatic work is used up\.$/, () => 'توقف مؤقتا: اكتمل الحد اليومي للعمل التلقائي.'],
 ];
 
 /** A room's system line in `lang`: in Arabic each one the core wrote, anything else as it came; English as given. */

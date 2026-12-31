@@ -32,7 +32,7 @@ import { MEMBER_MONTHLY_HALALAS, PLAN_MONTHLY_HALALAS, sarPrice } from '@labib/u
 
 type CloudHandlers = Pick<Handlers,
   | 'cloudAccount.status' | 'cloudAccount.signIn' | 'cloudAccount.finishSignIn' | 'cloudAccount.signOut' | 'cloudAccount.checkout'
-  | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' | 'cloudAccount.extras' | 'cloudAccount.buyExtra' | 'cloudAccount.jadawelPage' // LABIB
+  | 'cloudAccount.report' | 'cloudAccount.emailCode' | 'cloudAccount.confirmEmail' | 'cloudAccount.extras' | 'cloudAccount.buyExtra' | 'cloudAccount.jadawelPage' // LABIB
   | 'cloudAccount.portal' | 'cloudAccount.accountPage' | 'cloudAccount.previewPlanChange' | 'cloudAccount.changePlan' | 'cloudAccount.cancelPlanChange' | 'cloudAccount.startTeamAgain'
   // LABIB: the typed handler list needs Labib's routes (#14, #20)
   | 'cloudAccount.pair' | 'cloudAccount.pairPhone' | 'cloudAccount.devices' | 'cloudAccount.removeDevice' | 'cloudAccount.phonesChanged' | 'cloudAccount.connection' | 'cloudAccount.forgetLink' | 'cloudAccount.desktopLink' | 'cloudAccount.start'
@@ -481,6 +481,7 @@ export function createCloudHandlers(g: MockGateway): CloudHandlers {
       return { checkoutUrl: 'https://checkout.dodopayments.com/mock', sessionId: 'cks_mock' };
     },
     // LABIB
+    'cloudAccount.report': () => ({ ref: 'S-1001' }),
     'cloudAccount.emailCode': () => ({ state: 'sent' as const, wait: 30 }),
     'cloudAccount.confirmEmail': (p) => {
       if (emailKnob === 'password' && (!p.password || p.password === 'wrong')) return { state: 'password' as const };

@@ -516,7 +516,8 @@ export class ChatService {
   /** `quiet`: no "done" notification when the turn ends (a routine that only keeps its result in the chat) */
   /** `device`: who sent it (the gateway's device id), which a `clientId` is that device's own for */
   /** `waits`: it waits for a turn running there instead of cutting in (a task handed over from another chat) */
-  send(p: MethodParams<'chat.send'>, via: Via = 'desktop', opts: { quiet?: boolean; device?: string; from?: Message['from']; preface?: string; hop?: number; routine?: Message['routine']; waits?: boolean; handoff?: HandoffPending /* LABIB */ } = {}): { userMessage: Message; agentMessageId: string } {
+  /** LABIB: `asked`: the person started this routine or workflow with their own click, so the brake doesn't hold it */
+  send(p: MethodParams<'chat.send'>, via: Via = 'desktop', opts: { quiet?: boolean; device?: string; from?: Message['from']; preface?: string; hop?: number; routine?: Message['routine']; waits?: boolean; handoff?: HandoffPending /* LABIB */; asked?: boolean /* LABIB */ } = {}): { userMessage: Message; agentMessageId: string } {
     // a stopped version (the version policy) takes no turns, from the app, Telegram or a routine
     this.ctx.s.appUpdate?.assertWorking();
     // sent again by a device whose connection dropped before the answer (or whose app was closed meanwhile, or after
@@ -529,6 +530,9 @@ export class ChatService {
     }
     // LABIB: Labib's home is elsewhere (sync/home.ts): refused before anything is kept or queued
     if (this.ctx.s.home?.away) throw homeElsewhere(this.ctx.s.home);
+    // LABIB: agents stopped, or their day's limit used up: nothing they start by themselves goes in (labib/packages/outward)
+    const byItself = (via === 'routine' || via === 'bot') && !opts.asked;
+    if (byItself) this.ctx.s.brake.check();
     const thread = this.target(p);
     const bot = this.ctx.s.bots.require(thread.botId);
     const text = p.text ?? '';
@@ -600,6 +604,7 @@ export class ChatService {
       ...(opts.handoff ? { handoff: opts.handoff } : {}), // LABIB
     };
     this.ctx.s.analytics?.capture('message_sent', { via, agent: agentKind(bot.providerId), attachments: attachments.length, images: p.images?.length ?? 0 });
+    if (byItself) this.ctx.s.brake.started(); // LABIB
     this.start(thread.id, job);
     const result = { userMessage: structuredClone(userMsg), agentMessageId: job.agentMessageId };
     if (sentKey) this.sentIds.note(sentKey, { at: now, threadId: thread.id, userMessageId: userMsg.id, agentMessageId: job.agentMessageId, userMessage: lightMessage(userMsg) });
@@ -2869,10 +2874,10 @@ export class ChatService {
 
   /* ------------------------------------------------------- cancel / close */
 
-  /** Every thread's running and queued turns (this version was stopped: AppuBot only updates now). */
-  async cancelAll(): Promise<void> {
+  /** Every thread's running and queued turns (this version was stopped: AppuBot only updates now). `held`: what waits for a usage limit too (LABIB: Stop all agents) */
+  async cancelAll(o: { held?: boolean } = {}): Promise<void> {
     // LABIB: what only waits for a place while this computer stops for a moment goes on waiting (`drainForStop`)
-    const busy = [...this.runs.values()].filter((r) => r.inflight || (r.queue.length && !(this.closing && r.waitsSince !== undefined))).map((r) => r.threadId);
+    const busy = [...this.runs.values()].filter((r) => r.inflight || (o.held && r.held) /* LABIB */ || (r.queue.length && !(this.closing && r.waitsSince !== undefined))).map((r) => r.threadId);
     await Promise.all(busy.map((id) => this.cancel(id).catch((e) => this.ctx.log.warn(`cancelling ${id} failed`, errMsg(e)))));
   }
 

@@ -1532,6 +1532,13 @@ export const SettingsSchema = z.object({
    */
   undoSeconds: z.number().int().min(3).max(30).default(8),
   /**
+   * LABIB: the brake on what agents start by themselves (labib/packages/outward `Brake`, Settings › General): all of it
+   * stopped until the person starts it again, and how many such turns a day (0: no limit). What the person writes or
+   * runs is never held. The core reads both; no bot, limited device or team member can change them (handlers.ts).
+   */
+  agentsPaused: z.boolean().default(false),
+  dailyOwnRuns: z.number().int().min(0).max(5000).default(0),
+  /**
    * LABIB: the folders agents may use on this computer besides their own folder and working folder (Settings › Agent
    * capabilities › Folders, labib/packages/file-access): each for every agent, or only for the bots in `botIds`. The
    * core reads it and no bot can change it; a paired phone can't either (handlers.ts). The cloud computer ignores it.
@@ -1541,6 +1548,8 @@ export const SettingsSchema = z.object({
   }).default({ folders: [] }),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
+/** LABIB: the daily limits Settings › General offers (`Settings.dailyOwnRuns`; 0: none) */
+export const DAILY_OWN_RUNS_CHOICES = [0, 20, 50, 100, 200, 500] as const;
 /** LABIB: the countdowns Settings › General offers for outward actions (`Settings.undoSeconds`) */
 export const UNDO_SECONDS_CHOICES = [3, 5, 8, 10, 15, 30] as const;
 /** LABIB: the delays Settings › General offers for resting when idle (`Settings.rest.afterMinutes`) */

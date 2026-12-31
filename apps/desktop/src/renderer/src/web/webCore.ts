@@ -331,6 +331,7 @@ export class WebCore implements GatewayLike {
     'cloudAccount.checkout': (p) => this.act(() => this.api.checkout(p)),
     'cloudAccount.portal': (p) => ({ url: this.accountUrl(p.team), expiresAt: Date.now() + 60_000 }), // LABIB: the account page, signed in by the same cookie
     'cloudAccount.emailCode': async () => { const r = await this.act(() => this.api.emailCode()); if (r.state === 'verified' || r.state === 'sent') void this.refresh(); return r; }, // LABIB
+    'cloudAccount.report': (p) => this.act(() => this.api.report(p)), // LABIB
     'cloudAccount.confirmEmail': async (p) => {
       const { account, ...r } = await this.act(() => this.api.confirmEmail(p.code, p.password));
       // a read under way began before the code: one more after it

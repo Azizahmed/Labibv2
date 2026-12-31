@@ -4,7 +4,7 @@ import { botThreads, type Bot, type Group, type Thread } from '@appubot/protocol
 import { GROUP_TILE_MAX, GROUP_TILE_TURN_S, buildRoster, byPlace, folderOrder, groupTileLayout, inFolders, moveFolder, moveTo, placeOf, sameFolder, threadTitle } from '@appubot/chat-core';
 import { usePlaceWords } from '../../features/chat/PlaceBar'; // LABIB: a message that waits for a free place on the cloud computer
 import { botWaits } from '@appubot/chat-core'; // LABIB
-import { Clock } from '../ui/icons'; // LABIB
+import { Clock, PauseCircle, Play } from '../ui/icons'; // LABIB
 import { roleLine, rosterRoleWords } from '@labib/ui/appWords'; // LABIB: a row's role line in place of its last message (wave 2 item 3)
 // LABIB: Hire a team beside +, the bot wizard, and the icon rail with Settings in the account menu (Usage its own rail icon)
 import { AppsAdd, ChevronDown, ChevronRight, CircleArrowUp, Folder, FolderMinus, FolderOpen, FolderPlus, LogOut, Mail, Pencil, Pin, Plus, Settings, Smartphone, SquarePen, Trash2, UserPlus, Users } from '../ui/icons';
@@ -27,7 +27,8 @@ import { UpdateRow } from '../../features/update/UpdateRow';
 import { ComputerMenu } from '../../features/cloud/ComputerMenu';
 import { forgetCloud, useCloudLink } from '../../features/cloud/cloudClient';
 import { paywallStart, signOutOfCloud, useCloud } from '../../features/cloud/cloudAccount';
-import { emailSupport } from '../../features/support/support'; // LABIB: support is email only
+import { reportProblem } from '../../features/support/support'; // LABIB
+import { startAgents, stopAllAgents } from '../../features/support/brake'; // LABIB: Stop all agents
 import { BILLING_PLANS_TITLE, settingAnchorId, teamInviteTarget } from '../../features/settings/nav';
 import { accountPlan } from './accountMenu';
 import { PersonAvatar } from '../../features/cloud/CloudTeams';
@@ -655,6 +656,7 @@ function AccountButton({ down }: { down: boolean }) {
   const supported = useCloud((s) => s.supported !== false);
   const email = view?.signedIn ? view.account?.email : undefined;
   const name = view?.signedIn ? (view.account?.name ?? email) : undefined;
+  const paused = useStore((s) => !!s.settings?.agentsPaused); // LABIB
   const plan = accountPlan(view);
   const upgrade = () => {
     paywallStart.kind = plan.upgrade ?? 'personal';
@@ -669,7 +671,8 @@ function AccountButton({ down }: { down: boolean }) {
     ...planRows,
     ...(planRows.length ? ['separator' as const] : []),
     { label: t('labib.accountMenu.mobile'), icon: Smartphone, onSelect: () => ui.openModal({ kind: 'phone-app' }) },
-    { label: t('labib.support.email'), icon: Mail, onSelect: emailSupport }, // LABIB: support is email only (no Crisp chat)
+    { label: t('labib.report.title'), icon: Mail, onSelect: reportProblem }, // LABIB: a report to Labib's own support, an email signed out (no Crisp chat)
+    paused ? { label: t('labib.brake.start.agents'), icon: Play, onSelect: () => void startAgents() } : { label: t('labib.brake.stop'), icon: PauseCircle, onSelect: () => void stopAllAgents() }, // LABIB
     { label: t('common.settings'), icon: Settings, hint: <span dir="ltr" className="text-note text-muted">{shortcut(',')}</span> /* LABIB: the shortcut reads left to right in Arabic too */, onSelect: () => ui.openSettings() },
     ...(view?.signedIn ? ['separator' as const, { label: t('labib.accountMenu.logOut'), icon: LogOut, onSelect: () => { forgetCloud(); void signOutOfCloud(); } }] : []),
   ];

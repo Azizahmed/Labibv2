@@ -24,6 +24,7 @@ import { permissionChoice, toOfferedMode } from '@appubot/agent-runtime';
 import type { CoreCtx } from '../context';
 import { JsonFile } from '../store';
 import type { DataRecord, DataSource } from '../sync/dataSource'; // LABIB
+import { BRAKE_PAUSE } from './brake'; // LABIB
 import { errMsg, notFound, RpcError } from '../util';
 
 /** how many of the room's latest messages a member sees with the one it answers */
@@ -550,6 +551,16 @@ export class GroupsService {
       this.waiting.delete(g.id);
       return;
     }
+    // LABIB: agents stopped, or their day's limit used up: what the members pass each other stops here, and the room says why
+    const held = msgs.every((m) => m.from.kind === 'bot') ? this.ctx.s.brake.why() : null;
+    if (held) {
+      this.pending.delete(hold);
+      this.waiting.delete(g.id);
+      const on = this.chatGoal(this.require(g.id), chatId);
+      if (on?.status === 'active') this.pauseGoal(g.id, chatId, on, BRAKE_PAUSE[held]);
+      else this.note(this.require(g.id), chatId, held === 'paused' ? 'Stopped.' : 'Paused: today’s limit on automatic work is used up.');
+      return;
+    }
     const thread = this.threadFor(to.id, g, chatId);
     await this.fitThread(g, to.id, thread).catch((e) => this.ctx.log.warn(`group ${g.name}: putting ${to.name} on the group's model failed`, errMsg(e)));
     // stopped (or the group gone) meanwhile: nothing goes out
@@ -724,9 +735,13 @@ export class GroupsService {
     const members = this.members(g);
     const to = groupLead(g, members) ?? members[0];
     if (!to) return;
+    // LABIB: agents stopped, or their day's limit used up: the goal pauses until the person resumes it
+    const held = this.ctx.s.brake.why();
+    if (held) { this.pauseGoal(groupId, chatId, goal, BRAKE_PAUSE[held]); return; }
     // the nudge counts as one of the goal's messages, so a lead that keeps answering NO_REPLY still runs out
     const turns = goal.turns + 1;
     if (turns >= goal.maxTurns || (goal.until && Date.now() >= goal.until)) { this.pauseGoal(groupId, chatId, { ...goal, turns }, turns >= goal.maxTurns ? `used its ${goal.maxTurns} messages` : 'out of time'); return; }
+    this.ctx.s.brake.started(); // LABIB
     this.setChatGoal(groupId, chatId, { ...goal, turns, updatedAt: Date.now() });
     const now = Date.now();
     const msg: GroupMessage = { id: newId('gm'), groupId, ...(chatId !== groupId ? { chatId } : {}), from: { kind: 'system' }, text: `The goal isn't done yet: ${goal.objective}\nWhat's the next step? Hand it out with @Name, or call finish_goal if it's done or you need the user.`, mentions: [to.id], hop: 0, createdAt: now };

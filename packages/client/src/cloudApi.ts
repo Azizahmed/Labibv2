@@ -21,7 +21,8 @@ import {
   CloudVoiceAllowanceSchema, CloudVoiceCheckoutResponseSchema, CloudVoiceSpeakResponseSchema, CloudVoiceStreamLineSchema, type CloudVoiceStreamDone,
   type CloudVoiceAllowance, type CloudVoiceCheckoutResponse, type CloudVoiceSpeakRequest, type CloudVoiceSpeakResponse,
 } from '@appubot/protocol';
-import type { CloudEmailCode, CloudEmailConfirm } from '@appubot/protocol'; // LABIB: confirming the account's email
+import type { CloudEmailCode, CloudEmailConfirm, CloudReport, CloudReportRequest } from '@appubot/protocol'; // LABIB: confirming the account's email
+import { CloudReportSchema } from '@appubot/protocol'; // LABIB: a report to support
 import { CloudHomeResponseSchema, type CloudHomeRequest, type CloudHomeResponse } from '@appubot/protocol'; // LABIB: the home (docs/HOME-DESIGN.md)
 import { CloudRunnerSchema, CloudSealedSchema, type CloudRunner, type CloudRunnerRequest, type CloudSealed, type CloudSealedRequest } from '@appubot/protocol'; // LABIB
 // LABIB: team workspaces (labib/packages/workspaces): join codes, join requests, a team made as a workspace, its archive
@@ -150,6 +151,8 @@ export class CloudApi {
       throw e;
     }
   }
+  /** a report to Labib's support from the app; the answer comes by email and on the account's page */
+  report(p: CloudReportRequest): Promise<CloudReport> { return this.call('POST', '/support/reports', CloudReportSchema, { ...p, channel: 'app' }); }
   /** that code, and the account's password where it has one; `account`: as it is once confirmed */
   async confirmEmail(code: string, password?: string): Promise<CloudEmailConfirm & { account?: CloudAccount }> {
     try {

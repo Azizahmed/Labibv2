@@ -16,6 +16,7 @@ import { useThisComputer } from '../../cloud/thisComputer';
 import { here, st } from '../settingsWords'; // LABIB: the lid's error in the interface's language (العربية 6)
 // LABIB: resting when idle (labib/packages/hibernate), this computer's own setting, drawn with these settings parts
 import { RestGroup } from '@labib/ui/RestSetting';
+import { BrakeSettings } from '../../support/brake'; // LABIB
 import { FullAccessNote, UndoSettingRow } from '@labib/ui/notices'; // LABIB: outward actions' time to undo, and the Full access warning
 
 /** The "Chat shows" switch is hidden for now: chats show answers only (the Mac moves saved settings back to it). */
@@ -177,6 +178,7 @@ export function GeneralSection() {
           full={settings.defaultModeId === 'bypassPermissions'}
         />
         {/* LABIB: how long a bot's outward actions wait with Undo, the computer's own (labib/packages/outward) */}
+        <BrakeSettings /> {/* LABIB: Stop all agents, and the day's limit on automatic work (labib/packages/outward) */}
         <UndoSettingRow kit={{ SettingRow, Select }} seconds={settings.undoSeconds ?? 8} onChange={(undoSeconds) => void updateSettings({ undoSeconds })} />
       </SettingsGroup>
 

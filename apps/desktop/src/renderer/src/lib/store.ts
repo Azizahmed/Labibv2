@@ -52,6 +52,8 @@ export type Modal =
   | { kind: 'cloud-devices'; team?: string; teamName?: string; message: string }
   /** LABIB: the account's email, confirmed with a code (features/cloud/ConfirmEmail.tsx) */
   | { kind: 'confirm-email' }
+  /** LABIB: a report to Labib's support (features/support/ReportDialog.tsx) */
+  | { kind: 'report' }
   | { kind: 'quick' }
   | { kind: 'skill'; botId: string; name?: string }
   | { kind: 'routine'; routineId?: string; botId?: string } // LABIB: `botId`: a new routine for that agent (the Routines page, wave 3 #5)

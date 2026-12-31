@@ -20,6 +20,8 @@ const WHY: Rule[] = [
   [/^It hit an error$/, () => 'واجه خطأ'],
   [/^It hit an error: (.+)$/s, (m) => `واجه خطأ: ${m[1]}`],
   [/^Stopped by you$/, () => 'أوقفته أنت'],
+  [/^was stopped by you$/, () => 'أوقفته أنت'],
+  [/^reached today’s limit on automatic work$/, () => 'اكتمل الحد اليومي للعمل التلقائي'],
 ];
 
 function say(rules: Rule[], text: string): string | undefined {
@@ -50,6 +52,7 @@ function cloudTitle(name: string, kind: 'done' | 'needs' | 'failed', where?: str
 }
 
 const TITLES: Rule[] = [
+  [/^Your agents reached today’s limit$/, () => 'وصل وكلاؤك إلى الحد اليومي'],
   [/^Your cloud computer ran out of memory and restarted$/, () => 'نفدت ذاكرة كمبيوترك السحابي فأُعيد تشغيله'],
   [/^(.+ Cloud Computer) ran out of memory and restarted$/s, (m) => `نفدت ذاكرة ${computerWords(m[1]!)} فأُعيد تشغيله`],
   [/^Approval needed: (.+)$/s, (m) => `مطلوب إذنك: ${iso(m[1]!)}`],
@@ -86,6 +89,7 @@ const listWords = (list: string) => list.replace(/ and (\d+) more$/, ' و$1 غي
 const someone = (who: string) => (who === 'A user' ? 'مستخدم' : who === 'Someone' ? 'شخص ما' : iso(who));
 
 const BODIES: Rule[] = [
+  [/^They start nothing by themselves until tomorrow\. You can still write to them, or raise the limit in Settings › General\.$/, () => 'يعود العمل التلقائي غدا. يمكنك مراسلتهم الآن، أو رفع الحد من الإعدادات › عام.'],
   [/^What was running there was cut off\. The files are still there\.$/, () => 'توقف ما كان يعمل عليه. الملفات باقية كما هي.'],
   [/^Done$/, () => 'انتهى'],
   [/^Error: (.+)$/s, (m) => `خطأ: ${m[1]}`],

@@ -572,6 +572,15 @@ export function createHandlers(g: MockGateway): Handlers {
 
     // LABIB: a bot's outward actions counting down with Undo (dev/mockOutward.ts, the core's own gate)
     'outward.list': () => ({ items: mockOutwardGate(g).list() }),
+    // LABIB: Stop all agents, and the day's count of automatic work
+    'agents.stopAll': () => {
+      const at = g.db.threads.filter((x) => x.status === 'running' || x.status === 'waiting');
+      for (const x of at) if (!g.runs.cancel(x.id)) g.patchThread(x.id, { status: 'idle' });
+      g.db.settings = { ...g.db.settings, agentsPaused: true };
+      g.emit('settings.updated', g.db.settings);
+      return { stopped: at.length };
+    },
+    'agents.brake': () => ({ why: g.db.settings.agentsPaused ? 'paused' as const : null, today: 12, limit: g.db.settings.dailyOwnRuns }),
     'outward.undo': (p) => ({ undone: mockOutwardGate(g).undo(p.id, 'desktop') }),
 
     /* ---------- providers ---------- */

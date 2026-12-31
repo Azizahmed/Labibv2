@@ -927,6 +927,11 @@ export const Methods = {
   // the core with Undo (labib/packages/outward). `outward.list`: the ones counting down now (a phone that just
   // connected); `outward.undo`: the person's Undo, false when it had already gone. No bot may call either.
   // `netHold`: this computer also holds its agents' network sends (a cloud computer whose egress passed its self-test)
+  // LABIB: the brake (labib/packages/outward `Brake`). `agents.stopAll`: every running and waiting turn, group and
+  // workflow run ends, goals pause, and nothing starts by itself until `settings.agentsPaused` is off again.
+  // `agents.brake`: why nothing starts by itself now, and how many such turns ran today. No bot may call either.
+  'agents.stopAll': { params: Empty, result: z.object({ stopped: z.number().int().nonnegative() }) },
+  'agents.brake': { params: Empty, result: z.object({ why: z.enum(['paused', 'limit']).nullable(), today: z.number().int().nonnegative(), limit: z.number().int().nonnegative() }) },
   'outward.list': { params: Empty, result: z.object({ items: z.array(OutwardHoldSchema), netHold: z.boolean().optional() }) },
   'outward.undo': { params: z.object({ id: Id }), result: z.object({ undone: z.boolean() }) },
   'permissions.respond': { params: z.object({ id: Id, optionId: z.string() }), result: z.object({ ok: z.literal(true) }) },

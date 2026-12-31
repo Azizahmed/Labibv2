@@ -11,6 +11,7 @@ import { GOAL_TURNS_DEFAULT, type Goal, type Thread } from '@appubot/protocol';
 import { goalPrompt } from '@appubot/chat-core';
 import type { CoreCtx } from '../context';
 import type { TurnCompleted } from './chat';
+import { BRAKE_PAUSE } from './brake'; // LABIB
 import { RpcError, errMsg, notFound } from '../util';
 
 /** how long after a turn ends the goal's next one starts (a message the user is typing gets in first) */
@@ -126,6 +127,15 @@ export class GoalsService {
     }
   }
 
+  /** LABIB: every goal still on pauses, as the person's own Stop does (Stop all agents) */
+  pauseAll(): void {
+    for (const t of this.ctx.s.threads.list({ limit: 100_000 })) {
+      if (t.goal?.status !== 'active') continue;
+      this.unschedule(t.id);
+      this.save(t.id, { ...t.goal, status: 'paused', note: 'Stopped by you', updatedAt: Date.now() });
+    }
+  }
+
   /** the goal's own turn running now, if that's what runs (a message of the user's is left to finish) */
   private async stopTurn(threadId: string): Promise<void> {
     if (this.ctx.s.chat.hasWork(threadId)) await this.ctx.s.chat.cancel(threadId).catch(() => undefined);
@@ -184,7 +194,10 @@ export class GoalsService {
       if (!g || g.status !== 'active' || this.ctx.s.chat.hasWork(threadId)) return;
       // LABIB: Labib works elsewhere: the goal goes on there, and isn't paused here (that would sync, and stop it there)
       if (this.ctx.s.home?.away || this.ctx.s.system.finishing()) return;
-      try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); } catch (e) {
+      // LABIB: agents stopped, or their day's limit used up: the goal pauses until the person resumes it
+      const held = this.ctx.s.brake.why();
+      if (held) { this.pause(threadId, g, BRAKE_PAUSE[held]); return; }
+      try { this.ctx.s.chat.ownTurn(threadId, goalPrompt(g)); this.ctx.s.brake.started(); /* LABIB */ } catch (e) {
         // AppuBot can't run turns now (a stopped version, a paused computer): the goal waits, paused, for the user
         this.ctx.log.warn(`goal turn for ${threadId} failed to start`, errMsg(e));
         this.save(threadId, { ...g, status: 'paused', note: 'Labib couldn’t carry on', updatedAt: Date.now() });

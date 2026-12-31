@@ -78,6 +78,7 @@ import { createHelperTransport } from './services/nativeHelper';
 import { traceMark } from './startupTrace';
 // LABIB: a bot's outward actions wait with Undo (labib/packages/outward); always on, so no app can leave it out
 import { createOutwardGate } from '@labib/outward';
+import { BrakeService } from './services/brake'; // LABIB: Stop all agents, and the day's limit
 import { createLabibBridge } from '@labib/bridge/host'; // LABIB: Labib in Chrome
 import { FileAccessService } from './services/fileAccess'; // LABIB: the folders agents may use
 import { newId } from '@appubot/protocol';
@@ -229,6 +230,7 @@ export function createCore(deps: CoreDeps): Core {
     settled: (e) => bus.emit('outward.settled', e),
     newId: () => newId('out'),
   });
+  s.brake = new BrakeService(ctx); // LABIB
   s.bridge = createLabibBridge(ctx); // LABIB: Labib in Chrome (labib/packages/bridge)
   ctx.runtime = deps.runtime(s.chat.hooks);
   const gateway = new Gateway(ctx);
