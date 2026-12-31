@@ -31,6 +31,7 @@
     "@labib/file-access": "workspace:*",
     "@labib/meetings": "workspace:*",
     "@labib/bridge": "workspace:*",
+    "@labib/jadawel": "workspace:*",
     "@labib/outward": "workspace:*",
     "@labib/tasks": "workspace:*",
     "@labib/ui": "workspace:*",

@@ -17,6 +17,7 @@ import { writeFileAtomic } from '../store';
 import { checkCreditPick, isAppubotAi } from './credit';
 // LABIB: My tasks: where a task, a reminder or a meeting goes by default (labib/packages/tasks), told to every bot
 import { TASKS_INSTRUCTION } from '@labib/tasks';
+import { JADAWEL_INSTRUCTION } from '@labib/jadawel'; // LABIB: apps are made in Jadawel (labib/packages/jadawel)
 import { MEETINGS_INSTRUCTION } from '@labib/meetings'; // LABIB: Meetings tools (labib/packages/meetings)
 import { followName } from '@labib/avatar/core'; // LABIB: a face that suits the name
 import { REFUSAL, allowedFoldersFor } from '@labib/file-access'; // LABIB: the folders a bot may use
@@ -65,6 +66,8 @@ export interface InstructionsOptions {
   knowledge?: boolean;
   /** LABIB: photos by API are set up for its agent (labib/packages/photos): it is told of `generate_photo` */
   photos?: boolean;
+  /** LABIB: Jadawel can be connected from here (labib/packages/jadawel): apps that keep records are made there */
+  jadawel?: boolean;
 }
 
 /** A language tag's language by name, in English ("hi-IN" → "Hindi"); undefined for an unreadable tag. */
@@ -251,7 +254,7 @@ ${bot.computerUse && computerUseSupported(process.platform) ? `- \`computer_*\` 
 ` : `- Computer use (screen control) is disabled for this bot.
 `}
 Apps the user connected in Labib (Gmail, Slack, GitHub, Notion…) are yours through \`apps_search\` (find the tools for a task), \`apps_tool_schemas\` (a tool's inputs) and \`apps_execute\` (run tools, several at once), but only the ones the user turned on for you. If a task needs an app you don't have (or you have no \`apps_\` tools at all), ask for it with \`apps_request\`: a card in the chat whose button connects it (or turns it on for ${bot.name}), instead of sending the user to settings.
-${FACTS_AND_CARDS_PARAGRAPH /* LABIB: item 75 */}${FOLLOW_UPS_PARAGRAPH}
+${o.jadawel ? JADAWEL_INSTRUCTION /* LABIB: apps are made in Jadawel */ : ''}${FACTS_AND_CARDS_PARAGRAPH /* LABIB: item 75 */}${FOLLOW_UPS_PARAGRAPH}
 ## Memory and threads
 You talk with the user in threads: each is a conversation of its own, and a new thread starts fresh, without the earlier ones. What carries over is your memory, \`MEMORY.md\` in ${work ? `your own folder (\`${ws}\`)` : 'this folder'}: the first message of every new thread brings it along (its newest part, when it is long).
 - Save durable facts with \`remember\` as you learn them: who the user is and how they like things done (tone, formats, tools), their accounts, folders and the people they work with, ongoing projects and where they stand. One short fact per call; never secrets (passwords, keys, codes).
@@ -399,7 +402,8 @@ export class BotsService {
     // LABIB: it has reference files (labib/packages/knowledge): told of their tools
     const knowledge = bot?.id ? !!this.ctx.s.knowledge?.hasReferences(bot.id) : false;
     const photos = bot?.providerId ? !!this.ctx.s.photos?.offered(bot.providerId) : false; // LABIB: photos by API (labib/packages/photos)
-    return { ...(knowledge ? { knowledge } : {}), ...(photos ? { photos } : {}), ...(github ? { github } : {}), cloud: !!this.ctx.deps.cloud, global: this.ctx.store.settings.get().globalInstructions, ...(language ? { language } : {}), ...(mac ? { mac } : {}), ...(folders ? { folders } : {}) };
+    const jadawel = !this.ctx.deps.cloud || !!this.ctx.s.sync; // LABIB: as `DirectApps.bySlug`: where its sign-in can be
+    return { ...(jadawel ? { jadawel } : {}), ...(knowledge ? { knowledge } : {}), ...(photos ? { photos } : {}), ...(github ? { github } : {}), cloud: !!this.ctx.deps.cloud, global: this.ctx.store.settings.get().globalInstructions, ...(language ? { language } : {}), ...(mac ? { mac } : {}), ...(folders ? { folders } : {}) };
   }
 
   /** Every bot's generated instructions written again (something they say changed: a computer linked or unlinked). */

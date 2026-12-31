@@ -111,6 +111,7 @@ const SAMPLE_PROPS: { id: string; kind: string; props: Record<string, unknown> }
       ],
     },
   },
+  { id: 'cmp_sample_app', kind: 'app', props: { name: 'الفواتير والعملاء', url: 'https://app.jadawl.site/page/1', approval: true } },
   {
     id: 'cmp_sample_ui', kind: 'ui', props: {
       title: 'Book a call', sendDataModel: true,

@@ -20,6 +20,11 @@ const T = {
   webMissingTitle: { ar: 'نسخة الويب غير متاحة هنا', en: 'The web version isn’t available here' },
   webMissing: { ar: 'لبيب يعمل على كمبيوترك. نزّله لاستخدامه من هناك.', en: 'Labib runs on your computer. Download it to use it there.' },
   webDownload: { ar: 'تنزيل لبيب', en: 'Download Labib' },
+  // the sign-in of an app an agent uses (Jadawel) came back
+  appsBackTitle: { ar: 'خطوة أخيرة', en: 'One last step' },
+  appsBack: { ar: 'عد إلى لبيب ليكتمل الربط. إذا لم يفتح لبيب تلقائيا فاضغط الزر.', en: 'Go back to Labib to finish connecting. If it doesn’t open by itself, press the button.' },
+  appsNotTitle: { ar: 'لم يكتمل الربط', en: 'Not connected' },
+  appsNot: { ar: 'أُلغي تسجيل الدخول أو انتهت مهلته. عد إلى لبيب وحاول مرة أخرى.', en: 'The sign-in was cancelled or ran out of time. Go back to Labib and try again.' },
   // sign-in
   signInTitle: { ar: 'تسجيل الدخول إلى لبيب', en: 'Sign in to Labib' },
   leadMail: { ar: 'يصل رمز الدخول إلى بريدك، ولا حاجة إلى كلمة مرور.', en: 'We’ll email you a sign-in code. No password needed.' },

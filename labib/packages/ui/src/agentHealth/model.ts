@@ -57,7 +57,7 @@ export function agentHealth(i: HealthInput): HealthProblem[] {
     for (const app of template.apps) {
       const need = parseApp(app);
       if (!need || need.kind === 'site') continue;
-      const off = (i.bot.appsOff ?? []).includes(need.slug);
+      const off = (i.bot.appsOff ?? []).some((s) => s === need.slug || s === `${need.slug}_direct`);
       if (off || !appConnected(need.slug, i.connections, i.connectors ?? [])) out.push({ kind: 'app', app: need.slug });
     }
   }

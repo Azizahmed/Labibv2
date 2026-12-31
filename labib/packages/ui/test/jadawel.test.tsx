@@ -1,0 +1,76 @@
+/** Jadawel on the Apps page and an app's card in the chat, in both languages. */
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { TRANSLATIONS, addTranslations, setLocale, t } from '@appubot/chat-core';
+import { cardPart } from '@labib/genui';
+import { installTranslations } from '../src/i18n';
+import { ComponentCard } from '../src/genui/ComponentCard';
+import { JadawelPanel, jadawelState, type JadawelState } from '../src/jadawel';
+import { JADAWEL_AR, JADAWEL_EN } from '../src/jadawel/strings';
+
+const h = createElement;
+const none = () => {};
+const panel = (locale: 'en' | 'ar', state: JadawelState, workspace?: string) => {
+  setLocale(locale);
+  return renderToStaticMarkup(h(JadawelPanel, { Button: ({ children }: { children: ReactNode }) => h('button', null, children), state, workspace, onConnect: none, onDisconnect: none, onOpen: none, onRetry: none })).replace(/[⁦-⁩]/g, '');
+};
+const buttons = (html: string) => [...html.matchAll(/<button>(.*?)<\/button>/g)].map((m) => m[1]);
+
+beforeAll(async () => {
+  installTranslations();
+  addTranslations(TRANSLATIONS);
+  setLocale('ar');
+  await vi.waitFor(() => expect(t('labib.jadawel.name')).toBe('جداول'));
+});
+
+describe('Jadawel on the Apps page', () => {
+  it('has the same words in both languages, plain ones in Arabic', () => {
+    expect(Object.keys(JADAWEL_AR)).toEqual(Object.keys(JADAWEL_EN));
+    expect(Object.values(JADAWEL_AR).join('')).not.toMatch(/[ً-ٍ٠-٩!—]/);
+  });
+  it('knows how it is doing', () => {
+    expect(jadawelState(undefined, false)).toBe('none');
+    expect(jadawelState({ status: 'EXPIRED' }, true)).toBe('connecting');
+    expect(jadawelState({ status: 'EXPIRED' }, false)).toBe('ended');
+    expect(jadawelState({ status: 'ACTIVE', unreachable: true, readOnly: true }, false)).toBe('away');
+    expect(jadawelState({ status: 'ACTIVE', readOnly: true }, false)).toBe('reading');
+    expect(jadawelState({ status: 'ACTIVE' }, false)).toBe('connected');
+  });
+  it('offers what fits each state', () => {
+    expect(buttons(panel('en', 'none'))).toEqual(['Connect Jadawel']);
+    expect(buttons(panel('ar', 'none'))).toEqual(['ربط جداول']);
+    expect(buttons(panel('ar', 'connecting'))).toEqual(['فتح الصفحة مرة أخرى']);
+    expect(buttons(panel('ar', 'connected'))).toEqual(['فتح جداول', 'فصل']);
+    expect(buttons(panel('en', 'reading'))).toEqual(['Let agents make apps', 'Open Jadawel', 'Disconnect']);
+    expect(buttons(panel('en', 'ended'))).toEqual(['Connect again', 'Disconnect']);
+    expect(buttons(panel('en', 'away'))).toEqual(['Try again', 'Disconnect']);
+  });
+  it('names the workspace when Jadawel says it, and nothing in its place when not', () => {
+    expect(panel('ar', 'connected', 'شركة النور')).toContain('مساحة العمل: شركة النور');
+    expect(panel('ar', 'connected')).not.toContain('مساحة العمل');
+  });
+});
+
+describe('an app’s card', () => {
+  const card = (locale: 'en' | 'ar', approval?: boolean) => {
+    setLocale(locale);
+    const part = cardPart({ id: 'cmp_1', kind: 'app', status: 'ready', rev: 1, props: { name: 'الفواتير والعملاء', url: 'https://app.jadawl.site/page/7', ...(approval ? { approval } : {}) } }, locale);
+    return renderToStaticMarkup(h(ComponentCard, { part, onEvent: async () => {}, onOpenUrl: none, markdown: (x: string) => x }));
+  };
+  it('shows the name and an Open button, never the address', () => {
+    const ar = card('ar');
+    expect(ar).toContain('الفواتير والعملاء');
+    expect(ar).toMatch(/>فتح<\/button>/);
+    expect(ar).not.toContain('/page/7');
+    expect(ar).not.toContain('ووافق عليه');
+  });
+  it('reads in the window’s direction, whatever the name’s letters', () => {
+    expect(card('en')).toMatch(/<section[^>]* dir="ltr"/);
+    expect(card('ar')).toMatch(/<section[^>]* dir="rtl"/);
+  });
+  it('says when Jadawel waits for an approval, in both languages', () => {
+    expect(card('ar', true)).toContain('افتحه ووافق عليه مرة واحدة في جداول');
+    expect(card('en', true)).toContain('approve it once in Jadawel');
+  });
+});

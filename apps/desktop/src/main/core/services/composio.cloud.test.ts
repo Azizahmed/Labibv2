@@ -84,12 +84,14 @@ const refusal = async (p: Promise<unknown>): Promise<RpcError> => {
 };
 
 describe('apps on a Labib Cloud computer', () => {
-  it('offers no apps on their own servers: their sign-in has no browser of the person’s to come back to', async () => {
+  it('of the apps on their own servers, offers only the one whose sign-in comes back through Labib’s site', async () => {
     const composio = core.services.composio;
-    expect(composio.status().direct).toBeUndefined();
+    // LABIB: Jadawel can be connected here (jadawel.test.ts), so there is a list even without a Composio sign-in
+    expect(composio.status().direct).toBe(true);
+    expect((await composio.catalog({ slugs: ['jadawel_direct', 'paypal_direct'], limit: 60 })).toolkits.map((t) => t.slug)).toEqual(['jadawel_direct']);
     // LABIB: the test follows the directory's lazy load
     expect((await composio.catalog({ search: 'paypal', limit: 60 })).toolkits.map((t) => t.slug)).not.toContain('paypal_direct');
-    expect((await refusal(composio.connections())).code).toBe('apps_not_configured');
+    expect(await composio.connections()).toEqual([]);
     expect((await refusal(composio.connect('paypal_direct'))).message).not.toMatch(/sign-in page/);
   });
 

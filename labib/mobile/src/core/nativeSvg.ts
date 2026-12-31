@@ -22,3 +22,10 @@ export function nativeSafeSvg(xml: string): string {
     return `<feOffset in="${under}" dx="0" dy="0"${result !== undefined ? ` result="${result}"` : ''}/>`;
   });
 }
+
+/** the drawing in a `data:image/svg+xml,…` address (percent-encoded), or null for any other address */
+export function svgInAddress(uri: string): string | null {
+  const m = /^data:image\/svg\+xml(?:;charset=utf-8)?,(.+)$/is.exec(uri);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]!); } catch { return null; }
+}

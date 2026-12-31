@@ -50,6 +50,8 @@ export interface MockOptions {
   appsKey: boolean;
   /** `?apps=none`: nothing connected yet; `?apps=one`: one Gmail; `?apps=many`: fifteen apps connected; `?apps=accounts`: two Gmail accounts and three Google Calendars */
   appsSeed?: 'none' | 'one' | 'many' | 'accounts';
+  /** LABIB: `?jadawel=connected|reading|ended|away`: how Jadawel is doing on the Apps page (none: not connected) */
+  jadawel?: 'connected' | 'reading' | 'ended' | 'away';
   /** `?settings=providers` (any section) opens Settings there */
   settings?: SettingsSection | 'whats-new' /* LABIB: About scrolled to its What's new part, as the tray's link does */;
   /** `?threads=1` opens the side panel on its Threads tab, with one thread unread */
@@ -129,6 +131,7 @@ export function readOptions(): MockOptions {
     groupsFilm: q.get('groups') === 'film',
     appsKey: q.get('apps') !== 'onboarding',
     appsSeed: (['none', 'one', 'many', 'accounts'] as const).find((x) => x === q.get('apps')),
+    jadawel: (['connected', 'reading', 'ended', 'away'] as const).find((x) => x === q.get('jadawel')), // LABIB
     settings: SECTIONS.find((x) => x === q.get('settings')) ?? (q.get('settings') === 'cloud' ? 'billing' : q.get('settings') === 'whats-new' ? 'whats-new' : undefined), // LABIB: What's new is About's part (wave 5 #7)
     threads: q.get('threads') === '1',
     unread: q.get('unread') === '1',

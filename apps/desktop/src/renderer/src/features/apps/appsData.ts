@@ -7,6 +7,7 @@ import { errorMessage, rpc } from '../../lib/gateway';
 import { setState, useStore } from '../../lib/store';
 import { useCloudLink } from '../cloud/cloudClient';
 import { listenForAppsSignIn, onCloud, startCloudConnect, startCloudSignIn } from './cloudApps';
+import { JADAWEL_ALIAS, JADAWEL_SLUG } from '@labib/ui/jadawel'; // LABIB: Jadawel is on its own server
 import { t as lo } from '../../lib/i18n'; // LABIB: in the interface's language (labib.lo.*)
 
 /* Data for the Apps directory: a catalog cache (the gateway has the whole directory, shipped with the app; a query
@@ -199,7 +200,9 @@ export async function setAppOn(bot: Bot, slug: string, on: boolean): Promise<voi
 }
 
 /** Start connecting an app: Composio's page for it (sign-in, or the key it needs) in the browser. */
-export async function startConnect(t: AppToolkit): Promise<boolean> {
+export async function startConnect(asked: AppToolkit): Promise<boolean> {
+  // LABIB: the ready agents call it `jadawel`, which needs no Composio sign-in either
+  const t = asked.slug === JADAWEL_ALIAS ? { ...asked, slug: JADAWEL_SLUG, name: lo('labib.jadawel.name') } : asked;
   // signed out: sign in first, then this app (`useAppsLive`); an app on its own server needs no Composio sign-in
   if (!isDirectApp(t.slug) && !useStore.getState().apps?.configured) {
     useAppsUi.setState({ afterSignIn: t });

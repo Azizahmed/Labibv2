@@ -20,7 +20,7 @@ import { makeStyles, radius, space, useTheme } from '../theme';
 import { A2uiCard } from './A2ui';
 import { ChartCard } from './Chart';
 import { CardEnvContext, type CardEnv } from './context';
-import { ActionButtons, CardsCard, InvoiceCard, MatchCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
+import { ActionButtons, AppCard, CardsCard, InvoiceCard, MatchCard, StatsCard, TableCard, TasksCard, TimelineCard } from './kinds';
 
 const ERROR_SHOWN_MS = 5000;
 
@@ -70,7 +70,9 @@ export function BotCard({ part, threadId, messageId }: { part: CardPart; threadI
   }, [threadId, messageId, part, t]);
 
   // the card reads in its own words' direction (an English card in an Arabic app, and the other way round)
-  const dir = dirOf(part.text.replace(/[*_#`[\]|-]/g, '')) ?? (lang === 'ar' ? 'rtl' : 'ltr');
+  // an app's card has the phone's own words around its name
+  const own = lang === 'ar' ? 'rtl' : 'ltr';
+  const dir = part.kind === 'app' ? own : dirOf(part.text.replace(/[*_#`[\]|-]/g, '')) ?? own;
   const env = useMemo<CardEnv>(() => ({
     lang, part, send, busy, dir,
     openUrl: (url) => { if (/^https?:\/\//i.test(url)) void Linking.openURL(url); },
@@ -109,6 +111,7 @@ export function BotCard({ part, threadId, messageId }: { part: CardPart; threadI
       case 'timeline': body = <TimelineCard p={p} />; break;
       case 'invoice': body = <InvoiceCard p={p} />; break;
       case 'match': body = <MatchCard p={p} />; break;
+      case 'app': body = <AppCard p={p} />; break;
       case 'ui': body = <A2uiCard p={p} />; break;
     }
   }

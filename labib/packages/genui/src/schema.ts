@@ -7,6 +7,7 @@
  * `ui` is the declarative kind (A2UI): a layout of Labib's own parts the bot describes (a2ui.ts).
  */
 import { z } from 'zod';
+import { isJadawelPage } from '@labib/jadawel';
 import { A2uiSurfaceSchema } from './a2ui';
 
 /** A button on a card. Pressing it sends the bot a message saying which one, on which item. */
@@ -177,6 +178,17 @@ export const MatchSchema = z.object({
   if ((m.status === 'finished' || m.status === 'live') && m.home.score === undefined && m.away.score === undefined) ctx.addIssue({ code: 'custom', path: ['home', 'score'], message: `a ${m.status} match needs both scores (use status "upcoming" for one not played yet)` });
 });
 
+/**
+ * An app an agent made in Jadawel (labib/packages/jadawel): its name and a button to its own full-screen address. The
+ * computer shows it by itself from Jadawel's answer (host.ts `showApp`); a bot can't make one, and it opens nothing but
+ * a page of Jadawel.
+ */
+export const AppSchema = z.object({
+  name: Words(120),
+  url: z.string().trim().max(300).refine(isJadawelPage, 'a page of Jadawel'),
+  approval: z.boolean().optional().describe('a person has to approve it once in Jadawel before it shows or saves data'),
+});
+
 /** Every kind, by the name the bot uses. */
 export const KINDS = {
   tasks: TasksSchema,
@@ -188,9 +200,12 @@ export const KINDS = {
   invoice: InvoiceSchema,
   match: MatchSchema,
   ui: A2uiSurfaceSchema,
+  app: AppSchema,
 } as const;
 export type Kind = keyof typeof KINDS;
 export const KIND_NAMES = Object.keys(KINDS) as Kind[];
+/** the kinds a bot may show; the others are the computer's own */
+export const BOT_KINDS: string[] = KIND_NAMES.filter((k) => k !== 'app');
 export type PropsOf<K extends Kind> = z.output<(typeof KINDS)[K]>;
 
 export type TasksProps = PropsOf<'tasks'>;
@@ -201,6 +216,7 @@ export type CardsProps = PropsOf<'cards'>;
 export type TimelineProps = PropsOf<'timeline'>;
 export type InvoiceProps = PropsOf<'invoice'>;
 export type MatchProps = PropsOf<'match'>;
+export type AppProps = PropsOf<'app'>;
 
 export const isKind = (k: string): k is Kind => Object.hasOwn(KINDS, k);
 

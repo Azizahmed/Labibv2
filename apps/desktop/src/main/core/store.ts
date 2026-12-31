@@ -260,6 +260,8 @@ export interface StoredDirectApp {
   open?: boolean;
   /** the app no longer takes the sign-in: connect it again */
   expired?: boolean;
+  /** LABIB: `tokens` and the client's secret, sealed (`services/directSeal.ts`); in the file they are only here where there is a key */
+  sealed?: string;
 }
 export interface FileRecord extends FileAttachment {
   storedPath: string; threadId?: string; createdAt: number; sha256?: string;

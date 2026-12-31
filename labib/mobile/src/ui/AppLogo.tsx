@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { nativeSafeSvg } from '../core/nativeSvg';
+import { nativeSafeSvg, svgInAddress } from '../core/nativeSvg';
 import { Icon } from './Icon';
 import { useTheme } from './theme';
 
@@ -18,6 +18,9 @@ export function AppLogo({ uri, size = 40 }: { uri: string | undefined; size?: nu
   const [picture, setPicture] = useState(false);
   useEffect(() => {
     if (!uri || held.has(uri)) return;
+    // Jadawel's comes with the list, drawn in the address itself (Android fetches only http addresses)
+    const drawn = svgInAddress(uri);
+    if (drawn) { const safe = nativeSafeSvg(drawn); held.set(uri, safe); setSvg(safe); return; }
     let gone = false;
     void fetch(uri).then(async (r) => {
       const type = r.headers.get('content-type') ?? '';

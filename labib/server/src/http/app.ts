@@ -9,6 +9,7 @@ import {
   CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
   CLOUD_PHOTO_PICTURES_MAX_CHARS, CloudPhotoMakeRequestSchema, CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode, SEALED_MAX,
   type CloudAccount, type CloudOverview,
+  APPS_RETURN_PATH,
 } from '@appubot/protocol';
 import { AnswerRequestSchema, CreateConnectSchema, CreateRequestSchema, PendingQuerySchema, PollRequestSchema, RedeemRequestSchema } from '@labib/bridge';
 import { ApiError, E } from '../errors';
@@ -29,7 +30,7 @@ import { randomBytes as rnd } from 'node:crypto';
 import { sha256b64url } from '../util';
 import { clientAddress } from './clientip';
 import { safeNext } from './next';
-import { mountWebApp, ownForm, webCookie } from './webApp';
+import { appsReturnLink, mountWebApp, ownForm, webCookie } from './webApp';
 import { RateLimiter } from './ratelimit';
 import { deleteLinkText, mountDeletionApi, mountDeletionPages } from './deletion';
 import { mountOldPanel } from '../panel/routes';
@@ -875,6 +876,15 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     return c.redirect('/sign-in', 303);
   });
 
+  // where the sign-in of an app on its own server (Jadawel) comes back to, for a computer whose browser is elsewhere: it is
+  // handed to the Labib app on this device, which gives it to that computer (protocol `APPS_RETURN_PAGE`). Nothing is kept
+  // here, and it is of no use to anyone else: the computer holds the PKCE secret and the state
+  app.get(APPS_RETURN_PATH, (c) => {
+    const at = shown(c), l = at.lang;
+    const link = appsReturnLink(ctx.config.APP_SCHEME, { code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') });
+    c.header('cache-control', 'no-store');
+    return html(c, messagePage(at, { title: tr(link.ok ? 'appsBackTitle' : 'appsNotTitle', l), text: tr(link.ok ? 'appsBack' : 'appsNot', l), eyes: link.ok ? 'happy' : 'end', link: { href: link.href, label: tr('openApp', l) }, auto: true }));
+  });
   // where EdfaPay sends the customer after paying: a page that hands back to the app (`<scheme>://cloud/checkout-done`)
   app.get('/checkout/return', async (c) => {
     const at = shown(c), l = at.lang;

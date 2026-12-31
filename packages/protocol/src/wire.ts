@@ -1314,9 +1314,10 @@ export const Methods = {
   /**
    * starts connecting an app: Composio's link page in the browser; the gateway watches it and reports with
    * `apps.updated`. `open: 'caller'` opens nothing on the computer and leaves `redirectUrl` to the device that asked
-   * (the phone's own browser).
+   * (the phone's own browser). LABIB: `redirectUri` (with `caller`): the device's own return address, one of Labib's pages
+   * (`APPS_RETURN_PAGE`), for an app on its own server; what comes back goes to `apps.finishSignIn`.
    */
-  'apps.connect': { params: z.object({ slug: z.string().min(1), open: z.enum(['computer', 'caller']).optional() }), result: z.object({ redirectUrl: z.string().optional() }) },
+  'apps.connect': { params: z.object({ slug: z.string().min(1), open: z.enum(['computer', 'caller']).optional(), redirectUri: z.string().min(1).max(500).optional() }), result: z.object({ redirectUrl: z.string().optional() }) },
   'apps.disconnect': { params: z.object({ connectedAccountId: z.string().min(1), slug: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },
   /** of an app with several accounts, the one the bots' calls use when they name none (`apps.updated` follows) */
   'apps.setDefault': { params: z.object({ connectedAccountId: z.string().min(1), slug: z.string().min(1) }), result: z.object({ ok: z.literal(true) }) },

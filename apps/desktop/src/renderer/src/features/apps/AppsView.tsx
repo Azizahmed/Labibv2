@@ -12,6 +12,7 @@ import { ui, useStore, type AppsView } from '../../lib/store';
 import { AppAction, AppLogo, AppLogoStack, AppRow, AppRowSkeleton } from './AppRow';
 import { BotAccess } from './BotAccess';
 // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
+import { JadawelPanel } from './JadawelPanel'; // LABIB: Jadawel, above the other apps
 import { ConnectorDialog, ConnectorIcon, type ConnectorStep } from './ConnectorDialog';
 import { useConnectors } from './connectorsData';
 import { connectorSummary } from './connectorText';
@@ -173,6 +174,7 @@ function Directory({ meta, onCategory, onCustom }: { meta: CatalogList; onCatego
     <>
       {/* LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages */}
       {connsError ? <Problem text={t('labib.market.apps.connsFailed', { error: connsError })} onRetry={() => void loadConnections()} /> : null}
+      <JadawelPanel />{/* LABIB: where the apps agents make live */}
       <CustomConnectors onOpen={onCustom} />
       {waiting || recommended.length ? (
         // LABIB: the owner's call (2026-11-30): the Connect apps page in three sections, in both languages
@@ -370,6 +372,10 @@ function ConnectedRow({ toolkit: t, conns }: { toolkit: AppToolkit; conns: AppCo
         </div>
         <AppAction toolkit={t} conns={conns} listed />
       </div>
+      {/* LABIB: an app on its own server says which workspace it is connected to, and when it can't be reached */}
+      {active && isDirectApp(t.slug) && (conns[0]?.unreachable || conns[0]?.label) ? (
+        <div className={cn('ms-[52px] truncate text-ui leading-5', conns[0].unreachable ? 'text-warning' : 'text-muted')}>{conns[0].unreachable ? tr('labib.jadawel.away') : <bdi>{conns[0].label}</bdi>}</div>
+      ) : null}
       {/* an app on its own server, or one that needs no sign-in, has no accounts of its own */}
       {active && !isDirectApp(t.slug) && t.authKind !== 'none' ? <Accounts toolkit={t} conns={conns} /> : null}
     </div>
