@@ -3,7 +3,8 @@
 The phone app of Labib (docs/PLAN.md, phase 9): Expo, React Native, TypeScript. Labib itself runs on a computer
 (the person's own, or their cloud computer); the phone is a **screen** for it. It pairs with a computer, then shows that
 computer's bots, chats, approvals and groups over an end-to-end encrypted channel, straight on the same network or
-through the relay when the phone is elsewhere. No chat is stored anywhere but on the computer.
+through the relay when the phone is elsewhere. The chats live on the computer. The phone keeps an encrypted
+copy of the latest chats and notes, so that they open at once (`src/platform/localCache.ts`), and erases it when the computer is unpaired.
 
 App identity: **Labib / لبيب**, bundle id and package `sa.labib.app`, scheme `labib` (`app.config.js`). Arabic and
 English only; Arabic is right to left. It has one look, the desktop's Mono theme, light by default,
@@ -18,20 +19,21 @@ dark or like the phone (`src/core/theme.ts`), with Labib's logo from `@labib/bra
 | Pair with a computer: scan the QR, paste the `labib://pair?...` link, or type an address and the 6-digit code; plain help when it fails | works (typing an address only where the computer answers plain requests: Tailscale, itself; on the same Wi-Fi the QR or link is needed for the key) |
 | List of computers (up to 3), switch, unpair | works |
 | Threads: every bot's threads, the latest first, with faces, working / needs-you / unread; + starts a new thread with a teammate | works |
-| Team: the bots as a grid of teammates (face, job, how it runs), and **Hire a bot** from Labib's catalogue (the desktop's hire: `@labib/catalogue` `pickStarter` → `hireDraft` → `runHire`, all or nothing) | works (a phone paired view-only sees it and can't hire) |
+| Team: the bots as a grid of teammates (face, job, how it runs), and **Hire a bot** from Labib's catalogue (the desktop's hire: `@labib/catalogue` `pickStarter` → `hireDraft` → `runHire`, all or nothing), or a whole ready team (`hireTeamPack`) | works (a phone paired view-only sees it and can't hire) |
 | A bot's settings (tap its name in the chat, or the gear on its tile): how it runs (the computer's four permission choices as cards: **Ask first**, **Accept edits**, **Auto**, **Full access**), its plugins (the catalogue's skills on it; the computer's apps on or off for it), its routines, a new thread | works |
-| Plugin marketplace: the catalogue's 41 skills on shelves by tag (added with `skills.save`), and the computer's apps (connected in the phone's browser) | works |
+| Plugin marketplace: the catalogue's 56 skills on shelves by tag (added with `skills.save`), and the computer's apps (connected in the phone's browser) | works |
 | Long-press a message → **Teach as a routine**: the bot reads the thread up to it and saves the workflow (trigger + ordered steps) as a `routine-…` skill with its own `save_skill`; it runs when a later prompt matches. Scheduled routines show beside them (switch, run now) | works |
-| Voice: a call with a bot, dictation in the composer, Settings > Voice (same voice as the computer) | works on **Android** (on-device models; see "Voice" below). iPhone: hears and reads through the paired computer |
+| Voice: a call with a bot, dictation in the composer, Settings > Voice (same voice as the computer) | works on **Android** (on-device models; see "Voice" below). iPhone: hears with Nano alone, not tried on a real one |
 | A bot's chat as the desktop's answers view: bubbles, the work folded to "Worked for …", pictures inline, files as tiles that open, a bot's questions, what it learned (with Undo), Try again for a failed send | works. Not yet: sending attachments, the live screen, MCP Apps (one plain line) |
 | A bot's cards (`show_component`): tasks, tables, stats, option cards, timelines, invoices, charts, the declarative `ui` card; ticks, adds, presses and inputs go back with `chat.ui` | works |
 | Form cards (`ask_form`) and the Allow cards for routines, bots and goals, answered with `chat.answerForm` | works. Secrets, files, apps to connect and Telegram tokens are answered on the computer (the phone can decline them) |
+| Tasks: the person's tasks, their notes, and the files downloaded to this phone | works |
 | Approvals: allow once / always allow / reject (the tab, and inline in the chat) | works |
 | Groups list and a group's room (send, @mentions, stop) | works. Not yet: creating or editing groups |
 | Settings: light or dark (or like the phone), language (Arabic / English / like the phone), notifications, unpair, and **Delete your account**, which opens the account's own page in the browser (the 14-day deletion is the backend's) | works |
 | The connection, calmly: "Connecting to <computer>…", "Can't reach <computer>" with what to check | works |
-| Push notifications | **Android**: built end to end, waiting for the owner's Firebase project (see below); **iPhone**: off until the Apple account and the Firebase iOS token |
-| Hire a whole team, live screen | not in this MVP |
+| Push notifications | **Android**: works since 0.2.1 (see below); **iPhone**: off until the Apple account and the Firebase iOS token |
+| Live screen | not yet |
 
 ## Run it
 
@@ -92,7 +94,7 @@ Layout:
 
 ```
 index.js            entry: polyfills first, then expo-router
-app/                screens (expo-router): (tabs)/{index (Threads),team,groups,approvals,settings}, pair, computers, bot/[id], group/[id],
+app/                screens (expo-router): (tabs)/{index (Threads),team,groups,approvals,tasks,settings}, pair, computers, bot/[id], group/[id],
                     hire, bot-settings/[id], plugins/[id]
 src/core/           pure logic, no React and no Expo: everything the tests cover
   theme.ts          the desktop's Mono theme, light and dark; which scheme; fonts by language
@@ -298,7 +300,7 @@ in the profile's `env` so the install does not fetch Electron.
 1. Join the Apple Developer Program (a yearly fee; as a business it needs a D-U-N-S number and takes days). The seller name on the store is that account's.
 2. In App Store Connect create the app: bundle id `sa.labib.app`, name Labib, primary language Arabic (add English). Put its numeric id in `eas.json` (`ascAppId`).
 3. Fill in what the store asks: a privacy policy URL (docs/PLAN.md phase 10 writes it; PDPL wording), the App Privacy answers (the app keeps no
-   chats on any server; it stores a device token and its computers' addresses on the phone), age rating, screenshots (6.9" and 6.5" iPhone), description in both languages.
+   chats on any server; it stores a device token, its computers' addresses and an encrypted copy of the latest chats and notes on the phone), age rating, screenshots (6.9" and 6.5" iPhone), description in both languages.
 4. Export compliance: the app uses standard encryption (AES-256-GCM, X25519) for its own traffic. Answer the questions honestly; `ITSAppUsesNonExemptEncryption`
    is deliberately not set in `app.config.js`, so Apple asks at each upload. Decide with whoever handles the commercial registration whether the exemption applies.
 5. Review notes: the reviewers need a computer to pair with. Give them a ready computer (a cloud computer of a demo account) and its pairing link, or a demo video.
@@ -316,7 +318,7 @@ in the profile's `env` so the install does not fetch Electron.
 
 ## Known notes
 
-- `expo-doctor` expects TypeScript ~6.0; this repository is on 5.9 and `expo.install.exclude` in package.json keeps it that way.
+- `expo-doctor` expects TypeScript ~6.0; this repository is on 7.1 and `expo.install.exclude` in package.json keeps it that way.
 - Metro warns that `@noble/hashes/crypto.js` is not in the package's `exports`; it falls back to the file, which is what the protocol package needs.
 - Voice was run on an Android emulator (above); the rest of the app's screens are checked by the typecheck, the logic by the tests, and the bundle by
   `expo export`. Expect visual polish to need a pass on real devices, especially Arabic layout details, the faces' filters in react-native-svg, and the keyboard on Android.

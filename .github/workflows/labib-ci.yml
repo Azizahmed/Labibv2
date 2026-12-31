@@ -69,7 +69,8 @@ jobs:
     services:
       postgres:
         image: postgres:17
-        env: { POSTGRES_PASSWORD: only-for-this-job, POSTGRES_DB: labib }
+        # the server's test files open their connections at once: over Postgres's usual 100, some are refused
+        env: { POSTGRES_PASSWORD: only-for-this-job, POSTGRES_DB: labib, POSTGRES_INITDB_ARGS: '-c max_connections=500' }
         ports: ['5432:5432']
         options: >-
           --tmpfs /var/lib/postgresql/data
