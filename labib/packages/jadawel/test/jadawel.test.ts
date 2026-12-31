@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutJadawel, appFrom, isJadawelPage, jadawelMcpUrl, JADAWEL_LOGO } from '../src/index';
+import { aboutJadawel, appFrom, appsFrom, isJadawelPage, jadawelMcpUrl, JADAWEL_LOGO } from '../src/index';
 
 const page = (over: Record<string, unknown> = {}) => JSON.stringify({ view_id: 7, name: 'Invoices', url: 'https://app.jadawl.site/page/7', html_bytes: 900, status: 'published', ...over });
 
@@ -41,4 +41,21 @@ describe('the card', () => {
     expect(appFrom('update_page_view', page({ url: 'https://elsewhere.example/page/7' }))).toBeUndefined();
   });
   it('has a logo that needs no request', () => { expect(JADAWEL_LOGO.startsWith('data:image/svg+xml,')).toBe(true); });
+});
+
+describe('the list of apps', () => {
+  const row = (over: Record<string, unknown> = {}) => ({ view_id: 7, name: 'الفواتير', url: 'https://app.jadawl.site/page/7', html_bytes: 900, table_name: 'فواتير', updated_on: '2026-12-31T10:00:00Z', ...over });
+  it('has each page that shows something, with when it changed', () => {
+    expect(appsFrom(JSON.stringify([row(), row({ view_id: 8, name: '  ', url: 'https://app.jadawl.site/page/8', updated_on: 'soon' })]))).toEqual([
+      { id: '7', name: 'الفواتير', url: 'https://app.jadawl.site/page/7', table: 'فواتير', changedAt: Date.UTC(2026, 11, 31, 10) },
+      { id: '8', name: 'فواتير', url: 'https://app.jadawl.site/page/8', table: 'فواتير' },
+    ]);
+  });
+  it('leaves out empty pages and any address that is not an app’s', () => {
+    expect(appsFrom(JSON.stringify([null, row({ html_bytes: 0 }), row({ html_bytes: undefined }), row({ url: null }), row({ url: 'https://elsewhere.example/page/7' })]))).toEqual([]);
+  });
+  it('is no list when the answer isn’t one', () => {
+    expect(() => appsFrom('{"error":"x"}')).toThrow();
+    expect(() => appsFrom('no such tool')).toThrow();
+  });
 });

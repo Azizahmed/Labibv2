@@ -62,6 +62,14 @@ export interface AppuBotDesktopApi {
   /** LABIB: remember which screen/window the next display-media capture request should pick. */
   pickScreen?(id: string | null): void;
   /**
+   * LABIB: an app an agent made, open inside this window, over the page area given (CSS px): `warm` readies one out of
+   * sight, `hide` takes it away. How it is doing is heard back. Absent in a browser: there it opens in a tab.
+   */
+  appView?: {
+    call(c: { op: 'open' | 'reload'; url: string; bounds: { x: number; y: number; width: number; height: number }; radius?: number } | { op: 'warm'; url: string } | { op: 'hide' }): void;
+    onState(cb: (s: { url: string; state: 'loading' | 'ready' | 'missing' | 'failed' | 'signedOut' }) => void): () => void;
+  };
+  /**
    * LABIB: only the glass half of AppuBot's windowChrome (Labib places its own window buttons, @labib/ui windowButtons).
    * macOS: `windowGlass` lays Liquid Glass (macOS 26 and later) under the whole page, or takes it away; it resolves
    * whether the glass is there (false before macOS 26, where the window's vibrancy shows instead). `windowActive` is

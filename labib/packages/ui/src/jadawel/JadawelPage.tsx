@@ -1,11 +1,13 @@
 /**
  * Jadawel's own page, opened from the rail: how an app comes about (you ask, Labib builds it, Jadawel keeps it, you open
  * it) with the two marks at its middle, one button that sets everything up, and once they are connected, a few apps to
- * ask for. It draws what it is given; the app's own flow does the connecting (apps/desktop features/apps/JadawelPage.tsx).
+ * ask for. As soon as there are apps, the page is theirs (AppsHome.tsx). It draws what it is given; the app's own flow does the connecting (apps/desktop features/apps/JadawelPage.tsx).
  */
 import { t } from '@appubot/chat-core';
+import type { MadeApp } from '@appubot/protocol';
 import { JADAWEL_BLOCK, JADAWEL_BLOCKS } from '@labib/jadawel';
 import { useLang } from '../lang';
+import { AppsHome } from './AppsHome';
 import { JadawelActions, LabibFace, isLinked, stateBody, stateWord, useJoined, type JadawelPanelProps } from './index';
 import './jadawelPage.css';
 
@@ -17,6 +19,22 @@ export interface JadawelPageProps extends JadawelPanelProps {
   signedOut?: boolean;
   /** an app picked: its words for the chat */
   onIdea: (words: string) => void;
+  /** the apps made so far; `loading` until that is known, `failed` when Jadawel didn't list them, none on an older computer */
+  apps?: MadeApp[] | 'loading' | 'failed';
+  onApp?: (app: MadeApp) => void;
+}
+
+export function Ideas({ title, onIdea }: { title: string; onIdea: (words: string) => void }) {
+  return (
+    <section className="lb-jp-ideas" aria-labelledby="lb-jp-ideas">
+      <h3 id="lb-jp-ideas">{title}</h3>
+      <ul>
+        {JADAWEL_IDEAS.map((x) => (
+          <li key={x}><button type="button" onClick={() => onIdea(t(`labib.jadawel.idea.${x}.ask`))}><b>{t(`labib.jadawel.idea.${x}`)}</b><span>{t(`labib.jadawel.idea.${x}.line`)}</span></button></li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 function Blocks() {
@@ -53,13 +71,17 @@ function Scene({ linked, play }: { linked: boolean; play: boolean }) {
   );
 }
 
-export function JadawelPage({ signedOut, onIdea, ...p }: JadawelPageProps) {
+export function JadawelPage(props: JadawelPageProps) {
+  const { signedOut, onIdea, apps, onApp: _, ...p } = props;
   useLang(); // draws again in the other language
   const { state, workspace, hasPassword } = p;
   const linked = isLinked(state);
   const joined = useJoined(state);
   const fresh = state === 'none';
   const word = stateWord(state);
+  if (linked && Array.isArray(apps) && apps.length) return <AppsHome {...props} apps={apps} />;
+  // what is there decides the page: not one and then the other (just connected, the story goes on meanwhile)
+  if (linked && apps === 'loading' && !joined) return <div className="lb-jp" aria-busy="true" />;
   return (
     <div className="lb-jp" data-jadawel={state}>
       {/* the story plays for someone who hasn't connected yet, and once more as the two are connected */}
@@ -77,16 +99,8 @@ export function JadawelPage({ signedOut, onIdea, ...p }: JadawelPageProps) {
           <p>{t(hasPassword ? 'labib.jadawel.page.had' : 'labib.jadawel.page.madeHow')}</p>
         </div>
       ) : null}
-      {state === 'connected' ? (
-        <section className="lb-jp-ideas" aria-labelledby="lb-jp-ideas">
-          <h3 id="lb-jp-ideas">{t('labib.jadawel.page.ideas')}</h3>
-          <ul>
-            {JADAWEL_IDEAS.map((x) => (
-              <li key={x}><button type="button" onClick={() => onIdea(t(`labib.jadawel.idea.${x}.ask`))}><b>{t(`labib.jadawel.idea.${x}`)}</b><span>{t(`labib.jadawel.idea.${x}.line`)}</span></button></li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      {linked && apps === 'failed' ? <div className="lb-jp-account" role="alert"><b>{t('labib.jadawel.apps.listFailed')}</b><p>{t('labib.jadawel.apps.failedBody')}</p></div> : null}
+      {state === 'connected' ? <Ideas title={t('labib.jadawel.page.ideas')} onIdea={onIdea} /> : null}
     </div>
   );
 }

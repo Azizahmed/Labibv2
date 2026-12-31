@@ -76,7 +76,7 @@ export function useCatalog(q: CatalogQuery | null): CatalogList {
     if (hit && shown.current.key !== key) setSt(shownPage(key, hit.page));
     if (!connected) return;
     const s = shown.current;
-    if (ran.current.key === key && ran.current.nonce === nonce && s.key === key && !s.error) return;
+    if (ran.current.key === key && ran.current.nonce === nonce && s.key === key && !s.error && !s.loading /* LABIB: one cut off by a reconnect is asked again, or it loads for ever */) return;
     ran.current = { key, nonce };
     let live = true;
     if (!hit) setSt({ key, toolkits: [], categories: [], loading: true });

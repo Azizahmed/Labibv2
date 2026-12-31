@@ -49,6 +49,38 @@ describe('Jadawel in the rail', async () => {
     now.mockRestore();
   });
 
+  it('opens an app inside the window, and goes back to where it was opened from', async () => {
+    const { native } = await import('../../lib/native');
+    const { leaveApp, openApp, useMadeApps } = await import('./madeApps');
+    const n = native() as { appView?: unknown; openExternal: (url: string) => Promise<void> };
+    const outside = vi.spyOn(n, 'openExternal').mockResolvedValue(undefined);
+    const had = n.appView;
+    const app = { name: 'Invoices', url: 'https://app.jadawl.site/page/7' };
+    const now = () => useMadeApps.getState().open;
+    try {
+      n.appView = undefined; // a browser: a tab of its own
+      openApp(app);
+      expect(now()).toBeNull();
+      expect(outside).toHaveBeenLastCalledWith(app.url);
+      n.appView = { call: vi.fn(), onState: () => () => undefined };
+      openApp({ ...app, url: 'https://elsewhere.example/page/7' });
+      expect(now()).toBeNull();
+      openApp(app); // from all of them
+      expect(getState().sideView).toBe('jadawel');
+      expect(now()).toMatchObject(app);
+      leaveApp();
+      expect(now()).toBeNull();
+      expect(getState().sideView).toBe('jadawel');
+      ui.closePage();
+      openApp(app, true); // from its card in the chat
+      leaveApp();
+      expect(getState().sideView).toBeNull();
+      openApp(app); // the page left: the next visit starts at all of them
+      ui.closePage();
+      expect(now()).toBeNull();
+    } finally { n.appView = had; outside.mockRestore(); }
+  });
+
   it('puts the app asked for in the chat, after what is typed there, and sends nothing', async () => {
     setState({ bots: [{ id: 'b1' }, { id: 'b2' }] as never, selectedBotId: 'b2', selectedThreadId: null });
     ui.openPage('jadawel');

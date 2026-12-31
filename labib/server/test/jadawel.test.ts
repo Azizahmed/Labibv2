@@ -60,6 +60,18 @@ describe('one account with Jadawel', () => {
     expect((await page(h, token, authorize())).json.error.code).toBe('email_unverified');
   });
 
+  it('signs in to one of their apps, for Labib’s own window, and nowhere else', async () => {
+    const h = await harness(KEY);
+    const token = await h.signIn('noura@example.com');
+    const go = (next: unknown, as = token) => h.call('POST', '/v1/jadawel/sign-in', { token: as, body: { next }, headers: { 'x-labib-language': 'en' } });
+    const r = read((await go('/page/12')).json.url);
+    expect(r).toMatchObject({ page: 'https://app.jadawl.site/labib', next: '/page/12', request: '', claims: { m: 'noura@example.com', l: 'en' } });
+    expect(r.claims.c).toBeUndefined();
+    for (const bad of ['/', '/page/12/x', '/page/12?x=1', '//evil.example/page/1', 'https://evil.example', undefined]) expect((await go(bad)).status, String(bad)).toBe(400);
+    expect((await go('/page/12', 'bk_cmp_1.0123')).status).toBe(401);
+    expect((await h.call('POST', '/v1/jadawel/sign-in', { body: { next: '/page/12' } })).status).toBe(401);
+  });
+
   it('is off without a key: the app then opens Jadawel’s own page', async () => {
     const h = await harness();
     const token = await h.signIn('noura@example.com');

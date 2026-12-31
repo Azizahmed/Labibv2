@@ -11,10 +11,10 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPS_RETURN_PAGE, APPS_RETURN_PATH, DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MethodParams } from '@appubot/protocol';
+import { APPS_RETURN_PAGE, APPS_RETURN_PATH, DIRECT_APP_SUFFIX, type AppConnection, type AppToolkit, type MadeApp, type MethodParams } from '@appubot/protocol';
 // LABIB: apps made in Jadawel (labib/packages/jadawel)
 import {
-  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, isLoopback, jadawelMcpUrl, readFromJadawel, sentToJadawel, type JadawelApp,
+  JADAWEL_ALIAS, JADAWEL_BUILD_TOOLS, JADAWEL_HOW, JADAWEL_LIST_TOOL, JADAWEL_LOGO, JADAWEL_NEEDS, JADAWEL_READ_ONLY, JADAWEL_SLUG, aboutJadawel, appFrom, appsFrom, isLoopback, jadawelMcpUrl, readFromJadawel, sentToJadawel, type JadawelApp,
 } from '@labib/jadawel';
 import type { CoreCtx } from '../context';
 import { SignInUnsure, renewEarly, renewShared } from '../sync/shelf'; // LABIB: a sign-in two copies share
@@ -51,6 +51,8 @@ export interface DirectAppDef {
   read?(tool: string, answer: string): string;
   /** the app a tool's answer is about, shown as a card in the chat */
   card?(tool: string, answer: string): JadawelApp | undefined;
+  /** the tool that lists the apps made in it, and the apps in its answer */
+  made?: { tool: string; read(answer: string): MadeApp[] };
   /** looked at while someone has the Apps page open, so the page can say it can't be reached */
   watched?: boolean;
   /** its sign-in can come back through Labib's own site, so a cloud computer, the web and a phone can connect it too */
@@ -65,7 +67,7 @@ export const DIRECT_APPS: readonly DirectAppDef[] = [
   {
     slug: JADAWEL_SLUG, name: 'Jadawel', url: jadawelMcpUrl(process.env.LABIB_JADAWEL_URL), auth: 'oauth', alias: JADAWEL_ALIAS, logo: JADAWEL_LOGO, watched: true, anywhere: true,
     description: 'The apps your agents make for you, with their tables: invoices, customers, bookings. They open in any browser.', categories: ['databases', 'productivity'],
-    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom, sent: sentToJadawel, read: readFromJadawel,
+    guide: { about: aboutJadawel, tools: JADAWEL_BUILD_TOOLS, how: JADAWEL_HOW, needs: JADAWEL_NEEDS, readOnly: JADAWEL_READ_ONLY }, card: appFrom, made: { tool: JADAWEL_LIST_TOOL, read: appsFrom }, sent: sentToJadawel, read: readFromJadawel,
   },
   app('paypal', 'PayPal', 'https://mcp.paypal.com/mcp', 'PayPal for a business: invoices, orders, refunds, disputes and shipment tracking.', ['payment-processing'], { insteadOf: 'paypal' }),
   app('wordpress', 'WordPress.com', 'https://public-api.wordpress.com/wpcom/v2/mcp/v1', 'Write and edit posts and pages on a WordPress.com site, and read its comments and traffic.', ['content-&-files', 'website-&-app-building'], { insteadOf: 'wordpress_com', logo: 'wordpress_com' }),
@@ -273,6 +275,18 @@ export class DirectApps {
       });
     }
     return out;
+  }
+
+  /** LABIB: the apps agents made (Jadawel's), the last changed first; none while it isn't connected. */
+  async made(): Promise<MadeApp[]> {
+    const d = [...this.bySlug.values()].find((x) => x.made && this.usable(x, this.stored(x.slug)));
+    if (!d?.made) return [];
+    const { tool, read } = d.made;
+    const r = await this.withToken(d, (token) => this.api.callTool(d.url, token, tool, {}));
+    try {
+      if (!r.isError) return read(r.text);
+    } catch { /* not a list: as one that failed */ }
+    throw new RpcError('apps_unavailable', `${d.name}: it did not list its apps`);
   }
 
   /**

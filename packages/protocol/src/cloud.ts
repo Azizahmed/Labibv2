@@ -570,6 +570,11 @@ export type ConnectTicketResponse = z.infer<typeof ConnectTicketResponseSchema>;
 export const JadawelPageRequestSchema = z.object({ url: z.string().url().max(5000) });
 export const JadawelPageSchema = z.object({ url: z.string().url().max(12_000) });
 export type JadawelPage = z.infer<typeof JadawelPageSchema>;
+/**
+ * LABIB: `POST /v1/jadawel/sign-in`: Jadawel's page that signs the person in and goes on to one of their apps (answers
+ * `JadawelPage`). Whoever opens it is them in Jadawel, so only the desktop's main process asks for one: no gateway method.
+ */
+export const JadawelSignInRequestSchema = z.object({ next: z.string().regex(/^\/page\/\d{1,12}$/) });
 
 /**
  * `POST /v1/computer/pair`: the backend asks the computer's control API for a pairing (§6.7 step 4). `identity`: the

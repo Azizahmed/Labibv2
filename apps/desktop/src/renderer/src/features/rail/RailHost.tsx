@@ -12,6 +12,7 @@ import { useT } from '../../lib/i18n';
 import { SettingsChart, SettingsGear } from '../settings/settingsIcons';
 import { AppWindow, CalendarClock, FolderOpen, LayoutDashboard, Waypoints } from '../../components/ui/icons';
 import { getState, setState, ui, useStore } from '../../lib/store';
+import { closeApp, useMadeApps } from '../apps/madeApps';
 import { useTasksOpen } from '../tasks/TasksHost';
 import '../settings/settingsPlace'; // Settings opened from here returns to where the person was (wave 3, #4)
 
@@ -186,7 +187,7 @@ export function JadawelRailSlot({ className }: { className?: string }) {
         type="button"
         aria-label={label}
         aria-pressed={open}
-        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); ui.togglePage('jadawel'); }}
+        onClick={() => { closeTasks(); if (getHireUi().page) closeHire(); if (open && useMadeApps.getState().open) closeApp(); else ui.togglePage('jadawel'); }}
         {...(open ? { 'data-open': '' } : {})}
         className={className}
       >

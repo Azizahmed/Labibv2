@@ -1305,6 +1305,9 @@ importers:
       '@labib/inspector':
         specifier: workspace:*
         version: link:../inspector
+      '@labib/jadawel':
+        specifier: workspace:*
+        version: link:../jadawel
       '@labib/knowledge':
         specifier: workspace:*
         version: link:../knowledge

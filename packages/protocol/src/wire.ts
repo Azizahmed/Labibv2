@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   BotSchema, BotShape, ThreadSchema, GoalSchema, GOAL_TURNS_MAX, GOAL_HOURS_MAX, MessageSchema, PermissionRequestSchema, ProviderSchema, FoundProfileSchema, DeviceSchema, PairingInfoSchema, ConnectStatusSchema,
   ComputerStatusSchema, ScreenControlSchema, ComputerFrameSchema, LiveFrameSchema, LiveVideoSchema, LiveInputSchema, TeachInputSchema, SkillSchema, TeachSessionSchema, BotBundleManifestSchema, BotImportResultSchema, RoutineSchema, RoutineRunSchema, ChannelSchema, SettingsSchema, FileAccessStatusSchema /* LABIB */, SystemInfoSchema, NotificationAccessSchema, AppUpdateStatusSchema,
-  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, PROTOCOL_VERSION,
+  FileAttachmentSchema, PowerStatusSchema, RegistryAgentSchema, SessionModelSchema, ReactionSchema, ThreadStatus, Id, Timestamp, DevicePlatform, PushRegistrationSchema, PartSchema, ComputerActionSchema, AppsStatusSchema, AppToolkitSchema, AppCategorySchema, AppConnectionSchema, MadeAppSchema, PROTOCOL_VERSION,
   VoiceStatusSchema, VOICE_SPEAK_MAX_CHARS, StorageSummarySchema, StorageEntrySchema, StoragePartId, SystemLoadSchema, MessageRev, SlashCommandSchema, FormFieldSchema, FormValue, QuestionFormSchema, MessageSearchHitSchema,
   BackupModelSchema, FOLDER_NAME_MAX, ChannelPersonSchema, MESSENGER_KINDS, MessengerSchema, WHATSAPP_MODES,
   /* LABIB: a role line (wave 2 item 3) */ RoleText,
@@ -1311,6 +1311,8 @@ export const Methods = {
     result: z.object({ categories: z.array(AppCategorySchema), toolkits: z.array(AppToolkitSchema), nextCursor: z.string().optional(), total: z.number().int().optional() }),
   },
   'apps.connections': { params: Empty, result: z.array(AppConnectionSchema) },
+  /** LABIB: the apps agents made in Jadawel, the last changed first (none while it isn't connected) */
+  'apps.made': { params: Empty, result: z.array(MadeAppSchema) },
   /**
    * starts connecting an app: Composio's link page in the browser; the gateway watches it and reports with
    * `apps.updated`. `open: 'caller'` opens nothing on the computer and leaves `redirectUrl` to the device that asked

@@ -316,6 +316,8 @@ export class CloudApi {
   connectTicket(publicKey: string): Promise<ConnectTicketResponse> { return this.call('POST', '/connect/ticket', ConnectTicketResponseSchema, { publicKey }); }
   /** LABIB: Jadawel's page that connects at once (one account for both); refused as `not_ready` or `email_unverified` */
   jadawelPage(url: string): Promise<JadawelPage> { return this.call('POST', '/jadawel/page', JadawelPageSchema, { url }); }
+  /** LABIB: Jadawel's page that signs them in and goes on to one of their apps (`/page/12`), for a window of Labib's own */
+  jadawelSignIn(next: string): Promise<JadawelPage> { return this.call('POST', '/jadawel/sign-in', JadawelPageSchema, { next }); }
   removePairedDevice(id: string, team?: string): Promise<CloudPairedDevices> { return this.call('POST', `${scope(team)}/computer/devices/remove`, CloudPairedDevicesSchema, { id }, { timeoutMs: CLOUD_PAIR_WAIT_MS }); }
   /** a 60 s signed noVNC link (counts as awake time) */
   desktopLink(team?: string): Promise<CloudDesktopLink> { return this.call('POST', `${scope(team)}/computer/desktop`, CloudDesktopLinkSchema, {}); }

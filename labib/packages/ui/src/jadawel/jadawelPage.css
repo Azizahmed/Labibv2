@@ -44,6 +44,40 @@
 .lb-jp-ideas b { display: block; font-size: 14px; line-height: 20px; font-weight: 500; }
 .lb-jp-ideas span { display: block; font-size: 13px; line-height: 20px; color: var(--ab-muted); }
 
+/* the apps made so far (AppsHome.tsx) */
+.lb-ah { width: 100%; max-width: 1000px; margin: 0 auto; padding: 36px 28px 40px; min-height: 100%; display: flex; flex-direction: column; --blue: #0058fa; }
+.dark .lb-ah { --blue: #4a8bff; }
+.lb-ah h2 { margin: 0 0 20px; font-size: 26px; line-height: 1.35; color: var(--ab-fg); }
+.lb-ah-apps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.lb-ah-apps button { width: 100%; height: 100%; min-height: 148px; padding: 18px; border: 0; border-radius: 18px; background: var(--ab-surface); box-shadow: inset 0 0 0 1px var(--ab-hairline); color: var(--ab-fg); font: inherit; text-align: start; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; transition: background-color .15s ease-out; }
+.lb-ah-apps button:hover { background: var(--ab-surface-2); }
+.lb-ah-apps button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.lb-ah-apps b { margin-top: auto; padding-top: 16px; max-width: 100%; font-size: 15px; line-height: 22px; font-weight: 600; overflow-wrap: anywhere; }
+.lb-ah-apps button > span:last-child { font-size: 13px; line-height: 20px; color: var(--ab-muted); }
+.lb-app-tile { flex: none; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; background: oklch(.94 .045 var(--hue)); color: oklch(.47 .15 var(--hue)); }
+.dark .lb-app-tile { background: oklch(.34 .06 var(--hue)); color: oklch(.86 .1 var(--hue)); }
+.lb-ah-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin: 0 0 20px; padding: 14px 18px; border-radius: 14px; background: var(--ab-surface-2); }
+.lb-ah-notice p { flex: 1 1 300px; margin: 0; font-size: 14px; line-height: 1.6; color: var(--ab-fg); }
+.lb-ah .lb-jp-ideas ul { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+.lb-ah .lb-jp-ideas button { background: none; }
+.lb-ah .lb-jp-ideas button:hover { background: var(--ab-surface); }
+.lb-ah-foot { margin-top: auto; padding-top: 44px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 28px; font-size: 13px; line-height: 1.65; color: var(--ab-muted); }
+.lb-ah-foot > :first-child { flex: 1 1 360px; max-width: 68ch; }
+.lb-ah-foot p { margin: 0; text-wrap: pretty; }
+.lb-ah-buttons { display: flex; gap: 8px; }
+
+/* one of them open (AppFrame.tsx): its page is laid over all of this area */
+.lb-af { flex: 1; min-height: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+.lb-af-wait { display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--ab-muted); font-size: 14px; line-height: 22px; }
+.lb-af-wait p { margin: 0; }
+.lb-af-say h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.4; color: var(--ab-fg); }
+.lb-af-say p { margin: 0 auto 18px; max-width: 46ch; font-size: 14px; line-height: 1.65; color: var(--ab-muted); text-wrap: pretty; }
+.lb-af-say > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .lb-af-wait .lb-app-tile { animation: lb-af-breathe 1.6s ease-in-out infinite; }
+}
+@keyframes lb-af-breathe { 50% { transform: scale(.92); opacity: .7; } }
+
 @container (max-width: 660px) {
   .lb-jp-scene { grid-template-columns: 148px 148px; gap: 24px 20px; }
   .lb-jp-line { display: none; }

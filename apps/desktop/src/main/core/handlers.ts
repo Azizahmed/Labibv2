@@ -785,6 +785,7 @@ export function buildHandlers(ctx: CoreCtx): Handlers {
     'apps.signOut': (_p, cx) => appsOf(cx).signOut(),
     'apps.catalog': (p, cx) => appsOf(cx).catalog(p),
     'apps.connections': (_p, cx) => appsOf(cx).connections(),
+    'apps.made': (_p, cx) => appsOf(cx).made(), // LABIB
     'apps.connect': (p, cx) => appsOf(cx).connect(p.slug, p.open === 'caller', p.redirectUri),
     'apps.disconnect': (p, cx) => appsOf(cx).disconnect(p.connectedAccountId, p.slug),
     'apps.setDefault': (p, cx) => appsOf(cx).setDefault(p.connectedAccountId, p.slug),

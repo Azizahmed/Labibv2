@@ -724,6 +724,8 @@ export class CloudAccountService {
   // LABIB: spoken replies (services/voiceSpeech.ts): a call to Labib's server as the signed-in account
   /** signed in to a Labib account on this computer (never on a cloud computer: it has its own token) */
   signedInNow(): boolean { return !this.ctx.deps.cloud && !!this.account && this.api.signedIn; }
+  /** LABIB: who is signed in to Labib on this computer; undefined: nobody */
+  accountKey(): string | undefined { return this.signedInNow() ? this.account?.email?.toLowerCase() ?? 'account' : undefined; }
   /** `fn` with the account's own client; fails as the server's code (`signed_out` with no account) */
   asAccount<T>(fn: (api: CloudApi) => Promise<T>): Promise<T> { return this.call(() => fn(this.api)); }
 

@@ -5,6 +5,9 @@
  * screen's content). Labib adds it to the page itself, so every app has the same one and no agent spends words on it, and
  * takes it off again before an agent reads the page.
  *
+ * Inside Labib's own window (Jadawel puts `data-in-labib` on the document) neither shows: there the app is a part of Labib. Only what
+ * to do while it waits for approval does.
+ *
  * The page runs in a sealed frame (no network, no storage, no links out): all of it is here, drawn inline. It goes at the
  * end of the document, changes nothing the page made (the kit's menu and content are grids, where `order` places it), and
  * a page that isn't made with Jadawel's kit gets only the line, after its own body.
@@ -63,19 +66,19 @@ const pair = `<span class="lb-pair" aria-hidden="true"><span>${LABIB}</span><spa
 /** In the page's own words: small, and nothing in it can stop the page. */
 const SCRIPT = `
 (function(){try{
-var d=document,root=d.documentElement,j=window.jadawel,pair=d.getElementById('lb-pair').innerHTML;
+var d=document,root=d.documentElement,j=window.jadawel,pair=d.getElementById('lb-pair').innerHTML,inside=root.hasAttribute('data-in-labib');
 function arabic(){var a=j&&j.app;return a&&a.locale?/^ar/.test(a.locale):root.dir==='rtl'||/^ar/.test(root.lang)}
 function words(){return arabic()?'صُنع بلبيب وجداول':'Made with Labib and Jadawel'}
-function wait(){open.classList.add('is-waiting');open.removeAttribute('aria-hidden');open.setAttribute('role','status');var a=arabic();var n=j.app.name;open.lastChild.innerHTML='<h1></h1><p></p>';open.lastChild.firstChild.textContent=a?(n?'تطبيق «'+n+'» جاهز':'التطبيق جاهز'):(n?'“'+n+'” is ready':'The app is ready');open.lastChild.lastChild.textContent=a?'بقيت خطوة واحدة: اضغط «افتحها في جداول للمراجعة» في الأعلى، وراجع ما يطلبه التطبيق، ثم وافق عليه. بعدها تظهر بياناتك هنا.':'One step left: press “Open it in Jadawel to review” at the top, check what the app asks for, then approve it. Your data shows here after that.';var look=setInterval(function(){if(j.app&&j.app.reason!=='not_approved'){clearInterval(look);close(0)}},1500)}
+function wait(){if(inside)d.body.appendChild(open);open.classList.add('is-waiting');open.removeAttribute('aria-hidden');open.setAttribute('role','status');var a=arabic();var n=j.app.name;open.lastChild.innerHTML='<h1></h1><p></p>';open.lastChild.firstChild.textContent=a?(n?'تطبيق «'+n+'» جاهز':'التطبيق جاهز'):(n?'“'+n+'” is ready':'The app is ready');open.lastChild.lastChild.textContent=a?'بقيت خطوة واحدة: اضغط «افتحها في جداول للمراجعة» في الأعلى، وراجع ما يطلبه التطبيق، ثم وافق عليه. بعدها تظهر بياناتك هنا.':'One step left: press “Open it in Jadawel to review” at the top, check what the app asks for, then approve it. Your data shows here after that.';var look=setInterval(function(){if(j.app&&j.app.reason!=='not_approved'){clearInterval(look);close(0)}},1500)}
 function line(more){var p=d.createElement('p');p.className='lb-made'+(more||'');p.innerHTML=pair+'<span></span>';p.lastChild.textContent=words();return p}
-if(!(j&&j.ui)){root.appendChild(line(' lb-made--loose'));return}
-var open=d.createElement('div');open.className='lb-open';open.setAttribute('aria-hidden','true');open.innerHTML=pair+'<div><p></p></div>';open.lastChild.firstChild.textContent=words();d.body.appendChild(open);
+if(!(j&&j.ui)){if(!inside)root.appendChild(line(' lb-made--loose'));return}
+var open=d.createElement('div');open.className='lb-open';open.setAttribute('aria-hidden','true');open.innerHTML=pair+'<div><p></p></div>';open.lastChild.firstChild.textContent=words();if(!inside)d.body.appendChild(open);
 var began=Date.now(),gone=false,waiting=false;
 function close(at){if(gone)return;gone=true;setTimeout(function(){open.classList.add('is-done');setTimeout(function(){open.remove()},300)},Math.max(0,at-(Date.now()-began)))}
 function ready(){place();if(gone)return;if(j.app&&j.app.reason==='not_approved'&&j.app.fullScreen!==false){waiting=true;wait();return}open.lastChild.firstChild.textContent=words();close(j.app&&j.app.fullScreen===false?0:1350)}
 Promise.resolve(j.ready).then(ready,ready);setTimeout(function(){if(!waiting)close(0)},4000);
 function put(box,alone){if(!box)return;var p=box.querySelector(':scope>.lb-made');if(!p){p=line();box.appendChild(p)}if(alone)p.classList.toggle('is-alone',!box.querySelector('.jd-shell__user'));if(p.lastChild.textContent!==words())p.lastChild.textContent=words()}
-function place(){put(d.querySelector('.jd-shell__side'),true);put(d.querySelector('.jd-shell__page'))}
+function place(){if(inside)return;put(d.querySelector('.jd-shell__side'),true);put(d.querySelector('.jd-shell__page'))}
 var due=false;new MutationObserver(function(){if(due)return;due=true;requestAnimationFrame(function(){due=false;place()})}).observe(d.body,{childList:true,subtree:true});
 place();
 }catch(e){}})();

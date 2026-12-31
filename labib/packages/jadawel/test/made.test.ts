@@ -26,6 +26,10 @@ describe('the line that names Labib and Jadawel', () => {
     expect(() => new Function(script)).not.toThrow();
   });
 
+  it('knows Labib’s own window by what Jadawel puts on the document', () => {
+    expect(withMade('<p>x</p>')).toContain("hasAttribute('data-in-labib')");
+  });
+
   it('leaves a page with no room left as it is', () => {
     const full = `<p>${'ف'.repeat(256 * 1024 - 20)}</p>`;
     expect(withMade(full)).toBe(full);

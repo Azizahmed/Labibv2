@@ -32,6 +32,15 @@ const api: AppuBotDesktopApi = {
   setMeetingActive: (active) => ipcRenderer.send('labib:meetingActive', Boolean(active)), // LABIB: prevent suspend during live meetings
   listScreens: () => ipcRenderer.invoke('labib:listScreens'), // LABIB: Share screen picker on desktop
   pickScreen: (id) => ipcRenderer.send('labib:pickScreen', id), // LABIB: chosen screen/window id for next loopback capture
+  // LABIB: an app an agent made, open inside this window (labib/packages/wiring/src/jadawelView.ts)
+  appView: {
+    call: (c) => ipcRenderer.send('labib:appView', c),
+    onState: (cb) => {
+      const h = (_e: unknown, s: { url: string; state: 'loading' | 'ready' | 'missing' | 'failed' | 'signedOut' }) => cb(s);
+      ipcRenderer.on('labib:appView', h);
+      return () => ipcRenderer.off('labib:appView', h);
+    },
+  },
   // LABIB: the glass half of AppuBot's windowChrome (macOS: Settings › Appearance › Translucent sidebar, electron/windowGlass.ts)
   windowChrome: {
     windowGlass: (on) => ipcRenderer.invoke('appubot:windowGlass', on),

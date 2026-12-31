@@ -12,7 +12,9 @@ import { useLang } from '../lang';
 import './jadawel.css';
 
 export { JADAWEL_IDEAS, JadawelPage, type JadawelPageProps } from './JadawelPage';
-export { JADAWEL_ALIAS, JADAWEL_ORIGIN, JADAWEL_SLUG } from '@labib/jadawel';
+export { AppFrame, type AppView, type OpenApp } from './AppFrame';
+export { APP_ICONS, appKind } from './appKind';
+export { JADAWEL_ALIAS, JADAWEL_ORIGIN, JADAWEL_SLUG, isJadawelPage } from '@labib/jadawel';
 
 export type JadawelState = 'none' | 'connecting' | 'connected' | 'reading' | 'ended' | 'away';
 

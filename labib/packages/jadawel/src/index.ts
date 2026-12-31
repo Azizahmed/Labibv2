@@ -115,6 +115,25 @@ export function isJadawelPage(raw: string): boolean {
   return (u.origin === JADAWEL_ORIGIN || isLoopback(u)) && PAGE_PATH.test(u.pathname) && !u.username && !u.password;
 }
 
+/** An app as the page of all of them lists it (protocol `MadeApp`). */
+export interface ListedApp { id: string; name: string; url: string; table?: string; changedAt?: number }
+
+/** The tool that lists a workspace's pages, when it is given no table. */
+export const JADAWEL_LIST_TOOL = 'list_page_views';
+
+/** The apps in its answer: the pages that have something to show. An answer that isn't a list is no list. */
+export function appsFrom(answer: string): ListedApp[] {
+  const v = JSON.parse(answer) as unknown;
+  if (!Array.isArray(v)) throw new Error('not a list of pages');
+  return v.flatMap((r: Record<string, unknown> | null) => {
+    const url = typeof r?.url === 'string' ? r.url : '';
+    if (!r || !isJadawelPage(url) || !(typeof r.html_bytes === 'number' && r.html_bytes > 0)) return [];
+    const line = (x: unknown) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, 120) : '');
+    const table = line(r.table_name), at = Date.parse(line(r.updated_on));
+    return [{ id: String(r.view_id ?? url), name: line(r.name) || table || url, url, ...(table ? { table } : {}), ...(Number.isFinite(at) ? { changedAt: at } : {}) }];
+  });
+}
+
 /** the tools whose answer means a page was made or changed */
 const PAGE_TOOLS = new Set(['create_page_view', 'update_page_view']);
 

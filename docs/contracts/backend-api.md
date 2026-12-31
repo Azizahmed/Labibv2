@@ -468,6 +468,7 @@ A checkout started there returns to `/checkout/return?...&to=web`, which answers
 | Method path | Auth | Answer |
 |---|---|---|
 | `POST /v1/jadawel/page` `{ url }` | S (also under `/app/v1`) | `{ url }`: Jadawel's page that connects at once. `url` is the `/oauth/authorize/` page one of the person's computers waits on; it must be on `JADAWEL_URL` and come back to a loopback address or to this server. 400 otherwise, 403 for an unverified email, 409 without a key. A computer's `bk_` token is refused |
+| `POST /v1/jadawel/sign-in` `{ next }` | S | `{ url }`: Jadawel's page that only signs them in, then goes to `next`, one of their apps (`/page/<digits>`, 400 otherwise). For the desktop's own view of an app; refused as above |
 | `GET /jadawel?request=` | web session | the phone's way in (`request`: that page's query, base64url): one Connect button. Signed out: sign-in first. No key or an unverified email: on to Jadawel's own approval page |
 | `POST /jadawel` | web session, own form | on to Jadawel's page; only for a request that comes back to this server |
 | `GET /jadawel?next=` | web session | "Continue with Labib" on Jadawel's sign-in page: signs in there and goes to `next` |

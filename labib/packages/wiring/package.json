@@ -18,6 +18,7 @@
     "@labib/genui": "workspace:*",
     "@labib/hibernate": "workspace:*",
     "@labib/inspector": "workspace:*",
+    "@labib/jadawel": "workspace:*",
     "@labib/knowledge": "workspace:*",
     "@labib/learning": "workspace:*",
     "@labib/mcp-apps": "workspace:*",

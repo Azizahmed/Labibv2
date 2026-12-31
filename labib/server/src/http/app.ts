@@ -6,7 +6,7 @@ import { z } from 'zod';
 import {
   CloudAuthPkceRequestSchema, CloudCheckoutRequestSchema, CloudDeleteRequestSchema, CloudDeviceRemoveRequestSchema, CloudDeviceSchema, CloudHeartbeatSchema, CloudHomeRequestSchema, CloudRunnerRequestSchema, CloudSealedRequestSchema, CloudInviteAcceptRequestSchema, CloudInviteRequestSchema,
   CloudMemberRoleRequestSchema, CloudMemberSuspendRequestSchema, CloudPairRequestSchema, CloudPlanChangeRequestSchema, CloudRepairRequestSchema, CloudSeatDropRequestSchema, CloudSignInQuerySchema, CloudTeamLoginsRequestSchema,
-  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, JadawelPageRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
+  CloudTeamRenameRequestSchema, ConnectTicketRequestSchema, JadawelPageRequestSchema, JadawelSignInRequestSchema, LANGUAGE_HEADER, ROOM_ID_RE, TIME_ZONE_HEADER,
   CLOUD_PHOTO_PICTURES_MAX_CHARS, CloudPhotoMakeRequestSchema, CloudVoiceSpeakRequestSchema, CloudVoiceWarmRequestSchema, type CloudVoiceStreamLine, CloudJoinAnswerRequestSchema, CloudJoinCodeRequestSchema, CloudJoinRequestSchema, CloudTeamWorkspaceRequestSchema, parseJoinCode, SEALED_MAX,
   type CloudAccount, type CloudOverview,
   APPS_RETURN_PATH,
@@ -400,6 +400,14 @@ export function createApp(s: Services, opts: AppOptions = {}): Hono<Env> {
     if (!gate.ok) throw E.rateLimited(gate.retryAfter);
     const { url } = await body(c, JadawelPageRequestSchema);
     return c.json({ url: s.jadawel.connectPage(account, url, toldLocale(c) ?? (account.locale === 'en' ? 'en' : 'ar')) });
+  });
+  // one of their apps in Jadawel, opened inside Labib's own window: signed in there first (the same rules)
+  v1.post('/jadawel/sign-in', async (c) => {
+    const { account } = A(c);
+    const gate = signInLimit.hit(`jadawel:${account.id}`);
+    if (!gate.ok) throw E.rateLimited(gate.retryAfter);
+    const { next } = await body(c, JadawelSignInRequestSchema);
+    return c.json({ url: s.jadawel.signInPage(account, next, toldLocale(c) ?? (account.locale === 'en' ? 'en' : 'ar')) });
   });
   // the relay's own call (a shared secret, not a session): a phone joined a room whose computer isn't there
   v1.post('/relay/wake', async (c) => {

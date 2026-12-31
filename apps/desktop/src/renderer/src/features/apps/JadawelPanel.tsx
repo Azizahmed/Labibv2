@@ -1,6 +1,6 @@
 // LABIB: Jadawel above the other apps on the Apps page: the panel is Labib's (@labib/ui/jadawel), joined here to this
 // window's connections and connect flow, which its page from the rail uses too (JadawelPage.tsx).
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { JADAWEL_ORIGIN, JADAWEL_SLUG, JadawelPanel as Panel, jadawelState, type JadawelPanelProps } from '@labib/ui/jadawel';
 import { Button } from '../../components/ui';
 import { useT } from '../../lib/i18n';
@@ -13,6 +13,8 @@ const ORIGIN: string = (import.meta.env.DEV && import.meta.env.VITE_JADAWEL_ORIG
 
 /** how long Try again shows it is trying: the answer comes by itself, as a change to the connections */
 const TRYING_MS = 2500;
+/** a list that didn't come (asked in the moment the window reached its computer) is asked for again */
+const ASK_AGAIN_MS = 2000;
 
 /**
  * How Jadawel is doing on this computer and what its buttons do. `loading` while that is on its way (no guess that it
@@ -26,7 +28,14 @@ export function useJadawel(): JadawelPanelProps | 'loading' | 'missing' {
   const pending = useStore((s) => !!s.apps?.pending.includes(JADAWEL_SLUG));
   const t = useT();
   const [trying, setTrying] = useState(false);
-  if (!it) return list.loading ? 'loading' : 'missing';
+  const { error, reload } = list;
+  useEffect(() => {
+    if (!error) return;
+    const timer = setTimeout(reload, ASK_AGAIN_MS);
+    return () => clearTimeout(timer);
+    // `reload` is made anew on every draw
+  }, [error, list.loading]);
+  if (!it) return list.loading || error ? 'loading' : 'missing';
   if (conns === null) return 'loading';
   const mine = conns.filter((c) => c.slug === JADAWEL_SLUG);
   return {

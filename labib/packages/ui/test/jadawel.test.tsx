@@ -7,6 +7,8 @@ import { cardPart } from '@labib/genui';
 import { installTranslations } from '../src/i18n';
 import { ComponentCard } from '../src/genui/ComponentCard';
 import { JadawelPage, JadawelPanel, jadawelState, type JadawelState } from '../src/jadawel';
+import { ago } from '../src/jadawel/AppsHome';
+import { appKind } from '../src/jadawel/appKind';
 import { JADAWEL_AR, JADAWEL_EN } from '../src/jadawel/strings';
 
 const h = createElement;
@@ -65,6 +67,40 @@ describe('the account at Jadawel, on its page', () => {
   it('says one they had was used, and nothing when it isn’t known or not connected', () => {
     expect(page('en', true)).toContain('the Jadawel account you already have');
     for (const quiet of [page('en'), page('en', false, 'none')]) expect(quiet).not.toContain('lb-jp-account');
+  });
+});
+
+describe('all the apps, on its page', () => {
+  const home = (locale: 'en' | 'ar', apps: { id: string; name: string; url: string; changedAt?: number }[], state: JadawelState = 'connected') => {
+    setLocale(locale);
+    return renderToStaticMarkup(h(JadawelPage, { Button: Plain, state, workspace: 'لبيب', apps, onApp: none, onConnect: none, onDisconnect: none, onOpen: none, onRetry: none, onIdea: none }));
+  };
+  const apps = [{ id: '7', name: 'الفواتير', url: 'https://app.jadawl.site/page/7', changedAt: Date.now() - 3 * 3_600_000 }, { id: '8', name: 'Stock', url: 'https://app.jadawl.site/page/8' }];
+  it('shows each by name with when it changed, and never its address', () => {
+    const html = home('en', apps);
+    expect([...html.matchAll(/<b><bdi>(.*?)<\/bdi>/g)].map((m) => m[1])).toEqual(['الفواتير', 'Stock']);
+    expect(html).toContain('3 hours ago');
+    expect(html).not.toContain('/page/');
+    expect(home('ar', apps)).toContain(JADAWEL_AR['labib.jadawel.apps.title']);
+  });
+  it('is the page only once there is one and it is connected', () => {
+    expect(home('en', [])).not.toContain('lb-ah-apps');
+    expect(home('en', apps, 'ended')).not.toContain('lb-ah-apps');
+  });
+  it('says when in both languages, without tanween', () => {
+    const now = Date.now(), day = 86_400_000;
+    setLocale('en');
+    expect([0, day, 11 * day, 400 * day].map((d) => ago(now - d, now))).toEqual(['now', 'yesterday', '11 days ago', 'last year']);
+    expect(ago(undefined)).toBe('');
+    setLocale('ar');
+    for (const d of [0, 1, 2, 5, 11, 40, 400]) expect(ago(now - d * day, now)).toMatch(/^[^\u064b-\u064d\u0660-\u0669]+$/);
+  });
+  it('knows an app by the first word that says it, then by its table', () => {
+    expect(appKind('عملاء المتجر')).toBe('customers');
+    expect(appKind('متابعة الفواتير')).toBe('invoices');
+    expect(appKind('Clinic bookings')).toBe('bookings');
+    expect(appKind('نور', 'المخزون')).toBe('stock');
+    expect(appKind('نور')).toBe('other');
   });
 });
 

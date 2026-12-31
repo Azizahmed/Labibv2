@@ -34,6 +34,8 @@ class FakeJadawel {
   tools = ['list_databases', 'create_table', 'create_page_view', 'update_page_view', 'get_page_view', 'list_table_rows'];
   html = 900;
   n = 0;
+  /** the pages of its workspace; undefined: an older Jadawel, which wants a table */
+  pages: unknown[] | undefined;
   /** what the page tools were last given */
   html_sent = '';
   /** each sign-in's and exchange's return address */
@@ -64,6 +66,7 @@ class FakeJadawel {
       if (m.method === 'tools/list') return answer({ tools: this.tools.map((name) => ({ name, description: name.replaceAll('_', ' '), inputSchema: { type: 'object', properties: {} } })) });
       if (m.method === 'tools/call') this.html_sent = m.params?.arguments?.html ?? this.html_sent;
       if (m.method === 'tools/call' && m.params?.name === 'get_page_view') return answer({ content: [{ type: 'text', text: JSON.stringify({ view_id: 12, html: this.html_sent, runtime_contract: 'c' }) }] });
+      if (m.method === 'tools/call' && m.params?.name === 'list_page_views') return answer(this.pages ? { content: [{ type: 'text', text: JSON.stringify(this.pages) }] } : { isError: true, content: [{ type: 'text', text: 'table_id: Field required' }] });
       if (m.method === 'tools/call') return answer({ content: [{ type: 'text', text: JSON.stringify({ view_id: 12, name: m.params?.arguments?.name ?? 'فواتير', url: 'https://app.jadawl.site/page/12', html_bytes: this.html, status: 'published', app: { needs_approval: this.approve } }) }] });
       res.writeHead(202); res.end();
     });
@@ -168,6 +171,17 @@ describe('Jadawel', () => {
     } finally { agent.close(); }
   });
 
+  it('lists the apps agents made, and says when it can’t', async () => {
+    const page = { view_id: 12, name: 'فواتير', url: 'https://app.jadawl.site/page/12', html_bytes: 900, table_name: 'الفواتير', updated_on: '2026-12-31T10:00:00Z' };
+    jadawel.pages = [page, { ...page, view_id: 13, html_bytes: 0 }];
+    expect(await owner.call('apps.made', {})).toEqual([{ id: '12', name: 'فواتير', url: page.url, table: 'الفواتير', changedAt: Date.parse(page.updated_on) }]);
+    jadawel.pages = undefined;
+    await expect(owner.call('apps.made', {})).rejects.toMatchObject({ code: 'apps_unavailable' });
+    // an agent has Jadawel's own tools for it
+    const { agent } = await agentFor();
+    try { await expect(agent.call('apps.made' as never, {} as never)).rejects.toThrow(); } finally { agent.close(); }
+  });
+
   it('connects from another device through Labib’s own page: nothing opens here, and only this computer can finish it', async () => {
     const page = 'https://run.labib.bot/apps/signed-in';
     const before = opened.length;
@@ -270,6 +284,10 @@ describe('Jadawel', () => {
 
 describe('sealing a sign-in', () => {
   const app = { client: { clientId: 'c', clientSecret: 's3cret', redirectUri: 'x' }, tokens: { accessToken: 'at', refreshToken: 'rt' } } as unknown as Parameters<typeof sealDirect>[0];
+  it('lists no apps while it isn’t connected', async () => {
+    expect(await owner.call('apps.made', {})).toEqual([]);
+  });
+
   it('comes back whole with its key, and reads as locked without', () => {
     const kept = sealDirect(app, box);
     expect(JSON.stringify(kept)).not.toMatch(/s3cret|"at"|"rt"/);
